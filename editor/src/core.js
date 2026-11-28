@@ -166,7 +166,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function picY0() { return shared.F.ownFrame ? 0 : y0; }
     function nowRef() { return { ids: nodes2.map(function (n) { return n.id; }), boxes: nodes2.map(function (n, i) { return boxOf(i); }), x0: x0, y0: y0 }; }   // ids: nodes made since keep their own boxes apart
     function owner() { var h = location.hostname; return /\.github\.io$/.test(h) ? h.split('.')[0] : null; }
-    function repo() { var o = owner(); return o ? o + '/' + o + '-data' : null; }
+    // the data repository; on a site of one repository (maps: site in _config.yml) the site repository itself, every
+    // map public as saved
+    function repo() { var o = owner(); return !o ? null : V.oneRepo ? siteRepo() : o + '/' + o + '-data'; }
+    function repoWord() { return V.oneRepo ? 'repository' : 'data repository'; }   // in the texts that name where maps are saved
     function siteRepo() { var o = owner(); return o ? o + '/' + o + '.github.io' : null; }   // the site's own repository: the published copies (published/)
     // the template a person makes a GitHub site of their own from, its README the setup guide; empty until it is published
     // (the Work on GitHub step then shows no link)
@@ -2124,7 +2127,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       // one text per place, the same on its card and beside Now; the folder the one marked recommended (GitHub is for
       // those who work with it, its versions the advantage), this browser never
       var about = {
-        gh: 'Every change is saved to this site\'s data repository on GitHub, with a token that can write there; the token stays in this browser only. GitHub keeps every version of each map automatically, so a change can be reversed if needed: not in this editor, but from GitHub\'s history. Switching to another place leaves the maps on GitHub as they are.',
+        gh: 'Every change is saved to this site\'s ' + repoWord() + ' on GitHub, with a token that can write there; the token stays in this browser only. GitHub keeps every version of each map automatically, so a change can be reversed if needed: not in this editor, but from GitHub\'s history. Switching to another place leaves the maps on GitHub as they are.',
         folder: 'Every change is saved automatically to a folder on your computer, as files yEd or CellDesigner can open. The files stay whatever happens to the browser\'s data. Recommended for most work. Chrome and Edge only: other browsers cannot save into a folder.',
         browser: 'Every change is kept in this browser only, and lost if the browser\'s site data is cleared. Nothing is saved outside it.'
       };
@@ -2138,10 +2141,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       // GitHub from a folder or this browser: a step saying the site saves only for its owners, the token behind it
       w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + '</h3>' + nowP + cards +
         '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div>' +
-        '<div class="m2-ask-own" hidden><h3 id="m2-ask-oh">Work on GitHub</h3><p>This site saves maps on GitHub only for its owners, with a token that can write to its data repository. To keep your own maps on GitHub, they go on a GitHub site of your own.' +
+        '<div class="m2-ask-own" hidden><h3 id="m2-ask-oh">Work on GitHub</h3><p>This site saves maps on GitHub only for its owners, with a token that can write to its ' + repoWord() + '. To keep your own maps on GitHub, they go on a GitHub site of your own.' +
           (ownSite() ? ' <a class="m2-ask-guide" href="' + ownSite() + '" target="_blank" rel="noopener">How to set up your own site</a>' : '') + '</p>' +
         '<button type="button" class="m2-ask-owner">I own this site: paste a token</button><button type="button" class="m2-ask-no">Back</button></div>' +
-        '<div class="m2-ask-tok" hidden><h3>' + head + '</h3>' + nowP + '<p class="m2-ask-tline">Paste a GitHub token that can write to this site\'s data repository. It stays in this browser only.</p>' +
+        '<div class="m2-ask-tok" hidden><h3>' + head + '</h3>' + nowP + '<p class="m2-ask-tline">Paste a GitHub token that can write to this site\'s ' + repoWord() + '. It stays in this browser only.</p>' +
         '<input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div>' +
         '<div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div>' +
         '<div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder.<br>GitHub is left as it was.</p><button type="button" class="m2-ask-ok">OK</button></div>';

@@ -542,14 +542,26 @@ def extra(mid, meta):
     return out
 
 
-def publish_all():
-    # setup 3 (publish: all in _config.yml): every map of the data repository is drawn onto the site, as the sites
-    # made before Publish work. Without it only the published copies are (setup 2): a map of the data repository
-    # stays unseen unless its owner publishes a copy, so a mistake leaves a map unseen, never exposed
+def config_is(key, value):   # a top-level line "key: value" of _config.yml, quoted or not, a comment after it
     try:
-        return bool(re.search(r'^publish:\s*["\']?all["\']?\s*(#.*)?$', open(os.path.join(ROOT, '_config.yml'), encoding='utf-8').read(), re.M))
+        text = open(os.path.join(ROOT, '_config.yml'), encoding='utf-8').read()
     except OSError:
         return False
+    return bool(re.search(r'^%s:\s*["\']?%s["\']?\s*(#.*)?$' % (re.escape(key), re.escape(value)), text, re.M))
+
+
+def one_repo():
+    # setup 1 (maps: site in _config.yml): no data repository, the maps are in the site repository's own maps/, every
+    # one public as it is saved; the workflow then reads no data repository
+    return config_is('maps', 'site')
+
+
+def publish_all():
+    # setup 3 (publish: all in _config.yml): every map of the data repository is drawn onto the site, as the sites
+    # made before Publish work; setup 1 the same with the maps in the site repository. Without either only the
+    # published copies are (setup 2): a map of the data repository stays unseen unless its owner publishes a copy, so a
+    # mistake leaves a map unseen, never exposed
+    return one_repo() or config_is('publish', 'all')
 
 
 def published(search, taken):
@@ -662,6 +674,8 @@ def private(out):
 def main():
     if '--publish-all' in sys.argv:   # the workflow's one test of the line (exit 0 with it, 1 without)
         sys.exit(0 if publish_all() else 1)
+    if '--one-repo' in sys.argv:   # the same for maps: site (no data repository to read)
+        sys.exit(0 if one_repo() else 1)
     if '--private' in sys.argv:
         return private(os.path.abspath(sys.argv[sys.argv.index('--private') + 1]))
     for d in ('downloads', 'atlas-data', '_maps'):

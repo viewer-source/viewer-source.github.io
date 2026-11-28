@@ -1,6 +1,7 @@
 # Builds and publishes the site: the page code from this repository, the site's data (the demo maps, the test maps,
 # the database cache) from the organisation's private <owner>-data repository, read with the
-# token DATA_TOKEN. build.py draws every map into _maps/, atlas-data/ and downloads/, Jekyll makes the
+# token DATA_TOKEN; on a site of one repository (maps: site in _config.yml) the maps from this repository's own maps/,
+# with no data repository and no DATA_TOKEN. build.py draws every map into _maps/, atlas-data/ and downloads/, Jekyll makes the
 # site, and it is deployed as the Pages artifact: nothing built is committed to the site. On a site without publish: all
 # in _config.yml (private maps, the book's Own sites), the job click-data writes the click data of the data repository's
 # maps into its branch click-data, for the owner's view of them; that needs DATA_TOKEN with Contents, Read and write, and
@@ -32,19 +33,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
-          token: ${{ secrets.DATA_TOKEN }}
-          path: .data
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - run: pip install lxml && npm ci   # the drawings by the JavaScript renderers (renderers/render.js), the rest Python
+      - name: A data repository to read
+        id: data
+        env: {HAS_TOKEN: "${{ secrets.DATA_TOKEN != '' }}", OWNER: '${{ github.repository_owner }}'}
+        run: |
+          if python3 build.py --one-repo; then echo 'maps: site, so no data repository'; exit 0; fi
+          if [ "$HAS_TOKEN" != true ]; then echo "::error::No secret DATA_TOKEN: the maps are read from the private repository $OWNER/$OWNER-data with it (the setup guide, README.md). With maps: site in _config.yml, none is needed."; exit 1; fi
+          echo read=1 >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.data.outputs.read
+        with:
+          repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
+          token: ${{ secrets.DATA_TOKEN }}
+          path: .data
       # only the data's folders, never a file of the code; test-maps/ is published as it is (the demo's external
       # examples), so only where every map is published (publish: all, build.py the one test of the line)
-      - run: |
+      - if: steps.data.outputs.read
+        run: |
           t=; python3 build.py --publish-all && t=test-maps
           for d in maps $t cache; do [ -d .data/$d ] && cp -r .data/$d .; done; rm -rf .data
       - uses: actions/cache/restore@v4
