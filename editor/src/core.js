@@ -9,7 +9,7 @@ import { ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, li
 import { help, helpBox } from './help.js';
 import { merge3 } from './merge.js';
 import { outboxAll, outboxDone, outboxFresh, outboxGet, outboxKeep, outboxLoad } from './outbox.js';
-import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead } from './own.js';
+import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead, privSoon } from './own.js';
 
     // ---------- the editor's shared core (editor/src/core.js) ----------
     // Moves only: nodes and bend points of a map, nudged in the map window. A CellDesigner map is edited as the GraphML
@@ -182,7 +182,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // opened from the list is edited and saved in place; a write that went through starts the site's build
     function api(path, opt) {
       var r = gh((/^\/contents\/published\//.test(path) ? siteRepo() : repo()) + path, opt), write = opt && opt.method && opt.method !== 'GET';
-      if (write) r.then(function (q) { if (q.ok) startBuild(); }, function () {});
+      if (write) r.then(function (q) { if (q.ok) { startBuild(); privSoon(); } }, function () {});   // privSoon: a private map's entry follows the write (own.js)
       return r;
     }
     function siteApi(path, opt) {   // the site repository itself (Publish's commits, own.js), its build started as api's

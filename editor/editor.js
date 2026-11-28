@@ -11696,12 +11696,21 @@
   var privRun;
   var privURLs;
   var privShown;
+  var privTimer;
   function __run323() {
-    PRIV_KEY = "private-maps", privRun = null, privURLs = {}, privShown = false;
+    PRIV_KEY = "private-maps", privRun = null, privURLs = {}, privShown = false, privTimer = null;
     mineIn.then(privRead);
   }
   function privOn() {
     return !V.publishAll && !!(repo() && token());
+  }
+  function privSoon() {
+    if (!privShown) return;
+    clearTimeout(privTimer);
+    privTimer = setTimeout(function() {
+      if (privRun) privRun.then(privSoon);
+      else privRead();
+    }, 3e3);
   }
   function privMeta(md) {
     var o = {}, h = String(md || "").split("---\n");
@@ -11723,7 +11732,7 @@
     var e = {
       id,
       title,
-      topic: meta.topic || title,
+      topic: "topic" in meta ? meta.topic : title,
       tab: "",
       page: "",
       group: meta.group || "",
@@ -11735,7 +11744,7 @@
       width: c.width,
       height: c.height,
       scale: 1,
-      v: k.slice(0, 12),
+      v: c.sha.slice(0, 8) + c.mdSha.slice(0, 8),
       src: c.sha,
       written: meta.written || "",
       colours: true,
@@ -11758,7 +11767,7 @@
     if (!privOn()) return privOff(false);
     if (privRun) return privRun;
     var raw = function(path) {
-      return api("/contents/" + path + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
+      return api("/contents/" + path.split("/").map(encodeURIComponent).join("/") + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
         if (!r.ok) throw r.status;
         return r.text();
       });
@@ -11768,32 +11777,54 @@
     }, "folder").catch(function() {
       return null;
     });
-    var p = privRun = Promise.all([api("/contents/maps?ref=main").then(ghJson), kept]).then(function(x) {
-      var files = Array.isArray(x[0]) ? x[0] : [], had = x[1] && x[1].maps || {}, now = {}, md = {};
+    var list2 = api("/contents/maps?ref=main").then(function(r) {
+      if (r.status === 401 || r.status === 403) {
+        privOff(true);
+        throw new Error("refused");
+      }
+      return ghJson(r);
+    });
+    var p = privRun = Promise.all([list2, kept]).then(function(x) {
+      var files = Array.isArray(x[0]) ? x[0] : [], had = x[1] && x[1].maps || {}, now = {}, md = {}, news = false, rank = { ".graphml": 0, ".xml": 1, ".sbgn": 2 };
       files.forEach(function(f) {
         if (/\.md$/.test(f.name)) md[f.name.slice(0, -3)] = f.sha;
       });
       var maps = files.filter(function(f) {
         return f.type === "file" && /\.(graphml|xml|sbgn)$/.test(f.name) && !/-sbml\.xml$/.test(f.name);
+      }).sort(function(a, b) {
+        var x2 = a.name.match(/\.[^.]+$/)[0], y = b.name.match(/\.[^.]+$/)[0];
+        return rank[x2] - rank[y] || (a.name < b.name ? -1 : 1);
       });
-      return maps.reduce(function(q, f) {
+      var got = {}, todo = maps.filter(function(f) {
         var ext = f.name.match(/\.[^.]+$/)[0], id = f.name.slice(0, -ext.length), c = had[id], mdSha = md[id] || "";
-        if (now[id]) return q;
+        f.ext = ext;
+        f.id = id;
+        f.mdSha = mdSha;
         if (c && c.sha === f.sha && c.mdSha === mdSha && c.ext === ext) {
-          now[id] = c;
-          return q;
+          got[f.path] = c;
+          return false;
         }
-        return q.then(function() {
-          return Promise.all([raw(f.path), mdSha ? raw("maps/" + id + ".md") : ""]).then(function(t) {
-            return drawText(t[0]).then(function(d) {
-              now[id] = { ext, sha: f.sha, mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]) };
-            });
-          }).catch(function() {
+        return true;
+      });
+      var one = function(f) {
+        return Promise.all([raw(f.path), f.mdSha ? raw("maps/" + f.id + ".md") : ""]).then(function(t) {
+          return drawText(t[0]).then(function(d) {
+            news = true;
+            got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]) };
           });
+        }).catch(function() {
         });
-      }, Promise.resolve()).then(function() {
+      };
+      var lane = function() {
+        var f = todo.shift();
+        return f ? one(f).then(lane) : null;
+      };
+      return Promise.all([lane(), lane(), lane(), lane()]).then(function() {
+        maps.forEach(function(f) {
+          if (got[f.path]) now[f.id] = got[f.path];
+        });
         if (!privOn()) return privOff(false);
-        V.draftDo("readwrite", function(st) {
+        if (news || Object.keys(had).length !== Object.keys(now).length) V.draftDo("readwrite", function(st) {
           return st.put({ id: PRIV_KEY, maps: now }, PRIV_KEY);
         }, "folder").catch(function() {
         });
@@ -11832,7 +11863,7 @@
       privLetGo(privURLs[id]);
       delete privURLs[id];
     });
-    if (drop) V.draftDo("readwrite", function(st) {
+    if (drop && !V.publishAll) V.draftDo("readwrite", function(st) {
       return st.delete(PRIV_KEY);
     }, "folder").catch(function() {
     });
@@ -17546,7 +17577,10 @@
   function api(path, opt) {
     var r = gh((/^\/contents\/published\//.test(path) ? siteRepo() : repo()) + path, opt), write2 = opt && opt.method && opt.method !== "GET";
     if (write2) r.then(function(q) {
-      if (q.ok) startBuild();
+      if (q.ok) {
+        startBuild();
+        privSoon();
+      }
     }, function() {
     });
     return r;

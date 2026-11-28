@@ -20,7 +20,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
 (async function () {
   var b = await chromium.launch(), errs = [], dialogs = [], bad = 0;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
-  var repos = {}, commits = {}, puts = [], gets = [], refuse = false, setup2 = true, noFlag = false;
+  var repos = {}, commits = {}, puts = [], gets = [], refuse = false, refuseData = false, setup2 = true, noFlag = false;
   var R = function (k) { return repos[k] = repos[k] || { files: {}, trees: {}, n: 0 }; };
   var mk = async function (tok) {
     var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
@@ -33,6 +33,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       var key = /\.github\.io$/.test(m[1]) ? 'site' : 'data', G = R(key), rest = m[2] || '';
       if (meth !== 'GET' && !/dispatches$/.test(rest)) puts.push(key + ':' + meth + ':' + rest);
       if (meth === 'GET') gets.push(key + ':' + rest.split('?')[0]);
+      if (refuseData && key === 'data') return json(401, { message: 'Bad credentials' });
       if (refuse && key === 'site') return json(403, { message: 'Resource not accessible by personal access token' });
       if (/dispatches$/.test(rest)) return route.fulfill({ status: 204, body: '' });
       if (rest === '') return json(200, { permissions: { push: true } });
@@ -78,7 +79,6 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // the page opened afresh (a goto to its own address with a hash only would not load it again)
   load = async function (page) { await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); await list(page); };
   var D = function () { return R('data').files; };
-  var rows = function (page) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { var t = x.querySelector('.m2-draft'); return { id: x.dataset.id, group: x.dataset.group || '', name: x.querySelector('.m2-name').textContent, tag: t ? t.textContent : '' }; }); }); };
   var stored = function (page) { return page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { try { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { res(q.result ? Object.keys(q.result.maps || {}).sort() : null); }; } catch (e) { res('err'); } }; r.onerror = function () { res('err'); }; }); }); };
   // the data repository: three maps of maps/ (files of the demo), their pages naming them into a group of their own
   var tp = await b.newPage(), get = function (u) { return tp.evaluate(function (u) { return fetch(u).then(function (r) { return r.text(); }); }, new URL(u, base).href); };
@@ -95,7 +95,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('setup: an SBGN-ML map of the site to copy', !!sbx);
 
   // 1. without a token
-  var page = await mk(false);
+  var page = await mk(false), page2;
   await load(page, '');
   ok('the page served without publish: all', !noFlag);
   ok('1. no private map without a token', !(await rows(page)).some(function (x) { return /^priv-/.test(x.id); }));
@@ -128,6 +128,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   for (var k = 0; k < 3; k++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100); }
   await page.waitForTimeout(8000);
   ok('5. the move saved into maps/priv-one.graphml of the data repository', puts.some(function (p) { return p === 'data:PUT:/contents/maps/priv-one.graphml'; }) && D()['maps/priv-one.graphml'] !== gml, puts.join());
+  var kept5 = await page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { var m = q.result && q.result.maps['priv-one']; res(m ? m.sha : null); }; }; }); });
+  ok('5. read again after the save: its entry of the saved file', kept5 === gitSha(D()['maps/priv-one.graphml']), kept5);
   await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1500);
   // 6. Publish
   await pick(page, 'priv-two', 'Publish'); await page.waitForTimeout(2500);
@@ -147,6 +149,11 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('7. after a reload only the changed map read again', raw.every(function (g) { return g.indexOf(changedOne) >= 0 || g.indexOf('priv-one') >= 0; }) && !raw.some(function (g) { return /priv-two\.xml$/.test(g) && sbx; }), raw.join());
   var r7 = await rows(page);
   ok('7. its new name shown', r7.some(function (x) { return x.id === changedOne && x.name === 'Private three renamed'; }), JSON.stringify(r7.filter(function (x) { return /^priv-/.test(x.id); })));
+  // 7b. an address naming a private map, after a reload
+  await page.goto(base + '#priv-two', { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(8000);
+  var h7 = await page.evaluate(function () { return location.hash; });
+  var pic7 = await page.evaluate(function () { return Array.prototype.some.call(document.querySelectorAll('img'), function (x) { return x.src.indexOf('blob:') === 0 && /priv-two\.svg/.test(x.src) && x.getBoundingClientRect().width > 200; }); });
+  ok('7. #priv-two after a reload: that map shown', h7 === '#priv-two' && pic7, h7);
   // 8. Disconnect
   await page.evaluate(function () { var t = document.querySelector('#m2-ed-gh-off'); if (t) t.click(); });
   await page.waitForTimeout(800);
@@ -158,6 +165,16 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('8. disconnected (the switch window)', tokenGone, sw.join(' / '));
   ok('8. the private maps out of the list', !(await rows(page)).some(function (x) { return /^priv-/.test(x.id) && x.tag !== 'public'; }), JSON.stringify((await rows(page)).filter(function (x) { return /^priv-/.test(x.id); })));
   ok('8. their drawings out of this browser', (await stored(page)) === null, JSON.stringify(await stored(page)));
+  // 8b. a token GitHub refuses at page load
+  page2 = await mk(true);
+  await load(page2, ''); await page2.waitForTimeout(4000);
+  ok('8. connected again: the drawings kept', JSON.stringify(await stored(page2)) === JSON.stringify(ids.slice().sort()));
+  refuseData = true;
+  await page2.reload({ waitUntil: 'load' }); await page2.waitForTimeout(6000);
+  ok('8. a token refused at load: the private maps out of this browser', (await stored(page2)) === null, JSON.stringify(await stored(page2)));
+  ok('8. and out of the list', !(await rows(page2)).some(function (x) { return /^priv-/.test(x.id) && x.tag !== 'public'; }));
+  refuseData = false;
+  await page2.context().close();
   await page.context().close();
   // 9. a site with publish: all
   setup2 = false;

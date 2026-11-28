@@ -4175,6 +4175,10 @@ page, so its styles keep the base they were made on).
       if (!ownWait) ownWait = setTimeout(function () { ownIn = true; if (!chosen) route(); }, 3000);
       return buildList(document.getElementById('m2-search').value);
     }
+    if (h0 && !privIn && !byId[h0] && !byId[arrived[h0]]) {   // a private map named in the address: the same wait, for the editor's reading of them (at most 10 s)
+      if (!privWait) privWait = setTimeout(function () { privIn = true; if (!chosen) route(); }, 10000);
+      return buildList(document.getElementById('m2-search').value);
+    }
     if (e && e.type === 'hashchange' && m === chosen) return; // already routed by go() or an arrow key
     if (!pending) lastHit = null; // chosen from the map list, not a search result
     if (closed[m.group]) { closed[m.group] = false; saveClosed(); } // the chosen map's group is always open
@@ -4185,11 +4189,12 @@ page, so its styles keep the base they were made on).
   }
   window.addEventListener('hashchange', route);
 
-  var siteList = null;
+  var siteList = null, privWait = null;
   // the data repository's maps the editor read for the site's owner where the build draws only the published copies
   // (_config.yml without publish: all; editor/src/own.js privRead): maps of the site to the owner, beside the built ones
-  var PUBLISH_ALL = {{ site.publish | jsonify }} === 'all', privList = [];
-  function setPrivate(list) { privList = list; if (siteList) refreshMine(); }
+  // privIn: the private maps in (or none to wait for), so the list's records of them are pruned only once they are known
+  var PUBLISH_ALL = !!CLOSED || {{ site.publish | jsonify }} === 'all', privList = [], privIn = PUBLISH_ALL || !(function () { try { return localStorage.getItem('atlas-edit-token'); } catch (e) { return null; } })();
+  function setPrivate(list) { privList = list; privIn = true; if (siteList) refreshMine(); }
   function setMaps(list) {
     // a link (kind "link", url; e.g. the KEGG hover pictures): a list entry that opens another page, kept
     // apart from the maps (siteList included, which the editor reads), so it is never routed, stepped, loaded, counted
@@ -4200,8 +4205,7 @@ page, so its styles keep the base they were made on).
     list = list.concat(privList.filter(function (m) { return !built[m.id]; }));   // a map the build drew stays the build's
     siteList = list;
     list = list.map(asSource);
-    regroupPrune(list);
-    sentPrune(list);
+    if (privIn) { regroupPrune(list); sentPrune(list); }
     var gh = own ? (own.here(), own.order()) : [], a = arrange(regroup(own ? own.withMine(list) : list.filter(function (m) { return !m.deleted; })));   // a deleted map (its page's deleted:) only in the editor's Deleted   // site maps moved to another group (regroup), then the reader's order   // gh: every group the reader made, so one keeps its place once its maps are on the site
     var bin = a.filter(function (m) { return m.binned; }).sort(function (x, y) { return y.binned - x.binned; });   // Deleted (own.js): last, the latest first
     a = a.filter(function (m) { return !m.binned; });
@@ -4965,7 +4969,7 @@ page, so its styles keep the base they were made on).
       if (ha && (!was || was !== ha)) return route();
       if (was && !byId[was] && maps[0]) return go(maps[0].id);
       var m = current && byId[current.id];
-      if (m && m.mine && ver(m) !== ver(current)) show(m, true);   // its new version on screen (the old addresses are let go)
+      if (m && (m.mine || m.priv) && ver(m) !== ver(current)) show(m, true);   // its new version on screen (the old addresses are let go)
       buildList(document.getElementById('m2-search').value);
     }
     function draftsShown() {   // the map shown taken again when its draft can be shown now (the drafts read, the editor here)
