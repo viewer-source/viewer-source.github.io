@@ -17227,7 +17227,7 @@
     }
     goodNow();
     if (shared.F.moved) shared.F.moved();
-    if (site && (site.pending || site.mine)) hereWarn(site.id, V.byId[site.id] && V.byId[site.id].title || name.replace(/\.(graphml|xml|sbgn|nwt)$/i, ""), function() {
+    if (site && (site.pending || site.mine)) hereWarn(site.id, V.byId[site.id] && V.byId[site.id].title || name, function() {
       return [{ name, text: src() }];
     });
     if (site && site.pending) {

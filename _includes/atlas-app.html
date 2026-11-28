@@ -2183,7 +2183,7 @@ page, so its styles keep the base they were made on).
     var row = e.target.closest('.m2-map'), dm = row && !inBin && byId[row.dataset.id];
     var one = dm && !(picked.length > 1 && picked.indexOf(dm.id) >= 0), grp = !row && !inBin && e.target.closest('.m2-group:not(.m2-link-group)');
     // Keep for offline: on one map after its downloads (both take the map to this device); on a group or the list a group of its own
-    var off = one ? offItems(dm) : !row && !inBin ? offItems(null, grp ? grp.dataset.group : null) : [];
+    var off = one ? offItems(dm) : !row && !inBin && !e.target.closest('.m2-link-group') ? offItems(null, grp ? grp.dataset.group : null) : [];   // a group of links keeps nothing
     if (one && mapDownloads) {
       var rect = { left: e.clientX, top: e.clientY }, dls = mapDownloads(dm).map(function (d) { return [d[0], function () { d[1](rect); }]; }).concat(items.dl || [], off);   // the editor's downloads of it after (Download as MINERVA zip)
       off = [];
@@ -4269,6 +4269,7 @@ page, so its styles keep the base they were made on).
   // then the whole list's (each map's size from the index); never on Save-Data or 2g, never on a closed page.
   var offKept = null, offName = null, offAsked = {}, offQueue = [], offTimer = 0, OFF_MAX = 10 * 1048576;
   var offHave = {};   // the paths the worker keeps now (online too), for the list's Keep for offline
+  var offGone = {};   // paths Stop keeping let go: a fetch already under way when it ran drops its copy again
   // Keep for offline by choice (the list's right-click: a map, a group, the whole list), and the maps opened in this
   // browser (kept by themselves, so Stop keeping leaves them); both per page, kept in this browser
   var OFF_KEEP = 'atlas-offline-keep:' + location.pathname, OFF_OPENED = 'atlas-offline-opened:' + location.pathname;
@@ -4350,6 +4351,9 @@ page, so its styles keep the base they were made on).
     var w = offWorker(), c = navigator.connection, m = current, site = offSite();
     if (!w || !w.controller || !navigator.onLine || !maps) return;
     if (m && !m.mine && !offOpened[m.id]) { offOpened[m.id] = 1; offWrite(OFF_OPENED, offOpened); }
+    var named = {}; site.forEach(function (x) { if (x.group) named[x.group] = 1; });
+    var orphan = Object.keys(offChoice.groups).filter(function (g) { return !named[g]; });
+    if (orphan.length) { orphan.forEach(function (g) { delete offChoice.groups[g]; }); offWrite(OFF_KEEP, offChoice); }   // a group renamed or gone: its choice let go (its copies go with the index's prune)
     var todo = site.filter(offChosen);   // chosen: whatever the connection
     if (m && !m.mine && !(c && (c.saveData || /2g/.test(c.effectiveType || '')))) {
       var group = m.group ? site.filter(function (x) { return x.group === m.group; }) : [];
@@ -4369,7 +4373,7 @@ page, so its styles keep the base they were made on).
   function offIn(x) { var f = offFiles(x); return f.length > 0 && f.every(function (u) { return offHave[pathOf(u)]; }); }
   function offBytes(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
   // the list's right-click items for a map (m), a group's heading (g) or the list's empty space (neither): Keep for
-  // offline (<size>) while it holds a site map not kept by itself, by a choice or in the worker's copies already; Stop
+  // offline (<size>) while it holds a site map neither chosen nor in the worker's copies already; Stop
   // keeping for offline on what was chosen. None on a closed page, without the worker, for a reader's own map
   function offItems(m, g) {
     var w = offWorker();
@@ -4379,12 +4383,13 @@ page, so its styles keep the base they were made on).
     var chosen = m ? offChoice.maps[m.id] : g ? offChoice.groups[g] : offChoice.all;
     if (chosen) return [['Stop keeping for offline', function () { offStop(m, g); }]];
     if (!navigator.onLine) return [];
-    var need = what.filter(function (x) { return !offChosen(x) && !offSelf(x, site) && !offIn(x); });
+    var need = what.filter(function (x) { return !offChosen(x) && !offIn(x); });   // by the copies there are (a map opened long ago, or a group's map added since, may have none)
     if (!need.length) return [];
     var n = offSize(need);
     return [['Keep for offline' + (n < Infinity ? ' (' + offBytes(n) + ')' : ''), function () { offKeep(m, g); }]];
   }
   function offKeep(m, g) {
+    offGone = {};   // kept again: nothing let go waits
     if (m) offChoice.maps[m.id] = 1; else if (g) offChoice.groups[g] = 1; else offChoice.all = 1;
     offWrite(OFF_KEEP, offChoice);
     offAhead();
@@ -4399,18 +4404,22 @@ page, so its styles keep the base they were made on).
       if (mine && !stays) drop.push(x);
     });
     var paths = {};
-    drop.forEach(function (x) { offFiles(x).forEach(function (u) { var p = pathOf(u); if (!keep[p]) paths[p] = 1; delete offAsked[u]; }); });
+    drop.forEach(function (x) { offFiles(x).forEach(function (u) { var p = pathOf(u); if (!keep[p]) paths[p] = offGone[p] = 1; delete offAsked[u]; }); });
     offQueue = offQueue.filter(function (u) { return !paths[pathOf(u)]; });
     if (!window.caches || !offName) return;
     caches.open(offName).then(function (c) {
       return c.keys().then(function (ks) { return Promise.all(ks.filter(function (r) { return paths[pathOf(r.url)]; }).map(function (r) { return c.delete(r); })); });
-    }).then(offRefresh, function () {});
+    }).then(offCheck, function () {});   // offline the list greys the maps let go at once
   }
   function offPump() {   // one file at a time, only while the page's own loading is idle
     if (!offQueue.length) return void offRefresh();
     if (busy || queue.length) return void setTimeout(offPump, 1000);
     var u = offQueue.shift();
-    fetch(u, { priority: 'low' }).then(function (r) { return r.ok && r.blob(); }).catch(function () { delete offAsked[u]; }).then(function () { setTimeout(offPump, 50); });
+    fetch(u, { priority: 'low' }).then(function (r) { return r.ok && r.blob(); }).catch(function () { delete offAsked[u]; }).then(function () {
+      var p = pathOf(u);
+      if (offGone[p] && window.caches && offName) caches.open(offName).then(function (c) { return c.delete(new URL(p, location.href).href); }).catch(function () {});   // let go while it was fetched
+      setTimeout(offPump, 50);
+    });
   }
   function offCode() {   // the drawing code of every format, once the editor is loaded: a format first edited offline has it
     var w = offWorker();

@@ -207,7 +207,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (openSay) { if (status.textContent === openSay.t) quiet(); openSay = null; }   // the save clash said until the reader's next change
       goodNow();
       if (shared.F.moved) shared.F.moved();   // the format's own after a move (SBGN-ML: a file the move turned, its GraphML made again)
-      if (site && (site.pending || site.mine)) hereWarn(site.id, V.byId[site.id] && V.byId[site.id].title || name.replace(/\.(graphml|xml|sbgn|nwt)$/i, ''), function () { return [{ name: name, text: src() }]; });   // the first change in this visit, kept in this browser only
+      if (site && (site.pending || site.mine)) hereWarn(site.id, V.byId[site.id] && V.byId[site.id].title || name, function () { return [{ name: name, text: src() }]; });   // the first change in this visit, kept in this browser only
       if (site && site.pending) { localFor = site; clearTimeout(localTimer); localTimer = setTimeout(local, 800); localBox(); return; }   // no token: kept in this browser
       if (site && site.mine) { localFor = site; clearTimeout(localTimer); localTimer = setTimeout(local, 800); }   // a reader's map saved on GitHub: its record follows too, so no move waits on GitHub alone
       if (!site || !token() || stuck) return;
