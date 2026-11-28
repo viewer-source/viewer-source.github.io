@@ -872,7 +872,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     // files off the site in one commit (earlier versions stay in the history); each is one step of the list's undo, the
     // other the step's way back. Offered with a token only: a folder or this browser has no site of the person's own
     function isPub(m) { return !!m && (!!m.published || (!!m.mine && !!mine[m.id] && !!mine[m.id].pub)); }
-    function canPublish(m) { return !!m && !m.binned && !isPub(m) && !!(repo() && token() && siteRepo()) && repo() !== siteRepo() && (m.mine ? !!mine[m.id] && !!mine[m.id].site : canCopy(m)); }
+    function canPublish(m) { return !!m && !m.binned && !isPub(m) && !!(repo() && token() && siteRepo()) && !V.oneRepo && (m.mine ? !!mine[m.id] && !!mine[m.id].site : canCopy(m)); }
     function siteCommit(files, message) {   // files [{ path, text }, or { path, gone: true }] in one commit on the site repository's main, three tries
       var post = function (p, b, how) { return siteApi(p, { method: how || 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(ghJson); }, tries = 0;
       var go = function () {

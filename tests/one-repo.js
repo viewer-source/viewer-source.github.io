@@ -4,6 +4,7 @@
 //   1. With a token: no request ever goes to a data repository (<owner>-data).
 //   2. A map's menu: Rename map and Delete map, no Publish (every map is public already).
 //   3. Moved in the editor: saved into maps/<file> of the site repository.
+//   3b. No build started by the editor: each write is a push, which starts the site's build by itself.
 //   4. Switch where maps are saved: the GitHub card names the site's repository, never a data repository.
 //   No script error.
 //   node tests/one-repo.js [base address] [viewer folder: its editor served in place of the page's]
@@ -15,7 +16,7 @@ var FLAG = 'var ONE_REPO = !CLOSED && null === \'one\'';
 (async function () {
   var b = await chromium.launch(), errs = [], bad = 0, noFlag = false;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
-  var repos = {}, commits = {}, puts = [], gets = [], dataAsked = [];
+  var repos = {}, commits = {}, puts = [], gets = [], dataAsked = [], dispatched = 0;
   var R = function (k) { return repos[k] = repos[k] || { files: {}, trees: {}, n: 0 }; };
   var mk = async function () {
     var ctx = await b.newContext(Object.assign({ viewport: { width: 1400, height: 900 } }, edNow ? { serviceWorkers: 'block' } : {})), page = await ctx.newPage();
@@ -29,7 +30,7 @@ var FLAG = 'var ONE_REPO = !CLOSED && null === \'one\'';
       var key = 'site', G = R(key), rest = m[2] || '';
       if (meth !== 'GET' && !/dispatches$/.test(rest)) puts.push(key + ':' + meth + ':' + rest);
       if (meth === 'GET') gets.push(key + ':' + rest.split('?')[0]);
-      if (/dispatches$/.test(rest)) return route.fulfill({ status: 204, body: '' });
+      if (/dispatches$/.test(rest)) { dispatched++; return route.fulfill({ status: 204, body: '' }); }
       if (rest === '') return json(200, { permissions: { push: true } });
       var dir = rest.match(/^\/contents\/(maps|published)$/);
       if (dir) { var l = Object.keys(G.files).filter(function (p) { return p.indexOf(dir[1] + '/') === 0 && p.split('/').length === 2; }); return l.length || dir[1] === 'maps' ? json(200, l.map(function (p) { return { name: p.split('/')[1], path: p, type: 'file', sha: gitSha(G.files[p]) }; })) : json(404, { message: 'Not Found' }); }
@@ -93,6 +94,7 @@ var FLAG = 'var ONE_REPO = !CLOSED && null === \'one\'';
   for (var k = 0; k < 3; k++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100); }
   await page.waitForTimeout(8000);
   ok('3. the move saved into maps/acly-graphml.graphml of the site repository', puts.some(function (p) { return p === 'site:PUT:/contents/maps/acly-graphml.graphml'; }) && R('site').files['maps/acly-graphml.graphml'] !== gml, puts.join());
+  ok('3b. no build started by the editor', dispatched === 0, dispatched + ' dispatches');
   // 4. the GitHub card's text
   var sw = await page.$('#m2-ed-gh-off:visible');
   if (sw) { await sw.click(); await page.waitForTimeout(800); }

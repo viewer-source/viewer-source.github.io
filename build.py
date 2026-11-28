@@ -575,7 +575,7 @@ def published(search, taken):
         if ext not in ('.graphml', '.xml', '.sbgn'):
             continue
         if mid in taken:
-            print('warning: published/%s left out: %s' % (os.path.basename(f), 'another published file has its id' if mid in pub else 'a map of the data repository has its id'))
+            print('warning: published/%s left out: %s' % (os.path.basename(f), 'another published file has its id' if mid in pub else 'a map of maps/ has its id'))
             continue
         pub.add(mid)
         db.current = mid

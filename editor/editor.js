@@ -8537,7 +8537,7 @@
     return !!m && (!!m.published || !!m.mine && !!mine[m.id] && !!mine[m.id].pub);
   }
   function canPublish(m) {
-    return !!m && !m.binned && !isPub(m) && !!(repo() && token() && siteRepo()) && repo() !== siteRepo() && (m.mine ? !!mine[m.id] && !!mine[m.id].site : canCopy(m));
+    return !!m && !m.binned && !isPub(m) && !!(repo() && token() && siteRepo()) && !V.oneRepo && (m.mine ? !!mine[m.id] && !!mine[m.id].site : canCopy(m));
   }
   function siteCommit(files, message) {
     var post = function(p, b, how) {
@@ -17675,6 +17675,7 @@
     });
   }
   function startBuild() {
+    if (V.oneRepo) return;
     clearTimeout(buildTimer);
     buildTimer = setTimeout(function() {
       buildTimer = null;

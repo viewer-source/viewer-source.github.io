@@ -3,7 +3,7 @@
 # token DATA_TOKEN; on a site of one repository (repositories: one in _config.yml) the maps from this repository's own maps/,
 # with no data repository and no DATA_TOKEN. build.py draws every map into _maps/, atlas-data/ and downloads/, Jekyll makes the
 # site, and it is deployed as the Pages artifact: nothing built is committed to the site. On a site without publish: all
-# in _config.yml (private maps, the book's Own sites), the job click-data writes the click data of the data repository's
+# or repositories: one in _config.yml (private maps, the book's Own sites), the job click-data writes the click data of the data repository's
 # maps into its branch click-data, for the owner's view of them; that needs DATA_TOKEN with Contents, Read and write, and
 # without it the site is still built and deployed, the job says why it wrote nothing. Started by a release (push),
 # by the editor after a save (workflow_dispatch), or by hand; a newer run cancels one still running. Run by hand with

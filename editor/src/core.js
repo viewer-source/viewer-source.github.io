@@ -205,7 +205,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       return gh(o + '/' + o + '.github.io/actions/workflows/build.yml/dispatches', { method: 'POST', keepalive: !!keep, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }) })
         .then(function (q) { buildRefused = q.ok ? 0 : q.status; if (!q.ok) warn(buildNote()); }, function () {});
     }
-    function startBuild() { clearTimeout(buildTimer); buildTimer = setTimeout(function () { buildTimer = null; dispatchBuild(false); }, 4000); }
+    // on a site of one repository every write is a push to the site repository, which starts its build by itself
+    function startBuild() { if (V.oneRepo) return; clearTimeout(buildTimer); buildTimer = setTimeout(function () { buildTimer = null; dispatchBuild(false); }, 4000); }
     function buildNote() { return 'Saved, but the site is not rebuilt (' + buildRefused + '): the token cannot start its build.'; }
     function __run6() {   // run at start, in order (__start)
     addEventListener('pagehide', function () { if (buildTimer) { clearTimeout(buildTimer); buildTimer = null; dispatchBuild(true); } });
