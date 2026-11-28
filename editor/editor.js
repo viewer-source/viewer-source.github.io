@@ -17156,6 +17156,9 @@
     var o = owner();
     return o ? o + "/" + o + "-data" : null;
   }
+  function ownSite() {
+    return "";
+  }
   function token() {
     try {
       return localStorage.getItem(TOKEN_KEY) || "";
@@ -20156,7 +20159,7 @@
     };
     var from = repo() && token() ? "gh" : canFolder && V.folderName() ? "folder" : "browser";
     var about = {
-      gh: "Every change is saved to this site's data repository on GitHub, with a token that can write there; the token stays in this browser only. GitHub keeps every version of each map automatically, so a change can be reversed if needed: not in this editor, but from GitHub's history, by hand or with an AI assistant. Switching to another place leaves the maps on GitHub as they are.",
+      gh: "Every change is saved to this site's data repository on GitHub, with a token that can write there; the token stays in this browser only. GitHub keeps every version of each map automatically, so a change can be reversed if needed: not in this editor, but from GitHub's history. Switching to another place leaves the maps on GitHub as they are.",
       folder: "Every change is saved automatically to a folder on your computer, as files yEd or CellDesigner can open. The files stay whatever happens to the browser's data. Recommended for most work. Chrome and Edge only: other browsers cannot save into a folder.",
       browser: "Every change is kept in this browser only, and lost if the browser's site data is cleared. Nothing is saved outside it."
     };
@@ -20166,7 +20169,7 @@
     var now = (from === "gh" ? "GitHub" + (repo() ? " (" + esc(repo()) + ")" : "") : from === "folder" ? "Folder (" + esc(V.folderName()) + ")" : "This browser") + '<button type="button" class="m2-ask-i m2-ask-nowi m2-itip" aria-label="About where maps are saved now" data-info="' + esc(about[from]) + '" aria-expanded="false">' + info + "</button>";
     var cards = first ? canFolder ? cFolder + cGh + cBrowser : cBrowser + cGh + cFolder : from === "gh" ? (canFolder && !n ? "" : cFolder) + cBrowser : from === "folder" ? cGh + cBrowser : cFolder + cGh;
     var head = first ? "Where should your maps be saved?" : "Switch where maps are saved", nowP = first ? "" : '<p class="m2-ask-now">Now: ' + now + "</p>";
-    w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + "</h3>" + nowP + cards + '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-own" hidden><h3 id="m2-ask-oh">Work on GitHub</h3><p>This site saves maps on GitHub only for its owners, with a token that can write to its data repository. To keep your own maps on GitHub, they go on a GitHub site of your own.</p><button type="button" class="m2-ask-owner">I own this site: paste a token</button><button type="button" class="m2-ask-no">Back</button></div><div class="m2-ask-tok" hidden><h3>' + head + "</h3>" + nowP + `<p class="m2-ask-tline">Paste a GitHub token that can write to this site's data repository. It stays in this browser only.</p><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div><div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder.<br>GitHub is left as it was.</p><button type="button" class="m2-ask-ok">OK</button></div>`;
+    w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + "</h3>" + nowP + cards + '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-own" hidden><h3 id="m2-ask-oh">Work on GitHub</h3><p>This site saves maps on GitHub only for its owners, with a token that can write to its data repository. To keep your own maps on GitHub, they go on a GitHub site of your own.' + (ownSite() ? ' <a class="m2-ask-guide" href="' + ownSite() + '" target="_blank" rel="noopener">How to set up your own site</a>' : "") + '</p><button type="button" class="m2-ask-owner">I own this site: paste a token</button><button type="button" class="m2-ask-no">Back</button></div><div class="m2-ask-tok" hidden><h3>' + head + "</h3>" + nowP + `<p class="m2-ask-tline">Paste a GitHub token that can write to this site's data repository. It stays in this browser only.</p><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div><div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder.<br>GitHub is left as it was.</p><button type="button" class="m2-ask-ok">OK</button></div>`;
     veil.appendChild(w);
     document.body.appendChild(veil);
     var busy = false, cardOpen = false;

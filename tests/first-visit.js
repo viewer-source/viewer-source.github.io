@@ -1,7 +1,7 @@
 // First visit: where maps are saved is asked at the first edit in a browser, before any change.
 //   1. Chrome (folder picker): Work from a folder, Work on GitHub, Work in this browser, in that order; no token field.
 //   2. A browser without the folder picker: this browser, GitHub, the folder greyed.
-//   3. GitHub leads to the owners step, then the token step; Cancel asks again on the next page, a choice does not.
+//   3. GitHub leads to the owners step (with the link to the own-site guide once there is one), then the token step; Cancel asks again on the next page, a choice does not.
 //   node tests/first-visit.js [base address] [--local]
 var { chromium } = require('playwright'), path = require('path');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -32,6 +32,10 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
     ok(t + ': no token field', !(await page.isVisible('#m2-ed-gh')));
     await page.click('.m2-ask-gh'); await page.waitForTimeout(200);
     ok(t + ': GitHub, the owners step', await page.isVisible('.m2-ask-own') && /only for its owners/.test(await page.textContent('.m2-ask-own')));
+    // the guide to a site of one's own: shown, opening the template in a new tab, once the editor names it (OWN_SITE)
+    var guide = /var OWN_SITE = '([^']*)'/.exec(require('fs').readFileSync(path.join(here, 'editor', 'src', 'core.js'), 'utf8'))[1];
+    var link = await page.$eval('.m2-ask-own', function (o) { var a = o.querySelector('a.m2-ask-guide'); return a ? a.getAttribute('href') + ' ' + a.target : ''; });
+    ok(t + ': the own-site guide ' + (guide ? 'linked' : 'not linked yet'), guide ? link === guide + ' _blank' : !link, link);
     await page.click('.m2-ask-owner'); await page.waitForTimeout(200);
     ok(t + ': then the token step', await page.isVisible('.m2-ask-tok .m2-ask-tin'));
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
