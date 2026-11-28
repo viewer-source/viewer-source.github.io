@@ -1957,7 +1957,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       // the map's own file not loaded (the site's copy missing, no connection): said, not left at Opening
       var notLoaded = function (e) {
         if (tk !== opening) return;
-        if (!navigator.onLine) return warn('Cannot edit ' + m.title + ' offline: its file is not kept in this browser. Open the map once with a connection, or choose Keep for offline on its right-click.');   // the picture can be kept while the file is not: viewing works offline, editing needs the file
+        if (V.offline ? V.offline() : !navigator.onLine) return warn('Cannot edit ' + m.title + ' offline: its file is not kept in this browser. Open the map once with a connection, or choose Keep for offline on its right-click.');   // the picture can be kept while the file is not: viewing works offline, editing needs the file
         warn('Cannot edit ' + m.title + ': its file did not load (' + e + ').');
       };
       var fromSite = function (s) { return published.then(function (t) { return go(t, s); }).catch(notLoaded); };

@@ -19931,7 +19931,7 @@
     };
     var notLoaded = function(e) {
       if (tk !== opening) return;
-      if (!navigator.onLine) return warn("Cannot edit " + m.title + " offline: its file is not kept in this browser. Open the map once with a connection, or choose Keep for offline on its right-click.");
+      if (V.offline ? V.offline() : !navigator.onLine) return warn("Cannot edit " + m.title + " offline: its file is not kept in this browser. Open the map once with a connection, or choose Keep for offline on its right-click.");
       warn("Cannot edit " + m.title + ": its file did not load (" + e + ").");
     };
     var fromSite = function(s) {

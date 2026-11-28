@@ -4092,7 +4092,7 @@ page, so its styles keep the base they were made on).
     offNote(false);
     (kp ? keptPic(kp) : get(m.image + ver(m))).then(function (pic) {
       if (current !== m) return;
-      if (!pic) { offNote(!navigator.onLine && !m.mine); ed.pictured(true); return; }   // no picture: the Edit window waiting for it goes on (the editor draws its own); offline, the note
+      if (!pic) { offNote(offline() && !m.mine); ed.pictured(true); return; }   // no picture: the Edit window waiting for it goes on (the editor draws its own); offline, the note
       if (pic !== img) { img.removeAttribute('id'); pic.id = 'm2-img'; pic.alt = m.title; img.replaceWith(pic); img = pic; }
       img.style.visibility = '';
       draw();
@@ -4269,6 +4269,8 @@ page, so its styles keep the base they were made on).
   // then the whole list's (each map's size from the index); never on Save-Data or 2g, never on a closed page.
   var offKept = null, offName = null, offAsked = {}, offQueue = [], offTimer = 0, OFF_MAX = 10 * 1048576;
   var offHave = {};   // the paths the worker keeps now (online too), for the list's Keep for offline
+  var offDown = false;   // the worker found the site unreachable (sw.js net): offline even where navigator.onLine stays true
+  function offline() { return !navigator.onLine || offDown; }
   var offGone = {};   // paths Stop keeping let go: a fetch already under way when it ran drops its copy again
   // Keep for offline by choice (the list's right-click: a map, a group, the whole list), and the maps opened in this
   // browser (kept by themselves, so Stop keeping leaves them); both per page, kept in this browser
@@ -4294,6 +4296,9 @@ page, so its styles keep the base they were made on).
     if (at === 'off') return void w.getRegistration(scope0).then(function (g) { if (g && g.scope === scope0) g.unregister(); }, function () {});   // a copy that keeps nothing for offline (sw="off" on the include): its own worker let go, never an enclosing one
     try { if (navigator.webdriver && !localStorage.getItem('atlas-sw-test')) return; } catch (e) { return; }   // a browser driven by a test: none, so its routes see every request (tests/offline-page.js asks for it)
     w.addEventListener('message', function (e) {
+      if (e.data && e.data.net && (e.data.net === 'down') !== offDown) {   // the connection as the worker meets it
+        offDown = e.data.net === 'down'; offCheck(); if (!offDown) offSoon();
+      }
       if (!e.data || !e.data.kept || e.data.kept === offName) return;
       var was = offName; offName = e.data.kept;
       if (was || !offHeld) { offAsked = {}; offFirst(); }   // the first visit, or another worker or layout took over (the page's files kept in its cache too)
@@ -4305,7 +4310,7 @@ page, so its styles keep the base they were made on).
     window.addEventListener('offline', offCheck);
   }
   function offFirst() {   // what loaded before the worker took over (the first visit): the page, the list, the editor, kept now
-    if (!navigator.onLine) return;
+    if (offline()) return;
     [location.pathname, '{{ include.index | relative_url }}'].forEach(function (u) { offAsked[u] = 1; netFetch(u, { cache: 'no-cache' }).catch(function () {}); });
     if (editor) offCode();   // loaded before the worker: its code kept now (while it loads, its onload does it)
   }
@@ -4319,7 +4324,7 @@ page, so its styles keep the base they were made on).
   function offCheck() {   // offline: the paths this browser keeps (the worker's own copies), the list drawn again
     var was = !!offKept;
     offRefresh();
-    if (navigator.onLine || !offName || !window.caches) {
+    if (!offline() || !offName || !window.caches) {
       offKept = null;
       if (was) {
         buildList(document.getElementById('m2-search').value, true);
@@ -4350,7 +4355,7 @@ page, so its styles keep the base they were made on).
   function offChosen(x) { return !!(offChoice.all || offChoice.maps[x.id] || x.group && offChoice.groups[x.group]); }
   function offAhead() {
     var w = offWorker(), c = navigator.connection, m = current, site = offSite();
-    if (!w || !w.controller || !navigator.onLine || !maps) return;
+    if (!w || !w.controller || offline() || !maps) return;
     if (m && !m.mine && !offOpened[m.id]) { offOpened[m.id] = 1; offWrite(OFF_OPENED, offOpened); }
     var named = {}; site.forEach(function (x) { if (x.group) named[x.group] = 1; });
     var orphan = Object.keys(offChoice.groups).filter(function (g) { return !named[g]; });
@@ -4383,7 +4388,7 @@ page, so its styles keep the base they were made on).
     if (!what.length) return [];
     var chosen = m ? offChoice.maps[m.id] : g ? offChoice.groups[g] : offChoice.all;
     if (chosen) return [['Stop keeping for offline', function () { offStop(m, g); }]];
-    if (!navigator.onLine) return [];
+    if (offline()) return [];
     var need = what.filter(function (x) { return !offChosen(x) && !offIn(x); });   // by the copies there are (a map opened long ago, or a group's map added since, may have none)
     if (!need.length) return [];
     var n = offSize(need);
@@ -4996,6 +5001,7 @@ page, so its styles keep the base they were made on).
     chosen: { get: function () { return chosen; } },
     put: { get: function () { return put; } },
     pz: { get: function () { return pz; } },
+    offline: { get: function () { return offline; } },   // no connection, as the browser or the worker finds it
     winW: { get: function () { return winW; } }, winH: { get: function () { return winH; } },
     moved: { get: function () { return moved; }, set: function (v) { moved = v; } },
     kept: { get: function () { return kept; }, set: function (v) { kept = v; } },

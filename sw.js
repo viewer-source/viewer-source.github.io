@@ -16,6 +16,12 @@ var SCOPE = new URL(self.registration.scope).pathname;
 var NAME = 'offline-' + LAYOUT + ':' + SCOPE;
 var FROM = 'x-kept-from';
 var pruned = 0;
+var down = false;   // a fetch of this site failed for want of a connection, none has come through since
+function net(d) {   // the pages are told when that changes: navigator.onLine stays true in some browsers with no network
+  if (d === down) return;
+  down = d;
+  self.clients.matchAll({ type: 'window' }).then(function (cs) { cs.forEach(function (c) { c.postMessage({ net: d ? 'down' : 'up' }); }); });
+}
 
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(activate()); });
@@ -29,7 +35,7 @@ function activate() {
   });
 }
 self.addEventListener('message', function (e) {   // the page asks which layout and scope answer it
-  if (e.data === 'kept?' && e.source) e.source.postMessage({ kept: NAME });
+  if (e.data === 'kept?' && e.source) e.source.postMessage({ kept: NAME, net: down ? 'down' : 'up' });
 });
 
 function keyOf(url) { var u = new URL(url); return u.origin + u.pathname; }
@@ -45,7 +51,7 @@ function keep(req, r) {   // a whole answer kept under its path, with the addres
 function kept(url) { return caches.open(NAME).then(function (c) { return c.match(keyOf(url)); }); }
 function network(req, e, wait) {   // the network's answer at once, kept beside it (e.waitUntil); null when it fails.
   // wait: the answer served; a page is kept only when it is the one served (a late one would leave code of another release)
-  var copy, got = fetch(req).then(function (r) { copy = r.clone(); return r; }, function () { return null; });
+  var copy, got = fetch(req).then(function (r) { net(false); copy = r.clone(); return r; }, function (x) { if (!x || x.name !== 'AbortError') net(true); return null; });
   e.waitUntil(got.then(function (r) {
     if (!r) return;
     return (wait || Promise.resolve(r)).then(function (served) { if (served === r) return keep(req, copy); });
