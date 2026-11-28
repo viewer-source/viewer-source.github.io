@@ -7,6 +7,9 @@ footer-links:
 google_analytics:
 url: https://viewer-source.github.io
 baseurl: ""
+# every map of the data repository drawn onto the site (build.py publish_all; setup 3 of the own-site guide), with the
+# published copies beside them. Without this line only the copies made by Publish (published/) are drawn
+publish: all
 
 collections:
   # one file per map in _maps/, written by build.py, published as /data/<name>/ (JSON), read by the atlas page
@@ -35,6 +38,7 @@ exclude:
   - VERSION
   - build.py
   - maps
+  - published   # the published copies: the build draws them, their files are downloaded from downloads/
   # renderers/ is published for its JavaScript, which the editor runs in the browser; the converter's modules serve the
   # build only, the rules pages are for reading the code
   - renderers/converter/mapconv

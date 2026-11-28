@@ -1,5 +1,5 @@
 import { formatOfMap, shared, V } from './state.js';
-import { ahead, api, cloudOn, hereWarn, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, heldText, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
+import { ahead, api, siteApi, siteRepo, cloudOn, hereWarn, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, heldText, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMap, cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, emptyBase, isSb, sbMap } from './sbgn.js';
@@ -307,6 +307,8 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       if (m && canCopy(m)) mapItems.push(['Make a copy', function () { listMade(function () { return copyMap(m.id); }); }]);
       if (m && movable(m) && V.listGroups().length) mapItems.push(['Move to...', function () { moveMenu(m, x, y); }]);
       if (m && canTop(m)) mapItems.push(['Set as top level', function () { moveU([m.id], m.group, true); }]);   // the list's own Move, first in its group
+      if (m && canPublish(m)) mapItems.push(['Publish', function () { publishU(m); }]);   // a copy onto the site, the map itself kept private
+      if (m && isPub(m) && gh) mapItems.push(['Unpublish', function () { unpublishU(m); }]);
       // the clicked map's or group's own items first, as file lists keep them; the new maps and groups under a line
       if (mapItems.length) items = mapItems.concat([null], items);
       items.mapItems = mapItems.length;   // the viewer puts the map's downloads after them
@@ -328,7 +330,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     // A site map too: kept in this browser (V.setMoved), and with a token written to its maps/<id>.md (group, and order
     // after the group's last on the site), as Rename map; the build's own maps (no page of their own) stay in this browser
     function movable(m) {
-      if (!m || m.shownAs) return false;
+      if (!m || m.shownAs || isPub(m)) return false;   // a published copy stays beside the map it came from
       var r = m.mine && mine[m.id]; return m.mine ? !!r && !r.site : true;
     }
     function moveTo(id, g, before, k, many) {   // k: its place among `many` maps moved together (their order on the site); before true: first in the group (Move to)
@@ -391,7 +393,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     // the original, opened at once (no name field: one command at a time, as Finder's Duplicate). Of a reader's own map, or of the site's
     // GraphML or CellDesigner map as it is now (the edits this page holds, else GitHub's version, else the site's);
     // with a token every copy goes to the site, as Add map does
-    function canCopy(m) { return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m) && (!sbMap(m) || /^maps\/[^/]+\.sbgn$/.test(m.editPath || ''))); }   // an SBGN-ML map of the site's own (maps/<id>.sbgn), not one of its groups'
+    function canCopy(m) { return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m) && (!sbMap(m) || /^(maps|published)\/[^/]+\.sbgn$/.test(m.editPath || ''))); }   // an SBGN-ML map of the site's own (maps/<id>.sbgn, a published copy's published/<id>.sbgn), not one of its groups'
     // Names as in Finder, the format being the extension the list shows: two maps may share a name unless they are in
     // the same group and of the same format. A name taken there is refused when typed (Rename map); a name the viewer
     // makes (Make a copy, New map, Add map from file), or a clash a move or a Restore brings, takes (1), (2), ... after it
@@ -566,6 +568,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       // opens at the size the editor draws it and is fitted on the size it keeps
       // colours: its picture drawn with the role classes (drawText, core.js), so Settings' Map colours (File, Default) apply
       if (sbm) { e.editBase = emptyBase(); e.ownText = function () { return r.text; }; e.editPath = r.file; }   // edited as a site's SBGN-ML map, from the GraphML sbOwn makes of its text (sbgn.js)
+      if (r.pub) { e.tag = 'public'; e.published = true; }   // a published copy on its way to the site (publish)
       return e;
     }
     // with a token a map added goes to the site (toSite): until the site's build has it, it is shown from this
@@ -859,8 +862,96 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       var o = {}; Object.keys(renamed).forEach(function (id) { if (renamed[id].local) o[id] = { was: renamed[id].was, to: renamed[id].to }; });
       try { if (Object.keys(o).length) localStorage.setItem(NAMED_KEY, JSON.stringify(o)); else localStorage.removeItem(NAMED_KEY); } catch (e) {}
     }
-    function canDelete(m, gh) { return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh); }   // every map in sight, with a token the site's too (one with no page of its own: maps/deleted.json)
-    function canRename(m, gh) { return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh && !/^maps\/sbgn-ml\//.test(m.editPath || '')); }   // one on its way to the site: in its page there too
+    // Publish (the book's Own sites, Design as it stands): a copy of a map of the data repository as it is now, written
+    // into the site repository's published/ (published/<id><ext> and published/<id>.md: title, group, order, from), a
+    // map of its own that the build draws for visitors with the public tag (build.py published). The map itself stays
+    // where it is, private; the copy keeps no link to it. Shown at once from this browser as a reader's map on its way
+    // (pub, site: its id there), as a map added with a token, until the build has it. Unpublish takes the copy's two
+    // files off the site in one commit (earlier versions stay in the history); each is one step of the list's undo, the
+    // other the step's way back. Offered with a token only: a folder or this browser has no site of the person's own
+    function isPub(m) { return !!m && (!!m.published || (!!m.mine && !!mine[m.id] && !!mine[m.id].pub)); }
+    function canPublish(m) { return !!m && !m.binned && !isPub(m) && !!(repo() && token() && siteRepo()) && (m.mine ? !!mine[m.id] && !!mine[m.id].site : canCopy(m)); }
+    function siteCommit(files, message) {   // files [{ path, text }, or { path, gone: true }] in one commit on the site repository's main, three tries
+      var post = function (p, b, how) { return siteApi(p, { method: how || 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(ghJson); }, tries = 0;
+      var go = function () {
+        return siteApi('/git/ref/heads/main').then(ghJson).then(function (ref) {
+          return siteApi('/git/commits/' + ref.object.sha).then(ghJson).then(function (c) {
+            return post('/git/trees', { base_tree: c.tree.sha, tree: files.map(function (f) { return { path: f.path, mode: '100644', type: 'blob', sha: f.gone ? null : undefined, content: f.gone ? undefined : f.text }; }) });
+          }).then(function (t) { return post('/git/commits', { message: message, tree: t.sha, parents: [ref.object.sha] }); })
+            .then(function (n) { return post('/git/refs/heads/main', { sha: n.sha }, 'PATCH'); });
+        }).catch(function (e) { if (e.status === 422 && ++tries < 3) return go(); throw e; });
+      };
+      return go();
+    }
+    function pubTitle(name, group, fmt, skip) {   // the copy's name: the map's own, a second copy of it "<name> (2)", and on
+      var taken = function (t) { return (V.maps || []).some(function (x) { return x.id !== skip && isPub(x) && !x.binned && (x.group || '') === group && fmtOf(x) === fmt && sameName(bare(mapName(x)), bare(t)); }); };
+      var t = name;
+      for (var k = 2; taken(t); k++) t = name + ' (' + k + ')';
+      return t;
+    }
+    function pubSay(e, what) { return what + ': ' + (e && (e.status === 401 || e.status === 403 || e.status === 404) ? 'the token may not write to the site repository (' + siteRepo() + '). A token with Contents, Read and write, on it is needed' : e && e.message ? e.message : e) + '.'; }
+    // the copy written: w { id, ext, title, group, order, from, text } (w.id null: a free id read from published/ now);
+    // the record of it shown from this browser until the build has it. Gives w with its id
+    function pubWrite(w) {
+      var ids = w.id ? Promise.resolve(null) : siteApi('/contents/published?ref=main').then(function (r) { return r.status === 404 ? [] : ghJson(r); });
+      return ids.then(function (d) {
+        if (!w.id) {
+          var taken = {}; (d || []).forEach(function (f) { taken[f.name.replace(/\.[^.]+$/, '')] = 1; });
+          var base = (w.from || 'map').replace(/^mine-.*/, 'map') + '-public', id = base;
+          for (var k = 2; taken[id] || V.byId[id]; k++) id = base + '-' + k;
+          w.id = id;
+        }
+        var md = '---\ntitle: ' + JSON.stringify(w.title) + '\ntopic: ' + JSON.stringify(w.title) + '\ngroup: ' + JSON.stringify(w.group) + '\norder: ' + (w.order | 0) + '\nfrom: ' + JSON.stringify(w.from || '') + '\n---\n';
+        return siteCommit([{ path: 'published/' + w.id + w.ext, text: w.text }, { path: 'published/' + w.id + '.md', text: md }], 'Map published in the viewer: ' + w.id + w.ext);
+      }).then(function () { return Promise.all([blobSha(w.text), drawText(w.text)]); }).then(function (x) {
+        delete hiddenGone[w.id];
+        var r = { id: w.rec || newId(), title: w.title, file: w.id + w.ext, text: w.text, svg: x[1].svg, width: x[1].width, height: x[1].height, at: Date.now(), src: textHash(w.text), hidden: false, group: w.group, pub: true };
+        w.rec = r.id;
+        return minePut(onSite(r, { id: w.id, path: 'published/' + w.id + w.ext, sha: x[0], text: w.text }, w.title)).then(function () { put(r.id, w.group, w.next); V.refreshMine(); return w; });
+      });
+    }
+    function publish(m) {   // gives the copy written (pubWrite's w), or null when not asked again
+      if (!confirm('A copy of this map as it is now goes on your site. Anyone can see it and download it.')) return Promise.resolve(null);
+      var r0 = m.mine ? mine[m.id] : null, group = m.group || '', from = r0 ? r0.site : m.id;
+      var site0 = from && (V.siteList || []).filter(function (s) { return s.id === from; })[0];
+      return mineIn.then(function () { return textNow(m); }).then(function (t) {
+        var ext = siteExt(t); if (!ext) throw new Error(siteWhy(t));
+        return pubWrite({ id: null, ext: ext, title: pubTitle(mapName(m), group, fmtOfText(t)), group: group, order: site0 ? site0.order || 0 : siteOrder(group), from: from, text: t, next: after(m.id) });
+      });
+    }
+    function pubOf(m) {   // a published copy's id on the site, its two paths and what undo needs to write it again
+      var r = m.mine ? mine[m.id] : null, sid = r ? r.site : m.id, file = r ? r.file : (m.editPath || '').split('/').pop();
+      return { sid: sid, rec: r ? r.id : null, ext: (file.match(/\.[^.]+$/) || [''])[0], title: mapName(m), group: m.group || '', order: r ? siteOrder(m.group || '') : m.order || 0, from: m.from || '' };
+    }
+    function unpublish(p, text) {   // the copy's files off the site; the list without it at once (hiddenGone until the build no longer lists it)
+      return siteCommit([{ path: 'published/' + p.sid + p.ext, gone: true }, { path: 'published/' + p.sid + '.md', gone: true }], 'Map unpublished in the viewer: ' + p.sid + p.ext).then(function () {
+        hiddenGone[p.sid] = 1;
+        if (p.rec && mine[p.rec]) {
+          var u = mineURLs[p.rec]; if (u) { letGo(u.svg); letGo(u.text); }
+          delete mine[p.rec]; delete mineURLs[p.rec]; mineFlag();
+          V.draftDo('readwrite', function (st) { return st.delete(p.rec); }, 'mine').catch(function () {});
+        }
+        if (location.hash.slice(1) === p.sid || location.hash.slice(1) === p.rec) leaveIf([{ id: p.rec || p.sid, site: p.sid }]);
+        V.refreshMine();
+      });
+    }
+    function publishU(m) {
+      var w = null, fwd = publish(m).then(function (x) { w = x; if (!x) listPast.splice(listPast.indexOf(e) >>> 0, 1); }, function (err) { listPast.splice(listPast.indexOf(e) >>> 0, 1); alert(pubSay(err, 'Not published')); });
+      var e = { undo: function () { return fwd.then(function () { return w && unpublish({ sid: w.id, rec: w.rec, ext: w.ext }); }); },
+        redo: function () { return w && pubWrite(w); } };
+      listDid(e.undo, e.redo, e);   // in the steps at once, so an undo meanwhile waits for it
+      return fwd;
+    }
+    function unpublishU(m) {   // no confirm: undone by Cmd+Z, the copy written again with the text it had
+      var p = pubOf(m), text = null;
+      var fwd = textNow(m).then(function (t) { text = t; return unpublish(p); }).catch(function (err) { listPast.splice(listPast.indexOf(e) >>> 0, 1); alert(pubSay(err, 'Not unpublished')); throw err; });
+      var e = { undo: function () { return fwd.then(function () { return pubWrite({ id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, from: p.from, text: text }); }); },
+        redo: function () { return unpublish(p); } };
+      listDid(e.undo, e.redo, e);
+      return fwd.catch(function () {});
+    }
+    function canDelete(m, gh) { return !!m && !m.shownAs && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh); }   // every map in sight, with a token the site's too (one with no page of its own: maps/deleted.json)
+    function canRename(m, gh) { return !!m && !m.shownAs && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh && !/^maps\/sbgn-ml\//.test(m.editPath || '')); }   // one on its way to the site: in its page there too
     function siteNamed(list) {   // the names given here over the site's list (copies: the site's own entries untouched)
       return list.map(function (m) {
         var n = renamed[m.id];

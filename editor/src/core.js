@@ -167,6 +167,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function nowRef() { return { ids: nodes2.map(function (n) { return n.id; }), boxes: nodes2.map(function (n, i) { return boxOf(i); }), x0: x0, y0: y0 }; }   // ids: nodes made since keep their own boxes apart
     function owner() { var h = location.hostname; return /\.github\.io$/.test(h) ? h.split('.')[0] : null; }
     function repo() { var o = owner(); return o ? o + '/' + o + '-data' : null; }
+    function siteRepo() { var o = owner(); return o ? o + '/' + o + '.github.io' : null; }   // the site's own repository: the published copies (published/)
     // the template a person makes a GitHub site of their own from, its README the setup guide; empty until it is published
     // (the Work on GitHub step then shows no link)
     function ownSite() { return ''; }
@@ -177,9 +178,16 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       opt.cache = 'no-store';
       return fetch('https://api.github.com/repos/' + full, opt);
     }
-    function api(path, opt) {   // the data repository; a write that went through starts the site's build
-      var r = gh(repo() + path, opt), write = opt && opt.method && opt.method !== 'GET';
+    // the data repository, or for a published copy's files (published/) the site repository, so a published copy
+    // opened from the list is edited and saved in place; a write that went through starts the site's build
+    function api(path, opt) {
+      var r = gh((/^\/contents\/published\//.test(path) ? siteRepo() : repo()) + path, opt), write = opt && opt.method && opt.method !== 'GET';
       if (write) r.then(function (q) { if (q.ok) startBuild(); }, function () {});
+      return r;
+    }
+    function siteApi(path, opt) {   // the site repository itself (Publish's commits, own.js), its build started as api's
+      var r = gh(siteRepo() + path, opt);
+      if (opt && opt.method && opt.method !== 'GET') r.then(function (q) { if (q.ok) startBuild(); }, function () {});
       return r;
     }
     // the site's build, started a few seconds after the last write (one build for a run of saves; GitHub keeps
@@ -1812,7 +1820,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       var key = preKey(m), old = bank[m.id];
       if (old && old.key === key && (!old.bad || (low && Date.now() - old.bad < 300000))) return old;
       var file = url.split('?')[0].split('/').pop(), path = 'maps/' + file;
-      if (A.path) { path = A.path(m); file = path.split('/').pop(); }   // a map edited as a copy of its own (SBGN-ML: maps/sbgn-ml/...), under the file's own name
+      if (A.path) { path = A.path(m); file = path.split('/').pop(); }
+      if (m.published && m.editPath) { path = m.editPath; file = path.split('/').pop(); }   // a published copy: its file in the site repository (api)   // a map edited as a copy of its own (SBGN-ML: maps/sbgn-ml/...), under the file's own name
       var p = { key: key, id: m.id, path: path, file: file, img: m.image + V.ver(m), F: F };
       if (A.base) { p.base = A.base(m, low); p.base.catch(function () { p.bad = p.bad || Date.now(); }); }
       p.sitePub = fetch(url, { cache: 'no-cache', priority: low ? 'low' : 'auto' }).then(function (r) { if (!r.ok) throw r.status; return r.text(); });
@@ -3797,4 +3806,4 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { hereWarn, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, status, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, x0, y0 };
+    export { siteApi, siteRepo, hereWarn, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, status, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, x0, y0 };

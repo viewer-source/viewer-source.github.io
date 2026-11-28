@@ -1136,13 +1136,15 @@ page, so its styles keep the base they were made on).
   // (yellow version: fill #FFE067, stroke #444)
   var DRUG_ICON = '<svg class="m2-drug" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><path d="M7 7.5h5v9H7a4.5 4.5 0 0 1 0-9z" fill="#d6d6d6" stroke="#777" stroke-width="1.6"/><path d="M12 7.5h5a4.5 4.5 0 0 1 0 9h-5z" fill="#fff" stroke="#777" stroke-width="1.6"/></g></svg>';
   // the tag after a map name: draft on a small grey tag for a draft map (page in draftpages/),
-  // or set by hand in TAGS (a site's build): new in blue, draft in white for the same biology as the official map
+  // or set by hand in TAGS (a site's build): new in blue, draft in white for the same biology as the official map;
+  // public on a published copy (the editor's Publish, build.py published), in the draft tag's look
   var TAG_ICONS = {
     'draft': ['<span class="m2-draft"><span>draft</span></span>', 'Draft map'],
     'draft-white': ['<span class="m2-draft m2-white"><span>draft</span></span>', 'Draft map, the same biology as the official map'],
     'new': ['<span class="m2-draft m2-new"><span>new</span></span>', 'New map, not on the official site'],
     'draft-ext': ['<span class="m2-draft m2-ext"><span>draft</span></span>', 'Draft map of the Atlas extension'],
-    'copy': ['<span class="m2-draft m2-copy"><span>copy</span></span>', 'Copy of the official map, for comparison']
+    'copy': ['<span class="m2-draft m2-copy"><span>copy</span></span>', 'Copy of the official map, for comparison'],
+    'public': ['<span class="m2-draft m2-pub"><span>public</span></span>', 'Published: a copy anyone can see on the site']
   };
   // the map's format as its file's extension after its name, as Finder shows it, by its first download; not part of the
   // name (renaming never touches it). Two maps of one group may share a name only in different formats (own.js)

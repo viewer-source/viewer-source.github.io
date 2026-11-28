@@ -7681,6 +7681,12 @@
     if (m && canTop(m)) mapItems.push(["Set as top level", function() {
       moveU([m.id], m.group, true);
     }]);
+    if (m && canPublish(m)) mapItems.push(["Publish", function() {
+      publishU(m);
+    }]);
+    if (m && isPub(m) && gh2) mapItems.push(["Unpublish", function() {
+      unpublishU(m);
+    }]);
     if (mapItems.length) items2 = mapItems.concat([null], items2);
     items2.mapItems = mapItems.length;
     if (m && cdOf(m)) items2.dl = [packItem("Download as MINERVA zip", function() {
@@ -7707,7 +7713,7 @@
     return items2;
   }
   function movable(m) {
-    if (!m || m.shownAs) return false;
+    if (!m || m.shownAs || isPub(m)) return false;
     var r = m.mine && mine[m.id];
     return m.mine ? !!r && !r.site : true;
   }
@@ -7799,7 +7805,7 @@
     })));
   }
   function canCopy(m) {
-    return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m) && (!sbMap(m) || /^maps\/[^/]+\.sbgn$/.test(m.editPath || "")));
+    return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m) && (!sbMap(m) || /^(maps|published)\/[^/]+\.sbgn$/.test(m.editPath || "")));
   }
   function fmtOf(m) {
     return (((m.site || m).downloads || [])[0] || {}).label || "";
@@ -8083,6 +8089,10 @@
         return r.text;
       };
       e.editPath = r.file;
+    }
+    if (r.pub) {
+      e.tag = "public";
+      e.published = true;
     }
     return e;
   }
@@ -8518,11 +8528,165 @@
     } catch (e) {
     }
   }
+  function isPub(m) {
+    return !!m && (!!m.published || !!m.mine && !!mine[m.id] && !!mine[m.id].pub);
+  }
+  function canPublish(m) {
+    return !!m && !m.binned && !isPub(m) && !!(repo() && token() && siteRepo()) && (m.mine ? !!mine[m.id] && !!mine[m.id].site : canCopy(m));
+  }
+  function siteCommit(files, message) {
+    var post = function(p, b, how) {
+      return siteApi(p, { method: how || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then(ghJson);
+    }, tries = 0;
+    var go = function() {
+      return siteApi("/git/ref/heads/main").then(ghJson).then(function(ref) {
+        return siteApi("/git/commits/" + ref.object.sha).then(ghJson).then(function(c) {
+          return post("/git/trees", { base_tree: c.tree.sha, tree: files.map(function(f) {
+            return { path: f.path, mode: "100644", type: "blob", sha: f.gone ? null : void 0, content: f.gone ? void 0 : f.text };
+          }) });
+        }).then(function(t) {
+          return post("/git/commits", { message, tree: t.sha, parents: [ref.object.sha] });
+        }).then(function(n) {
+          return post("/git/refs/heads/main", { sha: n.sha }, "PATCH");
+        });
+      }).catch(function(e) {
+        if (e.status === 422 && ++tries < 3) return go();
+        throw e;
+      });
+    };
+    return go();
+  }
+  function pubTitle(name2, group, fmt2, skip) {
+    var taken = function(t2) {
+      return (V.maps || []).some(function(x) {
+        return x.id !== skip && isPub(x) && !x.binned && (x.group || "") === group && fmtOf(x) === fmt2 && sameName(bare(mapName(x)), bare(t2));
+      });
+    };
+    var t = name2;
+    for (var k = 2; taken(t); k++) t = name2 + " (" + k + ")";
+    return t;
+  }
+  function pubSay(e, what) {
+    return what + ": " + (e && (e.status === 401 || e.status === 403 || e.status === 404) ? "the token may not write to the site repository (" + siteRepo() + "). A token with Contents, Read and write, on it is needed" : e && e.message ? e.message : e) + ".";
+  }
+  function pubWrite(w) {
+    var ids = w.id ? Promise.resolve(null) : siteApi("/contents/published?ref=main").then(function(r) {
+      return r.status === 404 ? [] : ghJson(r);
+    });
+    return ids.then(function(d) {
+      if (!w.id) {
+        var taken = {};
+        (d || []).forEach(function(f) {
+          taken[f.name.replace(/\.[^.]+$/, "")] = 1;
+        });
+        var base = (w.from || "map").replace(/^mine-.*/, "map") + "-public", id = base;
+        for (var k = 2; taken[id] || V.byId[id]; k++) id = base + "-" + k;
+        w.id = id;
+      }
+      var md = "---\ntitle: " + JSON.stringify(w.title) + "\ntopic: " + JSON.stringify(w.title) + "\ngroup: " + JSON.stringify(w.group) + "\norder: " + (w.order | 0) + "\nfrom: " + JSON.stringify(w.from || "") + "\n---\n";
+      return siteCommit([{ path: "published/" + w.id + w.ext, text: w.text }, { path: "published/" + w.id + ".md", text: md }], "Map published in the viewer: " + w.id + w.ext);
+    }).then(function() {
+      return Promise.all([blobSha(w.text), drawText(w.text)]);
+    }).then(function(x) {
+      delete hiddenGone[w.id];
+      var r = { id: w.rec || newId(), title: w.title, file: w.id + w.ext, text: w.text, svg: x[1].svg, width: x[1].width, height: x[1].height, at: Date.now(), src: textHash(w.text), hidden: false, group: w.group, pub: true };
+      w.rec = r.id;
+      return minePut(onSite(r, { id: w.id, path: "published/" + w.id + w.ext, sha: x[0], text: w.text }, w.title)).then(function() {
+        put(r.id, w.group, w.next);
+        V.refreshMine();
+        return w;
+      });
+    });
+  }
+  function publish(m) {
+    if (!confirm("A copy of this map as it is now goes on your site. Anyone can see it and download it.")) return Promise.resolve(null);
+    var r0 = m.mine ? mine[m.id] : null, group = m.group || "", from = r0 ? r0.site : m.id;
+    var site0 = from && (V.siteList || []).filter(function(s) {
+      return s.id === from;
+    })[0];
+    return mineIn.then(function() {
+      return textNow(m);
+    }).then(function(t) {
+      var ext = siteExt(t);
+      if (!ext) throw new Error(siteWhy(t));
+      return pubWrite({ id: null, ext, title: pubTitle(mapName(m), group, fmtOfText(t)), group, order: site0 ? site0.order || 0 : siteOrder(group), from, text: t, next: after(m.id) });
+    });
+  }
+  function pubOf(m) {
+    var r = m.mine ? mine[m.id] : null, sid = r ? r.site : m.id, file = r ? r.file : (m.editPath || "").split("/").pop();
+    return { sid, rec: r ? r.id : null, ext: (file.match(/\.[^.]+$/) || [""])[0], title: mapName(m), group: m.group || "", order: r ? siteOrder(m.group || "") : m.order || 0, from: m.from || "" };
+  }
+  function unpublish(p, text) {
+    return siteCommit([{ path: "published/" + p.sid + p.ext, gone: true }, { path: "published/" + p.sid + ".md", gone: true }], "Map unpublished in the viewer: " + p.sid + p.ext).then(function() {
+      hiddenGone[p.sid] = 1;
+      if (p.rec && mine[p.rec]) {
+        var u = mineURLs[p.rec];
+        if (u) {
+          letGo(u.svg);
+          letGo(u.text);
+        }
+        delete mine[p.rec];
+        delete mineURLs[p.rec];
+        mineFlag();
+        V.draftDo("readwrite", function(st) {
+          return st.delete(p.rec);
+        }, "mine").catch(function() {
+        });
+      }
+      if (location.hash.slice(1) === p.sid || location.hash.slice(1) === p.rec) leaveIf([{ id: p.rec || p.sid, site: p.sid }]);
+      V.refreshMine();
+    });
+  }
+  function publishU(m) {
+    var w = null, fwd = publish(m).then(function(x) {
+      w = x;
+      if (!x) listPast.splice(listPast.indexOf(e) >>> 0, 1);
+    }, function(err) {
+      listPast.splice(listPast.indexOf(e) >>> 0, 1);
+      alert(pubSay(err, "Not published"));
+    });
+    var e = {
+      undo: function() {
+        return fwd.then(function() {
+          return w && unpublish({ sid: w.id, rec: w.rec, ext: w.ext });
+        });
+      },
+      redo: function() {
+        return w && pubWrite(w);
+      }
+    };
+    listDid(e.undo, e.redo, e);
+    return fwd;
+  }
+  function unpublishU(m) {
+    var p = pubOf(m), text = null;
+    var fwd = textNow(m).then(function(t) {
+      text = t;
+      return unpublish(p);
+    }).catch(function(err) {
+      listPast.splice(listPast.indexOf(e) >>> 0, 1);
+      alert(pubSay(err, "Not unpublished"));
+      throw err;
+    });
+    var e = {
+      undo: function() {
+        return fwd.then(function() {
+          return pubWrite({ id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, from: p.from, text });
+        });
+      },
+      redo: function() {
+        return unpublish(p);
+      }
+    };
+    listDid(e.undo, e.redo, e);
+    return fwd.catch(function() {
+    });
+  }
   function canDelete(m, gh2) {
-    return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2);
+    return !!m && !m.shownAs && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2);
   }
   function canRename(m, gh2) {
-    return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2 && !/^maps\/sbgn-ml\//.test(m.editPath || ""));
+    return !!m && !m.shownAs && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2 && !/^maps\/sbgn-ml\//.test(m.editPath || ""));
   }
   function siteNamed(list2) {
     return list2.map(function(m) {
@@ -17156,6 +17320,10 @@
     var o = owner();
     return o ? o + "/" + o + "-data" : null;
   }
+  function siteRepo() {
+    var o = owner();
+    return o ? o + "/" + o + ".github.io" : null;
+  }
   function ownSite() {
     return "";
   }
@@ -17173,8 +17341,16 @@
     return fetch("https://api.github.com/repos/" + full2, opt);
   }
   function api(path, opt) {
-    var r = gh(repo() + path, opt), write2 = opt && opt.method && opt.method !== "GET";
+    var r = gh((/^\/contents\/published\//.test(path) ? siteRepo() : repo()) + path, opt), write2 = opt && opt.method && opt.method !== "GET";
     if (write2) r.then(function(q) {
+      if (q.ok) startBuild();
+    }, function() {
+    });
+    return r;
+  }
+  function siteApi(path, opt) {
+    var r = gh(siteRepo() + path, opt);
+    if (opt && opt.method && opt.method !== "GET") r.then(function(q) {
       if (q.ok) startBuild();
     }, function() {
     });
@@ -19724,6 +19900,10 @@
     var file = url.split("?")[0].split("/").pop(), path = "maps/" + file;
     if (A.path) {
       path = A.path(m);
+      file = path.split("/").pop();
+    }
+    if (m.published && m.editPath) {
+      path = m.editPath;
       file = path.split("/").pop();
     }
     var p = { key, id: m.id, path, file, img: m.image + V.ver(m), F };

@@ -1,5 +1,8 @@
 # Builds the atlas from maps/: every map file drawn as its own editor draws it, with the data a click shows.
 #   python3 build.py
+# What is drawn (the book's Own sites): the published copies in published/ of the site repository always (the
+#   viewer's Publish writes them; published() below); the maps of the data repository (maps/, test-maps/) only where
+#   _config.yml says publish: all (setup 3, how the sites made before Publish work), else they stay unseen.
 # maps/<id>.graphml (yEd) is drawn by renderers/yrender/yrender.js, maps/<id>.xml (CellDesigner) by
 # renderers/converter/cdrender.js, through Node (renderers/render.js).
 # Both give the same output, so the viewer (_includes/atlas-app.html) never knows the source:
@@ -505,9 +508,9 @@ def write_entry(eid, e, body):
 # ---------- the atlas ----------
 
 
-def entry(mid):
-    # maps/<id>.md: front matter (simple "key: value" lines) and the text
-    path = os.path.join(ROOT, 'maps', mid + '.md')
+def entry(mid, folder='maps'):
+    # maps/<id>.md (published/<id>.md for a published copy): front matter (simple "key: value" lines) and the text
+    path = os.path.join(ROOT, folder, mid + '.md')
     meta, body = {}, ''
     if os.path.exists(path):
         _, head, body = open(path, encoding='utf-8').read().split('---\n', 2)
@@ -538,12 +541,69 @@ def extra(mid, meta):
     return out
 
 
+def publish_all():
+    # setup 3 (publish: all in _config.yml): every map of the data repository is drawn onto the site, as the sites
+    # made before Publish work. Without it only the published copies are (setup 2): a map of the data repository
+    # stays unseen unless its owner publishes a copy, so a mistake leaves a map unseen, never exposed
+    try:
+        return bool(re.search(r'^publish:\s*all\s*(#.*)?$', open(os.path.join(ROOT, '_config.yml'), encoding='utf-8').read(), re.M))
+    except OSError:
+        return False
+
+
+def published(search, taken):
+    # published/ of the site repository: the copies the viewer's Publish wrote (published/<id>.<ext> and its
+    # published/<id>.md: title, topic, group, order, from: the map it was copied from). Each a map of its own, public,
+    # drawn as a map of maps/ is, its entry marked published (the list's public tag) and edited in place
+    # (edit_path published/<file>, saved into the site repository)
+    for f in sorted(glob.glob(os.path.join(ROOT, 'published', '*'))):
+        mid, ext = os.path.splitext(os.path.basename(f))
+        if ext not in ('.graphml', '.xml', '.sbgn'):
+            continue
+        if mid in taken:
+            print('warning: published/%s left out: a map of the data repository has its id' % os.path.basename(f))
+            continue
+        db.current = mid
+        meta, body = entry(mid, 'published')
+        title = meta.get('title', mid)
+        more = {'topic': meta.get('topic', title), 'published': True, 'tag': 'public', 'written': meta.get('written', '')}
+        if meta.get('from'):
+            more['from'] = meta['from']
+        if ext == '.sbgn':
+            d, nodes = converted(f, mid, body, keep=True)
+            if not d:
+                continue
+            shutil.copy(f, os.path.join(ROOT, 'downloads', mid + ext))
+            d['file'], d['src'] = '/downloads/%s%s' % (mid, ext), blob_sha(f)
+            d['edit_path'], d['edit_base'] = 'published/%s%s' % (mid, ext), '/atlas-data/%s.graphml' % mid
+            e = entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, **more)
+        else:
+            svg = os.path.join(ROOT, 'downloads', mid + '.svg')
+            nodes = (graphml if ext == '.graphml' else celldesigner)(f, svg)
+            shutil.copy(f, os.path.join(ROOT, 'downloads', mid + ext))
+            d = drawn(mid, nodes, body.encode())
+            label = 'GraphML' if ext == '.graphml' else 'CellDesigner'
+            e = dict({'title': title, 'tab': '', 'page': '', 'group': meta.get('group', ''), 'order': int(meta.get('order', 0)),
+                      'kind': 'map', 'draft': False, 'image': '/downloads/%s.svg' % mid, 'width': d['width'], 'height': d['height'],
+                      'scale': 1, 'annotation': '/atlas-data/%s.json' % mid, 'image_error': '', 'v': d['v'], 'src': blob_sha(f),
+                      'colours': True, 'legend': 'sbgn' if ext == '.graphml' else 'celldesigner', 'edit_path': 'published/%s%s' % (mid, ext),
+                      'downloads': [{'label': label, 'url': '/downloads/%s%s' % (mid, ext)}, {'label': 'SVG', 'url': '/downloads/%s.svg' % mid}]},
+                     **({'shapes': True} if d.get('shapes') else {}), **more)
+        search += search_entries(mid, nodes)
+        taken.add(mid)
+        write_entry(mid, e, body)
+        print('%s: published, %d clickable' % (mid, len(nodes)))
+
+
 def main():
     for d in ('downloads', 'atlas-data', '_maps'):
         shutil.rmtree(os.path.join(ROOT, d), ignore_errors=True)
         os.makedirs(os.path.join(ROOT, d))
     search, sids = [], set()
-    sources = sorted(glob.glob(os.path.join(ROOT, 'maps', '*.graphml')) + glob.glob(os.path.join(ROOT, 'maps', '*.xml')))
+    data = publish_all()
+    if not data:
+        print('note: publish: all is not in _config.yml, so only the published copies are drawn (published/)')
+    sources = sorted(glob.glob(os.path.join(ROOT, 'maps', '*.graphml')) + glob.glob(os.path.join(ROOT, 'maps', '*.xml'))) if data else []
     for src in sources:
         mid, ext = os.path.splitext(os.path.basename(src))
         db.current = mid
@@ -596,7 +656,7 @@ def main():
         for eid, e, text in entries:
             write_entry(eid, e, text)
         print('%s: %s, %d clickable' % (mid, 'yEd' if ext == '.graphml' else 'CellDesigner', len(nodes)))
-    for f in sorted(glob.glob(os.path.join(ROOT, 'maps', '*.sbgn'))):   # an SBGN-ML map of its own: drawn from its file, edited in place
+    for f in sorted(glob.glob(os.path.join(ROOT, 'maps', '*.sbgn'))) if data else []:   # an SBGN-ML map of its own: drawn from its file, edited in place
         mid = os.path.basename(f)[:-5]
         db.current = mid
         meta, body = entry(mid)
@@ -613,16 +673,17 @@ def main():
         write_entry(mid, entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, topic=meta.get('topic', title), written=meta.get('written', ''),
                                   **({'deleted': meta['deleted']} if meta.get('deleted') else {})), body)
         print('%s: SBGN-ML, %d clickable' % (mid, len(nodes)))
-    for f in sorted(glob.glob(os.path.join(ROOT, 'maps', 'sbgn-ml', '*.sbgn'))):   # an edited copy whose GraphML map went
+    for f in sorted(glob.glob(os.path.join(ROOT, 'maps', 'sbgn-ml', '*.sbgn'))) if data else []:   # an edited copy whose GraphML map went
         if os.path.basename(f)[:-5] not in sids:
             print('warning: %s belongs to no map of the group GraphML, not drawn' % os.path.relpath(f, ROOT))
-    for sid, e, found, body in examples() + examples('af') + optional('sbml_group'):
+    for sid, e, found, body in (examples() + examples('af') + optional('sbml_group')) if data else []:
         e = binned(sid, e)
         if e is None:
             continue
         search += found
         write_entry(sid, e, body)
         print('%s: %s' % (sid, e['group']))
+    published(search, {os.path.basename(f)[:-3] for f in glob.glob(os.path.join(ROOT, '_maps', '*.md'))})
     db.save()
     json.dump(search, open(os.path.join(ROOT, 'atlas-data', 'search.json'), 'w', encoding='utf-8'),
               ensure_ascii=False, separators=(',', ':'))
