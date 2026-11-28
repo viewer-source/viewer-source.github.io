@@ -60,8 +60,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     if (setup2) await page.route(base.replace(/\/$/, '') + '/**', async function (route) {   // the page as a site without publish: all serves it
       if (route.request().resourceType() !== 'document') return route.continue();
       var r = await route.fetch(), t = await r.text();
-      if (t.indexOf('var PUBLISH_ALL = "all" === \'all\'') < 0) noFlag = true;
-      return route.fulfill({ response: r, body: t.replace('var PUBLISH_ALL = "all" === \'all\'', 'var PUBLISH_ALL = "" === \'all\'') });
+      if (t.indexOf('var PUBLISH_ALL = !!CLOSED || "all" === \'all\'') < 0) noFlag = true;
+      return route.fulfill({ response: r, body: t.replace('var PUBLISH_ALL = !!CLOSED || "all" === \'all\'', 'var PUBLISH_ALL = !!CLOSED || "" === \'all\'') });
     });
     await page.goto(base, { waitUntil: 'load' });
     if (tok) await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
