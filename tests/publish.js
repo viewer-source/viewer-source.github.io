@@ -4,18 +4,22 @@
 //   1. Without a token no Publish; with one a CellDesigner and a GraphML site map have Publish after their own items.
 //   2. Publish asks once, with the design's words; one commit on the site repository: published/<id><ext> (the map's
 //      text) and published/<id>.md (its name, group, from); nothing written to the data repository.
-//   3. The copy right under the map, the same name, the public tag after it.
-//   4. The copy's menu: Make a copy and Unpublish; no Rename map, Move to, Delete map or Publish.
+//   3. The copy right under the map, named "<name> (1)" as Finder's Duplicate (a group is a folder: one name per
+//      format), the public tag after it.
+//   4. The copy's menu: Rename map, Move to, Make a copy and Unpublish; no Delete map or Publish.
 //   5. Undo takes the copy's files off the site and its row out; redo puts both back.
 //   6. Unpublish: no dialog, the files off the site, the row out; undo writes them again with the same text; redo takes
 //      them off with no row left behind, and a second undo brings one copy back.
 //   7. A second Publish of the same map: named "<name> (2)".
+//  10. A copy renamed: a name its group has in its format refused (the field red); another written into its page on the
+//      site repository (title and topic), nothing in the data repository; undone and redone. A copy moved to another
+//      group: its page's group there, the row in that group; undone back. Renamed and moved at once: both kept.
 //   8. The copy opened and moved in the editor: saved into the site repository's published/ file, in place.
 //   9. A token the site repository refuses (403): said, nothing in the list.
 //   No script error.
-//   node tests/publish.js [base address]
+//   node tests/publish.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
-var base = process.argv[2] || 'https://viewer-source.github.io/';
+var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], fs = require('fs'), path = require('path');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 (async function () {
   var b = await chromium.launch(), errs = [], dialogs = [], bad = 0;
@@ -25,6 +29,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var mk = async function (tok) {
     var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
+    if (local) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'editor/editor.js'), 'utf8') }); });
     page.on('dialog', function (d) { dialogs.push(d.message()); d.accept().catch(function () {}); });
     await page.route('https://api.github.com/**', async function (route) {
       var r = route.request(), u = new URL(r.url()), m = u.pathname.match(/^\/repos\/([^/]+\/[^/]+)(\/.*)?$/), meth = r.method();
@@ -69,6 +74,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var pick = async function (page, id, item) { await list(page); var row = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await page.waitForTimeout(300); await page.click('.m2-cx button:text-is("' + item + '")'); await page.waitForTimeout(3000); };
   var rows = function (page) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { var t = x.querySelector('.m2-draft'); return { id: x.dataset.id, group: x.dataset.group || '', name: x.querySelector('.m2-name').textContent, tag: t ? t.textContent : '' }; }); }); };
   var pubFiles = function () { return Object.keys(R('site').files).filter(function (p) { return p.indexOf('published/') === 0; }).sort(); };
+  var pre = [], ours = function (x) { return x.tag === 'public' && pre.indexOf(x.id) < 0; };   // the copies this test makes, not those the site already publishes
 
   // 1. without a token
   var page = await mk(false);
@@ -85,7 +91,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('1. CellDesigner map: Publish last of the map\'s own items', own[own.length - 1] === 'Publish', M.join(' / '));
   var M2 = await menuOf(page, 'acly-graphml');
   ok('1. GraphML map: Publish too', M2.indexOf('Publish') >= 0, M2.join(' / '));
-  var before = await rows(page), orig = before.filter(function (x) { return x.id === 'aspirin-celldesigner'; })[0];
+  var before = await rows(page); pre = before.filter(function (x) { return x.tag === 'public'; }).map(function (x) { return x.id; });
+  var orig = before.filter(function (x) { return x.id === 'aspirin-celldesigner'; })[0];
   var siteText = await page.evaluate(function () { return fetch('/downloads/aspirin-celldesigner.xml').then(function (r) { return r.text(); }); });
   dialogs = []; puts = [];
   await pick(page, 'aspirin-celldesigner', 'Publish'); await page.waitForTimeout(2000);
@@ -95,44 +102,81 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('2. in one commit', (commits.site || []).length === 1 && commits.site[0].tree.length === 2, JSON.stringify((commits.site || []).map(function (c) { return c.message; })));
   ok('2. the copy holds the map as it is', R('site').files['published/aspirin-celldesigner-public.xml'] === siteText);
   var md = R('site').files['published/aspirin-celldesigner-public.md'] || '';
-  ok('2. its page: the same name, group, from', md.indexOf('title: ' + JSON.stringify(orig.name)) >= 0 && md.indexOf('group: ' + JSON.stringify(orig.group)) >= 0 && md.indexOf('from: "aspirin-celldesigner"') >= 0, md);
+  ok('2. its page: "<name> (1)", the group, from', md.indexOf('title: ' + JSON.stringify(orig.name + ' (1)')) >= 0 && md.indexOf('group: ' + JSON.stringify(orig.group)) >= 0 && md.indexOf('from: "aspirin-celldesigner"') >= 0, md);
   ok('2. nothing written to the data repository', !puts.some(function (p) { return p.indexOf('data:') === 0; }), puts.join());
   var after = await rows(page), i0 = after.findIndex(function (x) { return x.id === 'aspirin-celldesigner'; }), cp = after[i0 + 1] || {};
-  ok('3. the copy right under the map, the same name, tagged public', cp.name === orig.name && cp.tag === 'public' && cp.group === orig.group && cp.id !== orig.id, JSON.stringify(cp));
+  ok('3. the copy right under the map, "<name> (1)", tagged public', cp.name === orig.name + ' (1)' && cp.tag === 'public' && cp.group === orig.group && cp.id !== orig.id, JSON.stringify(cp));
   ok('3. the map itself untagged and where it was', after[i0].tag === '' && after[i0].name === orig.name);
   var CM = await menuOf(page, cp.id), cown = CM.slice(0, CM.indexOf('|'));
-  ok('4. the copy\'s menu: Make a copy and Unpublish', cown.indexOf('Make a copy') >= 0 && cown.indexOf('Unpublish') >= 0, CM.join(' / '));
-  ok('4. no Rename map, Move to, Delete map or Publish on it', ['Rename map', 'Move to...', 'Delete map', 'Publish'].every(function (x) { return CM.indexOf(x) < 0; }), CM.join(' / '));
+  ok('4. the copy\'s menu: Rename map, Move to, Make a copy and Unpublish', ['Rename map', 'Move to...', 'Make a copy', 'Unpublish'].every(function (x) { return cown.indexOf(x) >= 0; }), CM.join(' / '));
+  ok('4. no Delete map or Publish on it', ['Delete map', 'Publish'].every(function (x) { return CM.indexOf(x) < 0; }), CM.join(' / '));
   // 5. undo and redo
   await page.click('#m2-list .m2-map[data-id="aspirin-celldesigner"] .m2-name'); await page.waitForTimeout(500);
   await page.keyboard.press('Control+z'); await page.waitForTimeout(3000);
   ok('5. undo: the copy\'s files off the site', pubFiles().length === 0, pubFiles().join());
-  ok('5. undo: its row out', !(await rows(page)).some(function (x) { return x.tag === 'public'; }));
+  ok('5. undo: its row out', !(await rows(page)).some(function (x) { return ours(x); }));
   await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(3000);
   ok('5. redo: the files back', pubFiles().length === 2, pubFiles().join());
-  var cp5 = (await rows(page)).filter(function (x) { return x.tag === 'public'; });
+  var cp5 = (await rows(page)).filter(function (x) { return ours(x); });
   ok('5. redo: the row back', cp5.length === 1, JSON.stringify(cp5));
   // 6. Unpublish and its undo
   dialogs = [];
   await pick(page, cp5[0].id, 'Unpublish'); await page.waitForTimeout(1500);
   ok('6. Unpublish: no dialog', !dialogs.length, dialogs.join(' | '));
   ok('6. the files off the site', pubFiles().length === 0, pubFiles().join());
-  ok('6. the row out', !(await rows(page)).some(function (x) { return x.tag === 'public'; }));
+  ok('6. the row out', !(await rows(page)).some(function (x) { return ours(x); }));
   await page.keyboard.press('Control+z'); await page.waitForTimeout(3000);
   ok('6. undo: written again with the same text', R('site').files['published/aspirin-celldesigner-public.xml'] === siteText, pubFiles().join());
-  ok('6. undo: the row back', (await rows(page)).filter(function (x) { return x.tag === 'public'; }).length === 1);
+  ok('6. undo: the row back', (await rows(page)).filter(function (x) { return ours(x); }).length === 1);
   await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(3000);
   ok('6. redo: the files off again', pubFiles().length === 0, pubFiles().join());
-  ok('6. redo: no public row left behind', !(await rows(page)).some(function (x) { return x.tag === 'public'; }));
+  ok('6. redo: no public row left behind', !(await rows(page)).some(function (x) { return ours(x); }));
   await page.keyboard.press('Control+z'); await page.waitForTimeout(3000);
-  ok('6. undo again: one copy back', pubFiles().length === 2 && (await rows(page)).filter(function (x) { return x.tag === 'public'; }).length === 1, pubFiles().join());
+  ok('6. undo again: one copy back', pubFiles().length === 2 && (await rows(page)).filter(function (x) { return ours(x); }).length === 1, pubFiles().join());
   // 7. a second copy
   await pick(page, 'aspirin-celldesigner', 'Publish'); await page.waitForTimeout(2000);
-  var two = (await rows(page)).filter(function (x) { return x.tag === 'public' && x.group === orig.group; }).map(function (x) { return x.name; }).sort();
-  ok('7. a second copy: "' + orig.name + ' (2)"', two.join('|') === [orig.name, orig.name + ' (2)'].sort().join('|'), two.join(' | '));
+  var two = (await rows(page)).filter(function (x) { return ours(x) && x.group === orig.group; }).map(function (x) { return x.name; }).sort();
+  ok('7. a second copy: "' + orig.name + ' (2)"', two.join('|') === [orig.name + ' (1)', orig.name + ' (2)'].sort().join('|'), two.join(' | '));
   ok('7. its own files', pubFiles().indexOf('published/aspirin-celldesigner-public-2.xml') >= 0, pubFiles().join());
+  // 10. a copy renamed and moved, as any map
+  var c10 = (await rows(page)).filter(function (x) { return x.name === orig.name + ' (2)'; })[0] || {}, md10 = 'published/aspirin-celldesigner-public-2.md';
+  await pick(page, c10.id, 'Rename map');
+  await page.fill('#m2-list input.m2-map-edit', orig.name + ' (1)'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  ok('10. a name its group has in its format: the field red', await page.$eval('#m2-list input.m2-map-edit', function (f) { return f.classList.contains('m2-bad'); }).catch(function () { return false; }));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  puts = [];
+  await pick(page, c10.id, 'Rename map');
+  await page.fill('#m2-list input.m2-map-edit', 'Aspirin on the site'); await page.keyboard.press('Enter'); await page.waitForTimeout(3000);
+  var pg = R('site').files[md10] || '';
+  ok('10. renamed: title and topic in its page on the site', /^title: "Aspirin on the site"$/m.test(pg) && /^topic: "Aspirin on the site"$/m.test(pg), pg);
+  ok('10. renamed: the row', ((await rows(page)).filter(function (x) { return x.id === c10.id; })[0] || {}).name === 'Aspirin on the site');
+  ok('10. renamed: nothing written to the data repository', !puts.some(function (p) { return p.indexOf('data:') === 0; }), puts.join());
+  await page.click('#m2-list .m2-map[data-id="' + c10.id + '"] .m2-name'); await page.waitForTimeout(500);
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(3000);
+  ok('10. rename undone: its page\'s name back', /^title: "/m.test(R('site').files[md10] || '') && (R('site').files[md10] || '').indexOf('title: ' + JSON.stringify(orig.name + ' (2)')) >= 0, R('site').files[md10]);
+  await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(3000);
+  ok('10. rename redone', (R('site').files[md10] || '').indexOf('title: "Aspirin on the site"') >= 0, R('site').files[md10]);
+  var other = [...new Set((await rows(page)).map(function (x) { return x.group; }))].filter(function (g) { return g && g !== orig.group; })[0];
+  puts = [];
+  await page.click('#m2-list .m2-map[data-id="' + c10.id + '"]', { button: 'right' }); await page.waitForTimeout(300);
+  await page.click('.m2-cx button:text-is("Move to...")'); await page.waitForTimeout(400);
+  await page.click('.m2-cx button:text-is("' + other + '")'); await page.waitForTimeout(3000);
+  ok('10. moved to ' + other + ': the group in its page on the site', (R('site').files[md10] || '').indexOf('group: ' + JSON.stringify(other)) >= 0, R('site').files[md10]);
+  ok('10. moved: the row in that group', ((await rows(page)).filter(function (x) { return x.id === c10.id; })[0] || {}).group === other, JSON.stringify((await rows(page)).filter(function (x) { return x.id === c10.id; })));
+  ok('10. moved: nothing written to the data repository', !puts.some(function (p) { return p.indexOf('data:') === 0; }), puts.join());
+  await page.click('#m2-list .m2-map[data-id="' + c10.id + '"] .m2-name'); await page.waitForTimeout(500);
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(3000);
+  ok('10. move undone: the group back in its page and the row', (R('site').files[md10] || '').indexOf('group: ' + JSON.stringify(orig.group)) >= 0 && ((await rows(page)).filter(function (x) { return x.id === c10.id; })[0] || {}).group === orig.group, R('site').files[md10]);
+  await page.click('#m2-list .m2-map[data-id="' + c10.id + '"]', { button: 'right' }); await page.waitForTimeout(300);
+  await page.click('.m2-cx button:text-is("Rename map")'); await page.waitForTimeout(200);
+  await page.fill('#m2-list input.m2-map-edit', 'Aspirin quick'); await page.keyboard.press('Enter');
+  await page.click('#m2-list .m2-map[data-id="' + c10.id + '"]', { button: 'right' }); await page.waitForTimeout(150);
+  await page.click('.m2-cx button:text-is("Move to...")'); await page.waitForTimeout(150);
+  await page.click('.m2-cx button:text-is("' + other + '")'); await page.waitForTimeout(4000);
+  var q10 = R('site').files[md10] || '';
+  ok('10. renamed and moved at once: both in its page on the site', q10.indexOf('title: "Aspirin quick"') >= 0 && q10.indexOf('group: ' + JSON.stringify(other)) >= 0, q10);
   // 8. the copy edited in place
-  var c8 = (await rows(page)).filter(function (x) { return x.tag === 'public'; })[0];
+  var c8 = (await rows(page)).filter(function (x) { return ours(x); })[0];
   await page.click('#m2-list .m2-map[data-id="' + c8.id + '"] .m2-name'); await page.waitForTimeout(2000);
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(5000);
   var path8 = Object.keys(R('site').files).filter(function (p) { return /^published\/.*\.xml$/.test(p); }).filter(function (p) { return R('site').files[p] === siteText; });
@@ -151,7 +195,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await load(page, 'acly-graphml');
   await pick(page, 'acly-graphml', 'Publish'); await page.waitForTimeout(2000);
   ok('9. refused: said, with the repository', dialogs.length === 2 && /^Not published: the token may not write to the site repository/.test(dialogs[1]), dialogs.join(' | '));
-  ok('9. nothing in the list', !(await rows(page)).some(function (x) { return x.tag === 'public'; }));
+  ok('9. nothing in the list', !(await rows(page)).some(function (x) { return ours(x); }));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');

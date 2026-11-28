@@ -332,14 +332,25 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     // A site map too: kept in this browser (V.setMoved), and with a token written to its maps/<id>.md (group, and order
     // after the group's last on the site), as Rename map; the build's own maps (no page of their own) stay in this browser
     function movable(m) {
-      if (!m || m.shownAs || isPub(m)) return false;   // a published copy stays beside the map it came from
+      if (!m || m.shownAs) return false;
+      if (isPub(m)) return !!(repo() && token() && siteRepo()) && !m.binned;   // a published copy as any map: its page in the site repository (pubFront)
       var r = m.mine && mine[m.id]; return m.mine ? !!r && !r.site : true;
     }
     function moveTo(id, g, before, k, many) {   // k: its place among `many` maps moved together (their order on the site); before true: first in the group (Move to)
       g = g || '';
       var m = V.byId[id], r = mine[id], sent = null;
-      if (r) { r.group = g; minePut(r).catch(function () {}); }
-      else if (m) {
+      if (r) {
+        r.group = g; minePut(r).catch(function () {});
+        if (r.pub && r.site && g !== (m ? m.group || '' : '')) {
+          if (ownGroup(g)) V.setMoved(r.site, g);   // the build's entry of it, when it comes, stays in this group
+          else sent = pubMove(r.site, g, k, before === true ? many || 1 : 0);
+        }
+      } else if (m && isPub(m)) {   // a published copy the build drew: kept in this browser, and its page on the site given the group
+        if (g !== (m.group || '')) {
+          V.setMoved(id, g);
+          if (!ownGroup(g)) sent = pubMove(id, g, k, before === true ? many || 1 : 0);
+        }
+      } else if (m) {
         if (g !== (m.group || '')) {   // a reorder in its own group is the reader's order alone
           // to the site with a token, the move kept in this browser too until the build has it; a reader's group stays theirs
           // (its name never written to the site, where it would merge with theirs); the build's own maps (no page) here only
@@ -356,9 +367,9 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       // is written. A site map's new name goes where its move went: its page with a token into one of the site's groups,
       // else this browser (no token, a group of the reader's own, a map with no page), so no group ever shows two
       var moved = !!m && g !== (m.group || ''), n = m && mapName(m);
-      var keep = moved && nameTaken(n, g, fmtOf(m), id, m.tab), local = !r && !(canRename(m, !!(repo() && token())) && !ownGroup(g));
+      var keep = moved && nameTaken(n, g, fmtOf(m), id, m.tab), local = r ? !!(r.pub && ownGroup(g)) : !(canRename(m, !!(repo() && token())) && !ownGroup(g));   // a copy's record in a group of the reader's own: its name kept here, as its group
       return Promise.resolve(sent).then(function (ok) {
-        if (keep) { nameTo(V.byId[id] || m, freeTitle(n, g, fmtOf(m), null, id, m.tab), local || ok === false); V.refreshMine(); }
+        if (keep) { var done = nameTo(V.byId[id] || m, freeTitle(n, g, fmtOf(m), null, id, m.tab), local || ok === false); V.refreshMine(); return done; }
       });
     }
     function moveMany(ids, g, before) {   // several maps selected, one after another (each a commit with a token), in their order
@@ -422,10 +433,10 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       if (m.mine) {
         var r = mine[m.id]; if (!r) return;
         r.title = v; minePut(r).catch(function () {});
-        if (r.site) {   // its page on the site too, the list's name over the site's until the build has it
+        if (r.site && !(r.pub && local)) {   // its page on the site too, the list's name over the site's until the build has it
           var sid = r.site, was0 = renamed[sid] ? renamed[sid].was : r.siteTitle || shown;
           renamed[sid] = { was: was0, to: v };
-          var sent = toSiteName(sid, shown, v).catch(function (e) { delete renamed[sid]; alert(shown + ' was not renamed on the site: ' + (e && e.message ? e.message : e)); });
+          var sent = (r.pub ? pubName(sid, v) : toSiteName(sid, shown, v)).catch(function (e) { delete renamed[sid]; alert(r.pub ? pubSay(e, shown + ' was not renamed on the site') : shown + ' was not renamed on the site: ' + (e && e.message ? e.message : e)); });
         }
         if (V.current && V.current.id === m.id) {   // the map on screen, and the editor's own name of it
           document.getElementById('m2-title').textContent = v;
@@ -438,7 +449,8 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       } else {
         var was = renamed[m.id] ? renamed[m.id].was : shown;
         renamed[m.id] = { was: was, to: v };
-        return toSiteName(m.id, shown, v).catch(function (e) { delete renamed[m.id]; V.refreshMine(); alert(shown + ' was not renamed: ' + (e && e.message ? e.message : e)); });
+        var pub = isPub(m);
+        return (pub ? pubName(m.id, v) : toSiteName(m.id, shown, v)).catch(function (e) { delete renamed[m.id]; V.refreshMine(); alert(pub ? pubSay(e, shown + ' was not renamed') : shown + ' was not renamed: ' + (e && e.message ? e.message : e)); });
       }
     }
     function freeFile(name) {   // a file name no map of the reader's has (-2, -3, ... before the extension)
@@ -885,12 +897,6 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       };
       return go();
     }
-    function pubTitle(name, group, fmt) {   // the copy's name: the map's own, a second copy of it "<name> (2)", and on
-      var taken = function (t) { return (V.maps || []).some(function (x) { return isPub(x) && !x.binned && (x.group || '') === group && fmtOf(x) === fmt && sameName(bare(mapName(x)), bare(t)); }); };
-      var t = name;
-      for (var k = 2; taken(t); k++) t = name + ' (' + k + ')';
-      return t;
-    }
     function pubFail(what) { return function (e) { alert(pubSay(e, what)); }; }   // an undo or redo refused: said (the list's steps swallow a throw)
     function textNowOf(w) {   // a copy's text before its redo: its file in the site repository as it is now (edits made in place since), else the text kept
       return siteApi('/contents/published/' + w.id + w.ext + '?ref=main', { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) { return r.ok ? r.text() : w.text; }, function () { return w.text; });
@@ -926,7 +932,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       var site0 = from && (V.siteList || []).filter(function (s) { return s.id === from; })[0];
       return mineIn.then(function () { return textNow(m); }).then(function (t) {
         var ext = siteExt(t); if (!ext) throw new Error(siteWhy(t));
-        return pubWrite({ id: null, ext: ext, title: pubTitle(mapName(m), group, fmtOfText(t)), group: group, order: site0 ? site0.order || 0 : siteOrder(group), from: from, text: t, next: after(m.id) });
+        return pubWrite({ id: null, ext: ext, title: freeTitle(mapName(m), group, fmtOfText(t)), group: group, order: site0 ? site0.order || 0 : siteOrder(group), from: from, text: t, next: after(m.id) });
       });
     }
     function pubOf(m) {   // a published copy's id on the site, its two paths and what undo needs to write it again
@@ -940,6 +946,42 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
           return md && /^group:/m.test(md) ? { path: path, text: md.replace(/^group:[^\r\n]*/m, 'group: ' + JSON.stringify(g.replace(/["\\]/g, ''))) } : null;
         });
       })).then(function (fs) { fs = fs.filter(Boolean); return fs.length ? siteCommit(fs, 'Group renamed in the viewer: ' + g) : null; });
+    }
+    // a published copy's page (published/<sid>.md) with these lines set (values as written there), one commit on the site
+    // repository
+    var pubQ;   // a copy's page writes, one after another per copy, so none reads a page an earlier one is changing
+    function pubFront(sid, set, message) {
+      pubQ = pubQ || {};
+      var go = function () { return pubFrontNow(sid, set, message); };
+      var p = pubQ[sid] = (pubQ[sid] || Promise.resolve()).then(go, go);
+      return p;
+    }
+    function pubFrontNow(sid, set, message) {   // gives the lines as they were before
+      var path = 'published/' + sid + '.md';
+      return siteApi('/contents/' + path + '?ref=main', { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) {
+        if (!r.ok) { var e = new Error('its page on the site was not read'); e.status = r.status; throw e; }
+        return r.text();
+      }).then(function (md) {
+        var was = {};
+        Object.keys(set).forEach(function (k) {
+          var re = new RegExp('^' + k + ':[ \\t]*([^\\r\\n]*)', 'm'), x = md.match(re);
+          was[k] = x ? x[1] : null;
+          if (x) md = md.replace(re, function () { return k + ': ' + set[k]; });
+          else if (/\n---[ \t]*\r?\n?$/.test(md)) md = md.replace(/\n---[ \t]*\r?\n?$/, function (end) { return '\n' + k + ': ' + set[k] + end; });
+          else throw new Error('its page on the site has no ' + k + ' line');
+        });
+        return siteCommit([{ path: path, text: md }], message + ': ' + sid).then(function () { return was; });
+      });
+    }
+    function pubMove(sid, g, k, top) {   // a copy's page: its group and its order there (as toSiteGroup), the refusal said
+      var at = top ? siteFirst(g) - top + (k | 0) : siteOrder(g) + (k | 0);
+      return pubFront(sid, { group: JSON.stringify(g.replace(/["\\]/g, '')), order: String(at) }, 'Published map moved in the viewer').then(function (was) { pageWas[sid] = was; return true; }, function (e) {
+        alert(pubSay(e, 'The published copy was not moved to ' + (g || 'No group') + ' on the site')); return false;
+      });
+    }
+    function pubName(sid, v) {   // a copy's page: its name (title and topic)
+      var q = JSON.stringify(String(v).replace(/["\\]/g, ''));
+      return pubFront(sid, { title: q, topic: q }, 'Published map renamed in the viewer');
     }
     function unpublish(p) {   // the copy's files off the site (those still there: GitHub refuses a tree deleting a missing path); the list without it at once (hiddenGone until the build no longer lists it)
       var want = ['published/' + p.sid + p.ext, 'published/' + p.sid + '.md'];
@@ -974,7 +1016,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       return fwd.catch(function () {});
     }
     function canDelete(m, gh) { return !!m && !m.shownAs && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh); }   // every map in sight, with a token the site's too (one with no page of its own: maps/deleted.json)
-    function canRename(m, gh) { return !!m && !m.shownAs && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh && !/^maps\/sbgn-ml\//.test(m.editPath || '')); }   // one on its way to the site: in its page there too
+    function canRename(m, gh) { if (isPub(m)) return !!gh && !!siteRepo() && !m.binned; return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh && !/^maps\/sbgn-ml\//.test(m.editPath || '')); }   // one on its way to the site: in its page there too
     function siteNamed(list) {   // the names given here over the site's list (copies: the site's own entries untouched)
       return list.map(function (m) {
         var n = renamed[m.id];
@@ -2564,6 +2606,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
                 var o = w.pw && w.pw.order != null ? w.pw.order : w.s.order, set = { group: JSON.stringify((ownGroup(w.g) ? w.s.group || '' : w.g).replace(/["\\]/g, '')) };
                 if (o != null) set.order = String(o);
                 if (w.s.example) set.example = 'true';
+                if (isPub(m)) { delete set.example; return pubFront(w.id, set, 'Published map moved back in the viewer').catch(function (e) { alert(pubSay(e, 'The published copy was not moved back on the site')); }); }
                 return siteFront(w.id, { set: set }, 'Map moved back in the viewer').catch(function () {});
               }
             }).then(function () {   // its name back, where the move gave it one: in this browser if that one is kept here

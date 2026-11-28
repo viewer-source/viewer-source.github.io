@@ -72,8 +72,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     if (setup2) await page.route(base.replace(/\/$/, '') + '/**', async function (route) {   // the page as a site without publish: all serves it
       if (route.request().resourceType() !== 'document') return route.continue();
       var r = await route.fetch(), t = await r.text();
-      if (t.indexOf('var PUBLISH_ALL = !!CLOSED || "all" === \'all\'') < 0) noFlag = true;
-      return route.fulfill({ response: r, body: t.replace('var PUBLISH_ALL = !!CLOSED || "all" === \'all\'', 'var PUBLISH_ALL = !!CLOSED || "" === \'all\'') });
+      if (t.indexOf('var PUBLISH_ALL = !!CLOSED || ONE_REPO || "all" === \'all\'') < 0) noFlag = true;
+      return route.fulfill({ response: r, body: t.replace('var PUBLISH_ALL = !!CLOSED || ONE_REPO || "all" === \'all\'', 'var PUBLISH_ALL = !!CLOSED || ONE_REPO || "" === \'all\'') });
     });
     if (edNow) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: edNow }); });   // after the page's route, which lets other files through
     await page.goto(base, { waitUntil: 'load' });
@@ -179,7 +179,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var pf = Object.keys(R('site').files).filter(function (p) { return p.indexOf('published/') === 0; }).sort();
   ok('6. Publish: its copy in published/', pf.join() === 'published/priv-two-public.md,published/priv-two-public.xml', pf.join());
   var r6 = await rows(page), j6 = r6.findIndex(function (x) { return x.id === 'priv-two'; });
-  ok('6. the copy under it, tagged public', r6[j6 + 1] && r6[j6 + 1].tag === 'public' && r6[j6 + 1].name === 'Private two', JSON.stringify(r6[j6 + 1]));
+  ok('6. the copy under it, "<name> (1)", tagged public', r6[j6 + 1] && r6[j6 + 1].tag === 'public' && r6[j6 + 1].name === 'Private two (1)', JSON.stringify(r6[j6 + 1]));
   ok('6. the page of the copy says where from', (R('site').files['published/priv-two-public.md'] || '').indexOf('from: "priv-two"') >= 0);
   // 7. reload: kept drawings; a changed page read again
   ok('7. the drawings kept in this browser', JSON.stringify(await stored(page)) === JSON.stringify(ids.slice().sort()), JSON.stringify(await stored(page)));

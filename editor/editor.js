@@ -7717,7 +7717,8 @@
     return items2;
   }
   function movable(m) {
-    if (!m || m.shownAs || isPub(m)) return false;
+    if (!m || m.shownAs) return false;
+    if (isPub(m)) return !!(repo() && token() && siteRepo()) && !m.binned;
     var r = m.mine && mine[m.id];
     return m.mine ? !!r && !r.site : true;
   }
@@ -7728,6 +7729,15 @@
       r.group = g;
       minePut(r).catch(function() {
       });
+      if (r.pub && r.site && g !== (m ? m.group || "" : "")) {
+        if (ownGroup(g)) V.setMoved(r.site, g);
+        else sent = pubMove(r.site, g, k, before === true ? many || 1 : 0);
+      }
+    } else if (m && isPub(m)) {
+      if (g !== (m.group || "")) {
+        V.setMoved(id, g);
+        if (!ownGroup(g)) sent = pubMove(id, g, k, before === true ? many || 1 : 0);
+      }
     } else if (m) {
       if (g !== (m.group || "")) {
         if (repo() && token() && canRename(m, true) && !ownGroup(g)) g = g.replace(/["\\]/g, "");
@@ -7742,11 +7752,12 @@
     } else return Promise.resolve();
     put(id, g, before);
     var moved = !!m && g !== (m.group || ""), n = m && mapName(m);
-    var keep = moved && nameTaken(n, g, fmtOf(m), id, m.tab), local2 = !r && !(canRename(m, !!(repo() && token())) && !ownGroup(g));
+    var keep = moved && nameTaken(n, g, fmtOf(m), id, m.tab), local2 = r ? !!(r.pub && ownGroup(g)) : !(canRename(m, !!(repo() && token())) && !ownGroup(g));
     return Promise.resolve(sent).then(function(ok) {
       if (keep) {
-        nameTo(V.byId[id] || m, freeTitle(n, g, fmtOf(m), null, id, m.tab), local2 || ok === false);
+        var done = nameTo(V.byId[id] || m, freeTitle(n, g, fmtOf(m), null, id, m.tab), local2 || ok === false);
         V.refreshMine();
+        return done;
       }
     });
   }
@@ -7850,12 +7861,12 @@
       r.title = v;
       minePut(r).catch(function() {
       });
-      if (r.site) {
+      if (r.site && !(r.pub && local2)) {
         var sid = r.site, was0 = renamed[sid] ? renamed[sid].was : r.siteTitle || shown2;
         renamed[sid] = { was: was0, to: v };
-        var sent = toSiteName(sid, shown2, v).catch(function(e) {
+        var sent = (r.pub ? pubName(sid, v) : toSiteName(sid, shown2, v)).catch(function(e) {
           delete renamed[sid];
-          alert(shown2 + " was not renamed on the site: " + (e && e.message ? e.message : e));
+          alert(r.pub ? pubSay(e, shown2 + " was not renamed on the site") : shown2 + " was not renamed on the site: " + (e && e.message ? e.message : e));
         });
       }
       if (V.current && V.current.id === m.id) {
@@ -7873,10 +7884,11 @@
     } else {
       var was = renamed[m.id] ? renamed[m.id].was : shown2;
       renamed[m.id] = { was, to: v };
-      return toSiteName(m.id, shown2, v).catch(function(e) {
+      var pub = isPub(m);
+      return (pub ? pubName(m.id, v) : toSiteName(m.id, shown2, v)).catch(function(e) {
         delete renamed[m.id];
         V.refreshMine();
-        alert(shown2 + " was not renamed: " + (e && e.message ? e.message : e));
+        alert(pub ? pubSay(e, shown2 + " was not renamed") : shown2 + " was not renamed: " + (e && e.message ? e.message : e));
       });
     }
   }
@@ -8564,16 +8576,6 @@
     };
     return go();
   }
-  function pubTitle(name2, group, fmt2) {
-    var taken = function(t2) {
-      return (V.maps || []).some(function(x) {
-        return isPub(x) && !x.binned && (x.group || "") === group && fmtOf(x) === fmt2 && sameName(bare(mapName(x)), bare(t2));
-      });
-    };
-    var t = name2;
-    for (var k = 2; taken(t); k++) t = name2 + " (" + k + ")";
-    return t;
-  }
   function pubFail(what) {
     return function(e) {
       alert(pubSay(e, what));
@@ -8638,7 +8640,7 @@
     }).then(function(t) {
       var ext = siteExt(t);
       if (!ext) throw new Error(siteWhy(t));
-      return pubWrite({ id: null, ext, title: pubTitle(mapName(m), group, fmtOfText(t)), group, order: site0 ? site0.order || 0 : siteOrder(group), from, text: t, next: after(m.id) });
+      return pubWrite({ id: null, ext, title: freeTitle(mapName(m), group, fmtOfText(t)), group, order: site0 ? site0.order || 0 : siteOrder(group), from, text: t, next: after(m.id) });
     });
   }
   function pubOf(m) {
@@ -8657,6 +8659,56 @@
       fs = fs.filter(Boolean);
       return fs.length ? siteCommit(fs, "Group renamed in the viewer: " + g) : null;
     });
+  }
+  var pubQ;
+  function pubFront(sid, set, message) {
+    pubQ = pubQ || {};
+    var go = function() {
+      return pubFrontNow(sid, set, message);
+    };
+    var p = pubQ[sid] = (pubQ[sid] || Promise.resolve()).then(go, go);
+    return p;
+  }
+  function pubFrontNow(sid, set, message) {
+    var path = "published/" + sid + ".md";
+    return siteApi("/contents/" + path + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
+      if (!r.ok) {
+        var e = new Error("its page on the site was not read");
+        e.status = r.status;
+        throw e;
+      }
+      return r.text();
+    }).then(function(md) {
+      var was = {};
+      Object.keys(set).forEach(function(k) {
+        var re = new RegExp("^" + k + ":[ \\t]*([^\\r\\n]*)", "m"), x = md.match(re);
+        was[k] = x ? x[1] : null;
+        if (x) md = md.replace(re, function() {
+          return k + ": " + set[k];
+        });
+        else if (/\n---[ \t]*\r?\n?$/.test(md)) md = md.replace(/\n---[ \t]*\r?\n?$/, function(end) {
+          return "\n" + k + ": " + set[k] + end;
+        });
+        else throw new Error("its page on the site has no " + k + " line");
+      });
+      return siteCommit([{ path, text: md }], message + ": " + sid).then(function() {
+        return was;
+      });
+    });
+  }
+  function pubMove(sid, g, k, top) {
+    var at2 = top ? siteFirst(g) - top + (k | 0) : siteOrder(g) + (k | 0);
+    return pubFront(sid, { group: JSON.stringify(g.replace(/["\\]/g, "")), order: String(at2) }, "Published map moved in the viewer").then(function(was) {
+      pageWas[sid] = was;
+      return true;
+    }, function(e) {
+      alert(pubSay(e, "The published copy was not moved to " + (g || "No group") + " on the site"));
+      return false;
+    });
+  }
+  function pubName(sid, v) {
+    var q = JSON.stringify(String(v).replace(/["\\]/g, ""));
+    return pubFront(sid, { title: q, topic: q }, "Published map renamed in the viewer");
   }
   function unpublish(p) {
     var want = ["published/" + p.sid + p.ext, "published/" + p.sid + ".md"];
@@ -8743,7 +8795,8 @@
     return !!m && !m.shownAs && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2);
   }
   function canRename(m, gh2) {
-    return !!m && !m.shownAs && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2 && !/^maps\/sbgn-ml\//.test(m.editPath || ""));
+    if (isPub(m)) return !!gh2 && !!siteRepo() && !m.binned;
+    return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2 && !/^maps\/sbgn-ml\//.test(m.editPath || ""));
   }
   function siteNamed(list2) {
     return list2.map(function(m) {
@@ -11641,6 +11694,12 @@
               var o3 = w.pw && w.pw.order != null ? w.pw.order : w.s.order, set = { group: JSON.stringify((ownGroup(w.g) ? w.s.group || "" : w.g).replace(/["\\]/g, "")) };
               if (o3 != null) set.order = String(o3);
               if (w.s.example) set.example = "true";
+              if (isPub(m)) {
+                delete set.example;
+                return pubFront(w.id, set, "Published map moved back in the viewer").catch(function(e) {
+                  alert(pubSay(e, "The published copy was not moved back on the site"));
+                });
+              }
               return siteFront(w.id, { set }, "Map moved back in the viewer").catch(function() {
               });
             }
