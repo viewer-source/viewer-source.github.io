@@ -207,6 +207,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (openSay) { if (status.textContent === openSay.t) quiet(); openSay = null; }   // the save clash said until the reader's next change
       goodNow();
       if (shared.F.moved) shared.F.moved();   // the format's own after a move (SBGN-ML: a file the move turned, its GraphML made again)
+      if (site && (site.pending || site.mine)) hereWarn(site.id, V.byId[site.id] && V.byId[site.id].title || name.replace(/\.(graphml|xml|sbgn|nwt)$/i, ''), function () { return [{ name: name, text: src() }]; });   // the first change in this visit, kept in this browser only
       if (site && site.pending) { localFor = site; clearTimeout(localTimer); localTimer = setTimeout(local, 800); localBox(); return; }   // no token: kept in this browser
       if (site && site.mine) { localFor = site; clearTimeout(localTimer); localTimer = setTimeout(local, 800); }   // a reader's map saved on GitHub: its record follows too, so no move waits on GitHub alone
       if (!site || !token() || stuck) return;
@@ -2149,7 +2150,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       };
       no.addEventListener('click', function () { close(false); });
       if (yes) yes.addEventListener('click', function () {
-        markAsked();
+        markAsked(); hereChosen = true;   // this browser chosen: the browser-only window not shown again in this visit
         if (from === 'gh') return close(disconnect);
         close(from === 'folder' ? function () { folderForget().then(function () { folderOk = null; buttons(); localBox(); V.refreshMine(); }); } : null);
       });
@@ -2199,6 +2200,61 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         });
       });
       veil.addEventListener('pointerdown', function (e) { if (e.target === veil && !cardOpen) close(false); });
+      window.addEventListener('keydown', key, true);
+      no.focus();
+    }
+    // The browser-only warning: with no token and no folder, a window at the first change to a map in a visit (changed),
+    // and at New map, Add map from file and Make a copy (own.js listMade), at most once per map per visit, never again once
+    // Don't show this again is ticked (localStorage, so it comes back if the browser's data is cleared). Not in the
+    // visit where this browser was chosen (askSwitch says the same on its card), nor in a browser driven by a test unless
+    // it sets atlas-here-test (tests/browser-only.js). With a folder possible: Choose a folder, Not now; else Download the
+    // map, OK (Safari also deletes a site's data after 7 days without a visit; Firefox does not by time)
+    var hereSeen, hereChosen;
+    function __run48() {   // run at start, in order (__start)
+    hereSeen = {}, hereChosen = false;
+    }
+    function hereOnly() { return !(repo() && token()) && !(canFolder && V.folderName()); }
+    function hereWarn(ids, title, get) {   // ids: the map's id, or the maps made at once; get: their files [{ name, text }] as they are now, for Download the map
+      ids = [].concat(ids || []).filter(function (i) { return !hereSeen[i]; });
+      if (!ids.length || !hereOnly() || hereChosen || document.querySelector('.m2-me-veil')) return;   // another window open (the first-visit window): not over it
+      ids.forEach(function (i) { hereSeen[i] = 1; });
+      try { if (localStorage.getItem('atlas-here-never') || (navigator.webdriver && !localStorage.getItem('atlas-here-test'))) return; } catch (e) { return; }
+      var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+      var many = ids.length > 1, safari = /Apple/.test(navigator.vendor || '') && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+      var veil = document.createElement('div'), w = document.createElement('div'), was = document.activeElement;
+      veil.className = 'm2-me-veil'; w.className = 'm2-ask m2-here';
+      w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'm2-here-h');
+      w.innerHTML = '<h3 id="m2-here-h">Kept in this browser only</h3>' +
+        '<p>' + (many ? 'These ' + ids.length + ' maps are' : '\u201c' + esc(title || 'This map') + '\u201d is') + ' kept in this browser only, with every change to ' + (many ? 'them' : 'it') + '. ' + (many ? 'They are' : 'It is') + ' lost if this site\'s data in the browser is cleared' +
+        (safari ? ', and Safari deletes ' + (many ? 'them' : 'it') + ' after 7 days without a visit to this site.' : '.') + '</p>' +
+        '<p>' + (canFolder ? 'Choose a folder on your computer, and every change is saved there by itself.' : 'Download the map' + (many ? 's' : '') + ' to keep a copy on your computer.') + '</p>' +
+        '<label class="m2-here-never"><input type="checkbox"> Don\'t show this again</label>' +
+        '<div class="m2-ask-row">' + (canFolder ? '<button type="button" class="m2-ask-no">Not now</button><button type="button" class="m2-here-go">Choose a folder</button>'
+          : '<button type="button" class="m2-here-go">Download the map' + (many ? 's' : '') + '</button><button type="button" class="m2-ask-no">OK</button>') + '</div>';
+      veil.appendChild(w); document.body.appendChild(veil);
+      var tick = w.querySelector('input'), go = w.querySelector('.m2-here-go'), no = w.querySelector('.m2-ask-no');
+      var close = function () {
+        if (tick.checked) { try { localStorage.setItem('atlas-here-never', '1'); } catch (e) {} }
+        veil.remove(); window.removeEventListener('keydown', key, true);
+        if (was && was.isConnected && was.focus) was.focus();
+      };
+      var key = function (e) {   // the page behind takes no keys; Esc closes it as Not now or OK
+        e.stopImmediatePropagation();
+        if (e.key === 'Escape') { e.preventDefault(); close(); }
+        else if (e.key === 'Tab') { e.preventDefault(); var o = [tick, w.querySelector('.m2-ask-row button'), w.querySelector('.m2-ask-row button:last-child')], i = o.indexOf(document.activeElement); o[(i + (e.shiftKey ? o.length - 1 : 1)) % o.length].focus(); }
+      };
+      no.addEventListener('click', close);
+      go.addEventListener('click', function () {
+        close();
+        if (canFolder) return void chooseFolder().then(function () { buttons(); localBox(); }, function () {});
+        (get && get() || []).forEach(function (f) {
+          if (!f || !f.text) return;
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([f.text], { type: 'application/xml' })); a.download = f.name; a.click();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        });
+      });
+      veil.addEventListener('pointerdown', function (e) { if (e.target === veil) close(); });
       window.addEventListener('keydown', key, true);
       no.focus();
     }
@@ -3732,5 +3788,5 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }, true);
     }
 
-    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); }   // the part's statements, in their order
-    export { cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, status, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, x0, y0 };
+    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
+    export { hereWarn, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, status, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, x0, y0 };

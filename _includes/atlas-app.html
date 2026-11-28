@@ -871,6 +871,8 @@ page, so its styles keep the base they were made on).
   .m2-ask-say { color: var(--m2-muted, inherit); }   /* the copy's progress (Copy to a folder, then disconnect) */
   .m2-ask-say.m2-ask-bad { color: var(--m2-error); }
   .m2-ask-row button:disabled { opacity: .5; cursor: default; }
+  .m2-here-never { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; color: var(--m2-muted); cursor: pointer; }   /* the browser-only window's Don't show this again (core.js hereWarn) */
+  .m2-here-never input { margin: 0; }
   .m2-ask-row button { font: inherit; font-size: 14px; line-height: 20px; padding: 5px 14px; border: 1px solid var(--m2-line); border-radius: 4px; background: var(--m2-bg); color: var(--m2-text); cursor: pointer; }
   .m2-ask-row button:hover, .m2-ask-row button:focus-visible { background: var(--m2-soft); }
   /* Switch where maps are saved (core.js askOff): a title, where they are saved now, two cards of one size (a name, one
@@ -1790,6 +1792,7 @@ page, so its styles keep the base they were made on).
     [/^Move (\d+ maps )?to\.\.\.$/, 'Move to...'],
     [/^Delete (\d+ maps|map)$/, 'Delete map'],
     [/^(Show|Hide) file extensions$/, 'Show or hide file extensions'],
+    [/^(Keep for offline|Stop keeping for offline)/, 'Keep or stop keeping for offline'],
     [/^Add unit of information ct:/, 'Add unit of information ct:mRNA or ct:gene'],
     [/^(Add|Edit) unit of information text$/, 'Add or edit unit of information text'],
     [/^Unit of information ct:/, 'Unit of information ct:mRNA or ct:gene']
@@ -1819,10 +1822,10 @@ page, so its styles keep the base they were made on).
     { id: 'edit-cd-unit', cd: true, head: 'Map, edit mode', name: 'Unit of information or structural state (CellDesigner)', items: ['Edit', 'Change unit', '|', 'Delete'] },
     { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Name at <place>', 'Bring forward', 'Send backward', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|', 'Delete', '|'].concat(MENU_MAPTOOLS, '|', MENU_PAGE) },
     { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: MENU_MAPTOOLS.concat('|', MENU_PAGE) },
-    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Make a copy', 'Move to...', 'Set as top level', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
+    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Make a copy', 'Move to...', 'Set as top level', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Keep or stop keeping for offline', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
     { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Move to...', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
-    { id: 'list-group', head: 'Map list', name: 'A group\'s heading', items: ['Rename group', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Remove group', 'Delete group') },
-    { id: 'list-empty', head: 'Map list', name: 'Empty list space', items: MENU_LISTNEW.concat('|', MENU_LISTVIEW) },
+    { id: 'list-group', head: 'Map list', name: 'A group\'s heading', items: ['Rename group', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Remove group', 'Delete group') },
+    { id: 'list-empty', head: 'Map list', name: 'Empty list space', items: MENU_LISTNEW.concat('|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW) },
     { id: 'list-deleted-map', head: 'Map list', name: 'A map in Deleted', items: ['Restore', '|', 'Delete forever'] },
     { id: 'list-deleted-head', head: 'Map list', name: 'Deleted\'s heading', items: ['Delete all forever'] }
   ];
@@ -2178,8 +2181,12 @@ page, so its styles keep the base they were made on).
     // on one map (not several selected, not in Deleted) its downloads, as the map's own menu has them: a group of their
     // own under the map's own items (Rename map, Make a copy, Move to...), as Finder keeps Copy and Share apart
     var row = e.target.closest('.m2-map'), dm = row && !inBin && byId[row.dataset.id];
-    if (dm && mapDownloads && !(picked.length > 1 && picked.indexOf(dm.id) >= 0)) {
-      var rect = { left: e.clientX, top: e.clientY }, dls = mapDownloads(dm).map(function (d) { return [d[0], function () { d[1](rect); }]; }).concat(items.dl || []);   // the editor's downloads of it after (Download as MINERVA zip)
+    var one = dm && !(picked.length > 1 && picked.indexOf(dm.id) >= 0), grp = !row && !inBin && e.target.closest('.m2-group:not(.m2-link-group)');
+    // Keep for offline: on one map after its downloads (both take the map to this device); on a group or the list a group of its own
+    var off = one ? offItems(dm) : !row && !inBin ? offItems(null, grp ? grp.dataset.group : null) : [];
+    if (one && mapDownloads) {
+      var rect = { left: e.clientX, top: e.clientY }, dls = mapDownloads(dm).map(function (d) { return [d[0], function () { d[1](rect); }]; }).concat(items.dl || [], off);   // the editor's downloads of it after (Download as MINERVA zip)
+      off = [];
       var at = items.mapItems || 0;   // where the editor's map items end
       if (dls.length) items.splice.apply(items, [at, 0].concat(at ? [null] : [], dls, at || !items.length ? [] : [null]));
     }
@@ -2191,6 +2198,7 @@ page, so its styles keep the base they were made on).
     }
     // the file extensions, where a map in the list has one (here rather than in Settings, so the change is seen at once in the list)
     if (maps && maps.some(formatOf) && !inBin) view.push([FORMATS_OFF ? 'Show file extensions' : 'Hide file extensions', function () { setFormats(!FORMATS_OFF); }]);
+    if (off.length) { if (items.length) items.push(null); items = items.concat(off); }
     if (items.length && view.length) items.push(null);
     items = items.concat(view);
     if (items.length && last.length) items.push(null);
@@ -4260,6 +4268,14 @@ page, so its styles keep the base they were made on).
   // online, more is kept by steps: the map shown's own file, then its group's files when they total OFF_MAX or less,
   // then the whole list's (each map's size from the index); never on Save-Data or 2g, never on a closed page.
   var offKept = null, offName = null, offAsked = {}, offQueue = [], offTimer = 0, OFF_MAX = 10 * 1048576;
+  var offHave = {};   // the paths the worker keeps now (online too), for the list's Keep for offline
+  // Keep for offline by choice (the list's right-click: a map, a group, the whole list), and the maps opened in this
+  // browser (kept by themselves, so Stop keeping leaves them); both per page, kept in this browser
+  var OFF_KEEP = 'atlas-offline-keep:' + location.pathname, OFF_OPENED = 'atlas-offline-opened:' + location.pathname;
+  function offRead(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+  function offWrite(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var offChoice = offRead(OFF_KEEP, {}), offOpened = offRead(OFF_OPENED, {});
+  offChoice.maps = offChoice.maps || {}; offChoice.groups = offChoice.groups || {};
   var offHeld = 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;   // this load came through a worker (not the first visit)
   function pathOf(u) { try { return new URL(u, location.href).pathname; } catch (e) { return ''; } }
   function offNote(on) {
@@ -4292,8 +4308,15 @@ page, so its styles keep the base they were made on).
     if (editor) offCode();   // loaded before the worker: its code kept now (while it loads, its onload does it)
   }
   function offAsk() { var w = offWorker(), c = w && w.controller; if (c) c.postMessage('kept?'); }
+  function offRefresh() {   // the paths the worker keeps now, whatever the connection (Keep for offline's items)
+    if (!offName || !window.caches) return Promise.resolve();
+    return caches.open(offName).then(function (c) { return c.keys(); }).then(function (ks) {
+      var k = {}; ks.forEach(function (r) { k[pathOf(r.url)] = 1; }); offHave = k;
+    }).catch(function () {});
+  }
   function offCheck() {   // offline: the paths this browser keeps (the worker's own copies), the list drawn again
     var was = !!offKept;
+    offRefresh();
     if (navigator.onLine || !offName || !window.caches) {
       offKept = null;
       if (was) {
@@ -4320,18 +4343,71 @@ page, so its styles keep the base they were made on).
     add(m.downloads && m.downloads[0] && m.downloads[0].url);
     return out;
   }
+  function offSite() { return maps ? maps.filter(function (x) { return !x.mine && !x.binned; }) : []; }
+  function offSize(l) { return l.reduce(function (a, x) { return a + (x.size > 0 ? x.size : Infinity); }, 0); }
+  function offChosen(x) { return !!(offChoice.all || offChoice.maps[x.id] || x.group && offChoice.groups[x.group]); }
   function offAhead() {
-    var w = offWorker(), c = navigator.connection, m = current;
-    if (!w || !w.controller || !navigator.onLine || !m || m.mine || c && (c.saveData || /2g/.test(c.effectiveType || ''))) return;
-    var site = maps.filter(function (x) { return !x.mine && !x.binned; });
-    var size = function (l) { return l.reduce(function (a, x) { return a + (x.size > 0 ? x.size : Infinity); }, 0); };
-    var group = m.group ? site.filter(function (x) { return x.group === m.group; }) : [];
-    var todo = [m].concat(size(group) <= OFF_MAX ? group : [], size(site) <= OFF_MAX ? site : []);
+    var w = offWorker(), c = navigator.connection, m = current, site = offSite();
+    if (!w || !w.controller || !navigator.onLine || !maps) return;
+    if (m && !m.mine && !offOpened[m.id]) { offOpened[m.id] = 1; offWrite(OFF_OPENED, offOpened); }
+    var todo = site.filter(offChosen);   // chosen: whatever the connection
+    if (m && !m.mine && !(c && (c.saveData || /2g/.test(c.effectiveType || '')))) {
+      var group = m.group ? site.filter(function (x) { return x.group === m.group; }) : [];
+      todo = [m].concat(offSize(group) <= OFF_MAX ? group : [], offSize(site) <= OFF_MAX ? site : [], todo);
+    }
     todo.forEach(function (x) { offFiles(x).forEach(function (u) { if (!offAsked[u]) { offAsked[u] = 1; offQueue.push(u); } }); });
     offPump();
   }
+  // kept by itself (session 4's steps): opened in this browser, in the group of a map opened while the group totals
+  // OFF_MAX or less, or in a list that totals OFF_MAX or less
+  function offSelf(x, site) {
+    if (offOpened[x.id] || offSize(site) <= OFF_MAX) return true;
+    if (!x.group) return false;
+    var g = site.filter(function (y) { return y.group === x.group; });
+    return offSize(g) <= OFF_MAX && g.some(function (y) { return offOpened[y.id]; });
+  }
+  function offIn(x) { var f = offFiles(x); return f.length > 0 && f.every(function (u) { return offHave[pathOf(u)]; }); }
+  function offBytes(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+  // the list's right-click items for a map (m), a group's heading (g) or the list's empty space (neither): Keep for
+  // offline (<size>) while it holds a site map not kept by itself, by a choice or in the worker's copies already; Stop
+  // keeping for offline on what was chosen. None on a closed page, without the worker, for a reader's own map
+  function offItems(m, g) {
+    var w = offWorker();
+    if (!w || !w.controller || !offName || m && (m.mine || m.binned)) return [];
+    var site = offSite(), what = m ? [m] : g ? site.filter(function (x) { return x.group === g; }) : site;
+    if (!what.length) return [];
+    var chosen = m ? offChoice.maps[m.id] : g ? offChoice.groups[g] : offChoice.all;
+    if (chosen) return [['Stop keeping for offline', function () { offStop(m, g); }]];
+    if (!navigator.onLine) return [];
+    var need = what.filter(function (x) { return !offChosen(x) && !offSelf(x, site) && !offIn(x); });
+    if (!need.length) return [];
+    var n = offSize(need);
+    return [['Keep for offline' + (n < Infinity ? ' (' + offBytes(n) + ')' : ''), function () { offKeep(m, g); }]];
+  }
+  function offKeep(m, g) {
+    if (m) offChoice.maps[m.id] = 1; else if (g) offChoice.groups[g] = 1; else offChoice.all = 1;
+    offWrite(OFF_KEEP, offChoice);
+    offAhead();
+  }
+  function offStop(m, g) {   // the choice let go; the copies of its maps dropped, but a map kept by itself, by another choice or shown
+    if (m) delete offChoice.maps[m.id]; else if (g) delete offChoice.groups[g]; else delete offChoice.all;
+    offWrite(OFF_KEEP, offChoice);
+    var site = offSite(), keep = {}, drop = [];
+    site.forEach(function (x) {
+      var mine = m ? x === m : g ? x.group === g : true, stays = offChosen(x) || offSelf(x, site) || x === current;
+      (stays || !mine ? offFiles(x).forEach(function (u) { keep[pathOf(u)] = 1; }) : null);
+      if (mine && !stays) drop.push(x);
+    });
+    var paths = {};
+    drop.forEach(function (x) { offFiles(x).forEach(function (u) { var p = pathOf(u); if (!keep[p]) paths[p] = 1; delete offAsked[u]; }); });
+    offQueue = offQueue.filter(function (u) { return !paths[pathOf(u)]; });
+    if (!window.caches || !offName) return;
+    caches.open(offName).then(function (c) {
+      return c.keys().then(function (ks) { return Promise.all(ks.filter(function (r) { return paths[pathOf(r.url)]; }).map(function (r) { return c.delete(r); })); });
+    }).then(offRefresh, function () {});
+  }
   function offPump() {   // one file at a time, only while the page's own loading is idle
-    if (!offQueue.length) return;
+    if (!offQueue.length) return void offRefresh();
     if (busy || queue.length) return void setTimeout(offPump, 1000);
     var u = offQueue.shift();
     fetch(u, { priority: 'low' }).then(function (r) { return r.ok && r.blob(); }).catch(function () { delete offAsked[u]; }).then(function () { setTimeout(offPump, 50); });
