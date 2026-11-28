@@ -8,7 +8,7 @@ var here = path.join(__dirname, '..'), dir = process.argv[2] || path.join(here, 
 var lay = require(path.join(here, 'renderers/layout/layout.js')), ed = require(path.join(here, 'renderers/converter/cd_edit.js'));
 var bad = 0, ok = function (what, c, more) { console.log((c ? 'ok   ' : 'FAIL ') + what + (c || !more ? '' : ' ' + more)); if (!c) bad++; };
 var cd = 0, on = function (v, g) { return Math.abs(v / g - Math.round(v / g)) < 1e-6; };
-var t = fs.readFileSync(path.join(dir, 'acly-graphml.graphml'), 'utf8'), r = lay.tidy(t, 'grid', [], false, { grid: 10, DOMParser: DP });
+var t = fs.readFileSync(path.join(dir, 'test-acly-graphml.graphml'), 'utf8'), r = lay.tidy(t, 'grid', [], false, { grid: 10, DOMParser: DP });
 var d = new DP().parseFromString(r[0], 'application/xml'), n = 0, at = 0, pts = 0, pOn = 0;
 Array.prototype.forEach.call(d.getElementsByTagName('node'), function (nd) {
   if (nd.getElementsByTagName('node').length) return;

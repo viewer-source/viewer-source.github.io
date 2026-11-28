@@ -15,7 +15,7 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
 var OM = require('./lib/open-map.js'), data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7) ;
 if (!data) { console.log('give --data=<clone of the site\'s data repository> (its test set)'); process.exit(2); }
 // the maps right-clicked: two site maps by address and an Activity Flow file of the test set added as a person adds one
-var MAPS = [{ id: 'srebp-celldesigner' }, { id: 'glycogen-muscle-sbgn' }, { file: path.join(data, 'test-maps/test-set/test-maps/sbgn-ml/af/libsbgn/test-files/AF/AF_Reference_Card.sbgn') }];
+var MAPS = [{ id: 'test-srebp-celldesigner' }, { id: 'test-glycogen-muscle-sbgn' }, { file: path.join(data, 'test-maps/test-set/test-maps/sbgn-ml/af/libsbgn/test-files/AF/AF_Reference_Card.sbgn') }];
 function editorNow() {
   return require('./editor-now.js')(here);
 }
@@ -72,9 +72,9 @@ function viewerHunks() {
     for (var p of pts) { var m = await menuAt(page, p[0], p[1]); if (m && m.rows.length) { var k = m.id + ' :: ' + m.rows.join(' / '); if (!seen[k]) seen[k] = { id: m.id, rows: m.rows, from: hash }; } }
     await page.close();
   }
-  var page = await open('glycogen-muscle-sbgn', false);
+  var page = await open('test-glycogen-muscle-sbgn', false);
   var vm = await menuAt(page, 1590, 990);   // view mode, empty map space
-  if (vm) seen['view :: ' + vm.rows.join(' / ')] = { id: vm.id, rows: vm.rows, from: 'glycogen-muscle-sbgn' };
+  if (vm) seen['view :: ' + vm.rows.join(' / ')] = { id: vm.id, rows: vm.rows, from: 'test-glycogen-muscle-sbgn' };
   if (!(await page.$('#m2-list .m2-map:visible'))) { await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800); }
   for (var ls of [['#m2-list .m2-map:not(.m2-on):not(.m2-binned) >> nth=3', 'list-map'], ['#m2-list .m2-group:not(.m2-bin) >> nth=1', 'list-group'], ['#m2-list .m2-binned >> nth=0', 'list-deleted-map']]) {
     var le = await page.$(ls[0]); if (!le) continue; await le.scrollIntoViewIfNeeded(); await page.waitForTimeout(200); var lr = await le.boundingBox(); if (!lr) continue;

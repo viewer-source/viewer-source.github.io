@@ -23,10 +23,10 @@ var LIST = [   // [file in the data repository, the tool that wrote it]
   [T + 'test-maps/sbgn-ml/af/libsbgn/test-files/AF/AF_Reference_Card.sbgn', 'libsbgn, AF'],
   ['parked/sbml/minerva-from-reactome-raf.sbgn', 'MINERVA export'],
   [T + 'maps/f001-glycolysis.xml', 'CellDesigner'],
-  [T + 'maps/enos-celldesigner.xml', 'CellDesigner'],
+  [T + 'maps/test-enos-celldesigner.xml', 'CellDesigner'],
   ['parked/sbml/minerva-glycolysis-cardiac-celldesigner-original.xml', 'CellDesigner (on MINERVA)'],
-  [T + 'maps/enos-graphml.graphml', 'yEd'],
-  [T + 'maps/tag-graphml.graphml', 'yEd'],
+  [T + 'maps/test-enos-graphml.graphml', 'yEd'],
+  [T + 'maps/test-tag-graphml.graphml', 'yEd'],
 ];
 var list = args.length ? args.map(function (f) { return [f, path.extname(f)]; }) : LIST.map(function (l) { return [path.join(data, l[0]), l[1]]; });
 // what a move may change: numbers; the rest of the text (names, classes, ids, what is joined) must stay

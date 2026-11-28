@@ -35,7 +35,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   var es = function () { return page.$$eval('#m2-img [data-e]', function (l) { return Array.from(new Set(l.map(function (x) { return x.getAttribute('data-e'); }))); }); };
 
   // SBGN-ML: an arc between two entities (no process at either end)
-  await open('glycolysis-sbgn', 'compartment');
+  await open('test-glycolysis-sbgn', 'compartment');
   var t0 = await now(), arcs = (t0.match(/<(?:\w+:)?arc\b[^>]*>/g) || []).map(function (a) { return /\bid="([^"]+)"/.exec(a)[1]; }), ids = await es();
   var arc = await page.evaluate(function (as) {   // the longest drawn arc, so a click at its middle finds it alone
     var len = function (a) { var g = document.querySelector('#m2-img [data-e="' + a + '"] path'); return g && g.getTotalLength ? g.getTotalLength() : 0; };
@@ -78,7 +78,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   }
 
   // CellDesigner: a modifier's line and a reaction's main line
-  await open('glycolysis-celldesigner', 'cd:PROTEIN');
+  await open('test-glycolysis-celldesigner', 'cd:PROTEIN');
   var c0 = await now(), all = await es(), mod = all.filter(function (e) { return /\|m\d+$/.test(e); })[0], main = all.filter(function (e) { return /\|a$/.test(e); })[0];
   for (var L of [mod, main]) {
     await pick(L);

@@ -9,7 +9,7 @@
 //   node tests/shift-select.js [base address]
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
-var MAPS = [['glycolysis-sbgn', 'compartment', 'macromolecule'], ['glycolysis-celldesigner', 'cd:COMPARTMENT', 'cd:PROTEIN'], ['glycolysis-graphml', null, null]];
+var MAPS = [['test-glycolysis-sbgn', 'compartment', 'macromolecule'], ['test-glycolysis-celldesigner', 'cd:COMPARTMENT', 'cd:PROTEIN'], ['test-glycolysis-graphml', null, null]];
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
   page.on('pageerror', function (e) { errs.push(e.message); });

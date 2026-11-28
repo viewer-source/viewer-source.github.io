@@ -32,7 +32,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     await page.waitForSelector(F, { state: 'visible', timeout: 30000 });
     await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return n && n.svg; }, null, { timeout: 30000 }); await page.waitForTimeout(2000);
   };
-  await page.goto(base + '#tag-celldesigner', { waitUntil: 'load' });
+  await page.goto(base + '#test-tag-celldesigner', { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-where-asked', '1'); });   // where maps are saved: answered (tests/first-visit.js asks it)
   await page.reload({ waitUntil: 'load' }); await open();
   var p0 = await paint();

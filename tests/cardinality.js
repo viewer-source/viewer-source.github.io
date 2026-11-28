@@ -36,7 +36,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   var es = function () { return page.$$eval('#m2-img [data-e]', function (l) { return Array.from(new Set(l.map(function (x) { return x.getAttribute('data-e'); }))); }); };
 
   // SBGN-ML: a consumption and a production at a process
-  await open('glycolysis-sbgn', 'compartment');
+  await open('test-glycolysis-sbgn', 'compartment');
   var t0 = await now(), ids = await es();
   var arcOf = function (cls) { return (t0.match(new RegExp('<(?:\\w+:)?arc\\b[^>]*class="' + cls + '"[^>]*>', 'g')) || []).map(function (a) { return /\bid="([^"]+)"/.exec(a)[1]; }).filter(function (a) { return ids.indexOf(a) >= 0; }); };
   var longest = function (as) { return page.evaluate(function (as) {
@@ -62,7 +62,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   ok('SBGN-ML: undone, the file as it was', (await now()) === t0);
 
   // CellDesigner: an added reactant's or product's own line, and a reaction's main reactant and product
-  await open('glycolysis-celldesigner', 'cd:PROTEIN');
+  await open('test-glycolysis-celldesigner', 'cd:PROTEIN');
   var c0 = await now(), all = await es(), link = all.filter(function (e) { return /\|[rp]\d+$/.test(e); })[0], main = all.filter(function (e) { return /\|a$/.test(e); })[0];
   var rid = main.replace(/\|a$/, ''), st = function (id) { return page.evaluate(function (id) { return window.cd_make.stoichiometry(window.m2EditNow().text, id); }, id); };
   await pick(link);

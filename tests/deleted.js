@@ -45,13 +45,13 @@ function viewerHunks() {
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
     });
   }
-  var SID = 'asthmamap-mast-cell-graphml';   // a GraphML demo map still on the site (Copy of Glycolysis, the one before, was deleted forever there)
+  var SID = 'test-asthmamap-mast-cell-graphml';   // a GraphML demo map still on the site (Copy of Glycolysis, the one before, was deleted forever there)
   var files = {}, blobs = {}, trees = {}, commits = 0, puts = [];
   files['maps/' + SID + '.graphml'] = '<graphml/>';
   files['maps/' + SID + '.md'] = '---\ntitle: "Copy of Glycolysis"\ntopic: "Copy of Glycolysis"\ngroup: "Testing"\norder: 3\n---\nIts text.\n';
-  files['maps/glycolysis-graphml.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "GraphML"\norder: 1\n---\n';
-  files['maps/glycogen-muscle-graphml.md'] = '---\ntitle: "Glycogen metabolism (muscle)"\ntopic: "Glycogen metabolism (muscle)"\ngroup: "GraphML"\norder: 3\n---\n';
-  files['maps/glycogen-liver-graphml.md'] = '---\ntitle: "Glycogen metabolism (liver)"\ntopic: "Glycogen metabolism (liver)"\ngroup: "GraphML"\norder: 4\n---\n';
+  files['maps/test-glycolysis-graphml.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "GraphML"\norder: 1\n---\n';
+  files['maps/test-glycogen-muscle-graphml.md'] = '---\ntitle: "Glycogen metabolism (muscle)"\ntopic: "Glycogen metabolism (muscle)"\ngroup: "GraphML"\norder: 3\n---\n';
+  files['maps/test-glycogen-liver-graphml.md'] = '---\ntitle: "Glycogen metabolism (liver)"\ntopic: "Glycogen metabolism (liver)"\ngroup: "GraphML"\norder: 4\n---\n';
   await page.route('https://api.github.com/**', async function (route) {
     var r = route.request(), u = new URL(r.url()), m = u.pathname.match(/^\/repos\/[^/]+\/[^/]+(\/.*)?$/), rest = m ? m[1] || '' : '', meth = r.method();
     var json = function (s, o) { return route.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) }); };
@@ -105,7 +105,7 @@ function viewerHunks() {
   };
   var openBin = async function () { if (/shut/.test(await head())) { await page.click('#m2-list .m2-bin'); await page.waitForTimeout(300); } };
   var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
-  var load = async function (h) { await page.goto(base + '#' + (h || 'glycolysis-graphml'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // the same address with its # alone is no reload
+  var load = async function (h) { await page.goto(base + '#' + (h || 'test-glycolysis-graphml'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // the same address with its # alone is no reload
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); };
   var title = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-name', function (x) { return x.textContent; }).catch(function () { return null; }); };
 
@@ -138,10 +138,10 @@ function viewerHunks() {
   // 2. a site map with a token
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   await load('f001-glycolysis'); await list();
-  await menu('#m2-list .m2-map[data-id="glycolysis-graphml"]', 'Rename map');   // the page's front matter, the same writer as Delete map's
+  await menu('#m2-list .m2-map[data-id="test-glycolysis-graphml"]', 'Rename map');   // the page's front matter, the same writer as Delete map's
   await page.keyboard.type('Glycolysis renamed'); await page.keyboard.press('Enter'); await page.waitForTimeout(2000);
-  ok('2. Rename map on a site map: topic and title written', /^title: "Glycolysis renamed"$/m.test(files['maps/glycolysis-graphml.md']) && /^topic: "Glycolysis renamed"$/m.test(files['maps/glycolysis-graphml.md']), files['maps/glycolysis-graphml.md']);
-  files['maps/glycolysis-graphml.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "GraphML"\norder: 1\n---\n';
+  ok('2. Rename map on a site map: topic and title written', /^title: "Glycolysis renamed"$/m.test(files['maps/test-glycolysis-graphml.md']) && /^topic: "Glycolysis renamed"$/m.test(files['maps/test-glycolysis-graphml.md']), files['maps/test-glycolysis-graphml.md']);
+  files['maps/test-glycolysis-graphml.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "GraphML"\norder: 1\n---\n';
   await menu('#m2-list .m2-map[data-id="' + SID + '"]', 'Delete map');
   var md = files['maps/' + SID + '.md'];
   ok('2. its page has deleted:', /^deleted: "\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"$/m.test(md) && /^---\n[\s\S]*\n---\nIts text\.\n$/.test(md), JSON.stringify(md));
@@ -161,7 +161,7 @@ function viewerHunks() {
   ok('2. deleted forever: its files gone in one commit', commits === c0 + 1 && files['maps/' + SID + '.md'] == null && files['maps/' + SID + '.graphml'] == null && (await binned()).indexOf(SID) < 0, Object.keys(files).join(' '));
 
   // 2b. three site maps deleted together, then Cmd+Z: all three back, no message (their pages written one after another)
-  var three = ['glycolysis-graphml', 'glycogen-muscle-graphml', 'glycogen-liver-graphml'].filter(function (id) { return files['maps/' + id + '.md'] != null; });
+  var three = ['test-glycolysis-graphml', 'test-glycogen-muscle-graphml', 'test-glycogen-liver-graphml'].filter(function (id) { return files['maps/' + id + '.md'] != null; });
   var alerts2 = []; page.on('dialog', function (d) { if (d.type() === 'alert') alerts2.push(d.message()); });
   await load(three[0]); await list();
   await page.click('#m2-list .m2-map[data-id="' + three[0] + '"]'); await page.waitForTimeout(500);
@@ -176,28 +176,28 @@ function viewerHunks() {
   ok('2b. ' + three.length + ' site maps deleted together, Cmd+Z: all back, no message', three.length === 3 && del3 === 3 && back3 === 3 && refused >= 1 && !alerts2.length, del3 + ' deleted, ' + back3 + ' back, refused and tried again ' + refused + ', ' + alerts2.join(' | '));
 
   // 3. without a token a deleted site map is not listed
-  built['glycolysis-graphml'] = built['glycolysis-sbgn'] = '2026-11-19T10:00:00Z';
+  built['test-glycolysis-graphml'] = built['test-glycolysis-sbgn'] = '2026-11-19T10:00:00Z';
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-token'); });
   await load('f001-glycolysis'); await list();
-  ok('3. no token: a deleted site map not listed, Deleted (0)', (await ids()).indexOf('glycolysis-graphml') < 0 && (await ids()).indexOf('glycolysis-sbgn') < 0 && /^Deleted \(0\) /.test(await head()), await head());
-  delete built['glycolysis-graphml']; delete built['glycolysis-sbgn'];
+  ok('3. no token: a deleted site map not listed, Deleted (0)', (await ids()).indexOf('test-glycolysis-graphml') < 0 && (await ids()).indexOf('test-glycolysis-sbgn') < 0 && /^Deleted \(0\) /.test(await head()), await head());
+  delete built['test-glycolysis-graphml']; delete built['test-glycolysis-sbgn'];
 
   // 3b. the twin restored through its GraphML map
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
-  files['maps/glycolysis-graphml.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "GraphML"\norder: 1\ndeleted: "2026-11-19T10:00:00Z"\n---\n';
-  built['glycolysis-graphml'] = built['glycolysis-sbgn'] = '2026-11-19T10:00:00Z';
+  files['maps/test-glycolysis-graphml.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "GraphML"\norder: 1\ndeleted: "2026-11-19T10:00:00Z"\n---\n';
+  built['test-glycolysis-graphml'] = built['test-glycolysis-sbgn'] = '2026-11-19T10:00:00Z';
   await load('f001-glycolysis'); await list(); await openBin();
   var alerts3 = []; page.on('dialog', function (d) { if (d.type() === 'alert') alerts3.push(d.message()); });
-  await menu('#m2-list .m2-binned[data-id="glycolysis-sbgn"]', 'Restore');
-  ok('3b. Restore on the twin: no message, the GraphML map\'s page restored under its own name', !alerts3.length && !/deleted:/.test(files['maps/glycolysis-graphml.md']) && /topic: "Glycolysis"\n/.test(files['maps/glycolysis-graphml.md']), alerts3.join(' | ') + ' ' + JSON.stringify(files['maps/glycolysis-graphml.md']));
-  ok('3b. both out of Deleted at once', (await ids()).indexOf('glycolysis-graphml') >= 0 && (await ids()).indexOf('glycolysis-sbgn') >= 0);
-  delete built['glycolysis-graphml']; delete built['glycolysis-sbgn'];
-  files['maps/glycolysis-graphml.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "GraphML"\norder: 1\n---\n';
+  await menu('#m2-list .m2-binned[data-id="test-glycolysis-sbgn"]', 'Restore');
+  ok('3b. Restore on the twin: no message, the GraphML map\'s page restored under its own name', !alerts3.length && !/deleted:/.test(files['maps/test-glycolysis-graphml.md']) && /topic: "Glycolysis"\n/.test(files['maps/test-glycolysis-graphml.md']), alerts3.join(' | ') + ' ' + JSON.stringify(files['maps/test-glycolysis-graphml.md']));
+  ok('3b. both out of Deleted at once', (await ids()).indexOf('test-glycolysis-graphml') >= 0 && (await ids()).indexOf('test-glycolysis-sbgn') >= 0);
+  delete built['test-glycolysis-graphml']; delete built['test-glycolysis-sbgn'];
+  files['maps/test-glycolysis-graphml.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "GraphML"\norder: 1\n---\n';
 
   // 4. an older version's hidden map moved into Deleted
-  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-hidden-maps', '["glycolysis-graphml"]'); });
+  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-hidden-maps', '["test-glycolysis-graphml"]'); });
   await load('f001-glycolysis'); await page.waitForTimeout(4000);
-  ok('4. the hidden map marked deleted on its page, the old key gone', /^deleted: /m.test(files['maps/glycolysis-graphml.md']) && !(await page.evaluate(function () { return localStorage.getItem('atlas-hidden-maps'); })), files['maps/glycolysis-graphml.md']);
+  ok('4. the hidden map marked deleted on its page, the old key gone', /^deleted: /m.test(files['maps/test-glycolysis-graphml.md']) && !(await page.evaluate(function () { return localStorage.getItem('atlas-hidden-maps'); })), files['maps/test-glycolysis-graphml.md']);
 
   // 5. Cmd+Delete (Ctrl+Delete elsewhere); Delete alone keeps the map, as in Finder
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control';

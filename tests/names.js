@@ -50,7 +50,7 @@ function viewerHunks() {
   var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
   var row = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { var n = x.querySelector('.m2-name'), f = x.querySelector('.m2-fx'); return [n ? n.textContent : '', f ? f.textContent : '', x.dataset.group]; }).catch(function () { return null; }); };
   var toList = async function () { await page.keyboard.press('Escape'); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800); if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="edit"]').catch(function () {}); await page.waitForTimeout(800); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800); } await list(); };
-  await page.goto(base + '#acly-graphml', { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
+  await page.goto(base + '#test-acly-graphml', { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
 
   // 1. new maps
@@ -61,9 +61,9 @@ function viewerHunks() {
   ok('1. Unnamed map, Unnamed map 2 (SBGN-ML), Unnamed map (CellDesigner: another format)', ra && ra[0] === 'Unnamed map' && ra2 && ra2[0] === 'Unnamed map 2' && rc && rc[0] === 'Unnamed map', JSON.stringify([ra, ra2, rc]));
 
   // 2. extensions
-  ok('2. the extensions after the names', ra[1] === '.sbgn' && rc[1] === '.xml' && ((await row('acly-graphml')) || [])[1] === '.graphml', JSON.stringify([ra, rc, await row('acly-graphml')]));
+  ok('2. the extensions after the names', ra[1] === '.sbgn' && rc[1] === '.xml' && ((await row('test-acly-graphml')) || [])[1] === '.graphml', JSON.stringify([ra, rc, await row('test-acly-graphml')]));
   await menu('#m2-list .m2-map >> nth=0', 'Hide file extensions');
-  ok('2. hidden on Hide file extensions', ((await row(a)) || [])[1] === '' && ((await row('acly-graphml')) || [])[1] === '');
+  ok('2. hidden on Hide file extensions', ((await row(a)) || [])[1] === '' && ((await row('test-acly-graphml')) || [])[1] === '');
   await menu('#m2-list .m2-map >> nth=0', 'Show file extensions');
 
   // 3. rename refused
@@ -99,7 +99,7 @@ function viewerHunks() {
   ok('5. Make a copy twice: Copy of <name>, Copy of <name> (1)', copies.indexOf('Copy of Unnamed map 2') >= 0 && copies.indexOf('Copy of Unnamed map 2 (1)') >= 0, copies.join(' | '));
 
   // 6. a site map, no token
-  await menu('#m2-list .m2-map[data-id="acly-graphml"]', 'Make a copy'); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
+  await menu('#m2-list .m2-map[data-id="test-acly-graphml"]', 'Make a copy'); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
   var cp6 = await page.evaluate(function () { var b = Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map')).filter(function (x) { return /^Copy of Acetyl-CoA synthesis/.test(x.querySelector('.m2-name').textContent); })[0]; return b && b.dataset.id; });
   await page.click('#m2-list .m2-map[data-id="' + cp6 + '"]', { button: 'right' }); await page.waitForTimeout(300);
   await page.click('.m2-cx button:text-is("Move to...")'); await page.waitForTimeout(400);
@@ -107,12 +107,12 @@ function viewerHunks() {
   await menu('#m2-list .m2-map[data-id="' + cp6 + '"]', 'Rename map');
   await page.fill('#m2-list input.m2-map-edit', 'Acetyl-CoA synthesis'); await page.keyboard.press('Enter'); await page.waitForTimeout(800);
   ok('6. a map of the reader\'s named Acetyl-CoA synthesis (GraphML) in AsthmaMap', JSON.stringify(await row(cp6)) === JSON.stringify(['Acetyl-CoA synthesis', '.graphml', 'AsthmaMap']), JSON.stringify(await row(cp6)));
-  await page.click('#m2-list .m2-map[data-id="acly-graphml"]', { button: 'right' }); await page.waitForTimeout(300);
+  await page.click('#m2-list .m2-map[data-id="test-acly-graphml"]', { button: 'right' }); await page.waitForTimeout(300);
   await page.click('.m2-cx button:text-is("Move to...")'); await page.waitForTimeout(400);
   await page.click('.m2-cx button:text-is("AsthmaMap")'); await page.waitForTimeout(1500);
-  ok('6. the site map moved there without a token: Acetyl-CoA synthesis (1)', JSON.stringify(await row('acly-graphml')) === JSON.stringify(['Acetyl-CoA synthesis (1)', '.graphml', 'AsthmaMap']), JSON.stringify(await row('acly-graphml')));
+  ok('6. the site map moved there without a token: Acetyl-CoA synthesis (1)', JSON.stringify(await row('test-acly-graphml')) === JSON.stringify(['Acetyl-CoA synthesis (1)', '.graphml', 'AsthmaMap']), JSON.stringify(await row('test-acly-graphml')));
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(4000); await list();
-  ok('6. after a reload too', JSON.stringify(await row('acly-graphml')) === JSON.stringify(['Acetyl-CoA synthesis (1)', '.graphml', 'AsthmaMap']), JSON.stringify(await row('acly-graphml')));
+  ok('6. after a reload too', JSON.stringify(await row('test-acly-graphml')) === JSON.stringify(['Acetyl-CoA synthesis (1)', '.graphml', 'AsthmaMap']), JSON.stringify(await row('test-acly-graphml')));
 
   // 7. case
   await menu('#m2-list .m2-map[data-id="' + cp6 + '"]', 'Rename map');

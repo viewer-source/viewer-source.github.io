@@ -7,7 +7,7 @@
 //   node tests/cd-sbgn-look.js   (the demo's acly-celldesigner.xml)
 var fs = require('fs'), path = require('path'), here = path.join(__dirname, '..');
 var cdr = require(path.join(here, 'renderers/converter/cdrender.js')), DP = require('@xmldom/xmldom').DOMParser;
-var t = fs.readFileSync(path.join(here, 'maps/acly-celldesigner.xml'), 'utf8'), bad = 0, n = 0;
+var t = fs.readFileSync(path.join(here, 'maps/test-acly-celldesigner.xml'), 'utf8'), bad = 0, n = 0;
 function is(what, ok) { n++; if (!ok) { bad++; console.log('WRONG ' + what); } }
 function draw(x) { return cdr.render(x, { DOMParser: DP, classes: true }); }
 var sp = /<species [^>]*name="citrate"[\s\S]*?<\/species>/.exec(t)[0];

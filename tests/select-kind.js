@@ -74,7 +74,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
   var selectAll = async function (P) { await menu(P); await page.click('.m2-cx button:text-is("Select all of this kind")'); await page.waitForTimeout(600); };
 
   // SBGN-ML
-  await open('glycolysis-sbgn');
+  await open('test-glycolysis-sbgn');
   var t0 = await now(), cls = {};
   (t0.match(/<glyph [^>]*>/g) || []).forEach(function (g) { var c = /class="([^"]+)"/.exec(g)[1]; cls[c] = (cls[c] || 0) + 1; });
   var sv = await survey(), gs = groups(sv);
@@ -134,7 +134,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
   if (cpx) ok('SBGN-ML complexes: no Width or Height rows', !cpx.rows.some(function (r) { return /^[wh]\*?$/.test(r); }) && cpx.rows.length > 0, cpx.rows.join(' '));
 
   // CellDesigner
-  await open('glycolysis-celldesigner');
+  await open('test-glycolysis-celldesigner');
   var c0t = await now();
   var cdCls = await page.evaluate(function () {   // alias id -> species class, from the file
     var t = window.m2EditNow().text, sp = {}, out = {};
@@ -161,7 +161,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
   }
 
   // GraphML
-  await open('glycolysis-graphml');
+  await open('test-glycolysis-graphml');
   var g0 = await now();
   sv = await survey(); gs = groups(sv);
   ok('GraphML: Select all of this kind gives selections of several nodes', gs.some(function (g) { return g.sel.length > 1; }), JSON.stringify(gs.map(function (g) { return g.sel.length; })));

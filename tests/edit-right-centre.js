@@ -70,10 +70,10 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
     return { d: (b.left + b.width / 2) - (a.left + a.width / 2), vw: a.width, w: b.width };
   }); };
   await page.goto(base, { waitUntil: 'load' });
-  var others = (process.env.NEXT || 'glycogen-liver-graphml,glycolysis-celldesigner,colour-glycolysis-sbgn,enos-graphml').split(',');
+  var others = (process.env.NEXT || 'test-glycogen-liver-graphml,glycolysis-celldesigner,colour-glycolysis-sbgn,enos-graphml').split(',');
   for (var i = 0; i < others.length; i++) others[i] = await OM.resolve(page, base, others[i]);   // test-set names to their addresses here
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-side', 'right'); });
-  var id = process.env.MAP || 'glycolysis-graphml';
+  var id = process.env.MAP || 'test-glycolysis-graphml';
   await page.goto(base + '#' + id, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
   var a = await off();

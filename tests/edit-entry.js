@@ -14,7 +14,7 @@ var path = require('path'), fs = require('fs'), { chromium } = require('playwrig
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var base = args[0] && /^https?:/.test(args[0]) ? args.shift() : 'https://viewer-source.github.io/';
 var here = path.join(__dirname, '..');
-var files = args.length ? args : [path.join(here, 'maps', 'srebp-celldesigner.xml'), path.join(here, 'maps', 'srebp-graphml.graphml')];
+var files = args.length ? args : [path.join(here, 'maps', 'test-srebp-celldesigner.xml'), path.join(here, 'maps', 'test-srebp-graphml.graphml')];
 (async function () {
   var b = await chromium.launch(), bad = 0;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };

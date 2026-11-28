@@ -16,7 +16,7 @@ var STEPS = [[8, 4], [16, 8], [10, 5]];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var near = function (a, b, t) { return Math.abs(a - b) < (t || 0.02); };
   var onLat = function (v, s) { return near(v / s, Math.round(v / s), 0.004); };
-  for (var G of STEPS) for (var h of ['glycolysis-graphml', 'glycolysis-sbgn']) {
+  for (var G of STEPS) for (var h of ['test-glycolysis-graphml', 'test-glycolysis-sbgn']) {
     var g = G[0], st = G[1], tag = h + ', Grid size ' + g;
     var page = await b.newPage({ viewport: { width: 1400, height: 900 } });
     page.on('pageerror', function (e) { errs.push(e.message); });

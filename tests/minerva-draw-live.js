@@ -72,7 +72,7 @@ var t0 = Date.now(), ok = function (what, v, more) { if (!v) bad++; console.log(
   var dropBrowserPictures = function () {   // the projects' pictures kept in this browser taken out (another place must give them)
     return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { var t = q.result.transaction('folder', 'readwrite'), st = t.objectStore('folder'), g = st.getAllKeys(); g.onsuccess = function () { g.result.filter(function (k) { return /^minerva:/.test(k); }).forEach(function (k) { st.delete(k); }); }; t.oncomplete = function () { q.result.close(); res(); }; }; }); });
   };
-  await page.goto(base + '#glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await page.reload({ waitUntil: 'load' }); await ready();
   if (!process.env.FROM3) {   // FROM3=1: cases 3 to 5 only

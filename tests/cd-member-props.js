@@ -79,7 +79,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
   ok('five undos, each one change back, the file as it was', back.every(Boolean), JSON.stringify(back));
 
   // a member complex: a complex's rows
-  await open('glycolysis-celldesigner');
+  await open('test-glycolysis-celldesigner');
   await select('sa_n5_n0', 4, 4);
   var rc = await rows();
   ok('member complex: a complex\'s rows, no Multimer', rc.indexOf('w') >= 0 && rc.indexOf('fill') >= 0 && rc.indexOf('multimer') < 0, JSON.stringify(rc));

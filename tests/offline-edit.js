@@ -20,7 +20,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
     Object.defineProperty(Navigator.prototype, 'onLine', { get: function () { return !window.__off; }, configurable: true });
     try { localStorage.setItem('atlas-here-never', '1'); } catch (e) {}
   });
-  var ID = 'colour-glycogen-muscle-sbgn', OTHER = 'glycolysis-sbgn';
+  var ID = 'test-colour-glycogen-muscle-sbgn', OTHER = 'test-glycolysis-sbgn';
   var ready = async function () {
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 });
     await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.visibility !== 'hidden'; }, null, { timeout: 30000 }).catch(function () {});

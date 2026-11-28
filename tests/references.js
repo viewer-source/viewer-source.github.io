@@ -43,7 +43,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   var PASTE = '19461003\nPMID: 23332764, https://doi.org/10.1038/nature08124; notanid';
 
   // SBGN-ML: a process with a modulation
-  await open('glycolysis-sbgn', 'compartment');
+  await open('test-glycolysis-sbgn', 'compartment');
   var t0 = await now(), ids = await es();
   var mods = (t0.match(/<(?:\w+:)?arc\b[^>]*class="(?:catalysis|stimulation|inhibition|modulation)"[^>]*>/g) || []).map(function (a) { return [/\bid="([^"]+)"/.exec(a)[1], /\btarget="([^"]+)"/.exec(a)[1]]; }).filter(function (a) { return ids.indexOf(a[0]) >= 0; });
   var mod = mods[0][0], pid = mods[0][1].replace(/\.\d+$/, '');
@@ -73,7 +73,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   ok('SBGN-ML: undone, the file as it was', (await now()) === t0);
 
   // CellDesigner: a reaction by its main line, a modifier's line
-  await open('glycolysis-celldesigner', 'cd:PROTEIN');
+  await open('test-glycolysis-celldesigner', 'cd:PROTEIN');
   var c0 = await now(), all = await es(), main = all.filter(function (e) { return /\|a$/.test(e); })[0], rid = main.replace(/\|a$/, '');
   var mline = all.filter(function (e) { return /\|m\d+$/.test(e); })[0];
   await click(await lineAt(main));

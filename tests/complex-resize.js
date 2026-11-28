@@ -30,7 +30,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   var select = async function (P) { await page.keyboard.press('Escape'); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(400); return handles(); };
   var memberBox = function (id) { return page.evaluate(function (id) { var g = document.querySelector('#m2-img [data-n="' + id + '"]'); if (!g) return null; var r = g.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, id); };
   var near = function (a, c, t) { return !!a && !!c && a.every(function (v, j) { return Math.abs(v - c[j]) <= (t || 1.5); }); };
-  for (var h of ['glycolysis-sbgn', 'glycolysis-celldesigner']) {
+  for (var h of ['test-glycolysis-sbgn', 'test-glycolysis-celldesigner']) {
     await page.goto('about:blank'); await page.goto(base + '#' + h, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     await page.waitForTimeout(2500); if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(5000);   // edit mode kept over a reload: not toggled off
     var spot = await page.evaluate(function () {   // a complex on screen, a point inside it on no member, one member

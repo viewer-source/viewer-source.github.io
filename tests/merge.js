@@ -96,7 +96,7 @@ function suite(label, t0, f) {
   ok(label + ': a single move is no frame', !r14.broken && r14.text === f.rename(move(t0, A, 40), B));
 }
 
-var gml = fs.readFileSync(path.join(data, 'maps/glycolysis-graphml.graphml'), 'utf8');
+var gml = fs.readFileSync(path.join(data, 'maps/test-glycolysis-graphml.graphml'), 'utf8');
 var gEdge = /<edge id="([^"]+)" source="([^"]+)" target="([^"]+)"/.exec(gml);
 var gLeaves = (gml.match(/<node id="[^"]+"/g) || []).map(function (s) { return /id="([^"]+)"/.exec(s)[1]; }).filter(function (id) { var p = span(gml, id), x = gml.slice(p[0], p[1]); return x.indexOf('<graph') < 0 && /<y:NodeLabel[^>]*>[^<]+</.test(x); });
 var gD = gEdge[2], gA = gLeaves.filter(function (x) { return x !== gD; })[0], gB = gLeaves.filter(function (x) { return x !== gD && x !== gA; })[0];
@@ -111,7 +111,7 @@ suite('GraphML', gml, {
   refTo: function (t) { return after(t, gEdge[1], lead(t, gEdge[1]) + '<edge id="enew" source="' + gD + '" target="' + gB + '"/>'); }
 });
 
-var cd = fs.readFileSync(path.join(data, 'maps/glycolysis-celldesigner.xml'), 'utf8');
+var cd = fs.readFileSync(path.join(data, 'maps/test-glycolysis-celldesigner.xml'), 'utf8');
 var cdAl = (cd.match(/<celldesigner:speciesAlias id="[^"]+" species="[^"]+"/g) || []).map(function (s) { return /id="([^"]+)"/.exec(s)[1]; });
 var cdSp = function (al) { return new RegExp('<celldesigner:speciesAlias id="' + al + '" species="([^"]+)"').exec(cd)[1]; };
 var cA = cdAl[0], cB = cdAl[1];
@@ -127,7 +127,7 @@ suite('CellDesigner', cd, {
   refTo: function (t) { return after(t, cA, lead(t, cA) + cdAlias('sa_new3', cd).replace(/species="[^"]+"/, 'species="' + cdSp(cD) + '"')); }
 });
 
-var sb = fs.readFileSync(path.join(data, 'maps/colour-glycolysis-sbgn.sbgn'), 'utf8');
+var sb = fs.readFileSync(path.join(data, 'maps/test-colour-glycolysis-sbgn.sbgn'), 'utf8');
 var sbArc = /<arc[^>]* id="([^"]+)"[^>]*>/.exec(sb), sbSrc = /source="([^"]+)"/.exec(sbArc[0])[1];
 var sbG = (sb.match(/<glyph[^>]* id="[^"]+"[^>]*>\s*<label/g) || []).map(function (s) { return /id="([^"]+)"/.exec(s)[1]; });
 var esc = function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }, tok = function (x) { return new RegExp('(^|[\\s,"\'>])' + esc(x) + '([\\s,"\'<]|$)'); };
@@ -179,7 +179,7 @@ var bG = doc(G0, N0, '\n<gate id="r1" modifiers="n4,n5"/>');
 r = merge3(bG, doc(G0, (function () { var c = with_(N0, 'x', 0); delete c.x; delete c.n6; return c; })(), '\n<gate id="r1" modifiers="n4,n5"/>'), doc(G0, N0, '\n<gate id="r1" modifiers="n4,n5"/>\n<gate id="r2" modifiers="n5,n6"/>'));
 ok('a node deleted here, named in a list by a gate added there: broken, mine', !!r.broken, r.broken || 'joined');
 // time on the largest demo map, the same node moved and another renamed
-var big = fs.readFileSync(path.join(data, 'maps/asthmamap-mast-cell-celldesigner.xml'), 'utf8'), al = (big.match(/<celldesigner:speciesAlias id="[^"]+"/g) || []).map(function (x) { return /id="([^"]+)"/.exec(x)[1]; });
+var big = fs.readFileSync(path.join(data, 'maps/test-asthmamap-mast-cell-celldesigner.xml'), 'utf8'), al = (big.match(/<celldesigner:speciesAlias id="[^"]+"/g) || []).map(function (x) { return /id="([^"]+)"/.exec(x)[1]; });
 var t1 = Date.now(), rb = merge3(big, move(big, al[0], 7), move(big, al[1], 9)), ms = Date.now() - t1;
 ok('the largest demo map (' + (big.length / 1e6).toFixed(1) + ' MB, ids given twice): joined, in ' + ms + ' ms', !rb.broken && !rb.clashes && rb.text === move(move(big, al[0], 7), al[1], 9) && ms < 5000, rb.broken || '');
 

@@ -16,7 +16,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   var page = await ctx.newPage(), errs = [];
   page.on('pageerror', function (e) { errs.push(e.message); });
   var rows = function () { return page.$$eval('#m2-list .m2-map', function (bs) { return bs.map(function (x) { return { id: x.dataset.id, off: x.classList.contains('m2-off') }; }); }); };
-  await page.goto(base + '#glycolysis-graphml', { waitUntil: 'domcontentloaded' });
+  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(function () { return navigator.serviceWorker && navigator.serviceWorker.controller; }, null, { timeout: 30000 }).catch(function () {});
   ok('a worker controls the page', await page.evaluate(function () { return !!navigator.serviceWorker.controller; }));
   await wait(8000);   // the page and its list kept
@@ -26,7 +26,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   await page.waitForFunction(function () { return document.querySelector('#m2-list .m2-map.m2-off'); }, null, { timeout: 20000 }).catch(function () {});
   var r = await rows();
   ok('offline with navigator.onLine true: the list greys the maps not kept', r.some(function (x) { return x.off; }), r.filter(function (x) { return x.off; }).length + ' of ' + r.length + ' grey');
-  ok('the map kept is not grey', r.filter(function (x) { return x.id === 'glycolysis-graphml'; }).every(function (x) { return !x.off; }));
+  ok('the map kept is not grey', r.filter(function (x) { return x.id === 'test-glycolysis-graphml'; }).every(function (x) { return !x.off; }));
   var g = r.filter(function (x) { return x.off; })[0];
   if (g) {
     await page.click('#m2-list .m2-map[data-id="' + g.id + '"]');

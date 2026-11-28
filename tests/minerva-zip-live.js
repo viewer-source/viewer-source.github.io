@@ -73,7 +73,7 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
     var ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
     await (await ch).setFiles(files);
   };
-  await page.goto(base + '#glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await page.reload({ waitUntil: 'load' }); await ready();
   // 1

@@ -96,10 +96,10 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // the data repository: three maps of maps/ (files of the demo), their pages naming them into a group of their own
   var tp = await b.newPage(), get = function (u) { return tp.evaluate(function (u) { return fetch(u).then(function (r) { return r.text(); }); }, new URL(u, base).href); };
   await tp.goto(base, { waitUntil: 'load' });
-  var gml = await get('/downloads/acly-graphml.graphml'), cdx = await get('/downloads/aspirin-celldesigner.xml');
-  var sbe = { downloads: [{ url: '/downloads/colour-glycolysis-sbgn.sbgn' }] };   // an SBGN-ML map of the demo's own
+  var gml = await get('/downloads/test-acly-graphml.graphml'), cdx = await get('/downloads/test-aspirin-celldesigner.xml');
+  var sbe = { downloads: [{ url: '/downloads/test-colour-glycolysis-sbgn.sbgn' }] };   // an SBGN-ML map of the demo's own
   var sbx = sbe ? await get(sbe.downloads[0].url) : '';
-  var clickOf = { 'priv-one': await get('/atlas-data/acly-graphml.json'), 'priv-two': await get('/atlas-data/aspirin-celldesigner.json'), 'priv-three': await get('/atlas-data/colour-glycolysis-sbgn.json') };   // the build's click data of the very files
+  var clickOf = { 'priv-one': await get('/atlas-data/test-acly-graphml.json'), 'priv-two': await get('/atlas-data/test-aspirin-celldesigner.json'), 'priv-three': await get('/atlas-data/test-colour-glycolysis-sbgn.json') };   // the build's click data of the very files
   await tp.close();
   var page0 = function (t, g) { return '---\ntitle: ' + JSON.stringify(t) + '\ntopic: ' + JSON.stringify(t) + '\ngroup: ' + JSON.stringify(g) + '\norder: 1\n---\n'; };
   Object.assign(R('data').files, { 'maps/priv-one.graphml': gml, 'maps/priv-one.md': page0('Private one', 'Private work'),

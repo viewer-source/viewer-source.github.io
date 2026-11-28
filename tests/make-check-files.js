@@ -24,7 +24,7 @@ var out = process.argv[2], base = process.argv[3] || 'https://viewer-source.gith
   };
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
 
-  await start('glycolysis-celldesigner', 'cd:PROTEIN');
+  await start('test-glycolysis-celldesigner', 'cd:PROTEIN');
   var before = await ids(), sg = await page.$eval('#m2-editwin button[data-make="cd:COMPLEX"]', function (x) { var q = x.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
   await page.mouse.move(sg[0], sg[1]); await page.mouse.down(); await page.mouse.move(600, 500, { steps: 6 }); await page.mouse.move(1150, 300, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(900);
   var cx = (await ids()).filter(function (i) { return before.indexOf(i) < 0; })[0];
@@ -37,7 +37,7 @@ var out = process.argv[2], base = process.argv[3] || 'https://viewer-source.gith
   console.log('CellDesigner: complex ' + cx + ', members ' + members + ', resized protein ' + p + ': ' + /w="120\.?0*" h="60\.?0*"|h="60\.?0*" w="120/.test(cd));
   fs.writeFileSync(path.join(out, 'glycolysis-celldesigner-edited-v01.xml'), cd);
 
-  await page.goto(base + '#glycolysis-graphml', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await page.waitForTimeout(2000);
   var g0 = await text(), moved = [];
   for (var n of (await ids()).slice(2, 4)) {

@@ -11,7 +11,7 @@ var { chromium } = require('playwright'), fs = require('fs'), path = require('pa
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
-var KEEP = ['colour-test', 'glycolysis-graphml', 'colour-glycolysis-sbgn', 'tag-celldesigner'];
+var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolysis-sbgn', 'test-tag-celldesigner'];
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errs = [];
   if (local) {
@@ -84,14 +84,14 @@ var KEEP = ['colour-test', 'glycolysis-graphml', 'colour-glycolysis-sbgn', 'tag-
   };
   var askOff = async function () { await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('#m2-ed-gh-off', { state: 'visible', timeout: 30000 }); await page.click('#m2-ed-gh-off'); await page.waitForSelector('.m2-ask', { timeout: 10000 }); };
 
-  await page.goto(base + '#colour-test', { waitUntil: 'load' });
+  await page.goto(base + '#test-colour-test', { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   await open(); await list();
   var before = await ids();
   ok('0. connected: the four maps, each once', before.length === 4 && !twice(before).length, before.join(' '));
 
   // a copy refused halfway: nothing changes
-  refuse = 'maps/tag-celldesigner.xml';
+  refuse = 'maps/test-tag-celldesigner.xml';
   await askOff();
   ok('1. Disconnect offers the copy, Cancel focused', !!(await page.$('.m2-ask-copy')) && (await page.evaluate(function () { return document.activeElement.className; })) === 'm2-ask-no');
   await page.click('.m2-ask-copy');
@@ -125,7 +125,7 @@ var KEEP = ['colour-test', 'glycolysis-graphml', 'colour-glycolysis-sbgn', 'tag-
   await open(); await list();
   after = await ids();
   ok('3. after a reload: still each map once', after.length === 4 && after.every(function (x) { return /^mine-/.test(x); }), after.join(' '));
-  var changed = rs.filter(function (r) { return r.from.site === 'colour-test'; })[0];
+  var changed = rs.filter(function (r) { return r.from.site === 'test-colour-test'; })[0];
   await page.evaluate(async function (name) {
     var d = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps'), h = await d.getFileHandle(name), t = await (await h.getFile()).text();
     var w = await h.createWritable(); await w.write(t.replace('</sbml>', '<!-- changed in the folder -->\n</sbml>')); await w.close();
@@ -137,7 +137,7 @@ var KEEP = ['colour-test', 'glycolysis-graphml', 'colour-glycolysis-sbgn', 'tag-
   ok('3. still each map once', after.length === 4 && !twice(after).length, after.join(' '));
 
   // while in the folder: one copy renamed, one deleted (as the list's menu would leave their records)
-  var tagC = rs.filter(function (r) { return r.from.site === 'tag-celldesigner'; })[0], glyC = rs.filter(function (r) { return r.from.site === 'glycolysis-graphml'; })[0];
+  var tagC = rs.filter(function (r) { return r.from.site === 'test-tag-celldesigner'; })[0], glyC = rs.filter(function (r) { return r.from.site === 'test-glycolysis-graphml'; })[0];
   await page.evaluate(function (a) { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { var st = q.result.transaction('mine', 'readwrite').objectStore('mine'), g1 = st.get(a[0]); g1.onsuccess = function () { var r = g1.result; r.title = 'Renamed in the folder'; st.put(r, r.id); var g2 = st.get(a[1]); g2.onsuccess = function () { var r2 = g2.result; r2.hidden = true; r2.deleted = Date.now(); st.put(r2, r2.id); }; }; st.transaction.oncomplete = function () { res(); }; }; }); }, [tagC.id, glyC.id]);
 
   // connected again
@@ -146,23 +146,23 @@ var KEEP = ['colour-test', 'glycolysis-graphml', 'colour-glycolysis-sbgn', 'tag-
   var mapPuts = puts.filter(function (p) { return !/\.md$/.test(p); });
   ok('4. all back cleanly: no window', !(await page.$('.m2-back')));
   ok('4. connected again: only the changed map saved to GitHub', mapPuts.length === 1 && mapPuts[0] === changed.from.path && /changed in the folder/.test(files[changed.from.path]), String(puts));
-  ok('4. the renamed copy: its page renamed on GitHub', /Renamed in the folder/.test(files['maps/tag-celldesigner.md'] || ''), files['maps/tag-celldesigner.md']);
-  ok('4. the deleted copy: its site map in Deleted on GitHub', /deleted:/.test(files['maps/glycolysis-graphml.md'] || ''), files['maps/glycolysis-graphml.md']);
+  ok('4. the renamed copy: its page renamed on GitHub', /Renamed in the folder/.test(files['maps/test-tag-celldesigner.md'] || ''), files['maps/test-tag-celldesigner.md']);
+  ok('4. the deleted copy: its site map in Deleted on GitHub', /deleted:/.test(files['maps/test-glycolysis-graphml.md'] || ''), files['maps/test-glycolysis-graphml.md']);
   rs = await recs();
   ok('4. no copy waiting any more', !rs.some(function (r) { return r.from; }), JSON.stringify(rs.map(function (r) { return [r.id, r.site]; })));
   after = await ids(); tt = await titles();
-  ok('4. each map listed once (the changed one from this browser until the build has its save), the deleted one gone', after.length === 3 && !twice(tt).length && after.filter(function (x) { return /^mine-/.test(x); }).length === 1 && after.indexOf('colour-test') < 0 && after.indexOf('glycolysis-graphml') < 0, after.join(' ') + ' | ' + tt.join(' / '));
+  ok('4. each map listed once (the changed one from this browser until the build has its save), the deleted one gone', after.length === 3 && !twice(tt).length && after.filter(function (x) { return /^mine-/.test(x); }).length === 1 && after.indexOf('test-colour-test') < 0 && after.indexOf('test-glycolysis-graphml') < 0, after.join(' ') + ' | ' + tt.join(' / '));
   ok('4. the renamed one under its new name', tt.some(function (x) { return /Renamed in the folder/.test(x); }) && !tt.some(function (x) { return /Triacylglycerol/.test(x); }), tt.join(' / '));
   // the site's build of that save: its map takes the copy's place
-  built[changed.from.site] = gitSha(files[changed.from.path]); built['tag-celldesigner'] = gitSha(files['maps/tag-celldesigner.xml']);
+  built[changed.from.site] = gitSha(files[changed.from.path]); built['test-tag-celldesigner'] = gitSha(files['maps/test-tag-celldesigner.xml']);
   await page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); }); await page.waitForTimeout(3000);
   after = await ids();
-  ok('5. the builds of the saves: the site\'s maps in the copies\' places, each once', !twice(after).length && !after.some(function (x) { return /^mine-/.test(x); }) && after.indexOf('colour-test') >= 0 && after.indexOf('tag-celldesigner') >= 0 && !(await recs()).length, after.join(' '));
+  ok('5. the builds of the saves: the site\'s maps in the copies\' places, each once', !twice(after).length && !after.some(function (x) { return /^mine-/.test(x); }) && after.indexOf('test-colour-test') >= 0 && after.indexOf('test-tag-celldesigner') >= 0 && !(await recs()).length, after.join(' '));
   // a second time in the folder: one copy changed both there and on GitHub (both kept), one GitHub refuses (not back yet)
   await askOff(); await page.click('.m2-ask-copy');
   await page.waitForSelector('.m2-ask-done:not([hidden])', { timeout: 120000 }); await page.click('.m2-ask-ok'); await page.waitForTimeout(2500);
   var rs2 = (await recs()).filter(function (r) { return r.from; });
-  var bothC = rs2.filter(function (r) { return r.from.site === 'colour-glycolysis-sbgn'; })[0], failC = rs2.filter(function (r) { return r.from.site === 'colour-test'; })[0];
+  var bothC = rs2.filter(function (r) { return r.from.site === 'test-colour-glycolysis-sbgn'; })[0], failC = rs2.filter(function (r) { return r.from.site === 'test-colour-test'; })[0];
   ok('6. copied again', !!bothC && !!failC, JSON.stringify(rs2.map(function (r) { return r.from.site; })));
   if (bothC && failC) {
     await page.evaluate(async function (a) {

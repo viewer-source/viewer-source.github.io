@@ -8,7 +8,7 @@ var { chromium } = require('playwright'), fs = require('fs'), path = require('pa
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var MAP = 'testing-glycolysis-sbgn',   // from the test set: its address in this browser given by OM.resolve
-    SVGMAP = 'colour-glycolysis-sbgn',   // a site SBGN-ML map, for the SVG download
+    SVGMAP = 'test-colour-glycolysis-sbgn',   // a site SBGN-ML map, for the SVG download
     BLUE = 'rgb(65, 131, 196)', GREY = 'rgb(113, 119, 124)', LINEN = 'rgb(245, 244, 241)', WHITE = 'rgb(255, 255, 255)';
 function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer changed since HEAD
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];

@@ -10,9 +10,9 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
 if (!data) { console.log('usage: node tests/gh-disconnect.js <base address> <viewer folder or ""> <clone of the data repository>'); process.exit(2); }
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
-var P = 'maps/tag-celldesigner.xml', files = {}, errs = [];
+var P = 'maps/test-tag-celldesigner.xml', files = {}, errs = [];
 files[P] = fs.readFileSync(path.join(data, P), 'utf8');
-files['maps/tag-celldesigner.md'] = fs.readFileSync(path.join(data, 'maps/tag-celldesigner.md'), 'utf8');
+files['maps/test-tag-celldesigner.md'] = fs.readFileSync(path.join(data, 'maps/test-tag-celldesigner.md'), 'utf8');
 var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g) || []).length; };
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
@@ -48,7 +48,7 @@ var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g)
   var dlg = function () { return page.$('.m2-ask'); };
   var make = async function (x, y) { await page.click('#m2-editwin button[data-make="cd:PROTEIN"]'); await page.mouse.click(x, y); await page.waitForTimeout(900); await page.keyboard.press('Escape'); };
   var connect = async function () { await page.fill('#m2-ed-gh-token', 'test-token'); await page.click('#m2-ed-gh-go'); await page.waitForTimeout(6000); };
-  await page.goto(base + '#tag-celldesigner', { waitUntil: 'load' });
+  await page.goto(base + '#test-tag-celldesigner', { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });

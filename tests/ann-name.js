@@ -34,8 +34,8 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     await page.fill('.m2-ed-pin', v); await page.press('.m2-ed-pin', 'Enter'); await page.waitForTimeout(1200);
   };
   var formats = [
-    { hash: 'glycolysis-sbgn', protein: 'macromolecule', molecule: 'simple chemical', name: function (t, id) { var g = new DOMParser().parseFromString(t, 'application/xml').querySelector('glyph[id="' + id + '"] > label'); return g ? g.getAttribute('text') : ''; } },
-    { hash: 'glycolysis-celldesigner', protein: 'cd:PROTEIN', molecule: 'cd:SIMPLE_MOLECULE', name: function (t, id) { var a = window.cd_make.aliasInfo(t, id); return a.name && a.name !== a.id ? a.name : ''; } }   // a species made unnamed keeps its id as its name in the file
+    { hash: 'test-glycolysis-sbgn', protein: 'macromolecule', molecule: 'simple chemical', name: function (t, id) { var g = new DOMParser().parseFromString(t, 'application/xml').querySelector('glyph[id="' + id + '"] > label'); return g ? g.getAttribute('text') : ''; } },
+    { hash: 'test-glycolysis-celldesigner', protein: 'cd:PROTEIN', molecule: 'cd:SIMPLE_MOLECULE', name: function (t, id) { var a = window.cd_make.aliasInfo(t, id); return a.name && a.name !== a.id ? a.name : ''; } }   // a species made unnamed keeps its id as its name in the file
   ];
   for (var f of formats) {
     await open(f.hash, f.protein);

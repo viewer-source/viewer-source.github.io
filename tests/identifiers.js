@@ -56,7 +56,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   var hint = function () { return page.$eval('.m2-ed-pdb', function (f) { return Array.from(f.options).map(function (o) { return o.textContent; }).join(' or ') + ' (' + (f.disabled ? '-' : f.options[f.selectedIndex].textContent) + ')'; }); };
 
   // SBGN-ML: a simple chemical and a macromolecule
-  await open('glycolysis-sbgn', 'compartment');
+  await open('test-glycolysis-sbgn', 'compartment');
   var t0 = await now(), chem = await first(glyphs(t0, 'simple chemical')), mac = await first(glyphs(t0, 'macromolecule'));
   await click(await nodeAt(chem));
   var R = await rows(), had = R ? R.items.length : -1;
@@ -118,7 +118,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   ok('SBGN-ML: undone, the file as it was', (await now()) === t0);
 
   // CellDesigner: a protein and a simple molecule; a reaction still shows References
-  await open('glycolysis-celldesigner', 'cd:PROTEIN');
+  await open('test-glycolysis-celldesigner', 'cd:PROTEIN');
   var c0 = await now(), nodes = await page.$$eval('#m2-img [data-n]', function (l) { return Array.from(new Set(l.map(function (x) { return x.getAttribute('data-n'); }))); });
   var info = await page.evaluate(function (a) { return a[1].map(function (id) { try { return [id, window.cd_make.idsOf(a[0], id).cls]; } catch (e) { return [id, null]; } }); }, [c0, nodes]);
   var prot = (info.filter(function (x) { return x[1] === 'PROTEIN'; })[0] || [])[0], mol = (info.filter(function (x) { return x[1] === 'SIMPLE_MOLECULE'; })[0] || [])[0];
@@ -147,7 +147,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   ok('a reaction still shows References, its list PubMed or DOI, PubMed chosen', R && R.title === 'References' && (await hint()) === 'PubMed or DOI (PubMed)', JSON.stringify(R));
 
   // an HGNC symbol (or any database's ID) under bqbiol:is takes a cross as the others; + over the crosses' column
-  await open('glycogen-liver-celldesigner', 'cd:PROTEIN');
+  await open('test-glycogen-liver-celldesigner', 'cd:PROTEIN');
   var g0 = await now(), gn = await page.$$eval('#m2-img [data-n]', function (l) { return Array.from(new Set(l.map(function (x) { return x.getAttribute('data-n'); }))); });
   var sym = (await page.evaluate(function (a) { return a[1].map(function (id) { try { if (window.cd_make.aliasInfo(a[0], id).complex) return [id, null]; return [id, window.cd_make.idsOf(a[0], id).links.filter(function (x) { return x.q === 'bqbiol:is' && x.key === 'hgnc.symbol:PDPK1'; }).map(function (x) { return x.key; })[0]]; } catch (e) { return [id, null]; } }); }, [g0, gn])).filter(function (x) { return x[1]; })[0];
   if (sym) {

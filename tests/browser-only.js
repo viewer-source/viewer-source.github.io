@@ -34,7 +34,7 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
   var win = function (page) { return page.$eval('.m2-here', function (w) { return { text: w.textContent, buttons: Array.prototype.map.call(w.querySelectorAll('.m2-ask-row button'), function (x) { return x.textContent; }) }; }).catch(function () { return null; }); };
   // 1. Chrome
   var s = await start({}), p = s.page;
-  await edit(p, 'glycolysis-graphml'); await move(p);
+  await edit(p, 'test-glycolysis-graphml'); await move(p);
   var w = await win(p);
   ok('Chrome: asked at the first change', !!w && /Kept in this browser only/.test(w.text), w && w.text);
   ok('Chrome: names the map, no 7 days', !!w && /“[^”]+” is kept in this browser only/.test(w.text) && !/7 days/.test(w.text));
@@ -43,7 +43,7 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
   ok('Chrome: Not now closes it', !(await p.$('.m2-here')));
   await move(p);
   ok('Chrome: the same map, a second change: not asked again', !(await win(p)));
-  await edit(p, 'aspirin-graphml'); await move(p);
+  await edit(p, 'test-aspirin-graphml'); await move(p);
   ok('Chrome: another map asks again', !!(await win(p)));
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   ok('Chrome: Esc closes it', !(await p.$('.m2-here')));
@@ -61,7 +61,7 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
   await s.ctx.close();
   // 2. no folder picker
   s = await start({ noFolder: true }); p = s.page;
-  await edit(p, 'glycolysis-graphml'); await move(p);
+  await edit(p, 'test-glycolysis-graphml'); await move(p);
   w = await win(p);
   ok('No folder: Download the map and OK', !!w && w.buttons.join('|') === 'Download the map|OK', w && w.buttons.join('|'));
   ok('No folder: no 7 days outside Safari', !!w && !/7 days/.test(w.text));
@@ -71,37 +71,37 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
   ok('No folder: Download the map gives the map\'s file', !!d && /\.graphml$/.test(d.suggestedFilename()), d && d.suggestedFilename());
   ok('No folder: closed after the download', !(await p.$('.m2-here')));
   // 4. Don't show this again
-  await edit(p, 'aspirin-graphml'); await move(p);
+  await edit(p, 'test-aspirin-graphml'); await move(p);
   ok('No folder: another map asks', !!(await win(p)));
   await p.check('.m2-here input[type=checkbox]'); await p.click('.m2-here .m2-ask-no'); await p.waitForTimeout(300);
   ok('Don\'t show this again kept', await p.evaluate(function () { return localStorage.getItem('atlas-here-never') === '1'; }));
-  await edit(p, 'colour-test', false); await move(p);
+  await edit(p, 'test-colour-test', false); await move(p);
   ok('Don\'t show this again: another map not asked', !(await win(p)));
   ok('No folder: no script errors', !s.errs.length, s.errs.join(' | '));
   await s.ctx.close();
   // 3. Safari
   s = await start({ noFolder: true, safari: true }); p = s.page;
-  await edit(p, 'glycolysis-graphml'); await move(p);
+  await edit(p, 'test-glycolysis-graphml'); await move(p);
   w = await win(p);
   ok('Safari: the 7 days said', !!w && /Safari deletes it after 7 days without a visit/.test(w.text), w && w.text);
   ok('Safari: no script errors', !s.errs.length, s.errs.join(' | '));
   await s.ctx.close();
   // 6. Don't show this again ticked and unticked before OK: nothing kept, asked again after a reload
   s = await start({ safari: true, noFolder: true }); p = s.page;
-  await edit(p, 'glycolysis-graphml'); await move(p);
+  await edit(p, 'test-glycolysis-graphml'); await move(p);
   await p.click('.m2-here input'); await p.click('.m2-here input'); await p.click('.m2-here .m2-ask-no'); await p.waitForTimeout(500);
   ok('ticked then unticked: nothing kept', (await p.evaluate(function () { return localStorage.getItem('atlas-here-never'); })) === null);
-  await edit(p, 'glycolysis-graphml', true); await move(p);
+  await edit(p, 'test-glycolysis-graphml', true); await move(p);
   ok('ticked then unticked: asked again after a reload', !!(await win(p)));
   await s.ctx.close();
   // 5. this browser chosen in the first-visit window
   s = await start({ where: true }); p = s.page;
-  await edit(p, 'glycolysis-graphml');
+  await edit(p, 'test-glycolysis-graphml');
   var asked = await p.$('.m2-ask-switch');
   if (asked) { await p.click('.m2-ask-yes'); await p.waitForTimeout(500); }
   await move(p);
   ok('This browser chosen in the first-visit window: not asked in that visit', !!asked && !(await win(p)), asked ? '' : 'no first-visit window');
-  await edit(p, 'aspirin-graphml', false); await move(p);
+  await edit(p, 'test-aspirin-graphml', false); await move(p);
   ok('...nor on another map in that visit', !(await win(p)));
   ok('First visit: no script errors', !s.errs.length, s.errs.join(' | '));
   await s.ctx.close();

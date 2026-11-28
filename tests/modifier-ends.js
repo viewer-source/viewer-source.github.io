@@ -142,7 +142,7 @@ var dataDir = (process.argv.filter(function (a) { return /^--data=/.test(a); })[
   }
 
   // SBGN-ML: PKA-C's catalysis on its process
-  await page.goto('about:blank'); await page.goto(base + '#glycolysis-sbgn', { waitUntil: 'load' });
+  await page.goto('about:blank'); await page.goto(base + '#test-glycolysis-sbgn', { waitUntil: 'load' });
   await enterEdit();
   var flux = await page.evaluate(function () {   // an arc at the process's antenna: [id, whether the process is its source]
     var t = window.m2EditNow().text, d = new DOMParser().parseFromString(t, 'text/xml'), r = null;
@@ -153,7 +153,7 @@ var dataDir = (process.argv.filter(function (a) { return /^--data=/.test(a); })[
   // GraphML: a catalysis at a process of the acly map, added as a person outside adds a file
   if (dataDir) {
     await page.goto('about:blank'); await page.goto(base, { waitUntil: 'load' });
-    await OM.byFile(page, base, path.join(dataDir, 'test-maps/test-set/maps/acly-graphml.graphml'));
+    await OM.byFile(page, base, path.join(dataDir, 'test-maps/test-set/maps/test-acly-graphml.graphml'));
     await enterEdit();
     var fl2 = await page.evaluate(function () {
       var t = window.m2EditNow().text, r = null;

@@ -91,7 +91,7 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   var mf = await sbFill(m);
   ok('Set as default keeps the node as it is (80 by 40, its fill)', kept.w === 80 && kept.h === 40 && String(kept.fill).toUpperCase() === String(mf).toUpperCase(), JSON.stringify(kept) + ' ' + mf);
   ok('and switches both rows to Custom', JSON.stringify(await rows()) === JSON.stringify(['Style: Custom default', 'Colours: Custom default']), JSON.stringify(await rows()));
-  await start('glycolysis-celldesigner', 'cd:PROTEIN');
+  await start('test-glycolysis-celldesigner', 'cd:PROTEIN');
   var cdLook = function (id) { return page.evaluate(function (id) { var t = window.m2EditNow().text, L = window.cd_make.look(t, id), A = window.cd_make.aliasInfo(t, id); return { w: A.box[2], h: A.box[3], fill: L.fill, width: L.width, multimer: L.multimer }; }, id); };
   R = await last();
   ok('CellDesigner: the same two rows, its own Style From map (the SBGN-ML map\u2019s Custom not shown) and Colours Original', R.length === 2 && /^Style: From map/.test(R[0]) && /^Colours: Original/.test(R[1]), JSON.stringify(R));

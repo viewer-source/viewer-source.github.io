@@ -69,7 +69,7 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
     var d = await dl; if (!d) return { file: null, items: items };
     var f = path.join(tmp, d.suggestedFilename()); await d.saveAs(f); return { file: f, name: d.suggestedFilename(), items: items };
   };
-  await page.goto(base + '#glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await page.reload({ waitUntil: 'load' }); await ready();
   // 1

@@ -112,21 +112,21 @@ function roles(p) {
 }
 var G6P = '\u03b1-D-glucose-6P', PPI = 'PPi';
 var CASES = [
-  ['GraphML product dragged across its process', 'glycolysis-graphml', function (p, n) { return drag(p, n.prod, 64, 168); }, G6P],
-  ['GraphML product dragged sideways', 'glycolysis-graphml', function (p, n) { return drag(p, n.prod, 160, 8); }, G6P],
-  ['GraphML reactant dragged', 'glycolysis-graphml', function (p, n) { return drag(p, n.reac, 40, 88); }, G6P],
-  ['GraphML process dragged', 'glycolysis-graphml', function (p, n) { return drag(p, n.proc, 64, -48); }, G6P],
-  ['GraphML second product dragged', 'glycolysis-graphml', function (p, n) { return drag(p, n.prod, 80, 104); }, PPI],
-  ['GraphML arrow keys on a product', 'glycolysis-graphml', function (p, n) { return keys(p, n.prod, 'ArrowRight', 20); }, G6P],
-  ['GraphML arrow keys down on a product', 'glycolysis-graphml', function (p, n) { return keys(p, n.prod, 'ArrowDown', 24); }, G6P],
-  ['GraphML Shift with the arrow keys on a product', 'glycolysis-graphml', function (p, n) { return keys(p, n.prod, 'Shift+ArrowDown', 14); }, G6P],
-  ['GraphML reactant and its process dragged together', 'glycolysis-graphml', function (p, n) { return drag(p, n.proc, 72, 56, n.reac); }, G6P],
-  ['GraphML two nodes with a bent line between dragged together', 'glycolysis-graphml', function (p) { return area(p, 'n4', 'n1', 60, 90); }, G6P],
-  ['GraphML compartment dragged with what it holds', 'carnitine-graphml', function (p, n) { return drag(p, n.grp, 40, 64, null, true); }, null],
-  ['SBGN-ML product dragged across its process', 'glycolysis-sbgn', function (p, n) { return drag(p, n.prod, 64, 168); }, G6P],
-  ['GraphML line end dragged', 'glycolysis-graphml', function (p) { return endDrag(p, 30, 20); }, G6P],
-  ['SBGN-ML line end dragged', 'glycolysis-sbgn', function (p) { return endDrag(p, 30, 20); }, G6P],
-  ['SBGN-ML process dragged', 'glycolysis-sbgn', function (p, n) { return drag(p, n.proc, 64, -48); }, G6P]
+  ['GraphML product dragged across its process', 'test-glycolysis-graphml', function (p, n) { return drag(p, n.prod, 64, 168); }, G6P],
+  ['GraphML product dragged sideways', 'test-glycolysis-graphml', function (p, n) { return drag(p, n.prod, 160, 8); }, G6P],
+  ['GraphML reactant dragged', 'test-glycolysis-graphml', function (p, n) { return drag(p, n.reac, 40, 88); }, G6P],
+  ['GraphML process dragged', 'test-glycolysis-graphml', function (p, n) { return drag(p, n.proc, 64, -48); }, G6P],
+  ['GraphML second product dragged', 'test-glycolysis-graphml', function (p, n) { return drag(p, n.prod, 80, 104); }, PPI],
+  ['GraphML arrow keys on a product', 'test-glycolysis-graphml', function (p, n) { return keys(p, n.prod, 'ArrowRight', 20); }, G6P],
+  ['GraphML arrow keys down on a product', 'test-glycolysis-graphml', function (p, n) { return keys(p, n.prod, 'ArrowDown', 24); }, G6P],
+  ['GraphML Shift with the arrow keys on a product', 'test-glycolysis-graphml', function (p, n) { return keys(p, n.prod, 'Shift+ArrowDown', 14); }, G6P],
+  ['GraphML reactant and its process dragged together', 'test-glycolysis-graphml', function (p, n) { return drag(p, n.proc, 72, 56, n.reac); }, G6P],
+  ['GraphML two nodes with a bent line between dragged together', 'test-glycolysis-graphml', function (p) { return area(p, 'n4', 'n1', 60, 90); }, G6P],
+  ['GraphML compartment dragged with what it holds', 'test-carnitine-graphml', function (p, n) { return drag(p, n.grp, 40, 64, null, true); }, null],
+  ['SBGN-ML product dragged across its process', 'test-glycolysis-sbgn', function (p, n) { return drag(p, n.prod, 64, 168); }, G6P],
+  ['GraphML line end dragged', 'test-glycolysis-graphml', function (p) { return endDrag(p, 30, 20); }, G6P],
+  ['SBGN-ML line end dragged', 'test-glycolysis-sbgn', function (p) { return endDrag(p, 30, 20); }, G6P],
+  ['SBGN-ML process dragged', 'test-glycolysis-sbgn', function (p, n) { return drag(p, n.proc, 64, -48); }, G6P]
 ];
 (async function () {
   var browser = await chromium.launch(), bad = 0, ran = 0;

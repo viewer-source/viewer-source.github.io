@@ -16,7 +16,7 @@ var here = path.join(__dirname, '..');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 var bad = 0;
 function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); }
-var GLY = 'glycolysis-graphml', MUS = 'glycogen-muscle-graphml', LIV = 'glycogen-liver-graphml';
+var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV = 'test-glycogen-liver-graphml';
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
   var S = { net: 'up', dialogs: [], errs: [], files: {}, blobs: {}, trees: {}, commits: 0, writes: [] }, f = S.files;
@@ -256,7 +256,7 @@ var GLY = 'glycolysis-graphml', MUS = 'glycogen-muscle-graphml', LIV = 'glycogen
     ok('K Restore example maps: nothing kept to send later', !(await ops()).length, (await ops()).join(' '));
   }
   S.dialogs.length = 0;
-  var unread = 'pdh-graphml';
+  var unread = 'test-pdh-graphml';
   if (await shown(unread)) {
     await menu(listSel(unread), 'Make a copy'); await page.waitForTimeout(3000);
     if (process.env.DEBUG) console.log('   K copy: ' + S.dialogs.join(' || ') + ' / ops ' + (await ops()).join(' '));

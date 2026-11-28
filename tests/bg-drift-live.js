@@ -15,7 +15,7 @@ var SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" heigh
   if (local) { var ed = require(here + '/tests/editor-now.js')(here); await page.route(/\/editor\/editor\.js/, r => r.fulfill({ contentType: 'application/javascript', body: ed }));
     await page.route(/\/renderers\/converter\/[a-z_]+\.js/, r => { var f = new URL(r.request().url()).pathname.split('/').pop(); r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(here, 'renderers', 'converter', f), 'utf8') }); }); }
   await page.goto(base, { waitUntil: 'load' }); await page.evaluate(() => { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
-  await page.goto('about:blank'); await page.goto(base + '#pdh-celldesigner', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+  await page.goto('about:blank'); await page.goto(base + '#test-pdh-celldesigner', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:COMPARTMENT"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="cd:COMPARTMENT"]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2000);
   var clear = async () => { while (await page.$('#m2-editwin tr.m2-ed-pbg:not([data-k="bgadd"]) .m2-ed-ppicoff')) { await page.click('#m2-editwin tr.m2-ed-pbg:not([data-k="bgadd"]) .m2-ed-ppicoff'); await page.waitForTimeout(1500); } };

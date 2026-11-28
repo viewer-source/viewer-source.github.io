@@ -18,7 +18,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
     await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(4000);
   };
   var boxes = function () { return page.$$eval('#m2-img [data-n]', function (l) { var o = {}; l.forEach(function (g) { var r = g.getBoundingClientRect(); o[g.getAttribute('data-n')] = [r.left, r.top, r.right, r.bottom].map(function (v) { return Math.round(v * 10) / 10; }); }); return o; }); };
-  for (var h of ['glycolysis-graphml', 'glycolysis-celldesigner', 'glycolysis-sbgn']) {
+  for (var h of ['test-glycolysis-graphml', 'test-glycolysis-celldesigner', 'test-glycolysis-sbgn']) {
     await open(h);
     // a complex on screen: a [data-n] holding others; a point inside it on no member, and a member's centre
     var spot = await page.evaluate(function () {
@@ -68,7 +68,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
     ok(h + ': one undo, the file as before the repack', (await page.evaluate(function () { return window.m2EditNow().text; })) === t1);
   }
   // SBGN-ML: a state variable on a complex member, its own menu only
-  await open('glycolysis-sbgn');
+  await open('test-glycolysis-sbgn');
   var mem = await page.evaluate(function () {
     var rs = Array.prototype.slice.call(document.querySelectorAll('#m2-img [data-n]')).map(function (g) { return g.getBoundingClientRect(); });
     var inside = function (a, c) { return a.left >= c.left - 0.5 && a.top >= c.top - 0.5 && a.right <= c.right + 0.5 && a.bottom <= c.bottom + 0.5; };
@@ -88,7 +88,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
       svOk = !!svMenu && svMenu.indexOf('Repack complex') < 0 && svMenu.indexOf('Name by members') < 0;
     }
   }
-  ok('glycolysis-sbgn: a state variable on a member, its own menu without complex items', svOk, JSON.stringify([mem, svMenu]));
+  ok('test-glycolysis-sbgn: a state variable on a member, its own menu without complex items', svOk, JSON.stringify([mem, svMenu]));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');

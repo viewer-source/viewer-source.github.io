@@ -2,7 +2,8 @@
 #   python3 build.py
 # What is drawn (the book's Own sites): the published copies in published/ of the site repository always (the
 #   viewer's Publish writes them; published() below); the maps of the data repository (maps/, test-maps/) only where
-#   _config.yml says publish: all (setup 3, how the sites made before Publish work), else they stay unseen.
+#   _config.yml says publish: all (setup 3, how the sites made before Publish work), else they stay unseen, but for
+#   the group Tests (tests_only: the maps the browser tests open by address, public as saved).
 # maps/<id>.graphml (yEd) is drawn by renderers/yrender/yrender.js, maps/<id>.xml (CellDesigner) by
 # renderers/converter/cdrender.js, through Node (renderers/render.js).
 # Both give the same output, so the viewer (_includes/atlas-app.html) never knows the source:
@@ -392,8 +393,9 @@ def sbgn_map(src, mid, fm, body):
     d['file'] = '/downloads/' + os.path.basename(path)
     d['src'] = blob_sha(path)   # the kept drawing waits for the build of its save
     d['edit_path'], d['edit_base'] = 'maps/sbgn-ml/%s.sbgn' % sid, '/atlas-data/%s.graphml' % sid
-    more = {k: fm[k] for k in ('deleted', 'example') if fm.get(k)}   # in Deleted, and an example, with its GraphML map
-    return (sid, entry_of(fm['title'], 'SBGN-ML', fm['order'] + 100, d, topic=fm['topic'], **more), body), search_entries(sid, nodes)
+    more = {k: fm[k] for k in ('deleted', 'example', 'tag') if fm.get(k)}   # in Deleted, an example, public, with its GraphML map
+    group = TESTS if fm['group'] == TESTS else 'SBGN-ML'   # a Tests map's twin stays in Tests
+    return (sid, entry_of(fm['title'], group, fm['order'] + 100, d, topic=fm['topic'], **more), body), search_entries(sid, nodes)
 
 
 def examples(lang='pd'):
@@ -564,6 +566,16 @@ def publish_all():
     return one_repo() or config_is('publish', 'all')
 
 
+TESTS = 'Tests'
+
+
+def tests_only(files, data):
+    # every map file where publish: all is set; else the maps of the group Tests alone (maps/<id>.md group: "Tests"):
+    # public as they are saved, so the viewer's browser tests open them by address on a site whose other maps stay
+    # private (setup 2)
+    return files if data else [f for f in files if entry(os.path.splitext(os.path.basename(f))[0])[0].get('group') == TESTS]
+
+
 def published(search, taken):
     pub = set()
     # published/ of the site repository: the copies the viewer's Publish wrote (published/<id>.<ext> and its
@@ -684,8 +696,8 @@ def main():
     search, sids = [], set()
     data = publish_all()
     if not data:
-        print('note: publish: all is not in _config.yml, so only the published copies are drawn (published/)')
-    sources = sorted(glob.glob(os.path.join(ROOT, 'maps', '*.graphml')) + glob.glob(os.path.join(ROOT, 'maps', '*.xml'))) if data else []
+        print('note: publish: all is not in _config.yml, so only the published copies and the group Tests are drawn')
+    sources = tests_only(sorted(glob.glob(os.path.join(ROOT, 'maps', '*.graphml')) + glob.glob(os.path.join(ROOT, 'maps', '*.xml'))), data)
     for src in sources:
         mid, ext = os.path.splitext(os.path.basename(src))
         db.current = mid
@@ -700,7 +712,7 @@ def main():
         # build is of the very file it saved last, not of an earlier save (builds of two saves can overlap)
         sha = blob_sha(src)
         fm = {'title': meta.get('title', mid), 'topic': meta.get('topic', meta.get('title', mid)), 'tab': '', 'page': '',
-              'group': meta.get('group', ''), 'order': int(meta.get('order', 0)), 'kind': 'map', 'draft': False, 'tag': '',
+              'group': meta.get('group', ''), 'order': int(meta.get('order', 0)), 'kind': 'map', 'draft': False, 'tag': '' if data else 'public',
               'image': '/downloads/%s.svg' % mid, 'width': w, 'height': h, 'scale': 1,
               'annotation': '/atlas-data/%s.json' % mid, 'image_error': '', 'v': v, 'src': sha, 'written': meta.get('written', ''),   # written: when the viewer last wrote the page (it waits for a build that new)
               'colours': True,  # the picture has the role classes (yrender.js and cdrender.js with classes on)
@@ -738,7 +750,7 @@ def main():
         for eid, e, text in entries:
             write_entry(eid, e, text)
         print('%s: %s, %d clickable' % (mid, 'yEd' if ext == '.graphml' else 'CellDesigner', len(nodes)))
-    for f in sorted(glob.glob(os.path.join(ROOT, 'maps', '*.sbgn'))) if data else []:   # an SBGN-ML map of its own: drawn from its file, edited in place
+    for f in tests_only(sorted(glob.glob(os.path.join(ROOT, 'maps', '*.sbgn'))), data):   # an SBGN-ML map of its own: drawn from its file, edited in place
         mid = os.path.basename(f)[:-5]
         db.current = mid
         meta, body = entry(mid)
@@ -753,7 +765,7 @@ def main():
         search += search_entries(mid, nodes)
         title = meta.get('title', mid)
         write_entry(mid, entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, topic=meta.get('topic', title), written=meta.get('written', ''),
-                                  **({'deleted': meta['deleted']} if meta.get('deleted') else {})), body)
+                                  **({'deleted': meta['deleted']} if meta.get('deleted') else {}), **({} if data else {'tag': 'public'})), body)
         print('%s: SBGN-ML, %d clickable' % (mid, len(nodes)))
     for f in sorted(glob.glob(os.path.join(ROOT, 'maps', 'sbgn-ml', '*.sbgn'))) if data else []:   # an edited copy whose GraphML map went
         if os.path.basename(f)[:-5] not in sids:

@@ -11,7 +11,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   var b = await engine.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } });
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); });
-  await page.goto(base + '#' + (process.env.MAP || 'glycolysis-graphml'), { waitUntil: 'load' });
+  await page.goto(base + '#' + (process.env.MAP || 'test-glycolysis-graphml'), { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500);
   await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(1500);

@@ -23,7 +23,7 @@ var NOTES = '<html xmlns="http://www.w3.org/1999/xhtml"><head><title/></head><bo
   '<img src="x" onerror="window.__pwned=\'notes-img\'"/></body></html>';
 
 function graphml() {
-  var t = fs.readFileSync(path.join(data, 'maps', 'glycolysis-graphml.graphml'), 'utf8'), n = 0;
+  var t = fs.readFileSync(path.join(data, 'maps', 'test-glycolysis-graphml.graphml'), 'utf8'), n = 0;
   t = t.replace(/(<y:NodeLabel[^>]*>)([^<\s][^<]*)/, function (a, b) { n++; return b + esc(LABEL); });
   t = t.replace(/<y:Fill color="[^"]*"/, function () { n++; return '<y:Fill color="' + esc(COLOUR) + '"'; });
   t = t.replace(/fontFamily="Dialog"/, function () { n++; return 'fontFamily="' + esc(FONT) + '"'; });
@@ -34,7 +34,7 @@ function graphml() {
   return t;
 }
 function celldesigner(ids) {
-  var t = fs.readFileSync(path.join(data, 'maps', 'glycolysis-celldesigner.xml'), 'utf8'), n = 0;
+  var t = fs.readFileSync(path.join(data, 'maps', 'test-glycolysis-celldesigner.xml'), 'utf8'), n = 0;
   t = t.replace(/(<species [^>]*name=")[^"]*"/, function (a, b) { n++; return b + esc(LABEL) + '"'; });
   t = t.replace(/<celldesigner:paint color="[^"]*"/, function () { n++; return '<celldesigner:paint color="' + esc(COLOUR) + '"'; });
   t = t.replace(/(<species [^>]*name="[^"]*"[^>]*>)/, function (a) { n++; return a + '<notes>' + NOTES + '</notes>'; });
@@ -84,7 +84,7 @@ function sbgnml() {
     ok(when + ': nothing ran', !r.ran && !said.length, r.ran ? 'ran: ' + r.ran : said.join(' | '));
     ok(when + ': no live handler or script in the page', !r.hits.length, r.hits.slice(0, 4).join(', '));
   };
-  await page.goto(base + '#glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);

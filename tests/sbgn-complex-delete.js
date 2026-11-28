@@ -13,7 +13,7 @@ var ed = local ? require('./editor-now.js')(here) : null;
   var sbgn = () => page.evaluate(() => { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : ''; });
   var glyphs = t => (t.match(/<glyph /g) || []).length, arcs = t => (t.match(/<arc /g) || []).length;
   var MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
-  await page.goto(base + '#glycogen-muscle-sbgn', { waitUntil: 'load' });
+  await page.goto(base + '#test-glycogen-muscle-sbgn', { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
   await page.keyboard.press('e'); await page.waitForSelector('#m2-editwin button[data-make="macromolecule"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(2000);
   // a complex with members, and a point inside it off its members

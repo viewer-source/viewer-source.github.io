@@ -26,7 +26,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   var shown = function () { return page.evaluate(function () { var i = document.getElementById('m2-img'); return !!i && i.style.visibility !== 'hidden' && (i.naturalWidth > 0 || i.tagName.toLowerCase() === 'svg'); }); };
 
   // A: the first visit
-  await page.goto(base + '#glycolysis-graphml');
+  await page.goto(base + '#test-glycolysis-graphml');
   await page.waitForFunction(function () { return navigator.serviceWorker && navigator.serviceWorker.controller; }, null, { timeout: 30000 }).catch(function () {});
   ok('A a worker controls the page', await page.evaluate(function () { return !!navigator.serviceWorker.controller; }));
   await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.visibility !== 'hidden'; }, null, { timeout: 30000 }).catch(function () {});
@@ -35,11 +35,11 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     do { k = await keys().catch(function () { return []; }); if (want.every(function (p) { return typeof p === 'function' ? k.some(p) : k.indexOf(p) >= 0; })) break; await wait(1000); } while (Date.now() - t < ms);
     return k;
   };
-  var pic = function (p) { return /glycolysis-graphml.*\.svg$/.test(p); }, own = function (p) { return /^\/downloads\/glycolysis-graphml\.graphml$/.test(p); };
+  var pic = function (p) { return /test-glycolysis-graphml.*\.svg$/.test(p); }, own = function (p) { return /^\/downloads\/glycolysis-graphml\.graphml$/.test(p); };
   var k = await until([scope, '/index.json', pic, own], 60000);
   ok('A the page kept', k.indexOf(scope) >= 0, k.length + ' files kept');
   ok('A the list kept', k.indexOf('/index.json') >= 0);
-  ok('A the map shown kept (picture)', k.some(function (p) { return /glycolysis-graphml.*\.svg$/.test(p); }));
+  ok('A the map shown kept (picture)', k.some(function (p) { return /test-glycolysis-graphml.*\.svg$/.test(p); }));
   ok('A the map shown kept (its own file)', k.some(function (p) { return /^\/downloads\/glycolysis-graphml\.graphml$/.test(p); }));
   var size = await page.evaluate(function () { return fetch('/index.json').then(function (r) { return r.json(); }).then(function (l) { return l.filter(function (m) { return m.size > 0; }).length + ' of ' + l.length; }); });
   ok('A sizes in the index', !/^0 of/.test(size), size);
@@ -69,7 +69,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   ok('B the map shown offline', await shown());
 
   // C: a map not kept (its picture taken out of the copies)
-  var gone = r.filter(function (x) { return x.id !== 'glycolysis-graphml'; })[0].id;
+  var gone = r.filter(function (x) { return x.id !== 'test-glycolysis-graphml'; })[0].id;
   await page.evaluate(function (a) {
     return caches.open('offline-1:' + a.scope).then(function (c) {
       return c.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return new URL(k.url).pathname.indexOf('/' + a.id) >= 0 && /\.(svg|png)$/.test(new URL(k.url).pathname); }).map(function (k) { return c.delete(k); })); });
@@ -81,12 +81,12 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   var g = r.filter(function (x) { return x.id === gone; })[0];
   ok('C the map not kept is grey', g && g.off, gone);
   ok('C its tip says Not available offline', g && /Not available offline/.test(g.tip));
-  ok('C the kept map is not grey', r.filter(function (x) { return x.id === 'glycolysis-graphml'; }).every(function (x) { return !x.off; }));
+  ok('C the kept map is not grey', r.filter(function (x) { return x.id === 'test-glycolysis-graphml'; }).every(function (x) { return !x.off; }));
   await page.click('#m2-list .m2-map[data-id="' + gone + '"]');
   await page.waitForSelector('#m2-offnote', { timeout: 8000 }).catch(function () {});
   var note = await page.evaluate(function () { var n = document.getElementById('m2-offnote'); return !!n && /Not available offline/.test(n.textContent); });
   ok('C chosen, the view says Not available offline (or the browser\'s own cache still had the picture)', note || await shown(), note ? 'the note' : 'the picture');
-  await page.click('#m2-list .m2-map[data-id="glycolysis-graphml"]');
+  await page.click('#m2-list .m2-map[data-id="test-glycolysis-graphml"]');
   await wait(1500);
   ok('C the note goes with a kept map', !(await page.$('#m2-offnote')));
 

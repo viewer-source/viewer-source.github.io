@@ -65,7 +65,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     var res = await route.fetch(), list = JSON.parse(await res.text());
     if (listed) list = list.filter(function (m) { return m.id !== listed.id; });   // the live site may hold a map of that name already (a reader's New map): this build's entry takes its place
     if (listed) list.unshift({ id: listed.id, title: 'Unnamed map', topic: 'Unnamed map', group: '', kind: 'map', draft: false, tag: '', tab: '', page: '',
-      image: '/downloads/colour-test.svg', width: 1065, height: 738, scale: 1, annotation: '/atlas-data/colour-test.json', v: 'test' + listed.src.slice(0, 6), src: listed.src,
+      image: '/downloads/test-colour-test.svg', width: 1065, height: 738, scale: 1, annotation: '/atlas-data/test-colour-test.json', v: 'test' + listed.src.slice(0, 6), src: listed.src,
       legend: 'sbgn', colours: true, sbgn: null, editPath: 'maps/' + listed.id + '.sbgn', editBase: null, downloads: [] });
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
   });
@@ -85,7 +85,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
 
   // 1. made without a token, sent once a token is in
-  await page.goto(base + '#glycolysis-graphml', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500);
+  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500);
   await listMenu('New SBGN-ML map'); await palette();
   ok('1. no token: the new map kept in this browser, nothing on GitHub', commits === 0 && (await recs()).length === 1 && !(await recs())[0].site);
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });

@@ -16,7 +16,7 @@ var NOISE = require('./lib/noise.js');   // what a browser reports that is no fa
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var data = process.argv[3], local = process.argv.indexOf('--local') > 0;
 if (!data) { console.log('usage: node tests/tool-map.js <base address> <clone of the data repository> [--local]'); process.exit(2); }
-var MAP = 'glycolysis-graphml', MARK = '<!-- made by the test tool -->', bad = 0, ED = local ? require('./editor-now.js')(path.join(__dirname, '..')) : null;
+var MAP = 'test-glycolysis-graphml', MARK = '<!-- made by the test tool -->', bad = 0, ED = local ? require('./editor-now.js')(path.join(__dirname, '..')) : null;
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
 var SB_HERE = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3">\n  <map id="viewer-new-map" language="process description">\n  </map>\n</sbgn>\n';
 var SB_OTHER = SB_HERE.replace('viewer-new-map', 'from-another-editor');
@@ -45,7 +45,7 @@ async function common(P, kept, label) {   // kept(): { texts: [text], files: [na
   var page = P.page;
   var tools = await page.evaluate(function () { return window.m2Tools.forMap().map(function (t) { return t.id; }).join(','); });
   ok('the tools for a GraphML map listed, the CellDesigner one left out', tools === 'mark,to-sbgn,other', tools);
-  var src = await page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map[data-id="glycolysis-graphml"]'); return r ? r.textContent : ''; });
+  var src = await page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map[data-id="test-glycolysis-graphml"]'); return r ? r.textContent : ''; });
   var made = await page.evaluate(function () { return window.m2Tools.run('mark').then(function (r) { return r; }, function (e) { return { err: e.message }; }); });
   await page.waitForTimeout(label === 'on GitHub' ? 3000 : 1500);
   ok('the tool\'s map made', made && made.id && !made.err, JSON.stringify(made));
@@ -53,7 +53,7 @@ async function common(P, kept, label) {   // kept(): { texts: [text], files: [na
   var k = await kept();
   ok('kept ' + label + ' with the tool\'s text', k.texts.filter(function (t) { return t.indexOf(MARK) >= 0; }).length === 1, k.files.join(','));
   var near = await page.evaluate(function (id) {
-    var rows = Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map')), i = rows.findIndex(function (r) { return r.dataset.id === 'glycolysis-graphml'; });
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map')), i = rows.findIndex(function (r) { return r.dataset.id === 'test-glycolysis-graphml'; });
     var j = rows.findIndex(function (r) { return r.dataset.id === id || (r.textContent || '').indexOf('(Marked)') >= 0; });
     return [i, j, location.hash];
   }, made && made.id);

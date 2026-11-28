@@ -84,7 +84,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
 
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-edit-side', 'right'); });
-  var id = process.env.MAP || 'glycolysis-celldesigner';
+  var id = process.env.MAP || 'test-glycolysis-celldesigner';
   await page.goto(base + '#' + id, { waitUntil: 'load' }); await settle();
   await page.click('.m2-ri[data-win="edit"]'); await waitEdit();
   ok('the list shown beside the Edit window', await page.$eval('#m2-list', function (l) { return !!l.offsetParent; }));

@@ -109,21 +109,21 @@ async function keys(p, id, key, n) {
   return [mid, await snap(p)];
 }
 var CASES = [
-  ['CellDesigner shifted, a modifier dragged', 'glycolysis-celldesigner', 'sa_n9', async function (p) { await drag(p, 'sa_n9', 0, -300); return drag(p, 'sa_n22', -40, -90); }],
-  ['CellDesigner complex member out', 'glycolysis-celldesigner', 'sa_n3_n0', function (p) { return drag(p, 'sa_n3_n0', 60, -70); }],
-  ['CellDesigner member pushed out of a compartment', 'carnitine-celldesigner', 'sa_n0_n1', function (p) { return drag(p, 'sa_n0_n1', -150, -40); }],
-  ['CellDesigner compartment resized by its handle', 'carnitine-celldesigner', 'ca_n0', function (p) { return drag(p, 'ca_n0', 40, 30, { at: true }); }],
-  ['CellDesigner line end dragged', 'glycolysis-celldesigner', 'sa_n22', function (p) { return endDrag(p, 30, 20); }],
-  ['CellDesigner reactant dragged, glyph following', 'glycolysis-celldesigner', 'sa_n13', function (p) { return drag(p, 'sa_n13', 50, 30); }],
-  ['CellDesigner arrow keys', 'glycolysis-celldesigner', 'sa_n22', function (p) { return keys(p, 'sa_n22', 'ArrowUp', 15); }],
-  ['SBGN-ML complex member out', 'glycolysis-sbgn', 'n3__n1', function (p) { return drag(p, 'n3__n1', 70, 60); }],
-  ['SBGN-ML node resized by its handle', 'glycolysis-sbgn', 'n14', function (p) { return drag(p, 'n14', 30, 20, { at: true }); }],
-  ['SBGN-ML arrow keys', 'glycolysis-sbgn', 'n14', function (p) { return keys(p, 'n14', 'ArrowRight', 12); }],
-  ['GraphML node dragged with its lines', 'glycolysis-graphml', 'n14', function (p) { return drag(p, 'n14', 40, -60); }],
-  ['SBGN-ML line end dragged', 'glycolysis-sbgn', 'n14', function (p) { return endDrag(p, 30, 20); }],
-  ['SBGN-ML Shift drag', 'glycolysis-sbgn', 'n14', function (p) { return drag(p, 'n14', 60, 40, { shift: true, select: false }); }],
-  ['SBGN-ML undo during a drag', 'glycolysis-sbgn', 'n14', function (p) { return undoMid(p, 'n14', 50, 30); }],
-  ['CellDesigner undo during a drag', 'glycolysis-celldesigner', 'sa_n22', function (p) { return undoMid(p, 'sa_n22', 50, 30); }]
+  ['CellDesigner shifted, a modifier dragged', 'test-glycolysis-celldesigner', 'sa_n9', async function (p) { await drag(p, 'sa_n9', 0, -300); return drag(p, 'sa_n22', -40, -90); }],
+  ['CellDesigner complex member out', 'test-glycolysis-celldesigner', 'sa_n3_n0', function (p) { return drag(p, 'sa_n3_n0', 60, -70); }],
+  ['CellDesigner member pushed out of a compartment', 'test-carnitine-celldesigner', 'sa_n0_n1', function (p) { return drag(p, 'sa_n0_n1', -150, -40); }],
+  ['CellDesigner compartment resized by its handle', 'test-carnitine-celldesigner', 'ca_n0', function (p) { return drag(p, 'ca_n0', 40, 30, { at: true }); }],
+  ['CellDesigner line end dragged', 'test-glycolysis-celldesigner', 'sa_n22', function (p) { return endDrag(p, 30, 20); }],
+  ['CellDesigner reactant dragged, glyph following', 'test-glycolysis-celldesigner', 'sa_n13', function (p) { return drag(p, 'sa_n13', 50, 30); }],
+  ['CellDesigner arrow keys', 'test-glycolysis-celldesigner', 'sa_n22', function (p) { return keys(p, 'sa_n22', 'ArrowUp', 15); }],
+  ['SBGN-ML complex member out', 'test-glycolysis-sbgn', 'n3__n1', function (p) { return drag(p, 'n3__n1', 70, 60); }],
+  ['SBGN-ML node resized by its handle', 'test-glycolysis-sbgn', 'n14', function (p) { return drag(p, 'n14', 30, 20, { at: true }); }],
+  ['SBGN-ML arrow keys', 'test-glycolysis-sbgn', 'n14', function (p) { return keys(p, 'n14', 'ArrowRight', 12); }],
+  ['GraphML node dragged with its lines', 'test-glycolysis-graphml', 'n14', function (p) { return drag(p, 'n14', 40, -60); }],
+  ['SBGN-ML line end dragged', 'test-glycolysis-sbgn', 'n14', function (p) { return endDrag(p, 30, 20); }],
+  ['SBGN-ML Shift drag', 'test-glycolysis-sbgn', 'n14', function (p) { return drag(p, 'n14', 60, 40, { shift: true, select: false }); }],
+  ['SBGN-ML undo during a drag', 'test-glycolysis-sbgn', 'n14', function (p) { return undoMid(p, 'n14', 50, 30); }],
+  ['CellDesigner undo during a drag', 'test-glycolysis-celldesigner', 'sa_n22', function (p) { return undoMid(p, 'sa_n22', 50, 30); }]
 ];
 (async function () {
   var browser = await chromium.launch(), bad = 0, ran = 0;

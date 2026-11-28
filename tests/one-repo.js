@@ -73,19 +73,19 @@ var FLAG = 'var ONE_REPO = !CLOSED && null === \'one\'';
   };
   // the site repository: a map of the demo in its own maps/, as a site of one repository keeps it
   var tp = await b.newPage(); await tp.goto(base, { waitUntil: 'load' });
-  var gml = await tp.evaluate(function (u) { return fetch(u).then(function (r) { return r.text(); }); }, new URL('/downloads/acly-graphml.graphml', base).href);
+  var gml = await tp.evaluate(function (u) { return fetch(u).then(function (r) { return r.text(); }); }, new URL('/downloads/test-acly-graphml.graphml', base).href);
   await tp.close();
-  R('site').files['maps/acly-graphml.graphml'] = gml;
-  R('site').files['maps/acly-graphml.md'] = '---\ntitle: "Regulation of acetyl-CoA synthesis"\ngroup: "GraphML"\norder: 1\n---\n';
+  R('site').files['maps/test-acly-graphml.graphml'] = gml;
+  R('site').files['maps/test-acly-graphml.md'] = '---\ntitle: "Regulation of acetyl-CoA synthesis"\ngroup: "GraphML"\norder: 1\n---\n';
 
   var page = await mk();
   ok('the page served as a site of one repository', !noFlag);
   await list(page);
-  var M = await menuOf(page, 'acly-graphml');
+  var M = await menuOf(page, 'test-acly-graphml');
   ok('2. Rename map and Delete map on a map', ['Rename map', 'Delete map'].every(function (x) { return M.indexOf(x) >= 0; }), M.join(' / '));
   ok('2. no Publish', M.indexOf('Publish') < 0 && M.indexOf('Unpublish') < 0, M.join(' / '));
-  // 3. edited: saved into maps/acly-graphml.graphml of the site repository
-  await page.click('#m2-list .m2-map[data-id="acly-graphml"] .m2-name'); await page.waitForTimeout(2000);
+  // 3. edited: saved into maps/test-acly-graphml.graphml of the site repository
+  await page.click('#m2-list .m2-map[data-id="test-acly-graphml"] .m2-name'); await page.waitForTimeout(2000);
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(5000);
   puts = [];
   var cv = await page.$('#m2-stage svg, #m2-stage canvas, #m2-map svg'), bb = cv && await cv.boundingBox();
@@ -93,7 +93,7 @@ var FLAG = 'var ONE_REPO = !CLOSED && null === \'one\'';
   await page.keyboard.press('Control+a'); await page.waitForTimeout(300);
   for (var k = 0; k < 3; k++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100); }
   await page.waitForTimeout(8000);
-  ok('3. the move saved into maps/acly-graphml.graphml of the site repository', puts.some(function (p) { return p === 'site:PUT:/contents/maps/acly-graphml.graphml'; }) && R('site').files['maps/acly-graphml.graphml'] !== gml, puts.join());
+  ok('3. the move saved into maps/test-acly-graphml.graphml of the site repository', puts.some(function (p) { return p === 'site:PUT:/contents/maps/test-acly-graphml.graphml'; }) && R('site').files['maps/test-acly-graphml.graphml'] !== gml, puts.join());
   ok('3b. no build started by the editor', dispatched === 0, dispatched + ' dispatches');
   // 4. the GitHub card's text
   var sw = await page.$('#m2-ed-gh-off:visible');

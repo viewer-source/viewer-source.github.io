@@ -64,7 +64,7 @@ var CAMKII_AF = path.join(data, 'test-maps/test-set/test-maps/sbgn-ml/af/sbgn-we
   ok('the second Escape clears the selection', (await selMarks()) < s1, String(await selMarks()));
 
   // 3, CellDesigner
-  await start('glycolysis-celldesigner', 'cd:PROTEIN');
+  await start('test-glycolysis-celldesigner', 'cd:PROTEIN');
   var cdCount = function (tag) { return page.evaluate(function (tag) { var n = window.m2EditNow(); return n ? new DOMParser().parseFromString(n.text, 'application/xml').getElementsByTagNameNS('*', tag).length : -1; }, tag); };
   var sp0 = await cdCount('speciesAlias'), r0 = await cdCount('reaction'), sp = null, ln = null, LP = null;
   for (var id of await ids('data-n')) { if (/\|/.test(id)) continue; var c = await centre(id); if (inView(c)) { sp = id; break; } }

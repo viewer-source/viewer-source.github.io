@@ -67,8 +67,8 @@ async function run(b, map, kind, protein, link) {
 }
 (async function () {
   var b = await chromium.launch();
-  await run(b, 'tag-celldesigner', 'CellDesigner', 'cd:PROTEIN', 'cd:STATE_TRANSITION');
-  await run(b, 'srebp-sbgn', 'SBGN-ML', 'macromolecule', 'production');
+  await run(b, 'test-tag-celldesigner', 'CellDesigner', 'cd:PROTEIN', 'cd:STATE_TRANSITION');
+  await run(b, 'test-srebp-sbgn', 'SBGN-ML', 'macromolecule', 'production');
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok'); process.exit(bad ? 1 : 0);
 })();

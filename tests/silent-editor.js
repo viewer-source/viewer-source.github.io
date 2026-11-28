@@ -55,7 +55,7 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   var box = function (t, id) { var m = new RegExp('<celldesigner:(?:species|complexSpecies)Alias id="' + id + '"[\\s\\S]*?<celldesigner:bounds ([^/]*)/>').exec(t); return m ? ['x', 'y', 'w', 'h'].map(function (k) { return +new RegExp(k + '="([^"]+)"').exec(m[1])[1]; }) : null; };
 
   // CellDesigner
-  await open('glycolysis-celldesigner', 'cd:PROTEIN');
+  await open('test-glycolysis-celldesigner', 'cd:PROTEIN');
   var r1 = await silent('1. CellDesigner: a species with lines dropped on a complex', async function () {
     var A = await at('sa_n22'); await page.mouse.click(A[0], A[1]); await page.waitForTimeout(300);
     return drag(A, await at('sa_n3'), 'sa_n22');
@@ -67,7 +67,7 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   await silent('3. CellDesigner: Catalysis between two species', async function () {
     await page.click('#m2-editwin button[data-make="cd:CATALYSIS"]'); await drag(await at('sa_n20'), await at('sa_n0'));
   });
-  await open('carnitine-celldesigner', 'cd:PROTEIN');
+  await open('test-carnitine-celldesigner', 'cd:PROTEIN');
   var r5 = await silent('5. CellDesigner: a member pushed against its compartment’s border', async function () {
     var A = await at('sa_n0_n1'); await page.mouse.click(A[0], A[1]); await page.waitForTimeout(300);
     await drag(A, [A[0] - 150, A[1] - 40]);

@@ -14,7 +14,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     await page.route(/\/renderers\/converter\/(sbgn_edit|cd_make)\.js/, function (r) { var f = /(sbgn_edit|cd_make)\.js/.exec(r.request().url())[0]; r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'renderers/converter', f), 'utf8') }); });
   }
   page.on('pageerror', function (e) { errs.push(e.message); });
-  await page.goto(base + '#tag-celldesigner', { waitUntil: 'load' });
+  await page.goto(base + '#test-tag-celldesigner', { waitUntil: 'load' });
   await page.evaluate(function () { ['atlas-edit-map-choices', 'atlas-edit-originals'].forEach(function (k) { localStorage.removeItem(k); }); });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await page.click('.m2-ri[data-win="edit"]');
@@ -39,7 +39,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     await pick('Mist and sage'); var p1 = await paint();
     ok(kind + ': Default recolours', p1 !== p0);
     await pick('Confetti');
-    await open('colour-test'); await open(map);
+    await open('test-colour-test'); await open(map);
     ok(kind + ': back from another map, still Confetti', (await val()) === 'Confetti', await val());
     await pick('Original');
     ok(kind + ': Original, the drawing as it was', (await paint()) === p0);
@@ -54,8 +54,8 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     await pick('Original');
     ok(kind + ': an element added since: nothing said', !/Original:/.test(await status()) && (await page.$eval('#m2-ed-status', function (s) { return s.textContent; })) === '', (await status()).slice(0, 200));
   }
-  await run('tag-celldesigner', 'CellDesigner', 'cd:PROTEIN');
-  await run('srebp-sbgn', 'SBGN-ML', 'macromolecule');
+  await run('test-tag-celldesigner', 'CellDesigner', 'cd:PROTEIN');
+  await run('test-srebp-sbgn', 'SBGN-ML', 'macromolecule');
   ok('no script error', errs.length === 0, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok'); process.exit(bad ? 1 : 0);

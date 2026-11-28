@@ -4,7 +4,7 @@
 // the root page on an SBGN-ML map; [css] adds a style sheet first (to try a change before it is pushed).
 //   node tests/panel-width.js [address] [css]
 var { chromium } = require('playwright'), fs = require('fs');
-var url = process.argv[2] || 'https://viewer-source.github.io/#glycolysis-sbgn', css = process.argv[3];
+var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', css = process.argv[3];
 var WIDE = 520, NODE = 'ADCY';
 async function shot(browser, wide, win) {
   var page = await browser.newPage({ viewport: { width: 1400, height: 900 } });

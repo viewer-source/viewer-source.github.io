@@ -12,7 +12,7 @@ for (var i = 0; i < args.length; i++) {
   if (args[i] === '--add') adds.push(args[++i]); else if (args[i] === '--runs') runs = +args[++i];
   else if (/^https?:/.test(args[i])) base = args[i]; else if (args[i].slice(0, 2) !== '--') ids.push(args[i]);
 }
-if (!ids.length && !adds.length) ids = ['glycolysis-graphml', 'asthmamap-mast-cell-graphml', 'asthmamap-mast-cell-celldesigner', 'recon2-v01'];
+if (!ids.length && !adds.length) ids = ['test-glycolysis-graphml', 'test-asthmamap-mast-cell-graphml', 'test-asthmamap-mast-cell-celldesigner', 'recon2-v01'];
 var LONG = 600000;
 var s = function (ms) { return (ms / 1000).toFixed(2) + ' s'; };
 var mb = function (b) { return b == null ? '-' : (b / 1048576).toFixed(0) + ' MB'; };

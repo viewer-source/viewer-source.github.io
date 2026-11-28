@@ -78,7 +78,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   // the SBGN-ML map of the palette's part, from the test set unless named: added before the token, so kept in this browser
   var pm = await OM.resolve(page, base, process.env.PALMAP || 'testing-glycolysis-sbgn');
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-edit-side', 'right'); });
-  var id = await OM.resolve(page, base, process.env.MAP || 'glycolysis-celldesigner');
+  var id = await OM.resolve(page, base, process.env.MAP || 'test-glycolysis-celldesigner');
   await OM.byAddress(page, base, id); await settle();
   await page.click('.m2-ri[data-win="edit"]'); await waitEdit();
 
@@ -173,7 +173,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   await page.mouse.click(700, 880); await page.waitForTimeout(200);
   ok('Map size changed', (await ls('atlas-map-size')) !== sz0);
   await key(); await lsIs('atlas-map-size', sz0, 'Cmd+Z: Map size back');
-  var sbId = await OM.resolve(page, base, process.env.SBMAP || 'glycolysis-celldesigner');
+  var sbId = await OM.resolve(page, base, process.env.SBMAP || 'test-glycolysis-celldesigner');
   await OM.byAddress(page, base, sbId); await settle();
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
   if (await page.$eval('.m2-set-source', function (x) { return x.style.display !== 'none'; }).catch(function () { return false; })) {

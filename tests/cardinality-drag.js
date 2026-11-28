@@ -50,7 +50,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   };
   var undo = async function () { await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); };
 
-  await open('glycolysis-sbgn', 'compartment');
+  await open('test-glycolysis-sbgn', 'compartment');
   var t0 = await now(), ids = await page.$$eval('#m2-img [data-e]', function (l) { return Array.from(new Set(l.map(function (x) { return x.getAttribute('data-e'); }))); });
   var cons = (t0.match(/<(?:\w+:)?arc\b[^>]*class="consumption"[^>]*>/g) || []).map(function (a) { return /\bid="([^"]+)"/.exec(a)[1]; }).filter(function (a) { return ids.indexOf(a) >= 0; });
   var A = await page.evaluate(function (as) { var len = function (a) { var g = document.querySelector('#m2-img [data-e="' + a + '"] path'); return g && g.getTotalLength ? g.getTotalLength() : 0; }; return as.sort(function (u, v) { return len(v) - len(u); })[0]; }, cons);
@@ -128,7 +128,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   for (var v = 0; v < 6; v++) await undo();
   ok('undone to the start', (await now()) === t0);
 
-  await open('glycolysis-celldesigner', 'cd:PROTEIN');
+  await open('test-glycolysis-celldesigner', 'cd:PROTEIN');
   var c0 = await now(), all = await page.$$eval('#m2-img [data-e]', function (l) { return Array.from(new Set(l.map(function (x) { return x.getAttribute('data-e'); }))); }), link = all.filter(function (e) { return /\|[rp]\d+$/.test(e); })[0];
   await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click.apply(page.mouse, await lineAt(link)); await page.waitForTimeout(600);
   await type('card', '2');

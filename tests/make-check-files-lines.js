@@ -27,7 +27,7 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   };
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
 
-  await start('acly-celldesigner', 'cd:PROTEIN');
+  await start('test-acly-celldesigner', 'cd:PROTEIN');
   var p = await made('cd:PROTEIN', 1150, 250), m = await made('cd:PROTEIN', 1150, 480), r = await made('cd:RNA', 1000, 180), g = await made('cd:GENE', 1300, 180);
   var e0 = await es(); await line(await at(p), await at(m), 'cd:STATE_TRANSITION');
   var rid = (await es()).filter(function (i) { return e0.indexOf(i) < 0; })[0].split('|')[0];

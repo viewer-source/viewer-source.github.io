@@ -103,7 +103,7 @@ var SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" heigh
   };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
-  await enter('srebp-celldesigner');
+  await enter('test-srebp-celldesigner');
   // 1. a species: Upload a PNG in Properties
   var SP = 'sa_n3', CP = 'ca_n2', CX = 'sa_n1', t1 = await now(), b0 = await box(SP);
   await select(SP);
@@ -261,7 +261,7 @@ var SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" heigh
   ok('5. the right-click\'s Delete: the file as before', (await now()) === t5);
   // 5b. Settings, Gestures, Drag selects an area ticked
   await page.evaluate(function () { localStorage.setItem('atlas-drag-moves', 'off'); });
-  await enter('srebp-celldesigner');
+  await enter('test-srebp-celldesigner');
   it = await menu(1300, 860, 'Add background image…');
   if (Array.isArray(it)) ok('5b. Add background image', false, it.join(' | ')); else await choose(function () { return it.click(); }, { name: 'tissue.png', mimeType: 'image/png', buffer: BG });
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
@@ -296,7 +296,7 @@ var SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" heigh
         return new Promise(function (res, rej) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { var t = q.result.transaction('folder', 'readwrite'); t.objectStore('folder').put(d, 'dir'); t.objectStore('folder').put({}, 'files'); t.oncomplete = function () { q.result.close(); res(); }; t.onerror = rej; }; q.onerror = rej; });
       });
   });
-  await enter('srebp-celldesigner');
+  await enter('test-srebp-celldesigner');
   await page.waitForTimeout(3000);
   var followed = await page.evaluate(function () { return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('pics'); }).then(function (d) { return d.getDirectoryHandle('glyphs'); }).then(function (g) { var out = []; return (async function () { for await (var k of g.keys()) out.push(k); return out.sort(); })(); }).catch(function (e) { return String(e); }); });
   ok('7. a folder chosen later: the pictures kept in this browser followed the map into its glyphs/ once drawn', Array.isArray(followed) && followed.indexOf('nucleus.svg') >= 0 && followed.indexOf('blue.png') >= 0, JSON.stringify(followed));
@@ -322,7 +322,7 @@ var SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" heigh
     return json(404, { message: 'Not Found' });
   });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.removeItem('atlas-edit-folder'); });
-  await enter('srebp-celldesigner');
+  await enter('test-srebp-celldesigner');
   await page.waitForTimeout(4000);
   var n0 = puts.length;
   await select('sa_n8');

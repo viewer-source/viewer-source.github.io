@@ -22,7 +22,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
     if (marks.length === 4) out.push([marks.reduce(function (s, c) { return s + c[0]; }, 0) / 4, marks.reduce(function (s, c) { return s + c[1]; }, 0) / 4]);
     return out; }); };
   var drag = async function (A, B) { await page.mouse.move(A[0], A[1]); await page.mouse.down(); await page.mouse.move((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, { steps: 5 }); await page.mouse.move(B[0], B[1], { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(1500); };
-  await page.goto(base + '#aspirin-graphml', { waitUntil: 'networkidle' }); await page.waitForTimeout(2500);
+  await page.goto(base + '#test-aspirin-graphml', { waitUntil: 'networkidle' }); await page.waitForTimeout(2500);
   await page.click('button[data-win="edit"]');
   await page.waitForTimeout(2500);
   // the first line with a bend: its points on screen
@@ -94,7 +94,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
     });
     r.fulfill({ contentType: 'application/xml', body: t });
   });
-  await p2.goto(base + '#aspirin-graphml', { waitUntil: 'networkidle' }); await p2.waitForTimeout(2500);
+  await p2.goto(base + '#test-aspirin-graphml', { waitUntil: 'networkidle' }); await p2.waitForTimeout(2500);
   await p2.click('button[data-win="edit"]'); await p2.waitForTimeout(3000);
   var count = function () { return p2.evaluate(function (id) {   // the bend points of that line in the editor's drawing
     var q = document.querySelector('#m2-img g[data-e="' + id + '"] path'); return q ? (q.getAttribute('d').match(/[ML]/g) || []).length - 2 : -1; }, twin); };

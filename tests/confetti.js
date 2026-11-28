@@ -63,7 +63,7 @@ async function run(b, map, sign, kind) {
 (async function () {
   var b = await chromium.launch();
   await run(b, 'testing-glycolysis-sbgn', 'macromolecule', 'SBGN-ML');
-  await run(b, 'glycolysis-celldesigner', 'cd:PROTEIN', 'CellDesigner');
+  await run(b, 'test-glycolysis-celldesigner', 'cd:PROTEIN', 'CellDesigner');
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok'); process.exit(bad ? 1 : 0);
 })();

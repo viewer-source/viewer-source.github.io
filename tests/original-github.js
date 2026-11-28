@@ -10,8 +10,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
 var files = {}, builds = 0, errs = [], recPuts = 0;
 var data = process.argv[4];   // the data repository's clone: the map as GitHub holds it
 if (!data) { console.log('usage: node tests/original-github.js <base address> <viewer folder or ""> <clone of the data repository>'); process.exit(2); }
-files['maps/tag-celldesigner.xml'] = fs.readFileSync(path.join(data, 'maps/tag-celldesigner.xml'), 'utf8');
-files['maps/tag-celldesigner.md'] = fs.readFileSync(path.join(data, 'maps/tag-celldesigner.md'), 'utf8');
+files['maps/test-tag-celldesigner.xml'] = fs.readFileSync(path.join(data, 'maps/test-tag-celldesigner.xml'), 'utf8');
+files['maps/test-tag-celldesigner.md'] = fs.readFileSync(path.join(data, 'maps/test-tag-celldesigner.md'), 'utf8');
 async function computer(b) {
   var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
   if (local) {
@@ -43,7 +43,7 @@ async function computer(b) {
     }
     return json(404, { message: 'Not Found' });
   });
-  await page.goto(base + '#tag-celldesigner', { waitUntil: 'load' });
+  await page.goto(base + '#test-tag-celldesigner', { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
@@ -65,9 +65,9 @@ var pick = async function (page, name) { await page.click(F); await page.waitFor
   ok('First computer: opens on Original', (await val(A.page)) === 'Original', await val(A.page));
   var b0 = builds;
   await pick(A.page, 'Confetti'); await A.page.waitForTimeout(6000);   // the map's save (a few seconds after the change) and the record's
-  var rec = files['maps/colours/tag-celldesigner.json'];
+  var rec = files['maps/colours/test-tag-celldesigner.json'];
   ok('The map’s own colours kept on GitHub', !!rec && /"fill"/.test(rec) && /"at"/.test(rec), rec ? rec.slice(0, 80) : 'none');
-  ok('The map saved on GitHub in Confetti', !!files['maps/tag-celldesigner.xml']);
+  ok('The map saved on GitHub in Confetti', !!files['maps/test-tag-celldesigner.xml']);
   await A.ctx.close();
   var B = await computer(b);   // another computer: nothing kept in its browser
   ok('Second computer: the map as saved, Confetti', (await val(B.page)) === 'Confetti', await val(B.page));

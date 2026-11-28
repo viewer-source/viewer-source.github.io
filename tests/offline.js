@@ -16,7 +16,7 @@ var args = process.argv.slice(2), local = args.indexOf('--local') >= 0;
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var here = path.join(__dirname, '..');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
-var ID = 'glycolysis-graphml', FILE = 'maps/glycolysis-graphml.graphml';
+var ID = 'test-glycolysis-graphml', FILE = 'maps/test-glycolysis-graphml.graphml';
 function viewerHunks() {   // per piece of the root page's viewer changed since HEAD, [old, new] with its context, then trimmed by
   // one line a side at a time (context Jekyll rewrote, a liquid tag, does not match the page)
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];
@@ -49,7 +49,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
     });
   }
-  f['maps/glycolysis-graphml.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "GraphML"\norder: 1\n---\n';
+  f['maps/test-glycolysis-graphml.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "GraphML"\norder: 1\n---\n';
   var head = 'c0', trees = {}, blobs = {}, nn = 0;
   var serve = function (target) { return target.route('https://api.github.com/**', async function (route) {
     if (S.net === 'down') return route.abort('internetdisconnected');

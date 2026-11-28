@@ -45,9 +45,9 @@ function viewerHunks() {
   var files = {}, blobs = {}, trees = {}, commits = 0, puts = [];
   files['maps/' + SID + '.graphml'] = '<graphml/>';
   files['maps/' + SID + '.md'] = '---\ntitle: "Copy of Glycolysis"\ntopic: "Copy of Glycolysis"\ngroup: "Testing"\norder: 3\n---\nIts text.\n';
-  files['maps/glycolysis-graphml.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "GraphML"\norder: 1\n---\n';
-  files['maps/glycogen-muscle-graphml.md'] = '---\ntitle: "Glycogen metabolism (muscle)"\ntopic: "Glycogen metabolism (muscle)"\ngroup: "GraphML"\norder: 3\n---\n';
-  files['maps/glycogen-liver-graphml.md'] = '---\ntitle: "Glycogen metabolism (liver)"\ntopic: "Glycogen metabolism (liver)"\ngroup: "GraphML"\norder: 4\n---\n';
+  files['maps/test-glycolysis-graphml.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "GraphML"\norder: 1\n---\n';
+  files['maps/test-glycogen-muscle-graphml.md'] = '---\ntitle: "Glycogen metabolism (muscle)"\ntopic: "Glycogen metabolism (muscle)"\ngroup: "GraphML"\norder: 3\n---\n';
+  files['maps/test-glycogen-liver-graphml.md'] = '---\ntitle: "Glycogen metabolism (liver)"\ntopic: "Glycogen metabolism (liver)"\ngroup: "GraphML"\norder: 4\n---\n';
   await page.route('https://api.github.com/**', async function (route) {
     var r = route.request(), u = new URL(r.url()), m = u.pathname.match(/^\/repos\/[^/]+\/[^/]+(\/.*)?$/), rest = m ? m[1] || '' : '', meth = r.method();
     var json = function (s, o) { return route.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) }); };
@@ -101,7 +101,7 @@ function viewerHunks() {
   };
   var openBin = async function () { if (/shut/.test(await head())) { await page.click('#m2-list .m2-bin'); await page.waitForTimeout(300); } };
   var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
-  var load = async function (h) { await page.goto(base + '#' + (h || 'glycolysis-graphml'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // the same address with its # alone is no reload
+  var load = async function (h) { await page.goto(base + '#' + (h || 'test-glycolysis-graphml'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // the same address with its # alone is no reload
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); };
   var title = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-name', function (x) { return x.textContent; }).catch(function () { return null; }); };
 
@@ -122,12 +122,12 @@ function viewerHunks() {
   ok('1. the empty line\'s menu is the heading\'s (no New map there)', t1b.indexOf('New SBGN-ML map') < 0, t1b.join(', '));
 
   // 2. a twin alone
-  var T = 'glycolysis-sbgn';
+  var T = 'test-glycolysis-sbgn';
   var t2 = await menuItems('#m2-list .m2-map[data-id="' + T + '"]');
   ok('2. Delete map offered on an SBGN-ML twin', t2.indexOf('Delete map') >= 0, t2.join(', '));
   await menu('#m2-list .m2-map[data-id="' + T + '"]', 'Delete map');
   ok('2. maps/deleted.json: the twin in Deleted', !!(binFile()[T] && binFile()[T].deleted && binFile()[T].written), files['maps/deleted.json']);
-  ok('2. in Deleted, its GraphML map still listed', (await binned()).indexOf(T) >= 0 && (await ids()).indexOf('glycolysis-graphml') >= 0 && /glycolysis-graphml\.md/.test(Object.keys(files).join(' ')) && !/deleted:/.test(files['maps/glycolysis-graphml.md']));
+  ok('2. in Deleted, its GraphML map still listed', (await binned()).indexOf(T) >= 0 && (await ids()).indexOf('test-glycolysis-graphml') >= 0 && /glycolysis-graphml\.md/.test(Object.keys(files).join(' ')) && !/deleted:/.test(files['maps/test-glycolysis-graphml.md']));
   built[T] = binFile()[T].deleted;
   await load(); await list(); await openBin();
   ok('2. the build listing it: still in Deleted', (await binned()).indexOf(T) >= 0);
@@ -138,21 +138,21 @@ function viewerHunks() {
   await openBin();
   var c2 = commits;
   await menu('#m2-list .m2-binned[data-id="' + T + '"]', 'Delete forever'); await page.waitForTimeout(1500);
-  ok('2. Delete forever: one commit, maps/deleted.json says forever, its GraphML map kept', commits === c2 + 1 && binFile()[T] && binFile()[T].deleted === 'forever' && files['maps/glycolysis-graphml.md'] != null && (await binned()).indexOf(T) < 0, commits - c2 + ' ' + files['maps/deleted.json']);
+  ok('2. Delete forever: one commit, maps/deleted.json says forever, its GraphML map kept', commits === c2 + 1 && binFile()[T] && binFile()[T].deleted === 'forever' && files['maps/test-glycolysis-graphml.md'] != null && (await binned()).indexOf(T) < 0, commits - c2 + ' ' + files['maps/deleted.json']);
 
   // 3. a site group
-  files['maps/pdh-graphml.md'] = '---\ntitle: "PDH"\ntopic: "PDH"\ngroup: "GraphML"\norder: 2\n---\n';
-  ['asthmamap-mast-cell-celldesigner', 'asthmamap-mast-cell-graphml'].forEach(function (id, i) { files['maps/' + id + '.md'] = '---\ntitle: "Mast cell"\ntopic: "Mast cell"\ngroup: "AsthmaMap"\norder: ' + (i + 1) + '\n---\n'; });
+  files['maps/test-pdh-graphml.md'] = '---\ntitle: "PDH"\ntopic: "PDH"\ngroup: "GraphML"\norder: 2\n---\n';
+  ['test-asthmamap-mast-cell-celldesigner', 'test-asthmamap-mast-cell-graphml'].forEach(function (id, i) { files['maps/' + id + '.md'] = '---\ntitle: "Mast cell"\ntopic: "Mast cell"\ngroup: "AsthmaMap"\norder: ' + (i + 1) + '\n---\n'; });
   await load(); await list();
   var t3 = await menuItems('#m2-list .m2-group[data-group="AsthmaMap"]');
   ok('3. Delete group offered on a site group', t3.indexOf('Delete group') >= 0, t3.join(', '));
   await menu('#m2-list .m2-group[data-group="AsthmaMap"]', 'Delete group'); await page.waitForTimeout(3000);
-  ok('3. both pages say deleted:', /deleted:/.test(files['maps/asthmamap-mast-cell-celldesigner.md']) && /deleted:/.test(files['maps/asthmamap-mast-cell-graphml.md']));
+  ok('3. both pages say deleted:', /deleted:/.test(files['maps/test-asthmamap-mast-cell-celldesigner.md']) && /deleted:/.test(files['maps/test-asthmamap-mast-cell-graphml.md']));
   ok('3. the group gone from the list, Deleted (2)', (await groups()).indexOf('AsthmaMap') < 0 && /^Deleted \(2\)/.test(await head()), (await groups()).join(', ') + ' | ' + await head());
   await openBin();
-  await menu('#m2-list .m2-binned[data-id="asthmamap-mast-cell-graphml"]', 'Restore');
-  ok('3. Restore: back in AsthmaMap', (await groups()).indexOf('AsthmaMap') >= 0 && (await page.$('#m2-list .m2-map[data-id="asthmamap-mast-cell-graphml"][data-group="AsthmaMap"]')) !== null, (await groups()).join(', '));
-  await menu('#m2-list .m2-binned[data-id="asthmamap-mast-cell-celldesigner"]', 'Restore');
+  await menu('#m2-list .m2-binned[data-id="test-asthmamap-mast-cell-graphml"]', 'Restore');
+  ok('3. Restore: back in AsthmaMap', (await groups()).indexOf('AsthmaMap') >= 0 && (await page.$('#m2-list .m2-map[data-id="test-asthmamap-mast-cell-graphml"][data-group="AsthmaMap"]')) !== null, (await groups()).join(', '));
+  await menu('#m2-list .m2-binned[data-id="test-asthmamap-mast-cell-celldesigner"]', 'Restore');
 
   // 4. a group of the reader's
   await page.evaluate(function () { localStorage.setItem('atlas-mine-groups', JSON.stringify(['Mine'])); });
@@ -187,17 +187,17 @@ function viewerHunks() {
   ok('5. Cmd+Z: one write, their lines gone, the group back', w5 === 1 && inG.every(function (id) { return !bf[id]; }) && (await groups()).indexOf(G) >= 0, w5 + ' writes');
 
   // 6. a GraphML map and its twin selected together: the twin goes with it (no line of its own)
-  var GT = 'pdh-sbgn';
-  await page.click('#m2-list .m2-map[data-id="pdh-graphml"]'); await page.waitForTimeout(500);
+  var GT = 'test-pdh-sbgn';
+  await page.click('#m2-list .m2-map[data-id="test-pdh-graphml"]'); await page.waitForTimeout(500);
   await page.click('#m2-list .m2-map[data-id="' + GT + '"]', { modifiers: [mod] }); await page.waitForTimeout(300);
   await page.click('#m2-list .m2-map[data-id="' + GT + '"]', { button: 'right' }); await page.waitForTimeout(300);
   await page.evaluate(function () { Array.prototype.filter.call(document.querySelectorAll('.m2-cx button'), function (x) { return /^Delete \d+ maps$/.test(x.textContent); })[0].click(); }); await page.waitForTimeout(2500);
-  ok('6. the twin not written on its own, the GraphML map\'s page deleted', !binFile()[GT] && /deleted:/.test(files['maps/pdh-graphml.md'] || ''), files['maps/deleted.json']);
+  ok('6. the twin not written on its own, the GraphML map\'s page deleted', !binFile()[GT] && /deleted:/.test(files['maps/test-pdh-graphml.md'] || ''), files['maps/deleted.json']);
   await page.keyboard.press(mod + '+z'); await page.waitForTimeout(2500);
 
   // 7. Shift with a click on a group's heading selects the group (not opened or closed); Esc lets it go; the Delete key
   //    deletes it, every map shown in Deleted at once while the pages' writes follow one at a time; Cmd+Z brings it back
-  var AM = ['asthmamap-mast-cell-celldesigner', 'asthmamap-mast-cell-graphml'], AH = '#m2-list .m2-group[data-group="AsthmaMap"]';
+  var AM = ['test-asthmamap-mast-cell-celldesigner', 'test-asthmamap-mast-cell-graphml'], AH = '#m2-list .m2-group[data-group="AsthmaMap"]';
   await load(); await list();
   var lit = function () { return page.$eval(AH, function (h) { return h.classList.contains('m2-on') + ' ' + h.classList.contains('m2-shut'); }).catch(function () { return 'none'; }); };
   var was7 = await lit();

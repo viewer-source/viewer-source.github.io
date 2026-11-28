@@ -9,10 +9,10 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   if (local) { var ed = require('./editor-now.js')(local); await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); }); }
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { if (d.type() !== 'beforeunload') said.push(d.message()); d.dismiss().catch(function () {}); });
-  await page.goto(base + '#colour-test', { waitUntil: 'load' });
+  await page.goto(base + '#test-colour-test', { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="list"]', { timeout: 30000 }); await page.waitForTimeout(3000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
-  var row = '#m2-list .m2-map[data-id="colour-test"]';
+  var row = '#m2-list .m2-map[data-id="test-colour-test"]';
   await page.waitForSelector(row, { state: 'visible', timeout: 30000 });
   var menu = async function () { await page.click(row, { button: 'right' }); await page.waitForSelector('.m2-cx', { timeout: 5000 }); return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return [x.textContent, x.disabled]; }); }); };
   var it0 = await menu();

@@ -35,7 +35,7 @@ shutil.copytree(HERE, site, ignore=shutil.ignore_patterns('_site', '.git', 'down
 conf = os.path.join(site, '_config.yml')
 open(conf, 'w').write(re.sub(r'(?m)^publish:.*\n', '', open(conf).read()))
 os.makedirs(os.path.join(site, 'maps'))
-MAPS = {'priv-one.graphml': 'acly-graphml', 'priv-two.xml': 'aspirin-celldesigner', 'priv-three.sbgn': 'colour-glycolysis-sbgn'}
+MAPS = {'priv-one.graphml': 'test-acly-graphml', 'priv-two.xml': 'test-aspirin-celldesigner', 'priv-three.sbgn': 'test-colour-glycolysis-sbgn'}
 files = {}
 for f, live in MAPS.items():
     files[f] = get('/downloads/%s%s' % (live, os.path.splitext(f)[1]))

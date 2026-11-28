@@ -18,7 +18,7 @@ var NOISE = require('./lib/noise.js');   // what a browser reports that is no fa
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var data = process.argv[3], local = process.argv.indexOf('--local') > 0;
 if (!data) { console.log('usage: node tests/save-clash.js <base address> <clone of the data repository> [--local]'); process.exit(2); }
-var MAP = 'glycolysis-graphml', bad = 0, ED = local ? require('./editor-now.js')(path.join(__dirname, '..')) : null;
+var MAP = 'test-glycolysis-graphml', bad = 0, ED = local ? require('./editor-now.js')(path.join(__dirname, '..')) : null;
 var esb = require(require.resolve('esbuild', { paths: [path.join(__dirname, '..')] }));
 var MG = { exports: {} }; new Function('module', 'exports', esb.transformSync(fs.readFileSync(path.join(__dirname, '../editor/src/merge.js'), 'utf8'), { format: 'cjs' }).code)(MG, MG.exports);
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };

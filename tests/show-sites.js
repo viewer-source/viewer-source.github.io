@@ -8,7 +8,7 @@
 //   node tests/show-sites.js [base address] --data=<clone of the data repository>   (default: the root page, where the Edit tab is)
 var { chromium } = require('playwright'), OM = require('./lib/open-map.js');
 var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
-var SBSITE = 'external-newt-unstable-atm-mediated-phosphorylation-of-repair-proteins-nwt', SB = SBSITE, CD = 'sites-aspirin-2023-celldesigner';
+var SBSITE = 'external-newt-unstable-atm-mediated-phosphorylation-of-repair-proteins-nwt', SB = SBSITE, CD = 'test-sites-aspirin-2023-celldesigner';
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true }), page = await ctx.newPage();
   var errs = [], bad = 0;

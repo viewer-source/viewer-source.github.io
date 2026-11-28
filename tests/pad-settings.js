@@ -11,7 +11,7 @@
 //   node tests/pad-settings.js [base address]
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
-var MAPS = [['glycolysis-sbgn', 'complex', 'macromolecule', 'compartment', 0], ['glycolysis-celldesigner', 'cd:COMPLEX', 'cd:PROTEIN', 'cd:COMPARTMENT', 12]];
+var MAPS = [['test-glycolysis-sbgn', 'complex', 'macromolecule', 'compartment', 0], ['test-glycolysis-celldesigner', 'cd:COMPLEX', 'cd:PROTEIN', 'cd:COMPARTMENT', 12]];
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };

@@ -11,7 +11,7 @@ var bad = 0, ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok
   for (var base of bases) for (var vw of [[1400, 820], [1280, 760], [1512, 860]]) {
     var page = await b.newPage({ viewport: { width: vw[0], height: vw[1] } }), errs = [];
     page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
-    await page.goto(base + '#glycolysis-graphml', { waitUntil: 'load' }); await page.waitForTimeout(3000);
+    await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' }); await page.waitForTimeout(3000);
     var m = function () {
       return page.evaluate(function () {
         var W = document.documentElement.clientWidth, out = [];

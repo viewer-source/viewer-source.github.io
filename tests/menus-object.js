@@ -52,7 +52,7 @@ var PAGE = /^(Switch to|New SBGN-ML map|New CellDesigner map|Full screen|Downloa
     return { leaf: leaf && { id: leaf.id, P: [leaf.r.left + leaf.r.width / 2, leaf.r.top + leaf.r.height / 2] }, cpx: cpx, line: line, empty: empty };
   }); };
 
-  for (var h of ['glycolysis-sbgn', 'glycolysis-celldesigner', 'glycolysis-graphml']) {
+  for (var h of ['test-glycolysis-sbgn', 'test-glycolysis-celldesigner', 'test-glycolysis-graphml']) {
     await page.goto('about:blank'); await page.goto(base + '#' + h, { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 }); await page.waitForTimeout(2000);
     var vEmpty0 = await page.evaluate(function () { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.left + 10, r.top + 10]; });

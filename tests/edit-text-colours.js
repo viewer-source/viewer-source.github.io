@@ -8,7 +8,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
-  for (var m of ['glycolysis-sbgn', 'acly-celldesigner', 'glycogen-muscle-graphml']) {
+  for (var m of ['test-glycolysis-sbgn', 'test-acly-celldesigner', 'test-glycogen-muscle-graphml']) {
     var page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
     await page.goto(base + '#' + m, { waitUntil: 'load' });

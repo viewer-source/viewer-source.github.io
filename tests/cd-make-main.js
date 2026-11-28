@@ -58,7 +58,7 @@ jobs.forEach(function (j, n) {
   if (msg.length) { bad++; console.log('DIFF', tag, '|', msg.slice(0, 4).join(' | ')); } else if (process.env.VERBOSE) console.log('ok  ', tag);
 });
 // refused: an added reactant whose species is also a product of the reaction (the swap would be half done)
-var t0 = fs.readFileSync(path.join(here, 'maps/acly-celldesigner.xml'), 'utf8'), g0 = ed.graphml(t0, null, opt), E0 = edges(g0);
+var t0 = fs.readFileSync(path.join(here, 'maps/test-acly-celldesigner.xml'), 'utf8'), g0 = ed.graphml(t0, null, opt), E0 = edges(g0);
 var r0 = Object.keys(E0).filter(function (e) { return /\|r0$/.test(e); })[0], p0 = r0 && r0.replace(/r0$/, 'p0');
 if (r0 && E0[p0]) {
   var g2 = g0.replace(new RegExp('(<edge id="' + p0.replace(/\|/g, '\\|') + '" source="[^"]*" target=")[^"]*"'), '$1' + E0[r0][0] + '"');

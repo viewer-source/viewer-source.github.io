@@ -81,18 +81,18 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   ok('testing-glycolysis-sbgn: one undo, the file as it was', (await now()) === t0);
 
   // CellDesigner
-  await open('glycolysis-celldesigner');
+  await open('test-glycolysis-celldesigner');
   var c0 = await now();
-  ok('glycolysis-celldesigner: Repack all complexes in the map\'s menu', await repackAll());
+  ok('test-glycolysis-celldesigner: Repack all complexes in the map\'s menu', await repackAll());
   var cc = await drawnBoxes((await cdCx()).filter(function (c) { return c[3].length; }));
-  ok('glycolysis-celldesigner: drawn at the file\'s scale', cc.length > 0 && cc.every(function (c) { return Math.abs(c[2][2] - c[5][2]) < 2.5; }), JSON.stringify(cc.map(function (c) { return [c[2], c[5]]; })));
-  ok('glycolysis-celldesigner: complexes with members found', cc.length >= 3, JSON.stringify(cc.map(function (c) { return c[0]; })));
+  ok('test-glycolysis-celldesigner: drawn at the file\'s scale', cc.length > 0 && cc.every(function (c) { return Math.abs(c[2][2] - c[5][2]) < 2.5; }), JSON.stringify(cc.map(function (c) { return [c[2], c[5]]; })));
+  ok('test-glycolysis-celldesigner: complexes with members found', cc.length >= 3, JSON.stringify(cc.map(function (c) { return c[0]; })));
   cc.forEach(function (c) {
     var g = r2(bottomGap(c));
-    ok('glycolysis-celldesigner ' + c[0] + ': 20 under what its members draw', Math.abs(g - 20) <= 0.6, g);
+    ok('test-glycolysis-celldesigner ' + c[0] + ': 20 under what its members draw', Math.abs(g - 20) <= 0.6, g);
   });
   await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(2000);
-  ok('glycolysis-celldesigner: one undo, the file as it was', (await now()) === c0);
+  ok('test-glycolysis-celldesigner: one undo, the file as it was', (await now()) === c0);
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');

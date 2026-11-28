@@ -100,7 +100,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   var many = function (n, item) { var a = []; for (var k = 0; k < n; k++) a.push([item, null]); return a; };
 
   // SBGN-ML
-  await open('glycolysis-sbgn', 'macromolecule');
+  await open('test-glycolysis-sbgn', 'macromolecule');
   var p1 = await place('macromolecule', 1150, 250), p2 = await place('macromolecule', 1150, 520);
   ok('SBGN-ML: two proteins made', !!p1 && !!p2);
   var r1 = await run('SBGN-ML, a unit then 20 state variables', p1, false, [['Add unit of information', null]].concat(many(20, 'Add state variable')));
@@ -109,7 +109,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   ok('SBGN-ML: one undo takes back the unit and its growth', r2[1].icons.length === r2[0].icons.length - 1, JSON.stringify([r2[0].box, r2[1].box]));
 
   // CellDesigner
-  await open('acly-celldesigner', 'cd:PROTEIN');
+  await open('test-acly-celldesigner', 'cd:PROTEIN');
   var c1 = await place('cd:PROTEIN', 1150, 250), c2 = await place('cd:PROTEIN', 1150, 520);
   ok('CellDesigner: two proteins made', !!c1 && !!c2);
   var r3 = await run('CellDesigner, a unit, a structural state, then 20 residues', c1, true, [['Add unit of information', ''], ['Add structural state', 'active']].concat(many(20, 'Add state variable')));
@@ -119,7 +119,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
 
   // a protein shown twice (ACLY's two copies on its map): 12 residues added on one; the other copy shows them too, at the
   // same angles: no more icons meeting there than before (it grows if needed), never a runaway size
-  await open('acly-celldesigner', 'cd:PROTEIN');
+  await open('test-acly-celldesigner', 'cd:PROTEIN');
   var pairs = function (S) { var n = 0; S.icons.forEach(function (p, i) { S.icons.slice(i + 1).forEach(function (q) { if (Math.max(q[0] - p[0] - p[2], p[0] - q[0] - q[2], q[1] - p[1] - p[3], p[1] - q[1] - q[3]) < 2 - 0.01) n++; }); }); return n; };
   var o0 = await state('sa_n5', true), m0 = await state('sa_n4', true);
   for (var k = 0; k < 12; k++) { var R = await rect('sa_n4'); if (!(await menuPick([R[0] + R[2] / 2, R[1] + R[3] / 2], 'Add state variable'))) { ok('ACLY: Add state variable offered', false); break; } await esc(); }

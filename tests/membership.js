@@ -49,7 +49,7 @@ function holds(t, ids) {   // what moving ids may touch: each id with what it ho
 function sameNest(a, b, ids) { return ids.filter(function (id) { return a.U[id] !== b.U[id]; }); }
 
 // ---------- SBGN-ML ----------
-var files = ['maps/sbgn-ml/glycolysis-sbgn.sbgn', 'maps/sbgn-ml/glycogen-muscle-sbgn.sbgn', 'downloads/srebp-sbgn.sbgn', 'downloads/estrogen-sbgn.sbgn',
+var files = ['maps/sbgn-ml/test-glycolysis-sbgn.sbgn', 'maps/sbgn-ml/test-glycogen-muscle-sbgn.sbgn', 'downloads/test-srebp-sbgn.sbgn', 'downloads/test-estrogen-sbgn.sbgn',
   'test-maps/sbgn-ml/pd/newt-unstable/neuronal_muscle_signaling.nwt', 'test-maps/sbgn-ml/pd/sbgn-website/downloads/examples/central_plant_metabolism.sbgn']
   .map(function (f) { return path.join(here, f); }).filter(function (f) { return fs.existsSync(f); });
 var DRIVER = ['import sys, json, contextlib, io', 'sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']', 'from mapconv import sbgnml, graphml, report',
@@ -165,7 +165,7 @@ cjobs.forEach(function (j, n) {
 
 (function () {   // a complex moved out of its compartment whose members carry a compartmentAlias (the mast cell map's do): theirs follows;
   // the test set's copy, as the site's may be deleted
-  var f = path.join(here, 'test-maps/test-set/maps/asthmamap-mast-cell-celldesigner.xml'), t = fs.readFileSync(f, 'utf8'), g = ed.graphml(t, null, opt), I = ups(g);
+  var f = path.join(here, 'test-maps/test-set/maps/test-asthmamap-mast-cell-celldesigner.xml'), t = fs.readFileSync(f, 'utf8'), g = ed.graphml(t, null, opt), I = ups(g);
   var tags = t.match(/<celldesigner:(?:complexS|s)peciesAlias [^>]*>/g) || [];
   var cx = tags.filter(function (q) { return /^<celldesigner:complexSpeciesAlias/.test(q) && /compartmentAlias="/.test(q); }).map(function (q) { return /\sid="([^"]*)"/.exec(q)[1]; })
     .filter(function (id) { return tags.some(function (q) { return q.indexOf(' complexSpeciesAlias="' + id + '"') >= 0 && /compartmentAlias="/.test(q); }) && !ed.nestCheck(t, [[id, null]], opt); })[0];
@@ -178,7 +178,7 @@ cjobs.forEach(function (j, n) {
 })();
 
 (function () {   // an alias moved across its compartment's border: its species' positionToCompartment transmembrane, back inside: inside (CellDesigner 4.4)
-  var f = path.join(here, 'maps/srebp-celldesigner.xml'), t = fs.readFileSync(f, 'utf8'), g = ed.graphml(t, null, opt);
+  var f = path.join(here, 'maps/test-srebp-celldesigner.xml'), t = fs.readFileSync(f, 'utf8'), g = ed.graphml(t, null, opt);
   var geo = function (gt, id) { var m = new RegExp('<node id="' + id + '"[^>]*>[^]*?<y:Geometry ([^>]*)>').exec(gt)[1]; return ['x', 'y', 'width', 'height'].map(function (k) { return +new RegExp(k + '="([^"]*)"').exec(m)[1]; }); };
   var setX = function (gt, id, x) { var i = gt.indexOf('<node id="' + id + '"'), j = gt.indexOf('<y:Geometry ', i), e = gt.indexOf('>', j); return gt.slice(0, j) + gt.slice(j, e).replace(/\sx="[^"]*"/, ' x="' + x + '"') + gt.slice(e); };
   var a = 'sa_n2_n6', c = geo(g, 'ca_n2'), b = geo(g, a), g1 = setX(g, a, c[0] + c[2] - b[2] / 2), pos = function (tt) { return /<species [^>]*id="s_n2_n6"[^]*?<celldesigner:positionToCompartment>([^<]*)</.exec(tt)[1]; };

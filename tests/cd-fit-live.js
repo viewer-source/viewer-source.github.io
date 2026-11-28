@@ -37,11 +37,11 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     return [x0, y0, +m[1] - x1, +m[2] - y1];
   }); };
   var fits = function (f) { return f[0] >= 40 && f[0] < 56 && f[1] >= 40 && f[1] < 56 && f[2] >= 40 && f[2] < 56 && f[3] >= 40 && f[3] < 56; };
-  await start('glycolysis-graphml');
+  await start('test-glycolysis-graphml');
   var P = await empty(), l0 = P ? await menu(P) : [];
   ok('GraphML map: no Resize canvas', P && l0.indexOf('Snap map to grid') >= 0 && l0.indexOf('Resize canvas') < 0, JSON.stringify(l0));
   await page.keyboard.press('Escape');
-  await start('glycolysis-celldesigner');
+  await start('test-glycolysis-celldesigner');
   P = await empty(); var l1 = P ? await menu(P) : [];
   ok('CellDesigner map: no Resize canvas', l1.indexOf('Repack all complexes') >= 0 && l1.indexOf('Resize canvas') < 0, JSON.stringify(l1));
   await page.keyboard.press('Escape');

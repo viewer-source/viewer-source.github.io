@@ -318,7 +318,7 @@ function kept(tag, t0, t1, allowed) {
   if (lost.length) fault(tag + ': ' + lost.length + ' original lines changed: ' + lost.slice(0, 2).join(' / '));
 }
 // a map a check below is written for, taken from the test set, so deleting it from the site never drops the check
-var KEPT = { 'asthmamap-mast-cell-celldesigner.xml': 'test-maps/test-set/maps/asthmamap-mast-cell-celldesigner.xml' };
+var KEPT = { 'test-asthmamap-mast-cell-celldesigner.xml': 'test-maps/test-set/maps/test-asthmamap-mast-cell-celldesigner.xml' };
 var mapPath = function (f) { return path.join(here, KEPT[f] || path.join('maps', f)); };
 var maps = fs.readdirSync(path.join(here, 'maps')).filter(function (f) { return /-celldesigner\.xml$/.test(f) && !KEPT[f]; }).concat(Object.keys(KEPT)).sort();
 maps.forEach(function (f) {
@@ -343,13 +343,13 @@ maps.forEach(function (f) {
     x = mk.rename(x, X.id, old); check(c + ' named back', x, {}, c);
     x = mk.remove(x, [s1.alias]); check(c + ' removed', x, { Macromolecule: -1, Process: -1, line: -1, production: -1, catalysis: -1 }, c);
     if (x !== t0) fault(tag + ': added and removed again, not the original byte for byte');
-    if (f === 'acly-celldesigner.xml' || f === 'glycolysis-celldesigner.xml') {   // a compartment drawn round an existing species
+    if (f === 'test-acly-celldesigner.xml' || f === 'test-glycolysis-celldesigner.xml') {   // a compartment drawn round an existing species
       var Z = al.filter(function (q) { return !q.ca; })[0] || al[0], zb = /<celldesigner:bounds [^>]*>/.exec(t0.slice(t0.search(new RegExp('<celldesigner:speciesAlias(?=\\s)[^>]*\\sid="' + Z.id + '"'))))[0];
       var zv = function (k) { return +new RegExp('\\s' + k + '="([^"]*)"').exec(zb)[1]; }, k1 = mk.compartment(t0, { name: 'round', box: [zv('x') - 5, zv('y') - 5, zv('w') + 10, zv('h') + 10] });
       check(c + ' a compartment drawn round a species', k1.text, { Compartment: 1 }, c);
       if (!new RegExp('<celldesigner:speciesAlias [^>]*id="' + Z.id + '"[^>]*compartmentAlias="' + k1.alias + '"').test(k1.text)) fault(c + ': a compartment drawn round a species did not take it in');
     }
-    if (f === 'asthmamap-mast-cell-celldesigner.xml') {   // drawn round a complex whose members carry a compartmentAlias (as this file's do): the members get the new one too
+    if (f === 'test-asthmamap-mast-cell-celldesigner.xml') {   // drawn round a complex whose members carry a compartmentAlias (as this file's do): the members get the new one too
       var tags = t0.match(/<celldesigner:(?:complexS|s)peciesAlias [^>]*>/g) || [], cxs = tags.filter(function (q2) { return /^<celldesigner:complexSpeciesAlias/.test(q2) && !/complexSpeciesAlias="/.test(q2.slice(30)); });
       var memOf = function (id) { return tags.filter(function (q2) { return q2.indexOf(' complexSpeciesAlias="' + id + '"') >= 0 && /compartmentAlias="/.test(q2); }); };
       var cx = cxs.map(function (q2) { return /\sid="([^"]*)"/.exec(q2)[1]; }).filter(function (id) { var sp = /species="([^"]*)"/.exec(tags.filter(function (q2) { return q2.indexOf(' id="' + id + '"') >= 0; })[0])[1]; return memOf(id).length && tags.filter(function (q2) { return q2.indexOf(' species="' + sp + '"') >= 0; }).length === 1; })[0];
@@ -409,7 +409,7 @@ function gates3(c, t0) {
   if (x !== t0) fault(c + ': gates added and removed again, not the original byte for byte');
 }
 ['inos', 'mevalonate', 'asthmamap-mast-cell'].forEach(function (f) { try { gates3('gates ' + f, fs.readFileSync(mapPath(f + '-celldesigner.xml'), 'utf8')); } catch (e) { fault('gates ' + f + ': ' + e.stack); } });
-var acly = fs.readFileSync(path.join(here, 'maps/acly-celldesigner.xml'), 'utf8');
+var acly = fs.readFileSync(path.join(here, 'maps/test-acly-celldesigner.xml'), 'utf8');
 [['one line', acly.replace(/>\s*\n\s*</g, '><')], ['CRLF', acly.replace(/\n/g, '\r\n')]].forEach(function (v) {
   try {
     var x = v[1], c = 'acly on ' + v[0], s1 = mk.species(x, { cls: 'PROTEIN', name: 'cd_make test', box: [100, 100] });

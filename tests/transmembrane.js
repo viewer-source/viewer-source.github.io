@@ -39,13 +39,13 @@ async function drag(p, id, dy, o) {
 function inside(n, c) { return c[0] <= n[0] && c[1] <= n[1] && n[2] <= c[2] && n[3] <= c[3]; }
 function cross(n, c) { return n[0] < c[2] && c[0] < n[2] && n[1] < c[3] && c[1] < n[3] && !inside(n, c); }
 var CASES = [   // name, map, member, compartment, zoom steps, where to press, put on the border with Shift first
-  ['CellDesigner, ITPR complex on the ER', 'asthmamap-mast-cell-celldesigner', 'csa39', 'ca6', 6, [0.1, 0.25], false],
-  ['SBGN-ML, INS on the extracellular border', 'colour-glycogen-muscle-sbgn', 'n2__n0', 'n2', 0, [0.5, 0.5], 'top']
+  ['CellDesigner, ITPR complex on the ER', 'test-asthmamap-mast-cell-celldesigner', 'csa39', 'ca6', 6, [0.1, 0.25], false],
+  ['SBGN-ML, INS on the extracellular border', 'test-colour-glycogen-muscle-sbgn', 'n2__n0', 'n2', 0, [0.5, 0.5], 'top']
 ];
 var OUT = [   // name, map, member, compartment, zoom, where to press, put on that border with Shift first (false: on it), the drag (up or down), the rule expected
-  ['CellDesigner, ITPR complex on the ER, the cell outside', 'asthmamap-mast-cell-celldesigner', 'csa39', 'ca6', 6, [0.1, 0.25], false, 'up', 'centre'],
-  ['SBGN-ML, INS on the extracellular space against the plasma membrane', 'colour-glycogen-muscle-sbgn', 'n2__n0', 'n2', 0, [0.5, 0.5], 'bottom', 'down', 'centre'],
-  ['SBGN-ML, INS on the extracellular space against empty space', 'colour-glycogen-muscle-sbgn', 'n2__n0', 'n2', 0, [0.5, 0.5], 'top', 'up', 'edge']
+  ['CellDesigner, ITPR complex on the ER, the cell outside', 'test-asthmamap-mast-cell-celldesigner', 'csa39', 'ca6', 6, [0.1, 0.25], false, 'up', 'centre'],
+  ['SBGN-ML, INS on the extracellular space against the plasma membrane', 'test-colour-glycogen-muscle-sbgn', 'n2__n0', 'n2', 0, [0.5, 0.5], 'bottom', 'down', 'centre'],
+  ['SBGN-ML, INS on the extracellular space against empty space', 'test-colour-glycogen-muscle-sbgn', 'n2__n0', 'n2', 0, [0.5, 0.5], 'top', 'up', 'edge']
 ];
 (async function () {
   var b = await chromium.launch(), bad = 0, ran = 0;

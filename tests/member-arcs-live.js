@@ -69,7 +69,7 @@ fs.writeFileSync(path.join(dir, 'members-v01.graphml'), g.stdout);
   }
   // 4. a yEd map with compartments and complexes and no line at a member (the review's case: a compartment taken for a
   // complex rewrote 504 lines): nothing said, every line kept
-  var mast = data ? path.join(data, 'maps', 'asthmamap-mast-cell-graphml.graphml') : '';
+  var mast = data ? path.join(data, 'maps', 'test-asthmamap-mast-cell-graphml.graphml') : '';
   if (mast && fs.existsSync(mast)) {
     var r4 = await add(mast), n0 = (fs.readFileSync(mast, 'utf8').match(/<edge /g) || []).length, n4 = (r4.text.match(/<edge /g) || []).length;
     ok('4. a compartmented yEd map: nothing about members said, every line kept', !/complex members/.test(r4.said) && n4 === n0, n4 + ' of ' + n0 + ' lines; ' + (r4.said || '(nothing said)'));

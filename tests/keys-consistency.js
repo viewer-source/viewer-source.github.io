@@ -25,7 +25,7 @@ var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== 
   var glyphs = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? new DOMParser().parseFromString(n.text, 'application/xml').getElementsByTagName('glyph').length : -1; }); };
 
   var GLY = await OM.resolve(page, base, 'testing-glycolysis-sbgn');   // the SBGN-ML map, from the test set
-  await OM.byAddress(page, base, 'glycolysis-graphml');
+  await OM.byAddress(page, base, 'test-glycolysis-graphml');
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
   await view();
 
@@ -41,9 +41,9 @@ var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== 
 
   // 2. Cmd+Delete with an area on the map: kept; after Esc: Delete alone kept, Cmd+Delete in Deleted
   var MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
-  await menu('#m2-list .m2-map[data-id="acly-celldesigner"]', 'Make a copy'); await page.waitForTimeout(1500);   // a CellDesigner map (the group SBGN-ML's maps are not copied)
+  await menu('#m2-list .m2-map[data-id="test-acly-celldesigner"]', 'Make a copy'); await page.waitForTimeout(1500);   // a CellDesigner map (the group SBGN-ML's maps are not copied)
   var copy = await hash();
-  ok('2. Make a copy made one', copy !== 'acly-celldesigner' && (await ids()).indexOf(copy) >= 0, copy);
+  ok('2. Make a copy made one', copy !== 'test-acly-celldesigner' && (await ids()).indexOf(copy) >= 0, copy);
   await view(); await list();
   await page.click('#m2-list .m2-map[data-id="' + copy + '"]'); await page.waitForTimeout(2500);
   var B = await mapBox();

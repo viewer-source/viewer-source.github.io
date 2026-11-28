@@ -60,7 +60,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // without a token
   var page = await mk(), o = H(page);
   await page.route('https://api.github.com/**', function (r) { r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }); });
-  await o.load('acly-graphml');
+  await o.load('test-acly-graphml');
   await o.menu('#m2-list .m2-map >> nth=0', 'New SBGN-ML map'); var a = await o.hash(); await o.toList();
   var M = await o.menuOf('#m2-list .m2-map[data-id="' + a + '"]');
   ok('1. own map: Rename map, Make a copy, Move to... first', M.slice(0, 3).join() === 'Rename map,Make a copy,Move to...', M.join(' / '));
@@ -116,7 +116,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     return json(404, { message: 'Not Found' });
   });
   await page.goto(base, { waitUntil: 'load' }); await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
-  await o.load('acly-graphml');
+  await o.load('test-acly-graphml');
   S = await site(page);
   // two site maps with a page (held by the script's repository), of different groups
   var p1 = S.filter(function (x) { return /-graphml$/.test(x[0]) && x[1]; })[0], p2 = S.filter(function (x) { return x[1] && x[1] !== p1[1]; })[0];

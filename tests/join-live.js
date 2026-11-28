@@ -13,7 +13,7 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
 var base = args[0] || 'https://viewer-source.github.io/';
 var MAPS = [
   { name: 'SBGN-ML', hash: 'testing-glycolysis-sbgn', complex: 'complex', protein: 'macromolecule' },
-  { name: 'CellDesigner', hash: 'acly-celldesigner', complex: 'cd:COMPLEX', protein: 'cd:PROTEIN' }
+  { name: 'CellDesigner', hash: 'test-acly-celldesigner', complex: 'cd:COMPLEX', protein: 'cd:PROTEIN' }
 ];
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
@@ -90,7 +90,7 @@ var MAPS = [
     ok(M.name + ': undo takes the protein back, the complex stays', cx in m3 && !(m3[cx] || []).length, JSON.stringify(m3[cx]));
   }
   console.log('-- GraphML');
-  await open('glycolysis-graphml');
+  await open('test-glycolysis-graphml');
   ok('GraphML: no palette to place from', !(await page.$('#m2-editwin button[data-make="macromolecule"]:visible')));
   ok('no script error', !errs.length, errs.slice(0, 3).join(' | '));
   console.log(bad ? bad + ' wrong' : 'all ok');

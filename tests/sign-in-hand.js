@@ -51,7 +51,7 @@ var local = process.argv[2], base = process.argv[3] || 'https://viewer-source.gi
   };
 
   // SBGN-ML
-  await start('#glycolysis-sbgn', 'macromolecule');
+  await start('#test-glycolysis-sbgn', 'macromolecule');
   var s = await signs();
   ok('SBGN-ML: no Line sign, Consumption first of the arcs', s.indexOf('line') < 0 && s.indexOf('consumption') >= 0, s.slice(-8).join(' '));
   var m1 = (await made('macromolecule', 1150, 200))[0], c1 = (await made('simple chemical', 1080, 420))[0], c2 = (await made('simple chemical', 1320, 420))[0];
@@ -74,7 +74,7 @@ var local = process.argv[2], base = process.argv[3] || 'https://viewer-source.gi
   if (act[0]) { var k0 = await kindOf(act[0]); ok('it is a stimulation (an activation)', /^Stimulation/.test(k0), k0); }
 
   // CellDesigner
-  await start('#acly-celldesigner', 'cd:PROTEIN');
+  await start('#test-acly-celldesigner', 'cd:PROTEIN');
   s = await signs();
   ok('CellDesigner: no Line sign, State transition first of the reactions', !s.some(function (k) { return /LINE$/.test(k); }) && s.indexOf('cd:G_UNKNOWN') + 1 === s.indexOf('cd:STATE_TRANSITION'), s.slice(9, 16).join(' '));
   var p1 = (await made('cd:PROTEIN', 1200, 700))[0];

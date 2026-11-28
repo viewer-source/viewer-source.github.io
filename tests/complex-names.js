@@ -102,49 +102,49 @@ var base = args[0] || 'https://viewer-source.github.io/';
   // ---- Full editing
   await newPage('full');
   // SBGN-ML: an unnamed complex
-  await open('glycolysis-sbgn');
+  await open('test-glycolysis-sbgn');
   var P = await empty('n1');
-  ok('glycolysis-sbgn: a point on the complex n1 off its members', !!P);
+  ok('test-glycolysis-sbgn: a point on the complex n1 off its members', !!P);
   if (P) {
-    await byMembersCase('glycolysis-sbgn n1', 'n1', P, sbLabel('n1'));
+    await byMembersCase('test-glycolysis-sbgn n1', 'n1', P, sbLabel('n1'));
     var B = await box('n1'), t0 = await now(), f = await dbl(P);
-    ok('glycolysis-sbgn: double click on the complex off its members opens the name field', !!f && f.v === '', JSON.stringify(f));
-    ok('glycolysis-sbgn: in a band at the bottom, not over the whole complex', band(f, B) && f.r[1] > (B[1] + B[3]) / 2 - 2, JSON.stringify([f, B]));
+    ok('test-glycolysis-sbgn: double click on the complex off its members opens the name field', !!f && f.v === '', JSON.stringify(f));
+    ok('test-glycolysis-sbgn: in a band at the bottom, not over the whole complex', band(f, B) && f.r[1] > (B[1] + B[3]) / 2 - 2, JSON.stringify([f, B]));
     if (f) { await page.keyboard.type('Test complex'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); }
-    ok('glycolysis-sbgn: the name typed written', (await sbLabel('n1')()) === 'Test complex');
+    ok('test-glycolysis-sbgn: the name typed written', (await sbLabel('n1')()) === 'Test complex');
     await undo();
-    ok('glycolysis-sbgn: undone, the file as it was', (await now()) === t0);
+    ok('test-glycolysis-sbgn: undone, the file as it was', (await now()) === t0);
   }
   // CellDesigner: a named complex, its name at the bottom; a member
-  await open('glycolysis-celldesigner');
+  await open('test-glycolysis-celldesigner');
   var c0 = await now(), Bc = await box('sa_n1'), cn0 = await cdName('sa_n1');   // as the file spells it (PKA_minus_R:cAMP)
   var nm = await page.$eval('#m2-img [data-n="sa_n1"] text', function (t) { var r = t.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, t.textContent]; }).catch(function () { return null; });
-  ok('glycolysis-celldesigner: sa_n1 drawn with its name PKA-R:cAMP', !!nm && nm[2] === 'PKA-R:cAMP', JSON.stringify(nm));
+  ok('test-glycolysis-celldesigner: sa_n1 drawn with its name PKA-R:cAMP', !!nm && nm[2] === 'PKA-R:cAMP', JSON.stringify(nm));
   if (nm) {
     var fn = await dbl(nm);
-    ok('glycolysis-celldesigner: double click on the name: the field with the name, at the name', !!fn && fn.v === 'PKA-R:cAMP' && Math.abs((fn.r[1] + fn.r[3]) / 2 - nm[1]) <= 6, JSON.stringify([fn, nm]));
-    ok('glycolysis-celldesigner: a band, not over the whole complex', band(fn, Bc), JSON.stringify([fn, Bc]));
+    ok('test-glycolysis-celldesigner: double click on the name: the field with the name, at the name', !!fn && fn.v === 'PKA-R:cAMP' && Math.abs((fn.r[1] + fn.r[3]) / 2 - nm[1]) <= 6, JSON.stringify([fn, nm]));
+    ok('test-glycolysis-celldesigner: a band, not over the whole complex', band(fn, Bc), JSON.stringify([fn, Bc]));
     await page.keyboard.press('Escape'); await page.waitForTimeout(400);
-    ok('glycolysis-celldesigner: Escape, nothing written', (await now()) === c0);
+    ok('test-glycolysis-celldesigner: Escape, nothing written', (await now()) === c0);
   }
   var Pc = await empty('sa_n1');
-  ok('glycolysis-celldesigner: a point on sa_n1 off its members', !!Pc);
+  ok('test-glycolysis-celldesigner: a point on sa_n1 off its members', !!Pc);
   if (Pc) {
     var lc = await menu(Pc), nbc = item(lc, 'Name by members');
-    ok('glycolysis-celldesigner: Name by members greyed, the complex already so named', !!nbc && nbc.off && !!item(lc, 'Repack complex') && nbc.at === item(lc, 'Repack complex').at - 1, JSON.stringify(lc));
+    ok('test-glycolysis-celldesigner: Name by members greyed, the complex already so named', !!nbc && nbc.off && !!item(lc, 'Repack complex') && nbc.at === item(lc, 'Repack complex').at - 1, JSON.stringify(lc));
     var fe = await dbl(Pc);
-    ok('glycolysis-celldesigner: double click off the members opens the same field at the name', !!fe && fe.v === 'PKA-R:cAMP' && !!nm && Math.abs((fe.r[1] + fe.r[3]) / 2 - nm[1]) <= 6, JSON.stringify([fe, nm]));
+    ok('test-glycolysis-celldesigner: double click off the members opens the same field at the name', !!fe && fe.v === 'PKA-R:cAMP' && !!nm && Math.abs((fe.r[1] + fe.r[3]) / 2 - nm[1]) <= 6, JSON.stringify([fe, nm]));
     if (fe) { await page.keyboard.press('Control+a'); await page.keyboard.type('Kinase'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); }
-    ok('glycolysis-celldesigner: renamed Kinase', (await cdName('sa_n1')) === 'Kinase', await cdName('sa_n1'));
+    ok('test-glycolysis-celldesigner: renamed Kinase', (await cdName('sa_n1')) === 'Kinase', await cdName('sa_n1'));
     var lk = await menu(Pc), nbk = item(lk, 'Name by members');
-    ok('glycolysis-celldesigner: renamed, Name by members no longer greyed', !!nbk && !nbk.off, JSON.stringify(lk));
+    ok('test-glycolysis-celldesigner: renamed, Name by members no longer greyed', !!nbk && !nbk.off, JSON.stringify(lk));
     if (nbk && !nbk.off) await choose('Name by members');
-    ok('glycolysis-celldesigner: Name by members gives PKA-R:cAMP again, written as the file had it', (await cdName('sa_n1')) === cn0, JSON.stringify([await cdName('sa_n1'), cn0]));
-    await undo(); ok('glycolysis-celldesigner: one undo, Kinase', (await cdName('sa_n1')) === 'Kinase');
-    await undo(); ok('glycolysis-celldesigner: two undos, the file as it was', (await now()) === c0);
+    ok('test-glycolysis-celldesigner: Name by members gives PKA-R:cAMP again, written as the file had it', (await cdName('sa_n1')) === cn0, JSON.stringify([await cdName('sa_n1'), cn0]));
+    await undo(); ok('test-glycolysis-celldesigner: one undo, Kinase', (await cdName('sa_n1')) === 'Kinase');
+    await undo(); ok('test-glycolysis-celldesigner: two undos, the file as it was', (await now()) === c0);
   }
   var Bm = await box('sa_n1_n0'), mn = await drawn('sa_n1_n0'), fm = await dbl([(Bm[0] + Bm[2]) / 2, (Bm[1] + Bm[3]) / 2]);
-  ok('glycolysis-celldesigner: double click on a member opens its own name, over the member', !!fm && mn.split('|').indexOf(fm.v) >= 0 && fm.r[0] >= Bm[0] - 2 && fm.r[2] <= Bm[2] + 2 && fm.r[1] >= Bm[1] - 2 && fm.r[3] <= Bm[3] + 2, JSON.stringify([fm, mn, Bm]));
+  ok('test-glycolysis-celldesigner: double click on a member opens its own name, over the member', !!fm && mn.split('|').indexOf(fm.v) >= 0 && fm.r[0] >= Bm[0] - 2 && fm.r[2] <= Bm[2] + 2 && fm.r[1] >= Bm[1] - 2 && fm.r[3] <= Bm[3] + 2, JSON.stringify([fm, mn, Bm]));
   await page.keyboard.press('Escape');
   // f001-glycolysis: members still named after their ids, the complex named s4:s2:s3: greyed
   await open('f001-glycolysis');
@@ -152,47 +152,47 @@ var base = args[0] || 'https://viewer-source.github.io/';
   ok('f001-glycolysis: on a member of csa1 (s4:s2:s3), Name by members greyed', !!nbf && nbf.off && (await cdName('csa1')) === (await byMembers('csa1')), JSON.stringify([lf, await cdName('csa1'), await byMembers('csa1')]));
   await page.keyboard.press('Escape');
   // GraphML: a compartment's name, and a member that cannot be named there
-  await open('estrogen-graphml');
+  await open('test-estrogen-graphml');
   var Pe = await empty('n0'), e0 = await now(), Be = await box('n0');
   var cyt = await page.$eval('#m2-img [data-n="n0"] text', function (t) { var r = t.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
-  ok('estrogen-graphml: a point in CYTOPLASM off its contents', !!Pe);
+  ok('test-estrogen-graphml: a point in CYTOPLASM off its contents', !!Pe);
   if (Pe) {
     var fc = await dbl(Pe);
-    ok('estrogen-graphml: double click there opens the field with CYTOPLASM', !!fc && fc.v === 'CYTOPLASM', JSON.stringify(fc));
-    ok('estrogen-graphml: the field at the drawn name, a band', band(fc, Be) && fc.r[1] <= cyt[3] && fc.r[3] >= cyt[1], JSON.stringify([fc, cyt]));
+    ok('test-estrogen-graphml: double click there opens the field with CYTOPLASM', !!fc && fc.v === 'CYTOPLASM', JSON.stringify(fc));
+    ok('test-estrogen-graphml: the field at the drawn name, a band', band(fc, Be) && fc.r[1] <= cyt[3] && fc.r[3] >= cyt[1], JSON.stringify([fc, cyt]));
     if (fc) { await page.keyboard.press('Control+a'); await page.keyboard.type('CYTOSOL'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); }
-    ok('estrogen-graphml: CYTOSOL written', (await gmLabel('n0')()) === 'CYTOSOL', await gmLabel('n0')());
-    await undo(); ok('estrogen-graphml: undone, the file as it was', (await now()) === e0);
+    ok('test-estrogen-graphml: CYTOSOL written', (await gmLabel('n0')()) === 'CYTOSOL', await gmLabel('n0')());
+    await undo(); ok('test-estrogen-graphml: undone, the file as it was', (await now()) === e0);
   }
   var Bg = await box('n0::n3::n0'), fg = await dbl([(Bg[0] + Bg[2]) / 2, (Bg[1] + Bg[3]) / 2]);
-  ok('estrogen-graphml: double click on a complex\'s member: no field', !fg, JSON.stringify(fg));
+  ok('test-estrogen-graphml: double click on a complex\'s member: no field', !fg, JSON.stringify(fg));
   await page.keyboard.press('Escape');
 
   // ---- Layout editing
   await newPage('layout');
-  await open('glycolysis-graphml');
+  await open('test-glycolysis-graphml');
   ok('Layout editing: no palette', !(await page.$('#m2-editwin button[data-make]:visible')));
   var Pg = await empty('n1');
-  ok('glycolysis-graphml (Layout): a point on the complex n1 off its members', !!Pg);
+  ok('test-glycolysis-graphml (Layout): a point on the complex n1 off its members', !!Pg);
   if (Pg) {
-    await byMembersCase('glycolysis-graphml n1 (Layout)', 'n1', Pg, gmLabel('n1'));
+    await byMembersCase('test-glycolysis-graphml n1 (Layout)', 'n1', Pg, gmLabel('n1'));
     var Bl = await box('n1'), fl = await dbl(Pg);
-    ok('glycolysis-graphml (Layout): double click off the members opens the name field, a band', !!fl && band(fl, Bl), JSON.stringify([fl, Bl]));
+    ok('test-glycolysis-graphml (Layout): double click off the members opens the name field, a band', !!fl && band(fl, Bl), JSON.stringify([fl, Bl]));
     await page.keyboard.press('Escape');
   }
-  await open('glycolysis-sbgn');
+  await open('test-glycolysis-sbgn');
   var Ps = await empty('n3');
-  if (Ps) await byMembersCase('glycolysis-sbgn n3 (Layout)', 'n3', Ps, sbLabel('n3'));
-  else ok('glycolysis-sbgn (Layout): a point on the complex n3 off its members', false);
+  if (Ps) await byMembersCase('test-glycolysis-sbgn n3 (Layout)', 'n3', Ps, sbLabel('n3'));
+  else ok('test-glycolysis-sbgn (Layout): a point on the complex n3 off its members', false);
   var Bs = await box('n3__n0'), fm = await dbl([(Bs[0] + Bs[2]) / 2, (Bs[1] + Bs[3]) / 2]);
-  ok('glycolysis-sbgn (Layout): double click on a member: no field', !fm, JSON.stringify(fm));
+  ok('test-glycolysis-sbgn (Layout): double click on a member: no field', !fm, JSON.stringify(fm));
   await page.keyboard.press('Escape');
-  await open('glycolysis-celldesigner');
+  await open('test-glycolysis-celldesigner');
   var Pl = await empty('sa_n1'), Bcl = await box('sa_n1'), fcl = Pl ? await dbl(Pl) : null;
-  ok('glycolysis-celldesigner (Layout): double click off the members opens the name field at the bottom', !!fcl && fcl.v === 'PKA-R:cAMP' && band(fcl, Bcl) && fcl.r[1] > (Bcl[1] + Bcl[3]) / 2 - 2, JSON.stringify([fcl, Bcl]));
+  ok('test-glycolysis-celldesigner (Layout): double click off the members opens the name field at the bottom', !!fcl && fcl.v === 'PKA-R:cAMP' && band(fcl, Bcl) && fcl.r[1] > (Bcl[1] + Bcl[3]) / 2 - 2, JSON.stringify([fcl, Bcl]));
   await page.keyboard.press('Escape');
   var ll = Pl ? await menu(Pl) : [], nbl = item(ll, 'Name by members');
-  ok('glycolysis-celldesigner (Layout): Name by members offered, greyed (already so named)', !!nbl && nbl.off, JSON.stringify(ll));
+  ok('test-glycolysis-celldesigner (Layout): Name by members offered, greyed (already so named)', !!nbl && nbl.off, JSON.stringify(ll));
   await page.keyboard.press('Escape');
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();

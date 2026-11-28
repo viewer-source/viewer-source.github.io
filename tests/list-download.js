@@ -34,7 +34,7 @@ function viewerHunks() {
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
     });
   }
-  await page.goto(base + '#glycolysis-graphml', { waitUntil: 'load' });
+  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
@@ -81,7 +81,7 @@ function viewerHunks() {
   var d5 = await w5, p5 = d5 && await d5.path().catch(function () { return null; });
   ok('5. the window\'s PNG gives a PNG', !!p5 && fs.readFileSync(p5).slice(1, 4).toString() === 'PNG', d5 ? d5.suggestedFilename() : 'no download');
   // 6. a draft: glycolysis GraphML edited (every node one step right), then another map shown
-  await page.goto(base + '#glycolysis-graphml', { waitUntil: 'load' }); await page.waitForTimeout(4000);
+  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' }); await page.waitForTimeout(4000);
   var site6 = await page.evaluate(function () { var a = document.querySelector('#m2-dlwin a[download]') || document.querySelector('#m2-downloads a[download]'); return a ? fetch(a.href).then(function (r) { return r.text(); }) : ''; });
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(5000);
   var mod6 = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -89,8 +89,8 @@ function viewerHunks() {
   await page.keyboard.press(mod6 + '+a'); await page.waitForTimeout(300);
   await page.keyboard.press('ArrowRight'); await page.waitForTimeout(3000);
   await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1500);
-  await page.click('#m2-list .m2-map:not(.m2-binned):not([data-id="glycolysis-graphml"]) >> nth=0'); await page.waitForTimeout(2000);
-  await page.click('#m2-list .m2-map[data-id="glycolysis-graphml"]', { button: 'right' }); await page.waitForTimeout(300);
+  await page.click('#m2-list .m2-map:not(.m2-binned):not([data-id="test-glycolysis-graphml"]) >> nth=0'); await page.waitForTimeout(2000);
+  await page.click('#m2-list .m2-map[data-id="test-glycolysis-graphml"]', { button: 'right' }); await page.waitForTimeout(300);
   var w6 = page.waitForEvent('download', { timeout: 20000 }).catch(function () { return null; });
   await page.click('.m2-cx button:text-is("Download GraphML")').catch(function () {});
   var d6 = await w6, p6 = d6 && await d6.path().catch(function () { return null; }), t6 = p6 ? fs.readFileSync(p6, 'utf8') : '';

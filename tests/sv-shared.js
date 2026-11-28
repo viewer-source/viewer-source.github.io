@@ -43,8 +43,8 @@ var base = pos[0] || 'https://viewer-source.github.io/', local = pos[1];
     return [r[0] + r[2] / 2 + s[0] * B[2] * sx, r[1] + r[3] / 2 + s[1] * B[3] * sx];
   };
   await page.goto(base, { waitUntil: 'load' });
-  var TAG = await OM.resolve(page, base, 'sites-tag-2026-celldesigner');   // its address in this browser
-  await page.goto(base + '#glycolysis-sbgn', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
+  var TAG = await OM.resolve(page, base, 'test-sites-tag-2026-celldesigner');   // its address in this browser
+  await page.goto(base + '#test-glycolysis-sbgn', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
   if (!(await page.$('#m2-editwin button[data-make]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
   var M0 = await macros(), pc = named(M0, 'PKA-C');

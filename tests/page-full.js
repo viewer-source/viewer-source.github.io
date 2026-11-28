@@ -3,7 +3,7 @@
 //   node tests/page-full.js [page address] [--local]
 // --local: the live page with the change not yet released applied to its text, to check before a release.
 var { chromium } = require('playwright');
-var URL0 = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/#glycolysis-sbgn';
+var URL0 = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/#test-glycolysis-sbgn';
 var local = process.argv.indexOf('--local') > 0;
 var LOCAL = [
   ['pageSign.innerHTML = on ? EXIT_ICON : FULL_ICON;', "pageSign.innerHTML = (on ? EXIT_ICON : FULL_ICON).replace('<svg ', '<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" ');"]

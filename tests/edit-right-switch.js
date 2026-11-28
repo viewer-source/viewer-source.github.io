@@ -68,7 +68,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   });
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-side', 'right'); });
-  var id = process.env.MAP || 'glycolysis-celldesigner', next = process.env.NEXT || 'glycolysis-graphml';
+  var id = process.env.MAP || 'test-glycolysis-celldesigner', next = process.env.NEXT || 'test-glycolysis-graphml';
   await page.goto(base + '#' + id, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(2000);

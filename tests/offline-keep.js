@@ -36,12 +36,12 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   var pick = async function (name) { await page.click('.m2-cx button:has-text("' + name + '")'); await wait(300); };
   var offItem = function (items) { return items.filter(function (t) { return /offline/.test(t); }); };
 
-  await page.goto(base + '#glycolysis-graphml');
+  await page.goto(base + '#test-glycolysis-graphml');
   await page.waitForFunction(function () { return navigator.serviceWorker && navigator.serviceWorker.controller; }, null, { timeout: 30000 }).catch(function () {});
   ok('a worker controls the page', await page.evaluate(function () { return !!navigator.serviceWorker.controller; }));
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); await wait(4000);
   var list = await page.evaluate(function () { return fetch('/index.json').then(function (r) { return r.json(); }); });
-  var open = list.filter(function (m) { return m.id === 'glycolysis-graphml'; })[0];
+  var open = list.filter(function (m) { return m.id === 'test-glycolysis-graphml'; })[0];
   var groups = {}; list.forEach(function (m) { if (m.group && !m.mine) (groups[m.group] = groups[m.group] || []).push(m); });
   var size = function (l) { return l.reduce(function (a, m) { return a + (m.size > 0 ? m.size : Infinity); }, 0); };
   var other = Object.keys(groups).filter(function (g) { return g !== open.group && size(groups[g]) < 8 * 1048576 && groups[g].length > 1; })[0];

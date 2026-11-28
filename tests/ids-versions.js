@@ -33,14 +33,14 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     while ((m = re.exec(t))) (m[0].match(/rdf:resource="[^"]*"/g) || []).forEach(function (x) { out.push(x.slice(14, -1)); });
     return out;
   };
-  for (var f of [{ hash: 'pdh-celldesigner', mark: 'cd:PROTEIN', link: 'urn:miriam:uniprot:' }, { hash: 'pdh-sbgn', mark: 'macromolecule', link: 'identifiers.org/uniprot:' }]) {
+  for (var f of [{ hash: 'test-pdh-celldesigner', mark: 'cd:PROTEIN', link: 'urn:miriam:uniprot:' }, { hash: 'test-pdh-sbgn', mark: 'macromolecule', link: 'identifiers.org/uniprot:' }]) {
     await open(f.hash, f.mark);
     var t0 = await now(), at = await nodeByLabel('PDP');
     ok(f.hash + ': PDP found', !!at);
     if (!at) continue;
     await page.keyboard.press('Escape'); await page.mouse.click(at[0], at[1]); await page.waitForTimeout(800);
     var vis = function () { return page.$$eval('.m2-ed-prefl tr', function (l) { var m = document.querySelector('.m2-ed-pfold .m2-ed-pmore'); return l.length + ' ' + (m ? m.getAttribute('aria-expanded') + ' ' + m.textContent : ''); }); };
-    if (f.hash === 'pdh-celldesigner') {
+    if (f.hash === 'test-pdh-celldesigner') {
       var v0 = await vis(), n = +v0.split(' ').pop();
       ok(f.hash + ': a long list folded to its first row, Show all N under it', /^1 false Show all \d+$/.test(v0) && n >= 3, v0);
       var lay = await page.evaluate(function () { var b = document.querySelector('.m2-ed-pfold .m2-ed-pmore').getBoundingClientRect(), r = document.querySelector('.m2-ed-prefl tr'), th = r.querySelector('th').getBoundingClientRect(), tr = r.getBoundingClientRect(); return { left: b.left + 4 - th.left, under: b.top - tr.bottom }; });
