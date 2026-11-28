@@ -2587,6 +2587,79 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
         groupBack(name, at); V.orderPut(o);
       }, function () { removeGroup(name); });
     }
+    // The owner's view of private maps (the book's Own sites, piece 3): where _config.yml does not say publish: all, the
+    // build draws only the published copies, so the data repository's maps (maps/<id>.graphml, .xml or .sbgn with
+    // maps/<id>.md) reach the list only here: with a token, read through GitHub's API and drawn in this browser
+    // (drawText), each the entry the build would write for it (build.py main), handed to the list as a map of the
+    // site (V.setPrivate), so it is opened, edited, renamed, moved, deleted and published as one. Its file and
+    // picture are blobs, their addresses ending #/<id><ext> so the file name reads from them as from the build's
+    // downloads. A drawing is kept in this browser under GitHub's blob shas of the map and its page (the folder
+    // store's private-maps), so only a map changed since is read and drawn again; let go with the token (privOff).
+    // Not here: a map's click data, its images and extra downloads, search in it, the group SBGN-ML of GraphML twins
+    var PRIV_KEY, privRun, privURLs, privShown;
+    function __run32() {   // run at start, in order (__start)
+    PRIV_KEY = 'private-maps', privRun = null, privURLs = {}, privShown = false;
+    mineIn.then(privRead);
+    }
+    function privOn() { return !V.publishAll && !!(repo() && token()); }
+    function privMeta(md) {   // a page's front matter read as build.py entry() reads it: key: value lines, quotes taken off
+      var o = {}, h = String(md || '').split('---\n');
+      if (h.length < 3) return o;
+      h[1].split('\n').forEach(function (l) { var i = l.indexOf(':'); if (i > 0) o[l.slice(0, i).trim()] = l.slice(i + 1).trim().replace(/^"+|"+$/g, ''); });
+      return o;
+    }
+    function privEntry(id, ext, c) {   // c: { sha, mdSha, text, svg, width, height, meta }
+      var u = privURLs[id], k = c.sha + c.mdSha;
+      if (!u || u.k !== k) {
+        if (u) privLetGo(u);
+        var svg = URL.createObjectURL(new Blob([c.svg], { type: 'image/svg+xml' })), text = URL.createObjectURL(new Blob([c.text], { type: 'application/xml' }));
+        u = privURLs[id] = { k: k, raw: [svg, text], svg: svg + '#/' + id + '.svg', text: text + '#/' + id + ext };
+      }
+      var meta = c.meta, title = meta.title || id, cdm = ext === '.xml', sbm = ext === '.sbgn';
+      var e = { id: id, title: title, topic: meta.topic || title, tab: '', page: '', group: meta.group || '', order: parseInt(meta.order, 10) || 0, kind: 'map', draft: false, tag: '',
+        image: u.svg, width: c.width, height: c.height, scale: 1, v: k.slice(0, 12), src: c.sha, written: meta.written || '', colours: true, legend: cdm ? 'celldesigner' : 'sbgn',
+        downloads: [{ label: cdm ? 'CellDesigner' : sbm ? 'SBGN-ML' : 'GraphML', url: u.text }], priv: true };
+      // scale 1 and colours: its picture is the editor's drawing with the role classes, as a reader's own map's (mineEntry)
+      if (meta.deleted) e.deleted = meta.deleted;
+      if (meta.example === 'true') e.example = true;
+      if (sbm) { e.editBase = emptyBase(); e.ownText = function () { return c.text; }; e.editPath = 'maps/' + id + '.sbgn'; }   // edited from the GraphML of its own text, saved into its file (sbgn.js)
+      return e;
+    }
+    function privRead() {   // the data repository's maps into the list; the run under way given to a second caller
+      if (!privOn()) return privOff(false);
+      if (privRun) return privRun;
+      var raw = function (path) { return api('/contents/' + path + '?ref=main', { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) { if (!r.ok) throw r.status; return r.text(); }); };
+      var kept = V.draftDo('readonly', function (st) { return st.get(PRIV_KEY); }, 'folder').catch(function () { return null; });
+      var p = privRun = Promise.all([api('/contents/maps?ref=main').then(ghJson), kept]).then(function (x) {
+        var files = Array.isArray(x[0]) ? x[0] : [], had = (x[1] && x[1].maps) || {}, now = {}, md = {};
+        files.forEach(function (f) { if (/\.md$/.test(f.name)) md[f.name.slice(0, -3)] = f.sha; });
+        var maps = files.filter(function (f) { return f.type === 'file' && /\.(graphml|xml|sbgn)$/.test(f.name) && !/-sbml\.xml$/.test(f.name); });
+        return maps.reduce(function (q, f) {
+          var ext = f.name.match(/\.[^.]+$/)[0], id = f.name.slice(0, -ext.length), c = had[id], mdSha = md[id] || '';
+          if (now[id]) return q;   // two files of one id: the first, as the build takes them in order
+          if (c && c.sha === f.sha && c.mdSha === mdSha && c.ext === ext) { now[id] = c; return q; }
+          return q.then(function () {
+            return Promise.all([raw(f.path), mdSha ? raw('maps/' + id + '.md') : '']).then(function (t) {
+              return drawText(t[0]).then(function (d) { now[id] = { ext: ext, sha: f.sha, mdSha: mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]) }; });
+            }).catch(function () {});   // not a map this viewer can draw, or not read: left out, as the build leaves out what it cannot draw
+          });
+        }, Promise.resolve()).then(function () {
+          if (!privOn()) return privOff(false);   // disconnected meanwhile
+          V.draftDo('readwrite', function (st) { return st.put({ id: PRIV_KEY, maps: now }, PRIV_KEY); }, 'folder').catch(function () {});
+          Object.keys(privURLs).forEach(function (id) { if (!now[id]) { privLetGo(privURLs[id]); delete privURLs[id]; } });
+          privShown = true;
+          V.setPrivate(Object.keys(now).map(function (id) { return privEntry(id, now[id].ext, now[id]); }));
+        });
+      });
+      p.catch(function () {}).then(function () { if (privRun === p) privRun = null; });
+      return p.catch(function () {});   // the listing refused or not reached: the list as it was
+    }
+    function privLetGo(u) { setTimeout(function () { u.raw.forEach(function (x) { URL.revokeObjectURL(x); }); }, 60000); }   // an old version's blobs, once the list and the map shown have the new ones
+    function privOff(drop) {   // the private maps out of the list; drop: their drawings kept in this browser too (the token gone)
+      if (privShown) { privShown = false; V.setPrivate([]); }
+      Object.keys(privURLs).forEach(function (id) { privLetGo(privURLs[id]); delete privURLs[id]; });
+      if (drop) V.draftDo('readwrite', function (st) { return st.delete(PRIV_KEY); }, 'folder').catch(function () {});
+    }
     var own;
     function __run29() {   // run at start, in order (__start)
     window.addEventListener('pointerdown', function (e) {   // where the last press was: the list, else elsewhere (a menu keeps it as it was)
@@ -2614,5 +2687,5 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     mineIn.then(function () { projRecs(); });   // the projects from zips, for the list's top level mark
     }   // connected: the reader's maps kept in this browser go to GitHub
 
-    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); }   // the part's statements, in their order
-    export { opsDrain, opsIds, moveOut, toMove, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, openZipFolder, origGh, origPut, own, savedMine, toGh, upAll, upRun };
+    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); }   // the part's statements, in their order
+    export { privOff, privRead, opsDrain, opsIds, moveOut, toMove, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, openZipFolder, origGh, origPut, own, savedMine, toGh, upAll, upRun };

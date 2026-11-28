@@ -11692,6 +11692,151 @@
       removeGroup(name2);
     });
   }
+  var PRIV_KEY;
+  var privRun;
+  var privURLs;
+  var privShown;
+  function __run323() {
+    PRIV_KEY = "private-maps", privRun = null, privURLs = {}, privShown = false;
+    mineIn.then(privRead);
+  }
+  function privOn() {
+    return !V.publishAll && !!(repo() && token());
+  }
+  function privMeta(md) {
+    var o = {}, h = String(md || "").split("---\n");
+    if (h.length < 3) return o;
+    h[1].split("\n").forEach(function(l) {
+      var i = l.indexOf(":");
+      if (i > 0) o[l.slice(0, i).trim()] = l.slice(i + 1).trim().replace(/^"+|"+$/g, "");
+    });
+    return o;
+  }
+  function privEntry(id, ext, c) {
+    var u = privURLs[id], k = c.sha + c.mdSha;
+    if (!u || u.k !== k) {
+      if (u) privLetGo(u);
+      var svg = URL.createObjectURL(new Blob([c.svg], { type: "image/svg+xml" })), text = URL.createObjectURL(new Blob([c.text], { type: "application/xml" }));
+      u = privURLs[id] = { k, raw: [svg, text], svg: svg + "#/" + id + ".svg", text: text + "#/" + id + ext };
+    }
+    var meta = c.meta, title = meta.title || id, cdm = ext === ".xml", sbm = ext === ".sbgn";
+    var e = {
+      id,
+      title,
+      topic: meta.topic || title,
+      tab: "",
+      page: "",
+      group: meta.group || "",
+      order: parseInt(meta.order, 10) || 0,
+      kind: "map",
+      draft: false,
+      tag: "",
+      image: u.svg,
+      width: c.width,
+      height: c.height,
+      scale: 1,
+      v: k.slice(0, 12),
+      src: c.sha,
+      written: meta.written || "",
+      colours: true,
+      legend: cdm ? "celldesigner" : "sbgn",
+      downloads: [{ label: cdm ? "CellDesigner" : sbm ? "SBGN-ML" : "GraphML", url: u.text }],
+      priv: true
+    };
+    if (meta.deleted) e.deleted = meta.deleted;
+    if (meta.example === "true") e.example = true;
+    if (sbm) {
+      e.editBase = emptyBase();
+      e.ownText = function() {
+        return c.text;
+      };
+      e.editPath = "maps/" + id + ".sbgn";
+    }
+    return e;
+  }
+  function privRead() {
+    if (!privOn()) return privOff(false);
+    if (privRun) return privRun;
+    var raw = function(path) {
+      return api("/contents/" + path + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
+        if (!r.ok) throw r.status;
+        return r.text();
+      });
+    };
+    var kept = V.draftDo("readonly", function(st) {
+      return st.get(PRIV_KEY);
+    }, "folder").catch(function() {
+      return null;
+    });
+    var p = privRun = Promise.all([api("/contents/maps?ref=main").then(ghJson), kept]).then(function(x) {
+      var files = Array.isArray(x[0]) ? x[0] : [], had = x[1] && x[1].maps || {}, now = {}, md = {};
+      files.forEach(function(f) {
+        if (/\.md$/.test(f.name)) md[f.name.slice(0, -3)] = f.sha;
+      });
+      var maps = files.filter(function(f) {
+        return f.type === "file" && /\.(graphml|xml|sbgn)$/.test(f.name) && !/-sbml\.xml$/.test(f.name);
+      });
+      return maps.reduce(function(q, f) {
+        var ext = f.name.match(/\.[^.]+$/)[0], id = f.name.slice(0, -ext.length), c = had[id], mdSha = md[id] || "";
+        if (now[id]) return q;
+        if (c && c.sha === f.sha && c.mdSha === mdSha && c.ext === ext) {
+          now[id] = c;
+          return q;
+        }
+        return q.then(function() {
+          return Promise.all([raw(f.path), mdSha ? raw("maps/" + id + ".md") : ""]).then(function(t) {
+            return drawText(t[0]).then(function(d) {
+              now[id] = { ext, sha: f.sha, mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]) };
+            });
+          }).catch(function() {
+          });
+        });
+      }, Promise.resolve()).then(function() {
+        if (!privOn()) return privOff(false);
+        V.draftDo("readwrite", function(st) {
+          return st.put({ id: PRIV_KEY, maps: now }, PRIV_KEY);
+        }, "folder").catch(function() {
+        });
+        Object.keys(privURLs).forEach(function(id) {
+          if (!now[id]) {
+            privLetGo(privURLs[id]);
+            delete privURLs[id];
+          }
+        });
+        privShown = true;
+        V.setPrivate(Object.keys(now).map(function(id) {
+          return privEntry(id, now[id].ext, now[id]);
+        }));
+      });
+    });
+    p.catch(function() {
+    }).then(function() {
+      if (privRun === p) privRun = null;
+    });
+    return p.catch(function() {
+    });
+  }
+  function privLetGo(u) {
+    setTimeout(function() {
+      u.raw.forEach(function(x) {
+        URL.revokeObjectURL(x);
+      });
+    }, 6e4);
+  }
+  function privOff(drop) {
+    if (privShown) {
+      privShown = false;
+      V.setPrivate([]);
+    }
+    Object.keys(privURLs).forEach(function(id) {
+      privLetGo(privURLs[id]);
+      delete privURLs[id];
+    });
+    if (drop) V.draftDo("readwrite", function(st) {
+      return st.delete(PRIV_KEY);
+    }, "folder").catch(function() {
+    });
+  }
   var own;
   function __run292() {
     window.addEventListener("pointerdown", function(e) {
@@ -11797,6 +11942,7 @@
     __run292();
     __run302();
     __run312();
+    __run323();
   }
 
   // editor/src/create.js
@@ -14112,7 +14258,7 @@
   }
   var svDrag;
   var svKey;
-  function __run323() {
+  function __run324() {
     svDrag = null, svKey = null;
   }
   function svOn() {
@@ -16144,7 +16290,7 @@
     __run283();
     __run293();
     __run313();
-    __run323();
+    __run324();
     __run333();
     __run342();
     __run352();
@@ -20296,6 +20442,7 @@
       ghWant = false;
       offSay = null;
       upAll();
+      privRead();
       waitFail = false;
       sendWaiting();
       if (on && site && site.mine) {
@@ -20350,6 +20497,7 @@
         localStorage.removeItem(TOKEN_KEY);
       } catch (x) {
       }
+      privOff(true);
       throw e;
     });
   }
@@ -20378,6 +20526,7 @@
         if (s.pending && s.saved != null) s.pub = s.saved;
       });
     }
+    privOff(true);
     offSay = "Disconnected from GitHub: moves are no longer saved to the site, only kept in this browser. Paste a token below to save them there again.";
     buttons();
     quiet();

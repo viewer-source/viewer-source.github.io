@@ -1218,7 +1218,7 @@ page, so its styles keep the base they were made on).
       legend: 'sbgn', shownAs: 'sbgn', site: m, shapes: !!b.shapes, downloads: [{ label: 'SBGN-ML', url: b.file }, { label: 'SVG', url: b.image }].concat(own) });
   }
   // a map's files carry its content version v (build.py), so a browser fetches a map again only when it changed
-  function ver(m) { return m.mine ? '#' + m.v : m.v ? '?v=' + m.v : BUILD; }   // a reader's own map: its blob address takes no query
+  function ver(m) { return m.mine || m.priv ? '#' + m.v : m.v ? '?v=' + m.v : BUILD; }   // a reader's own map, a private map drawn here: its blob address takes no query
 
   // ---------- loading ----------
   // Every file goes through one queue, three at a time: what the reader opens goes to the front, the rest of the
@@ -4186,12 +4186,18 @@ page, so its styles keep the base they were made on).
   window.addEventListener('hashchange', route);
 
   var siteList = null;
+  // the data repository's maps the editor read for the site's owner where the build draws only the published copies
+  // (_config.yml without publish: all; editor/src/own.js privRead): maps of the site to the owner, beside the built ones
+  var PUBLISH_ALL = {{ site.publish | jsonify }} === 'all', privList = [];
+  function setPrivate(list) { privList = list; if (siteList) refreshMine(); }
   function setMaps(list) {
     // a link (kind "link", url; e.g. the KEGG hover pictures): a list entry that opens another page, kept
     // apart from the maps (siteList included, which the editor reads), so it is never routed, stepped, loaded, counted
     // or edited here
     links = list.filter(function (m) { return m.kind === 'link' && m.url; });
     list = list.filter(function (m) { return !(m.kind === 'link' && m.url); });
+    var built = {}; list = list.filter(function (m) { if (!m.priv) built[m.id] = 1; return !m.priv; });   // siteList given back (refreshMine) holds the private ones of the last call
+    list = list.concat(privList.filter(function (m) { return !built[m.id]; }));   // a map the build drew stays the build's
     siteList = list;
     list = list.map(asSource);
     regroupPrune(list);
@@ -5035,6 +5041,8 @@ page, so its styles keep the base they were made on).
     listGroups: { get: function () { return listGroups; } },
     folderKey: { get: function () { return FOLDER_KEY; } },
     siteList: { get: function () { return siteList; } },
+    publishAll: { get: function () { return PUBLISH_ALL; } },
+    setPrivate: { get: function () { return setPrivate; } },
     closed: { get: function () { return closed; } },
     saveClosed: { get: function () { return saveClosed; } },
     el: { get: function () { return el; } },
@@ -5057,6 +5065,9 @@ page, so its styles keep the base they were made on).
       document.head.appendChild(s);
     }, 0);
   }
+  // the site's owner on a site that draws only the published copies: the editor loads with the page, as it reads their
+  // private maps into the list (own.js privRead), also with editing off in Settings
+  (function () { var t = null; try { t = localStorage.getItem('atlas-edit-token'); } catch (e) {} if (!PUBLISH_ALL && t && !CLOSED) editorLoad(); })();
   var ed = { paint: function () { if (editor) editor.paint(); }, away: function () { if (editor) editor.away(); },
              leaving: function (m) { if (editor) editor.leaving(m); }, left: function (m) { if (editor) editor.left(m); },
              pictured: function (failed) { if (editor && editor.pictured) editor.pictured(failed); },

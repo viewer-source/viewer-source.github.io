@@ -1,0 +1,169 @@
+// The owner's view of private maps (own.js privRead; the book's Own sites, piece 3): on a site whose _config.yml does not
+// say publish: all, the build draws only the published copies; the owner, with a token, sees the data repository's maps
+// too, read through GitHub's API and drawn in the browser, as maps of the site. GitHub played by this script (the data
+// repository and the site repository in memory); the page served as such a site (its publish line taken out).
+//   1. Without a token: the data repository's maps not in the list.
+//   2. With a token: a GraphML, a CellDesigner and an SBGN-ML map of maps/ in the list, with the names and the group
+//      their pages give, untagged, each drawn (its picture shown when chosen).
+//   3. Its download is its file, under its own name.
+//   4. Its menu: Rename map, Delete map and Publish, as a map of the site.
+//   5. Opened and moved in the editor: saved into its file in the data repository.
+//   6. Publish: a copy in the site repository's published/, tagged public, under it.
+//   7. Reload: the drawings kept in this browser, no file read again; a page changed on GitHub read again (new name).
+//   8. Disconnect: the private maps out of the list, their drawings out of this browser.
+//   9. A site with publish: all (the page as it is): the data repository's maps not added by the page.
+//   No script error.
+//   node tests/private-maps.js [base address]
+var { chromium } = require('playwright'), crypto = require('crypto');
+var base = process.argv[2] || 'https://viewer-source.github.io/';
+var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
+(async function () {
+  var b = await chromium.launch(), errs = [], dialogs = [], bad = 0;
+  var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
+  var repos = {}, commits = {}, puts = [], gets = [], refuse = false, setup2 = true, noFlag = false;
+  var R = function (k) { return repos[k] = repos[k] || { files: {}, trees: {}, n: 0 }; };
+  var mk = async function (tok) {
+    var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
+    page.on('pageerror', function (e) { errs.push(e.message); });
+    page.on('dialog', function (d) { dialogs.push(d.message()); d.accept().catch(function () {}); });
+    await page.route('https://api.github.com/**', async function (route) {
+      var r = route.request(), u = new URL(r.url()), m = u.pathname.match(/^\/repos\/([^/]+\/[^/]+)(\/.*)?$/), meth = r.method();
+      var json = function (s, x) { return route.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(x) }); };
+      if (!m) return json(404, {});
+      var key = /\.github\.io$/.test(m[1]) ? 'site' : 'data', G = R(key), rest = m[2] || '';
+      if (meth !== 'GET' && !/dispatches$/.test(rest)) puts.push(key + ':' + meth + ':' + rest);
+      if (meth === 'GET') gets.push(key + ':' + rest.split('?')[0]);
+      if (refuse && key === 'site') return json(403, { message: 'Resource not accessible by personal access token' });
+      if (/dispatches$/.test(rest)) return route.fulfill({ status: 204, body: '' });
+      if (rest === '') return json(200, { permissions: { push: true } });
+      var dir = rest.match(/^\/contents\/(maps|published)$/);
+      if (dir) { var l = Object.keys(G.files).filter(function (p) { return p.indexOf(dir[1] + '/') === 0 && p.split('/').length === 2; }); return l.length || dir[1] === 'maps' ? json(200, l.map(function (p) { return { name: p.split('/')[1], path: p, type: 'file', sha: gitSha(G.files[p]) }; })) : json(404, { message: 'Not Found' }); }
+      if (rest === '/git/ref/heads/main') return json(200, { object: { sha: key + G.n } });
+      if (/^\/git\/commits\/\w+$/.test(rest)) return json(200, { tree: { sha: key + 't' + G.n } });
+      if (rest === '/git/trees' && meth === 'POST') { var id = key + 'n' + Object.keys(G.trees).length; G.trees[id] = JSON.parse(r.postData()).tree; return json(201, { sha: id }); }
+      if (rest === '/git/commits' && meth === 'POST') { var d0 = JSON.parse(r.postData()); G.trees['c:' + (G.n + 1)] = { tree: G.trees[d0.tree], message: d0.message }; return json(201, { sha: key + (G.n + 1) }); }
+      if (rest === '/git/refs/heads/main' && meth === 'PATCH') {
+        G.n++; var c = G.trees['c:' + G.n]; (commits[key] = commits[key] || []).push(c);
+        c.tree.forEach(function (e) { if (e.sha === null) delete G.files[e.path]; else G.files[e.path] = e.content; });
+        return json(200, {});
+      }
+      var cf = rest.match(/^\/contents\/(.+)$/);
+      if (cf && meth === 'PUT') { var p = decodeURIComponent(cf[1]), d = JSON.parse(r.postData()); if (G.files[p] != null && d.sha !== gitSha(G.files[p])) return json(409, { message: 'sha does not match' }); G.files[p] = Buffer.from(d.content, 'base64').toString('utf8'); return json(200, { content: { sha: gitSha(G.files[p]) } }); }
+      if (cf) {
+        var p2 = decodeURIComponent(cf[1].split('?')[0]); if (G.files[p2] == null) return json(404, { message: 'Not Found' });
+        if (/raw/.test(r.headers().accept || '')) return route.fulfill({ status: 200, contentType: 'text/plain', body: G.files[p2] });
+        return json(200, { sha: gitSha(G.files[p2]), content: Buffer.from(G.files[p2]).toString('base64') });
+      }
+      return json(404, { message: 'Not Found' });
+    });
+    if (setup2) await page.route(function (u) { return u.origin === new URL(base).origin && !/\.[a-z0-9]+$/i.test(u.pathname); }, async function (route) {   // the page as a site without publish: all serves it
+      var r = await route.fetch(), t = await r.text();
+      if (t.indexOf('var PUBLISH_ALL = "all" === \'all\'') < 0) noFlag = true;
+      return route.fulfill({ response: r, body: t.replace('var PUBLISH_ALL = "all" === \'all\'', 'var PUBLISH_ALL = "" === \'all\'') });
+    });
+    await page.goto(base, { waitUntil: 'load' });
+    if (tok) await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
+    return page;
+  };
+  var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
+  var load = async function (page, h) { await page.goto(base + '#' + h, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); await list(page); };
+  var menuOf = async function (page, id) {
+    await list(page); var row = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await page.waitForTimeout(300);
+    var l = await page.$$eval('.m2-cx[role="menu"] > *', function (l) { return l.map(function (x) { return x.tagName === 'BUTTON' ? x.textContent.trim() : '|'; }); });
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200); return l;
+  };
+  var pick = async function (page, id, item) { await list(page); var row = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await page.waitForTimeout(300); await page.click('.m2-cx button:text-is("' + item + '")'); await page.waitForTimeout(3000); };
+  var rows = function (page) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { var t = x.querySelector('.m2-draft'); return { id: x.dataset.id, group: x.dataset.group || '', name: x.querySelector('.m2-name').textContent, tag: t ? t.textContent : '' }; }); }); };
+  var D = function () { return R('data').files; };
+  var rows = function (page) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { var t = x.querySelector('.m2-draft'); return { id: x.dataset.id, group: x.dataset.group || '', name: x.querySelector('.m2-name').textContent, tag: t ? t.textContent : '' }; }); }); };
+  var stored = function (page) { return page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { try { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { res(q.result ? Object.keys(q.result.maps || {}).sort() : null); }; } catch (e) { res('err'); } }; r.onerror = function () { res('err'); }; }); }); };
+  // the data repository: three maps of maps/ (files of the demo), their pages naming them into a group of their own
+  var tp = await b.newPage(), get = function (u) { return tp.evaluate(function (u) { return fetch(u).then(function (r) { return r.text(); }); }, new URL(u, base).href); };
+  await tp.goto(base, { waitUntil: 'load' });
+  var gml = await get('/downloads/acly-graphml.graphml'), cdx = await get('/downloads/aspirin-celldesigner.xml');
+  var idx = JSON.parse(await get('/index.json')), sbe = idx.filter(function (m) { return /^maps\/[^/]+\.sbgn$/.test(m.edit_path || ''); })[0];
+  var sbx = sbe ? await get(sbe.downloads[0].url) : '';
+  await tp.close();
+  var page0 = function (t, g) { return '---\ntitle: ' + JSON.stringify(t) + '\ntopic: ' + JSON.stringify(t) + '\ngroup: ' + JSON.stringify(g) + '\norder: 1\n---\n'; };
+  Object.assign(R('data').files, { 'maps/priv-one.graphml': gml, 'maps/priv-one.md': page0('Private one', 'Private work'),
+    'maps/priv-two.xml': cdx, 'maps/priv-two.md': page0('Private two', 'Private work') });
+  if (sbx) Object.assign(R('data').files, { 'maps/priv-three.sbgn': sbx, 'maps/priv-three.md': page0('Private three', 'Private work') });
+  var ids = ['priv-one', 'priv-two'].concat(sbx ? ['priv-three'] : []);
+  ok('setup: an SBGN-ML map of the site to copy', !!sbx);
+
+  // 1. without a token
+  var page = await mk(false);
+  await load(page, '');
+  ok('the page served without publish: all', !noFlag);
+  ok('1. no private map without a token', !(await rows(page)).some(function (x) { return /^priv-/.test(x.id); }));
+  await page.context().close();
+
+  // 2. with a token
+  page = await mk(true);
+  await load(page, ''); await page.waitForTimeout(4000);
+  var L = (await rows(page)).filter(function (x) { return /^priv-/.test(x.id); });
+  ok('2. the three private maps in the list', L.map(function (x) { return x.id; }).sort().join() === ids.slice().sort().join(), JSON.stringify(L));
+  ok('2. their names and group from their pages, untagged', L.every(function (x) { return x.group === 'Private work' && /^Private (one|two|three)$/.test(x.name) && !x.tag; }), JSON.stringify(L));
+  for (var i = 0; i < ids.length; i++) {
+    await page.click('#m2-list .m2-map[data-id="' + ids[i] + '"] .m2-name'); await page.waitForTimeout(2500);
+    var pic = await page.evaluate(function () { var i = Array.prototype.filter.call(document.querySelectorAll('#m2-stage img, #m2-map img, img'), function (x) { return x.src.indexOf('blob:') === 0 && x.naturalWidth > 0 && x.getBoundingClientRect().width > 200; })[0]; return i ? i.naturalWidth : 0; });
+    ok('2. ' + ids[i] + ' drawn when chosen', pic > 0);
+  }
+  // 3. downloads
+  var dl = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('a[download], a[href^="blob:"]'), function (a) { return (a.getAttribute('download') || '') + '|' + a.getAttribute('href'); }); });
+  ok('3. the map\'s download its file under its own name', dl.some(function (x) { return /\/priv-(one|two|three)\.(graphml|xml|sbgn)/.test(x); }), dl.join(' ; '));
+  // 4. menu
+  var M = await menuOf(page, 'priv-one');
+  ok('4. Rename map, Delete map, Publish on a private map', ['Rename map', 'Delete map', 'Publish'].every(function (x) { return M.indexOf(x) >= 0; }), M.join(' / '));
+  // 5. edited: saved into maps/priv-one.graphml
+  await page.click('#m2-list .m2-map[data-id="priv-one"] .m2-name'); await page.waitForTimeout(2000);
+  await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(5000);
+  puts = [];
+  var cv = await page.$('#m2-stage svg, #m2-stage canvas, #m2-map svg'), bb = cv && await cv.boundingBox();
+  if (bb) await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
+  await page.keyboard.press('Control+a'); await page.waitForTimeout(300);
+  for (var k = 0; k < 3; k++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100); }
+  await page.waitForTimeout(8000);
+  ok('5. the move saved into maps/priv-one.graphml of the data repository', puts.some(function (p) { return p === 'data:PUT:/contents/maps/priv-one.graphml'; }) && D()['maps/priv-one.graphml'] !== gml, puts.join());
+  await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1500);
+  // 6. Publish
+  await pick(page, 'priv-two', 'Publish'); await page.waitForTimeout(2500);
+  var pf = Object.keys(R('site').files).filter(function (p) { return p.indexOf('published/') === 0; }).sort();
+  ok('6. Publish: its copy in published/', pf.join() === 'published/priv-two-public.md,published/priv-two-public.xml', pf.join());
+  var r6 = await rows(page), j6 = r6.findIndex(function (x) { return x.id === 'priv-two'; });
+  ok('6. the copy under it, tagged public', r6[j6 + 1] && r6[j6 + 1].tag === 'public' && r6[j6 + 1].name === 'Private two', JSON.stringify(r6[j6 + 1]));
+  ok('6. the page of the copy says where from', (R('site').files['published/priv-two-public.md'] || '').indexOf('from: "priv-two"') >= 0);
+  // 7. reload: kept drawings; a changed page read again
+  ok('7. the drawings kept in this browser', JSON.stringify(await stored(page)) === JSON.stringify(ids.slice().sort()), JSON.stringify(await stored(page)));
+  R('data').files['maps/priv-three.md'] = page0('Private three renamed', 'Private work');
+  if (!sbx) R('data').files['maps/priv-two.md'] = page0('Private three renamed', 'Private work');
+  gets = [];
+  await load(page, ''); await page.waitForTimeout(5000);
+  var raw = gets.filter(function (g) { return /^data:\/contents\/maps\/priv-/.test(g); });
+  var changedOne = sbx ? 'priv-three' : 'priv-two';
+  ok('7. after a reload only the changed map read again', raw.every(function (g) { return g.indexOf(changedOne) >= 0 || g.indexOf('priv-one') >= 0; }) && !raw.some(function (g) { return /priv-two\.xml$/.test(g) && sbx; }), raw.join());
+  var r7 = await rows(page);
+  ok('7. its new name shown', r7.some(function (x) { return x.id === changedOne && x.name === 'Private three renamed'; }), JSON.stringify(r7.filter(function (x) { return /^priv-/.test(x.id); })));
+  // 8. Disconnect
+  await page.evaluate(function () { var t = document.querySelector('#m2-ed-gh-off'); if (t) t.click(); });
+  await page.waitForTimeout(800);
+  var sw = await page.$$eval('.m2-ask-switch button', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
+  var off = await page.$('.m2-ask-switch button:has-text("This browser"), .m2-ask-switch [data-to="browser"]');
+  if (off) { await off.click(); await page.waitForTimeout(800); var go = await page.$('.m2-ask-switch button:has-text("Switch")'); if (go) await go.click(); }
+  await page.waitForTimeout(3000);
+  var tokenGone = await page.evaluate(function () { return !localStorage.getItem('atlas-edit-token'); });
+  ok('8. disconnected (the switch window)', tokenGone, sw.join(' / '));
+  ok('8. the private maps out of the list', !(await rows(page)).some(function (x) { return /^priv-/.test(x.id) && x.tag !== 'public'; }), JSON.stringify((await rows(page)).filter(function (x) { return /^priv-/.test(x.id); })));
+  ok('8. their drawings out of this browser', (await stored(page)) === null, JSON.stringify(await stored(page)));
+  await page.context().close();
+  // 9. a site with publish: all
+  setup2 = false;
+  page = await mk(true);
+  await load(page, ''); await page.waitForTimeout(4000);
+  ok('9. publish: all: the page adds no private map', !(await rows(page)).some(function (x) { return /^priv-/.test(x.id) && x.tag !== 'public'; }));
+  await page.context().close();
+  ok('no script error', !errs.length, errs.join(' | '));
+  await b.close();
+  console.log(bad ? bad + ' wrong' : 'all ok');
+  process.exit(bad ? 1 : 0);
+})();

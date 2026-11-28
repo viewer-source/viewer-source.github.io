@@ -9,7 +9,7 @@ import { ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, li
 import { help, helpBox } from './help.js';
 import { merge3 } from './merge.js';
 import { outboxAll, outboxDone, outboxFresh, outboxGet, outboxKeep, outboxLoad } from './outbox.js';
-import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun } from './own.js';
+import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead } from './own.js';
 
     // ---------- the editor's shared core (editor/src/core.js) ----------
     // Moves only: nodes and bend points of a map, nudged in the map window. A CellDesigner map is edited as the GraphML
@@ -2056,6 +2056,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         markAsked(); ghWant = false;
         offSay = null;
         upAll();   // the reader's maps kept in this browser go to GitHub
+        privRead();   // the data repository's maps, on a site that draws only the published copies (own.js)
         waitFail = false; sendWaiting();   // saves kept while the token was refused, or before it was taken away, sent
         if (on && site && site.mine) { buttons(); quiet(); if (site.pending) toGh(site); return; }   // a reader's map edited: sent (or its save taken up), then saved there
         var moved = shared.dirty || !!(site && site.pending && src() !== site.pub);   // moves kept in the browser count too
@@ -2080,6 +2081,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         } else { buttons(); quiet(); }
       }).catch(function (e) {
         try { localStorage.removeItem(TOKEN_KEY); } catch (x) {}
+        privOff(true);
         throw e;
       });
     }
@@ -2098,6 +2100,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         s.pending = true; s.pub = s.saved || s.base; s.fromDraft = false;
         Promise.resolve(w).catch(function () {}).then(function () { if (s.pending && s.saved != null) s.pub = s.saved; });   // the save under way, once through
       }
+      privOff(true);   // the data repository's maps out of the list, and their drawings out of this browser
       offSay = 'Disconnected from GitHub: moves are no longer saved to the site, only kept in this browser. Paste a token below to save them there again.';
       buttons(); quiet();
     }
