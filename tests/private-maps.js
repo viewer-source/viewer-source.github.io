@@ -56,7 +56,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       }
       return json(404, { message: 'Not Found' });
     });
-    if (setup2) await page.route(function (u) { return u.origin === new URL(base).origin && !/\.[a-z0-9]+$/i.test(u.pathname); }, async function (route) {   // the page as a site without publish: all serves it
+    if (setup2) await page.route(base.replace(/\/$/, '') + '/**', async function (route) {   // the page as a site without publish: all serves it
+      if (route.request().resourceType() !== 'document') return route.continue();
       var r = await route.fetch(), t = await r.text();
       if (t.indexOf('var PUBLISH_ALL = "all" === \'all\'') < 0) noFlag = true;
       return route.fulfill({ response: r, body: t.replace('var PUBLISH_ALL = "all" === \'all\'', 'var PUBLISH_ALL = "" === \'all\'') });
@@ -74,6 +75,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   };
   var pick = async function (page, id, item) { await list(page); var row = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await page.waitForTimeout(300); await page.click('.m2-cx button:text-is("' + item + '")'); await page.waitForTimeout(3000); };
   var rows = function (page) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { var t = x.querySelector('.m2-draft'); return { id: x.dataset.id, group: x.dataset.group || '', name: x.querySelector('.m2-name').textContent, tag: t ? t.textContent : '' }; }); }); };
+  // the page opened afresh (a goto to its own address with a hash only would not load it again)
+  load = async function (page) { await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); await list(page); };
   var D = function () { return R('data').files; };
   var rows = function (page) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { var t = x.querySelector('.m2-draft'); return { id: x.dataset.id, group: x.dataset.group || '', name: x.querySelector('.m2-name').textContent, tag: t ? t.textContent : '' }; }); }); };
   var stored = function (page) { return page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { try { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { res(q.result ? Object.keys(q.result.maps || {}).sort() : null); }; } catch (e) { res('err'); } }; r.onerror = function () { res('err'); }; }); }); };
@@ -81,7 +84,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var tp = await b.newPage(), get = function (u) { return tp.evaluate(function (u) { return fetch(u).then(function (r) { return r.text(); }); }, new URL(u, base).href); };
   await tp.goto(base, { waitUntil: 'load' });
   var gml = await get('/downloads/acly-graphml.graphml'), cdx = await get('/downloads/aspirin-celldesigner.xml');
-  var idx = JSON.parse(await get('/index.json')), sbe = idx.filter(function (m) { return /^maps\/[^/]+\.sbgn$/.test(m.edit_path || ''); })[0];
+  var sbe = { downloads: [{ url: '/downloads/colour-glycolysis-sbgn.sbgn' }] };   // an SBGN-ML map of the demo's own
   var sbx = sbe ? await get(sbe.downloads[0].url) : '';
   await tp.close();
   var page0 = function (t, g) { return '---\ntitle: ' + JSON.stringify(t) + '\ntopic: ' + JSON.stringify(t) + '\ngroup: ' + JSON.stringify(g) + '\norder: 1\n---\n'; };
