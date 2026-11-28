@@ -4,7 +4,7 @@
 //   1. Chrome (folder picker): Choose a folder and Not now; once per map; another map asks again; New map asks once.
 //   2. No folder picker: Download the map (the map's file) and OK; no 7 days outside Safari.
 //   3. Safari (navigator.vendor Apple, no folder picker): the 7 days said.
-//   4. Don't show this again: not asked after a reload. 5. This browser chosen in the first-visit window: not asked.
+//   4. Don't show this again: not asked after a reload. 6. Ticked then unticked before OK: asked again after a reload. 5. This browser chosen in the first-visit window: not asked.
 //   node tests/browser-only.js [base address] [--local]
 var { chromium } = require('playwright'), path = require('path');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -85,6 +85,14 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
   w = await win(p);
   ok('Safari: the 7 days said', !!w && /Safari deletes it after 7 days without a visit/.test(w.text), w && w.text);
   ok('Safari: no script errors', !s.errs.length, s.errs.join(' | '));
+  await s.ctx.close();
+  // 6. Don't show this again ticked and unticked before OK: nothing kept, asked again after a reload
+  s = await start({ safari: true, noFolder: true }); p = s.page;
+  await edit(p, 'glycolysis-graphml'); await move(p);
+  await p.click('.m2-here input'); await p.click('.m2-here input'); await p.click('.m2-here .m2-ask-no'); await p.waitForTimeout(500);
+  ok('ticked then unticked: nothing kept', (await p.evaluate(function () { return localStorage.getItem('atlas-here-never'); })) === null);
+  await edit(p, 'glycolysis-graphml', true); await move(p);
+  ok('ticked then unticked: asked again after a reload', !!(await win(p)));
   await s.ctx.close();
   // 5. this browser chosen in the first-visit window
   s = await start({ where: true }); p = s.page;
