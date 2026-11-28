@@ -3851,6 +3851,7 @@ page, so its styles keep the base they were made on).
   function buildList(filter, still) {   // still: a heading opened or closed, the list kept where it is (no scroll to the chosen map)
     if (own && own.naming()) return;   // a name being typed in the list (own.js inPlace): built again when it is kept or left
     var ghNow = !!editor && editor.hasToken();   // with a token the site's maps are renamed too (own.canRename)
+    var owner = (function () { try { return !!localStorage.getItem('atlas-edit-token'); } catch (e) { return false; } })();   // the public tag is the owner's only: a visitor sees published maps alone
     var box = document.getElementById('m2-list');
     var keep = box.scrollTop;
     box.innerHTML = '';
@@ -3933,7 +3934,7 @@ page, so its styles keep the base they were made on).
       movable(b, { map: m.id, group: m.group || '', any: !!own && !!own.movable && own.movable(m) });
       var tips = [label(m)];
       if (m.kind === 'drug') { b.insertAdjacentHTML('beforeend', DRUG_ICON); tips.push('Drug action mechanism map'); }
-      var tag = TAG_ICONS[m.tag];
+      var tag = (m.tag !== 'public' || owner) && TAG_ICONS[m.tag];
       if (tag) { b.insertAdjacentHTML('beforeend', tag[0]); tips.push(tag[1]); }
       if (m.imageError) { b.insertAdjacentHTML('beforeend', ERROR_ICON); tips.push('Images not made from the current GraphML'); }
       if (offKept && !m.mine && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js)

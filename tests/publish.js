@@ -1,7 +1,7 @@
 // Publish and Unpublish in the list's right-click menu (own.js publish, unpublish; build.py published): a copy of a map as
 // it is now written into the site repository's published/, a map of its own with the public tag, the map itself left
 // where it is. GitHub played by this script: the data repository and the site repository in memory, apart.
-//   1. Without a token no Publish; with one a CellDesigner and a GraphML site map have Publish after their own items.
+//   1. Without a token no Publish and no public tag on the published copies; with one a CellDesigner and a GraphML site map have Publish after their own items.
 //   2. Publish asks once, with the design's words; one commit on the site repository: published/<id><ext> (the map's
 //      text) and published/<id>.md (its name, group, from); nothing written to the data repository.
 //   3. The copy right under the map, named "<name> (1)" as Finder's Duplicate (a group is a folder: one name per
@@ -81,6 +81,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await load(page, 'aspirin-celldesigner');
   var M = await menuOf(page, 'aspirin-celldesigner');
   ok('1. no Publish without a token', M.indexOf('Publish') < 0, M.join(' / '));
+  var vis = await page.$$eval('#m2-list .m2-map', function (l) { return l.filter(function (x) { return /-public$/.test(x.dataset.id); }).map(function (x) { return !!x.querySelector('.m2-pub'); }); });
+  ok('1. without a token the published copies show no public tag', vis.length > 0 && vis.every(function (t) { return !t; }), JSON.stringify(vis));
   await page.context().close();
 
   // with a token
