@@ -4,7 +4,7 @@
 <annotation>
 <celldesigner:extension>
 <celldesigner:modelVersion>4.0</celldesigner:modelVersion>
-<celldesigner:modelDisplay sizeX="1177" sizeY="738"/>
+<celldesigner:modelDisplay sizeX="1081" sizeY="738"/>
 <celldesigner:listOfIncludedSpecies>
 <celldesigner:species id="s_n1_n0" name="PKA_minus_R">
 <celldesigner:notes>
@@ -272,20 +272,11 @@
 </celldesigner:annotation>
 </celldesigner:species>
 </celldesigner:listOfIncludedSpecies>
-<celldesigner:listOfCompartmentAliases>
-<celldesigner:compartmentAlias id="ca3" compartment="c3">
-<celldesigner:class>OVAL</celldesigner:class>
-<celldesigner:bounds x="64.0" y="69.076" w="160.0" h="160.0"/>
-<celldesigner:namePoint x="137.7" y="81.6"/>
-<celldesigner:doubleLine thickness="12.0" outerWidth="2.0" innerWidth="1.0"/>
-<celldesigner:paint color="ffdfdbce" scheme="Color"/>
-<celldesigner:info state="empty" angle="-1.5707963267948966"/>
-</celldesigner:compartmentAlias>
-</celldesigner:listOfCompartmentAliases>
+<celldesigner:listOfCompartmentAliases/>
 <celldesigner:listOfComplexSpeciesAliases>
 <celldesigner:complexSpeciesAlias id="sa_n1" species="s_n1">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="986.791543" y="473.304351" w="150.0" h="70.0"/>
+<celldesigner:bounds x="890.791543" y="473.304351" w="150.0" h="70.0"/>
 <celldesigner:font size="12"/>
 <celldesigner:view state="usual"/>
 <celldesigner:backupSize w="0.0" h="0.0"/>
@@ -306,7 +297,7 @@
 </celldesigner:complexSpeciesAlias>
 <celldesigner:complexSpeciesAlias id="sa_n3" species="s_n3">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="858.049395" y="51.0" w="100.0" h="120.0"/>
+<celldesigner:bounds x="762.049395" y="51.0" w="100.0" h="120.0"/>
 <celldesigner:font size="12"/>
 <celldesigner:view state="usual"/>
 <celldesigner:backupSize w="0.0" h="0.0"/>
@@ -327,7 +318,7 @@
 </celldesigner:complexSpeciesAlias>
 <celldesigner:complexSpeciesAlias id="sa_n5" species="s_n5">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="823.049395" y="277.152646" w="170.0" h="150.0"/>
+<celldesigner:bounds x="727.049395" y="277.152646" w="170.0" h="150.0"/>
 <celldesigner:font size="12"/>
 <celldesigner:view state="usual"/>
 <celldesigner:backupSize w="0.0" h="0.0"/>
@@ -348,7 +339,7 @@
 </celldesigner:complexSpeciesAlias>
 <celldesigner:complexSpeciesAlias id="sa_n5_n0" species="s_n5_n0" complexSpeciesAlias="sa_n5">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="833.049395" y="287.152646" w="150.0" h="70.0"/>
+<celldesigner:bounds x="737.049395" y="287.152646" w="150.0" h="70.0"/>
 <celldesigner:font size="12"/>
 <celldesigner:view state="usual"/>
 <celldesigner:backupSize w="0.0" h="0.0"/>
@@ -371,7 +362,7 @@
 <celldesigner:listOfSpeciesAliases>
 <celldesigner:speciesAlias id="sa_n0" species="s_n0">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="767.731889" y="144.58551" w="40.0" h="40.0"/>
+<celldesigner:bounds x="671.731889" y="144.58551" w="40.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -390,7 +381,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n1_n0" species="s_n1_n0" complexSpeciesAlias="sa_n1">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="996.791543" y="483.304351" w="80.0" h="40.0"/>
+<celldesigner:bounds x="900.791543" y="483.304351" w="80.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -409,7 +400,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n1_n1" species="s_n1_n1" complexSpeciesAlias="sa_n1">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="1086.791543" y="483.304351" w="40.0" h="40.0"/>
+<celldesigner:bounds x="990.791543" y="483.304351" w="40.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -428,7 +419,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n3_n0" species="s_n3_n0" complexSpeciesAlias="sa_n3">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="868.049395" y="61.0" w="80.0" h="40.0"/>
+<celldesigner:bounds x="772.049395" y="61.0" w="80.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -447,7 +438,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n3_n1" species="s_n3_n1" complexSpeciesAlias="sa_n3">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="868.049395" y="111.0" w="80.0" h="40.0"/>
+<celldesigner:bounds x="772.049395" y="111.0" w="80.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -466,7 +457,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n5_n0_n0" species="s_n5_n0_n0" complexSpeciesAlias="sa_n5_n0">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="843.049395" y="297.152646" w="80.0" h="40.0"/>
+<celldesigner:bounds x="747.049395" y="297.152646" w="80.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -485,7 +476,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n5_n0_n1" species="s_n5_n0_n1" complexSpeciesAlias="sa_n5_n0">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="933.049395" y="297.152646" w="40.0" h="40.0"/>
+<celldesigner:bounds x="837.049395" y="297.152646" w="40.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -504,7 +495,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n5_n1" species="s_n5_n1" complexSpeciesAlias="sa_n5">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="868.049395" y="367.152646" w="80.0" h="40.0"/>
+<celldesigner:bounds x="772.049395" y="367.152646" w="80.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -523,7 +514,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n6" species="s_n6">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="868.049395" y="523.328312" w="80.0" h="40.0"/>
+<celldesigner:bounds x="772.049395" y="523.328312" w="80.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -542,7 +533,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n7" species="s_n7">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="290.0" y="397.867832" w="40.0" h="40.0"/>
+<celldesigner:bounds x="194.0" y="397.867832" w="40.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -561,7 +552,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n8" species="s_n8">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="290.0" y="527.867832" w="40.0" h="40.0"/>
+<celldesigner:bounds x="194.0" y="527.867832" w="40.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -580,7 +571,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n9" species="s_n9">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="165.0" y="462.867832" w="80.0" h="40.0"/>
+<celldesigner:bounds x="69.0" y="462.867832" w="80.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -599,7 +590,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n13" species="s_n13">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="290.0" y="657.867832" w="40.0" h="40.0"/>
+<celldesigner:bounds x="194.0" y="657.867832" w="40.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -618,7 +609,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n14" species="s_n14">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="165.0" y="592.867832" w="80.0" h="40.0"/>
+<celldesigner:bounds x="69.0" y="592.867832" w="80.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -637,7 +628,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n15" species="s_n15">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="375.0" y="592.867832" w="80.0" h="40.0"/>
+<celldesigner:bounds x="279.0" y="592.867832" w="80.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -656,7 +647,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n16" species="s_n16">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="648.499986" y="527.867832" w="40.0" h="40.0"/>
+<celldesigner:bounds x="552.499986" y="527.867832" w="40.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -675,7 +666,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n20" species="s_n20">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="601.530954" y="144.58551" w="40.0" h="40.0"/>
+<celldesigner:bounds x="505.530954" y="144.58551" w="40.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -694,7 +685,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n22" species="s_n22">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="664.631421" y="60.050542" w="80.0" h="40.0"/>
+<celldesigner:bounds x="568.631421" y="60.050542" w="80.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -713,7 +704,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n23" species="s_n23">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="745.731889" y="453.788793" w="80.0" h="40.0"/>
+<celldesigner:bounds x="649.731889" y="453.788793" w="80.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -732,7 +723,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n24" species="s_n24">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="745.731889" y="592.867832" w="80.0" h="40.0"/>
+<celldesigner:bounds x="649.731889" y="592.867832" w="80.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -751,7 +742,7 @@
 </celldesigner:speciesAlias>
 <celldesigner:speciesAlias id="sa_n25" species="s_n25">
 <celldesigner:activity>inactive</celldesigner:activity>
-<celldesigner:bounds x="715.681655" y="199.58551" w="40.0" h="40.0"/>
+<celldesigner:bounds x="619.681655" y="199.58551" w="40.0" h="40.0"/>
 <celldesigner:font size="14"/>
 <celldesigner:view state="usual"/>
 <celldesigner:usualView>
@@ -819,13 +810,6 @@
 </listOfUnitDefinitions>
 <listOfCompartments>
 <compartment metaid="default" id="default" size="1" units="volume"/>
-<compartment metaid="c3" id="c3" name="c3" size="1" units="volume" outside="default">
-<annotation>
-<celldesigner:extension>
-<celldesigner:name>c3</celldesigner:name>
-</celldesigner:extension>
-</annotation>
-</compartment>
 </listOfCompartments>
 <listOfSpecies>
 <species metaid="s_n0" id="s_n0" name="cAMP" compartment="default" initialAmount="0">
