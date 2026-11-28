@@ -551,9 +551,9 @@ def config_is(key, value):   # a top-level line "key: value" of _config.yml, quo
 
 
 def one_repo():
-    # setup 1 (maps: site in _config.yml): no data repository, the maps are in the site repository's own maps/, every
+    # setup 1 (repositories: one in _config.yml): no data repository, the maps are in the site repository's own maps/, every
     # one public as it is saved; the workflow then reads no data repository
-    return config_is('maps', 'site')
+    return config_is('repositories', 'one')
 
 
 def publish_all():
@@ -674,7 +674,7 @@ def private(out):
 def main():
     if '--publish-all' in sys.argv:   # the workflow's one test of the line (exit 0 with it, 1 without)
         sys.exit(0 if publish_all() else 1)
-    if '--one-repo' in sys.argv:   # the same for maps: site (no data repository to read)
+    if '--one-repo' in sys.argv:   # the same for repositories: one (no data repository to read)
         sys.exit(0 if one_repo() else 1)
     if '--private' in sys.argv:
         return private(os.path.abspath(sys.argv[sys.argv.index('--private') + 1]))

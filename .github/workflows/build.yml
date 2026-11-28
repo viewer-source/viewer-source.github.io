@@ -1,6 +1,6 @@
 # Builds and publishes the site: the page code from this repository, the site's data (the demo maps, the test maps,
 # the database cache) from the organisation's private <owner>-data repository, read with the
-# token DATA_TOKEN; on a site of one repository (maps: site in _config.yml) the maps from this repository's own maps/,
+# token DATA_TOKEN; on a site of one repository (repositories: one in _config.yml) the maps from this repository's own maps/,
 # with no data repository and no DATA_TOKEN. build.py draws every map into _maps/, atlas-data/ and downloads/, Jekyll makes the
 # site, and it is deployed as the Pages artifact: nothing built is committed to the site. On a site without publish: all
 # in _config.yml (private maps, the book's Own sites), the job click-data writes the click data of the data repository's
@@ -42,8 +42,8 @@ jobs:
         id: data
         env: {HAS_TOKEN: "${{ secrets.DATA_TOKEN != '' }}", OWNER: '${{ github.repository_owner }}'}
         run: |
-          if python3 build.py --one-repo; then echo 'maps: site, so no data repository'; exit 0; fi
-          if [ "$HAS_TOKEN" != true ]; then echo "::error::No secret DATA_TOKEN: the maps are read from the private repository $OWNER/$OWNER-data with it (the setup guide, README.md). With maps: site in _config.yml, none is needed."; exit 1; fi
+          if python3 build.py --one-repo; then echo 'repositories: one, so no data repository'; exit 0; fi
+          if [ "$HAS_TOKEN" != true ]; then echo "::error::No secret DATA_TOKEN: the maps are read from the private repository $OWNER/$OWNER-data with it (the setup guide, README.md). With repositories: one in _config.yml, none is needed."; exit 1; fi
           echo read=1 >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.data.outputs.read

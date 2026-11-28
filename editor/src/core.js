@@ -166,7 +166,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function picY0() { return shared.F.ownFrame ? 0 : y0; }
     function nowRef() { return { ids: nodes2.map(function (n) { return n.id; }), boxes: nodes2.map(function (n, i) { return boxOf(i); }), x0: x0, y0: y0 }; }   // ids: nodes made since keep their own boxes apart
     function owner() { var h = location.hostname; return /\.github\.io$/.test(h) ? h.split('.')[0] : null; }
-    // the data repository; on a site of one repository (maps: site in _config.yml) the site repository itself, every
+    // the data repository; on a site of one repository (repositories: one in _config.yml) the site repository itself, every
     // map public as saved
     function repo() { var o = owner(); return !o ? null : V.oneRepo ? siteRepo() : o + '/' + o + '-data'; }
     function repoWord() { return V.oneRepo ? 'repository' : 'data repository'; }   // in the texts that name where maps are saved

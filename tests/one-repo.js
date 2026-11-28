@@ -1,4 +1,4 @@
-// A site of one repository (setup 1 of the book's Own sites: maps: site in _config.yml): no data repository, every map
+// A site of one repository (setup 1 of the book's Own sites: repositories: one in _config.yml): no data repository, every map
 // kept in the site repository's own maps/ and public as it is saved. GitHub played by this script (one repository in
 // memory, the site's); the page served as such a site (ONE_REPO on).
 //   1. With a token: no request ever goes to a data repository (<owner>-data).
@@ -11,7 +11,7 @@ var { chromium } = require('playwright'), crypto = require('crypto');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var local = process.argv[3], edNow = local ? require('./editor-now.js')(local) : null;
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
-var FLAG = 'var ONE_REPO = !CLOSED && null === \'site\'';
+var FLAG = 'var ONE_REPO = !CLOSED && null === \'one\'';
 (async function () {
   var b = await chromium.launch(), errs = [], bad = 0, noFlag = false;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
@@ -55,7 +55,7 @@ var FLAG = 'var ONE_REPO = !CLOSED && null === \'site\'';
       if (route.request().resourceType() !== 'document') return route.continue();
       var r = await route.fetch(), t = await r.text();
       if (t.indexOf(FLAG) < 0) noFlag = true;
-      return route.fulfill({ response: r, body: t.replace(FLAG, 'var ONE_REPO = !CLOSED && "site" === \'site\'') });
+      return route.fulfill({ response: r, body: t.replace(FLAG, 'var ONE_REPO = !CLOSED && "one" === \'one\'') });
     });
     if (edNow) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: edNow }); });
     await page.goto(base, { waitUntil: 'load' });
