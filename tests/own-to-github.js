@@ -5,7 +5,8 @@
 //      saved to that file, the record knows the sha saved; after a reload, editing goes on saving there (no refusal).
 //   3. The site's build listing the map: kept from this browser while its src is of an older save or while it is
 //      edited, the site's entry not shown twice; once the build is of the last save, the site's map takes its place.
-//   4. Sending refused: said in red in the Edit window; the next change sends it.
+//   4. Sending refused by a GitHub error 5xx: kept, said by the grey line, never in red (the outbox);
+//      the next change sends it.
 //   5. New CellDesigner map with a token: committed at once, no folder offered, a protein placed saved to its file;
 //      5b. Make a copy of it: the copy committed at once.
 //   6. Disconnected while editing: the moves kept in this browser; the page opened connected again sends them.
@@ -128,7 +129,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // 4. sending refused, then sent after the next change
   refuseBlobs = true; c0 = commits;
   await listMenu('New SBGN-ML map'); await palette(); await page.waitForTimeout(1000);
-  ok('4. sending refused: said in red', /Not on GitHub/.test(await status()) && commits === c0, await status());
+  var edWait = await page.$eval('#m2-ed-wait', function (x) { return x.hidden ? '' : x.textContent; }).catch(function () { return ''; });
+  ok('4. sending refused (GitHub 5xx): kept, the grey line, nothing in red', commits === c0 && !(await page.$eval('#m2-ed-status', function (x) { return x.classList.contains('m2-ed-warn') && !!x.textContent.trim(); }).catch(function () { return false; })) && /kept in this browser/.test(edWait), (await status()) + ' | ' + edWait);
   refuseBlobs = false;
   await make(800, 400); await page.waitForTimeout(6000);
   var id4 = await hash(), r4 = (await recs()).filter(function (r) { return r.id === id4; })[0];

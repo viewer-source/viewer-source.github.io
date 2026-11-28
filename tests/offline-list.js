@@ -6,7 +6,9 @@
 // --local: the editor of the working tree routed into the live page.
 // Parts: A three changes offline; B a reload offline keeps them; C the connection back sends them in order; D a group
 // renamed offline; E Delete forever offline, kept through a reload; F the token refused; G a change GitHub refuses
-// when sent later (its page gone meanwhile): let go, the list back as GitHub has it; H with nothing waiting, no line.
+// when sent later (its page gone meanwhile): let go, the list back as GitHub has it; I Restore offline; J a new map of the
+// reader's made and renamed offline, sent once the connection is back; K what still needs the connection (Restore example
+// maps, Make a copy of a site map not read): said once, nothing kept; H with nothing waiting, no line.
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0;
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
@@ -201,6 +203,67 @@ var GLY = 'glycolysis-graphml', MUS = 'glycogen-muscle-graphml', LIV = 'glycogen
   ok('G said once', S.dialogs.length === 1 && /Not changed on GitHub/.test(S.dialogs[0]), S.dialogs.join(' || '));
   ok('G let go', !(await ops()).length, (await ops()).join(' '));
   ok('G the list back', (await nameOf(MUS)).indexOf('Muscle renamed') < 0, await nameOf(MUS));
+
+  console.log('# I: Restore offline');
+  await fresh(); S.net = 'up'; await load(); await toList(); await openBin();
+  if (!(await binned(LIV))) { await menu(listSel(LIV), 'Delete map'); await page.waitForTimeout(2500); await openBin(); }   // into Deleted while up
+  S.net = 'down'; S.dialogs.length = 0;
+  await menu('#m2-list .m2-binned[data-id="' + LIV + '"]', 'Restore'); await page.waitForTimeout(2500);
+  ok('I no pop-up', !S.dialogs.length, S.dialogs.join(' || '));
+  ok('I back in the list', (await shown(LIV)) && !(await binned(LIV)));
+  ok('I kept', (await ops()).length >= 1, (await ops()).join(' '));
+  await load(); await toList();
+  ok('I still back after a reload', (await shown(LIV)) && !(await binned(LIV)));
+  S.net = 'up'; await online();
+  ok('I GitHub has it back', fm(LIV, 'deleted') === null, fm(LIV, 'deleted'));
+  ok('I nothing left kept', !(await ops()).length, (await ops()).join(' '));
+
+  console.log('# J: a new map of the reader\'s made and renamed offline');
+  await fresh(); await load(); await toList();
+  S.net = 'down'; S.dialogs.length = 0; S.writes.length = 0;
+  var before = await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); });
+  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+  await page.click('.m2-cx button:has-text("New SBGN-ML map")'); await page.waitForTimeout(3000);
+  var made = (await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); })).filter(function (x) { return before.indexOf(x) < 0; })[0];
+  ok('J the new map in the list', !!made, made);
+  ok('J no pop-up', !S.dialogs.length, S.dialogs.join(' || '));
+  ok('J no red line', !(await red()), await red());
+  if (made) {
+    await page.keyboard.press('Escape').catch(function () {});
+    await menu(listSel(made), 'Rename map'); await typeIn('Offline map');
+    ok('J renamed in the list', (await nameOf(made)).indexOf('Offline map') >= 0, await nameOf(made));
+    ok('J no red line after the rename', !(await red()), await red());
+    ok('J no pop-up for the rename', !S.dialogs.length, S.dialogs.join(' || '));
+    ok('J the grey line and its cloud', /^Offline:/.test(await line()) && (await cloud(made)), (await line()) + ' / cloud ' + (await cloud(made)));
+    ok('J nothing reached GitHub', !S.writes.length, S.writes.join(' '));
+    S.net = 'up'; await online(); await page.waitForTimeout(3000);
+    var sent = Object.keys(f).filter(function (k) { return /\.sbgn$/.test(k) && /Offline map|offline-map/i.test(k + (f[k.replace(/\.sbgn$/, '.md')] || '')); });
+    if (process.env.DEBUG) console.log('   J writes: ' + S.writes.join(' ') + ' / files ' + Object.keys(f).join(' '));
+    ok('J sent with its name once the connection is back', sent.length === 1, sent.join(' ') + ' | ' + S.writes.join(' '));
+    var shownNow = (await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.textContent; }).join('|'); })).indexOf('Offline map') >= 0;
+    ok('J still in the list, its cloud gone, no red', shownNow && !(await page.$$eval('#m2-list .m2-map', function (l) { return l.some(function (x) { return /Offline map/.test(x.textContent) && x.querySelector('.m2-cloud'); }); })) && !(await red()), 'shown ' + shownNow + ' | ' + (await red()));
+  }
+
+  console.log('# K: what still needs the connection, said and not kept');
+  await fresh(); await load(); await toList();
+  S.net = 'down'; S.dialogs.length = 0;
+  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+  var hasEx = !!(await page.$('.m2-cx button:text-is("Restore example maps")'));
+  if (!hasEx) { await page.keyboard.press('Escape'); ok('K Restore example maps offered on the list', false); }
+  else {
+    await page.click('.m2-cx button:text-is("Restore example maps")'); await page.waitForTimeout(2500);
+    ok('K Restore example maps: said once that it was not done', S.dialogs.length === 1 && /not restored/.test(S.dialogs[0]), S.dialogs.join(' || '));
+    ok('K Restore example maps: nothing kept to send later', !(await ops()).length, (await ops()).join(' '));
+  }
+  S.dialogs.length = 0;
+  var unread = 'pdh-graphml';
+  if (await shown(unread)) {
+    await menu(listSel(unread), 'Make a copy'); await page.waitForTimeout(3000);
+    if (process.env.DEBUG) console.log('   K copy: ' + S.dialogs.join(' || ') + ' / ops ' + (await ops()).join(' '));
+    ok('K Make a copy of a site map not read: said once that no copy was made', S.dialogs.length === 1 && /No copy was made/.test(S.dialogs[0]), S.dialogs.join(' || '));
+    ok('K Make a copy: nothing kept to send later', !(await ops()).length, (await ops()).join(' '));
+  } else console.log('skip  K Make a copy: ' + unread + ' not in the list');
+  S.net = 'up';
 
   console.log('# H: nothing waiting');
   await fresh(); S.dialogs.length = 0; await load(); await toList();

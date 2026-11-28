@@ -4279,6 +4279,7 @@ page, so its styles keep the base they were made on).
   offChoice.maps = offChoice.maps || {}; offChoice.groups = offChoice.groups || {};
   var offHeld = 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;   // this load came through a worker (not the first visit)
   function pathOf(u) { try { return new URL(u, location.href).pathname; } catch (e) { return ''; } }
+  function offOpen() { return caches.has(offName).then(function (h) { return h ? caches.open(offName) : null; }); }   // the worker's copies, never made here: caches.open makes the cache it names, which after a release with KILL would bring it back empty
   function offNote(on) {
     var n = document.getElementById('m2-offnote');
     if (!on) { if (n) n.remove(); return; }
@@ -4311,7 +4312,7 @@ page, so its styles keep the base they were made on).
   function offAsk() { var w = offWorker(), c = w && w.controller; if (c) c.postMessage('kept?'); }
   function offRefresh() {   // the paths the worker keeps now, whatever the connection (Keep for offline's items)
     if (!offName || !window.caches) return Promise.resolve();
-    return caches.open(offName).then(function (c) { return c.keys(); }).then(function (ks) {
+    return offOpen().then(function (c) { return c ? c.keys() : []; }).then(function (ks) {
       var k = {}; ks.forEach(function (r) { k[pathOf(r.url)] = 1; }); offHave = k;
     }).catch(function () {});
   }
@@ -4326,7 +4327,7 @@ page, so its styles keep the base they were made on).
       }
       return;
     }
-    caches.open(offName).then(function (c) { return c.keys(); }).then(function (ks) {
+    offOpen().then(function (c) { return c ? c.keys() : []; }).then(function (ks) {
       var k = {};
       ks.forEach(function (r) { k[pathOf(r.url)] = 1; });
       offKept = k;
@@ -4407,8 +4408,8 @@ page, so its styles keep the base they were made on).
     drop.forEach(function (x) { offFiles(x).forEach(function (u) { var p = pathOf(u); if (!keep[p]) paths[p] = offGone[p] = 1; delete offAsked[u]; }); });
     offQueue = offQueue.filter(function (u) { return !paths[pathOf(u)]; });
     if (!window.caches || !offName) return;
-    caches.open(offName).then(function (c) {
-      return c.keys().then(function (ks) { return Promise.all(ks.filter(function (r) { return paths[pathOf(r.url)]; }).map(function (r) { return c.delete(r); })); });
+    offOpen().then(function (c) {
+      return c && c.keys().then(function (ks) { return Promise.all(ks.filter(function (r) { return paths[pathOf(r.url)]; }).map(function (r) { return c.delete(r); })); });
     }).then(offCheck, function () {});   // offline the list greys the maps let go at once
   }
   function offPump() {   // one file at a time, only while the page's own loading is idle
@@ -4417,7 +4418,7 @@ page, so its styles keep the base they were made on).
     var u = offQueue.shift();
     fetch(u, { priority: 'low' }).then(function (r) { return r.ok && r.blob(); }).catch(function () { delete offAsked[u]; }).then(function () {
       var p = pathOf(u);
-      if (offGone[p] && window.caches && offName) caches.open(offName).then(function (c) { return c.delete(new URL(p, location.href).href); }).catch(function () {});   // let go while it was fetched
+      if (offGone[p] && window.caches && offName) offOpen().then(function (c) { return c && c.delete(new URL(p, location.href).href); }).catch(function () {});   // let go while it was fetched
       setTimeout(offPump, 50);
     });
   }
