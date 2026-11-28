@@ -321,7 +321,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
     function sendFailed(why) {   // 'net': no connection, GitHub not answering; 'token': the token refused; also the list's changes' (own.js opsRound, upAll)
       if (why === 'token') {
-        if (waitFail !== 'token') { warn('GitHub refused the token. Your changes are kept in this browser. Connect again with a new token.'); ghForm(true); }
+        if (waitFail !== 'token') { warn('GitHub refused the token. Your changes are kept in this browser. Connect again with a new token.'); ghAgain(); }
         waitFail = 'token';
       } else {
         waitFail = 'net';
@@ -693,6 +693,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       }
       var first = b.dataset.seen === 'now', fn = canFolder ? V.folderName() : '', q = function (k) { return b.querySelector(k); };
       q('#m2-ed-l1').hidden = !first || !!fn;
+      var l1 = q('#m2-ed-l1');   // no folder here: the warning without its last sentence, text 2 says what keeps the map
+      if (!canFolder && !l1.dataset.cut) { l1.dataset.cut = '1'; l1.textContent = l1.textContent.replace(/ To keep them, choose a folder[^]*$/, ''); }
       var l5 = q('#m2-ed-l5');   // after the first time: one short line stays while nothing outside this browser keeps the map
       if (l5) l5.hidden = first || !!fn;   // none in a page older than this editor (a cached page)
       if (l5) l5.textContent = canFolder ? 'Kept in this browser only: choose a folder so your maps cannot be lost.' : 'Kept in this browser only: download the map so it cannot be lost.';
@@ -853,6 +855,12 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       }
       return best ? String(sm.sources[best[0]]).split('/').pop() + ':' + (best[1] + 1) : '';
     }
+    var whereAsked, ghWant;   // asked on this page; the token field wanted again (a refused token); set in __run24b
+    function askedBefore() {   // a browser driven by a test counts as answered unless it sets atlas-where-test (tests/first-visit.js)
+      try { return !!localStorage.getItem('atlas-where-asked') || (navigator.webdriver && !localStorage.getItem('atlas-where-test')); } catch (e) { return true; }
+    }
+    function markAsked() { try { localStorage.setItem('atlas-where-asked', '1'); } catch (e) {} }
+    function ghAgain() { ghWant = true; ghForm(true); }   // direct: the refused token may still be stored, so buttons() would not count this a visitor
     function ghForm(show) {   // the token field: shown while editing a map of this site with no token
       var f = box.querySelector('#m2-ed-gh');
       f.hidden = !show;
@@ -1662,7 +1670,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function buttons() {
       ['#m2-ed-save', '#m2-ed-undo', '#m2-ed-redo', '#m2-ed-grid', '#m2-ed-snap', '#m2-ed-tidy-grid', '#m2-ed-tidy-pack', '#m2-ed-help'].forEach(function (k) { box.querySelector(k).disabled = !on; });   // Grid and Snap too (else they would be on while the rest waits, two states in one row)   // the layout skill's tools on both formats (a CellDesigner map through cd_edit's GraphML, its ports kept)
       box.querySelector('#m2-ed-save').hidden = !!site;   // a map of the site saves by itself
-      ghForm(!!(on && site && !site.mine && !token()));
+      // a visitor editing a map of the site with no token: the first time in this browser, where maps are saved is asked
+      // at once (askSwitch(true)); the token field only after a disconnect or a refused token, else Switch where maps are saved
+      var visitor = !!(on && site && !site.mine && !token());
+      if (visitor && !whereAsked && offSay == null && !(canFolder && V.folderName()) && !askedBefore()) { whereAsked = true; setTimeout(function () { askSwitch(true); }, 0); }
+      ghForm(visitor && (offSay != null || ghWant));
       localBox();
       box.querySelector('#m2-ed-back').hidden = on || !shared.text;
       box.querySelector('#m2-ed-back').textContent = 'Back to ' + name;
@@ -1993,7 +2005,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         // no connection: edited from the site's own file, on the version the build drew (index.json's src, its blob
         // sha); the first save waits in the outbox and finds out on sending whether GitHub has changed since
         if (typeof e !== 'number' && !p.F.ahead.path) return published.then(function (t) { return go(t, { path: path, sha: m.src || null, saved: t }); }).catch(notLoaded);
-        warn('Could not read the map from GitHub (' + e + '); the token may be refused.'); ghForm(true);
+        warn('Could not read the map from GitHub (' + e + '); the token may be refused.'); ghAgain();
       });
     }
     // the repository's version read ahead may have changed since (another tab, another person): checked once more right
@@ -2013,7 +2025,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     box.querySelector('#m2-ed-gh-go').addEventListener('click', function () {
       var v = box.querySelector('#m2-ed-gh-token').value.trim();
       if (!v) return;
-      connect(v).catch(function (e) { warn(e === 'keep' ? 'This browser does not keep the token.' : 'The token was not accepted (' + e + ').'); ghForm(true); });
+      connect(v).catch(function (e) { warn(e === 'keep' ? 'This browser does not keep the token.' : 'The token was not accepted (' + e + ').'); ghAgain(); });
     });
     }
     // the token checked against the repository and kept; the maps kept elsewhere go to GitHub. Refused: the token
@@ -2024,6 +2036,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       return api('').then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); }).then(function (d) {
         if (!d.permissions || !d.permissions.push) throw 'it cannot write to ' + repo();
         box.querySelector('#m2-ed-gh-token').value = '';
+        markAsked(); ghWant = false;
         offSay = null;
         upAll();   // the reader's maps kept in this browser go to GitHub
         waitFail = false; sendWaiting();   // saves kept while the token was refused, or before it was taken away, sent
@@ -2054,10 +2067,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       });
     }
     function __run24b() {   // run at start, in order (__start), after __run24
-    // Switch where maps are saved: a change of setup, not of the map, so never one click: a window offers the two
-    // places it is not now and Cancel is the default (Enter, Esc, a click beside it); from GitHub, once done, the red line says it until the token is pasted again
-    offSay = null;
-    box.querySelector('#m2-ed-gh-off').addEventListener('click', askSwitch);
+    // Switch where maps are saved: a change of setup, not of the map, so never one click: a window offers the
+    // places it is not now (all three at the first edit in a browser) and Cancel is the default (Enter, Esc, a click beside it); from GitHub, once done, the red line says it until the token is pasted again
+    offSay = null; whereAsked = false; ghWant = false;
+    box.querySelector('#m2-ed-gh-off').addEventListener('click', function () { askSwitch(false); });
     box.querySelector('#m2-ed-this').addEventListener('click', editShown);
     }
     var offSay;   // the red line said while disconnected (null: connected, or never disconnected on this page)
@@ -2071,11 +2084,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       offSay = 'Disconnected from GitHub: moves are no longer saved to the site, only kept in this browser. Paste a token below to save them there again.';
       buttons(); quiet();
     }
-    function askSwitch() {
+    function askSwitch(first) {   // first: the first edit in this browser, all three places offered, ordered by what the browser can do
       var veil = document.createElement('div'), w = document.createElement('div'), back = document.activeElement;
       veil.className = 'm2-me-veil'; w.className = 'm2-ask m2-ask-switch m2-ipop-beside';
       w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'm2-ask-h');
-      // two choices of where the maps are saved from now on, the places they are not saved now, each a card with one
+      // first: all three places, ordered by what the browser can do; else two choices, the places they are not saved now, each a card with one
       // line and a circled i (its text in the shared info window, set beside this window by .m2-ipop-beside). From
       // GitHub: a folder (own.js moveOut copies the maps there, then the token goes) or this browser, GitHub left as it
       // is. From a folder: GitHub (the token step, then own.js upAll and moveBack) or this browser (the folder let go).
@@ -2095,15 +2108,19 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         folder: 'Every change is saved automatically to a folder on your computer, as files yEd or CellDesigner can open. The files stay whatever happens to the browser\'s data. Recommended for most work. Chrome and Edge only: other browsers cannot save into a folder.',
         browser: 'Every change is kept in this browser only, and lost if the browser\'s site data is cleared. Nothing is saved outside it.'
       };
-      var cFolder = card('m2-ask-copy', 'Work from a folder' + (canFolder ? ' (recommended)' : ''), canFolder ? 'Saved to a folder on your computer' : 'Chrome or Edge only', about.folder, !canFolder);
-      var cGh = card('m2-ask-gh', 'Work on GitHub', 'Saved to GitHub', about.gh);
-      var cBrowser = card('m2-ask-yes', 'Work in this browser', 'Saved in this browser only', about.browser);
+      var cFolder = card('m2-ask-copy', 'Work from a folder' + (canFolder ? ' (recommended)' : ''), !canFolder ? 'Chrome or Edge only' : first ? 'Fastest setup: saved to a folder on your computer' : 'Saved to a folder on your computer', about.folder, !canFolder);
+      var cGh = card('m2-ask-gh', 'Work on GitHub', first ? 'Advanced setup: your own GitHub site, every save a version' : 'Saved to GitHub', about.gh);
+      var cBrowser = card('m2-ask-yes', 'Work in this browser', first ? 'No setup: kept in this browser only' : 'Saved in this browser only', about.browser);
       var now = (from === 'gh' ? 'GitHub' + (repo() ? ' (' + esc(repo()) + ')' : '') : from === 'folder' ? 'Folder (' + esc(V.folderName()) + ')' : 'This browser') +
         '<button type="button" class="m2-ask-i m2-ask-nowi m2-itip" aria-label="About where maps are saved now" data-info="' + esc(about[from]) + '" aria-expanded="false">' + info + '</button>';
-      var cards = from === 'gh' ? (canFolder && !n ? '' : cFolder) + cBrowser : from === 'folder' ? cGh + cBrowser : cFolder + cGh;
-      w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">Switch where maps are saved</h3><p class="m2-ask-now">Now: ' + now + '</p>' + cards +
+      var cards = first ? (canFolder ? cFolder + cGh + cBrowser : cBrowser + cGh + cFolder) : from === 'gh' ? (canFolder && !n ? '' : cFolder) + cBrowser : from === 'folder' ? cGh + cBrowser : cFolder + cGh;
+      var head = first ? 'Where should your maps be saved?' : 'Switch where maps are saved', nowP = first ? '' : '<p class="m2-ask-now">Now: ' + now + '</p>';
+      // GitHub from a folder or this browser: a step saying the site saves only for its owners, the token behind it
+      w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + '</h3>' + nowP + cards +
         '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div>' +
-        '<div class="m2-ask-tok" hidden><h3>Switch where maps are saved</h3><p class="m2-ask-now">Now: ' + now + '</p><p class="m2-ask-tline">Paste a GitHub token that can write to this site\'s data repository. It stays in this browser only.</p>' +
+        '<div class="m2-ask-own" hidden><h3 id="m2-ask-oh">Work on GitHub</h3><p>This site saves maps on GitHub only for its owners, with a token that can write to its data repository. To keep your own maps on GitHub, they go on a GitHub site of your own.</p>' +
+        '<button type="button" class="m2-ask-owner">I own this site: paste a token</button><button type="button" class="m2-ask-no">Back</button></div>' +
+        '<div class="m2-ask-tok" hidden><h3>' + head + '</h3>' + nowP + '<p class="m2-ask-tline">Paste a GitHub token that can write to this site\'s data repository. It stays in this browser only.</p>' +
         '<input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div>' +
         '<div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div>' +
         '<div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder.<br>GitHub is left as it was.</p><button type="button" class="m2-ask-ok">OK</button></div>';
@@ -2132,11 +2149,15 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       };
       no.addEventListener('click', function () { close(false); });
       if (yes) yes.addEventListener('click', function () {
+        markAsked();
         if (from === 'gh') return close(disconnect);
         close(from === 'folder' ? function () { folderForget().then(function () { folderOk = null; buttons(); localBox(); V.refreshMine(); }); } : null);
       });
       tok.querySelector('.m2-ask-no').addEventListener('click', function () { close(false); });
-      if (gh) gh.addEventListener('click', function () { pick.hidden = true; tok.hidden = false; tok.querySelector('.m2-ask-tin').focus(); });
+      var own = w.querySelector('.m2-ask-own'), toTok = function () { pick.hidden = true; own.hidden = true; tok.hidden = false; tok.querySelector('.m2-ask-tin').focus(); };
+      if (gh) gh.addEventListener('click', function () { pick.hidden = true; own.hidden = false; w.setAttribute('aria-labelledby', 'm2-ask-oh'); own.querySelector('.m2-ask-owner').focus(); });
+      own.querySelector('.m2-ask-owner').addEventListener('click', toTok);
+      own.querySelector('.m2-ask-no').addEventListener('click', function () { own.hidden = true; pick.hidden = false; w.setAttribute('aria-labelledby', 'm2-ask-h'); gh.focus(); });
       var tsay = tok.querySelector('.m2-ask-say'), tin = tok.querySelector('.m2-ask-tin'), tgo = tok.querySelector('.m2-ask-go');
       var go = function () {   // the Edit window's own connect; refused, said here and the window stays
         var v = tin.value.trim(); if (!v || busy) return;
@@ -2148,7 +2169,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       };
       tgo.addEventListener('click', go);
       w.querySelector('.m2-ask-ok').addEventListener('click', function () { close(false); });
-      if (cp && canFolder && from !== 'gh') cp.addEventListener('click', function () { close(false); chooseFolder().then(function () { buttons(); localBox(); }, function () {}); });   // from this browser: the folder chosen, the maps written there
+      if (cp && canFolder && from !== 'gh') cp.addEventListener('click', function () { close(false); chooseFolder().then(function () { if (V.folderName()) markAsked(); buttons(); localBox(); }, function () {}); });   // from this browser: the folder chosen, the maps written there
       if (cp && canFolder && from === 'gh') cp.addEventListener('click', function () {
         window.showDirectoryPicker({ id: 'atlas-maps', mode: 'readwrite' }).then(function (dir) {
           busy = true; say.hidden = true; say.classList.remove('m2-ask-bad');

@@ -17402,7 +17402,7 @@
     if (why === "token") {
       if (waitFail !== "token") {
         warn("GitHub refused the token. Your changes are kept in this browser. Connect again with a new token.");
-        ghForm(true);
+        ghAgain();
       }
       waitFail = "token";
     } else {
@@ -17972,6 +17972,11 @@
       return b.querySelector(k);
     };
     q("#m2-ed-l1").hidden = !first || !!fn;
+    var l1 = q("#m2-ed-l1");
+    if (!canFolder && !l1.dataset.cut) {
+      l1.dataset.cut = "1";
+      l1.textContent = l1.textContent.replace(/ To keep them, choose a folder[^]*$/, "");
+    }
     var l5 = q("#m2-ed-l5");
     if (l5) l5.hidden = first || !!fn;
     if (l5) l5.textContent = canFolder ? "Kept in this browser only: choose a folder so your maps cannot be lost." : "Kept in this browser only: download the map so it cannot be lost.";
@@ -18225,6 +18230,25 @@
       });
     }
     return best ? String(sm.sources[best[0]]).split("/").pop() + ":" + (best[1] + 1) : "";
+  }
+  var whereAsked;
+  var ghWant;
+  function askedBefore() {
+    try {
+      return !!localStorage.getItem("atlas-where-asked") || navigator.webdriver && !localStorage.getItem("atlas-where-test");
+    } catch (e) {
+      return true;
+    }
+  }
+  function markAsked() {
+    try {
+      localStorage.setItem("atlas-where-asked", "1");
+    } catch (e) {
+    }
+  }
+  function ghAgain() {
+    ghWant = true;
+    ghForm(true);
   }
   function ghForm(show) {
     var f = box2.querySelector("#m2-ed-gh");
@@ -19484,7 +19508,14 @@
       box2.querySelector(k).disabled = !on;
     });
     box2.querySelector("#m2-ed-save").hidden = !!site;
-    ghForm(!!(on && site && !site.mine && !token()));
+    var visitor = !!(on && site && !site.mine && !token());
+    if (visitor && !whereAsked && offSay == null && !(canFolder && V.folderName()) && !askedBefore()) {
+      whereAsked = true;
+      setTimeout(function() {
+        askSwitch(true);
+      }, 0);
+    }
+    ghForm(visitor && (offSay != null || ghWant));
     localBox();
     box2.querySelector("#m2-ed-back").hidden = on || !shared.text;
     box2.querySelector("#m2-ed-back").textContent = "Back to " + name;
@@ -19963,7 +19994,7 @@
         return go(t, { path, sha: m.src || null, saved: t });
       }).catch(notLoaded);
       warn("Could not read the map from GitHub (" + e + "); the token may be refused.");
-      ghForm(true);
+      ghAgain();
     });
   }
   function recheck(p, g, m) {
@@ -19987,7 +20018,7 @@
       if (!v) return;
       connect(v).catch(function(e) {
         warn(e === "keep" ? "This browser does not keep the token." : "The token was not accepted (" + e + ").");
-        ghForm(true);
+        ghAgain();
       });
     });
   }
@@ -20003,6 +20034,8 @@
     }).then(function(d) {
       if (!d.permissions || !d.permissions.push) throw "it cannot write to " + repo();
       box2.querySelector("#m2-ed-gh-token").value = "";
+      markAsked();
+      ghWant = false;
       offSay = null;
       upAll();
       waitFail = false;
@@ -20064,7 +20097,11 @@
   }
   function __run24b() {
     offSay = null;
-    box2.querySelector("#m2-ed-gh-off").addEventListener("click", askSwitch);
+    whereAsked = false;
+    ghWant = false;
+    box2.querySelector("#m2-ed-gh-off").addEventListener("click", function() {
+      askSwitch(false);
+    });
     box2.querySelector("#m2-ed-this").addEventListener("click", editShown);
   }
   var offSay;
@@ -20087,7 +20124,7 @@
     buttons();
     quiet();
   }
-  function askSwitch() {
+  function askSwitch(first) {
     var veil = document.createElement("div"), w = document.createElement("div"), back2 = document.activeElement;
     veil.className = "m2-me-veil";
     w.className = "m2-ask m2-ask-switch m2-ipop-beside";
@@ -20107,12 +20144,13 @@
       folder: "Every change is saved automatically to a folder on your computer, as files yEd or CellDesigner can open. The files stay whatever happens to the browser's data. Recommended for most work. Chrome and Edge only: other browsers cannot save into a folder.",
       browser: "Every change is kept in this browser only, and lost if the browser's site data is cleared. Nothing is saved outside it."
     };
-    var cFolder = card("m2-ask-copy", "Work from a folder" + (canFolder ? " (recommended)" : ""), canFolder ? "Saved to a folder on your computer" : "Chrome or Edge only", about.folder, !canFolder);
-    var cGh = card("m2-ask-gh", "Work on GitHub", "Saved to GitHub", about.gh);
-    var cBrowser = card("m2-ask-yes", "Work in this browser", "Saved in this browser only", about.browser);
+    var cFolder = card("m2-ask-copy", "Work from a folder" + (canFolder ? " (recommended)" : ""), !canFolder ? "Chrome or Edge only" : first ? "Fastest setup: saved to a folder on your computer" : "Saved to a folder on your computer", about.folder, !canFolder);
+    var cGh = card("m2-ask-gh", "Work on GitHub", first ? "Advanced setup: your own GitHub site, every save a version" : "Saved to GitHub", about.gh);
+    var cBrowser = card("m2-ask-yes", "Work in this browser", first ? "No setup: kept in this browser only" : "Saved in this browser only", about.browser);
     var now = (from === "gh" ? "GitHub" + (repo() ? " (" + esc(repo()) + ")" : "") : from === "folder" ? "Folder (" + esc(V.folderName()) + ")" : "This browser") + '<button type="button" class="m2-ask-i m2-ask-nowi m2-itip" aria-label="About where maps are saved now" data-info="' + esc(about[from]) + '" aria-expanded="false">' + info + "</button>";
-    var cards = from === "gh" ? (canFolder && !n ? "" : cFolder) + cBrowser : from === "folder" ? cGh + cBrowser : cFolder + cGh;
-    w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">Switch where maps are saved</h3><p class="m2-ask-now">Now: ' + now + "</p>" + cards + '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-tok" hidden><h3>Switch where maps are saved</h3><p class="m2-ask-now">Now: ' + now + `</p><p class="m2-ask-tline">Paste a GitHub token that can write to this site's data repository. It stays in this browser only.</p><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div><div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder.<br>GitHub is left as it was.</p><button type="button" class="m2-ask-ok">OK</button></div>`;
+    var cards = first ? canFolder ? cFolder + cGh + cBrowser : cBrowser + cGh + cFolder : from === "gh" ? (canFolder && !n ? "" : cFolder) + cBrowser : from === "folder" ? cGh + cBrowser : cFolder + cGh;
+    var head = first ? "Where should your maps be saved?" : "Switch where maps are saved", nowP = first ? "" : '<p class="m2-ask-now">Now: ' + now + "</p>";
+    w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + "</h3>" + nowP + cards + '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-own" hidden><h3 id="m2-ask-oh">Work on GitHub</h3><p>This site saves maps on GitHub only for its owners, with a token that can write to its data repository. To keep your own maps on GitHub, they go on a GitHub site of your own.</p><button type="button" class="m2-ask-owner">I own this site: paste a token</button><button type="button" class="m2-ask-no">Back</button></div><div class="m2-ask-tok" hidden><h3>' + head + "</h3>" + nowP + `<p class="m2-ask-tline">Paste a GitHub token that can write to this site's data repository. It stays in this browser only.</p><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div><div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder.<br>GitHub is left as it was.</p><button type="button" class="m2-ask-ok">OK</button></div>`;
     veil.appendChild(w);
     document.body.appendChild(veil);
     var busy = false, cardOpen = false;
@@ -20157,6 +20195,7 @@
       close(false);
     });
     if (yes) yes.addEventListener("click", function() {
+      markAsked();
       if (from === "gh") return close(disconnect);
       close(from === "folder" ? function() {
         folderForget().then(function() {
@@ -20170,10 +20209,24 @@
     tok.querySelector(".m2-ask-no").addEventListener("click", function() {
       close(false);
     });
-    if (gh2) gh2.addEventListener("click", function() {
+    var own2 = w.querySelector(".m2-ask-own"), toTok = function() {
       pick.hidden = true;
+      own2.hidden = true;
       tok.hidden = false;
       tok.querySelector(".m2-ask-tin").focus();
+    };
+    if (gh2) gh2.addEventListener("click", function() {
+      pick.hidden = true;
+      own2.hidden = false;
+      w.setAttribute("aria-labelledby", "m2-ask-oh");
+      own2.querySelector(".m2-ask-owner").focus();
+    });
+    own2.querySelector(".m2-ask-owner").addEventListener("click", toTok);
+    own2.querySelector(".m2-ask-no").addEventListener("click", function() {
+      own2.hidden = true;
+      pick.hidden = false;
+      w.setAttribute("aria-labelledby", "m2-ask-h");
+      gh2.focus();
     });
     var tsay = tok.querySelector(".m2-ask-say"), tin = tok.querySelector(".m2-ask-tin"), tgo = tok.querySelector(".m2-ask-go");
     var go = function() {
@@ -20204,6 +20257,7 @@
     if (cp && canFolder && from !== "gh") cp.addEventListener("click", function() {
       close(false);
       chooseFolder().then(function() {
+        if (V.folderName()) markAsked();
         buttons();
         localBox();
       }, function() {
