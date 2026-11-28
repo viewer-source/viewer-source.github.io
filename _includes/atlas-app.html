@@ -1252,7 +1252,7 @@ page, so its styles keep the base they were made on).
     g = got[url] = {};
     g.p = new Promise(function (res) {
       g.run = function () {
-        (/\.(svg|png)\?/.test(url) || /^blob:/.test(url) ? picture(url) : fetch(url).then(function (r) { if (!r.ok) throw r.status; return r.json(); }))
+        (/\.(svg|png)\?/.test(url) || /^blob:/.test(url) && !/\.json#/.test(url) ? picture(url) : fetch(url).then(function (r) { if (!r.ok) throw r.status; return r.json(); }))   // a private map's click data is a blob too (own.js privEntry)
           .then(res, function () { delete got[url]; res(null); });
       };
     });

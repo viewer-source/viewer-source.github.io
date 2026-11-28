@@ -1,7 +1,10 @@
 # Builds and publishes the site: the page code from this repository, the site's data (the demo maps, the test maps,
 # the database cache) from the organisation's private <owner>-data repository, read with the
-# read-only token DATA_TOKEN. build.py draws every map into _maps/, atlas-data/ and downloads/, Jekyll makes the
-# site, and it is deployed as the Pages artifact: nothing built is committed anywhere. Started by a release (push),
+# token DATA_TOKEN. build.py draws every map into _maps/, atlas-data/ and downloads/, Jekyll makes the
+# site, and it is deployed as the Pages artifact: nothing built is committed to the site. On a site without publish: all
+# in _config.yml (private maps, the book's Own sites), the job click-data writes the click data of the data repository's
+# maps into its branch click-data, for the owner's view of them; that needs DATA_TOKEN with Contents, Read and write, and
+# without it the site is still built and deployed, the job says why it wrote nothing. Started by a release (push),
 # by the editor after a save (workflow_dispatch), or by hand; a newer run cancels one still running. Run by hand with
 # "refresh" ticked, it fetches every cached UniProt, HGNC, ChEBI and PubMed entry again and shows an identifier that
 # no longer resolves as a warning on the run's page. Entries fetched by a build are kept between builds in the Actions
@@ -34,12 +37,16 @@ jobs:
           repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
           token: ${{ secrets.DATA_TOKEN }}
           path: .data
-      - run: for d in maps test-maps cache; do [ -d .data/$d ] && cp -r .data/$d .; done; rm -rf .data   # only the data's folders, never a file of the code
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - run: pip install lxml && npm ci   # the drawings by the JavaScript renderers (renderers/render.js), the rest Python
+      # only the data's folders, never a file of the code; test-maps/ is published as it is (the demo's external
+      # examples), so only where every map is published (publish: all, build.py the one test of the line)
+      - run: |
+          t=; python3 build.py --publish-all && t=test-maps
+          for d in maps $t cache; do [ -d .data/$d ] && cp -r .data/$d .; done; rm -rf .data
       - uses: actions/cache/restore@v4
         with: {path: .dbcache, key: 'db-${{ github.run_id }}', restore-keys: 'db-'}
       - name: Cache merged
@@ -67,3 +74,57 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  # the click data of the private maps (build.py private), in a job of its own after the site's: nothing of it can reach
+  # the site's artifact, the deploy neither waits for it nor fails by it, and its cache is kept on the branch, so the
+  # entries of private maps stay out of the Actions cache. The branch is one commit, replaced when anything changed (the
+  # data repository's main keeps only the owner's saves). Only counts in the log, which is public
+  click-data:
+    needs: build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Only without publish all
+        id: on
+        run: |
+          pip install -q lxml
+          if python3 build.py --publish-all; then echo 'publish: all, so no private maps'; else echo run=1 >> "$GITHUB_OUTPUT"; fi
+      - name: The branch click-data, and whether DATA_TOKEN may write it
+        id: branch
+        if: steps.on.outputs.run
+        env: {DATA_TOKEN: '${{ secrets.DATA_TOKEN }}', OWNER: '${{ github.repository_owner }}'}
+        run: |
+          U="https://x-access-token:$DATA_TOKEN@github.com/$OWNER/$OWNER-data" O="$RUNNER_TEMP/click" P="$RUNNER_TEMP/probe"
+          git init -q "$P" && git -C "$P" -c user.name=x -c user.email=x@x commit -q --allow-empty -m probe
+          if ! git -C "$P" push -q --dry-run "$U" HEAD:refs/heads/click-data-probe 2>/dev/null; then
+            echo "::warning::The click data of the private maps was not written: $OWNER-data was not reached, or DATA_TOKEN may not write to it (Contents, Read and write, is needed)."; exit 0; fi
+          r=0; git ls-remote --exit-code "$U" refs/heads/click-data >/dev/null 2>&1 || r=$?   # 2: no such branch yet
+          if [ $r = 0 ]; then git clone -q --depth 1 -b click-data "$U" "$O" 2>/dev/null || { echo '::warning::The branch click-data was not read; tried again at the next build.'; exit 0; }
+          elif [ $r = 2 ]; then git init -q "$O"
+          else echo '::warning::The data repository was not reached; tried again at the next build.'; exit 0; fi
+          echo go=1 >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.branch.outputs.go
+        with:
+          repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
+          token: ${{ secrets.DATA_TOKEN }}
+          path: .data
+      - uses: actions/setup-node@v4
+        if: steps.branch.outputs.go
+        with: {node-version: '22'}
+      - name: Click data of the private maps
+        if: steps.branch.outputs.go
+        env: {DATA_TOKEN: '${{ secrets.DATA_TOKEN }}', OWNER: '${{ github.repository_owner }}'}
+        run: |
+          npm ci --silent
+          O="$RUNNER_TEMP/click" U="https://x-access-token:$DATA_TOKEN@github.com/$OWNER/$OWNER-data"
+          for d in maps cache; do [ -d .data/$d ] && cp -r .data/$d .; done; rm -rf .data
+          mkdir -p "$O/cache"; rm -f "$O/cache/overrides.json"
+          for f in cache/*.json; do [ -e "$f" ] || continue; n="$O/cache/${f#cache/}"; [ "${f#cache/}" = overrides.json ] || [ ! -e "$n" ] && cp "$f" "$n"; done; true
+          VIEWER_CACHE="$O/cache" python3 build.py --private "$O" ${{ inputs.refresh && '--refresh' || '' }} 2>/dev/null || { echo "::warning::Click data of the private maps not made (exit $?)"; exit 0; }
+          cd "$O" && git add -A
+          if git rev-parse -q --verify HEAD >/dev/null && git diff --cached --quiet; then echo 'click data unchanged'; exit 0; fi
+          git checkout -q --orphan next && git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m 'Click data of the private maps'
+          git push -q -f "$U" next:click-data 2>/dev/null || echo '::warning::The click data of the private maps was not written; tried again at the next build.'

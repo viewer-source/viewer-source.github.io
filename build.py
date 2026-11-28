@@ -77,7 +77,8 @@ def render(kind, src, sbgn=False, groups=False):   # sbgn: a GraphML made from a
     _node.stdin.write(json.dumps(job) + '\n'); _node.stdin.flush()
     line = _node.stdout.readline()
     if not line:   # the renderer is gone: stop the build, never a map after another left out quietly
-        sys.exit('the renderer stopped (node %s)' % _node.poll())
+        stopped, _node = _node, None   # started again at the next call (private() goes on with the next map)
+        sys.exit('the renderer stopped (node %s)' % stopped.poll())
     r = json.loads(line)
     if 'error' in r:
         raise SystemExit('%s: %s' % (src, r['error']))
@@ -597,7 +598,72 @@ def published(search, taken):
         print('%s: published, %d clickable' % (mid, len(nodes)))
 
 
+def private(out):
+    # python3 build.py --private OUT (the book's Own sites, piece 4): on a site without publish: all, the click data of
+    # the data repository's maps, which the build no longer draws onto the site, for the owner's view of them (own.js
+    # privRead, which draws them in the browser and alone decides which file is a map). Every map file of maps/
+    # (.graphml, .xml but -sbml.xml, .sbgn) gets OUT/atlas-data/<id>.<sha>.json ({nodes, lines}, as drawn() writes
+    # them; sha the file's git blob sha, so the page takes only the click data of the very file it drew; empty for a
+    # file that cannot be drawn, so the page stops waiting for it). OUT is a clone of the data repository's branch
+    # click-data (the workflow writes it back). A file already there for the same sha is kept, not drawn again, unless
+    # the drawing code or the overrides changed since (OUT/stamp) or --refresh is given; one of a file gone or changed
+    # is removed. OUT holds nothing of the site and the site nothing of OUT: the workflow runs this in a job of its own
+    # after the site's, with VIEWER_CACHE in OUT/cache, so the entries fetched for private maps stay out of the site's
+    # Actions cache. Says only counts: the run's log is public with the site repository
+    if publish_all():
+        return print('private maps: none, publish: all is in _config.yml')
+    import contextlib, io, tempfile
+    ad = os.path.join(out, 'atlas-data')
+    code = sorted([os.path.join(ROOT, 'build.py'), os.path.join(ROOT, 'databases.py'), os.path.join(db.CACHE_DIR, 'overrides.json')]
+                  + glob.glob(os.path.join(ROOT, 'renderers', '**', '*.js'), recursive=True))
+    stamp = hashlib.sha1(b''.join(open(f, 'rb').read() for f in code if os.path.exists(f))).hexdigest()
+    sp = os.path.join(out, 'stamp')
+    if db.REFRESH or not os.path.exists(sp) or open(sp).read().strip() != stamp:
+        shutil.rmtree(ad, ignore_errors=True)   # drawn again, all of them
+    os.makedirs(ad, exist_ok=True)
+    files = sorted(f for f in glob.glob(os.path.join(ROOT, 'maps', '*'))
+                   if os.path.splitext(f)[1] in ('.graphml', '.xml', '.sbgn') and not f.endswith('-sbml.xml'))
+    want, drew, failed = set(), 0, 0
+    tmp = tempfile.mkdtemp()
+    try:
+        for f in files:
+            mid = os.path.splitext(os.path.basename(f))[0]
+            name = '%s.%s.json' % (mid, blob_sha(f))
+            want.add(name)
+            if os.path.exists(os.path.join(ad, name)):
+                continue
+            db.current = mid
+            svg, nodes = os.path.join(tmp, 'map.svg'), []
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):   # nothing of a private map in the public log
+                    if f.endswith('.sbgn'):   # as converted() reads one
+                        g = os.path.join(tmp, 'map.graphml')
+                        open(g, 'w', encoding='utf-8').write(render('sbgnml', f)['graphml'])
+                        nodes = graphml(g, svg, sbgn=True)
+                    else:
+                        nodes = (graphml if f.endswith('.graphml') else celldesigner)(f, svg)
+                drew += 1
+            except (Exception, SystemExit):   # not drawn: empty click data, the page shows the map without it
+                LINES.pop(svg, None)
+                failed += 1
+            json.dump({'nodes': nodes, 'lines': LINES.pop(svg, [])}, open(os.path.join(ad, name), 'w', encoding='utf-8'),
+                      ensure_ascii=False, separators=(',', ':'))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    gone = [n for n in os.listdir(ad) if n not in want]
+    for n in gone:
+        os.unlink(os.path.join(ad, n))
+    open(sp, 'w').write(stamp + '\n')
+    db.stale.clear()   # its warnings name maps
+    db.save()
+    print('private maps: %d files, click data made for %d, %d not drawn, %d removed' % (len(files), drew, failed, len(gone)))
+
+
 def main():
+    if '--publish-all' in sys.argv:   # the workflow's one test of the line (exit 0 with it, 1 without)
+        sys.exit(0 if publish_all() else 1)
+    if '--private' in sys.argv:
+        return private(os.path.abspath(sys.argv[sys.argv.index('--private') + 1]))
     for d in ('downloads', 'atlas-data', '_maps'):
         shutil.rmtree(os.path.join(ROOT, d), ignore_errors=True)
         os.makedirs(os.path.join(ROOT, d))

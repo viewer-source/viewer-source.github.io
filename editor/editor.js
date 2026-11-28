@@ -11697,14 +11697,18 @@
   var privURLs;
   var privShown;
   var privTimer;
+  var privSince;
+  var privPollT;
+  var privSig;
   function __run323() {
-    PRIV_KEY = "private-maps", privRun = null, privURLs = {}, privShown = false, privTimer = null;
+    PRIV_KEY = "private-maps", privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = "";
     mineIn.then(privRead);
   }
   function privOn() {
     return !V.publishAll && !!(repo() && token());
   }
   function privSoon() {
+    privSince = Date.now();
     if (!privShown) return;
     clearTimeout(privTimer);
     privTimer = setTimeout(function() {
@@ -11728,6 +11732,19 @@
       var svg = URL.createObjectURL(new Blob([c.svg], { type: "image/svg+xml" })), text = URL.createObjectURL(new Blob([c.text], { type: "application/xml" }));
       u = privURLs[id] = { k, raw: [svg, text], svg: svg + "#/" + id + ".svg", text: text + "#/" + id + ext };
     }
+    if (c.click && u.ck !== c.click.sha) {
+      var ck = URL.createObjectURL(new Blob([c.click.text], { type: "application/json" }));
+      if (u.ckRaw) {
+        privLetGo({ raw: [u.ckRaw] });
+        u.raw = u.raw.filter(function(x) {
+          return x !== u.ckRaw;
+        });
+      }
+      u.raw.push(ck);
+      u.ckRaw = ck;
+      u.ck = c.click.sha;
+      u.click = ck + "#/" + id + ".json";
+    }
     var meta = c.meta, title = meta.title || id, cdm = ext === ".xml", sbm = ext === ".sbgn";
     var e = {
       id,
@@ -11744,7 +11761,7 @@
       width: c.width,
       height: c.height,
       scale: 1,
-      v: c.sha.slice(0, 8) + c.mdSha.slice(0, 8),
+      v: c.sha.slice(0, 8) + c.mdSha.slice(0, 8) + (c.click ? c.click.sha.slice(0, 6) : ""),
       src: c.sha,
       written: meta.written || "",
       colours: true,
@@ -11752,6 +11769,7 @@
       downloads: [{ label: cdm ? "CellDesigner" : sbm ? "SBGN-ML" : "GraphML", url: u.text }],
       priv: true
     };
+    if (c.click) e.annotation = u.click;
     if (meta.deleted) e.deleted = meta.deleted;
     if (meta.example === "true") e.example = true;
     if (sbm) {
@@ -11766,8 +11784,8 @@
   function privRead() {
     if (!privOn()) return privOff(false);
     if (privRun) return privRun;
-    var raw = function(path) {
-      return api("/contents/" + path.split("/").map(encodeURIComponent).join("/") + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
+    var raw = function(path, ref) {
+      return api("/contents/" + path.split("/").map(encodeURIComponent).join("/") + "?ref=" + (ref || "main"), { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
         if (!r.ok) throw r.status;
         return r.text();
       });
@@ -11784,8 +11802,17 @@
       }
       return ghJson(r);
     });
-    var p = privRun = Promise.all([list2, kept]).then(function(x) {
+    var clicks = api("/contents/atlas-data?ref=click-data").then(function(r) {
+      return r.ok ? r.json() : [];
+    }).catch(function() {
+      return [];
+    });
+    var p = privRun = Promise.all([list2, kept, clicks]).then(function(x) {
       var files = Array.isArray(x[0]) ? x[0] : [], had = x[1] && x[1].maps || {}, now = {}, md = {}, news = false, rank = { ".graphml": 0, ".xml": 1, ".sbgn": 2 };
+      var cl = {}, missing = 0;
+      (Array.isArray(x[2]) ? x[2] : []).forEach(function(f) {
+        if (f.type === "file") cl[f.name] = f.sha;
+      });
       files.forEach(function(f) {
         if (/\.md$/.test(f.name)) md[f.name.slice(0, -3)] = f.sha;
       });
@@ -11811,6 +11838,8 @@
           return drawText(t[0]).then(function(d) {
             news = true;
             got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]) };
+            var o = had[f.id];
+            if (o && o.sha === f.sha && o.click) got[f.path].click = o.click;
           });
         }).catch(function() {
         });
@@ -11819,10 +11848,31 @@
         var f = todo.shift();
         return f ? one(f).then(lane) : null;
       };
+      var click2 = function(id) {
+        var c = now[id], name2 = id + "." + c.sha + ".json", s = cl[name2];
+        if (!s) {
+          missing++;
+          if (c.click) {
+            delete c.click;
+            news = true;
+          }
+          return null;
+        }
+        if (c.click && c.click.sha === s) return null;
+        return raw("atlas-data/" + name2, "click-data").then(function(t) {
+          JSON.parse(t);
+          c.click = { sha: s, text: t };
+          news = true;
+        }).catch(function() {
+          missing++;
+        });
+      };
       return Promise.all([lane(), lane(), lane(), lane()]).then(function() {
         maps.forEach(function(f) {
           if (got[f.path]) now[f.id] = got[f.path];
         });
+        return Promise.all(Object.keys(now).map(click2));
+      }).then(function() {
         if (!privOn()) return privOff(false);
         if (news || Object.keys(had).length !== Object.keys(now).length) V.draftDo("readwrite", function(st) {
           return st.put({ id: PRIV_KEY, maps: now }, PRIV_KEY);
@@ -11834,10 +11884,22 @@
             delete privURLs[id];
           }
         });
-        privShown = true;
-        V.setPrivate(Object.keys(now).map(function(id) {
+        var list3 = Object.keys(now).map(function(id) {
           return privEntry(id, now[id].ext, now[id]);
-        }));
+        });
+        var sig = list3.map(function(e) {
+          return e.id + " " + e.v;
+        }).join("\n");
+        clearTimeout(privPollT);
+        privPollT = null;
+        if (missing && Date.now() - privSince < 9e5) privPollT = setTimeout(function() {
+          privPollT = null;
+          privRead();
+        }, 3e4);
+        if (privShown && sig === privSig) return;
+        privShown = true;
+        privSig = sig;
+        V.setPrivate(list3);
       });
     });
     p.catch(function() {
@@ -11855,6 +11917,9 @@
     }, 6e4);
   }
   function privOff(drop) {
+    clearTimeout(privPollT);
+    privPollT = null;
+    privSig = "";
     if (privShown) {
       privShown = false;
       V.setPrivate([]);

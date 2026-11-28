@@ -12,10 +12,16 @@
 //   7. Reload: the drawings kept in this browser, no file read again; a page changed on GitHub read again (new name).
 //   8. Disconnect: the private maps out of the list, their drawings out of this browser.
 //   9. A site with publish: all (the page as it is): the data repository's maps not added by the page.
+//  10. Click data (piece 4, the build's branch click-data, atlas-data/<id>.<sha>.json): none before the branch has it
+//      (a click on a molecule opens nothing); the branch written while the page is open, taken within the next read
+//      (every 30 s), with no reload; then a click on a molecule of each map (GraphML, CellDesigner, SBGN-ML) shows its
+//      name in the panel, at the place the browser drew it; after the map is edited its click data, of the file before,
+//      is let go; after a reload no click data read again.
 //   No script error.
-//   node tests/private-maps.js [base address]
+//   node tests/private-maps.js [base address] [viewer folder: its editor served in place of the page's]
 var { chromium } = require('playwright'), crypto = require('crypto');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
+var local = process.argv[3], edNow = local ? require('./editor-now.js')(local) : null;   // a viewer folder: its editor served in place of the page's
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 (async function () {
   var b = await chromium.launch(), errs = [], dialogs = [], bad = 0;
@@ -23,7 +29,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var repos = {}, commits = {}, puts = [], gets = [], refuse = false, refuseData = false, setup2 = true, noFlag = false;
   var R = function (k) { return repos[k] = repos[k] || { files: {}, trees: {}, n: 0 }; };
   var mk = async function (tok) {
-    var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
+    var ctx = await b.newContext(Object.assign({ viewport: { width: 1400, height: 900 } }, edNow ? { serviceWorkers: 'block' } : {})), page = await ctx.newPage();   // a local editor: no worker, which would serve the page's own
     page.on('pageerror', function (e) { errs.push(e.message); });
     page.on('dialog', function (d) { dialogs.push(d.message()); d.accept().catch(function () {}); });
     await page.route('https://api.github.com/**', async function (route) {
@@ -36,6 +42,12 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       if (refuseData && key === 'data') return json(401, { message: 'Bad credentials' });
       if (refuse && key === 'site') return json(403, { message: 'Resource not accessible by personal access token' });
       if (/dispatches$/.test(rest)) return route.fulfill({ status: 204, body: '' });
+      if (u.searchParams.get('ref') === 'click-data') {   // the build's branch of the data repository
+        var C = G.click || {}, cn = rest.match(/^\/contents\/atlas-data(?:\/(.+))?$/);
+        if (!G.click || !cn) return json(404, { message: 'No commit found for the ref click-data' });
+        if (!cn[1]) return json(200, Object.keys(C).map(function (n) { return { name: n, path: 'atlas-data/' + n, type: 'file', sha: gitSha(C[n]) }; }));
+        var cv = C[decodeURIComponent(cn[1])]; return cv == null ? json(404, { message: 'Not Found' }) : route.fulfill({ status: 200, contentType: 'text/plain', body: cv });
+      }
       if (rest === '') return json(200, { permissions: { push: true } });
       var dir = rest.match(/^\/contents\/(maps|published)$/);
       if (dir) { var l = Object.keys(G.files).filter(function (p) { return p.indexOf(dir[1] + '/') === 0 && p.split('/').length === 2; }); return l.length || dir[1] === 'maps' ? json(200, l.map(function (p) { return { name: p.split('/')[1], path: p, type: 'file', sha: gitSha(G.files[p]) }; })) : json(404, { message: 'Not Found' }); }
@@ -63,6 +75,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       if (t.indexOf('var PUBLISH_ALL = !!CLOSED || "all" === \'all\'') < 0) noFlag = true;
       return route.fulfill({ response: r, body: t.replace('var PUBLISH_ALL = !!CLOSED || "all" === \'all\'', 'var PUBLISH_ALL = !!CLOSED || "" === \'all\'') });
     });
+    if (edNow) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: edNow }); });   // after the page's route, which lets other files through
     await page.goto(base, { waitUntil: 'load' });
     if (tok) await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
     return page;
@@ -86,6 +99,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var gml = await get('/downloads/acly-graphml.graphml'), cdx = await get('/downloads/aspirin-celldesigner.xml');
   var sbe = { downloads: [{ url: '/downloads/colour-glycolysis-sbgn.sbgn' }] };   // an SBGN-ML map of the demo's own
   var sbx = sbe ? await get(sbe.downloads[0].url) : '';
+  var clickOf = { 'priv-one': await get('/atlas-data/acly-graphml.json'), 'priv-two': await get('/atlas-data/aspirin-celldesigner.json'), 'priv-three': await get('/atlas-data/colour-glycolysis-sbgn.json') };   // the build's click data of the very files
   await tp.close();
   var page0 = function (t, g) { return '---\ntitle: ' + JSON.stringify(t) + '\ntopic: ' + JSON.stringify(t) + '\ngroup: ' + JSON.stringify(g) + '\norder: 1\n---\n'; };
   Object.assign(R('data').files, { 'maps/priv-one.graphml': gml, 'maps/priv-one.md': page0('Private one', 'Private work'),
@@ -115,6 +129,33 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // 3. downloads
   var dl = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('a[download], a[href^="blob:"]'), function (a) { return (a.getAttribute('download') || '') + '|' + a.getAttribute('href'); }); });
   ok('3. the map\'s download its file under its own name', dl.some(function (x) { return /\/priv-(one|two|three)\.(graphml|xml|sbgn)/.test(x); }), dl.join(' ; '));
+  // 10. click data: a molecule of the map shown clicked at its box's centre, the panel read
+  var clickNode = async function (page, id) {
+    await page.click('#m2-list .m2-map[data-id="' + id + '"] .m2-name'); await page.waitForTimeout(2500);
+    var n = JSON.parse(clickOf[id]).nodes.filter(function (x) { return x.label && x.class !== 'Process' && x.box[2] > 20 && !/</.test(x.label); })[0];
+    await page.evaluate(function () { var s = document.querySelector('.m2-zoom-fit, [data-act="fit"]'); if (s) s.click(); });
+    var at = await page.evaluate(function (b) {
+      var i = Array.prototype.filter.call(document.querySelectorAll('img'), function (x) { return x.src.indexOf('blob:') === 0 && x.naturalWidth > 0 && x.getBoundingClientRect().width > 200; })[0];
+      if (!i) return null; var r = i.getBoundingClientRect(), k = r.width / i.naturalWidth;
+      return [r.left + (b[0] + b[2] / 2) * k, r.top + (b[1] + b[3] / 2) * k];
+    }, n.box);
+    if (!at) return { label: n.label, text: '(no picture)' };
+    await page.mouse.click(at[0], at[1]); await page.waitForTimeout(900);
+    var t = await page.evaluate(function () { var i = document.getElementById('m2-info'); return i && i.getBoundingClientRect().width > 0 ? i.textContent : ''; });
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    return { label: n.label, text: t };
+  };
+  var c0 = await clickNode(page, 'priv-one');
+  ok('10. no click data before the build wrote it: the panel shows nothing', c0.text.indexOf(c0.label) < 0, c0.label + ' | ' + c0.text.slice(0, 120));
+  ok('10. the branch asked for', gets.some(function (g) { return g === 'data:/contents/atlas-data'; }), gets.filter(function (g) { return /atlas/.test(g); }).join());
+  R('data').click = {};
+  ids.forEach(function (id) { var ext = id === 'priv-one' ? '.graphml' : id === 'priv-two' ? '.xml' : '.sbgn'; R('data').click[id + '.' + gitSha(D()['maps/' + id + ext]) + '.json'] = clickOf[id]; });
+  R('data').click['priv-gone.0000000000000000000000000000000000000000.json'] = '{"nodes":[],"lines":[]}';   // a map no longer there: taken by none
+  await page.waitForTimeout(34000);
+  for (var c = 0; c < ids.length; c++) {
+    var c1 = await clickNode(page, ids[c]);
+    ok('10. ' + ids[c] + ': its click data taken without a reload, a molecule shows its name', !!c1.label && c1.text.indexOf(c1.label) >= 0, c1.label + ' | ' + c1.text.slice(0, 120));
+  }
   // 4. menu
   var M = await menuOf(page, 'priv-one');
   ok('4. Rename map, Delete map, Publish on a private map', ['Rename map', 'Delete map', 'Publish'].every(function (x) { return M.indexOf(x) >= 0; }), M.join(' / '));
@@ -130,6 +171,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('5. the move saved into maps/priv-one.graphml of the data repository', puts.some(function (p) { return p === 'data:PUT:/contents/maps/priv-one.graphml'; }) && D()['maps/priv-one.graphml'] !== gml, puts.join());
   var kept5 = await page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { var m = q.result && q.result.maps['priv-one']; res(m ? m.sha : null); }; }; }); });
   ok('5. read again after the save: its entry of the saved file', kept5 === gitSha(D()['maps/priv-one.graphml']), kept5);
+  var ck5 = await page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { var m = q.result && q.result.maps; res(m ? [!!m['priv-one'].click, !!m['priv-two'].click] : null); }; }; }); });
+  ok('10. after the save the click data of the file before let go, the other map\'s kept', ck5 && !ck5[0] && ck5[1], JSON.stringify(ck5));
   await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1500);
   // 6. Publish
   await pick(page, 'priv-two', 'Publish'); await page.waitForTimeout(2500);
@@ -147,6 +190,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var raw = gets.filter(function (g) { return /^data:\/contents\/maps\/priv-/.test(g); });
   var changedOne = sbx ? 'priv-three' : 'priv-two';
   ok('7. after a reload only the changed map read again', raw.every(function (g) { return g.indexOf(changedOne) >= 0 || g.indexOf('priv-one') >= 0; }) && !raw.some(function (g) { return /priv-two\.xml$/.test(g) && sbx; }), raw.join());
+  ok('10. after a reload no click data read again', !gets.some(function (g) { return /^data:\/contents\/atlas-data\//.test(g); }), gets.filter(function (g) { return /atlas-data/.test(g); }).join());
   var r7 = await rows(page);
   ok('7. its new name shown', r7.some(function (x) { return x.id === changedOne && x.name === 'Private three renamed'; }), JSON.stringify(r7.filter(function (x) { return /^priv-/.test(x.id); })));
   // 7b. an address naming a private map, after a reload
