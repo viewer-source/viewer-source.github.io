@@ -546,12 +546,13 @@ def publish_all():
     # made before Publish work. Without it only the published copies are (setup 2): a map of the data repository
     # stays unseen unless its owner publishes a copy, so a mistake leaves a map unseen, never exposed
     try:
-        return bool(re.search(r'^publish:\s*all\s*(#.*)?$', open(os.path.join(ROOT, '_config.yml'), encoding='utf-8').read(), re.M))
+        return bool(re.search(r'^publish:\s*["\']?all["\']?\s*(#.*)?$', open(os.path.join(ROOT, '_config.yml'), encoding='utf-8').read(), re.M))
     except OSError:
         return False
 
 
 def published(search, taken):
+    pub = set()
     # published/ of the site repository: the copies the viewer's Publish wrote (published/<id>.<ext> and its
     # published/<id>.md: title, topic, group, order, from: the map it was copied from). Each a map of its own, public,
     # drawn as a map of maps/ is, its entry marked published (the list's public tag) and edited in place
@@ -561,8 +562,9 @@ def published(search, taken):
         if ext not in ('.graphml', '.xml', '.sbgn'):
             continue
         if mid in taken:
-            print('warning: published/%s left out: a map of the data repository has its id' % os.path.basename(f))
+            print('warning: published/%s left out: %s' % (os.path.basename(f), 'another published file has its id' if mid in pub else 'a map of the data repository has its id'))
             continue
+        pub.add(mid)
         db.current = mid
         meta, body = entry(mid, 'published')
         title = meta.get('title', mid)

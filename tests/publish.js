@@ -7,7 +7,8 @@
 //   3. The copy right under the map, the same name, the public tag after it.
 //   4. The copy's menu: Make a copy and Unpublish; no Rename map, Move to, Delete map or Publish.
 //   5. Undo takes the copy's files off the site and its row out; redo puts both back.
-//   6. Unpublish: no dialog, the files off the site, the row out; undo writes them again with the same text.
+//   6. Unpublish: no dialog, the files off the site, the row out; undo writes them again with the same text; redo takes
+//      them off with no row left behind, and a second undo brings one copy back.
 //   7. A second Publish of the same map: named "<name> (2)".
 //   8. The copy opened and moved in the editor: saved into the site repository's published/ file, in place.
 //   9. A token the site repository refuses (403): said, nothing in the list.
@@ -120,6 +121,11 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await page.keyboard.press('Control+z'); await page.waitForTimeout(3000);
   ok('6. undo: written again with the same text', R('site').files['published/aspirin-celldesigner-public.xml'] === siteText, pubFiles().join());
   ok('6. undo: the row back', (await rows(page)).filter(function (x) { return x.tag === 'public'; }).length === 1);
+  await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(3000);
+  ok('6. redo: the files off again', pubFiles().length === 0, pubFiles().join());
+  ok('6. redo: no public row left behind', !(await rows(page)).some(function (x) { return x.tag === 'public'; }));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(3000);
+  ok('6. undo again: one copy back', pubFiles().length === 2 && (await rows(page)).filter(function (x) { return x.tag === 'public'; }).length === 1, pubFiles().join());
   // 7. a second copy
   await pick(page, 'aspirin-celldesigner', 'Publish'); await page.waitForTimeout(2000);
   var two = (await rows(page)).filter(function (x) { return x.tag === 'public' && x.group === orig.group; }).map(function (x) { return x.name; }).sort();

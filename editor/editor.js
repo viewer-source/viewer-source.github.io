@@ -7405,13 +7405,17 @@
     });
   }
   function siteGroupRename(was, v, ex) {
-    var gh2 = !!(repo() && token()), pages = [];
+    var gh2 = !!(repo() && token()), pages = [], pubs = [];
     (V.siteList || []).forEach(function(m) {
       var g = V.movedOf(m.id);
       if (g === null) g = m.group || "";
       if (g !== was) return;
       V.setMoved(m.id, v);
       if (gh2 && canRename(m, true)) pages.push(m.id);
+      if (gh2 && m.published) pubs.push(m.id);
+    });
+    if (pubs.length) pubGroupTo(pubs, v).catch(function(e) {
+      alert(pubSay(e, "The published copies were not moved to " + v + " on the site"));
     });
     Object.keys(mine).forEach(function(k) {
       var r = mine[k];
@@ -7684,7 +7688,7 @@
     if (m && canPublish(m)) mapItems.push(["Publish", function() {
       publishU(m);
     }]);
-    if (m && isPub(m) && gh2) mapItems.push(["Unpublish", function() {
+    if (m && isPub(m) && gh2 && !editing2) mapItems.push(["Unpublish", function() {
       unpublishU(m);
     }]);
     if (mapItems.length) items2 = mapItems.concat([null], items2);
@@ -8093,6 +8097,7 @@
     if (r.pub) {
       e.tag = "public";
       e.published = true;
+      e.from = r.pubFrom || "";
     }
     return e;
   }
@@ -8543,28 +8548,43 @@
         return siteApi("/git/commits/" + ref.object.sha).then(ghJson).then(function(c) {
           return post("/git/trees", { base_tree: c.tree.sha, tree: files.map(function(f) {
             return { path: f.path, mode: "100644", type: "blob", sha: f.gone ? null : void 0, content: f.gone ? void 0 : f.text };
-          }) });
+          }) }).catch(function(e) {
+            e.tree = true;
+            throw e;
+          });
         }).then(function(t) {
           return post("/git/commits", { message, tree: t.sha, parents: [ref.object.sha] });
         }).then(function(n) {
           return post("/git/refs/heads/main", { sha: n.sha }, "PATCH");
         });
       }).catch(function(e) {
-        if (e.status === 422 && ++tries < 3) return go();
+        if (e.status === 422 && !e.tree && ++tries < 3) return go();
         throw e;
       });
     };
     return go();
   }
-  function pubTitle(name2, group, fmt2, skip) {
+  function pubTitle(name2, group, fmt2) {
     var taken = function(t2) {
       return (V.maps || []).some(function(x) {
-        return x.id !== skip && isPub(x) && !x.binned && (x.group || "") === group && fmtOf(x) === fmt2 && sameName(bare(mapName(x)), bare(t2));
+        return isPub(x) && !x.binned && (x.group || "") === group && fmtOf(x) === fmt2 && sameName(bare(mapName(x)), bare(t2));
       });
     };
     var t = name2;
     for (var k = 2; taken(t); k++) t = name2 + " (" + k + ")";
     return t;
+  }
+  function pubFail(what) {
+    return function(e) {
+      alert(pubSay(e, what));
+    };
+  }
+  function textNowOf(w) {
+    return siteApi("/contents/published/" + w.id + w.ext + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
+      return r.ok ? r.text() : w.text;
+    }, function() {
+      return w.text;
+    });
   }
   function pubSay(e, what) {
     return what + ": " + (e && (e.status === 401 || e.status === 403 || e.status === 404) ? "the token may not write to the site repository (" + siteRepo() + "). A token with Contents, Read and write, on it is needed" : e && e.message ? e.message : e) + ".";
@@ -8583,13 +8603,22 @@
         for (var k = 2; taken[id] || V.byId[id]; k++) id = base + "-" + k;
         w.id = id;
       }
-      var md = "---\ntitle: " + JSON.stringify(w.title) + "\ntopic: " + JSON.stringify(w.title) + "\ngroup: " + JSON.stringify(w.group) + "\norder: " + (w.order | 0) + "\nfrom: " + JSON.stringify(w.from || "") + "\n---\n";
+      var bare1 = function(v) {
+        return String(v || "").replace(/["\\]/g, "");
+      };
+      var md = "---\ntitle: " + JSON.stringify(bare1(w.title)) + "\ntopic: " + JSON.stringify(bare1(w.title)) + "\ngroup: " + JSON.stringify(bare1(w.group)) + "\norder: " + (w.order | 0) + "\nfrom: " + JSON.stringify(w.from || "") + "\n---\n";
       return siteCommit([{ path: "published/" + w.id + w.ext, text: w.text }, { path: "published/" + w.id + ".md", text: md }], "Map published in the viewer: " + w.id + w.ext);
     }).then(function() {
-      return Promise.all([blobSha(w.text), drawText(w.text)]);
-    }).then(function(x) {
       delete hiddenGone[w.id];
-      var r = { id: w.rec || newId(), title: w.title, file: w.id + w.ext, text: w.text, svg: x[1].svg, width: x[1].width, height: x[1].height, at: Date.now(), src: textHash(w.text), hidden: false, group: w.group, pub: true };
+      return Promise.all([blobSha(w.text), drawText(w.text)]).catch(function() {
+        return null;
+      });
+    }).then(function(x) {
+      if (!x) {
+        V.refreshMine();
+        return w;
+      }
+      var r = { id: w.rec || newId(), title: w.title, file: w.id + w.ext, text: w.text, svg: x[1].svg, width: x[1].width, height: x[1].height, at: Date.now(), src: textHash(w.text), hidden: false, group: w.group, pub: true, pubFrom: w.from || "", pubOrder: w.order | 0 };
       w.rec = r.id;
       return minePut(onSite(r, { id: w.id, path: "published/" + w.id + w.ext, sha: x[0], text: w.text }, w.title)).then(function() {
         put(r.id, w.group, w.next);
@@ -8614,10 +8643,35 @@
   }
   function pubOf(m) {
     var r = m.mine ? mine[m.id] : null, sid = r ? r.site : m.id, file = r ? r.file : (m.editPath || "").split("/").pop();
-    return { sid, rec: r ? r.id : null, ext: (file.match(/\.[^.]+$/) || [""])[0], title: mapName(m), group: m.group || "", order: r ? siteOrder(m.group || "") : m.order || 0, from: m.from || "" };
+    return { sid, rec: r ? r.id : null, ext: (file.match(/\.[^.]+$/) || [""])[0], title: mapName(m), group: m.group || "", order: r ? r.pubOrder | 0 : m.order || 0, from: m.from || "" };
   }
-  function unpublish(p, text) {
-    return siteCommit([{ path: "published/" + p.sid + p.ext, gone: true }, { path: "published/" + p.sid + ".md", gone: true }], "Map unpublished in the viewer: " + p.sid + p.ext).then(function() {
+  function pubGroupTo(ids, g) {
+    return Promise.all(ids.map(function(id) {
+      var path = "published/" + id + ".md";
+      return siteApi("/contents/" + path + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
+        return r.ok ? r.text() : null;
+      }).then(function(md) {
+        return md && /^group:/m.test(md) ? { path, text: md.replace(/^group:[^\r\n]*/m, "group: " + JSON.stringify(g.replace(/["\\]/g, ""))) } : null;
+      });
+    })).then(function(fs) {
+      fs = fs.filter(Boolean);
+      return fs.length ? siteCommit(fs, "Group renamed in the viewer: " + g) : null;
+    });
+  }
+  function unpublish(p) {
+    var want = ["published/" + p.sid + p.ext, "published/" + p.sid + ".md"];
+    return siteApi("/contents/published?ref=main").then(function(r) {
+      return r.status === 404 ? [] : ghJson(r);
+    }).then(function(d) {
+      var there = (d || []).map(function(f) {
+        return f.path;
+      }).filter(function(q) {
+        return want.indexOf(q) >= 0;
+      });
+      return there.length ? siteCommit(there.map(function(q) {
+        return { path: q, gone: true };
+      }), "Map unpublished in the viewer: " + p.sid + p.ext) : null;
+    }).then(function() {
       hiddenGone[p.sid] = 1;
       if (p.rec && mine[p.rec]) {
         var u = mineURLs[p.rec];
@@ -8649,19 +8703,22 @@
       undo: function() {
         return fwd.then(function() {
           return w && unpublish({ sid: w.id, rec: w.rec, ext: w.ext });
-        });
+        }).catch(pubFail("Not unpublished"));
       },
       redo: function() {
-        return w && pubWrite(w);
+        return w && textNowOf(w).then(function(t) {
+          w.text = t;
+          return pubWrite(w);
+        }).catch(pubFail("Not published again"));
       }
     };
     listDid(e.undo, e.redo, e);
     return fwd;
   }
   function unpublishU(m) {
-    var p = pubOf(m), text = null;
+    var p = pubOf(m), w = null;
     var fwd = textNow(m).then(function(t) {
-      text = t;
+      w = { id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, from: p.from, text: t };
       return unpublish(p);
     }).catch(function(err) {
       listPast.splice(listPast.indexOf(e) >>> 0, 1);
@@ -8671,11 +8728,11 @@
     var e = {
       undo: function() {
         return fwd.then(function() {
-          return pubWrite({ id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, from: p.from, text });
-        });
+          return pubWrite(w);
+        }).catch(pubFail("Not published again"));
       },
       redo: function() {
-        return unpublish(p);
+        return unpublish(Object.assign({}, p, { rec: w.rec })).catch(pubFail("Not unpublished"));
       }
     };
     listDid(e.undo, e.redo, e);
@@ -10097,10 +10154,10 @@
     var wait = Object.keys(mine).map(function(k) {
       return mine[k];
     }).filter(function(r) {
-      return r.site && !r.hidden && !r.from;
+      return r.site && !r.hidden && !r.from && !r.pub;
     });
     return (V.maps || []).filter(function(m) {
-      return !m.mine && !m.binned && !m.shownAs && graphmlOf(m) && formatOfMap(m);
+      return !m.mine && !m.binned && !m.shownAs && !m.published && graphmlOf(m) && formatOfMap(m);
     }).concat(wait);
   }
   function ghRaw(path) {

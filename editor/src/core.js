@@ -1820,8 +1820,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       var key = preKey(m), old = bank[m.id];
       if (old && old.key === key && (!old.bad || (low && Date.now() - old.bad < 300000))) return old;
       var file = url.split('?')[0].split('/').pop(), path = 'maps/' + file;
-      if (A.path) { path = A.path(m); file = path.split('/').pop(); }
-      if (m.published && m.editPath) { path = m.editPath; file = path.split('/').pop(); }   // a published copy: its file in the site repository (api)   // a map edited as a copy of its own (SBGN-ML: maps/sbgn-ml/...), under the file's own name
+      if (A.path) { path = A.path(m); file = path.split('/').pop(); }   // a map edited as a copy of its own (SBGN-ML: maps/sbgn-ml/...), under the file's own name
+      if (m.published && m.editPath) { path = m.editPath; file = path.split('/').pop(); }   // a published copy: its file in the site repository (api)
       var p = { key: key, id: m.id, path: path, file: file, img: m.image + V.ver(m), F: F };
       if (A.base) { p.base = A.base(m, low); p.base.catch(function () { p.bad = p.bad || Date.now(); }); }
       p.sitePub = fetch(url, { cache: 'no-cache', priority: low ? 'low' : 'auto' }).then(function (r) { if (!r.ok) throw r.status; return r.text(); });

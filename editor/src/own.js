@@ -169,13 +169,15 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
         } });
     }
     function siteGroupRename(was, v, ex) {   // a site group renamed: kept in this browser, with a token its maps' pages in one commit (ex: ids marked example again)
-      var gh = !!(repo() && token()), pages = [];
+      var gh = !!(repo() && token()), pages = [], pubs = [];
       (V.siteList || []).forEach(function (m) {   // every map of the group, also one in Deleted or hidden as an example
         var g = V.movedOf(m.id); if (g === null) g = m.group || '';
         if (g !== was) return;
         V.setMoved(m.id, v);
         if (gh && canRename(m, true)) pages.push(m.id);
+        if (gh && m.published) pubs.push(m.id);   // a published copy's page, in the site repository
       });
+      if (pubs.length) pubGroupTo(pubs, v).catch(function (e) { alert(pubSay(e, 'The published copies were not moved to ' + v + ' on the site')); });
       Object.keys(mine).forEach(function (k) { var r = mine[k]; if (r.group === was) { r.group = v; minePut(r).catch(function () {}); } });
       V.regroupRename(was, v);   // the reader's order of groups and of the maps in it, and maps moved into it
       if (V.closed[was]) { V.closed[v] = true; delete V.closed[was]; V.saveClosed(); }
@@ -308,7 +310,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       if (m && movable(m) && V.listGroups().length) mapItems.push(['Move to...', function () { moveMenu(m, x, y); }]);
       if (m && canTop(m)) mapItems.push(['Set as top level', function () { moveU([m.id], m.group, true); }]);   // the list's own Move, first in its group
       if (m && canPublish(m)) mapItems.push(['Publish', function () { publishU(m); }]);   // a copy onto the site, the map itself kept private
-      if (m && isPub(m) && gh) mapItems.push(['Unpublish', function () { unpublishU(m); }]);
+      if (m && isPub(m) && gh && !editing) mapItems.push(['Unpublish', function () { unpublishU(m); }]);   // as Delete map: not while it is edited
       // the clicked map's or group's own items first, as file lists keep them; the new maps and groups under a line
       if (mapItems.length) items = mapItems.concat([null], items);
       items.mapItems = mapItems.length;   // the viewer puts the map's downloads after them
@@ -568,7 +570,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       // opens at the size the editor draws it and is fitted on the size it keeps
       // colours: its picture drawn with the role classes (drawText, core.js), so Settings' Map colours (File, Default) apply
       if (sbm) { e.editBase = emptyBase(); e.ownText = function () { return r.text; }; e.editPath = r.file; }   // edited as a site's SBGN-ML map, from the GraphML sbOwn makes of its text (sbgn.js)
-      if (r.pub) { e.tag = 'public'; e.published = true; }   // a published copy on its way to the site (publish)
+      if (r.pub) { e.tag = 'public'; e.published = true; e.from = r.pubFrom || ''; }   // a published copy on its way to the site (publish)
       return e;
     }
     // with a token a map added goes to the site (toSite): until the site's build has it, it is shown from this
@@ -876,18 +878,22 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       var go = function () {
         return siteApi('/git/ref/heads/main').then(ghJson).then(function (ref) {
           return siteApi('/git/commits/' + ref.object.sha).then(ghJson).then(function (c) {
-            return post('/git/trees', { base_tree: c.tree.sha, tree: files.map(function (f) { return { path: f.path, mode: '100644', type: 'blob', sha: f.gone ? null : undefined, content: f.gone ? undefined : f.text }; }) });
+            return post('/git/trees', { base_tree: c.tree.sha, tree: files.map(function (f) { return { path: f.path, mode: '100644', type: 'blob', sha: f.gone ? null : undefined, content: f.gone ? undefined : f.text }; }) }).catch(function (e) { e.tree = true; throw e; });
           }).then(function (t) { return post('/git/commits', { message: message, tree: t.sha, parents: [ref.object.sha] }); })
             .then(function (n) { return post('/git/refs/heads/main', { sha: n.sha }, 'PATCH'); });
-        }).catch(function (e) { if (e.status === 422 && ++tries < 3) return go(); throw e; });
+        }).catch(function (e) { if (e.status === 422 && !e.tree && ++tries < 3) return go(); throw e; });   // a refused tree is final; a moved branch tried again
       };
       return go();
     }
-    function pubTitle(name, group, fmt, skip) {   // the copy's name: the map's own, a second copy of it "<name> (2)", and on
-      var taken = function (t) { return (V.maps || []).some(function (x) { return x.id !== skip && isPub(x) && !x.binned && (x.group || '') === group && fmtOf(x) === fmt && sameName(bare(mapName(x)), bare(t)); }); };
+    function pubTitle(name, group, fmt) {   // the copy's name: the map's own, a second copy of it "<name> (2)", and on
+      var taken = function (t) { return (V.maps || []).some(function (x) { return isPub(x) && !x.binned && (x.group || '') === group && fmtOf(x) === fmt && sameName(bare(mapName(x)), bare(t)); }); };
       var t = name;
       for (var k = 2; taken(t); k++) t = name + ' (' + k + ')';
       return t;
+    }
+    function pubFail(what) { return function (e) { alert(pubSay(e, what)); }; }   // an undo or redo refused: said (the list's steps swallow a throw)
+    function textNowOf(w) {   // a copy's text before its redo: its file in the site repository as it is now (edits made in place since), else the text kept
+      return siteApi('/contents/published/' + w.id + w.ext + '?ref=main', { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) { return r.ok ? r.text() : w.text; }, function () { return w.text; });
     }
     function pubSay(e, what) { return what + ': ' + (e && (e.status === 401 || e.status === 403 || e.status === 404) ? 'the token may not write to the site repository (' + siteRepo() + '). A token with Contents, Read and write, on it is needed' : e && e.message ? e.message : e) + '.'; }
     // the copy written: w { id, ext, title, group, order, from, text } (w.id null: a free id read from published/ now);
@@ -901,11 +907,15 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
           for (var k = 2; taken[id] || V.byId[id]; k++) id = base + '-' + k;
           w.id = id;
         }
-        var md = '---\ntitle: ' + JSON.stringify(w.title) + '\ntopic: ' + JSON.stringify(w.title) + '\ngroup: ' + JSON.stringify(w.group) + '\norder: ' + (w.order | 0) + '\nfrom: ' + JSON.stringify(w.from || '') + '\n---\n';
+        var bare1 = function (v) { return String(v || '').replace(/["\\]/g, ''); };   // the build reads the front matter's quotes plainly (as toSiteMany's pages)
+        var md = '---\ntitle: ' + JSON.stringify(bare1(w.title)) + '\ntopic: ' + JSON.stringify(bare1(w.title)) + '\ngroup: ' + JSON.stringify(bare1(w.group)) + '\norder: ' + (w.order | 0) + '\nfrom: ' + JSON.stringify(w.from || '') + '\n---\n';
         return siteCommit([{ path: 'published/' + w.id + w.ext, text: w.text }, { path: 'published/' + w.id + '.md', text: md }], 'Map published in the viewer: ' + w.id + w.ext);
-      }).then(function () { return Promise.all([blobSha(w.text), drawText(w.text)]); }).then(function (x) {
+      }).then(function () {
         delete hiddenGone[w.id];
-        var r = { id: w.rec || newId(), title: w.title, file: w.id + w.ext, text: w.text, svg: x[1].svg, width: x[1].width, height: x[1].height, at: Date.now(), src: textHash(w.text), hidden: false, group: w.group, pub: true };
+        return Promise.all([blobSha(w.text), drawText(w.text)]).catch(function () { return null; });   // on the site already: no drawing here, the build's shown when it comes
+      }).then(function (x) {
+        if (!x) { V.refreshMine(); return w; }
+        var r = { id: w.rec || newId(), title: w.title, file: w.id + w.ext, text: w.text, svg: x[1].svg, width: x[1].width, height: x[1].height, at: Date.now(), src: textHash(w.text), hidden: false, group: w.group, pub: true, pubFrom: w.from || '', pubOrder: w.order | 0 };
         w.rec = r.id;
         return minePut(onSite(r, { id: w.id, path: 'published/' + w.id + w.ext, sha: x[0], text: w.text }, w.title)).then(function () { put(r.id, w.group, w.next); V.refreshMine(); return w; });
       });
@@ -921,10 +931,22 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     }
     function pubOf(m) {   // a published copy's id on the site, its two paths and what undo needs to write it again
       var r = m.mine ? mine[m.id] : null, sid = r ? r.site : m.id, file = r ? r.file : (m.editPath || '').split('/').pop();
-      return { sid: sid, rec: r ? r.id : null, ext: (file.match(/\.[^.]+$/) || [''])[0], title: mapName(m), group: m.group || '', order: r ? siteOrder(m.group || '') : m.order || 0, from: m.from || '' };
+      return { sid: sid, rec: r ? r.id : null, ext: (file.match(/\.[^.]+$/) || [''])[0], title: mapName(m), group: m.group || '', order: r ? r.pubOrder | 0 : m.order || 0, from: m.from || '' };
     }
-    function unpublish(p, text) {   // the copy's files off the site; the list without it at once (hiddenGone until the build no longer lists it)
-      return siteCommit([{ path: 'published/' + p.sid + p.ext, gone: true }, { path: 'published/' + p.sid + '.md', gone: true }], 'Map unpublished in the viewer: ' + p.sid + p.ext).then(function () {
+    function pubGroupTo(ids, g) {   // published copies' pages (published/<id>.md) given group g, in one commit on the site repository
+      return Promise.all(ids.map(function (id) {
+        var path = 'published/' + id + '.md';
+        return siteApi('/contents/' + path + '?ref=main', { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) { return r.ok ? r.text() : null; }).then(function (md) {
+          return md && /^group:/m.test(md) ? { path: path, text: md.replace(/^group:[^\r\n]*/m, 'group: ' + JSON.stringify(g.replace(/["\\]/g, ''))) } : null;
+        });
+      })).then(function (fs) { fs = fs.filter(Boolean); return fs.length ? siteCommit(fs, 'Group renamed in the viewer: ' + g) : null; });
+    }
+    function unpublish(p) {   // the copy's files off the site (those still there: GitHub refuses a tree deleting a missing path); the list without it at once (hiddenGone until the build no longer lists it)
+      var want = ['published/' + p.sid + p.ext, 'published/' + p.sid + '.md'];
+      return siteApi('/contents/published?ref=main').then(function (r) { return r.status === 404 ? [] : ghJson(r); }).then(function (d) {
+        var there = (d || []).map(function (f) { return f.path; }).filter(function (q) { return want.indexOf(q) >= 0; });
+        return there.length ? siteCommit(there.map(function (q) { return { path: q, gone: true }; }), 'Map unpublished in the viewer: ' + p.sid + p.ext) : null;
+      }).then(function () {
         hiddenGone[p.sid] = 1;
         if (p.rec && mine[p.rec]) {
           var u = mineURLs[p.rec]; if (u) { letGo(u.svg); letGo(u.text); }
@@ -937,16 +959,17 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     }
     function publishU(m) {
       var w = null, fwd = publish(m).then(function (x) { w = x; if (!x) listPast.splice(listPast.indexOf(e) >>> 0, 1); }, function (err) { listPast.splice(listPast.indexOf(e) >>> 0, 1); alert(pubSay(err, 'Not published')); });
-      var e = { undo: function () { return fwd.then(function () { return w && unpublish({ sid: w.id, rec: w.rec, ext: w.ext }); }); },
-        redo: function () { return w && pubWrite(w); } };
+      var e = { undo: function () { return fwd.then(function () { return w && unpublish({ sid: w.id, rec: w.rec, ext: w.ext }); }).catch(pubFail('Not unpublished')); },
+        redo: function () { return w && textNowOf(w).then(function (t) { w.text = t; return pubWrite(w); }).catch(pubFail('Not published again')); } };
       listDid(e.undo, e.redo, e);   // in the steps at once, so an undo meanwhile waits for it
       return fwd;
     }
     function unpublishU(m) {   // no confirm: undone by Cmd+Z, the copy written again with the text it had
-      var p = pubOf(m), text = null;
-      var fwd = textNow(m).then(function (t) { text = t; return unpublish(p); }).catch(function (err) { listPast.splice(listPast.indexOf(e) >>> 0, 1); alert(pubSay(err, 'Not unpublished')); throw err; });
-      var e = { undo: function () { return fwd.then(function () { return pubWrite({ id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, from: p.from, text: text }); }); },
-        redo: function () { return unpublish(p); } };
+      var p = pubOf(m), w = null;
+      var fwd = textNow(m).then(function (t) { w = { id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, from: p.from, text: t }; return unpublish(p); }).catch(function (err) { listPast.splice(listPast.indexOf(e) >>> 0, 1); alert(pubSay(err, 'Not unpublished')); throw err; });
+      // the undo's record (w.rec) is the one the redo takes away, so a redo leaves no row behind
+      var e = { undo: function () { return fwd.then(function () { return pubWrite(w); }).catch(pubFail('Not published again')); },
+        redo: function () { return unpublish(Object.assign({}, p, { rec: w.rec })).catch(pubFail('Not unpublished')); } };
       listDid(e.undo, e.redo, e);
       return fwd.catch(function () {});
     }
@@ -1721,8 +1744,9 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     // map into Deleted there. A step refused keeps `from`, so the next connection tries again from there
     function movedSites() { var o = {}; Object.keys(mine).forEach(function (k) { var r = mine[k]; if (r.from) o[r.from.site] = k; }); return o; }
     function toMove() {
-      var wait = Object.keys(mine).map(function (k) { return mine[k]; }).filter(function (r) { return r.site && !r.hidden && !r.from; });
-      return (V.maps || []).filter(function (m) { return !m.mine && !m.binned && !m.shownAs && graphmlOf(m) && formatOfMap(m); }).concat(wait);
+      // published copies stay where they are, on the site: a folder copy would come back as a map of the data repository
+      var wait = Object.keys(mine).map(function (k) { return mine[k]; }).filter(function (r) { return r.site && !r.hidden && !r.from && !r.pub; });
+      return (V.maps || []).filter(function (m) { return !m.mine && !m.binned && !m.shownAs && !m.published && graphmlOf(m) && formatOfMap(m); }).concat(wait);
     }
     function ghRaw(path) {   // GitHub's text of a file and its sha, or null when it is not there
       return api('/contents/' + path + '?ref=main', { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) {
