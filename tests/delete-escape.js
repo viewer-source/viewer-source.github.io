@@ -67,7 +67,9 @@ var CAMKII_AF = path.join(data, 'test-maps/test-set/test-maps/sbgn-ml/af/sbgn-we
   await start('test-glycolysis-celldesigner', 'cd:PROTEIN');
   var cdCount = function (tag) { return page.evaluate(function (tag) { var n = window.m2EditNow(); return n ? new DOMParser().parseFromString(n.text, 'application/xml').getElementsByTagNameNS('*', tag).length : -1; }, tag); };
   var sp0 = await cdCount('speciesAlias'), r0 = await cdCount('reaction'), sp = null, ln = null, LP = null;
-  for (var id of await ids('data-n')) { if (/\|/.test(id)) continue; var c = await centre(id); if (inView(c)) { sp = id; break; } }
+  // a species (a speciesAlias of the file), not a compartment (ca...) or a complex, which the counts below do not see
+  var spIds = await page.evaluate(function () { return Array.from(new DOMParser().parseFromString(window.m2EditNow().text, 'application/xml').getElementsByTagNameNS('*', 'speciesAlias')).map(function (a) { return a.getAttribute('id'); }); });
+  for (var id of await ids('data-n')) { if (/\|/.test(id) || spIds.indexOf(id) < 0) continue; var c = await centre(id); if (inView(c)) { sp = id; break; } }
   for (var e2 of await ids('data-e')) { var q2 = await onLine(e2, 0.3); if (inView(q2)) { ln = e2; LP = q2; break; } }
   ok('a species and a line in view', !!sp && !!ln, sp + ' ' + ln);
   await page.mouse.click.apply(page.mouse, await centre(sp)); await page.waitForTimeout(300);

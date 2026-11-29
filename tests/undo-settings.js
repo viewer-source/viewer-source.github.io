@@ -68,7 +68,8 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   var pressed = function (s) { return page.$eval(s, function (x) { return x.getAttribute('aria-pressed'); }); };
   var ls = function (k) { return page.evaluate(function (k) { return localStorage.getItem(k); }, k); };
   var pickNode = async function () {
-    var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1350 && r.bottom < 850) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });
+    // a node the click reaches: its middle in the map's view, not under the Edit panel (kept on the right here) or its splitter
+    var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, at = document.elementFromPoint(x, y); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1350 && r.bottom < 850 && at && !!at.closest('#m2-view')) return [x, y]; } return null; });
     await page.mouse.click(c[0], c[1]); await page.waitForTimeout(400);
   };
   var setSize = async function (v) { await page.fill('#m2-ed-gsize', String(v)); await page.press('#m2-ed-gsize', 'Enter'); await page.waitForTimeout(400); };

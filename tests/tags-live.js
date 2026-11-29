@@ -91,9 +91,11 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   ok('dragged off, it slides along the right side (lower, still on it)', !!g && g.box[1] > before[1] + 5 && Math.abs(g.box[0] + g.box[2] - gs.box[0] - gs.box[2]) < 0.01 && g.way === 'left', JSON.stringify([before, g && g.box]));
   await undo(); g = glyph(await now(), tr);
   ok('one undo puts it back', !!g && JSON.stringify(g.box) === JSON.stringify(before), JSON.stringify(g && g.box));
-  // dragged across to the left side: it turns left
+  // dragged across to the left side: it turns left (undo kept it selected, core.js c654d627: a click would take it off)
   R = await rect(tr); S = await rect(sm);
-  await page.mouse.click(R[0] + R[2] / 2, R[1] + R[3] / 2); await page.waitForTimeout(500);
+  var marked = await page.$$eval('.m2-ed-handle', function (l) { return l.length; });
+  ok('undone, the terminal still selected', marked > 0, String(marked));
+  if (!marked) { await page.mouse.click(R[0] + R[2] / 2, R[1] + R[3] / 2); await page.waitForTimeout(500); }
   await page.mouse.move(R[0] + R[2] / 2, R[1] + R[3] / 2); await page.mouse.down(); await page.mouse.move(R[0] + R[2] / 2 - 6, R[1] + R[3] / 2 + 6, { steps: 3 });
   await page.mouse.move(S[0] + S[2] / 2, S[1] + S[3] / 2 - 10, { steps: 8 }); await page.waitForTimeout(150);   // held in the submap's middle
   var H = await rect(tr);

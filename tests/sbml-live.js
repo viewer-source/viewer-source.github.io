@@ -6,8 +6,11 @@
 // 3. Snap the whole map to the grid: the file still differs only in numbers (a point box put in for a reaction that had
 //    none excepted), and undo gives the file back as it was opened;
 // 4. no script error.
+// A map not listed on the site is not tested (an address of a map not listed opens another map): while the group SBML
+// is parked, the demo does not list it, so the test says so and stops with exit 2; run it on a build with the group
+// back (test-maps/sbml).
 //   node tests/sbml-live.js [base address]
-var { chromium } = require('playwright');
+var { chromium } = require('playwright'), OM = require('./lib/open-map.js');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var MAPS = ['sbml-biomodels-biomd0000000899-ota2015', 'sbml-biomodels-biomd0000000786-lipniacki2004',
   'sbml-biomodels-model2101150001-corral2021', 'sbml-minerva-glycolysis-cardiac'];
@@ -17,9 +20,16 @@ var MAPS = ['sbml-biomodels-biomd0000000899-ota2015', 'sbml-biomodels-biomd00000
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
   var strip = function (s) { return s.replace(/<([\w.-]+:)?boundingBox><([\w.-]+:)?position [^>]*\/><([\w.-]+:)?dimensions [^>]*\/><\/([\w.-]+:)?boundingBox>/g, '').replace(/-?\d+(\.\d+)?([eE][-+]?\d+)?/g, '#'); };
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n ? n.text : null; }); };
+  await page.goto(base, { waitUntil: 'load' });
+  var listed = await page.evaluate(function () { return fetch('/index.json?r=' + Math.random()).then(function (r) { return r.json(); }).then(function (l) { return l.map(function (x) { return x.id; }); }); });
+  var gone = MAPS.filter(function (id) { return listed.indexOf(id) < 0; });
+  if (gone.length) {
+    console.log('not run: not listed on ' + base + ' (the group SBML parked): ' + gone.join(', '));
+    await b.close(); process.exit(2);
+  }
   for (var id of MAPS) {
     console.log('-- ' + id);
-    await page.goto(base + '#' + id, { waitUntil: 'load' });
+    await OM.byAddress(page, base, id);   // throws when the list shows another map
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
     var orig = await page.evaluate(function (id) {   // the file the site publishes for the map, from its entry
       return fetch('/index.json?r=' + Math.random()).then(function (r) { return r.json(); }).then(function (l) {

@@ -7,6 +7,7 @@
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var args = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
 var out = args[0], base = args[1] || 'https://viewer-source.github.io/';
+fs.mkdirSync(out, { recursive: true });   // the out folder made when it is missing
 var OM = require('./lib/open-map.js');   // a map by its address, checked; a test-set map added from its file
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [];

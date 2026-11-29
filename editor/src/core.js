@@ -5,7 +5,7 @@ import { bx, keyShift, liveFit, liveLines, liveOff, posePort, poseSize, shift, s
 import { AF_KINDS, drawGraphml, noNegative, shiftAhead, shiftedAhead } from './drawing.js';
 import { beyond, glyphArcs, glyphPort, joinAt, joinGuides, joinSolve, nodeCentre } from './geometry.js';
 import { sbpy } from './engines.js';
-import { ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
+import { cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
 import { help, helpBox } from './help.js';
 import { merge3 } from './merge.js';
 import { outboxAll, outboxDone, outboxFresh, outboxGet, outboxKeep, outboxLoad } from './outbox.js';
@@ -817,9 +817,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // put back as it was after the last change that ended (good: its text, how many undo steps), drawn again, any drag
     // let go. Passed by: what the browser reports that is no fault of the page (a ResizeObserver loop, a fetch cut off by
     // leaving or a lost connection, another site's script). A second error within a second is said, not undone again
-    var good, caughtAt, srcMap, PASSED;
+    var good, caughtAt, srcMap, PASSED, keptFrame;   // keptFrame: the text put back, drawn in its own frame (no shift) until it changes
     function __run46() {   // run at start, in order (__start)
-    good = null, caughtAt = 0, srcMap = null;
+    good = null, caughtAt = 0, srcMap = null, keptFrame = null;
     PASSED = /ResizeObserver loop|Failed to fetch|Load failed|NetworkError|network connection was lost|appears to be offline|request timed out|access control checks|The operation was aborted|AbortError|^Script error\.?$/;
     addEventListener('error', function (e) { caught(e.error || e.message, e.filename); });
     addEventListener('unhandledrejection', function (e) { caught(e.reason, ''); });
@@ -845,6 +845,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         var g = fromUndo(good.u);
         basePut(good.base);
         setText(g); shared.selN = []; shared.selP = []; shared.selE = []; shared.part = null;
+        keptFrame = g;
         try { parse(); render(); paint(); } catch (e) {}
       }
       var say = function (at) { if (on) warn('Something went wrong in the editor (' + (at ? at + ': ' : '') + msg.split('\n')[0] + ')' + (back ? '; the map is back as it was after the last change.' : '.')); };
@@ -1473,7 +1474,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           // frame of the drawing, the shift would make the map jump right and down, out of sight on some maps)
           // a step of its own, named 'shift' (the tests read it), inside the undo step of the change that caused it: undone
           // alone, the map would be back in negative places and shifted again by the next drawing
-          var sh = !drag && noNegative();
+          var sh = !drag && shared.text !== keptFrame && noNegative();
           if (sh) { parse(); rebase(sh[0], sh[1]); var lc = shared.lastChange; shared.lastChange = { name: 'shift', ids: lc ? lc.ids : [], shift: sh, after: lc ? lc.name : null }; }
           r = drawMemo && drawMemo.r && drawMemo.text === shared.text && !shared.afSbgn ? drawMemo.r : drawGraphml(shared.text);   // the read-ahead drawing is never in the SBGN AF view
         }
@@ -3126,7 +3127,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (e.button !== 0) return;
       if (palDown(e)) return;   // something in hand from the palette: the click puts it there (create.js)
       var P = at(e), h = hit(P);
-      var pp = !e.shiftKey && portAt(P);
+      var pp = !e.shiftKey && !cardPress(P) && portAt(P);   // the selected cardinality's box keeps the press over its line's end squares
       if (pp) {   // a lit line's end square: its port moved among the node's five places
         e.stopImmediatePropagation(); e.preventDefault();
         V.view.setPointerCapture(e.pointerId); V.view.focus({ preventScroll: true });

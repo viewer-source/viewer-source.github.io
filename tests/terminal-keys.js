@@ -2,7 +2,7 @@
 // shade), on Testing Glycolysis SBGN-ML with CellDesigner compatible unticked: a submap made, a tag dropped on its right
 // border (its terminal, pointing left); Up held: it slides up the right side, turns at the top right corner onto the top
 // side (pointing down) and goes on leftwards, never leaving the submap's box; Left on the top side goes left, Right comes
-// back; a run of keys is one undo step; dragged along its side near a corner it is dropped as shown during the drag; a resize of the submap keeps a terminal at a corner on its side. No grey
+// back; a run of keys is one undo step, the terminal still selected after it; dragged along its side near a corner it is dropped as shown during the drag; a resize of the submap keeps a terminal at a corner on its side. No grey
 // fill over the terminal selected, at rest or dragged (the handles alone). No script error.
 //   node tests/terminal-keys.js [address] [viewer folder: its editor served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -74,7 +74,10 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   var g2 = glyph(await now(), tr);
   ok('dragged up along its side near the corner: dropped as shown during the drag', (g2.way === 'left') === shownFlat, JSON.stringify([M, g2]));
   await page.keyboard.press('Control+z'); await page.waitForTimeout(1200);
-  T = await rect(tr); await page.mouse.click(T[0] + T[2] / 2, T[1] + T[3] / 2); await page.waitForTimeout(500);
+  // undo keeps the selection where the item still exists (core.js, c654d627): a click now would take it off again
+  var marked = await page.$$eval('.m2-ed-handle', function (l) { return l.length; });
+  ok('undone, the terminal still selected', marked > 0, String(marked));
+  if (!marked) { T = await rect(tr); await page.mouse.click(T[0] + T[2] / 2, T[1] + T[3] / 2); await page.waitForTimeout(500); }
   // Up held: up the right side, round the corner, along the top
   await page.mouse.move(10, 10);
   var steps = 0, seen = [], left = true, g;
@@ -104,7 +107,10 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   await page.keyboard.press('Control+z'); await page.waitForTimeout(1200);
   ok('a run of keys is undone in one step', glyph(await now(), tr).box.join() === glyph(before, tr).box.join());
   // a terminal at the top right corner of the right side kept there when the submap is resized
-  T = await rect(tr); await page.mouse.click(T[0] + T[2] / 2, T[1] + T[3] / 2); await page.waitForTimeout(500); await page.mouse.move(10, 10);   // undo leaves nothing selected
+  marked = await page.$$eval('.m2-ed-handle', function (l) { return l.length; });   // undo keeps it selected (c654d627)
+  ok('undone, still selected', marked > 0, String(marked));
+  if (!marked) { T = await rect(tr); await page.mouse.click(T[0] + T[2] / 2, T[1] + T[3] / 2); await page.waitForTimeout(500); }
+  await page.mouse.move(10, 10);
   g = glyph(await now(), tr);
   for (k = 0; k < 60 && g.way === 'left' && g.box[1] >= s0.box[1] + 1; k++) { await page.keyboard.press('ArrowUp'); g = glyph(await now(), tr); }
   ok('Up brings it to the top end of the right side', g.way === 'left' && g.box[1] - s0.box[1] < 1 && g.box[1] >= s0.box[1] - 0.01, JSON.stringify(g));

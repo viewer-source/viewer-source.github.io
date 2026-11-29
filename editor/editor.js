@@ -14781,6 +14781,9 @@
       over.push('<rect class="m2-ed-handle" x="' + f1(sx(b[0] + d[0] * b[2]) - hs / 2) + '" y="' + f1(sy(b[1] + d[1] * b[3]) - hs / 2) + '" width="' + f1(hs) + '" height="' + f1(hs) + '"/>');
     });
   }
+  function cardPress(P) {
+    return !!cardOn() && cardAt(P) === cardSel.id;
+  }
   function cardDown(e, P) {
     if (tool || e.shiftKey) return false;
     if (shared.F.cardDown) return shared.F.cardDown(e);
@@ -18768,8 +18771,9 @@
   var caughtAt;
   var srcMap;
   var PASSED;
+  var keptFrame;
   function __run46() {
-    good = null, caughtAt = 0, srcMap = null;
+    good = null, caughtAt = 0, srcMap = null, keptFrame = null;
     PASSED = /ResizeObserver loop|Failed to fetch|Load failed|NetworkError|network connection was lost|appears to be offline|request timed out|access control checks|The operation was aborted|AbortError|^Script error\.?$/;
     addEventListener("error", function(e) {
       caught(e.error || e.message, e.filename);
@@ -18814,6 +18818,7 @@
       shared.selP = [];
       shared.selE = [];
       shared.part = null;
+      keptFrame = g;
       try {
         parse();
         render();
@@ -19812,7 +19817,7 @@
       var r;
       if (shared.F.redraw) r = shared.F.redraw(drawMemo);
       else {
-        var sh = !drag && noNegative();
+        var sh = !drag && shared.text !== keptFrame && noNegative();
         if (sh) {
           parse();
           rebase(sh[0], sh[1]);
@@ -22176,7 +22181,7 @@
       if (e.button !== 0) return;
       if (palDown(e)) return;
       var P = at(e), h = hit(P);
-      var pp = !e.shiftKey && portAt(P);
+      var pp = !e.shiftKey && !cardPress(P) && portAt(P);
       if (pp) {
         e.stopImmediatePropagation();
         e.preventDefault();

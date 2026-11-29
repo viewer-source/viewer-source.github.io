@@ -6,6 +6,7 @@
 //   node tests/make-check-files.js <out folder> [base address]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var out = process.argv[2], base = process.argv[3] || 'https://viewer-source.github.io/';
+fs.mkdirSync(out, { recursive: true });   // the out folder made when it is missing
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [];
   page.on('pageerror', function (e) { errs.push(e.message); });
@@ -38,7 +39,9 @@ var out = process.argv[2], base = process.argv[3] || 'https://viewer-source.gith
   fs.writeFileSync(path.join(out, 'glycolysis-celldesigner-edited-v01.xml'), cd);
 
   await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
-  await page.click('.m2-ri[data-win="edit"]'); await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await page.waitForTimeout(2000);
+  // the Edit window stays open across maps (a hash change keeps the page): opened only when it is not, as start() does
+  await page.waitForTimeout(1500); if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
+  await page.waitForFunction(function () { var e = window.m2EditNow(); return !!e && /<graphml/.test(e.text); }, null, { timeout: 30000 }); await page.waitForTimeout(2000);
   var g0 = await text(), moved = [];
   for (var n of (await ids()).slice(2, 4)) {
     await page.mouse.click.apply(page.mouse, await at(n)); await page.waitForTimeout(300);

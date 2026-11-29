@@ -8,7 +8,7 @@ var fs=require('fs'),cp=require('child_process'),path=require('path');
 var here=path.join(__dirname,'..'), se=require(here+'/renderers/converter/sbgn_edit.js'), DP=require('@xmldom/xmldom').DOMParser, opt={DOMParser:DP};
 var tmp=fs.mkdtempSync(path.join(require('os').tmpdir(),'sbgn-identity-'));
 function conv(t){var f=path.join(tmp,'x.sbgn');fs.writeFileSync(f,t);return cp.execFileSync('python3',['-c','import sys,contextlib,io\nfrom mapconv import sbgnml,graphml\nwith contextlib.redirect_stdout(io.StringIO()): m=sbgnml.read(sys.argv[1])\nprint(graphml.write(m),end="")',f],{env:Object.assign({},process.env,{PYTHONPATH:here+'/renderers/converter'}),maxBuffer:1e8}).toString();}
-var s=fs.readFileSync(process.argv[2]||path.join(process.env.SITE_DATA||path.join(here,'../..',require('fs').readFileSync(path.join(here,'../release/site-data.txt'),'utf8').match(/private ([\w-]+\/)?([\w.-]+)/)[2]),'examples/maps/extra/test-glycogen-muscle-graphml/test-glycogen-muscle-graphml.sbgn'),'utf8'), g=conv(s), bad=0;
+var s=fs.readFileSync(process.argv[2]||path.join(process.env.SITE_DATA||path.join(here,'../..',require('fs').readFileSync(path.join(here,'../release/site-data.txt'),'utf8').match(/private ([\w-]+\/)?([\w.-]+)/)[2]),'examples/maps/extra/glycogen-muscle-graphml/glycogen-muscle-graphml.sbgn'),'utf8'), g=conv(s), bad=0;
 var ids=[], re=/<glyph class="(macromolecule(?: multimer)?)" id="([^"]+)"/g, m; while((m=re.exec(s))) if(!ids.some(function(x){return x[1]===m[1];})) ids.push([m[2],m[1]]);
 ids.forEach(function(q){
   ['simple chemical','unspecified entity','nucleic acid feature','macromolecule'].forEach(function(c){

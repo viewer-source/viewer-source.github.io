@@ -2,8 +2,9 @@
 // store. On the root page, Glycolysis (GraphML) moved by the arrow keys.
 // 1. GitHub (played by this script, files from a clone of the site's data repository): a save refused as changed while
 //    the file there is still the one last saved (another tab moved the branch) goes again on the new sha; a save refused
-//    as changed by someone else leaves their file, says so and saves nothing more; the browser's storage full for the
-//    kept drawing does not stop a save.
+//    as changed by someone else is joined with their file (merge.js): silent where they changed another item, the reader's
+//    version kept and said in the grey line where both changed one node; the browser's storage full for the kept drawing
+//    does not stop a save.
 // 2. A folder (the browser's private file system, handed out by showDirectoryPicker), no token: each move written into
 //    the map's file there; a file changed by another program never overwritten (written beside it, -2); the folder gone
 //    said, Choose a folder offered again.
@@ -101,13 +102,26 @@ async function github(b) {
   ok('and nothing said', !/Not saved/.test(await h.status()), await h.status());
   await page.evaluate(function () { window.__full = false; });
 
-  // someone else changed the file, and no copy of the reader's version can be made beside it (the Git Data API is not
-  // played here): no dead end, the reader's version is saved over it, the other stays in the file's history
+  // someone else changed the file meanwhile (since b2816439 the three versions are joined by element, merge.js, never
+  // written over). a. Another item changed there (a comment added): joined silently, their change and the move both saved.
   var other = body[p].replace(/<\/graphml>\s*$/, '<!-- another person -->\n</graphml>\n');
   sha[p] = 'someone-else'; body[p] = other;
-  n0 = puts.length; await h.move(); var t4 = await h.now(); await page.waitForTimeout(4500);   // the line passes after 6 s
-  ok('changed by someone else, no copy possible: the reader\'s version saved over it', body[p] === t4 && body[p] !== other);
-  ok('and said in the grey line, not in red', /had also changed elsewhere: your version is saved; the other is in its history/.test(await page.$eval('#m2-list > .m2-wait, #m2-ed-wait', function (x) { return x.textContent; }).catch(function () { return ''; })) && !/Not saved/.test(await h.status()), await h.status());
+  n0 = puts.length; await h.move(); var t4 = await h.now(); await page.waitForTimeout(4500);
+  var grey = function () { return page.$$eval('#m2-list > .m2-wait, #m2-ed-wait', function (l) { return l.filter(function (x) { return x.offsetParent && !x.hidden; }).map(function (x) { return x.textContent; }).join(' | '); }); };   // the one shown
+  ok('changed by someone else elsewhere in the file: their change not written over', /<!-- another person -->/.test(body[p] || ''));
+  ok('and the move joined in', (body[p] || '').replace('<!-- another person -->\n', '').replace(/\n$/, '') === t4.replace('<!-- another person -->\n', '').replace(/\n$/, ''));
+  ok('silently', !(await grey()) && !/Not saved/.test(await h.status()), (await grey()) + ' | ' + (await h.status()));
+  // b. The node the reader moves changed there too, its colour (a position alone changed on both sides is no clash by
+  // design: merge.js, the reader's place kept), and no copy of their version can be made beside it (the Git Data API is
+  // not played here): no dead end, the reader's version of the node saved, theirs in the file's history, said in the
+  // grey line, not in red
+  var L2 = t2.split('\n'), L3 = t3.split('\n'), gi = L2.findIndex(function (l, i) { return /<y:Geometry /.test(l) && l !== L3[i]; });
+  var BL = body[p].split('\n'), fi = gi + 1, mineFill = BL[fi]; BL[fi] = BL[fi].replace(/color="#[0-9A-Fa-f]{6}"/, 'color="#FFEEAA"'); var theirs = BL[fi];
+  sha[p] = 'someone-else-2'; body[p] = BL.join('\n');
+  n0 = puts.length; await h.move(); var t4b = await h.now(); await page.waitForTimeout(4500);
+  var said = await grey(), BS = (body[p] || '').split('\n');
+  ok('the same node changed by someone else: the reader\'s version of it saved', gi > 0 && /<y:Fill /.test(mineFill) && theirs !== mineFill && BS[fi] === mineFill && BS[gi] === t4b.split('\n')[gi], gi + ' ' + (BS[fi] || '').trim());
+  ok('and said in the grey line, not in red', /had also changed elsewhere: the changes are joined, yours kept where both changed the same item; the other version is in its history/.test(said) && !/Not saved/.test(await h.status()), said + ' | ' + (await h.status()));
   await h.move(); var t5 = await h.now(); await page.waitForTimeout(5000);
   ok('after it, editing saves as before', body[p] === t5, (puts.length - n0) + ' saves');
   ok('no script error', !errs.length, errs.join(' | '));

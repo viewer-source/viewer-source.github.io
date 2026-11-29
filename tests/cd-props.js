@@ -1,6 +1,6 @@
 // Compartments and complexes on a CellDesigner map (editor/src/cdcreate.js, cd_make.js): a compartment's sign dragged from
 // the palette drawn as the map draws it (its colour, 12 between its lines), placed 160 by 160; Properties for a complex
-// (Width, Height, Fill, Border width, Font size, written whole; no Multimer) and for a compartment (Width, Height, Fill, Membrane, Outer line, Inner
+// (Width, Height, Fill, Border width, Font size, written whole; no Multimer; last the Image row, 1bd48e4d) and for a compartment (Width, Height, Fill, Membrane, Outer line, Inner
 // line: its double line, a number under CellDesigner's limits set to the nearest allowed, silently), its name dragged to one of nine places, each value written into the
 // file and undone; a modifier's Line colour and a reaction's (no ports' rows), written and drawn, the reaction's added
 // reactants and products keeping their own. Nothing is saved (no token). No script error.
@@ -48,7 +48,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   // Properties of the compartment
   await select(comp);
   var rc = await rows();
-  ok('a compartment: Label, Width, Height, Fill colour, Membrane, Outer line, Inner line', JSON.stringify(rc) === JSON.stringify(['label', 'w', 'h', 'fill', 'mem', 'outer', 'inner']), JSON.stringify(rc));
+  ok('a compartment: Label, Width, Height, Fill colour, Membrane, Outer line, Inner line, Image', JSON.stringify(rc) === JSON.stringify(['label', 'w', 'h', 'fill', 'mem', 'outer', 'inner', 'pic']), JSON.stringify(rc));
   var fv = function (k) { return page.$eval('#m2-ed-' + k, function (f) { return f.value; }); };
   var dl = function (t) { var m = /<celldesigner:doubleLine [^>]*>/.exec(aliasOf(t, comp)); return m ? m[0] : ''; };
   ok('its double line shown: 12, 2, 1', (await fv('mem')) === '12' && (await fv('outer')) === '2' && (await fv('inner')) === '1');
@@ -71,7 +71,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   ok('undone: the name at the top again', JSON.stringify(npt(await now())) === JSON.stringify(t0n) && /thickness="12\.0"/.test(dl(await now())), JSON.stringify([npt(await now()), t0n]));
   await page.keyboard.press('Escape'); na = await nameAt();
   await page.mouse.click(na[0], na[1]); await page.waitForTimeout(500);
-  ok('a click on the name selects the compartment', JSON.stringify(await rows()) === JSON.stringify(['label', 'w', 'h', 'fill', 'mem', 'outer', 'inner']) && JSON.stringify(npt(await now())) === JSON.stringify(t0n));
+  ok('a click on the name selects the compartment', JSON.stringify(await rows()) === JSON.stringify(['label', 'w', 'h', 'fill', 'mem', 'outer', 'inner', 'pic']) && JSON.stringify(npt(await now())) === JSON.stringify(t0n));
   await select(comp);
   await type('mem', '24');
   ok('Membrane 24 written', /thickness="24\.0" outerWidth="2\.0" innerWidth="1\.0"/.test(dl(await now())), dl(await now()));
@@ -122,7 +122,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   ok('a complex dropped', /^csa/.test(cx || ''));
   await select(cx);
   var rx = await rows();
-  ok('a complex: Label, Font size, Width, Height, Fill colour, Border width, Structural state', JSON.stringify(rx) === JSON.stringify(['label', 'font', 'w', 'h', 'fill', 'width', 'ss']), JSON.stringify(rx));
+  ok('a complex: Label, Font size, Width, Height, Fill colour, Border width, Structural state, Image', JSON.stringify(rx) === JSON.stringify(['label', 'font', 'w', 'h', 'fill', 'width', 'ss', 'pic']), JSON.stringify(rx));
   // the structural state as one row (notes/cd-residues.md, point 4): typed, written on the species with its place on the
   // alias; changed; emptied, removed; each one undo step
   var spOf = function (t, a) { var m = new RegExp('<celldesigner:complexSpeciesAlias id="' + a + '" species="([^"]*)"').exec(t), s = m && new RegExp('<species [^>]*id="' + m[1] + '"[\\s\\S]*?</species>').exec(t); return s ? s[0] : ''; };

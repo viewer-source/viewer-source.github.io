@@ -1,8 +1,11 @@
 // A save that fails, then leaving the editor and going back: the moves are not lost. GitHub is played by this script
 // (page.route on api.github.com, files from a clone of the site's data repository): the first save is refused
 // with 500, the next ones go through. On the root page, Glycolysis (GraphML) moved by the arrow keys:
-// the save refused and said; leaving the editor keeps the warning; going back starts from the moved file and saves it.
-// Then the same with GitHub changed meanwhile: the moves are not taken up and that is said.
+// the save refused (a 5xx, as a lost connection since the outbox, 71f3095d) and said as a state, the grey line
+// that the changes are kept in this browser while offline (nothing in red); leaving the editor keeps the line above the
+// list; going back starts from the moved file and saves it. Then the same with GitHub changed meanwhile (another tab
+// added to the file): since b2816439 the versions are joined, not written over: GitHub's change and the new move both
+// in the file saved, silently, as the two changed different items.
 //   node tests/save-failed.js <base address> <clone of the site's data repository>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
@@ -39,6 +42,9 @@ if (!data) { console.log('usage: node tests/save-failed.js <base address> <clone
     return json(404, { message: 'Not Found' });
   });
   var status = function () { return page.$eval('#m2-ed-status', function (s) { return s.textContent; }).catch(function () { return ''; }); };
+  // the grey line of changes waiting: in the Edit window (#m2-ed-wait) or, editing left, above the list (.m2-wait)
+  var waiting = function () { return page.evaluate(function () { return Array.from(document.querySelectorAll('#m2-ed-wait, .m2-wait')).filter(function (x) { return x.offsetParent && !x.hidden; }).map(function (x) { return x.textContent; }).join(' | '); }); };
+  var OFF = /Offline: changes to 1 map kept in this browser/;
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n ? n.text : null; }); };
   var edit = async function () {
     await page.click('.m2-ri[data-win="edit"]');
@@ -61,9 +67,9 @@ if (!data) { console.log('usage: node tests/save-failed.js <base address> <clone
   var moved = await now();
   ok('a node moved', moved && moved !== t0);
   await page.waitForTimeout(5000);
-  ok('the save refused and said', puts.length === 1 && /Not saved/.test(await status()), puts.length + ' | ' + (await status()));
+  ok('the save refused and said in the grey line, not in red', puts.length === 1 && OFF.test(await waiting()) && !(await status()), puts.length + ' | ' + (await waiting()) + ' | ' + (await status()));
   await leave();
-  ok('leaving the editor keeps a warning', /not saved on GitHub/.test(await status()), await status());
+  ok('leaving the editor keeps the line', OFF.test(await waiting()), await waiting());
   await edit();
   ok('going back starts from the moved file', (await now()) === moved);
   await page.waitForTimeout(5000);
@@ -77,12 +83,13 @@ if (!data) { console.log('usage: node tests/save-failed.js <base address> <clone
   var moved2 = await now();
   await page.waitForTimeout(5000);
   await leave();
-  ok('a second refused save, warning kept', /not saved on GitHub/.test(await status()), await status());
+  ok('a second refused save, the line kept', OFF.test(await waiting()), await waiting());
   var other = moved.replace(/<\/graphml>\s*$/, '<!-- another tab -->\n</graphml>\n');
   sha[p] = 'someone-else'; body[p] = other;   // another tab saved meanwhile
   await edit(); await page.waitForTimeout(6000);
-  ok('GitHub changed meanwhile: its file not overwritten', body[p] === other && moved2 !== other);
-  ok('and that is said', /could not be taken up|changed on GitHub/.test(await status()), await status());
+  ok('GitHub changed meanwhile: its change not written over', /<!-- another tab -->/.test(body[p] || ''));
+  ok('and the second move joined in', moved2 !== moved && (body[p] || '').replace('<!-- another tab -->\n', '').replace(/\n$/, '') === moved2.replace(/\n$/, ''));
+  ok('silently, nothing waiting', !(await status()) && !(await waiting()), (await status()) + ' | ' + (await waiting()));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close(); process.exit(bad ? 1 : 0);
 })();
