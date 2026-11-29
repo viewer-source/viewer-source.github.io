@@ -4195,7 +4195,7 @@ page, so its styles keep the base they were made on).
   }
   window.addEventListener('hashchange', route);
 
-  var siteList = null, privWait = null, akaOf = {};
+  var siteList = null, privWait = null, akaOf = {}, publicVersions = [];
   // the data repository's maps the editor read for the site's owner where the build draws only the published copies
   // (_config.yml without publish: all; editor/src/own.js privRead): maps of the site to the owner, beside the built ones
   // privIn: the private maps in (or none to wait for), so the list's records of them are pruned only once they are known
@@ -4214,6 +4214,7 @@ page, so its styles keep the base they were made on).
     // its owner: one row, the owner's map, which opens at the public name (akaOf); left out first, so a public name that
     // is the map's own ID does not take the map's place below
     var privPub = {}; privList.forEach(function (m) { if (m.publicName) privPub[m.publicName] = 1; });
+    publicVersions = list.filter(function (m) { return !m.priv && m.publicAt && privPub[m.id]; });   // kept apart: Open the site's version (own.js)
     list = list.filter(function (m) { return m.priv || !(m.publicAt && privPub[m.id]); });
     var built = {}; list = list.filter(function (m) { if (!m.priv) built[m.id] = 1; return !m.priv; });   // siteList given back (refreshMine) holds the private ones of the last call
     list = list.concat(privList.filter(function (m) { return !built[m.id]; }));   // a map the build drew stays the build's
@@ -5066,6 +5067,7 @@ page, so its styles keep the base they were made on).
     publishAll: { get: function () { return PUBLISH_ALL; } },
     oneRepo: { get: function () { return ONE_REPO; } },
     setPrivate: { get: function () { return setPrivate; } },
+    publicVersions: { get: function () { return publicVersions; } },   // the build's public versions of the owner's published maps, left out of the list
     closed: { get: function () { return closed; } },
     saveClosed: { get: function () { return saveClosed; } },
     el: { get: function () { return el; } },

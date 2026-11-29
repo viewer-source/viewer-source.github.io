@@ -8564,8 +8564,8 @@
     return m && m.publicName || "";
   }
   function siteVersion(m) {
-    return (V.siteList || []).filter(function(s) {
-      return !s.priv && s.publicAt && s.id === m.publicName;
+    return (V.publicVersions || []).filter(function(s) {
+      return s.id === m.publicName;
     })[0] || null;
   }
   function slug(t) {

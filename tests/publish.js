@@ -13,8 +13,11 @@
 //   7. Undo puts the earlier published: back (the mark back); redo moves it again.
 //   8. Renamed after Publish: the changed mark; the public name kept.
 //   9. Unpublish: no dialog, both lines taken out, the tag gone; undo writes them back; redo takes them out.
-//  10. A map whose public name is taken by another map: the format's word added.
+//  10. A map whose public name is taken by another map of its format: -2.
 //  11. A token the data repository refuses (403): nothing written, the map untagged, the outbox's red line on the token.
+//  12. The build's public version in the site's index (id its public name, publicAt, aka): the owner sees one row, the
+//      public name opens the owner's map, Open the site's version offered; a visitor sees the public version, and the
+//      old copy's address (<id>-public) opens it.
 //   No script error.
 //   node tests/publish.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -27,7 +30,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   var text = await (await fetch(base + 'downloads/test-glycolysis-celldesigner.xml')).text();
   if (!/<sbml/.test(text)) { console.log('WRONG the test map was not read from the site'); process.exit(1); }
   // the data repository: files now, and each commit's files
-  var D = { files: {}, commits: [], at: {} }, S = { writes: 0 }, puts = [], refuse = false;
+  var D = { files: {}, commits: [], at: {} }, S = { writes: 0 }, puts = [], refuse = false, extra = [];   // extra: entries added to the site's index.json
   var commit = function (msg) { var sha = crypto.createHash('sha1').update('c' + D.commits.length + msg).digest('hex'); D.commits.push(sha); D.at[sha] = Object.assign({}, D.files); return sha; };
   D.files['maps/' + ID + '.xml'] = text; D.files['maps/' + ID + '.md'] = page0('Publish test map');
   D.files['maps/' + ID2 + '.xml'] = text; D.files['maps/' + ID2 + '.md'] = page0('Test glycolysis');   // a second map, for the names (10)
@@ -38,6 +41,11 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
     page.on('pageerror', function (e) { errs.push(e.message); });
     if (local) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'editor/editor.js'), 'utf8') }); });
     page.on('dialog', function (d) { dialogs.push(d.message()); d.accept().catch(function () {}); });
+    await page.route('**/index.json*', async function (route) {
+      if (!extra.length) return route.continue();
+      var r = await route.fetch(), l = await r.json();
+      return route.fulfill({ response: r, contentType: 'application/json', body: JSON.stringify(l.concat(extra)) });
+    });
     await page.route('https://api.github.com/**', async function (route) {
       var r = route.request(), u = new URL(r.url()), m = u.pathname.match(/^\/repos\/([^/]+\/[^/]+)(\/.*)?$/), meth = r.method();
       var json = function (s, x) { return route.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(x) }); };
@@ -160,7 +168,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   await load(page);
   await pick(page, ID, 'Publish'); await settle(page);
   await pick(page, ID2, 'Publish'); await settle(page);
-  ok('10. taken by another map: the format\'s word added', line('public', ID) === 'publish-test-map-renamed' && line('public', ID2) === 'publish-test-map-renamed-celldesigner', line('public', ID) + ' ' + line('public', ID2));
+  ok('10. taken by another map of its format: -2', line('public', ID) === 'publish-test-map-renamed' && line('public', ID2) === 'publish-test-map-renamed-2', line('public', ID) + ' ' + line('public', ID2));   // the same format: -2 (the format's word only when another format took it)
 
   // 11. refused
   await pick(page, ID2, 'Unpublish'); await settle(page);
@@ -170,6 +178,25 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   ok('11. refused: nothing written, the map left untagged', (await tags(page, ID2)) === '' && line('public', ID2) === null, D.files['maps/' + ID2 + '.md']);
   ok('11. the red line on the token', /GitHub refused the token/.test(await page.evaluate(function () { return document.body.textContent; })));
   refuse = false;
+
+  // 12. the build's public version in the index
+  await page.context().close();
+  var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
+  var pn = line('public');
+  extra = [Object.assign({}, tpl, { id: pn, title: 'Publish test map', topic: 'Publish test map', group: 'Publish test', tag: 'public', published: true, from: '', publicAt: line('published'), aka: ID + '-public', editPath: '' })];
+  page = await mk(true);
+  await load(page);
+  ok('12. the owner: one row, the map\'s own', (await count(page, ID)) === 1 && (await count(page, pn)) === 0, (await count(page, ID)) + ' ' + (await count(page, pn)));
+  M = await menuOf(page, ID);
+  ok('12. Open the site\'s version offered', M.indexOf("Open the site's version") >= 0, M.join(' / '));
+  await load(page, pn);
+  ok('12. the public name opens the owner\'s map', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; })) === ID);
+  await page.context().close();
+  page = await mk(false);
+  await load(page, ID + '-public');
+  ok('12. a visitor: the old copy\'s address opens the public version', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; })) === pn);
+  ok('12. a visitor sees no tag on it', (await tags(page, pn)) === '', await tags(page, pn));
+  extra = [];
 
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();

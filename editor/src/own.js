@@ -892,7 +892,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     function isPub(m) { return !!m && (!!m.published || (!!m.mine && !!mine[m.id] && !!mine[m.id].pub)); }
     function canPublish(m) { return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !(V.grid.classList.contains('m2-editing') && V.chosen && V.chosen.id === m.id); }
     function pubName0(m) { return (m && m.publicName) || ''; }
-    function siteVersion(m) { return (V.siteList || []).filter(function (s) { return !s.priv && s.publicAt && s.id === m.publicName; })[0] || null; }
+    function siteVersion(m) { return (V.publicVersions || []).filter(function (s) { return s.id === m.publicName; })[0] || null; }
     function slug(t) { return String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'map'; }
     var pubGiven;   // public names written from this page (map ID -> name), taken before the list has read them back
     function publicNameFor(m) {   // its name in small letters joined by dashes, free among every map's ID and public name (its own ID does not count)
