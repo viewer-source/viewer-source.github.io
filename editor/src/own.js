@@ -336,7 +336,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     // after the group's last on the site), as Rename map; the build's own maps (no page of their own) stay in this browser
     function movable(m) {
       if (!m || m.shownAs) return false;
-      if (isPub(m)) return !!(repo() && token() && siteRepo()) && !m.binned;   // a published copy as any map: its page in the site repository (pubFront)
+      if (isPub(m)) return !m.binned;   // a published copy as any map: its page in the site repository with a token (pubFront), else this browser
       var r = m.mine && mine[m.id]; return m.mine ? !!r && !r.site : true;
     }
     function moveTo(id, g, before, k, many) {   // k: its place among `many` maps moved together (their order on the site); before true: first in the group (Move to)
@@ -351,7 +351,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       } else if (m && isPub(m)) {   // a published copy the build drew: kept in this browser, and its page on the site given the group
         if (g !== (m.group || '')) {
           V.setMoved(id, g);
-          if (!ownGroup(g)) sent = pubMove(id, g, k, before === true ? many || 1 : 0);
+          if (!ownGroup(g) && repo() && token() && siteRepo()) sent = pubMove(id, g, k, before === true ? many || 1 : 0);
         }
       } else if (m) {
         if (g !== (m.group || '')) {   // a reorder in its own group is the reader's order alone

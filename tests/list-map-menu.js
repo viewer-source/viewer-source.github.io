@@ -6,22 +6,24 @@
 //      name field open.
 //   3. Make a copy of a site map (GraphML): Copy of <its name>, right under the original, opened.
 //   4. A reader's own map dragged by its name onto a map of a site group: in that group; after a reload too.
-//   5. A site map (not a published copy: those move only with a token) dragged by its name onto a map of another
+//   5. A site map (not a published copy; 5b a published copy, kept in this browser without a token) dragged by its name onto a map of another
 //      group: in that group; after a reload too (kept in this browser).
 //   With a token (GitHub played by this script: a repository in memory, blob shas as git makes them):
 //   6. On a site map with a page: Rename map, Make a copy, Move to... first; Delete map last, under a line.
 //   7. A site map dragged into another group: its maps/<id>.md written with that group (the move on the site).
 //   8. Move to... another group: its page's group written too, the map first in that group in the list.
 //   No script error, no dialog.
-//   node tests/list-map-menu.js [base address]
-var { chromium } = require('playwright'), crypto = require('crypto');
-var base = process.argv[2] || 'https://viewer-source.github.io/';
+//   node tests/list-map-menu.js [base address] [--local]   (--local: the working tree's editor routed in)
+var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path');
+var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
+var base = args[0] || 'https://viewer-source.github.io/', ed = local ? require('./editor-now.js')(path.join(__dirname, '..')) : null;
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 (async function () {
   var b = await chromium.launch(), errs = [], dialogs = [], bad = 0;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var mk = async function () {
     var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
+    if (ed) await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
     page.on('pageerror', function (e) { errs.push(e.message); });
     page.on('dialog', function (d) { dialogs.push(d.message()); d.accept().catch(function () {}); });
     return page;
@@ -95,6 +97,17 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(4000); await o.list();
   ok('4. after a reload: still in ' + tgt[1], ((await o.row(a)) || [])[1] === tgt[1], JSON.stringify(await o.row(a)));
   ok('5. after a reload: still in ' + g0, ((await o.row(mover[0])) || [])[1] === g0, JSON.stringify(await o.row(mover[0])));
+  // 5b. a published copy moved the same way, with no token: kept in this browser
+  S = await site(page);
+  var pt = S.filter(function (x) { return x[1] && pub.indexOf(x[0]) < 0 && x[0] !== sm[0] && x[0] !== cp2; }).filter(function (x) { return S.some(function (y) { return pub.indexOf(y[0]) >= 0 && y[1] !== x[1]; }); })[0];
+  var pm = pt && S.filter(function (x) { return pub.indexOf(x[0]) >= 0 && x[1] !== pt[1]; })[0];
+  ok('5b. a published copy listed', !!pm && !!pt, JSON.stringify(S.slice(0, 6)));
+  if (pm && pt) {
+    await o.drag(pm[0], pt[0]);
+    ok('5b. published copy dragged into ' + pt[1], ((await o.row(pm[0])) || [])[1] === pt[1], pm[1] + ' -> ' + JSON.stringify(await o.row(pm[0])));
+    await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(4000); await o.list();
+    ok('5b. after a reload: still in ' + pt[1], ((await o.row(pm[0])) || [])[1] === pt[1], JSON.stringify(await o.row(pm[0])));
+  }
   await page.context().close();
 
   // with a token, GitHub played by the script

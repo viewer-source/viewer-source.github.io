@@ -7727,7 +7727,7 @@
   }
   function movable(m) {
     if (!m || m.shownAs) return false;
-    if (isPub(m)) return !!(repo() && token() && siteRepo()) && !m.binned;
+    if (isPub(m)) return !m.binned;
     var r = m.mine && mine[m.id];
     return m.mine ? !!r && !r.site : true;
   }
@@ -7745,7 +7745,7 @@
     } else if (m && isPub(m)) {
       if (g !== (m.group || "")) {
         V.setMoved(id, g);
-        if (!ownGroup(g)) sent = pubMove(id, g, k, before === true ? many || 1 : 0);
+        if (!ownGroup(g) && repo() && token() && siteRepo()) sent = pubMove(id, g, k, before === true ? many || 1 : 0);
       }
     } else if (m) {
       if (g !== (m.group || "")) {
