@@ -892,23 +892,30 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     function isPub(m) { return !!m && (!!m.published || (!!m.mine && !!mine[m.id] && !!mine[m.id].pub)); }
     function canPublish(m) { return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !(V.grid.classList.contains('m2-editing') && V.chosen && V.chosen.id === m.id); }
     function pubName0(m) { return (m && m.publicName) || ''; }
-    function siteVersion(m) { return (V.siteList || []).filter(function (s) { return !s.priv && s.from === m.id && s.public_at; })[0] || null; }
+    function siteVersion(m) { return (V.siteList || []).filter(function (s) { return !s.priv && s.publicAt && s.id === m.publicName; })[0] || null; }
     function slug(t) { return String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'map'; }
+    var pubGiven;   // public names written from this page (map ID -> name), taken before the list has read them back
     function publicNameFor(m) {   // its name in small letters joined by dashes, free among every map's ID and public name (its own ID does not count)
-      var taken = {};
-      (V.siteList || []).concat(V.maps || []).forEach(function (x) { if (x.id !== m.id) taken[x.id] = 1; if (x.publicName && x.id !== m.id) taken[x.publicName] = 1; if (x.aka) taken[x.aka] = 1; });
-      var base = slug(mapName(m)), id = base;
-      if (taken[id]) id = base = base + '-' + ({ 'CellDesigner': 'celldesigner', 'SBGN-ML': 'sbgn', 'GraphML': 'graphml' }[fmtOf(m)] || 'map');
+      pubGiven = pubGiven || {};
+      var taken = {}, mark = function (n, x) { if (n && !taken[n]) taken[n] = fmtOf(x) || '?'; };
+      (V.siteList || []).concat(V.maps || []).forEach(function (x) { if (x.id === m.id) return; mark(x.id, x); mark(x.publicName, x); mark(x.aka, x); });
+      Object.keys(pubGiven).forEach(function (id) { if (id !== m.id) mark(pubGiven[id], V.byId[id] || {}); });
+      var base = slug(mapName(m)), id = base, fmt = fmtOf(m);
+      if (taken[id] && taken[id] !== fmt) id = base = base + '-' + ({ 'CellDesigner': 'celldesigner', 'SBGN-ML': 'sbgn', 'GraphML': 'graphml' }[fmt] || 'map');   // taken by a map in another format: the format's word
       for (var k = 2; taken[id]; k++) id = base + '-' + k;
       return id;
     }
-    function siteHead() {   // the data repository's newest commit, and the map's file there
+    function siteHead() {   // the data repository's newest commit
       return api('/git/ref/heads/main').then(ghJson).then(function (r) { return r.object.sha; });
     }
     function markOnGh(m, at) {   // the map's file at commit at is the one shown here: else a save is still on its way
-      var path = 'maps/' + m.id + ((((m.downloads || [])[0] || {}).url || '').match(/\.[a-z]+$/) || [''])[0];
-      return Promise.all([api('/contents/' + path + '?ref=' + at).then(ghJson), textNow(m).then(blobSha)]).then(function (x) {
-        if (x[0].sha !== x[1]) throw new Error('its latest changes are not on GitHub yet. Try again in a moment');
+      var name = m.id + ((((m.downloads || [])[0] || {}).url || '').match(/\.[a-z]+$/) || [''])[0];
+      return Promise.all([api('/contents/maps?ref=' + at).then(ghJson), textNow(m)]).then(function (x) {
+        var f = (Array.isArray(x[0]) ? x[0] : []).filter(function (q) { return q.name === name; })[0];
+        // unchanged here since the list drew it (m.src its sha then), or the very text: a file whose bytes the browser
+        // reads otherwise (a byte order mark, another encoding) matches by the first
+        if (f && m.drawnText && x[1] === m.drawnText() && f.sha === m.src) return;
+        return Promise.resolve(f ? blobSha(x[1]) : '').then(function (h) { if (!f || f.sha !== h) throw new Error('its latest changes are not on GitHub yet. Try again in a moment'); });
       });
     }
     function markU(m, what) {
@@ -917,13 +924,17 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       if (what === 'changes' && !confirm('The version on your site is replaced with this map as it is now. Its address stays.')) return Promise.resolve();
       var lines = function (at) { return { set: { public: JSON.stringify(name), published: JSON.stringify(at) } }; };
       var off = { drop: ['public', 'published'] }, msg = { publish: 'Map published in the viewer', changes: 'Map published again in the viewer', unpublish: 'Map unpublished in the viewer' }[what];
-      var write = function (spec, message) { return siteFront(id, spec, message).then(function () { privSoon(); if (!privRun) privRead(); }); };
+      var write = function (spec, message) {
+        pubGiven = pubGiven || {};
+        if (spec.set) pubGiven[id] = name; else delete pubGiven[id];
+        return siteFront(id, spec, message).then(function () { privSoon(); if (!privRun) privRead(); });
+      };
       var at = null, e;
       var fwd = (what === 'unpublish' ? write(off, msg) : siteHead().then(function (h) { at = h; return markOnGh(m, h); }).then(function () { return write(lines(at), msg); }))
         .catch(function (err) { if (err === WAIT) return; listPast.splice(listPast.indexOf(e) >>> 0, 1); alert(pubSay(err, what === 'unpublish' ? 'Not unpublished' : 'Not published', true)); throw err; });   // WAIT: kept in the outbox, sent later, the step kept
       var back = function () { return what === 'publish' ? write(off, 'Map unpublished in the viewer') : write(lines(was), what === 'changes' ? 'Published version put back in the viewer' : 'Map published again in the viewer'); };
       var again = function () { return what === 'unpublish' ? write(off, msg) : write(lines(at), msg); };
-      e = { undo: function () { return fwd.then(back).catch(pubFail('Not undone')); }, redo: function () { return again().catch(pubFail('Not done again')); } };
+      e = { undo: function () { return fwd.then(back).catch(pubFail('Not undone', true)); }, redo: function () { return again().catch(pubFail('Not done again', true)); } };
       listDid(e.undo, e.redo, e);
       return fwd.catch(function () {});
     }
@@ -939,22 +950,12 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       };
       return go();
     }
-    function pubFail(what) { return function (e) { alert(pubSay(e, what)); }; }   // an undo or redo refused: said (the list's steps swallow a throw)
-    function textNowOf(w) {   // a copy's text before its redo: its file in the site repository as it is now (edits made in place since), else the text kept
-      return siteApi('/contents/published/' + w.id + w.ext + '?ref=main', { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) { return r.ok ? r.text() : w.text; }, function () { return w.text; });
-    }
+    function pubFail(what, data) { return function (e) { if (e !== WAIT) alert(pubSay(e, what, data)); }; }   // an undo or redo refused: said (the list's steps swallow a throw)
     function pubSay(e, what, data) { return what + ': ' + (e && (e.status === 401 || e.status === 403 || e.status === 404) ? 'the token may not write to the ' + (data ? 'data repository (' + repo() : 'site repository (' + siteRepo()) + '). A token with Contents, Read and write, on it is needed' : e && e.message ? e.message : e) + '.'; }
-    // the copy written: w { id, ext, title, group, order, from, text } (w.id null: a free id read from published/ now);
-    // the record of it shown from this browser until the build has it. Gives w with its id
+    // a map of published/ written again (Unpublish undone): w { id, ext, title, group, order, from, text }; the record
+    // of it shown from this browser until the build has it
     function pubWrite(w) {
-      var ids = w.id ? Promise.resolve(null) : siteApi('/contents/published?ref=main').then(function (r) { return r.status === 404 ? [] : ghJson(r); });
-      return ids.then(function (d) {
-        if (!w.id) {
-          var taken = {}; (d || []).forEach(function (f) { taken[f.name.replace(/\.[^.]+$/, '')] = 1; });
-          var base = (w.from || 'map').replace(/^mine-.*/, 'map') + '-public', id = base;
-          for (var k = 2; taken[id] || V.byId[id]; k++) id = base + '-' + k;
-          w.id = id;
-        }
+      return Promise.resolve().then(function () {
         var bare1 = function (v) { return String(v || '').replace(/["\\]/g, ''); };   // the build reads the front matter's quotes plainly (as toSiteMany's pages)
         var md = '---\ntitle: ' + JSON.stringify(bare1(w.title)) + '\ntopic: ' + JSON.stringify(bare1(w.title)) + '\ngroup: ' + JSON.stringify(bare1(w.group)) + '\norder: ' + (w.order | 0) + '\nfrom: ' + JSON.stringify(w.from || '') + '\n---\n';
         return siteCommit([{ path: 'published/' + w.id + w.ext, text: w.text }, { path: 'published/' + w.id + '.md', text: md }], 'Map published in the viewer: ' + w.id + w.ext);
@@ -965,7 +966,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
         if (!x) { V.refreshMine(); return w; }
         var r = { id: w.rec || newId(), title: w.title, file: w.id + w.ext, text: w.text, svg: x[1].svg, width: x[1].width, height: x[1].height, at: Date.now(), src: textHash(w.text), hidden: false, group: w.group, pub: true, pubFrom: w.from || '', pubOrder: w.order | 0 };
         w.rec = r.id;
-        return minePut(onSite(r, { id: w.id, path: 'published/' + w.id + w.ext, sha: x[0], text: w.text }, w.title)).then(function () { put(r.id, w.group, w.next); V.refreshMine(); return w; });
+        return minePut(onSite(r, { id: w.id, path: 'published/' + w.id + w.ext, sha: x[0], text: w.text }, w.title)).then(function () { put(r.id, w.group); V.refreshMine(); return w; });
       });
     }
     function pubOf(m) {   // a published copy's id on the site, its two paths and what undo needs to write it again
@@ -1032,7 +1033,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
         V.refreshMine();
       });
     }
-    function unpublishU(m) {   // no confirm: undone by Cmd+Z, the copy written again with the text it had
+    function unpublishU(m) {   // a map of published/: no confirm; undone by Cmd+Z, its files written again with the text it had
       var p = pubOf(m), w = null;
       var fwd = textNow(m).then(function (t) { w = { id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, from: p.from, text: t }; return unpublish(p); }).catch(function (err) { listPast.splice(listPast.indexOf(e) >>> 0, 1); alert(pubSay(err, 'Not unpublished')); throw err; });
       // the undo's record (w.rec) is the one the redo takes away, so a redo leaves no row behind
@@ -1672,6 +1673,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
           var ids;
           return api('/contents/maps?ref=main').then(j).then(function (d) {
             var taken = Object.assign({}, used); d.forEach(function (f) { taken[f.name.replace(/\.[^.]+$/, '')] = 1; });
+            (V.maps || []).forEach(function (m) { if (m.publicName) taken[m.publicName] = 1; });   // a published map's public name is its address: a new map never takes it as its ID
             ids = part.map(function (it) { var s = slugOf(it.title), id = s; for (var k = 2; taken[id]; k++) id = s + '-' + k; taken[id] = 1; return id; });
             return api('/git/ref/heads/main').then(j);
           }).then(function (ref) {
@@ -2710,11 +2712,13 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       if (c.click) e.annotation = u.click;
       if (meta.deleted) e.deleted = meta.deleted;
       if (meta.example === 'true') e.example = true;
+      e.drawnText = function () { return c.text; };   // the text drawn, sha c.sha (markOnGh)
       if (meta.public && /^[0-9a-f]{40}$/.test(meta.published || '')) {   // published (markU): its public name, and changed since when its file, name or group differ from the published commit's
         var pa = c.pubAt && c.pubAt.commit === meta.published ? c.pubAt : null;
         e.publicName = meta.public; e.publishedAt = meta.published;
         e.pubChanged = !!pa && (pa.sha !== c.sha || pa.name !== e.topic || pa.group !== e.group);
         e.tag = e.pubChanged ? 'public-changed' : 'public';
+        e.v += pa ? pa.sha.slice(0, 6) : '';   // the mark known later changes the list
       }
       if (sbm) { e.editBase = emptyBase(); e.ownText = function () { return c.text; }; e.editPath = 'maps/' + id + '.sbgn'; }   // edited from the GraphML of its own text, saved into its file (sbgn.js)
       return e;
@@ -2760,14 +2764,16 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
           if (c.click && c.click.sha === s) return null;
           return raw('atlas-data/' + name, 'click-data').then(function (t) { JSON.parse(t); c.click = { sha: s, text: t }; news = true; }).catch(function () { missing++; });
         };
-        var pubAt = function (id) {   // a published map's file sha, name and group at its published commit, read once per commit
+        var lists = {}, pubAt = function (id) {   // a published map's file sha, name and group at its published commit, read once per commit
           var c = now[id], at = c.meta.published;
           if (!c.meta.public || !/^[0-9a-f]{40}$/.test(at || '')) { if (c.pubAt) { delete c.pubAt; news = true; } return null; }
           if (c.pubAt && c.pubAt.commit === at) return null;
-          var path = 'maps/' + id + c.ext;
-          return Promise.all([api('/contents/' + path + '?ref=' + at).then(ghJson), raw('maps/' + id + '.md', at).catch(function () { return ''; })]).then(function (x) {
+          var ls = lists[at] = lists[at] || api('/contents/maps?ref=' + at).then(ghJson);   // the commit's listing, once for every map published there
+          return Promise.all([ls, raw('maps/' + id + '.md', at).catch(function () { return ''; })]).then(function (x) {
+            var f = (Array.isArray(x[0]) ? x[0] : []).filter(function (q) { return q.name === id + c.ext; })[0];
+            if (!f) return;
             var m0 = privMeta(x[1]), t0 = m0.title || id;
-            c.pubAt = { commit: at, sha: x[0].sha, name: 'topic' in m0 ? m0.topic : t0, group: m0.group || '' }; news = true;
+            c.pubAt = { commit: at, sha: f.sha, name: 'topic' in m0 ? m0.topic : t0, group: m0.group || '' }; news = true;
           }).catch(function () {});   // not read: no changed mark this time
         };
         return Promise.all([lane(), lane(), lane(), lane()]).then(function () {

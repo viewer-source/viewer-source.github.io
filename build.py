@@ -514,11 +514,7 @@ def write_entry(eid, e, body):
 def entry(mid, folder='maps'):
     # maps/<id>.md (published/<id>.md for a published copy): front matter (simple "key: value" lines) and the text
     path = os.path.join(ROOT, folder, mid + '.md')
-    meta, body = {}, ''
-    if os.path.exists(path):
-        _, head, body = open(path, encoding='utf-8').read().split('---\n', 2)
-        meta = {k.strip(): v.strip().strip('"') for k, _, v in (l.partition(':') for l in head.splitlines() if ':' in l)}
-    return meta, body.strip()
+    return front(open(path, encoding='utf-8').read()) if os.path.exists(path) else ({}, '')
 
 
 SITE = 'https://viewer-source.github.io'
@@ -591,38 +587,56 @@ def stage_public(data):
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
     git = lambda *a: subprocess.run(['git', '-C', data] + list(a), capture_output=True)
-    n = 0
+    n, names = 0, set()
     for page in sorted(glob.glob(os.path.join(data, 'maps', '*.md'))):
         mid = os.path.basename(page)[:-3]
-        meta, _ = entry(mid, os.path.join(data, 'maps'))
+        meta = front(open(page, encoding='utf-8', errors='replace').read())[0]
         name, at = meta.get('public', ''), meta.get('published', '')
         if not name or not at or meta.get('deleted'):
             continue
         if not re.match(r'^[a-z0-9][a-z0-9-]*$', name) or not re.match(r'^[0-9a-f]{40}$', at):
             print('warning: a map with a public line not read as a name and a commit, left off the site')
             continue
+        if name in names:   # two maps of one public name (the viewer never writes it): the first kept
+            print('warning: %s: a second map of this public name left off the site' % name)
+            continue
         if git('cat-file', '-e', at + '^{commit}').returncode:
             git('fetch', '-q', '--depth', '1', 'origin', at)
         files = git('ls-tree', '--name-only', at, 'maps/').stdout.decode().split()
-        src = next((f for f in ('maps/%s%s' % (mid, e) for e in ('.graphml', '.xml', '.sbgn')) if f in files), None)
+        src = next((f for f in ('maps/%s%s' % (mid, e) for e in ('.sbgn', '.xml', '.graphml')) if f in files), None)   # of two files of one id the last of the build's order, as the viewer's list takes it
         if not src:
             print('warning: %s: its published commit was not found, or holds no map file of it; left off the site' % name)
             continue
         text = git('show', '%s:%s' % (at, src)).stdout
         md = git('show', '%s:maps/%s.md' % (at, mid))
-        then, body = {}, ''
-        if not md.returncode and md.stdout.count(b'---\n') >= 2:
-            _, head, body = md.stdout.decode('utf-8').split('---\n', 2)
-            then = {k.strip(): v.strip().strip('"') for k, _, v in (l.partition(':') for l in head.splitlines() if ':' in l)}
-        title = then.get('title', meta.get('title', mid))
+        then, body = front(md.stdout.decode('utf-8', errors='replace')) if not md.returncode else ({}, '')
+        title = then.get('title', mid)   # the name it had at the commit, never a later one
         q = lambda v: json.dumps(str(v).replace('"', '').replace('\\', ''), ensure_ascii=False)
         open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)
         open(os.path.join(out, name + '.md'), 'w', encoding='utf-8').write(
             '---\ntitle: %s\ntopic: %s\ngroup: %s\norder: %d\nfrom: %s\npublished: %s\naka: %s\n---\n%s' % (
-                q(title), q(then.get('topic', title)), q(then.get('group', '')), int(then.get('order', 0) or 0), q(mid), q(at),
+                q(title), q(then.get('topic', title)), q(then.get('group', '')), number(then.get('order')), q(mid), q(at),
                 q(mid + '-public'), body.strip() + '\n'))
+        names.add(name)
         n += 1
     print('public versions: %d staged' % n)
+
+
+def front(text):
+    # a page's front matter (simple "key: value" lines, quotes taken off) and its text, as entry() reads them; line ends
+    # of either kind; none: nothing
+    text = text.replace('\r\n', '\n')
+    if not text.startswith('---\n') or text.count('---\n') < 2:
+        return {}, text.strip()
+    _, head, body = text.split('---\n', 2)
+    return {k.strip(): v.strip().strip('"') for k, _, v in (l.partition(':') for l in head.splitlines() if ':' in l)}, body.strip()
+
+
+def number(v):
+    try:
+        return int(v or 0)
+    except ValueError:
+        return 0
 
 
 def published(search, taken, folder='published'):
@@ -646,9 +660,9 @@ def published(search, taken, folder='published'):
         meta, body = entry(mid, folder)
         title = meta.get('title', mid)
         more = {'topic': meta.get('topic', title), 'published': True, 'tag': 'public', 'written': meta.get('written', '')}
-        if meta.get('from'):
+        if meta.get('from') and not own:
             more['from'] = meta['from']
-        if own:
+        if own:   # its map's ID stays out of the public index: the owner's list knows it by its public name (this entry's id)
             more['public_at'], more['aka'] = meta.get('published', ''), meta.get('aka', '')
         if ext == '.sbgn':
             d, nodes = converted(f, mid, body, keep=True)

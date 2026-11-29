@@ -2788,13 +2788,13 @@ page, so its styles keep the base they were made on).
       if (nav && nav.type === 'reload') r = JSON.parse(sessionStorage.getItem('atlas-reload') || 'null');
       sessionStorage.removeItem('atlas-reload');
     } catch (e) { r = null; }
-    reloaded.r = r && r.path === location.pathname && r.map && (r.map === location.hash.slice(1) || !location.hash) ? r : null;   // no map in the address: the one route() opens
+    reloaded.r = r && r.path === location.pathname && r.map && (r.map === location.hash.slice(1) || r.at === location.hash.slice(1) || !location.hash) ? r : null;   // at: the address it had, a published map's public name   // no map in the address: the one route() opens
     return reloaded.r;
   }
   addEventListener('pagehide', function () {
     try {
       if (chosen && grid.classList.contains('m2-win-edit') && (eRight() || !grid.classList.contains('m2-list-shut')))
-        sessionStorage.setItem('atlas-reload', JSON.stringify({ path: location.pathname, map: chosen.id, z: z, tx: tx, ty: ty, bz: bz, moved: moved }));
+        sessionStorage.setItem('atlas-reload', JSON.stringify({ path: location.pathname, map: chosen.id, at: addr(chosen.id), z: z, tx: tx, ty: ty, bz: bz, moved: moved }));
       else sessionStorage.removeItem('atlas-reload');
     } catch (e) {}
   });
@@ -4055,7 +4055,7 @@ page, so its styles keep the base they were made on).
     }
     var id = items[next].getAttribute('data-id');
     // replace, so stepping through the list does not fill the browser history
-    if (id !== location.hash.slice(1)) { location.replace('#' + id); route(); }
+    if (addr(id) !== location.hash.slice(1)) { location.replace('#' + addr(id)); route(); }
   });
 
   // ---------- one map ----------
@@ -4162,16 +4162,17 @@ page, so its styles keep the base they were made on).
   }
   // the list and the arrow keys route at once, not on the browser's hashchange, which comes a moment later: so a
   // second click or key press always starts from the map just chosen
+  function addr(id) { return (byId[id] && byId[id].publicName) || id; }   // a map's address: a published map's its public name, which opens the owner's map (akaOf)
   function go(id) {
     picked = []; groupOff(); pickFrom = id;   // a map opened: the list's selection is that map again (also when it is shown already)
-    var h = (byId[id] && byId[id].publicName) || id;   // a published map at its public name, which opens the owner's map too (akaOf)
+    var h = addr(id);
     if (location.hash.slice(1) !== h) location.hash = h;
     route();
   }
   function route(e) {
     // no map named: the first map; in development mode the first map of an open group, so a group closed at first
     // stays closed
-    var h0 = location.hash.slice(1), m = byId[h0] || byId[arrived[h0]] || byId[akaOf[h0]] || (DEV && maps.filter(function (x) { return !closed[x.group]; })[0]) || maps[0];
+    var h0 = location.hash.slice(1), m = byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]] || (DEV && maps.filter(function (x) { return !closed[x.group]; })[0]) || maps[0];
     if (!m) return m2Shown();   // no map to wait for
     // a reader's own map named in the address after a reload (own.js's ids start mine-): their maps are read first, never
     // the first map shown for a moment meanwhile; the editor may start only once the style is in, after
@@ -4209,12 +4210,13 @@ page, so its styles keep the base they were made on).
     // or edited here
     links = list.filter(function (m) { return m.kind === 'link' && m.url; });
     list = list.filter(function (m) { return !(m.kind === 'link' && m.url); });
+    // a published map's public version (build.py stage_public: its id the public name, publicAt set) is that map's to
+    // its owner: one row, the owner's map, which opens at the public name (akaOf); left out first, so a public name that
+    // is the map's own ID does not take the map's place below
+    var privPub = {}; privList.forEach(function (m) { if (m.publicName) privPub[m.publicName] = 1; });
+    list = list.filter(function (m) { return m.priv || !(m.publicAt && privPub[m.id]); });
     var built = {}; list = list.filter(function (m) { if (!m.priv) built[m.id] = 1; return !m.priv; });   // siteList given back (refreshMine) holds the private ones of the last call
     list = list.concat(privList.filter(function (m) { return !built[m.id]; }));   // a map the build drew stays the build's
-    // a published map's public version (build.py stage_public, from: the map) is that map's to its owner: one row, the
-    // owner's map, which opens at the public name (akaOf)
-    var privIds = {}; privList.forEach(function (m) { privIds[m.id] = 1; });
-    list = list.filter(function (m) { return !(m.public_at && m.from && privIds[m.from]); });
     siteList = list;
     list = list.map(asSource);
     if (privIn) { regroupPrune(list); sentPrune(list); }
@@ -4228,11 +4230,13 @@ page, so its styles keep the base they were made on).
     railMark(); // the map count in the Info window
     maps.forEach(function (m) {
       byId[m.id] = m;
-      if (m.aka) akaOf[m.aka] = m.id;   // the address of the copy an earlier Publish wrote opens the public version
-      if (m.publicName) akaOf[m.publicName] = m.id;   // the public name opens the owner's map
       var t = topics.filter(function (x) { return x.name === m.topic; })[0];
       if (!t) topics.push(t = { name: m.topic, maps: [] });
       t.maps.push(m);
+    });
+    maps.forEach(function (m) {
+      if (m.aka && !byId[m.aka]) akaOf[m.aka] = m.id;   // the address of the copy an earlier Publish wrote opens the public version, once that copy is gone
+      if (m.publicName) akaOf[m.publicName] = m.id;   // the public name opens the owner's map, before any map of that ID (route)
     });
     listRow();
   }
