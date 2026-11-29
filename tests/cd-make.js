@@ -318,7 +318,7 @@ function kept(tag, t0, t1, allowed) {
   if (lost.length) fault(tag + ': ' + lost.length + ' original lines changed: ' + lost.slice(0, 2).join(' / '));
 }
 // a map a check below is written for, taken from the test set, so deleting it from the site never drops the check
-var KEPT = { 'test-asthmamap-mast-cell-celldesigner.xml': 'test-maps/test-set/maps/test-asthmamap-mast-cell-celldesigner.xml' };
+var KEPT = { 'test-asthmamap-mast-cell-celldesigner.xml': 'test-maps/test-set/maps/asthmamap-mast-cell-celldesigner.xml' };
 var mapPath = function (f) { return path.join(here, KEPT[f] || path.join('maps', f)); };
 var maps = fs.readdirSync(path.join(here, 'maps')).filter(function (f) { return /-celldesigner\.xml$/.test(f) && !KEPT[f]; }).concat(Object.keys(KEPT)).sort();
 maps.forEach(function (f) {

@@ -165,7 +165,7 @@ cjobs.forEach(function (j, n) {
 
 (function () {   // a complex moved out of its compartment whose members carry a compartmentAlias (the mast cell map's do): theirs follows;
   // the test set's copy, as the site's may be deleted
-  var f = path.join(here, 'test-maps/test-set/maps/test-asthmamap-mast-cell-celldesigner.xml'), t = fs.readFileSync(f, 'utf8'), g = ed.graphml(t, null, opt), I = ups(g);
+  var f = path.join(here, 'test-maps/test-set/maps/asthmamap-mast-cell-celldesigner.xml'), t = fs.readFileSync(f, 'utf8'), g = ed.graphml(t, null, opt), I = ups(g);
   var tags = t.match(/<celldesigner:(?:complexS|s)peciesAlias [^>]*>/g) || [];
   var cx = tags.filter(function (q) { return /^<celldesigner:complexSpeciesAlias/.test(q) && /compartmentAlias="/.test(q); }).map(function (q) { return /\sid="([^"]*)"/.exec(q)[1]; })
     .filter(function (id) { return tags.some(function (q) { return q.indexOf(' complexSpeciesAlias="' + id + '"') >= 0 && /compartmentAlias="/.test(q); }) && !ed.nestCheck(t, [[id, null]], opt); })[0];
