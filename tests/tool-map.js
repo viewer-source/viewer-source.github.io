@@ -45,7 +45,7 @@ async function common(P, kept, label) {   // kept(): { texts: [text], files: [na
   var page = P.page;
   var tools = await page.evaluate(function () { return window.m2Tools.forMap().map(function (t) { return t.id; }).join(','); });
   ok('the tools for a GraphML map listed, the CellDesigner one left out', tools === 'mark,to-sbgn,other', tools);
-  var src = await page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map[data-id="test-glycolysis-graphml"]'); return r ? r.textContent : ''; });
+  var src = await page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map[data-id="test-glycolysis-graphml"]'); return r ? r.querySelector('.m2-name').textContent : ''; });   // the name alone, not a tag after it
   var made = await page.evaluate(function () { return window.m2Tools.run('mark').then(function (r) { return r; }, function (e) { return { err: e.message }; }); });
   await page.waitForTimeout(label === 'on GitHub' ? 3000 : 1500);
   ok('the tool\'s map made', made && made.id && !made.err, JSON.stringify(made));

@@ -10,24 +10,24 @@ t() {
   $*"; fi
 }
 t node tests/gestures.js
-t node tests/palette-rows.js
-t node tests/palette-style.js
+t node tests/palette-rows.js --data="$1"
+t node tests/palette-style.js --data="$1"
 t node tests/props-range.js
 t node tests/repack-one.js
-t node tests/repack-bottom.js
+t node tests/repack-bottom.js --data="$1"
 t node tests/cd-fit-live.js
 t node tests/cd-line-own.js
 t node tests/page-width.js
-t node tests/palette-size.js
-t node tests/tag-colours.js
+t node tests/palette-size.js --data="$1"
+t node tests/tag-colours.js --data="$1"
 t node tests/hostile-files.js "$1"
 t node tests/save-paths.js https://viewer-source.github.io/ "$1"
 t node tests/save-clash.js https://viewer-source.github.io/ "$1"
 t node tests/error-catch.js
-t env LIVE=1 node tests/drag-preview.js
-t node tests/rules-agree.js https://viewer-source.github.io/#glycolysis-sbgn "" "" --check
+t env LIVE=1 node tests/drag-preview.js --data="$1"
+t node tests/rules-agree.js https://viewer-source.github.io/#test-glycolysis-sbgn "" "" --check
 t node tests/cd-rules.js
-t env LIVE=1 node tests/holding-live.js
+t env LIVE=1 node tests/holding-live.js --data="$1"
 t node tests/tool-map.js https://viewer-source.github.io/ "$1"
 t node tests/modifier-ends.js --data="$1"
 t node tests/antenna-landing.js --data="$1"
