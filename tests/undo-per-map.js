@@ -83,7 +83,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   var editNode = async function () { await page.keyboard.press('Escape'); await page.waitForTimeout(200); await pickNode(); await nudge(); };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-edit-side', 'right'); });
-  var maps = (process.env.MAPS || 'test-glycolysis-graphml,test-glycolysis-celldesigner,testing-glycolysis-sbgn').split(',');
+  var maps = (process.env.MAPS || 'test-glycolysis-graphml,test-glycolysis-celldesigner,test-colour-glycolysis-sbgn').split(',');
   var other = process.env.OTHER || 'test-glycogen-muscle-graphml';
   for (var mi = 0; mi < maps.length; mi++) {
     var id = maps[mi];

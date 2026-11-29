@@ -35,12 +35,12 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     do { k = await keys().catch(function () { return []; }); if (want.every(function (p) { return typeof p === 'function' ? k.some(p) : k.indexOf(p) >= 0; })) break; await wait(1000); } while (Date.now() - t < ms);
     return k;
   };
-  var pic = function (p) { return /test-glycolysis-graphml.*\.svg$/.test(p); }, own = function (p) { return /^\/downloads\/glycolysis-graphml\.graphml$/.test(p); };
+  var pic = function (p) { return /test-glycolysis-graphml.*\.svg$/.test(p); }, own = function (p) { return /^\/downloads\/test-glycolysis-graphml\.graphml$/.test(p); };
   var k = await until([scope, '/index.json', pic, own], 60000);
   ok('A the page kept', k.indexOf(scope) >= 0, k.length + ' files kept');
   ok('A the list kept', k.indexOf('/index.json') >= 0);
   ok('A the map shown kept (picture)', k.some(function (p) { return /test-glycolysis-graphml.*\.svg$/.test(p); }));
-  ok('A the map shown kept (its own file)', k.some(function (p) { return /^\/downloads\/glycolysis-graphml\.graphml$/.test(p); }));
+  ok('A the map shown kept (its own file)', k.some(function (p) { return /^\/downloads\/test-glycolysis-graphml\.graphml$/.test(p); }));
   var size = await page.evaluate(function () { return fetch('/index.json').then(function (r) { return r.json(); }).then(function (l) { return l.filter(function (m) { return m.size > 0; }).length + ' of ' + l.length; }); });
   ok('A sizes in the index', !/^0 of/.test(size), size);
 
@@ -68,13 +68,17 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.visibility !== 'hidden'; }, null, { timeout: 20000 }).catch(function () {});
   ok('B the map shown offline', await shown());
 
-  // C: a map not kept (its picture taken out of the copies)
+  // C: a map not kept (its picture taken out of the copies). Setup 2's list is small (43 maps), so the whole list is kept
+  // ahead: the copies are let settle first (one still being written would come back) and the browser's own cache is
+  // cleared after (it answers the worker's fetch offline, and the answer is kept again)
   var gone = r.filter(function (x) { return x.id !== 'test-glycolysis-graphml'; })[0].id;
+  for (var t0 = Date.now(), n0 = -1, same = 0; Date.now() - t0 < 60000 && same < 3; await wait(1000)) { var kn = (await keys().catch(function () { return []; })).length; same = kn === n0 ? same + 1 : 0; n0 = kn; }
   await page.evaluate(function (a) {
     return caches.open('offline-1:' + a.scope).then(function (c) {
       return c.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return new URL(k.url).pathname.indexOf('/' + a.id) >= 0 && /\.(svg|png)$/.test(new URL(k.url).pathname); }).map(function (k) { return c.delete(k); })); });
     });
   }, { scope: scope, id: gone });
+  await (await ctx.newCDPSession(page)).send('Network.clearBrowserCache');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(function () { return document.querySelector('#m2-list .m2-map.m2-off'); }, null, { timeout: 15000 }).catch(function () {});
   r = await rows();

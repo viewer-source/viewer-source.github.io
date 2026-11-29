@@ -1,7 +1,9 @@
 // Downloads in the list's right-click menu, as the map's own menu has them (no token).
 //   1. A site map not shown, right-clicked in the list: Download <its format>, Download PNG, Download SVG after Rename
-//      map, Make a copy, Move to..., under a line 2. Each gives a file: the map's own, its PNG, its SVG. 3. The map's menu on empty
-//      space has the same three. 4. Several maps selected: no downloads. 5. The Downloads window and the row under the
+//      map, Make a copy, Move to..., under a line, and for a CellDesigner map Download as MINERVA zip after them (the
+//      menus' table) 2. Each gives a file: the map's own, its PNG, its SVG (its zip). 3. The map's menu on
+//      empty space has the same three. 4. Several maps selected: none of one map's downloads (only Download N maps as
+//      MINERVA zip). 5. The Downloads window and the row under the
 //      map: the map's own file, PNG, SVG, no other format. 6. A map edited without a token (a draft), then another map
 //      shown: the list's Download on the edited map gives the edited file, not the site's.
 //   node tests/list-download.js [base address] [--local]
@@ -34,7 +36,7 @@ function viewerHunks() {
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
     });
   }
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
+  await require('./lib/open-map.js').byAddress(page, base, 'test-glycolysis-graphml');
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
@@ -44,9 +46,9 @@ function viewerHunks() {
   if (!(await page.$(row))) row = '#m2-list .m2-map:not(.m2-on):not(.m2-binned) >> nth=0';
   var id = await page.$eval(row.split(' >> ')[0], function (r) { return r.dataset.id; });
   await page.click(row, { button: 'right' }); await page.waitForTimeout(300);
-  var m1 = await menu(), dl = m1.filter(function (t) { return /^Download /.test(t); });
-  ok('1. ' + id + ': three downloads', dl.length === 3 && /^Download (CellDesigner XML|GraphML|SBGN-ML)$/.test(dl[0]) && dl[1] === 'Download PNG' && dl[2] === 'Download SVG', m1.join(' / '));
-  ok('1. after the map\'s own items, a group of their own between lines', m1.indexOf(dl[0]) > m1.indexOf('Move to...') && m1[m1.indexOf(dl[0]) - 1] === '|' && m1[m1.indexOf('Download SVG') + 1] === '|', m1.join(' / '));
+  var m1 = await menu(), dl = m1.filter(function (t) { return /^Download /.test(t); }), zip = /^Download CellDesigner XML$/.test(dl[0]) ? 1 : 0;   // a CellDesigner map: its MINERVA zip after the three
+  ok('1. ' + id + ': three downloads' + (zip ? ', then Download as MINERVA zip' : ''), dl.length === 3 + zip && /^Download (CellDesigner XML|GraphML|SBGN-ML)$/.test(dl[0]) && dl[1] === 'Download PNG' && dl[2] === 'Download SVG' && (!zip || dl[3] === 'Download as MINERVA zip'), m1.join(' / '));
+  ok('1. after the map\'s own items, a group of their own between lines', m1.indexOf(dl[0]) > m1.indexOf('Move to...') && m1[m1.indexOf(dl[0]) - 1] === '|' && m1[m1.indexOf(dl[dl.length - 1]) + 1] === '|' && m1.indexOf(dl[dl.length - 1]) - m1.indexOf(dl[0]) === dl.length - 1, m1.join(' / '));
   var got = [];
   for (var i = 0; i < dl.length; i++) {
     if (i) { await page.click(row, { button: 'right' }); await page.waitForTimeout(300); }
@@ -68,7 +70,7 @@ function viewerHunks() {
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=2', { modifiers: [mod] }); await page.waitForTimeout(300);
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=2', { button: 'right' }); await page.waitForTimeout(300);
   var m4 = await menu();
-  ok('4. two maps selected: no downloads', !m4.some(function (t) { return /^Download /.test(t); }), m4.join(' / '));
+  ok('4. two maps selected: none of one map\'s downloads', !m4.some(function (t) { return /^Download /.test(t) && !/^Download \d+ maps as MINERVA zip$/.test(t); }), m4.join(' / '));
   // 5. the row under the map and the Downloads window: the map's own file, PNG, SVG
   var rowDl = await page.$$eval('#m2-downloads > a', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
   var winDl = await page.$$eval('#m2-dlwin a:not(.m2-x)', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
@@ -81,7 +83,7 @@ function viewerHunks() {
   var d5 = await w5, p5 = d5 && await d5.path().catch(function () { return null; });
   ok('5. the window\'s PNG gives a PNG', !!p5 && fs.readFileSync(p5).slice(1, 4).toString() === 'PNG', d5 ? d5.suggestedFilename() : 'no download');
   // 6. a draft: glycolysis GraphML edited (every node one step right), then another map shown
-  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' }); await page.waitForTimeout(4000);
+  await require('./lib/open-map.js').byAddress(page, base, 'test-glycolysis-graphml'); await page.waitForTimeout(4000);
   var site6 = await page.evaluate(function () { var a = document.querySelector('#m2-dlwin a[download]') || document.querySelector('#m2-downloads a[download]'); return a ? fetch(a.href).then(function (r) { return r.text(); }) : ''; });
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(5000);
   var mod6 = process.platform === 'darwin' ? 'Meta' : 'Control';

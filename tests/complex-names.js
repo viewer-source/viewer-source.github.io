@@ -9,10 +9,15 @@
 //     direct members' drawn names joined by colons in reading order (rows from the top, each from the left); greyed
 //     when the complex already has that name (Glycolysis CellDesigner's PKA-R:cAMP, f001-glycolysis's s4:s2:s3); one
 //     undo step. Nothing is saved (no token). No script error.
-//   node tests/complex-names.js [base address] [--local]   (--local: the working tree's editor and renderers routed in)
+//   node tests/complex-names.js [base address] [--local] [--data=<clone of the data repository>]   (--local: the working
+//   tree's editor and renderers routed in; f001-glycolysis is the test set's file, added by Add map from file; --data
+//   defaults to this viewer's test-maps link)
 var { chromium } = require('playwright');
 var path = require('path'), fs = require('fs'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
-var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
+var OM = require('./lib/open-map.js');
+var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a[0] !== '-'; });
+var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7) || here;
+var F001 = path.join(data, 'test-maps/test-set/maps/f001-glycolysis.xml');
 var base = args[0] || 'https://viewer-source.github.io/';
 (async function () {
   var b = await chromium.launch(), page, errs = [], bad = 0;
@@ -32,8 +37,10 @@ var base = args[0] || 'https://viewer-source.github.io/';
     }
     await page.addInitScript(function (l) { try { localStorage.setItem('atlas-edit-level', l); } catch (e) {} }, level);
   };
-  var open = async function (hash) {
-    await page.goto('about:blank'); await page.goto(base + '#' + hash, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
+  var open = async function (ref) {   // a site map by its address, or a file of the test set added by Add map from file
+    await page.goto('about:blank');
+    if (ref.file) await OM.byFile(page, base, ref.file); else await OM.byAddress(page, base, ref);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     await page.waitForTimeout(2500); if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(4000);
   };
@@ -94,7 +101,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
     var l2 = await menu(P), nb2 = item(l2, 'Name by members');
     ok(tag + ': greyed once so named', !!nb2 && nb2.off, JSON.stringify(l2));
     await undo();
-    ok(tag + ': one undo, the file as it was', (await now()) === t0);
+    var t1 = await now(); ok(tag + ': one undo, the file as it was', t1 === t0, t1 === t0 ? '' : (function () { var i = 0; while (t1[i] === t0[i]) i++; return 'at ' + i + ': ' + JSON.stringify(t0.slice(i - 80, i + 120)) + ' vs ' + JSON.stringify(t1.slice(i - 80, i + 120)); })());
   };
   var sbLabel = function (id) { return function () { return now().then(function (t) { var m = new RegExp('<glyph [^>]*id="' + id + '"[^>]*>\\s*<label text="([^"]*)"').exec(t); return m ? m[1] : ''; }); }; };
   var gmLabel = function (id) { return function () { return now().then(function (t) { var s = t.indexOf('<node id="' + id + '"'), e = t.indexOf('<graph', s), m = /<y:NodeLabel\b[^>]*>([^<]*)</.exec(t.slice(s, e)); return m ? m[1] : ''; }); }; };
@@ -147,7 +154,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
   ok('test-glycolysis-celldesigner: double click on a member opens its own name, over the member', !!fm && mn.split('|').indexOf(fm.v) >= 0 && fm.r[0] >= Bm[0] - 2 && fm.r[2] <= Bm[2] + 2 && fm.r[1] >= Bm[1] - 2 && fm.r[3] <= Bm[3] + 2, JSON.stringify([fm, mn, Bm]));
   await page.keyboard.press('Escape');
   // f001-glycolysis: members still named after their ids, the complex named s4:s2:s3: greyed
-  await open('f001-glycolysis');
+  await open({ file: F001 });
   var Bf = await box('sa2'), lf = await menu([(Bf[0] + Bf[2]) / 2, (Bf[1] + Bf[3]) / 2]), nbf = item(lf, 'Name by members');
   ok('f001-glycolysis: on a member of csa1 (s4:s2:s3), Name by members greyed', !!nbf && nbf.off && (await cdName('csa1')) === (await byMembers('csa1')), JSON.stringify([lf, await cdName('csa1'), await byMembers('csa1')]));
   await page.keyboard.press('Escape');
@@ -173,6 +180,10 @@ var base = args[0] || 'https://viewer-source.github.io/';
   await open('test-glycolysis-graphml');
   ok('Layout editing: no palette', !(await page.$('#m2-editwin button[data-make]:visible')));
   var Pg = await empty('n1');
+  if (Pg && /<y:(Geometry|Point)\b[^>]*\s[xy]="-/.test(await now())) {   // yEd's file has negative places: its first edit shifts it out of
+    await menu(Pg); await choose('Name by members'); await undo();          // them and undo keeps the shift, so shifted once before the file is compared
+    Pg = await empty('n1');
+  }
   ok('test-glycolysis-graphml (Layout): a point on the complex n1 off its members', !!Pg);
   if (Pg) {
     await byMembersCase('test-glycolysis-graphml n1 (Layout)', 'n1', Pg, gmLabel('n1'));

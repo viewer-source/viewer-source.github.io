@@ -27,9 +27,9 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
     await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
   }
   var pages = function () {
-    f['maps/' + GLY + '.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "GraphML"\norder: 1\n---\n';
-    f['maps/' + MUS + '.md'] = '---\ntitle: "Glycogen metabolism (muscle)"\ntopic: "Glycogen metabolism (muscle)"\ngroup: "GraphML"\norder: 3\n---\n';
-    f['maps/' + LIV + '.md'] = '---\ntitle: "Glycogen metabolism (liver)"\ntopic: "Glycogen metabolism (liver)"\ngroup: "GraphML"\norder: 4\n---\n';
+    f['maps/' + GLY + '.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "Tests"\norder: 1\n---\n';
+    f['maps/' + MUS + '.md'] = '---\ntitle: "Glycogen metabolism (muscle)"\ntopic: "Glycogen metabolism (muscle)"\ngroup: "Tests"\norder: 3\n---\n';
+    f['maps/' + LIV + '.md'] = '---\ntitle: "Glycogen metabolism (liver)"\ntopic: "Glycogen metabolism (liver)"\ngroup: "Tests"\norder: 4\n---\n';
   };
   pages();
   await page.route('https://api.github.com/**', async function (route) {
@@ -71,7 +71,8 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   });
   await page.route('**/index.json*', async function (route) {   // the site's list as the test's GitHub has it before any change (no build runs)
     var res = await route.fetch(), list = JSON.parse(await res.text());
-    list.forEach(function (m) { m.deleted = ''; if (/^maps\/.+\//.test(m.editPath || '')) m.pageless = true; });
+    // examples marked as the build marks them (setup 2's list has none, so Restore example maps would not be offered: K)
+    list.forEach(function (m) { m.deleted = ''; if (/^maps\/.+\//.test(m.editPath || '')) m.pageless = true; if (/^test-(tag|srebp)-(graphml|celldesigner|sbgn)$/.test(m.id)) m.example = true; });
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
   });
   var listSel = function (id) { return '#m2-list .m2-map[data-id="' + id + '"]'; };
@@ -151,16 +152,16 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   await load(); await toList();
   if (process.env.DEBUG) console.log('   D start: mus in ' + (await groupOf(MUS)) + ', moved ' + (await page.evaluate(function () { return localStorage.getItem('atlas-moved:' + location.pathname); })));
   S.net = 'down'; S.dialogs.length = 0;
-  var gsel = '#m2-list .m2-group[data-group="GraphML"]';
+  var gsel = '#m2-list .m2-group[data-group="Tests"]';   // the group of the three pages (setup 2: the site's own groups out of a visitor's list)
   var hasGroup = !!(await page.$(gsel));
-  if (!hasGroup) ok('D the group GraphML in the list', false, await page.$$eval('#m2-list .m2-group', function (l) { return l.map(function (x) { return x.getAttribute('data-group'); }).join(' / '); }));
+  if (!hasGroup) ok('D the group Tests in the list', false, await page.$$eval('#m2-list .m2-group', function (l) { return l.map(function (x) { return x.getAttribute('data-group'); }).join(' / '); }));
   else {
-    await menu(gsel, 'Rename group'); await typeIn('GraphML Y');
+    await menu(gsel, 'Rename group'); await typeIn('Tests Y');
     ok('D no pop-up', !S.dialogs.length, S.dialogs.join(' || '));
-    ok('D renamed in the list', !!(await page.$('#m2-list .m2-group[data-group="GraphML Y"]')));
+    ok('D renamed in the list', !!(await page.$('#m2-list .m2-group[data-group="Tests Y"]')));
     ok('D kept', (await ops()).some(function (x) { return /^group:/.test(x); }), (await ops()).join(' '));
     S.net = 'up'; await online();
-    ok('D GitHub has the group', fm(GLY, 'group') === 'GraphML Y' && fm(MUS, 'group') === 'GraphML Y', fm(GLY, 'group') + ' / ' + fm(MUS, 'group'));
+    ok('D GitHub has the group', fm(GLY, 'group') === 'Tests Y' && fm(MUS, 'group') === 'Tests Y', fm(GLY, 'group') + ' / ' + fm(MUS, 'group'));
     ok('D nothing left kept', !(await ops()).length);
   }
 

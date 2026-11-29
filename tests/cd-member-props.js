@@ -1,13 +1,15 @@
-// Properties for a CellDesigner complex's member (create.js propNode, cdcreate.js's format part, cd_make): on the styles
-// page, f001-glycolysis, the protein sa2 inside the complex csa1 selected by a click: Properties shows Label, Width,
+// Properties for a CellDesigner complex's member (create.js propNode, cdcreate.js's format part, cd_make): on
+// f001-glycolysis of the test set (added by Add map from file, as a person adds one), the protein sa2 inside the complex csa1 selected by a click: Properties shows Label, Width,
 // Height, Fill colour, Border width and Multimer with the alias' own values; a name typed in Label is written as its
 // species' name and drawn; Fill colour, Width, Border width and Multimer each written into the alias (paint, bounds,
 // singleLine) or its species (homodimer), one undo step each; undo puts the file back as it was. The member complex
 // sa_n5_n0 inside sa_n5 on Glycolysis CellDesigner shows a complex's rows (no Multimer). Nothing is saved (no token).
 // No script error.
-//   node tests/cd-member-props.js [base address]
-var { chromium } = require('playwright');
-var base = process.argv[2] || 'https://viewer-source.github.io/';
+//   node tests/cd-member-props.js [base address] [--data=<clone of the data repository>]   (default: this viewer's test-maps link)
+var { chromium } = require('playwright'), path = require('path'), OM = require('./lib/open-map.js');
+var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
+var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7) || path.join(__dirname, '..');
+var F001 = path.join(data, 'test-maps/test-set/maps/f001-glycolysis.xml');
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
   page.on('pageerror', function (e) { errs.push(e.message); });
@@ -18,8 +20,10 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
   var type = async function (k, v) { await page.fill('#m2-ed-' + k, v); await page.press('#m2-ed-' + k, 'Enter'); await page.waitForTimeout(1200); };
   var alias = function (t, id) { var m = new RegExp('<celldesigner:(?:speciesAlias|complexSpeciesAlias) id="' + id + '"[\\s\\S]*?</celldesigner:(?:speciesAlias|complexSpeciesAlias)>').exec(t); return m ? m[0] : ''; };
   var info = function (id) { return page.evaluate(function (id) { var A = window.cd_make.aliasInfo(window.m2EditNow().text, id); return { name: A.name, id: A.id, cls: A.cls }; }, id); };
-  var open = async function (hash) {
-    await page.goto('about:blank'); await page.goto(base + '#' + hash, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
+  var open = async function (ref) {   // a site map by its address, or a file of the test set added by Add map from file
+    await page.goto('about:blank');
+    if (ref.file) await OM.byFile(page, base, ref.file); else await OM.byAddress(page, base, ref);
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
     if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
   };
@@ -30,7 +34,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
   };
   var undo = async function () { await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); };
 
-  await open('f001-glycolysis');
+  await open({ file: F001 });
   var t0 = await now(), A0 = alias(t0, 'sa2');
   ok('sa2 is a member of csa1 in the file', /complexSpeciesAlias="csa1"/.test(A0), A0.slice(0, 200));
   await select('sa2');

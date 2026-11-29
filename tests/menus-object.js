@@ -1,5 +1,5 @@
-// Right-click menus, object or map (core.js m2EditOnObject, the viewer's build): on Testing Glycolysis (SBGN-ML), Glycolysis
-// (CellDesigner) and Glycolysis (GraphML), in edit mode a right click over a node (selected or not), a line, or inside
+// Right-click menus, object or map (core.js m2EditOnObject, the viewer's build): on the Tests copies of Glycolysis
+// (SBGN-ML, CellDesigner, GraphML), in edit mode a right click over a node (selected or not), a line, or inside
 // a complex off its members holds that item's items only: none of the page's (Switch, New map, Full screen, Download,
 // Copy image, Open in) and none of the whole map's tools (Show grid, Snap to grid, Snap map to grid, Repack all
 // complexes, Remove all bend points); inside a complex Repack complex. On empty map space the page's items and the map's
@@ -24,7 +24,9 @@ var PAGE = /^(Switch to|New SBGN-ML map|New CellDesigner map|Full screen|Downloa
       .filter(function (n) { return n.r.left > view.left + 20 && n.r.right < view.right - 20 && n.r.top > view.top + 20 && n.r.bottom < view.bottom - 20; });
     var inside = function (a, c) { return a.left >= c.left - 0.5 && a.top >= c.top - 0.5 && a.right <= c.right + 0.5 && a.bottom <= c.bottom + 0.5; };
     var kids = function (n) { return ns.filter(function (q) { return q !== n && q.r.width * q.r.height < n.r.width * n.r.height && inside(q.r, n.r); }); };
-    var leaf = ns.filter(function (n) { return !kids(n).length && n.r.width > 25 && n.r.height > 15; })[0];
+    // a molecule: no compartment, also an empty one (test-glycolysis-celldesigner has the oval ca3, no member drawn in it)
+    var t = window.m2EditNow() ? window.m2EditNow().text : '', comp = function (id) { return new RegExp('<celldesigner:compartmentAlias id="' + id + '"|<glyph [^>]*class="compartment"[^>]*id="' + id + '"|<glyph [^>]*id="' + id + '"[^>]*class="compartment"').test(t); };
+    var leaf = ns.filter(function (n) { return !kids(n).length && n.r.width > 25 && n.r.height > 15 && !comp(n.id); })[0];
     var cpx = null;
     ns.forEach(function (n) {
       var k = kids(n); if (cpx || k.length < 1 || n.r.width > 600) return;
@@ -53,7 +55,7 @@ var PAGE = /^(Switch to|New SBGN-ML map|New CellDesigner map|Full screen|Downloa
   }); };
 
   for (var h of ['test-glycolysis-sbgn', 'test-glycolysis-celldesigner', 'test-glycolysis-graphml']) {
-    await page.goto('about:blank'); await page.goto(base + '#' + h, { waitUntil: 'load' });
+    await page.goto('about:blank'); await require('./lib/open-map.js').byAddress(page, base, h);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 }); await page.waitForTimeout(2000);
     var vEmpty0 = await page.evaluate(function () { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.left + 10, r.top + 10]; });
     await page.click('.m2-ri[data-win="edit"]');

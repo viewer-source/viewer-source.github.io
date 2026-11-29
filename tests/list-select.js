@@ -4,7 +4,8 @@
 //   4. Right click on the selection: Move N maps to..., Delete N maps; Delete N maps puts them in Deleted.
 //   5. Esc ends a selection. 6. A selected map dragged, no Shift: moved, the drop line straight.
 //   7. A map not selected pressed on its name is dragged, as in Finder (no box), and moved; Cmd with Z puts it back.
-//   10. A site map not selected, dragged by its name onto another group's map: in that group.
+//   10. A site map not selected (not a published copy: those move only with a token), dragged by its name onto another
+//      group's map: in that group.
 //   8. Cmd with Z undoes Delete 3 maps, with Shift redoes. 9. Three selected, one dragged: all three go, all three faded
 //      while dragged, none apart; Cmd with Z: the order as it was.
 //   node tests/list-select.js [base address] [--local]
@@ -109,7 +110,9 @@ function viewerHunks() {
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   // 10. a site map not selected, dragged by its name onto a map of another group: in that group
   var site = await page.$$eval('#m2-list .m2-map:not(.m2-binned):not(.m2-mine)', function (l) { return l.map(function (x) { return [x.dataset.id, x.dataset.group]; }); });
-  var g0 = site[0][1], other = site.filter(function (x) { return x[1] && x[1] !== g0; }), mover = other[0];
+  // the mover not a published copy (setup 2: the site's first groups hold them), which moves only with a token (own.js movable)
+  var pub = await page.evaluate(function () { return fetch('index.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (l) { return l.filter(function (m) { return m.published; }).map(function (m) { return m.id; }); }); });
+  var g0 = site[0][1], other = site.filter(function (x) { return x[1] && x[1] !== g0 && pub.indexOf(x[0]) < 0; }), mover = other[0];
   await page.$eval('#m2-list', function (x) { x.scrollTop = 0; });
   var tgt = await (await page.$('#m2-list .m2-map[data-id="' + site[1][0] + '"]')).boundingBox();
   var src = await page.$('#m2-list .m2-map[data-id="' + mover[0] + '"] .m2-name'); await src.scrollIntoViewIfNeeded();

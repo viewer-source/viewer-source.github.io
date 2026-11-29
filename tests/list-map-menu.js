@@ -6,8 +6,8 @@
 //      name field open.
 //   3. Make a copy of a site map (GraphML): Copy of <its name>, right under the original, opened.
 //   4. A reader's own map dragged by its name onto a map of a site group: in that group; after a reload too.
-//   5. A site map dragged by its name onto a map of another group: in that group; after a reload too (kept in this
-//      browser).
+//   5. A site map (not a published copy: those move only with a token) dragged by its name onto a map of another
+//      group: in that group; after a reload too (kept in this browser).
 //   With a token (GitHub played by this script: a repository in memory, blob shas as git makes them):
 //   6. On a site map with a page: Rename map, Make a copy, Move to... first; Delete map last, under a line.
 //   7. A site map dragged into another group: its maps/<id>.md written with that group (the move on the site).
@@ -85,8 +85,11 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await o.drag(a, tgt[0]);
   ok('4. own map dragged into the site group ' + tgt[1], ((await o.row(a)) || [])[1] === tgt[1], JSON.stringify(await o.row(a)));
   // 5. a site map dragged into another group
+  // the mover not a published copy (setup 2: the site's first groups hold them), which moves only with a token (own.js movable)
   S = await site(page);
-  var g0 = S[0][1], mover = S.filter(function (x) { return x[1] && x[1] !== g0; })[1] || S.filter(function (x) { return x[1] !== g0; })[0];
+  var pub = await page.evaluate(function () { return fetch('index.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (l) { return l.filter(function (m) { return m.published; }).map(function (m) { return m.id; }); }); });
+  var g0 = S[0][1], free = S.filter(function (x) { return pub.indexOf(x[0]) < 0 && x[0] !== sm[0] && x[0] !== cp2; });
+  var mover = free.filter(function (x) { return x[1] && x[1] !== g0; })[1] || free.filter(function (x) { return x[1] !== g0; })[0];
   await o.drag(mover[0], S[0][0]);
   ok('5. site map dragged into ' + g0, ((await o.row(mover[0])) || [])[1] === g0, mover[1] + ' -> ' + JSON.stringify(await o.row(mover[0])));
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(4000); await o.list();

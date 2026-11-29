@@ -45,8 +45,8 @@ function viewerHunks() {
   var files = {}, blobs = {}, trees = {}, commits = 0, puts = [];
   files['maps/' + SID + '.graphml'] = '<graphml/>';
   files['maps/' + SID + '.md'] = '---\ntitle: "Copy of Glycolysis"\ntopic: "Copy of Glycolysis"\ngroup: "Testing"\norder: 3\n---\nIts text.\n';
-    files['maps/test-glycogen-muscle-graphml.md'] = '---\ntitle: "Glycogen metabolism (muscle)"\ntopic: "Glycogen metabolism (muscle)"\ngroup: "GraphML"\norder: 3\n---\n';
-  files['maps/test-glycogen-liver-graphml.md'] = '---\ntitle: "Glycogen metabolism (liver)"\ntopic: "Glycogen metabolism (liver)"\ngroup: "GraphML"\norder: 4\n---\n';
+    files['maps/test-glycogen-muscle-graphml.md'] = '---\ntitle: "Glycogen metabolism (muscle)"\ntopic: "Glycogen metabolism (muscle)"\ngroup: "Tests"\norder: 3\n---\n';
+  files['maps/test-glycogen-liver-graphml.md'] = '---\ntitle: "Glycogen metabolism (liver)"\ntopic: "Glycogen metabolism (liver)"\ngroup: "Tests"\norder: 4\n---\n';
   await page.route('https://api.github.com/**', async function (route) {
     var r = route.request(), u = new URL(r.url()), m = u.pathname.match(/^\/repos\/[^/]+\/[^/]+(\/.*)?$/), rest = m ? m[1] || '' : '', meth = r.method();
     var json = function (s, o) { return route.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) }); };
@@ -97,7 +97,7 @@ function viewerHunks() {
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await page.waitForTimeout(300); await page.click('.m2-cx button:text-is("' + item + '")'); await page.waitForTimeout(2000); };
   var moveTo = async function (g) { await menu('#m2-list .m2-map[data-id="' + SID + '"]', 'Move to...'); await page.click('.m2-cx button:text-is("' + g + '")'); await page.waitForTimeout(2500); };
-  var load = async function () { await page.goto(base + '#f001-glycolysis', { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
+  var load = async function () { await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); await list(); };
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   await page.goto(base, { waitUntil: 'load' }); await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
@@ -118,13 +118,13 @@ function viewerHunks() {
   built = b2; await load();
   ok('1. the restore\'s build: in the list, nothing held', (await ids()).indexOf(SID) >= 0 && !(await sent()), await sent());
   // 2. and 3.
-  await moveTo('GraphML');
+  await moveTo('Tests');
   var b3 = snap();
-  var gl = await page.$$eval('#m2-list .m2-map[data-group="GraphML"]', function (l) { return l.map(function (x) { return x.dataset.id; }); });
+  var gl = await page.$$eval('#m2-list .m2-map[data-group="Tests"]', function (l) { return l.map(function (x) { return x.dataset.id; }); });
   ok('3. Move to...: first in the group', gl[0] === SID, gl.slice(0, 3).join());
   var o3 = +files['maps/' + SID + '.md'].match(/^order: (-?\d+)$/m)[1];
-  var min3 = Math.min.apply(null, served.filter(function (m) { return m.group === 'GraphML' && m.id !== SID; }).map(function (m) { return m.order || 0; }));
-  ok('3. its page\'s order before the group\'s first', b3.group === 'GraphML' && o3 < min3, 'order ' + o3 + ', the group\'s first ' + min3);
+  var min3 = Math.min.apply(null, served.filter(function (m) { return m.group === 'Tests' && m.id !== SID; }).map(function (m) { return m.order || 0; }));
+  ok('3. its page\'s order before the group\'s first', b3.group === 'Tests' && o3 < min3, 'order ' + o3 + ', the group\'s first ' + min3);
   await moveTo('CellDesigner');
   var b4 = snap();
   built = { deleted: '', group: 'CellDesigner', written: '' }; await load();
@@ -135,7 +135,7 @@ function viewerHunks() {
   ok('2. the last move\'s build: in CellDesigner, nothing held', (await groupOf(SID)) === 'CellDesigner' && !(await sent()), await sent());
   // 5. Move to..., then Cmd+Z: back with its order; the move's build after it changes nothing
   var o4 = files['maps/' + SID + '.md'].match(/^order: (-?\d+)$/m)[1];
-  await moveTo('GraphML');
+  await moveTo('Tests');
   var b5 = snap();
   await page.click('#m2-list .m2-map[data-id="' + SID + '"] .m2-name'); await page.waitForTimeout(500);
   await page.keyboard.press(mod + '+z'); await page.waitForTimeout(3000);

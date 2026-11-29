@@ -7,7 +7,7 @@
 //      SBGN-ML copies, leaving other maps' files alone; an example the build lists as deleted leaves Deleted at once.
 //   4. Not offered while an example is edited.
 //   5. Shown restored at once, before GitHub answers; GitHub refusing the commit puts the list back as it was.
-//   6. A site group renamed (Rename group, a double-click): its maps' pages in one commit, examples among them the
+//   6. A site group renamed (Rename group, a double-click; the group Tests, the site's own groups being out of a visitor's list since setup 2): its maps' pages in one commit, examples among them the
 //      reader's; Restore example maps then keeps them under new ids and brings the examples back beside them.
 //   node tests/examples.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first)
@@ -26,7 +26,7 @@ function viewerHunks() {
     return [o.join('\n'), n.join('\n')];
   });
 }
-var EX = /^(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // the examples of this test (the build marks all 42 and their twins)
+var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // the examples of this test (the build marks all 42 and their twins)
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errs = [], bad = 0;
   page.on('pageerror', function (e) { errs.push(e.message); });
@@ -177,27 +177,27 @@ var EX = /^(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // the e
   // 6. a site group renamed, then the examples restored
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-side'); });
   await load(); await list();
-  var inG = await page.evaluate(function () { return Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map[data-id$="-graphml"]')).map(function (b) { return b.dataset.id; }); });
-  inG.forEach(function (id) { if (!files['maps/' + id + '.md'] || id === 'test-glycolysis-graphml') put('maps/' + id + '.md', '---\ntitle: "' + id + '"\ngroup: "GraphML"\norder: 1\n' + (EX.test(id) ? 'example: true\n' : '') + '---\nText.\n'); });
+  var inG = await page.evaluate(function () { return Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map[data-group="Tests"]')).map(function (b) { return b.dataset.id; }); });
+  inG.forEach(function (id) { if (!files['maps/' + id + '.md'] || id === 'test-glycolysis-graphml') put('maps/' + id + '.md', '---\ntitle: "' + id + '"\ngroup: "Tests"\norder: 1\n' + (EX.test(id) ? 'example: true\n' : '') + '---\nText.\n'); });
   put('maps/test-glycolysis-graphml.graphml', '<graphml mine/>'); put('maps/extra/test-glycolysis-graphml/test-glycolysis-graphml.png', 'my png');
   put('maps/sbgn-ml/test-glycolysis-sbgn.sbgn', '<sbgn my twin/>'); put('maps/colours/test-glycolysis-graphml.json', '{"mine":1}');
-  put('maps/colours/glycolysis-2-graphml.json', '{"stray":1}');   // -2 taken by a stray file: -3
-  var t6 = await items('#m2-list .m2-group[data-group="GraphML"]');
+  put('maps/colours/test-glycolysis-2-graphml.json', '{"stray":1}');   // -2 taken by a stray file: -3
+  var t6 = await items('#m2-list .m2-group[data-group="Tests"]');
   ok('6. Rename group offered on a site group', t6[0] === 'Rename group', t6.join(' | '));
   var c6 = commits;
   await menu('#m2-list .m2-map[data-id="test-glycolysis-graphml"]', 'Rename map');   // a name field open, then Rename group
-  await page.click('#m2-list .m2-group[data-group="GraphML"]', { button: 'right' }); await page.waitForTimeout(300);
+  await page.click('#m2-list .m2-group[data-group="Tests"]', { button: 'right' }); await page.waitForTimeout(300);
   await page.click('.m2-cx button:text-is("Rename group")'); await page.waitForTimeout(500);
   ok('6. Rename group with another name field open: its own field', (await page.$$('#m2-list input')).length === 1 && !!(await page.$('#m2-list input.m2-group-edit')));
   await page.fill('#m2-list input.m2-group-edit', '""'); await page.keyboard.press('Enter'); await page.waitForTimeout(800);
-  ok('6. a name of quotes only: nothing renamed', commits === c6 && !!(await page.$('#m2-list .m2-group[data-group="GraphML"]')));
-  await page.click('#m2-list .m2-group[data-group="GraphML"]'); await page.waitForTimeout(100); await page.click('#m2-list .m2-group[data-group="GraphML"]'); await page.waitForTimeout(400);
+  ok('6. a name of quotes only: nothing renamed', commits === c6 && !!(await page.$('#m2-list .m2-group[data-group="Tests"]')));
+  await page.click('#m2-list .m2-group[data-group="Tests"]'); await page.waitForTimeout(100); await page.click('#m2-list .m2-group[data-group="Tests"]'); await page.waitForTimeout(400);
   ok('6. a double-click opens the name in place', !!(await page.$('#m2-list input.m2-group-edit')));
-  await page.fill('#m2-list input.m2-group-edit', 'My GraphML'); await page.keyboard.press('Enter'); await page.waitForTimeout(2500);
-  ok('6. one commit, every page of the group renamed, the example the reader\'s now', commits === c6 + 1 && /group: "My GraphML"/.test(files['maps/test-glycolysis-graphml.md']) && !/example:/.test(files['maps/test-glycolysis-graphml.md']) && /Text\.\n$/.test(files['maps/test-glycolysis-graphml.md']), commits - c6 + ' ' + JSON.stringify(files['maps/test-glycolysis-graphml.md']));
-  ok('6. the list shows the group under its new name at once', !!(await page.$('#m2-list .m2-group[data-group="My GraphML"]')) && !(await page.$('#m2-list .m2-group[data-group="GraphML"]')));
+  await page.fill('#m2-list input.m2-group-edit', 'My Tests'); await page.keyboard.press('Enter'); await page.waitForTimeout(2500);
+  ok('6. one commit, every page of the group renamed, the example the reader\'s now', commits === c6 + 1 && /group: "My Tests"/.test(files['maps/test-glycolysis-graphml.md']) && !/example:/.test(files['maps/test-glycolysis-graphml.md']) && /Text\.\n$/.test(files['maps/test-glycolysis-graphml.md']), commits - c6 + ' ' + JSON.stringify(files['maps/test-glycolysis-graphml.md']));
+  ok('6. the list shows the group under its new name at once', !!(await page.$('#m2-list .m2-group[data-group="My Tests"]')) && !(await page.$('#m2-list .m2-group[data-group="Tests"]')));
   await menu('#m2-list .m2-map >> nth=0', 'Restore example maps'); await page.waitForTimeout(2500);
-  ok('6. restored: the reader\'s map kept under a new id with its files (-2 taken: -3)', files['maps/glycolysis-3-graphml.graphml'] === '<graphml mine/>' && /My GraphML/.test(files['maps/glycolysis-3-graphml.md'] || '') && files['maps/extra/glycolysis-3-graphml/glycolysis-3-graphml.png'] === 'my png' && files['maps/sbgn-ml/glycolysis-3-sbgn.sbgn'] === '<sbgn my twin/>' && files['maps/colours/glycolysis-3-graphml.json'] === '{"mine":1}' && files['maps/colours/glycolysis-2-graphml.json'] === '{"stray":1}', Object.keys(files).filter(function (f) { return /glycolysis-[23]/.test(f); }).join(' '));
+  ok('6. restored: the reader\'s map kept under a new id with its files (-2 taken: -3)', files['maps/test-glycolysis-3-graphml.graphml'] === '<graphml mine/>' && /My Tests/.test(files['maps/test-glycolysis-3-graphml.md'] || '') && files['maps/extra/test-glycolysis-3-graphml/test-glycolysis-3-graphml.png'] === 'my png' && files['maps/sbgn-ml/test-glycolysis-3-sbgn.sbgn'] === '<sbgn my twin/>' && files['maps/colours/test-glycolysis-3-graphml.json'] === '{"mine":1}' && files['maps/colours/test-glycolysis-2-graphml.json'] === '{"stray":1}', Object.keys(files).filter(function (f) { return /test-glycolysis-[23]/.test(f); }).join(' '));
   ok('6. the example\'s own twin and colours not left at the old id', files['maps/sbgn-ml/test-glycolysis-sbgn.sbgn'] == null && files['maps/colours/test-glycolysis-graphml.json'] == null);
   ok('6. the example back beside it, from the backup', files['maps/test-glycolysis-graphml.graphml'] === '<graphml official/>' && /group: "GraphML"/.test(files['maps/test-glycolysis-graphml.md']) && files['maps/extra/test-glycolysis-graphml/test-glycolysis-graphml.png'] === 'png');
 

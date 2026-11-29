@@ -96,12 +96,12 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
 
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); });
-  var maps = (process.env.MAPS || 'test-glycolysis-graphml,test-glycolysis-celldesigner,testing-glycolysis-sbgn').split(',');
+  var maps = (process.env.MAPS || 'test-glycolysis-graphml,test-glycolysis-celldesigner,test-colour-glycolysis-sbgn').split(',');
   for (var mi = 0; mi < maps.length; mi++) {
     var id = maps[mi];
     console.log('-- ' + id);
     puts.length = 0; dialogs.length = 0;
-    await page.goto(base + '#' + id, { waitUntil: 'load' }); await settle();
+    await require('./lib/open-map.js').byAddress(page, base, id); await settle();   // stops when the list shows another map
     await page.click('.m2-ri[data-win="edit"]'); await waitEdit();
     await page.mouse.move(800, 450); await page.mouse.wheel(0, 120); await page.waitForTimeout(300);   // moved
     await page.keyboard.down('Control'); await page.mouse.wheel(0, -200); await page.keyboard.up('Control'); await page.waitForTimeout(500);   // zoomed
