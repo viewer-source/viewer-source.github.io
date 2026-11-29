@@ -70,7 +70,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
     return { d: (b.left + b.width / 2) - (a.left + a.width / 2), vw: a.width, w: b.width };
   }); };
   await page.goto(base, { waitUntil: 'load' });
-  var others = (process.env.NEXT || 'test-glycogen-liver-graphml,glycolysis-celldesigner,colour-glycolysis-sbgn,enos-graphml').split(',');
+  var others = (process.env.NEXT || 'test-glycogen-liver-graphml,test-glycolysis-celldesigner,test-colour-glycolysis-sbgn,test-enos-graphml').split(',');
   for (var i = 0; i < others.length; i++) others[i] = await OM.resolve(page, base, others[i]);   // test-set names to their addresses here
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-side', 'right'); });
   var id = process.env.MAP || 'test-glycolysis-graphml';
