@@ -14,7 +14,7 @@
 //   8. Renamed after Publish: the changed mark; the public name kept.
 //   9. Unpublish: no dialog, both lines taken out, the tag gone; undo writes them back; redo takes them out.
 //  10. A map whose public name is taken by another map: the format's word added.
-//  11. A token the data repository refuses (403): said, naming the data repository; the map left untagged.
+//  11. A token the data repository refuses (403): nothing written, the map untagged, the outbox's red line on the token.
 //   No script error.
 //   node tests/publish.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -152,22 +152,23 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   ok('9. redo: out again', line('public') === null && (await tags(page, ID)) === '', D.files['maps/' + ID + '.md']);
 
   // 10. names: "Test glycolysis" is free (the site's test map is test-glycolysis-celldesigner); then the second map
-  // given the first's name, the first published again: publish-test-map taken by it
+  // given the first's name (renamed in 8), the first published again: publish-test-map-renamed taken by it
   await pick(page, ID2, 'Publish'); await settle(page);
   ok('10. a free name taken as it is', line('public', ID2) === 'test-glycolysis', line('public', ID2));
   await pick(page, ID2, 'Unpublish'); await settle(page);
-  D.files['maps/' + ID2 + '.md'] = page0('Publish test map'); commit('Map renamed in the viewer');
+  D.files['maps/' + ID2 + '.md'] = page0('Publish test map renamed'); commit('Map renamed in the viewer');
   await load(page);
   await pick(page, ID, 'Publish'); await settle(page);
   await pick(page, ID2, 'Publish'); await settle(page);
-  ok('10. taken by another map: the format\'s word added', line('public', ID2) === 'publish-test-map-celldesigner', line('public', ID2));
+  ok('10. taken by another map: the format\'s word added', line('public', ID) === 'publish-test-map-renamed' && line('public', ID2) === 'publish-test-map-renamed-celldesigner', line('public', ID) + ' ' + line('public', ID2));
 
   // 11. refused
   await pick(page, ID2, 'Unpublish'); await settle(page);
   refuse = true; dialogs = [];
   await pick(page, ID2, 'Publish'); await settle(page);
-  ok('11. refused: said, the data repository named', dialogs.some(function (d) { return /^Not published: the token may not write to the data repository \(viewer-source\/[^)]+\)/.test(d); }), dialogs.join(' | '));
-  ok('11. the map left untagged', (await tags(page, ID2)) === '' && line('public', ID2) === null);
+  // a refused token is the list's outbox's: the change kept in this browser, its one red line, as every list change
+  ok('11. refused: nothing written, the map left untagged', (await tags(page, ID2)) === '' && line('public', ID2) === null, D.files['maps/' + ID2 + '.md']);
+  ok('11. the red line on the token', /GitHub refused the token/.test(await page.evaluate(function () { return document.body.textContent; })));
   refuse = false;
 
   ok('no script error', !errs.length, errs.join(' | '));

@@ -8,7 +8,7 @@
 //   3. Its download is its file, under its own name.
 //   4. Its menu: Rename map, Delete map and Publish, as a map of the site.
 //   5. Opened and moved in the editor: saved into its file in the data repository.
-//   6. Publish: a copy in the site repository's published/, tagged public, under it.
+//   6. Publish: public: and published: in the map's own page, nothing in the site repository, one row (tests/publish.js in full).
 //   7. Reload: the drawings kept in this browser, no file read again; a page changed on GitHub read again (new name).
 //   8. Disconnect: the private maps out of the list, their drawings out of this browser.
 //   9. A site with publish: all (the page as it is): the data repository's maps not added by the page.
@@ -69,11 +69,11 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       }
       return json(404, { message: 'Not Found' });
     });
-    if (setup2) await page.route(base.replace(/\/$/, '') + '/**', async function (route) {   // the page as a site without publish: all serves it
+    await page.route(base.replace(/\/$/, '') + '/**', async function (route) {   // the page as a site with or without publish: all serves it, whichever the site is
       if (route.request().resourceType() !== 'document') return route.continue();
-      var r = await route.fetch(), t = await r.text();
-      if (t.indexOf('var PUBLISH_ALL = !!CLOSED || ONE_REPO || "all" === \'all\'') < 0) noFlag = true;
-      return route.fulfill({ response: r, body: t.replace('var PUBLISH_ALL = !!CLOSED || ONE_REPO || "all" === \'all\'', 'var PUBLISH_ALL = !!CLOSED || ONE_REPO || "" === \'all\'') });
+      var r = await route.fetch(), t = await r.text(), re = /(var PUBLISH_ALL = !!CLOSED \|\| ONE_REPO \|\| )(null|"[^"]*")( === 'all')/;
+      if (!re.test(t)) noFlag = true;
+      return route.fulfill({ response: r, body: t.replace(re, function (x, a, v, c) { return a + (setup2 ? 'null' : '"all"') + c; }) });
     });
     if (edNow) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: edNow }); });   // after the page's route, which lets other files through
     await page.goto(base, { waitUntil: 'load' });
@@ -111,7 +111,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // 1. without a token
   var page = await mk(false), page2;
   await load(page, '');
-  ok('the page served without publish: all', !noFlag);
+  ok('the page served without publish: all', !noFlag);   // the line found and set
   ok('1. no private map without a token', !(await rows(page)).some(function (x) { return /^priv-/.test(x.id); }));
   await page.context().close();
 
@@ -176,11 +176,11 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1500);
   // 6. Publish
   await pick(page, 'priv-two', 'Publish'); await page.waitForTimeout(2500);
+  // one public version per map (tests/publish.js in full): two lines in the map's own page, nothing in the site repository
   var pf = Object.keys(R('site').files).filter(function (p) { return p.indexOf('published/') === 0; }).sort();
-  ok('6. Publish: its copy in published/', pf.join() === 'published/priv-two-public.md,published/priv-two-public.xml', pf.join());
-  var r6 = await rows(page), j6 = r6.findIndex(function (x) { return x.id === 'priv-two'; });
-  ok('6. the copy under it, "<name> (1)", tagged public', r6[j6 + 1] && r6[j6 + 1].tag === 'public' && r6[j6 + 1].name === 'Private two (1)', JSON.stringify(r6[j6 + 1]));
-  ok('6. the page of the copy says where from', (R('site').files['published/priv-two-public.md'] || '').indexOf('from: "priv-two"') >= 0);
+  ok('6. Publish: nothing written to the site repository', !pf.length, pf.join());
+  ok('6. its page says public: and published:', /^public: "private-two"$/m.test(R('data').files['maps/priv-two.md'] || '') && /^published: "/m.test(R('data').files['maps/priv-two.md'] || ''), R('data').files['maps/priv-two.md']);
+  ok('6. still one row', (await rows(page)).filter(function (x) { return x.id === 'priv-two'; }).length === 1);
   // 7. reload: kept drawings; a changed page read again
   ok('7. the drawings kept in this browser', JSON.stringify(await stored(page)) === JSON.stringify(ids.slice().sort()), JSON.stringify(await stored(page)));
   R('data').files['maps/priv-three.md'] = page0('Private three renamed', 'Private work');
