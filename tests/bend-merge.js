@@ -82,7 +82,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
   if (local) { await p2.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); }); }
   p2.on('pageerror', function (e) { errs.push(e.message); });
   var twin = null, nIn = 0;
-  await p2.route(/\/downloads\/aspirin-graphml\.graphml/, async function (r) {
+  await p2.route(/\/downloads\/(test-)?aspirin-graphml\.graphml/, async function (r) {
     var t = await (await r.fetch()).text();
     t = t.replace(/<edge id="([^"]+)"[\s\S]*?<\/edge>/g, function (m, id) {   // the first edge with a bend point
       if (twin) return m;
