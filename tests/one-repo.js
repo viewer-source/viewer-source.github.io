@@ -59,7 +59,7 @@ var FLAG = 'var ONE_REPO = !CLOSED && null === \'one\'';
       return route.fulfill({ response: r, body: t.replace(FLAG, 'var ONE_REPO = !CLOSED && "one" === \'one\'') });
     });
     if (edNow) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: edNow }); });
-    await page.goto(base, { waitUntil: 'load' });
+    await page.goto(base + '#test-acly-graphml', { waitUntil: 'load' });   // its group (Tests, closed at first) opened by the address
     await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
     await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(4000);
