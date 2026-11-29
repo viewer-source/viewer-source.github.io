@@ -56,7 +56,10 @@ jobs:
       - if: steps.data.outputs.read
         run: |
           t=; python3 build.py --publish-all && t=test-maps
-          for d in maps $t cache; do [ -d .data/$d ] && cp -r .data/$d .; done; rm -rf .data
+          for d in maps $t cache; do [ -d .data/$d ] && cp -r .data/$d .; done
+          # the maps their owner published, each as it was at its published commit (build.py stage_public)
+          [ -z "$t" ] && python3 build.py --stage-public .data
+          rm -rf .data
       - uses: actions/cache/restore@v4
         with: {path: .dbcache, key: 'db-${{ github.run_id }}', restore-keys: 'db-'}
       - name: Cache merged

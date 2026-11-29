@@ -576,33 +576,88 @@ def tests_only(files, data):
     return files if data else [f for f in files if entry(os.path.splitext(os.path.basename(f))[0])[0].get('group') == TESTS]
 
 
-def published(search, taken):
+PUBLIC = 'public-maps'   # the public versions staged by --stage-public, never committed (.gitignore, _config.yml exclude)
+
+
+def stage_public(data):
+    # python3 build.py --stage-public DATA (the book's Publishing, one public version per map): DATA a clone of the data
+    # repository. A map whose page (maps/<id>.md) says public: <name> and published: <commit>, and is not deleted, is
+    # public as it was at that commit: its file and page there are written into public-maps/<name><ext> and
+    # public-maps/<name>.md (title, topic, group, order and text of the page at the commit; from: <id>; aka: the address
+    # of the copy Publish wrote before, <id>-public), drawn by published() as the site repository's published/ is. A
+    # commit not in the clone is fetched alone (the clone is shallow); one not found leaves the map off the site, said
+    # as a warning. Says only counts and public names: the run's log is public
+    out = os.path.join(ROOT, PUBLIC)
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(out)
+    git = lambda *a: subprocess.run(['git', '-C', data] + list(a), capture_output=True)
+    n = 0
+    for page in sorted(glob.glob(os.path.join(data, 'maps', '*.md'))):
+        mid = os.path.basename(page)[:-3]
+        meta, _ = entry(mid, os.path.join(data, 'maps'))
+        name, at = meta.get('public', ''), meta.get('published', '')
+        if not name or not at or meta.get('deleted'):
+            continue
+        if not re.match(r'^[a-z0-9][a-z0-9-]*$', name) or not re.match(r'^[0-9a-f]{40}$', at):
+            print('warning: a map with a public line not read as a name and a commit, left off the site')
+            continue
+        if git('cat-file', '-e', at + '^{commit}').returncode:
+            git('fetch', '-q', '--depth', '1', 'origin', at)
+        files = git('ls-tree', '--name-only', at, 'maps/').stdout.decode().split()
+        src = next((f for f in ('maps/%s%s' % (mid, e) for e in ('.graphml', '.xml', '.sbgn')) if f in files), None)
+        if not src:
+            print('warning: %s: its published commit was not found, or holds no map file of it; left off the site' % name)
+            continue
+        text = git('show', '%s:%s' % (at, src)).stdout
+        md = git('show', '%s:maps/%s.md' % (at, mid))
+        then, body = {}, ''
+        if not md.returncode and md.stdout.count(b'---\n') >= 2:
+            _, head, body = md.stdout.decode('utf-8').split('---\n', 2)
+            then = {k.strip(): v.strip().strip('"') for k, _, v in (l.partition(':') for l in head.splitlines() if ':' in l)}
+        title = then.get('title', meta.get('title', mid))
+        q = lambda v: json.dumps(str(v).replace('"', '').replace('\\', ''), ensure_ascii=False)
+        open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)
+        open(os.path.join(out, name + '.md'), 'w', encoding='utf-8').write(
+            '---\ntitle: %s\ntopic: %s\ngroup: %s\norder: %d\nfrom: %s\npublished: %s\naka: %s\n---\n%s' % (
+                q(title), q(then.get('topic', title)), q(then.get('group', '')), int(then.get('order', 0) or 0), q(mid), q(at),
+                q(mid + '-public'), body.strip() + '\n'))
+        n += 1
+    print('public versions: %d staged' % n)
+
+
+def published(search, taken, folder='published'):
     pub = set()
-    # published/ of the site repository: the copies the viewer's Publish wrote (published/<id>.<ext> and its
-    # published/<id>.md: title, topic, group, order, from: the map it was copied from). Each a map of its own, public,
-    # drawn as a map of maps/ is, its entry marked published (the list's public tag) and edited in place
-    # (edit_path published/<file>, saved into the site repository)
-    for f in sorted(glob.glob(os.path.join(ROOT, 'published', '*'))):
+    # published/ of the site repository: the maps kept there (the examples a new site starts with; the copies an
+    # earlier Publish wrote): published/<id>.<ext> and its published/<id>.md (title, topic, group, order, from). Each a
+    # map of its own, public, its entry marked published (the list's public tag) and edited in place (edit_path
+    # published/<file>, saved into the site repository). folder public-maps: the public versions of maps of the data
+    # repository (stage_public), the same entries with from: the map they are a state of, published: the commit, and
+    # no edit_path (the owner edits the map and publishes the changes)
+    own = folder == PUBLIC
+    for f in sorted(glob.glob(os.path.join(ROOT, folder, '*'))):
         mid, ext = os.path.splitext(os.path.basename(f))
         if ext not in ('.graphml', '.xml', '.sbgn'):
             continue
         if mid in taken:
-            print('warning: published/%s left out: %s' % (os.path.basename(f), 'another published file has its id' if mid in pub else 'a map of maps/ has its id'))
+            print('warning: %s/%s left out: %s' % (folder, os.path.basename(f), 'another published file has its id' if mid in pub else 'a map of maps/ has its id'))
             continue
         pub.add(mid)
         db.current = mid
-        meta, body = entry(mid, 'published')
+        meta, body = entry(mid, folder)
         title = meta.get('title', mid)
         more = {'topic': meta.get('topic', title), 'published': True, 'tag': 'public', 'written': meta.get('written', '')}
         if meta.get('from'):
             more['from'] = meta['from']
+        if own:
+            more['public_at'], more['aka'] = meta.get('published', ''), meta.get('aka', '')
         if ext == '.sbgn':
             d, nodes = converted(f, mid, body, keep=True)
             if not d:
                 continue
             shutil.copy(f, os.path.join(ROOT, 'downloads', mid + ext))
             d['file'], d['src'] = '/downloads/%s%s' % (mid, ext), blob_sha(f)
-            d['edit_path'], d['edit_base'] = 'published/%s%s' % (mid, ext), '/atlas-data/%s.graphml' % mid
+            if not own:
+                d['edit_path'], d['edit_base'] = 'published/%s%s' % (mid, ext), '/atlas-data/%s.graphml' % mid
             e = entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, **more)
         else:
             svg = os.path.join(ROOT, 'downloads', mid + '.svg')
@@ -613,13 +668,13 @@ def published(search, taken):
             e = dict({'title': title, 'tab': '', 'page': '', 'group': meta.get('group', ''), 'order': int(meta.get('order', 0)),
                       'kind': 'map', 'draft': False, 'image': '/downloads/%s.svg' % mid, 'width': d['width'], 'height': d['height'],
                       'scale': 1, 'annotation': '/atlas-data/%s.json' % mid, 'image_error': '', 'v': d['v'], 'src': blob_sha(f),
-                      'colours': True, 'legend': 'sbgn' if ext == '.graphml' else 'celldesigner', 'edit_path': 'published/%s%s' % (mid, ext),
+                      'colours': True, 'legend': 'sbgn' if ext == '.graphml' else 'celldesigner',
                       'downloads': [{'label': label, 'url': '/downloads/%s%s' % (mid, ext)}, {'label': 'SVG', 'url': '/downloads/%s.svg' % mid}]},
-                     **({'shapes': True} if d.get('shapes') else {}), **more)
+                     **({'shapes': True} if d.get('shapes') else {}), **({} if own else {'edit_path': 'published/%s%s' % (mid, ext)}), **more)
         search += search_entries(mid, nodes)
         taken.add(mid)
         write_entry(mid, e, body)
-        print('%s: published, %d clickable' % (mid, len(nodes)))
+        print('%s: %s, %d clickable' % (mid, 'public version' if own else 'published', len(nodes)))
 
 
 def private(out):
@@ -688,6 +743,8 @@ def main():
         sys.exit(0 if publish_all() else 1)
     if '--one-repo' in sys.argv:   # the same for repositories: one (no data repository to read)
         sys.exit(0 if one_repo() else 1)
+    if '--stage-public' in sys.argv:
+        return stage_public(os.path.abspath(sys.argv[sys.argv.index('--stage-public') + 1]))
     if '--private' in sys.argv:
         return private(os.path.abspath(sys.argv[sys.argv.index('--private') + 1]))
     for d in ('downloads', 'atlas-data', '_maps'):
@@ -777,7 +834,10 @@ def main():
         search += found
         write_entry(sid, e, body)
         print('%s: %s' % (sid, e['group']))
-    published(search, {os.path.basename(f)[:-3] for f in glob.glob(os.path.join(ROOT, '_maps', '*.md'))})
+    taken = {os.path.basename(f)[:-3] for f in glob.glob(os.path.join(ROOT, '_maps', '*.md'))}
+    published(search, taken)
+    if not data:
+        published(search, taken, PUBLIC)
     db.save()
     json.dump(search, open(os.path.join(ROOT, 'atlas-data', 'search.json'), 'w', encoding='utf-8'),
               ensure_ascii=False, separators=(',', ':'))

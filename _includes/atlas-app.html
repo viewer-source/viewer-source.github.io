@@ -1137,14 +1137,16 @@ page, so its styles keep the base they were made on).
   var DRUG_ICON = '<svg class="m2-drug" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><path d="M7 7.5h5v9H7a4.5 4.5 0 0 1 0-9z" fill="#d6d6d6" stroke="#777" stroke-width="1.6"/><path d="M12 7.5h5a4.5 4.5 0 0 1 0 9h-5z" fill="#fff" stroke="#777" stroke-width="1.6"/></g></svg>';
   // the tag after a map name: draft on a small grey tag for a draft map (page in draftpages/),
   // or set by hand in TAGS (a site's build): new in blue, draft in white for the same biology as the official map;
-  // public on a published copy (the editor's Publish, build.py published), in the draft tag's look
+  // public on a published map (the editor's Publish, build.py published), in the draft tag's look; public changed on
+  // one changed since it was published (own.js privEntry), both shown to the connected owner only
   var TAG_ICONS = {
     'draft': ['<span class="m2-draft"><span>draft</span></span>', 'Draft map'],
     'draft-white': ['<span class="m2-draft m2-white"><span>draft</span></span>', 'Draft map, the same biology as the official map'],
     'new': ['<span class="m2-draft m2-new"><span>new</span></span>', 'New map, not on the official site'],
     'draft-ext': ['<span class="m2-draft m2-ext"><span>draft</span></span>', 'Draft map of the Atlas extension'],
     'copy': ['<span class="m2-draft m2-copy"><span>copy</span></span>', 'Copy of the official map, for comparison'],
-    'public': ['<span class="m2-draft m2-pub"><span>public</span></span>', 'Published: a copy anyone can see on the site']
+    'public': ['<span class="m2-draft m2-pub"><span>public</span></span>', 'Published: anyone can see it on the site'],
+    'public-changed': ['<span class="m2-draft m2-pub"><span>public</span></span> <span class="m2-draft m2-pub"><span>changed</span></span>', 'Published, changed since: Publish changes puts this version on the site']
   };
   // the map's format as its file's extension after its name, as Finder shows it, by its first download; not part of the
   // name (renaming never touches it). Two maps of one group may share a name only in different formats (own.js)
@@ -3935,7 +3937,7 @@ page, so its styles keep the base they were made on).
       movable(b, { map: m.id, group: m.group || '', any: !!own && !!own.movable && own.movable(m) });
       var tips = [label(m)];
       if (m.kind === 'drug') { b.insertAdjacentHTML('beforeend', DRUG_ICON); tips.push('Drug action mechanism map'); }
-      var tag = (m.tag !== 'public' || owner) && TAG_ICONS[m.tag];
+      var tag = (!/^public/.test(m.tag || '') || owner) && TAG_ICONS[m.tag];
       if (tag) { b.insertAdjacentHTML('beforeend', tag[0]); tips.push(tag[1]); }
       if (m.imageError) { b.insertAdjacentHTML('beforeend', ERROR_ICON); tips.push('Images not made from the current GraphML'); }
       if (offKept && !m.mine && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js)
@@ -4162,13 +4164,14 @@ page, so its styles keep the base they were made on).
   // second click or key press always starts from the map just chosen
   function go(id) {
     picked = []; groupOff(); pickFrom = id;   // a map opened: the list's selection is that map again (also when it is shown already)
-    if (location.hash.slice(1) !== id) location.hash = id;
+    var h = (byId[id] && byId[id].publicName) || id;   // a published map at its public name, which opens the owner's map too (akaOf)
+    if (location.hash.slice(1) !== h) location.hash = h;
     route();
   }
   function route(e) {
     // no map named: the first map; in development mode the first map of an open group, so a group closed at first
     // stays closed
-    var h0 = location.hash.slice(1), m = byId[h0] || byId[arrived[h0]] || (DEV && maps.filter(function (x) { return !closed[x.group]; })[0]) || maps[0];
+    var h0 = location.hash.slice(1), m = byId[h0] || byId[arrived[h0]] || byId[akaOf[h0]] || (DEV && maps.filter(function (x) { return !closed[x.group]; })[0]) || maps[0];
     if (!m) return m2Shown();   // no map to wait for
     // a reader's own map named in the address after a reload (own.js's ids start mine-): their maps are read first, never
     // the first map shown for a moment meanwhile; the editor may start only once the style is in, after
@@ -4177,7 +4180,7 @@ page, so its styles keep the base they were made on).
       if (!ownWait) ownWait = setTimeout(function () { ownIn = true; if (!chosen) route(); }, 3000);
       return buildList(document.getElementById('m2-search').value);
     }
-    if (h0 && !privIn && !byId[h0] && !byId[arrived[h0]]) {   // a private map named in the address: the same wait, for the editor's reading of them (at most 10 s)
+    if (h0 && !privIn && !byId[h0] && !byId[arrived[h0]] && !byId[akaOf[h0]]) {   // a private map named in the address: the same wait, for the editor's reading of them (at most 10 s)
       if (!privWait) privWait = setTimeout(function () { privIn = true; if (!chosen) route(); }, 10000);
       return buildList(document.getElementById('m2-search').value);
     }
@@ -4191,7 +4194,7 @@ page, so its styles keep the base they were made on).
   }
   window.addEventListener('hashchange', route);
 
-  var siteList = null, privWait = null;
+  var siteList = null, privWait = null, akaOf = {};
   // the data repository's maps the editor read for the site's owner where the build draws only the published copies
   // (_config.yml without publish: all; editor/src/own.js privRead): maps of the site to the owner, beside the built ones
   // privIn: the private maps in (or none to wait for), so the list's records of them are pruned only once they are known
@@ -4208,6 +4211,10 @@ page, so its styles keep the base they were made on).
     list = list.filter(function (m) { return !(m.kind === 'link' && m.url); });
     var built = {}; list = list.filter(function (m) { if (!m.priv) built[m.id] = 1; return !m.priv; });   // siteList given back (refreshMine) holds the private ones of the last call
     list = list.concat(privList.filter(function (m) { return !built[m.id]; }));   // a map the build drew stays the build's
+    // a published map's public version (build.py stage_public, from: the map) is that map's to its owner: one row, the
+    // owner's map, which opens at the public name (akaOf)
+    var privIds = {}; privList.forEach(function (m) { privIds[m.id] = 1; });
+    list = list.filter(function (m) { return !(m.public_at && m.from && privIds[m.from]); });
     siteList = list;
     list = list.map(asSource);
     if (privIn) { regroupPrune(list); sentPrune(list); }
@@ -4217,10 +4224,12 @@ page, so its styles keep the base they were made on).
     var rank = function (m) { return m.group ? gh.indexOf(m.group) + 1 : 0; }, first = function (m) { return m.group ? rank(m) > 0 : !!m.mine || m.siteGroup != null; };   // the reader's groups (a site map moved into one too) and the ungrouped maps they made or moved there
     maps = a.filter(first).sort(function (x, y) { return rank(x) - rank(y); })
       .concat(a.filter(function (m) { return !first(m); }), bin);   // the reader's maps first: those in no group at the top, then their groups in the order made; one in a site group (added there, or their group the site has now) stands in it, after its maps
-    byId = {}; topics = [];
+    byId = {}; topics = []; akaOf = {};
     railMark(); // the map count in the Info window
     maps.forEach(function (m) {
       byId[m.id] = m;
+      if (m.aka) akaOf[m.aka] = m.id;   // the address of the copy an earlier Publish wrote opens the public version
+      if (m.publicName) akaOf[m.publicName] = m.id;   // the public name opens the owner's map
       var t = topics.filter(function (x) { return x.name === m.topic; })[0];
       if (!t) topics.push(t = { name: m.topic, maps: [] });
       t.maps.push(m);
