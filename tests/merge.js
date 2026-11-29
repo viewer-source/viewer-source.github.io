@@ -64,6 +64,9 @@ function suite(label, t0, f) {
   // 6. both add different items
   var add2 = f.add2(t0), r6 = merge3(t0, add2, add);
   ok(label + ': both add an item: both there', !r6.broken && !r6.clashes && r6.text.indexOf(f.newId) >= 0 && r6.text.indexOf(f.newId2) >= 0 && reads(r6.text), r6.broken || '');
+  // 6b. both give one new id to items of their own (the editor's lowest free number, offline on two machines): broken, mine
+  var r6b = merge3(t0, add, move(add, f.newId, 9));
+  ok(label + ': one new id added on both, each its own: broken, ours', !!r6b.broken && r6b.text === add, r6b.broken || 'not broken');
   // 7. theirs deletes an item (and what names it), mine moves another
   var del = f.del(t0), r7 = merge3(t0, move(t0, A, 7), del);
   ok(label + ': deleted there, another moved here: both', !r7.broken && !r7.clashes && r7.text === f.del(move(t0, A, 7)), r7.broken || '');

@@ -243,4 +243,4 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         parsing: function (how) { sbKind(how); },   // before the GraphML is read: a change that turned the file followed
         g0: function () { return shared.sb ? shared.sb.g0 : null; } };   // the GraphML the map was opened on (a site map's: the build's)
     }
-    export { EMPTY_BASE, GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbNow, sbFormat, sbClasses };
+    export { GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbFormat, sbClasses };

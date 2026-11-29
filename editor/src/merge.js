@@ -163,6 +163,7 @@ function join(B, O, T) {
     else {   // changed on both sides: mine
       side[k] = o ? 'o' : null;
       if (same(o, t, Fot)) return;   // the same change on both
+      if (!b && o && t) throw new Error('the item ' + k + ' added on both sides, each its own');   // one new id given twice: their lines to it would join mine
       if (o && t && o.sig.replace(rx().GEO, '$1""') === t.sig.replace(rx().GEO, '$1""')) moved++; else clashes++;
     }
   });

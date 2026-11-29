@@ -891,7 +891,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       shared.selN = []; shared.selP = []; shared.selE = [d.pick]; shared.part = null; cdCard = d.pick; paint();
     }, true);
     window.addEventListener('keydown', function (e) {   // Delete: its number out, not the line
-      if (cdCard == null || (e.key !== 'Delete' && e.key !== 'Backspace') || /input|textarea|select/i.test(document.activeElement.tagName)) return;
+      if (cdCard == null || (e.key !== 'Delete' && e.key !== 'Backspace') || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(document.activeElement.tagName)) return;
       var k = cdCard;
       if (!shared.cd || shared.selE.length !== 1 || shared.selE[0] !== k || shared.selN.length || shared.selP.length || !edges2[k]) { cdCard = null; return; }
       e.preventDefault(); e.stopImmediatePropagation();

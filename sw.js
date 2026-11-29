@@ -108,8 +108,8 @@ function prune(r) {   // r: the index's answer (its own body, not read elsewhere
     return caches.open(NAME).then(function (c) {
       return c.keys().then(function (ks) {
         return Promise.all(ks.map(function (k) {
-          var p = new URL(k.url).pathname;
-          if (/^\/(downloads|atlas-data|data)\//.test(p) && !/^\/atlas-data\/search\.json$/.test(p) && !used[p]) return c.delete(k);
+          var p = new URL(k.url).pathname, r = p.indexOf(SCOPE) === 0 ? '/' + p.slice(SCOPE.length) : p;   // r: within the scope, so a site under a project path prunes too
+          if (/^\/(downloads|atlas-data|data)\//.test(r) && r !== '/atlas-data/search.json' && !used[p]) return c.delete(k);
         }));
       });
     });

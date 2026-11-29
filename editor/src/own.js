@@ -175,7 +175,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
         if (g !== was) return;
         V.setMoved(m.id, v);
         if (gh && canRename(m, true)) pages.push(m.id);
-        if (gh && m.published) pubs.push(m.id);   // a published copy's page, in the site repository
+        if (gh && m.published && !m.publicAt) pubs.push(m.id);   // a published copy's page, in the site repository
       });
       if (pubs.length) pubGroupTo(pubs, v).catch(function (e) { alert(pubSay(e, 'The published copies were not moved to ' + v + ' on the site')); });
       Object.keys(mine).forEach(function (k) { var r = mine[k]; if (r.group === was) { r.group = v; minePut(r).catch(function () {}); } });
@@ -313,7 +313,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       if (m && canPublish(m) && m.pubChanged) mapItems.push(['Publish changes', function () { markU(m, 'changes'); }]);
       if (m && pubName0(m) && siteVersion(m)) mapItems.push(["Open the site's version", function () { window.open(new URL(siteVersion(m).image, location.href).href, '_blank', 'noopener'); }]);   // the drawing visitors see, to look at only
       if (m && canPublish(m) && pubName0(m)) mapItems.push(['Unpublish', function () { markU(m, 'unpublish'); }]);
-      if (m && isPub(m) && gh && !editing) mapItems.push(['Unpublish', function () { unpublishU(m); }]);   // a map kept in the site repository's published/ (an example): its files taken off; as Delete map, not while it is edited
+      if (m && isPub(m) && !m.publicAt && gh && !editing) mapItems.push(['Unpublish', function () { unpublishU(m); }]);   // a map kept in the site repository's published/ (an example): its files taken off; as Delete map, not while it is edited
       // the clicked map's or group's own items first, as file lists keep them; the new maps and groups under a line
       if (mapItems.length) items = mapItems.concat([null], items);
       items.mapItems = mapItems.length;   // the viewer puts the map's downloads after them
@@ -351,7 +351,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       } else if (m && isPub(m)) {   // a published copy the build drew: kept in this browser, and its page on the site given the group
         if (g !== (m.group || '')) {
           V.setMoved(id, g);
-          if (!ownGroup(g) && repo() && token() && siteRepo()) sent = pubMove(id, g, k, before === true ? many || 1 : 0);
+          if (!ownGroup(g) && !m.publicAt && repo() && token() && siteRepo()) sent = pubMove(id, g, k, before === true ? many || 1 : 0);
         }
       } else if (m) {
         if (g !== (m.group || '')) {   // a reorder in its own group is the reader's order alone
@@ -889,6 +889,8 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     // no site of the person's own; setup 1 and 3 publish every map as saved.
     // The maps kept in the site repository's published/ (the examples a new site starts with; copies an earlier Publish
     // wrote) stay maps of their own there, edited in place, taken off by Unpublish (unpublishU)
+    // a map's public version the build drew (publicAt: its map is the owner's private one) is moved in this browser as a
+    // copy is, but has no page of its own in the site repository: no Unpublish, rename or page write of the copies' kind
     function isPub(m) { return !!m && (!!m.published || (!!m.mine && !!mine[m.id] && !!mine[m.id].pub)); }
     function canPublish(m) { return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !(V.grid.classList.contains('m2-editing') && V.chosen && V.chosen.id === m.id); }
     function pubName0(m) { return (m && m.publicName) || ''; }
@@ -930,7 +932,8 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
         return siteFront(id, spec, message).then(function () { privSoon(); if (!privRun) privRead(); });
       };
       var at = null, e;
-      var fwd = (what === 'unpublish' ? write(off, msg) : siteHead().then(function (h) { at = h; return markOnGh(m, h); }).then(function () { return write(lines(at), msg); }))
+      var queued = function () { if (opsIds().indexOf(id) >= 0) throw new Error('its latest changes are not on GitHub yet. Try again in a moment'); };   // a rename or move of it still in the list's outbox: the commit taken now would publish its name and group before it
+      var fwd = (what === 'unpublish' ? write(off, msg) : Promise.resolve().then(queued).then(siteHead).then(function (h) { at = h; return markOnGh(m, h); }).then(function () { return write(lines(at), msg); }))
         .catch(function (err) { if (err === WAIT) return; listPast.splice(listPast.indexOf(e) >>> 0, 1); alert(pubSay(err, what === 'unpublish' ? 'Not unpublished' : 'Not published', true)); throw err; });   // WAIT: kept in the outbox, sent later, the step kept
       var back = function () { return what === 'publish' ? write(off, 'Map unpublished in the viewer') : write(lines(was), what === 'changes' ? 'Published version put back in the viewer' : 'Map published again in the viewer'); };
       var again = function () { return what === 'unpublish' ? write(off, msg) : write(lines(at), msg); };
@@ -1043,7 +1046,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       return fwd.catch(function () {});
     }
     function canDelete(m, gh) { return !!m && !m.shownAs && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh); }   // every map in sight, with a token the site's too (one with no page of its own: maps/deleted.json)
-    function canRename(m, gh) { if (isPub(m)) return !!gh && !!siteRepo() && !m.binned; return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh && !/^maps\/sbgn-ml\//.test(m.editPath || '')); }   // one on its way to the site: in its page there too
+    function canRename(m, gh) { if (isPub(m)) return !m.publicAt && !!gh && !!siteRepo() && !m.binned; return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh && !/^maps\/sbgn-ml\//.test(m.editPath || '')); }   // one on its way to the site: in its page there too
     function siteNamed(list) {   // the names given here over the site's list (copies: the site's own entries untouched)
       return list.map(function (m) {
         var n = renamed[m.id];
@@ -1658,7 +1661,8 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       var j = ghJson, post = ghPost, used = {}, more = extra ? extra.blobs() : Promise.resolve(null);
       more.catch(function () {});   // a failure is said by the commit that waits for it
       var slugOf = function (base) { return (base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'map').replace(/-(sbgn|sbgnml)$|^external-/, function (x) { return x === 'external-' ? 'map-external-' : x + '-map'; }); };   // the build's own ids end or start so
-      var mdOf = function (base, it) { return '---\ntitle: ' + JSON.stringify(base) + '\ntopic: ' + JSON.stringify(base) + '\ngroup: ' + JSON.stringify(it.group || '') + '\norder: ' + (it.order | 0) + '\n---\n'; };
+      var plain = function (v) { return JSON.stringify(String(v || '').replace(/["\\]/g, '')); };   // the build reads the front matter's quotes plainly: none inside
+      var mdOf = function (base, it) { return '---\ntitle: ' + plain(base) + '\ntopic: ' + plain(base) + '\ngroup: ' + plain(it.group) + '\norder: ' + (it.order | 0) + '\n---\n'; };
       var halves = function (part) {
         var h = Math.ceil(part.length / 2);
         return send(part.slice(0, h)).then(function (a) { return send(part.slice(h)).then(function (b) { return a.concat(b); }); });
@@ -2687,7 +2691,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       privTimer = setTimeout(function () { if (privRun) privRun.then(privSoon); else privRead(); }, 3000);
     }
     function privMeta(md) {   // a page's front matter read as build.py entry() reads it: key: value lines, quotes taken off
-      var o = {}, h = String(md || '').split('---\n');
+      var o = {}, h = String(md || '').replace(/\r\n/g, '\n').split('---\n');   // line ends of either kind, as build.py front()
       if (h.length < 3) return o;
       h[1].split('\n').forEach(function (l) { var i = l.indexOf(':'); if (i > 0) o[l.slice(0, i).trim()] = l.slice(i + 1).trim().replace(/^"+|"+$/g, ''); });
       return o;

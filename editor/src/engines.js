@@ -21,7 +21,7 @@ import { yr } from './drawing.js';
     function sbpy() {   // sbgn_edit.js, sbml_edit.js (which uses it), then the yEd renderer
       if (sbp) return sbp;
       sbp = sbScript('sbgn_edit').then(function () { return sbScript('sbml_edit').catch(function () {}); }).then(yr).then(function () { sbJs = window.sbgn_edit; return sbJs; });   // a copy without sbml_edit keeps SBGN-ML
-      sbp.catch(function (e) { sbp = null; warn('The SBGN-ML side did not load: ' + e); });
+      sbp.catch(function (e) { sbp = null; warn('The editor\'s engine did not load: ' + e); });
       return sbp;
     }
     export function __start() { __run1(); }   // the part's statements, in their order

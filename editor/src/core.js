@@ -793,8 +793,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         if (why === 'other') warn('Not saved on GitHub (' + e + '). Your changes are kept in this browser.'); else sendFailed(why);
       });
     }
-    function settled() {   // a move still being drawn into the file: waited for (as push waits), so src() holds it
-      return new Promise(function (res) { (function w() { if (drawing) setTimeout(w, 100); else res(); })(); });
+    function settled() {   // a move still being drawn into the file, or a drag or an area still held: waited for, so src() holds it and no drag outlives the reopen (its node numbers are the old text's)
+      return new Promise(function (res) { (function w() { if (drawing || drag || band) setTimeout(w, 100); else res(); })(); });
     }
     // the three versions of a map joined (merge.js): { text, real } where real is a clash to say (both changed the same
     // item, or the versions could not be joined: the reader's then, whole); a missing base (a file made by the first save) joins nothing

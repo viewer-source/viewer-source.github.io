@@ -1227,7 +1227,7 @@
     });
     sbp.catch(function(e) {
       sbp = null;
-      warn("The SBGN-ML side did not load: " + e);
+      warn("The editor's engine did not load: " + e);
     });
     return sbp;
   }
@@ -4668,7 +4668,7 @@
       paint();
     }, true);
     window.addEventListener("keydown", function(e) {
-      if (cdCard == null || e.key !== "Delete" && e.key !== "Backspace" || /input|textarea|select/i.test(document.activeElement.tagName)) return;
+      if (cdCard == null || e.key !== "Delete" && e.key !== "Backspace" || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(document.activeElement.tagName)) return;
       var k = cdCard;
       if (!shared.cd || shared.selE.length !== 1 || shared.selE[0] !== k || shared.selN.length || shared.selP.length || !edges2[k]) {
         cdCard = null;
@@ -7412,7 +7412,7 @@
       if (g !== was) return;
       V.setMoved(m.id, v);
       if (gh2 && canRename(m, true)) pages.push(m.id);
-      if (gh2 && m.published) pubs.push(m.id);
+      if (gh2 && m.published && !m.publicAt) pubs.push(m.id);
     });
     if (pubs.length) pubGroupTo(pubs, v).catch(function(e) {
       alert(pubSay(e, "The published copies were not moved to " + v + " on the site"));
@@ -7697,7 +7697,7 @@
     if (m && canPublish(m) && pubName0(m)) mapItems.push(["Unpublish", function() {
       markU(m, "unpublish");
     }]);
-    if (m && isPub(m) && gh2 && !editing2) mapItems.push(["Unpublish", function() {
+    if (m && isPub(m) && !m.publicAt && gh2 && !editing2) mapItems.push(["Unpublish", function() {
       unpublishU(m);
     }]);
     if (mapItems.length) items2 = mapItems.concat([null], items2);
@@ -7745,7 +7745,7 @@
     } else if (m && isPub(m)) {
       if (g !== (m.group || "")) {
         V.setMoved(id, g);
-        if (!ownGroup(g) && repo() && token() && siteRepo()) sent = pubMove(id, g, k, before === true ? many || 1 : 0);
+        if (!ownGroup(g) && !m.publicAt && repo() && token() && siteRepo()) sent = pubMove(id, g, k, before === true ? many || 1 : 0);
       }
     } else if (m) {
       if (g !== (m.group || "")) {
@@ -8626,7 +8626,10 @@
       });
     };
     var at2 = null, e;
-    var fwd = (what === "unpublish" ? write2(off, msg) : siteHead().then(function(h) {
+    var queued = function() {
+      if (opsIds().indexOf(id) >= 0) throw new Error("its latest changes are not on GitHub yet. Try again in a moment");
+    };
+    var fwd = (what === "unpublish" ? write2(off, msg) : Promise.resolve().then(queued).then(siteHead).then(function(h) {
       at2 = h;
       return markOnGh(m, h);
     }).then(function() {
@@ -8839,7 +8842,7 @@
     return !!m && !m.shownAs && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2);
   }
   function canRename(m, gh2) {
-    if (isPub(m)) return !!gh2 && !!siteRepo() && !m.binned;
+    if (isPub(m)) return !m.publicAt && !!gh2 && !!siteRepo() && !m.binned;
     return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2 && !/^maps\/sbgn-ml\//.test(m.editPath || ""));
   }
   function siteNamed(list2) {
@@ -9994,8 +9997,11 @@
         return x === "external-" ? "map-external-" : x + "-map";
       });
     };
+    var plain = function(v) {
+      return JSON.stringify(String(v || "").replace(/["\\]/g, ""));
+    };
     var mdOf = function(base, it) {
-      return "---\ntitle: " + JSON.stringify(base) + "\ntopic: " + JSON.stringify(base) + "\ngroup: " + JSON.stringify(it.group || "") + "\norder: " + (it.order | 0) + "\n---\n";
+      return "---\ntitle: " + plain(base) + "\ntopic: " + plain(base) + "\ngroup: " + plain(it.group) + "\norder: " + (it.order | 0) + "\n---\n";
     };
     var halves = function(part) {
       var h = Math.ceil(part.length / 2);
@@ -11823,7 +11829,7 @@
     }, 3e3);
   }
   function privMeta(md) {
-    var o = {}, h = String(md || "").split("---\n");
+    var o = {}, h = String(md || "").replace(/\r\n/g, "\n").split("---\n");
     if (h.length < 3) return o;
     h[1].split("\n").forEach(function(l) {
       var i = l.indexOf(":");
@@ -17407,6 +17413,7 @@
       else {
         side[k] = o ? "o" : null;
         if (same(o, t, Fot)) return;
+        if (!b && o && t) throw new Error("the item " + k + " added on both sides, each its own");
         if (o && t && o.sig.replace(rx().GEO, '$1""') === t.sig.replace(rx().GEO, '$1""')) moved++;
         else clashes++;
       }
@@ -18749,7 +18756,7 @@
   function settled() {
     return new Promise(function(res) {
       (function w() {
-        if (drawing) setTimeout(w, 100);
+        if (drawing || drag || band) setTimeout(w, 100);
         else res();
       })();
     });
