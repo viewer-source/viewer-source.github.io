@@ -11,6 +11,10 @@ var DP = require('@xmldom/xmldom').DOMParser;
 var args = process.argv.slice(2), py = 'python3', show = false, roots = [], pkg = path.join(here, 'renderers/converter');
 for (var i = 0; i < args.length; i++) { if (args[i] === '--python') py = args[++i]; else if (args[i] === '--master') pkg = args[++i]; else if (args[i] === '--show') show = true; else roots.push(args[i]); }
 if (!roots.length) { console.log('usage: node tests/sbgnml-read.js <folder or file> ...'); process.exit(2); }
+if (pkg !== path.join(here, 'renderers/converter')) {   // against the master: the copy's VERSION must be one of its commits, so the copy's origin can be found
+  var v = /var VERSION = '([0-9a-f]+)'/.exec(fs.readFileSync(path.join(here, 'renderers/converter/sbgnml_read.js'), 'utf8'));
+  if (!v || cp.spawnSync('git', ['-C', pkg, 'cat-file', '-e', v[1] + '^{commit}']).status) { console.log('WRONG sbgnml_read.js VERSION ' + (v ? v[1] : '(none)') + ' is not a commit of ' + pkg); process.exit(1); }
+}
 var files = [];
 (function walk(list) { list.forEach(function (p) { var s = fs.statSync(p); if (s.isDirectory()) walk(fs.readdirSync(p).sort().map(function (f) { return path.join(p, f); })); else if (/\.(sbgn|nwt)$/i.test(p)) files.push(p); }); })(roots);
 var driver = [
