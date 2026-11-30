@@ -717,6 +717,9 @@ page, so its styles keep the base they were made on).
   .m2-map .m2-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .m2-map .m2-fx { flex: none; white-space: nowrap; }   /* the extension after the name, kept whole when the name is cut */
   .m2-map .m2-draft { flex: none; }
+  .m2-spaces { display: flex; gap: 2px; padding: 2px; margin: 0 0 6px; border: 1px solid var(--m2-frame, #dadce0); border-radius: 6px; flex: none; }   /* Site and My Maps: the switch above the list */
+  .m2-spaces button { flex: 1; border: 0; border-radius: 4px; background: none; padding: 3px 0; font: inherit; font-size: 13px; color: inherit; cursor: pointer; }
+  .m2-spaces button:hover, .m2-spaces button[aria-pressed="true"] { background: var(--m2-soft, #f1f3f4); }
   .m2-map .m2-chg { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #e39a12; margin-left: auto; }   /* Names Only: a published map changed since */
   .m2-map .m2-top { flex: none; white-space: nowrap; margin-left: 6px; color: var(--m2-faint); font-size: 12px; }   /* a MINERVA project's top level: its first map */
   .m2-map .m2-cloud { flex: none; display: inline-flex; margin-left: 6px; color: var(--m2-faint); }   /* a map whose changes wait in this browser for GitHub (editor's outbox) */
@@ -1299,7 +1302,7 @@ page, so its styles keep the base they were made on).
     });
   }
   window.addEventListener('resize', function () { if (current) legendCard(); });
-  window.addEventListener('m2-flow', function () { buildList(document.getElementById('m2-search').value, true); });   // the picker's way of working changed   // a style turning the icon column on later
+  window.addEventListener('m2-flow', function () { pubVersionsIn(); buildList(document.getElementById('m2-search').value, true); });   // the picker's way of working changed   // a style turning the icon column on later
   var view = document.getElementById('m2-view'), img = document.getElementById('m2-img');
   var z = STANDARD, tx = 0, ty = 0;
   var moved = false; // zoomed or panned away from the mode's view
@@ -2189,6 +2192,11 @@ page, so its styles keep the base they were made on).
     // on one map (not several selected, not in Deleted) its downloads, as the map's own menu has them: a group of their
     // own under the map's own items (Rename map, Make a copy, Move to...), as Finder keeps Copy and Share apart
     var row = e.target.closest('.m2-map'), dm = row && !inBin && byId[row.dataset.id];
+    if (dm && dm.siteVer) {   // Site and My Maps: a published map in Site is acted on in My maps
+      var ow = ownerOf(dm);
+      items = ow ? [['Open in My maps', function () { setSpace('mine'); go(ow.id); }]] : [];
+      items.mapItems = items.length; last = [];
+    }
     var one = dm && !(picked.length > 1 && picked.indexOf(dm.id) >= 0), grp = !row && !inBin && e.target.closest('.m2-group:not(.m2-link-group)');
     // Keep for offline: on one map after its downloads (both take the map to this device); on a group or the list a group of its own
     var off = one ? offItems(dm) : !row && !inBin && !e.target.closest('.m2-link-group') ? offItems(null, grp ? grp.dataset.group : null) : [];   // a group of links keeps nothing
@@ -2853,6 +2861,7 @@ page, so its styles keep the base they were made on).
     b.addEventListener('click', function () {
       if (b.dataset.win === 'ovl' || b.dataset.win === 'full') return;   // Overlays signs: no window, Overlays are not implemented; full: the page full screen (pageFull)
       if (b.dataset.win === 'leg') { legBtn = b; legend(!document.getElementById('m2-legend').classList.contains('m2-open')); return; }
+      if (b.dataset.win === 'edit' && !grid.classList.contains('m2-editing') && siteToMine(function () { b.click(); })) return;   // Site and My Maps: the working version
       if (b.dataset.win === 'edit' && eRight()) { eRight.open = !eRight.open; railMark(); window.dispatchEvent(new Event('resize')); return; }   // the panel on the right opened or closed; the left panel stays
       setFromEdit = b.dataset.win === 'set' && win === 'edit' && !grid.classList.contains('m2-list-shut');   // Settings opened from the Edit window (Edit panel, below)
       // annotations on the left cover the window: an icon closes them and shows its window
@@ -3855,6 +3864,29 @@ page, so its styles keep the base they were made on).
   ['wheel', 'pointerdown', 'touchstart', 'keydown'].forEach(function (t) {
     document.getElementById('m2-list').addEventListener(t, function () { listTop = null; }, { passive: true });
   });
+  // Site and My Maps (flow spaces in styles.json): the list in two spaces, the site's maps (what visitors get, a published
+  // map in its published state) and one's own (the owner's working versions, a reader's own maps); the switch only once
+  // there are maps of one's own
+  function spacesFlow() { return document.documentElement.getAttribute('data-flow') === 'spaces'; }
+  function inMine(m) { return !!(m.priv || m.mine); }
+  function twoSpaces() { return spacesFlow() && maps.some(function (m) { return !m.binned && inMine(m); }); }
+  var space = (function () { try { return localStorage.getItem('atlas-space') === 'mine' ? 'mine' : 'site'; } catch (e) { return 'site'; } })();
+  function setSpace(s) { space = s; try { localStorage.setItem('atlas-space', s); } catch (e) {} }
+  function ownerOf(m) { return m && m.siteVer ? maps.filter(function (x) { return x.priv && x.publicName === m.id; })[0] || null : null; }
+  // the build's public versions of the owner's maps: rows of Site in this way of working, left out of the list in the others
+  function pubVersionsIn() {
+    var on = spacesFlow();
+    publicVersions.forEach(function (m) { if (on) { m.siteVer = true; if (!byId[m.id]) byId[m.id] = m; } else if (byId[m.id] === m) delete byId[m.id]; });
+  }
+  // E on a published map in Site: its working version in My maps is edited; the site's state changes only by Publish changes
+  function siteToMine(then) {
+    var ow = spacesFlow() && current && current.siteVer && ownerOf(current);
+    if (!ow) return false;
+    setSpace('mine'); go(ow.id);
+    var n = 0;
+    (function wait() { if (current === ow || n++ > 40) return then(); setTimeout(wait, 100); })();
+    return true;
+  }
   function buildList(filter, still) {   // still: a heading opened or closed, the list kept where it is (no scroll to the chosen map)
     if (own && own.naming()) return;   // a name being typed in the list (own.js inPlace): built again when it is kept or left
     var ghNow = !!editor && editor.hasToken();   // with a token the site's maps are renamed too (own.canRename)
@@ -3868,6 +3900,27 @@ page, so its styles keep the base they were made on).
     if (q) loadIndex();
     // a search matches the list name, the full title or the group name
     var live = maps.filter(function (m) { return !m.binned; });   // Deleted drawn apart, at the end
+    var two = twoSpaces(), inSite = two && space === 'site';
+    if (two) {
+      live = live.filter(function (m) { return inSite !== inMine(m); });
+      if (inSite) live = live.concat(publicVersions).map(function (m, i) { return [m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
+      if (!q) {
+        var sw = el('div', 'm2-spaces');
+        [['site', 'Site'], ['mine', 'My maps']].forEach(function (s) {
+          var sb = el('button', '', s[1]);
+          sb.type = 'button'; sb.setAttribute('aria-pressed', String(s[0] === space));
+          sb.addEventListener('click', function () {
+            if (space === s[0]) return;
+            setSpace(s[0]);
+            var cur = chosen || current, here = function (m) { return (s[0] === 'mine') === inMine(m); };
+            var to = cur && here(cur) ? null : maps.concat(s[0] === 'site' ? publicVersions : []).filter(function (m) { return !m.binned && here(m); })[0];
+            if (to) go(to.id); else buildList(document.getElementById('m2-search').value, true);
+          });
+          sw.appendChild(sb);
+        });
+        box.appendChild(sw);
+      }
+    }
     var shown = live.filter(function (m) { return !q || matchMap(q, m); });
     var mols = q ? findMols(q) : [];
     var group = null;
@@ -3895,7 +3948,7 @@ page, so its styles keep the base they were made on).
       box.appendChild(g);
     }
     // development mode: the site's groups with no map yet, in their places (not while searching)
-    var names = DEV && !q ? groupNames() : [], ni = 0;
+    var names = DEV && !q && !(two && !inSite) ? groupNames() : [], ni = 0;   // My maps: no site group
     function emptyGroups(upTo) {  // the empty groups before upTo (undefined: all left)
       for (; ni < names.length && names[ni] !== upTo; ni++) {
         var name = names[ni];
@@ -3906,7 +3959,7 @@ page, so its styles keep the base they were made on).
       ni++;
     }
     // the reader's groups with no map yet, in the order they were made (not while searching)
-    var gs = own && !q ? own.groups() : [], gi = 0;
+    var gs = own && !q && !inSite ? own.groups() : [], gi = 0;   // Site: none of the reader's groups
     function ownEmpty(upTo) {   // those before upTo (undefined: all left)
       for (; gi < gs.length && gs[gi] !== upTo; gi++) {
         var name = gs[gi];
@@ -3931,7 +3984,7 @@ page, so its styles keep the base they were made on).
       if (shut) return;
       var b = el('button', 'm2-item m2-map' + (m.mine ? ' m2-mine' : '') + (m.group ? ' m2-sub' : '') + (m.tag === 'draft-ext' ? ' m2-ext' : '') + (m.source ? ' m2-src-' + m.source : '') + (picked.length ? (picked.indexOf(m.id) >= 0 ? ' m2-on' : '') : m === (chosen || current) ? ' m2-on' : ''));
       b.appendChild(el('span', 'm2-name', label(m)));
-      var namesOnly = document.documentElement.getAttribute('data-flow') === 'names';   // Names Only: no public tag or extension on a row
+      var namesOnly = /^(names|spaces)$/.test(document.documentElement.getAttribute('data-flow') || '');   // Names Only, Site and My Maps: no public tag or extension on a row
       var fmt = !FORMATS_OFF && !namesOnly && formatOf(m);
       if (fmt) b.appendChild(el('span', 'm2-fx', fmt));
       if (own && own.isTop && own.isTop(m)) b.appendChild(el('span', 'm2-top', 'top level'));
@@ -3939,16 +3992,16 @@ page, so its styles keep the base they were made on).
       b.type = 'button';
       b.setAttribute('data-id', m.id);
       b.setAttribute('data-group', m.group || '');
-      movable(b, { map: m.id, group: m.group || '', any: !!own && !!own.movable && own.movable(m) });
+      movable(b, { map: m.id, group: m.group || '', any: !m.siteVer && !!own && !!own.movable && own.movable(m) });
       var tips = [label(m)];
       if (m.kind === 'drug') { b.insertAdjacentHTML('beforeend', DRUG_ICON); tips.push('Drug action mechanism map'); }
       var tag = (!/^public/.test(m.tag || '') || (owner && !namesOnly)) && TAG_ICONS[m.tag];
       if (tag) { b.insertAdjacentHTML('beforeend', tag[0]); tips.push(tag[1]); }
-      if (namesOnly && owner && m.tag === 'public-changed') { b.appendChild(el('span', 'm2-chg', '')); tips.push('Changed since published'); }   // the exception marked: Publish changes on its right-click
+      if (namesOnly && owner && (spacesFlow() ? m.siteVer && (ownerOf(m) || {}).tag === 'public-changed' : m.tag === 'public-changed')) { b.appendChild(el('span', 'm2-chg', '')); tips.push(spacesFlow() ? 'Changed since published: Publish changes in My maps' : 'Changed since published'); }   // the exception marked: Publish changes on its right-click
       if (namesOnly && formatOf(m)) tips.push({ '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.graphml': 'GraphML', '.sbml': 'SBML' }[formatOf(m)]);
       if (m.imageError) { b.insertAdjacentHTML('beforeend', ERROR_ICON); tips.push('Images not made from the current GraphML'); }
       if (offKept && !m.mine && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js)
-      var named = !!own && own.canRename(m, ghNow);   // a map whose name can be changed here (own.js): a double-click on it
+      var named = !m.siteVer && !!own && own.canRename(m, ghNow);   // a map whose name can be changed here (own.js): a double-click on it
       if (named) tips.push('Double-click to rename');
       b.title = tips.join(', ');
       b.addEventListener('click', function (e) {
@@ -3967,7 +4020,7 @@ page, so its styles keep the base they were made on).
     // (binOpen is never kept), its count in the heading; a date beside a name another deleted map has too. Shown
     // whenever the editor is there, empty too (Deleted (0)), so where a deleted map goes is always in sight
     var bin = q ? [] : maps.filter(function (m) { return m.binned; });
-    if (own && !q) {
+    if (own && !q && !inSite) {   // Deleted: one's own, in My maps
       box.appendChild(el('div', 'm2-bin-line'));
       var bh = el('button', 'm2-group m2-bin' + (binOpen ? '' : ' m2-shut'), 'Deleted (' + bin.length + ')');
       bh.type = 'button'; bh.setAttribute('data-bin', '1');
@@ -4169,7 +4222,7 @@ page, so its styles keep the base they were made on).
   }
   // the list and the arrow keys route at once, not on the browser's hashchange, which comes a moment later: so a
   // second click or key press always starts from the map just chosen
-  function addr(id) { return (byId[id] && byId[id].publicName) || id; }   // a map's address: a published map's its public name, which opens the owner's map (akaOf)
+  function addr(id) { return (!spacesFlow() && byId[id] && byId[id].publicName) || id; }   // Site and My Maps: the public name is the site's state, the working version its own ID   // a map's address: a published map's its public name, which opens the owner's map (akaOf)
   function go(id) {
     picked = []; groupOff(); pickFrom = id;   // a map opened: the list's selection is that map again (also when it is shown already)
     var h = addr(id);
@@ -4179,7 +4232,7 @@ page, so its styles keep the base they were made on).
   function route(e) {
     // no map named: the first map; in development mode the first map of an open group, so a group closed at first
     // stays closed
-    var h0 = location.hash.slice(1), m = byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]] || (DEV && maps.filter(function (x) { return !closed[x.group]; })[0]) || maps[0];
+    var h0 = location.hash.slice(1), m = (spacesFlow() && byId[h0] && byId[h0].siteVer && byId[h0]) || byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]] || (DEV && maps.filter(function (x) { return !closed[x.group]; })[0]) || maps[0];
     if (!m) return m2Shown();   // no map to wait for
     // a reader's own map named in the address after a reload (own.js's ids start mine-): their maps are read first, never
     // the first map shown for a moment meanwhile; the editor may start only once the style is in, after
@@ -4197,6 +4250,7 @@ page, so its styles keep the base they were made on).
     if (closed[m.group]) { closed[m.group] = false; saveClosed(); } // the chosen map's group is always open
     if (m !== chosen) { picked = []; groupOff(); pickFrom = m.id; }   // another map shown (arrow keys, back, forward): the list's selection is that map
     chosen = m;
+    if (twoSpaces()) setSpace(inMine(m) ? 'mine' : 'site');   // the switch follows the map opened
     show(m);
     buildList(document.getElementById('m2-search').value);
   }
@@ -4247,6 +4301,7 @@ page, so its styles keep the base they were made on).
       if (m.aka && !byId[m.aka]) akaOf[m.aka] = m.id;   // the address of the copy an earlier Publish wrote opens the public version, once that copy is gone
       if (m.publicName) akaOf[m.publicName] = m.id;   // the public name opens the owner's map, before any map of that ID (route)
     });
+    pubVersionsIn();
     listRow();
   }
 
@@ -4848,6 +4903,7 @@ page, so its styles keep the base they were made on).
       var editing = grid.classList.contains('m2-editing');
       if (!editing) { var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]'); if (!eb || !eb.offsetParent) return; }
       e.preventDefault(); e.stopPropagation(); close();
+      if (!editing && siteToMine(function () { tab('edit'); })) return;
       tab(editing ? 'list' : 'edit');
     }, true);
     window.addEventListener('blur', close);
