@@ -29,6 +29,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   D.files['maps/' + ID + '.xml'] = text; D.files['maps/' + ID2 + '.xml'] = text; D.files['maps/' + ID2 + '.md'] = page0('Space test second');
   D.files['maps/' + ID + '.md'] = page0('Space test map'); var c0 = commit('start');
   D.files['maps/' + ID + '.md'] = page0('Space test map', 'public: "' + PN + '"\npublished: "' + c0 + '"\n'); commit('publish');
+  var ID3 = 'spacetest-same'; D.files['maps/' + ID3 + '.xml'] = text; D.files['maps/' + ID3 + '.md'] = page0('Space test same', 'public: "' + ID3 + '"\npublished: "' + c0 + '"\n'); commit('same');   // published under its own ID (10)
   var head = function () { return D.commits[D.commits.length - 1]; };
   var mk = async function (tok) {
     var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
@@ -147,7 +148,8 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
 
   // 9. editing, then the site's state
   var editing = function (page) { return page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }); };
-  await page.click('#m2-list .m2-spaces button:has-text("Site")'); await page.waitForTimeout(3000);
+  ok('9. editing the working version first', await editing(page));
+  await list(page); await page.click('#m2-list .m2-spaces button:has-text("Site")'); await page.waitForTimeout(3000);   // Maps, as a person opens it while editing
   var r = await row(page, PN); await r.click(); await page.waitForTimeout(4000);
   ok('9. editing stops, the site\'s state shown in Site', (await on(page)) === PN && !(await editing(page)) && (await sw(page)) === 'Site* My maps', (await on(page)) + ' ' + (await editing(page)) + ' ' + (await sw(page)));
 
