@@ -4277,7 +4277,8 @@ page, so its styles keep the base they were made on).
     // its owner: one row, the owner's map, which opens at the public name (akaOf); left out first, so a public name that
     // is the map's own ID does not take the map's place below
     var privPub = {}; privList.forEach(function (m) { if (m.publicName) privPub[m.publicName] = 1; });
-    publicVersions = list.filter(function (m) { return !m.priv && m.publicAt && privPub[m.id]; });   // kept apart: Open the site's version (own.js)
+    var pv = list.filter(function (m) { return !m.priv && m.publicAt && privPub[m.id]; });   // kept apart: Open the site's version (own.js)
+    publicVersions = pv.length ? pv : publicVersions.filter(function (m) { return privPub[m.id]; });   // siteList given back (refreshMine) has them out already: those still published kept
     list = list.filter(function (m) { return m.priv || !(m.publicAt && privPub[m.id]); });
     var built = {}; list = list.filter(function (m) { if (!m.priv) built[m.id] = 1; return !m.priv; });   // siteList given back (refreshMine) holds the private ones of the last call
     list = list.concat(privList.filter(function (m) { return !built[m.id]; }));   // a map the build drew stays the build's
