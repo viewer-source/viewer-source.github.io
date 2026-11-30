@@ -863,7 +863,9 @@ page, so its styles keep the base they were made on).
   #m2-setwin .m2-set-menus { margin: 14px 0 0; }
   #m2-setwin .m2-set-row.m2-set-one { grid-template-columns: 1fr; }
   .m2-me-veil { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: center; }
-  /* a question that guards a change of setup (Switch where maps are saved; core.js askOff): greys only, as the Edit window; Cancel first and focused */
+  /* a question that guards a change of setup (Switch where maps are saved; core.js askOff): Cancel first and focused */
+  .m2-me-veil:has(> .m2-ask) { background: none; }   /* a message or question: the page behind not darkened */
+  .m2-say p { overflow-wrap: anywhere; }   /* a long address breaks */
   .m2-ask { width: min(420px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px 22px 16px; background: var(--m2-bg); color: var(--m2-text); border: 1px solid var(--m2-line); border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, .18); font-size: 14px; line-height: 1.45; }
   .m2-ask h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; }
   .m2-ask p { margin: 0 0 10px; }

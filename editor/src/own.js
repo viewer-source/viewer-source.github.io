@@ -5,6 +5,7 @@ import { noLayout } from './graphml.js';
 import { NEW_ID, emptyBase, isSb, sbMap } from './sbgn.js';
 import { keepAsked, opsAll, opsDone, opsHas, opsKeep } from './outbox.js';
 import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntries, packPlan, pngSize, settleGlyphs, svgPixels, unzip, zip } from './minerva.js';
+import { ask, tell } from './say.js';
 
     // ---------- the reader's own storage (editor/src/own.js) ----------
     // What a reader without a GitHub token keeps (three layers: this browser, a folder on the computer,
@@ -177,12 +178,12 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
         if (gh && canRename(m, true)) pages.push(m.id);
         if (gh && m.published && !m.publicAt) pubs.push(m.id);   // a published copy's page, in the site repository
       });
-      if (pubs.length) pubGroupTo(pubs, v).catch(function (e) { alert(pubSay(e, 'The published copies were not moved to ' + v + ' on the site')); });
+      if (pubs.length) pubGroupTo(pubs, v).catch(function (e) { tell(pubSay(e, 'The published copies were not moved to ' + v + ' on the site')); });
       Object.keys(mine).forEach(function (k) { var r = mine[k]; if (r.group === was) { r.group = v; minePut(r).catch(function () {}); } });
       V.regroupRename(was, v);   // the reader's order of groups and of the maps in it, and maps moved into it
       if (V.closed[was]) { V.closed[v] = true; delete V.closed[was]; V.saveClosed(); }
       V.refreshMine();
-      return pages.length ? opSend('group', { ids: pages, g: v, ex: ex || null }, pages).catch(function (e) { alert(was + ' was not renamed on the site: ' + (e && e.message ? e.message : e) + '. The new name is kept in this browser only.'); }) : Promise.resolve();
+      return pages.length ? opSend('group', { ids: pages, g: v, ex: ex || null }, pages).catch(function (e) { tell(was + ' was not renamed on the site: ' + (e && e.message ? e.message : e) + '. The new name is kept in this browser only.'); }) : Promise.resolve();
     }
     function siteGroupTo(ids, g, ex) {   // maps/<id>.md of every map given: group g, example: dropped; one commit on the pages as
       // the commit read has them (a page gone meanwhile left out), three tries
@@ -360,7 +361,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
           if (repo() && token() && canRename(m, true) && !ownGroup(g)) g = g.replace(/["\\]/g, '');
           V.setMoved(id, g);
           if (repo() && token() && canRename(m, true) && !ownGroup(g)) sent = toSiteGroup(id, g, k, before === true ? many || 1 : 0).then(function () { return true; }, function (e) {
-            if (!e || !e.noPage) alert((m.topic || m.title) + ' was not moved on the site: ' + (e && e.message ? e.message : e) + '. The move is kept in this browser only.');
+            if (!e || !e.noPage) tell((m.topic || m.title) + ' was not moved on the site: ' + (e && e.message ? e.message : e) + '. The move is kept in this browser only.');
             return false;
           });
         }
@@ -439,7 +440,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
         if (r.site && !(r.pub && local)) {   // its page on the site too, the list's name over the site's until the build has it
           var sid = r.site, was0 = renamed[sid] ? renamed[sid].was : r.siteTitle || shown;
           renamed[sid] = { was: was0, to: v };
-          var sent = (r.pub ? pubName(sid, v) : toSiteName(sid, shown, v)).catch(function (e) { delete renamed[sid]; alert(r.pub ? pubSay(e, shown + ' was not renamed on the site') : shown + ' was not renamed on the site: ' + (e && e.message ? e.message : e)); });
+          var sent = (r.pub ? pubName(sid, v) : toSiteName(sid, shown, v)).catch(function (e) { delete renamed[sid]; tell(r.pub ? pubSay(e, shown + ' was not renamed on the site') : shown + ' was not renamed on the site: ' + (e && e.message ? e.message : e)); });
         }
         if (V.current && V.current.id === m.id) {   // the map on screen, and the editor's own name of it
           document.getElementById('m2-title').textContent = v;
@@ -453,7 +454,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
         var was = renamed[m.id] ? renamed[m.id].was : shown;
         renamed[m.id] = { was: was, to: v };
         var pub = isPub(m);
-        return (pub ? pubName(m.id, v) : toSiteName(m.id, shown, v)).catch(function (e) { delete renamed[m.id]; V.refreshMine(); alert(pub ? pubSay(e, shown + ' was not renamed') : shown + ' was not renamed: ' + (e && e.message ? e.message : e)); });
+        return (pub ? pubName(m.id, v) : toSiteName(m.id, shown, v)).catch(function (e) { delete renamed[m.id]; V.refreshMine(); tell(pub ? pubSay(e, shown + ' was not renamed') : shown + ' was not renamed: ' + (e && e.message ? e.message : e)); });
       }
     }
     function freeFile(name) {   // a file name no map of the reader's has (-2, -3, ... before the extension)
@@ -476,7 +477,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       if (naming) naming(true);
       var m = V.byId[id]; if (!m || !canCopy(m)) return;
       var r0 = m.mine ? mine[id] : null;
-      return copyOf(m, null, 'Copy of ' + (r0 ? r0.title : m.topic || m.title), true).catch(function (e) { alert('No copy was made: ' + (e && e.message ? e.message : e)); });
+      return copyOf(m, null, 'Copy of ' + (r0 ? r0.title : m.topic || m.title), true).catch(function (e) { tell('No copy was made: ' + (e && e.message ? e.message : e)); });
     }
     // a map of the reader's made from map m, right under it in its group, in every way maps are kept (GitHub with a token,
     // else this browser and the folder): its text, t() (no t: m's text now), named name (made free in the group); go (or
@@ -666,7 +667,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
         }).catch(function (e) {
           examplesPut(was);
           var k = listPast.indexOf(step); if (k >= 0) listPast.splice(k, 1);   // nothing restored: no step left to undo
-          alert('The example maps were not restored: ' + (e && e.message ? e.message : e));
+          tell('The example maps were not restored: ' + (e && e.message ? e.message : e));
         });
       }
       step.undo = function () {
@@ -674,8 +675,8 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
           if (!gh || !done) { examplesPut(was); return; }
           return examplesBack(done).then(function (kept) {
             examplesPut(was);
-            if (kept.length) alert('The restore was undone, except where a map was changed after it: ' + kept.join(', '));
-          }, function (e) { alert('The restore was not undone: ' + (e && e.message ? e.message : e)); });
+            if (kept.length) tell('The restore was undone, except where a map was changed after it: ' + kept.join(', '));
+          }, function (e) { tell('The restore was not undone: ' + (e && e.message ? e.message : e)); });
         });
       };
       step.redo = function () { done = null; fwd = run(); return fwd; };
@@ -859,7 +860,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
             if (++tries < 100 && location.hash === '#' + r.id) setTimeout(edit, 50);   // not once another map is chosen
           })();
         });
-      }).catch(function (e) { alert('The new map was not made: ' + (e && e.message ? e.message : e)); })
+      }).catch(function (e) { tell('The new map was not made: ' + (e && e.message ? e.message : e)); })
         .then(function () { making = false; });
     }
     // a map's name typed in place (any map):
@@ -922,8 +923,11 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     }
     function markU(m, what) {
       var id = m.id, name = pubName0(m) || publicNameFor(m), was = m.publishedAt || '', address = location.href.split('#')[0] + '#' + name;
-      if (what === 'publish' && !confirm('This map as it is now goes on your site, at ' + address + '. Anyone can see it and download it.')) return Promise.resolve();
-      if (what === 'changes' && !confirm('The version on your site is replaced with this map as it is now. Its address stays.')) return Promise.resolve();
+      var q = what === 'publish' ? { title: 'Publish', text: 'This map as it is now goes on your site, at ' + address + '. Anyone can see it and download it.', yes: 'Publish' }
+        : what === 'changes' ? { title: 'Publish changes', text: 'The version on your site is replaced with this map as it is now. Its address stays.', yes: 'Publish changes' } : null;
+      return (q ? ask(q) : Promise.resolve(true)).then(function (go) { if (go) return markGo(m, what, id, name, was); });   // Unpublish: no question
+    }
+    function markGo(m, what, id, name, was) {   // the map's state taken when the question is answered
       var lines = function (at) { return { set: { public: JSON.stringify(name), published: JSON.stringify(at) } }; };
       var off = { drop: ['public', 'published'] }, msg = { publish: 'Map published in the viewer', changes: 'Map published again in the viewer', unpublish: 'Map unpublished in the viewer' }[what];
       var write = function (spec, message) {
@@ -934,7 +938,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       var at = null, e;
       var queued = function () { if (opsIds().indexOf(id) >= 0) throw new Error('its latest changes are not on GitHub yet. Try again in a moment'); };   // a rename or move of it still in the list's outbox: the commit taken now would publish its name and group before it
       var fwd = (what === 'unpublish' ? write(off, msg) : Promise.resolve().then(queued).then(siteHead).then(function (h) { at = h; return markOnGh(m, h); }).then(function () { return write(lines(at), msg); }))
-        .catch(function (err) { if (err === WAIT) return; listPast.splice(listPast.indexOf(e) >>> 0, 1); alert(pubSay(err, what === 'unpublish' ? 'Not unpublished' : 'Not published', true)); throw err; });   // WAIT: kept in the outbox, sent later, the step kept
+        .catch(function (err) { if (err === WAIT) return; listPast.splice(listPast.indexOf(e) >>> 0, 1); tell(pubSay(err, what === 'unpublish' ? 'Not unpublished' : 'Not published', true)); throw err; });   // WAIT: kept in the outbox, sent later, the step kept
       var back = function () { return what === 'publish' ? write(off, 'Map unpublished in the viewer') : write(lines(was), what === 'changes' ? 'Published version put back in the viewer' : 'Map published again in the viewer'); };
       var again = function () { return what === 'unpublish' ? write(off, msg) : write(lines(at), msg); };
       e = { undo: function () { return fwd.then(back).catch(pubFail('Not undone', true)); }, redo: function () { return again().catch(pubFail('Not done again', true)); } };
@@ -953,7 +957,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       };
       return go();
     }
-    function pubFail(what, data) { return function (e) { if (e !== WAIT) alert(pubSay(e, what, data)); }; }   // an undo or redo refused: said (the list's steps swallow a throw)
+    function pubFail(what, data) { return function (e) { if (e !== WAIT) tell(pubSay(e, what, data)); }; }   // an undo or redo refused: said (the list's steps swallow a throw)
     function pubSay(e, what, data) { return what + ': ' + (e && (e.status === 401 || e.status === 403 || e.status === 404) ? 'the token may not write to the ' + (data ? 'data repository (' + repo() : 'site repository (' + siteRepo()) + '). A token with Contents, Read and write, on it is needed' : e && e.message ? e.message : e) + '.'; }
     // a map of published/ written again (Unpublish undone): w { id, ext, title, group, order, from, text }; the record
     // of it shown from this browser until the build has it
@@ -1013,7 +1017,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     function pubMove(sid, g, k, top) {   // a copy's page: its group and its order there (as toSiteGroup), the refusal said
       var at = top ? siteFirst(g) - top + (k | 0) : siteOrder(g) + (k | 0);
       return pubFront(sid, { group: JSON.stringify(g.replace(/["\\]/g, '')), order: String(at) }, 'Published map moved in the viewer').then(function (was) { pageWas[sid] = was; return true; }, function (e) {
-        alert(pubSay(e, 'The published copy was not moved to ' + (g || 'No group') + ' on the site')); return false;
+        tell(pubSay(e, 'The published copy was not moved to ' + (g || 'No group') + ' on the site')); return false;
       });
     }
     function pubName(sid, v) {   // a copy's page: its name (title and topic)
@@ -1038,7 +1042,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     }
     function unpublishU(m) {   // a map of published/: no confirm; undone by Cmd+Z, its files written again with the text it had
       var p = pubOf(m), w = null;
-      var fwd = textNow(m).then(function (t) { w = { id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, from: p.from, text: t }; return unpublish(p); }).catch(function (err) { listPast.splice(listPast.indexOf(e) >>> 0, 1); alert(pubSay(err, 'Not unpublished')); throw err; });
+      var fwd = textNow(m).then(function (t) { w = { id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, from: p.from, text: t }; return unpublish(p); }).catch(function (err) { listPast.splice(listPast.indexOf(e) >>> 0, 1); tell(pubSay(err, 'Not unpublished')); throw err; });
       // the undo's record (w.rec) is the one the redo takes away, so a redo leaves no row behind
       var e = { undo: function () { return fwd.then(function () { return pubWrite(w); }).catch(pubFail('Not published again')); },
         redo: function () { return unpublish(Object.assign({}, p, { rec: w.rec })).catch(pubFail('Not unpublished')); } };
@@ -1619,8 +1623,8 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
         setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
         packing = false;
         if (g && packedGroups.indexOf(g) < 0 && whole) { packedGroups.push(g); packedSaved(); mgMemo = null; V.refreshMine(); }
-        if (said.length) alert('Downloaded as a MINERVA zip.\n\n' + said.join('\n'));
-      }, function (e) { packing = false; alert('Not downloaded as a MINERVA zip: ' + (e && e.message ? e.message : e)); })
+        if (said.length) tell('Downloaded as a MINERVA zip.\n\n' + said.join('\n'));
+      }, function (e) { packing = false; tell('Not downloaded as a MINERVA zip: ' + (e && e.message ? e.message : e)); })
         .catch(function (e) { packing = false; warn('After the MINERVA zip: ' + (e && e.message ? e.message : e)); });
     }
     var picker;
@@ -2115,7 +2119,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       }).then(function () {
         opsStuckNow = out.stuck; idsMemo = null;
         if (out.stuck) { opsHold(); sendFailed(out.stuck); }
-        if (failed.length) { V.refreshMine(); alert('Not changed on GitHub: ' + failed.join('; ') + '. The list shows them as GitHub has them.'); }
+        if (failed.length) { V.refreshMine(); tell('Not changed on GitHub: ' + failed.join('; ') + '. The list shows them as GitHub has them.'); }
         return out;
       }, function () { return out; });
       roundRun = roundRun.then(function (x) { roundRun = null; return x; });
@@ -2338,7 +2342,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     });
     }
     function bin(m, quiet) {   // quiet: the list drawn again by the caller, once for several
-      var say = function (e) { alert((m.mine ? m.title : m.topic) + ' was not deleted: ' + (e && e.message ? e.message : e)); }, sent = null;
+      var say = function (e) { tell((m.mine ? m.title : m.topic) + ' was not deleted: ' + (e && e.message ? e.message : e)); }, sent = null;
       if (m.mine) {
         var r = mine[m.id]; if (!r) return;
         r.hidden = true; r.deleted = Date.now(); minePut(r).catch(function () {});
@@ -2362,7 +2366,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       m = parentOf(m);
       goneBack(m.mine ? (mine[m.id] || {}).group : V.movedOf(m.id) || m.group);   // its group of the reader's, deleted with it (the record keeps it, the list shows none while it is gone): back first, so the name is looked up there
       var name = mapName(m), to = nameTaken(name, m.group, fmtOf(m), m.id, m.tab) ? freeTitle(name, m.group, fmtOf(m), null, m.id, m.tab) : null;
-      var say = function (e) { alert((m.mine ? m.title : m.topic) + ' was not restored: ' + (e && e.message ? e.message : e)); };
+      var say = function (e) { tell((m.mine ? m.title : m.topic) + ' was not restored: ' + (e && e.message ? e.message : e)); };
       if (m.mine) {
         var r = mine[m.id]; if (!r) return;
         r.hidden = false; delete r.deleted; if (to) r.title = to;
@@ -2536,7 +2540,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       opSend('erase', { ids: site, gone: gone }, site).catch(function (e) {
         site.forEach(function (id) { delete hiddenGone[id]; });
         V.refreshMine();
-        alert('Not deleted forever on GitHub: ' + (e && e.message ? e.message : e) + '. The map stays in Deleted.');
+        tell('Not deleted forever on GitHub: ' + (e && e.message ? e.message : e) + '. The map stays in Deleted.');
       });
     }
     // the site's maps an older version hid in this browser (Remove map) moved into Deleted once, with a token
@@ -2638,7 +2642,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
                 var o = w.pw && w.pw.order != null ? w.pw.order : w.s.order, set = { group: JSON.stringify((ownGroup(w.g) ? w.s.group || '' : w.g).replace(/["\\]/g, '')) };
                 if (o != null) set.order = String(o);
                 if (w.s.example) set.example = 'true';
-                if (isPub(m)) { delete set.example; return pubFront(w.id, set, 'Published map moved back in the viewer').catch(function (e) { alert(pubSay(e, 'The published copy was not moved back on the site')); }); }
+                if (isPub(m)) { delete set.example; return pubFront(w.id, set, 'Published map moved back in the viewer').catch(function (e) { tell(pubSay(e, 'The published copy was not moved back on the site')); }); }
                 return siteFront(w.id, { set: set }, 'Map moved back in the viewer').catch(function () {});
               }
             }).then(function () {   // its name back, where the move gave it one: in this browser if that one is kept here

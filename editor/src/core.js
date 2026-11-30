@@ -8,6 +8,7 @@ import { sbpy } from './engines.js';
 import { cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
 import { help, helpBox } from './help.js';
 import { merge3 } from './merge.js';
+import { ask } from './say.js';
 import { outboxAll, outboxDone, outboxFresh, outboxGet, outboxKeep, outboxLoad } from './outbox.js';
 import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead, privSaved, privSoon } from './own.js';
 
@@ -1594,7 +1595,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       buttons();
       gN = gE = null; mv = null;
       if (same && same.text === (F.asRead ? t0 : t)) {
-        var grouped = same.svg && same.svg.indexOf(' data-n="') >= 0;   // the editor's own drawing of this very file
+        // the editor's own drawing of this very file; for a format drawn in the file's own places (CellDesigner) only one with
+        // no shift: a drawing kept from a session where the map was shifted out of negative places (a compartment dropped
+        // past the left edge) holds that shift, while the file opened again is already in the shifted places, so adopting it
+        // put every click and handle the shift's width off the picture (a compartment not selectable after a reload)
+        var held = F.ownFrame && /<g transform="translate\(([-\d.]+),([-\d.]+)\)">/.exec(same.svg || ''), grouped = same.svg && same.svg.indexOf(' data-n="') >= 0 && !(held && (+held[1] || +held[2]));
         shared.F.load().then(function () { if (on && V.current === map && !edits && !gN && !grouped) render(); });   // the renderer loaded quietly for the first change
         quiet();   // before adopt, which says what the opening changed in the file (takenIn)
         if (grouped) adopt(same.svg);
@@ -1940,11 +1945,15 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       }, 300);
     }
     function editShown() { return editMap(V.current); }   // the map on screen, if it is drawn from its own GraphML or CellDesigner file
-    function editMap(m) {
+    function editMap(m, sure) {   // sure: the question below answered yes
       var url = graphmlOf(m);
       if (!url) return;
       if (!V.draftsDone()) { V.draftsIn.then(function () { setTimeout(shown, 0); }); return; }   // a draft of this map read first
-      if (shared.dirty && !site && !confirm(name + ' has moves not saved. Edit this map instead?')) return;
+      if (shared.dirty && !site && !sure) {
+        var was = name;
+        ask({ title: 'Changes not saved', text: was + ' has changes not saved. Edit this map instead?', yes: 'Edit this map' }).then(function (go) { if (go && name === was) editMap(m, true); });
+        return;
+      }
       if (saveTimer) push();
       var tk = ++opening;
       openKey = { tk: tk, id: m.id };

@@ -1,0 +1,48 @@
+// The viewer's own message windows in place of the browser's alert() and confirm(), whose pop-up darkens the page: the
+// in-page window of Disconnect and of the reconnect summary (.m2-ask in atlas-app.html), the page behind left as it is. One window per message; the page behind
+// takes no keys while it is open; Esc, or a press beside it, answers no (OK for a message).
+// A browser driven by a test gets the browser's own alert and confirm, so the tests that answer those keep working,
+// unless it sets atlas-say-test (tests/say-window.js), as atlas-where-test and atlas-here-test.
+function native() { try { return !!navigator.webdriver && !localStorage.getItem('atlas-say-test'); } catch (e) { return false; } }
+function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+// o: { title, text (plain; a blank line starts a paragraph), yes: the button's word (OK by default), no: the other
+// button's word, for a question }; resolves true for yes, false for no, Esc or a press beside the window
+function win(o) {
+  return new Promise(function (done) {
+    var veil = document.createElement('div'), w = document.createElement('div'), was = document.activeElement, h = 'm2-say-h' + document.querySelectorAll('.m2-say').length;
+    veil.className = 'm2-me-veil'; w.className = 'm2-ask m2-say';
+    w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-modal', 'true');
+    if (o.title) w.setAttribute('aria-labelledby', h);
+    w.innerHTML = (o.title ? '<h3 id="' + h + '">' + esc(o.title) + '</h3>' : '') +
+      String(o.text || '').split(/\n\s*\n/).map(function (p) { return '<p>' + esc(p.trim()).replace(/\n/g, '<br>') + '</p>'; }).join('') +
+      '<div class="m2-ask-row">' + (o.no ? '<button type="button" class="m2-say-no">' + esc(o.no) + '</button>' : '') +
+      '<button type="button" class="m2-say-yes">' + esc(o.yes || 'OK') + '</button></div>';
+    veil.appendChild(w); document.body.appendChild(veil);
+    var bs = [].slice.call(w.querySelectorAll('button')), yes = bs[bs.length - 1];
+    var close = function (a) {
+      veil.remove(); window.removeEventListener('keydown', key, true);
+      if (was && was.isConnected && was.focus) was.focus();
+      done(a);
+    };
+    var key = function (e) {   // Enter or Space press the focused button (the browser's own); Tab goes between the buttons
+      e.stopImmediatePropagation();
+      if (e.key === 'Escape') { e.preventDefault(); close(!o.no); }
+      else if (e.key === 'Tab') { e.preventDefault(); var i = bs.indexOf(document.activeElement); bs[(i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length].focus(); }
+    };
+    yes.addEventListener('click', function () { close(true); });
+    if (o.no) bs[0].addEventListener('click', function () { close(false); });
+    veil.addEventListener('pointerdown', function (e) { if (e.target === veil) close(!o.no); });
+    window.addEventListener('keydown', key, true);
+    yes.focus();
+  });
+}
+// a message with one OK, in place of alert(): resolves when it is closed
+export function tell(text, title) {
+  if (native()) { alert(text); return Promise.resolve(true); }
+  return win({ title: title, text: text });
+}
+// a question in place of confirm(): o { title, text, yes, no }; resolves true or false
+export function ask(o) {
+  if (native()) return Promise.resolve(confirm(o.text));
+  return win({ title: o.title, text: o.text, yes: o.yes, no: o.no || 'Cancel' });
+}

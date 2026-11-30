@@ -1369,7 +1369,7 @@
     return { doc: d, units };
   }
   function afUnits(svg, units) {
-    var esc = function(x) {
+    var esc2 = function(x) {
       return x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
     };
     var byId = {};
@@ -1384,8 +1384,8 @@
       else if (k === "complex") D = "M" + f(x + c) + " " + f(y) + "H" + f(x + w - c) + "L" + f(x + w) + " " + f(y + c) + "V" + f(y + h - c) + "L" + f(x + w - c) + " " + f(y + h) + "H" + f(x + c) + "L" + f(x) + " " + f(y + h - c) + "V" + f(y + c) + "Z";
       else if (k === "phenotype") D = "M" + f(x) + " " + f(y) + "H" + f(x + w) + "L" + f(x + w - c) + " " + f(m) + "L" + f(x + w) + " " + f(y + h) + "H" + f(x) + "L" + f(x + c) + " " + f(m) + "Z";
       else D = "M" + f(x) + " " + f(m) + "A" + f(w / 2) + " " + f(h / 2) + " 0 1 0 " + f(x + w) + " " + f(m) + "A" + f(w / 2) + " " + f(h / 2) + " 0 1 0 " + f(x) + " " + f(m) + "Z";
-      var fs = sbJs.afUnitFont(h), T = u[6] ? '<text class="m2-af-ut" x="' + f(x + w / 2) + '" y="' + f(m) + '" font-family="Arial, Helvetica, sans-serif" font-size="' + f(fs) + '" text-anchor="middle" dominant-baseline="central" fill="#000000">' + esc(u[6].replace(/\s*\n\s*/g, " ")) + "</text>" : "";
-      byId[esc(u[0])] = '<path d="' + D + '" fill="white" class="c-white" stroke="#000000"/>' + T;
+      var fs = sbJs.afUnitFont(h), T = u[6] ? '<text class="m2-af-ut" x="' + f(x + w / 2) + '" y="' + f(m) + '" font-family="Arial, Helvetica, sans-serif" font-size="' + f(fs) + '" text-anchor="middle" dominant-baseline="central" fill="#000000">' + esc2(u[6].replace(/\s*\n\s*/g, " ")) + "</text>" : "";
+      byId[esc2(u[0])] = '<path d="' + D + '" fill="white" class="c-white" stroke="#000000"/>' + T;
     });
     var out = [], at2 = 0, stack = [], re = /<g data-n="([^"]*)">|<g[\s>]|<\/g>/g, mt;
     while (mt = re.exec(svg)) {
@@ -4301,15 +4301,15 @@
     return cdUsualMemo[1] || (met[rid] ? "CATALYSIS" : "PHYSICAL_STIMULATION");
   }
   function cdMetabolic(rid) {
-    var esc = function(x) {
+    var esc2 = function(x) {
       return x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     };
-    var r = shared.cd.now.match(new RegExp('<reaction\\b[^>]*\\bid="' + esc(rid) + '"[\\s\\S]*?</reaction>'));
+    var r = shared.cd.now.match(new RegExp('<reaction\\b[^>]*\\bid="' + esc2(rid) + '"[\\s\\S]*?</reaction>'));
     if (!r) return false;
     var ids = [], m, re = /<celldesigner:(?:baseReactant\b[^>]*?\bspecies|reactantLink\b[^>]*?\breactant)="([^"]+)"/g;
     while (m = re.exec(r[0])) ids.push(m[1]);
     return ids.some(function(s) {
-      var sp = shared.cd.now.match(new RegExp('<species\\b[^>]*\\bid="' + esc(s) + '"[\\s\\S]*?</species>'));
+      var sp = shared.cd.now.match(new RegExp('<species\\b[^>]*\\bid="' + esc2(s) + '"[\\s\\S]*?</species>'));
       return sp && /<celldesigner:class>(SIMPLE_MOLECULE|ION)</.test(sp[0]);
     });
   }
@@ -6728,8 +6728,8 @@
     return { maps, glyphs, kept, unused };
   }
   function renameGlyph(text, from, to) {
-    var esc = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return text.replace(new RegExp("(Glyph:[ \\t]*)" + esc + "(?=[ \\t\\r]*(?:\\n|<|$))", "g"), function(m, a) {
+    var esc2 = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return text.replace(new RegExp("(Glyph:[ \\t]*)" + esc2 + "(?=[ \\t\\r]*(?:\\n|<|$))", "g"), function(m, a) {
       return a + to;
     });
   }
@@ -7116,6 +7116,75 @@
     return { entries, z, gone };
   }
 
+  // editor/src/say.js
+  function native() {
+    try {
+      return !!navigator.webdriver && !localStorage.getItem("atlas-say-test");
+    } catch (e) {
+      return false;
+    }
+  }
+  function esc(t) {
+    return String(t).replace(/[&<>"]/g, function(c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+  function win(o) {
+    return new Promise(function(done) {
+      var veil = document.createElement("div"), w = document.createElement("div"), was = document.activeElement, h = "m2-say-h" + document.querySelectorAll(".m2-say").length;
+      veil.className = "m2-me-veil";
+      w.className = "m2-ask m2-say";
+      w.setAttribute("role", "alertdialog");
+      w.setAttribute("aria-modal", "true");
+      if (o.title) w.setAttribute("aria-labelledby", h);
+      w.innerHTML = (o.title ? '<h3 id="' + h + '">' + esc(o.title) + "</h3>" : "") + String(o.text || "").split(/\n\s*\n/).map(function(p) {
+        return "<p>" + esc(p.trim()).replace(/\n/g, "<br>") + "</p>";
+      }).join("") + '<div class="m2-ask-row">' + (o.no ? '<button type="button" class="m2-say-no">' + esc(o.no) + "</button>" : "") + '<button type="button" class="m2-say-yes">' + esc(o.yes || "OK") + "</button></div>";
+      veil.appendChild(w);
+      document.body.appendChild(veil);
+      var bs = [].slice.call(w.querySelectorAll("button")), yes = bs[bs.length - 1];
+      var close = function(a) {
+        veil.remove();
+        window.removeEventListener("keydown", key, true);
+        if (was && was.isConnected && was.focus) was.focus();
+        done(a);
+      };
+      var key = function(e) {
+        e.stopImmediatePropagation();
+        if (e.key === "Escape") {
+          e.preventDefault();
+          close(!o.no);
+        } else if (e.key === "Tab") {
+          e.preventDefault();
+          var i = bs.indexOf(document.activeElement);
+          bs[(i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length].focus();
+        }
+      };
+      yes.addEventListener("click", function() {
+        close(true);
+      });
+      if (o.no) bs[0].addEventListener("click", function() {
+        close(false);
+      });
+      veil.addEventListener("pointerdown", function(e) {
+        if (e.target === veil) close(!o.no);
+      });
+      window.addEventListener("keydown", key, true);
+      yes.focus();
+    });
+  }
+  function tell(text, title) {
+    if (native()) {
+      alert(text);
+      return Promise.resolve(true);
+    }
+    return win({ title, text });
+  }
+  function ask(o) {
+    if (native()) return Promise.resolve(confirm(o.text));
+    return win({ title: o.title, text: o.text, yes: o.yes, no: o.no || "Cancel" });
+  }
+
   // editor/src/own.js
   function draftPut(id, rec) {
     keepAsked();
@@ -7402,7 +7471,7 @@
       if (gh2 && m.published && !m.publicAt) pubs.push(m.id);
     });
     if (pubs.length) pubGroupTo(pubs, v).catch(function(e) {
-      alert(pubSay(e, "The published copies were not moved to " + v + " on the site"));
+      tell(pubSay(e, "The published copies were not moved to " + v + " on the site"));
     });
     Object.keys(mine).forEach(function(k) {
       var r = mine[k];
@@ -7420,7 +7489,7 @@
     }
     V.refreshMine();
     return pages.length ? opSend("group", { ids: pages, g: v, ex: ex || null }, pages).catch(function(e) {
-      alert(was + " was not renamed on the site: " + (e && e.message ? e.message : e) + ". The new name is kept in this browser only.");
+      tell(was + " was not renamed on the site: " + (e && e.message ? e.message : e) + ". The new name is kept in this browser only.");
     }) : Promise.resolve();
   }
   function siteGroupTo(ids, g, ex) {
@@ -7741,7 +7810,7 @@
         if (repo() && token() && canRename(m, true) && !ownGroup(g)) sent = toSiteGroup(id, g, k, before === true ? many || 1 : 0).then(function() {
           return true;
         }, function(e) {
-          if (!e || !e.noPage) alert((m.topic || m.title) + " was not moved on the site: " + (e && e.message ? e.message : e) + ". The move is kept in this browser only.");
+          if (!e || !e.noPage) tell((m.topic || m.title) + " was not moved on the site: " + (e && e.message ? e.message : e) + ". The move is kept in this browser only.");
           return false;
         });
       }
@@ -7862,7 +7931,7 @@
         renamed[sid] = { was: was0, to: v };
         var sent = (r.pub ? pubName(sid, v) : toSiteName(sid, shown2, v)).catch(function(e) {
           delete renamed[sid];
-          alert(r.pub ? pubSay(e, shown2 + " was not renamed on the site") : shown2 + " was not renamed on the site: " + (e && e.message ? e.message : e));
+          tell(r.pub ? pubSay(e, shown2 + " was not renamed on the site") : shown2 + " was not renamed on the site: " + (e && e.message ? e.message : e));
         });
       }
       if (V.current && V.current.id === m.id) {
@@ -7884,7 +7953,7 @@
       return (pub ? pubName(m.id, v) : toSiteName(m.id, shown2, v)).catch(function(e) {
         delete renamed[m.id];
         V.refreshMine();
-        alert(pub ? pubSay(e, shown2 + " was not renamed") : shown2 + " was not renamed: " + (e && e.message ? e.message : e));
+        tell(pub ? pubSay(e, shown2 + " was not renamed") : shown2 + " was not renamed: " + (e && e.message ? e.message : e));
       });
     }
   }
@@ -7914,7 +7983,7 @@
     if (!m || !canCopy(m)) return;
     var r0 = m.mine ? mine[id] : null;
     return copyOf(m, null, "Copy of " + (r0 ? r0.title : m.topic || m.title), true).catch(function(e) {
-      alert("No copy was made: " + (e && e.message ? e.message : e));
+      tell("No copy was made: " + (e && e.message ? e.message : e));
     });
   }
   function copyOf(m, t, name2, go, made2) {
@@ -8217,7 +8286,7 @@
         examplesPut(was);
         var k = listPast.indexOf(step2);
         if (k >= 0) listPast.splice(k, 1);
-        alert("The example maps were not restored: " + (e && e.message ? e.message : e));
+        tell("The example maps were not restored: " + (e && e.message ? e.message : e));
       });
     }
     step2.undo = function() {
@@ -8228,9 +8297,9 @@
         }
         return examplesBack(done).then(function(kept) {
           examplesPut(was);
-          if (kept.length) alert("The restore was undone, except where a map was changed after it: " + kept.join(", "));
+          if (kept.length) tell("The restore was undone, except where a map was changed after it: " + kept.join(", "));
         }, function(e) {
-          alert("The restore was not undone: " + (e && e.message ? e.message : e));
+          tell("The restore was not undone: " + (e && e.message ? e.message : e));
         });
       });
     };
@@ -8511,7 +8580,7 @@
         })();
       });
     }).catch(function(e) {
-      alert("The new map was not made: " + (e && e.message ? e.message : e));
+      tell("The new map was not made: " + (e && e.message ? e.message : e));
     }).then(function() {
       making = false;
     });
@@ -8597,8 +8666,12 @@
   }
   function markU(m, what) {
     var id = m.id, name2 = pubName0(m) || publicNameFor(m), was = m.publishedAt || "", address = location.href.split("#")[0] + "#" + name2;
-    if (what === "publish" && !confirm("This map as it is now goes on your site, at " + address + ". Anyone can see it and download it.")) return Promise.resolve();
-    if (what === "changes" && !confirm("The version on your site is replaced with this map as it is now. Its address stays.")) return Promise.resolve();
+    var q = what === "publish" ? { title: "Publish", text: "This map as it is now goes on your site, at " + address + ". Anyone can see it and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish changes", text: "The version on your site is replaced with this map as it is now. Its address stays.", yes: "Publish changes" } : null;
+    return (q ? ask(q) : Promise.resolve(true)).then(function(go) {
+      if (go) return markGo(m, what, id, name2, was);
+    });
+  }
+  function markGo(m, what, id, name2, was) {
     var lines = function(at3) {
       return { set: { public: JSON.stringify(name2), published: JSON.stringify(at3) } };
     };
@@ -8624,7 +8697,7 @@
     })).catch(function(err) {
       if (err === WAIT) return;
       listPast.splice(listPast.indexOf(e) >>> 0, 1);
-      alert(pubSay(err, what === "unpublish" ? "Not unpublished" : "Not published", true));
+      tell(pubSay(err, what === "unpublish" ? "Not unpublished" : "Not published", true));
       throw err;
     });
     var back2 = function() {
@@ -8669,7 +8742,7 @@
   }
   function pubFail(what, data) {
     return function(e) {
-      if (e !== WAIT) alert(pubSay(e, what, data));
+      if (e !== WAIT) tell(pubSay(e, what, data));
     };
   }
   function pubSay(e, what, data) {
@@ -8760,7 +8833,7 @@
       pageWas[sid] = was;
       return true;
     }, function(e) {
-      alert(pubSay(e, "The published copy was not moved to " + (g || "No group") + " on the site"));
+      tell(pubSay(e, "The published copy was not moved to " + (g || "No group") + " on the site"));
       return false;
     });
   }
@@ -8808,7 +8881,7 @@
       return unpublish(p);
     }).catch(function(err) {
       listPast.splice(listPast.indexOf(e) >>> 0, 1);
-      alert(pubSay(err, "Not unpublished"));
+      tell(pubSay(err, "Not unpublished"));
       throw err;
     });
     var e = {
@@ -9919,10 +9992,10 @@
         mgMemo = null;
         V.refreshMine();
       }
-      if (said.length) alert("Downloaded as a MINERVA zip.\n\n" + said.join("\n"));
+      if (said.length) tell("Downloaded as a MINERVA zip.\n\n" + said.join("\n"));
     }, function(e) {
       packing = false;
-      alert("Not downloaded as a MINERVA zip: " + (e && e.message ? e.message : e));
+      tell("Not downloaded as a MINERVA zip: " + (e && e.message ? e.message : e));
     }).catch(function(e) {
       packing = false;
       warn("After the MINERVA zip: " + (e && e.message ? e.message : e));
@@ -10517,7 +10590,7 @@
     });
   }
   function tellBack(back2, both, failed) {
-    var esc = function(t) {
+    var esc2 = function(t) {
       return String(t).replace(/[&<>"]/g, function(c) {
         return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
       });
@@ -10528,7 +10601,7 @@
     w.setAttribute("role", "alertdialog");
     w.setAttribute("aria-modal", "true");
     w.setAttribute("aria-labelledby", "m2-back-h");
-    w.innerHTML = '<h3 id="m2-back-h">Connected to GitHub again</h3>' + (back2 ? "<p>" + back2 + (back2 === 1 ? " map is" : " maps are") + " back on GitHub.</p>" : "") + (both.length ? "<p>Changed both in the folder and on GitHub since the copy, so both versions are kept as two maps in the list: " + both.map(esc).join(", ") + ". Keep the one you want and delete the other.</p>" : "") + (failed.length ? "<p>Not back on GitHub yet: " + failed.map(esc).join(", ") + ". Kept in this browser and in the folder; tried again when you connect next.</p>" : "") + '<div class="m2-ask-row"><button type="button" class="m2-ask-no">OK</button></div>';
+    w.innerHTML = '<h3 id="m2-back-h">Connected to GitHub again</h3>' + (back2 ? "<p>" + back2 + (back2 === 1 ? " map is" : " maps are") + " back on GitHub.</p>" : "") + (both.length ? "<p>Changed both in the folder and on GitHub since the copy, so both versions are kept as two maps in the list: " + both.map(esc2).join(", ") + ". Keep the one you want and delete the other.</p>" : "") + (failed.length ? "<p>Not back on GitHub yet: " + failed.map(esc2).join(", ") + ". Kept in this browser and in the folder; tried again when you connect next.</p>" : "") + '<div class="m2-ask-row"><button type="button" class="m2-ask-no">OK</button></div>';
     veil.appendChild(w);
     document.body.appendChild(veil);
     var ok = w.querySelector("button");
@@ -10767,7 +10840,7 @@
       }
       if (failed.length) {
         V.refreshMine();
-        alert("Not changed on GitHub: " + failed.join("; ") + ". The list shows them as GitHub has them.");
+        tell("Not changed on GitHub: " + failed.join("; ") + ". The list shows them as GitHub has them.");
       }
       return out;
     }, function() {
@@ -11160,7 +11233,7 @@
   }
   function bin(m, quiet2) {
     var say = function(e) {
-      alert((m.mine ? m.title : m.topic) + " was not deleted: " + (e && e.message ? e.message : e));
+      tell((m.mine ? m.title : m.topic) + " was not deleted: " + (e && e.message ? e.message : e));
     }, sent = null;
     if (m.mine) {
       var r = mine[m.id];
@@ -11205,7 +11278,7 @@
     goneBack(m.mine ? (mine[m.id] || {}).group : V.movedOf(m.id) || m.group);
     var name2 = mapName(m), to = nameTaken(name2, m.group, fmtOf(m), m.id, m.tab) ? freeTitle(name2, m.group, fmtOf(m), null, m.id, m.tab) : null;
     var say = function(e) {
-      alert((m.mine ? m.title : m.topic) + " was not restored: " + (e && e.message ? e.message : e));
+      tell((m.mine ? m.title : m.topic) + " was not restored: " + (e && e.message ? e.message : e));
     };
     if (m.mine) {
       var r = mine[m.id];
@@ -11518,7 +11591,7 @@
         delete hiddenGone[id];
       });
       V.refreshMine();
-      alert("Not deleted forever on GitHub: " + (e && e.message ? e.message : e) + ". The map stays in Deleted.");
+      tell("Not deleted forever on GitHub: " + (e && e.message ? e.message : e) + ". The map stays in Deleted.");
     });
   }
   function binMigrate() {
@@ -11737,7 +11810,7 @@
               if (isPub(m)) {
                 delete set.example;
                 return pubFront(w.id, set, "Published map moved back in the viewer").catch(function(e) {
-                  alert(pubSay(e, "The published copy was not moved back on the site"));
+                  tell(pubSay(e, "The published copy was not moved back on the site"));
                 });
               }
               return siteFront(w.id, { set }, "Map moved back in the viewer").catch(function() {
@@ -20053,7 +20126,7 @@
     gN = gE = null;
     mv = null;
     if (same2 && same2.text === (F.asRead ? t0 : t)) {
-      var grouped = same2.svg && same2.svg.indexOf(' data-n="') >= 0;
+      var held2 = F.ownFrame && /<g transform="translate\(([-\d.]+),([-\d.]+)\)">/.exec(same2.svg || ""), grouped = same2.svg && same2.svg.indexOf(' data-n="') >= 0 && !(held2 && (+held2[1] || +held2[2]));
       shared.F.load().then(function() {
         if (on && V.current === map && !edits && !gN && !grouped) render();
       });
@@ -20551,7 +20624,7 @@
   function editShown() {
     return editMap(V.current);
   }
-  function editMap(m) {
+  function editMap(m, sure) {
     var url = graphmlOf(m);
     if (!url) return;
     if (!V.draftsDone()) {
@@ -20560,7 +20633,13 @@
       });
       return;
     }
-    if (shared.dirty && !site && !confirm(name + " has moves not saved. Edit this map instead?")) return;
+    if (shared.dirty && !site && !sure) {
+      var was = name;
+      ask({ title: "Changes not saved", text: was + " has changes not saved. Edit this map instead?", yes: "Edit this map" }).then(function(go2) {
+        if (go2 && name === was) editMap(m, true);
+      });
+      return;
+    }
     if (saveTimer) push();
     var tk = ++opening;
     openKey = { tk, id: m.id };
@@ -20828,12 +20907,12 @@
     w.setAttribute("role", "alertdialog");
     w.setAttribute("aria-modal", "true");
     w.setAttribute("aria-labelledby", "m2-ask-h");
-    var n = canFolder ? toMove().length : 0, esc = function(s) {
+    var n = canFolder ? toMove().length : 0, esc2 = function(s) {
       return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
     };
     var info = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="7.2" stroke-width="1.1"/><path d="M8 7.3v4.2" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="4.6" r="1.2" fill="currentColor" stroke="none"/></svg>';
     var card = function(cls, name2, line2, text, off) {
-      return '<div class="m2-ask-opt m2-ipop-row"><button type="button" class="' + cls + '"' + (off ? " disabled" : "") + "><b>" + name2 + "</b><span>" + line2 + '</span></button><button type="button" class="m2-ask-i m2-itip" aria-label="About ' + name2 + '" data-info="' + esc(text) + '" aria-expanded="false">' + info + "</button></div>";
+      return '<div class="m2-ask-opt m2-ipop-row"><button type="button" class="' + cls + '"' + (off ? " disabled" : "") + "><b>" + name2 + "</b><span>" + line2 + '</span></button><button type="button" class="m2-ask-i m2-itip" aria-label="About ' + name2 + '" data-info="' + esc2(text) + '" aria-expanded="false">' + info + "</button></div>";
     };
     var from = repo() && token() ? "gh" : canFolder && V.folderName() ? "folder" : "browser";
     var about = {
@@ -20844,7 +20923,7 @@
     var cFolder = card("m2-ask-copy", "Work from a folder" + (canFolder ? " (recommended)" : ""), !canFolder ? "Chrome or Edge only" : first ? "Fastest setup: saved to a folder on your computer" : "Saved to a folder on your computer", about.folder, !canFolder);
     var cGh = card("m2-ask-gh", "Work on GitHub", first ? "Advanced setup: your own GitHub site, every save a version" : "Saved to GitHub", about.gh);
     var cBrowser = card("m2-ask-yes", "Work in this browser", first ? "No setup: kept in this browser only" : "Saved in this browser only", about.browser);
-    var now = (from === "gh" ? "GitHub" + (repo() ? " (" + esc(repo()) + ")" : "") : from === "folder" ? "Folder (" + esc(V.folderName()) + ")" : "This browser") + '<button type="button" class="m2-ask-i m2-ask-nowi m2-itip" aria-label="About where maps are saved now" data-info="' + esc(about[from]) + '" aria-expanded="false">' + info + "</button>";
+    var now = (from === "gh" ? "GitHub" + (repo() ? " (" + esc2(repo()) + ")" : "") : from === "folder" ? "Folder (" + esc2(V.folderName()) + ")" : "This browser") + '<button type="button" class="m2-ask-i m2-ask-nowi m2-itip" aria-label="About where maps are saved now" data-info="' + esc2(about[from]) + '" aria-expanded="false">' + info + "</button>";
     var cards = first ? canFolder ? cFolder + cGh + cBrowser : cBrowser + cGh + cFolder : from === "gh" ? (canFolder && !n ? "" : cFolder) + cBrowser : from === "folder" ? cGh + cBrowser : cFolder + cGh;
     var head = first ? "Where should your maps be saved?" : "Switch where maps are saved", nowP = first ? "" : '<p class="m2-ask-now">Now: ' + now + "</p>";
     w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + "</h3>" + nowP + cards + '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-own" hidden><h3 id="m2-ask-oh">Work on GitHub</h3><p>This site saves maps on GitHub only for its owners, with a token that can write to its ' + repoWord() + ". To keep your own maps on GitHub, they go on a GitHub site of your own." + (ownSite() ? ' <a class="m2-ask-guide" href="' + ownSite() + '" target="_blank" rel="noopener">How to set up your own site</a>' : "") + '</p><button type="button" class="m2-ask-owner">I own this site: paste a token</button><button type="button" class="m2-ask-no">Back</button></div><div class="m2-ask-tok" hidden><h3>' + head + "</h3>" + nowP + `<p class="m2-ask-tline">Paste a GitHub token that can write to this site's ` + repoWord() + '. It stays in this browser only.</p><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div><div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder.<br>GitHub is left as it was.</p><button type="button" class="m2-ask-ok">OK</button></div>';
@@ -20972,7 +21051,7 @@
         var bar = wait.querySelector(".m2-ask-bar i"), line2 = wait.querySelector(".m2-ask-say");
         bar.style.width = "0";
         line2.textContent = "";
-        var tell = function(t) {
+        var tell2 = function(t) {
           var m = /^Copying (\d+) of (\d+)/.exec(t);
           if (m) {
             bar.style.width = 100 * (+m[1] - 1) / +m[2] + "%";
@@ -20989,7 +21068,7 @@
         }
         return Promise.resolve(saveTimer ? push() : saving).catch(function() {
         }).then(function() {
-          return moveOut(dir, tell);
+          return moveOut(dir, tell2);
         }).then(function(res) {
           disconnect();
           offSay = null;
@@ -21044,7 +21123,7 @@
     } catch (e) {
       return;
     }
-    var esc = function(t) {
+    var esc2 = function(t) {
       return String(t).replace(/[&<>"]/g, function(c) {
         return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
       });
@@ -21056,7 +21135,7 @@
     w.setAttribute("role", "alertdialog");
     w.setAttribute("aria-modal", "true");
     w.setAttribute("aria-labelledby", "m2-here-h");
-    w.innerHTML = '<h3 id="m2-here-h">Kept in this browser only</h3><p>' + (many ? "These " + ids.length + " maps are" : "\u201C" + esc(title || "This map") + "\u201D is") + " kept in this browser only, with every change to " + (many ? "them" : "it") + ". " + (many ? "They are" : "It is") + " lost if this site's data in the browser is cleared" + (safari ? ", and Safari deletes " + (many ? "them" : "it") + " after 7 days without a visit to this site." : ".") + "</p><p>" + (canFolder ? "Choose a folder on your computer, and every change is saved there by itself." : "Download the map" + (many ? "s" : "") + " to keep a copy on your computer.") + `</p><label class="m2-here-never"><input type="checkbox"> Don't show this again</label><div class="m2-ask-row">` + (canFolder ? '<button type="button" class="m2-ask-no">Not now</button><button type="button" class="m2-here-go">Choose a folder</button>' : '<button type="button" class="m2-here-go">Download the map' + (many ? "s" : "") + '</button><button type="button" class="m2-ask-no">OK</button>') + "</div>";
+    w.innerHTML = '<h3 id="m2-here-h">Kept in this browser only</h3><p>' + (many ? "These " + ids.length + " maps are" : "\u201C" + esc2(title || "This map") + "\u201D is") + " kept in this browser only, with every change to " + (many ? "them" : "it") + ". " + (many ? "They are" : "It is") + " lost if this site's data in the browser is cleared" + (safari ? ", and Safari deletes " + (many ? "them" : "it") + " after 7 days without a visit to this site." : ".") + "</p><p>" + (canFolder ? "Choose a folder on your computer, and every change is saved there by itself." : "Download the map" + (many ? "s" : "") + " to keep a copy on your computer.") + `</p><label class="m2-here-never"><input type="checkbox"> Don't show this again</label><div class="m2-ask-row">` + (canFolder ? '<button type="button" class="m2-ask-no">Not now</button><button type="button" class="m2-here-go">Choose a folder</button>' : '<button type="button" class="m2-here-go">Download the map' + (many ? "s" : "") + '</button><button type="button" class="m2-ask-no">OK</button>') + "</div>";
     veil.appendChild(w);
     document.body.appendChild(veil);
     var tick = w.querySelector("input"), go = w.querySelector(".m2-here-go"), no2 = w.querySelector(".m2-ask-no");

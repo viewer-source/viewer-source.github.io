@@ -19,13 +19,15 @@
 //      public name opens the owner's map, Open the site's version offered; a visitor sees the public version, and the
 //      old copy's address (<id>-public) opens it.
 //   No script error.
+//   SAY=1: the viewer's own window in place of the browser's confirm and alert (editor/src/say.js; atlas-say-test set),
+//   answered by clicking its buttons; adds 3. Cancel writes nothing, and the page behind not darkened (live only).
 //   node tests/publish.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], fs = require('fs'), path = require('path');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, extra) { return '---\ntitle: "' + title + '"\ntopic: "' + title + '"\ngroup: "Publish test"\norder: 1\n' + (extra || '') + '---\nText.\n'; };
 (async function () {
-  var b = await chromium.launch(), errs = [], dialogs = [], bad = 0;
+  var b = await chromium.launch(), errs = [], dialogs = [], bad = 0, sayWin = !!process.env.SAY, sayNo = false, veils = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var text = await (await fetch(base + 'downloads/test-glycolysis-celldesigner.xml')).text();
   if (!/<sbml/.test(text)) { console.log('WRONG the test map was not read from the site'); process.exit(1); }
@@ -40,7 +42,20 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
     var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
     if (local) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'editor/editor.js'), 'utf8') }); });
-    page.on('dialog', function (d) { dialogs.push(d.message()); d.accept().catch(function () {}); });
+    page.on('dialog', function (d) { dialogs.push((sayWin ? 'browser: ' : '') + d.message()); d.accept().catch(function () {}); });
+    if (sayWin) {   // the viewer's window: its text read, then answered by its own buttons (sayNo: Cancel once)
+      await page.exposeFunction('m2SaySeen', function (t, bg) { dialogs.push(t); veils.push(bg); var a = sayNo ? 'no' : 'yes'; sayNo = false; return a; });
+      await page.addInitScript(function () {
+        try { localStorage.setItem('atlas-say-test', '1'); } catch (e) {}
+        new MutationObserver(function () {
+          document.querySelectorAll('.m2-say:not([data-seen])').forEach(function (w) {
+            w.dataset.seen = '1';
+            var t = [].map.call(w.querySelectorAll('p'), function (p) { return p.textContent; }).join('\n\n');
+            window.m2SaySeen(t, getComputedStyle(w.parentNode).backgroundColor).then(function (a) { setTimeout(function () { w.querySelector(a === 'yes' ? '.m2-say-yes' : '.m2-say-no').click(); }, 100); });
+          });
+        }).observe(document, { childList: true, subtree: true });
+      });
+    }
     await page.route('**/index.json*', async function (route) {
       if (!extra.length) return route.continue();
       var r = await route.fetch(), l = await r.json();
@@ -112,6 +127,12 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   ok('2. Publish in its menu, no Unpublish or Publish changes', M.indexOf('Publish') >= 0 && M.indexOf('Unpublish') < 0 && M.indexOf('Publish changes') < 0, M.join(' / '));
 
   // 3. Publish
+  if (sayWin) {
+    dialogs = []; puts = []; sayNo = true;
+    await pick(page, ID, 'Publish'); await settle(page);
+    ok('3. Cancel in our window: asked once, nothing written', dialogs.length === 1 && !puts.length && line('public') === null, dialogs.join(' | ') + ' ' + puts.join());
+    if (!local) ok('3. the page behind not darkened', veils[0] === 'rgba(0, 0, 0, 0)', veils[0]);
+  }
   dialogs = []; puts = []; var h0 = head();
   await pick(page, ID, 'Publish'); await settle(page);
   ok('3. one confirm, the design\'s words and the address', dialogs.length === 1 && dialogs[0] === 'This map as it is now goes on your site, at ' + base + '#publish-test-map. Anyone can see it and download it.', dialogs.join(' | '));
