@@ -3900,7 +3900,9 @@ page, so its styles keep the base they were made on).
     if (q) loadIndex();
     // a search matches the list name, the full title or the group name
     var live = maps.filter(function (m) { return !m.binned; });   // Deleted drawn apart, at the end
-    var two = twoSpaces(), inSite = two && space === 'site';
+    var two = twoSpaces(), cm = chosen || current;
+    if (two && cm && !cm.binned) setSpace(inMine(cm) ? 'mine' : 'site');   // the list follows the map shown (also once the private maps arrive after it)
+    var inSite = two && space === 'site';
     if (two) {
       live = live.filter(function (m) { return inSite !== inMine(m); });
       if (inSite) live = live.concat(publicVersions).map(function (m, i) { return [m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
