@@ -1488,7 +1488,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function showDrawing(r) {
         if (r[1].length) warn('Drawn with warnings: ' + r[1].join('; '));
         var svg = r[0]; lastSvg = svg; lastFor = [shared.text, shared.F.beside(), site && site.id, shared.afSbgn];   // [3]: drawn in the SBGN AF view, never kept, saved or downloaded (drawing.js)
-        if (!on && site && V.kept && V.kept.id === site.id && V.kept.text != null) { V.kept.text = src(); V.kept.svg = svg; }   // left before this redraw ended: the kept file and drawing as drawn
+        if (!on && site && V.kept && V.kept.id === site.id && V.kept.text != null) {   // left before this redraw ended: the kept file and drawing as drawn, and on screen
+          V.kept.text = src(); V.kept.svg = svg;
+          V.kept.pic = document.importNode(new DOMParser().parseFromString(V.recolour(svg), 'image/svg+xml').documentElement, true);
+          if (V.chosen && V.chosen.id === site.id && !V.grid.classList.contains('m2-editing')) V.put(V.chosen, true);   // the picture of before this change replaced where it is
+        }
         if (!on && site && unsaved[site.id] && unsaved[site.id].site === site) unsaved[site.id].text = src();   // the same for moves not saved
         histLate();
         var m = svg.match(/<g transform="translate\(([-\d.]+),([-\d.]+)\)">/);
@@ -1616,7 +1620,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         kpic = new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(V.img); }; im.src = URL.createObjectURL(new Blob([V.recolour(pl[0])], { type: 'image/svg+xml' })); });
       }
       if (site && site.id && moved && !site.clashed)   // not atSite(): a CellDesigner map's text follows a move only once drawn; a clash's version is kept beside it
-        V.kept = { sites: V.sites, id: site.id, v: site.v, sha: site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: nowSvg(), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
+        // sha: GitHub's version once this save is in; while it is still waiting or under way none (else the site's build of
+        // the version before it counts as caught up, and the edited drawing gives way to the site's older picture)
+        V.kept = { sites: V.sites, id: site.id, v: site.v, sha: saving || saveTimer || drawing ? null : site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: nowSvg(), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
       if (helpBox) help(false);
       on = false; drag = null; band = null; V.grid.classList.remove('m2-editing'); paint(); buttons();
       if (site && site.mine && !localTimer) V.refreshMine();   // its last version saved already: the list takes it (else local() does)

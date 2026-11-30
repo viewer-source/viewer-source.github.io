@@ -19851,6 +19851,8 @@
     if (!on && site && V.kept && V.kept.id === site.id && V.kept.text != null) {
       V.kept.text = src();
       V.kept.svg = svg;
+      V.kept.pic = document.importNode(new DOMParser().parseFromString(V.recolour(svg), "image/svg+xml").documentElement, true);
+      if (V.chosen && V.chosen.id === site.id && !V.grid.classList.contains("m2-editing")) V.put(V.chosen, true);
     }
     if (!on && site && unsaved[site.id] && unsaved[site.id].site === site) unsaved[site.id].text = src();
     histLate();
@@ -20066,7 +20068,7 @@
       });
     }
     if (site && site.id && moved && !site.clashed)
-      V.kept = { sites: V.sites, id: site.id, v: site.v, sha: site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: nowSvg(), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
+      V.kept = { sites: V.sites, id: site.id, v: site.v, sha: saving || saveTimer || drawing ? null : site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: nowSvg(), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
     if (helpBox) help(false);
     on = false;
     drag = null;
