@@ -1,6 +1,5 @@
 [
   {"id": "default-edit", "name": "Default Edit", "file": "default-edit.css", "main": true, "top": true},
-  {"id": "default-view", "name": "Default View", "file": "default-view.css", "main": true, "top": true},
   {"id": "names-only", "name": "Names Only", "file": "default-edit.css", "flow": "names", "main": true, "top": true},
   {"id": "default-panel-code", "name": "Default Code", "file": "default-panel-code.css"},
   {"id": "default-panel-code-linen", "name": "Default Code Linen", "file": "default-panel-code-linen.css"},
