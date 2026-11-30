@@ -19733,8 +19733,9 @@
   }
   var shiftSum;
   var tookShift;
+  var frameTake;
   function __run173() {
-    shiftSum = [0, 0], tookShift = null;
+    shiftSum = [0, 0], tookShift = null, frameTake = false;
   }
   function rebase(dx, dy) {
     shiftSum = [shiftSum[0] + dx, shiftSum[1] + dy];
@@ -19989,6 +19990,11 @@
     var m = svg.match(/<g transform="translate\(([-\d.]+),([-\d.]+)\)">/);
     var w = svg.match(/ width="([\d.]+)" height="([\d.]+)"/);
     var nx = -parseFloat(m[1]), ny = -parseFloat(m[2]), first = !map.width;
+    if (frameTake) {
+      frameTake = false;
+      x0 = nx;
+      y0 = ny;
+    }
     if (!first) {
       V.tx += (nx - x0) * V.z;
       V.ty += (ny - y0) * V.z;
@@ -20107,6 +20113,7 @@
     if (site && site.pending && canFolder && V.folderName()) folderCheck();
     stuck = false;
     undo = [];
+    frameTake = false;
     histTake(F.asRead ? t0 : t, g);
     edits = 0;
     if (reSel && V.chosen && reSel.map === V.chosen.id) {
@@ -20153,6 +20160,7 @@
     mv = null;
     if (same2 && same2.text === (F.asRead ? t0 : t)) {
       var held2 = F.ownFrame && /<g transform="translate\(([-\d.]+),([-\d.]+)\)">/.exec(same2.svg || ""), grouped = same2.svg && same2.svg.indexOf(' data-n="') >= 0 && !(held2 && (+held2[1] || +held2[2]));
+      frameTake = !!F.ownFrame && !grouped;
       shared.F.load().then(function() {
         if (on && V.current === map && !edits && !gN && !grouped) render();
       });

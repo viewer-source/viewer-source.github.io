@@ -3,12 +3,13 @@
 // (and the compartment beside it by a click on its own edge), Delete takes it away. Before the fix the kept drawing's
 // shift was taken as the frame, so every click landed the shift's width off the picture. The map is the PDH map as kept for
 // tests (kept-for-tests/pdh-shift-celldesigner.xml) added by Add map from file (no token: kept in this browser). No script error.
-//   node tests/cd-shift-reload.js --data=<clone of the site's data repository> [address]
+//   node tests/cd-shift-reload.js --data=<clone of the site's data repository> [address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), path = require('path'), om = require('./lib/open-map.js');
-var url = process.argv.filter(function (a) { return !/^--/.test(a); })[2] || 'https://viewer-source.github.io/';
+var args = process.argv.filter(function (a) { return !/^--/.test(a); }), url = args[2] || 'https://viewer-source.github.io/', local = args[3], fs = require('fs');
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
   page.on('pageerror', function (e) { errs.push(e.message); });
+  if (local) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'editor/editor.js'), 'utf8') }); });
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var boxes = function () { return page.$$eval('#m2-img [data-n^="ca"]', function (l) { return l.map(function (x) { var r = x.getBoundingClientRect(); return [x.getAttribute('data-n'), r.left, r.top, r.right, r.bottom]; }); }); };
   var label = function () { return page.evaluate(function () { var l = document.querySelector('#m2-ed-label'); return l && l.offsetParent && document.querySelectorAll('.m2-ed-handle').length ? l.value : null; }); };

@@ -1344,9 +1344,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // places): shiftSum the sum of those shifts; the frame (x0, y0) moves with them, so nothing moves on screen. Each undo step
     // keeps the sum it was taken at (stack.rb beside the stack), and taking a step back puts the frame where that step's
     // places are drawn where they were, so an undo or redo across a shift never moves the map
-    var shiftSum, tookShift;
+    var shiftSum, tookShift, frameTake;   // frameTake: the next drawing's frame taken as it is (begin, showDrawing)
     function __run17() {   // run at start, in order (__start)
-    shiftSum = [0, 0], tookShift = null;
+    shiftSum = [0, 0], tookShift = null, frameTake = false;
     }
     function rebase(dx, dy) { shiftSum = [shiftSum[0] + dx, shiftSum[1] + dy]; x0 += dx; y0 += dy; }
     // each step also keeps when it was taken (stack.ts, V.tick), so the keys undo a setting and a map's step in the order made
@@ -1500,6 +1500,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         var m = svg.match(/<g transform="translate\(([-\d.]+),([-\d.]+)\)">/);
         var w = svg.match(/ width="([\d.]+)" height="([\d.]+)"/);
         var nx = -parseFloat(m[1]), ny = -parseFloat(m[2]), first = !map.width;
+        if (frameTake) { frameTake = false; x0 = nx; y0 = ny; }   // begin: the picture on screen already in this drawing's places
         if (!first) { V.tx += (nx - x0) * V.z; V.ty += (ny - y0) * V.z; }
         x0 = nx; y0 = ny; map.width = parseFloat(w[1]); map.height = parseFloat(w[2]);
         (function () {
@@ -1574,7 +1575,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (site) { site.base = site.pending && site.pub != null ? site.pub : t0; site.fromDraft = t0 !== site.base; }   // no token: the site's text, a draft on top of it
       if (site) { site.known = site.mine ? (mine[site.id] ? mine[site.id].text : null) : V.drafts[site.id] ? V.drafts[site.id].text : null; site.clashed = false; }   // what this browser kept of the map when it was opened (local: the save clash)
       if (site && site.pending && canFolder && V.folderName()) folderCheck();
-      stuck = false; undo = [];
+      stuck = false; undo = []; frameTake = false;
       histTake(F.asRead ? t0 : t, g);   // SBGN-ML: the file as read (its sites put back on opening, sbIn), as it was left
       edits = 0;
       if (reSel && V.chosen && reSel.map === V.chosen.id) {   // reloaded while editing this map: its selection back
@@ -1600,6 +1601,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         // past the left edge) holds that shift, while the file opened again is already in the shifted places, so adopting it
         // put every click and handle the shift's width off the picture (a compartment not selectable after a reload)
         var held = F.ownFrame && /<g transform="translate\(([-\d.]+),([-\d.]+)\)">/.exec(same.svg || ''), grouped = same.svg && same.svg.indexOf(' data-n="') >= 0 && !(held && (+held[1] || +held[2]));
+        // drawn again on a format drawn in the file's own places (CellDesigner): the picture on screen shows the file's places,
+        // which the editor's drawing shows too, whatever shift it carries inside (a map moved out of negative places is edited
+        // in its places of before, drawn with the shift), so its first drawing takes its frame from itself and nothing moves
+        // (taking the picture's frame moved the map by the shift at every return to edit)
+        frameTake = !!F.ownFrame && !grouped;
         shared.F.load().then(function () { if (on && V.current === map && !edits && !gN && !grouped) render(); });   // the renderer loaded quietly for the first change
         quiet();   // before adopt, which says what the opening changed in the file (takenIn)
         if (grouped) adopt(same.svg);
