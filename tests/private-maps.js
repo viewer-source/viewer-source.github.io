@@ -7,7 +7,8 @@
 //      their pages give, untagged, each drawn (its picture shown when chosen).
 //   3. Its download is its file, under its own name.
 //   4. Its menu: Rename map, Delete map and Publish, as a map of the site.
-//   5. Opened and moved in the editor: saved into its file in the data repository.
+//   5. Opened and moved in the editor: saved into its file in the data repository; its row and kept drawing follow from
+//      the save itself (own.js privSaved): the maps/ listing not read again, the drawing kept the editor's of the saved text.
 //   6. Publish: public: and published: in the map's own page, nothing in the site repository, one row (tests/publish.js in full).
 //   7. Reload: the drawings kept in this browser, no file read again; a page changed on GitHub read again (new name).
 //   8. Disconnect: the private maps out of the list, their drawings out of this browser.
@@ -162,7 +163,9 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // 5. edited: saved into maps/priv-one.graphml
   await page.click('#m2-list .m2-map[data-id="priv-one"] .m2-name'); await page.waitForTimeout(2000);
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(5000);
-  puts = [];
+  var svgOf = function () { return page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { var m = q.result && q.result.maps && q.result.maps['priv-one']; res(m ? m.svg : null); }; }; }); }); };
+  var svg0 = await svgOf();
+  puts = []; gets = [];
   var cv = await page.$('#m2-stage svg, #m2-stage canvas, #m2-map svg'), bb = cv && await cv.boundingBox();
   if (bb) await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
   await page.keyboard.press('Control+a'); await page.waitForTimeout(300);
@@ -170,7 +173,10 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await page.waitForTimeout(8000);
   ok('5. the move saved into maps/priv-one.graphml of the data repository', puts.some(function (p) { return p === 'data:PUT:/contents/maps/priv-one.graphml'; }) && D()['maps/priv-one.graphml'] !== gml, puts.join());
   var kept5 = await page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { var m = q.result && q.result.maps['priv-one']; res(m ? m.sha : null); }; }; }); });
-  ok('5. read again after the save: its entry of the saved file', kept5 === gitSha(D()['maps/priv-one.graphml']), kept5);
+  ok('5. after the save the maps/ listing not read again (the save gives the row)', gets.indexOf('data:/contents/maps') < 0, gets.join());
+  var svg5 = await svgOf();
+  ok('5. its kept drawing the moved one', !!svg5 && svg5 !== svg0 && / width="[\d.]+" height="[\d.]+"/.test(svg5), (svg5 || '').slice(0, 80));
+  ok('5. after the save: its entry of the saved file', kept5 === gitSha(D()['maps/priv-one.graphml']), kept5);
   var ck5 = await page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { var m = q.result && q.result.maps; res(m ? [!!m['priv-one'].click, !!m['priv-two'].click] : null); }; }; }); });
   ok('10. after the save the click data of the file before let go, the other map\'s kept', ck5 && !ck5[0] && ck5[1], JSON.stringify(ck5));
   await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1500);

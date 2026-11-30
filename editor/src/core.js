@@ -9,7 +9,7 @@ import { cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, l
 import { help, helpBox } from './help.js';
 import { merge3 } from './merge.js';
 import { outboxAll, outboxDone, outboxFresh, outboxGet, outboxKeep, outboxLoad } from './outbox.js';
-import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead, privSoon } from './own.js';
+import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead, privSaved, privSoon } from './own.js';
 
     // ---------- the editor's shared core (editor/src/core.js) ----------
     // Moves only: nodes and bend points of a map, nudged in the map window. A CellDesigner map is edited as the GraphML
@@ -185,7 +185,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // opened from the list is edited and saved in place; a write that went through starts the site's build
     function api(path, opt) {
       var r = gh((/^\/contents\/published\//.test(path) ? siteRepo() : repo()) + path, opt), write = opt && opt.method && opt.method !== 'GET';
-      if (write) r.then(function (q) { if (q.ok) { startBuild(); privSoon(); } }, function () {});   // privSoon: a private map's entry follows the write (own.js)
+      if (write) r.then(function (q) { if (q.ok) { startBuild(); if (!opt.fileSave) privSoon(); } }, function () {});   // privSoon: a private map's entry follows the write (own.js); a map's file saved tells it itself (sendOne, privSaved)
       return r;
     }
     function siteApi(path, opt) {   // the site repository itself (Publish's commits, own.js), its build started as api's
@@ -238,7 +238,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       note();
       keepOut(target, body);   // kept in this browser first: a failed send, a reload or a closed tab loses nothing
       sending[target.id] = body;   // a text kept while this save is under way knows GitHub may have this one by then
-      saving = api('/contents/' + target.path, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      saving = api('/contents/' + target.path, { method: 'PUT', fileSave: true, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: 'Moved in the viewer: ' + target.path.split('/').pop(), content: b64(body), sha: target.sha || undefined, branch: 'main' }) })
         .then(function (r) {
           return r.json().then(function (d) {
@@ -248,6 +248,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
               outSent(target, body, was);
               if (bank[target.id] && bank[target.id].kept !== target) forget(target.id);   // what was read ahead is older than this save (the copy kept on leaving waits for it: keepAhead)
               learnt(target.path, target.sha);   // the folder's listing read before is older for this map
+              privSaved(target.path, target.sha, body, site === target && on && src() === body ? drawnNow() : null);
               if (V.kept && V.kept.id === target.id) V.kept.sha = target.sha;
               var sm = V.byId[target.id];
               if (sm) target.v = V.ver(sm);   // the site's version still without this move
@@ -438,10 +439,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           if (g.text === r.text) return { sha: g.sha, text: r.text };   // GitHub has it already (sent by another tab)
           var j = g.text != null && g.sha !== r.sha && g.text !== r.saved && g.text !== r.also ? joined(r.saved, r.text, g.text) : null, t = j ? j.text : r.text;
           if (t === g.text) return { sha: g.sha, text: t };   // nothing of the reader's beyond what is there
-          return api('/contents/' + r.path, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          return api('/contents/' + r.path, { method: 'PUT', fileSave: true, headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ message: 'Moved in the viewer: ' + r.path.split('/').pop(), content: b64(t), sha: g.sha || undefined, branch: 'main' }) })
             .then(function (q) { if (!q.ok) throw q.status; return q.json(); })
-            .then(function (d) { return { sha: d.content.sha, text: t, j: j, other: g.text }; });
+            .then(function (d) { privSaved(r.path, d.content.sha, t, site && site.id === r.id && on && src() === t ? drawnNow() : null); return { sha: d.content.sha, text: t, j: j, other: g.text }; });
         }).then(function (x) {
           learnt(r.path, x.sha); forget(r.id);   // what was read ahead of this map is older now
           if (r.mine) savedMine({ id: r.id, sha: x.sha }, x.text, x.text !== r.text);
@@ -3285,6 +3286,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     rclick = null;
     }   // where the last right click was, for the menu's Remove bend point
     // the drawing of the file as it is now, when the renderer has drawn it (not before the first move: the picture is then still the one editing started on)
+    function drawnNow() {   // the editor's drawing of the map as it is now, as drawText gives one (the list's picture of a private map after a save), else null
+      var s = nowSvg(), w = s && s.match(/ width="([\d.]+)" height="([\d.]+)"/);
+      return w ? { svg: s, width: parseFloat(w[1]), height: parseFloat(w[2]) } : null;
+    }
     function nowSvg() { return lastFor && !lastFor[3] && lastFor[0] === shared.text && lastFor[1] === shared.F.beside() ? lastSvg : null; }
     // while a redraw runs, the last drawing of this map (one move behind for a moment) in place of the site's picture
     function shownSvg() { return nowSvg() || (lastFor && !lastFor[3] && site && lastFor[2] === site.id ? lastSvg : null); }

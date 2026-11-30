@@ -880,8 +880,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         if (n.sub != null) {
           if (set.has(n.sub)) return;
           if (alone && !centreIn(boxOf(i), boxOf(n.sub))) {   // taken out with Shift: a free tag has one line
-            if (linesAt(i) <= 1) { out.push(n.id); return; }
-            warn('A free tag has one line: take one of this terminal\u2019s two lines off first.');
+            if (linesAt(i) <= 1) { out.push(n.id); return; }   // a free tag has one line: a terminal with two stays in its submap
           }
           keep.add(n.id); return;
         }

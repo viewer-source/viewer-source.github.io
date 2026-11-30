@@ -881,8 +881,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       var d = cdCardDrag;
       if (!d) return;
       var far = Math.hypot(e.clientX - d.x, e.clientY - d.y);
-      if (d.pick != null) { if (!e.buttons || far >= 5) cdCardDrag = null; return; }
-      if (far >= 4 && !d.said) { d.said = true; warn('CellDesigner keeps no place for a cardinality: it stays in the middle of its line.'); }
+      if (d.pick != null && (!e.buttons || far >= 5)) cdCardDrag = null;   // a drag of it does nothing: CellDesigner keeps no place for a cardinality, it stays in the middle of its line
     }, true);
     window.addEventListener('pointerup', function (e) {
       var d = cdCardDrag; cdCardDrag = null;
@@ -895,8 +894,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       var k = cdCard;
       if (!shared.cd || shared.selE.length !== 1 || shared.selE[0] !== k || shared.selN.length || shared.selP.length || !edges2[k]) { cdCard = null; return; }
       e.preventDefault(); e.stopImmediatePropagation();
-      if (/\|[rp]\d+$/.test(edges2[k].id)) { cdCard = null; PF_CD.line.setCount(k, ''); }
-      else warn('A reaction\'s own reactant and product: their numbers are cleared in Properties, Cardinality.');
+      if (/\|[rp]\d+$/.test(edges2[k].id)) { cdCard = null; PF_CD.line.setCount(k, ''); }   // a reaction's own reactant and product: not done, their numbers cleared in Properties, Cardinality
     }, true);
     }
     function cdNameDown(e, P, h) {
@@ -1601,9 +1599,9 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       if (!fs.every(function (f) { return /\.(png|svg)$/i.test(f.name) || /^image\/(png|svg\+xml)$/.test(f.type); })) return;
       e.preventDefault(); e.stopPropagation();
       var h = hit(at(e)), i = h && h.n != null && h.p == null ? h.n : -1;
-      if (fs.length > 1) { warn('One image at a time: drop a single PNG or SVG on a compartment or a species.'); return; }
+      if (fs.length > 1) return;   // one image at a time
       if (!h && !edgeAt(at(e), true)) { cdBgAdd(fs[0]); return; }   // on empty map space: a background image under the whole map
-      if (i < 0 || !cdPicAble(i)) { warn('An image goes on a compartment or a species (a complex’s member takes none), or under the whole map when dropped on empty map space.'); return; }
+      if (i < 0 || !cdPicAble(i)) return;   // an image goes on a compartment or a species (a complex's member takes none), or under the whole map on empty map space
       cdPicSet([nodes2[i].id], fs[0]);
     }, true);
     // a background as an object (cdBgDown): selected by a click where nothing else is, moved and resized while selected;

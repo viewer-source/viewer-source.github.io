@@ -242,7 +242,7 @@ import { liveOff, sizeOff } from './live.js';
         var o = boxOf(k);
         return { id: n.id, box: [+fmt(o[0] + o[2] / 2 - b[2] / 2), +fmt(o[1] + o[3] / 2 - b[3] / 2), b[2], b[3]], ant: ant, letters: lt };
       }).filter(Boolean);
-      if (!keepSel(function () { return fitHubs(items); })) warn('Every one of this kind already has this size and antenna.');
+      keepSel(function () { return fitHubs(items); });   // nothing to change: nothing done
     });
     props.querySelector('.m2-ed-pstd').addEventListener('click', function () {
       var ns = propNodes().filter(function (i) { return hubGroup(i); });
@@ -252,7 +252,7 @@ import { liveOff, sizeOff } from './live.js';
         var gate = hubGroup(i) === 'gate', S = sbJs.SIZE[gate ? 'and' : 'process'], o = boxOf(i), w = S[0] * s, h = S[1] * s;
         return { id: nodes2[i].id, box: [+fmt(o[0] + o[2] / 2 - w / 2), +fmt(o[1] + o[3] / 2 - h / 2), w, h], ant: sbJs.ANT * s, letters: gate ? lt : null };
       });
-      if (!keepSel(function () { return fitHubs(items); })) warn('Already at the standard size and antenna.');
+      keepSel(function () { return fitHubs(items); });
     });
     }
     // Colours on SBGN-ML maps, kept per map or read from it (mapCols): the map's own (sbgn_edit.defaults: the fill most glyphs of the

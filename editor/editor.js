@@ -2315,9 +2315,9 @@
         var o = boxOf(k);
         return { id: n.id, box: [+fmt(o[0] + o[2] / 2 - b[2] / 2), +fmt(o[1] + o[3] / 2 - b[3] / 2), b[2], b[3]], ant, letters: lt };
       }).filter(Boolean);
-      if (!keepSel(function() {
+      keepSel(function() {
         return fitHubs(items2);
-      })) warn("Every one of this kind already has this size and antenna.");
+      });
     });
     props.querySelector(".m2-ed-pstd").addEventListener("click", function() {
       var ns = propNodes().filter(function(i) {
@@ -2329,9 +2329,9 @@
         var gate = hubGroup(i) === "gate", S = sbJs.SIZE[gate ? "and" : "process"], o = boxOf(i), w = S[0] * s, h = S[1] * s;
         return { id: nodes2[i].id, box: [+fmt(o[0] + o[2] / 2 - w / 2), +fmt(o[1] + o[3] / 2 - h / 2), w, h], ant: sbJs.ANT * s, letters: gate ? lt : null };
       });
-      if (!keepSel(function() {
+      keepSel(function() {
         return fitHubs(items2);
-      })) warn("Already at the standard size and antenna.");
+      });
     });
   }
   function sbCols() {
@@ -4646,14 +4646,7 @@
       var d = cdCardDrag;
       if (!d) return;
       var far = Math.hypot(e.clientX - d.x, e.clientY - d.y);
-      if (d.pick != null) {
-        if (!e.buttons || far >= 5) cdCardDrag = null;
-        return;
-      }
-      if (far >= 4 && !d.said) {
-        d.said = true;
-        warn("CellDesigner keeps no place for a cardinality: it stays in the middle of its line.");
-      }
+      if (d.pick != null && (!e.buttons || far >= 5)) cdCardDrag = null;
     }, true);
     window.addEventListener("pointerup", function(e) {
       var d = cdCardDrag;
@@ -4679,7 +4672,7 @@
       if (/\|[rp]\d+$/.test(edges2[k].id)) {
         cdCard = null;
         PF_CD.line.setCount(k, "");
-      } else warn("A reaction's own reactant and product: their numbers are cleared in Properties, Cardinality.");
+      }
     }, true);
   }
   function cdNameDown(e, P, h) {
@@ -5821,18 +5814,12 @@
       e.preventDefault();
       e.stopPropagation();
       var h = hit(at(e)), i = h && h.n != null && h.p == null ? h.n : -1;
-      if (fs.length > 1) {
-        warn("One image at a time: drop a single PNG or SVG on a compartment or a species.");
-        return;
-      }
+      if (fs.length > 1) return;
       if (!h && !edgeAt(at(e), true)) {
         cdBgAdd(fs[0]);
         return;
       }
-      if (i < 0 || !cdPicAble(i)) {
-        warn("An image goes on a compartment or a species (a complex\u2019s member takes none), or under the whole map when dropped on empty map space.");
-        return;
-      }
+      if (i < 0 || !cdPicAble(i)) return;
       cdPicSet([nodes2[i].id], fs[0]);
     }, true);
     window.addEventListener("pointerdown", cdBgDown, true);
@@ -11812,8 +11799,9 @@
   var privSince;
   var privPollT;
   var privSig;
+  var privNow;
   function __run323() {
-    PRIV_KEY = "private-maps", privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = "";
+    PRIV_KEY = "private-maps", privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = "", privNow = null;
     mineIn.then(privRead);
   }
   function privOn() {
@@ -11907,12 +11895,7 @@
   function privRead() {
     if (!privOn()) return privOff(false);
     if (privRun) return privRun;
-    var raw = function(path, ref) {
-      return api("/contents/" + path.split("/").map(encodeURIComponent).join("/") + "?ref=" + (ref || "main"), { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
-        if (!r.ok) throw r.status;
-        return r.text();
-      });
-    };
+    var raw = privRaw;
     var kept = V.draftDo("readonly", function(st) {
       return st.get(PRIV_KEY);
     }, "folder").catch(function() {
@@ -11932,7 +11915,7 @@
     });
     var p = privRun = Promise.all([list2, kept, clicks]).then(function(x) {
       var files = Array.isArray(x[0]) ? x[0] : [], had = x[1] && x[1].maps || {}, now = {}, md = {}, news = false, rank = { ".graphml": 0, ".xml": 1, ".sbgn": 2 };
-      var cl = {}, missing = 0;
+      var cl = {};
       (Array.isArray(x[2]) ? x[2] : []).forEach(function(f) {
         if (f.type === "file") cl[f.name] = f.sha;
       });
@@ -11972,24 +11955,8 @@
         var f = todo.shift();
         return f ? one(f).then(lane) : null;
       };
-      var click2 = function(id) {
-        var c = now[id], name2 = id + "." + c.sha + ".json", s = cl[name2];
-        if (!s) {
-          missing++;
-          if (c.click) {
-            delete c.click;
-            news = true;
-          }
-          return null;
-        }
-        if (c.click && c.click.sha === s) return null;
-        return raw("atlas-data/" + name2, "click-data").then(function(t) {
-          JSON.parse(t);
-          c.click = { sha: s, text: t };
-          news = true;
-        }).catch(function() {
-          missing++;
-        });
+      var st = { missing: 0, news: false }, click2 = function(id) {
+        return privClick(now[id], id, cl, st);
       };
       var lists = {}, pubAt = function(id) {
         var c = now[id], at2 = c.meta.published;
@@ -12022,32 +11989,7 @@
         return Promise.all(Object.keys(now).map(click2).concat(Object.keys(now).map(pubAt)));
       }).then(function() {
         if (!privOn()) return privOff(false);
-        if (news || Object.keys(had).length !== Object.keys(now).length) V.draftDo("readwrite", function(st) {
-          return st.put({ id: PRIV_KEY, maps: now }, PRIV_KEY);
-        }, "folder").catch(function() {
-        });
-        Object.keys(privURLs).forEach(function(id) {
-          if (!now[id]) {
-            privLetGo(privURLs[id]);
-            delete privURLs[id];
-          }
-        });
-        var list3 = Object.keys(now).map(function(id) {
-          return privEntry(id, now[id].ext, now[id]);
-        });
-        var sig = list3.map(function(e) {
-          return e.id + " " + e.v;
-        }).join("\n");
-        clearTimeout(privPollT);
-        privPollT = null;
-        if (missing && Date.now() - privSince < 9e5) privPollT = setTimeout(function() {
-          privPollT = null;
-          privRead();
-        }, 3e4);
-        if (privShown && sig === privSig) return;
-        privShown = true;
-        privSig = sig;
-        V.setPrivate(list3);
+        privShow(now, news || st.news || Object.keys(had).length !== Object.keys(now).length, st.missing);
       });
     });
     p.catch(function() {
@@ -12056,6 +11998,91 @@
     });
     return p.catch(function() {
     });
+  }
+  function privRaw(path, ref) {
+    return api("/contents/" + path.split("/").map(encodeURIComponent).join("/") + "?ref=" + (ref || "main"), { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
+      if (!r.ok) throw r.status;
+      return r.text();
+    });
+  }
+  function privClick(c, id, cl, st) {
+    var name2 = id + "." + c.sha + ".json", s = cl[name2];
+    if (!s) {
+      st.missing++;
+      if (c.click) {
+        delete c.click;
+        st.news = true;
+      }
+      return null;
+    }
+    if (c.click && c.click.sha === s) return null;
+    return privRaw("atlas-data/" + name2, "click-data").then(function(t) {
+      JSON.parse(t);
+      c.click = { sha: s, text: t };
+      st.news = true;
+    }).catch(function() {
+      st.missing++;
+    });
+  }
+  function privShow(now, changed2, missing) {
+    privNow = now;
+    if (changed2) V.draftDo("readwrite", function(st) {
+      return st.put({ id: PRIV_KEY, maps: now }, PRIV_KEY);
+    }, "folder").catch(function() {
+    });
+    Object.keys(privURLs).forEach(function(id) {
+      if (!now[id]) {
+        privLetGo(privURLs[id]);
+        delete privURLs[id];
+      }
+    });
+    var list2 = Object.keys(now).map(function(id) {
+      return privEntry(id, now[id].ext, now[id]);
+    });
+    var sig = list2.map(function(e) {
+      return e.id + " " + e.v;
+    }).join("\n");
+    clearTimeout(privPollT);
+    privPollT = null;
+    if (missing && Date.now() - privSince < 9e5) privPollT = setTimeout(function() {
+      privPollT = null;
+      privClicks();
+    }, 3e4);
+    if (privShown && sig === privSig) return;
+    privShown = true;
+    privSig = sig;
+    V.setPrivate(list2);
+  }
+  function privClicks() {
+    if (!privOn()) return privOff(false);
+    if (privRun || !privNow) return privRead();
+    var now = privNow, st = { missing: 0, news: false };
+    return api("/contents/atlas-data?ref=click-data").then(function(r) {
+      return r.ok ? r.json() : [];
+    }).then(function(fs) {
+      var cl = {};
+      (Array.isArray(fs) ? fs : []).forEach(function(f) {
+        if (f.type === "file") cl[f.name] = f.sha;
+      });
+      return Promise.all(Object.keys(now).map(function(id) {
+        return privClick(now[id], id, cl, st);
+      }));
+    }).then(function() {
+      if (privNow === now && privOn()) privShow(now, st.news, st.missing);
+    }, function() {
+      if (privNow === now && Date.now() - privSince < 9e5) privPollT = setTimeout(function() {
+        privPollT = null;
+        privClicks();
+      }, 3e4);
+    });
+  }
+  function privSaved(path, sha, text, drawn) {
+    var m = /^maps\/([^/]+)(\.(graphml|xml|sbgn))$/.exec(path), c0 = m && privShown && privNow && privNow[m[1]];
+    privSince = Date.now();
+    if (!c0 || c0.ext !== m[2] || !drawn || privRun) return privSoon();
+    var now = Object.assign({}, privNow), c = now[m[1]] = Object.assign({}, c0, { sha, text, svg: drawn.svg, width: drawn.width, height: drawn.height });
+    delete c.click;
+    privShow(now, true, 1);
   }
   function privLetGo(u) {
     setTimeout(function() {
@@ -12068,6 +12095,7 @@
     clearTimeout(privPollT);
     privPollT = null;
     privSig = "";
+    privNow = null;
     if (privShown) {
       privShown = false;
       V.setPrivate([]);
@@ -13408,7 +13436,6 @@
               out.push(n.id);
               return;
             }
-            warn("A free tag has one line: take one of this terminal\u2019s two lines off first.");
           }
           keep.add(n.id);
           return;
@@ -17799,7 +17826,7 @@
     if (write2) r.then(function(q) {
       if (q.ok) {
         startBuild();
-        privSoon();
+        if (!opt.fileSave) privSoon();
       }
     }, function() {
     });
@@ -17902,6 +17929,7 @@
     sending[target.id] = body;
     saving = api("/contents/" + target.path, {
       method: "PUT",
+      fileSave: true,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: "Moved in the viewer: " + target.path.split("/").pop(), content: b64(body), sha: target.sha || void 0, branch: "main" })
     }).then(function(r) {
@@ -17913,6 +17941,7 @@
           outSent(target, body, was);
           if (bank[target.id] && bank[target.id].kept !== target) forget(target.id);
           learnt(target.path, target.sha);
+          privSaved(target.path, target.sha, body, site === target && on && src() === body ? drawnNow() : null);
           if (V.kept && V.kept.id === target.id) V.kept.sha = target.sha;
           var sm = V.byId[target.id];
           if (sm) target.v = V.ver(sm);
@@ -18223,12 +18252,14 @@
         if (t === g.text) return { sha: g.sha, text: t };
         return api("/contents/" + r.path, {
           method: "PUT",
+          fileSave: true,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ message: "Moved in the viewer: " + r.path.split("/").pop(), content: b64(t), sha: g.sha || void 0, branch: "main" })
         }).then(function(q) {
           if (!q.ok) throw q.status;
           return q.json();
         }).then(function(d) {
+          privSaved(r.path, d.content.sha, t, site && site.id === r.id && on && src() === t ? drawnNow() : null);
           return { sha: d.content.sha, text: t, j, other: g.text };
         });
       }).then(function(x) {
@@ -22384,6 +22415,10 @@
   var rclick;
   function __run373() {
     rclick = null;
+  }
+  function drawnNow() {
+    var s = nowSvg(), w = s && s.match(/ width="([\d.]+)" height="([\d.]+)"/);
+    return w ? { svg: s, width: parseFloat(w[1]), height: parseFloat(w[2]) } : null;
   }
   function nowSvg() {
     return lastFor && !lastFor[3] && lastFor[0] === shared.text && lastFor[1] === shared.F.beside() ? lastSvg : null;

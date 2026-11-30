@@ -2678,9 +2678,9 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     // file drawn here; kept with the drawing under its own blob sha. A map whose file has none yet (its build still
     // running after a save) has an empty click panel, and the branch is read again every 30 s until it comes, for 15
     // minutes after the page opened or last wrote (privSince; a map the build cannot draw never gets one)
-    var PRIV_KEY, privRun, privURLs, privShown, privTimer, privSince, privPollT, privSig;
+    var PRIV_KEY, privRun, privURLs, privShown, privTimer, privSince, privPollT, privSig, privNow;
     function __run32() {   // run at start, in order (__start)
-    PRIV_KEY = 'private-maps', privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = '';
+    PRIV_KEY = 'private-maps', privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = '', privNow = null;
     mineIn.then(privRead);
     }
     function privOn() { return !V.publishAll && !!(repo() && token()); }
@@ -2730,7 +2730,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     function privRead() {   // the data repository's maps into the list; the run under way given to a second caller
       if (!privOn()) return privOff(false);
       if (privRun) return privRun;
-      var raw = function (path, ref) { return api('/contents/' + path.split('/').map(encodeURIComponent).join('/') + '?ref=' + (ref || 'main'), { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) { if (!r.ok) throw r.status; return r.text(); }); };
+      var raw = privRaw;
       var kept = V.draftDo('readonly', function (st) { return st.get(PRIV_KEY); }, 'folder').catch(function () { return null; });
       var list = api('/contents/maps?ref=main').then(function (r) {
         if (r.status === 401 || r.status === 403) { privOff(true); throw new Error('refused'); }   // a token GitHub no longer takes: nothing private kept here
@@ -2739,7 +2739,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
       var clicks = api('/contents/atlas-data?ref=click-data').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });   // none before the first build that wrote it
       var p = privRun = Promise.all([list, kept, clicks]).then(function (x) {
         var files = Array.isArray(x[0]) ? x[0] : [], had = (x[1] && x[1].maps) || {}, now = {}, md = {}, news = false, rank = { '.graphml': 0, '.xml': 1, '.sbgn': 2 };
-        var cl = {}, missing = 0;
+        var cl = {};
         (Array.isArray(x[2]) ? x[2] : []).forEach(function (f) { if (f.type === 'file') cl[f.name] = f.sha; });
         files.forEach(function (f) { if (/\.md$/.test(f.name)) md[f.name.slice(0, -3)] = f.sha; });
         // in the build's order (its GraphML maps, CellDesigner maps, then SBGN-ML maps), so of two files of one id the
@@ -2762,12 +2762,7 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
           }).catch(function () {});   // not a map this viewer can draw, or not read: left out, as the build leaves out what it cannot draw
         };
         var lane = function () { var f = todo.shift(); return f ? one(f).then(lane) : null; };   // four reads at a time
-        var click = function (id) {   // a map's click data: the file of its very version, read when not kept already
-          var c = now[id], name = id + '.' + c.sha + '.json', s = cl[name];
-          if (!s) { missing++; if (c.click) { delete c.click; news = true; } return null; }
-          if (c.click && c.click.sha === s) return null;
-          return raw('atlas-data/' + name, 'click-data').then(function (t) { JSON.parse(t); c.click = { sha: s, text: t }; news = true; }).catch(function () { missing++; });
-        };
+        var st = { missing: 0, news: false }, click = function (id) { return privClick(now[id], id, cl, st); };
         var lists = {}, pubAt = function (id) {   // a published map's file sha, name and group at its published commit, read once per commit
           var c = now[id], at = c.meta.published;
           if (!c.meta.public || !/^[0-9a-f]{40}$/.test(at || '')) { if (c.pubAt) { delete c.pubAt; news = true; } return null; }
@@ -2785,23 +2780,59 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
           return Promise.all(Object.keys(now).map(click).concat(Object.keys(now).map(pubAt)));
         }).then(function () {
           if (!privOn()) return privOff(false);   // disconnected meanwhile
-          if (news || Object.keys(had).length !== Object.keys(now).length) V.draftDo('readwrite', function (st) { return st.put({ id: PRIV_KEY, maps: now }, PRIV_KEY); }, 'folder').catch(function () {});
-          Object.keys(privURLs).forEach(function (id) { if (!now[id]) { privLetGo(privURLs[id]); delete privURLs[id]; } });
-          var list = Object.keys(now).map(function (id) { return privEntry(id, now[id].ext, now[id]); });
-          var sig = list.map(function (e) { return e.id + ' ' + e.v; }).join('\n');
-          clearTimeout(privPollT); privPollT = null;
-          if (missing && Date.now() - privSince < 900000) privPollT = setTimeout(function () { privPollT = null; privRead(); }, 30000);   // the build of a save still writing it
-          if (privShown && sig === privSig) return;   // nothing new: the list left as it is
-          privShown = true; privSig = sig;
-          V.setPrivate(list);
+          privShow(now, news || st.news || Object.keys(had).length !== Object.keys(now).length, st.missing);
         });
       });
       p.catch(function () {}).then(function () { if (privRun === p) privRun = null; });
       return p.catch(function () {});   // the listing refused or not reached: the list as it was
     }
+    function privRaw(path, ref) { return api('/contents/' + path.split('/').map(encodeURIComponent).join('/') + '?ref=' + (ref || 'main'), { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) { if (!r.ok) throw r.status; return r.text(); }); }
+    function privClick(c, id, cl, st) {   // a map's click data: the file of its very version (cl: the branch's files by name), read when not kept already
+      var name = id + '.' + c.sha + '.json', s = cl[name];
+      if (!s) { st.missing++; if (c.click) { delete c.click; st.news = true; } return null; }
+      if (c.click && c.click.sha === s) return null;
+      return privRaw('atlas-data/' + name, 'click-data').then(function (t) { JSON.parse(t); c.click = { sha: s, text: t }; st.news = true; }).catch(function () { st.missing++; });
+    }
+    // the maps read (now) into the list, kept in this browser when changed; missing: maps whose click data the build
+    // still writes, its branch read again every 30 s for 15 minutes after the last write (privClicks)
+    function privShow(now, changed, missing) {
+      privNow = now;
+      if (changed) V.draftDo('readwrite', function (st) { return st.put({ id: PRIV_KEY, maps: now }, PRIV_KEY); }, 'folder').catch(function () {});
+      Object.keys(privURLs).forEach(function (id) { if (!now[id]) { privLetGo(privURLs[id]); delete privURLs[id]; } });
+      var list = Object.keys(now).map(function (id) { return privEntry(id, now[id].ext, now[id]); });
+      var sig = list.map(function (e) { return e.id + ' ' + e.v; }).join('\n');
+      clearTimeout(privPollT); privPollT = null;
+      if (missing && Date.now() - privSince < 900000) privPollT = setTimeout(function () { privPollT = null; privClicks(); }, 30000);   // the build of a save still writing it
+      if (privShown && sig === privSig) return;   // nothing new: the list left as it is
+      privShown = true; privSig = sig;
+      V.setPrivate(list);
+    }
+    function privClicks() {   // the click data alone read again: the branch's listing, then only the files come since
+      if (!privOn()) return privOff(false);
+      if (privRun || !privNow) return privRead();
+      var now = privNow, st = { missing: 0, news: false };
+      return api('/contents/atlas-data?ref=click-data').then(function (r) { return r.ok ? r.json() : []; }).then(function (fs) {
+        var cl = {}; (Array.isArray(fs) ? fs : []).forEach(function (f) { if (f.type === 'file') cl[f.name] = f.sha; });
+        return Promise.all(Object.keys(now).map(function (id) { return privClick(now[id], id, cl, st); }));
+      }).then(function () { if (privNow === now && privOn()) privShow(now, st.news, st.missing); }, function () {
+        if (privNow === now && Date.now() - privSince < 900000) privPollT = setTimeout(function () { privPollT = null; privClicks(); }, 30000);   // not reached: tried again
+      });
+    }
+    // a map's file saved by the editor (core.js sendOne): its row follows from what the save knows, the file's new blob
+    // sha, its text and the editor's drawing of it, with no listing read and nothing drawn again; drawn null (the map not
+    // the one open, or changed since) or a map not in the list: the whole list read again (privSoon). Its click data is
+    // the new version's, written by the build the save started (privClicks)
+    function privSaved(path, sha, text, drawn) {
+      var m = /^maps\/([^/]+)(\.(graphml|xml|sbgn))$/.exec(path), c0 = m && privShown && privNow && privNow[m[1]];
+      privSince = Date.now();
+      if (!c0 || c0.ext !== m[2] || !drawn || privRun) return privSoon();
+      var now = Object.assign({}, privNow), c = now[m[1]] = Object.assign({}, c0, { sha: sha, text: text, svg: drawn.svg, width: drawn.width, height: drawn.height });
+      delete c.click;
+      privShow(now, true, 1);
+    }
     function privLetGo(u) { setTimeout(function () { u.raw.forEach(function (x) { URL.revokeObjectURL(x); }); }, 60000); }   // an old version's blobs, once the list and the map shown have the new ones
     function privOff(drop) {   // the private maps out of the list; drop: their drawings kept in this browser too (the token gone)
-      clearTimeout(privPollT); privPollT = null; privSig = '';
+      clearTimeout(privPollT); privPollT = null; privSig = ''; privNow = null;
       if (privShown) { privShown = false; V.setPrivate([]); }
       Object.keys(privURLs).forEach(function (id) { privLetGo(privURLs[id]); delete privURLs[id]; });
       if (drop && !V.publishAll) V.draftDo('readwrite', function (st) { return st.delete(PRIV_KEY); }, 'folder').catch(function () {});
@@ -2834,4 +2865,4 @@ import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntri
     }   // connected: the reader's maps kept in this browser go to GitHub
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); }   // the part's statements, in their order
-    export { privOff, privRead, privSoon, opsDrain, opsIds, moveOut, toMove, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, openZipFolder, origGh, origPut, own, savedMine, toGh, upAll, upRun };
+    export { privOff, privRead, privSaved, privSoon, opsDrain, opsIds, moveOut, toMove, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, openZipFolder, origGh, origPut, own, savedMine, toGh, upAll, upRun };

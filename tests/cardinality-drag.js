@@ -4,7 +4,7 @@
 // (the box drawn by the drop, its glyph's bbox written); dragged far past an end it stops short of it; across the line it
 // goes to the other side; Esc during a drag changes nothing; the arrow keys move it; the process moved, it stays on its
 // line; Delete takes it out, its line kept; undo brings each back; the converter reads the bbox written as the same place.
-// CellDesigner (Testing Glycolysis): a click on a reactant's box selects its line, a drag says why it stays and changes
+// CellDesigner (Testing Glycolysis): a click on a reactant's box selects its line, a drag is not done, says nothing and changes
 // nothing, Delete then takes out the number (not the line). Nothing is saved (no token). No script error.
 //   node tests/cardinality-drag.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -138,7 +138,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   ok('CellDesigner: a click on the box selects its line (Cardinality 2)', (await shown('card')) === '2', await shown('card'));
   await drag(C, [C[0] + 60, C[1] + 40]);
   var st = await page.evaluate(function () { var s = document.querySelector('.m2-ed-warn'); return s ? s.textContent : ''; });
-  ok('CellDesigner: a drag says it stays in the middle', /keeps no place for a cardinality/.test(st), st);
+  ok('CellDesigner: a drag of it is not done, with no message (no red line)', !st, st);
   ok('CellDesigner: nothing changed by the drag', (await now()) === c1);
   await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.waitForTimeout(300);
   await page.mouse.click(C[0], C[1]); await page.waitForTimeout(500);
