@@ -18006,6 +18006,7 @@
       localTimer = setTimeout(local, 800);
     }
     if (!site || !token() || stuck) return;
+    if (site.after) keepOut(site, src());
     note();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(push, AUTOSAVE);
@@ -18022,25 +18023,33 @@
       saveTimer = setTimeout(push, 300);
       return Promise.resolve();
     }
+    if (site.after) {
+      keepOut(site, src());
+      saveTimer = setTimeout(push, 300);
+      return Promise.resolve();
+    }
     var target = site, body = src();
     note();
     keepOut(target, body);
     sending[target.id] = body;
+    putOpen = target;
     saving = api("/contents/" + target.path, {
       method: "PUT",
       fileSave: true,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: "Moved in the viewer: " + target.path.split("/").pop(), content: b64(body), sha: target.sha || void 0, branch: "main" })
     }).then(function(r) {
+      if (putOpen === target) putOpen = null;
       return r.json().then(function(d) {
         if (r.ok) {
           var was = target.sha;
+          if (was) (passed[target.path] = passed[target.path] || {})[was] = true;
           target.sha = d.content.sha;
           target.saved = body;
           outSent(target, body, was);
           if (bank[target.id] && bank[target.id].kept !== target) forget(target.id);
           learnt(target.path, target.sha);
-          privSaved(target.path, target.sha, body, site === target && on && src() === body ? drawnNow() : null);
+          privSaved(target.path, target.sha, body, site === target && on && src() === body ? drawnNow() : keptDrawn(target.id, body));
           if (V.kept && V.kept.id === target.id) V.kept.sha = target.sha;
           var sm = V.byId[target.id];
           if (sm) target.v = V.ver(sm);
@@ -18091,6 +18100,7 @@
     }).catch(function() {
       sendFailed("net");
     }).then(function() {
+      if (putOpen === target) putOpen = null;
       if (sending[target.id] === body) delete sending[target.id];
       if (saving !== ours) return;
       saving = null;
@@ -18112,9 +18122,11 @@
   var passAfter;
   var sending;
   var lockFree;
+  var putOpen;
+  var passed;
   var CLOUD;
   function __run472() {
-    waitFail = false, sendRun = null, retryTimer = null, lastVisit = null, passing = "", passTimer = null, passStay = false, passAfter = null, sending = {}, lockFree = null;
+    waitFail = false, sendRun = null, retryTimer = null, lastVisit = null, passing = "", passTimer = null, passStay = false, passAfter = null, sending = {}, lockFree = null, putOpen = null, passed = {};
     CLOUD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 20 20"/><path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193"/><path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"/></svg>';
     addEventListener("online", function() {
       sendWaiting();
@@ -20171,6 +20183,7 @@
       shownWhole();
       return;
     }
+    frameTake = !!(F.ownFrame && same2 && !same2.x0 && !same2.y0);
     quiet();
     sayOpen();
     render();
@@ -20206,7 +20219,7 @@
       });
     }
     if (site && site.id && moved && !site.clashed)
-      V.kept = { sites: V.sites, id: site.id, v: site.v, sha: saving || saveTimer || drawing ? null : site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: nowSvg(), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
+      V.kept = { sites: V.sites, id: site.id, v: V.byId[site.id] ? V.ver(V.byId[site.id]) : site.v, sha: saving || saveTimer || drawing ? null : site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: nowSvg(), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
     if (helpBox) help(false);
     on = false;
     drag = null;
@@ -20393,6 +20406,18 @@
       });
     });
   }
+  function ghBlob(path, sha) {
+    return api("/git/blobs/" + sha).then(function(r) {
+      if (!r.ok) throw r.status;
+      return r.json();
+    }).then(function(d) {
+      return { sha, text: new TextDecoder().decode(Uint8Array.from(atob((d.content || "").replace(/\s/g, "")), function(x) {
+        return x.charCodeAt(0);
+      })) };
+    }).catch(function() {
+      return ghRead(path);
+    });
+  }
   var known;
   function __run225() {
     known = {};
@@ -20442,9 +20467,9 @@
       return sitePub.then(blobSha).then(function(h) {
         return h === sha ? sitePub.then(function(t) {
           return { sha, text: t };
-        }) : ghRead(path);
+        }) : ghBlob(path, sha);
       }, function() {
-        return ghRead(path);
+        return ghBlob(path, sha);
       });
     });
   }
@@ -20748,6 +20773,36 @@
     });
     if (!repo()) return fromSite(null);
     if (!token()) return fromSite({ path, sha: null, pending: true });
+    var from = putOpen && putOpen === site && site.id === m.id && sending[m.id] != null && !site.pending && !site.clashed && !stuck && !drawing && site.path === path ? site : null;
+    if (from) {
+      var tl = src(), sent = sending[m.id], was = function() {
+        return from.saved != null ? from.saved : from.base;
+      };
+      var ss = { path, sha: from.sha, saved: was(), after: from }, sha0 = from.sha;
+      saving.then(function() {
+        if (ss.after !== from) return;
+        ss.after = null;
+        ss.sha = from.sha;
+        ss.saved = was();
+        delete unsaved[m.id];
+        if (!(on && site === ss)) return;
+        if (from.sha !== sha0 && ss.saved !== sent && ss.saved !== tl && !edits && src() === tl) {
+          on = false;
+          editMap(m);
+          return;
+        }
+        if (src() !== ss.saved) {
+          shared.dirty = true;
+          changed();
+        }
+      });
+      return go(tl, ss).then(function() {
+        if (tk === opening && on && site === ss && !ss.after && src() !== ss.saved) {
+          shared.dirty = true;
+          changed();
+        }
+      }, notLoaded);
+    }
     var k = keyOf(m.id), had = null, gp = outboxLoad().then(function() {
       had = outboxGet(k);
       return had ? sendWaiting() : null;
@@ -20810,6 +20865,7 @@
       return r.ok ? r.json() : null;
     }).then(function(d) {
       if (!d || d.sha === g.sha || !on || site !== s0) return;
+      if (passed[p.path] && passed[p.path][d.sha]) return;
       learnt(p.path, d.sha);
       if (bank[p.id] === p) forget(p.id);
       if (!edits && !shared.dirty) {
@@ -22528,6 +22584,10 @@
   var rclick;
   function __run373() {
     rclick = null;
+  }
+  function keptDrawn(id, text) {
+    var k = V.kept, w = k && k.id === id && k.text === text && k.svg && k.svg.match(/ width="([\d.]+)" height="([\d.]+)"/);
+    return w ? { svg: k.svg, width: parseFloat(w[1]), height: parseFloat(w[2]) } : null;
   }
   function drawnNow() {
     var s = nowSvg(), w = s && s.match(/ width="([\d.]+)" height="([\d.]+)"/);

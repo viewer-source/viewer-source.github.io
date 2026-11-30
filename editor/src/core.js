@@ -227,6 +227,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (site && site.pending) { localFor = site; clearTimeout(localTimer); localTimer = setTimeout(local, 800); localBox(); return; }   // no token: kept in this browser
       if (site && site.mine) { localFor = site; clearTimeout(localTimer); localTimer = setTimeout(local, 800); }   // a reader's map saved on GitHub: its record follows too, so no move waits on GitHub alone
       if (!site || !token() || stuck) return;
+      if (site.after) keepOut(site, src());   // the save of the editing before still under way: this move kept in this browser at once
       note();
       clearTimeout(saveTimer); saveTimer = setTimeout(push, AUTOSAVE);
     }
@@ -235,21 +236,25 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (!site || site.pending || !site.path || !shared.dirty || stuck) return Promise.resolve();   // kept in this browser (pending), or saved as a file: never GitHub
       if (saving) { saveAgain = true; return saving; }
       if (drawing) { saveTimer = setTimeout(push, 300); return Promise.resolve(); }   // the last move not yet in the file
+      if (site.after) { keepOut(site, src()); saveTimer = setTimeout(push, 300); return Promise.resolve(); }   // kept in this browser meanwhile (a closed tab loses nothing)   // the save of the editing before still under way: its sha first
       var target = site, body = src();
       note();
       keepOut(target, body);   // kept in this browser first: a failed send, a reload or a closed tab loses nothing
       sending[target.id] = body;   // a text kept while this save is under way knows GitHub may have this one by then
+      putOpen = target;   // GitHub's answer not in yet: the map may be edited again at once (editMap, after)
       saving = api('/contents/' + target.path, { method: 'PUT', fileSave: true, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: 'Moved in the viewer: ' + target.path.split('/').pop(), content: b64(body), sha: target.sha || undefined, branch: 'main' }) })
         .then(function (r) {
+          if (putOpen === target) putOpen = null;
           return r.json().then(function (d) {
             if (r.ok) {
               var was = target.sha;
+              if (was) (passed[target.path] = passed[target.path] || {})[was] = true;   // a version this save replaced: GitHub answering it later is not a change made elsewhere (recheck)
               target.sha = d.content.sha; target.saved = body;
               outSent(target, body, was);
               if (bank[target.id] && bank[target.id].kept !== target) forget(target.id);   // what was read ahead is older than this save (the copy kept on leaving waits for it: keepAhead)
               learnt(target.path, target.sha);   // the folder's listing read before is older for this map
-              privSaved(target.path, target.sha, body, site === target && on && src() === body ? drawnNow() : null);
+              privSaved(target.path, target.sha, body, site === target && on && src() === body ? drawnNow() : keptDrawn(target.id, body));
               if (V.kept && V.kept.id === target.id) V.kept.sha = target.sha;
               var sm = V.byId[target.id];
               if (sm) target.v = V.ver(sm);   // the site's version still without this move
@@ -286,7 +291,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           });
         })
         .catch(function () { sendFailed('net'); })
-        .then(function () { if (sending[target.id] === body) delete sending[target.id]; if (saving !== ours) return; saving = null; if (saveAgain) { saveAgain = false; if (shared.dirty) return push(); } });
+        .then(function () {
+          if (putOpen === target) putOpen = null;
+          if (sending[target.id] === body) delete sending[target.id];
+          if (saving !== ours) return; saving = null; if (saveAgain) { saveAgain = false; if (shared.dirty) return push(); } });
       var ours = saving;
       return saving;
     }
@@ -300,9 +308,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // (sendOne, merge.js), the other side's kept as a copy where both changed one item. A token refused: kept, said once.
     // Two tabs: one sends at a time (Web Locks), each record read afresh before it is sent, and a map being edited in
     // another tab (its lock atlas-edit-<key> held) is left to that tab's own saves
-    var waitFail, sendRun, retryTimer, lastVisit, passing, passTimer, passStay, passAfter, sending, lockFree, CLOUD;
+    var waitFail, sendRun, retryTimer, lastVisit, passing, passTimer, passStay, passAfter, sending, lockFree, putOpen, passed, CLOUD;
     function __run47() {   // run at start, in order (__start)
-    waitFail = false, sendRun = null, retryTimer = null, lastVisit = null, passing = '', passTimer = null, passStay = false, passAfter = null, sending = {}, lockFree = null;
+    waitFail = false, sendRun = null, retryTimer = null, lastVisit = null, passing = '', passTimer = null, passStay = false, passAfter = null, sending = {}, lockFree = null, putOpen = null, passed = {};
     CLOUD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 20 20"/><path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193"/><path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"/></svg>';
     addEventListener('online', function () { sendWaiting(); sendOpen(); });
     addEventListener('pagehide', keepNow);   // the tab left or hidden: the open map's moves not yet sent kept now (the save waits 3 s after the last move)
@@ -1611,6 +1619,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         if (grouped) adopt(same.svg);
         paint(); sayOpen(); shownWhole(); return;
       }
+      // a picture of another text on screen (the list's picture of the file just saved, the kept drawing let go once the
+      // save's answer came): on a format drawn in the file's own places (CellDesigner) every picture view mode shows is in
+      // the file's places, so the first drawing takes its frame from itself too (else the map moved by the canvas fit's
+      // shift the editor's drawing carries)
+      frameTake = !!(F.ownFrame && same && !same.x0 && !same.y0);   // a picture with an offset of its own (another renderer) left as before
       quiet(); sayOpen();
       render();
       shownWhole();
@@ -1631,10 +1644,12 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         var pl = drawGraphml(shared.text); lastSvg = pl[0]; lastFor = [shared.text, null, site && site.id, false];
         kpic = new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(V.img); }; im.src = URL.createObjectURL(new Blob([V.recolour(pl[0])], { type: 'image/svg+xml' })); });
       }
+      // v: the list's version of the map as it is on leaving (a save of an earlier editing may have updated it while this
+      // one ran): the kept drawing gives way only to a newer one, never to the picture of a version before its own
       if (site && site.id && moved && !site.clashed)   // not atSite(): a CellDesigner map's text follows a move only once drawn; a clash's version is kept beside it
         // sha: GitHub's version once this save is in; while it is still waiting or under way none (else the site's build of
         // the version before it counts as caught up, and the edited drawing gives way to the site's older picture)
-        V.kept = { sites: V.sites, id: site.id, v: site.v, sha: saving || saveTimer || drawing ? null : site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: nowSvg(), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
+        V.kept = { sites: V.sites, id: site.id, v: V.byId[site.id] ? V.ver(V.byId[site.id]) : site.v, sha: saving || saveTimer || drawing ? null : site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: nowSvg(), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
       if (helpBox) help(false);
       on = false; drag = null; band = null; V.grid.classList.remove('m2-editing'); paint(); buttons();
       if (site && site.mine && !localTimer) V.refreshMine();   // its last version saved already: the list takes it (else local() does)
@@ -1771,6 +1786,14 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         return Promise.all([r[0].json(), r[1].text()]).then(function (d) { return { sha: d[0].sha, text: d[1] }; });
       });
     }
+    // a file at the version the listing names, read by its sha: right after a save GitHub may answer the file's path with
+    // the text before it for a while, so the editor opened the version before the last move and its next save wrote over
+    // that move; a blob read by its sha is that version or nothing (read by the path then, as before)
+    function ghBlob(path, sha) {
+      return api('/git/blobs/' + sha).then(function (r) { if (!r.ok) throw r.status; return r.json(); }).then(function (d) {
+        return { sha: sha, text: new TextDecoder().decode(Uint8Array.from(atob((d.content || '').replace(/\s/g, '')), function (x) { return x.charCodeAt(0); })) };
+      }).catch(function () { return ghRead(path); });
+    }
     // the versions of all maps in one call (the folder's listing: each file's git sha), in place of two calls per map:
     // a map whose site copy has the repository's sha is the repository's version, read from the site; only a map changed
     // since the site's build is read from GitHub. Kept 5 minutes; null: no listing (each map read on its own)
@@ -1807,8 +1830,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         var k = known[path], sha = k && k.at >= L.at ? k.sha : d[path];
         if (!sha) return ghRead(path);   // not in the listing (a map added since): GitHub asked, its 404 says not a map of this repository
         return sitePub.then(blobSha).then(function (h) {
-          return h === sha ? sitePub.then(function (t) { return { sha: sha, text: t }; }) : ghRead(path);
-        }, function () { return ghRead(path); });
+          return h === sha ? sitePub.then(function (t) { return { sha: sha, text: t }; }) : ghBlob(path, sha);
+        }, function () { return ghBlob(path, sha); });
       });
     }
     function frameOf(p) {   // the frame of the site's drawing (its size and the offset of yEd's coordinates), read when wanted
@@ -2014,6 +2037,29 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       });
       if (!repo()) return fromSite(null);
       if (!token()) return fromSite({ path: path, sha: null, pending: true });
+      // the map just left, its save still on its way to GitHub: edited again at once from the text left (moves made since
+      // that save included), not after GitHub's answer and a read of the file (a wait of 1 to 3 s with the panel greyed,
+      // and the picture on screen replaced meanwhile, so the map jumped by the canvas fit's shift when the editor opened).
+      // Its sha comes from that save's answer before this editing's first save goes (push, after)
+      var from = putOpen && putOpen === site && site.id === m.id && sending[m.id] != null && !site.pending && !site.clashed && !stuck && !drawing && site.path === path ? site : null;   // not once its answer is in (a clash joined and reopened, joinOpen); not while the last move is still drawn (src() without it)
+      if (from) {
+        var tl = src(), sent = sending[m.id], was = function () { return from.saved != null ? from.saved : from.base; };
+        var ss = { path: path, sha: from.sha, saved: was(), after: from }, sha0 = from.sha;
+        // that save's whole run ended (a clash joined, a retry, a failure): this editing goes on from GitHub's version as
+        // it left it; a text that differs from it is saved (moves made after that save, a save that failed)
+        saving.then(function () {
+          if (ss.after !== from) return;
+          ss.after = null; ss.sha = from.sha; ss.saved = was(); delete unsaved[m.id];
+          if (!(on && site === ss)) return;
+          // GitHub's version is new (the save went, or a clash was joined there) and is neither text: changes made
+          // elsewhere, opened again on it. A save that did not go leaves the sha as it was: the text is saved again
+          if (from.sha !== sha0 && ss.saved !== sent && ss.saved !== tl && !edits && src() === tl) { on = false; editMap(m); return; }
+          if (src() !== ss.saved) { shared.dirty = true; changed(); }
+        });
+        return go(tl, ss).then(function () {
+          if (tk === opening && on && site === ss && !ss.after && src() !== ss.saved) { shared.dirty = true; changed(); }   // its answer came while this opening ran
+        }, notLoaded);
+      }
       // a save of this map still in the outbox (a send that failed, the last visit's): sent first, and GitHub read again
       // when it went, else the text waiting is taken up as moves not saved
       var k = keyOf(m.id), had = null, gp = outboxLoad().then(function () { had = outboxGet(k); return had ? sendWaiting() : null; })
@@ -2059,6 +2105,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       var s0 = site;
       api('/contents/' + p.path + '?ref=main').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
         if (!d || d.sha === g.sha || !on || site !== s0) return;
+        if (passed[p.path] && passed[p.path][d.sha]) return;   // the file's path answered with a version this page's own save replaced (GitHub does for a while after a save): not newer
         learnt(p.path, d.sha);
         if (bank[p.id] === p) forget(p.id);
         if (!edits && !shared.dirty) { on = false; editMap(m); }   // the site's map, not the editor's own (V.current is that now)
@@ -3301,6 +3348,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     rclick = null;
     }   // where the last right click was, for the menu's Remove bend point
     // the drawing of the file as it is now, when the renderer has drawn it (not before the first move: the picture is then still the one editing started on)
+    // the drawing kept on leaving edit, when it is of this very text (the editor left before the save's answer): the list's
+    // picture takes it, the picture on screen already, so view mode does not change pictures (a picture drawn again from
+    // the file came in at the place of the drawing before, the map moved by the canvas fit's shift)
+    function keptDrawn(id, text) { var k = V.kept, w = k && k.id === id && k.text === text && k.svg && k.svg.match(/ width="([\d.]+)" height="([\d.]+)"/); return w ? { svg: k.svg, width: parseFloat(w[1]), height: parseFloat(w[2]) } : null; }   // the size from the drawing itself (a redraw after leaving updates the svg alone)
     function drawnNow() {   // the editor's drawing of the map as it is now, as drawText gives one (the list's picture of a private map after a save), else null
       var s = nowSvg(), w = s && s.match(/ width="([\d.]+)" height="([\d.]+)"/);
       return w ? { svg: s, width: parseFloat(w[1]), height: parseFloat(w[2]) } : null;
