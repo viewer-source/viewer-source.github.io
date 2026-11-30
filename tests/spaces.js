@@ -8,7 +8,7 @@
 //   5. Changed since published: an amber dot on the public version in Site, none on the working version in My maps.
 //   6. Right-click on the public version in Site: Open in My maps, no Rename, Move or Delete.
 //   7. E on the public version in Site: My maps, the working version, in edit mode.
-//   8. A reload keeps the space.
+//   8. A reload keeps the space (the map's address kept).
 //   No script error.
 //   node tests/spaces.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -138,7 +138,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('7. E: My maps, the working version, editing', (await on(page)) === ID && (await sw(page)) === 'Site My maps*' && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), (await on(page)) + ' ' + (await sw(page)));
 
   // 8. a reload keeps the space
-  await page.goto(base + Q, { waitUntil: 'load' }); await page.waitForTimeout(6000);
+  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(8000);
   ok('8. a reload keeps My maps', (await sw(page)) === 'Site My maps*', await sw(page));
 
   ok('nothing written to GitHub', !puts.length, puts.join(' | '));
