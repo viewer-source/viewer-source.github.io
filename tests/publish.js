@@ -21,8 +21,10 @@
 //   No script error.
 //   SAY=1: the viewer's own window in place of the browser's confirm and alert (editor/src/say.js; atlas-say-test set),
 //   answered by clicking its buttons; adds 3. Cancel writes nothing, and the page behind not darkened (live only).
+//   NAMES=1: the same on the way Names Only (?style=names-only): no tag on any row, a dot on a map changed since published.
 //   node tests/publish.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
+var NAMES = !!process.env.NAMES, Q = NAMES ? '?style=names-only' : '';
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], fs = require('fs'), path = require('path');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, extra) { return '---\ntitle: "' + title + '"\ntopic: "' + title + '"\ngroup: "Publish test"\norder: 1\n' + (extra || '') + '---\nText.\n'; };
@@ -89,12 +91,12 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
       }
       return json(404, { message: 'Not Found' });
     });
-    await page.goto(base, { waitUntil: 'load' });
+    await page.goto(base + Q, { waitUntil: 'load' });
     if (tok) await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
     return page;
   };
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
-  var load = async function (page, h) { await page.goto(base + (h ? '#' + h : ''), { waitUntil: 'load' }); await page.waitForTimeout(6000); };
+  var load = async function (page, h) { await page.goto(base + Q + (h ? '#' + h : ''), { waitUntil: 'load' }); await page.waitForTimeout(6000); };
   var row = async function (page, id) { await list(page); return page.$('#m2-list .m2-map[data-id="' + id + '"]'); };
   var menuOf = async function (page, id) {
     var x = await row(page, id); if (!x) return ['(no row)'];
@@ -108,7 +110,13 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
     for (var i = 0; i < bs.length; i++) if ((await bs[i].textContent()).trim() === item) { await bs[i].click(); return true; }
     await page.keyboard.press('Escape'); return false;
   };
-  var tags = function (page, id) { return page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-draft', function (l) { return l.map(function (x) { return x.textContent.trim(); }).join(' '); }); };
+  var tags0 = function (page, id) { return page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-draft', function (l) { return l.map(function (x) { return x.textContent.trim(); }).join(' '); }); };
+  // Names Only shows no tag: the dot alone, read back in the default's words so the checks stay the same; a tag there fails
+  var tags = !NAMES ? tags0 : async function (page, id) {
+    var t = await tags0(page, id), dot = await page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-chg', function (l) { return l.length; });
+    return t ? 'TAG SHOWN: ' + t : dot ? 'public changed' : 'public?';
+  };
+  var eq = function (t, want) { return NAMES && t === 'public?' ? want === '' || want === 'public' : t === want; };   // published or private look the same in Names Only
   var count = function (page, id) { return page.$$eval('#m2-list .m2-map', function (l, id) { return l.filter(function (x) { return x.dataset.id === id; }).length; }, id); };
   var line = function (k, id) { var x = (D.files['maps/' + (id || ID) + '.md'] || '').match(new RegExp('^' + k + ': "([^"]*)"', 'm')); return x ? x[1] : null; };
   var settle = async function (page) { await page.waitForTimeout(5000); };
@@ -122,7 +130,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   // 2. with a token
   page = await mk(true);
   await load(page);
-  ok('2. the private map listed once, untagged', (await count(page, ID)) === 1 && (await tags(page, ID)) === '', (await count(page, ID)) + ' ' + (await tags(page, ID)));
+  ok('2. the private map listed once, untagged', (await count(page, ID)) === 1 && eq(await tags(page, ID), ''), (await count(page, ID)) + ' ' + (await tags(page, ID)));
   var M = await menuOf(page, ID);
   ok('2. Publish in its menu, no Unpublish or Publish changes', M.indexOf('Publish') >= 0 && M.indexOf('Unpublish') < 0 && M.indexOf('Publish changes') < 0, M.join(' / '));
 
@@ -141,7 +149,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   ok('3. published: the newest commit before the write, holding the file shown', line('published') === h0 && D.at[h0]['maps/' + ID + '.xml'] === text, line('published') + ' ' + h0);
   ok('3. nothing written to the site repository', S.writes === 0);
   // 4. the row and the address
-  ok('4. tagged public, one row', (await tags(page, ID)) === 'public' && (await count(page, ID)) === 1, (await tags(page, ID)));
+  ok('4. tagged public, one row', eq(await tags(page, ID), 'public') && (await count(page, ID)) === 1, (await tags(page, ID)));
   await (await row(page, ID)).click(); await page.waitForTimeout(1500);
   ok('4. opened, the address is the public name', (await page.evaluate(function () { return location.hash; })) === '#publish-test-map', await page.evaluate(function () { return location.hash; }));
   await load(page, 'publish-test-map');
@@ -150,7 +158,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   // 5. the file changed on GitHub (a save elsewhere)
   D.files['maps/' + ID + '.xml'] = text.replace('</sbml>', '</sbml>\n<!-- edited -->'); commit('Moved in the viewer');
   await load(page);
-  ok('5. the row says public changed', (await tags(page, ID)) === 'public changed', await tags(page, ID));
+  ok('5. the row says public changed', eq(await tags(page, ID), 'public changed'), await tags(page, ID));
   M = await menuOf(page, ID);
   ok('5. Publish changes and Unpublish in its menu, no Publish', M.indexOf('Publish changes') >= 0 && M.indexOf('Unpublish') >= 0 && M.indexOf('Publish') < 0, M.join(' / '));
   // 6. Publish changes
@@ -158,27 +166,27 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   await pick(page, ID, 'Publish changes'); await settle(page);
   ok('6. its confirm', dialogs.length === 1 && dialogs[0] === 'The version on your site is replaced with this map as it is now. Its address stays.', dialogs.join(' | '));
   ok('6. published: moved to the newest commit, the name kept', line('published') === h1 && line('published') !== was && line('public') === 'publish-test-map', line('published'));
-  ok('6. the changed mark gone', (await tags(page, ID)) === 'public', await tags(page, ID));
+  ok('6. the changed mark gone', eq(await tags(page, ID), 'public'), await tags(page, ID));
   // 7. undo and redo
   await (await row(page, ID)).click(); await page.waitForTimeout(500);
   await page.keyboard.press('Control+z'); await settle(page);
-  ok('7. undo: the earlier published: back, the mark back', line('published') === was && (await tags(page, ID)) === 'public changed', line('published') + ' ' + (await tags(page, ID)));
+  ok('7. undo: the earlier published: back, the mark back', line('published') === was && eq(await tags(page, ID), 'public changed'), line('published') + ' ' + (await tags(page, ID)));
   await page.keyboard.press('Control+Shift+z'); await settle(page);
-  ok('7. redo: moved again', line('published') === h1 && (await tags(page, ID)) === 'public', line('published'));
+  ok('7. redo: moved again', line('published') === h1 && eq(await tags(page, ID), 'public'), line('published'));
   // 8. renamed after Publish
   D.files['maps/' + ID + '.md'] = D.files['maps/' + ID + '.md'].replace(/^topic: .*$/m, 'topic: "Publish test map renamed"'); commit('Map renamed in the viewer');
   await load(page);
-  ok('8. renamed: the changed mark, the public name kept', (await tags(page, ID)) === 'public changed' && line('public') === 'publish-test-map', await tags(page, ID));
+  ok('8. renamed: the changed mark, the public name kept', eq(await tags(page, ID), 'public changed') && line('public') === 'publish-test-map', await tags(page, ID));
   // 9. Unpublish
   dialogs = [];
   await pick(page, ID, 'Unpublish'); await settle(page);
   ok('9. Unpublish: no dialog', !dialogs.length, dialogs.join(' | '));
-  ok('9. both lines out, the tag gone', line('public') === null && line('published') === null && (await tags(page, ID)) === '', D.files['maps/' + ID + '.md']);
+  ok('9. both lines out, the tag gone', line('public') === null && line('published') === null && eq(await tags(page, ID), ''), D.files['maps/' + ID + '.md']);
   await (await row(page, ID)).click(); await page.waitForTimeout(500);
   await page.keyboard.press('Control+z'); await settle(page);
   ok('9. undo: both back', line('public') === 'publish-test-map' && line('published') === h1, D.files['maps/' + ID + '.md']);
   await page.keyboard.press('Control+Shift+z'); await settle(page);
-  ok('9. redo: out again', line('public') === null && (await tags(page, ID)) === '', D.files['maps/' + ID + '.md']);
+  ok('9. redo: out again', line('public') === null && eq(await tags(page, ID), ''), D.files['maps/' + ID + '.md']);
 
   // 10. names: "Test glycolysis" is free (the site's test map is test-glycolysis-celldesigner); then the second map
   // given the first's name (renamed in 8), the first published again: publish-test-map-renamed taken by it
@@ -196,7 +204,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   refuse = true; dialogs = [];
   await pick(page, ID2, 'Publish'); await settle(page);
   // a refused token is the list's outbox's: the change kept in this browser, its one red line, as every list change
-  ok('11. refused: nothing written, the map left untagged', (await tags(page, ID2)) === '' && line('public', ID2) === null, D.files['maps/' + ID2 + '.md']);
+  ok('11. refused: nothing written, the map left untagged', eq(await tags(page, ID2), '') && line('public', ID2) === null, D.files['maps/' + ID2 + '.md']);
   ok('11. the red line on the token', /GitHub refused the token/.test(await page.evaluate(function () { return document.body.textContent; })));
   refuse = false;
 
@@ -216,7 +224,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   page = await mk(false);
   await load(page, ID + '-public');
   ok('12. a visitor: the old copy\'s address opens the public version', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; })) === pn);
-  ok('12. a visitor sees no tag on it', (await tags(page, pn)) === '', await tags(page, pn));
+  ok('12. a visitor sees no tag on it', eq(await tags(page, pn), ''), await tags(page, pn));
   extra = [];
 
   ok('no script error', !errs.length, errs.join(' | '));

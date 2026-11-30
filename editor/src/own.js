@@ -922,7 +922,7 @@ import { ask, tell } from './say.js';
       });
     }
     function markU(m, what) {
-      var id = m.id, name = pubName0(m) || publicNameFor(m), was = m.publishedAt || '', address = location.href.split('#')[0] + '#' + name;
+      var id = m.id, name = pubName0(m) || publicNameFor(m), was = m.publishedAt || '', address = location.origin + location.pathname + '#' + name;   // the address visitors use: no ?style= of the page it is published from
       var q = what === 'publish' ? { title: 'Publish', text: 'This map as it is now goes on your site, at ' + address + '. Anyone can see it and download it.', yes: 'Publish' }
         : what === 'changes' ? { title: 'Publish changes', text: 'The version on your site is replaced with this map as it is now. Its address stays.', yes: 'Publish changes' } : null;
       return (q ? ask(q) : Promise.resolve(true)).then(function (go) { if (go) return markGo(m, what, id, name, was); });   // Unpublish: no question
