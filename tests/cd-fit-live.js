@@ -1,7 +1,8 @@
 // The canvas fitted by itself on Glycolysis (CellDesigner), on the live page (by default the root page): no Resize canvas
-// in the right-click menu; after a node is nudged, the file's canvas fits the content (its top left 40 to 56 from the
-// corner on the default Grid size 8, block 16, the test browser storing none; the canvas 40 past its right and bottom), a node kept where it was on screen; a compartment dropped far right
-// grows the canvas, deleting it shrinks the canvas back; undo and redo keep the map still. Nothing is saved (no token).
+// in the right-click menu; after a node is nudged, the file's canvas fits the content (its top left where the file had it,
+// as the fit moves the content only out of negative places; the canvas 40 past its right and bottom), a node kept where it was on screen; a compartment dropped far right
+// grows the canvas, deleting it shrinks the canvas back, no node moved in the file; one dropped past the top left moves the
+// map out of negative places, and deleting it moves nothing back; undo and redo keep the map still. Nothing is saved (no token).
 // No script error.
 //   node tests/cd-fit-live.js [base address] [viewer folder: its editor served in place of the page's]
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');   // BROWSER=webkit or firefox: the same test in another engine
@@ -12,6 +13,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   if (local) {
     var ed = require('./editor-now.js')(local);
     await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); });
+    await page.route('**/renderers/converter/cd_edit.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: require('fs').readFileSync(require('path').join(local, 'renderers/converter/cd_edit.js'), 'utf8') }); });
   }
   page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
@@ -36,7 +38,9 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     while ((b = re.exec(t))) { x0 = Math.min(x0, +b[1]); y0 = Math.min(y0, +b[2]); x1 = Math.max(x1, +b[1] + +b[3]); y1 = Math.max(y1, +b[2] + +b[4]); }
     return [x0, y0, +m[1] - x1, +m[2] - y1];
   }); };
-  var fits = function (f) { return f[0] >= 40 && f[0] < 56 && f[1] >= 40 && f[1] < 56 && f[2] >= 40 && f[2] < 56 && f[3] >= 40 && f[3] < 56; };
+  var F0 = null, fits = function (f) { return f[2] >= 40 && f[2] < 56 && f[3] >= 40 && f[3] < 56; };   // the canvas 40 past the content's right and bottom
+  var corner = function (f) { return f[0] >= 40 && f[0] < 56 && f[1] >= 40 && f[1] < 56; };   // a map moved out of negative places: its top left 40 to 56 from the corner
+  var placeOf = function (id) { return page.evaluate(function (id) { var m = new RegExp('Alias [^>]*id="' + id + '"[\\s\\S]*?<celldesigner:bounds x="([^"]*)" y="([^"]*)"').exec(window.m2EditNow().text); return m ? m[1] + ',' + m[2] : null; }, id); };   // a node's place in the file
   await start('test-glycolysis-graphml');
   var P = await empty(), l0 = P ? await menu(P) : [];
   ok('GraphML map: no Resize canvas', P && l0.indexOf('Snap map to grid') >= 0 && l0.indexOf('Resize canvas') < 0, JSON.stringify(l0));
@@ -54,20 +58,21 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   ok('edit entered and left with no change: the map not moved', pa && pb && Math.abs(pb[0] - pa[0]) <= 1 && Math.abs(pb[1] - pa[1]) <= 1, JSON.stringify([pa, pb]));
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(3000);
   var id = (await where())[0];
-  var w0 = await where(id);
+  var w0 = await where(id); F0 = await fitted(); var p0 = await placeOf(id);
   await page.mouse.click(w0[1] + 4, w0[2] + 4); await page.waitForTimeout(400);
   await page.keyboard.press('ArrowRight'); await page.waitForTimeout(400); await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(2500);
   var f1 = await fitted(), w1 = await where(id);
-  ok('after a nudge the canvas fits the content (40 to 56 on every side)', fits(f1), JSON.stringify(f1));
+  ok('after a nudge the canvas fits the content (40 past its right and bottom), its top left where it was', fits(f1) && f1[0] === F0[0] && f1[1] === F0[1], JSON.stringify([F0, f1]));
   ok('the map stayed still on screen', w1[0] === id && Math.abs(w1[1] - w0[1]) <= 1 && Math.abs(w1[2] - w0[2]) <= 1, JSON.stringify([w0, w1]));
   var sg = await page.$eval('#m2-editwin button[data-make="cd:COMPARTMENT"]', function (x) { var q = x.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
   await page.mouse.move(sg[0], sg[1]); await page.mouse.down(); await page.mouse.move(1000, 300, { steps: 6 }); await page.mouse.move(1350, 250, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(2500);
   var s2 = await size(), f2 = await fitted(), w2 = await where(id);
-  ok('a compartment dropped far right: the canvas grows round it', fits(f2), JSON.stringify([s2, f2]));
+  var p2 = await placeOf(id);   // dropped above the map's top edge too: moved down out of negative places, then its top at the corner
+  ok('a compartment dropped far right: the canvas grows round it, nothing else moved in the file but out of negative places', fits(f2) && (p2 === p0 || corner([40, f2[1]])), JSON.stringify([s2, f2, p0, p2]));
   ok('the map still', Math.abs(w2[1] - w0[1]) <= 1 && Math.abs(w2[2] - w0[2]) <= 1, JSON.stringify([w0, w2]));
   await page.keyboard.press('Delete'); await page.waitForTimeout(2500);
   var s3 = await size(), f3 = await fitted(), w3 = await where(id);
-  ok('deleted: the canvas shrinks back', fits(f3) && s3[0] < s2[0], JSON.stringify([s2, s3, f3]));
+  ok('deleted: the canvas shrinks back, nothing moved in the file', fits(f3) && s3[0] < s2[0] && (await placeOf(id)) === p2, JSON.stringify([s2, s3, f3]));
   ok('the map still', Math.abs(w3[1] - w0[1]) <= 1 && Math.abs(w3[2] - w0[2]) <= 1, JSON.stringify([w0, w3]));
   await page.keyboard.press('Control+z'); await page.waitForTimeout(2500);
   var s4 = await size(), w4 = await where(id);
@@ -77,11 +82,11 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   ok('redo: shrunk again, the map still', JSON.stringify(s5) === JSON.stringify(s3) && Math.abs(w5[1] - w0[1]) <= 1 && Math.abs(w5[2] - w0[2]) <= 1, JSON.stringify([s5, w5]));
   await page.mouse.move(sg[0], sg[1]); await page.mouse.down(); await page.mouse.move(500, 400, { steps: 6 }); await page.mouse.move(300, 120, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(2500);
   var f6 = await fitted(), w6 = await where(id);
-  ok('a compartment dropped far left and above: the canvas fits round it', fits(f6), JSON.stringify(f6));
+  ok('a compartment dropped far left and above: the map moved out of negative places, the canvas round it', fits(f6) && corner(f6), JSON.stringify(f6)); var p6 = await placeOf(id);
   ok('the map still', Math.abs(w6[1] - w0[1]) <= 1 && Math.abs(w6[2] - w0[2]) <= 1, JSON.stringify([w0, w6]));
   await page.keyboard.press('Delete'); await page.waitForTimeout(2500);
   var f7 = await fitted(), s7 = await size(), w7 = await where(id);
-  ok('deleted: the content back at the corner, the canvas as before', fits(f7) && JSON.stringify(s7) === JSON.stringify(s3), JSON.stringify([f7, s7, s3]));
+  ok('deleted: nothing moved back (the places kept, the room at the top left stays), the canvas round the content', fits(f7) && (await placeOf(id)) === p6, JSON.stringify([f7, s7, p6]));
   ok('the map still', Math.abs(w7[1] - w0[1]) <= 1 && Math.abs(w7[2] - w0[2]) <= 1, JSON.stringify([w0, w7]));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close(); process.exit(bad ? 1 : 0);

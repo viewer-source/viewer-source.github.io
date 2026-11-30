@@ -1,6 +1,6 @@
 // cd_edit.place(..., { fit: true }), the canvas fitted on every drawing of a CellDesigner map while editing: for every CellDesigner map,
-// the canvas fitted round what is drawn (its top left MARGIN to MARGIN + 16 from the corner, MARGIN to spare past its right
-// and bottom), everything moved by the same whole grid blocks, the reactions' own (relative) bend points untouched, the
+// the canvas fitted round what is drawn (MARGIN to spare past its right and bottom), everything moved by the same whole grid
+// blocks only where something lies at a negative place (its top left then MARGIN to MARGIN + 16 from the corner), the reactions' own (relative) bend points untouched, the
 // file read again by cdrender, and a second fit changing nothing; an empty map left as it is.
 //   node tests/cd-fit.js [CellDesigner files or folders ...]   (default: maps/)
 var fs = require('fs'), path = require('path');
@@ -57,7 +57,13 @@ files.forEach(function (f) {
       return o.join('|');
     };
     if (gaps(t2) !== gaps(t)) throw new Error('a free text\'s x, y not shifted with its bounds: ' + gaps(t) + ' -> ' + gaps(t2));
-    if (mx > 56 || my > 56) throw new Error('top left still far: ' + mx + ', ' + my);
+    // moved only out of negative places: a map with none keeps its places, one with some is moved so its top left lies
+    // 40 to 56 from the corner
+    [[mx, sh[0], 'x'], [my, sh[1], 'y']].forEach(function (q) {
+      var was = q[0] - q[1];
+      if (was >= 0 && q[1]) throw new Error('moved by ' + q[1] + ' on ' + q[2] + ' with nothing at a negative place');
+      if (was < 0 && (q[0] < 40 || q[0] > 56)) throw new Error('out of negative places, its top left at ' + q[0] + ' on ' + q[2]);
+    });
     if (d.W < Mx + 40 || d.H < My + 40) throw new Error('canvas too small: ' + d.W + ' x ' + d.H + ' for ' + Mx + ', ' + My);
     var g2 = ed.graphml(t2, null, opt), r2 = ed.place(t2, g2, { DOMParser: DP, fit: true });
     if (r2[0] !== t2) throw new Error('a second fit changed the file');

@@ -702,8 +702,9 @@
     var xs = [], ys = [];
     boxes.forEach(function (b) { xs.push(b[0]); ys.push(b[1]); });
     bends.forEach(function (ps) { ps.forEach(function (p) { xs.push(p[0]); ys.push(p[1]); }); });
-    // opt.fit (JavaScript only): the canvas fitted round the map, what is drawn moved by whole grid blocks so its top
-    // left lies MARGIN to MARGIN + the block from the corner, the canvas MARGIN past its right and bottom (free texts counted too);
+    // opt.fit (JavaScript only): the canvas fitted round the map, MARGIN past its right and bottom (free texts counted
+    // too); what is drawn is moved only out of negative places, by whole grid blocks to MARGIN to MARGIN + the block from
+    // the corner, as without fit, so every version of a file keeps its places and pictures of two versions line up;
     // opt.block (JavaScript only): the block (16 by default, the editor's on its Grid size), so a map on the grid stays on it
     var fit = !!(opt && opt.fit), lyB = [];
     if (fit) {
@@ -716,7 +717,7 @@
       }
       lyB.forEach(function (b) { xs.push(b[0]); ys.push(b[1]); });
     }
-    var B = opt && opt.block > 0 ? +opt.block : 16.0, block = function (m) { return fit ? Math.ceil((MARGIN - m) / B) * B || 0.0 : m < 0 ? Math.ceil((MARGIN - m) / B) * B : 0.0; };
+    var B = opt && opt.block > 0 ? +opt.block : 16.0, block = function (m) { return m < 0 ? Math.ceil((MARGIN - m) / B) * B : 0.0; };
     var mn = function (a) { return a.reduce(function (p, v) { return v < p ? v : p; }, Infinity); };
     var sh = [xs.length ? block(mn(xs)) : 0.0, ys.length ? block(mn(ys)) : 0.0], shifted = sh[0] !== 0 || sh[1] !== 0;
     if (shifted) {

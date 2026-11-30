@@ -87,9 +87,9 @@ import { cdBgItems, cdCardDown, cdCheck, cdClsOf, cdFeat, cdFront, cdHow, cdLine
     cdMemo = [];
     }
     // once the map has changed (an undo step taken), every drawing fits the canvas round the content (cd_edit.place's fit:
-    // the content's top left 40 to 40 + the block (gridBlock) from the corner, the canvas MARGIN past its right and bottom), so the file saved, its
-    // downloads and the site's picture never carry a canvas larger than the map; the shift moves the frame with it
-    // (render, cdRebuild). Unchanged, the file draws as itself: opening it, or every change undone, saves nothing and
+    // the canvas MARGIN past its right and bottom; the content moved only out of negative places, by whole blocks of
+    // gridBlock), so the file saved, its downloads and the site's picture carry no canvas past the map at the right and
+    // bottom, and every version keeps its places; a shift moves the frame with it (render, cdRebuild). Unchanged, the file draws as itself: opening it, or every change undone, saves nothing and
     // leaves the picture's frame as the site's. fit given: the read-ahead, before editing
     function cdDraw(t, g, fit) {   // [svg, file, GraphML]; the new file's document kept for the session while editing
       return cdJs.draw(t, g, { fit: fit == null ? undo.length > 0 : fit, block: gridBlock(), glyph: cdGlyph, parsed: on ? function (c, d) { cdDocKeep(c, d, shownId()); } : null });

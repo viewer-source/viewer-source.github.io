@@ -1,6 +1,6 @@
 // Grid size beyond 8 (core.js gridBlock): Snap map to grid on a grid of 10 puts node centres outside complexes on 10 (nearly
 // all: a node on a line with another's port keeps it) and bend points on 5, on 32 with the line step 8 bend points on 8; cd_edit.place fitted with a block of 20
-// or 32 shifts every CellDesigner map by whole blocks and leaves nothing nearer the corner than 40.
+// or 32 shifts a CellDesigner map only by whole blocks and only out of negative places, then to 40 or more from the corner.
 //   node tests/grid-size.js [folder of the demo's maps, acly-graphml.graphml among them]   (default: maps/)
 var fs = require('fs'), path = require('path'), DP = require('@xmldom/xmldom').DOMParser;
 global.DOMParser = DP;
@@ -28,7 +28,8 @@ fs.readdirSync(dir).filter(function (f) { return /-celldesigner\.xml$/.test(f); 
     q[0].replace(/<celldesigner:(?:species|complexSpecies|compartment)Alias [\s\S]*?<celldesigner:bounds ([^>]*)>/g, function (a, b) { xs.push(+/\sx="([^"]*)"/.exec(' ' + b)[1]); ys.push(+/\sy="([^"]*)"/.exec(' ' + b)[1]); });
     if (sh[0] % B || sh[1] % B) ok(f + ', block ' + B + ': shift in whole blocks', false, String(sh));
     var mx = Math.min.apply(null, xs), my = Math.min.apply(null, ys);
-    if (!(mx >= 40 - 1e-6 && my >= 40 - 1e-6)) ok(f + ', block ' + B + ': nothing nearer the corner than 40', false, mx + ',' + my);
+    if ((sh[0] && !(mx >= 40 - 1e-6)) || (sh[1] && !(my >= 40 - 1e-6))) ok(f + ', block ' + B + ': moved out of negative places to 40 or more', false, mx + ',' + my);
+    if (mx < -1e-6 || my < -1e-6) ok(f + ', block ' + B + ': nothing at a negative place', false, mx + ',' + my);
     cd++;
   });
 });

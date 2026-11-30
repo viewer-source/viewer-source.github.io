@@ -37,6 +37,7 @@ var COMP = comps.filter(function (c) { return c[0] !== 'ca_n0'; }).sort(function
   var ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, serviceWorkers: 'block' }), page = await ctx.newPage();
   page.setDefaultTimeout(90000); page.on('pageerror', function (e) { errs.push(e.message); });
   if (local) { var ed = editorNow(path.join(__dirname, '..')); await page.route(/\/editor\/editor\.js/, function (r) { return r.fulfill({ contentType: 'application/javascript', body: ed }); }); }
+  if (local) await page.route(/\/renderers\/converter\/cd_edit\.js/, function (r) { return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(__dirname, '../renderers/converter/cd_edit.js'), 'utf8') }); });
   await page.route('https://api.github.com/**', async function (route) {
     var r = route.request(), u = new URL(r.url()), m = u.pathname.match(/^\/repos\/([^/]+\/[^/]+)(\/.*)?$/);
     var json = function (st, o) { return route.fulfill({ status: st, contentType: 'application/json', body: JSON.stringify(o) }).catch(function () {}); };
