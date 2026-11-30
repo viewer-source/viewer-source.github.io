@@ -59,6 +59,11 @@ where needed, a few rules. [ and ] step through the styles; the address keeps th
     else { link.disabled = true; link.removeAttribute('href'); relayout(); }
     // a style can change sizes the viewer computes (the room under the map window): it measures again once the file is in
     name.textContent = s.name;
+    var fl = document.documentElement.getAttribute('data-flow') || '';
+    if ((s.flow || '') !== fl) {   // a way of working (flow in styles.json): the list drawn again
+      if (s.flow) document.documentElement.setAttribute('data-flow', s.flow); else document.documentElement.removeAttribute('data-flow');
+      if (!start) window.dispatchEvent(new Event('m2-flow'));
+    }
     [].forEach.call(menu.querySelectorAll('button'), function (b, j) { b.classList.toggle('sp-on', j === at); });
     var u = new URL(location.href);
     if (at) u.searchParams.set('style', s.id); else u.searchParams.delete('style');

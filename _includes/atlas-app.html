@@ -717,6 +717,7 @@ page, so its styles keep the base they were made on).
   .m2-map .m2-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .m2-map .m2-fx { flex: none; white-space: nowrap; }   /* the extension after the name, kept whole when the name is cut */
   .m2-map .m2-draft { flex: none; }
+  .m2-map .m2-chg { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #e39a12; margin-left: auto; }   /* Names Only: a published map changed since */
   .m2-map .m2-top { flex: none; white-space: nowrap; margin-left: 6px; color: var(--m2-faint); font-size: 12px; }   /* a MINERVA project's top level: its first map */
   .m2-map .m2-cloud { flex: none; display: inline-flex; margin-left: 6px; color: var(--m2-faint); }   /* a map whose changes wait in this browser for GitHub (editor's outbox) */
   .m2-map .m2-cloud svg { width: 14px; height: 14px; }
@@ -1297,7 +1298,8 @@ page, so its styles keep the base they were made on).
       get(i.dataset.src + BUILD, true).then(function () { if (!i.src) i.src = i.dataset.src + BUILD; });
     });
   }
-  window.addEventListener('resize', function () { if (current) legendCard(); });   // a style turning the icon column on later
+  window.addEventListener('resize', function () { if (current) legendCard(); });
+  window.addEventListener('m2-flow', function () { buildList(document.getElementById('m2-search').value, true); });   // the picker's way of working changed   // a style turning the icon column on later
   var view = document.getElementById('m2-view'), img = document.getElementById('m2-img');
   var z = STANDARD, tx = 0, ty = 0;
   var moved = false; // zoomed or panned away from the mode's view
@@ -3929,7 +3931,8 @@ page, so its styles keep the base they were made on).
       if (shut) return;
       var b = el('button', 'm2-item m2-map' + (m.mine ? ' m2-mine' : '') + (m.group ? ' m2-sub' : '') + (m.tag === 'draft-ext' ? ' m2-ext' : '') + (m.source ? ' m2-src-' + m.source : '') + (picked.length ? (picked.indexOf(m.id) >= 0 ? ' m2-on' : '') : m === (chosen || current) ? ' m2-on' : ''));
       b.appendChild(el('span', 'm2-name', label(m)));
-      var fmt = !FORMATS_OFF && formatOf(m);
+      var namesOnly = document.documentElement.getAttribute('data-flow') === 'names';   // Names Only: no public tag or extension on a row
+      var fmt = !FORMATS_OFF && !namesOnly && formatOf(m);
       if (fmt) b.appendChild(el('span', 'm2-fx', fmt));
       if (own && own.isTop && own.isTop(m)) b.appendChild(el('span', 'm2-top', 'top level'));
       if (own && own.cloud) own.cloud(b, m.id);   // its changes waiting in this browser for GitHub
@@ -3939,8 +3942,10 @@ page, so its styles keep the base they were made on).
       movable(b, { map: m.id, group: m.group || '', any: !!own && !!own.movable && own.movable(m) });
       var tips = [label(m)];
       if (m.kind === 'drug') { b.insertAdjacentHTML('beforeend', DRUG_ICON); tips.push('Drug action mechanism map'); }
-      var tag = (!/^public/.test(m.tag || '') || owner) && TAG_ICONS[m.tag];
+      var tag = (!/^public/.test(m.tag || '') || (owner && !namesOnly)) && TAG_ICONS[m.tag];
       if (tag) { b.insertAdjacentHTML('beforeend', tag[0]); tips.push(tag[1]); }
+      if (namesOnly && owner && m.tag === 'public-changed') { b.appendChild(el('span', 'm2-chg', '')); tips.push('Changed since published'); }   // the exception marked: Publish changes on its right-click
+      if (namesOnly && formatOf(m)) tips.push({ '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.graphml': 'GraphML', '.sbml': 'SBML' }[formatOf(m)]);
       if (m.imageError) { b.insertAdjacentHTML('beforeend', ERROR_ICON); tips.push('Images not made from the current GraphML'); }
       if (offKept && !m.mine && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js)
       var named = !!own && own.canRename(m, ghNow);   // a map whose name can be changed here (own.js): a double-click on it

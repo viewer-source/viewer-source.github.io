@@ -54,6 +54,7 @@
       if (i < 0) i = list.findIndex(function (s) { return page(s) === location.pathname; });
       window.spAt = Math.max(0, i);
       var f = list[window.spAt].file;
+      if (list[window.spAt].flow) document.documentElement.setAttribute('data-flow', list[window.spAt].flow);   // a way of working (flow in styles.json): read by the list
       document.write(f ? '<link rel="stylesheet" id="style-file" href="/picker/' + f + '?v={{ site.time | date: '%s' }}" />'
                        : '<link rel="stylesheet" id="style-file" disabled />');
     })();
