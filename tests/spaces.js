@@ -9,6 +9,9 @@
 //   6. Right-click on the public version in Site: Open in My maps, no Rename, Move or Delete.
 //   7. E on the public version in Site: My maps, the working version, in edit mode.
 //   8. A reload keeps the space (the map's address kept).
+//   9. Editing the working version, then a click on the public version in Site: editing stops, the site's state shown.
+//  10. A map published under its own ID: both rows, the site's state at <ID>@site.
+//  11. The picker back to Default Edit ([) on the public name: one row, the owner's map, as that way has it.
 //   No script error.
 //   node tests/spaces.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -90,7 +93,8 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var marks = function (page) { return page.$$eval('#m2-list .m2-map .m2-draft, #m2-list .m2-map .m2-fx', function (l) { return l.length; }); };
   var dot = function (page, id) { return page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-chg', function (l) { return l.length; }); };
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
-  extra = [Object.assign({}, tpl, { id: PN, title: 'Space test map', topic: 'Space test map', group: 'Space test', tag: 'public', published: true, from: '', publicAt: c0, aka: '', editPath: '', order: 1 })];
+  extra = [Object.assign({}, tpl, { id: PN, title: 'Space test map', topic: 'Space test map', group: 'Space test', tag: 'public', published: true, from: '', publicAt: c0, aka: '', editPath: '', order: 1 }),
+    Object.assign({}, tpl, { id: ID3, title: 'Space test same', topic: 'Space test same', group: 'Space test', tag: 'public', published: true, from: '', publicAt: c0, aka: '', editPath: '', order: 2 })];
 
   // 1. a visitor
   var page = await mk(false);
@@ -140,6 +144,25 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   // 8. a reload keeps the space
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(8000);
   ok('8. a reload keeps My maps', (await sw(page)) === 'Site My maps*', await sw(page));
+
+  // 9. editing, then the site's state
+  var editing = function (page) { return page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }); };
+  await page.click('#m2-list .m2-spaces button:has-text("Site")'); await page.waitForTimeout(3000);
+  var r = await row(page, PN); await r.click(); await page.waitForTimeout(4000);
+  ok('9. editing stops, the site\'s state shown in Site', (await on(page)) === PN && !(await editing(page)) && (await sw(page)) === 'Site* My maps', (await on(page)) + ' ' + (await editing(page)) + ' ' + (await sw(page)));
+
+  // 10. published under its own ID
+  await load(page, ID3);
+  ok('10. the working version at its ID, in My maps', (await on(page)) === ID3 && (await sw(page)) === 'Site My maps*', (await on(page)) + ' ' + (await sw(page)));
+  await load(page, ID3 + '@site');
+  ok('10. the site\'s state at <ID>@site, in Site', (await on(page)) === ID3 + '@site' && (await sw(page)) === 'Site* My maps', (await on(page)) + ' ' + (await sw(page)));
+  M = await menuOf(page, ID3 + '@site');
+  ok('10. its menu: Open in My maps only of the map\'s items', M.indexOf('Open in My maps') >= 0 && M.indexOf('Rename map') < 0, M.join(' / '));
+
+  // 11. back to Default Edit on the public name
+  await load(page, PN);
+  await page.mouse.click(700, 450); await page.keyboard.press('['); await page.waitForTimeout(4000);
+  ok('11. Default Edit: the owner\'s map, one row, no switch', (await on(page)) === ID && (await count(page, PN)) === 0 && (await sw(page)) === '', (await on(page)) + ' ' + (await count(page, PN)) + ' ' + (await sw(page)));
 
   ok('nothing written to GitHub', !puts.length, puts.join(' | '));
   ok('no script error', !errs.length, errs.join(' | '));

@@ -1301,8 +1301,8 @@ page, so its styles keep the base they were made on).
       get(i.dataset.src + BUILD, true).then(function () { if (!i.src) i.src = i.dataset.src + BUILD; });
     });
   }
-  window.addEventListener('resize', function () { if (current) legendCard(); });
-  window.addEventListener('m2-flow', function () { pubVersionsIn(); buildList(document.getElementById('m2-search').value, true); });   // the picker's way of working changed   // a style turning the icon column on later
+  window.addEventListener('resize', function () { if (current) legendCard(); });   // a style turning the icon column on later
+  window.addEventListener('m2-flow', function () { if (siteList) { setMaps(siteList); route(); } });   // the picker's way of working changed: the list built for it, the address read again
   var view = document.getElementById('m2-view'), img = document.getElementById('m2-img');
   var z = STANDARD, tx = 0, ty = 0;
   var moved = false; // zoomed or panned away from the mode's view
@@ -2192,7 +2192,7 @@ page, so its styles keep the base they were made on).
     // on one map (not several selected, not in Deleted) its downloads, as the map's own menu has them: a group of their
     // own under the map's own items (Rename map, Make a copy, Move to...), as Finder keeps Copy and Share apart
     var row = e.target.closest('.m2-map'), dm = row && !inBin && byId[row.dataset.id];
-    if (dm && dm.siteVer) {   // Site and My Maps: a published map in Site is acted on in My maps
+    if (isSite(dm)) {   // Site and My Maps: a published map in Site is acted on in My maps
       var ow = ownerOf(dm);
       items = ow ? [['Open in My maps', function () { setSpace('mine'); go(ow.id); }]] : [];
       items.mapItems = items.length; last = [];
@@ -3867,24 +3867,26 @@ page, so its styles keep the base they were made on).
   // Site and My Maps (flow spaces in styles.json): the list in two spaces, the site's maps (what visitors get, a published
   // map in its published state) and one's own (the owner's working versions, a reader's own maps); the switch only once
   // there are maps of one's own
-  function spacesFlow() { return document.documentElement.getAttribute('data-flow') === 'spaces'; }
+  function flow() { return document.documentElement.getAttribute('data-flow') || ''; }
+  function spacesFlow() { return flow() === 'spaces'; }
   function inMine(m) { return !!(m.priv || m.mine); }
   function twoSpaces() { return spacesFlow() && maps.some(function (m) { return !m.binned && inMine(m); }); }
   var space = (function () { try { return localStorage.getItem('atlas-space') === 'mine' ? 'mine' : 'site'; } catch (e) { return 'site'; } })();
   function setSpace(s) { space = s; try { localStorage.setItem('atlas-space', s); } catch (e) {} }
-  function ownerOf(m) { return m && m.siteVer ? maps.filter(function (x) { return x.priv && x.publicName === m.id; })[0] || null : null; }
-  // the build's public versions of the owner's maps: rows of Site in this way of working, left out of the list in the others
-  function pubVersionsIn() {
-    var on = spacesFlow();
-    publicVersions.forEach(function (m) { if (on) { m.siteVer = true; if (!byId[m.id]) byId[m.id] = m; } else if (byId[m.id] === m) delete byId[m.id]; });
-  }
-  // E on a published map in Site: its working version in My maps is edited; the site's state changes only by Publish changes
+  // the build's public versions as rows of Site (setMaps): by their list id, each with its public name and the owner's
+  // working version (not one in Deleted)
+  var siteVers = {}, siteVerList = [], pnOf = {}, ownerByPn = {};
+  function isSite(m) { return !!m && !!siteVers[m.id]; }
+  function ownerOf(m) { return isSite(m) ? ownerByPn[pnOf[m.id]] || null : null; }
+  // E on a published map in Site: its working version in My maps is edited; the site's state changes only by Publish
+  // changes. true when E was taken here (also a public version whose working version is in Deleted: nothing to edit)
   function siteToMine(then) {
-    var ow = spacesFlow() && current && current.siteVer && ownerOf(current);
-    if (!ow) return false;
+    if (!spacesFlow() || !isSite(current)) return false;
+    var ow = ownerOf(current);
+    if (!ow) return true;
     setSpace('mine'); go(ow.id);
     var n = 0;
-    (function wait() { if (current === ow || n++ > 40) return then(); setTimeout(wait, 100); })();
+    (function wait() { if ((current && current.id === ow.id) || n++ > 40) return then(); setTimeout(wait, 100); })();
     return true;
   }
   function buildList(filter, still) {   // still: a heading opened or closed, the list kept where it is (no scroll to the chosen map)
@@ -3905,7 +3907,7 @@ page, so its styles keep the base they were made on).
     var inSite = two && space === 'site';
     if (two) {
       live = live.filter(function (m) { return inSite !== inMine(m); });
-      if (inSite) live = live.concat(publicVersions).map(function (m, i) { return [m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
+      if (inSite) live = live.concat(siteVerList).map(function (m, i) { return [m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
       if (!q) {
         var sw = el('div', 'm2-spaces');
         [['site', 'Site'], ['mine', 'My maps']].forEach(function (s) {
@@ -3915,7 +3917,7 @@ page, so its styles keep the base they were made on).
             if (space === s[0]) return;
             setSpace(s[0]);
             var cur = chosen || current, here = function (m) { return (s[0] === 'mine') === inMine(m); };
-            var to = cur && here(cur) ? null : maps.concat(s[0] === 'site' ? publicVersions : []).filter(function (m) { return !m.binned && here(m); })[0];
+            var to = cur && here(cur) ? null : maps.concat(s[0] === 'site' ? siteVerList : []).filter(function (m) { return !m.binned && here(m); })[0];
             if (to) go(to.id); else buildList(document.getElementById('m2-search').value, true);
           });
           sw.appendChild(sb);
@@ -3986,7 +3988,7 @@ page, so its styles keep the base they were made on).
       if (shut) return;
       var b = el('button', 'm2-item m2-map' + (m.mine ? ' m2-mine' : '') + (m.group ? ' m2-sub' : '') + (m.tag === 'draft-ext' ? ' m2-ext' : '') + (m.source ? ' m2-src-' + m.source : '') + (picked.length ? (picked.indexOf(m.id) >= 0 ? ' m2-on' : '') : m === (chosen || current) ? ' m2-on' : ''));
       b.appendChild(el('span', 'm2-name', label(m)));
-      var namesOnly = /^(names|spaces)$/.test(document.documentElement.getAttribute('data-flow') || '');   // Names Only, Site and My Maps: no public tag or extension on a row
+      var namesOnly = /^(names|spaces)$/.test(flow());   // Names Only, Site and My Maps: no public tag or extension on a row
       var fmt = !FORMATS_OFF && !namesOnly && formatOf(m);
       if (fmt) b.appendChild(el('span', 'm2-fx', fmt));
       if (own && own.isTop && own.isTop(m)) b.appendChild(el('span', 'm2-top', 'top level'));
@@ -3994,20 +3996,20 @@ page, so its styles keep the base they were made on).
       b.type = 'button';
       b.setAttribute('data-id', m.id);
       b.setAttribute('data-group', m.group || '');
-      movable(b, { map: m.id, group: m.group || '', any: !m.siteVer && !!own && !!own.movable && own.movable(m) });
+      movable(b, { map: m.id, group: m.group || '', any: !isSite(m) && !!own && !!own.movable && own.movable(m) });
       var tips = [label(m)];
       if (m.kind === 'drug') { b.insertAdjacentHTML('beforeend', DRUG_ICON); tips.push('Drug action mechanism map'); }
       var tag = (!/^public/.test(m.tag || '') || (owner && !namesOnly)) && TAG_ICONS[m.tag];
       if (tag) { b.insertAdjacentHTML('beforeend', tag[0]); tips.push(tag[1]); }
-      if (namesOnly && owner && (spacesFlow() ? m.siteVer && (ownerOf(m) || {}).tag === 'public-changed' : m.tag === 'public-changed')) { b.appendChild(el('span', 'm2-chg', '')); tips.push(spacesFlow() ? 'Changed since published: Publish changes in My maps' : 'Changed since published'); }   // the exception marked: Publish changes on its right-click
+      if (namesOnly && owner && (spacesFlow() ? (ownerOf(m) || {}).tag === 'public-changed' : m.tag === 'public-changed')) { b.appendChild(el('span', 'm2-chg', '')); tips.push(spacesFlow() ? 'Changed since published: Publish changes in My maps' : 'Changed since published'); }   // the exception marked: Publish changes on its right-click
       if (namesOnly && formatOf(m)) tips.push({ '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.graphml': 'GraphML', '.sbml': 'SBML' }[formatOf(m)]);
       if (m.imageError) { b.insertAdjacentHTML('beforeend', ERROR_ICON); tips.push('Images not made from the current GraphML'); }
       if (offKept && !m.mine && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js)
-      var named = !m.siteVer && !!own && own.canRename(m, ghNow);   // a map whose name can be changed here (own.js): a double-click on it
+      var named = !isSite(m) && !!own && own.canRename(m, ghNow);   // a map whose name can be changed here (own.js): a double-click on it
       if (named) tips.push('Double-click to rename');
       b.title = tips.join(', ');
       b.addEventListener('click', function (e) {
-        if (own && (e.metaKey || e.ctrlKey || e.shiftKey)) return pickClick(m.id, e);   // several maps selected, as in Finder
+        if (own && (e.metaKey || e.ctrlKey || e.shiftKey) && !isSite(m)) return pickClick(m.id, e);   // several maps selected, as in Finder (a public version in Site: not, it is acted on in My maps)
         // as a group's double-click (heading): the list is built again after the first click, so the second lands on a new button
         if (twice('m:' + m.id) && named) return own.renameMap(m.id);
         go(m.id);
@@ -4224,7 +4226,7 @@ page, so its styles keep the base they were made on).
   }
   // the list and the arrow keys route at once, not on the browser's hashchange, which comes a moment later: so a
   // second click or key press always starts from the map just chosen
-  function addr(id) { return (!spacesFlow() && byId[id] && byId[id].publicName) || id; }   // Site and My Maps: the public name is the site's state, the working version its own ID   // a map's address: a published map's its public name, which opens the owner's map (akaOf)
+  function addr(id) { return (!spacesFlow() && byId[id] && byId[id].publicName) || id; }   // a published map's address: its public name, which opens the owner's map (akaOf); in Site and My Maps its own ID, the public name being the site's state
   function go(id) {
     picked = []; groupOff(); pickFrom = id;   // a map opened: the list's selection is that map again (also when it is shown already)
     var h = addr(id);
@@ -4234,7 +4236,7 @@ page, so its styles keep the base they were made on).
   function route(e) {
     // no map named: the first map; in development mode the first map of an open group, so a group closed at first
     // stays closed
-    var h0 = location.hash.slice(1), m = (spacesFlow() && byId[h0] && byId[h0].siteVer && byId[h0]) || byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]] || (DEV && maps.filter(function (x) { return !closed[x.group]; })[0]) || maps[0];
+    var h0 = location.hash.slice(1), m = (spacesFlow() && siteVers[h0]) || byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]] || (DEV && maps.filter(function (x) { return !closed[x.group]; })[0]) || maps[0];
     if (!m) return m2Shown();   // no map to wait for
     // a reader's own map named in the address after a reload (own.js's ids start mine-): their maps are read first, never
     // the first map shown for a moment meanwhile; the editor may start only once the style is in, after
@@ -4251,6 +4253,7 @@ page, so its styles keep the base they were made on).
     if (!pending) lastHit = null; // chosen from the map list, not a search result
     if (closed[m.group]) { closed[m.group] = false; saveClosed(); } // the chosen map's group is always open
     if (m !== chosen) { picked = []; groupOff(); pickFrom = m.id; }   // another map shown (arrow keys, back, forward): the list's selection is that map
+    if (isSite(m) && grid.classList.contains('m2-editing')) { var st = document.getElementById('m2-ed-stop'); if (st && !st.hidden) st.click(); }   // the site's state is never edited: editing stops (its save sent) before it opens
     chosen = m;
     if (twoSpaces()) setSpace(inMine(m) ? 'mine' : 'site');   // the switch follows the map opened
     show(m);
@@ -4304,7 +4307,16 @@ page, so its styles keep the base they were made on).
       if (m.aka && !byId[m.aka]) akaOf[m.aka] = m.id;   // the address of the copy an earlier Publish wrote opens the public version, once that copy is gone
       if (m.publicName) akaOf[m.publicName] = m.id;   // the public name opens the owner's map, before any map of that ID (route)
     });
-    pubVersionsIn();
+    // Site and My Maps: the public versions in byId, each at its public name (at <name>@site where the owner's map has
+    // that ID); in the other ways they stay out of the list
+    siteVers = {}; siteVerList = []; pnOf = {}; ownerByPn = {};
+    if (spacesFlow()) {
+      maps.forEach(function (m) { if (m.priv && !m.binned && m.publicName) ownerByPn[m.publicName] = m; });
+      publicVersions.forEach(function (m) {
+        var s = asSource(byId[m.id] ? Object.assign({}, m, { id: m.id + '@site' }) : m);
+        byId[s.id] = siteVers[s.id] = s; pnOf[s.id] = m.id; siteVerList.push(s);
+      });
+    }
     listRow();
   }
 
