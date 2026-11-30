@@ -12001,22 +12001,22 @@
         var x2 = a.name.match(/\.[^.]+$/)[0], y = b.name.match(/\.[^.]+$/)[0];
         return rank[x2] - rank[y] || (a.name < b.name ? -1 : 1);
       });
-      var got = {}, todo = maps.filter(function(f) {
+      var checks = [], got = {}, todo = maps.filter(function(f) {
         var ext = f.name.match(/\.[^.]+$/)[0], id = f.name.slice(0, -ext.length), c = had[id], mdSha = md[id] || "";
         f.ext = ext;
         f.id = id;
         f.mdSha = mdSha;
         if (c && c.sha === f.sha && c.mdSha === mdSha && c.ext === ext) {
           got[f.path] = c;
-          return false;
+          return c.checked ? false : (checks.push(f), false);
         }
         return true;
       });
       var one = function(f) {
-        return Promise.all([raw(f.path), f.mdSha ? raw("maps/" + f.id + ".md") : ""]).then(function(t) {
+        return Promise.all([privText(f.path, f.sha), f.mdSha ? privText("maps/" + f.id + ".md", f.mdSha) : ""]).then(function(t) {
           return drawText(t[0]).then(function(d) {
             news = true;
-            got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]) };
+            got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), checked: true };
             var o = had[f.id];
             if (o && o.sha === f.sha && o.click) got[f.path].click = o.click;
             if (o && o.pubAt) got[f.path].pubAt = o.pubAt;
@@ -12055,7 +12055,21 @@
         }).catch(function() {
         });
       };
-      return Promise.all([lane(), lane(), lane(), lane()]).then(function() {
+      var check = Promise.all(checks.map(function(f) {
+        var c = got[f.path];
+        return blobSha(c.text).then(function(s) {
+          if (s === c.sha) {
+            got[f.path] = Object.assign({}, c, { checked: true });
+            news = true;
+          } else {
+            delete got[f.path];
+            todo.push(f);
+          }
+        });
+      }));
+      return check.then(function() {
+        return Promise.all([lane(), lane(), lane(), lane()]);
+      }).then(function() {
         maps.forEach(function(f) {
           if (got[f.path]) now[f.id] = got[f.path];
         });
@@ -12070,6 +12084,18 @@
       if (privRun === p) privRun = null;
     });
     return p.catch(function() {
+    });
+  }
+  function privText(path, sha) {
+    return privRaw(path).then(function(t) {
+      return blobSha(t).then(function(s) {
+        if (s === sha) return t;
+        return api("/git/blobs/" + sha).then(ghJson).then(function(d) {
+          return new TextDecoder().decode(Uint8Array.from(atob((d.content || "").replace(/\s/g, "")), function(x) {
+            return x.charCodeAt(0);
+          }));
+        });
+      });
     });
   }
   function privRaw(path, ref) {

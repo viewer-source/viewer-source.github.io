@@ -2750,16 +2750,16 @@ import { ask, tell } from './say.js';
         // later is taken, as the build writes its entry last
         var maps = files.filter(function (f) { return f.type === 'file' && /\.(graphml|xml|sbgn)$/.test(f.name) && !/-sbml\.xml$/.test(f.name); })
           .sort(function (a, b) { var x = a.name.match(/\.[^.]+$/)[0], y = b.name.match(/\.[^.]+$/)[0]; return rank[x] - rank[y] || (a.name < b.name ? -1 : 1); });
-        var got = {}, todo = maps.filter(function (f) {
+        var checks = [], got = {}, todo = maps.filter(function (f) {
           var ext = f.name.match(/\.[^.]+$/)[0], id = f.name.slice(0, -ext.length), c = had[id], mdSha = md[id] || '';
           f.ext = ext; f.id = id; f.mdSha = mdSha;
-          if (c && c.sha === f.sha && c.mdSha === mdSha && c.ext === ext) { got[f.path] = c; return false; }
+          if (c && c.sha === f.sha && c.mdSha === mdSha && c.ext === ext) { got[f.path] = c; return c.checked ? false : (checks.push(f), false); }
           return true;
         });
         var one = function (f) {
-          return Promise.all([raw(f.path), f.mdSha ? raw('maps/' + f.id + '.md') : '']).then(function (t) {
+          return Promise.all([privText(f.path, f.sha), f.mdSha ? privText('maps/' + f.id + '.md', f.mdSha) : '']).then(function (t) {
             return drawText(t[0]).then(function (d) {
-              news = true; got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]) };
+              news = true; got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), checked: true };
               var o = had[f.id]; if (o && o.sha === f.sha && o.click) got[f.path].click = o.click;   // only its page changed: its click data still of this file
               if (o && o.pubAt) got[f.path].pubAt = o.pubAt;   // used only while its commit is still the published one
             });
@@ -2779,7 +2779,13 @@ import { ask, tell } from './say.js';
             c.pubAt = { commit: at, sha: f.sha, name: 'topic' in m0 ? m0.topic : t0, group: m0.group || '' }; news = true;
           }).catch(function () {});   // not read: no changed mark this time
         };
-        return Promise.all([lane(), lane(), lane(), lane()]).then(function () {
+        // a drawing kept before its text was checked against its sha (kept by a build of the viewer that read the file by
+        // its path, which GitHub may answer with the text before a save for a while after it): drawn again when they differ
+        var check = Promise.all(checks.map(function (f) {
+          var c = got[f.path];
+          return blobSha(c.text).then(function (s) { if (s === c.sha) { got[f.path] = Object.assign({}, c, { checked: true }); news = true; } else { delete got[f.path]; todo.push(f); } });
+        }));
+        return check.then(function () { return Promise.all([lane(), lane(), lane(), lane()]); }).then(function () {
           maps.forEach(function (f) { if (got[f.path]) now[f.id] = got[f.path]; });
           return Promise.all(Object.keys(now).map(click).concat(Object.keys(now).map(pubAt)));
         }).then(function () {
@@ -2789,6 +2795,18 @@ import { ask, tell } from './say.js';
       });
       p.catch(function () {}).then(function () { if (privRun === p) privRun = null; });
       return p.catch(function () {});   // the listing refused or not reached: the list as it was
+    }
+    // a file of the data repository as of its blob sha in the listing just read: read by its path, the text checked
+    // against the sha, and read by the sha itself when GitHub answered the path with another version (after a save, its
+    // API may give the text before it for a while, which was then kept for good under the new sha: the PDH map's
+    // drawing of before four saves shown in view mode)
+    function privText(path, sha) {
+      return privRaw(path).then(function (t) {
+        return blobSha(t).then(function (s) {
+          if (s === sha) return t;
+          return api('/git/blobs/' + sha).then(ghJson).then(function (d) { return new TextDecoder().decode(Uint8Array.from(atob((d.content || '').replace(/\s/g, '')), function (x) { return x.charCodeAt(0); })); });
+        });
+      });
     }
     function privRaw(path, ref) { return api('/contents/' + path.split('/').map(encodeURIComponent).join('/') + '?ref=' + (ref || 'main'), { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) { if (!r.ok) throw r.status; return r.text(); }); }
     function privClick(c, id, cl, st) {   // a map's click data: the file of its very version (cl: the branch's files by name), read when not kept already
