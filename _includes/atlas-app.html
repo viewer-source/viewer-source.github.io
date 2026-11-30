@@ -4218,6 +4218,7 @@ page, so its styles keep the base they were made on).
     list = list.filter(function (m) { return m.priv || !(m.publicAt && privPub[m.id]); });
     var built = {}; list = list.filter(function (m) { if (!m.priv) built[m.id] = 1; return !m.priv; });   // siteList given back (refreshMine) holds the private ones of the last call
     list = list.concat(privList.filter(function (m) { return !built[m.id]; }));   // a map the build drew stays the build's
+    if (privList.length) list = list.map(function (m, i) { return [m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });   // in the pages' order, as index.json gives the built ones (privRead reads them by file name)
     siteList = list;
     list = list.map(asSource);
     if (privIn) { regroupPrune(list); sentPrune(list); }
