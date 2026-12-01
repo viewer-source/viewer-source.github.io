@@ -143,7 +143,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   }
   dialogs = []; puts = []; var h0 = head();
   await pick(page, ID, 'Publish'); await settle(page);
-  ok('3. one confirm, the design\'s words and the address', dialogs.length === 1 && dialogs[0] === 'This map as it is now goes on your site, at ' + base + '#publish-test-map. Anyone can see it and download it.', dialogs.join(' | '));
+  ok('3. one confirm, the design\'s words and the address', dialogs.length === 1 && dialogs[0] === 'This map as it is now goes on your site, at ' + base + '#publish-test-map. It appears there in a minute or two, once the site is rebuilt. Anyone can see it and download it.', dialogs.join(' | '));
   ok('3. one write, to the map\'s page in the data repository', puts.length === 1 && puts[0] === 'data:PUT:/contents/maps/' + ID + '.md', puts.join());
   ok('3. public: the name in small letters with dashes', line('public') === 'publish-test-map', line('public'));
   ok('3. published: the newest commit before the write, holding the file shown', line('published') === h0 && D.at[h0]['maps/' + ID + '.xml'] === text, line('published') + ' ' + h0);
@@ -164,7 +164,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   // 6. Publish changes
   dialogs = []; var was = line('published'), h1 = head();
   await pick(page, ID, 'Publish changes'); await settle(page);
-  ok('6. its confirm', dialogs.length === 1 && dialogs[0] === 'The version on your site is replaced with this map as it is now. Its address stays.', dialogs.join(' | '));
+  ok('6. its confirm', dialogs.length === 1 && dialogs[0] === 'The version on your site is replaced with this map as it is now, in a minute or two, once the site is rebuilt. Its address stays.', dialogs.join(' | '));
   ok('6. published: moved to the newest commit, the name kept', line('published') === h1 && line('published') !== was && line('public') === 'publish-test-map', line('published'));
   ok('6. the changed mark gone', eq(await tags(page, ID), 'public'), await tags(page, ID));
   // 7. undo and redo

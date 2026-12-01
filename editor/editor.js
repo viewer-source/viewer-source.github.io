@@ -8666,7 +8666,7 @@
   }
   function markU(m, what) {
     var id = m.id, name2 = pubName0(m) || publicNameFor(m), was = m.publishedAt || "", address = location.origin + location.pathname + "#" + name2;
-    var q = what === "publish" ? { title: "Publish", text: "This map as it is now goes on your site, at " + address + ". Anyone can see it and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish changes", text: "The version on your site is replaced with this map as it is now. Its address stays.", yes: "Publish changes" } : null;
+    var q = what === "publish" ? { title: "Publish", text: "This map as it is now goes on your site, at " + address + ". It appears there in a minute or two, once the site is rebuilt. Anyone can see it and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish changes", text: "The version on your site is replaced with this map as it is now, in a minute or two, once the site is rebuilt. Its address stays.", yes: "Publish changes" } : null;
     return (q ? ask(q) : Promise.resolve(true)).then(function(go) {
       if (go) return markGo(m, what, id, name2, was);
     });
