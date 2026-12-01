@@ -111,10 +111,11 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
     await page.keyboard.press('Escape'); return false;
   };
   var tags0 = function (page, id) { return page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-draft', function (l) { return l.map(function (x) { return x.textContent.trim(); }).join(' '); }); };
-  // Names Only shows no tag: the dot alone, read back in the default's words so the checks stay the same; a tag there fails
+  // Names Only shows one tag only, changed (.m2-chg) on a published map changed since, read back in the default's words so
+  // the checks stay the same; any other tag there fails
   var tags = !NAMES ? tags0 : async function (page, id) {
-    var t = await tags0(page, id), dot = await page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-chg', function (l) { return l.length; });
-    return t ? 'TAG SHOWN: ' + t : dot ? 'public changed' : 'public?';
+    var t = await tags0(page, id), chg = await page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-chg', function (l) { return l.length; });
+    return chg && t === 'changed' ? 'public changed' : t ? 'TAG SHOWN: ' + t : 'public?';
   };
   var eq = function (t, want) { return NAMES && t === 'public?' ? want === '' || want === 'public' : t === want; };   // published or private look the same in Names Only
   var count = function (page, id) { return page.$$eval('#m2-list .m2-map', function (l, id) { return l.filter(function (x) { return x.dataset.id === id; }).length; }, id); };
