@@ -311,7 +311,7 @@ import { ask, tell } from './say.js';
       if (m && movable(m) && V.listGroups().length) mapItems.push(['Move to...', function () { moveMenu(m, x, y); }]);
       if (m && canTop(m)) mapItems.push(['Set as top level', function () { moveU([m.id], m.group, true); }]);   // the list's own Move, first in its group
       if (m && canPublish(m) && !pubName0(m)) mapItems.push(['Publish', function () { markU(m, 'publish'); }]);   // the map as it is now on the site, at its public name (its page's public: and published:)
-      if (m && canPublish(m) && m.pubChanged) mapItems.push(['Publish changes', function () { markU(m, 'changes'); }]);
+      if (m && canPublish(m) && pubName0(m)) mapItems.push(['Publish this version', function () { markU(m, 'changes'); }]);   // the public version replaced by the map as it is now, whenever the owner chooses: no comparison kept between the two
       if (m && pubName0(m) && siteVersion(m)) mapItems.push(["Open the site's version", function () { window.open(new URL(siteVersion(m).image, location.href).href, '_blank', 'noopener'); }]);   // the drawing visitors see, to look at only
       if (m && canPublish(m) && pubName0(m)) mapItems.push(['Unpublish', function () { markU(m, 'unpublish'); }]);
       if (m && isPub(m) && !m.publicAt && gh && !editing) mapItems.push(['Unpublish', function () { unpublishU(m); }]);   // a map kept in the site repository's published/ (an example): its files taken off; as Delete map, not while it is edited
@@ -883,7 +883,7 @@ import { ask, tell } from './say.js';
     // Publish (the book's Publishing, one public version per map): a map of the data repository has at most one public
     // version, a state of the map itself. Publish writes two lines into its page (maps/<id>.md): public: its public
     // name, its address on the site (made from its name at the first Publish, kept for good), and published: the data
-    // repository's newest commit, whose file the build draws for visitors (build.py stage_public). Publish changes moves
+    // repository's newest commit, whose file the build draws for visitors (build.py stage_public). Publish this version moves
     // published: to the newest commit; Unpublish takes both lines out. Each one step of the list's undo, through the
     // page's outbox (siteFront). The map's file on GitHub must be the one shown here, so a save still on its way is not
     // published in its earlier state. Offered with a token on a private map only (setup 2): a folder or this browser has
@@ -924,7 +924,7 @@ import { ask, tell } from './say.js';
     function markU(m, what) {
       var id = m.id, name = pubName0(m) || publicNameFor(m), was = m.publishedAt || '', address = location.origin + location.pathname + '#' + name;   // the address visitors use: no ?style= of the page it is published from
       var q = what === 'publish' ? { title: 'Publish', text: 'This map as it is now goes on your site, at ' + address + '. It appears there in a minute or two, once the site is rebuilt. Anyone can see it and download it.', yes: 'Publish' }
-        : what === 'changes' ? { title: 'Publish changes', text: 'The version on your site is replaced with this map as it is now, in a minute or two, once the site is rebuilt. Its address stays.', yes: 'Publish changes' } : null;
+        : what === 'changes' ? { title: 'Publish this version', text: 'The version on your site is replaced with this map as it is now, in a minute or two, once the site is rebuilt. Its address stays.', yes: 'Publish' } : null;
       return (q ? ask(q) : Promise.resolve(true)).then(function (go) { if (go) return markGo(m, what, id, name, was); });   // Unpublish: no question
     }
     function markGo(m, what, id, name, was) {   // the map's state taken when the question is answered
@@ -2721,20 +2721,13 @@ import { ask, tell } from './say.js';
       if (meta.deleted) e.deleted = meta.deleted;
       if (meta.example === 'true') e.example = true;
       e.drawnText = function () { return c.text; };   // the text drawn, sha c.sha (markOnGh)
-      if (meta.public && /^[0-9a-f]{40}$/.test(meta.published || '')) {   // published (markU): its public name, and changed since when its file, name or group differ from the published commit's
-        var pa = c.pubAt && c.pubAt.commit === meta.published ? c.pubAt : null;
-        e.publicName = meta.public; e.publishedAt = meta.published;
-        e.pubChanged = !!pa && (pa.sha !== c.sha || pa.name !== e.topic || pa.group !== e.group);
-        e.tag = e.pubChanged ? 'public-changed' : 'public';
-        e.v += pa ? pa.sha.slice(0, 6) : '';   // the mark known later changes the list
-      }
+      if (meta.public && /^[0-9a-f]{40}$/.test(meta.published || '')) { e.publicName = meta.public; e.publishedAt = meta.published; e.tag = 'public'; }   // published (markU): its public name and the commit drawn for visitors
       if (sbm) { e.editBase = emptyBase(); e.ownText = function () { return c.text; }; e.editPath = 'maps/' + id + '.sbgn'; }   // edited from the GraphML of its own text, saved into its file (sbgn.js)
       return e;
     }
     function privRead() {   // the data repository's maps into the list; the run under way given to a second caller
       if (!privOn()) return privOff(false);
       if (privRun) return privRun;
-      var raw = privRaw;
       var kept = V.draftDo('readonly', function (st) { return st.get(PRIV_KEY); }, 'folder').catch(function () { return null; });
       var list = api('/contents/maps?ref=main').then(function (r) {
         if (r.status === 401 || r.status === 403) { privOff(true); throw new Error('refused'); }   // a token GitHub no longer takes: nothing private kept here
@@ -2761,24 +2754,11 @@ import { ask, tell } from './say.js';
             return drawText(t[0]).then(function (d) {
               news = true; got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), checked: true };
               var o = had[f.id]; if (o && o.sha === f.sha && o.click) got[f.path].click = o.click;   // only its page changed: its click data still of this file
-              if (o && o.pubAt) got[f.path].pubAt = o.pubAt;   // used only while its commit is still the published one
             });
           }).catch(function () {});   // not a map this viewer can draw, or not read: left out, as the build leaves out what it cannot draw
         };
         var lane = function () { var f = todo.shift(); return f ? one(f).then(lane) : null; };   // four reads at a time
         var st = { missing: 0, news: false }, click = function (id) { return privClick(now[id], id, cl, st); };
-        var lists = {}, pubAt = function (id) {   // a published map's file sha, name and group at its published commit, read once per commit
-          var c = now[id], at = c.meta.published;
-          if (!c.meta.public || !/^[0-9a-f]{40}$/.test(at || '')) { if (c.pubAt) { delete c.pubAt; news = true; } return null; }
-          if (c.pubAt && c.pubAt.commit === at) return null;
-          var ls = lists[at] = lists[at] || api('/contents/maps?ref=' + at).then(ghJson);   // the commit's listing, once for every map published there
-          return Promise.all([ls, raw('maps/' + id + '.md', at).catch(function () { return ''; })]).then(function (x) {
-            var f = (Array.isArray(x[0]) ? x[0] : []).filter(function (q) { return q.name === id + c.ext; })[0];
-            if (!f) return;
-            var m0 = privMeta(x[1]), t0 = m0.title || id;
-            c.pubAt = { commit: at, sha: f.sha, name: 'topic' in m0 ? m0.topic : t0, group: m0.group || '' }; news = true;
-          }).catch(function () {});   // not read: no changed mark this time
-        };
         // a drawing kept before its text was checked against its sha (kept by a build of the viewer that read the file by
         // its path, which GitHub may answer with the text before a save for a while after it): drawn again when they differ
         var check = Promise.all(checks.map(function (f) {
@@ -2787,7 +2767,7 @@ import { ask, tell } from './say.js';
         }));
         return check.then(function () { return Promise.all([lane(), lane(), lane(), lane()]); }).then(function () {
           maps.forEach(function (f) { if (got[f.path]) now[f.id] = got[f.path]; });
-          return Promise.all(Object.keys(now).map(click).concat(Object.keys(now).map(pubAt)));
+          return Promise.all(Object.keys(now).map(click));
         }).then(function () {
           if (!privOn()) return privOff(false);   // disconnected meanwhile
           privShow(now, news || st.news || Object.keys(had).length !== Object.keys(now).length, st.missing);

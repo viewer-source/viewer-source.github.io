@@ -1,17 +1,18 @@
-// Publish, Publish changes and Unpublish in the list's right-click menu (own.js markU; build.py stage_public): one public
+// Publish, Publish this version and Unpublish in the list's right-click menu (own.js markU; build.py stage_public): one public
 // version per map, a state of the map itself. Publish writes public: <name> and published: <commit> into the map's page
 // in the data repository, nothing into the site repository. GitHub played by this script: the data repository with its
 // commits kept, so a file is read as it was at a commit, and the site repository apart.
 //   1. Without a token no private map, no Publish.
-//   2. With a token the private map is listed once, untagged; its menu has Publish, no Unpublish or Publish changes.
+//   2. With a token the private map is listed once, untagged; its menu has Publish, no Unpublish or Publish this version.
 //   3. Publish asks once, with the design's words and the address; one write, to the map's page in the data repository:
 //      public: its name in small letters with dashes, published: the newest commit, whose file is the one shown; nothing
 //      written to the site repository.
 //   4. The row tagged public, still one row; opened, the address is the public name; that address opens it after a reload.
-//   5. The map's file changed on GitHub: the row says public changed; its menu has Publish changes.
-//   6. Publish changes: its confirm; published: moved to the newest commit; the changed mark gone.
-//   7. Undo puts the earlier published: back (the mark back); redo moves it again.
-//   8. Renamed after Publish: the changed mark; the public name kept.
+//   5. The map's file changed on GitHub: the row still says public (no comparison with the published version); its
+//      menu has Publish this version.
+//   6. Publish this version: its confirm; published: moved to the newest commit.
+//   7. Undo puts the earlier published: back; redo moves it again.
+//   8. Renamed after Publish: still public; the public name kept.
 //   9. Unpublish: no dialog, both lines taken out, the tag gone; undo writes them back; redo takes them out.
 //  10. A map whose public name is taken by another map of its format: -2.
 //  11. A token the data repository refuses (403): nothing written, the map untagged, the outbox's red line on the token.
@@ -21,7 +22,7 @@
 //   No script error.
 //   SAY=1: the viewer's own window in place of the browser's confirm and alert (editor/src/say.js; atlas-say-test set),
 //   answered by clicking its buttons; adds 3. Cancel writes nothing, and the page behind not darkened (live only).
-//   NAMES=1: the same on the way Names Only (?style=names-only): no tag on any row, a dot on a map changed since published.
+//   NAMES=1: the same on the way Names Only (?style=names-only): no tag on any row.
 //   node tests/publish.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
 var NAMES = !!process.env.NAMES, Q = NAMES ? '?style=names-only' : '';
@@ -111,11 +112,10 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
     await page.keyboard.press('Escape'); return false;
   };
   var tags0 = function (page, id) { return page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-draft', function (l) { return l.map(function (x) { return x.textContent.trim(); }).join(' '); }); };
-  // Names Only shows one tag only, changed (.m2-chg) on a published map changed since, read back in the default's words so
-  // the checks stay the same; any other tag there fails
+  // Names Only shows no tag: any tag there fails
   var tags = !NAMES ? tags0 : async function (page, id) {
-    var t = await tags0(page, id), chg = await page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-chg', function (l) { return l.length; });
-    return chg && t === 'changed' ? 'public changed' : t ? 'TAG SHOWN: ' + t : 'public?';
+    var t = await tags0(page, id);
+    return t ? 'TAG SHOWN: ' + t : 'public?';
   };
   var eq = function (t, want) { return NAMES && t === 'public?' ? want === '' || want === 'public' : t === want; };   // published or private look the same in Names Only
   var count = function (page, id) { return page.$$eval('#m2-list .m2-map', function (l, id) { return l.filter(function (x) { return x.dataset.id === id; }).length; }, id); };
@@ -133,7 +133,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   await load(page);
   ok('2. the private map listed once, untagged', (await count(page, ID)) === 1 && eq(await tags(page, ID), ''), (await count(page, ID)) + ' ' + (await tags(page, ID)));
   var M = await menuOf(page, ID);
-  ok('2. Publish in its menu, no Unpublish or Publish changes', M.indexOf('Publish') >= 0 && M.indexOf('Unpublish') < 0 && M.indexOf('Publish changes') < 0, M.join(' / '));
+  ok('2. Publish in its menu, no Unpublish or Publish this version', M.indexOf('Publish') >= 0 && M.indexOf('Unpublish') < 0 && M.indexOf('Publish this version') < 0, M.join(' / '));
 
   // 3. Publish
   if (sayWin) {
@@ -159,25 +159,24 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   // 5. the file changed on GitHub (a save elsewhere)
   D.files['maps/' + ID + '.xml'] = text.replace('</sbml>', '</sbml>\n<!-- edited -->'); commit('Moved in the viewer');
   await load(page);
-  ok('5. the row says public changed', eq(await tags(page, ID), 'public changed'), await tags(page, ID));
+  ok('5. the row still says public', eq(await tags(page, ID), 'public'), await tags(page, ID));
   M = await menuOf(page, ID);
-  ok('5. Publish changes and Unpublish in its menu, no Publish', M.indexOf('Publish changes') >= 0 && M.indexOf('Unpublish') >= 0 && M.indexOf('Publish') < 0, M.join(' / '));
-  // 6. Publish changes
+  ok('5. Publish this version and Unpublish in its menu, no Publish', M.indexOf('Publish this version') >= 0 && M.indexOf('Unpublish') >= 0 && M.indexOf('Publish') < 0, M.join(' / '));
+  // 6. Publish this version
   dialogs = []; var was = line('published'), h1 = head();
-  await pick(page, ID, 'Publish changes'); await settle(page);
+  await pick(page, ID, 'Publish this version'); await settle(page);
   ok('6. its confirm', dialogs.length === 1 && dialogs[0] === 'The version on your site is replaced with this map as it is now, in a minute or two, once the site is rebuilt. Its address stays.', dialogs.join(' | '));
   ok('6. published: moved to the newest commit, the name kept', line('published') === h1 && line('published') !== was && line('public') === 'publish-test-map', line('published'));
-  ok('6. the changed mark gone', eq(await tags(page, ID), 'public'), await tags(page, ID));
   // 7. undo and redo
   await (await row(page, ID)).click(); await page.waitForTimeout(500);
   await page.keyboard.press('Control+z'); await settle(page);
-  ok('7. undo: the earlier published: back, the mark back', line('published') === was && eq(await tags(page, ID), 'public changed'), line('published') + ' ' + (await tags(page, ID)));
+  ok('7. undo: the earlier published: back', line('published') === was && eq(await tags(page, ID), 'public'), line('published') + ' ' + (await tags(page, ID)));
   await page.keyboard.press('Control+Shift+z'); await settle(page);
   ok('7. redo: moved again', line('published') === h1 && eq(await tags(page, ID), 'public'), line('published'));
   // 8. renamed after Publish
   D.files['maps/' + ID + '.md'] = D.files['maps/' + ID + '.md'].replace(/^topic: .*$/m, 'topic: "Publish test map renamed"'); commit('Map renamed in the viewer');
   await load(page);
-  ok('8. renamed: the changed mark, the public name kept', eq(await tags(page, ID), 'public changed') && line('public') === 'publish-test-map', await tags(page, ID));
+  ok('8. renamed: still public, the public name kept', eq(await tags(page, ID), 'public') && line('public') === 'publish-test-map', await tags(page, ID));
   // 9. Unpublish
   dialogs = [];
   await pick(page, ID, 'Unpublish'); await settle(page);

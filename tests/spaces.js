@@ -5,7 +5,7 @@
 //   2. The owner: the switch; Site holds the public version, not the private maps; no tag or extension on any row.
 //   3. My maps holds the two private maps, not the public version, and Deleted.
 //   4. The address: the working version's ID opens it in My maps, the public name the site's state in Site.
-//   5. Changed since published: an amber dot on the public version in Site, none on the working version in My maps.
+//   5. The working version changed since published: no mark on either row (no comparison kept between the two).
 //   6. Right-click on the public version in Site: Open in My maps, no Rename, Move or Delete.
 //   7. E on the public version in Site: My maps, the working version, in edit mode.
 //   8. A reload keeps the space (the map's address kept).
@@ -92,7 +92,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var sw = function (page) { return page.$$eval('#m2-list .m2-spaces button', function (l) { return l.map(function (x) { return x.textContent + (x.getAttribute('aria-pressed') === 'true' ? '*' : ''); }).join(' '); }); };
   var on = function (page) { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; }); };
   var marks = function (page) { return page.$$eval('#m2-list .m2-map .m2-draft, #m2-list .m2-map .m2-fx', function (l) { return l.length; }); };
-  var dot = function (page, id) { return page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-chg', function (l) { return l.length; }); };
+  var dot = function (page, id) { return page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-draft, #m2-list .m2-map[data-id="' + id + '"] .m2-chg', function (l) { return l.length; }); };
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
   extra = [Object.assign({}, tpl, { id: PN, title: 'Space test map', topic: 'Space test map', group: 'Space test', tag: 'public', published: true, from: '', publicAt: c0, aka: '', editPath: '', order: 1 }),
     Object.assign({}, tpl, { id: ID3, title: 'Space test same', topic: 'Space test same', group: 'Space test', tag: 'public', published: true, from: '', publicAt: c0, aka: '', editPath: '', order: 2 })];
@@ -128,9 +128,9 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   // 5. changed since published
   D.files['maps/' + ID + '.xml'] = text.replace('</sbml>', '<!-- changed --></sbml>'); commit('changed');
   await load(page, PN);
-  ok('5. Site: the dot on the public version', (await dot(page, PN)) === 1);
+  ok('5. Site: no mark on the public version', (await dot(page, PN)) === 0);
   await load(page, ID);
-  ok('5. My maps: no dot on the working version', (await dot(page, ID)) === 0);
+  ok('5. My maps: no mark on the working version', (await dot(page, ID)) === 0);
 
   // 6. right-click in Site
   await load(page, PN);

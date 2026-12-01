@@ -3,9 +3,9 @@
 //   1. A visitor: the switch Names | Details, Names on; no tag, extension or column.
 //   2. Details: the header Name, Format, Where (no Public for a visitor); a site map's row CD, Site.
 //   3. A reload keeps Details.
-//   4. The owner: Public in the header; the published map yes, then changed after its file changed; the private map
+//   4. The owner: Public in the header; the published map yes, still yes after its file changed; the private map
 //      empty; Where GitHub.
-//   5. Its right-click as in Names Only (Publish changes on the changed map).
+//   5. Its right-click as in Names Only (Publish this version on a published map).
 //   6. Names again: no column.
 //   No script error.
 //   node tests/details.js [base address] [viewer folder: its editor served in place of the site's]
@@ -86,11 +86,10 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var sw = function (page) { return page.$$eval('#m2-list .m2-spaces button', function (l) { return l.map(function (x) { return x.textContent + (x.getAttribute('aria-pressed') === 'true' ? '*' : ''); }).join(' '); }); };
   var on = function (page) { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; }); };
   var marks = function (page) { return page.$$eval('#m2-list .m2-map .m2-draft, #m2-list .m2-map .m2-fx', function (l) { return l.length; }); };
-  var dot = function (page, id) { return page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-chg', function (l) { return l.length; }); };
   var sw = function (page) { return page.$$eval('#m2-list .m2-spaces button', function (l) { return l.map(function (x) { return x.textContent + (x.getAttribute('aria-pressed') === 'true' ? '*' : ''); }).join(' '); }); };
   var hdr = function (page) { return page.$$eval('#m2-list .m2-dhead span', function (l) { return l.map(function (x) { return x.textContent; }).join(' '); }); };
   var cells = function (page, id) { return page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-dc', function (l) { return l.map(function (x) { return x.textContent || '-'; }).join(' '); }); };
-  var marks = function (page) { return page.$$eval('#m2-list .m2-map .m2-fx, #m2-list .m2-map .m2-pub, #m2-list .m2-map .m2-chg', function (l) { return l.length; }); };
+  var marks = function (page) { return page.$$eval('#m2-list .m2-map .m2-fx, #m2-list .m2-map .m2-pub', function (l) { return l.length; }); };
   var SITE = 'test-glycolysis-celldesigner';
 
   // 1. a visitor
@@ -118,11 +117,11 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('4. the private map: empty, CD, GitHub', (await cells(page, ID2)) === '- CD GitHub', await cells(page, ID2));
   D.files['maps/' + ID + '.xml'] = text.replace('</sbml>', '<!-- changed --></sbml>'); commit('changed');
   await load(page, ID); await list(page);
-  ok('4. changed since published: changed', (await cells(page, ID)) === 'changed CD GitHub', await cells(page, ID));
+  ok('4. changed since published: still yes', (await cells(page, ID)) === 'yes CD GitHub', await cells(page, ID));
 
   // 5. its right-click
   var M = await menuOf(page, ID);
-  ok('5. Publish changes on its right-click', M.indexOf('Publish changes') >= 0, M.join(' / '));
+  ok('5. Publish this version on its right-click', M.indexOf('Publish this version') >= 0, M.join(' / '));
 
   // 6. Names again
   await page.click('#m2-list .m2-spaces button:has-text("Names")'); await page.waitForTimeout(1500);

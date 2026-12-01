@@ -7752,7 +7752,7 @@
     if (m && canPublish(m) && !pubName0(m)) mapItems.push(["Publish", function() {
       markU(m, "publish");
     }]);
-    if (m && canPublish(m) && m.pubChanged) mapItems.push(["Publish changes", function() {
+    if (m && canPublish(m) && pubName0(m)) mapItems.push(["Publish this version", function() {
       markU(m, "changes");
     }]);
     if (m && pubName0(m) && siteVersion(m)) mapItems.push(["Open the site's version", function() {
@@ -8674,7 +8674,7 @@
   }
   function markU(m, what) {
     var id = m.id, name2 = pubName0(m) || publicNameFor(m), was = m.publishedAt || "", address = location.origin + location.pathname + "#" + name2;
-    var q = what === "publish" ? { title: "Publish", text: "This map as it is now goes on your site, at " + address + ". It appears there in a minute or two, once the site is rebuilt. Anyone can see it and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish changes", text: "The version on your site is replaced with this map as it is now, in a minute or two, once the site is rebuilt. Its address stays.", yes: "Publish changes" } : null;
+    var q = what === "publish" ? { title: "Publish", text: "This map as it is now goes on your site, at " + address + ". It appears there in a minute or two, once the site is rebuilt. Anyone can see it and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish this version", text: "The version on your site is replaced with this map as it is now, in a minute or two, once the site is rebuilt. Its address stays.", yes: "Publish" } : null;
     return (q ? ask(q) : Promise.resolve(true)).then(function(go) {
       if (go) return markGo(m, what, id, name2, was);
     });
@@ -11957,12 +11957,9 @@
       return c.text;
     };
     if (meta.public && /^[0-9a-f]{40}$/.test(meta.published || "")) {
-      var pa = c.pubAt && c.pubAt.commit === meta.published ? c.pubAt : null;
       e.publicName = meta.public;
       e.publishedAt = meta.published;
-      e.pubChanged = !!pa && (pa.sha !== c.sha || pa.name !== e.topic || pa.group !== e.group);
-      e.tag = e.pubChanged ? "public-changed" : "public";
-      e.v += pa ? pa.sha.slice(0, 6) : "";
+      e.tag = "public";
     }
     if (sbm) {
       e.editBase = emptyBase();
@@ -11976,7 +11973,6 @@
   function privRead() {
     if (!privOn()) return privOff(false);
     if (privRun) return privRun;
-    var raw = privRaw;
     var kept = V.draftDo("readonly", function(st) {
       return st.get(PRIV_KEY);
     }, "folder").catch(function() {
@@ -12027,7 +12023,6 @@
             got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), checked: true };
             var o = had[f.id];
             if (o && o.sha === f.sha && o.click) got[f.path].click = o.click;
-            if (o && o.pubAt) got[f.path].pubAt = o.pubAt;
           });
         }).catch(function() {
         });
@@ -12038,30 +12033,6 @@
       };
       var st = { missing: 0, news: false }, click2 = function(id) {
         return privClick(now[id], id, cl, st);
-      };
-      var lists = {}, pubAt = function(id) {
-        var c = now[id], at2 = c.meta.published;
-        if (!c.meta.public || !/^[0-9a-f]{40}$/.test(at2 || "")) {
-          if (c.pubAt) {
-            delete c.pubAt;
-            news = true;
-          }
-          return null;
-        }
-        if (c.pubAt && c.pubAt.commit === at2) return null;
-        var ls = lists[at2] = lists[at2] || api("/contents/maps?ref=" + at2).then(ghJson);
-        return Promise.all([ls, raw("maps/" + id + ".md", at2).catch(function() {
-          return "";
-        })]).then(function(x2) {
-          var f = (Array.isArray(x2[0]) ? x2[0] : []).filter(function(q) {
-            return q.name === id + c.ext;
-          })[0];
-          if (!f) return;
-          var m0 = privMeta(x2[1]), t0 = m0.title || id;
-          c.pubAt = { commit: at2, sha: f.sha, name: "topic" in m0 ? m0.topic : t0, group: m0.group || "" };
-          news = true;
-        }).catch(function() {
-        });
       };
       var check = Promise.all(checks.map(function(f) {
         var c = got[f.path];
@@ -12081,7 +12052,7 @@
         maps.forEach(function(f) {
           if (got[f.path]) now[f.id] = got[f.path];
         });
-        return Promise.all(Object.keys(now).map(click2).concat(Object.keys(now).map(pubAt)));
+        return Promise.all(Object.keys(now).map(click2));
       }).then(function() {
         if (!privOn()) return privOff(false);
         privShow(now, news || st.news || Object.keys(had).length !== Object.keys(now).length, st.missing);

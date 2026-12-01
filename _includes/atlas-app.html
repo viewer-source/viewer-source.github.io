@@ -730,7 +730,6 @@ page, so its styles keep the base they were made on).
   .m2-dc { flex: none; width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--m2-faint, #80868b); }
   .m2-details .m2-map { gap: 6px; }
   .m2-map.m2-on .m2-dc { color: inherit; opacity: .85; }   /* the chosen row: its columns in the row's own colour, readable on its fill */
-  .m2-map .m2-chg { flex: none; }   /* Names Only, Site and My Maps: the tag changed on a published map changed since (the tags' look, atlas-tags.css) */
   .m2-map .m2-top { flex: none; white-space: nowrap; margin-left: 6px; color: var(--m2-faint); font-size: 12px; }   /* a MINERVA project's top level: its first map */
   .m2-map .m2-cloud { flex: none; display: inline-flex; margin-left: 6px; color: var(--m2-faint); }   /* a map whose changes wait in this browser for GitHub (editor's outbox) */
   .m2-map .m2-cloud svg { width: 14px; height: 14px; }
@@ -1162,16 +1161,15 @@ page, so its styles keep the base they were made on).
   var DRUG_ICON = '<svg class="m2-drug" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><path d="M7 7.5h5v9H7a4.5 4.5 0 0 1 0-9z" fill="#d6d6d6" stroke="#777" stroke-width="1.6"/><path d="M12 7.5h5a4.5 4.5 0 0 1 0 9h-5z" fill="#fff" stroke="#777" stroke-width="1.6"/></g></svg>';
   // the tag after a map name: draft on a small grey tag for a draft map (page in draftpages/),
   // or set by hand in TAGS (a site's build): new in blue, draft in white for the same biology as the official map;
-  // public on a published map (the editor's Publish, build.py published), in the draft tag's look; public changed on
-  // one changed since it was published (own.js privEntry), both shown to the connected owner only
+  // public on a published map (the editor's Publish, build.py published), in the draft tag's look, shown to the
+  // connected owner only
   var TAG_ICONS = {
     'draft': ['<span class="m2-draft"><span>draft</span></span>', 'Draft map'],
     'draft-white': ['<span class="m2-draft m2-white"><span>draft</span></span>', 'Draft map, the same biology as the official map'],
     'new': ['<span class="m2-draft m2-new"><span>new</span></span>', 'New map, not on the official site'],
     'draft-ext': ['<span class="m2-draft m2-ext"><span>draft</span></span>', 'Draft map of the Atlas extension'],
     'copy': ['<span class="m2-draft m2-copy"><span>copy</span></span>', 'Copy of the official map, for comparison'],
-    'public': ['<span class="m2-draft m2-pub"><span>public</span></span>', 'Published: anyone can see it on the site'],
-    'public-changed': ['<span class="m2-draft m2-pub"><span>public</span></span> <span class="m2-draft m2-pub"><span>changed</span></span>', 'Published, changed since: Publish changes puts this version on the site']
+    'public': ['<span class="m2-draft m2-pub"><span>public</span></span>', 'Published: anyone can see it on the site']
   };
   // the map's format as its file's extension after its name, as Finder shows it, by its first download; not part of the
   // name (renaming never touches it). Two maps of one group may share a name only in different formats (own.js)
@@ -3893,7 +3891,7 @@ page, so its styles keep the base they were made on).
   // a row's columns in Details: Public (the owner's only), Format, Where; the full words in the tooltip
   function detailCells(b, m, owner, tips) {
     var cell = function (short, full) { var c = el('span', 'm2-dc', short); if (full) { c.title = full; tips.push(full); } b.appendChild(c); };
-    if (owner) cell(m.tag === 'public' ? 'yes' : m.tag === 'public-changed' ? 'changed' : '', m.tag === 'public' ? 'Published' : m.tag === 'public-changed' ? 'Published, changed since' : '');
+    if (owner) cell(m.tag === 'public' ? 'yes' : '', m.tag === 'public' ? 'Published' : '');
     var f = FORMAT_NAMES[formatOf(m)] || ['', ''];
     cell(f[0], f[1]);
     var folder = (function () { try { return localStorage.getItem('atlas-edit-folder'); } catch (e) { return ''; } })();
@@ -4057,7 +4055,6 @@ page, so its styles keep the base they were made on).
       var tag = (!/^public/.test(m.tag || '') || (owner && !namesOnly)) && TAG_ICONS[m.tag];
       if (tag) { b.insertAdjacentHTML('beforeend', tag[0]); tips.push(tag[1]); }
       if (details) detailCells(b, m, owner, tips);
-      if (namesOnly && owner && flow() !== 'details' && (spacesFlow() ? (ownerOf(m) || {}).tag === 'public-changed' : m.tag === 'public-changed')) { var chg = el('span', 'm2-draft m2-pub m2-chg', ''); chg.appendChild(el('span', '', 'changed')); b.appendChild(chg); tips.push(spacesFlow() ? 'Changed since published: Publish changes in My maps' : 'Changed since published'); }   // the exception marked: Publish changes on its right-click
       if (namesOnly && formatOf(m)) tips.push({ '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.graphml': 'GraphML', '.sbml': 'SBML' }[formatOf(m)]);
       if (m.imageError) { b.insertAdjacentHTML('beforeend', ERROR_ICON); tips.push('Images not made from the current GraphML'); }
       if (offKept && !m.mine && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js)
