@@ -715,11 +715,16 @@ page, so its styles keep the base they were made on).
   .m2-spaces { display: flex; gap: 2px; padding: 2px; margin: 0 0 6px; border: 1px solid var(--m2-frame, #dadce0); border-radius: 6px; flex: none; }   /* Site and My Maps: the switch above the list */
   .m2-spaces button { flex: 1; border: 0; border-radius: 4px; background: none; padding: 3px 0; font: inherit; font-size: 13px; color: inherit; cursor: pointer; }
   .m2-spaces button:hover, .m2-spaces button[aria-pressed="true"] { background: var(--m2-soft, #f1f3f4); }
-  /* Site and My Maps: the space shown is its name alone, on the list's own ground as part of the list below; the other
-     is a button with its edge, the way to go there. Kept at the list's top while it scrolls */
-  .m2-spaces.m2-space-sw { position: sticky; top: 0; z-index: 2; gap: 4px; padding: 0; margin: 0 0 8px; border: 0; border-radius: 0; background: var(--m2-sw-bg, #fff); }
-  .m2-space-sw button { padding: 5px 0; border: 1px solid #aaa; border-radius: 6px; }
-  .m2-space-sw button[aria-pressed="true"], .m2-space-sw button[aria-pressed="true"]:hover { border-color: transparent; background: none; cursor: default; }
+  /* Site and My Maps as tabs: a line across the list's width, ending where the line under the icons ends; the space
+     shown is a tab open at the bottom, joined to the list, its sides curving into the line; the other is its name on
+     the line. Kept at the list's top while it scrolls */
+  .m2-spaces.m2-space-sw { position: sticky; top: 0; z-index: 2; gap: 0; padding: 4px 8px 0; margin: 0 0 8px; border: 0; border-radius: 0;
+    background: var(--m2-sw-bg, #fff); box-shadow: inset 0 -1px 0 var(--m2-line, #ccc); }
+  .m2-space-sw button { position: relative; padding: 7px 0 8px; border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; }
+  .m2-space-sw button[aria-pressed="true"], .m2-space-sw button[aria-pressed="true"]:hover { border-color: var(--m2-line, #ccc); background: var(--m2-sw-bg, #fff); cursor: default; }
+  .m2-space-sw button[aria-pressed="true"]::before, .m2-space-sw button[aria-pressed="true"]::after { content: ''; position: absolute; bottom: 0; width: 10px; height: 9px; }
+  .m2-space-sw button[aria-pressed="true"]::before { left: -10px; background: radial-gradient(circle at 0 0, transparent 9px, var(--m2-line, #ccc) 9px, var(--m2-line, #ccc) 10px, var(--m2-sw-bg, #fff) 10px); }
+  .m2-space-sw button[aria-pressed="true"]::after { right: -10px; background: radial-gradient(circle at 100% 0, transparent 9px, var(--m2-line, #ccc) 9px, var(--m2-line, #ccc) 10px, var(--m2-sw-bg, #fff) 10px); }
   .m2-dhead { display: flex; gap: 6px; padding: 2px 8px; color: var(--m2-faint, #80868b); font-size: 12px; flex: none; }   /* Details on Demand: the columns' names */
   .m2-dhead .m2-name, .m2-details .m2-map .m2-name { flex: 1 1 auto; min-width: 0; }
   .m2-dc { flex: none; width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--m2-faint, #80868b); }
@@ -3936,7 +3941,7 @@ page, so its styles keep the base they were made on).
       live = live.filter(function (m) { return inSite !== inMine(m); });
       if (inSite) live = live.concat(siteVerList).map(function (m, i) { return [m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
       if (!q) {
-        var sw = el('div', 'm2-spaces m2-space-sw');   // the space shown as its name, the other as a button
+        var sw = el('div', 'm2-spaces m2-space-sw');   // the two spaces as tabs on a line
         sw.setAttribute('role', 'tablist');
         [['site', 'Site'], ['mine', 'My maps']].forEach(function (s) {
           var sb = el('button', '', s[1]);
