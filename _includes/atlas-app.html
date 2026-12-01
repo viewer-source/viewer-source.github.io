@@ -725,7 +725,7 @@ page, so its styles keep the base they were made on).
   .m2-dc { flex: none; width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--m2-faint, #80868b); }
   .m2-details .m2-map { gap: 6px; }
   .m2-map.m2-on .m2-dc { color: inherit; opacity: .85; }   /* the chosen row: its columns in the row's own colour, readable on its fill */
-  .m2-map .m2-chg { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #e39a12; margin-left: auto; }   /* Names Only: a published map changed since */
+  .m2-map .m2-chg { flex: none; }   /* Names Only, Site and My Maps: the tag changed on a published map changed since (the tags' look, atlas-tags.css) */
   .m2-map .m2-top { flex: none; white-space: nowrap; margin-left: 6px; color: var(--m2-faint); font-size: 12px; }   /* a MINERVA project's top level: its first map */
   .m2-map .m2-cloud { flex: none; display: inline-flex; margin-left: 6px; color: var(--m2-faint); }   /* a map whose changes wait in this browser for GitHub (editor's outbox) */
   .m2-map .m2-cloud svg { width: 14px; height: 14px; }
@@ -4042,7 +4042,7 @@ page, so its styles keep the base they were made on).
       var tag = (!/^public/.test(m.tag || '') || (owner && !namesOnly)) && TAG_ICONS[m.tag];
       if (tag) { b.insertAdjacentHTML('beforeend', tag[0]); tips.push(tag[1]); }
       if (details) detailCells(b, m, owner, tips);
-      if (namesOnly && owner && flow() !== 'details' && (spacesFlow() ? (ownerOf(m) || {}).tag === 'public-changed' : m.tag === 'public-changed')) { b.appendChild(el('span', 'm2-chg', '')); tips.push(spacesFlow() ? 'Changed since published: Publish changes in My maps' : 'Changed since published'); }   // the exception marked: Publish changes on its right-click
+      if (namesOnly && owner && flow() !== 'details' && (spacesFlow() ? (ownerOf(m) || {}).tag === 'public-changed' : m.tag === 'public-changed')) { var chg = el('span', 'm2-draft m2-pub m2-chg', ''); chg.appendChild(el('span', '', 'changed')); b.appendChild(chg); tips.push(spacesFlow() ? 'Changed since published: Publish changes in My maps' : 'Changed since published'); }   // the exception marked: Publish changes on its right-click
       if (namesOnly && formatOf(m)) tips.push({ '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.graphml': 'GraphML', '.sbml': 'SBML' }[formatOf(m)]);
       if (m.imageError) { b.insertAdjacentHTML('beforeend', ERROR_ICON); tips.push('Images not made from the current GraphML'); }
       if (offKept && !m.mine && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js)
