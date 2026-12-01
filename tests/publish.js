@@ -15,7 +15,7 @@
 //   8. Renamed after Publish: still public; the public name kept.
 //   9. Unpublish: no dialog, both lines taken out, the tag gone; undo writes them back; redo takes them out.
 //  10. A map whose public name is taken by another map of its format: -2.
-//  11. A token the data repository refuses (403): nothing written, the map untagged, the outbox's red line on the token.
+//  11. A token the data repository refuses (403): nothing written, the map untagged, the token's refusal said (tests/lib/messages.js).
 //  12. The build's public version in the site's index (id its public name, publicAt, aka): the owner sees one row, the
 //      public name opens the owner's map, Open the site's version offered; a visitor sees the public version, and the
 //      old copy's address (<id>-public) opens it.
@@ -25,6 +25,7 @@
 //   NAMES=1: the same on the way Names Only (?style=names-only): no tag on any row.
 //   node tests/publish.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
+var msgs = require('./lib/messages.js');
 var NAMES = !!process.env.NAMES, Q = NAMES ? '?style=names-only' : '';
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], fs = require('fs'), path = require('path');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
@@ -205,7 +206,8 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   await pick(page, ID2, 'Publish'); await settle(page);
   // a refused token is the list's outbox's: the change kept in this browser, its one red line, as every list change
   ok('11. refused: nothing written, the map left untagged', eq(await tags(page, ID2), '') && line('public', ID2) === null, D.files['maps/' + ID2 + '.md']);
-  ok('11. the red line on the token', /GitHub refused the token/.test(await page.evaluate(function () { return document.body.textContent; })));
+  var said = (await msgs.list(page)).map(function (x) { return x.text; }).join(' | ') + ' ' + (await msgs.status(page));   // wherever msgs.js shows it
+  ok('11. the token refusal said', /GitHub refused the token/.test(said), said);
   refuse = false;
 
   // 12. the build's public version in the index
