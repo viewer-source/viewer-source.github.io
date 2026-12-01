@@ -12,9 +12,10 @@
 //   8. A reload keeps the space (the map's address kept); the list is never drawn without the switch first.
 //   9. Editing the working version, then a click on the public version in Site: editing stops, the site's state shown.
 //  10. A map published under its own ID: both rows, the site's state at <ID>@site.
-//  12. An SBGN-ML map's public version in Site: the Edit tab shown (judged by its working map); E opens that map editing.
-//  11. The picker: Default first, ] steps to the next shown style; Default Edit (hidden) not in the menu, by its
-//      address on the public name: one row, the owner's map, as that way has it.
+//  11. Leaving edit after E on the public version (E again, Maps): back in Site on the public version.
+//  12. The picker: Default first, ] steps to the next shown style; Default Edit (hidden) not in the menu, by its
+//      address on the owner's map: one row, no switch, as that way has it.
+//  13. An SBGN-ML map's public version in Site: the Edit tab shown (judged by its working map); E opens that map editing.
 //   No script error.
 //   node tests/spaces.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -183,23 +184,33 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   M = await menuOf(page, ID3 + '@site');
   ok('10. its menu: Open in My maps only of the map\'s items', M.indexOf('Open in My maps') >= 0 && M.indexOf('Rename map') < 0, M.join(' / '));
 
-  // 11. the picker: Default, ] to the next shown style, Default Edit only by its address
+  // 11. leaving edit after E on the public version: back in Site on it
+  await load(page, PN);
+  await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(5000);
+  await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(4000);
+  ok('11. E again: back in Site, the public version, as before E', (await on(page)) === PN && (await sw(page)) === 'My maps Site*' && !(await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; })), (await on(page)) + ' ' + (await sw(page)));
+  await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(5000);
+  await page.click('#m2-rail .m2-ri[data-win="list"]'); await page.waitForTimeout(4000);
+  var stillEd = await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; });
+  ok('11. E, then Maps: back in Site, the public version (or still editing)', stillEd ? (await on(page)) === ID : (await on(page)) === PN && (await sw(page)) === 'My maps Site*', stillEd + ' ' + (await on(page)) + ' ' + (await sw(page)));
+
+  // 12. the picker: Default, ] to the next shown style, Default Edit only by its address
   await load(page, PN);
   var pick = await page.$$eval('#sp-menu button', function (l) { return l.map(function (x) { return x.textContent; }); });
-  ok('11. the picker: Default first, no Default Edit or Names Only', pick[0] === 'Default' && pick.indexOf('Default Edit') < 0 && pick.indexOf('Names Only') < 0, pick.slice(0, 3).join(' / '));
+  ok('12. the picker: Default first, no Default Edit or Names Only', pick[0] === 'Default' && pick.indexOf('Default Edit') < 0 && pick.indexOf('Names Only') < 0, pick.slice(0, 3).join(' / '));
   await page.mouse.click(700, 450); await page.keyboard.press(']'); await page.waitForTimeout(3000);
-  ok('11. ] steps to Default Code', /style=default-panel-code/.test(page.url()), page.url());
-  await page.goto('about:blank'); await page.goto(base + '?style=default-edit#' + PN, { waitUntil: 'load' }); await page.waitForTimeout(6000);
-  ok('11. Default Edit by its address: the owner\'s map, one row, no switch', (await on(page)) === ID && (await count(page, PN)) === 0 && (await sw(page)) === '', (await on(page)) + ' ' + (await count(page, PN)) + ' ' + (await sw(page)));
+  ok('12. ] steps to Default Code', /style=default-panel-code/.test(page.url()), page.url());
+  await page.goto('about:blank'); await page.goto(base + '?style=default-edit#' + ID, { waitUntil: 'load' }); await page.waitForTimeout(6000);
+  ok('12. Default Edit by its address: the owner\'s map, the public version not listed apart, no switch', (await on(page)) === ID && (await count(page, PN)) === 0 && (await sw(page)) === '', (await on(page)) + ' ' + (await count(page, PN)) + ' ' + (await sw(page)));
 
-  // 12. an SBGN-ML map's public version in Site
-  if (!sbTpl) ok('12. an SBGN-ML public version on the site to copy', false);
+  // 13. an SBGN-ML map's public version in Site
+  if (!sbTpl) ok('13. an SBGN-ML public version on the site to copy', false);
   else {
     await load(page, PN4);
-    ok('12. the SBGN-ML public version shown, in Site', (await on(page)) === PN4 && (await sw(page)) === 'My maps Site*', (await on(page)) + ' ' + (await sw(page)));
-    ok('12. the Edit tab shown on it', await page.$eval('#m2-rail .m2-ri[data-win="edit"]', function (x) { return !!x.offsetParent; }));
+    ok('13. the SBGN-ML public version shown, in Site', (await on(page)) === PN4 && (await sw(page)) === 'My maps Site*', (await on(page)) + ' ' + (await sw(page)));
+    ok('13. the Edit tab shown on it', await page.$eval('#m2-rail .m2-ri[data-win="edit"]', function (x) { return !!x.offsetParent; }));
     await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(6000);
-    ok('12. E: My maps, the SBGN-ML working map, editing', (await on(page)) === ID4 && (await sw(page)) === 'My maps* Site' && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), (await on(page)) + ' ' + (await sw(page)));
+    ok('13. E: My maps, the SBGN-ML working map, editing', (await on(page)) === ID4 && (await sw(page)) === 'My maps* Site' && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), (await on(page)) + ' ' + (await sw(page)));
     await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(4000);
   }
 
