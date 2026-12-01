@@ -8,7 +8,7 @@
 //   5. The working version changed since published: no mark on either row (no comparison kept between the two).
 //   6. Right-click on the public version in Site: Open in My maps, no Rename, Move or Delete.
 //   7. E on the public version in Site: My maps, the working version, in edit mode.
-//   8. A reload keeps the space (the map's address kept).
+//   8. A reload keeps the space (the map's address kept); the list is never drawn without the switch first.
 //   9. Editing the working version, then a click on the public version in Site: editing stops, the site's state shown.
 //  10. A map published under its own ID: both rows, the site's state at <ID>@site.
 //  11. The picker back to Default Edit ([) on the public name: one row, the owner's map, as that way has it.
@@ -142,9 +142,13 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(5000);
   ok('7. E: My maps, the working version, editing', (await on(page)) === ID && (await sw(page)) === 'My maps* Site' && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), (await on(page)) + ' ' + (await sw(page)));
 
-  // 8. a reload keeps the space
+  // 8. a reload keeps the space; the list's first drawing already the owner's (never the site's maps alone first, then
+  // the switch once the private maps are read)
+  await page.addInitScript(function () { window.__noSw = 0; new MutationObserver(function () { var l = document.getElementById('m2-list'); if (l && l.querySelector('.m2-map') && !l.querySelector('.m2-space-sw')) window.__noSw++; }).observe(document, { childList: true, subtree: true }); });
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(8000);
   ok('8. a reload keeps My maps', (await sw(page)) === 'My maps* Site', await sw(page));
+  var noSw = await page.evaluate(function () { return window.__noSw; });
+  ok('8. after a reload the list never showed without the switch', noSw === 0, noSw + ' drawings without it');
 
   // 9. editing, then the site's state
   var editing = function (page) { return page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }); };

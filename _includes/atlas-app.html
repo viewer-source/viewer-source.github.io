@@ -3921,6 +3921,7 @@ page, so its styles keep the base they were made on).
   }
   function buildList(filter, still) {   // still: a heading opened or closed, the list kept where it is (no scroll to the chosen map)
     if (own && own.naming()) return;   // a name being typed in the list (own.js inPlace): built again when it is kept or left
+    if (listHold) { document.getElementById('m2-list').innerHTML = ''; return; }   // the owner's private maps on their way (setPrivate)
     var ghNow = !!editor && editor.hasToken();   // with a token the site's maps are renamed too (own.canRename)
     var owner = (function () { try { return !!localStorage.getItem('atlas-edit-token'); } catch (e) { return false; } })();   // the public tag is the owner's only: a visitor sees published maps alone
     var box = document.getElementById('m2-list');
@@ -4322,7 +4323,11 @@ page, so its styles keep the base they were made on).
   // public (not site.maps: that is the collection of the maps' pages)
   var ONE_REPO = !CLOSED && {{ site.repositories | jsonify }} === 'one';
   var PUBLISH_ALL = !!CLOSED || ONE_REPO || {{ site.publish | jsonify }} === 'all', privList = [], privIn = PUBLISH_ALL || !(function () { try { return localStorage.getItem('atlas-edit-token'); } catch (e) { return null; } })();
-  function setPrivate(list) { privList = list; privIn = true; if (siteList) refreshMine(); }
+  // the owner's list waits for their private maps (setPrivate), at most 3 s, so a reload never shows the list without them
+  // first (the site's maps alone, their own groups empty, no Site | My maps) and then jumps to the right one; the map is shown meanwhile
+  var listHold = !privIn && !CLOSED;
+  if (listHold) setTimeout(function () { if (listHold) { listHold = false; if (siteList) buildList(document.getElementById('m2-search').value); } }, 3000);
+  function setPrivate(list) { privList = list; privIn = true; listHold = false; if (siteList) refreshMine(); }
   function setMaps(list) {
     // a link (kind "link", url; e.g. the KEGG hover pictures): a list entry that opens another page, kept
     // apart from the maps (siteList included, which the editor reads), so it is never routed, stepped, loaded, counted

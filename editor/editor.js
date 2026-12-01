@@ -11990,6 +11990,13 @@
     }).catch(function() {
       return [];
     });
+    kept.then(function(k) {
+      var ks = k && k.maps, ids = ks ? Object.keys(ks) : [];
+      if (privShown || !ids.length || !privOn() || ids.some(function(id) {
+        return !ks[id].checked;
+      })) return;
+      privShow(ks, false, 0);
+    });
     var p = privRun = Promise.all([list2, kept, clicks]).then(function(x) {
       var files = Array.isArray(x[0]) ? x[0] : [], had = x[1] && x[1].maps || {}, now = {}, md = {}, news = false, rank = { ".graphml": 0, ".xml": 1, ".sbgn": 2 };
       var cl = {};
