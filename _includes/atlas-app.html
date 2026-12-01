@@ -3910,7 +3910,10 @@ page, so its styles keep the base they were made on).
     var was = false;
     new MutationObserver(function () {
       var now = grid.classList.contains('m2-editing'), f = editFrom;
-      if (was && !now && f) { editFrom = null; if (current && current.id === f.own && siteVers[f.site]) { setSpace('site'); go(f.site); } }
+      if (was && !now && f) setTimeout(function () {   // a real end, not a blink while the editor opens or weighs the map again
+        if (editFrom !== f || grid.classList.contains('m2-editing')) return;
+        editFrom = null; if (current && current.id === f.own && siteVers[f.site]) { setSpace('site'); go(f.site); }
+      }, 600);
       was = now;
     }).observe(grid, { attributes: true, attributeFilter: ['class'] });
   })();
@@ -3919,9 +3922,9 @@ page, so its styles keep the base they were made on).
     var ow = ownerOf(current);
     if (!ow) return true;
     var back = { site: current.id, own: ow.id };
-    setSpace('mine'); go(ow.id); editFrom = back;
+    setSpace('mine'); go(ow.id);
     var n = 0;
-    (function wait() { if ((current && current.id === ow.id) || n++ > 40) return then(); setTimeout(wait, 100); })();
+    (function wait() { if ((current && current.id === ow.id) || n++ > 40) { editFrom = back; return then(); } setTimeout(wait, 100); })();
     return true;
   }
   function buildList(filter, still) {   // still: a heading opened or closed, the list kept where it is (no scroll to the chosen map)
