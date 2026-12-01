@@ -1,6 +1,6 @@
 // The editor stays silent on gestures a rule refuses (core.js settle, cdcreate.js cdApply's refused, create.js linkMake
 // l.how.no): each is taken back or not done, and nothing appears in the Edit window (its text the same before and after,
-// #m2-ed-status empty, not red), no dialog, no script error. On the root page, full editing (atlas-edit-level full):
+// nothing said in the editor's messages, editor/src/msgs.js), no dialog, no script error. On the root page, full editing (atlas-edit-level full):
 //   CellDesigner, Glycolysis (glycolysis-celldesigner):
 //   1. a species with lines (sa_n22) dragged onto a complex (sa_n3): the move taken back, the file as before.
 //   2. Add reactant dragged from one species to another: nothing made.
@@ -24,7 +24,7 @@ var OM = require('./lib/open-map.js');   // a map by its address, checked; a tes
   await page.addInitScript(function () { try { localStorage.setItem('atlas-edit-level', 'full'); } catch (e) {} });
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
-  var said = function () { return page.evaluate(function () { var s = document.getElementById('m2-ed-status'), w = document.getElementById('m2-editwin'); return { text: w ? Array.from(w.children).filter(function (c) { return c.id !== 'm2-ed-local' && c.id !== 'm2-ed-gh'; }).map(function (c) { var t = c.innerText; c.querySelectorAll('.m2-ed-props').forEach(function (q) { if (q.innerText) t = t.replace(q.innerText, ''); }); return c.matches('.m2-ed-props') ? '' : t; }).join('\n') : '', status: s ? s.textContent : '', red: !!s && s.classList.contains('m2-ed-warn') }; }); };
+  var said = function () { return page.evaluate(function () { var s = window.m2Messages ? window.m2Messages.now() : '', w = document.getElementById('m2-editwin'); return { text: w ? Array.from(w.children).filter(function (c) { return c.id !== 'm2-ed-gh'; }).map(function (c) { var t = c.innerText; c.querySelectorAll('.m2-ed-props').forEach(function (q) { if (q.innerText) t = t.replace(q.innerText, ''); }); return c.matches('.m2-ed-props') ? '' : t; }).join('\n') : '', status: s, red: !!s }; }); };
   var at = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height, r.left, r.top]; }); };
   var open = async function (hash, mark) {
     var id = await OM.resolve(page, base, hash);

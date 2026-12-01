@@ -7,6 +7,7 @@
 // 5. Gestures and keys: + and - zoom in and out; S, Esc and Delete listed.
 //   node tests/keys-consistency.js [base address] --data=<clone of the data repository>
 var { chromium } = require('playwright'), OM = require('./lib/open-map.js');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
@@ -71,7 +72,7 @@ var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== 
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.mouse.click(node[0], node[1]); await page.waitForTimeout(300);
   await page.keyboard.press('ArrowRight'); await page.waitForTimeout(2500);
-  var st = await page.$eval('#m2-ed-status', function (s) { return s.textContent; }).catch(function () { return ''; });
+  var st = await M.status(page);
   ok('4. a move: the status line says nothing', st === '', JSON.stringify(st));
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   B = await mapBox();

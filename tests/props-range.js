@@ -6,6 +6,7 @@
 // in its field, no warning in the Edit window's status line. Nothing is saved (no token). No script error.
 //   node tests/props-range.js [base address]
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=webkit or firefox: the same test in another engine
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var MAPS = [['test-glycolysis-sbgn', 'macromolecule'], ['test-glycolysis-celldesigner', 'cd:PROTEIN']];
@@ -27,7 +28,7 @@ var MAPS = [['test-glycolysis-sbgn', 'macromolecule'], ['test-glycolysis-celldes
     var g = all.filter(function (e) { return e.localName === 'glyph' && e.getAttribute('id') === a[1]; })[0], bb2 = Array.prototype.filter.call(g.children, function (c) { return c.localName === 'bbox'; })[0];
     var st = all.filter(function (e) { return e.localName === 'style' && (at(e, 'idList') || '').split(/\s+/).indexOf(a[1]) >= 0; })[0], gg = st && Array.prototype.filter.call(st.getElementsByTagName('*'), function (q) { return q.localName === 'g'; })[0];
     return [parseFloat(bb2.getAttribute('w')), parseFloat(bb2.getAttribute('h')), gg && at(gg, 'stroke-width') != null ? parseFloat(at(gg, 'stroke-width')) : null]; }, [fmt, id]); };
-  var status = function () { return page.evaluate(function () { var s = document.querySelector('.m2-ed-warn'); return s && s.offsetParent ? s.textContent.trim() : ''; }); };   // a warning: the status line in red (core.js warn)
+  var status = function () { return M.status(page).then(function (t) { return t.trim(); }); };   // a warning, wherever it is said (core.js warn)
 
   for (var M of MAPS) {
     var h = M[0], fmt = /celldesigner/.test(h) ? 'cd' : 'sb';

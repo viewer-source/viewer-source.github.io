@@ -8,6 +8,7 @@
 //   node tests/error-catch.js [base address] [--local]
 // --local: the editor of the working tree routed into the live page, to check before a release.
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0;
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
@@ -25,7 +26,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   // catcher rightly passes by as another site's
   var BOOM = new URL('test-boom.js', base).href;
   await ctx.route(BOOM, function (r) { r.fulfill({ contentType: 'application/javascript', body: "(function () { var set = Element.prototype.setAttribute; Element.prototype.setAttribute = function () { if (window.__boom && this.closest && this.closest('#m2-img')) { window.__boom = false; throw new Error('test boom'); } return set.apply(this, arguments); }; })();" }); });
-  var status = function () { return page.$eval('#m2-ed-status', function (s) { return s.textContent; }).catch(function () { return ''; }); };
+  var status = function () { return M.status(page); };
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : null; }); };
   var node = function () { return page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1300 && r.bottom < 800) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; }); };
   await page.goto(base, { waitUntil: 'load' });
@@ -66,7 +67,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   ok('and Undo takes that move back to the map before the drag', (await now()) === t0);
 
   // what the browser reports that is no fault of the page
-  await page.evaluate(function () { document.getElementById('m2-ed-status').textContent = ''; });
+  await page.evaluate(function () { if (window.m2Messages) window.m2Messages.letGo(); });
   await page.evaluate(function () {
     window.dispatchEvent(new ErrorEvent('error', { message: 'ResizeObserver loop completed with undelivered notifications.' }));
     Promise.reject(new TypeError('Failed to fetch'));

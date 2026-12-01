@@ -9,6 +9,7 @@ import { cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, l
 import { help, helpBox } from './help.js';
 import { merge3 } from './merge.js';
 import { ask } from './say.js';
+import { markOff, markOn, msgNow, msgSetup, noteSay, say, sayFolder, sayWait, settle as msgSettle, windowSay } from './msgs.js';
 import { outboxAll, outboxDone, outboxFresh, outboxGet, outboxKeep, outboxLoad } from './outbox.js';
 import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead, privSaved, privSoon } from './own.js';
 
@@ -33,9 +34,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // gesture's steps before its one undo step and the history (undo, redo, a kept history) through this alone
     function setText(t) { shared.text = t; return t; }
     function src() { return shared.F.now(); }   // the map's own file as it is now (an SBGN-ML map's with the moves written in)
-    var box, status, overlay, on, map, name, handle, unsaved, reSel, reGh, doc, geos, points, nodes2, edges2, docText, x0, y0, undo, drag, band, ticket, nudgeAt, timer, gN, gE, mv, keyGuides, keyRun, keyDue, keyNear;
+    var box, overlay, on, map, name, handle, unsaved, reSel, reGh, doc, geos, points, nodes2, edges2, docText, x0, y0, undo, drag, band, ticket, nudgeAt, timer, gN, gE, mv, keyGuides, keyRun, keyDue, keyNear;
     function __run2() {   // run at start, in order (__start)
-    box = document.getElementById('m2-editwin'), status = document.getElementById('m2-ed-status');
+    box = document.getElementById('m2-editwin');
     overlay = document.getElementById('m2-edit-layer');
     on = false, map = null;    // editing, and the map object shown while editing
     name = '', handle = null;
@@ -204,7 +205,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function dispatchBuild(keep) {
       var o = owner();
       return gh(o + '/' + o + '.github.io/actions/workflows/build.yml/dispatches', { method: 'POST', keepalive: !!keep, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }) })
-        .then(function (q) { buildRefused = q.ok ? 0 : q.status; if (!q.ok) warn(buildNote()); }, function () {});
+        .then(function (q) { buildRefused = q.ok ? 0 : q.status; if (!q.ok) warn(buildNote()); else markOff('build'); }, function () {});
     }
     // on a site of one repository every write is a push to the site repository, which starts its build by itself
     function startBuild() { if (V.oneRepo) return; clearTimeout(buildTimer); buildTimer = setTimeout(function () { buildTimer = null; dispatchBuild(false); }, 4000); }
@@ -220,7 +221,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function changed() {   // after every move, undo or redo: the site's map is saved a few seconds after the last one
       edits++;
       if (passStay) { passStay = false; passing = ''; waitShow(); }   // a clash's line said until the reader's next change
-      if (openSay) { if (status.textContent === openSay.t) quiet(); openSay = null; }   // the save clash said until the reader's next change
+      if (openSay) { if (msgNow() === openSay.t) quiet(); openSay = null; }   // the save clash said until the reader's next change
       goodNow();
       if (shared.F.moved) shared.F.moved();   // the format's own after a move (SBGN-ML: a file the move turned, its GraphML made again)
       if (site && (site.pending || site.mine)) hereWarn(site.id, V.byId[site.id] && V.byId[site.id].title || name, function () { return [{ name: name, text: src() }]; });   // the first change in this visit, kept in this browser only
@@ -379,8 +380,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       else if (!w && c) c.remove();
     }
     function waitShow() {
-      var t = waitText(), e = document.getElementById('m2-ed-wait');
-      if (e) { e.textContent = t; e.hidden = !t; }
+      var t = waitText();
+      sayWait(t);   // offline: the dot on the Edit button; a passing line: a note (msgs.js)
       var l = document.getElementById('m2-list');
       if (!l) return;
       var w = l.querySelector(':scope > p.m2-wait');
@@ -703,41 +704,31 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       });
     }
     function __run10() {   // run at start, in order (__start)
-    box.querySelector('#m2-ed-l-folder').addEventListener('click', function () { chooseFolder().catch(function () {}); });
-    box.querySelector('#m2-ed-l-allow').addEventListener('click', allowFolder);
+    msgSetup({ map: function () { return on ? name : ''; }, allow: allowFolder, editing: function () { return !!on; } });
     }
-    // what the Edit window says while a map of the site is edited with no token, once a move is made: no folder,
-    // text 1 the first time in this browser and Choose a folder (Chrome, Edge) or
-    // Download the map with text 2 (other browsers); the folder allowed, text 3; the folder to allow again, text 4 and Allow
+    // the folder maps are saved to named in Settings; a map of the site edited with no token, once a move is made, its
+    // folder to allow again: a window with Allow (once a visit) and the dot until it is allowed (msgs.js). Kept in this browser only
+    // is said by the question of where to save (askSwitch) and the cloud by the map in the list
     function localBox() {
-      var b = box.querySelector('#m2-ed-local'), show = !!(on && site && site.pending && (undo.length || site.fromDraft) && !(repo() && token()));   // connected: no folder offered
-      b.hidden = !show;
-      if (!show) return;
-      if (!b.dataset.seen) {
-        var told = null; try { told = localStorage.getItem('atlas-edit-told'); localStorage.setItem('atlas-edit-told', '1'); } catch (e) {}
-        b.dataset.seen = told ? 'before' : 'now';
-      }
-      var first = b.dataset.seen === 'now', fn = canFolder ? V.folderName() : '', q = function (k) { return b.querySelector(k); };
-      q('#m2-ed-l1').hidden = !first || !!fn;
-      var l1 = q('#m2-ed-l1');   // no folder here: the warning without its last sentence, text 2 says what keeps the map
-      if (!canFolder && !l1.dataset.cut) { l1.dataset.cut = '1'; l1.textContent = l1.textContent.replace(/ To keep them, choose a folder[^]*$/, ''); }
-      var l5 = q('#m2-ed-l5');   // after the first time: one short line stays while nothing outside this browser keeps the map
-      if (l5) l5.hidden = first || !!fn;   // none in a page older than this editor (a cached page)
-      if (l5) l5.textContent = canFolder ? 'Kept in this browser only: choose a folder so your maps cannot be lost.' : 'Kept in this browser only: download the map so it cannot be lost.';
-      q('#m2-ed-l2').hidden = !first || canFolder;
-      q('#m2-ed-local-dl').hidden = canFolder;
-      q('#m2-ed-l-folder').hidden = !canFolder || !!fn;
-      q('#m2-ed-l3').hidden = !fn || folderOk !== true;
-      q('#m2-ed-l4').hidden = q('#m2-ed-l-allow').hidden = !fn || folderOk !== false;
-      q('#m2-ed-l3 span').textContent = q('#m2-ed-l4 span').textContent = fn;
+      var show = !!(on && site && site.pending && (undo.length || site.fromDraft) && !(repo() && token())), fn = canFolder ? V.folderName() : '';
+      sayFolder(fn && folderOk !== false ? fn : '');
+      if (show && !fn && !whereAsked) firstKept();
+      if (!fn || folderOk !== false) markOff('folder');   // the dot lasts while the folder is not allowed, editing or not
+      else if (show) markOn('folder', 'Saving to the folder ' + fn + ' has stopped: the browser asks again for permission. Allow it, and every change is saved there again.', true);
+    }
+    // the first change kept in this browser only, once in this browser (where to save not asked on this page): a window
+    // saying what can lose it, with Choose a folder (Chrome, Edge) or Download the map
+    function firstKept() {
+      try { if (localStorage.getItem('atlas-edit-told')) return; localStorage.setItem('atlas-edit-told', '1'); } catch (e) { return; }
+      windowSay('Your changes are kept in this browser only. They are lost if the browser\'s site data is cleared or the window is private, and in Safari after a week without a visit.' +
+        (canFolder ? ' To keep them, choose a folder on your computer: every change is then saved there.' : ' Download the map to keep them; in Chrome or Edge, changes are saved to a folder automatically.'),
+        [canFolder ? { word: 'Choose a folder', key: 'folder' } : { word: 'Download the map', key: 'dl' }])
+        .then(function (k) { if (k === 'folder') chooseFolder().catch(function () {}); else if (k === 'dl' && shared.text) download(); });
     }
     function download() {   // the map's file as it is now, where the browser puts downloads
       var a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([src()], { type: 'application/xml' })); a.download = name; a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-    }
-    function __run11() {   // run at start, in order (__start)
-    box.querySelector('#m2-ed-local-dl').addEventListener('click', function () { if (shared.text) download(); });
     }
     function conflict(s, body) {   // s: the map whose save GitHub refused as changed by someone else; body: the text that save sent
       if (site === s) stuck = true;   // a map opened since then saves as before
@@ -894,13 +885,13 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       box.querySelector('#m2-ed-gh-off').hidden = show || !repo();   // from every place (GitHub, a folder, this browser), but not beside the token field, the way to GitHub there
     }
 
-    // the status line says only what went wrong, in red: nothing while things work (no save messages, no save time or
-    // mark by the title: when and how a map is saved is the system's concern). A warning stays until the next thing that works.
-    function warn(t) { status.textContent = t; status.classList.add('m2-ed-warn'); }
-    function note() { if (buildRefused) return warn(buildNote()); quiet(); }   // a step that worked: nothing said, a warning before it cleared; a build refused stays said
+    // only what went wrong is said: nothing while things work (no save messages, no save time or mark by the title: when
+    // and how a map is saved is the system's concern). A trouble lasts until the next thing that works (quiet).
+    function warn(t) { say(t); }   // said in its place (msgs.js): a window, the dot on the Edit button, a note by the pointer, or nothing
+    function note() { if (buildRefused) { msgSettle(); return warn(buildNote()); } quiet(); }   // a step that worked: nothing said, a warning before it cleared; a build refused stays said
     function quiet() {   // while disconnected with the map's moves kept in this browser only, that stays said in place of nothing
-      if (offSay && on && site && site.pending && !token()) return warn(offSay);
-      status.textContent = ''; status.classList.remove('m2-ed-warn');
+      msgSettle();
+      if (offSay && on && site && site.pending && !token()) warn(offSay);   // said nowhere (the person's own choice), kept as the state now
     }
 
     // the layout tools (renderers/layout/layout.js, its own master since it was unlinked from the layout skill it began
@@ -1528,8 +1519,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           // the file changed by opening it: said in red, as a change the reader did not make, and again by the drawings
           // that follow at once (a shift's) until the reader's first change
           if (!r[1].length && !saveTimer && !saving && !shared.dirty) {
-            if (takenIn) { openSaid = takenIn; takenIn = null; }
-            if (openSaid && !undo.length) warn(openSaid); else { openSaid = null; quiet(); }
+            if (takenIn) { openSaid = takenIn; takenIn = null; warn(openSaid); }   // said once (a note), kept as the fault now until a change
+            else if (!(openSaid && !undo.length)) { openSaid = null; quiet(); }
             sayOpen();
           }
         })();
@@ -2281,7 +2272,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           return Promise.resolve(saveTimer ? push() : saving).catch(function () {}).then(function () { return moveOut(dir, tell); }).then(function (res) {
             disconnect();
             offSay = null; buttons(); quiet(); localBox(); V.refreshMine();   // the list without the site's entries, their copies in their place
-            status.textContent = 'Working from the folder ' + res.dir.name + ': ' + res.n + ' maps copied there, every change saved there; GitHub is unchanged. Connect again to save what you change back to GitHub.';
+            noteSay('Working from the folder ' + res.dir.name + ': ' + res.n + ' maps copied there, every change saved there; GitHub is unchanged. Connect again to save what you change back to GitHub.');
             if (cur && res.ids[cur]) setTimeout(function () { V.go(res.ids[cur]); }, 0);   // the map shown: its copy in its place
             wait.hidden = true; done.hidden = false; done.querySelector('h3').textContent = 'Working from “' + res.dir.name + '”';
             busy = false; done.querySelector('.m2-ask-ok').focus();
@@ -3890,5 +3881,5 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }, true);
     }
 
-    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { siteApi, siteRepo, hereWarn, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, status, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, x0, y0 };
+    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
+    export { siteApi, siteRepo, hereWarn, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, x0, y0 };

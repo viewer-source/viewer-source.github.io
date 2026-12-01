@@ -7,6 +7,7 @@
 // centred in the map window between the two panels. GitHub played by the script.
 //   node tests/edit-right-centre.js <base address> <clone of the site's data repository> [--local]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var data = process.argv[3], local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 if (!data) { console.log('usage: node tests/edit-right-switch.js <base address> <clone of the data repository> [--local]'); process.exit(2); }
@@ -83,7 +84,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   await page.waitForTimeout(process.env.SLOW ? 25000 : 9000);
   var mine = puts.filter(function (p) { return p.indexOf(process.env.FILE || 'glycolysis') >= 0; });
   console.log('saves: ' + JSON.stringify(puts));
-  var status = await page.$eval('#m2-ed-status', function (s) { return s.textContent; }).catch(function () { return ''; });
+  var status = await M.status(page);
   console.log('status on the next map: ' + JSON.stringify(status));
   ok('the move of the map left reached GitHub', mine.length > 0);
   await page.click('.m2-map[data-id="' + id + '"]'); await page.waitForTimeout(process.env.SLOW ? 15000 : 6000);

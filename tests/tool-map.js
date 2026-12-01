@@ -12,6 +12,7 @@
 //   node tests/tool-map.js <base address> <clone of the site's data repository> [--local]
 // --local: the editor of the working tree routed into the live page, to check before a release.
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var data = process.argv[3], local = process.argv.indexOf('--local') > 0;
@@ -117,9 +118,8 @@ async function folder(b) {
     window.showDirectoryPicker = function () { return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps', { create: true }); }); };
   });
   var P = await open(ctx);
-  await P.page.evaluate(function () { return window.m2Editor && document.querySelector('#m2-ed-l-folder'); });
   await P.page.click('.m2-ri[data-win="edit"]'); await P.page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }); await P.page.waitForTimeout(1500);
-  await P.page.evaluate(function () { var b = document.querySelector('#m2-ed-l-folder'); if (b) b.click(); }); await P.page.waitForTimeout(2500);
+  await M.chooseFolder(P.page); await P.page.waitForTimeout(2500);
   await P.page.click('.m2-ri[data-win="edit"]').catch(function () {}); await P.page.waitForTimeout(800);   // editing left: the list's maps are the work
   var kept = function () {
     return P.page.evaluate(function () {

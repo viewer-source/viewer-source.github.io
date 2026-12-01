@@ -6,6 +6,7 @@
 // Parts: A first visit kept; B a reload offline; C a map not kept; D the editor offline; E online again; F a new page
 // taken at the next load.
 var { chromium } = require('playwright');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var scope = new URL(base).pathname;
 var bad = 0;
@@ -99,7 +100,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   await page.keyboard.press('e');
   await page.waitForFunction(function () { return document.querySelector('.m2-editing'); }, null, { timeout: 20000 }).catch(function () {});
   ok('D editing starts offline', !!(await page.$('.m2-editing')));
-  var red = await page.evaluate(function () { var s = document.getElementById('m2-ed-status'); return s ? s.textContent : ''; });
+  var red = await M.status(page);
   ok('D no red line', !/did not load|not found/.test(red), red);
   await page.keyboard.press('e').catch(function () {});
   }

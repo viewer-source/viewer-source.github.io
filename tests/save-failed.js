@@ -8,6 +8,7 @@
 // in the file saved, silently, as the two changed different items.
 //   node tests/save-failed.js <base address> <clone of the site's data repository>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var data = process.argv[3];   // a clone of the site's data repository
 if (!data) { console.log('usage: node tests/save-failed.js <base address> <clone of the data repository>'); process.exit(2); }
@@ -41,9 +42,9 @@ if (!data) { console.log('usage: node tests/save-failed.js <base address> <clone
     if (/dispatches$/.test(rest)) return route.fulfill({ status: 204, body: '' });
     return json(404, { message: 'Not Found' });
   });
-  var status = function () { return page.$eval('#m2-ed-status', function (s) { return s.textContent; }).catch(function () { return ''; }); };
-  // the grey line of changes waiting: in the Edit window (#m2-ed-wait) or, editing left, above the list (.m2-wait)
-  var waiting = function () { return page.evaluate(function () { return Array.from(document.querySelectorAll('#m2-ed-wait, .m2-wait')).filter(function (x) { return x.offsetParent && !x.hidden; }).map(function (x) { return x.textContent; }).join(' | '); }); };
+  var status = function () { return M.status(page); };
+  // the changes waiting: while editing, the dot's trouble (msgs.js, read by M.waiting); editing left, the line above the list (.m2-wait)
+  var waiting = async function () { var l = await page.evaluate(function () { return Array.from(document.querySelectorAll('.m2-wait')).filter(function (x) { return x.offsetParent && !x.hidden; }).map(function (x) { return x.textContent; }).join(' | '); }); return l || M.waiting(page); };
   var OFF = /Offline: changes to 1 map kept in this browser/;
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n ? n.text : null; }); };
   var edit = async function () {

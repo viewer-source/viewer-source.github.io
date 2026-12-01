@@ -21,6 +21,7 @@
 //   node tests/minerva-pic-live.js [base address] [--local] --data=<clone of the data repository>   (--local: the editor and renderers
 //   of the working tree routed into the page; --data: the files GitHub gives in case 8)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), zlib = require('zlib');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7), here = path.join(__dirname, '..'), bad = 0;
 var t0 = Date.now(), ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '') + '  (' + Math.round((Date.now() - t0) / 1000) + ' s)'); };
@@ -45,7 +46,7 @@ var SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" heigh
     });
   }
   var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
-  var status = function () { return page.evaluate(function () { return (document.querySelector('#m2-ed-status') || {}).textContent || ''; }); };
+  var status = function () { return M.status(page); };
   var box = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }).catch(function () { return null; }); };
   var imgs = function () { return page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#m2-img image'), function (i) { return { href: (i.getAttribute('href') || i.getAttribute('xlink:href') || '').slice(0, 30), x: +i.getAttribute('x'), y: +i.getAttribute('y'), w: +i.getAttribute('width'), h: +i.getAttribute('height'), g: (i.closest('[data-n]') || { getAttribute: function () { return ''; } }).getAttribute('data-n') }; }); }); };
   var select = async function (id, dx, dy) {

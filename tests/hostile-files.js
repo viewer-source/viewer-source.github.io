@@ -8,6 +8,7 @@
 // is printed with the counts behind each source. Printed, not checked.
 //   node tests/hostile-files.js <clone of the site's data repository> [base address] [viewer folder: its editor and renderers served in place of the page's]
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');   // BROWSER=webkit or firefox: the same test in another engine
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var data = process.argv[2], base = process.argv[3] || 'https://viewer-source.github.io/', local = process.argv[4], bad = 0;
 if (!data) { console.log('usage: node tests/hostile-files.js <clone of the data repository> [base address] [viewer folder]'); process.exit(2); }
@@ -106,7 +107,7 @@ function sbgnml() {
     await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 }).catch(function () {});
     await page.waitForTimeout(2500);
     var hasMap = await page.evaluate(function () { return !!window.m2EditNow(); });
-    var st = hasMap ? '' : await page.$eval('#m2-ed-status', function (s) { return s.textContent; }).catch(function () { return ''; });
+    var st = hasMap ? '' : await M.status(page);
     ok('opened in the editor, or refused and said', hasMap || /Cannot edit/.test(st), st);   // an id holding a quote is no SBML id: refusing it is fine
     var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 10 && r.left > 300 && r.top > 80 && r.right < 1380 && r.bottom < 880) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });
     if (c) { await page.mouse.click(c[0], c[1]); await page.waitForTimeout(800); }

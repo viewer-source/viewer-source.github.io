@@ -4,6 +4,7 @@
 // fill and stroke in order). Nothing is saved (no token).
 //   node tests/original.js [base address] [viewer folder: its editor served in place of the page's]
 var chromium = require('playwright').chromium, fs = require('fs'), path = require('path');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
 (async function () {
@@ -52,7 +53,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     // a protein added under Confetti, then Original: the others back, the new one kept and counted
     await page.click('#m2-editwin button[data-make="' + protein + '"]'); await page.mouse.click(1250, 820); await page.waitForTimeout(1200); await page.keyboard.press('Escape'); await page.waitForTimeout(500);
     await pick('Original');
-    ok(kind + ': an element added since: nothing said', !/Original:/.test(await status()) && (await page.$eval('#m2-ed-status', function (s) { return s.textContent; })) === '', (await status()).slice(0, 200));
+    ok(kind + ': an element added since: nothing said', !/Original:/.test(await status()) && (await M.status(page)) === '', (await status()).slice(0, 200));
   }
   await run('test-tag-celldesigner', 'CellDesigner', 'cd:PROTEIN');
   await run('test-srebp-sbgn', 'SBGN-ML', 'macromolecule');

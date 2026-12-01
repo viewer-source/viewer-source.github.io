@@ -12,6 +12,7 @@
 //   6. Disconnected while editing: the moves kept in this browser; the page opened connected again sends them.
 //   node tests/own-to-github.js [base address] [viewer folder: its editor served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 (async function () {
@@ -69,7 +70,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       legend: 'sbgn', colours: true, sbgn: null, editPath: 'maps/' + listed.id + '.sbgn', editBase: null, downloads: [] });
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
   });
-  var status = function () { return page.$eval('#m2-ed-status', function (s) { return s.textContent; }).catch(function () { return ''; }); };
+  var status = function () { return M.status(page); };
   var recs = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { try { var g = q.result.transaction('mine').objectStore('mine').getAll(); g.onsuccess = function () { res(g.result); }; } catch (e) { res([]); } }; q.onerror = function () { res([]); }; }); }); };
   var listMenu = async function (item) {
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
@@ -98,7 +99,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await listMenu('New SBGN-ML map'); await palette();
   var id2 = await hash(), r2 = (await recs()).filter(function (r) { return r.id === id2; })[0];
   ok('2. New map with a token: committed at once', commits === c0 + 1 && r2 && r2.site === 'unnamed-map-2' && files['maps/unnamed-map-2.sbgn'] != null, id2 + ' ' + JSON.stringify(r2 && r2.site));
-  ok('2. Choose a folder not offered', !(await page.$('#m2-ed-l-folder:visible')) && !(await page.$('#m2-ed-local:visible')));
+  ok('2. no folder asked for', !(await M.marks(page)).folder);
   await make(800, 400); await page.waitForTimeout(5000);
   var f2 = files['maps/unnamed-map-2.sbgn'] || '';
   ok('2. a node made is saved to its file on GitHub', /class="macromolecule"/.test(f2) && puts.indexOf('maps/unnamed-map-2.sbgn') >= 0, puts.join(' ') + ' | ' + (await status()));
@@ -129,8 +130,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // 4. sending refused, then sent after the next change
   refuseBlobs = true; c0 = commits;
   await listMenu('New SBGN-ML map'); await palette(); await page.waitForTimeout(1000);
-  var edWait = await page.$eval('#m2-ed-wait', function (x) { return x.hidden ? '' : x.textContent; }).catch(function () { return ''; });
-  ok('4. sending refused (GitHub 5xx): kept, the grey line, nothing in red', commits === c0 && !(await page.$eval('#m2-ed-status', function (x) { return x.classList.contains('m2-ed-warn') && !!x.textContent.trim(); }).catch(function () { return false; })) && /kept in this browser/.test(edWait), (await status()) + ' | ' + edWait);
+  var edWait = await M.waiting(page);
+  ok('4. sending refused (GitHub 5xx): kept, the grey line, nothing in red', commits === c0 && !(await M.status(page)).trim() && /kept in this browser/.test(edWait), (await status()) + ' | ' + edWait);
   refuseBlobs = false;
   await make(800, 400); await page.waitForTimeout(6000);
   var id4 = await hash(), r4 = (await recs()).filter(function (r) { return r.id === id4; })[0];
@@ -144,7 +145,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('5. New CellDesigner map with a token: committed at once', commits === c0 + 1 && r5 && /\.xml$/.test(r5.path || '') && /celldesigner/.test(files[r5.path] || ''), JSON.stringify(r5 && r5.path));
 
   await edit5();
-  ok('5. Choose a folder not offered on it either', !(await page.$('#m2-ed-l-folder:visible')) && !(await page.$('#m2-ed-local:visible')));
+  ok('5. no folder asked for on it either', !(await M.marks(page)).folder);
   var n5 = puts.length, nc5 = commits;
   await page.click('#m2-editwin button[data-make="cd:PROTEIN"]'); await page.mouse.click(800, 400); await page.waitForTimeout(900); await page.keyboard.press('Escape'); await page.waitForTimeout(5000);
   r5 = (await recs()).filter(function (r) { return r.id === id5; })[0];

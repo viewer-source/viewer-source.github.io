@@ -14,6 +14,7 @@
 //   node tests/save-clash.js <base address> <clone of the site's data repository> [--local]
 // --local: the editor of the working tree routed into the live page, to check before a release.
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var data = process.argv[3], local = process.argv.indexOf('--local') > 0;
@@ -25,7 +26,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
 
 function helpers(page) {
   var h = {};
-  h.status = function () { return page.$eval('#m2-ed-status', function (s) { return s.textContent; }).catch(function () { return ''; }); };
+  h.status = function () { return M.status(page); };
   h.now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n ? n.text : null; }); };
   h.edit = async function () {
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
@@ -101,7 +102,7 @@ async function github(b) {
   await B.h.move('Shift+ArrowDown', 3); var tB = await B.h.now(); await B.page.waitForTimeout(9000);
   var want = MG.exports.merge3(t0, tB, tA);
   ok('the second tab, another node moved: GitHub has both moves', tA !== t0 && tB !== t0 && !want.broken && !want.clashes && body[p] === want.text && body[p] !== tA && body[p] !== tB);
-  ok('no copy, nothing said', !others().length && !(await B.h.status()) && !(await B.page.$eval('#m2-ed-wait', function (s) { return s.hidden ? '' : s.textContent; }).catch(function () { return ''; })), others().join(',') + ' ' + (await B.h.status()));
+  ok('no copy, nothing said', !others().length && !(await B.h.status()) && !(await M.waiting(B.page)), others().join(',') + ' ' + (await B.h.status()));
   ok('the second tab goes on editing the joined map', (await B.h.now()) === body[p]);
   await B.h.move('Shift+ArrowLeft', 3); var tB2 = await B.h.now(); await B.page.waitForTimeout(6000);
   ok('its next move saved over the joined map', tB2 !== want.text && body[p] === tB2);
@@ -138,7 +139,7 @@ async function folder(b) {
   await A.page.evaluate(function () { localStorage.clear(); });
   await A.h.open(); await A.h.edit();
   await A.h.move(); await A.page.waitForTimeout(2000);
-  await A.page.click('#m2-ed-l-folder'); await A.page.waitForTimeout(3000);
+  await M.chooseFolder(A.page); await A.page.waitForTimeout(3000);
   var f = await files(), nm = Object.keys(f)[0];
   ok('the first tab: a folder chosen, the map written there', !!nm && f[nm] === (await A.h.now()), Object.keys(f).join(','));
   await B.h.open(); await B.h.edit();   // opens the version in the folder

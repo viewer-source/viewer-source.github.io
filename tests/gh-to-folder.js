@@ -8,6 +8,7 @@
 // GraphML, SBGN-ML.
 //   node tests/gh-to-folder.js [base address] [viewer folder: its editor served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
@@ -118,7 +119,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   await list();
   var after = await ids(), tt = await titles();
   ok('2. each map listed once, from the folder', after.length === 4 && after.every(function (x) { return /^mine-/.test(x); }) && !twice(tt).length, after.join(' ') + ' | ' + tt.join(' / '));
-  var red = await page.$eval('#m2-ed-status', function (s) { return s.textContent; }).catch(function () { return ''; });
+  var red = (await M.list(page)).map(function (e) { return e.text; }).join(' | ');   // said as a note, kept in the list
   ok('2. said: copied, GitHub unchanged', /4 maps copied there/.test(red), red);
 
   // a reload: still once each, read from the folder; a file changed there as another program would

@@ -15,6 +15,7 @@
 // The zips: pathwayforge sources/minerva/ (open projects). --local: the editor and the renderers of the working tree
 // routed into the live page (build the editor first).
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var zips = process.argv[2], base = process.argv[3] && process.argv[3][0] !== '-' ? process.argv[3] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0;
 var t0 = Date.now(), ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '') + '  (' + Math.round((Date.now() - t0) / 1000) + ' s)'); };
@@ -65,7 +66,7 @@ var t0 = Date.now(), ok = function (what, v, more) { if (!v) bad++; console.log(
     await page.keyboard.press('Control+a'); await page.keyboard.press('ArrowRight');
     await settle(function () { return page.evaluate(function (n) { var p = document.getElementById('m2-img'); return p && p.innerHTML.length !== n; }, before); }, 60000);
     await page.waitForTimeout(2000);
-    var after = await count(), warn = await page.evaluate(function () { return (document.querySelector('#m2-ed-status') || {}).textContent || ''; });
+    var after = await count(), warn = await M.status(page);
     await page.keyboard.press('Escape'); await page.keyboard.press('e'); await page.waitForTimeout(1500);
     return { at: at, after: after, warn: warn };
   };

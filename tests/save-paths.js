@@ -14,6 +14,7 @@
 //   node tests/save-paths.js <base address> <clone of the site's data repository> [--local]
 // --local: the editor of the working tree routed into the live page, to check before a release.
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');   // BROWSER=webkit or firefox: the same test in another engine
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var data = process.argv[3];
@@ -25,7 +26,7 @@ var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); 
 
 function helpers(page) {
   var h = {};
-  h.status = function () { return page.$eval('#m2-ed-status', function (s) { return s.textContent; }).catch(function () { return ''; }); };
+  h.status = function () { return M.status(page); };
   h.now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n ? n.text : null; }); };
   h.edit = async function () {
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
@@ -107,7 +108,7 @@ async function github(b) {
   var other = body[p].replace(/<\/graphml>\s*$/, '<!-- another person -->\n</graphml>\n');
   sha[p] = 'someone-else'; body[p] = other;
   n0 = puts.length; await h.move(); var t4 = await h.now(); await page.waitForTimeout(4500);
-  var grey = function () { return page.$$eval('#m2-list > .m2-wait, #m2-ed-wait', function (l) { return l.filter(function (x) { return x.offsetParent && !x.hidden; }).map(function (x) { return x.textContent; }).join(' | '); }); };   // the one shown
+  var grey = async function () { var l = await page.$$eval('#m2-list > .m2-wait', function (l) { return l.filter(function (x) { return x.offsetParent && !x.hidden; }).map(function (x) { return x.textContent; }).join(' | '); }); return l || M.waiting(page); };   // the one shown
   ok('changed by someone else elsewhere in the file: their change not written over', /<!-- another person -->/.test(body[p] || ''));
   ok('and the move joined in', (body[p] || '').replace('<!-- another person -->\n', '').replace(/\n$/, '') === t4.replace('<!-- another person -->\n', '').replace(/\n$/, ''));
   ok('silently', !(await grey()) && !/Not saved/.test(await h.status()), (await grey()) + ' | ' + (await h.status()));
@@ -149,7 +150,7 @@ async function folder(b) {
   await page.evaluate(function () { localStorage.clear(); });
   await h.open(); await h.edit();
   await h.move(); await page.waitForTimeout(2000);
-  await page.click('#m2-ed-l-folder'); await page.waitForTimeout(3000);
+  await M.chooseFolder(page); await page.waitForTimeout(3000);
   var f = await files(), names = Object.keys(f), t1 = await h.now();
   ok('folder chosen: the map written there', names.length === 1 && f[names[0]] === t1, names.join(','));
   var nm = names[0];
@@ -169,7 +170,7 @@ async function folder(b) {
   await page.evaluate(function () { return navigator.storage.getDirectory().then(function (r) { return r.removeEntry('maps', { recursive: true }); }); });
   await h.move(); await page.waitForTimeout(3000);
   ok('the folder gone: said', /Not saved to the folder/.test(await h.status()), await h.status());
-  ok('and Choose a folder offered again', await page.$eval('#m2-ed-l-folder', function (e) { return !e.hidden && !!e.offsetParent; }).catch(function () { return false; }));
+  ok('and the dot on the Edit button while it lasts', /Not saved to the folder/.test((await M.marks(page)).save || ''));
   ok('no script error', !errs.length, errs.join(' | '));
   await ctx.close();
 }

@@ -4,6 +4,7 @@
 // Part F: no token, a folder (the browser's private file system), the whole browser offline (context.setOffline).
 //   node tests/offline-probe.js [base address] [T|F]
 var { chromium } = require('playwright'), crypto = require('crypto');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var part = process.argv[3] || 'TF';
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
@@ -75,7 +76,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       if (!btn) { var have = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); await page.keyboard.press('Escape'); return 'no item (' + have.join(' / ') + ')'; }
       await btn.click(); await page.waitForTimeout(400); return '';
     };
-    T.status = function () { return page.$eval('#m2-ed-status', function (s) { return s.textContent; }).catch(function () { return ''; }); };
+    T.status = function () { return M.status(page); };
     T.listSay = function () { return page.evaluate(function () { return Array.from(document.querySelectorAll('#m2-list .m2-say, #m2-list .m2-note, #m2-list-say, .m2-list-note')).filter(function (e) { return e.offsetParent; }).map(function (e) { return e.textContent; }).join(' | '); }); };
     T.names = function () { return page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return (x.classList.contains('m2-binned') ? '[D] ' : '') + x.textContent.trim(); }); }); };
     T.groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { var g = x.previousElementSibling; while (g && !g.classList.contains('m2-grp') && !g.classList.contains('m2-group') && !g.classList.contains('m2-bin')) g = g.previousElementSibling; return g ? g.textContent.trim() : '(top)'; }).catch(function () { return '(gone)'; }); };
@@ -204,7 +205,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     await T2.menu('#m2-list .m2-map[data-id="test-glycolysis-graphml"]', 'New SBGN-ML map'); await p2.waitForTimeout(3000);
     var own = await T2.hash();
     await T2.edit(); await p2.waitForTimeout(3000);
-    var fb = await p2.$('#m2-ed-l-folder:visible'); if (fb) { await fb.click(); await p2.waitForTimeout(3000); }
+    var fb = await M.chooseFolder(p2).then(function () { return true; }, function () { return false; }); await p2.waitForTimeout(3000);
     await T2.edit(); await p2.waitForTimeout(3000);
     console.log('setup: own map ' + own + ', folder chosen: ' + !!fb + '; folder: ' + (await T2.folder()).join(' '));
     await p2.click('.m2-ri[data-win="list"]'); await p2.waitForTimeout(800);

@@ -1,9 +1,10 @@
-// Without a token: the Edit window's reminder, and Colours' Original kept in the chosen folder (core.js origToFolder,
+// Without a token: the first change said once in a window (kept in this browser only), nothing in the Edit window, the folder chosen named in Settings (editor/src/msgs.js), and Colours' Original kept in the chosen folder (core.js origToFolder,
 // .viewer/colours/<file>.json), so it is found when this browser's own record is gone. The folder is played by the
 // browser's private file system (navigator.storage), handed out by showDirectoryPicker. On the root page, the
 // triacylglycerol map (CellDesigner). Nothing is saved to the site.
 //   node tests/original-folder.js [base address] [viewer folder: its editor served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
 (async function () {
@@ -14,10 +15,6 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     await page.route(/\/renderers\/converter\/(sbgn_edit|cd_make)\.js/, function (r) { var f = /(sbgn_edit|cd_make)\.js/.exec(r.request().url())[0]; r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'renderers/converter', f), 'utf8') }); });
   }
   await page.addInitScript(function () {
-    if (!document.getElementById('m2-ed-l5')) document.addEventListener('DOMContentLoaded', function () {   // the page's line, where the page served is older than the editor
-      var l1 = document.getElementById('m2-ed-l1');
-      if (l1 && !document.getElementById('m2-ed-l5')) { var p = document.createElement('p'); p.id = 'm2-ed-l5'; p.className = 'm2-set-note'; p.hidden = true; l1.after(p); }
-    });
     window.showDirectoryPicker = function () { return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps', { create: true }); }); };
   });
   page.on('pageerror', function (e) { errs.push(e.message); });
@@ -25,7 +22,6 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   var val = function () { return page.$eval(F, function (e) { return e.firstChild.textContent; }); };
   var paint = function () { return page.evaluate(function () { var d = new DOMParser().parseFromString(window.m2EditNow().svg, 'image/svg+xml'); return Array.from(d.querySelectorAll('[fill]')).map(function (e) { return e.getAttribute('fill'); }).join(' ').toLowerCase(); }); };
   var pick = async function (name) { await page.click(F); await page.waitForTimeout(200); await page.click('body > .m2-ed-pdl button:has-text("' + name + '")'); await page.waitForTimeout(3000); };
-  var shown = function (sel) { return page.$eval(sel, function (e) { return !e.hidden && !!e.offsetParent; }).catch(function () { return false; }); };
   var open = async function () {
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     if (!(await page.$(F + ':visible'))) await page.click('.m2-ri[data-win="edit"]');
@@ -37,13 +33,14 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   await page.reload({ waitUntil: 'load' }); await open();
   var p0 = await paint();
   await pick('Mist and sage');
-  ok('First change: the full text about this browser', await shown('#m2-ed-l1'));
-  ok('First change: no short reminder yet', !(await shown('#m2-ed-l5')));
+  var l1 = await M.list(page);
+  ok('First change: a window, kept in this browser only, once', l1.length === 1 && l1[0].where === 'window' && /kept in this browser only/.test(l1[0].text), JSON.stringify(l1));
   await page.reload({ waitUntil: 'load' }); await open();
-  ok('Next visit: the short reminder stays', await shown('#m2-ed-l5'), await page.$eval('#m2-ed-l5', function (e) { return e.textContent; }));
-  ok('Next visit: the full text not again', !(await shown('#m2-ed-l1')));
-  await page.click('#m2-ed-l-folder'); await page.waitForTimeout(3000);
-  ok('Folder chosen: the reminder gone', !(await shown('#m2-ed-l5')));
+  await pick('Original'); await page.waitForTimeout(1000);
+  ok('Next visit: not said again', !(await M.list(page)).length, JSON.stringify(await M.list(page)));
+  await page.click('#m2-ed-gh-off'); await page.click('.m2-ask .m2-ask-copy'); await page.waitForTimeout(3000);
+  var named = await page.$eval('#m2-setwin .m2-set-folder', function (e) { return e.hidden ? '' : e.textContent; }).catch(function () { return ''; });
+  ok('Folder chosen: named in Settings, nothing in the Edit window', /Saving to the folder maps/.test(named), named);
   await pick('Original'); await pick('Confetti'); await page.waitForTimeout(2000);
   var inFolder = await page.evaluate(function () {
     return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps'); }).then(function (m) { return m.getDirectoryHandle('.viewer'); })

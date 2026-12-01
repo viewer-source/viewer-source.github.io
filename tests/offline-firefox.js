@@ -69,7 +69,7 @@ async function run(how, onLine, after) {
   await page.mouse.click(700, 450);
   await page.keyboard.press('e');
   await page.waitForFunction(function () { return document.querySelector('.m2-editing'); }, null, { timeout: 20000 }).catch(function () {});
-  var st = await page.evaluate(function () { var s = document.getElementById('m2-ed-status'); return { editing: !!document.querySelector('.m2-editing'), said: s ? s.textContent : '' }; });
+  var st = await page.evaluate(function () { return { editing: !!document.querySelector('.m2-editing'), said: window.m2Messages ? window.m2Messages.now() : '' }; });
   ok(name + ': offline, Edit opens the editor', st.editing && !/Cannot edit/.test(st.said), st.said);
   ok(name + ': no page error', !errs.length, errs.slice(0, 3).join(' | '));
   await ctx.close();

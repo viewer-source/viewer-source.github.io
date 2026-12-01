@@ -6,7 +6,8 @@
 function native() { try { return !!navigator.webdriver && !localStorage.getItem('atlas-say-test'); } catch (e) { return false; } }
 function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 // o: { title, text (plain; a blank line starts a paragraph), yes: the button's word (OK by default), no: the other
-// button's word, for a question }; resolves true for yes, false for no, Esc or a press beside the window
+// button's word, for a question, extra: [{ word, key }] buttons before them }; resolves true for yes, false for no, Esc
+// or a press beside the window, an extra button's key
 function win(o) {
   return new Promise(function (done) {
     var veil = document.createElement('div'), w = document.createElement('div'), was = document.activeElement, h = 'm2-say-h' + document.querySelectorAll('.m2-say').length;
@@ -15,7 +16,8 @@ function win(o) {
     if (o.title) w.setAttribute('aria-labelledby', h);
     w.innerHTML = (o.title ? '<h3 id="' + h + '">' + esc(o.title) + '</h3>' : '') +
       String(o.text || '').split(/\n\s*\n/).map(function (p) { return '<p>' + esc(p.trim()).replace(/\n/g, '<br>') + '</p>'; }).join('') +
-      '<div class="m2-ask-row">' + (o.no ? '<button type="button" class="m2-say-no">' + esc(o.no) + '</button>' : '') +
+      '<div class="m2-ask-row">' + (o.extra || []).map(function (x, i) { return '<button type="button" class="m2-say-x" data-x="' + i + '">' + esc(x.word) + '</button>'; }).join('') +
+      (o.no ? '<button type="button" class="m2-say-no">' + esc(o.no) + '</button>' : '') +
       '<button type="button" class="m2-say-yes">' + esc(o.yes || 'OK') + '</button></div>';
     veil.appendChild(w); document.body.appendChild(veil);
     var bs = [].slice.call(w.querySelectorAll('button')), yes = bs[bs.length - 1];
@@ -30,7 +32,8 @@ function win(o) {
       else if (e.key === 'Tab') { e.preventDefault(); var i = bs.indexOf(document.activeElement); bs[(i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length].focus(); }
     };
     yes.addEventListener('click', function () { close(true); });
-    if (o.no) bs[0].addEventListener('click', function () { close(false); });
+    if (o.no) w.querySelector('.m2-say-no').addEventListener('click', function () { close(false); });
+    w.querySelectorAll('.m2-say-x').forEach(function (b) { b.addEventListener('click', function () { close(o.extra[+b.getAttribute('data-x')].key); }); });
     veil.addEventListener('pointerdown', function (e) { if (e.target === veil) close(!o.no); });
     window.addEventListener('keydown', key, true);
     yes.focus();
@@ -45,4 +48,10 @@ export function tell(text, title) {
 export function ask(o) {
   if (native()) return Promise.resolve(confirm(o.text));
   return win({ title: o.title, text: o.text, yes: o.yes, no: o.no || 'Cancel' });
+}
+// a message with buttons of its own beside OK (msgs.js: Allow, All messages): resolves the key pressed, true for
+// OK; a browser driven by a test gets none (resolved OK at once): its tests read the message in the list (msgs.js)
+export function choose(o) {
+  if (native()) return Promise.resolve(true);
+  return win({ title: o.title, text: o.text, extra: o.extra, yes: o.yes });
 }

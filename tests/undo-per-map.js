@@ -6,6 +6,7 @@
 //   node tests/undo-per-map.js <base address> <clone of the site's data repository> [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/edit-reload.js).
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var data = process.argv[3], local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 if (!data) { console.log('usage: node tests/edit-reload.js <base address> <clone of the data repository> [--local]'); process.exit(2); }
@@ -65,7 +66,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
     if (/dispatches$/.test(rest)) return route.fulfill({ status: 204, body: '' });
     return json(404, { message: 'Not Found' });
   });
-  var status = function () { return page.$eval('#m2-ed-status', function (s) { return s.textContent; }).catch(function () { return ''; }); };
+  var status = function () { return M.status(page); };
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : null; }); };
   var editing = function () { return page.evaluate(function () { return document.querySelector('.m2').classList.contains('m2-editing'); }); };
   var view = function () { return page.$eval('#m2-img', function (i) { return [i.style.width, i.style.transform].join(' '); }); };

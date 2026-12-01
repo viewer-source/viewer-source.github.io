@@ -8,6 +8,7 @@
 // nothing, Delete then takes out the number (not the line). Nothing is saved (no token). No script error.
 //   node tests/cardinality-drag.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
@@ -137,7 +138,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   await page.mouse.click(C[0], C[1]); await page.waitForTimeout(600);
   ok('CellDesigner: a click on the box selects its line (Cardinality 2)', (await shown('card')) === '2', await shown('card'));
   await drag(C, [C[0] + 60, C[1] + 40]);
-  var st = await page.evaluate(function () { var s = document.querySelector('.m2-ed-warn'); return s ? s.textContent : ''; });
+  var st = await M.status(page);
   ok('CellDesigner: a drag of it is not done, with no message (no red line)', !st, st);
   ok('CellDesigner: nothing changed by the drag', (await now()) === c1);
   await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.waitForTimeout(300);

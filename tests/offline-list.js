@@ -10,6 +10,7 @@
 // reader's made and renamed offline, sent once the connection is back; K what still needs the connection (Restore example
 // maps, Make a copy of a site map not read): said once, nothing kept; H with nothing waiting, no line.
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0;
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var here = path.join(__dirname, '..');
@@ -91,7 +92,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   var groupOf = function (id) { return page.$eval(listSel(id) + ':not(.m2-binned)', function (x) { var g = x.previousElementSibling; while (g && !g.classList.contains('m2-group') && !g.classList.contains('m2-bin')) g = g.previousElementSibling; return g ? (g.getAttribute('data-group') || g.textContent.trim()) : '(top)'; }).catch(function () { return '(gone)'; }); };
   var cloud = function (id) { return page.$(listSel(id) + ' .m2-cloud').then(function (x) { return !!x; }); };
   var line = function () { return page.$eval('#m2-list > .m2-wait', function (s) { return s.textContent; }).catch(function () { return ''; }); };
-  var red = function () { return page.$eval('#m2-ed-status', function (s) { return s.classList.contains('m2-ed-warn') ? s.textContent : ''; }).catch(function () { return ''; }); };
+  var red = function () { return M.status(page); };
   var ops = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-ops', 1); q.onupgradeneeded = function () { q.result.createObjectStore('ops', { keyPath: 'seq', autoIncrement: true }); }; q.onsuccess = function () { var d = q.result; if (!d.objectStoreNames.contains('ops')) { d.close(); return res([]); } var g = d.transaction('ops').objectStore('ops').getAll(); g.onsuccess = function () { d.close(); res(g.result.map(function (o) { return o.kind + ':' + (o.ids || []).join(','); })); }; }; q.onerror = function () { res([]); }; }); }); };
   var fm = function (id, k) { var x = (f['maps/' + id + '.md'] || '').match(new RegExp('^' + k + ':[ \\t]*([^\\n]*)', 'm')); return x ? x[1].replace(/^"(.*)"$/, '$1') : null; };
   var load = async function (h) {
@@ -120,7 +121,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   ok('A in Deleted', await binned(LIV));
   var o = await ops();
   ok('A three changes kept in order', o.join(' ') === 'front:' + GLY + ' front:' + MUS + ' front:' + LIV, o.join(' '));
-  if (process.env.DEBUG) console.log('   first: ' + (await page.$eval('#m2-list', function (l) { return l.firstElementChild.outerHTML.slice(0, 300); })) + ' / wait: ' + (await page.$$eval('.m2-wait, #m2-ed-wait', function (l) { return l.map(function (x) { return x.id + ':' + x.className + ':' + x.textContent.slice(0, 80); }).join(' | '); })) + ' / errs ' + S.errs.join(' | '));
+  if (process.env.DEBUG) console.log('   first: ' + (await page.$eval('#m2-list', function (l) { return l.firstElementChild.outerHTML.slice(0, 300); })) + ' / wait: ' + (await page.$$eval('.m2-wait', function (l) { return l.map(function (x) { return x.id + ':' + x.className + ':' + x.textContent.slice(0, 80); }).join(' | '); })) + ' / errs ' + S.errs.join(' | '));
   ok('A the grey line counts three maps', /^Offline: changes to 3 maps kept in this browser/.test(await line()), await line());
   ok('A a cloud by each', (await cloud(GLY)) && (await cloud(MUS)), 'gly ' + (await cloud(GLY)) + ', mus ' + (await cloud(MUS)));
   ok('A nothing reached GitHub', fm(GLY, 'topic') === 'Glycolysis' && fm(LIV, 'deleted') === null);
@@ -143,7 +144,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   ok('C nothing left kept', !(await ops()).length, (await ops()).join(' '));
   ok('C no offline line', !/^Offline/.test(await line()), await line());
   ok('C clouds gone', !(await cloud(GLY)) && !(await cloud(MUS)));
-  if (process.env.DEBUG) console.log('   C line: ' + (await line()) + ' / ed ' + (await page.$eval('#m2-ed-wait', function (s) { return s.hidden + ':' + s.textContent; }).catch(function () { return '?'; })));
+  if (process.env.DEBUG) console.log('   C line: ' + (await line()) + ' / ed ' + (await M.waiting(page)));
   ok('C said once as sent', /from your last visit sent to GitHub/.test(await line()), await line());
   ok('C still renamed in the list', (await nameOf(GLY)).indexOf('Glycolysis X') >= 0);
 

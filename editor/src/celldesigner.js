@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { boxOf, drag, edges2, f1, gE, gN, gridBlock, lastFor, lastSvg, nodes2, num, on, parse, placed, points, pt, rebase, setText, spotNo, status, undo, warn } from './core.js';
+import { boxOf, drag, edges2, f1, gE, gN, gridBlock, lastFor, lastSvg, nodes2, num, on, parse, placed, points, pt, rebase, setText, spotNo, undo, warn } from './core.js';
 import { bx, dropCopies, picOff, toPic } from './live.js';
 import { glyphMid } from './geometry.js';
 import { cdBgItems, cdCardDown, cdCheck, cdClsOf, cdFeat, cdFront, cdHow, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMoveSays, cdNameOf, cdOnLine, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen } from './cdcreate.js';
@@ -45,7 +45,7 @@ import { cdBgItems, cdCardDown, cdCheck, cdClsOf, cdFeat, cdFront, cdHow, cdLine
       cdp = (window.cdrender ? Promise.resolve() : script('cdrender')).then(function () { return window.cd_edit ? null : script('cd_edit'); })
         .then(function () { return window.cd_make ? null : script('cd_make').catch(function () {}); })
         .then(function () { cdJs = window.cd_edit; cdMk = window.cd_make || null; if (cdMk) cdCheck(); return cdJs; });
-      cdp.catch(function (e) { cdp = null; warn('The CellDesigner renderer did not load: ' + e); });
+      cdp.catch(function (e) { cdp = null; if (on || !warming) warn('The CellDesigner renderer did not load: ' + e); });
       return cdp;
     }
     // MINERVA's pictures ('Glyph: glyphs/x.png' in a compartment's, a species' or a layer text's notes), drawn by cdrender
@@ -310,9 +310,9 @@ import { cdBgItems, cdCardDown, cdCheck, cdClsOf, cdFeat, cdFront, cdHow, cdLine
     // the CellDesigner side loaded in the background a few seconds after the page has shown a CellDesigner map where the
     // Edit tab is (two small JavaScript files, so opening for editing does not wait on them)
     function cdMap(m) { var d = m && m.downloads && m.downloads[0]; return !!(d && d.label === 'CellDesigner'); }
-    var warm;
+    var warm, warming;
     function __run6() {   // run at start, in order (__start)
-    warm = null;
+    warm = null; warming = false;
     }
     function warmUp() {
       clearTimeout(warm);
@@ -321,10 +321,9 @@ import { cdBgItems, cdCardDown, cdCheck, cdClsOf, cdFeat, cdFront, cdHow, cdLine
         if (cdp || !eb || !eb.offsetParent || !cdMap(V.current)) return;
         (window.requestIdleCallback || function (f) { setTimeout(f, 0); })(function () {
           if (cdp || !cdMap(V.current)) return;
-          var s0 = status.textContent, w0 = status.classList.contains('m2-ed-warn');   // quietly, a warning kept as it was
-          var back = function () { if (!on) { status.textContent = s0; status.classList.toggle('m2-ed-warn', w0); } };
-          cdpy().then(back, function () {});
-          back();
+          warming = true;   // quietly: a renderer that does not load is said when editing asks for it
+          var back = function () { warming = false; };
+          cdpy().then(back, back);
         });
       }, 2500);
     }

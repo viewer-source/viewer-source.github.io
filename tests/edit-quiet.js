@@ -11,7 +11,7 @@ var css = process.argv.filter(function (a) { return /\.css$/.test(a); })[0];
 var SPREAD = 30, CASES = [['test-glycolysis-sbgn', 'ADCY', false], ['test-pdh-celldesigner', 'PDK', true]];
 var PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 function look(id) {   // in the page: the colours of every visible control, keyed by a readable name
-  var SKIP = 'input[type="color"], .m2-ed-ppic img, #m2-ed-status';
+  var SKIP = 'input[type="color"], .m2-ed-ppic img';
   var out = {}, n = {};
   document.getElementById(id).querySelectorAll('button, input, select, textarea, a, label, .m2-ed-pdd').forEach(function (e) {
     if (!e.offsetParent || e.matches(SKIP)) return;

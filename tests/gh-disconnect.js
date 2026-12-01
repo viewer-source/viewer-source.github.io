@@ -6,6 +6,7 @@
 // tag map (CellDesigner).
 //   node tests/gh-disconnect.js [base address] [viewer folder: its editor served in place of the page's] [clone of the data repository]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], data = process.argv[4], bad = 0;
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
 if (!data) { console.log('usage: node tests/gh-disconnect.js <base address> <viewer folder or ""> <clone of the data repository>'); process.exit(2); }
@@ -43,7 +44,7 @@ var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g)
     }
     return json(404, { message: 'Not Found' });
   });
-  var status = function () { return page.$eval('#m2-ed-status', function (e) { return e.textContent; }); };
+  var status = function () { return M.status(page); };
   var tok = function () { return page.evaluate(function () { return localStorage.getItem('atlas-edit-token'); }); };
   var dlg = function () { return page.$('.m2-ask'); };
   var make = async function (x, y) { await page.click('#m2-editwin button[data-make="cd:PROTEIN"]'); await page.mouse.click(x, y); await page.waitForTimeout(900); await page.keyboard.press('Escape'); };
@@ -90,7 +91,7 @@ var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g)
   ok('2. then a click beside closes the dialog, still connected', !(await dlg()) && (await tok()) === 'test-token');
   await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300); await page.click('.m2-ask-yes'); await page.waitForTimeout(500);
   ok('2. Disconnect: token gone, said in red, the token field shown', !(await dlg()) && !(await tok()) && /Disconnected from GitHub/.test(await status()) &&
-    (await page.$eval('#m2-ed-status', function (e) { return e.classList.contains('m2-ed-warn'); })) && !!(await page.$('#m2-ed-gh-token:visible')), await status());
+    !!(await M.status(page)) && !!(await page.$('#m2-ed-gh-token:visible')), await status());
 
   // 3. a move while disconnected stays in the browser; connected again it is saved, with no false clash
   await make(900, 450); await page.waitForTimeout(3000);
@@ -108,7 +109,7 @@ var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g)
   await make(1000, 550); await page.waitForTimeout(2000);
   files[P] = files[P].replace('</sbml>', '</sbml>\n<!-- changed elsewhere -->');
   await connect(); await page.waitForTimeout(4000);
-  var gl = await page.$eval('#m2-ed-wait', function (x) { return x.hidden ? '' : x.textContent; }).catch(function () { return null; });   // null: a page older than the line (only the editor served)
+  var gl = await M.waiting(page);   // null: a page older than the line (only the editor served)
   ok('4. changed elsewhere, something else: both kept, nothing said', /<!-- changed elsewhere -->/.test(files[P]) && prot() === n0 + 4 && !gl && !/newer than|Not saved|changed elsewhere/.test(await status()), prot() + '/' + (n0 + 4) + ' comment ' + /<!-- changed elsewhere -->/.test(files[P]) + ' | ' + gl + ' | ' + (await status()));
 
   ok('no script errors', errs.length === 0, errs.join(' | '));

@@ -3,6 +3,7 @@
 //   node tests/offline-edit.js [base address] [--local]
 // --local: the editor of the working tree routed into the live page.
 var { chromium } = require('playwright'), path = require('path');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0;
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var bad = 0;
@@ -35,8 +36,8 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   await page.evaluate(function () { window.__off = true; dispatchEvent(new Event('offline')); });
   await page.evaluate(function (id) { location.hash = id; }, ID); await ready(); await page.waitForTimeout(1500);
   await page.keyboard.press('e');
-  await page.waitForFunction(function () { var s = document.getElementById('m2-ed-status'); return s && /Cannot edit/.test(s.textContent); }, null, { timeout: 20000 }).catch(function () {});
-  var said = await page.$eval('#m2-ed-status', function (s) { return s.textContent; }).catch(function () { return ''; });
+  await page.waitForFunction(function () { return !!window.m2Messages && /Cannot edit/.test(window.m2Messages.now()); }, null, { timeout: 20000 }).catch(function () {});
+  var said = await M.status(page);
   ok('the Edit window says the file is not kept offline', /offline: its file is not kept in this browser/.test(said), said);
   ok('no raw error in it', !/TypeError|Failed to fetch|service worker/.test(said));
   ok('no page error', !errs.length, errs.slice(0, 3).join(' | '));

@@ -7,6 +7,7 @@
 // saved (no token). No script error anywhere.
 //   node tests/cd-palette.js [address] [--local]   (--local: the working tree's editor and renderers routed in)
 var { chromium } = require('playwright');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var path = require('path'), fs = require('fs'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var url = args[0] || 'https://viewer-source.github.io/#test-acly-celldesigner';
@@ -25,7 +26,7 @@ var url = args[0] || 'https://viewer-source.github.io/#test-acly-celldesigner';
   var ids = function () { return page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { return x.getAttribute('data-n'); }); }); };
   var es = function () { return page.$$eval('#m2-img [data-e]', function (l) { return Array.from(new Set(l.map(function (x) { return x.getAttribute('data-e'); }))); }); };
   var at = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); };
-  var status = function () { return page.$eval('#m2-ed-status', function (s) { return s.textContent; }); };
+  var status = function () { return M.status(page); };
   var sign = function (k) { return page.click('#m2-editwin button[data-make="' + k + '"]'); };
   var made = async function (k, x, y) { var a = await ids(); await sign(k); await page.mouse.click(x, y); await page.waitForTimeout(700); return (await ids()).filter(function (i) { return a.indexOf(i) < 0; })[0]; };
   var drag = async function (A, B) { await page.mouse.move(A[0], A[1]); await page.mouse.down(); await page.mouse.move(A[0] + 8, A[1] + 25, { steps: 4 }); await page.mouse.move(B[0], B[1], { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(800); };

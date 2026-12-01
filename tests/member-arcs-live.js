@@ -47,7 +47,7 @@ fs.writeFileSync(path.join(dir, 'members-v01.graphml'), g.stdout);
     await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
     await page.waitForTimeout(1500);
-    return page.evaluate(function () { var s = document.querySelector('.m2-ed-warn'); return { text: window.m2EditNow().text, said: s ? s.textContent : '' }; });
+    return page.evaluate(function () { return { text: window.m2EditNow().text, said: window.m2Messages ? window.m2Messages.now() : '' }; });
   };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); }); await page.reload({ waitUntil: 'load' });

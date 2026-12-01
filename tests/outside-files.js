@@ -9,6 +9,7 @@
 //   site's data repository cloned at <data clone>)
 // --local: the working tree's editor and renderers routed into the live page.
 var path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var data = args.shift();
 var base = args[0] && /^https?:/.test(args[0]) ? args.shift() : 'https://viewer-source.github.io/';
@@ -73,7 +74,7 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
         await page.keyboard.press('e');
         var ed2 = await page.waitForFunction(function () { return document.querySelector('.m2-editing') !== null && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200, timeout: 60000 }).then(function () { return true; }, function () { return false; });
         row.edit = ed2; row.editMs = Date.now() - t0;
-        row.status = await page.evaluate(function () { return (document.querySelector('#m2-ed-status') || {}).textContent || ''; });
+        row.status = await M.status(page);
         if (ed2) {
           var before = await page.evaluate(function () { return window.m2EditNow().text; });
           row.sameOnEntry = before === orig.replace(/^\uFEFF/, '');
@@ -90,7 +91,7 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
           var a = orig.split('\n'), c = after.split('\n'), n = 0;
           for (var k = 0; k < Math.max(a.length, c.length); k++) if (a[k] !== c[k]) n++;
           row.linesChanged = n + ' of ' + a.length;
-          row.status = await page.evaluate(function () { return (document.querySelector('#m2-ed-status') || {}).textContent || ''; }) || row.status;
+          row.status = await M.status(page) || row.status;
         }
       }
     } catch (e) { row.error = String(e.message || e).split('\n')[0]; }

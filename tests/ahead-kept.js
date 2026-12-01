@@ -7,6 +7,7 @@
 //   node tests/ahead-kept.js <clone of the site's data repository> [base address] [--local] --data=<clone of the data repository>
 // --local: the working tree's editor and renderers routed in
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), OM = require('./lib/open-map.js');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var data = args[0], base = args[1] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..');
 var MAPS = { graphml: 'test-glycolysis-graphml', celldesigner: 'test-glycolysis-celldesigner', sbgn: 'test-glycolysis-sbgn' }, OTHER = 'test-glycolysis-graphml';   // sbgn: an example's SBGN-ML copy, the kind whose edited copy may be missing on GitHub
@@ -61,7 +62,7 @@ if (!data) { console.log('usage: node tests/ahead-kept.js <clone of the data rep
     await page.click('#m2-list .m2-map[data-id="' + other + '"]'); await page.waitForTimeout(6000);
     await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await page.waitForTimeout(8000);   // the sweep reads the kept entry ahead
     await page.click('.m2-ri[data-win="edit"]');
-    var again = await editing(), st = await page.evaluate(function () { var s = document.querySelector('#m2-ed-status'); return s ? s.textContent : ''; });
+    var again = await editing(), st = await M.status(page);
     ok(kind + ': edited again after leaving and coming back', again, again ? '' : st);
     ok(kind + ': no page errors', !errs.length, errs.slice(0, 3).join(' | '));
     await ctx.close();

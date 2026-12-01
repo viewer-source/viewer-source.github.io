@@ -6,6 +6,7 @@
 // played by the browser's private file system.
 //   node tests/quick-leave.js [base address] [map id] [viewer folder: its editor served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/', id = process.argv[3] || 'test-glycolysis-graphml', local = process.argv[4], bad = 0;
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
 (async function () {
@@ -33,7 +34,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1350 && r.bottom < 850) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });
     await page.mouse.click(c[0], c[1]); await page.waitForTimeout(300);
     await nudge(3); await page.waitForTimeout(1200);   // the first draft written
-    await page.click('#m2-ed-l-folder'); await page.waitForTimeout(800);
+    await M.chooseFolder(page); await page.waitForTimeout(800);
     await nudge(4);
     var t1 = await now();
     if (wait) await page.waitForTimeout(wait);

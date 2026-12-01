@@ -12,6 +12,7 @@
 // connection is back; I another tab's newer text sent, not this tab's older one; J the token pasted again sends what
 // waits; H no token: nothing sent when the connection comes back.
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0;
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var here = path.join(__dirname, '..');
@@ -86,8 +87,8 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
     return json(404, { message: 'Not Found' });
   }); };
   await serve(page);
-  var status = function () { return page.$eval('#m2-ed-status', function (s) { return s.classList.contains('m2-ed-warn') ? s.textContent : ''; }).catch(function () { return ''; }); };
-  var edLine = function () { return page.$eval('#m2-ed-wait', function (s) { return s.hidden ? '' : s.textContent; }).catch(function () { return ''; }); };
+  var status = function () { return M.status(page); };
+  var edLine = function () { return M.waiting(page); };
   var listLine = function () { return page.$eval('#m2-list > .m2-wait', function (s) { return s.textContent; }).catch(function () { return ''; }); };
   var cloud = function () { return page.$('#m2-list .m2-map[data-id="' + ID + '"] .m2-cloud').then(function (x) { return !!x; }); };
   var box = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-outbox'); q.onupgradeneeded = function () { q.result.createObjectStore('saves'); }; q.onsuccess = function () { var g = q.result.transaction('saves').objectStore('saves').getAll(); g.onsuccess = function () { var o = {}; g.result.forEach(function (r) { o[r.id] = r; }); q.result.close(); res(o); }; }; q.onerror = function () { res({}); }; }); }); };
@@ -99,7 +100,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   var moves = 0;
   var edit = async function () {   // one move on the map open: everything selected and stepped right, the Edit window left open
     if (!(await page.$('#m2-ed-undo:not([disabled])'))) await page.click('.m2-ri[data-win="edit"]');
-    await page.waitForSelector('#m2-ed-undo:not([disabled])', { state: 'attached', timeout: 30000 }).catch(async function (e) { console.log('   (editing did not start: ' + (await page.$eval('#m2-ed-status', function (x) { return x.textContent; }).catch(function () { return '?'; })) + ' / hash ' + (await page.evaluate(function () { return location.hash; })) + ' / win ' + (await page.$eval('.m2', function (x) { return x.className; }).catch(function () { return '?'; })) + ')'); throw e; }); await page.waitForTimeout(1500);
+    await page.waitForSelector('#m2-ed-undo:not([disabled])', { state: 'attached', timeout: 30000 }).catch(async function (e) { console.log('   (editing did not start: ' + (await M.status(page).catch(function () { return '?'; })) + ' / hash ' + (await page.evaluate(function () { return location.hash; })) + ' / win ' + (await page.$eval('.m2', function (x) { return x.className; }).catch(function () { return '?'; })) + ')'); throw e; }); await page.waitForTimeout(1500);
     await page.mouse.click(1000, 800); await page.keyboard.press('Control+A'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(400); await page.keyboard.press('Escape');
     moves++;
   };

@@ -58,7 +58,7 @@ var files = args.length ? args : [path.join(here, 'maps', 'test-srebp-celldesign
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') !== null; }, null, { polling: 100 });
     var took = Date.now() - t0;
     await page.waitForTimeout(3000);
-    var s = await page.evaluate(function () { var p = document.getElementById('m2-img'); return { parses: window.__parses, draws: window.__draws, svg: !!p && p.tagName.toLowerCase() === 'svg', groups: p ? p.querySelectorAll('[data-n]').length : 0, warn: (document.querySelector('#m2-ed-status') || {}).textContent || '' }; });
+    var s = await page.evaluate(function () { var p = document.getElementById('m2-img'); return { parses: window.__parses, draws: window.__draws, svg: !!p && p.tagName.toLowerCase() === 'svg', groups: p ? p.querySelectorAll('[data-n]').length : 0, warn: window.m2Messages ? window.m2Messages.now() : '' }; });
     var name = path.basename(f);
     ok(name + ': drawn once, on adding: nothing drawn again ahead or on entering edit', s.draws === 1, s.draws + ' drawings, edit mode in ' + took + ' ms');
     ok(name + ': the picture in place is the grouped drawing', s.svg && s.groups > 0, s.groups + ' groups');
@@ -67,7 +67,7 @@ var files = args.length ? args : [path.join(here, 'maps', 'test-srebp-celldesign
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(function () { return window.__draws > 1; }, null, { polling: 200, timeout: 600000 }).catch(function () {});
     await page.waitForTimeout(1500);
-    var s2 = await page.evaluate(function () { var p = document.getElementById('m2-img'); return { parses: window.__parses, draws: window.__draws, groups: p ? p.querySelectorAll('[data-n]').length : 0, warn: (document.querySelector('#m2-ed-status') || {}).textContent || '' }; });
+    var s2 = await page.evaluate(function () { var p = document.getElementById('m2-img'); return { parses: window.__parses, draws: window.__draws, groups: p ? p.querySelectorAll('[data-n]').length : 0, warn: window.m2Messages ? window.m2Messages.now() : '' }; });
     ok(name + ': a move after it is drawn', s2.draws > 1 && s2.groups > 0 && !/Not drawn|Cannot/.test(s2.warn), s2.draws + ' drawings, ' + s2.groups + ' groups' + (s2.warn ? ', said: ' + s2.warn : ''));
     if (sig.alias) ok(name + ': the move parsed at most twice (place, then one for the drawing, GraphML and live session)', s2.parses - s.parses <= 2, (s2.parses - s.parses) + ' parses');
     ok(name + ': no page errors', !errs.length, errs.slice(0, 2).join(' | '));

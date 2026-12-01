@@ -5,6 +5,7 @@
 // products' join; a reaction sign onto a square and Add reactant between two species refused. Nothing is saved.
 //   node tests/cd-add.js [address] [viewer folder: its editor served in place of the page's] [screenshot folder]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldesigner', local = process.argv[3], shots = process.argv[4];
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
@@ -23,7 +24,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
       var p = l[l.length - 1], q = p.getPointAtLength(p.getTotalLength() * f), m = p.getScreenCTM(); return [q.x * m.a + q.y * m.c + m.e, q.x * m.b + q.y * m.d + m.f];
     }, f);
   };
-  var status = function () { return page.$eval('#m2-ed-status', function (s) { return s.textContent; }); };
+  var status = function () { return M.status(page); };
   var sign = function (k) { return page.click('#m2-editwin button[data-make="' + k + '"]'); };
   var port = function () { return page.$$eval('#m2-edit-layer .m2-ed-port', function (l) { return l.map(function (x) { var r = x.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); }); };
   var near = function (A, B, d) { return A && B && Math.hypot(A[0] - B[0], A[1] - B[1]) <= d; };
