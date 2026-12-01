@@ -21,7 +21,7 @@
 //   No script error.
 //   node tests/private-maps.js [base address] [viewer folder: its editor served in place of the page's]
 var { chromium } = require('playwright'), crypto = require('crypto');
-var base = process.argv[2] || 'https://viewer-source.github.io/';
+var base = process.argv[2] || 'https://viewer-source.github.io/?style=default-edit';
 var local = process.argv[3], edNow = local ? require('./editor-now.js')(local) : null;   // a viewer folder: its editor served in place of the page's
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 (async function () {
