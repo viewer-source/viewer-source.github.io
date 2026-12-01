@@ -3943,7 +3943,7 @@ page, so its styles keep the base they were made on).
       if (!q) {
         var sw = el('div', 'm2-spaces m2-space-sw');   // the two spaces as tabs on a line
         sw.setAttribute('role', 'tablist');
-        [['site', 'Site'], ['mine', 'My maps']].forEach(function (s) {
+        [['mine', 'My maps'], ['site', 'Site']].forEach(function (s) {
           var sb = el('button', '', s[1]);
           sb.type = 'button'; sb.setAttribute('role', 'tab'); sb.setAttribute('aria-pressed', String(s[0] === space)); sb.setAttribute('aria-selected', String(s[0] === space));
           sb.addEventListener('click', function () {
