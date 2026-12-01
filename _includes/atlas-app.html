@@ -3904,11 +3904,22 @@ page, so its styles keep the base they were made on).
   function ownerOf(m) { return isSite(m) ? ownerByPn[pnOf[m.id]] || null : null; }
   // E on a published map in Site: its working version in My maps is edited; the site's state changes only by Publish
   // changes. true when E was taken here (also a public version whose working version is in Deleted: nothing to edit)
+  // editing ended on the working version opened from Site: back to Site and the public version, as before E
+  var editFrom = null;
+  if (window.MutationObserver) (function () {
+    var was = false;
+    new MutationObserver(function () {
+      var now = grid.classList.contains('m2-editing'), f = editFrom;
+      if (was && !now && f) { editFrom = null; if (current && current.id === f.own && siteVers[f.site]) { setSpace('site'); go(f.site); } }
+      was = now;
+    }).observe(grid, { attributes: true, attributeFilter: ['class'] });
+  })();
   function siteToMine(then) {
     if (!spacesFlow() || !isSite(current)) return false;
     var ow = ownerOf(current);
     if (!ow) return true;
-    setSpace('mine'); go(ow.id);
+    var back = { site: current.id, own: ow.id };
+    setSpace('mine'); go(ow.id); editFrom = back;
     var n = 0;
     (function wait() { if ((current && current.id === ow.id) || n++ > 40) return then(); setTimeout(wait, 100); })();
     return true;
@@ -4281,6 +4292,7 @@ page, so its styles keep the base they were made on).
     if (!pending) lastHit = null; // chosen from the map list, not a search result
     if (closed[m.group]) { closed[m.group] = false; saveClosed(); } // the chosen map's group is always open
     if (m !== chosen) { picked = []; groupOff(); pickFrom = m.id; }   // another map shown (arrow keys, back, forward): the list's selection is that map
+    if (editFrom && m.id !== editFrom.own) editFrom = null;   // another map opened while editing: no way back to Site
     if (isSite(m) && grid.classList.contains('m2-editing')) { var st = document.getElementById('m2-ed-stop'); if (st && !st.hidden) st.click(); }   // the site's state is never edited: editing stops (its save sent) before it opens
     chosen = m;
     if (twoSpaces()) setSpace(inMine(m) ? 'mine' : 'site');   // the switch follows the map opened
