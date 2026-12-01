@@ -720,6 +720,10 @@ page, so its styles keep the base they were made on).
   .m2-spaces { display: flex; gap: 2px; padding: 2px; margin: 0 0 6px; border: 1px solid var(--m2-frame, #dadce0); border-radius: 6px; flex: none; }   /* Site and My Maps: the switch above the list */
   .m2-spaces button { flex: 1; border: 0; border-radius: 4px; background: none; padding: 3px 0; font: inherit; font-size: 13px; color: inherit; cursor: pointer; }
   .m2-spaces button:hover, .m2-spaces button[aria-pressed="true"] { background: var(--m2-soft, #f1f3f4); }
+  .m2-dhead { display: flex; gap: 6px; padding: 2px 8px; color: var(--m2-faint, #80868b); font-size: 12px; flex: none; }   /* Details on Demand: the columns' names */
+  .m2-dhead .m2-name, .m2-details .m2-map .m2-name { flex: 1 1 auto; min-width: 0; }
+  .m2-dc { flex: none; width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--m2-faint, #80868b); }
+  .m2-details .m2-map { gap: 6px; }
   .m2-map .m2-chg { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #e39a12; margin-left: auto; }   /* Names Only: a published map changed since */
   .m2-map .m2-top { flex: none; white-space: nowrap; margin-left: 6px; color: var(--m2-faint); font-size: 12px; }   /* a MINERVA project's top level: its first map */
   .m2-map .m2-cloud { flex: none; display: inline-flex; margin-left: 6px; color: var(--m2-faint); }   /* a map whose changes wait in this browser for GitHub (editor's outbox) */
@@ -3868,6 +3872,19 @@ page, so its styles keep the base they were made on).
   // map in its published state) and one's own (the owner's working versions, a reader's own maps); the switch only once
   // there are maps of one's own
   function flow() { return document.documentElement.getAttribute('data-flow') || ''; }
+  function detailsOn() { try { return localStorage.getItem('atlas-details') === 'on'; } catch (e) { return false; } }
+  function detailsSet(on) { try { if (on) localStorage.setItem('atlas-details', 'on'); else localStorage.removeItem('atlas-details'); } catch (e) {} }
+  var FORMAT_NAMES = { '.xml': ['CD', 'CellDesigner'], '.sbgn': ['SBGN', 'SBGN-ML'], '.graphml': ['GraphML', 'GraphML'], '.sbml': ['SBML', 'SBML'] };
+  // a row's columns in Details: Public (the owner's only), Format, Where; the full words in the tooltip
+  function detailCells(b, m, owner, tips) {
+    var cell = function (short, full) { var c = el('span', 'm2-dc', short); if (full) { c.title = full; tips.push(full); } b.appendChild(c); };
+    if (owner) cell(m.tag === 'public' ? 'yes' : m.tag === 'public-changed' ? 'changed' : '', m.tag === 'public' ? 'Published' : m.tag === 'public-changed' ? 'Published, changed since' : '');
+    var f = FORMAT_NAMES[formatOf(m)] || ['', ''];
+    cell(f[0], f[1]);
+    var folder = (function () { try { return localStorage.getItem('atlas-edit-folder'); } catch (e) { return ''; } })();
+    var w = m.priv ? ['GitHub', 'Kept in the private data repository on GitHub'] : m.mine ? (folder ? ['Folder', 'Kept in the folder ' + folder] : ['Browser', 'Kept in this browser only']) : ['Site', 'A map of the site'];
+    cell(w[0], w[1]);
+  }
   function spacesFlow() { return flow() === 'spaces'; }
   function inMine(m) { return !!(m.priv || m.mine); }
   function twoSpaces() { return spacesFlow() && maps.some(function (m) { return !m.binned && inMine(m); }); }
@@ -3952,6 +3969,28 @@ page, so its styles keep the base they were made on).
       box.appendChild(g);
     }
     // development mode: the site's groups with no map yet, in their places (not while searching)
+    // Details on Demand (flow details): names alone, or the facts in columns (Public, Format, Where), as Finder's views
+    var details = flow() === 'details' && detailsOn();
+    box.classList.toggle('m2-details', details);
+    if (flow() === 'details') {
+      if (!q) {
+        var dv = el('div', 'm2-spaces');
+        [[false, 'Names'], [true, 'Details']].forEach(function (s) {
+          var db = el('button', '', s[1]);
+          db.type = 'button'; db.setAttribute('aria-pressed', String(s[0] === details));
+          db.addEventListener('click', function () { if (s[0] !== details) { detailsSet(s[0]); buildList(document.getElementById('m2-search').value, true); } });
+          dv.appendChild(db);
+        });
+        box.appendChild(dv);
+      }
+      if (details) {
+        var hd = el('div', 'm2-dhead');
+        hd.appendChild(el('span', 'm2-name', 'Name'));
+        if (owner) hd.appendChild(el('span', 'm2-dc', 'Public'));
+        hd.appendChild(el('span', 'm2-dc', 'Format')); hd.appendChild(el('span', 'm2-dc', 'Where'));
+        box.appendChild(hd);
+      }
+    }
     var names = DEV && !q && !(two && !inSite) ? groupNames() : [], ni = 0;   // My maps: no site group
     function emptyGroups(upTo) {  // the empty groups before upTo (undefined: all left)
       for (; ni < names.length && names[ni] !== upTo; ni++) {
@@ -3988,7 +4027,7 @@ page, so its styles keep the base they were made on).
       if (shut) return;
       var b = el('button', 'm2-item m2-map' + (m.mine ? ' m2-mine' : '') + (m.group ? ' m2-sub' : '') + (m.tag === 'draft-ext' ? ' m2-ext' : '') + (m.source ? ' m2-src-' + m.source : '') + (picked.length ? (picked.indexOf(m.id) >= 0 ? ' m2-on' : '') : m === (chosen || current) ? ' m2-on' : ''));
       b.appendChild(el('span', 'm2-name', label(m)));
-      var namesOnly = /^(names|spaces)$/.test(flow());   // Names Only, Site and My Maps: no public tag or extension on a row
+      var namesOnly = /^(names|spaces|details)$/.test(flow());   // Names Only, Site and My Maps: no public tag or extension on a row
       var fmt = !FORMATS_OFF && !namesOnly && formatOf(m);
       if (fmt) b.appendChild(el('span', 'm2-fx', fmt));
       if (own && own.isTop && own.isTop(m)) b.appendChild(el('span', 'm2-top', 'top level'));
@@ -4001,7 +4040,8 @@ page, so its styles keep the base they were made on).
       if (m.kind === 'drug') { b.insertAdjacentHTML('beforeend', DRUG_ICON); tips.push('Drug action mechanism map'); }
       var tag = (!/^public/.test(m.tag || '') || (owner && !namesOnly)) && TAG_ICONS[m.tag];
       if (tag) { b.insertAdjacentHTML('beforeend', tag[0]); tips.push(tag[1]); }
-      if (namesOnly && owner && (spacesFlow() ? (ownerOf(m) || {}).tag === 'public-changed' : m.tag === 'public-changed')) { b.appendChild(el('span', 'm2-chg', '')); tips.push(spacesFlow() ? 'Changed since published: Publish changes in My maps' : 'Changed since published'); }   // the exception marked: Publish changes on its right-click
+      if (details) detailCells(b, m, owner, tips);
+      if (namesOnly && owner && flow() !== 'details' && (spacesFlow() ? (ownerOf(m) || {}).tag === 'public-changed' : m.tag === 'public-changed')) { b.appendChild(el('span', 'm2-chg', '')); tips.push(spacesFlow() ? 'Changed since published: Publish changes in My maps' : 'Changed since published'); }   // the exception marked: Publish changes on its right-click
       if (namesOnly && formatOf(m)) tips.push({ '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.graphml': 'GraphML', '.sbml': 'SBML' }[formatOf(m)]);
       if (m.imageError) { b.insertAdjacentHTML('beforeend', ERROR_ICON); tips.push('Images not made from the current GraphML'); }
       if (offKept && !m.mine && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js)
