@@ -15,7 +15,8 @@
 //   node tests/edit-view-rounds.js [base address] [--local] --data=<clone of the site's data repository> [--file=<map file>]
 // --local: the working tree's editor routed in. Env PUT_MS (2500), STALE_MS (15000), BACK_MS (900), FAIL_PUT (the nth save
 // answered 502); --file: the map's text
-// to start from (default the data repository's maps/pdh-celldesigner.xml)
+// to start from (default the data repository's maps/pdh-celldesigner.xml); a .sbgn file is played as an SBGN-ML map of the
+// owner's (the examples' extra/pdh-graphml/pdh-graphml.sbgn), its leftmost glyph moved
 var fs = require('fs'), path = require('path'), crypto = require('crypto'), { chromium } = require('playwright'), editorNow = require('./editor-now.js');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, pos = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var opt = function (k) { return (args.filter(function (a) { return a.indexOf('--' + k + '=') === 0; })[0] || '').slice(k.length + 3); };
@@ -23,13 +24,22 @@ var base = pos[0] || 'https://viewer-source.github.io/', data = opt('data');
 if (!data) { console.log('usage: node tests/edit-view-rounds.js [base] [--local] --data=<clone of the data repository> [--file=<map>]'); process.exit(2); }
 var PUT_MS = +(process.env.PUT_MS || 2500), STALE_MS = +(process.env.STALE_MS || 15000), BACK_MS = +(process.env.BACK_MS || 900), FAIL_PUT = +(process.env.FAIL_PUT || 0), fails = 0;
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
-var ID = 'pdh-celldesigner', PATH = 'maps/' + ID + '.xml', before = {}, putAt = 0, blobs = {}, puts = 0;
+var SB = /\.sbgn$/.test(opt('file')), ID = SB ? 'pdh-sbgn' : 'pdh-celldesigner', PATH = 'maps/' + ID + (SB ? '.sbgn' : '.xml'), before = {}, putAt = 0, blobs = {}, puts = 0;   // --file=<...>.sbgn: the map as an SBGN-ML map of the owner's
 var files = {}; files[PATH] = fs.readFileSync(opt('file') || path.join(data, PATH), 'utf8');
 files['maps/' + ID + '.md'] = '---\ntitle: "Regulation of pyruvate dehydrogenase via PDK and PDP"\ntopic: "Pyruvate dehydrogenase"\ngroup: "CellDesigner"\norder: 18\n---\n';
 Object.keys(files).forEach(function (k) { blobs[gitSha(files[k])] = files[k]; });
 // the compartment moved: the one furthest left (its move re-fits the file); the region compared: the mitochondrion's
-var comps = [], re = /compartmentAlias id="([^"]+)"[\s\S]*?bounds x="([^"]*)"/g, mm;
-while ((mm = re.exec(files[PATH]))) comps.push([mm[1], +mm[2]]);
+// (CellDesigner: its compartments; SBGN-ML: its glyphs with a box, the mitochondrion and processes left out)
+var BOXRE = 'compartmentAlias id="ID"[\\s\\S]*?bounds x="([^"]*)" y="([^"]*)"';
+var comps = [];
+if (SB) {   // every glyph with a box of its own, read as XML (its notes and label come before its box)
+  var xd = new (require('@xmldom/xmldom').DOMParser)().parseFromString(files[PATH], 'text/xml'), gl = xd.getElementsByTagName('glyph');
+  for (var gi = 0; gi < gl.length; gi++) {
+    var g = gl[gi], bb = null;
+    for (var ch = g.firstChild; ch; ch = ch.nextSibling) if (ch.nodeName === 'bbox') bb = ch;
+    if (bb && !/^(compartment|process|omitted process|uncertain process|association|dissociation|and|or|not|state variable|unit of information|cardinality)$/.test(g.getAttribute('class'))) comps.push([g.getAttribute('id'), +bb.getAttribute('x')]);
+  }
+} else { var re = /compartmentAlias id="([^"]+)"[\s\S]*?bounds x="([^"]*)"/g, mm; while ((mm = re.exec(files[PATH]))) comps.push([mm[1], +mm[2]]); }
 var COMP = comps.filter(function (c) { return c[0] !== 'ca_n0'; }).sort(function (a, b) { return a[1] - b[1]; })[0][0];
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
@@ -76,8 +86,8 @@ var COMP = comps.filter(function (c) { return c[0] !== 'ca_n0'; }).sort(function
     return [best[0], best[1], Math.round(best[2] * 10) / 10];
   }, { a: a, c: c, box: BOX }); };
   var still = function (what, a, c) { return shift(a, c).then(function (s) { ok(what, !s[0] && !s[1] && s[2] < 9, 'the map ' + (s[0] || s[1] ? 'moved by ' + s[0] + ', ' + s[1] + ' px' : 'not the same picture (difference ' + s[2] + ')')); }); };
-  var ready = function () { return page.evaluate(function () { var x = document.querySelector('#m2-editwin button[data-make="cd:OVAL"]'); return !!(x && x.offsetParent && !x.disabled && document.querySelector('.m2').classList.contains('m2-editing')); }); };
-  var place = function (c) { return page.evaluate(function (c) { var t = window.m2EditNow().text, m = new RegExp('compartmentAlias id="' + c + '"[\\s\\S]*?bounds x="([^"]*)" y="([^"]*)"').exec(t); return m[1] + ',' + m[2]; }, c); };
+  var ready = function () { return page.evaluate(function () { var x = document.querySelector('#m2-editwin button[data-make]'); return !!(x && x.offsetParent && !x.disabled && document.querySelector('.m2').classList.contains('m2-editing')); }); };
+  var place = function (c) { return page.evaluate(function (o) { var c = o.c, re = o.re; var t = window.m2EditNow().text; if (o.sb) { var g = new DOMParser().parseFromString(t, 'text/xml').querySelector('glyph[id="' + c + '"]'), b = g && [].filter.call(g.children, function (x) { return x.localName === 'bbox'; })[0]; return b ? b.getAttribute('x') + ',' + b.getAttribute('y') : null; } var m = new RegExp(re.replace('ID', c)).exec(t); return m[1] + ',' + m[2]; }, { c: c, re: BOXRE, sb: SB }); };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); });
   await page.goto(base + '#' + ID, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
@@ -101,7 +111,7 @@ var COMP = comps.filter(function (c) { return c[0] !== 'ca_n0'; }).sort(function
     await page.mouse.move(px + moves[k][0], py + moves[k][1], { steps: 40 }); await page.mouse.up();
     await page.waitForTimeout(250);
     var p1 = await place(COMP); leftAt = p1; lastText = await page.evaluate(function () { return window.m2EditNow().text; });
-    ok(R0 + 'the compartment moved in the file (' + p0 + ' to ' + p1 + ')', p1 !== p0);
+    ok(R0 + (SB ? 'the glyph' : 'the compartment') + ' moved in the file (' + p0 + ' to ' + p1 + ')', p1 !== p0);
     var e1 = await shot();   // the editor's picture after the move (the pointer moved off it)
     await page.click('.m2-ri[data-win="list"]'); var tv = Date.now();
     await page.waitForTimeout(100); await still(R0 + 'view mode at once: the map where the editor left it, the move shown', e1, await shot());
