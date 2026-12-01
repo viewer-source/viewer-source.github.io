@@ -26,7 +26,7 @@
 //   node tests/publish.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
 var msgs = require('./lib/messages.js');
-var NAMES = !!process.env.NAMES, Q = NAMES ? '?style=names-only' : '';
+var NAMES = !!process.env.NAMES, Q = NAMES ? '?style=names-only' : '?style=default-edit';
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], fs = require('fs'), path = require('path');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, extra) { return '---\ntitle: "' + title + '"\ntopic: "' + title + '"\ngroup: "Publish test"\norder: 1\n' + (extra || '') + '---\nText.\n'; };

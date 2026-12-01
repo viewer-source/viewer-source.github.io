@@ -1,7 +1,6 @@
 [
-  {"id": "default-edit", "name": "Default Edit", "file": "default-edit.css", "main": true, "top": true},
   {"id": "site-and-my-maps", "name": "Site and My Maps", "file": "default-edit.css", "flow": "spaces", "main": true, "top": true},
-  {"id": "details-on-demand", "name": "Details on Demand", "file": "default-edit.css", "flow": "details", "main": true, "top": true},
+  {"id": "default-edit", "name": "Default Edit", "file": "default-edit.css", "main": true, "top": true},
   {"id": "names-only", "name": "Names Only", "file": "default-edit.css", "flow": "names", "main": true, "top": true},
   {"id": "default-panel-code", "name": "Default Code", "file": "default-panel-code.css"},
   {"id": "default-panel-code-linen", "name": "Default Code Linen", "file": "default-panel-code-linen.css"},

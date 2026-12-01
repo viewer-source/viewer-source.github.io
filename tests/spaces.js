@@ -11,7 +11,7 @@
 //   8. A reload keeps the space (the map's address kept); the list is never drawn without the switch first.
 //   9. Editing the working version, then a click on the public version in Site: editing stops, the site's state shown.
 //  10. A map published under its own ID: both rows, the site's state at <ID>@site.
-//  11. The picker back to Default Edit ([) on the public name: one row, the owner's map, as that way has it.
+//  11. The picker back to Default Edit (]) on the public name: one row, the owner's map, as that way has it.
 //   No script error.
 //   node tests/spaces.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -167,7 +167,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
 
   // 11. back to Default Edit on the public name
   await load(page, PN);
-  await page.mouse.click(700, 450); await page.keyboard.press('['); await page.waitForTimeout(4000);
+  await page.mouse.click(700, 450); await page.keyboard.press(']'); await page.waitForTimeout(4000);
   ok('11. Default Edit: the owner\'s map, one row, no switch', (await on(page)) === ID && (await count(page, PN)) === 0 && (await sw(page)) === '', (await on(page)) + ' ' + (await count(page, PN)) + ' ' + (await sw(page)));
 
   ok('nothing written to GitHub', !puts.length, puts.join(' | '));
