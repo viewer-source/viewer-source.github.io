@@ -103,7 +103,7 @@ page, so its styles keep the base they were made on).
      the style's. Default sets none. The map window, the
      map and what floats over the page (menus, pop-ups, cards) stay white in every theme; the editor's marks on the map
      (the selection's blue, CellDesigner's magenta) and links keep their colours. */
-  html[data-theme="linen"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: #f5f4f1; --m2-soft: #e8e6e1;
+  html[data-theme="linen"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: #f5f4f1; --m2-tab-on: #f5f4f1; --m2-soft: #e8e6e1;
     --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
   html[data-theme="grey"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: transparent; --m2-soft: #f1f3f4;   /* Linen's grey on white */
@@ -720,6 +720,16 @@ page, so its styles keep the base they were made on).
   .m2-spaces { display: flex; gap: 2px; padding: 2px; margin: 0 0 6px; border: 1px solid var(--m2-frame, #dadce0); border-radius: 6px; flex: none; }   /* Site and My Maps: the switch above the list */
   .m2-spaces button { flex: 1; border: 0; border-radius: 4px; background: none; padding: 3px 0; font: inherit; font-size: 13px; color: inherit; cursor: pointer; }
   .m2-spaces button:hover, .m2-spaces button[aria-pressed="true"] { background: var(--m2-soft, #f1f3f4); }
+  /* Site and My Maps as a browser's tabs: the chosen tab is the list's own page colour, joined to it with the curved feet
+     of a browser tab; the other sits on the grey strip; the strip stays at the list's top while it scrolls */
+  .m2-spaces.m2-tabs { position: sticky; top: 0; z-index: 2; gap: 0; align-items: flex-end; padding: 5px 10px 0; margin: 0 0 8px;
+    border: 0; border-radius: 8px 8px 0 0; background: var(--m2-tab-strip, #e3e5e8); }
+  .m2-tabs button { position: relative; padding: 6px 0 7px; border-radius: 8px 8px 0 0; color: #5f6368; }
+  .m2-tabs button:hover { background: #eceef0; }
+  .m2-tabs button[aria-pressed="true"], .m2-tabs button[aria-pressed="true"]:hover { background: var(--m2-tab-on, #fff); color: inherit; cursor: default; }
+  .m2-tabs button[aria-pressed="true"]::before, .m2-tabs button[aria-pressed="true"]::after { content: ''; position: absolute; bottom: 0; width: 8px; height: 8px; }
+  .m2-tabs button[aria-pressed="true"]::before { left: -8px; background: radial-gradient(circle at 0 0, transparent 7.5px, var(--m2-tab-on, #fff) 8px); }
+  .m2-tabs button[aria-pressed="true"]::after { right: -8px; background: radial-gradient(circle at 100% 0, transparent 7.5px, var(--m2-tab-on, #fff) 8px); }
   .m2-dhead { display: flex; gap: 6px; padding: 2px 8px; color: var(--m2-faint, #80868b); font-size: 12px; flex: none; }   /* Details on Demand: the columns' names */
   .m2-dhead .m2-name, .m2-details .m2-map .m2-name { flex: 1 1 auto; min-width: 0; }
   .m2-dc { flex: none; width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--m2-faint, #80868b); }
@@ -3927,10 +3937,11 @@ page, so its styles keep the base they were made on).
       live = live.filter(function (m) { return inSite !== inMine(m); });
       if (inSite) live = live.concat(siteVerList).map(function (m, i) { return [m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
       if (!q) {
-        var sw = el('div', 'm2-spaces');
+        var sw = el('div', 'm2-spaces m2-tabs');   // the two spaces as a browser's tabs
+        sw.setAttribute('role', 'tablist');
         [['site', 'Site'], ['mine', 'My maps']].forEach(function (s) {
           var sb = el('button', '', s[1]);
-          sb.type = 'button'; sb.setAttribute('aria-pressed', String(s[0] === space));
+          sb.type = 'button'; sb.setAttribute('role', 'tab'); sb.setAttribute('aria-pressed', String(s[0] === space)); sb.setAttribute('aria-selected', String(s[0] === space));
           sb.addEventListener('click', function () {
             if (space === s[0]) return;
             setSpace(s[0]);
