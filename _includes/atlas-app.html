@@ -724,6 +724,7 @@ page, so its styles keep the base they were made on).
   .m2-dhead .m2-name, .m2-details .m2-map .m2-name { flex: 1 1 auto; min-width: 0; }
   .m2-dc { flex: none; width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--m2-faint, #80868b); }
   .m2-details .m2-map { gap: 6px; }
+  .m2-map.m2-on .m2-dc { color: inherit; opacity: .85; }   /* the chosen row: its columns in the row's own colour, readable on its fill */
   .m2-map .m2-chg { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #e39a12; margin-left: auto; }   /* Names Only: a published map changed since */
   .m2-map .m2-top { flex: none; white-space: nowrap; margin-left: 6px; color: var(--m2-faint); font-size: 12px; }   /* a MINERVA project's top level: its first map */
   .m2-map .m2-cloud { flex: none; display: inline-flex; margin-left: 6px; color: var(--m2-faint); }   /* a map whose changes wait in this browser for GitHub (editor's outbox) */
