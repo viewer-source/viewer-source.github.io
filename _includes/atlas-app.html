@@ -715,16 +715,17 @@ page, so its styles keep the base they were made on).
   .m2-spaces { display: flex; gap: 2px; padding: 2px; margin: 0 0 6px; border: 1px solid var(--m2-frame, #dadce0); border-radius: 6px; flex: none; }   /* Site and My Maps: the switch above the list */
   .m2-spaces button { flex: 1; border: 0; border-radius: 4px; background: none; padding: 3px 0; font: inherit; font-size: 13px; color: inherit; cursor: pointer; }
   .m2-spaces button:hover, .m2-spaces button[aria-pressed="true"] { background: var(--m2-soft, #f1f3f4); }
-  /* Site and My Maps as tabs: a line across the list's width, ending where the line under the icons ends; the space
-     shown is a tab open at the bottom, joined to the list, its sides curving into the line; the other is its name on
-     the line. Kept at the list's top while it scrolls */
-  .m2-spaces.m2-space-sw { position: sticky; top: 0; z-index: 2; gap: 0; padding: 0 10px; margin: 0 0 3px; border: 0; border-radius: 0;
-    background: var(--m2-sw-bg, #fff); box-shadow: inset 0 -1px 0 var(--m2-line, #ccc); }
-  .m2-space-sw button { position: relative; padding: 5px 0 6px; border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; }
-  .m2-space-sw button[aria-pressed="true"], .m2-space-sw button[aria-pressed="true"]:hover { border-color: var(--m2-line, #ccc); background: var(--m2-sw-bg, #fff); cursor: default; }
-  .m2-space-sw button[aria-pressed="true"]::before, .m2-space-sw button[aria-pressed="true"]::after { content: ''; position: absolute; bottom: 0; width: 10px; height: 9px; }
-  .m2-space-sw button[aria-pressed="true"]::before { left: -10px; background: radial-gradient(circle at 0 0, transparent 9px, var(--m2-line, #ccc) 9px, var(--m2-line, #ccc) 10px, var(--m2-sw-bg, #fff) 10px); }
-  .m2-space-sw button[aria-pressed="true"]::after { right: -10px; background: radial-gradient(circle at 100% 0, transparent 9px, var(--m2-line, #ccc) 9px, var(--m2-line, #ccc) 10px, var(--m2-sw-bg, #fff) 10px); }
+  /* Site and My Maps as tabs: one line across the list's width, ending where the line under the icons ends, rising
+     into the tab of the space shown (open at the bottom, joined to the list) with curved feet and rounded top corners.
+     The line is one SVG path (spaceLine), so it stays one width and smooth at every zoom; the other space is its name
+     on the line, its hover a soft rounded shade inside its place, kept above the line. Kept at the list's top while it scrolls */
+  .m2-spaces.m2-space-sw { position: sticky; top: 0; z-index: 2; gap: 0; padding: 0 10px; margin: 0 0 3px; border: 0; border-radius: 0; background: var(--m2-sw-bg, #fff); }
+  .m2-space-sw > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .m2-space-sw > svg path { fill: none; stroke: var(--m2-line, #ccc); stroke-width: 1; stroke-linejoin: round; shape-rendering: geometricPrecision; }
+  .m2-spaces.m2-space-sw button, .m2-spaces.m2-space-sw button:hover { position: relative; z-index: 1; padding: 5px 0 7px; border-radius: 0; background: none; }
+  .m2-space-sw button::before { content: ''; position: absolute; z-index: -1; left: 6px; right: 6px; top: 3px; bottom: 5px; border-radius: 7px; }
+  .m2-space-sw button[aria-pressed="false"]:hover::before { background: var(--m2-soft, #f1f3f4); }
+  .m2-space-sw button[aria-pressed="true"] { cursor: default; }
   .m2-map .m2-top { flex: none; white-space: nowrap; margin-left: 6px; color: var(--m2-faint); font-size: 12px; }   /* a MINERVA project's top level: its first map */
   .m2-map .m2-cloud { flex: none; display: inline-flex; margin-left: 6px; color: var(--m2-faint); }   /* a map whose changes wait in this browser for GitHub (editor's outbox) */
   .m2-map .m2-cloud svg { width: 14px; height: 14px; }
@@ -3884,6 +3885,17 @@ page, so its styles keep the base they were made on).
   function inMine(m) { return !!(m.priv || m.mine); }
   function twoSpaces() { return spacesFlow() && maps.some(function (m) { return !m.binned && inMine(m); }); }
   var space = (function () { try { return localStorage.getItem('atlas-space') === 'mine' ? 'mine' : 'site'; } catch (e) { return 'site'; } })();
+  // the tabs' line as one path: along the bottom, a curved foot up into the chosen tab, its rounded top, down and out
+  // again; x on half pixels so a 1 px stroke stays sharp at 100%
+  function spaceLine(sw) {
+    var b = sw.querySelector('button[aria-pressed="true"]'), path = sw.querySelector('svg path');
+    if (!b || !path) return;
+    var W = sw.clientWidth, H = sw.clientHeight, y = H - 0.5, t = 0.5, f = 7, r = 9;
+    var x0 = Math.round(b.offsetLeft) + 0.5, x1 = Math.round(b.offsetLeft + b.offsetWidth) - 0.5;
+    path.setAttribute('d', 'M0 ' + y + 'H' + (x0 - f) + 'A' + f + ' ' + f + ' 0 0 0 ' + x0 + ' ' + (y - f) + 'V' + (t + r) +
+      'A' + r + ' ' + r + ' 0 0 1 ' + (x0 + r) + ' ' + t + 'H' + (x1 - r) + 'A' + r + ' ' + r + ' 0 0 1 ' + x1 + ' ' + (t + r) +
+      'V' + (y - f) + 'A' + f + ' ' + f + ' 0 0 0 ' + (x1 + f) + ' ' + y + 'H' + W);
+  }
   function setSpace(s) { space = s; try { localStorage.setItem('atlas-space', s); } catch (e) {} }
   // the build's public versions as rows of Site (setMaps): by their list id, each with its public name and the owner's
   // working version (not one in Deleted)
@@ -3936,7 +3948,10 @@ page, so its styles keep the base they were made on).
           });
           sw.appendChild(sb);
         });
+        sw.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg')).appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
         box.appendChild(sw);
+        spaceLine(sw);
+        if (window.ResizeObserver) new ResizeObserver(function () { spaceLine(sw); }).observe(sw);
       }
     }
     var shown = live.filter(function (m) { return !q || matchMap(q, m); });
