@@ -882,7 +882,7 @@ page, so its styles keep the base they were made on).
   .m2-say p { overflow-wrap: anywhere; }   /* a long address breaks */
   /* the editor's messages (editor/src/msgs.js): the dot on the Edit button while a trouble lasts, the note by the pointer, the list */
   .m2-ri[data-win="edit"] { position: relative; }
-  .m2-mdot { position: absolute; top: 1px; right: 1px; width: 14px; height: 14px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .m2-mdot { position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; }   /* at the corner, clear of the icon's middle: a press on Edit stays Edit */
   .m2-mdot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--m2-error); box-shadow: 0 0 0 2px var(--m2-bg); }
   .m2-mdot[hidden] { display: none; }
   .m2-mnote { position: fixed; z-index: 1001; max-width: 320px; padding: 5px 9px; font-size: 13px; line-height: 1.4; color: var(--m2-error); background: var(--m2-bg); border: 1px solid var(--m2-line); border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); pointer-events: none; overflow-wrap: anywhere; }
