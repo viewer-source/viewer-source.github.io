@@ -3924,7 +3924,11 @@ page, so its styles keep the base they were made on).
     var back = { site: current.id, own: ow.id };
     setSpace('mine'); go(ow.id);
     var n = 0;
-    (function wait() { if ((current && current.id === ow.id) || n++ > 40) { editFrom = back; return then(); } setTimeout(wait, 100); })();
+    (function wait() {
+      if (grid.classList.contains('m2-editing')) { editFrom = back; return; }   // editing already (the Edit tab weighed by the working map): a second press would close it
+      if ((current && current.id === ow.id) || (chosen && chosen.id === ow.id) || n++ > 40) { editFrom = back; return then(); }
+      setTimeout(wait, 100);
+    })();
     return true;
   }
   function buildList(filter, still) {   // still: a heading opened or closed, the list kept where it is (no scroll to the chosen map)
