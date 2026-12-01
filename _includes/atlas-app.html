@@ -4017,8 +4017,8 @@ page, so its styles keep the base they were made on).
       if (shut) return;
       var b = el('button', 'm2-item m2-map' + (m.mine ? ' m2-mine' : '') + (m.group ? ' m2-sub' : '') + (m.tag === 'draft-ext' ? ' m2-ext' : '') + (m.source ? ' m2-src-' + m.source : '') + (picked.length ? (picked.indexOf(m.id) >= 0 ? ' m2-on' : '') : m === (chosen || current) ? ' m2-on' : ''));
       b.appendChild(el('span', 'm2-name', label(m)));
-      var namesOnly = /^(names|spaces)$/.test(flow());   // Names Only, Site and My Maps: no public tag or extension on a row
-      var fmt = !FORMATS_OFF && !namesOnly && formatOf(m);
+      var namesOnly = spacesFlow();   // Site and My Maps: no public tag on a row (Site is what is public); the extension as Settings has it
+      var fmt = !FORMATS_OFF && formatOf(m);
       if (fmt) b.appendChild(el('span', 'm2-fx', fmt));
       if (own && own.isTop && own.isTop(m)) b.appendChild(el('span', 'm2-top', 'top level'));
       if (own && own.cloud) own.cloud(b, m.id);   // its changes waiting in this browser for GitHub
@@ -4030,7 +4030,7 @@ page, so its styles keep the base they were made on).
       if (m.kind === 'drug') { b.insertAdjacentHTML('beforeend', DRUG_ICON); tips.push('Drug action mechanism map'); }
       var tag = (!/^public/.test(m.tag || '') || (owner && !namesOnly)) && TAG_ICONS[m.tag];
       if (tag) { b.insertAdjacentHTML('beforeend', tag[0]); tips.push(tag[1]); }
-      if (namesOnly && formatOf(m)) tips.push({ '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.graphml': 'GraphML', '.sbml': 'SBML' }[formatOf(m)]);
+      if (namesOnly && FORMATS_OFF && formatOf(m)) tips.push({ '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.graphml': 'GraphML', '.sbml': 'SBML' }[formatOf(m)]);
       if (m.imageError) { b.insertAdjacentHTML('beforeend', ERROR_ICON); tips.push('Images not made from the current GraphML'); }
       if (offKept && !m.mine && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js)
       var named = !isSite(m) && !!own && own.canRename(m, ghNow);   // a map whose name can be changed here (own.js): a double-click on it

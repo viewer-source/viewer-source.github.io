@@ -64,7 +64,7 @@ where needed, a few rules. [ and ] step through the styles; the address keeps th
       if (s.flow) document.documentElement.setAttribute('data-flow', s.flow); else document.documentElement.removeAttribute('data-flow');
       if (!start) window.dispatchEvent(new Event('m2-flow'));
     }
-    [].forEach.call(menu.querySelectorAll('button'), function (b, j) { b.classList.toggle('sp-on', j === at); });
+    [].forEach.call(menu.querySelectorAll('button'), function (b) { b.classList.toggle('sp-on', +b.getAttribute('data-j') === at); });
     var u = new URL(location.href);
     if (at) u.searchParams.set('style', s.id); else u.searchParams.delete('style');
     history.replaceState(history.state, '', u);
@@ -73,13 +73,15 @@ where needed, a few rules. [ and ] step through the styles; the address keeps th
   document.addEventListener('pointerdown', function (e) { if (!box.contains(e.target)) box.classList.remove('sp-open'); });
   document.addEventListener('keydown', function (e) {
     if (!styles.length || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === ']') choose(at + 1); else if (e.key === '[') choose(at - 1);
-    else if (e.key === 'Escape') box.classList.remove('sp-open');
+    var d = e.key === ']' ? 1 : e.key === '[' ? -1 : 0, i = at;
+    if (d) { do i = (i + d + styles.length) % styles.length; while (styles[i].hidden); choose(i); }
+    if (e.key === 'Escape') box.classList.remove('sp-open');
   });
 
   (function (list) {   // the list built into the page (_data/styles.json), as the head's script reads it
     styles = list;
     list.forEach(function (s, j) {
+      if (s.hidden) return;   // hidden: opened by its address only (?style=), for the checks of the sites' own list
       // a line under the main styles (main: true in styles.json) and
       // above the styles kept only for comparing
       var prev = list[j - 1] || {};
@@ -88,7 +90,7 @@ where needed, a few rules. [ and ] step through the styles; the address keeps th
       // they are)
       if ((prev.top && !s.top) || (prev.main && !s.main) || (s.kept && !prev.kept) || (s.mimic && !prev.mimic)) { var r = document.createElement('div'); r.className = 'sp-rule'; menu.appendChild(r); }
       var b = document.createElement('button');
-      b.type = 'button'; b.textContent = s.name;
+      b.type = 'button'; b.textContent = s.name; b.setAttribute('data-j', j);
       b.addEventListener('click', function () { choose(j); box.classList.remove('sp-open'); });
       menu.appendChild(b);
     });

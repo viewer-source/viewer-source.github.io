@@ -22,11 +22,10 @@
 //   No script error.
 //   SAY=1: the viewer's own window in place of the browser's confirm and alert (editor/src/say.js; atlas-say-test set),
 //   answered by clicking its buttons; adds 3. Cancel writes nothing, and the page behind not darkened (live only).
-//   NAMES=1: the same on the way Names Only (?style=names-only): no tag on any row.
 //   node tests/publish.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
 var msgs = require('./lib/messages.js');
-var NAMES = !!process.env.NAMES, Q = NAMES ? '?style=names-only' : '?style=default-edit';
+var Q = '?style=default-edit';   // Default Edit: hidden in the picker, the sites' own list
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], fs = require('fs'), path = require('path');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, extra) { return '---\ntitle: "' + title + '"\ntopic: "' + title + '"\ngroup: "Publish test"\norder: 1\n' + (extra || '') + '---\nText.\n'; };
@@ -113,12 +112,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
     await page.keyboard.press('Escape'); return false;
   };
   var tags0 = function (page, id) { return page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-draft', function (l) { return l.map(function (x) { return x.textContent.trim(); }).join(' '); }); };
-  // Names Only shows no tag: any tag there fails
-  var tags = !NAMES ? tags0 : async function (page, id) {
-    var t = await tags0(page, id);
-    return t ? 'TAG SHOWN: ' + t : 'public?';
-  };
-  var eq = function (t, want) { return NAMES && t === 'public?' ? want === '' || want === 'public' : t === want; };   // published or private look the same in Names Only
+  var tags = tags0, eq = function (t, want) { return t === want; };
   var count = function (page, id) { return page.$$eval('#m2-list .m2-map', function (l, id) { return l.filter(function (x) { return x.dataset.id === id; }).length; }, id); };
   var line = function (k, id) { var x = (D.files['maps/' + (id || ID) + '.md'] || '').match(new RegExp('^' + k + ': "([^"]*)"', 'm')); return x ? x[1] : null; };
   var settle = async function (page) { await page.waitForTimeout(5000); };

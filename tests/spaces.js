@@ -2,7 +2,7 @@
 // spaces. GitHub played by this script, as in tests/publish.js: a data repository with one published map (its page's
 // public: and published:) and one private, and the build's public version of the first in the site's index.
 //   1. A visitor: no switch; the public version in the one list.
-//   2. The owner: the switch; Site holds the public version, not the private maps; no tag or extension on any row.
+//   2. The owner: the switch; Site holds the public version, not the private maps; no tag on any row, each its extension.
 //   3. My maps holds the two private maps, not the public version, and Deleted.
 //   4. The address: the working version's ID opens it in My maps, the public name the site's state in Site.
 //   5. The working version changed since published: no mark on either row (no comparison kept between the two).
@@ -11,7 +11,8 @@
 //   8. A reload keeps the space (the map's address kept); the list is never drawn without the switch first.
 //   9. Editing the working version, then a click on the public version in Site: editing stops, the site's state shown.
 //  10. A map published under its own ID: both rows, the site's state at <ID>@site.
-//  11. The picker back to Default Edit (]) on the public name: one row, the owner's map, as that way has it.
+//  11. The picker: Default first, ] steps to the next shown style; Default Edit (hidden) not in the menu, by its
+//      address on the public name: one row, the owner's map, as that way has it.
 //   No script error.
 //   node tests/spaces.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -91,7 +92,8 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var count = function (page, id) { return page.$$eval('#m2-list .m2-map', function (l, id) { return l.filter(function (x) { return x.dataset.id === id; }).length; }, id); };
   var sw = function (page) { return page.$$eval('#m2-list .m2-spaces button', function (l) { return l.map(function (x) { return x.textContent + (x.getAttribute('aria-pressed') === 'true' ? '*' : ''); }).join(' '); }); };
   var on = function (page) { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; }); };
-  var marks = function (page) { return page.$$eval('#m2-list .m2-map .m2-draft, #m2-list .m2-map .m2-fx', function (l) { return l.length; }); };
+  var exts = function (page) { return page.$$eval('#m2-list .m2-map', function (l) { return l.filter(function (r) { return !r.querySelector('.m2-fx'); }).length; }); };   // rows without their extension
+  var marks = function (page) { return page.$$eval('#m2-list .m2-map .m2-draft', function (l) { return l.length; }); };
   var dot = function (page, id) { return page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-draft, #m2-list .m2-map[data-id="' + id + '"] .m2-chg', function (l) { return l.length; }); };
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
   extra = [Object.assign({}, tpl, { id: PN, title: 'Space test map', topic: 'Space test map', group: 'Space test', tag: 'public', published: true, from: '', publicAt: c0, aka: '', editPath: '', order: 1 }),
@@ -109,7 +111,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await load(page, PN);
   ok('2. the owner: the switch, Site on', (await sw(page)) === 'My maps Site*', await sw(page));
   ok('2. Site: the public version, no private map', (await count(page, PN)) === 1 && (await count(page, ID)) === 0 && (await count(page, ID2)) === 0, [await count(page, PN), await count(page, ID), await count(page, ID2)].join(' '));
-  ok('2. no tag or extension on any row', (await marks(page)) === 0, String(await marks(page)));
+  ok('2. no tag on any row, each its extension', (await marks(page)) === 0 && (await exts(page)) === 0, (await marks(page)) + ' ' + (await exts(page)));
   ok('2. no Deleted in Site', !(await page.$('#m2-list .m2-bin')));
 
   // 3. My maps
@@ -117,7 +119,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('3. My maps: the switch follows', (await sw(page)) === 'My maps* Site', await sw(page));
   ok('3. My maps: both private maps, not the public version', (await count(page, ID)) === 1 && (await count(page, ID2)) === 1 && (await count(page, PN)) === 0, [await count(page, ID), await count(page, ID2), await count(page, PN)].join(' '));
   ok('3. My maps: Deleted', !!(await page.$('#m2-list .m2-bin')));
-  ok('3. no tag or extension on any row', (await marks(page)) === 0, String(await marks(page)));
+  ok('3. no tag on any row, each its extension', (await marks(page)) === 0 && (await exts(page)) === 0, (await marks(page)) + ' ' + (await exts(page)));
 
   // 4. addresses
   await load(page, ID);
@@ -165,10 +167,14 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   M = await menuOf(page, ID3 + '@site');
   ok('10. its menu: Open in My maps only of the map\'s items', M.indexOf('Open in My maps') >= 0 && M.indexOf('Rename map') < 0, M.join(' / '));
 
-  // 11. back to Default Edit on the public name
+  // 11. the picker: Default, ] to the next shown style, Default Edit only by its address
   await load(page, PN);
-  await page.mouse.click(700, 450); await page.keyboard.press(']'); await page.waitForTimeout(4000);
-  ok('11. Default Edit: the owner\'s map, one row, no switch', (await on(page)) === ID && (await count(page, PN)) === 0 && (await sw(page)) === '', (await on(page)) + ' ' + (await count(page, PN)) + ' ' + (await sw(page)));
+  var pick = await page.$$eval('#sp-menu button', function (l) { return l.map(function (x) { return x.textContent; }); });
+  ok('11. the picker: Default first, no Default Edit or Names Only', pick[0] === 'Default' && pick.indexOf('Default Edit') < 0 && pick.indexOf('Names Only') < 0, pick.slice(0, 3).join(' / '));
+  await page.mouse.click(700, 450); await page.keyboard.press(']'); await page.waitForTimeout(3000);
+  ok('11. ] steps to Default Code', /style=default-panel-code/.test(page.url()), page.url());
+  await page.goto('about:blank'); await page.goto(base + '?style=default-edit#' + PN, { waitUntil: 'load' }); await page.waitForTimeout(6000);
+  ok('11. Default Edit by its address: the owner\'s map, one row, no switch', (await on(page)) === ID && (await count(page, PN)) === 0 && (await sw(page)) === '', (await on(page)) + ' ' + (await count(page, PN)) + ' ' + (await sw(page)));
 
   ok('nothing written to GitHub', !puts.length, puts.join(' | '));
   ok('no script error', !errs.length, errs.join(' | '));
