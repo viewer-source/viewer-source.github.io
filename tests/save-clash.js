@@ -70,6 +70,10 @@ async function github(b) {
     if (rest === '/git/trees' && r.method() === 'POST') { var d0 = JSON.parse(r.postData()); trees.push(d0.tree); return json(201, { sha: 'tree' + (++n) }); }
     if (rest === '/git/commits' && r.method() === 'POST') return json(201, { sha: 'c' + (++n) });
     if (rest === '/git/refs/heads/main') { head = JSON.parse(r.postData()).sha; trees[trees.length - 1].forEach(function (x) { body[x.path] = x.content; }); return json(200, { object: { sha: head } }); }
+    if (/^\/git\/blobs\//.test(rest) && r.method() === 'GET') {   // a version read by its sha, as the editor reads it
+      var want = rest.slice(11), hit = Object.keys(sha).filter(function (k) { return sha[k] === want; })[0], t = hit ? body[hit] : blobs[want];
+      return t == null ? json(404, { message: 'test: no such blob' }) : json(200, { sha: want, encoding: 'base64', content: hit ? Buffer.from(t, 'utf8').toString('base64') : t });
+    }
     if (/^\/git\/blobs/.test(rest)) { var d1 = JSON.parse(r.postData()); var s = 'b' + (++n); blobs[s] = d1.content; return json(201, { sha: s }); }
     var c = rest.match(/^\/contents\/([^?]+)/);
     if (c && r.method() === 'PUT') {
