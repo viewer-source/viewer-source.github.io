@@ -12,6 +12,7 @@
 //   8. A reload keeps the space (the map's address kept); the list is never drawn without the switch first.
 //   9. Editing the working version, then a click on the public version in Site: editing stops, the site's state shown.
 //  10. A map published under its own ID: both rows, the site's state at <ID>@site.
+//  12. An SBGN-ML map's public version in Site: the Edit tab shown (judged by its working map); E opens that map editing.
 //  11. The picker: Default first, ] steps to the next shown style; Default Edit (hidden) not in the menu, by its
 //      address on the public name: one row, the owner's map, as that way has it.
 //   No script error.
@@ -31,6 +32,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   D.files['maps/' + ID + '.xml'] = text; D.files['maps/' + ID2 + '.xml'] = text; D.files['maps/' + ID2 + '.md'] = page0('Space test second');
   D.files['maps/' + ID + '.md'] = page0('Space test map'); var c0 = commit('start');
   D.files['maps/' + ID + '.md'] = page0('Space test map', 'public: "' + PN + '"\npublished: "' + c0 + '"\n'); commit('publish');
+  var ID4 = 'spacetest-sbgn', PN4 = 'spacetest-sbgn-public', sbTpl = null, sbText = '';   // 12: an SBGN-ML pair
   var ID3 = 'spacetest-same'; D.files['maps/' + ID3 + '.xml'] = text; D.files['maps/' + ID3 + '.md'] = page0('Space test same', 'public: "' + ID3 + '"\npublished: "' + c0 + '"\n'); commit('same');   // published under its own ID (10)
   var head = function () { return D.commits[D.commits.length - 1]; };
   var mk = async function (tok) {
@@ -97,8 +99,14 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var marks = function (page) { return page.$$eval('#m2-list .m2-map .m2-draft', function (l) { return l.length; }); };
   var dot = function (page, id) { return page.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-draft, #m2-list .m2-map[data-id="' + id + '"] .m2-chg', function (l) { return l.length; }); };
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
+  sbTpl = idx.filter(function (x) { return /\.sbgn$/.test(((x.downloads || [])[0] || {}).url || '') && x.publicAt; })[0];
+  if (sbTpl) {
+    sbText = await (await fetch(new URL(sbTpl.downloads[0].url, base).href)).text();
+    D.files['maps/' + ID4 + '.sbgn'] = sbText; D.files['maps/' + ID4 + '.md'] = page0('Space test SBGN', 'public: "' + PN4 + '"\npublished: "' + head() + '"\n'); commit('sbgn');
+  }
   extra = [Object.assign({}, tpl, { id: PN, title: 'Space test map', topic: 'Space test map', group: 'Space test', tag: 'public', published: true, from: '', publicAt: c0, aka: '', editPath: '', order: 1 }),
     Object.assign({}, tpl, { id: ID3, title: 'Space test same', topic: 'Space test same', group: 'Space test', tag: 'public', published: true, from: '', publicAt: c0, aka: '', editPath: '', order: 2 })];
+  if (sbTpl) extra.push(Object.assign({}, sbTpl, { id: PN4, title: 'Space test SBGN', topic: 'Space test SBGN', group: 'Space test', tag: 'public', published: true, from: '', publicAt: head(), aka: '', editPath: '', order: 3 }));
 
   // 1. a visitor
   var page = await mk(false);
@@ -183,6 +191,17 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('11. ] steps to Default Code', /style=default-panel-code/.test(page.url()), page.url());
   await page.goto('about:blank'); await page.goto(base + '?style=default-edit#' + PN, { waitUntil: 'load' }); await page.waitForTimeout(6000);
   ok('11. Default Edit by its address: the owner\'s map, one row, no switch', (await on(page)) === ID && (await count(page, PN)) === 0 && (await sw(page)) === '', (await on(page)) + ' ' + (await count(page, PN)) + ' ' + (await sw(page)));
+
+  // 12. an SBGN-ML map's public version in Site
+  if (!sbTpl) ok('12. an SBGN-ML public version on the site to copy', false);
+  else {
+    await load(page, PN4);
+    ok('12. the SBGN-ML public version shown, in Site', (await on(page)) === PN4 && (await sw(page)) === 'My maps Site*', (await on(page)) + ' ' + (await sw(page)));
+    ok('12. the Edit tab shown on it', await page.$eval('#m2-rail .m2-ri[data-win="edit"]', function (x) { return !!x.offsetParent; }));
+    await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(6000);
+    ok('12. E: My maps, the SBGN-ML working map, editing', (await on(page)) === ID4 && (await sw(page)) === 'My maps* Site' && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), (await on(page)) + ' ' + (await sw(page)));
+    await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(4000);
+  }
 
   ok('nothing written to GitHub', !puts.length, puts.join(' | '));
   ok('no script error', !errs.length, errs.join(' | '));

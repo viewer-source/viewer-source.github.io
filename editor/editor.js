@@ -20592,7 +20592,8 @@
     box2.querySelector("#m2-ed-back").hidden = on || !shared.text;
     box2.querySelector("#m2-ed-back").textContent = "Back to " + name;
     box2.querySelector("#m2-ed-stop").hidden = !on;
-    var g = V.current && V.current.binned ? null : graphmlOf(V.current);
+    var cur = V.workOf && V.workOf(V.current) || V.current;
+    var g = cur && cur.binned ? null : graphmlOf(cur);
     box2.querySelector("#m2-ed-this").hidden = on || !g;
     var off = !on && !(shared.dirty && !site) && !g;
     V.grid.classList.toggle("m2-edit-off", off);
@@ -23915,7 +23916,7 @@
       aheadSoon();
     }, pictured: function(failed) {
       if (picWait) shown(!!failed);
-    } };
+    }, judge: buttons };
   };
 })();
 //# sourceMappingURL=editor.js.map
