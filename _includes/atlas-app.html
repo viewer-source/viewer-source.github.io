@@ -719,9 +719,9 @@ page, so its styles keep the base they were made on).
      of a browser tab; the other sits on the grey strip; the strip stays at the list's top while it scrolls */
   .m2-spaces.m2-tabs { position: sticky; top: 0; z-index: 2; gap: 0; align-items: flex-end; padding: 5px 10px 0; margin: 0 0 8px;
     border: 0; border-radius: 8px 8px 0 0; background: var(--m2-tab-strip, #e3e5e8); }
-  .m2-tabs button { position: relative; padding: 6px 0 7px; border-radius: 8px 8px 0 0; color: #5f6368; }
+  .m2-tabs button { position: relative; padding: 6px 0 7px; border-radius: 8px 8px 0 0; }
   .m2-tabs button:hover { background: #eceef0; }
-  .m2-tabs button[aria-pressed="true"], .m2-tabs button[aria-pressed="true"]:hover { background: var(--m2-tab-on, #fff); color: inherit; cursor: default; }
+  .m2-tabs button[aria-pressed="true"], .m2-tabs button[aria-pressed="true"]:hover { background: var(--m2-tab-on, #fff); cursor: default; }
   .m2-tabs button[aria-pressed="true"]::before, .m2-tabs button[aria-pressed="true"]::after { content: ''; position: absolute; bottom: 0; width: 8px; height: 8px; }
   .m2-tabs button[aria-pressed="true"]::before { left: -8px; background: radial-gradient(circle at 0 0, transparent 7.5px, var(--m2-tab-on, #fff) 8px); }
   .m2-tabs button[aria-pressed="true"]::after { right: -8px; background: radial-gradient(circle at 100% 0, transparent 7.5px, var(--m2-tab-on, #fff) 8px); }
