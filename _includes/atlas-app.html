@@ -721,7 +721,7 @@ page, so its styles keep the base they were made on).
      on the line, its hover a soft rounded shade inside its place, kept above the line. Kept at the list's top while it scrolls */
   .m2-spaces.m2-space-sw { position: sticky; top: 0; z-index: 2; gap: 0; padding: 0 10px; margin: 0 0 8px; border: 0; border-radius: 0; background: var(--m2-sw-bg, #fff); box-shadow: 0 6px 0 var(--m2-sw-bg, #fff), 0 -12px 0 var(--m2-sw-bg, #fff); }   /* bands in its background colour (its shadows): under it, rows scrolled under the line kept 6 px clear of it; over it, the list's top padding, where rows scrolled up showed above the tabs */
   .m2-space-sw > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-  .m2-space-sw > svg path { fill: none; stroke: var(--m2-line, #ccc); stroke-width: 1; stroke-linejoin: round; shape-rendering: geometricPrecision; }
+  .m2-space-sw > svg path { fill: none; stroke: var(--m2-frame, #ddd); stroke-width: 1; stroke-linejoin: round; shape-rendering: geometricPrecision; }   /* as the line under the icons; width set by spaceLine: one screen pixel */
   .m2-spaces.m2-space-sw button, .m2-spaces.m2-space-sw button:hover { position: relative; z-index: 1; padding: 5px 0 7px; border-radius: 0; background: none; }
   .m2-space-sw button::before { content: ''; position: absolute; z-index: -1; left: 4px; right: 4px; top: 0; bottom: 4px; border-radius: 7px; }   /* as a browser's tab under the pointer: its top level with the shown tab's top, the same 4 px from the line below and the shown tab's side */
   .m2-space-sw button[aria-pressed="false"]:hover::before { background: var(--m2-soft, #f1f3f4); }
@@ -3886,12 +3886,16 @@ page, so its styles keep the base they were made on).
   function twoSpaces() { return spacesFlow() && maps.some(function (m) { return !m.binned && inMine(m); }); }
   var space = (function () { try { return localStorage.getItem('atlas-space') === 'mine' ? 'mine' : 'site'; } catch (e) { return 'site'; } })();
   // the tabs' line as one path: along the bottom, a curved foot up into the chosen tab, its rounded top, down and out
-  // again; x on half pixels so a 1 px stroke stays sharp at 100%
+  // again. One screen pixel wide whatever the page's zoom (the line under the icons is a 1 px border, which the
+  // browser draws as one screen pixel), its straight parts centred on whole screen pixels so they stay sharp
   function spaceLine(sw) {
     var b = sw.querySelector('button[aria-pressed="true"]'), path = sw.querySelector('svg path');
     if (!b || !path) return;
-    var W = sw.clientWidth, H = sw.clientHeight, y = H - 0.5, t = 0.5, f = 7, r = 9;
-    var x0 = Math.round(b.offsetLeft) + 0.5, x1 = Math.round(b.offsetLeft + b.offsetWidth) - 0.5;
+    var k = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, px = 1 / k, h = px / 2;
+    var snap = function (v) { return Math.round(v * k) / k; };   // a page length on whole screen pixels
+    var W = sw.clientWidth, H = snap(sw.clientHeight), y = H - h, t = h, f = 7, r = 9;
+    var x0 = snap(b.offsetLeft) + h, x1 = snap(b.offsetLeft + b.offsetWidth) - h;
+    path.style.strokeWidth = px;
     path.setAttribute('d', 'M0 ' + y + 'H' + (x0 - f) + 'A' + f + ' ' + f + ' 0 0 0 ' + x0 + ' ' + (y - f) + 'V' + (t + r) +
       'A' + r + ' ' + r + ' 0 0 1 ' + (x0 + r) + ' ' + t + 'H' + (x1 - r) + 'A' + r + ' ' + r + ' 0 0 1 ' + x1 + ' ' + (t + r) +
       'V' + (y - f) + 'A' + f + ' ' + f + ' 0 0 0 ' + (x1 + f) + ' ' + y + 'H' + W);

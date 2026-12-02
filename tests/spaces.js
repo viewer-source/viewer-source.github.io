@@ -124,6 +124,8 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('2. Site: the public version, no private map', (await count(page, PN)) === 1 && (await count(page, ID)) === 0 && (await count(page, ID2)) === 0, [await count(page, PN), await count(page, ID), await count(page, ID2)].join(' '));
   ok('2. no tag on any row, each its extension', (await marks(page)) === 0 && (await exts(page)) === 0, (await marks(page)) + ' ' + (await exts(page)));
   ok('2. no Deleted in Site', !(await page.$('#m2-list .m2-bin')));
+  var tabs = await page.evaluate(function () { var s = document.querySelector('#m2-list .m2-space-sw'), r = s.getBoundingClientRect(), p = s.querySelector('svg path'), bs = [].map.call(s.querySelectorAll('button'), function (x) { return x.getBoundingClientRect().width; }); return { h: Math.round(r.height), w: Math.round(r.width), fill: getComputedStyle(p).fill, bs: bs.map(Math.round) }; });
+  ok('2. the tabs drawn as a strip: one line high, the line not filled, each tab half the width', tabs.h < 40 && tabs.fill === 'none' && tabs.bs.every(function (x) { return x > tabs.w / 3; }), JSON.stringify(tabs));   // a CSS comment left open dropped the tab rules
 
   // 3. My maps
   await page.click('#m2-list .m2-spaces button:has-text("My maps")'); await page.waitForTimeout(3000);
