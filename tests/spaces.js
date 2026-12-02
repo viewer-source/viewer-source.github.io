@@ -95,6 +95,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   };
   var count = function (page, id) { return page.$$eval('#m2-list .m2-map', function (l, id) { return l.filter(function (x) { return x.dataset.id === id; }).length; }, id); };
   var sw = function (page) { return page.$$eval('#m2-list .m2-spaces button', function (l) { return l.map(function (x) { return x.textContent + (x.getAttribute('aria-pressed') === 'true' ? '*' : ''); }).join(' '); }); };
+  var edOn = async function (page) { await page.waitForFunction(function () { return !!document.querySelector('.m2-editing'); }, null, { timeout: 15000 }).catch(function () {}); await page.waitForTimeout(1000); };   // E: editing once the editor has the map
   var on = function (page) { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; }); };
   var exts = function (page) { return page.$$eval('#m2-list .m2-map', function (l) { return l.filter(function (r) { return !r.querySelector('.m2-fx'); }).length; }); };   // rows without their extension
   var marks = function (page) { return page.$$eval('#m2-list .m2-map .m2-draft', function (l) { return l.length; }); };
@@ -151,12 +152,12 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
 
   // 7. E on the public version
   await load(page, PN);
-  await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(5000);
+  await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
   ok('7. E: My maps, the working version, editing', (await on(page)) === ID && (await sw(page)) === 'My maps* Site' && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), (await on(page)) + ' ' + (await sw(page)));
 
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(4000);
   ok('7. E again: back in Site, the public version, as before E', (await on(page)) === PN && (await sw(page)) === 'My maps Site*' && !(await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; })), (await on(page)) + ' ' + (await sw(page)));
-  await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(5000);
+  await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
   await page.click('#m2-rail .m2-ri[data-win="list"]'); await page.waitForTimeout(4000);
   var stillEd = await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; });
   ok('7. E, then Maps: back in Site, the public version (or still editing)', stillEd ? (await on(page)) === ID : (await on(page)) === PN && (await sw(page)) === 'My maps Site*', stillEd + ' ' + (await on(page)) + ' ' + (await sw(page)));
@@ -186,10 +187,10 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
 
   // 11. leaving edit after E on the public version: back in Site on it
   await load(page, PN);
-  await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(5000);
+  await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(4000);
   ok('11. E again: back in Site, the public version, as before E', (await on(page)) === PN && (await sw(page)) === 'My maps Site*' && !(await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; })), (await on(page)) + ' ' + (await sw(page)));
-  await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(5000);
+  await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
   await page.click('#m2-rail .m2-ri[data-win="list"]'); await page.waitForTimeout(4000);
   var stillEd = await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; });
   ok('11. E, then Maps: back in Site, the public version (or still editing)', stillEd ? (await on(page)) === ID : (await on(page)) === PN && (await sw(page)) === 'My maps Site*', stillEd + ' ' + (await on(page)) + ' ' + (await sw(page)));
@@ -209,7 +210,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
     await load(page, PN4);
     ok('13. the SBGN-ML public version shown, in Site', (await on(page)) === PN4 && (await sw(page)) === 'My maps Site*', (await on(page)) + ' ' + (await sw(page)));
     ok('13. the Edit tab shown on it', await page.$eval('#m2-rail .m2-ri[data-win="edit"]', function (x) { return !!x.offsetParent; }));
-    await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(6000);
+    await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
     ok('13. E: My maps, the SBGN-ML working map, editing', (await on(page)) === ID4 && (await sw(page)) === 'My maps* Site' && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), (await on(page)) + ' ' + (await sw(page)));
     await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(4000);
   }

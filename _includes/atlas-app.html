@@ -3925,7 +3925,7 @@ page, so its styles keep the base they were made on).
     setSpace('mine'); go(ow.id);
     var n = 0;
     (function wait() {
-      if (!((current && current.id === ow.id) || (chosen && chosen.id === ow.id)) && n++ <= 40) return setTimeout(wait, 100);
+      if (!(current && current.id === ow.id) && !grid.classList.contains('m2-editing') && n++ <= 40) return setTimeout(wait, 100);   // the working map drawn: its Edit tab shows only then
       editFrom = back;
       if (!grid.classList.contains('m2-editing')) then();   // editing already (the editor's own E on the working map): a second press would close it
     })();
