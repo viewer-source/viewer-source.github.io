@@ -2037,7 +2037,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (h && h.no && want === 'catalysis' && tool.sticky && (g = linkKind(a, b, P, 'stimulation')) && !g.no) return g;
       return h;
     }
-    // Settings' Proposed tick box Demerging links from logic gates: an AND or OR gate may have several lines out (never a NOT
+    // Settings' Proposed tick box Demerge links: an AND or OR gate may have several lines out (never a NOT
     // gate, a delay or an equivalence)
     function fans(g) {
       if (!V.fanout || sbgnStrict() || nodes2[g].eq) return false;   // Strict SBGN: the specification's one line out

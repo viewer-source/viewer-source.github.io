@@ -1,4 +1,4 @@
-// Settings, Editing, Proposed: Demerging links from logic gates (an AND or OR gate with several lines out). On Testing
+// Settings, Editing, Proposed: Demerge links (an AND or OR gate with several lines out). On Testing
 // Glycolysis SBGN-ML: unticked (the default), an AND gate's second line out is refused; ticked, it is made, and the
 // SBGN-ML text holds both arcs from the gate; a NOT gate keeps one line out either way; unticked again, the lines the
 // map holds stay. The tick box is undone by Cmd+Z as every setting. Nothing is saved (no token).

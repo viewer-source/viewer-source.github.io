@@ -1,5 +1,5 @@
 // Lines drawn from and to a logic gate's antennas (create.js linkDown, linkPaint; core.js landBox), on Testing Glycolysis
-// (SBGN-ML), Demerging links from logic gates ticked, its AND gate upright with port one above and port two below. With Stimulation picked: a press on the lower
+// (SBGN-ML), Demerge links ticked, its AND gate upright with port one above and port two below. With Stimulation picked: a press on the lower
 // antenna, off the gate's circle, starts a line (before, only a press inside the circle did); while dragged, the live
 // line starts at port two, the antenna's tip, and the antenna is drawn from the circle to it; let go on a process, a
 // stimulation from the gate is made. A press on the upper antenna starts one too. With Consumption / logic arc picked, a
@@ -20,7 +20,7 @@ var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn',
     await page.route('**/renderers/yrender/yrender.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'renderers/yrender/yrender.js'), 'utf8') }); });
   }
   page.on('pageerror', function (e) { errs.push(e.message); });
-  await page.addInitScript(function () { try { localStorage.setItem('atlas-proposed-fanout', 'on'); } catch (e) {} });   // the gate already has its line out: a second one allowed (Settings, Demerging links from logic gates)
+  await page.addInitScript(function () { try { localStorage.setItem('atlas-proposed-fanout', 'on'); } catch (e) {} });   // the gate already has its line out: a second one allowed (Settings, Demerge links)
   await OM.open(page, base, ref);
   await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'full'); });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
