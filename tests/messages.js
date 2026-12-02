@@ -2,7 +2,7 @@
 // where work is in danger or the person must act (once per cause), the red dot on the Edit button while a trouble lasts
 // (a press opens a window with the state now), a note by the pointer for one action not done, nothing for a refusal or
 // a cancel; every message of the first three in the one list (Settings, Show messages). On the root page, Glycolysis
-// (GraphML, drawn partly at negative places: the move to zero said as a note), no token. Nothing is saved.
+// (GraphML, drawn partly at negative places: the move to zero is by design and said nowhere), no token. Nothing is saved.
 //   node tests/messages.js [base address] [--local]
 // --local: the editor of the working tree routed into the live page, to check before a release.
 var { chromium } = require('playwright'), path = require('path');
@@ -35,9 +35,9 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   var note = function () { return page.$eval('.m2-mnote', function (n) { var r = n.getBoundingClientRect(); return n.hidden ? null : { text: n.textContent, x: r.left, y: r.top, red: getComputedStyle(n).color }; }).catch(function () { return null; }); };
   var panel = function () { return page.$eval('#m2-editwin', function (w) { return Array.from(w.querySelectorAll('p')).filter(function (p) { return p.offsetParent && /Everything moved|Not saved|kept in this browser|Saving to the folder/.test(p.textContent); }).length; }); };
 
-  // the opening's own change: a note, listed, no window, nothing in the Edit window
+  // the move to zero on opening: by design, said nowhere (no note, not listed, no window, nothing in the Edit window)
   var l = await M.list(page), n0 = await note();
-  ok('the move to zero listed as a note', l.length === 1 && /^Everything moved/.test(l[0].text) && l[0].where === 'note', JSON.stringify(l));
+  ok('the move to zero not said', l.length === 0 && !(n0 && /Everything moved/.test(n0.text)), JSON.stringify(l));
   ok('no window for it', !(await win()));
   ok('nothing said in the Edit window', (await panel()) === 0);
 
@@ -78,7 +78,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   ok('cannot edit: a window', /Cannot edit Test map/.test(await win()));
   await page.click('.m2-say button:has-text("All messages")'); await page.waitForTimeout(300);
   var all = await win();
-  ok('All messages: the list, newest first', /^Messages/.test(all) && all.indexOf('Cannot edit') < all.indexOf('Everything moved'), all.slice(0, 300));
+  ok('All messages: the list, newest first', /^Messages/.test(all) && all.indexOf('Cannot edit') < all.indexOf('Image not put on'), all.slice(0, 300));
   await closeWin();
 
   // a refusal or a cancel: nothing, not listed

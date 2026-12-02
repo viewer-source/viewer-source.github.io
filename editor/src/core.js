@@ -2,7 +2,7 @@ import { formatOfMap, formatOfText, formats, putMap, resetDrawing, resetMap, sha
 import GE from '../../renderers/converter/graphml_edit.js';   // the GraphML engine: the map's GraphML read and written as text
 import H from '../../renderers/layout/holding.js';   // what holds what: regrouping, growing a holder, the holder a box lies in
 import { bx, keyShift, liveFit, liveLines, liveOff, posePort, poseSize, shift, sizeLive, sizeOff, unshift } from './live.js';
-import { AF_KINDS, drawGraphml, noNegative, shiftAhead, shiftedAhead } from './drawing.js';
+import { AF_KINDS, drawGraphml, noNegative, shiftedAhead } from './drawing.js';
 import { beyond, glyphArcs, glyphPort, joinAt, joinGuides, joinSolve, nodeCentre } from './geometry.js';
 import { sbpy } from './engines.js';
 import { cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
@@ -1516,11 +1516,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           pic.querySelectorAll('[data-e]').forEach(function (g) { var k = g.getAttribute('data-e'); (gE[k] = gE[k] || []).push(g); });
           if (shared.F.drawn) shared.F.drawn();   // what the format readies once its drawing is in (CellDesigner: the live session)
           if (first) V.fit(); else V.draw();
-          // the file changed by opening it: said in red, as a change the reader did not make, and again by the drawings
-          // that follow at once (a shift's) until the reader's first change
+          // what opening changed in the file (the format's own, o.said): said once as a plain note, no fault; the shift
+          // out of negative places is the design and is not said
           if (!r[1].length && !saveTimer && !saving && !shared.dirty) {
-            if (takenIn) { openSaid = takenIn; takenIn = null; warn(openSaid); }   // said once (a note), kept as the fault now until a change
-            else if (!(openSaid && !undo.length)) { openSaid = null; quiet(); }
+            if (takenIn) { noteSay(takenIn); takenIn = null; }
+            quiet();
             sayOpen();
           }
         })();
@@ -1546,21 +1546,19 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       var F = formatOfText(t) || formats.graphml, o = F.open(t, g0, still);   // a file of no kind known is tried as GraphML
       var go = function (o) {
         if (!o || !still()) return;
-        // what the opening changed in the file, said once the map is drawn: the format's own (o.said), and a map with
-        // negative places shifted to start at zero or more (noNegative; a CellDesigner map in its own frame, cd_edit)
-        var sh = F.ownFrame ? null : shiftAhead(o.g), moved = sh ? [sh[0] ? sh[0] + ' right' : '', sh[1] ? sh[1] + ' down' : ''].filter(Boolean).join(' and ') : '';
-        openSaid = null;
-        takenIn = [o.said, moved ? 'Everything moved ' + moved + ', as a map here has no negative places.' : ''].filter(Boolean).join(' ') || null;
+        // what the opening changed in the file, said once the map is drawn: the format's own (o.said) only; the shift out
+        // of negative places (noNegative) is by design and not said
+        takenIn = o.said || null;
         begin(o.g, o.t, n, h, s, o.redraw ? null : same, o.t0 || null, F, o.own);   // redraw: the opening changed what is drawn (lines at complex members), the picture on screen not taken
       };
       if (!o.then) return go(o);   // GraphML: edited as it is, at once
       quiet();
       return o.then(go).catch(function (e) { if (still()) warn('Cannot edit ' + n + ': ' + e); });
     }
-    var takenIn, openSaid;
+    var takenIn;
     function __run20() {   // run at start, in order (__start)
-    takenIn = null; openSaid = null;
-    }   // what the opening changed in the file (cd_make sbgn), said once the map is drawn; openSaid: said, until a change
+    takenIn = null;
+    }   // what the opening changed in the file (cd_make sbgn), said once the map is drawn
     function begin(g, t, n, h, s, same, t0, F, own) {   // same: { width, height, x0, y0, scale } of the picture on screen, drawn from this very file; t0: the file as read, where the opening changed it; F: the map's format object; own: its fields of the map's lifetime (CellDesigner { cd }, SBGN-ML { sb, sbLast })
       var was = takeMap();   // the map before, put back if this one cannot be read
       resetMap();   // every field of the map, gesture, drawing and cache lifetimes as at the start (state.js), then the new map's own

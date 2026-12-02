@@ -20308,13 +20308,10 @@
       else V.draw();
       if (!r[1].length && !saveTimer && !saving && !shared.dirty) {
         if (takenIn) {
-          openSaid = takenIn;
+          noteSay(takenIn);
           takenIn = null;
-          warn(openSaid);
-        } else if (!(openSaid && !undo.length)) {
-          openSaid = null;
-          quiet();
         }
+        quiet();
         sayOpen();
       }
     })();
@@ -20337,9 +20334,7 @@
     var F = formatOfText(t) || formats.graphml, o = F.open(t, g0, still);
     var go = function(o2) {
       if (!o2 || !still()) return;
-      var sh = F.ownFrame ? null : shiftAhead(o2.g), moved = sh ? [sh[0] ? sh[0] + " right" : "", sh[1] ? sh[1] + " down" : ""].filter(Boolean).join(" and ") : "";
-      openSaid = null;
-      takenIn = [o2.said, moved ? "Everything moved " + moved + ", as a map here has no negative places." : ""].filter(Boolean).join(" ") || null;
+      takenIn = o2.said || null;
       begin(o2.g, o2.t, n, h, s, o2.redraw ? null : same2, o2.t0 || null, F, o2.own);
     };
     if (!o.then) return go(o);
@@ -20349,10 +20344,8 @@
     });
   }
   var takenIn;
-  var openSaid;
   function __run204() {
     takenIn = null;
-    openSaid = null;
   }
   function begin(g, t, n, h, s, same2, t0, F, own2) {
     var was = takeMap();

@@ -234,4 +234,4 @@ import { sbJs } from './engines.js';
     }
 
     export function __start() { __run1(); __run2(); __run3(); }   // the part's statements, in their order
-    export { AF_KINDS, drawGraphml, liveY, noNegative, shiftAhead, shiftedAhead, yr };
+    export { AF_KINDS, drawGraphml, liveY, noNegative, shiftedAhead, yr };
