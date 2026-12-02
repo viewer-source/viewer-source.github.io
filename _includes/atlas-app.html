@@ -720,6 +720,7 @@ page, so its styles keep the base they were made on).
      The line is one SVG path (spaceLine), so it stays one width and smooth at every zoom; the other space is its name
      on the line, its hover a soft rounded shade inside its place, kept above the line. Kept at the list's top while it scrolls */
   .m2-spaces.m2-space-sw { position: sticky; top: 0; z-index: 2; gap: 0; padding: 0 10px; margin: 0 0 6px; border: 0; border-radius: 0; background: var(--m2-sw-bg, #fff); box-shadow: 0 6px 0 var(--m2-sw-bg, #fff), 0 -12px 0 var(--m2-sw-bg, #fff); }   /* bands in its background colour (its shadows): under it, rows scrolled under the line kept 6 px clear of it, as the 6 px at rest; over it, the list's top padding, where rows scrolled up showed above the tabs */
+  .m2-space-sw + * { margin-top: 0; }   /* the first row (a group's heading has its own margin above) 6 px under the line, the switch's margin alone */
   .m2-space-sw > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
   .m2-space-sw > svg path { fill: none; stroke: var(--m2-frame, #ddd); stroke-width: 1; stroke-linejoin: round; shape-rendering: geometricPrecision; }   /* as the line under the icons; width set by spaceLine: one screen pixel */
   .m2-spaces.m2-space-sw button, .m2-spaces.m2-space-sw button:hover { position: relative; z-index: 1; padding: 5px 0 7px; border-radius: 0; background: none; }
