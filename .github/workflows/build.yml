@@ -110,11 +110,12 @@ jobs:
         env: {DATA_TOKEN: '${{ secrets.DATA_TOKEN }}', OWNER: '${{ github.repository_owner }}'}
         run: |
           U="https://x-access-token:$DATA_TOKEN@github.com/$OWNER/$OWNER-data" O="$RUNNER_TEMP/click" P="$RUNNER_TEMP/probe"
+          # every call to the data repository runs from the probe folder: inside the checkout, its stored header would send the site repository's own token in place of DATA_TOKEN
           git init -q "$P" && git -C "$P" -c user.name=x -c user.email=x@x commit -q --allow-empty -m probe
           if ! git -C "$P" push -q --dry-run "$U" HEAD:refs/heads/click-data-probe 2>/dev/null; then
             echo "::warning::The click data of the private maps was not written: $OWNER-data was not reached, or DATA_TOKEN may not write to it (Contents, Read and write, is needed)."; exit 0; fi
-          r=0; git ls-remote --exit-code "$U" refs/heads/click-data >/dev/null 2>&1 || r=$?   # 2: no such branch yet
-          if [ $r = 0 ]; then git clone -q --depth 1 -b click-data "$U" "$O" 2>/dev/null || { echo '::warning::The branch click-data was not read; tried again at the next build.'; exit 0; }
+          r=0; git -C "$P" ls-remote --exit-code "$U" refs/heads/click-data >/dev/null 2>&1 || r=$?   # 2: no such branch yet
+          if [ $r = 0 ]; then git -C "$P" clone -q --depth 1 -b click-data "$U" "$O" 2>/dev/null || { echo '::warning::The branch click-data was not read; tried again at the next build.'; exit 0; }
           elif [ $r = 2 ]; then git init -q "$O"
           else echo '::warning::The data repository was not reached; tried again at the next build.'; exit 0; fi
           echo go=1 >> "$GITHUB_OUTPUT"
