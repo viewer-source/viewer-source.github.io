@@ -3902,6 +3902,10 @@ page, so its styles keep the base they were made on).
       'V' + (y - f) + 'A' + f + ' ' + f + ' 0 0 0 ' + (x1 + f) + ' ' + y + 'H' + W);
   }
   function setSpace(s) { space = s; try { localStorage.setItem('atlas-space', s); } catch (e) {} }
+  // the map last shown in each space, so a tab opens on it again (the first map of the space only when there is none,
+  // or it is gone)
+  var spaceLast = (function () { try { return JSON.parse(localStorage.getItem('atlas-space-last') || '{}') || {}; } catch (e) { return {}; } })();
+  function keepLast(sp, id) { if (!id || spaceLast[sp] === id) return; spaceLast[sp] = id; try { localStorage.setItem('atlas-space-last', JSON.stringify(spaceLast)); } catch (e) {} }
   // the build's public versions as rows of Site (setMaps): by their list id, each with its public name and the owner's
   // working version (not one in Deleted)
   var siteVers = {}, siteVerList = [], pnOf = {}, ownerByPn = {};
@@ -3962,7 +3966,8 @@ page, so its styles keep the base they were made on).
             if (s[0] === 'mine') setHeld(null);   // a map edited in Site: My maps shows it as its own row
             setSpace(s[0]);
             var cur = chosen || current, here = function (m) { return (s[0] === 'mine') === inMine(m); };
-            var to = cur && here(cur) ? null : maps.concat(s[0] === 'site' ? siteVerList : []).filter(function (m) { return !m.binned && here(m); })[0];
+            var cand = cur && here(cur) ? [] : maps.concat(s[0] === 'site' ? siteVerList : []).filter(function (m) { return !m.binned && here(m); });
+            var to = cand.filter(function (m) { return m.id === spaceLast[s[0]]; })[0] || cand[0];
             if (to) go(to.id); else buildList(document.getElementById('m2-search').value, true);
           });
           sw.appendChild(sb);
@@ -4304,7 +4309,7 @@ page, so its styles keep the base they were made on).
     else if (held && m.id !== held.own && m.id !== held.site) setHeld(null);   // another map opened: the Site row is the site's state again
     if (isSite(m) && grid.classList.contains('m2-editing')) { var st = document.getElementById('m2-ed-stop'); if (st && !st.hidden) st.click(); }   // the site's state is never edited: editing stops (its save sent) before it opens
     chosen = m;
-    if (twoSpaces()) setSpace(inMine(m) && !isHeld(m) ? 'mine' : 'site');   // the switch follows the map opened
+    if (twoSpaces()) { setSpace(inMine(m) && !isHeld(m) ? 'mine' : 'site'); keepLast(space, isHeld(m) ? held.site : m.id); }   // the switch follows the map opened
     show(m);
     buildList(document.getElementById('m2-search').value);
   }

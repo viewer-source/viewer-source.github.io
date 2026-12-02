@@ -217,6 +217,21 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
     await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(4000);
   }
 
+  // 14. each tab opens on the map last shown in its space, not the space's first map
+  var tab = async function (name) { await page.click('#m2-list .m2-spaces button:has-text("' + name + '")'); await page.waitForTimeout(3000); };
+  await load(page, ID2);
+  await tab('Site');
+  var siteTo = sbTpl ? PN4 : ID3 + '@site';
+  await load(page, siteTo);
+  ok('14. a second Site map shown', (await on(page)) === siteTo && (await sw(page)) === 'My maps Site*', (await on(page)) + ' ' + (await sw(page)));
+  await tab('My maps');
+  ok('14. My maps opens on the map last shown there', (await on(page)) === ID2 && (await sw(page)) === 'My maps* Site', (await on(page)) + ' ' + (await sw(page)));
+  await tab('Site');
+  ok('14. Site opens on the map last shown there', (await on(page)) === siteTo && (await sw(page)) === 'My maps Site*', (await on(page)) + ' ' + (await sw(page)));
+  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(6000);
+  await tab('My maps');
+  ok('14. after a reload, My maps still opens on its last map', (await on(page)) === ID2, await on(page));
+
   ok('nothing written to GitHub', !puts.length, puts.join(' | '));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
