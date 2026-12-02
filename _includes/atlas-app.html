@@ -719,8 +719,8 @@ page, so its styles keep the base they were made on).
      into the tab of the space shown (open at the bottom, joined to the list) with curved feet and rounded top corners.
      The line is one SVG path (spaceLine), so it stays one width and smooth at every zoom; the other space is its name
      on the line, its hover a soft rounded shade inside its place, kept above the line. Kept at the list's top while it scrolls */
-  .m2-spaces.m2-space-sw { position: sticky; top: 0; z-index: 2; gap: 0; padding: 0 10px; margin: 0 0 6px; border: 0; border-radius: 0; background: var(--m2-sw-bg, #fff); box-shadow: 0 6px 0 var(--m2-sw-bg, #fff), 0 -12px 0 var(--m2-sw-bg, #fff); }   /* bands in its background colour (its shadows): under it, rows scrolled under the line kept 6 px clear of it, as the 6 px at rest; over it, the list's top padding, where rows scrolled up showed above the tabs */
-  .m2-space-sw + * { margin-top: 0; }   /* the first row (a group's heading has its own margin above) 6 px under the line, the switch's margin alone */
+  .m2-spaces.m2-space-sw { position: sticky; top: 0; z-index: 2; gap: 0; padding: 0 10px; margin: 0 0 8px; border: 0; border-radius: 0; background: var(--m2-sw-bg, #fff); box-shadow: 0 6px 0 var(--m2-sw-bg, #fff), 0 -12px 0 var(--m2-sw-bg, #fff); }   /* bands in its background colour (its shadows): under it, rows scrolled under the line kept 6 px clear of it, within the 8 px at rest; over it, the list's top padding, where rows scrolled up showed above the tabs */
+  .m2-space-sw + * { margin-top: 0; }   /* the first row (a group's heading has its own margin above) 8 px under the line, the switch's margin alone */
   .m2-space-sw > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
   .m2-space-sw > svg path { fill: none; stroke: var(--m2-frame, #ddd); stroke-width: 1; stroke-linejoin: round; shape-rendering: geometricPrecision; }   /* as the line under the icons; width set by spaceLine: one screen pixel */
   .m2-spaces.m2-space-sw button, .m2-spaces.m2-space-sw button:hover { position: relative; z-index: 1; padding: 5px 0 7px; border-radius: 0; background: none; }
@@ -2208,7 +2208,7 @@ page, so its styles keep the base they were made on).
     var row = e.target.closest('.m2-map'), dm = row && !inBin && byId[row.dataset.id];
     if (isSite(dm)) {   // Site and My Maps: a published map in Site is acted on in My maps
       var ow = ownerOf(dm);
-      items = ow ? [['Open in My maps', function () { setSpace('mine'); go(ow.id); }]] : [];
+      items = ow ? [['Open in My maps', function () { setHeld(null); setSpace('mine'); go(ow.id); }]] : [];
       items.mapItems = items.length; last = [];
     }
     var one = dm && !(picked.length > 1 && picked.indexOf(dm.id) >= 0), grp = !row && !inBin && e.target.closest('.m2-group:not(.m2-link-group)');
@@ -3907,31 +3907,26 @@ page, so its styles keep the base they were made on).
   var siteVers = {}, siteVerList = [], pnOf = {}, ownerByPn = {};
   function isSite(m) { return !!m && !!siteVers[m.id]; }
   function ownerOf(m) { return isSite(m) ? ownerByPn[pnOf[m.id]] || null : null; }
-  // E on a published map in Site: its working version in My maps is edited; the site's state changes only by Publish
-  // changes. true when E was taken here (also a public version whose working version is in Deleted: nothing to edit)
-  // editing ended on the working version opened from Site: back to Site and the public version, as before E
-  var editFrom = null;
-  if (window.MutationObserver) (function () {
-    var was = false;
-    new MutationObserver(function () {
-      var now = grid.classList.contains('m2-editing'), f = editFrom;
-      if (was && !now && f) setTimeout(function () {   // a real end, not a blink while the editor opens or weighs the map again
-        if (editFrom !== f || grid.classList.contains('m2-editing')) return;
-        editFrom = null; if (current && current.id === f.own && siteVers[f.site]) { setSpace('site'); go(f.site); }
-      }, 600);
-      was = now;
-    }).observe(grid, { attributes: true, attributeFilter: ['class'] });
-  })();
+  // E on a published map in Site: editing stays in Site, never another space or another map. The map's one file is
+  // edited where it is shown, the list kept in Site with the map's row chosen and the address its public name; after
+  // editing the edited map stays shown there. held: { site: the public version's
+  // list id, own: the working map's }, kept for this tab (a reload in Site opens the map as edited). How the site's state
+  // follows an edit (Publish, a confirm, a warning) is designed apart.
+  var held = null;
+  try { held = JSON.parse(sessionStorage.getItem('atlas-site-held') || 'null'); } catch (e) {}
+  function setHeld(h) { held = h; try { if (h) sessionStorage.setItem('atlas-site-held', JSON.stringify(h)); else sessionStorage.removeItem('atlas-site-held'); } catch (e) {} }
+  function isHeld(m) { return !!(held && m && m.id === held.own); }
   function siteToMine(then) {
     if (!spacesFlow() || !isSite(current)) return false;
     var ow = ownerOf(current);
     if (!ow) return true;
-    var back = { site: current.id, own: ow.id };
-    setSpace('mine'); go(ow.id);
+    setHeld({ site: current.id, own: ow.id });
+    picked = []; groupOff(); pickFrom = current.id; chosen = ow;
+    show(ow);
+    buildList(document.getElementById('m2-search').value);
     var n = 0;
     (function wait() {
       if (!(current && current.id === ow.id) && !grid.classList.contains('m2-editing') && n++ <= 40) return setTimeout(wait, 100);   // the working map drawn: its Edit tab shows only then
-      editFrom = back;
       if (!grid.classList.contains('m2-editing')) then();   // editing already (the editor's own E on the working map): a second press would close it
     })();
     return true;
@@ -3951,7 +3946,7 @@ page, so its styles keep the base they were made on).
     // a search matches the list name, the full title or the group name
     var live = maps.filter(function (m) { return !m.binned; });   // Deleted drawn apart, at the end
     var two = twoSpaces(), cm = chosen || current;
-    if (two && cm && !cm.binned) setSpace(inMine(cm) ? 'mine' : 'site');   // the list follows the map shown (also once the private maps arrive after it)
+    if (two && cm && !cm.binned) setSpace(inMine(cm) && !isHeld(cm) ? 'mine' : 'site');   // the list follows the map shown (also once the private maps arrive after it)
     var inSite = two && space === 'site';
     if (two) {
       live = live.filter(function (m) { return inSite !== inMine(m); });
@@ -3964,6 +3959,7 @@ page, so its styles keep the base they were made on).
           sb.type = 'button'; sb.setAttribute('role', 'tab'); sb.setAttribute('aria-pressed', String(s[0] === space)); sb.setAttribute('aria-selected', String(s[0] === space));
           sb.addEventListener('click', function () {
             if (space === s[0]) return;
+            if (s[0] === 'mine') setHeld(null);   // a map edited in Site: My maps shows it as its own row
             setSpace(s[0]);
             var cur = chosen || current, here = function (m) { return (s[0] === 'mine') === inMine(m); };
             var to = cur && here(cur) ? null : maps.concat(s[0] === 'site' ? siteVerList : []).filter(function (m) { return !m.binned && here(m); })[0];
@@ -4038,7 +4034,7 @@ page, so its styles keep the base they were made on).
         heading(group, shut);
       }
       if (shut) return;
-      var b = el('button', 'm2-item m2-map' + (m.mine ? ' m2-mine' : '') + (m.group ? ' m2-sub' : '') + (m.tag === 'draft-ext' ? ' m2-ext' : '') + (m.source ? ' m2-src-' + m.source : '') + (picked.length ? (picked.indexOf(m.id) >= 0 ? ' m2-on' : '') : m === (chosen || current) ? ' m2-on' : ''));
+      var b = el('button', 'm2-item m2-map' + (m.mine ? ' m2-mine' : '') + (m.group ? ' m2-sub' : '') + (m.tag === 'draft-ext' ? ' m2-ext' : '') + (m.source ? ' m2-src-' + m.source : '') + (picked.length ? (picked.indexOf(m.id) >= 0 ? ' m2-on' : '') : m === (chosen || current) || (isHeld(chosen || current) && m.id === held.site) ? ' m2-on' : ''));
       b.appendChild(el('span', 'm2-name', label(m)));
       var namesOnly = spacesFlow();   // Site and My Maps: no public tag on a row (Site is what is public); the extension as Settings has it
       var fmt = !FORMATS_OFF && formatOf(m);
@@ -4304,10 +4300,11 @@ page, so its styles keep the base they were made on).
     if (!pending) lastHit = null; // chosen from the map list, not a search result
     if (closed[m.group]) { closed[m.group] = false; saveClosed(); } // the chosen map's group is always open
     if (m !== chosen) { picked = []; groupOff(); pickFrom = m.id; }   // another map shown (arrow keys, back, forward): the list's selection is that map
-    if (editFrom && m.id !== editFrom.own) editFrom = null;   // another map opened while editing: no way back to Site
+    if (held && m.id === held.site && byId[held.own] && !byId[held.own].binned) m = byId[held.own];   // the Site row of a map edited there: the map as edited
+    else if (held && m.id !== held.own && m.id !== held.site) setHeld(null);   // another map opened: the Site row is the site's state again
     if (isSite(m) && grid.classList.contains('m2-editing')) { var st = document.getElementById('m2-ed-stop'); if (st && !st.hidden) st.click(); }   // the site's state is never edited: editing stops (its save sent) before it opens
     chosen = m;
-    if (twoSpaces()) setSpace(inMine(m) ? 'mine' : 'site');   // the switch follows the map opened
+    if (twoSpaces()) setSpace(inMine(m) && !isHeld(m) ? 'mine' : 'site');   // the switch follows the map opened
     show(m);
     buildList(document.getElementById('m2-search').value);
   }
@@ -5122,6 +5119,7 @@ page, so its styles keep the base they were made on).
       if (!chosen) return route();   // nothing shown yet (route waited for the reader's maps): the map asked for, else the first
       var ha = byId[h] ? h : byId[arrived[h]] ? arrived[h] : null;   // an own map's address after a reload, once the reader's maps are in (or the site's map it became)
       if (ha && (!was || was !== ha)) return route();
+      if (held && was === held.site && byId[held.own]) return route();   // a map edited in Site, reloaded: shown as edited once its file is read
       if (was && !byId[was] && maps[0]) return go(maps[0].id);
       var m = current && byId[current.id];
       if (m && (m.mine || m.priv) && ver(m) !== ver(current)) show(m, true);   // its new version on screen (the old addresses are let go)

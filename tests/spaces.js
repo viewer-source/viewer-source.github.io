@@ -7,15 +7,16 @@
 //   4. The address: the working version's ID opens it in My maps, the public name the site's state in Site.
 //   5. The working version changed since published: no mark on either row (no comparison kept between the two).
 //   6. Right-click on the public version in Site: Open in My maps, no Rename, Move or Delete.
-//   7. E on the public version in Site: My maps, the working version, in edit mode; leaving edit (E, Maps) back in Site
-//      on the public version.
-//   8. A reload keeps the space (the map's address kept); the list is never drawn without the switch first.
-//   9. Editing the working version, then a click on the public version in Site: editing stops, the site's state shown.
+//   7. E on the public version in Site: editing in Site, never another space, the map's row chosen, the address its
+//      public name.
+//   8. A reload keeps the space (the map's address kept), the map as edited; the list is never drawn without the switch first.
+//   9. Editing the working version (E in My maps), then a click on the public version in Site: editing stops, the site's state shown.
 //  10. A map published under its own ID: both rows, the site's state at <ID>@site.
-//  11. Leaving edit after E on the public version (E again, Maps): back in Site on the public version.
+//  11. Leaving edit after E on the public version (E again, Maps): still in Site, the map as edited on screen (no jump
+//      to another map); the My maps tab shows it as its own row.
 //  12. The picker: Default first, ] steps to the next shown style; Default Edit (hidden) not in the menu, by its
 //      address on the owner's map: one row, no switch, as that way has it.
-//  13. An SBGN-ML map's public version in Site: the Edit tab shown (judged by its working map); E opens that map editing.
+//  13. An SBGN-ML map's public version in Site: the Edit tab shown (judged by its working map); E edits it there.
 //   No script error.
 //   node tests/spaces.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -39,6 +40,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var mk = async function (tok) {
     var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
+    if (process.env.PAGE) await page.route(function (u) { return u.origin + u.pathname === base.replace(/\/$/, '') + '/'; }, function (r) { r.fulfill({ status: 200, contentType: 'text/html', body: fs.readFileSync(process.env.PAGE, 'utf8') }); });   // PAGE: a built page with the working tree's atlas-app.html
     if (local) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'editor/editor.js'), 'utf8') }); });
     page.on('dialog', function (d) { dialogs.push((sayWin ? 'browser: ' : '') + d.message()); d.accept().catch(function () {}); });
     await page.route('**/index.json*', async function (route) {
@@ -155,18 +157,19 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   // 7. E on the public version
   await load(page, PN);
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
-  ok('7. E: My maps, the working version, editing', (await on(page)) === ID && (await sw(page)) === 'My maps* Site' && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), (await on(page)) + ' ' + (await sw(page)));
+  ok('7. E: editing in Site, the map\'s row chosen, its address kept', (await on(page)) === PN && (await sw(page)) === 'My maps Site*' && page.url().endsWith('#' + PN) && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), (await on(page)) + ' ' + (await sw(page)) + ' ' + page.url());
 
   // 8. a reload keeps the space; the list's first drawing already the owner's (never the site's maps alone first, then
   // the switch once the private maps are read)
   await page.addInitScript(function () { window.__noSw = 0; new MutationObserver(function () { var l = document.getElementById('m2-list'); if (l && l.querySelector('.m2-map') && !l.querySelector('.m2-space-sw')) window.__noSw++; }).observe(document, { childList: true, subtree: true }); });
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(8000);
-  ok('8. a reload keeps My maps', (await sw(page)) === 'My maps* Site', await sw(page));
+  ok('8. a reload keeps Site, the map as edited (Edit tab of the working map)', (await sw(page)) === 'My maps Site*' && (await on(page)) === PN, (await sw(page)) + ' ' + (await on(page)));
   var noSw = await page.evaluate(function () { return window.__noSw; });
   ok('8. after a reload the list never showed without the switch', noSw === 0, noSw + ' drawings without it');
 
   // 9. editing, then the site's state
   var editing = function (page) { return page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }); };
+  await load(page, ID); await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);   // E in My maps
   ok('9. editing the working version first', await editing(page));
   await list(page); await page.click('#m2-list .m2-spaces button:has-text("Site")'); await page.waitForTimeout(3000);   // Maps, as a person opens it while editing
   var r = await row(page, PN); await r.click(); await page.waitForTimeout(4000);
@@ -184,11 +187,15 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await load(page, PN);
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(4000);
-  ok('11. E again: back in Site, the public version, as before E', (await on(page)) === PN && (await sw(page)) === 'My maps Site*' && !(await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; })), (await on(page)) + ' ' + (await sw(page)));
+  var pic = await page.evaluate(function () { var i = document.getElementById('m2-img'); return i ? i.src : ''; });
+  ok('11. the picture after editing: the map as edited, not the site\'s state', pic.indexOf(ID) >= 0 && pic.indexOf(PN) < 0, pic.slice(0, 120));
+  ok('11. E again: still in Site on the map\'s row, editing ended', (await on(page)) === PN && (await sw(page)) === 'My maps Site*' && page.url().endsWith('#' + PN) && !(await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; })), (await on(page)) + ' ' + (await sw(page)));
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
   await page.click('#m2-rail .m2-ri[data-win="list"]'); await page.waitForTimeout(4000);
   var stillEd = await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; });
-  ok('11. E, then Maps: back in Site, the public version (or still editing)', stillEd ? (await on(page)) === ID : (await on(page)) === PN && (await sw(page)) === 'My maps Site*', stillEd + ' ' + (await on(page)) + ' ' + (await sw(page)));
+  ok('11. E, then Maps: still in Site on the map\'s row', (await on(page)) === PN && (await sw(page)) === 'My maps Site*', stillEd + ' ' + (await on(page)) + ' ' + (await sw(page)));
+  await page.click('#m2-list .m2-spaces button:has-text("My maps")'); await page.waitForTimeout(2000);
+  ok('11. the My maps tab: the same map as its own row', (await on(page)) === ID && (await sw(page)) === 'My maps* Site', (await on(page)) + ' ' + (await sw(page)));
 
   // 12. the picker: Default, ] to the next shown style, Default Edit only by its address
   await load(page, PN);
@@ -206,7 +213,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
     ok('13. the SBGN-ML public version shown, in Site', (await on(page)) === PN4 && (await sw(page)) === 'My maps Site*', (await on(page)) + ' ' + (await sw(page)));
     ok('13. the Edit tab shown on it', await page.$eval('#m2-rail .m2-ri[data-win="edit"]', function (x) { return !!x.offsetParent; }));
     await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
-    ok('13. E: My maps, the SBGN-ML working map, editing', (await on(page)) === ID4 && (await sw(page)) === 'My maps* Site' && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), (await on(page)) + ' ' + (await sw(page)));
+    ok('13. E: the SBGN-ML map editing, in Site', (await on(page)) === PN4 && (await sw(page)) === 'My maps Site*' && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), (await on(page)) + ' ' + (await sw(page)));
     await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(4000);
   }
 
