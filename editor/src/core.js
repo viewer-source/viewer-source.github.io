@@ -2245,10 +2245,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         '<button type="button" class="m2-ask-i m2-ask-nowi m2-itip" aria-label="About where maps are saved now" data-info="' + esc(about[from]) + '" aria-expanded="false">' + info + '</button>';
       var cards = first ? (canFolder ? cFolder + cGh + cBrowser : cBrowser + cGh + cFolder) : from === 'gh' ? (canFolder && !n ? '' : cFolder) + cBrowser : from === 'folder' ? cGh + cBrowser : cFolder + cGh;
       var head = first ? 'Where should your maps be saved?' : 'Switch where maps are saved', nowP = first ? '' : '<p class="m2-ask-now">Now: ' + now + '</p>';
-      // GitHub from a folder or this browser: the token field opens under its card, with nothing else said
-      var tokRow = '<div class="m2-ask-tok" hidden><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p></div>';
-      w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + '</h3>' + nowP + cards + (cards.indexOf(cGh) >= 0 ? tokRow : '') +
+      // GitHub from a folder or this browser: a second step asking for the token, with nothing else said
+      w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + '</h3>' + nowP + cards +
         '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div>' +
+        '<div class="m2-ask-tok" hidden><h3 id="m2-ask-th">Work on GitHub</h3><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Back</button></div>' +
         '<div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div>' +
         '<div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder.<br>GitHub is left as it was.</p><button type="button" class="m2-ask-ok">OK</button></div>';
       veil.appendChild(w); document.body.appendChild(veil);
@@ -2260,7 +2260,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         if (then) then();
       };
       var pick = w.querySelector('.m2-ask-pick'), wait = w.querySelector('.m2-ask-busy'), done = w.querySelector('.m2-ask-done');
-      var no = pick.querySelector('.m2-ask-no'), yes = w.querySelector('.m2-ask-yes'), gh = w.querySelector('.m2-ask-gh'), tok = w.querySelector('.m2-ask-tok'), cp = w.querySelector('.m2-ask-copy'), say = pick.querySelector(':scope > .m2-ask-say');
+      var no = pick.querySelector('.m2-ask-no'), yes = w.querySelector('.m2-ask-yes'), gh = w.querySelector('.m2-ask-gh'), tok = w.querySelector('.m2-ask-tok'), cp = w.querySelector('.m2-ask-copy'), say = pick.querySelector('.m2-ask-say');
       var order = function () { return Array.prototype.filter.call(w.querySelectorAll('button, input'), function (b) { return b.offsetParent && !b.disabled; }); };
       var popped = function () { return !!document.querySelector('.m2-ipop'); };
       // a press while a circled i's window is open closes that window only (its own listener); registered before it, so
@@ -2280,8 +2280,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         markAsked(); hereChosen = true;   // this browser chosen: the browser-only window not shown again in this visit
         close(from === 'folder' ? function () { folderForget().then(function () { folderOk = null; buttons(); localBox(); V.refreshMine(); }); } : null);
       });
-      var tsay = tok && tok.querySelector('.m2-ask-say'), tin = tok && tok.querySelector('.m2-ask-tin'), tgo = tok && tok.querySelector('.m2-ask-go');
-      if (gh) { gh.parentNode.after(tok); gh.addEventListener('click', function () { tok.hidden = false; tin.focus(); }); }
+      var tsay = tok.querySelector('.m2-ask-say'), tin = tok.querySelector('.m2-ask-tin'), tgo = tok.querySelector('.m2-ask-go');
+      if (gh) gh.addEventListener('click', function () { pick.hidden = true; tok.hidden = false; w.setAttribute('aria-labelledby', 'm2-ask-th'); tin.focus(); });
+      tok.querySelector('.m2-ask-no').addEventListener('click', function () { tok.hidden = true; tsay.hidden = true; pick.hidden = false; w.setAttribute('aria-labelledby', 'm2-ask-h'); gh.focus(); });   // Back: to the choices
       var go = function () {   // the Edit window's own connect; refused, said here and the window stays
         var v = tin.value.trim(); if (!v || busy) return;
         busy = true; tgo.disabled = true; tsay.hidden = true;
@@ -2290,7 +2291,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           tsay.textContent = e === 'keep' ? 'This browser does not keep the token.' : 'The token was not accepted (' + e + ').';
         });
       };
-      if (tgo) tgo.addEventListener('click', go);
+      tgo.addEventListener('click', go);
       w.querySelector('.m2-ask-ok').addEventListener('click', function () { close(false); });
       if (cp && canFolder && from !== 'gh') cp.addEventListener('click', function () { close(false); chooseFolder().then(function () { if (V.folderName()) markAsked(); buttons(); localBox(); }, function () {}); });   // from this browser: the folder chosen, the maps written there
       // from GitHub: every map the list shows copied into a folder (dir) or this browser (null), then the token removed;

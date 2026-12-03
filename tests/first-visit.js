@@ -31,9 +31,12 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
     ok(t + ': cards in order', noFolder ? /this browser.*GitHub.*folder.*\[off\]/.test(c.join('|')) : /^Work from a folder \(recommended\)\|Work on GitHub\|Work in this browser$/.test(c.join('|')), c.join(' | '));
     ok(t + ': no token field', !(await page.isVisible('#m2-ed-gh')));
     await page.click('.m2-ask-gh'); await page.waitForTimeout(200);
-    // the token field opens under the GitHub card, in the same window, with no text of its own
-    ok(t + ': GitHub: the token field under its card', await page.isVisible('.m2-ask-pick .m2-ask-tok .m2-ask-tin') && await page.$eval('.m2-ask-tok', function (k) { return k.previousElementSibling.querySelector('.m2-ask-gh') !== null; }));
-    ok(t + ': the token field says nothing more', (await page.$eval('.m2-ask-tok', function (k) { return k.textContent.trim(); })) === 'Connect');
+    // a second step: the token asked, nothing else said
+    ok(t + ': GitHub: the token step', await page.isVisible('.m2-ask-tok .m2-ask-tin') && !(await page.isVisible('.m2-ask-pick')));
+    ok(t + ': the token step says nothing more', (await page.$eval('.m2-ask-tok', function (k) { return k.innerText.replace(/\s+/g, ' ').trim(); })) === 'Work on GitHub Connect Back');
+    await page.click('.m2-ask-tok .m2-ask-no'); await page.waitForTimeout(200);
+    ok(t + ': Back returns to the choices', await page.isVisible('.m2-ask-pick') && !(await page.isVisible('.m2-ask-tok')));
+    await page.click('.m2-ask-gh'); await page.waitForTimeout(200);
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     ok(t + ': Esc closes; Switch where maps are saved shown, no token field', !(await page.$('.m2-ask')) && await page.isVisible('#m2-ed-gh-off') && !(await page.isVisible('#m2-ed-gh')));
     await open();

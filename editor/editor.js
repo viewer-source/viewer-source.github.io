@@ -21442,8 +21442,7 @@
     var now = (from === "gh" ? "GitHub" + (repo() ? " (" + esc2(repo()) + ")" : "") : from === "folder" ? "Folder (" + esc2(V.folderName()) + ")" : "This browser") + '<button type="button" class="m2-ask-i m2-ask-nowi m2-itip" aria-label="About where maps are saved now" data-info="' + esc2(about[from]) + '" aria-expanded="false">' + info + "</button>";
     var cards = first ? canFolder ? cFolder + cGh + cBrowser : cBrowser + cGh + cFolder : from === "gh" ? (canFolder && !n ? "" : cFolder) + cBrowser : from === "folder" ? cGh + cBrowser : cFolder + cGh;
     var head = first ? "Where should your maps be saved?" : "Switch where maps are saved", nowP = first ? "" : '<p class="m2-ask-now">Now: ' + now + "</p>";
-    var tokRow = '<div class="m2-ask-tok" hidden><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p></div>';
-    w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + "</h3>" + nowP + cards + (cards.indexOf(cGh) >= 0 ? tokRow : "") + '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div><div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder.<br>GitHub is left as it was.</p><button type="button" class="m2-ask-ok">OK</button></div>';
+    w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + "</h3>" + nowP + cards + '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-tok" hidden><h3 id="m2-ask-th">Work on GitHub</h3><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Back</button></div><div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div><div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder.<br>GitHub is left as it was.</p><button type="button" class="m2-ask-ok">OK</button></div>';
     veil.appendChild(w);
     document.body.appendChild(veil);
     var busy = false, cardOpen = false;
@@ -21456,7 +21455,7 @@
       if (then) then();
     };
     var pick = w.querySelector(".m2-ask-pick"), wait = w.querySelector(".m2-ask-busy"), done = w.querySelector(".m2-ask-done");
-    var no2 = pick.querySelector(".m2-ask-no"), yes = w.querySelector(".m2-ask-yes"), gh2 = w.querySelector(".m2-ask-gh"), tok = w.querySelector(".m2-ask-tok"), cp = w.querySelector(".m2-ask-copy"), say2 = pick.querySelector(":scope > .m2-ask-say");
+    var no2 = pick.querySelector(".m2-ask-no"), yes = w.querySelector(".m2-ask-yes"), gh2 = w.querySelector(".m2-ask-gh"), tok = w.querySelector(".m2-ask-tok"), cp = w.querySelector(".m2-ask-copy"), say2 = pick.querySelector(".m2-ask-say");
     var order = function() {
       return Array.prototype.filter.call(w.querySelectorAll("button, input"), function(b) {
         return b.offsetParent && !b.disabled;
@@ -21500,14 +21499,20 @@
         });
       } : null);
     });
-    var tsay = tok && tok.querySelector(".m2-ask-say"), tin = tok && tok.querySelector(".m2-ask-tin"), tgo = tok && tok.querySelector(".m2-ask-go");
-    if (gh2) {
-      gh2.parentNode.after(tok);
-      gh2.addEventListener("click", function() {
-        tok.hidden = false;
-        tin.focus();
-      });
-    }
+    var tsay = tok.querySelector(".m2-ask-say"), tin = tok.querySelector(".m2-ask-tin"), tgo = tok.querySelector(".m2-ask-go");
+    if (gh2) gh2.addEventListener("click", function() {
+      pick.hidden = true;
+      tok.hidden = false;
+      w.setAttribute("aria-labelledby", "m2-ask-th");
+      tin.focus();
+    });
+    tok.querySelector(".m2-ask-no").addEventListener("click", function() {
+      tok.hidden = true;
+      tsay.hidden = true;
+      pick.hidden = false;
+      w.setAttribute("aria-labelledby", "m2-ask-h");
+      gh2.focus();
+    });
     var go = function() {
       var v = tin.value.trim();
       if (!v || busy) return;
@@ -21529,7 +21534,7 @@
         tsay.textContent = e === "keep" ? "This browser does not keep the token." : "The token was not accepted (" + e + ").";
       });
     };
-    if (tgo) tgo.addEventListener("click", go);
+    tgo.addEventListener("click", go);
     w.querySelector(".m2-ask-ok").addEventListener("click", function() {
       close(false);
     });
