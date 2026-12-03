@@ -25,9 +25,11 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
 (async function () {
   var bad = 0, ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var b = await chromium.launch(), ed = local ? require('./editor-now.js')(here) : null, errs = [];
+  b.on('disconnected', function () { console.log('the browser went away'); });
   var newCtx = async function (opt) {
     opt = opt || {};
     var ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
+    ctx.on('close', function () { console.log('  (a browser context closed)'); });
     await ctx.addInitScript(function () { try { localStorage.setItem('atlas-here-test', '1'); localStorage.setItem('atlas-where-asked', '1'); } catch (e) {} });
     if (opt.noFolder) await ctx.addInitScript(function () { delete window.showDirectoryPicker; delete Window.prototype.showDirectoryPicker; });
     else await ctx.addInitScript(function () { window.showDirectoryPicker = function () { return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps', { create: true }); }); }; });
@@ -42,7 +44,7 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   };
   var pageOf = async function (ctx) {
     var p = await ctx.newPage(); p.on('pageerror', function (e) { errs.push(e.message); });
-    p.on('crash', function () { console.log('page crashed: ' + p.url()); });   // said, so a lost page on another machine is told from a test's fault
+    p.on('crash', function () { console.log('page crashed: ' + p.url()); }); p.on('close', function () { console.log('  (page closed: ' + p.url() + ')'); });   // said, so a lost page on another machine is told from a test's fault
     return p;
   };
   var open = async function (p, id) {

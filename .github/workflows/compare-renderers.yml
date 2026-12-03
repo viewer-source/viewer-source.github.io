@@ -60,3 +60,6 @@ jobs:
         with: {node-version: '22'}
       - run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: node tests/routes.js https://viewer-source.github.io/
+      - name: the machine's memory and the processes it stopped, when a route failed
+        if: failure()
+        run: free -m; sudo dmesg | grep -iE 'killed process|out of memory' | tail -5 || true
