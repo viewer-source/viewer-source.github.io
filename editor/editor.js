@@ -19072,13 +19072,16 @@
       if (!f) return;
       return f.dir.queryPermission({ mode: "readwrite" }).then(function(p) {
         if (p !== "granted") return;
-        var ours = {}, siteFiles = {};
+        var ours = {}, siteFiles = {}, twice = {};
         Object.keys(f.files).forEach(function(id) {
           ours[f.files[id].name] = id;
         });
         V.maps.forEach(function(m) {
           var n = (graphmlOf(m.site || m) || "").split("?")[0].split("/").pop();
-          if (!m.mine && n && !siteFiles[n]) siteFiles[n] = m.site || m;
+          if (!m.mine && n) {
+            if (siteFiles[n] && siteFiles[n] !== (m.site || m)) twice[n] = 1;
+            else siteFiles[n] = m.site || m;
+          }
         });
         return all(f.dir).then(function(hs) {
           var zips = hs.filter(function(h) {
@@ -19102,7 +19105,7 @@
           }).reduce(function(q, h) {
             return q.then(function() {
               var id = ours[h.name];
-              if (!id && siteFiles[h.name]) return siteEdited(f, h, siteFiles[h.name]);
+              if ((!id || id === "seen:" + h.name) && siteFiles[h.name] && !twice[h.name]) return siteEdited(f, h, siteFiles[h.name]);
               if (id ? !mine[id] : siteFiles[h.name.replace(/-\d+(\.[^.]+)$/, "$1")]) return;
               var r = id ? mine[id] : null, w = r && f.files[r.id];
               if (r && r.hidden) return;
@@ -19129,22 +19132,39 @@
     });
   }
   function siteEdited(f, h, m) {
-    if (V.drafts[m.id] || f.files[m.id]) return;
-    var url = graphmlOf(m);
+    var open = function() {
+      return on && site && site.id === m.id;
+    }, moved = function() {
+      return open() && (undo.length || shared.dirty);
+    };
+    if (V.drafts[m.id] || f.files[m.id] || moved()) return;
+    var url = graphmlOf(m), seen2 = f.files["seen:" + h.name], F = formatOfMap(m);
     if (!url) return;
     return h.getFile().then(function(fl) {
+      if (seen2 && seen2.mod === fl.lastModified && seen2.size === fl.size) return;
+      var none2 = function() {
+        return folderFile("seen:" + h.name, { name: h.name, mod: fl.lastModified, size: fl.size });
+      };
       return Promise.all([fl.text(), fetch(url, { cache: "no-cache" }).then(function(r) {
         if (!r.ok) throw r.status;
         return r.text();
       })]).then(function(r) {
         var t = r[0];
-        if (t === r[1] || V.drafts[m.id]) return;
+        if (t === r[1] || formatOfText(t) !== F) return none2();
+        if (V.drafts[m.id]) return;
         return drawText(t).then(function(d) {
-          if (V.drafts[m.id]) return;
-          return draftPut(m.id, { file: h.name, v: V.ver(m), text: t, svg: d.svg, width: d.width, height: d.height, at: fl.lastModified });
-        }).then(function() {
-          return folderFile(m.id, { name: h.name, mod: fl.lastModified, size: fl.size });
-        });
+          if (V.drafts[m.id] || moved()) return;
+          return draftPut(m.id, { file: h.name, v: V.ver(m), text: t, svg: d.svg, width: d.width, height: d.height, at: fl.lastModified }).then(function() {
+            return folderFile(m.id, { name: h.name, mod: fl.lastModified, size: fl.size });
+          }).then(function() {
+            var mm = V.byId[m.id] || m;
+            if (open()) {
+              editUnlock();
+              on = false;
+              editMap(mm);
+            } else if (V.current && V.current.id === m.id) V.put(V.current, true);
+          });
+        }, none2);
       });
     }).catch(function() {
     });

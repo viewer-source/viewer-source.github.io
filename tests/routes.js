@@ -3,18 +3,20 @@
 // Every window the page opens by itself (not the switch window a person opens) is counted per route, so one shown
 // again and again shows as a number that grows. Firefox and Safari are played by taking the folder picker away (Safari
 // also by atlas-safari-test), a folder by the browser's private file system, GitHub by tests/lib/gh-mock.js, another
-// browser or computer by another browser context, site data cleared by clearing it in the page. Left to a person:
+// browser or computer by another browser context, site data cleared by clearing it in the page. Every window counted,
+// the viewer's (the Safari window) and the editor's (tests/lib/messages.js reads the editor's by what they say). Left to a person:
 // Safari's days away in a real Safari, Chrome's permission prompt after a restart, a real folder renamed on disk.
 //   R1 the tester: Firefox, then Chrome, a folder, back to this browser.
 //   R2 just trying: one bar from the first change, the next visit, Back to the website's version.
 //   R3 Firefox by choice: the bar's download words, the folder card's, Don't show again.
 //   R4 Safari now and then: the one window after days away.
-//   R5 a folder in Chrome, then site data cleared: the folder chosen again shows the edit (gap 5); Back moves it out.
+//   R5 a folder in Chrome, then site data cleared: the folder chosen again shows the edit (gap 5), a file with the
+//      website's own text is no change; Back moves the file into the folder's Deleted.
 //   R6 the owner: Website and GitHub tabs; to a folder and back; to this browser (gap 4).
 //   R7 two computers: two sets of changes, neither aware of the other.
 //   P  a private window: said in the info on this browser.
 //   node tests/routes.js [base address] [--local]   (--local: this checkout's editor served in place of the site's)
-var { chromium } = require('playwright'), path = require('path');
+var { chromium } = require('playwright'), path = require('path'), OM = require('./lib/open-map.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
@@ -39,11 +41,11 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
     return ctx;
   };
   var pageOf = async function (ctx) { var p = await ctx.newPage(); p.on('pageerror', function (e) { errs.push(e.message); }); return p; };
-  var open = async function (p, id) { await p.goto(base + '#' + id, { waitUntil: 'load' }); await p.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await p.waitForTimeout(2500); };
+  var open = async function (p, id) { await OM.byAddress(p, base, id); await p.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await p.waitForTimeout(2500); };   // throws when the map is not listed any more
   var editOn = async function (p) {
     if (!(await p.isVisible('#m2-editwin'))) await p.click('.m2-ri[data-win="edit"]');
     if (await p.isVisible('#m2-ed-this')) await p.click('#m2-ed-this');
-    await p.waitForFunction(function () { return !!document.querySelector('.m2-editing'); }, null, { timeout: 15000 }).catch(function () {});
+    await p.waitForFunction(function () { return !!document.querySelector('.m2-editing'); }, null, { timeout: 15000 }).catch(function () { ok('edit mode reached', false); });
     await p.waitForTimeout(1500);
   };
   var move = async function (p) { await p.mouse.click(760, 520); await p.keyboard.press('Control+a'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(2500); };
@@ -52,8 +54,10 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
     var x = document.getElementById('m2-keepbar'); if (!x || x.hidden) return null;
     return { text: x.querySelector('.m2-kb-say').textContent, buttons: [].filter.call(x.querySelectorAll('.m2-kb-do button'), function (y) { return !y.hidden; }).map(function (y) { return y.textContent; }) };
   }); };
-  var tag = function (p, id) { return p.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-edited', function (l) { return l.map(function (x) { return x.textContent; }).join(); }); };
-  var tabs = function (p) { return p.$$eval('#m2-list .m2-spaces button', function (l) { return l.map(function (x) { return x.textContent.trim(); }).join('|'); }); };
+  // the row's tag: '' for none, null when the row is not in the list (so no check passes on a list not drawn)
+  var tag = function (p, id) { return p.evaluate(function (id) { var r = document.querySelector('#m2-list .m2-map[data-id="' + id + '"]'); return r ? [].map.call(r.querySelectorAll('.m2-edited'), function (x) { return x.textContent; }).join() : null; }, id); };
+  var listOn = async function (p) { if (!(await p.isVisible('#m2-list'))) { await p.click('.m2-ri[data-win="list"]'); await p.waitForTimeout(800); } };
+  var tabs = async function (p) { await listOn(p); return p.$$eval('#m2-list .m2-spaces button', function (l) { return l.map(function (x) { return x.textContent.trim(); }).join('|'); }); };
   var wins = function (p) { return p.evaluate(function () { return +(localStorage.getItem('routes-wins') || 0); }); };
   var token = function (p) { return p.evaluate(function () { return localStorage.getItem('atlas-edit-token'); }); };
   var rows = function (p) { return p.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
@@ -61,20 +65,21 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   var switchWin = async function (p) {
     if (!(await p.isVisible('#m2-editwin'))) { await p.click('.m2-ri[data-win="edit"]'); await p.waitForTimeout(800); }
     await p.click('#m2-ed-gh-off'); await p.waitForSelector('.m2-ask-switch', { timeout: 10000 });
-    return p.$$eval('.m2-ask-switch .m2-ask-pick > button, .m2-ask-switch .m2-ask-pick [class*="m2-ask-"][role], .m2-ask-switch .m2-ask-copy, .m2-ask-switch .m2-ask-gh, .m2-ask-switch .m2-ask-yes', function (l) {
+    return p.$$eval('.m2-ask-switch .m2-ask-copy, .m2-ask-switch .m2-ask-gh, .m2-ask-switch .m2-ask-yes', function (l) {
       var o = {}; l.forEach(function (x) { var k = ['copy', 'gh', 'yes'].filter(function (c) { return x.classList.contains('m2-ask-' + c); })[0]; if (k) o[k] = { text: x.textContent.trim(), off: !!x.disabled || x.getAttribute('aria-disabled') === 'true' }; }); return o;
     });
   };
   var infoOf = function (p, sel) { return p.$eval('.m2-ask-switch ' + sel + ' .m2-itip, .m2-ask-switch ' + sel + ' ~ .m2-itip', function (x) { return x.getAttribute('data-info'); }).catch(function () { return ''; }); };
   var shut = async function (p) { await p.keyboard.press('Escape'); await p.waitForTimeout(400); };
   var ghTab = async function (p) {   // the owner's GitHub tab, the list shown first
-    if (!(await p.isVisible('#m2-list'))) { await p.click('.m2-ri[data-win="list"]'); await p.waitForTimeout(800); }
+    await listOn(p);
     var t = await p.$('#m2-list .m2-spaces button:has-text("GitHub")');
     if (t && (await t.getAttribute('aria-pressed')) !== 'true') { await t.click(); await p.waitForTimeout(1500); }
   };
-  var inFolder = function (p) { return p.evaluate(async function () { var d = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps', { create: true }), o = {}; for await (var h of d.values()) if (h.kind === 'file') o[h.name] = await (await h.getFile()).text(); return o; }); };
+  var inFolder = function (p, sub) { return p.evaluate(async function (sub) { var d = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps', { create: true }), o = {}; if (sub) { try { d = await d.getDirectoryHandle(sub); } catch (e) { return o; } } for await (var h of d.values()) if (h.kind === 'file') o[h.name] = await (await h.getFile()).text(); return o; }, sub || ''); };
+  var toFolderFile = function (p, name, t) { return p.evaluate(async function (a) { var d = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps', { create: true }), h = await d.getFileHandle(a[0], { create: true }), w = await h.createWritable(); await w.write(a[1]); await w.close(); }, [name, t]); };
   var menu = async function (p, id, item) {
-    if (!(await p.isVisible('#m2-list'))) { await p.click('.m2-ri[data-win="list"]'); await p.waitForTimeout(800); }
+    await listOn(p);
     var r = await p.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { var b = x.getBoundingClientRect(); return [b.left + 20, b.top + b.height / 2]; });
     await p.mouse.click(r[0], r[1], { button: 'right' }); await p.waitForTimeout(400);
     var it = await p.$('.m2-cx button:has-text("' + item + '")');
@@ -159,17 +164,29 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   var fname = Object.keys(fl).filter(function (n) { return /\.graphml$/.test(n); })[0], edited = fname && fl[fname];
   ok('R5 the folder holds the edited map', !!edited, Object.keys(fl).join(' '));
   await editOff(p);
-  await p.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-here-test', '1'); localStorage.setItem('atlas-where-asked', '1'); return new Promise(function (res) { var d = indexedDB.deleteDatabase('atlas-edit-drafts'); d.onsuccess = d.onerror = d.onblocked = function () { res(); }; }); });
-  q = await pageOf(c5); await p.close(); await open(q, A);
+  // site data cleared, as the browser's settings do: from a blank page of the site, no page of it holding the database
+  var siteB = await (await c5.request.get(new URL('index.json', base).href)).json(), bm = siteB.filter(function (m) { return m.id === B; })[0];
+  var bText = await (await c5.request.get(new URL(bm.downloads[0].url, base).href)).text(), bName = bm.downloads[0].url.split('?')[0].split('/').pop();
+  await toFolderFile(p, bName, bText);   // the website's own text under B's name: no change
+  var blank = await pageOf(c5); await p.close(); await blank.goto(new URL('index.json', base).href);
+  var gone = await blank.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-here-test', '1'); localStorage.setItem('atlas-where-asked', '1'); return new Promise(function (res) { var d = indexedDB.deleteDatabase('atlas-edit-drafts'); d.onsuccess = function () { res(true); }; d.onerror = d.onblocked = function () { res(false); }; }); });
+  ok('R5 site data cleared', gone);
+  q = await pageOf(c5); await blank.close(); await open(q, A);
   ok('R5 site data cleared: a first visit (no tag)', (await tag(q, A)) === '');
   await switchWin(q); await q.click('.m2-ask-switch .m2-ask-copy'); await q.waitForTimeout(6000);
   ok('R5 the same folder chosen again: the map tagged edited (gap 5)', (await tag(q, A)) === 'edited', await tag(q, A));
+  ok('R5 a file with the website\'s own text: no change, no tag', (await tag(q, B)) === '', await tag(q, B));
   var held = await q.evaluate(function (id) { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts'); r.onsuccess = function () { try { var g = r.result.transaction('maps').objectStore('maps').get(id); g.onsuccess = function () { res(g.result && g.result.text); }; } catch (e) { res(null); } }; r.onerror = function () { res(null); }; }); }, A);
   ok('R5 its text the folder\'s file', held === edited, held ? held.length + ' / ' + (edited || '').length : String(held));
+  var inEd = await q.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : null; });
+  ok('R5 the editor open on it shows the folder\'s version', inEd === edited, inEd ? inEd.length + ' / ' + edited.length : 'not editing');
   var fl2 = await inFolder(q);
   ok('R5 the folder\'s file untouched by the read', fl2[fname] === edited);
   ok('R5 Back to the website\'s version on the list', await menu(q, A, 'Back to the website'));
   ok('R5 Back: no tag', (await tag(q, A)) === '', await tag(q, A));
+  await q.waitForTimeout(2000);
+  var top = await inFolder(q), del = await inFolder(q, 'Deleted');
+  ok('R5 Back: the file moved into the folder\'s Deleted', !(fname in top) && Object.keys(del).some(function (n) { return del[n] === edited; }), Object.keys(top).join(' ') + ' | Deleted: ' + Object.keys(del).join(' '));
   var q3 = await pageOf(c5); await q.close(); await open(q3, A); await q3.waitForTimeout(4000);
   ok('R5 the next visit: the edit not read back', (await tag(q3, A)) === '', await tag(q3, A));
   ok('R5 windows opened by themselves: none', (await wins(q3)) === 0, String(await wins(q3)));
@@ -178,15 +195,13 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   // R6, the owner: tabs; to a folder and back; to this browser (gap 4: the owner's own maps)
   var c6 = await newCtx(); p = await pageOf(c6);
   var S = await require('./lib/gh-mock.js')(c6, c6, base, null);
-  var own = await (await c6.request.get(new URL('/downloads/' + 'test-glycolysis.graphml', base).href).catch(function () { return null; }));
-  var ownText = own && own.ok() ? await own.text() : null;
-  if (!ownText) { var anyM = await (await c6.request.get(new URL('index.json', base).href)).json(), gm = anyM.filter(function (m) { return m.id === A; })[0]; ownText = await (await c6.request.get(new URL(gm.downloads[0].url, base).href)).text(); }
+  var am = (await (await c6.request.get(new URL('index.json', base).href)).json()).filter(function (m) { return m.id === A; })[0];
+  var ownText = await (await c6.request.get(new URL(am.downloads[0].url, base).href)).text();   // the owner's own map: a copy of A's file
   S.files['maps/routes-own-test.graphml'] = ownText; S.files['maps/routes-own-test.md'] = '---\ntitle: "Routes own test"\n---\n';
   S.listing = ['maps/routes-own-test.graphml', 'maps/routes-own-test.md'];
   await p.addInitScript(function () { try { if (!sessionStorage.getItem('routes-tok')) { sessionStorage.setItem('routes-tok', '1'); localStorage.setItem('atlas-edit-token', 'test-token'); } } catch (e) {} });
   await open(p, A); await p.waitForTimeout(4000);
   ok('R6 the owner: tabs Website and GitHub', /Website/.test(await tabs(p)) && /GitHub/.test(await tabs(p)), await tabs(p));
-  var gh = await tabs(p);
   await ghTab(p);
   var ownBefore = (await rows(p)).filter(function (id) { return /routes-own-test/.test(id); }).length;
   ok('R6 the owner\'s own map listed', ownBefore === 1, (await rows(p)).join(' '));
@@ -195,7 +210,7 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   await p.click('.m2-ask-switch .m2-ask-copy'); await p.waitForSelector('.m2-ask-ok', { timeout: 60000 }).catch(function () {}); await p.click('.m2-ask-ok').catch(function () {}); await p.waitForTimeout(2000);
   ok('R6 to a folder: one list, no tabs, the token gone', !/GitHub/.test(await tabs(p)) && (await token(p)) === null, await tabs(p));
   ok('R6 the owner\'s own map copied into the folder', Object.keys(await inFolder(p)).some(function (n) { return /routes-own-test/.test(n); }), Object.keys(await inFolder(p)).join(' '));
-  await switchWin(p); await p.click('.m2-ask-switch .m2-ask-gh'); await p.click('.m2-ask-owner'); await p.fill('.m2-ask-tin', 'test-token'); await p.keyboard.press('Enter');
+  await switchWin(p); await p.click('.m2-ask-switch .m2-ask-gh'); await p.waitForSelector('.m2-ask-owner', { state: 'visible', timeout: 10000 }); await p.click('.m2-ask-owner'); await p.fill('.m2-ask-tin', 'test-token'); await p.keyboard.press('Enter');
   await p.waitForTimeout(6000); await p.click('.m2-ask-ok').catch(function () {}); await p.waitForTimeout(1500);
   ok('R6 back on GitHub: the tabs back', /GitHub/.test(await tabs(p)), await tabs(p));
   await ghTab(p);

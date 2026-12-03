@@ -678,9 +678,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         if (!f) return;
         return f.dir.queryPermission({ mode: 'readwrite' }).then(function (p) {
           if (p !== 'granted') return;
-          var ours = {}, siteFiles = {};
+          var ours = {}, siteFiles = {}, twice = {};
           Object.keys(f.files).forEach(function (id) { ours[f.files[id].name] = id; });
-          V.maps.forEach(function (m) { var n = (graphmlOf(m.site || m) || '').split('?')[0].split('/').pop(); if (!m.mine && n && !siteFiles[n]) siteFiles[n] = m.site || m; });   // the site's maps' files (a draft kept here)
+          V.maps.forEach(function (m) { var n = (graphmlOf(m.site || m) || '').split('?')[0].split('/').pop(); if (!m.mine && n) { if (siteFiles[n] && siteFiles[n] !== (m.site || m)) twice[n] = 1; else siteFiles[n] = m.site || m; } });   // the site's maps' files (a draft kept here); a name two maps share, never read as either
           return all(f.dir).then(function (hs) {
             var zips = hs.filter(function (h) { return h.kind === 'file' && /\.zip$/i.test(h.name) && !f.files['zip:' + h.name]; });
             return zips.reduce(function (q, h) {
@@ -692,7 +692,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
             return hs.filter(function (h) { return h.kind === 'file' && /\.(graphml|xml|sbgn|nwt)$/i.test(h.name); }).reduce(function (q, h) {
               return q.then(function () {
                 var id = ours[h.name];
-                if (!id && siteFiles[h.name]) return siteEdited(f, h, siteFiles[h.name]);
+                if ((!id || id === 'seen:' + h.name) && siteFiles[h.name] && !twice[h.name]) return siteEdited(f, h, siteFiles[h.name]);
                 if (id ? !mine[id] : siteFiles[h.name.replace(/-\d+(\.[^.]+)$/, '$1')]) return;   // a site's map kept here
                 var r = id ? mine[id] : null, w = r && f.files[r.id];
                 if (r && r.hidden) return;
@@ -719,19 +719,28 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // browser, a profile, site data cleared): read as that map edited when it differs from the site's own text; the
     // same text is no change. A change this browser holds is left as it is, and the file is never written by the scan
     function siteEdited(f, h, m) {
-      if (V.drafts[m.id] || f.files[m.id]) return;
-      var url = graphmlOf(m);
+      var open = function () { return on && site && site.id === m.id; }, moved = function () { return open() && (undo.length || shared.dirty); };
+      if (V.drafts[m.id] || f.files[m.id] || moved()) return;   // open with moves made here: those are left as they are, the file read at a later scan
+      var url = graphmlOf(m), seen = f.files['seen:' + h.name], F = formatOfMap(m);
       if (!url) return;
       return h.getFile().then(function (fl) {
+        if (seen && seen.mod === fl.lastModified && seen.size === fl.size) return;   // read before as no change: not fetched again
+        var none = function () { return folderFile('seen:' + h.name, { name: h.name, mod: fl.lastModified, size: fl.size }); };
         return Promise.all([fl.text(), fetch(url, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw r.status; return r.text(); })]).then(function (r) {
           var t = r[0];
-          if (t === r[1] || V.drafts[m.id]) return;
+          if (t === r[1] || formatOfText(t) !== F) return none();   // the website's own text, or another format under its name
+          if (V.drafts[m.id]) return;
           return drawText(t).then(function (d) {
-            if (V.drafts[m.id]) return;   // edited here meanwhile: that change is the newer
-            return draftPut(m.id, { file: h.name, v: V.ver(m), text: t, svg: d.svg, width: d.width, height: d.height, at: fl.lastModified });
-          }).then(function () { return folderFile(m.id, { name: h.name, mod: fl.lastModified, size: fl.size }); });
+            if (V.drafts[m.id] || moved()) return;   // edited here meanwhile: that is the newer
+            return draftPut(m.id, { file: h.name, v: V.ver(m), text: t, svg: d.svg, width: d.width, height: d.height, at: fl.lastModified })
+              .then(function () { return folderFile(m.id, { name: h.name, mod: fl.lastModified, size: fl.size }); })
+              .then(function () {   // shown: drawn again from the folder's version, the editor opened again on it when editing
+                var mm = V.byId[m.id] || m;
+                if (open()) { editUnlock(); on = false; editMap(mm); } else if (V.current && V.current.id === m.id) V.put(V.current, true);
+              });
+          }, none);   // not a map this viewer can draw
         });
-      }).catch(function () {});   // the site's text not read, or not a map this viewer can draw: left out, as before
+      }).catch(function () {});   // the site's text not read: tried again at the next scan
     }
     // a reader's own map drawn for the list (My maps): as the build draws, with the role classes
     function drawText(t, g0, keep) {   // a reader's map, GraphML, CellDesigner or SBGN-ML, drawn its format's way (drawOwn); g0: a site SBGN-ML map's build GraphML; keep: 'adding' when the map is shown next
