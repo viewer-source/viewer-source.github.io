@@ -154,15 +154,15 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     await list(); var tt7 = await titles();
     ok('7. the map changed in both places listed twice, as the window says', tt7.filter(function (x) { return x.indexOf(bothC.title) === 0; }).length === 2, tt7.join(' / '));
     S.refusePut = null;
-    // 8. from GitHub to this browser (the folder still remembered: now Folder), then to this browser alone
+    // 8. from GitHub to this browser, a folder remembered: the maps copied here, the folder let go too
     var cards = function () { return page.$eval('.m2-ask-pick', function (e) { return e.querySelector('.m2-ask-now').textContent + ' | ' + Array.prototype.map.call(e.querySelectorAll('.m2-ask-opt b'), function (b) { return b.textContent; }).join('|'); }); };
-    await askOff(); await page.click('.m2-ask-yes'); await page.waitForTimeout(1000);
-    ok('8. Work in this browser from GitHub: the token removed', (await token()) === null);
-    await page.click('#m2-ed-gh-off'); await page.waitForSelector('.m2-ask', { timeout: 10000 });
-    var c8 = await cards();
-    ok('8. now the folder', /^Now: Folder \(.*\) \| Work on GitHub\|Work in this browser$/.test(c8), c8);
-    await page.click('.m2-ask-yes'); await page.waitForTimeout(1000);
-    ok('8. Work in this browser from the folder: the folder let go', (await page.evaluate(function () { return localStorage.getItem('atlas-edit-folder'); })) === null);
+    await askOff(); await page.click('.m2-ask-yes'); await page.waitForSelector('.m2-ask-done:not([hidden])', { timeout: 60000 }).catch(function () {});
+    var d8 = await page.$eval('.m2-ask-done', function (e) { return e.textContent; }).catch(function () { return ''; });
+    ok('8. Work in this browser from GitHub: the maps copied, said', /Working in this browser/.test(d8), d8);
+    await page.click('.m2-ask-ok'); await page.waitForTimeout(1000);
+    ok('8. the token removed', (await token()) === null);
+    ok('8. the folder remembered let go too', (await page.evaluate(function () { return localStorage.getItem('atlas-edit-folder'); })) === null);
+    if (!(await page.isVisible('#m2-ed-gh-off'))) await page.click('.m2-ri[data-win="edit"]');   // the Edit window, closed by the copy as by the folder's
     await page.click('#m2-ed-gh-off'); await page.waitForSelector('.m2-ask', { timeout: 10000 });
     var c8b = await cards();
     ok('8. now this browser: the folder recommended, then GitHub', c8b === 'Now: This browser | Work from a folder (recommended)|Work on GitHub', c8b);

@@ -10448,10 +10448,10 @@
       });
     });
   }
-  function moveOut(dir, say2) {
+  function moveOut(dir, say2, keepCols) {
     var maps = toMove(), made2 = [], ids = {}, cols = {};
     return mineIn.then(function() {
-      return folder();
+      return dir && folder();
     }).then(function(f) {
       return f && f.dir.isSameEntry(dir).then(function(same2) {
         return same2;
@@ -10459,7 +10459,7 @@
         return false;
       });
     }).then(function(same2) {
-      return same2 ? null : folderSet(dir);
+      return same2 || !dir ? null : folderSet(dir);
     }).then(function() {
       return api("/contents/maps/colours?ref=main").then(function(r) {
         return r.status === 404 ? [] : ghJson(r);
@@ -10485,7 +10485,7 @@
             });
           })).then(function(g) {
             var dr = !w0 && V.drafts[m.id], t = w0 ? m.text : dr && dr.text ? dr.text : g.text;
-            return writeBack(dir, file, t).then(function(w) {
+            return (dir ? writeBack(dir, file, t) : Promise.resolve({ name: file })).then(function(w) {
               return drawText(t).then(function(d) {
                 var r = {
                   id: newId(),
@@ -10504,13 +10504,16 @@
                 return minePut(r).then(function() {
                   made2.push(r.id);
                   ids[sid] = r.id;
-                  return folderFile(r.id, w);
+                  return dir && folderFile(r.id, w);
                 }).then(function() {
                   if (!cols[sid + ".json"]) return;
                   return ghRaw("maps/colours/" + sid + ".json").then(function(c) {
                     if (!c) return;
                     r.from.cols = c.text;
                     r.from.colSha = c.sha;
+                    if (!dir) return minePut(r).then(function() {
+                      if (keepCols && !keepCols(r.id, JSON.parse(c.text))) throw new Error("not kept in this browser");
+                    });
                     return minePut(r).then(folder).then(function(f) {
                       return origWrite(f, w.name, JSON.parse(c.text));
                     });
@@ -10536,6 +10539,7 @@
               if (!r.ok) throw new Error("picture " + x.name + ": GitHub " + r.status);
               return r.arrayBuffer();
             }).then(function(a) {
+              if (!dir) return picStore("glyphs/" + x.name, new Uint8Array(a), false);
               return putIn(dir, "glyphs/" + x.name, a).then(function() {
                 return dir.getDirectoryHandle("glyphs");
               }).then(function(g) {
@@ -21478,7 +21482,7 @@
     if (yes) yes.addEventListener("click", function() {
       markAsked();
       hereChosen = true;
-      if (from === "gh") return close(disconnect);
+      if (from === "gh") return copyOut(null);
       close(from === "folder" ? function() {
         folderForget().then(function() {
           folderOk = null;
@@ -21545,60 +21549,73 @@
       }, function() {
       });
     });
-    if (cp && canFolder && from === "gh") cp.addEventListener("click", function() {
-      window.showDirectoryPicker({ id: "atlas-maps", mode: "readwrite" }).then(function(dir) {
-        busy = true;
-        say2.hidden = true;
-        say2.classList.remove("m2-ask-bad");
-        pick.hidden = true;
-        wait.hidden = false;
-        wait.querySelector("h3").textContent = "Copying to \u201C" + dir.name + "\u201D";
-        var bar = wait.querySelector(".m2-ask-bar i"), line2 = wait.querySelector(".m2-ask-say");
-        bar.style.width = "0";
-        line2.textContent = "";
-        var tell2 = function(t) {
-          var m = /^Copying (\d+) of (\d+)/.exec(t);
-          if (m) {
-            bar.style.width = 100 * (+m[1] - 1) / +m[2] + "%";
-            line2.textContent = m[1] + " of " + m[2] + " maps";
-          } else {
-            bar.style.width = "100%";
-            line2.textContent = t.replace(/^Copying the pictures: .*/, "The pictures");
-          }
-        };
-        var cur = V.current && V.current.id;
-        if (on) {
-          var st = box2.querySelector("#m2-ed-stop");
-          if (st && !st.hidden) st.click();
+    var copyOut = function(dir) {
+      busy = true;
+      say2.hidden = true;
+      say2.classList.remove("m2-ask-bad");
+      var where2 = dir ? "\u201C" + dir.name + "\u201D" : "this browser";
+      pick.hidden = true;
+      wait.hidden = false;
+      wait.querySelector("h3").textContent = "Copying to " + where2;
+      var bar = wait.querySelector(".m2-ask-bar i"), line2 = wait.querySelector(".m2-ask-say");
+      bar.style.width = "0";
+      line2.textContent = "";
+      var tell2 = function(t) {
+        var m = /^Copying (\d+) of (\d+)/.exec(t);
+        if (m) {
+          bar.style.width = 100 * (+m[1] - 1) / +m[2] + "%";
+          line2.textContent = m[1] + " of " + m[2] + " maps";
+        } else {
+          bar.style.width = "100%";
+          line2.textContent = t.replace(/^Copying the pictures: .*/, "The pictures");
         }
-        return Promise.resolve(saveTimer ? push() : saving).catch(function() {
-        }).then(function() {
-          return moveOut(dir, tell2);
-        }).then(function(res) {
-          disconnect();
-          offSay = null;
-          buttons();
-          quiet();
-          localBox();
-          V.refreshMine();
-          noteSay("Working from the folder " + res.dir.name + ": " + res.n + " maps copied there, every change saved there; GitHub is unchanged. Connect again to save what you change back to GitHub.");
-          if (cur && res.ids[cur]) setTimeout(function() {
-            V.go(res.ids[cur]);
-          }, 0);
-          wait.hidden = true;
-          done.hidden = false;
-          done.querySelector("h3").textContent = "Working from \u201C" + res.dir.name + "\u201D";
-          busy = false;
-          done.querySelector(".m2-ask-ok").focus();
+      };
+      var cur = V.current && V.current.id;
+      if (on) {
+        var st = box2.querySelector("#m2-ed-stop");
+        if (st && !st.hidden) st.click();
+      }
+      var res;
+      return Promise.resolve(saveTimer ? push() : saving).catch(function() {
+      }).then(function() {
+        return moveOut(dir, tell2, origKeep);
+      }).then(function(r) {
+        res = r;
+        disconnect();
+        if (!dir && V.folderName()) return folderForget().then(function() {
+          folderOk = null;
         });
+      }).then(function() {
+        offSay = null;
+        buttons();
+        quiet();
+        localBox();
+        V.refreshMine();
+        noteSay((dir ? "Working from the folder " + dir.name + ": " + res.n + " maps copied there, every change saved there" : "Working in this browser: " + res.n + " maps copied here, every change kept here") + "; GitHub is unchanged. Connect again to save what you change back to GitHub.");
+        if (cur && res.ids[cur]) setTimeout(function() {
+          V.go(res.ids[cur]);
+        }, 0);
+        wait.hidden = true;
+        done.hidden = false;
+        done.querySelector("h3").textContent = dir ? "Working from " + where2 : "Working in this browser";
+        done.querySelector("p").innerHTML = dir ? "Every change is saved in this folder.<br>GitHub is left as it was." : "Every change is kept in this browser.<br>GitHub is left as it was.";
+        busy = false;
+        done.querySelector(".m2-ask-ok").focus();
       }).catch(function(e) {
-        if (e && e.name === "AbortError") return;
         busy = false;
         wait.hidden = true;
         pick.hidden = false;
         say2.hidden = false;
         say2.classList.add("m2-ask-bad");
-        say2.textContent = "Not copied, still connected to GitHub: " + String(e && e.message ? e.message : e).replace(/\.$/, "") + ". Files already written stay in the folder; copying again goes on from them.";
+        say2.textContent = "Not copied, still connected to GitHub: " + String(e && e.message ? e.message : e).replace(/\.$/, "") + "." + (dir ? " Files already written stay in the folder; copying again goes on from them." : "");
+      });
+    };
+    if (cp && canFolder && from === "gh") cp.addEventListener("click", function() {
+      window.showDirectoryPicker({ id: "atlas-maps", mode: "readwrite" }).then(copyOut, function(e) {
+        if (e && e.name === "AbortError") return;
+        say2.hidden = false;
+        say2.classList.add("m2-ask-bad");
+        say2.textContent = "Not copied, still connected to GitHub: " + String(e && e.message ? e.message : e).replace(/\.$/, "") + ".";
       });
     });
     veil.addEventListener("pointerdown", function(e) {

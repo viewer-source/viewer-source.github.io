@@ -1900,13 +1900,14 @@ import { ask, tell } from './say.js';
       });
     }
     // say(text): the progress, in the window. Resolves to { n, dir, ids: site id -> copy id }; on a failure the copies
-    // made are let go from the list (their files stay in the folder, taken again by the next try) and the token stays
-    function moveOut(dir, say) {
+    // made are let go from the list (their files stay in the folder, taken again by the next try) and the token stays.
+    // dir null: into this browser (the copies, their own colours by keepCols(id, record), the pictures in its record)
+    function moveOut(dir, say, keepCols) {
       var maps = toMove(), made = [], ids = {}, cols = {};
-      return mineIn.then(function () { return folder(); }).then(function (f) {
+      return mineIn.then(function () { return dir && folder(); }).then(function (f) {
         return f && f.dir.isSameEntry(dir).then(function (same) { return same; }, function () { return false; });
       }).then(function (same) {
-        return same ? null : folderSet(dir);   // the same folder again: its record of the files kept (a copy stopped before)
+        return same || !dir ? null : folderSet(dir);   // the same folder again: its record of the files kept (a copy stopped before)
       }).then(function () {
         return api('/contents/maps/colours?ref=main').then(function (r) { return r.status === 404 ? [] : ghJson(r); })
           .then(function (l) { (Array.isArray(l) ? l : []).forEach(function (x) { cols[x.name] = x.sha; }); });
@@ -1922,15 +1923,16 @@ import { ask, tell } from './say.js';
               return g || fetch(url, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(title + ': ' + r.status); return r.text(); }).then(function (t) { return { text: t, sha: null }; });
             })).then(function (g) {
               var dr = !w0 && V.drafts[m.id], t = w0 ? m.text : dr && dr.text ? dr.text : g.text;   // moves kept in this browser: in the copy, a change to send back
-              return writeBack(dir, file, t).then(function (w) {
+              return (dir ? writeBack(dir, file, t) : Promise.resolve({ name: file })).then(function (w) {
                 return drawText(t).then(function (d) {
                   var r = { id: newId(), title: title, file: w.name, text: t, svg: d.svg, width: d.width, height: d.height, at: Date.now(), src: textHash(t), hidden: false, group: group,
                     from: { site: sid, path: path, sha: g.sha, saved: g.text, title: w0 ? m.siteTitle || title : title, group: group } };
-                  return minePut(r).then(function () { made.push(r.id); ids[sid] = r.id; return folderFile(r.id, w); }).then(function () {
+                  return minePut(r).then(function () { made.push(r.id); ids[sid] = r.id; return dir && folderFile(r.id, w); }).then(function () {
                     if (!cols[sid + '.json']) return;
                     return ghRaw('maps/colours/' + sid + '.json').then(function (c) {
                       if (!c) return;
                       r.from.cols = c.text; r.from.colSha = c.sha;
+                      if (!dir) return minePut(r).then(function () { if (keepCols && !keepCols(r.id, JSON.parse(c.text))) throw new Error('not kept in this browser'); });
                       return minePut(r).then(folder).then(function (f) { return origWrite(f, w.name, JSON.parse(c.text)); });
                     }).catch(function (e) { throw new Error(title + '’s own colours: ' + (e && e.message ? e.message : e)); });
                   });
@@ -1947,6 +1949,7 @@ import { ask, tell } from './say.js';
               return api('/contents/maps/glyphs/' + encodeURIComponent(x.name) + '?ref=main', { headers: { Accept: 'application/vnd.github.raw' } })
                 .then(function (r) { if (!r.ok) throw new Error('picture ' + x.name + ': GitHub ' + r.status); return r.arrayBuffer(); })
                 .then(function (a) {
+                  if (!dir) return picStore('glyphs/' + x.name, new Uint8Array(a), false);   // this browser's record of pictures
                   return putIn(dir, 'glyphs/' + x.name, a).then(function () { return dir.getDirectoryHandle('glyphs'); }).then(function (g) { return g.getFileHandle(x.name); })
                     .then(function (h) { return h.getFile(); }).then(function (fl) { if (fl.size !== a.byteLength) throw new Error('picture ' + x.name + ' did not read back as written'); });
                 });

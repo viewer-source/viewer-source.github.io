@@ -5,7 +5,7 @@ import { bx, keyShift, liveFit, liveLines, liveOff, posePort, poseSize, shift, s
 import { AF_KINDS, drawGraphml, noNegative, shiftedAhead } from './drawing.js';
 import { beyond, glyphArcs, glyphPort, joinAt, joinGuides, joinSolve, nodeCentre } from './geometry.js';
 import { sbpy } from './engines.js';
-import { cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
+import { cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, origKeep, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
 import { help, helpBox } from './help.js';
 import { merge3 } from './merge.js';
 import { ask } from './say.js';
@@ -2284,7 +2284,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       no.addEventListener('click', function () { close(false); });
       if (yes) yes.addEventListener('click', function () {
         markAsked(); hereChosen = true;   // this browser chosen: the browser-only window not shown again in this visit
-        if (from === 'gh') return close(disconnect);
+        if (from === 'gh') return copyOut(null);   // the maps copied into this browser first, as into a folder
         close(from === 'folder' ? function () { folderForget().then(function () { folderOk = null; buttons(); localBox(); V.refreshMine(); }); } : null);
       });
       tok.querySelector('.m2-ask-no').addEventListener('click', function () { close(false); });
@@ -2304,32 +2304,42 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       tgo.addEventListener('click', go);
       w.querySelector('.m2-ask-ok').addEventListener('click', function () { close(false); });
       if (cp && canFolder && from !== 'gh') cp.addEventListener('click', function () { close(false); chooseFolder().then(function () { if (V.folderName()) markAsked(); buttons(); localBox(); }, function () {}); });   // from this browser: the folder chosen, the maps written there
-      if (cp && canFolder && from === 'gh') cp.addEventListener('click', function () {
-        window.showDirectoryPicker({ id: 'atlas-maps', mode: 'readwrite' }).then(function (dir) {
-          busy = true; say.hidden = true; say.classList.remove('m2-ask-bad');
-          pick.hidden = true; wait.hidden = false; wait.querySelector('h3').textContent = 'Copying to “' + dir.name + '”';
-          var bar = wait.querySelector('.m2-ask-bar i'), line = wait.querySelector('.m2-ask-say');
-          bar.style.width = '0'; line.textContent = '';
-          var tell = function (t) {
-            var m = /^Copying (\d+) of (\d+)/.exec(t);
-            if (m) { bar.style.width = (100 * (+m[1] - 1) / +m[2]) + '%'; line.textContent = m[1] + ' of ' + m[2] + ' maps'; }
-            else { bar.style.width = '100%'; line.textContent = t.replace(/^Copying the pictures: .*/, 'The pictures'); }
-          };
-          var cur = V.current && V.current.id;
-          if (on) { var st = box.querySelector('#m2-ed-stop'); if (st && !st.hidden) st.click(); }   // editing stopped first, a save waiting sent, so the copy has every move
-          return Promise.resolve(saveTimer ? push() : saving).catch(function () {}).then(function () { return moveOut(dir, tell); }).then(function (res) {
-            disconnect();
-            offSay = null; buttons(); quiet(); localBox(); V.refreshMine();   // the list without the site's entries, their copies in their place
-            noteSay('Working from the folder ' + res.dir.name + ': ' + res.n + ' maps copied there, every change saved there; GitHub is unchanged. Connect again to save what you change back to GitHub.');
-            if (cur && res.ids[cur]) setTimeout(function () { V.go(res.ids[cur]); }, 0);   // the map shown: its copy in its place
-            wait.hidden = true; done.hidden = false; done.querySelector('h3').textContent = 'Working from “' + res.dir.name + '”';
-            busy = false; done.querySelector('.m2-ask-ok').focus();
-          });
+      // from GitHub: every map the list shows copied into a folder (dir) or this browser (null), then the token removed;
+      // GitHub left as it is, and what changes sent back when connected again (moveBack)
+      var copyOut = function (dir) {
+        busy = true; say.hidden = true; say.classList.remove('m2-ask-bad');
+        var where = dir ? '\u201c' + dir.name + '\u201d' : 'this browser';
+        pick.hidden = true; wait.hidden = false; wait.querySelector('h3').textContent = 'Copying to ' + where;
+        var bar = wait.querySelector('.m2-ask-bar i'), line = wait.querySelector('.m2-ask-say');
+        bar.style.width = '0'; line.textContent = '';
+        var tell = function (t) {
+          var m = /^Copying (\d+) of (\d+)/.exec(t);
+          if (m) { bar.style.width = (100 * (+m[1] - 1) / +m[2]) + '%'; line.textContent = m[1] + ' of ' + m[2] + ' maps'; }
+          else { bar.style.width = '100%'; line.textContent = t.replace(/^Copying the pictures: .*/, 'The pictures'); }
+        };
+        var cur = V.current && V.current.id;
+        if (on) { var st = box.querySelector('#m2-ed-stop'); if (st && !st.hidden) st.click(); }   // editing stopped first, a save waiting sent, so the copy has every move
+        var res;
+        return Promise.resolve(saveTimer ? push() : saving).catch(function () {}).then(function () { return moveOut(dir, tell, origKeep); }).then(function (r) {
+          res = r; disconnect();
+          if (!dir && V.folderName()) return folderForget().then(function () { folderOk = null; });   // this browser chosen: a folder remembered let go too, as from a folder
+        }).then(function () {
+          offSay = null; buttons(); quiet(); localBox(); V.refreshMine();   // the list without the site's entries, their copies in their place
+          noteSay((dir ? 'Working from the folder ' + dir.name + ': ' + res.n + ' maps copied there, every change saved there' : 'Working in this browser: ' + res.n + ' maps copied here, every change kept here') + '; GitHub is unchanged. Connect again to save what you change back to GitHub.');
+          if (cur && res.ids[cur]) setTimeout(function () { V.go(res.ids[cur]); }, 0);   // the map shown: its copy in its place
+          wait.hidden = true; done.hidden = false; done.querySelector('h3').textContent = dir ? 'Working from ' + where : 'Working in this browser';
+          done.querySelector('p').innerHTML = dir ? 'Every change is saved in this folder.<br>GitHub is left as it was.' : 'Every change is kept in this browser.<br>GitHub is left as it was.';
+          busy = false; done.querySelector('.m2-ask-ok').focus();
         }).catch(function (e) {
-          if (e && e.name === 'AbortError') return;   // no folder chosen: the window as it was
           busy = false; wait.hidden = true; pick.hidden = false;
           say.hidden = false; say.classList.add('m2-ask-bad');
-          say.textContent = 'Not copied, still connected to GitHub: ' + String(e && e.message ? e.message : e).replace(/\.$/, '') + '. Files already written stay in the folder; copying again goes on from them.';
+          say.textContent = 'Not copied, still connected to GitHub: ' + String(e && e.message ? e.message : e).replace(/\.$/, '') + '.' + (dir ? ' Files already written stay in the folder; copying again goes on from them.' : '');
+        });
+      };
+      if (cp && canFolder && from === 'gh') cp.addEventListener('click', function () {
+        window.showDirectoryPicker({ id: 'atlas-maps', mode: 'readwrite' }).then(copyOut, function (e) {
+          if (e && e.name === 'AbortError') return;   // no folder chosen: the window as it was
+          say.hidden = false; say.classList.add('m2-ask-bad'); say.textContent = 'Not copied, still connected to GitHub: ' + String(e && e.message ? e.message : e).replace(/\.$/, '') + '.';
         });
       });
       veil.addEventListener('pointerdown', function (e) { if (e.target === veil && !cardOpen) close(false); });

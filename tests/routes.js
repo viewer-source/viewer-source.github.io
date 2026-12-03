@@ -12,7 +12,7 @@
 //   R4 Safari now and then: the one window after days away.
 //   R5 a folder in Chrome, then site data cleared: the folder chosen again shows the edit (gap 5), a file with the
 //      website's own text is no change; Back moves the file into the folder's Deleted.
-//   R6 the owner: Website and GitHub tabs; to a folder and back; to this browser (gap 4).
+//   R6 the owner: Website and GitHub tabs; to a folder and back; to this browser, the owner's maps copied (gap 4).
 //   R7 two computers: two sets of changes, neither aware of the other.
 //   P  a private window: said in the info on this browser.
 //   node tests/routes.js [base address] [--local]   (--local: this checkout's editor served in place of the site's)
@@ -216,13 +216,17 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   await ghTab(p);
   await switchWin(p);
   var info = await infoOf(p, '.m2-ask-yes');
-  await p.click('.m2-ask-switch .m2-ask-yes'); await p.waitForTimeout(3000);
-  ok('R6 to this browser: the token removed', (await token(p)) === null);
-  if (!(await p.isVisible('#m2-list'))) { await p.click('.m2-ri[data-win="list"]'); await p.waitForTimeout(800); }
-  var ownAfter = (await rows(p)).filter(function (id) { return /routes-own-test/.test(id); }).length;
-  // gap 4, open for the owner's decision (notes/routes-gaps.md): today the owner's own maps leave the list and this
-  // browser when GitHub is left for this browser (they stay on GitHub); said, not counted, until decided
-  console.log((ownAfter === 1 ? 'ok    ' : 'OPEN  ') + 'R6 to this browser: the owner\'s own maps still listed (gap 4, to decide)' + (ownAfter === 1 ? '' : '  listed: ' + ownAfter));
+  S.puts = [];
+  await p.click('.m2-ask-switch .m2-ask-yes'); await p.waitForSelector('.m2-ask-ok', { state: 'visible', timeout: 60000 }).catch(function () {});
+  var doneSay = await p.$eval('.m2-ask-done', function (x) { return x.textContent; }).catch(function () { return ''; });
+  await p.click('.m2-ask-ok').catch(function () {}); await p.waitForTimeout(2000);
+  ok('R6 to this browser: copied, said in the window', /Working in this browser/.test(doneSay) && /GitHub is left as it was/.test(doneSay), doneSay);
+  ok('R6 to this browser: the token removed, one list, GitHub unchanged', (await token(p)) === null && !/GitHub/.test(await tabs(p)) && !S.puts.length, (await tabs(p)) + ' | ' + S.puts.join(' '));
+  var names = await p.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
+  ok('R6 to this browser: the owner\'s own map still listed, as a copy (gap 4)', names.filter(function (n) { return /Routes own test/.test(n); }).length === 1, names.join(' / '));
+  var q6 = await pageOf(c6); await q6.goto(base, { waitUntil: 'load' }); await q6.waitForSelector('#m2-list .m2-map', { state: 'attached', timeout: 30000 }).catch(function () {}); await q6.waitForTimeout(3000);   // every listed map now a copy here: the website's address of A leads to its copy
+  var names2 = await q6.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
+  ok('R6 the next visit: still there, kept in this browser', names2.filter(function (n) { return /Routes own test/.test(n); }).length === 1, names2.join(' / '));
   ok('P  the info on this browser names private windows', /private window/.test(info), info);
   await c6.close();
 
