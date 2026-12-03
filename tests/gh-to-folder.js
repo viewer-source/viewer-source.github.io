@@ -63,8 +63,19 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     }
     return json(404, { message: 'Not Found' });
   });
-  var ids = function () { return page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
-  var titles = function () { return page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.textContent.trim(); }); }); };
+  // the list's maps, in both tabs where the connected owner has them (Website and GitHub, book/keeping.md): each tab read,
+  // the one open first, then the tab open before pressed again
+  var rows = async function (f) {
+    var all = await page.$$eval('#m2-list .m2-map', f), tabs = await page.$$eval('#m2-list .m2-spaces button', function (l) { return l.map(function (x) { return x.getAttribute('aria-pressed') === 'true'; }); });
+    if (tabs.length < 2) return all;
+    var on = tabs.indexOf(true), other = on ? 0 : 1;
+    await page.click('#m2-list .m2-spaces button >> nth=' + other); await page.waitForTimeout(800);
+    all = all.concat(await page.$$eval('#m2-list .m2-map', f));
+    await page.click('#m2-list .m2-spaces button >> nth=' + on); await page.waitForTimeout(800);
+    return all;
+  };
+  var ids = function () { return rows(function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
+  var titles = function () { return rows(function (l) { return l.map(function (x) { return x.textContent.trim(); }); }); };
   var twice = function (a) { return a.filter(function (x, i) { return a.indexOf(x) !== i; }); };
   var recs = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { try { var g = q.result.transaction('mine').objectStore('mine').getAll(); g.onsuccess = function () { res(g.result); }; } catch (e) { res([]); } }; q.onerror = function () { res([]); }; }); }); };
   var inFolder = function () { return page.evaluate(async function () { var d = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps', { create: true }), o = []; for await (var h of d.values()) if (h.kind === 'file') o.push(h.name); return o.sort(); }); };
