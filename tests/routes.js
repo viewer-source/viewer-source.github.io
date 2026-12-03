@@ -224,7 +224,7 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   await p.click('.m2-ask-switch .m2-ask-copy'); await p.waitForSelector('.m2-ask-ok', { timeout: 60000 }).catch(function () {}); await p.click('.m2-ask-ok').catch(function () {}); await p.waitForTimeout(2000);
   ok('R6 to a folder: one list, no tabs, the token gone', !/GitHub/.test(await tabs(p)) && (await token(p)) === null, await tabs(p));
   ok('R6 the owner\'s own map copied into the folder', Object.keys(await inFolder(p)).some(function (n) { return /routes-own-test/.test(n); }), Object.keys(await inFolder(p)).join(' '));
-  await switchWin(p); await p.click('.m2-ask-switch .m2-ask-gh'); await p.waitForSelector('.m2-ask-owner', { state: 'visible', timeout: 10000 }); await p.click('.m2-ask-owner'); await p.fill('.m2-ask-tin', 'test-token'); await p.keyboard.press('Enter');
+  await switchWin(p); await p.click('.m2-ask-switch .m2-ask-gh'); await p.waitForSelector('.m2-ask-tin', { state: 'visible', timeout: 10000 }); await p.fill('.m2-ask-tin', 'test-token'); await p.keyboard.press('Enter');
   await p.waitForTimeout(6000); await p.click('.m2-ask-ok').catch(function () {}); await p.waitForTimeout(1500);
   ok('R6 back on GitHub: the tabs back', /GitHub/.test(await tabs(p)), await tabs(p));
   await ghTab(p);
@@ -245,7 +245,7 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   ok('R6 to this browser: the map\'s own colours kept here', colIds.length === 1, colIds.join(' '));
   await q6.evaluate(function (k) { var a = JSON.parse(localStorage.getItem('atlas-edit-originals')); a[k].fill.a = '#222222'; a[k].at = 2; localStorage.setItem('atlas-edit-originals', JSON.stringify(a)); }, colIds[0]);   // its colours changed in this browser
   S.puts = [];
-  await switchWin(q6); await q6.click('.m2-ask-switch .m2-ask-gh'); await q6.waitForSelector('.m2-ask-owner', { state: 'visible', timeout: 10000 }); await q6.click('.m2-ask-owner'); await q6.fill('.m2-ask-tin', 'test-token'); await q6.keyboard.press('Enter');
+  await switchWin(q6); await q6.click('.m2-ask-switch .m2-ask-gh'); await q6.waitForSelector('.m2-ask-tin', { state: 'visible', timeout: 10000 }); await q6.fill('.m2-ask-tin', 'test-token'); await q6.keyboard.press('Enter');
   await q6.waitForTimeout(8000); await q6.click('.m2-ask-ok').catch(function () {});
   ok('R6 connected again: the colours changed here sent back to GitHub', /#222222/.test(S.files['maps/colours/routes-own-test.json'] || ''), S.puts.join(' ') + ' | ' + S.files['maps/colours/routes-own-test.json']);
   ok('P  the info on this browser names private windows', /private window/.test(info), info);

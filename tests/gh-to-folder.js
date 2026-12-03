@@ -47,7 +47,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     await page.waitForSelector('.m2-ask', { timeout: 10000 });
     var w = await page.$eval('.m2-ask-pick', function (e) { return { now: e.querySelector('.m2-ask-now').textContent, cards: Array.prototype.map.call(e.querySelectorAll('.m2-ask-opt b'), function (b) { return b.textContent; }) }; });
     ok(tag + ' from the folder: Now Folder, GitHub, then this browser', /^Now: Folder \(/.test(w.now) && w.cards.join('|') === 'Work on GitHub|Work in this browser', JSON.stringify(w));
-    await page.click('.m2-ask-gh'); await page.click('.m2-ask-owner');   // Work on GitHub, then the step for the site's owners (notes/first-visit.md)
+    await page.click('.m2-ask-gh');   // Work on GitHub: the token field at once
     await page.fill('.m2-ask-tin', 'test-token'); await page.keyboard.press('Enter');
     await page.waitForSelector('.m2-ask-switch', { state: 'detached', timeout: 15000 });
     ok(tag + ' the token kept by Connect', (await token()) === 'test-token');

@@ -31,13 +31,9 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
     ok(t + ': cards in order', noFolder ? /this browser.*GitHub.*folder.*\[off\]/.test(c.join('|')) : /^Work from a folder \(recommended\)\|Work on GitHub\|Work in this browser$/.test(c.join('|')), c.join(' | '));
     ok(t + ': no token field', !(await page.isVisible('#m2-ed-gh')));
     await page.click('.m2-ask-gh'); await page.waitForTimeout(200);
-    ok(t + ': GitHub, the owners step', await page.isVisible('.m2-ask-own') && /only for its owners/.test(await page.textContent('.m2-ask-own')));
-    // the guide to a site of one's own: shown, opening the template in a new tab, once the editor names it (ownSite())
-    var guide = /function ownSite\(\) \{ return '([^']*)'; \}/.exec(require('fs').readFileSync(path.join(here, 'editor', 'src', 'core.js'), 'utf8'))[1];
-    var link = await page.$eval('.m2-ask-own', function (o) { var a = o.querySelector('a.m2-ask-guide'); return a ? a.getAttribute('href') + ' ' + a.target : ''; });
-    ok(t + ': the own-site guide ' + (guide ? 'linked' : 'not linked yet'), guide ? link === guide + ' _blank' : !link, link);
-    await page.click('.m2-ask-owner'); await page.waitForTimeout(200);
-    ok(t + ': then the token step', await page.isVisible('.m2-ask-tok .m2-ask-tin'));
+    // the token field opens under the GitHub card, in the same window, with no text of its own
+    ok(t + ': GitHub: the token field under its card', await page.isVisible('.m2-ask-pick .m2-ask-tok .m2-ask-tin') && await page.$eval('.m2-ask-tok', function (k) { return k.previousElementSibling.querySelector('.m2-ask-gh') !== null; }));
+    ok(t + ': the token field says nothing more', (await page.$eval('.m2-ask-tok', function (k) { return k.textContent.trim(); })) === 'Connect');
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     ok(t + ': Esc closes; Switch where maps are saved shown, no token field', !(await page.$('.m2-ask')) && await page.isVisible('#m2-ed-gh-off') && !(await page.isVisible('#m2-ed-gh')));
     await open();

@@ -18283,9 +18283,6 @@
     var o = owner();
     return o ? o + "/" + o + ".github.io" : null;
   }
-  function ownSite() {
-    return "";
-  }
   function token() {
     try {
       return localStorage.getItem(TOKEN_KEY) || "";
@@ -21445,7 +21442,8 @@
     var now = (from === "gh" ? "GitHub" + (repo() ? " (" + esc2(repo()) + ")" : "") : from === "folder" ? "Folder (" + esc2(V.folderName()) + ")" : "This browser") + '<button type="button" class="m2-ask-i m2-ask-nowi m2-itip" aria-label="About where maps are saved now" data-info="' + esc2(about[from]) + '" aria-expanded="false">' + info + "</button>";
     var cards = first ? canFolder ? cFolder + cGh + cBrowser : cBrowser + cGh + cFolder : from === "gh" ? (canFolder && !n ? "" : cFolder) + cBrowser : from === "folder" ? cGh + cBrowser : cFolder + cGh;
     var head = first ? "Where should your maps be saved?" : "Switch where maps are saved", nowP = first ? "" : '<p class="m2-ask-now">Now: ' + now + "</p>";
-    w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + "</h3>" + nowP + cards + '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-own" hidden><h3 id="m2-ask-oh">Work on GitHub</h3><p>This site saves maps on GitHub only for its owners, with a token that can write to its ' + repoWord() + ". To keep your own maps on GitHub, they go on a GitHub site of your own." + (ownSite() ? ' <a class="m2-ask-guide" href="' + ownSite() + '" target="_blank" rel="noopener">How to set up your own site</a>' : "") + '</p><button type="button" class="m2-ask-owner">I own this site: paste a token</button><button type="button" class="m2-ask-no">Back</button></div><div class="m2-ask-tok" hidden><h3>' + head + "</h3>" + nowP + `<p class="m2-ask-tline">Paste a GitHub token that can write to this site's ` + repoWord() + '. It stays in this browser only.</p><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div><div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder.<br>GitHub is left as it was.</p><button type="button" class="m2-ask-ok">OK</button></div>';
+    var tokRow = '<div class="m2-ask-tok" hidden><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p></div>';
+    w.innerHTML = '<div class="m2-ask-pick"><h3 id="m2-ask-h">' + head + "</h3>" + nowP + cards + (cards.indexOf(cGh) >= 0 ? tokRow : "") + '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div><div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div><div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder.<br>GitHub is left as it was.</p><button type="button" class="m2-ask-ok">OK</button></div>';
     veil.appendChild(w);
     document.body.appendChild(veil);
     var busy = false, cardOpen = false;
@@ -21458,7 +21456,7 @@
       if (then) then();
     };
     var pick = w.querySelector(".m2-ask-pick"), wait = w.querySelector(".m2-ask-busy"), done = w.querySelector(".m2-ask-done");
-    var no2 = pick.querySelector(".m2-ask-no"), yes = w.querySelector(".m2-ask-yes"), gh2 = w.querySelector(".m2-ask-gh"), tok = w.querySelector(".m2-ask-tok"), cp = w.querySelector(".m2-ask-copy"), say2 = pick.querySelector(".m2-ask-say");
+    var no2 = pick.querySelector(".m2-ask-no"), yes = w.querySelector(".m2-ask-yes"), gh2 = w.querySelector(".m2-ask-gh"), tok = w.querySelector(".m2-ask-tok"), cp = w.querySelector(".m2-ask-copy"), say2 = pick.querySelector(":scope > .m2-ask-say");
     var order = function() {
       return Array.prototype.filter.call(w.querySelectorAll("button, input"), function(b) {
         return b.offsetParent && !b.disabled;
@@ -21502,29 +21500,14 @@
         });
       } : null);
     });
-    tok.querySelector(".m2-ask-no").addEventListener("click", function() {
-      close(false);
-    });
-    var own2 = w.querySelector(".m2-ask-own"), toTok = function() {
-      pick.hidden = true;
-      own2.hidden = true;
-      tok.hidden = false;
-      tok.querySelector(".m2-ask-tin").focus();
-    };
-    if (gh2) gh2.addEventListener("click", function() {
-      pick.hidden = true;
-      own2.hidden = false;
-      w.setAttribute("aria-labelledby", "m2-ask-oh");
-      own2.querySelector(".m2-ask-owner").focus();
-    });
-    own2.querySelector(".m2-ask-owner").addEventListener("click", toTok);
-    own2.querySelector(".m2-ask-no").addEventListener("click", function() {
-      own2.hidden = true;
-      pick.hidden = false;
-      w.setAttribute("aria-labelledby", "m2-ask-h");
-      gh2.focus();
-    });
-    var tsay = tok.querySelector(".m2-ask-say"), tin = tok.querySelector(".m2-ask-tin"), tgo = tok.querySelector(".m2-ask-go");
+    var tsay = tok && tok.querySelector(".m2-ask-say"), tin = tok && tok.querySelector(".m2-ask-tin"), tgo = tok && tok.querySelector(".m2-ask-go");
+    if (gh2) {
+      gh2.parentNode.after(tok);
+      gh2.addEventListener("click", function() {
+        tok.hidden = false;
+        tin.focus();
+      });
+    }
     var go = function() {
       var v = tin.value.trim();
       if (!v || busy) return;
@@ -21546,7 +21529,7 @@
         tsay.textContent = e === "keep" ? "This browser does not keep the token." : "The token was not accepted (" + e + ").";
       });
     };
-    tgo.addEventListener("click", go);
+    if (tgo) tgo.addEventListener("click", go);
     w.querySelector(".m2-ask-ok").addEventListener("click", function() {
       close(false);
     });
