@@ -5,13 +5,14 @@
 // also by atlas-safari-test), a folder by the browser's private file system, GitHub by tests/lib/gh-mock.js, another
 // browser or computer by another browser context, site data cleared by clearing it in the page. Every window counted,
 // the viewer's (the Safari window) and the editor's (tests/lib/messages.js reads the editor's by what they say). Left to a person:
-// Safari's days away in a real Safari, Chrome's permission prompt after a restart, a real folder renamed on disk.
+// Safari's days away in a real Safari, Chrome's permission prompt after a restart, a real folder renamed on disk, a
+// folder remembered across a reload (the test's folder kept in the page's database takes Chromium down when read back).
 //   R1 the tester: Firefox, then Chrome, a folder, back to this browser.
 //   R2 just trying: one bar from the first change, the next visit, Back to the website's version.
 //   R3 Firefox by choice: the bar's download words, the folder card's, Don't show again.
 //   R4 Safari now and then: the one window after days away.
 //   R5 a folder in Chrome, then site data cleared: the folder chosen again shows the edit (gap 5), a file with the
-//      website's own text is no change; Back moves the file into the folder's Deleted.
+//      website's own text is no change; Back moves the file into the folder's Deleted, not read back when chosen again.
 //   R6 the owner: Website and GitHub tabs; to a folder and back; to this browser, the owner's maps copied (gap 4).
 //   R7 two computers: two sets of changes, neither aware of the other.
 //   P  a private window: said in the info on this browser.
@@ -24,9 +25,7 @@ var CHROME = 'Changes are kept in this browser only. Choose a folder to keep the
 var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its own. Download the map to keep them, also before moving to Chrome or Edge, where a folder keeps every change by itself.';
 (async function () {
   var bad = 0, ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
-  // the full Chromium (channel chromium, Chrome's own build): Playwright's headless shell 153 exits when a folder kept in
-  // IndexedDB is read back (R5's next visit; the full build and the desktop Chrome read it)
-  var b = await chromium.launch({ channel: 'chromium' }), ed = local ? require('./editor-now.js')(here) : null, errs = [];
+  var b = await chromium.launch(), ed = local ? require('./editor-now.js')(here) : null, errs = [];
   var newCtx = async function (opt) {
     opt = opt || {};
     var ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
@@ -200,8 +199,12 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   await q.waitForTimeout(2000);
   var top = await inFolder(q), del = await inFolder(q, 'Deleted');
   ok('R5 Back: the file moved into the folder\'s Deleted', !(fname in top) && Object.keys(del).some(function (n) { return del[n] === edited; }), Object.keys(top).join(' ') + ' | Deleted: ' + Object.keys(del).join(' '));
-  await q.reload({ waitUntil: 'load' }); await open(q, A); await q.waitForTimeout(4000);   // the next visit
-  ok('R5 the next visit: the edit not read back', (await tag(q, A)) === '', await tag(q, A));
+  // the next visit, the folder chosen again: the test's folder (the browser's private file system) cannot be read back
+  // out of the page's database, Chromium exits on it (Playwright's builds, GitHub's runner), so it is forgotten first
+  await q.evaluate(function () { localStorage.removeItem('atlas-edit-folder'); return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts'); r.onsuccess = function () { var t = r.result.transaction('folder', 'readwrite'); t.objectStore('folder').delete('dir'); t.oncomplete = function () { r.result.close(); res(); }; }; }); });
+  await q.reload({ waitUntil: 'load' }); await open(q, A);
+  await switchWin(q); await q.click('.m2-ask-switch .m2-ask-copy'); await q.waitForTimeout(6000);
+  ok('R5 the next visit, the folder chosen again: the edit in Deleted not read back', (await tag(q, A)) === '', await tag(q, A));
   ok('R5 windows opened by themselves: none', (await wins(q)) === 0, String(await wins(q)));
   await c5.close();
 
