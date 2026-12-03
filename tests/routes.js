@@ -24,12 +24,12 @@ var CHROME = 'Changes are kept in this browser only. Choose a folder to keep the
 var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its own. Download the map to keep them, also before moving to Chrome or Edge, where a folder keeps every change by itself.';
 (async function () {
   var bad = 0, ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
-  var b = await chromium.launch(), ed = local ? require('./editor-now.js')(here) : null, errs = [];
-  b.on('disconnected', function () { console.log('the browser went away'); });
+  // the full Chromium (channel chromium, Chrome's own build): Playwright's headless shell 153 exits when a folder kept in
+  // IndexedDB is read back (R5's next visit; the full build and the desktop Chrome read it)
+  var b = await chromium.launch({ channel: 'chromium' }), ed = local ? require('./editor-now.js')(here) : null, errs = [];
   var newCtx = async function (opt) {
     opt = opt || {};
     var ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
-    ctx.on('close', function () { console.log('  (a browser context closed)'); });
     await ctx.addInitScript(function () { try { localStorage.setItem('atlas-here-test', '1'); localStorage.setItem('atlas-where-asked', '1'); } catch (e) {} });
     if (opt.noFolder) await ctx.addInitScript(function () { delete window.showDirectoryPicker; delete Window.prototype.showDirectoryPicker; });
     else await ctx.addInitScript(function () { window.showDirectoryPicker = function () { return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps', { create: true }); }); }; });
@@ -44,7 +44,6 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   };
   var pageOf = async function (ctx) {
     var p = await ctx.newPage(); p.on('pageerror', function (e) { errs.push(e.message); });
-    p.on('crash', function () { console.log('page crashed: ' + p.url()); }); p.on('close', function () { console.log('  (page closed: ' + p.url() + ')'); });   // said, so a lost page on another machine is told from a test's fault
     return p;
   };
   var open = async function (p, id) {
@@ -201,15 +200,10 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   await q.waitForTimeout(2000);
   var top = await inFolder(q), del = await inFolder(q, 'Deleted');
   ok('R5 Back: the file moved into the folder\'s Deleted', !(fname in top) && Object.keys(del).some(function (n) { return del[n] === edited; }), Object.keys(top).join(' ') + ' | Deleted: ' + Object.keys(del).join(' '));
-  try {   // the next visit; on GitHub's runner the browser itself exits here: counted as wrong, and the routes after it still walked
-    await q.reload({ waitUntil: 'load' }); await open(q, A); await q.waitForTimeout(4000);
-    ok('R5 the next visit: the edit not read back', (await tag(q, A)) === '', await tag(q, A));
-    ok('R5 windows opened by themselves: none', (await wins(q)) === 0, String(await wins(q)));
-    await c5.close();
-  } catch (e) {
-    ok('R5 the next visit: the page loads', false, String(e && e.message || e).split('\n')[0]);
-    if (!b.isConnected()) { b = await chromium.launch(); b.on('disconnected', function () { console.log('the browser went away'); }); }
-  }
+  await q.reload({ waitUntil: 'load' }); await open(q, A); await q.waitForTimeout(4000);   // the next visit
+  ok('R5 the next visit: the edit not read back', (await tag(q, A)) === '', await tag(q, A));
+  ok('R5 windows opened by themselves: none', (await wins(q)) === 0, String(await wins(q)));
+  await c5.close();
 
   // R6, the owner: tabs; to a folder and back; to this browser (gap 4: the owner's own maps)
   var c6 = await newCtx(); p = await pageOf(c6);
