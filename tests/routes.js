@@ -199,6 +199,7 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   var ownText = await (await c6.request.get(new URL(am.downloads[0].url, base).href)).text();   // the owner's own map: a copy of A's file
   S.files['maps/routes-own-test.graphml'] = ownText; S.files['maps/routes-own-test.md'] = '---\ntitle: "Routes own test"\n---\n';
   S.listing = ['maps/routes-own-test.graphml', 'maps/routes-own-test.md'];
+  S.files['maps/colours/routes-own-test.json'] = '{"fill":{"a":"#111111"},"at":1}'; S.lists = { 'maps/colours': ['maps/colours/routes-own-test.json'] };   // its own colours on GitHub
   await p.addInitScript(function () { try { if (!sessionStorage.getItem('routes-tok')) { sessionStorage.setItem('routes-tok', '1'); localStorage.setItem('atlas-edit-token', 'test-token'); } } catch (e) {} });
   await open(p, A); await p.waitForTimeout(4000);
   ok('R6 the owner: tabs Website and GitHub', /Website/.test(await tabs(p)) && /GitHub/.test(await tabs(p)), await tabs(p));
@@ -227,6 +228,13 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   var q6 = await pageOf(c6); await q6.goto(base, { waitUntil: 'load' }); await q6.waitForSelector('#m2-list .m2-map', { state: 'attached', timeout: 30000 }).catch(function () {}); await q6.waitForTimeout(3000);   // every listed map now a copy here: the website's address of A leads to its copy
   var names2 = await q6.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
   ok('R6 the next visit: still there, kept in this browser', names2.filter(function (n) { return /Routes own test/.test(n); }).length === 1, names2.join(' / '));
+  var colIds = await q6.evaluate(function () { var a = JSON.parse(localStorage.getItem('atlas-edit-originals') || '{}'); return Object.keys(a).filter(function (k) { return a[k].fill && a[k].fill.a === '#111111'; }); });
+  ok('R6 to this browser: the map\'s own colours kept here', colIds.length === 1, colIds.join(' '));
+  await q6.evaluate(function (k) { var a = JSON.parse(localStorage.getItem('atlas-edit-originals')); a[k].fill.a = '#222222'; a[k].at = 2; localStorage.setItem('atlas-edit-originals', JSON.stringify(a)); }, colIds[0]);   // its colours changed in this browser
+  S.puts = [];
+  await switchWin(q6); await q6.click('.m2-ask-switch .m2-ask-gh'); await q6.waitForSelector('.m2-ask-owner', { state: 'visible', timeout: 10000 }); await q6.click('.m2-ask-owner'); await q6.fill('.m2-ask-tin', 'test-token'); await q6.keyboard.press('Enter');
+  await q6.waitForTimeout(8000); await q6.click('.m2-ask-ok').catch(function () {});
+  ok('R6 connected again: the colours changed here sent back to GitHub', /#222222/.test(S.files['maps/colours/routes-own-test.json'] || ''), S.puts.join(' ') + ' | ' + S.files['maps/colours/routes-own-test.json']);
   ok('P  the info on this browser names private windows', /private window/.test(info), info);
   await c6.close();
 

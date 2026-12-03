@@ -1,7 +1,8 @@
 // GitHub played by a test (tests/gh-to-folder.js, tests/routes.js): the data repository's files are the site's published
 // ones (/downloads/), its pages made from the site's list; writes kept in S.files, their paths in S.puts. The site's
 // list cut to keep (ids), a map's build given by S.built[id]. S.refuse, S.refusePut: a path read or written refused. S.listing:
-// the paths the folder maps/ lists (the owner's own maps, read from it), else not found as before.
+// the paths the folder maps/ lists (the owner's own maps, read from it), else not found as before;
+// S.lists: { folder: [paths] } for any other folder (maps/colours).
 //   var S = await require('./lib/gh-mock.js')(target, ctx, base, keep)   (target: a page or a context)
 var crypto = require('crypto');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
@@ -40,6 +41,7 @@ module.exports = async function (target, ctx, base, keep) {
     }
     if (c) {
       var p2 = decodeURIComponent(c[1]).split('?')[0];
+      if (S.lists && S.lists[p2]) return json(200, S.lists[p2].filter(function (k) { return S.files[k] != null; }).map(function (k) { return { type: 'file', name: k.slice(p2.length + 1), path: k, sha: gitSha(S.files[k]) }; }));
       if (S.listing && p2 === 'maps') return json(200, S.listing.filter(function (k) { return S.files[k] != null; }).map(function (k) { return { type: 'file', name: k.slice(5), path: k, sha: gitSha(S.files[k]) }; }));
       if (S.refuse && p2 === S.refuse) return json(500, { message: 'test: refused' });
       var t = await fileOf(p2);

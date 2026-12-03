@@ -5,7 +5,7 @@ import { bx, keyShift, liveFit, liveLines, liveOff, posePort, poseSize, shift, s
 import { AF_KINDS, drawGraphml, noNegative, shiftedAhead } from './drawing.js';
 import { beyond, glyphArcs, glyphPort, joinAt, joinGuides, joinSolve, nodeCentre } from './geometry.js';
 import { sbpy } from './engines.js';
-import { cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, origKeep, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
+import { cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
 import { help, helpBox } from './help.js';
 import { merge3 } from './merge.js';
 import { ask } from './say.js';
@@ -2283,8 +2283,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       };
       no.addEventListener('click', function () { close(false); });
       if (yes) yes.addEventListener('click', function () {
+        if (from === 'gh') return copyOut(null);   // the maps copied into this browser first, as into a folder (asked, once copied)
         markAsked(); hereChosen = true;   // this browser chosen: the browser-only window not shown again in this visit
-        if (from === 'gh') return copyOut(null);   // the maps copied into this browser first, as into a folder
         close(from === 'folder' ? function () { folderForget().then(function () { folderOk = null; buttons(); localBox(); V.refreshMine(); }); } : null);
       });
       tok.querySelector('.m2-ask-no').addEventListener('click', function () { close(false); });
@@ -2320,8 +2320,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         var cur = V.current && V.current.id;
         if (on) { var st = box.querySelector('#m2-ed-stop'); if (st && !st.hidden) st.click(); }   // editing stopped first, a save waiting sent, so the copy has every move
         var res;
-        return Promise.resolve(saveTimer ? push() : saving).catch(function () {}).then(function () { return moveOut(dir, tell, origKeep); }).then(function (r) {
-          res = r; disconnect();
+        return Promise.resolve(saveTimer ? push() : saving).catch(function () {}).then(function () { return moveOut(dir, tell); }).then(function (r) {
+          res = r; disconnect(); if (!dir) { markAsked(); hereChosen = true; }   // this browser chosen, only now it holds the maps
           if (!dir && V.folderName()) return folderForget().then(function () { folderOk = null; });   // this browser chosen: a folder remembered let go too, as from a folder
         }).then(function () {
           offSay = null; buttons(); quiet(); localBox(); V.refreshMine();   // the list without the site's entries, their copies in their place

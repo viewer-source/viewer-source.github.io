@@ -1350,12 +1350,14 @@ import { ask, tell } from './say.js';
           return api(at, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Image: ' + file, content: bytes64(d), branch: 'main' }) }).then(ghJson);
         }).then(function () { ghPics = null; }, function (e) { throw new Error('the image was not kept on GitHub: ' + (e && e.message ? e.message : e)); });
       }
+      return picInBrowser(file, d).then(function () { return picToFolder(file, d); });
+    }
+    function picInBrowser(file, d) {   // the record minerva:mz-pictures alone (moveOut into this browser: no folder written)
       var blob = new Blob([d]);
-      var inBrowser = V.draftDo('readonly', function (st) { return st.get('minerva:mz-pictures'); }, 'folder').then(function (r) {
+      return V.draftDo('readonly', function (st) { return st.get('minerva:mz-pictures'); }, 'folder').then(function (r) {
         r = r || { id: 'mz-pictures', glyphs: {} }; r.glyphs[file] = blob; r.at = Date.now(); storedAll = null;
         return V.draftDo('readwrite', function (st) { return st.put(r, 'minerva:mz-pictures'); }, 'folder');
       }).catch(function (e) { throw new Error('the image was not kept in this browser: ' + (e && e.message ? e.message : e)); });   // refused: else the note names an image gone after a reload
-      return inBrowser.then(function () { return picToFolder(file, d); });
     }
     function picToFolder(file, d) {
       if (!V.folderName()) return Promise.resolve();
@@ -1899,10 +1901,10 @@ import { ask, tell } from './say.js';
           });
       });
     }
-    // say(text): the progress, in the window. Resolves to { n, dir, ids: site id -> copy id }; on a failure the copies
+    // say(text): the progress, in the window. Resolves to { n, dir, ids: site id (and a map on its way: its own id) -> copy id }; on a failure the copies
     // made are let go from the list (their files stay in the folder, taken again by the next try) and the token stays.
-    // dir null: into this browser (the copies, their own colours by keepCols(id, record), the pictures in its record)
-    function moveOut(dir, say, keepCols) {
+    // dir null: into this browser (the copies, their own colours in its record of colours, the pictures in its record)
+    function moveOut(dir, say) {
       var maps = toMove(), made = [], ids = {}, cols = {};
       return mineIn.then(function () { return dir && folder(); }).then(function (f) {
         return f && f.dir.isSameEntry(dir).then(function (same) { return same; }, function () { return false; });
@@ -1927,12 +1929,12 @@ import { ask, tell } from './say.js';
                 return drawText(t).then(function (d) {
                   var r = { id: newId(), title: title, file: w.name, text: t, svg: d.svg, width: d.width, height: d.height, at: Date.now(), src: textHash(t), hidden: false, group: group,
                     from: { site: sid, path: path, sha: g.sha, saved: g.text, title: w0 ? m.siteTitle || title : title, group: group } };
-                  return minePut(r).then(function () { made.push(r.id); ids[sid] = r.id; return dir && folderFile(r.id, w); }).then(function () {
+                  return minePut(r).then(function () { made.push(r.id); ids[sid] = r.id; if (w0) ids[m.id] = r.id; return dir && folderFile(r.id, w); }).then(function () {
                     if (!cols[sid + '.json']) return;
                     return ghRaw('maps/colours/' + sid + '.json').then(function (c) {
                       if (!c) return;
                       r.from.cols = c.text; r.from.colSha = c.sha;
-                      if (!dir) return minePut(r).then(function () { if (keepCols && !keepCols(r.id, JSON.parse(c.text))) throw new Error('not kept in this browser'); });
+                      if (!dir) return minePut(r).then(function () { if (!origKeep(r.id, JSON.parse(c.text))) throw new Error('not kept in this browser'); });
                       return minePut(r).then(folder).then(function (f) { return origWrite(f, w.name, JSON.parse(c.text)); });
                     }).catch(function (e) { throw new Error(title + '’s own colours: ' + (e && e.message ? e.message : e)); });
                   });
@@ -1949,7 +1951,7 @@ import { ask, tell } from './say.js';
               return api('/contents/maps/glyphs/' + encodeURIComponent(x.name) + '?ref=main', { headers: { Accept: 'application/vnd.github.raw' } })
                 .then(function (r) { if (!r.ok) throw new Error('picture ' + x.name + ': GitHub ' + r.status); return r.arrayBuffer(); })
                 .then(function (a) {
-                  if (!dir) return picStore('glyphs/' + x.name, new Uint8Array(a), false);   // this browser's record of pictures
+                  if (!dir) return picInBrowser('glyphs/' + x.name, new Uint8Array(a));   // this browser's record of pictures, a folder remembered left alone
                   return putIn(dir, 'glyphs/' + x.name, a).then(function () { return dir.getDirectoryHandle('glyphs'); }).then(function (g) { return g.getFileHandle(x.name); })
                     .then(function (h) { return h.getFile(); }).then(function (fl) { if (fl.size !== a.byteLength) throw new Error('picture ' + x.name + ' did not read back as written'); });
                 });
@@ -1962,7 +1964,7 @@ import { ask, tell } from './say.js';
         V.refreshMine();
         return { n: made.length, dir: dir, ids: ids };
       }, function (e) {
-        return Promise.all(made.map(function (k) { return dropCopy(k); })).then(function () { V.refreshMine(); throw e; });
+        return Promise.all(made.map(function (k) { origDrop(k); return dropCopy(k); })).then(function () { V.refreshMine(); throw e; });
       });
     }
     function dropCopy(k) {   // a copy's record let go from this browser (its file stays where it is)
@@ -1989,10 +1991,11 @@ import { ask, tell } from './say.js';
             var r = mine[k]; if (!r || !r.from) return;
             var fr = r.from, t = r.text, keep = function () { return minePut(r); };
             if (r.hidden) return siteBin(fr.site, true).then(function () { return dropCopy(k); });   // deleted (or for good) while in the folder: in Deleted on the site too
-            return (f ? origRead(f, r.file) : Promise.resolve(null)).then(function (c) {
+            return (f ? origRead(f, r.file) : Promise.resolve(origAll()[k] || null)).then(function (c) {   // no folder: copied into this browser, its colours in this browser's record
+              if (c) c = Object.assign({}, c, { sent: undefined });
               var cols = c ? JSON.stringify(c) : null, colsWas = fr.cols ? JSON.stringify(JSON.parse(fr.cols)) : null;
               var named = r.title === fr.title, grouped = (r.group || '') === fr.group, colsSame = !cols || cols === colsWas;
-              if (t === fr.saved && named && grouped && colsSame) { V.arrived[k] = fr.site; back++; return dropCopy(k); }   // unchanged: the site's map in its place
+              if (t === fr.saved && named && grouped && colsSame) { V.arrived[k] = fr.site; back++; origDrop(k); return dropCopy(k); }   // unchanged: the site's map in its place
               return (t === fr.saved ? Promise.resolve(fr.sha) : putOn(fr.path, t, fr.sha)).then(function (sha) {
                 if (sha === null) { delete r.from; both.push(r.title); return keep(); }   // changed on GitHub meanwhile: both kept, the copy sent as a map of its own
                 fr.saved = t; fr.sha = sha; r.at = Date.now();
@@ -2448,6 +2451,10 @@ import { ask, tell } from './say.js';
       var pm = p && V.byId[p.id];
       return pm && pm.binned ? Object.assign({}, pm, { binned: m.binned }) : m;   // in Deleted with its GraphML map: restored and deleted forever with it; deleted alone: alone
     }
+    // this browser's record of each map's own colours (create.js colsPick), by map id
+    function origAll() { try { return JSON.parse(localStorage.getItem('atlas-edit-originals')) || {}; } catch (e) { return {}; } }
+    function origDrop(id) { var all = origAll(); if (!(id in all)) return; delete all[id]; try { localStorage.setItem('atlas-edit-originals', JSON.stringify(all)); } catch (e) {} }   // a copy let go: its colours with it
+    function origKeep(id, r) { var all = origAll(); all[id] = r; try { localStorage.setItem('atlas-edit-originals', JSON.stringify(all)); return true; } catch (e) { return false; } }
     // Original's record (create.js colsPick) kept with the map on GitHub too, while the page is connected and the map is
     // there: maps/colours/<its GitHub id>.json in the data repository (the site's build reads no such folder; written with
     // gh, so no build is started), found by another computer; a reader's own map by the id it has on GitHub, none while
@@ -2928,4 +2935,4 @@ import { ask, tell } from './say.js';
     }   // connected: the reader's maps kept in this browser go to GitHub
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); }   // the part's statements, in their order
-    export { privOff, privRead, privSaved, privSoon, opsDrain, opsIds, moveOut, toMove, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, openZipFolder, origGh, origPut, own, savedMine, toGh, upAll, upRun };
+    export { origAll, origDrop, origKeep, privOff, privRead, privSaved, privSoon, opsDrain, opsIds, moveOut, toMove, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, openZipFolder, origGh, origPut, own, savedMine, toGh, upAll, upRun };

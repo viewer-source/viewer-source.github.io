@@ -9418,8 +9418,13 @@
         throw new Error("the image was not kept on GitHub: " + (e && e.message ? e.message : e));
       });
     }
+    return picInBrowser(file, d).then(function() {
+      return picToFolder(file, d);
+    });
+  }
+  function picInBrowser(file, d) {
     var blob = new Blob([d]);
-    var inBrowser = V.draftDo("readonly", function(st) {
+    return V.draftDo("readonly", function(st) {
       return st.get("minerva:mz-pictures");
     }, "folder").then(function(r) {
       r = r || { id: "mz-pictures", glyphs: {} };
@@ -9431,9 +9436,6 @@
       }, "folder");
     }).catch(function(e) {
       throw new Error("the image was not kept in this browser: " + (e && e.message ? e.message : e));
-    });
-    return inBrowser.then(function() {
-      return picToFolder(file, d);
     });
   }
   function picToFolder(file, d) {
@@ -10448,7 +10450,7 @@
       });
     });
   }
-  function moveOut(dir, say2, keepCols) {
+  function moveOut(dir, say2) {
     var maps = toMove(), made2 = [], ids = {}, cols = {};
     return mineIn.then(function() {
       return dir && folder();
@@ -10504,6 +10506,7 @@
                 return minePut(r).then(function() {
                   made2.push(r.id);
                   ids[sid] = r.id;
+                  if (w0) ids[m.id] = r.id;
                   return dir && folderFile(r.id, w);
                 }).then(function() {
                   if (!cols[sid + ".json"]) return;
@@ -10512,7 +10515,7 @@
                     r.from.cols = c.text;
                     r.from.colSha = c.sha;
                     if (!dir) return minePut(r).then(function() {
-                      if (keepCols && !keepCols(r.id, JSON.parse(c.text))) throw new Error("not kept in this browser");
+                      if (!origKeep(r.id, JSON.parse(c.text))) throw new Error("not kept in this browser");
                     });
                     return minePut(r).then(folder).then(function(f) {
                       return origWrite(f, w.name, JSON.parse(c.text));
@@ -10539,7 +10542,7 @@
               if (!r.ok) throw new Error("picture " + x.name + ": GitHub " + r.status);
               return r.arrayBuffer();
             }).then(function(a) {
-              if (!dir) return picStore("glyphs/" + x.name, new Uint8Array(a), false);
+              if (!dir) return picInBrowser("glyphs/" + x.name, new Uint8Array(a));
               return putIn(dir, "glyphs/" + x.name, a).then(function() {
                 return dir.getDirectoryHandle("glyphs");
               }).then(function(g) {
@@ -10562,6 +10565,7 @@
       return { n: made2.length, dir, ids };
     }, function(e) {
       return Promise.all(made2.map(function(k) {
+        origDrop(k);
         return dropCopy(k);
       })).then(function() {
         V.refreshMine();
@@ -10618,12 +10622,14 @@
           if (r.hidden) return siteBin(fr.site, true).then(function() {
             return dropCopy(k);
           });
-          return (f ? origRead(f, r.file) : Promise.resolve(null)).then(function(c) {
+          return (f ? origRead(f, r.file) : Promise.resolve(origAll()[k] || null)).then(function(c) {
+            if (c) c = Object.assign({}, c, { sent: void 0 });
             var cols = c ? JSON.stringify(c) : null, colsWas = fr.cols ? JSON.stringify(JSON.parse(fr.cols)) : null;
             var named = r.title === fr.title, grouped = (r.group || "") === fr.group, colsSame = !cols || cols === colsWas;
             if (t === fr.saved && named && grouped && colsSame) {
               V.arrived[k] = fr.site;
               back2++;
+              origDrop(k);
               return dropCopy(k);
             }
             return (t === fr.saved ? Promise.resolve(fr.sha) : putOn(fr.path, t, fr.sha)).then(function(sha) {
@@ -11406,6 +11412,32 @@
     })[0];
     var pm = p && V.byId[p.id];
     return pm && pm.binned ? Object.assign({}, pm, { binned: m.binned }) : m;
+  }
+  function origAll() {
+    try {
+      return JSON.parse(localStorage.getItem("atlas-edit-originals")) || {};
+    } catch (e) {
+      return {};
+    }
+  }
+  function origDrop(id) {
+    var all = origAll();
+    if (!(id in all)) return;
+    delete all[id];
+    try {
+      localStorage.setItem("atlas-edit-originals", JSON.stringify(all));
+    } catch (e) {
+    }
+  }
+  function origKeep(id, r) {
+    var all = origAll();
+    all[id] = r;
+    try {
+      localStorage.setItem("atlas-edit-originals", JSON.stringify(all));
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
   function origGhId() {
     if (!site || site.pending || !(repo() && token())) return null;
@@ -12865,27 +12897,6 @@
     try {
       localStorage.setItem(CHOICE_KEY, JSON.stringify(all));
     } catch (e) {
-    }
-  }
-  var ORIG_KEY;
-  function __run134() {
-    ORIG_KEY = "atlas-edit-originals";
-  }
-  function origAll() {
-    try {
-      return JSON.parse(localStorage.getItem(ORIG_KEY)) || {};
-    } catch (e) {
-      return {};
-    }
-  }
-  function origKeep(id, r) {
-    var all = origAll();
-    all[id] = r;
-    try {
-      localStorage.setItem(ORIG_KEY, JSON.stringify(all));
-      return true;
-    } catch (e) {
-      return false;
     }
   }
   var pickSeq;
@@ -16717,7 +16728,6 @@
     __run103();
     __run112();
     __run124();
-    __run134();
     __run144();
     __run154();
     __run164();
@@ -19584,7 +19594,7 @@
   function pack(ids) {
     layTool("pack", ids);
   }
-  function __run135() {
+  function __run134() {
     box2.querySelector("#m2-ed-tidy-grid").addEventListener("click", snapMap);
   }
   function outerComplex(i) {
@@ -21480,9 +21490,9 @@
       close(false);
     });
     if (yes) yes.addEventListener("click", function() {
+      if (from === "gh") return copyOut(null);
       markAsked();
       hereChosen = true;
-      if (from === "gh") return copyOut(null);
       close(from === "folder" ? function() {
         folderForget().then(function() {
           folderOk = null;
@@ -21578,10 +21588,14 @@
       var res;
       return Promise.resolve(saveTimer ? push() : saving).catch(function() {
       }).then(function() {
-        return moveOut(dir, tell2, origKeep);
+        return moveOut(dir, tell2);
       }).then(function(r) {
         res = r;
         disconnect();
+        if (!dir) {
+          markAsked();
+          hereChosen = true;
+        }
         if (!dir && V.folderName()) return folderForget().then(function() {
           folderOk = null;
         });
@@ -23921,7 +23935,7 @@
     __run94();
     __run104();
     __run125();
-    __run135();
+    __run134();
     __run145();
     __run155();
     __run165();
