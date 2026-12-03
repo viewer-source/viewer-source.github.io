@@ -7,11 +7,10 @@
 // files as the data repository), the folder by the browser's private file system. Four maps of the demo: CellDesigner,
 // GraphML, SBGN-ML.
 //   node tests/gh-to-folder.js [base address] [viewer folder: its editor served in place of the page's]
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
-var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolysis-sbgn', 'test-tag-celldesigner'];
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errs = [];
@@ -21,48 +20,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   }
   await page.addInitScript(function () { window.showDirectoryPicker = function () { return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps', { create: true }); }); }; });
   page.on('pageerror', function (e) { errs.push(e.message); });
-  var files = {}, puts = [], refuse = null, refusePut = null, site = null, built = {};
-  await page.route('**/index.json*', async function (route) {
-    var res = await route.fetch(), list = JSON.parse(await res.text());
-    list = list.filter(function (m) { return KEEP.indexOf(m.id) >= 0; }).map(function (m) { return built[m.id] ? Object.assign({}, m, { src: built[m.id], v: 'b' + built[m.id].slice(0, 6) }) : m; });
-    site = list;
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
-  });
-  var fileOf = async function (p) {   // the data repository's file: the site's published one
-    if (files[p] !== undefined) return files[p];
-    var m = /^maps\/([^/]+)$/.exec(p);
-    if (!m) return (files[p] = null);
-    var pg = /^(.+)\.md$/.exec(m[1]), sm = pg && (site || []).filter(function (x) { return x.id === pg[1]; })[0];
-    if (pg) return (files[p] = sm ? '---\ntitle: "' + sm.title + '"\ntopic: "' + sm.topic + '"\ngroup: "' + sm.group + '"\n---\n' : null);
-    var r = await ctx.request.get(new URL('/downloads/' + m[1], base).href);
-    files[p] = r.ok() ? await r.text() : null;
-    return files[p];
-  };
-  await page.route('https://api.github.com/**', async function (route) {
-    var r = route.request(), u = new URL(r.url()), m = u.pathname.match(/^\/repos\/[^/]+\/[^/]+(\/.*)?$/), rest = m ? m[1] || '' : '', meth = r.method();
-    var json = function (s, o) { return route.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) }); };
-    if (!m) return json(404, {});
-    if (/dispatches$/.test(rest)) return route.fulfill({ status: 204, body: '' });
-    if (rest === '') return json(200, { permissions: { push: true } });
-    var c = rest.match(/^\/contents\/(.+)$/);
-    if (c && meth === 'PUT') {
-      var p = decodeURIComponent(c[1]), d = JSON.parse(r.postData()), now = await fileOf(p);
-      puts.push(p);
-      if (refusePut && p === refusePut) return json(500, { message: 'test: refused' });
-      if (now != null && d.sha !== gitSha(now)) return json(409, { message: 'test: sha does not match' });
-      files[p] = Buffer.from(d.content, 'base64').toString('utf8');
-      return json(200, { content: { sha: gitSha(files[p]) } });
-    }
-    if (c) {
-      var p2 = decodeURIComponent(c[1]);
-      if (refuse && p2 === refuse) return json(500, { message: 'test: refused' });
-      var t = await fileOf(p2);
-      if (t == null) return json(404, { message: 'Not Found' });
-      if (/raw/.test(r.headers().accept || '')) return route.fulfill({ status: 200, contentType: 'text/plain', body: t });
-      return json(200, { sha: gitSha(t), content: Buffer.from(t).toString('base64') });
-    }
-    return json(404, { message: 'Not Found' });
-  });
+  var S = await require('./lib/gh-mock.js')(page, ctx, base, KEEP), files = S.files, gitSha = S.gitSha;   // GitHub played here
   // the list's maps, in both tabs where the connected owner has them (Website and GitHub, book/keeping.md): each tab read,
   // the one open first, then the tab open before pressed again
   var rows = async function (f) {
@@ -103,7 +61,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   ok('0. connected: the four maps, each once', before.length === 4 && !twice(before).length, before.join(' '));
 
   // a copy refused halfway: nothing changes
-  refuse = 'maps/test-tag-celldesigner.xml';
+  S.refuse = 'maps/test-tag-celldesigner.xml';
   await askOff();
   ok('1. Disconnect offers the copy, Cancel focused', !!(await page.$('.m2-ask-copy')) && (await page.evaluate(function () { return document.activeElement.className; })) === 'm2-ask-no');
   await page.click('.m2-ask-copy');
@@ -116,7 +74,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   ok('1. the list as before, no copies left in it', JSON.stringify(mid) === JSON.stringify(before) && !(await recs()).some(function (r) { return r.from; }), mid.join(' '));
 
   // the copy
-  refuse = null; puts = [];
+  S.refuse = null; S.puts = [];
   await askOff(); await page.click('.m2-ask-copy');
   await page.waitForSelector('.m2-ask-done:not([hidden])', { timeout: 120000 });
   var doneSaid = await page.$eval('.m2-ask-done', function (e) { return e.textContent; });
@@ -126,7 +84,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   var rs = (await recs()).filter(function (r) { return r.from; }), fl = await inFolder();
   ok('2. copied: four copies, their files in the folder (the one stopped before reused, not doubled)', rs.length === 4 && fl.filter(function (n) { return /\.(xml|graphml|sbgn)$/.test(n); }).length === 4, fl.join(' '));
   ok('2. each copy\'s file as GitHub has it', rs.every(function (r) { return r.text === files[r.from.path] && r.from.sha === gitSha(files[r.from.path]); }), JSON.stringify(rs.map(function (r) { return [r.from.path, r.text === files[r.from.path], r.from.sha === gitSha(files[r.from.path] || ''), (r.text || '').length, (files[r.from.path] || '').length]; })));
-  ok('2. token removed only after, GitHub unchanged', (await token()) === null && puts.length === 0, String(puts));
+  ok('2. token removed only after, GitHub unchanged', (await token()) === null && S.puts.length === 0, String(S.puts));
   await list();
   var after = await ids(), tt = await titles();
   ok('2. each map listed once, from the folder', after.length === 4 && after.every(function (x) { return /^mine-/.test(x); }) && !twice(tt).length, after.join(' ') + ' | ' + tt.join(' / '));
@@ -153,11 +111,11 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   await page.evaluate(function (a) { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { var st = q.result.transaction('mine', 'readwrite').objectStore('mine'), g1 = st.get(a[0]); g1.onsuccess = function () { var r = g1.result; r.title = 'Renamed in the folder'; st.put(r, r.id); var g2 = st.get(a[1]); g2.onsuccess = function () { var r2 = g2.result; r2.hidden = true; r2.deleted = Date.now(); st.put(r2, r2.id); }; }; st.transaction.oncomplete = function () { res(); }; }; }); }, [tagC.id, glyC.id]);
 
   // connected again
-  puts = [];
+  S.puts = [];
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(3000); await byWindow('4.'); await page.waitForTimeout(3000); await list();
-  var mapPuts = puts.filter(function (p) { return !/\.md$/.test(p); });
+  var mapPuts = S.puts.filter(function (p) { return !/\.md$/.test(p); });
   ok('4. all back cleanly: no window', !(await page.$('.m2-back')));
-  ok('4. connected again: only the changed map saved to GitHub', mapPuts.length === 1 && mapPuts[0] === changed.from.path && /changed in the folder/.test(files[changed.from.path]), String(puts));
+  ok('4. connected again: only the changed map saved to GitHub', mapPuts.length === 1 && mapPuts[0] === changed.from.path && /changed in the folder/.test(files[changed.from.path]), String(S.puts));
   ok('4. the renamed copy: its page renamed on GitHub', /Renamed in the folder/.test(files['maps/test-tag-celldesigner.md'] || ''), files['maps/test-tag-celldesigner.md']);
   ok('4. the deleted copy: its site map in Deleted on GitHub', /deleted:/.test(files['maps/test-glycolysis-graphml.md'] || ''), files['maps/test-glycolysis-graphml.md']);
   rs = await recs();
@@ -166,7 +124,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   ok('4. each map listed once (the changed one from this browser until the build has its save), the deleted one gone', after.length === 3 && !twice(tt).length && after.filter(function (x) { return /^mine-/.test(x); }).length === 1 && after.indexOf('test-colour-test') < 0 && after.indexOf('test-glycolysis-graphml') < 0, after.join(' ') + ' | ' + tt.join(' / '));
   ok('4. the renamed one under its new name', tt.some(function (x) { return /Renamed in the folder/.test(x); }) && !tt.some(function (x) { return /Triacylglycerol/.test(x); }), tt.join(' / '));
   // the site's build of that save: its map takes the copy's place
-  built[changed.from.site] = gitSha(files[changed.from.path]); built['test-tag-celldesigner'] = gitSha(files['maps/test-tag-celldesigner.xml']);
+  S.built[changed.from.site] = gitSha(files[changed.from.path]); S.built['test-tag-celldesigner'] = gitSha(files['maps/test-tag-celldesigner.xml']);
   await page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); }); await page.waitForTimeout(3000);
   after = await ids();
   ok('5. the builds of the saves: the site\'s maps in the copies\' places, each once', !twice(after).length && !after.some(function (x) { return /^mine-/.test(x); }) && after.indexOf('test-colour-test') >= 0 && after.indexOf('test-tag-celldesigner') >= 0 && !(await recs()).length, after.join(' '));
@@ -183,7 +141,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     }, [bothC.file, failC.file]);
     await open();
     files[bothC.from.path] = files[bothC.from.path] + '\n<!-- changed on GitHub meanwhile -->\n';
-    refusePut = failC.from.path;
+    S.refusePut = failC.from.path;
     await byWindow('7.');
     await page.waitForSelector('.m2-back', { timeout: 30000 }).catch(function () {});
     var said2 = await page.$eval('.m2-back', function (e) { return e.textContent; }).catch(function () { return ''; });
@@ -195,7 +153,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     ok('7. Esc closes it', !(await page.$('.m2-back')));
     await list(); var tt7 = await titles();
     ok('7. the map changed in both places listed twice, as the window says', tt7.filter(function (x) { return x.indexOf(bothC.title) === 0; }).length === 2, tt7.join(' / '));
-    refusePut = null;
+    S.refusePut = null;
     // 8. from GitHub to this browser (the folder still remembered: now Folder), then to this browser alone
     var cards = function () { return page.$eval('.m2-ask-pick', function (e) { return e.querySelector('.m2-ask-now').textContent + ' | ' + Array.prototype.map.call(e.querySelectorAll('.m2-ask-opt b'), function (b) { return b.textContent; }).join('|'); }); };
     await askOff(); await page.click('.m2-ask-yes'); await page.waitForTimeout(1000);

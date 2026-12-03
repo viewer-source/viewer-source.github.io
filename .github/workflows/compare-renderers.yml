@@ -1,6 +1,7 @@
 # Every test that runs without a browser (tests/run-all.sh, the one list): the JavaScript renderers, layout.js and
 # cd_edit's writes on the test set compared with the release the previous run tested (tests/compare.js; input base
 # names another release commit), the editor's writes into CellDesigner, SBGN-ML and SBML read back by the converter. Runs by hand only, at the end of a build round, in four parts at once on four machines, every part to its end even when another fails.
+# Beside them, on a fifth machine: the routes between ways of working (tests/routes.js) walked on the live page.
 name: Compare renderers
 on:
   workflow_dispatch:
@@ -46,3 +47,16 @@ jobs:
           git fetch -q --depth=1 origin "$base" && mkdir .base && git archive "$base" renderers | tar -x -C .base
           echo "BASE=$PWD/.base" >> "$GITHUB_ENV"; echo "compared with $base"
       - run: sh tests/run-all.sh ${{ matrix.part }}   # one part of every test without a browser, the list kept there
+  routes:
+    name: routes
+    concurrency:
+      group: routes
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: node tests/routes.js https://viewer-source.github.io/

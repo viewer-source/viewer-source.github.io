@@ -680,7 +680,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           if (p !== 'granted') return;
           var ours = {}, siteFiles = {};
           Object.keys(f.files).forEach(function (id) { ours[f.files[id].name] = id; });
-          V.maps.forEach(function (m) { if (!m.mine) siteFiles[(graphmlOf(m.site || m) || '').split('?')[0].split('/').pop()] = 1; });   // the site's maps' files (a draft kept here)
+          V.maps.forEach(function (m) { var n = (graphmlOf(m.site || m) || '').split('?')[0].split('/').pop(); if (!m.mine && n && !siteFiles[n]) siteFiles[n] = m.site || m; });   // the site's maps' files (a draft kept here)
           return all(f.dir).then(function (hs) {
             var zips = hs.filter(function (h) { return h.kind === 'file' && /\.zip$/i.test(h.name) && !f.files['zip:' + h.name]; });
             return zips.reduce(function (q, h) {
@@ -692,6 +692,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
             return hs.filter(function (h) { return h.kind === 'file' && /\.(graphml|xml|sbgn|nwt)$/i.test(h.name); }).reduce(function (q, h) {
               return q.then(function () {
                 var id = ours[h.name];
+                if (!id && siteFiles[h.name]) return siteEdited(f, h, siteFiles[h.name]);
                 if (id ? !mine[id] : siteFiles[h.name.replace(/-\d+(\.[^.]+)$/, '$1')]) return;   // a site's map kept here
                 var r = id ? mine[id] : null, w = r && f.files[r.id];
                 if (r && r.hidden) return;
@@ -713,6 +714,24 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           });
         });
       }).then(function () { if (news) V.refreshMine(); }, function () {});
+    }
+    // a file in the folder named as a site's map that this browser holds no change of and did not write (another
+    // browser, a profile, site data cleared): read as that map edited when it differs from the site's own text; the
+    // same text is no change. A change this browser holds is left as it is, and the file is never written by the scan
+    function siteEdited(f, h, m) {
+      if (V.drafts[m.id] || f.files[m.id]) return;
+      var url = graphmlOf(m);
+      if (!url) return;
+      return h.getFile().then(function (fl) {
+        return Promise.all([fl.text(), fetch(url, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw r.status; return r.text(); })]).then(function (r) {
+          var t = r[0];
+          if (t === r[1] || V.drafts[m.id]) return;
+          return drawText(t).then(function (d) {
+            if (V.drafts[m.id]) return;   // edited here meanwhile: that change is the newer
+            return draftPut(m.id, { file: h.name, v: V.ver(m), text: t, svg: d.svg, width: d.width, height: d.height, at: fl.lastModified });
+          }).then(function () { return folderFile(m.id, { name: h.name, mod: fl.lastModified, size: fl.size }); });
+        });
+      }).catch(function () {});   // the site's text not read, or not a map this viewer can draw: left out, as before
     }
     // a reader's own map drawn for the list (My maps): as the build draws, with the role classes
     function drawText(t, g0, keep) {   // a reader's map, GraphML, CellDesigner or SBGN-ML, drawn its format's way (drawOwn); g0: a site SBGN-ML map's build GraphML; keep: 'adding' when the map is shown next
@@ -2211,7 +2230,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       var about = {
         gh: 'Every change is saved to this site\'s ' + repoWord() + ' on GitHub, with a token that can write there; the token stays in this browser only. GitHub keeps every version of each map automatically, so a change can be reversed if needed: not in this editor, but from GitHub\'s history. Switching to another place leaves the maps on GitHub as they are.',
         folder: 'Every change is saved automatically to a folder on your computer, as files yEd or CellDesigner can open. The files stay whatever happens to the browser\'s data. Recommended for most work. Chrome and Edge only: other browsers cannot save into a folder.',
-        browser: 'Every change is kept in this browser only, and lost if the browser\'s site data is cleared. Nothing is saved outside it.'
+        browser: 'Every change is kept in this browser only, and lost if the browser\'s site data is cleared, or when the window closes if it is a private window. Nothing is saved outside it.'
       };
       var cFolder = card('m2-ask-copy', 'Work from a folder' + (canFolder ? ' (recommended)' : ''), !canFolder ? 'Chrome or Edge only; download your changes first, as each browser keeps its own' : first ? 'Fastest setup: saved to a folder on your computer' : 'Saved to a folder on your computer', about.folder, !canFolder);
       var cGh = card('m2-ask-gh', 'Work on GitHub', first ? 'For this site\'s owners, or on a GitHub site of your own: every save a version' : 'Saved to GitHub', about.gh);

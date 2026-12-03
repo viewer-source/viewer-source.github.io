@@ -1,0 +1,53 @@
+// GitHub played by a test (tests/gh-to-folder.js, tests/routes.js): the data repository's files are the site's published
+// ones (/downloads/), its pages made from the site's list; writes kept in S.files, their paths in S.puts. The site's
+// list cut to keep (ids), a map's build given by S.built[id]. S.refuse, S.refusePut: a path read or written refused. S.listing:
+// the paths the folder maps/ lists (the owner's own maps, read from it), else not found as before.
+//   var S = await require('./lib/gh-mock.js')(target, ctx, base, keep)   (target: a page or a context)
+var crypto = require('crypto');
+var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
+module.exports = async function (target, ctx, base, keep) {
+  var S = { files: {}, puts: [], refuse: null, refusePut: null, site: null, built: {}, listing: null, gitSha: gitSha };
+  await target.route('**/index.json*', async function (route) {
+    var res = await route.fetch(), list = JSON.parse(await res.text());
+    list = list.filter(function (m) { return !keep || keep.indexOf(m.id) >= 0; }).map(function (m) { return S.built[m.id] ? Object.assign({}, m, { src: S.built[m.id], v: 'b' + S.built[m.id].slice(0, 6) }) : m; });
+    S.site = list;
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
+  });
+  var fileOf = async function (p) {   // the data repository's file: the site's published one
+    if (S.files[p] !== undefined) return S.files[p];
+    var m = /^maps\/([^/]+)$/.exec(p);
+    if (!m) return (S.files[p] = null);
+    var pg = /^(.+)\.md$/.exec(m[1]), sm = pg && (S.site || []).filter(function (x) { return x.id === pg[1]; })[0];
+    if (pg) return (S.files[p] = sm ? '---\ntitle: "' + sm.title + '"\ntopic: "' + sm.topic + '"\ngroup: "' + sm.group + '"\n---\n' : null);
+    var r = await ctx.request.get(new URL('/downloads/' + m[1], base).href);
+    S.files[p] = r.ok() ? await r.text() : null;
+    return S.files[p];
+  };
+  await target.route('https://api.github.com/**', async function (route) {
+    var r = route.request(), u = new URL(r.url()), m = u.pathname.match(/^\/repos\/[^/]+\/[^/]+(\/.*)?$/), rest = m ? m[1] || '' : '', meth = r.method();
+    var json = function (s, o) { return route.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) }); };
+    if (!m) return json(404, {});
+    if (/dispatches$/.test(rest)) return route.fulfill({ status: 204, body: '' });
+    if (rest === '') return json(200, { permissions: { push: true } });
+    var c = rest.match(/^\/contents\/(.+)$/);
+    if (c && meth === 'PUT') {
+      var p = decodeURIComponent(c[1]), d = JSON.parse(r.postData()), now = await fileOf(p);
+      S.puts.push(p);
+      if (S.refusePut && p === S.refusePut) return json(500, { message: 'test: refused' });
+      if (now != null && d.sha !== gitSha(now)) return json(409, { message: 'test: sha does not match' });
+      S.files[p] = Buffer.from(d.content, 'base64').toString('utf8');
+      return json(200, { content: { sha: gitSha(S.files[p]) } });
+    }
+    if (c) {
+      var p2 = decodeURIComponent(c[1]).split('?')[0];
+      if (S.listing && p2 === 'maps') return json(200, S.listing.filter(function (k) { return S.files[k] != null; }).map(function (k) { return { type: 'file', name: k.slice(5), path: k, sha: gitSha(S.files[k]) }; }));
+      if (S.refuse && p2 === S.refuse) return json(500, { message: 'test: refused' });
+      var t = await fileOf(p2);
+      if (t == null) return json(404, { message: 'Not Found' });
+      if (/raw/.test(r.headers().accept || '')) return route.fulfill({ status: 200, contentType: 'text/plain', body: t });
+      return json(200, { sha: gitSha(t), content: Buffer.from(t).toString('base64') });
+    }
+    return json(404, { message: 'Not Found' });
+  });
+  return S;
+};
