@@ -201,10 +201,15 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   await q.waitForTimeout(2000);
   var top = await inFolder(q), del = await inFolder(q, 'Deleted');
   ok('R5 Back: the file moved into the folder\'s Deleted', !(fname in top) && Object.keys(del).some(function (n) { return del[n] === edited; }), Object.keys(top).join(' ') + ' | Deleted: ' + Object.keys(del).join(' '));
-  await q.reload({ waitUntil: 'load' }); var q3 = q; await open(q3, A); await q3.waitForTimeout(4000);   // the next visit as a reload of the tab: on GitHub's runner closing it and opening another took the browser down
-  ok('R5 the next visit: the edit not read back', (await tag(q3, A)) === '', await tag(q3, A));
-  ok('R5 windows opened by themselves: none', (await wins(q3)) === 0, String(await wins(q3)));
-  await c5.close();
+  try {   // the next visit; on GitHub's runner the browser itself exits here: counted as wrong, and the routes after it still walked
+    await q.reload({ waitUntil: 'load' }); await open(q, A); await q.waitForTimeout(4000);
+    ok('R5 the next visit: the edit not read back', (await tag(q, A)) === '', await tag(q, A));
+    ok('R5 windows opened by themselves: none', (await wins(q)) === 0, String(await wins(q)));
+    await c5.close();
+  } catch (e) {
+    ok('R5 the next visit: the page loads', false, String(e && e.message || e).split('\n')[0]);
+    if (!b.isConnected()) { b = await chromium.launch(); b.on('disconnected', function () { console.log('the browser went away'); }); }
+  }
 
   // R6, the owner: tabs; to a folder and back; to this browser (gap 4: the owner's own maps)
   var c6 = await newCtx(); p = await pageOf(c6);
