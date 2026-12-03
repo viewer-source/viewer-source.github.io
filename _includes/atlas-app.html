@@ -5233,7 +5233,7 @@ page, so its styles keep the base they were made on).
       if (!on) return;
       var folders = 'showDirectoryPicker' in window;
       bar.querySelector('.m2-kb-say').textContent = up ? 'Editing the website\u2019s map. Changes are saved on GitHub; the website changes when you update it.' : folders ? 'Changes are kept in this browser only. Choose a folder to keep them safely.'
-        : 'Changes are kept in this browser only. Download the map to keep them; in Chrome or Edge a folder keeps every change by itself.';
+        : 'Changes are kept in this browser only, and each browser keeps its own. Download the map to keep them, also before moving to Chrome or Edge, where a folder keeps every change by itself.';
       bar.querySelector('[data-k="folder"]').hidden = up || !folders;
       bar.querySelector('[data-k="dl"]').hidden = up;
       bar.querySelector('[data-k="back"]').hidden = up || !!m.mine;

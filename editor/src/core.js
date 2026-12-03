@@ -735,14 +735,14 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       sayFolder(fn && folderOk !== false ? fn : '');
       if (show && !fn && !whereAsked && !V.keepBar) firstKept();   // Site and My Maps: the bar at the map's top says it
       if (!fn || folderOk !== false) markOff('folder');   // the dot lasts while the folder is not allowed, editing or not
-      else if (show) markOn('folder', 'Saving to the folder ' + fn + ' has stopped: the browser asks again for permission. Allow it, and every change is saved there again.', true);
+      else if (show) markOn('folder', 'Saving to the folder ' + fn + ' has stopped: the browser asks again for permission. Allow it, and every change is saved there again. In the browser\'s question, Allow on every visit keeps the permission.', true);
     }
     // the first change kept in this browser only, once in this browser (where to save not asked on this page): a window
     // saying what can lose it, with Choose a folder (Chrome, Edge) or Download the map
     function firstKept() {
       try { if (localStorage.getItem('atlas-edit-told')) return; localStorage.setItem('atlas-edit-told', '1'); } catch (e) { return; }
       windowSay('Your changes are kept in this browser only. They are lost if the browser\'s site data is cleared or the window is private, and in Safari after a week without a visit.' +
-        (canFolder ? ' To keep them, choose a folder on your computer: every change is then saved there.' : ' Download the map to keep them; in Chrome or Edge, changes are saved to a folder automatically.'),
+        (canFolder ? ' To keep them, choose a folder on your computer: every change is then saved there.' : ' Download the map to keep them, also before moving to Chrome or Edge, where changes are saved to a folder automatically: each browser keeps its own.'),
         [canFolder ? { word: 'Choose a folder', key: 'folder' } : { word: 'Download the map', key: 'dl' }])
         .then(function (k) { if (k === 'folder') chooseFolder().catch(function () {}); else if (k === 'dl' && shared.text) download(); });
     }
@@ -2213,8 +2213,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         folder: 'Every change is saved automatically to a folder on your computer, as files yEd or CellDesigner can open. The files stay whatever happens to the browser\'s data. Recommended for most work. Chrome and Edge only: other browsers cannot save into a folder.',
         browser: 'Every change is kept in this browser only, and lost if the browser\'s site data is cleared. Nothing is saved outside it.'
       };
-      var cFolder = card('m2-ask-copy', 'Work from a folder' + (canFolder ? ' (recommended)' : ''), !canFolder ? 'Chrome or Edge only' : first ? 'Fastest setup: saved to a folder on your computer' : 'Saved to a folder on your computer', about.folder, !canFolder);
-      var cGh = card('m2-ask-gh', 'Work on GitHub', first ? 'Advanced setup: your own GitHub site, every save a version' : 'Saved to GitHub', about.gh);
+      var cFolder = card('m2-ask-copy', 'Work from a folder' + (canFolder ? ' (recommended)' : ''), !canFolder ? 'Chrome or Edge only; download your changes first, as each browser keeps its own' : first ? 'Fastest setup: saved to a folder on your computer' : 'Saved to a folder on your computer', about.folder, !canFolder);
+      var cGh = card('m2-ask-gh', 'Work on GitHub', first ? 'For this site\'s owners, or on a GitHub site of your own: every save a version' : 'Saved to GitHub', about.gh);
       var cBrowser = card('m2-ask-yes', 'Work in this browser', first ? 'No setup: kept in this browser only' : 'Saved in this browser only', about.browser);
       var now = (from === 'gh' ? 'GitHub' + (repo() ? ' (' + esc(repo()) + ')' : '') : from === 'folder' ? 'Folder (' + esc(V.folderName()) + ')' : 'This browser') +
         '<button type="button" class="m2-ask-i m2-ask-nowi m2-itip" aria-label="About where maps are saved now" data-info="' + esc(about[from]) + '" aria-expanded="false">' + info + '</button>';

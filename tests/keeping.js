@@ -149,7 +149,7 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   // 8. no folder picker
   ctx = await newCtx({ noFolder: true }); p = await pageOf(ctx);
   await open(p, A); await editOn(p); await move(p); x = await bar(p);
-  ok('8. no folder picker: the words for downloads, no Choose a folder', !!x && /Download the map to keep them; in Chrome or Edge a folder keeps every change by itself\./.test(x.text) && x.buttons.join('|') === "Download|Back to the website's version|Don't show again", JSON.stringify(x));
+  ok('8. no folder picker: the words for downloads, no Choose a folder', !!x && /each browser keeps its own\. Download the map to keep them, also before moving to Chrome or Edge, where a folder keeps every change by itself\./.test(x.text) && x.buttons.join('|') === "Download|Back to the website's version|Don't show again", JSON.stringify(x));
   await p.close();
   // 11. Safari
   await ctx.addInitScript(function () { try { localStorage.setItem('atlas-safari-test', '1'); } catch (e) {} });
