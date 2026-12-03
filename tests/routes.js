@@ -40,7 +40,11 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
     if (ed) await ctx.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
     return ctx;
   };
-  var pageOf = async function (ctx) { var p = await ctx.newPage(); p.on('pageerror', function (e) { errs.push(e.message); }); return p; };
+  var pageOf = async function (ctx) {
+    var p = await ctx.newPage(); p.on('pageerror', function (e) { errs.push(e.message); });
+    p.on('crash', function () { console.log('page crashed: ' + p.url()); });   // said, so a lost page on another machine is told from a test's fault
+    return p;
+  };
   var open = async function (p, id) {
     await OM.byAddress(p, base, id).catch(async function (e) {   // what the page shows, so a failure on another machine says why
       var st = await p.evaluate(function () {
@@ -195,7 +199,7 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   await q.waitForTimeout(2000);
   var top = await inFolder(q), del = await inFolder(q, 'Deleted');
   ok('R5 Back: the file moved into the folder\'s Deleted', !(fname in top) && Object.keys(del).some(function (n) { return del[n] === edited; }), Object.keys(top).join(' ') + ' | Deleted: ' + Object.keys(del).join(' '));
-  var q3 = await pageOf(c5); await q.close(); await open(q3, A); await q3.waitForTimeout(4000);
+  await q.close(); var q3 = await pageOf(c5); await open(q3, A); await q3.waitForTimeout(4000);
   ok('R5 the next visit: the edit not read back', (await tag(q3, A)) === '', await tag(q3, A));
   ok('R5 windows opened by themselves: none', (await wins(q3)) === 0, String(await wins(q3)));
   await c5.close();
