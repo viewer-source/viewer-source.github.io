@@ -1,3 +1,4 @@
+// On Default Edit (?style=default-edit): the Default page says it with the bar at the map's top (tests/keeping.js).
 // The browser-only warning (core.js hereWarn; notes/offline.md, Session 5 design): with no token and no folder, a window
 // at the first change to a map in a visit and at New map, at most once per map per visit, never again once Don't show
 // this again is ticked; not in the visit where this browser was chosen in the first-visit window.
@@ -24,7 +25,7 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
     return { ctx: ctx, page: page, errs: errs };
   };
   var edit = async function (page, id, reload) {   // the map opened and edited, as a person would
-    if (reload) await page.reload({ waitUntil: 'load' }); else await page.goto(base + '#' + id, { waitUntil: 'load' });
+    if (reload) await page.reload({ waitUntil: 'load' }); else await page.goto(base + '?style=default-edit#' + id, { waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(2500);
     if (!(await page.isVisible('#m2-editwin'))) await page.click('.m2-ri[data-win="edit"]');
     if (await page.isVisible('#m2-ed-this')) await page.click('#m2-ed-this');

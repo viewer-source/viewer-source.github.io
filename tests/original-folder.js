@@ -1,3 +1,4 @@
+// On Default Edit (?style=default-edit): the Default page says it with the bar at the map's top (tests/keeping.js).
 // Without a token: the first change said once in a window (kept in this browser only), nothing in the Edit window, the folder chosen named in Settings (editor/src/msgs.js), and Colours' Original kept in the chosen folder (core.js origToFolder,
 // .viewer/colours/<file>.json), so it is found when this browser's own record is gone. The folder is played by the
 // browser's private file system (navigator.storage), handed out by showDirectoryPicker. On the root page, the
@@ -28,7 +29,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     await page.waitForSelector(F, { state: 'visible', timeout: 30000 });
     await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return n && n.svg; }, null, { timeout: 30000 }); await page.waitForTimeout(2000);
   };
-  await page.goto(base + '#test-tag-celldesigner', { waitUntil: 'load' });
+  await page.goto(base + '?style=default-edit#test-tag-celldesigner', { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-where-asked', '1'); });   // where maps are saved: answered (tests/first-visit.js asks it)
   await page.reload({ waitUntil: 'load' }); await open();
   var p0 = await paint();

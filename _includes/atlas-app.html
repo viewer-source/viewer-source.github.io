@@ -426,6 +426,8 @@ page, so its styles keep the base they were made on).
   .m2-cx.m2-cdsv { min-width: 0; width: 280px; max-width: none; padding: 8px 10px; font-size: 13px; line-height: 18px; }   /* a CellDesigner residue's, structural state's or unit of information's window (cdSvWin, cdcreate.js) */
   .m2-cdsv label { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
   .m2-cdsv label[hidden] { display: none; }
+  .m2-set-webro[hidden], .m2-set-msgs[hidden], .m2-set-rm[hidden] { display: none; }
+  .m2-safari .m2-set-tick { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; color: var(--m2-muted); }
   .m2-cdsv label span { flex: 0 0 88px; color: var(--m2-text-soft); }
   .m2-cdsv input, .m2-cdsv select { flex: 1 1 auto; min-width: 0; font: inherit; padding: 2px 4px; border: 1px solid var(--m2-line); border-radius: 4px; background: var(--m2-bg); color: inherit; }
   .m2-cdsv, .m2-cdsv:focus, .m2-cdsv input:focus, .m2-cdsv select:focus, .m2-cdsv button:focus { outline: none; box-shadow: none; }   /* quiet: no focus ring or highlight */
@@ -711,6 +713,8 @@ page, so its styles keep the base they were made on).
   .m2-item.m2-map { display: flex; align-items: center; }
   .m2-map .m2-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .m2-map .m2-fx { flex: none; white-space: nowrap; }   /* the extension after the name, kept whole when the name is cut */
+  .m2-map .m2-edited { flex: none; white-space: nowrap; margin-left: .35em; color: var(--m2-muted); }   /* a website map changed in this view, after the extension */
+  .m2-map.m2-on .m2-edited { color: inherit; }
   .m2-map .m2-draft { flex: none; }
   .m2-spaces { display: flex; gap: 2px; padding: 2px; margin: 0 0 6px; border: 1px solid var(--m2-frame, #dadce0); border-radius: 6px; flex: none; }   /* Site and My Maps: the switch above the list */
   .m2-spaces button { flex: 1; border: 0; border-radius: 4px; background: none; padding: 3px 0; font: inherit; font-size: 13px; color: inherit; cursor: pointer; }
@@ -761,6 +765,17 @@ page, so its styles keep the base they were made on).
   #m2-view:focus, .m2-ctrl button:focus { outline: none; }
   #m2-img { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none; }
   .m2-ctrl { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; align-items: center; }
+  /* the bar at the map's top (keepBar): one look in the page's greys, the zoom controls under it */
+  #m2-keepbar { position: absolute; top: 0; left: 0; right: 0; z-index: 7; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; box-sizing: border-box;
+    min-height: 34px; padding: 4px 6px 4px 14px; background: var(--m2-soft); border-bottom: 1px solid var(--m2-frame); color: var(--m2-text-soft); font-size: 13px; line-height: 18px; }
+  #m2-keepbar[hidden] { display: none; }
+  #m2-keepbar .m2-kb-do { display: flex; flex-wrap: wrap; gap: 6px; }
+  #m2-keepbar button { font: inherit; color: inherit; background: var(--m2-bg); border: 1px solid var(--m2-line); border-radius: var(--m2-radius); padding: 2px 10px; cursor: pointer; }
+  #m2-keepbar button:hover { background: var(--m2-accent); border-color: var(--m2-accent); color: var(--m2-on-accent); }   /* the page's text buttons */
+  #m2-keepbar button[hidden] { display: none; }
+  #m2-keepbar .m2-kb-x { margin-left: auto; border: 0; background: transparent; padding: 0 8px; font-size: 18px; line-height: 24px; color: var(--m2-muted); }
+  #m2-keepbar .m2-kb-x:hover { background: var(--m2-line); border-color: transparent; color: var(--m2-text); }
+  .m2-kb-on .m2-ctrl { top: calc(var(--m2-kb-h, 36px) + 8px); }
   .m2-ctrl button { font-size: 13px; min-width: 28px; padding: 2px 8px; color: var(--m2-text-soft); background: var(--m2-control-bg); border: 1px solid #bbb; border-radius: var(--m2-radius); cursor: pointer; }
   .m2-ctrl button:hover { border-color: var(--m2-accent); color: var(--m2-accent); } /* as all buttons: blue on hover */
   #m2-out, #m2-in { box-sizing: border-box; width: 21px; height: 21px; min-width: 0; padding: 0; } /* square */
@@ -1013,7 +1028,7 @@ page, so its styles keep the base they were made on).
 <div id="m2-extwin"></div>
 <div id="m2-infowin"><p class="m2-pi-name">{{ include.name | default: site.name | default: site.title }}</p>{% assign about = include.about | default: site.description %}{% if about %}<p>{{ about }}</p>{% endif %}<p class="m2-k" id="m2-info-count"></p></div>
 <div id="m2-editwin"><div class="m2-ed-tools" role="toolbar" aria-label="Edit tools"><button type="button" id="m2-ed-undo" title="Undo (Ctrl or Cmd with Z)" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" id="m2-ed-redo" title="Redo (Ctrl or Cmd with Shift and Z, or with Y)" aria-label="Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><button type="button" id="m2-ed-grid" title="Grid" aria-label="Grid" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/></svg></button><button type="button" id="m2-ed-snap" title="Snap to grid (Alt held: no snapping)" aria-label="Snap to grid" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h4v7a3 3 0 0 0 6 0V5h4v7a7 7 0 0 1-14 0z"/><path d="M5 9h4M15 9h4"/></svg></button><span class="m2-ed-gsize" title="Grid size: the grid drawn, where nodes snap (bend points on half of it) and the sizes a node resized by its handles takes"><label for="m2-ed-gsize">Grid size</label><span class="m2-ed-gsf"><input type="text" inputmode="numeric" id="m2-ed-gsize" autocomplete="off" spellcheck="false"><button type="button" id="m2-ed-gsdrop" aria-label="Grid sizes" aria-haspopup="menu"><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button></span></span><button type="button" id="m2-ed-tidy-grid" title="Snap the whole map to the grid (the layout rules: complexes packed, lines kept)" aria-label="Snap the whole map to the grid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h.01M12 4h.01M20 4h.01M4 12h.01M20 12h.01M4 20h.01M12 20h.01M20 20h.01" stroke-width="2.6"/><path d="M8.5 8.5h7v7h-7z"/></svg></button><button type="button" id="m2-ed-tidy-pack" title="Repack the complex selected, or every complex when nothing is selected (the layout rules)" aria-label="Pack complexes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3h11l3 3v12l-3 3h-11l-3-3V6z"/><rect x="7.5" y="6.3" width="9" height="4.5" rx="1.2"/><rect x="7.5" y="13.2" width="9" height="4.5" rx="1.2"/></svg></button><button type="button" id="m2-ed-help" title="How to edit (?)" aria-label="How to edit" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.96 9.79a2.125 2.125 0 0 1 4.165.68c0 1.445-2.125 1.785-2.125 3.23"/><path d="M12 16.5h.01" stroke-width="2.3"/></svg></button></div><div id="m2-ed-gh" hidden><p class="m2-set-note">To save moves to the site, paste a GitHub token that can write to this site's {% if site.repositories == 'one' %}repository{% else %}data repository{% endif %} and start its build. It stays in this browser only.</p><input type="password" id="m2-ed-gh-token" placeholder="GitHub token" autocomplete="off"><button type="button" id="m2-ed-gh-go">Connect</button></div><button type="button" id="m2-ed-this">Edit this map</button><button type="button" id="m2-ed-back" hidden>Back</button><button type="button" id="m2-ed-save" disabled>Save</button><button type="button" id="m2-ed-stop" hidden>Stop editing</button><button type="button" id="m2-ed-gh-off" hidden>Switch where maps are saved</button></div>
-<div id="m2-setwin"><div class="m2-set-tools"><button type="button" id="m2-set-help" title="Gestures and keys (?)" aria-label="Gestures and keys" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.96 9.79a2.125 2.125 0 0 1 4.165.68c0 1.445-2.125 1.785-2.125 3.23"/><path d="M12 16.5h.01" stroke-width="2.3"/></svg></button></div><div class="m2-set-list" style="display:none;margin-bottom:6px"><p class="m2-set-k">List</p><label class="m2-set-tick m2-set-formats" style="display:none" title="Each map's file extension after its name, as Finder shows it"><input type="checkbox" id="m2-set-formats">File extensions</label></div><p class="m2-set-k">Map size <span id="m2-set-size-v"></span></p><input type="range" id="m2-set-size" min="0" max="15" step="1" aria-label="Map size"><div class="m2-set-ticks"><i></i><i></i><i></i><i></i></div><div class="m2-set-gest"><p class="m2-set-k">Gestures</p><label class="m2-set-tick m2-set-tick-rec" title="A drag selects an area and two fingers move the map. Two fingers move the map in one continuous motion, faster and with less effort than repeated drags, and a drag does not move or change anything on the map by accident. Unticked, the default: a drag moves the map, as in web map viewers, and Shift with a drag selects an area."><input type="checkbox" id="m2-set-grab"><span>Drag selects an area (recommended)&nbsp;<button type="button" class="m2-set-itip m2-itip" aria-label="About Drag selects an area" title="Why recommended" data-info="A drag selects an area and two fingers move the map. Two fingers move the map in one continuous motion, faster and with less effort than repeated drags, and a drag does not move or change anything on the map by accident. Unticked, the default: a drag moves the map, as in web map viewers, and Shift with a drag selects an area." aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="7.2" stroke-width="1.1"/><path d="M8 7.3v4.2" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="4.6" r="1.2" fill="currentColor" stroke="none"/></svg></button></span></label></div><div class="m2-set-disp"><p class="m2-set-k">Display</p><label class="m2-set-pad" title="The colours of the panels and buttons; the map keeps its own">Theme<select id="m2-set-theme"></select></label></div><div class="m2-set-shapes" style="display:none;margin-bottom:14px"><p class="m2-set-k">Association, dissociation</p><div class="m2-set-row" id="m2-set-shapes"><button type="button" data-shapes="sbgn" title="SBGN's filled circle and circle in a circle">Specific</button><button type="button" data-shapes="process" title="Drawn as the generic process">Generic</button></div></div><div class="m2-set-edit" style="display:none;margin-bottom:6px"><p class="m2-set-k">Editing</p><label class="m2-set-tick" title="Moves and bend points on what is drawn, lines kept on their nodes. Unticked: also new glyphs from the palette and lines moved to other nodes"><input type="checkbox" id="m2-set-edit">Layout only</label><p class="m2-set-padk">Padding</p><label class="m2-set-pad" title="The least room between a compartment's inner line (on a CellDesigner map inside its membrane) and a member or a compartment inside it, pushed against it or resized there; one already closer keeps its room">Compartments<select id="m2-set-pad-comp"></select></label><label class="m2-set-pad" title="The room round a complex's members when one is pushed or resized against it, or the complex resized inward. Repack: the room Repack leaves"><span>Complexes&nbsp;<button type="button" class="m2-set-itip m2-itip" id="m2-set-pad-cxinfo" aria-label="About complexes' padding" title="About complexes' padding" data-info="The room round a complex's members when one is pushed or resized against it, or the complex resized inward. Repack, the default: the room the Repack command leaves." aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="7.2" stroke-width="1.1"/><path d="M8 7.3v4.2" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="4.6" r="1.2" fill="currentColor" stroke="none"/></svg></button></span><select id="m2-set-pad-cx"></select></label><p class="m2-set-padk">Proposed</p><label class="m2-set-tick m2-set-tick-rec" title="Not yet part of SBGN; proposed in its community. An AND or OR gate may have several lines out: the same inputs act on each target, as the same gate drawn once for each. A NOT gate, a delay and an equivalence keep one line out. Files drawn so are opened and kept as they are, ticked or not. Not on CellDesigner maps, where a gate has one line out."><input type="checkbox" id="m2-set-fanout"><span>Demerge links&nbsp;<button type="button" class="m2-set-itip m2-itip" aria-label="About Demerge links" title="About Demerge links" data-info="Not yet part of SBGN; proposed in its community. An AND or OR gate may have several lines out: the same inputs act on each target, as the same gate drawn once for each. A NOT gate, a delay and an equivalence keep one line out. Files drawn so are opened and kept as they are, ticked or not. Not on CellDesigner maps, where a gate has one line out." aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="7.2" stroke-width="1.1"/><path d="M8 7.3v4.2" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="4.6" r="1.2" fill="currentColor" stroke="none"/></svg></button></span></label></div><div class="m2-set-eside" style="display:none"><p class="m2-set-k">Edit panel</p><div class="m2-set-row" id="m2-set-eside"><button type="button" data-eside="left" title="The Edit window in the list's place">Left</button><button type="button" data-eside="right" title="The Edit window on the right, the list kept on the left">Right</button></div></div><div class="m2-set-source" style="display:none"><p class="m2-set-k">Source</p><div class="m2-set-row" id="m2-set-source"><button type="button" data-source="file" title="The map drawn from its own file (S)">Map's file</button><button type="button" data-source="sbgn" title="The map drawn from its SBGN-ML file (S)">SBGN-ML</button></div></div><div class="m2-set-side"><p class="m2-set-k">Annotations</p><div class="m2-set-row" id="m2-set-side"><button type="button" data-side="left">Left</button><button type="button" data-side="right">Right</button></div></div><div class="m2-set-bar"><p class="m2-set-k">Icons</p><div class="m2-set-row" id="m2-set-bar"><button type="button" data-bar="left">Left</button><button type="button" data-bar="top">Top</button></div></div>{% if include.closed %}<div style="margin-top:14px"><p class="m2-set-k">Private maps</p><div class="m2-set-row"><button type="button" id="m2-signout" title="Forget the token and the maps kept in this browser">Sign out</button></div></div>{% endif %}</div>
+<div id="m2-setwin"><div class="m2-set-tools"><button type="button" id="m2-set-help" title="Gestures and keys (?)" aria-label="Gestures and keys" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.96 9.79a2.125 2.125 0 0 1 4.165.68c0 1.445-2.125 1.785-2.125 3.23"/><path d="M12 16.5h.01" stroke-width="2.3"/></svg></button></div><div class="m2-set-msgs" hidden><p class="m2-set-k">Messages</p><label class="m2-set-tick m2-set-rm" data-rm="bar" hidden title="The bar at the map's top while its changes are kept in this browser only"><input type="checkbox">Changes kept in this browser only</label><label class="m2-set-tick m2-set-rm" data-rm="safari" hidden title="A window on opening the page in Safari after four or more days away, with changes not downloaded"><input type="checkbox">Safari, changes not downloaded</label></div><div class="m2-set-list" style="display:none;margin-bottom:6px"><p class="m2-set-k">List</p><label class="m2-set-tick m2-set-formats" style="display:none" title="Each map's file extension after its name, as Finder shows it"><input type="checkbox" id="m2-set-formats">File extensions</label></div><p class="m2-set-k">Map size <span id="m2-set-size-v"></span></p><input type="range" id="m2-set-size" min="0" max="15" step="1" aria-label="Map size"><div class="m2-set-ticks"><i></i><i></i><i></i><i></i></div><div class="m2-set-gest"><p class="m2-set-k">Gestures</p><label class="m2-set-tick m2-set-tick-rec" title="A drag selects an area and two fingers move the map. Two fingers move the map in one continuous motion, faster and with less effort than repeated drags, and a drag does not move or change anything on the map by accident. Unticked, the default: a drag moves the map, as in web map viewers, and Shift with a drag selects an area."><input type="checkbox" id="m2-set-grab"><span>Drag selects an area (recommended)&nbsp;<button type="button" class="m2-set-itip m2-itip" aria-label="About Drag selects an area" title="Why recommended" data-info="A drag selects an area and two fingers move the map. Two fingers move the map in one continuous motion, faster and with less effort than repeated drags, and a drag does not move or change anything on the map by accident. Unticked, the default: a drag moves the map, as in web map viewers, and Shift with a drag selects an area." aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="7.2" stroke-width="1.1"/><path d="M8 7.3v4.2" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="4.6" r="1.2" fill="currentColor" stroke="none"/></svg></button></span></label></div><div class="m2-set-disp"><p class="m2-set-k">Display</p><label class="m2-set-pad" title="The colours of the panels and buttons; the map keeps its own">Theme<select id="m2-set-theme"></select></label></div><div class="m2-set-shapes" style="display:none;margin-bottom:14px"><p class="m2-set-k">Association, dissociation</p><div class="m2-set-row" id="m2-set-shapes"><button type="button" data-shapes="sbgn" title="SBGN's filled circle and circle in a circle">Specific</button><button type="button" data-shapes="process" title="Drawn as the generic process">Generic</button></div></div><div class="m2-set-edit" style="display:none;margin-bottom:6px"><p class="m2-set-k">Editing</p><label class="m2-set-tick" title="Moves and bend points on what is drawn, lines kept on their nodes. Unticked: also new glyphs from the palette and lines moved to other nodes"><input type="checkbox" id="m2-set-edit">Layout only</label><label class="m2-set-tick m2-set-webro" hidden title="E on a map in Website opens it in GitHub; the website changes only by Publish this version there. Unticked, the default: E edits the website's map in Website, and Update the website puts the changes there"><input type="checkbox" id="m2-set-webro">Website maps not editable</label><p class="m2-set-padk">Padding</p><label class="m2-set-pad" title="The least room between a compartment's inner line (on a CellDesigner map inside its membrane) and a member or a compartment inside it, pushed against it or resized there; one already closer keeps its room">Compartments<select id="m2-set-pad-comp"></select></label><label class="m2-set-pad" title="The room round a complex's members when one is pushed or resized against it, or the complex resized inward. Repack: the room Repack leaves"><span>Complexes&nbsp;<button type="button" class="m2-set-itip m2-itip" id="m2-set-pad-cxinfo" aria-label="About complexes' padding" title="About complexes' padding" data-info="The room round a complex's members when one is pushed or resized against it, or the complex resized inward. Repack, the default: the room the Repack command leaves." aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="7.2" stroke-width="1.1"/><path d="M8 7.3v4.2" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="4.6" r="1.2" fill="currentColor" stroke="none"/></svg></button></span><select id="m2-set-pad-cx"></select></label><p class="m2-set-padk">Proposed</p><label class="m2-set-tick m2-set-tick-rec" title="Not yet part of SBGN; proposed in its community. An AND or OR gate may have several lines out: the same inputs act on each target, as the same gate drawn once for each. A NOT gate, a delay and an equivalence keep one line out. Files drawn so are opened and kept as they are, ticked or not. Not on CellDesigner maps, where a gate has one line out."><input type="checkbox" id="m2-set-fanout"><span>Demerge links&nbsp;<button type="button" class="m2-set-itip m2-itip" aria-label="About Demerge links" title="About Demerge links" data-info="Not yet part of SBGN; proposed in its community. An AND or OR gate may have several lines out: the same inputs act on each target, as the same gate drawn once for each. A NOT gate, a delay and an equivalence keep one line out. Files drawn so are opened and kept as they are, ticked or not. Not on CellDesigner maps, where a gate has one line out." aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="7.2" stroke-width="1.1"/><path d="M8 7.3v4.2" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="4.6" r="1.2" fill="currentColor" stroke="none"/></svg></button></span></label></div><div class="m2-set-eside" style="display:none"><p class="m2-set-k">Edit panel</p><div class="m2-set-row" id="m2-set-eside"><button type="button" data-eside="left" title="The Edit window in the list's place">Left</button><button type="button" data-eside="right" title="The Edit window on the right, the list kept on the left">Right</button></div></div><div class="m2-set-source" style="display:none"><p class="m2-set-k">Source</p><div class="m2-set-row" id="m2-set-source"><button type="button" data-source="file" title="The map drawn from its own file (S)">Map's file</button><button type="button" data-source="sbgn" title="The map drawn from its SBGN-ML file (S)">SBGN-ML</button></div></div><div class="m2-set-side"><p class="m2-set-k">Annotations</p><div class="m2-set-row" id="m2-set-side"><button type="button" data-side="left">Left</button><button type="button" data-side="right">Right</button></div></div><div class="m2-set-bar"><p class="m2-set-k">Icons</p><div class="m2-set-row" id="m2-set-bar"><button type="button" data-bar="left">Left</button><button type="button" data-bar="top">Top</button></div></div>{% if include.closed %}<div style="margin-top:14px"><p class="m2-set-k">Private maps</p><div class="m2-set-row"><button type="button" id="m2-signout" title="Forget the token and the maps kept in this browser">Sign out</button></div></div>{% endif %}</div>
 </div>
 <div class="m2-main">
 <div id="m2-view" tabindex="0">
@@ -1022,6 +1037,7 @@ page, so its styles keep the base they were made on).
 <svg id="m2-edit-layer" aria-hidden="true"></svg>
 <div id="m2-area" aria-hidden="true"></div>
 <svg id="m2-pin" viewBox="0 0 24 32" aria-hidden="true"><path d="M12 31C12 31 2 18.5 2 11.5a10 10 0 0 1 20 0C22 18.5 12 31 12 31z" style="fill: var(--m2-accent)"/><circle cx="12" cy="11.5" r="3.6" fill="#fff"/></svg>
+<div id="m2-keepbar" role="status" hidden><span class="m2-kb-say"></span><span class="m2-kb-do"><button type="button" data-k="folder">Choose a folder</button><button type="button" data-k="dl">Download</button><button type="button" data-k="back">Back to the website's version</button><button type="button" data-k="update" hidden>Update the website</button><button type="button" data-k="off">Don't show again</button></span><button type="button" class="m2-kb-x" data-k="x" title="Close for this visit" aria-label="Close for this visit">&times;</button></div>
 <div class="m2-ctrl">
 <span id="m2-zoom"></span>
 <button type="button" id="m2-out" title="Zoom out (−)">&minus;</button>
@@ -1705,6 +1721,62 @@ page, so its styles keep the base they were made on).
   }
   document.getElementById('m2-set-fanout').checked = FANOUT;
   document.getElementById('m2-set-fanout').addEventListener('change', function () { setFanout(this.checked); });
+  // Website maps not editable (Site and My Maps, the connected owner only): unticked, the default, E on a map in Website
+  // edits it there and Update the website puts the changes on the website; ticked, E opens the map in GitHub instead.
+  // Kept in the browser, undone as every setting
+  var WEBRO_KEY = 'atlas-website-ro', WEBRO = false;
+  try { WEBRO = localStorage.getItem(WEBRO_KEY) === 'on'; } catch (e) {}
+  function setWebRo(v) {
+    setDid(setWebRo, WEBRO, v);
+    WEBRO = v;
+    try { if (v) localStorage.setItem(WEBRO_KEY, 'on'); else localStorage.removeItem(WEBRO_KEY); } catch (e) {}
+    document.getElementById('m2-set-webro').checked = WEBRO;
+  }
+  document.getElementById('m2-set-webro').checked = WEBRO;
+  document.getElementById('m2-set-webro').addEventListener('change', function () { setWebRo(this.checked); });
+  // Reminders that can be turned off (book/keeping.md): reminders about a way of working the person chose, the bar at the
+  // map's top ('bar') and the window in Safari after days away ('safari'); turned off where shown, said at once by a note
+  // where they come back, turned on again in Settings, Messages, undone as every setting. Messages about work in danger
+  // now (saving stopped, the token refused, a save failed) are the editor's and never turned off (editor/src/msgs.js)
+  var REMIND_KEY = 'atlas-remind-off', remindOff = {}, remindAfter = null;   // remindAfter: the bar and the rows again (set where the bar is)
+  try { remindOff = JSON.parse(localStorage.getItem(REMIND_KEY) || '{}') || {}; } catch (e) {}
+  function remindOn(k) { return !remindOff[k]; }
+  function setRemind(k, on) {
+    var was = remindOn(k);
+    if (was === on) return;
+    setDid(function (v) { setRemind(k, v); }, was, on);
+    if (on) delete remindOff[k]; else remindOff[k] = 1;
+    try { if (Object.keys(remindOff).length) localStorage.setItem(REMIND_KEY, JSON.stringify(remindOff)); else localStorage.removeItem(REMIND_KEY); } catch (e) {}
+    if (remindAfter) remindAfter();
+  }
+  var rmNote = null, rmTimer = null;
+  function remindNote(r) {   // r: the place turned off (a rectangle): the note under it, gone in a few seconds
+    if (!rmNote || !rmNote.isConnected) { rmNote = el('div', 'm2-mnote m2-mnote-plain'); rmNote.setAttribute('role', 'status'); document.body.appendChild(rmNote); }
+    rmNote.textContent = 'Turned off. Settings, Messages turns it on again.';
+    rmNote.hidden = false;
+    var z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, w = rmNote.getBoundingClientRect().width;
+    rmNote.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) / z + 'px';
+    rmNote.style.top = Math.min(r.bottom + 6, window.innerHeight - 40) / z + 'px';
+    clearTimeout(rmTimer); rmTimer = setTimeout(function () { rmNote.hidden = true; }, 6000);
+  }
+  document.querySelector('#m2-setwin .m2-set-msgs').addEventListener('change', function (e) {
+    var l = e.target.closest('.m2-set-rm');
+    if (l) setRemind(l.getAttribute('data-rm'), e.target.checked);
+  });
+  // a map's file downloaded (the bar's Download, the Safari window's, the map's own file from Downloads): when, per map,
+  // so the Safari window knows the changes made since; the last visit to the page, for the days away
+  var DL_KEY = 'atlas-keep-dl', VISIT_KEY = 'atlas-last-visit', lastVisit = 0;
+  function dlGot() { try { return JSON.parse(localStorage.getItem(DL_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function dlMark(id) { var g = dlGot(); g[id] = Date.now(); try { localStorage.setItem(DL_KEY, JSON.stringify(g)); } catch (e) {} }
+  try { lastVisit = +localStorage.getItem(VISIT_KEY) || 0; localStorage.setItem(VISIT_KEY, String(Date.now())); } catch (e) {}
+  window.addEventListener('pagehide', function () { try { localStorage.setItem(VISIT_KEY, String(Date.now())); } catch (e) {} });
+  // Safari, where a site's stored data goes after seven days without a visit (WebKit); atlas-safari-test: a test's browser
+  // taken as Safari (tests/keeping.js), as atlas-here-test
+  function isSafari() {
+    try { if (localStorage.getItem('atlas-safari-test')) return true; } catch (e) {}
+    var u = navigator.userAgent;
+    return /Safari\//.test(u) && !/Chrome\/|Chromium|CriOS|FxiOS|Edg|OPR\//.test(u);
+  }
   // Gestures: Drag selects an area, unticked by default (a drag moves the map, Shift with a drag selects an area); ticked, the
   // recommended set (a drag selects an area, two fingers the one way to move the map), with (recommended) in its name and the
   // reason behind the circled i. Kept in the browser, for view and edit mode alike (V.grab)
@@ -1822,9 +1894,9 @@ page, so its styles keep the base they were made on).
     [/^(Add|Edit) unit of information text$/, 'Add or edit unit of information text'],
     [/^Unit of information ct:/, 'Unit of information ct:mRNA or ct:gene']
   ];
-  var MENU_PAGE = ['Switch to viewer or edit', '|', 'New SBGN-ML map', 'New CellDesigner map', '|', 'Full screen with tools', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Copy image as PNG', 'Copy image as SVG', '|', 'Open in Newt', 'Open in MINERVA'];
+  var MENU_PAGE = ['Switch to viewer or edit', '|', 'New SBGN-ML map', 'New CellDesigner map', '|', 'Full screen with tools', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Copy image as PNG', 'Copy image as SVG', '|', 'Open in Newt', 'Open in MINERVA', '|', "Back to the website's version", 'Update the website'];
   var MENU_MAPTOOLS = ['Snap map to grid', 'Repack all complexes', 'Show grid', 'Snap to grid', 'Add background image…', 'Remove all bend points'];
-  var MENU_LISTNEW = ['New SBGN-ML map', 'New CellDesigner map', 'Add map from file', 'Add group', 'Restore example maps'];
+  var MENU_LISTNEW = ['New SBGN-ML map', 'New CellDesigner map', 'Add map from file', 'Add group', 'Restore example maps', "Back to the website's versions"];
   var MENU_LISTVIEW = ['Open all groups', 'Close all groups', 'Show or hide file extensions'];
   var MENUS = [
     { id: 'view-object', head: 'Map, view mode', name: 'Molecule, complex or reaction', items: ['Show annotation', 'Copy name', 'Find in all maps'] },
@@ -1847,7 +1919,7 @@ page, so its styles keep the base they were made on).
     { id: 'edit-cd-unit', cd: true, head: 'Map, edit mode', name: 'Unit of information or structural state (CellDesigner)', items: ['Edit', 'Change unit', '|', 'Delete'] },
     { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Name at <place>', 'Bring forward', 'Send backward', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|', 'Delete', '|'].concat(MENU_MAPTOOLS, '|', MENU_PAGE) },
     { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: MENU_MAPTOOLS.concat('|', MENU_PAGE) },
-    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Make a copy', 'Move to...', 'Set as top level', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Keep or stop keeping for offline', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
+    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Make a copy', 'Move to...', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Keep or stop keeping for offline', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
     { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Move to...', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
     { id: 'list-group', head: 'Map list', name: 'A group\'s heading', items: ['Rename group', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Remove group', 'Delete group') },
     { id: 'list-empty', head: 'Map list', name: 'Empty list space', items: MENU_LISTNEW.concat('|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW) },
@@ -2206,9 +2278,10 @@ page, so its styles keep the base they were made on).
     // on one map (not several selected, not in Deleted) its downloads, as the map's own menu has them: a group of their
     // own under the map's own items (Rename map, Make a copy, Move to...), as Finder keeps Copy and Share apart
     var row = e.target.closest('.m2-map'), dm = row && !inBin && byId[row.dataset.id];
-    if (isSite(dm)) {   // Site and My Maps: a published map in Site is acted on in My maps
+    if (isSite(dm)) {   // Site and My Maps: a published map in Website is acted on in GitHub
       var ow = ownerOf(dm);
-      items = ow ? [['Open in My maps', function () { setHeld(null); setSpace('mine'); go(ow.id); }]] : [];
+      items = ow ? [['Open in GitHub', function () { setHeld(null); setSpace('mine'); go(ow.id); }]] : [];
+      if (ow && own && own.canUpdate && own.canUpdate(ow)) items.push(['Update the website', function () { own.updateSite(ow); }]);   // the owner's edits made in Website put on the website, asked first
       items.mapItems = items.length; last = [];
     }
     var one = dm && !(picked.length > 1 && picked.indexOf(dm.id) >= 0), grp = !row && !inBin && e.target.closest('.m2-group:not(.m2-link-group)');
@@ -3879,12 +3952,14 @@ page, so its styles keep the base they were made on).
     document.getElementById('m2-list').addEventListener(t, function () { listTop = null; }, { passive: true });
   });
   // Site and My Maps (flow spaces in styles.json): the list in two spaces, the site's maps (what visitors get, a published
-  // map in its published state) and one's own (the owner's working versions, a reader's own maps); the switch only once
-  // there are maps of one's own
+  // map in its published state) and one's own (the owner's working versions, a reader's own maps). Tabs (Website, GitHub)
+  // only for the owner connected to GitHub, the one person with two places to change; everyone else, the owner after
+  // switching to a folder too, has one list, their own maps in their own groups at its top
   function flow() { return document.documentElement.getAttribute('data-flow') || ''; }
   function spacesFlow() { return flow() === 'spaces'; }
   function inMine(m) { return !!(m.priv || m.mine); }
-  function twoSpaces() { return spacesFlow() && maps.some(function (m) { return !m.binned && inMine(m); }); }
+  function connected() { try { return !!localStorage.getItem('atlas-edit-token'); } catch (e) { return false; } }
+  function twoSpaces() { return spacesFlow() && connected() && maps.some(function (m) { return !m.binned && inMine(m); }); }
   var space = (function () { try { return localStorage.getItem('atlas-space') === 'mine' ? 'mine' : 'site'; } catch (e) { return 'site'; } })();
   // the tabs' line as one path: along the bottom, a curved foot up into the chosen tab, its rounded top, down and out
   // again. One screen pixel wide whatever the page's zoom (the line under the icons is a 1 px border, which the
@@ -3924,6 +3999,12 @@ page, so its styles keep the base they were made on).
     if (!spacesFlow() || !isSite(current)) return false;
     var ow = ownerOf(current);
     if (!ow) return true;
+    if (WEBRO) {   // Website maps not editable: the map opened in GitHub and edited there
+      setHeld(null); setSpace('mine'); go(ow.id);
+      var k = 0;
+      (function wait2() { if (!(current && current.id === ow.id) && k++ <= 40) return setTimeout(wait2, 100); if (current && current.id === ow.id && !grid.classList.contains('m2-editing')) setTimeout(then, 300); })();   // edited only once it is the map shown
+      return true;
+    }
     setHeld({ site: current.id, own: ow.id });
     picked = []; groupOff(); pickFrom = current.id; chosen = ow;
     show(ow);
@@ -3958,7 +4039,7 @@ page, so its styles keep the base they were made on).
       if (!q) {
         var sw = el('div', 'm2-spaces m2-space-sw');   // the two spaces as tabs on a line
         sw.setAttribute('role', 'tablist');
-        [['mine', 'My maps'], ['site', 'Site']].forEach(function (s) {
+        [['mine', 'GitHub'], ['site', 'Website']].forEach(function (s) {
           var sb = el('button', '', s[1]);
           sb.type = 'button'; sb.setAttribute('role', 'tab'); sb.setAttribute('aria-pressed', String(s[0] === space)); sb.setAttribute('aria-selected', String(s[0] === space));
           sb.addEventListener('click', function () {
@@ -4044,6 +4125,8 @@ page, so its styles keep the base they were made on).
       var namesOnly = spacesFlow();   // Site and My Maps: no public tag on a row (Site is what is public); the extension as Settings has it
       var fmt = !FORMATS_OFF && formatOf(m);
       if (fmt) b.appendChild(el('span', 'm2-fx', fmt));
+      var edited = editedHere(m);
+      if (edited) b.appendChild(el('span', 'm2-edited', 'edited'));   // a website map changed in this view: the exception marked, after the extension
       if (own && own.isTop && own.isTop(m)) b.appendChild(el('span', 'm2-top', 'top level'));
       if (own && own.cloud) own.cloud(b, m.id);   // its changes waiting in this browser for GitHub
       b.type = 'button';
@@ -4054,6 +4137,7 @@ page, so its styles keep the base they were made on).
       if (m.kind === 'drug') { b.insertAdjacentHTML('beforeend', DRUG_ICON); tips.push('Drug action mechanism map'); }
       var tag = (!/^public/.test(m.tag || '') || (owner && !namesOnly)) && TAG_ICONS[m.tag];
       if (tag) { b.insertAdjacentHTML('beforeend', tag[0]); tips.push(tag[1]); }
+      if (edited) tips.push(folderName() ? 'Edited here, kept in the folder ' + folderName() + '; the website keeps its version' : 'Edited in this browser only; the website keeps its version');
       if (namesOnly && FORMATS_OFF && formatOf(m)) tips.push({ '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.graphml': 'GraphML', '.sbml': 'SBML' }[formatOf(m)]);
       if (m.imageError) { b.insertAdjacentHTML('beforeend', ERROR_ICON); tips.push('Images not made from the current GraphML'); }
       if (offKept && !m.mine && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js)
@@ -4070,6 +4154,8 @@ page, so its styles keep the base they were made on).
     });
     if (!ownDone) ownEmpty();
     emptyGroups();
+    keepBar();   // the bar follows what the list knows (own maps read, a token or a folder set)
+    document.querySelector('.m2-set-webro').hidden = !(spacesFlow() && connected());   // Settings, Editing: the owner's only
     if (own && own.addPaint) own.addPaint();   // files being added: their rows where they will stand
     if (picked.length) { var inSight = pickRows().map(function (b) { return b.dataset.id; }); picked = picked.filter(function (id) { return inSight.indexOf(id) >= 0; }); }   // a group closed, a search: the selection is what is seen
     // Deleted (own.js: Delete map, Restore, Delete forever): under a line after every group, closed on each page load
@@ -4204,8 +4290,9 @@ page, so its styles keep the base they were made on).
     var kp = ed && !m.shownAs ? ed.keep(m) : null;   // a map just edited: its edited drawing until the site's build catches up
     if (kp) m = Object.assign({}, m, { width: kp.width, height: kp.height });
     current = m;
-    document.getElementById('m2-draft').hidden = !(kp && kp.draft);
+    document.getElementById('m2-draft').hidden = !(kp && kp.draft) || spacesFlow();   // Site and My Maps: said by the bar (keepBar)
     nudge(m, kp);
+    keepBar();
     sourceRow(); shapesRow();
     if (ed) ed.left(m);
     document.getElementById('m2-title').textContent = m.title;
@@ -4733,7 +4820,7 @@ page, so its styles keep the base they were made on).
         if (SITES && ext && !m.imageError) { e.preventDefault(); saveImage(m, url, ext, a.getBoundingClientRect(), null); }
         return;
       }
-      if (sh.text && sh.file && (f === fileName(sh.file) || f === fileName((m.downloads || [])[0] && m.downloads[0].url))) { e.preventDefault(); return saveBlob(new Blob([sh.text], { type: 'application/xml' }), /^blob:/.test(a.getAttribute('href')) ? fileName(sh.file) : f); }   // the map's source file (an SBGN-ML map's edited copy keeps the file's own name)
+      if (sh.text && sh.file && (f === fileName(sh.file) || f === fileName((m.downloads || [])[0] && m.downloads[0].url))) { e.preventDefault(); dlMark(m.id); return saveBlob(new Blob([sh.text], { type: 'application/xml' }), /^blob:/.test(a.getAttribute('href')) ? fileName(sh.file) : f); }   // the map's source file (an SBGN-ML map's edited copy keeps the file's own name)
       if (!sh.svg || m.imageError) return;
       if (f === fileName(svgOf(m, url))) { e.preventDefault(); return saveImage(m, url, 'svg', a.getBoundingClientRect(), sh); }
       if (f === fileName(url.PNG)) { e.preventDefault(); saveImage(m, url, 'png', a.getBoundingClientRect(), sh); }
@@ -4744,6 +4831,12 @@ page, so its styles keep the base they were made on).
       var head = sh.text.slice(0, 2000);
       return /<(\w+:)?graphml[\s>]/.test(head) ? 'GraphML' : /<(\w+:)?sbgn[\s>]/.test(head) ? 'SBGN-ML' : /\.graphml$/i.test(sh.file) ? 'GraphML' : 'CellDesigner XML';
     }
+    keepDl = function (m) {   // the bar's Download: the map's file as on screen
+      var sh = shown(m), f = sh && sh.text && (fileName(sh.file) || fileName((m.downloads || [])[0] && m.downloads[0].url));
+      if (!f) return;
+      saveBlob(new Blob([sh.text], { type: 'application/xml' }), f);
+      dlMark(m.id);
+    };
     function svgOf(m, url) { return url.SVG || (/\.svg(\?|$)/.test(m.image || '') ? m.image : ''); }   // the map's SVG, if it has one
     function fileName(href) { return href ? href.split('/').pop().split(/[?#]/)[0] : ''; }
     function saveAs(href, name) { var a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
@@ -4891,6 +4984,9 @@ page, so its styles keep the base they were made on).
       if (!m.imageError && (svgOf(m, url) || sh && sh.svg)) item(box, 'Copy image as SVG', function (r) { copySvg(m, url, r, sh); });
       gap();
       ['Newt', 'MINERVA'].forEach(function (l) { if (url[l]) link(box, 'Open in ' + l, url[l]); });
+      if (own && own.backable && own.backable().indexOf(byId[m.id]) >= 0) { gap(); item(box, "Back to the website's version", function () { own.backToSite([byId[m.id]]); }); }   // its changes kept in this view let go (a copy into Deleted): last, on its own
+      var upw = webUpdate(m);
+      if (upw) { gap(); item(box, 'Update the website', function () { own.updateSite(upw); }); }   // a website map the owner edits in Website: its changes put on the website, asked first
       while (box.lastChild && box.lastChild.classList.contains('m2-sep')) box.removeChild(box.lastChild);
       return box;
     }
@@ -5051,9 +5147,16 @@ page, so its styles keep the base they were made on).
     // (atlas-edit-drafts), so a browser with none never opens the database. Lost when the browser's site data is
     // cleared, a private window closes, or Safari has not seen the site for 7 days: said in the Edit window
     var DRAFT_KEY = 'atlas-edit-drafts', TOKEN_KEY = 'atlas-edit-token', drafts = {}, draftDb = null, draftsDone = false, draftsIn;
+    var draftsWere = '';
     function draftIds() {
-      try { var ids = Object.keys(drafts); if (ids.length) localStorage.setItem(DRAFT_KEY, JSON.stringify(ids)); else localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+      var ids = Object.keys(drafts);
+      try { if (ids.length) localStorage.setItem(DRAFT_KEY, JSON.stringify(ids)); else localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+      var now = ids.sort().join(' ');
+      if (now !== draftsWere) { draftsWere = now; if (spacesFlow()) setTimeout(function () { buildList(document.getElementById('m2-search').value, true); keepBar(); }, 0); }   // a map edited or let go: its tag and the bar follow
     }
+    // a website map with changes kept in this view (this browser, and the folder when one is chosen): not one's own map,
+    // and not the connected owner's (GitHub holds their changes, drafts are ignored)
+    function editedHere(m) { return spacesFlow() && !!m && !m.mine && !m.binned && !!(drafts && drafts[m.id]) && !hasToken(); }
     function hasToken() { try { return !!localStorage.getItem(TOKEN_KEY); } catch (e) { return false; } }
     function draftDo(mode, f, store) {
       if (!draftDb) draftDb = new Promise(function (res, rej) {
@@ -5089,7 +5192,7 @@ page, so its styles keep the base they were made on).
     var nudged = null;
     function nudge(m, kp) {
       var show = false;
-      if (kp && kp.draft && 'showDirectoryPicker' in window && !folderName()) {
+      if (kp && kp.draft && 'showDirectoryPicker' in window && !folderName() && !spacesFlow()) {
         var day = new Date().toDateString(), last = null;
         try { last = localStorage.getItem('atlas-edit-nudged'); } catch (e) {}
         if (nudged === m.id) show = true;
@@ -5102,6 +5205,113 @@ page, so its styles keep the base they were made on).
       var k = document.getElementById('m2-draft-keep');
       if (!editor) { editorLoad(); return; }   // the editor not loaded yet (a page just opened): a moment, then the link works
       editor.chooseFolder().then(function () { if (folderName()) k.hidden = true; }, function (er) { k.textContent = 'No folder chosen: ' + (er && er.message ? er.message : er) + '.'; });
+    });
+    // Where changes are kept (Site and My Maps, book/keeping.md): the bar at the map's top while the map shown holds
+    // changes kept in this browser only (no token, no folder): a website map edited here (its draft) or a map of one's
+    // own. One grey look, no counts or times; its words by what the browser can do (a folder, or downloads only). Choose
+    // a folder (where the browser can), Download, Back to the website's version (a website map), x for this visit (this
+    // tab). In this way of working it replaces the window at the first change and the lines under the title. The owner
+    // editing a website map in Website sees it too, with Update the website alone (webUpdate)
+    var keepDl;   // keepDl(m): the map's file saved as on screen (set by the map's menu part, beside shown, which runs before this line: no initial value)
+    // the owner's working map behind a website map shown in Website (held after E, or the website's row itself), when
+    // Update the website can put it there; else null
+    function webUpdate(m) {
+      if (!spacesFlow() || !m || !own || !own.canUpdate) return null;
+      var w = held && (m.id === held.own || m.id === held.site) ? byId[held.own] : isSite(m) ? ownerOf(m) : null;
+      return w && own.canUpdate(w) ? w : null;
+    }
+    function keepMap() { var m = grid.classList.contains('m2-editing') && chosen ? chosen : current; return m && byId[m.id] || m; }   // while editing, current is the editor's own
+    function keepsHere() { return spacesFlow() && !hasToken() && !folderName(); }
+    function atRisk(m) { return !!m && !m.binned && !m.shownAs && (m.mine ? !!(own && own.rec(m.id)) : !!(drafts && drafts[m.id])); }
+    function keepShut() { try { return JSON.parse(sessionStorage.getItem('atlas-keep-x') || '[]'); } catch (e) { return []; } }
+    function keepBar() {
+      var bar = document.getElementById('m2-keepbar'), v = document.getElementById('m2-view'), m = keepMap();
+      var up = grid.classList.contains('m2-editing') && hasToken() && isHeld(m) && !!webUpdate(m);   // the owner editing a website map in Website
+      remindRows(); safariCheck();
+      var on = up || (keepsHere() && atRisk(m) && remindOn('bar') && keepShut().indexOf(m.id) < 0);
+      bar.hidden = !on; v.classList.toggle('m2-kb-on', on);
+      if (!on) return;
+      var folders = 'showDirectoryPicker' in window;
+      bar.querySelector('.m2-kb-say').textContent = up ? 'Editing the website\u2019s map. Changes are saved on GitHub; the website changes when you update it.' : folders ? 'Changes are kept in this browser only. Choose a folder to keep them safely.'
+        : 'Changes are kept in this browser only. Download the map to keep them; in Chrome or Edge a folder keeps every change by itself.';
+      bar.querySelector('[data-k="folder"]').hidden = up || !folders;
+      bar.querySelector('[data-k="dl"]').hidden = up;
+      bar.querySelector('[data-k="back"]').hidden = up || !!m.mine;
+      bar.querySelector('[data-k="update"]').hidden = !up;
+      bar.querySelector('[data-k="x"]').hidden = up;
+      bar.querySelector('[data-k="off"]').hidden = up;
+      v.style.setProperty('--m2-kb-h', bar.offsetHeight + 'px');
+    }
+    // Settings, Messages: a row per reminder where it can come (the bar: the Default page without GitHub; the window:
+    // Safari too), ticked while it is shown; the section shown once it has a row (or the editor's Show messages)
+    function remindRows() {
+      var d = document.querySelector('#m2-setwin .m2-set-msgs');
+      if (!d) return;
+      [].forEach.call(d.querySelectorAll('.m2-set-rm'), function (l) {
+        var k = l.getAttribute('data-rm');
+        l.hidden = !(spacesFlow() && !hasToken() && (k !== 'safari' || isSafari()));
+        l.querySelector('input').checked = remindOn(k);
+      });
+      d.hidden = !d.querySelector('.m2-set-rm:not([hidden]), .m2-set-msgs-go');
+    }
+    remindAfter = function () { keepBar(); };
+    // the window in Safari: once a visit, on opening the page after 4 or more days away, with changes kept in this browser
+    // only that were not downloaded since they were made; the day of the last of them. No reminder by the clock while
+    // working, none on leaving the page
+    var safariAsked = false;
+    function changedAt(m) {
+      if (!m || m.binned || m.shownAs) return 0;
+      if (m.mine) { var r = own && own.rec(m.id); return r && r.at || 0; }
+      return drafts[m.id] && drafts[m.id].at || 0;
+    }
+    function safariCheck() {
+      if (safariAsked || !draftsDone || !ownIn || !siteList) return;
+      safariAsked = true;
+      if (!isSafari() || !remindOn('safari') || !keepsHere() || !lastVisit || Date.now() - lastVisit < 4 * 864e5) return;
+      var got = dlGot(), late = maps.filter(function (m) { var t = changedAt(m); return t && t > (got[m.id] || 0); });
+      if (!late.length) return;
+      var day = new Date(Math.max.apply(null, late.map(changedAt))).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+      var veil = el('div', 'm2-me-veil'), w = el('div', 'm2-ask m2-say m2-safari'), was = document.activeElement;
+      w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-modal', 'true');
+      w.appendChild(el('p', '', 'Your changes from ' + day + ' are in this browser only, and Safari removes them after a week without a visit. Download them to keep them.'));
+      var tick = el('label', 'm2-set-tick'), cb = document.createElement('input');
+      cb.type = 'checkbox'; tick.appendChild(cb); tick.appendChild(document.createTextNode('Don’t show this again')); w.appendChild(tick);
+      var row = el('div', 'm2-ask-row'), no = el('button', 'm2-say-no', 'Not now'), yes = el('button', 'm2-say-yes', 'Download');
+      no.type = yes.type = 'button'; row.appendChild(no); row.appendChild(yes); w.appendChild(row);
+      veil.appendChild(w); document.body.appendChild(veil);
+      var key = function (e) { e.stopImmediatePropagation(); if (e.key === 'Escape') { e.preventDefault(); close(false); } };
+      var close = function (dl) {
+        var r = tick.getBoundingClientRect();
+        veil.remove(); window.removeEventListener('keydown', key, true);
+        if (was && was.isConnected && was.focus) was.focus();
+        if (cb.checked) { setRemind('safari', false); remindNote(r); }
+        if (dl && keepDl) late.forEach(function (m, i) { setTimeout(function () { keepDl(m); }, i * 400); });   // one after another, as a browser takes them
+      };
+      no.addEventListener('click', function () { close(false); });
+      yes.addEventListener('click', function () { close(true); });
+      veil.addEventListener('pointerdown', function (e) { if (e.target === veil) close(false); });
+      window.addEventListener('keydown', key, true);
+      yes.focus();
+    }
+    if (window.MutationObserver) new MutationObserver(function () { var e = grid.classList.contains('m2-editing'); if (e !== keepEd) { keepEd = e; keepBar(); } }).observe(grid, { attributes: true, attributeFilter: ['class'] });   // editing on or off: the bar follows
+    var keepEd = false;
+    ['pointerdown', 'mousedown', 'touchstart', 'wheel', 'dblclick', 'contextmenu'].forEach(function (t) {   // the bar's own: never a pan, a selection or the map's menu
+      document.getElementById('m2-keepbar').addEventListener(t, function (e) { e.stopPropagation(); }, { passive: t === 'touchstart' || t === 'wheel' });
+    });
+    document.getElementById('m2-keepbar').addEventListener('click', function (e) {
+      e.stopPropagation();
+      var b = e.target.closest('button'), m = keepMap();
+      if (!b || !m) return;
+      var k = b.getAttribute('data-k');
+      if (k === 'x') { var x = keepShut(); x.push(m.id); try { sessionStorage.setItem('atlas-keep-x', JSON.stringify(x)); } catch (er) {} return keepBar(); }
+      if (k === 'dl') { if (keepDl) keepDl(m); return; }
+      if (k === 'off') { var r = b.getBoundingClientRect(); setRemind('bar', false); remindNote(r); return; }
+      if (k === 'update') { var w = webUpdate(m); if (w) own.updateSite(w); return; }
+      var run = function () {
+        if (k === 'folder') editor.chooseFolder().then(keepBar, function () {});
+        else if (k === 'back' && own.backToSite) own.backToSite([m]);
+      };
+      if (editor) run(); else { editorWait.push(run); editorLoad(); }
     });
     // The reader's own maps (the third layer): kept, listed and managed by the editor (editor/src/own.js),
     // only where the Edit tab is; the viewer asks it (own) for the list's entries and their groups once it is loaded
@@ -5188,6 +5398,7 @@ page, so its styles keep the base they were made on).
     pickedGroup: { get: function () { return function () { return pickedGroup; }; } },   // the group selected by its heading, else null
     mapSelected: { get: function () { return function () { return !!((area && current && area.map === current.id) || sel || lit); }; } },   // an area, an item or a line selected on the map shown (view mode)   // the group selected by its heading, else null
     draftDo: { get: function () { return draftDo; } },
+    keepBar: { get: function () { return spacesFlow(); } },   // Where changes are kept: the bar says it, no window at the first change (core.js firstKept, hereWarn)
     dropKept: { get: function () { return dropKept; } },
     draftIds: { get: function () { return draftIds; } },
     arrived: { get: function () { return arrived; } },

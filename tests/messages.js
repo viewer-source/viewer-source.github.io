@@ -3,7 +3,7 @@
 // (a press opens a window with the state now), a note by the pointer for one action not done, nothing for a refusal or
 // a cancel; every message of the first three in the one list (Settings, Show messages). On the root page, Glycolysis
 // (GraphML, drawn partly at negative places: the move to zero is by design and said nowhere), no token. Nothing is saved.
-//   node tests/messages.js [base address] [--local]
+//   node tests/messages.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
 // --local: the editor of the working tree routed into the live page, to check before a release.
 var { chromium } = require('playwright'), path = require('path');
 var M = require('./lib/messages.js');
@@ -13,6 +13,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errs = [];
   page.on('pageerror', function (e) { errs.push(e.message); });
+  if (process.env.PAGE) await ctx.route(function (u) { return u.origin + u.pathname === base.replace(/\/$/, '') + '/'; }, function (r) { r.fulfill({ status: 200, contentType: 'text/html', body: require('fs').readFileSync(process.env.PAGE, 'utf8') }); });   // PAGE=<built page>: served in place of the site's root page
   if (local) {
     var built = require(path.join(here, 'editor', 'build.js')).files(require(require.resolve('esbuild', { paths: [here] })));
     await ctx.route(/\/editor\/editor\.js(\?|$)/, function (r) { r.fulfill({ contentType: 'application/javascript', body: built.js }); });

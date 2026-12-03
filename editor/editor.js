@@ -7673,6 +7673,10 @@
       renameGroup(null);
     }]];
     if (canRestoreExamples()) items2.push(["Restore example maps", restoreExamples]);
+    var backs = backable();
+    if (backs.length) items2.push(["Back to the website's versions", function() {
+      backToSite(backs);
+    }]);
     var editing2 = V.grid.classList.contains("m2-editing") && V.chosen && V.chosen.id === (m && m.id);
     if (m && m.binned) {
       var bsel = V.picked();
@@ -7748,6 +7752,9 @@
     }]);
     if (m && canTop(m)) mapItems.push(["Set as top level", function() {
       moveU([m.id], m.group, true);
+    }]);
+    if (m && backable().indexOf(m) >= 0) mapItems.push(["Back to the website's version", function() {
+      backToSite([m]);
     }]);
     if (m && canPublish(m) && !pubName0(m)) mapItems.push(["Publish", function() {
       markU(m, "publish");
@@ -7983,6 +7990,59 @@
       return null;
     })]).then(function(x) {
       return x[1] ? x[1].text : x[0];
+    });
+  }
+  function backable() {
+    if (!V.keepBar || repo() && token()) return [];
+    return V.maps.filter(function(m) {
+      return !m.mine && !m.binned && !m.shownAs && V.drafts[m.id] && canCopy(m);
+    });
+  }
+  function backToSite(ms) {
+    ms = ms.filter(function(m) {
+      return m && !m.mine && V.drafts[m.id];
+    });
+    if (!ms.length) return Promise.resolve();
+    var ed = V.grid.classList.contains("m2-editing") && V.chosen && ms.some(function(m) {
+      return m.id === V.chosen.id;
+    }), st = document.getElementById("m2-ed-stop");
+    if (ed && (!st || st.hidden)) return Promise.resolve();
+    return Promise.all(ms.map(function(m) {
+      return keptFlush(m.id);
+    })).then(function() {
+      if (ed) st.click();
+      return new Promise(function(res) {
+        setTimeout(res, ed ? 300 : 0);
+      });
+    }).then(function() {
+      return Promise.all(ms.map(function(m) {
+        return keptFlush(m.id);
+      }));
+    }).then(function() {
+      return ms.reduce(function(p, m) {
+        return p.then(function() {
+          var d = V.drafts[m.id];
+          if (!d || !d.text) return;
+          return copyOf(m, function() {
+            return d.text;
+          }, mapName(m) + " (your changes)", false).then(function(r) {
+            var c = V.byId[r.id];
+            return c ? bin(c, true) : null;
+          }).then(function() {
+            return folderMove(m.id, true);
+          }).then(function() {
+            return unkeep(m.id);
+          });
+        }).catch(function(e) {
+          tell(mapName(m) + " was not set back: " + (e && e.message ? e.message : e));
+        });
+      }, Promise.resolve());
+    }).then(function() {
+      V.refreshMine();
+      var c = V.current && V.byId[V.current.id];
+      if (c && ms.some(function(m) {
+        return m.id === c.id;
+      })) V.put(c, true);
     });
   }
   function copyMap(id) {
@@ -8677,6 +8737,21 @@
     var q = what === "publish" ? { title: "Publish", text: "This map as it is now goes on your site, at " + address + ". It appears there in a minute or two, once the site is rebuilt. Anyone can see it and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish this version", text: "The version on your site is replaced with this map as it is now, in a minute or two, once the site is rebuilt. Its address stays.", yes: "Publish" } : null;
     return (q ? ask(q) : Promise.resolve(true)).then(function(go) {
       if (go) return markGo(m, what, id, name2, was);
+    });
+  }
+  function canUpdate(m) {
+    return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !!pubName0(m);
+  }
+  function updateSite(m) {
+    if (!canUpdate(m)) return Promise.resolve();
+    var q = { title: "Update the website", text: "The website\u2019s version of \u201C" + mapName(m) + "\u201D is replaced by this map as it is now, with every change made since it was last put there. Visitors see it in a minute or two, once the website is rebuilt. Its address stays.", yes: "Update the website" };
+    return ask(q).then(function(go) {
+      if (!go) return;
+      return savedNow().then(function(ok) {
+        if (!ok) return tell("The website was not updated: the latest changes to \u201C" + mapName(m) + "\u201D are not on GitHub yet. Try again once they are saved.");
+        var n = V.byId[m.id] || m;
+        return markGo(n, "changes", n.id, pubName0(n) || publicNameFor(n), n.publishedAt || "");
+      });
     });
   }
   function markGo(m, what, id, name2, was) {
@@ -12245,6 +12320,10 @@
       rec: function(id) {
         return mine[id] || null;
       },
+      backToSite,
+      backable,
+      updateSite,
+      canUpdate,
       naming: function() {
         return !!naming;
       },
@@ -17907,11 +17986,17 @@
   }
   function settingsRow() {
     var sw2 = document.getElementById("m2-setwin");
-    if (!sw2 || sw2.querySelector(".m2-set-msgs")) return;
-    var d = document.createElement("div");
-    d.className = "m2-set-msgs";
-    d.innerHTML = '<p class="m2-set-k">Messages</p><p class="m2-set-note m2-set-folder" hidden></p><div class="m2-set-row"><button type="button" class="m2-set-msgs-go">Show messages</button></div>';
-    d.querySelector("button").addEventListener("click", showList);
+    if (!sw2 || sw2.querySelector(".m2-set-msgs-go")) return;
+    var d = sw2.querySelector(".m2-set-msgs"), made2 = !d;
+    if (made2) {
+      d = document.createElement("div");
+      d.className = "m2-set-msgs";
+      d.innerHTML = '<p class="m2-set-k">Messages</p>';
+    }
+    d.insertAdjacentHTML("beforeend", '<p class="m2-set-note m2-set-folder" hidden></p><div class="m2-set-row"><button type="button" class="m2-set-msgs-go">Show messages</button></div>');
+    d.querySelector(".m2-set-msgs-go").addEventListener("click", showList);
+    d.hidden = false;
+    if (!made2) return;
     var tools = sw2.querySelector(".m2-set-tools");
     if (tools && tools.nextSibling) sw2.insertBefore(d, tools.nextSibling);
     else sw2.appendChild(d);
@@ -18291,6 +18376,29 @@
     note();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(push, AUTOSAVE);
+  }
+  function savedNow() {
+    var tries = 0, wait = function() {
+      return Promise.resolve(saving).catch(function() {
+      });
+    };
+    var done = function() {
+      return !!site && src() === (site.saved != null ? site.saved : site.base);
+    };
+    var round = function() {
+      if (!site || done()) return Promise.resolve(!!site);
+      if (stuck || ++tries > 12) return Promise.resolve(false);
+      return wait().then(function() {
+        return push();
+      }).then(wait).then(function() {
+        return done() || new Promise(function(r) {
+          setTimeout(r, 400);
+        }).then(round);
+      });
+    };
+    return round().catch(function() {
+      return false;
+    });
   }
   function push(again) {
     clearTimeout(saveTimer);
@@ -18744,6 +18852,12 @@
     var n = !on && leftMoves && leftMoves.site === site ? leftMoves.n : undo.length;
     return site.pending && (src() === site.pub || !n && !site.fromDraft && (!shared.F.asRead || src() === site.base));
   }
+  function keptFlush(id) {
+    if (localFor && localFor.id === id && site === localFor) local(true);
+    return lq.then(function() {
+    }, function() {
+    });
+  }
   function unkeep(id) {
     if (localFor && localFor.id === id) {
       clearTimeout(localTimer);
@@ -19031,7 +19145,7 @@
   function localBox() {
     var show = !!(on && site && site.pending && (undo.length || site.fromDraft) && !(repo() && token())), fn = canFolder ? V.folderName() : "";
     sayFolder(fn && folderOk !== false ? fn : "");
-    if (show && !fn && !whereAsked) firstKept();
+    if (show && !fn && !whereAsked && !V.keepBar) firstKept();
     if (!fn || folderOk !== false) markOff("folder");
     else if (show) markOn("folder", "Saving to the folder " + fn + " has stopped: the browser asks again for permission. Allow it, and every change is saved there again.", true);
   }
@@ -21462,7 +21576,7 @@
     ids = [].concat(ids || []).filter(function(i) {
       return !hereSeen[i];
     });
-    if (!ids.length || !hereOnly() || hereChosen || document.querySelector(".m2-me-veil")) return;
+    if (!ids.length || !hereOnly() || hereChosen || V.keepBar || document.querySelector(".m2-me-veil")) return;
     ids.forEach(function(i) {
       hereSeen[i] = 1;
     });

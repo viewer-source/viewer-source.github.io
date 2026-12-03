@@ -1,5 +1,5 @@
 import { formatOfMap, shared, V } from './state.js';
-import { ahead, api, siteApi, siteRepo, cloudOn, hereWarn, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, heldText, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
+import { ahead, api, siteApi, siteRepo, cloudOn, hereWarn, savedNow, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, heldText, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMap, cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, emptyBase, isSb, sbMap } from './sbgn.js';
@@ -277,6 +277,8 @@ import { ask, tell } from './say.js';
       var into = m ? m.group || '' : tg && (ownGroup(tg) || V.siteGroupOf(tg) || t.classList.contains('m2-empty')) ? tg : '';   // a new map: into the group clicked, whoever's it is
       var items = [['New SBGN-ML map', function () { listMade(function () { return newMap(into); }); }], ['New CellDesigner map', function () { listMade(function () { return newMap(into, 'cd'); }); }], ['Add map from file', function () { addTo = g; picker.click(); }], ['Add group', function () { renameGroup(null); }]];
       if (canRestoreExamples()) items.push(['Restore example maps', restoreExamples]);   // maps back into the list, rarely: the group's end
+      var backs = backable();
+      if (backs.length) items.push(["Back to the website's versions", function () { backToSite(backs); }]);   // every website map edited in this view, one's own maps untouched
       var editing = V.grid.classList.contains('m2-editing') && V.chosen && V.chosen.id === (m && m.id);   // while editing, current is the editor's own
       // Deleted (as a mailbox's or the Mac's Bin): on a map in it Restore, then Delete forever last; on its heading
       // Delete all forever. Nothing else there (a deleted map is not renamed, copied, moved or edited)
@@ -310,6 +312,7 @@ import { ask, tell } from './say.js';
       if (m && canCopy(m)) mapItems.push(['Make a copy', function () { listMade(function () { return copyMap(m.id); }); }]);
       if (m && movable(m) && V.listGroups().length) mapItems.push(['Move to...', function () { moveMenu(m, x, y); }]);
       if (m && canTop(m)) mapItems.push(['Set as top level', function () { moveU([m.id], m.group, true); }]);   // the list's own Move, first in its group
+      if (m && backable().indexOf(m) >= 0) mapItems.push(["Back to the website's version", function () { backToSite([m]); }]);   // its changes kept in this view let go, a copy of them into Deleted
       if (m && canPublish(m) && !pubName0(m)) mapItems.push(['Publish', function () { markU(m, 'publish'); }]);   // the map as it is now on the site, at its public name (its page's public: and published:)
       if (m && canPublish(m) && pubName0(m)) mapItems.push(['Publish this version', function () { markU(m, 'changes'); }]);   // the public version replaced by the map as it is now, whenever the owner chooses: no comparison kept between the two
       if (m && pubName0(m) && siteVersion(m)) mapItems.push(["Open the site's version", function () { window.open(new URL(siteVersion(m).image, location.href).href, '_blank', 'noopener'); }]);   // the drawing visitors see, to look at only
@@ -472,6 +475,39 @@ import { ask, tell } from './say.js';
       var p = ahead(m);
       if (!p) return Promise.reject(new Error('its file is not known'));
       return Promise.all([p.sitePub, p.gh.catch(function () { return null; })]).then(function (x) { return x[1] ? x[1].text : x[0]; });
+    }
+    // Back to the website's version (Site and My Maps, book/keeping.md): a website map's changes kept in this view (this
+    // browser, the folder) let go, a copy of them made first and put into Deleted as '<name> (your changes)', so Restore
+    // brings them back as a map of one's own; the map then shows as the website has it. Several (the list's Back to the
+    // website's versions) one after another. Not with a token: GitHub keeps the owner's changes, drafts are not used
+    function backable() {
+      if (!V.keepBar || (repo() && token())) return [];
+      return V.maps.filter(function (m) { return !m.mine && !m.binned && !m.shownAs && V.drafts[m.id] && canCopy(m); });   // its changes can become a copy
+    }
+    function backToSite(ms) {
+      ms = ms.filter(function (m) { return m && !m.mine && V.drafts[m.id]; });
+      if (!ms.length) return Promise.resolve();
+      var ed = V.grid.classList.contains('m2-editing') && V.chosen && ms.some(function (m) { return m.id === V.chosen.id; }), st = document.getElementById('m2-ed-stop');
+      if (ed && (!st || st.hidden)) return Promise.resolve();   // editing that cannot end now: nothing let go under it
+      // its last change kept in this browser first, while it is open (a move a moment ago), then editing ends
+      return Promise.all(ms.map(function (m) { return keptFlush(m.id); })).then(function () {
+        if (ed) st.click();
+        return new Promise(function (res) { setTimeout(res, ed ? 300 : 0); });
+      }).then(function () { return Promise.all(ms.map(function (m) { return keptFlush(m.id); })); }).then(function () {
+        return ms.reduce(function (p, m) {
+          return p.then(function () {
+            var d = V.drafts[m.id]; if (!d || !d.text) return;
+            return copyOf(m, function () { return d.text; }, mapName(m) + ' (your changes)', false)
+              .then(function (r) { var c = V.byId[r.id]; return c ? bin(c, true) : null; })
+              .then(function () { return folderMove(m.id, true); })   // the map's edited file in the folder to its Deleted too: the folder holds no changed file under the website map's name
+              .then(function () { return unkeep(m.id); });
+          }).catch(function (e) { tell(mapName(m) + ' was not set back: ' + (e && e.message ? e.message : e)); });
+        }, Promise.resolve());
+      }).then(function () {
+        V.refreshMine();
+        var c = V.current && V.byId[V.current.id];
+        if (c && ms.some(function (m) { return m.id === c.id; })) V.put(c, true);   // the map shown as the website has it
+      });
     }
     function copyMap(id) {
       if (naming) naming(true);
@@ -926,6 +962,21 @@ import { ask, tell } from './say.js';
       var q = what === 'publish' ? { title: 'Publish', text: 'This map as it is now goes on your site, at ' + address + '. It appears there in a minute or two, once the site is rebuilt. Anyone can see it and download it.', yes: 'Publish' }
         : what === 'changes' ? { title: 'Publish this version', text: 'The version on your site is replaced with this map as it is now, in a minute or two, once the site is rebuilt. Its address stays.', yes: 'Publish' } : null;
       return (q ? ask(q) : Promise.resolve(true)).then(function (go) { if (go) return markGo(m, what, id, name, was); });   // Unpublish: no question
+    }
+    // Update the website (Site and My Maps, book/keeping.md): the owner's edits of a website map reach the website only by
+    // this, asked first in a window: the map's working version as GitHub holds it (its waiting save sent first) becomes
+    // the website's, as Publish this version
+    function canUpdate(m) { return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !!pubName0(m); }   // as canPublish, also while the map is edited: its waiting save is sent first
+    function updateSite(m) {
+      if (!canUpdate(m)) return Promise.resolve();
+      var q = { title: 'Update the website', text: 'The website\u2019s version of \u201c' + mapName(m) + '\u201d is replaced by this map as it is now, with every change made since it was last put there. Visitors see it in a minute or two, once the website is rebuilt. Its address stays.', yes: 'Update the website' };
+      return ask(q).then(function (go) {
+        if (!go) return;
+        return savedNow().then(function (ok) {
+          if (!ok) return tell('The website was not updated: the latest changes to \u201c' + mapName(m) + '\u201d are not on GitHub yet. Try again once they are saved.');
+          var n = V.byId[m.id] || m; return markGo(n, 'changes', n.id, pubName0(n) || publicNameFor(n), n.publishedAt || '');
+        });
+      });
     }
     function markGo(m, what, id, name, was) {   // the map's state taken when the question is answered
       var lines = function (at) { return { set: { public: JSON.stringify(name), published: JSON.stringify(at) } }; };
@@ -2866,7 +2917,7 @@ import { ask, tell } from './say.js';
       read: function () { return mineIn; },
       here: function () { return (groupsHere = mineGroupsHere()); }, groups: function () { return groupsHere; }, order: mineGroups,   // order: every group the reader made, on the site or not, in their order
       withMine: withMine, addPaint: addPaint, isGroup: ownGroup, movable: movable, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
-      rec: function (id) { return mine[id] || null; }, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
+      rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, updateSite: updateSite, canUpdate: canUpdate, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
       tool: { kind: function (id) { return fmtOf(V.byId[id] || {}); }, name: function (id) { var m = V.byId[id]; return m ? mapName(m) : ''; }, text: function (id) { var m = V.byId[id]; return m ? textNow(m) : Promise.reject(new Error('the map is no longer in the list')); }, add: fromTool }   // what a tool's run is handed (tools.js)
     };
     mineIn.then(upAll).then(binMigrate);

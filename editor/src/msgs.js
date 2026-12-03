@@ -179,11 +179,13 @@ function note(t, plain) {
 // the one list: Settings, Messages
 function settingsRow() {
   var sw = document.getElementById('m2-setwin');
-  if (!sw || sw.querySelector('.m2-set-msgs')) return;
-  var d = document.createElement('div');
-  d.className = 'm2-set-msgs';
-  d.innerHTML = '<p class="m2-set-k">Messages</p><p class="m2-set-note m2-set-folder" hidden></p><div class="m2-set-row"><button type="button" class="m2-set-msgs-go">Show messages</button></div>';
-  d.querySelector('button').addEventListener('click', showList);
+  if (!sw || sw.querySelector('.m2-set-msgs-go')) return;
+  var d = sw.querySelector('.m2-set-msgs'), made = !d;   // the viewer's section (its reminders' rows above), else one made here
+  if (made) { d = document.createElement('div'); d.className = 'm2-set-msgs'; d.innerHTML = '<p class="m2-set-k">Messages</p>'; }
+  d.insertAdjacentHTML('beforeend', '<p class="m2-set-note m2-set-folder" hidden></p><div class="m2-set-row"><button type="button" class="m2-set-msgs-go">Show messages</button></div>');
+  d.querySelector('.m2-set-msgs-go').addEventListener('click', showList);
+  d.hidden = false;
+  if (!made) return;
   var tools = sw.querySelector('.m2-set-tools');
   if (tools && tools.nextSibling) sw.insertBefore(d, tools.nextSibling); else sw.appendChild(d);
 }
