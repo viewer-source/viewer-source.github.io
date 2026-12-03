@@ -41,7 +41,15 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
     return ctx;
   };
   var pageOf = async function (ctx) { var p = await ctx.newPage(); p.on('pageerror', function (e) { errs.push(e.message); }); return p; };
-  var open = async function (p, id) { await OM.byAddress(p, base, id); await p.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await p.waitForTimeout(2500); };   // throws when the map is not listed any more
+  var open = async function (p, id) {
+    await OM.byAddress(p, base, id).catch(async function (e) {   // what the page shows, so a failure on another machine says why
+      var st = await p.evaluate(function () {
+        var v = function (s) { return Array.prototype.filter.call(document.querySelectorAll(s), function (x) { return x.offsetParent; }).map(function (x) { return x.textContent.trim().slice(0, 200); }); };
+        return { hash: location.hash, items: document.querySelectorAll('#m2-list .m2-item').length, on: document.querySelectorAll('#m2-list .m2-on').length, windows: v('.m2-ask, .m2-me-veil + div, [role=alertdialog], [role=dialog]') };
+      }).catch(function (x) { return String(x); });
+      console.log('open ' + id + ' failed: ' + JSON.stringify(st) + ' | script errors: ' + errs.join(' / '));
+      throw e;
+    }); await p.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await p.waitForTimeout(2500); };   // throws when the map is not listed any more
   var editOn = async function (p) {
     if (!(await p.isVisible('#m2-editwin'))) await p.click('.m2-ri[data-win="edit"]');
     if (await p.isVisible('#m2-ed-this')) await p.click('#m2-ed-this');
