@@ -6,6 +6,7 @@
 //      stays after leaving edit mode.
 //   3. Download on the bar: the map's file; the bar as it was (no times).
 //   5. x closes it for this visit (a reload of the tab too); a new tab shows it again.
+//  5b. x closes it in edit mode with a compartment selected under it (the editor's press on the map left the bar alone).
 //   6. Back to the website's version on the bar: the tag and the bar gone, "<name> (your changes)" in Deleted.
 //  6b. Back a moment after a move: the copy holds that move; the map not edited again a few seconds later.
 //   7. Two website maps edited, Back to the website's versions on the list: both back, both copies in Deleted.
@@ -91,6 +92,16 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   ok('5. a reload of the tab: still closed', !(await bar(p)));
   var p2 = await pageOf(ctx); await open(p2, A);
   ok('5. a new tab: shown again', !!(await bar(p2)));
+  // 5b. x in edit mode, a compartment selected whose edge lies under it
+  var c5 = await newCtx(), q5 = await pageOf(c5);
+  await open(q5, 'test-colour-glycogen-muscle-sbgn'); await editOn(q5); await move(q5);
+  await q5.keyboard.press('Escape');
+  var lab = await q5.evaluate(function () { var t = [].find.call(document.querySelectorAll('#m2-view svg text'), function (x) { return /EXTRACELLULAR/.test(x.textContent); }); if (!t) return null; var r = t.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  if (lab) { await q5.mouse.click(lab[0], lab[1]); await q5.waitForTimeout(800); }
+  var under = await q5.evaluate(function () { var b = document.querySelector('#m2-keepbar [data-k="x"]').getBoundingClientRect(); return getComputedStyle(document.getElementById('m2-view')).cursor; });
+  await q5.click('#m2-keepbar [data-k="x"]'); await q5.waitForTimeout(400);
+  ok('5b. x closes it with a compartment selected under it', !!lab && !(await bar(q5)), 'label ' + !!lab + ', view cursor ' + under);
+  await c5.close();
   // 6. Back on the bar
   await p2.click('#m2-keepbar [data-k="back"]'); await p2.waitForTimeout(4000);
   ok('6. Back: no bar, no tag', !(await bar(p2)) && (await tag(p2, A)) === '', (await tag(p2, A)));

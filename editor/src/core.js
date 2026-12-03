@@ -3213,7 +3213,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       });
       return best || group;
     }
-    function editing(e) { return on && V.current === map && !e.target.closest('.m2-ctrl, .m2-info, .m2-ed-type'); }   // a press in the name box is the box's
+    function editing(e) { return on && V.current === map && !e.target.closest('.m2-ctrl, .m2-info, .m2-ed-type, #m2-keepbar'); }   // a press in the name box is the box's; on the bar at the map's top, the bar's
     function __run36() {   // run at start, in order (__start)
     // edit mode is view mode plus the selection (the same gestures as in view mode):
     // two-finger scrolling moves the map, a pinch zooms (the viewer's wheel handler); a drag on empty

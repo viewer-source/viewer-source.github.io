@@ -22802,7 +22802,7 @@
     return best || group;
   }
   function editing(e) {
-    return on && V.current === map && !e.target.closest(".m2-ctrl, .m2-info, .m2-ed-type");
+    return on && V.current === map && !e.target.closest(".m2-ctrl, .m2-info, .m2-ed-type, #m2-keepbar");
   }
   function __run363() {
     V.view.addEventListener("pointerdown", function(e) {
