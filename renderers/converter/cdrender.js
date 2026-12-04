@@ -428,14 +428,18 @@
     return hit.length && !(one && hit.length > 1) ? hit[0] : null;
   }
   D.nameLines = function (name) { return plainName(name || '').split('_br_').join('\n').split('\n'); };
+  // complexes before species, each complex followed at once by its members (complexes among them first), all in file
+  // order: an element added later (a paste, appended to its list) is drawn over what was there, members of other
+  // complexes included; no overlapping pair of the maps on file changes place against the order by depth
   D.species = function () {
-    var self = this, depth = new Map();
-    var d = function (i) {
-      if (!depth.has(i)) { var p = get(self.alias.get(i)[2], 'complexSpeciesAlias'); depth.set(i, !p || !self.alias.has(p) ? 0 : d(p) + 1); }
-      return depth.get(i);
-    };
-    var order = Array.from(this.alias.keys()).map(function (i) { return [i, self.alias.get(i)[0] !== 'COMPLEX' ? 1 : 0, d(i)]; })
-      .sort(function (p, q) { return p[1] - q[1] || p[2] - q[2]; }).map(function (p) { return p[0]; });
+    var self = this, kids = new Map(), top = [], order = [];
+    Array.from(this.alias.keys()).forEach(function (i) {
+      var p = get(self.alias.get(i)[2], 'complexSpeciesAlias');
+      if (p && self.alias.has(p)) { if (!kids.has(p)) kids.set(p, []); kids.get(p).push(i); } else top.push(i);
+    });
+    var cxFirst = function (l) { return l.filter(function (i) { return self.alias.get(i)[0] === 'COMPLEX'; }).concat(l.filter(function (i) { return self.alias.get(i)[0] !== 'COMPLEX'; })); };
+    var put = function (i) { order.push(i); if (kids.has(i)) cxFirst(kids.get(i)).forEach(put); };
+    cxFirst(top).forEach(put);
     order.forEach(function (i) {
       if (self.GROUPS) self.out.push('<g data-n="' + attr(i) + '">');
       self.node(i);

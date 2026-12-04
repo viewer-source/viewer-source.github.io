@@ -91,7 +91,12 @@ one compartment, at its bounds or at box (the editor's live drawing of one growi
 
 ## species
 
-complexes first, outer ones before those inside them, then the other species
+top-level complexes first, then the other top-level species, each complex followed at once by what it holds (its
+complexes first, then its other members), all in the file's order. So an element added later (a paste, appended to its
+list) lies over what was there, the members of other complexes included; before, every complex member came after
+every top-level species, and a paste over a complex lay under its members. On the maps of the demo and the test set
+(155) no overlapping pair changes place against that earlier order. The Python of the official site keeps the earlier
+order; the two differ only where a top-level species and another complex's member overlap.
 
 ## node
 
