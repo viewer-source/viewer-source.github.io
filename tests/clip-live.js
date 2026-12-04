@@ -1,20 +1,21 @@
 // Copy and paste between maps of the same format (create.js clip* and textClip*, sbcreate.js sbClipOut and sbClipIn, cdcreate.js), on the root page,
 // Full editing, as a person does it, with the keys and the right-click menu:
-//   1. a glyph of an SBGN-ML map selected, Cmd+C (Ctrl+C), Cmd+V: a new glyph in the file at the copied place, of the same
-//      class, label, state variables, notes and annotation, a free id, selected; Cmd+V again: one grid step right and down;
+//   1. a glyph of an SBGN-ML map selected, Cmd+C (Ctrl+C), Cmd+V: a new glyph in the file one grid step right and down of
+//      the copied one, of the same class, label, state variables, notes and annotation, a free id, selected; Cmd+V again:
+//      one grid step on;
 //   2. Cmd+Z twice: the file as before the pastes; Cmd+Shift+Z: the first paste back;
-//   3. Cmd+X on the glyph: gone from the file; Cmd+Z: back;
+//   3. Cmd+X on the glyph: gone from the file; Cmd+V: back at its own place; Cmd+Z twice: as before;
 //   4. the right-click menu: Cut and Copy at the top over a glyph, Paste at the top on empty space; inside a compartment
 //      with content Copy and no Cut, and its copy pasted on its own map lands beside its original, not inside it;
 //   5. another SBGN-ML map opened from the list (the clipboard kept): Cmd+V puts the copy centred in the part shown, selected;
 //   6. a CellDesigner map: Cmd+V of the SBGN-ML copy pastes nothing and says why;
-//   7. on that CellDesigner map a species copied and pasted is a new alias of its species at the copied place (no new
+//   7. on that CellDesigner map a species copied and pasted is a new alias of its species one grid step off (no new
 //      species), selected; again one grid step on; undone; Cmd+X takes the alias, Cmd+Z brings it back; the right-click
 //      menu over a species: Cut and Copy at the top;
 //   8. a reaction's two ends copied, another CellDesigner map opened: Cmd+V pastes both aliases and the reaction, centred
 //      in the part shown; undone;
 //   9. that copy on an SBGN-ML map: nothing pasted, said why;
-//  10. a node of a GraphML map copied and pasted: a new node at the copied place (a map with negative places shifted out of
+//  10. a node of a GraphML map copied and pasted: a new node one grid step right and down of it (a map with negative places shifted out of
 //      them at the change, as at any first change), its text the copied one but for its id and places; again one grid
 //      step on; undone; Cmd+X takes it, as the Delete key does, and Cmd+Z brings it back; the right-click menu over it:
 //      Cut and Copy at the top;
@@ -123,7 +124,8 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
   ok('Cmd+V: one new glyph in the file', n1.length === 1, JSON.stringify(n1));
   var p1 = n1[0] && G1[n1[0]];
   ok('the new glyph is the copy (class, label, state variables, notes and annotation, size)', !!p1 && same(p1, G0[pick]), JSON.stringify([p1, G0[pick]]));
-  ok('at the copied place', !!p1 && p1.box[0] === G0[pick].box[0] && p1.box[1] === G0[pick].box[1], JSON.stringify(p1 && p1.box));
+  var off1 = p1 ? [p1.box[0] - G0[pick].box[0], p1.box[1] - G0[pick].box[1]] : null;
+  ok('one grid step right and down of the copied one, so it shows', !!off1 && off1[0] > 0 && off1[0] === off1[1], JSON.stringify(off1));
   ok('with a free id', !!n1[0] && n1[0] !== pick);
   await key('Delete');   // what Delete takes is what is selected
   var Gd = await glyphs();
@@ -131,8 +133,8 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
   await key('Control+z');
   await key('Control+v');
   var G2 = await glyphs(), n2 = fresh(G2, G1), p2 = n2[0] && G2[n2[0]];
-  var step = p2 ? [p2.box[0] - G0[pick].box[0], p2.box[1] - G0[pick].box[1]] : null;
-  ok('Cmd+V again: one grid step right and down', !!step && step[0] > 0 && step[0] === step[1], JSON.stringify(step));
+  var step = p2 && p1 ? [p2.box[0] - p1.box[0], p2.box[1] - p1.box[1]] : null;
+  ok('Cmd+V again: one grid step on', !!step && !!off1 && step[0] === off1[0] && step[1] === off1[1], JSON.stringify(step));
   // 2. undo and redo
   await key('Control+z'); await key('Control+z');
   ok('Cmd+Z twice: the file as before the pastes', (await text()) === t0);
@@ -146,8 +148,11 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
   await key('Control+x');
   var G4 = await glyphs();
   ok('Cmd+X: the glyph gone from the file', !G4[pick]);
-  await key('Control+z');
-  ok('Cmd+Z: back', (await text()) === t0);
+  await key('Control+v');
+  var G4b = await glyphs(), n4 = fresh(G4b, G4), p4 = n4[0] && G4b[n4[0]];
+  ok('Cmd+V after Cmd+X: the glyph back at its own place', n4.length === 1 && !!p4 && p4.box[0] === G0[pick].box[0] && p4.box[1] === G0[pick].box[1], JSON.stringify(p4 && p4.box));
+  await key('Control+z'); await key('Control+z');
+  ok('Cmd+Z twice: back', (await text()) === t0);
   // 4. the right-click menu
   var mg = await menu(await centre(pick));
   ok('over a glyph: Cut, Copy at the top, a line under them', mg[0] === 'Cut' && mg[1] === 'Copy' && mg[2] === '|', mg.join(' / '));
@@ -235,15 +240,16 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
       var C1 = await cd(), cn1 = fresh(C1.A, C0.A), q1 = cn1[0] && C1.A[cn1[0]];
       ok('CellDesigner: Cmd+V: one new alias', cn1.length === 1, JSON.stringify(cn1));
       ok('a new alias of the same species, no new species', !!q1 && q1.species === C0.A[cpick].species && C1.species === C0.species, JSON.stringify([q1, C1.species, C0.species]));
-      ok('at the copied place', !!q1 && q1.box[0] === C0.A[cpick].box[0] && q1.box[1] === C0.A[cpick].box[1], JSON.stringify(q1 && q1.box));
+      var coff = q1 ? [q1.box[0] - C0.A[cpick].box[0], q1.box[1] - C0.A[cpick].box[1]] : null;
+      ok('one grid step right and down of the copied one', !!coff && coff[0] > 0 && Math.abs(coff[0] - coff[1]) < 1e-6, JSON.stringify(coff));
       await key('Delete');
       var Cd = await cd();
       ok('the pasted alias selected (Delete takes it, the copied one stays)', !!cn1[0] && !Cd.A[cn1[0]] && !!Cd.A[cpick]);
       await key('Control+z');
       await key('Control+v');
       var C2 = await cd(), cn2 = fresh(C2.A, C1.A), q2 = cn2[0] && C2.A[cn2[0]];
-      var cstep = q2 ? [q2.box[0] - C0.A[cpick].box[0], q2.box[1] - C0.A[cpick].box[1]] : null;
-      ok('CellDesigner: Cmd+V again: one grid step right and down', !!cstep && cstep[0] > 0 && Math.abs(cstep[0] - cstep[1]) < 1e-6, JSON.stringify(cstep));
+      var cstep = q2 && q1 ? [q2.box[0] - q1.box[0], q2.box[1] - q1.box[1]] : null;
+      ok('CellDesigner: Cmd+V again: one grid step on', !!cstep && !!coff && Math.abs(cstep[0] - coff[0]) < 1e-6 && Math.abs(cstep[1] - coff[1]) < 1e-6, JSON.stringify(cstep));
       await key('Control+z'); await key('Control+z');
       ok('CellDesigner: Cmd+Z twice: the file as before the pastes', (await text()) === ct0);
       cat = await centre(cpick);
@@ -327,11 +333,12 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
       var gsh = M1.N[gpick] ? [M1.N[gpick].box[0] - M0.N[gpick].box[0], M1.N[gpick].box[1] - M0.N[gpick].box[1]] : [0, 0];   // a map with negative places is shifted out of them at its first change
       ok('GraphML: Cmd+V: one new node', gn1.length === 1, JSON.stringify(gn1));
       ok('its text the copied one but for its id and places', !!r1 && r1.body === M0.N[gpick].body, r1 && (function (a, b) { var i = 0; while (i < a.length && a[i] === b[i]) i++; return a.slice(Math.max(0, i - 80), i + 80) + ' VS ' + b.slice(Math.max(0, i - 80), i + 80); })(r1.body, M0.N[gpick].body));
-      ok('at the copied place', !!r1 && r1.box[0] === M1.N[gpick].box[0] && r1.box[1] === M1.N[gpick].box[1], JSON.stringify([r1 && r1.box, M1.N[gpick].box]));
+      var goff = r1 && M1.N[gpick] ? [r1.box[0] - M1.N[gpick].box[0], r1.box[1] - M1.N[gpick].box[1]] : null;
+      ok('one grid step right and down of the copied one', !!goff && goff[0] > 0 && Math.abs(goff[0] - goff[1]) < 1e-6, JSON.stringify(goff));
       await key('Control+v');
       var M2 = await gm(), gn2 = fresh(M2.N, M1.N), r2 = gn2[0] && M2.N[gn2[0]];
-      var gstep = r2 ? [r2.box[0] - M2.N[gpick].box[0], r2.box[1] - M2.N[gpick].box[1]] : null;
-      ok('GraphML: Cmd+V again: one grid step right and down', !!gstep && gstep[0] > 0 && Math.abs(gstep[0] - gstep[1]) < 1e-6, JSON.stringify(gstep));
+      var gstep = r2 && M2.N[gn1[0]] ? [r2.box[0] - M2.N[gn1[0]].box[0], r2.box[1] - M2.N[gn1[0]].box[1]] : null;
+      ok('GraphML: Cmd+V again: one grid step on', !!gstep && !!goff && Math.abs(gstep[0] - goff[0]) < 1e-6 && Math.abs(gstep[1] - goff[1]) < 1e-6, JSON.stringify(gstep));
       await key('Control+z'); await key('Control+z');
       var M3 = await gm();
       ok('GraphML: Cmd+Z twice: the map\'s nodes as before the pastes', JSON.stringify(Object.keys(M3.N).sort()) === JSON.stringify(Object.keys(M0.N).sort()), JSON.stringify(fresh(M3.N, M0.N)));

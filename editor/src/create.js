@@ -1960,6 +1960,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function clipCut(sel) {   // copied, then deleted as Delete deletes it (what Delete keeps stays): the format's own delete where it has one
       var f = clipPart();
       if (!clipCopy(sel)) return false;
+      clip.cut = true;
       if (f.del) f.del(sel); else nodesDelete(sel, shared.selP.length ? [] : shared.selE);
       return true;
     }
@@ -1974,7 +1975,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (why) { warn(why); return false; }
       var c = clip.c, b = c.box, id = clipMapId(), st = gridSet.step || 10, d;
       if (clip.last[id]) d = [clip.last[id][0] + st, clip.last[id][1] + st];   // again on this map: one grid step on
-      else if (id === clip.from) d = [0, 0];   // its own map: where it was copied
+      else if (id === clip.from) d = clip.cut ? [0, 0] : [st, st];   // its own map: one grid step right and down of the original, so the copy shows; after a cut, where it was
       else {   // another map: centred in the part shown
         var r = V.view.getBoundingClientRect(), cx = (r.width / V.pz() / 2 - V.tx) / V.z + x0, cy = (r.height / V.pz() / 2 - V.ty) / V.z + y0;
         d = [cx - (b[0] + b[2] / 2), cy - (b[1] + b[3] / 2)];
