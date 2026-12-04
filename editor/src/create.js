@@ -1902,7 +1902,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (!delOn()) { if (svDelete()) { e.preventDefault(); e.stopImmediatePropagation(); } return; }   // the other palette's map (CellDesigner): the rest of its Delete is its own (cdcreate.js)
       if (svDelete() || ((shared.selN.length || (shared.selE.length && !shared.selP.length)) && nodesDelete(shared.selN, shared.selP.length ? [] : shared.selE))) { e.preventDefault(); e.stopImmediatePropagation(); }   // an area's bend points go with their lines, as the menu's Delete; bend points alone are core.js's
     }, true);
-    window.m2EditDelete = function () {   // the right-click menu's Delete over a state variable, a unit of information, a macromolecule or a simple chemical
+    window.m2EditDelete = function () {   // the right-click menu's Delete over a state variable, a unit of information, a node, a complex, an empty compartment or a line
       if (cdPal()) return cdDeleteItem();   // a CellDesigner map's (cdcreate.js)
       if (!delOn() || !rclick) return null;
       var q = palOn() ? svAt(rclick) : null;   // state variables are edited on SBGN-ML maps only
@@ -1915,7 +1915,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       return function () { if (shared.selE.indexOf(h.e) >= 0 && !shared.selP.length) nodesDelete(shared.selN, shared.selE); else arcsDelete([h.e]); };
     };
     }
-    function arcsDelete(list) {   // arcs deleted, the file's own and those made (Settings, Editing on Full, SBGN-ML maps)
+    function arcsDelete(list) {   // arcs deleted, the file's own and those made (Settings, Editing on Full, SBGN-ML and GraphML maps)
       var ids = list.map(function (k) { return edges2[k] && edges2[k].id; }).filter(Boolean);
       if (!ids.length) return false;
       return commit(unmarked(shared.text, sbJs.arcRemove(shared.text, ids)), { name: 'arcs deleted', ids: ids, sel: [] });

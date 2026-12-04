@@ -4930,7 +4930,7 @@ page, so its styles keep the base they were made on).
       var turn = ed && window.m2EditTurn && window.m2EditTurn();   // a process or logic gate under the pointer: turned a quarter
       var main = ed && window.m2EditMain && window.m2EditMain();   // an added reactant's or product's line of a CellDesigner reaction
       var mac = ed && !unbend && window.m2EditNodeItems && window.m2EditNodeItems();   // also under Turn process; a process (its other kinds), a macromolecule (Add state variable, Add unit of information, Make multimer or Make macromolecule) or a nucleic acid feature (Add unit of information, with ct:mRNA, with ct:gene) under the pointer (Full, SBGN-ML)
-      var del = ed && !unbend && window.m2EditDelete && window.m2EditDelete();   // a state variable, unit of information, glyph the palette makes or empty compartment under the pointer (Full, SBGN-ML)
+      var del = ed && !unbend && window.m2EditDelete && window.m2EditDelete();   // a state variable, unit of information, glyph the palette makes or empty compartment under the pointer (Full: SBGN-ML, CellDesigner and GraphML maps)
       // every bend point of the map, on empty map space only (a right click on a bend point means that
       // bend point)
       var unbendAll = ed && window.m2EditAllBends && window.m2EditAllBends();
