@@ -1499,15 +1499,51 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       nudgeAt = merge ? now : 0;
     }
     function mapTop(back) { var s = back ? undo : shared.redo; return on && V.current === map && s.length && s.ts && s.ts.length === s.length ? s.ts[s.ts.length - 1] : 0; }   // when the map's next undo (or redo) was taken; 0: none
+    // undo and redo select what they changed: each node by its own realizer (labels, look, size; a group's contents are
+    // nodes of their own) and its place, each line by its ends, arrows and path, compared before and after the step. A
+    // shift of the whole map (out of negative places, made again after an undo) is taken off the places first, so only
+    // what the step moved counts. [selN, selE], or null when nothing it changed is left, or when it changed every node
+    function sigOf(el) { return el ? (sigOf.xs = sigOf.xs || new XMLSerializer()).serializeToString(el) : ''; }
+    function noXY(t, tag) { return t.replace(new RegExp('<y:' + tag + '\\b[^>]*>', 'g'), function (m) { return m.replace(/\s(x|y)="[^"]*"/g, ''); }); }
+    function stepSigs() {
+      var n = {}, e = {};
+      nodes2.forEach(function (q, i) { var bx = boxOf(i); n[q.id] = { s: noXY(sigOf(realizerOf(q.el)), 'Geometry'), x: bx[0], y: bx[1] }; });
+      edges2.forEach(function (q) {
+        e[q.id] = { s: [nodes2[q.s] && nodes2[q.s].id, nodes2[q.t] && nodes2[q.t].id, q.arr.join(), noXY(sigOf(q.path), 'Point')].join('|'),
+                    p: q.pts.map(function (k) { return [num(points[k], 'x'), num(points[k], 'y')]; }) };
+      });
+      return { n: n, e: e };
+    }
+    function stepHit(b) {
+      var a = stepSigs(), sn = [], se = [], by = {}, D = [0, 0], most = 0, both = 0;
+      Object.keys(a.n).forEach(function (id) { var p = b.n[id], q = a.n[id]; if (!p) return; both++; var k = Math.round(q.x - p.x) + ',' + Math.round(q.y - p.y); by[k] = (by[k] || 0) + 1; if (by[k] > most) { most = by[k]; D = k.split(',').map(Number); } });
+      if (most * 2 <= both) D = [0, 0];   // no shift shared by most of the map
+      var near = function (u, v) { return Math.abs(u - v) < 0.5; };
+      nodes2.forEach(function (q, i) { var p = b.n[q.id], r = a.n[q.id]; if (!p || p.s !== r.s || !near(r.x - D[0], p.x) || !near(r.y - D[1], p.y)) sn.push(i); });
+      edges2.forEach(function (q, k) {
+        var p = b.e[q.id], r = a.e[q.id];
+        if (!p || p.s !== r.s || p.p.length !== r.p.length || r.p.some(function (z, j) { return !near(z[0] - D[0], p.p[j][0]) || !near(z[1] - D[1], p.p[j][1]); })) se.push(k);
+      });
+      if (!sn.length && !se.length) return null;
+      if (nodes2.length > 1 && sn.length === nodes2.length) return null;
+      return [sn, se];
+    }
     function back(from, to) {
       if (!from.length) return;
       var t;
       try { t = take(from); } catch (e) { from.length = 0; from.rb = []; from.ts = []; tookShift = null; warn('Undo history lost.'); return; }
       clearTimeout(timer); keyDue = null; keyRun = null;   // the keys' run undone: nothing settled on top of it
       var was = undoText(), selN = shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }), selE = shared.selE.map(function (k) { return edges2[k] && edges2[k].id; });
+      var before = stepSigs();
       step(to, was); setText(fromUndo(t)); shared.lastChange = { name: from === undo ? 'undo' : 'redo', ids: [] }; nudgeAt = 0; shared.cdGate = null; parse(true); shared.selP = []; shared.part = null;
-      shared.selN = []; nodes2.forEach(function (q, i) { if (selN.indexOf(q.id) >= 0) shared.selN.push(i); });   // what was selected stays so where the step left it (by id: places in the lists may change), so Properties stays on it
-      shared.selE = []; edges2.forEach(function (q, k) { if (selE.indexOf(q.id) >= 0) shared.selE.push(k); });
+      var hit = stepHit(before);   // what the step changed comes back selected (a move undone: the nodes moved, so a click
+      // away before the undo loses nothing); nothing it changed still there (a delete redone): what was
+      // selected stays so where the step left it (by id: places in the lists may change), so Properties stays on it
+      if (hit) { shared.selN = hit[0]; shared.selE = hit[1]; }
+      else {
+        shared.selN = []; nodes2.forEach(function (q, i) { if (selN.indexOf(q.id) >= 0) shared.selN.push(i); });
+        shared.selE = []; edges2.forEach(function (q, k) { if (selE.indexOf(q.id) >= 0) shared.selE.push(k); });
+      }
       shared.dirty = true; render(); paint(); changed();
     }
 

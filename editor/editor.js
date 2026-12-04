@@ -21069,6 +21069,61 @@
     var s = back2 ? undo : shared.redo;
     return on && V.current === map && s.length && s.ts && s.ts.length === s.length ? s.ts[s.ts.length - 1] : 0;
   }
+  function sigOf(el) {
+    return el ? (sigOf.xs = sigOf.xs || new XMLSerializer()).serializeToString(el) : "";
+  }
+  function noXY(t, tag) {
+    return t.replace(new RegExp("<y:" + tag + "\\b[^>]*>", "g"), function(m) {
+      return m.replace(/\s(x|y)="[^"]*"/g, "");
+    });
+  }
+  function stepSigs() {
+    var n = {}, e = {};
+    nodes2.forEach(function(q, i) {
+      var bx2 = boxOf(i);
+      n[q.id] = { s: noXY(sigOf(realizerOf(q.el)), "Geometry"), x: bx2[0], y: bx2[1] };
+    });
+    edges2.forEach(function(q) {
+      e[q.id] = {
+        s: [nodes2[q.s] && nodes2[q.s].id, nodes2[q.t] && nodes2[q.t].id, q.arr.join(), noXY(sigOf(q.path), "Point")].join("|"),
+        p: q.pts.map(function(k) {
+          return [num(points[k], "x"), num(points[k], "y")];
+        })
+      };
+    });
+    return { n, e };
+  }
+  function stepHit(b) {
+    var a = stepSigs(), sn = [], se = [], by = {}, D = [0, 0], most = 0, both = 0;
+    Object.keys(a.n).forEach(function(id) {
+      var p = b.n[id], q = a.n[id];
+      if (!p) return;
+      both++;
+      var k = Math.round(q.x - p.x) + "," + Math.round(q.y - p.y);
+      by[k] = (by[k] || 0) + 1;
+      if (by[k] > most) {
+        most = by[k];
+        D = k.split(",").map(Number);
+      }
+    });
+    if (most * 2 <= both) D = [0, 0];
+    var near2 = function(u, v) {
+      return Math.abs(u - v) < 0.5;
+    };
+    nodes2.forEach(function(q, i) {
+      var p = b.n[q.id], r = a.n[q.id];
+      if (!p || p.s !== r.s || !near2(r.x - D[0], p.x) || !near2(r.y - D[1], p.y)) sn.push(i);
+    });
+    edges2.forEach(function(q, k) {
+      var p = b.e[q.id], r = a.e[q.id];
+      if (!p || p.s !== r.s || p.p.length !== r.p.length || r.p.some(function(z, j) {
+        return !near2(z[0] - D[0], p.p[j][0]) || !near2(z[1] - D[1], p.p[j][1]);
+      })) se.push(k);
+    });
+    if (!sn.length && !se.length) return null;
+    if (nodes2.length > 1 && sn.length === nodes2.length) return null;
+    return [sn, se];
+  }
   function back(from, to) {
     if (!from.length) return;
     var t;
@@ -21090,6 +21145,7 @@
     }), selE = shared.selE.map(function(k) {
       return edges2[k] && edges2[k].id;
     });
+    var before = stepSigs();
     step(to, was);
     setText(fromUndo(t));
     shared.lastChange = { name: from === undo ? "undo" : "redo", ids: [] };
@@ -21098,14 +21154,20 @@
     parse(true);
     shared.selP = [];
     shared.part = null;
-    shared.selN = [];
-    nodes2.forEach(function(q, i) {
-      if (selN.indexOf(q.id) >= 0) shared.selN.push(i);
-    });
-    shared.selE = [];
-    edges2.forEach(function(q, k) {
-      if (selE.indexOf(q.id) >= 0) shared.selE.push(k);
-    });
+    var hit2 = stepHit(before);
+    if (hit2) {
+      shared.selN = hit2[0];
+      shared.selE = hit2[1];
+    } else {
+      shared.selN = [];
+      nodes2.forEach(function(q, i) {
+        if (selN.indexOf(q.id) >= 0) shared.selN.push(i);
+      });
+      shared.selE = [];
+      edges2.forEach(function(q, k) {
+        if (selE.indexOf(q.id) >= 0) shared.selE.push(k);
+      });
+    }
     shared.dirty = true;
     render();
     paint();
