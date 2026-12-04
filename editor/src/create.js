@@ -1912,7 +1912,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
 
     // copy and paste between maps of the same format (notes/copy-paste.md): one clipboard while the page lives, the
-    // selection with what a move takes; the format's part cuts and pastes (PF_SB.clip: SBGN-ML maps, Full editing).
+    // selection with what a move takes; the format's part cuts and pastes (PF_SB.clip: SBGN-ML maps, PF_CD.clip:
+    // CellDesigner maps, Full editing), same format only.
     // last: where the copy last landed on each map, so a further paste there goes one grid step on
     var clip;
     function __run63() {   // run at start, in order (__start)
@@ -1930,14 +1931,16 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       clip = { c: c, from: clipMapId(), last: {} };
       return true;
     }
-    function clipCut(sel) {   // copied, then deleted as Delete deletes it (what Delete keeps stays)
+    function clipCut(sel) {   // copied, then deleted as Delete deletes it (what Delete keeps stays): the format's own delete where it has one
+      var f = clipPart();
       if (!clipCopy(sel)) return false;
-      nodesDelete(sel, shared.selP.length ? [] : shared.selE);
+      if (f.del) f.del(sel); else nodesDelete(sel, shared.selP.length ? [] : shared.selE);
       return true;
     }
     function clipWhy() {   // why the copy cannot go into this map (the format's own words); null when it can
       var f = clipPart();
-      if (!f) return clip.c.said + ': ' + (shared.F.pasteNo ? shared.F.pasteNo() : 'this map takes no paste') + '.';
+      if (!f) return clip.c.said + ': ' + (shared.F.pasteNo ? shared.F.pasteNo(clip.c) : 'this map takes no paste') + '.';
+      if (f.fmt !== clip.c.fmt) return clip.c.said + ': pasting into ' + f.name + ' comes later.';   // across formats: a later trial (part H rule 5)
       return f.why(clip.c);
     }
     function clipPaste() {
@@ -1984,7 +1987,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (ownMenus.some(function (f) { return f(rclick); })) return null;
       var h = hit(rclick), i = h && h.n != null && h.p == null ? h.n : -1, out = [];   // inside a compartment: the compartment
       var sel = function () { if (shared.selN.indexOf(i) < 0) { shared.selN = [i]; shared.selE = []; shared.selP = []; shared.part = null; paint(); } return shared.selN; };
-      var n = i >= 0 ? nodes2[i] : null, gone = n && (isMade(n) || emptyComp(n) || n.shape.kind === 'Complex');   // Cut where Delete takes it (a compartment with content stays)
+      var f = clipPart(), n = i >= 0 && (!f.copies || f.copies(i)) ? nodes2[i] : null;   // the format's part may keep some objects out (a CellDesigner reaction's square)
+      var gone = n && (f.cuts ? f.cuts(i) : isMade(n) || emptyComp(n) || n.shape.kind === 'Complex');   // Cut where Delete takes it (a compartment with content stays)
       if (n && gone) out.push(['Cut', function () { clipCut(sel()); }, key('X')]);
       if (n) out.push(['Copy', function () { clipCopy(sel()); }, key('C')]);
       if (emptyClick() && clip && !clipWhy()) out.push(['Paste', function () { clipPaste(); }, key('V')]);

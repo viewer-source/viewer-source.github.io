@@ -198,7 +198,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         // an undo step keeps the file too, as a paste changes it (sbcreate.js sbClipIn)
         undoKeep: function () { return { g: shared.text, b: shared.sb ? shared.sb.base : '' }; },
         undoPut: function (t) { if (shared.sb && t.b && shared.sb.base !== t.b) { shared.sb.base = t.b; shared.sbLast = null; } return t.g; },
-        pasteNo: function () { return shared.sb && !isSb(shared.sb.base) ? 'an SBML map is edited for its layout and takes no paste' : 'pasting needs Settings, Editing on Full'; },   // why no paste (create.js clipWhy); the paste itself: sbcreate.js
+        pasteNo: function (c) { return shared.sb && !isSb(shared.sb.base) ? 'an SBML map is edited for its layout and takes no paste' : c && c.fmt !== 'sbgn' ? 'pasting into an SBGN-ML map comes later' : 'pasting needs Settings, Editing on Full'; },   // why no paste (create.js clipWhy); the paste itself: sbcreate.js
         asRead: true,   // the history and the picture on screen are of the file as read, before the opening put its sites back
         // opening: the GraphML of its text, from the build's (g0) where the text matches it, else the reader's (sbOwn); its
         // sites kept in the notes put back on their circles (sbIn, written as Show sites says, sbOut); the moves written back

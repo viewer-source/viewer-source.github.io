@@ -7,7 +7,13 @@
 //   4. the right-click menu: Cut and Copy at the top over a glyph, Paste at the top on empty space; inside a compartment
 //      with content Copy and no Cut, and its copy pasted on its own map lands beside its original, not inside it;
 //   5. another SBGN-ML map opened from the list (the clipboard kept): Cmd+V puts the copy centred in the part shown, selected;
-//   6. a CellDesigner map: Cmd+V pastes nothing and says why.
+//   6. a CellDesigner map: Cmd+V of the SBGN-ML copy pastes nothing and says why;
+//   7. on that CellDesigner map a species copied and pasted is a new alias of its species at the copied place (no new
+//      species), selected; again one grid step on; undone; Cmd+X takes the alias, Cmd+Z brings it back; the right-click
+//      menu over a species: Cut and Copy at the top;
+//   8. a reaction's two ends copied, another CellDesigner map opened: Cmd+V pastes both aliases and the reaction, centred
+//      in the part shown; undone;
+//   9. that copy on an SBGN-ML map: nothing pasted, said why.
 // Nothing is saved (no token). No script error.
 //   node tests/clip-live.js [base address] [--local] --data=<clone of the data repository>   (--local: the working tree's
 //   editor, renderers and page routed in; Testing Glycolysis from its test set, added as a person adds a file)
@@ -15,7 +21,7 @@ var path = require('path'), fs = require('fs'), cp = require('child_process'), {
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var OM = require('./lib/open-map.js');
 var base = args[0] || 'https://viewer-source.github.io/';
-var MAP1 = 'testing-glycolysis-sbgn', MAP2 = 'test-glycogen-muscle-sbgn', MAP_CD = 'test-acly-celldesigner';
+var MAP1 = 'testing-glycolysis-sbgn', MAP2 = 'test-glycogen-muscle-sbgn', MAP_CD = 'test-acly-celldesigner', MAP_CD2 = 'test-aspirin-celldesigner';
 function viewerHunks() {   // the page's changes in the working tree, put into the live page (as tests/menus.js)
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
   return d.split(/\n(?=@@ )/).slice(1).map(function (h) {
@@ -191,6 +197,96 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
     ok('a CellDesigner map: nothing pasted', (await text()) === c0);
     ok('and said why', /pasting into a CellDesigner map comes later/.test(said), said.slice(-300));
   } else ok('the CellDesigner map opened', false);
+  // 7. a CellDesigner map's own copy and paste
+  var cd = function () {   // the file's aliases (id, species, box, kind), its species and reactions counted
+    return page.evaluate(function () {
+      var d = new DOMParser().parseFromString(window.m2EditNow().text, 'application/xml'), NS = 'http://www.sbml.org/2001/ns/celldesigner', A = {};
+      ['speciesAlias', 'complexSpeciesAlias', 'compartmentAlias'].forEach(function (k) {
+        Array.prototype.forEach.call(d.getElementsByTagNameNS(NS, k), function (a) {
+          var b = a.getElementsByTagNameNS(NS, 'bounds')[0];
+          A[a.getAttribute('id')] = { kind: k, species: a.getAttribute('species'), member: !!a.getAttribute('complexSpeciesAlias'), box: b ? ['x', 'y', 'w', 'h'].map(function (q) { return +b.getAttribute(q); }) : null };
+        });
+      });
+      var ends = Array.prototype.map.call(d.getElementsByTagNameNS('*', 'reaction'), function (r) {
+        var br = r.getElementsByTagNameNS(NS, 'baseReactant'), bp = r.getElementsByTagNameNS(NS, 'baseProduct'), ty = r.getElementsByTagNameNS(NS, 'reactionType')[0];
+        return br.length === 1 && bp.length === 1 ? [br[0].getAttribute('alias'), bp[0].getAttribute('alias'), ty ? ty.textContent : ''] : null;
+      }).filter(Boolean);
+      return { A: A, species: d.getElementsByTagNameNS('*', 'species').length, reactions: d.getElementsByTagNameNS('*', 'reaction').length, ends: ends };
+    });
+  };
+  var said = function () { return page.evaluate(function () { return window.m2Messages ? window.m2Messages.list().map(function (m) { return m.text; }).join(' | ') : ''; }); };
+  if (item) {
+    var C0 = await cd(), ct0 = await text();
+    var sp = Object.keys(C0.A).filter(function (id) { return C0.A[id].kind === 'speciesAlias' && !C0.A[id].member && C0.A[id].box; }), cpick = null, cat = null;
+    for (var si = 0; si < sp.length && !cat; si++) { var c_ = await centre(sp[si]); if (inView(c_)) { cpick = sp[si]; cat = c_; } }
+    ok('a CellDesigner species in sight to copy', !!cat);
+    if (cat) {
+      await page.keyboard.press('Escape'); await page.mouse.click(cat[0], cat[1]); await page.waitForTimeout(400);
+      await key('Control+c');
+      ok('CellDesigner: Cmd+C changes nothing', (await text()) === ct0);
+      await key('Control+v');
+      var C1 = await cd(), cn1 = fresh(C1.A, C0.A), q1 = cn1[0] && C1.A[cn1[0]];
+      ok('CellDesigner: Cmd+V: one new alias', cn1.length === 1, JSON.stringify(cn1));
+      ok('a new alias of the same species, no new species', !!q1 && q1.species === C0.A[cpick].species && C1.species === C0.species, JSON.stringify([q1, C1.species, C0.species]));
+      ok('at the copied place', !!q1 && q1.box[0] === C0.A[cpick].box[0] && q1.box[1] === C0.A[cpick].box[1], JSON.stringify(q1 && q1.box));
+      await key('Delete');
+      var Cd = await cd();
+      ok('the pasted alias selected (Delete takes it, the copied one stays)', !!cn1[0] && !Cd.A[cn1[0]] && !!Cd.A[cpick]);
+      await key('Control+z');
+      await key('Control+v');
+      var C2 = await cd(), cn2 = fresh(C2.A, C1.A), q2 = cn2[0] && C2.A[cn2[0]];
+      var cstep = q2 ? [q2.box[0] - C0.A[cpick].box[0], q2.box[1] - C0.A[cpick].box[1]] : null;
+      ok('CellDesigner: Cmd+V again: one grid step right and down', !!cstep && cstep[0] > 0 && Math.abs(cstep[0] - cstep[1]) < 1e-6, JSON.stringify(cstep));
+      await key('Control+z'); await key('Control+z');
+      ok('CellDesigner: Cmd+Z twice: the file as before the pastes', (await text()) === ct0);
+      cat = await centre(cpick);
+      await page.keyboard.press('Escape'); await page.mouse.click(cat[0], cat[1]); await page.waitForTimeout(400);
+      await key('Control+x');
+      ok('CellDesigner: Cmd+X: the alias gone from the file', !(await cd()).A[cpick]);
+      await key('Control+z');
+      ok('CellDesigner: Cmd+Z: back', (await text()) === ct0);
+      var mcd = await menu(await centre(cpick));
+      ok('CellDesigner, over a species: Cut, Copy at the top, a line under them', mcd[0] === 'Cut' && mcd[1] === 'Copy' && mcd[2] === '|', mcd.join(' / '));
+    }
+    // 8. a reaction's two ends to another CellDesigner map
+    var pair = null;
+    for (var ri = 0; ri < C0.ends.length && !pair; ri++) {
+      var e_ = C0.ends[ri];
+      if (!C0.A[e_[0]] || !C0.A[e_[1]] || C0.A[e_[0]].member || C0.A[e_[1]].member) continue;
+      var pa = await centre(e_[0]), pb = await centre(e_[1]);
+      if (inView(pa) && inView(pb)) pair = [e_, pa, pb];
+    }
+    ok('a reaction with both ends in sight', !!pair);
+    if (pair) {
+      await page.keyboard.press('Escape');
+      await page.mouse.click(pair[1][0], pair[1][1]); await page.waitForTimeout(300);
+      await page.keyboard.down('Shift'); await page.mouse.click(pair[2][0], pair[2][1]); await page.keyboard.up('Shift'); await page.waitForTimeout(400);
+      await key('Control+c');
+      var id4 = await OM.resolve(page, base, MAP_CD2);
+      item = await go(id4);
+      ok('the second CellDesigner map opened', item);
+      if (item) {
+        var D0 = await cd(), dt0 = await text();
+        await key('Control+v');
+        var D1 = await cd(), dn = fresh(D1.A, D0.A);
+        ok('CellDesigner, another map: the two aliases pasted', dn.length === 2, JSON.stringify(dn));
+        ok('and the reaction between them', D1.reactions - D0.reactions >= 1 && D1.ends.some(function (e) { return dn.indexOf(e[0]) >= 0 && dn.indexOf(e[1]) >= 0; }), JSON.stringify([D0.reactions, D1.reactions]));
+        var mid = dn.length && await centre(dn[0]);
+        ok('centred in the part shown', inView(mid), JSON.stringify(mid));
+        await key('Control+z');
+        ok('and undone', (await text()) === dt0);
+        // 9. the CellDesigner copy on an SBGN-ML map
+        item = await go(id2);
+        if (item) {
+          var s0 = await text();
+          await key('Control+v');
+          ok('a CellDesigner copy on an SBGN-ML map: nothing pasted', (await text()) === s0);
+          var sd = await said();
+          ok('and said why', /Copied from a CellDesigner map: pasting into an SBGN-ML map comes later/.test(sd), sd.slice(-300));
+        }
+      }
+    }
+  }
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');

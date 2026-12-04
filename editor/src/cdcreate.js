@@ -142,8 +142,8 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
 
     // a change made by the palette: the new CellDesigner text the file, the editor's GraphML made again from it, one undo
     // step; sel the node ids, selLines the line ids (a reaction's id: its main line) selected after it, either a function
-    // giving them once fn has run
-    function cdApply(fn, sel, selLines) {
+    // giving them once fn has run; name the step's (shared.lastChange)
+    function cdApply(fn, sel, selLines, name) {
       keyFlush();   // a run of arrow keys settled first (else a nudge then Delete within 150 ms loses the nudge)
       var N = cdNow(), now = N.t;   // a move not drawn yet is in the file too
       var t2;
@@ -152,7 +152,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       if (t2 && t2.text != null) t2 = t2.text;
       var grew = cdGrew; cdGrew = null;
       if (!t2 || t2 === now) return false;
-      return commit(null, { name: 'CellDesigner change', ids: [].concat(typeof sel === 'function' ? [] : sel || []), quiet: true, write: function () { cdRebuild(t2, N.sh); }, then: function () {
+      return commit(null, { name: name || 'CellDesigner change', ids: [].concat(typeof sel === 'function' ? [] : sel || []), quiet: true, write: function () { cdRebuild(t2, N.sh); }, then: function () {
       var gk = nodes2.map(function (n, k) { return grew[n.id] ? k : -1; }).filter(function (k) { return k >= 0; });   // species grown for an icon: what holds them grown round them (as cdSetSize)
       if (gk.length) setBoxes(grown(gk, boxOf, function (k) { return grew[nodes2[k].id] || boxOf(k); }, function () { return false; }));
       shared.selN = []; shared.selP = []; shared.selE = []; shared.part = null;
@@ -730,6 +730,33 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       if ((shared.selN.length || (shared.selE.length && !shared.selP.length)) && cdDelete(shared.selN, shared.selE)) { e.preventDefault(); e.stopImmediatePropagation(); }   // an area's bend points go with their lines, as the menu's Delete
     }, true);
     }
+    // copy and paste (create.js clipCopy, clipPaste; notes/copy-paste.md, session 2): the copy cut from the file as drawn
+    // now (cd_make.clipOut), its boxes in the editor's places (the file's less that drawing's shift, sh); the paste written
+    // into the file (clipIn) by cdApply, one undo step, moved by the step in the editor's places and the two drawings'
+    // shifts. A species pasted onto one the map has (the same key) keeps the map's notes and annotation, said when the
+    // copied ones differ
+    function cdClipOut(ids) {
+      var N = cdNow(), c = cdMk.clipOut(N.t, ids), sh = N.sh;
+      if (!c) return null;
+      var ed_ = function (b) { return [b[0] - sh[0], b[1] - sh[1], b[2], b[3]]; };
+      c.box = ed_(c.box); c.glyphs.forEach(function (g) { g.box = ed_(g.box); });
+      c.sh = sh; c.said = 'Copied from a CellDesigner map';   // said where a map cannot take it (create.js clipWhy)
+      return c;
+    }
+    function cdClipIn(c, dx, dy, refs) {   // refs: a top alias's compartment where it lands, by its id in the copy; false when nothing was pasted
+      var r = null;
+      var ok = cdApply(function (t, sh) { r = cdMk.clipIn(t, c, { dx: dx + sh[0] - c.sh[0], dy: dy + sh[1] - c.sh[1], refs: refs }); return r.text; },
+        function () { return r ? r.tops : []; }, function () { return r ? r.reactions : []; }, 'pasted');
+      if (ok && r.differ.length) {
+        var d = r.differ, names = d.length > 3 ? d.slice(0, 3).join(', ') + ' and ' + (d.length - 3) + ' more' : d.length > 1 ? d.slice(0, -1).join(', ') + ' and ' + d[d.length - 1] : d[0];
+        warn('Pasted as new views of species on this map, whose notes and annotation stay as this map has them: ' + names + '.');
+      }
+      return !!ok;
+    }
+    // Copy over a species, a complex or a compartment, never a reaction's square or a gate alone (a move takes them with
+    // their ends only); Cut where Delete takes it: a species or complex, an empty compartment (cd_make.remove refuses the rest)
+    function cdClipCopies(i) { var r = cdRole(i); return r === 'epn' || !!nodes2[i].comp; }
+    function cdClipCuts(i) { return cdRole(i) === 'epn' || (!!nodes2[i].comp && !nodes2.some(function (m) { return m.up != null && nodes2[m.up] === nodes2[i]; })); }
     function cdDeleteItem() {   // the right-click menu's Delete over a state variable, a unit of information, a node, a line or the background selected
       if (!rclick) return null;
       if (cdBgOwn(rclick)) return function () { cdBgDelete(); };
@@ -1532,7 +1559,8 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     function cdIdsSet(id, add, del, name) { return cdApply(function (t) { t = cdMk.setIds(t, id, add, del); return name ? cdMk.rename(t, id, name) : t; }, [id], []); }   // the box selected again; name: written in the same step
     var PF_CD;
     function __run33() {   // run at start, in order (__start)
-    PF_CD = { sizable: cdProp, size: cdSetSize, def: cdDef, refs: { of: cdRefsOf, set: cdRefsSet }, ids: { of: cdIdsOf, set: cdIdsSet },
+    PF_CD = { sizable: cdProp, size: cdSetSize, def: cdDef,
+      clip: { fmt: 'cd', name: 'a CellDesigner map', out: cdClipOut, put: cdClipIn, why: function () { return null; }, copies: cdClipCopies, cuts: cdClipCuts, del: function (sel) { return cdDelete(sel, shared.selP.length ? [] : shared.selE); } },   // copy and paste (create.js, notes/copy-paste.md) refs: { of: cdRefsOf, set: cdRefsSet }, ids: { of: cdIdsOf, set: cdIdsSet },
       rx: { of: cdRxOf, set: cdReversible,   // a reaction's Reversible (propRx, create.js)
         counts: cdParts,   // its reactants' and products' numbers by name (rxCounts)
         setCount: function (rid, line, v) { return cdApply(function (t) { return cdMk.restoich(t, line, v); }, [], [rid]); } },

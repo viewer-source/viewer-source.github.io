@@ -1840,8 +1840,8 @@
         }
         return t.g;
       },
-      pasteNo: function() {
-        return shared.sb && !isSb(shared.sb.base) ? "an SBML map is edited for its layout and takes no paste" : "pasting needs Settings, Editing on Full";
+      pasteNo: function(c) {
+        return shared.sb && !isSb(shared.sb.base) ? "an SBML map is edited for its layout and takes no paste" : c && c.fmt !== "sbgn" ? "pasting into an SBGN-ML map comes later" : "pasting needs Settings, Editing on Full";
       },
       // why no paste (create.js clipWhy); the paste itself: sbcreate.js
       asRead: true,
@@ -1985,7 +1985,7 @@
       },
       // a consumption's or production's cardinality
       off: sbOff,
-      clip: { out: sbClipOut, put: sbClipIn, why: sbClipWhy },
+      clip: { fmt: "sbgn", name: "an SBGN-ML map", out: sbClipOut, put: sbClipIn, why: sbClipWhy },
       // copy and paste (create.js, notes/copy-paste.md)
       look: function(i) {
         var r = realizerOf(nodes2[i].el), o = sbJs.lookOf(r), wf = field("way");
@@ -3383,8 +3383,8 @@
         shared.cd.base = t.b;
         return t.g;
       },
-      pasteNo: function() {
-        return "pasting into a CellDesigner map comes later";
+      pasteNo: function(c) {
+        return c && c.fmt !== "cd" ? "pasting into a CellDesigner map comes later" : "pasting needs Settings, Editing on Full";
       },
       leave: cdLeave,
       nestReady: function() {
@@ -3677,7 +3677,7 @@
       palShow();
     });
   }
-  function cdApply(fn, sel, selLines) {
+  function cdApply(fn, sel, selLines, name2) {
     keyFlush();
     var N = cdNow(), now = N.t;
     var t2;
@@ -3693,7 +3693,7 @@
     var grew = cdGrew;
     cdGrew = null;
     if (!t2 || t2 === now) return false;
-    return commit(null, { name: "CellDesigner change", ids: [].concat(typeof sel === "function" ? [] : sel || []), quiet: true, write: function() {
+    return commit(null, { name: name2 || "CellDesigner change", ids: [].concat(typeof sel === "function" ? [] : sel || []), quiet: true, write: function() {
       cdRebuild(t2, N.sh);
     }, then: function() {
       var gk = nodes2.map(function(n, k) {
@@ -4509,6 +4509,50 @@
         e.stopImmediatePropagation();
       }
     }, true);
+  }
+  function cdClipOut(ids) {
+    var N = cdNow(), c = cdMk.clipOut(N.t, ids), sh = N.sh;
+    if (!c) return null;
+    var ed_ = function(b) {
+      return [b[0] - sh[0], b[1] - sh[1], b[2], b[3]];
+    };
+    c.box = ed_(c.box);
+    c.glyphs.forEach(function(g) {
+      g.box = ed_(g.box);
+    });
+    c.sh = sh;
+    c.said = "Copied from a CellDesigner map";
+    return c;
+  }
+  function cdClipIn(c, dx, dy, refs2) {
+    var r = null;
+    var ok = cdApply(
+      function(t, sh) {
+        r = cdMk.clipIn(t, c, { dx: dx + sh[0] - c.sh[0], dy: dy + sh[1] - c.sh[1], refs: refs2 });
+        return r.text;
+      },
+      function() {
+        return r ? r.tops : [];
+      },
+      function() {
+        return r ? r.reactions : [];
+      },
+      "pasted"
+    );
+    if (ok && r.differ.length) {
+      var d = r.differ, names = d.length > 3 ? d.slice(0, 3).join(", ") + " and " + (d.length - 3) + " more" : d.length > 1 ? d.slice(0, -1).join(", ") + " and " + d[d.length - 1] : d[0];
+      warn("Pasted as new views of species on this map, whose notes and annotation stay as this map has them: " + names + ".");
+    }
+    return !!ok;
+  }
+  function cdClipCopies(i) {
+    var r = cdRole(i);
+    return r === "epn" || !!nodes2[i].comp;
+  }
+  function cdClipCuts(i) {
+    return cdRole(i) === "epn" || !!nodes2[i].comp && !nodes2.some(function(m) {
+      return m.up != null && nodes2[m.up] === nodes2[i];
+    });
   }
   function cdDeleteItem() {
     if (!rclick) return null;
@@ -5684,73 +5728,11 @@
   function __run632() {
     cdRefsMemo = [null, null, null];
   }
-  function cdRefRid() {
-    if (!shared.cd || shared.selP.length || shared.svSel || shared.selN.length + shared.selE.length < 1) return null;
-    var rid = null, ok = true;
-    shared.selE.forEach(function(k) {
-      var m = edges2[k] && edges2[k].id.match(/^(.*)\|(a|b|[mrp]\d+)$/);
-      if (!m || rid && rid !== m[1]) ok = false;
-      else rid = m[1];
-    });
-    shared.selN.forEach(function(i) {
-      var m = nodes2[i] && nodes2[i].id.match(/^(.*)\|proc$/);
-      if (!m || rid && rid !== m[1]) ok = false;
-      else rid = m[1];
-    });
-    return ok ? rid : null;
-  }
-  function cdRefsOf() {
-    var rid = cdRefRid();
-    if (!rid) return null;
-    if (cdRefsMemo[0] !== rid || cdRefsMemo[1] !== shared.cd.now) {
-      var L;
-      try {
-        L = cdMk.refs(shared.cd.now, rid);
-      } catch (e) {
-        L = null;
-      }
-      cdRefsMemo = [rid, shared.cd.now, L];
-    }
-    if (!cdRefsMemo[2]) return null;
-    var line2 = shared.selE.length === 1 && !shared.selN.length && /\|m\d+$/.test(edges2[shared.selE[0]].id);
-    return { id: rid, title: line2 ? "References of its reaction" : "References", items: cdRefsMemo[2].map(function(r) {
-      var c = r.key ? r.key.indexOf(":") : -1, db2 = c > 0 ? r.key.slice(0, c) : "", v = c > 0 ? r.key.slice(c + 1) : r.link;
-      return { key: r.key || r.link, db: db2, val: v, q: r.q, own: r.q === "bqbiol:isDescribedBy" && /^(pubmed|doi)$/.test(db2), about: /^bqmodel:/.test(r.q) };
-    }) };
-  }
-  function cdRefsSet(rid, add, del) {
-    var keep2 = shared.selE.length === 1 && !shared.selN.length && /\|[mrp]\d+$/.test(edges2[shared.selE[0]].id) ? edges2[shared.selE[0]].id : rid;
-    return cdApply(function(t) {
-      return cdMk.setRefs(t, rid, add, del);
-    }, [], [keep2]);
-  }
   var cdIdsMemo;
   var CD_ID_KIND;
   function __run642() {
     cdIdsMemo = [null, null, null];
     CD_ID_KIND = { PROTEIN: "protein", GENE: "gene", RNA: "gene", ANTISENSE_RNA: "gene", SIMPLE_MOLECULE: "molecule", ION: "molecule", DRUG: "molecule", PHENOTYPE: "phenotype", COMPARTMENT: "compartment" };
-  }
-  function cdIdsOf() {
-    if (!shared.cd || shared.selP.length || shared.svSel || shared.selE.length || shared.selN.length !== 1 || !nodes2[shared.selN[0]]) return null;
-    var id = nodes2[shared.selN[0]].id;
-    if (cdIdsMemo[0] !== id || cdIdsMemo[1] !== shared.cd.now) {
-      var I;
-      try {
-        I = cdMk.idsOf(shared.cd.now, id);
-      } catch (e) {
-        I = null;
-      }
-      cdIdsMemo = [id, shared.cd.now, I];
-    }
-    var I2 = cdIdsMemo[2], kind = I2 && CD_ID_KIND[I2.cls];
-    if (!kind) return null;
-    return { id, kind, title: "Identifiers", items: I2.links.map(annItem) };
-  }
-  function cdIdsSet(id, add, del, name2) {
-    return cdApply(function(t) {
-      t = cdMk.setIds(t, id, add, del);
-      return name2 ? cdMk.rename(t, id, name2) : t;
-    }, [id], []);
   }
   var PF_CD;
   function __run332() {
@@ -5758,8 +5740,12 @@
       sizable: cdProp,
       size: cdSetSize,
       def: cdDef,
-      refs: { of: cdRefsOf, set: cdRefsSet },
-      ids: { of: cdIdsOf, set: cdIdsSet },
+      clip: { fmt: "cd", name: "a CellDesigner map", out: cdClipOut, put: cdClipIn, why: function() {
+        return null;
+      }, copies: cdClipCopies, cuts: cdClipCuts, del: function(sel) {
+        return cdDelete(sel, shared.selP.length ? [] : shared.selE);
+      } },
+      // copy and paste (create.js, notes/copy-paste.md) refs: { of: cdRefsOf, set: cdRefsSet }, ids: { of: cdIdsOf, set: cdIdsSet },
       rx: {
         of: cdRxOf,
         set: cdReversible,
@@ -15382,13 +15368,16 @@
     return true;
   }
   function clipCut(sel) {
+    var f = clipPart();
     if (!clipCopy(sel)) return false;
-    nodesDelete(sel, shared.selP.length ? [] : shared.selE);
+    if (f.del) f.del(sel);
+    else nodesDelete(sel, shared.selP.length ? [] : shared.selE);
     return true;
   }
   function clipWhy() {
     var f = clipPart();
-    if (!f) return clip.c.said + ": " + (shared.F.pasteNo ? shared.F.pasteNo() : "this map takes no paste") + ".";
+    if (!f) return clip.c.said + ": " + (shared.F.pasteNo ? shared.F.pasteNo(clip.c) : "this map takes no paste") + ".";
+    if (f.fmt !== clip.c.fmt) return clip.c.said + ": pasting into " + f.name + " comes later.";
     return f.why(clip.c);
   }
   function clipPaste() {
@@ -15440,8 +15429,8 @@
       var key = function(l) {
         return '<span class="m2-cx-key">' + (mac ? "\u2318" : "Ctrl+") + l + "</span>";
       };
-      if (ownMenus.some(function(f) {
-        return f(rclick);
+      if (ownMenus.some(function(f2) {
+        return f2(rclick);
       })) return null;
       var h = hit(rclick), i = h && h.n != null && h.p == null ? h.n : -1, out = [];
       var sel = function() {
@@ -15454,7 +15443,8 @@
         }
         return shared.selN;
       };
-      var n = i >= 0 ? nodes2[i] : null, gone = n && (isMade(n) || emptyComp(n) || n.shape.kind === "Complex");
+      var f = clipPart(), n = i >= 0 && (!f.copies || f.copies(i)) ? nodes2[i] : null;
+      var gone = n && (f.cuts ? f.cuts(i) : isMade(n) || emptyComp(n) || n.shape.kind === "Complex");
       if (n && gone) out.push(["Cut", function() {
         clipCut(sel());
       }, key("X")]);
