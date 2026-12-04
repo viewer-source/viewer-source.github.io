@@ -1647,8 +1647,8 @@
   //     compartment after the paste, a new alias of it (joined: its notes and annotation are t's; differ names those whose
   //     copied ones were not the same), else a new species; the one it was copied from first (a paste in its own map).
   //     A reference: t's of the same name and type holding every copied residue (by name, or place where unnamed), else a
-  //     copy. A reaction always new, its modifiers listed on their species (catalyze). Ids and metaids kept where t and
-  //     o.taken have none, else the next of the kind as CellDesigner gives them. ids: old alias id -> new; tops: the new top
+  //     copy. A reaction always new, its modifiers listed on their species (catalyze). Ids and metaids kept where t has
+  //     none, else the next of the kind as CellDesigner gives them. ids: old alias id -> new; tops: the new top
   //     aliases; reactions: the new reactions
   var CLIP_ID = { compartmentAlias: 'ca', complexSpeciesAlias: 'csa', speciesAlias: 'sa', protein: 'pr', gene: 'gn', RNA: 'rn', AntisenseRNA: 'arn' };
   var CLIP_REFS = { protein: 'listOfProteins', gene: 'listOfGenes', RNA: 'listOfRNAs', AntisenseRNA: 'listOfAntisenseRNAs' };
@@ -1699,6 +1699,7 @@
       x1 = Math.min(x1, b[0]); y1 = Math.min(y1, b[1]); x2 = Math.max(x2, b[0] + b[2]); y2 = Math.max(y2, b[1] + b[3]);
       glyphs.push({ id: a, box: b, ref: A.ca && want.has(A.ca) ? A.ca : null });
     });
+    if (!glyphs.length) return null;   // nothing with a box (a close-up compartment alone): nothing copied
     return { fmt: 'cd', text: doc, glyphs: glyphs, box: [x1, y1, x2 - x1, y2 - y1], all: W };
   }
   function clipIn(t, clip, o) {
@@ -1706,7 +1707,7 @@
     var m = clip.text, dx = o.dx || 0, dy = o.dy || 0, refsIn = o.refs || {};
     var used = new Set(), re = /\s(?:id|metaid)="([^"]*)"/g, mm;
     while ((mm = re.exec(t))) used.add(mm[1]);
-    var free = function (v) { return !used.has(v) && !(o.taken && o.taken(v)); }, tops = {};
+    var free = function (v) { return !used.has(v); }, tops = {};
     var fresh = function (old, p) {   // old where free, else CellDesigner's next of the kind
       if (old && free(old)) { used.add(old); return old; }
       if (tops[p] == null) tops[p] = p === 'CDMT' ? +metas(t)().slice(4) - 1 : +next(t, p).slice(p.length) - 1;
@@ -1716,8 +1717,6 @@
     };
     var each = function (open) { return all(m, open, [0, m.length]); };
     var A = {}, aliases = each(ALIAS_OPEN).map(function (e) { var a = alias(m, at(e.tag, 'id')); A[a.id] = a; return a; });
-    var S = {};
-    each('<species(?=\\s)').concat(each('<celldesigner:species(?=\\s)')).forEach(function (e) { var s = species(m, at(e.tag, 'id')); S[s.id] = s; });
     // compartments: t's of the same name, else new (those of the compartment aliases copied); a species' own, by name or the default
     var cmap = {}, cnew = [], cname = {};
     each('<compartment(?=\\s)').forEach(function (e) {
@@ -1735,8 +1734,8 @@
     aliases.forEach(function (a) {
       if (a.kind === 'compartmentAlias' || a.complex) return;
       if (a.ca && A[a.ca]) { land[a.id] = { ca: amap[a.ca], comp: cmap[A[a.ca].compartment] || 'default', moved: false }; return; }
-      var K = tgtCa(refsIn[a.id]), own = at(head(m, a.s.sp), 'compartment');
-      land[a.id] = K ? { ca: K.id, comp: K.compartment, box: K.box, moved: true } : { ca: null, comp: own && cmap[own] && !cnew.some(function (c) { return at(c[0].tag, 'id') === own; }) ? cmap[own] : 'default', moved: true };
+      var K = tgtCa(refsIn[a.id]);
+      land[a.id] = K ? { ca: K.id, comp: K.compartment, box: K.box, moved: true } : { ca: null, comp: 'default', moved: true };
     });
     var landOf = function (a) { while (a.complex) a = A[a.complex]; return land[a.id]; };
     // what a species is, apart from its compartment: name, class, reference type, state, members
@@ -1803,13 +1802,15 @@
       else { rmap[ref] = fresh(ref, CLIP_ID[kind]); rnew.push([kind, attrs(slice(m, rs), 0, [['id', rmap[ref]]])]); }
       return rmap[ref];
     };
-    var about = function (x, old, nw) { return x.split('rdf:about="#' + old + '"').join('rdf:about="#' + nw + '"'); };
+    var meta = function (x, old, nid, v) {   // the element's metaid kept with its id, else made fresh; its rdf:about follows the metaid
+      var mt = at(head(x, [0]), 'metaid');
+      x = attrs(x, 0, mt == null ? v : v.concat([['metaid', mt === old ? nid : fresh(mt, 'CDMT')]]));
+      var nm = at(head(x, [0]), 'metaid');
+      return mt == null ? x : x.split('rdf:about="#' + mt + '"').join('rdf:about="#' + nm + '"');
+    };
     var spXml = function (s, nid, extra) {
-      var x = slice(m, s.sp), mt = at(head(x, [0]), 'metaid'), v = [['id', nid]];
-      if (mt != null) v.push(['metaid', mt === s.id ? nid : fresh(mt, 'CDMT')]);
-      x = attrs(x, 0, v.concat(extra));
+      var x = meta(slice(m, s.sp), s.id, nid, [['id', nid]].concat(extra));
       x = x.replace(/<celldesigner:listOfCatalyzedReactions>[\s\S]*?<\/celldesigner:listOfCatalyzedReactions>(\r?\n)?/, '');
-      x = about(x, s.id, nid);
       if (s.ref && reference(m, s.ref)) {
         var nr = refFor(s.ref);
         x = x.replace(/(<celldesigner:(?:protein|gene|rna|antisenserna)Reference>)[^<]*</, '$1' + nr + '<')
@@ -1817,7 +1818,7 @@
       }
       return x;
     };
-    var shift = function (x, open, last) {   // the x and y of the first element opened by open moved, or the last point of an editPoints list
+    var shift = function (x, open) {   // the x and y of the first element opened by open moved
       var i = x.indexOf(open);
       if (i < 0) return x;
       var tag = head(x, [i]);
@@ -1849,9 +1850,8 @@
     var incOut = newInc.map(function (q2) { return spXml(q2[0], q2[1], []).replace(/(<celldesigner:complexSpecies>)[^<]*</, '$1' + q2[2] + '<'); });
     var compOut = cnew.map(function (q2) {
       var e = q2[0], cid = at(e.tag, 'id'), x = slice(m, e.sp), out = at(e.tag, 'outside'), K = tgtCa(refsIn[q2[1].id]), v = [['id', cmap[cid]]];
-      if (at(e.tag, 'metaid') != null) v.push(['metaid', at(e.tag, 'metaid') === cid ? cmap[cid] : fresh(at(e.tag, 'metaid'), 'CDMT')]);
       v.push(['outside', out && cnew.some(function (c) { return at(c[0].tag, 'id') === out; }) ? cmap[out] : K ? K.compartment : 'default']);
-      return about(attrs(x, 0, v), cid, cmap[cid]);
+      return meta(x, cid, cmap[cid], v);
     });
     // reactions: new ids; every species and alias they name the pasted one; a gate's own point moved
     var rnewIds = [];
@@ -1859,7 +1859,7 @@
     var rxOut = each('<reaction(?=\\s)').map(function (e) {
       var rid = at(e.tag, 'id'), nid = fresh(rid, 're'), x = slice(m, e.sp), gate = /<celldesigner:reactionType>BOOLEAN_LOGIC_GATE</.test(x);
       rnewIds.push(nid);
-      x = x.replace(/<(speciesReference|modifierSpeciesReference)\b[^>]*>[\s\S]*?<\/\1>/g, function (el) {
+      x = x.replace(/<(speciesReference|modifierSpeciesReference)\b[^>]*?(?:\/>|>[\s\S]*?<\/\1>)/g, function (el) {
         var al = /<celldesigner:alias>([^<]*)</.exec(el), sid = at(head(el, [0]), 'species'), v = [['species', al && A[al[1]] ? aliasSp(A[al[1]]) : spOfSid(sid)]], mt = at(head(el, [0]), 'metaid');
         if (mt != null) v.push(['metaid', fresh(mt, 'CDMT')]);
         return attrs(el, 0, v).replace(/<celldesigner:alias>([^<]*)</, function (all_, a) { return '<celldesigner:alias>' + (amap[a] || a) + '<'; });
@@ -1879,9 +1879,7 @@
         return v.length ? attrs(tag, 0, v) : tag;
       });
       if (gate) x = x.replace(/(<celldesigner:editPoints>)([^<]*)</, function (all_, p, pts) { return p + shiftLast(pts) + '<'; });
-      var v0 = [['id', nid]], mt = at(e.tag, 'metaid');
-      if (mt != null) v0.push(['metaid', mt === rid ? nid : fresh(mt, 'CDMT')]);
-      return about(attrs(x, 0, v0), rid, nid);
+      return meta(x, rid, nid, [['id', nid]]);
     });
     // written in: the lists in the file's own form (add), the SBML lists in L2V4's order
     var put_ = function (tag, items, a, b, make) { if (items.length) t = add(t, tag, items.join('\n'), a, b, make()); };

@@ -5728,11 +5728,73 @@
   function __run632() {
     cdRefsMemo = [null, null, null];
   }
+  function cdRefRid() {
+    if (!shared.cd || shared.selP.length || shared.svSel || shared.selN.length + shared.selE.length < 1) return null;
+    var rid = null, ok = true;
+    shared.selE.forEach(function(k) {
+      var m = edges2[k] && edges2[k].id.match(/^(.*)\|(a|b|[mrp]\d+)$/);
+      if (!m || rid && rid !== m[1]) ok = false;
+      else rid = m[1];
+    });
+    shared.selN.forEach(function(i) {
+      var m = nodes2[i] && nodes2[i].id.match(/^(.*)\|proc$/);
+      if (!m || rid && rid !== m[1]) ok = false;
+      else rid = m[1];
+    });
+    return ok ? rid : null;
+  }
+  function cdRefsOf() {
+    var rid = cdRefRid();
+    if (!rid) return null;
+    if (cdRefsMemo[0] !== rid || cdRefsMemo[1] !== shared.cd.now) {
+      var L;
+      try {
+        L = cdMk.refs(shared.cd.now, rid);
+      } catch (e) {
+        L = null;
+      }
+      cdRefsMemo = [rid, shared.cd.now, L];
+    }
+    if (!cdRefsMemo[2]) return null;
+    var line2 = shared.selE.length === 1 && !shared.selN.length && /\|m\d+$/.test(edges2[shared.selE[0]].id);
+    return { id: rid, title: line2 ? "References of its reaction" : "References", items: cdRefsMemo[2].map(function(r) {
+      var c = r.key ? r.key.indexOf(":") : -1, db2 = c > 0 ? r.key.slice(0, c) : "", v = c > 0 ? r.key.slice(c + 1) : r.link;
+      return { key: r.key || r.link, db: db2, val: v, q: r.q, own: r.q === "bqbiol:isDescribedBy" && /^(pubmed|doi)$/.test(db2), about: /^bqmodel:/.test(r.q) };
+    }) };
+  }
+  function cdRefsSet(rid, add, del) {
+    var keep2 = shared.selE.length === 1 && !shared.selN.length && /\|[mrp]\d+$/.test(edges2[shared.selE[0]].id) ? edges2[shared.selE[0]].id : rid;
+    return cdApply(function(t) {
+      return cdMk.setRefs(t, rid, add, del);
+    }, [], [keep2]);
+  }
   var cdIdsMemo;
   var CD_ID_KIND;
   function __run642() {
     cdIdsMemo = [null, null, null];
     CD_ID_KIND = { PROTEIN: "protein", GENE: "gene", RNA: "gene", ANTISENSE_RNA: "gene", SIMPLE_MOLECULE: "molecule", ION: "molecule", DRUG: "molecule", PHENOTYPE: "phenotype", COMPARTMENT: "compartment" };
+  }
+  function cdIdsOf() {
+    if (!shared.cd || shared.selP.length || shared.svSel || shared.selE.length || shared.selN.length !== 1 || !nodes2[shared.selN[0]]) return null;
+    var id = nodes2[shared.selN[0]].id;
+    if (cdIdsMemo[0] !== id || cdIdsMemo[1] !== shared.cd.now) {
+      var I;
+      try {
+        I = cdMk.idsOf(shared.cd.now, id);
+      } catch (e) {
+        I = null;
+      }
+      cdIdsMemo = [id, shared.cd.now, I];
+    }
+    var I2 = cdIdsMemo[2], kind = I2 && CD_ID_KIND[I2.cls];
+    if (!kind) return null;
+    return { id, kind, title: "Identifiers", items: I2.links.map(annItem) };
+  }
+  function cdIdsSet(id, add, del, name2) {
+    return cdApply(function(t) {
+      t = cdMk.setIds(t, id, add, del);
+      return name2 ? cdMk.rename(t, id, name2) : t;
+    }, [id], []);
   }
   var PF_CD;
   function __run332() {
@@ -5745,7 +5807,9 @@
       }, copies: cdClipCopies, cuts: cdClipCuts, del: function(sel) {
         return cdDelete(sel, shared.selP.length ? [] : shared.selE);
       } },
-      // copy and paste (create.js, notes/copy-paste.md) refs: { of: cdRefsOf, set: cdRefsSet }, ids: { of: cdIdsOf, set: cdIdsSet },
+      // copy and paste (create.js, notes/copy-paste.md)
+      refs: { of: cdRefsOf, set: cdRefsSet },
+      ids: { of: cdIdsOf, set: cdIdsSet },
       rx: {
         of: cdRxOf,
         set: cdReversible,
