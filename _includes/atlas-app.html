@@ -930,6 +930,7 @@ page, so its styles keep the base they were made on).
   .m2-ask-switch .m2-ask-nowi, .m2-ask-switch .m2-ask-nowi:hover { position: static; transform: none; display: inline-flex; vertical-align: -2px; margin-left: 6px; }   /* the circled i beside Now: the place's own text */
   .m2-ask-switch .m2-ask-tok h3 { margin-bottom: 14px; }   /* Work on GitHub: the token step */
   .m2-ask-switch .m2-ask-tin { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 6px 8px; font: inherit; font-size: 13px; border: 1px solid var(--m2-line); border-radius: 4px; background: var(--m2-bg); color: var(--m2-text); }
+  .m2-ask-switch .m2-ask-tin:focus, .m2-ask-switch .m2-ask-tin:focus-visible { outline: none; border-color: var(--m2-line); box-shadow: none; }   /* the token field: no focus ring, the caret is enough */
   .m2-ask-switch .m2-ask-go { display: block; width: 100%; margin: 0 0 8px; padding: 7px 14px; font: inherit; border: 1px solid var(--m2-line); border-radius: 6px; background: var(--m2-bg); color: var(--m2-text); cursor: pointer; }
   .m2-ask-switch .m2-ask-go:hover:not(:disabled), .m2-ask-switch .m2-ask-go:focus-visible { background: var(--m2-soft); }
   .m2-ask-switch .m2-ask-go:disabled { opacity: .55; cursor: default; }
