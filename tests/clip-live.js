@@ -1,4 +1,4 @@
-// Copy and paste between maps of the same format (create.js clip*, sbcreate.js sbClipOut and sbClipIn), on the root page,
+// Copy and paste between maps of the same format (create.js clip* and textClip*, sbcreate.js sbClipOut and sbClipIn, cdcreate.js), on the root page,
 // Full editing, as a person does it, with the keys and the right-click menu:
 //   1. a glyph of an SBGN-ML map selected, Cmd+C (Ctrl+C), Cmd+V: a new glyph in the file at the copied place, of the same
 //      class, label, state variables, notes and annotation, a free id, selected; Cmd+V again: one grid step right and down;
@@ -13,7 +13,14 @@
 //      menu over a species: Cut and Copy at the top;
 //   8. a reaction's two ends copied, another CellDesigner map opened: Cmd+V pastes both aliases and the reaction, centred
 //      in the part shown; undone;
-//   9. that copy on an SBGN-ML map: nothing pasted, said why.
+//   9. that copy on an SBGN-ML map: nothing pasted, said why;
+//  10. a node of a GraphML map copied and pasted: a new node at the copied place (a map with negative places shifted out of
+//      them at the change, as at any first change), its text the copied one but for its id and places; again one grid
+//      step on; undone; Cmd+X copies and deletes nothing, as the Delete key takes nothing there; the right-click menu over
+//      it: Copy at the top, no Cut;
+//  11. two nodes with the edge between them to another GraphML map: both and the edge pasted, centred in the part shown;
+//      undone;
+//  12. that copy on an SBGN-ML map: nothing pasted, said why.
 // Nothing is saved (no token). No script error.
 //   node tests/clip-live.js [base address] [--local] --data=<clone of the data repository>   (--local: the working tree's
 //   editor, renderers and page routed in; Testing Glycolysis from its test set, added as a person adds a file)
@@ -21,7 +28,7 @@ var path = require('path'), fs = require('fs'), cp = require('child_process'), {
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var OM = require('./lib/open-map.js');
 var base = args[0] || 'https://viewer-source.github.io/';
-var MAP1 = 'testing-glycolysis-sbgn', MAP2 = 'test-glycogen-muscle-sbgn', MAP_CD = 'test-acly-celldesigner', MAP_CD2 = 'test-aspirin-celldesigner';
+var MAP1 = 'testing-glycolysis-sbgn', MAP2 = 'test-glycogen-muscle-sbgn', MAP_CD = 'test-acly-celldesigner', MAP_CD2 = 'test-aspirin-celldesigner', MAP_G = 'test-acly-graphml', MAP_G2 = 'test-aspirin-graphml';
 function viewerHunks() {   // the page's changes in the working tree, put into the live page (as tests/menus.js)
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
   return d.split(/\n(?=@@ )/).slice(1).map(function (h) {
@@ -283,6 +290,94 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
           ok('a CellDesigner copy on an SBGN-ML map: nothing pasted', (await text()) === s0);
           var sd = await said();
           ok('and said why', /Copied from a CellDesigner map: pasting into an SBGN-ML map comes later/.test(sd), sd.slice(-300));
+        }
+      }
+    }
+  }
+  // 10. a GraphML map's own copy and paste
+  var gm = function () {   // the file's nodes (id, the shown box, its text without id and places, a group or not) and edges
+    return page.evaluate(function () {
+      var t = window.m2EditNow().text, d = new DOMParser().parseFromString(t, 'application/xml'), N = {}, E = [], Y = 'http://www.yworks.com/xml/graphml';
+      var ser = new XMLSerializer();
+      Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'node'), function (n) {
+        var g = n.getElementsByTagNameNS(Y, 'Geometry')[0], act = n.getElementsByTagNameNS(Y, 'Realizers')[0];
+        if (act) g = act.children[+(act.getAttribute('active') || 0)].getElementsByTagNameNS(Y, 'Geometry')[0];
+        N[n.getAttribute('id')] = { box: g ? ['x', 'y', 'width', 'height'].map(function (k) { return +g.getAttribute(k); }) : null, group: n.getAttribute('yfiles.foldertype') === 'group',
+          up: n.parentNode && n.parentNode.parentNode && n.parentNode.parentNode.localName === 'node' ? n.parentNode.parentNode.getAttribute('id') : null,
+          body: ser.serializeToString(n).replace(/\s(id)="[^"]*"/g, '').replace(/<y:(Geometry|Point)\s[^>]*>/g, '') };
+      });
+      Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'edge'), function (e) { E.push([e.getAttribute('source'), e.getAttribute('target'), e.getAttribute('id')]); });
+      return { N: N, E: E };
+    });
+  };
+  var idG = await OM.resolve(page, base, MAP_G);
+  item = await go(idG);
+  ok('the GraphML map opened', item);
+  if (item) {
+    var M0 = await gm(), gt0 = await text(), gpick = null, gat = null;
+    var gn = Object.keys(M0.N).filter(function (id) { return !M0.N[id].group && M0.N[id].box && /sbgn\.Macromolecule/.test(M0.N[id].body); });
+    for (var gi = 0; gi < gn.length && !gat; gi++) { var g_ = await centre(gn[gi]); if (inView(g_)) { gpick = gn[gi]; gat = g_; } }
+    ok('a GraphML macromolecule in sight to copy', !!gat);
+    if (gat) {
+      await page.keyboard.press('Escape'); await page.mouse.click(gat[0], gat[1]); await page.waitForTimeout(400);
+      await key('Control+c');
+      ok('GraphML: Cmd+C changes nothing', (await text()) === gt0);
+      await key('Control+v');
+      var M1 = await gm(), gn1 = fresh(M1.N, M0.N), r1 = gn1[0] && M1.N[gn1[0]];
+      var gsh = M1.N[gpick] ? [M1.N[gpick].box[0] - M0.N[gpick].box[0], M1.N[gpick].box[1] - M0.N[gpick].box[1]] : [0, 0];   // a map with negative places is shifted out of them at its first change
+      ok('GraphML: Cmd+V: one new node', gn1.length === 1, JSON.stringify(gn1));
+      ok('its text the copied one but for its id and places', !!r1 && r1.body === M0.N[gpick].body, r1 && (function (a, b) { var i = 0; while (i < a.length && a[i] === b[i]) i++; return a.slice(Math.max(0, i - 80), i + 80) + ' VS ' + b.slice(Math.max(0, i - 80), i + 80); })(r1.body, M0.N[gpick].body));
+      ok('at the copied place', !!r1 && r1.box[0] === M1.N[gpick].box[0] && r1.box[1] === M1.N[gpick].box[1], JSON.stringify([r1 && r1.box, M1.N[gpick].box]));
+      await key('Control+v');
+      var M2 = await gm(), gn2 = fresh(M2.N, M1.N), r2 = gn2[0] && M2.N[gn2[0]];
+      var gstep = r2 ? [r2.box[0] - M2.N[gpick].box[0], r2.box[1] - M2.N[gpick].box[1]] : null;
+      ok('GraphML: Cmd+V again: one grid step right and down', !!gstep && gstep[0] > 0 && Math.abs(gstep[0] - gstep[1]) < 1e-6, JSON.stringify(gstep));
+      await key('Control+z'); await key('Control+z');
+      var M3 = await gm();
+      ok('GraphML: Cmd+Z twice: the map\'s nodes as before the pastes', JSON.stringify(Object.keys(M3.N).sort()) === JSON.stringify(Object.keys(M0.N).sort()), JSON.stringify(fresh(M3.N, M0.N)));
+      var gt1 = await text();
+      gat = await centre(gpick);
+      await page.keyboard.press('Escape'); await page.mouse.click(gat[0], gat[1]); await page.waitForTimeout(400);
+      await key('Control+x');
+      ok('GraphML: Cmd+X copies and deletes nothing (Delete takes nothing on a GraphML map)', (await text()) === gt1);
+      var mg = await menu(await centre(gpick));
+      ok('GraphML, over a node: Copy at the top, no Cut, a line under it', mg[0] === 'Copy' && mg[1] === '|' && mg.indexOf('Cut') < 0, mg.join(' / '));
+    }
+    // 11. two nodes and the edge between them to another GraphML map
+    var gpair = null;
+    for (var ei = 0; ei < M0.E.length && !gpair; ei++) {
+      var ee = M0.E[ei], A_ = M0.N[ee[0]], B_ = M0.N[ee[1]];
+      if (!A_ || !B_ || A_.group || B_.group || A_.up || B_.up || ee[0] === ee[1]) continue;
+      var qa = await centre(ee[0]), qb = await centre(ee[1]);
+      if (inView(qa) && inView(qb)) gpair = [ee, qa, qb];
+    }
+    ok('GraphML: an edge with both ends in sight', !!gpair);
+    if (gpair) {
+      await page.keyboard.press('Escape');
+      await page.mouse.click(gpair[1][0], gpair[1][1]); await page.waitForTimeout(300);
+      await page.keyboard.down('Shift'); await page.mouse.click(gpair[2][0], gpair[2][1]); await page.keyboard.up('Shift'); await page.waitForTimeout(400);
+      await key('Control+c');
+      item = await go(await OM.resolve(page, base, MAP_G2));
+      ok('the second GraphML map opened', item);
+      if (item) {
+        var P0 = await gm();
+        await key('Control+v');
+        var P1 = await gm(), pn = fresh(P1.N, P0.N);
+        ok('GraphML, another map: the two nodes pasted', pn.length >= 2, JSON.stringify(pn));
+        ok('and the edge between them', P1.E.some(function (e) { return pn.indexOf(e[0]) >= 0 && pn.indexOf(e[1]) >= 0; }));
+        var gmid = pn.length && await centre(pn[0]);
+        ok('centred in the part shown', inView(gmid), JSON.stringify(gmid));
+        await key('Control+z');
+        var P2 = await gm();
+        ok('and undone', JSON.stringify(Object.keys(P2.N).sort()) === JSON.stringify(Object.keys(P0.N).sort()) && P2.E.length === P0.E.length);
+        // 12. the GraphML copy on an SBGN-ML map
+        item = await go(id2);
+        if (item) {
+          var u0 = await text();
+          await key('Control+v');
+          ok('a GraphML copy on an SBGN-ML map: nothing pasted', (await text()) === u0);
+          var ud = await said();
+          ok('and said why', /Copied from a GraphML map: pasting into an SBGN-ML map comes later/.test(ud), ud.slice(-300));
         }
       }
     }

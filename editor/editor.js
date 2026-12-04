@@ -332,6 +332,399 @@
           }, sx2 = by(mx), sy2 = by(my);
           return sx2 || sy2 ? [sx2, sy2] : null;
         }
+        function unesc2(s) {
+          return s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+        }
+        function xesc(s) {
+          return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        }
+        function attrOf2(tag, a) {
+          var m = new RegExp("\\s" + a.replace(/\./g, "\\.") + `\\s*=\\s*("([^"]*)"|'([^']*)')`).exec(tag);
+          return m ? unesc2(m[2] != null ? m[2] : m[3]) : null;
+        }
+        function attrSet(tag, a, v) {
+          return tag.replace(new RegExp("(\\s" + a.replace(/\./g, "\\.") + `\\s*=\\s*)("[^"]*"|'[^']*')`), function(m, p) {
+            return p + '"' + xesc(v) + '"';
+          });
+        }
+        function mask(s) {
+          return s.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>/g, function(m) {
+            return m.replace(/[^\n]/g, " ");
+          });
+        }
+        function retag(s, re, fn) {
+          var m = mask(s), out = "", last = 0, x;
+          re = new RegExp(re.source, "g");
+          while (x = re.exec(m)) {
+            out += s.slice(last, x.index) + fn.apply(null, x);
+            last = x.index + x[0].length;
+          }
+          return out + s.slice(last);
+        }
+        function outline(t) {
+          var re = /<(\/?)(node|edge|graph)(?=[\s>\/])[^>]*?(\/?)>/g, m, stack = [], nodes = {}, edges = [], graphs = [], top = null, mt = mask(t);
+          while (m = re.exec(mt)) {
+            if (m[1]) {
+              var it = stack.pop();
+              if (it) it.end = m.index + m[0].length;
+              continue;
+            }
+            var up = null;
+            for (var k = stack.length - 1; k >= 0; k--) if (stack[k].kind === "node") {
+              up = stack[k];
+              break;
+            }
+            var item = { kind: m[2], id: attrOf2(m[0], "id"), start: m.index, end: m.index + m[0].length, up: up ? up.id : null, depth: stack.length };
+            if (m[2] === "node") nodes[item.id] = item;
+            else if (m[2] === "edge") {
+              item.s = attrOf2(m[0], "source");
+              item.t = attrOf2(m[0], "target");
+              edges.push(item);
+            } else {
+              graphs.push(item);
+              if (!top) top = item;
+            }
+            if (!m[3]) stack.push(item);
+          }
+          return { nodes, edges, graphs, top };
+        }
+        function keysOf(t) {
+          var out = {}, re = /<key(?=[\s>\/])[^>]*?(?:\/>|>[\s\S]*?<\/key>)/g, m, mt = mask(t);
+          while (m = re.exec(mt)) {
+            var tag = /^<key[^>]*>/.exec(m[0])[0];
+            out[attrOf2(tag, "id")] = { text: t.slice(m.index, m.index + m[0].length), at: m.index, end: m.index + m[0].length, for: attrOf2(tag, "for") || "all", name: attrOf2(tag, "attr.name"), type: attrOf2(tag, "yfiles.type") };
+          }
+          return out;
+        }
+        var RES = /<y:Resource(?=[\s>\/])[^>]*?(?:\/>|>[\s\S]*?<\/y:Resource>)/g;
+        function cutOut(s, cuts) {
+          cuts.sort(function(p, q) {
+            return q[0] - p[0];
+          }).forEach(function(c) {
+            var a = c[0], ls = s.lastIndexOf("\n", a - 1);
+            if (ls >= 0 && /^[ \t]*$/.test(s.slice(ls + 1, a))) a = ls;
+            s = s.slice(0, a) + s.slice(c[1]);
+          });
+          return s;
+        }
+        function clipOut(t, ids, opt) {
+          var O = outline(t), want = {}, tops2 = [], covered = {};
+          (ids || []).forEach(function(id) {
+            if (O.nodes[id]) want[id] = 1;
+          });
+          Object.keys(want).forEach(function(id) {
+            for (var u = O.nodes[id].up; u != null; u = O.nodes[u].up) if (want[u]) return;
+            tops2.push(O.nodes[id]);
+          });
+          if (!tops2.length) return null;
+          tops2.sort(function(a, b) {
+            return a.start - b.start;
+          });
+          var isTop2 = {}, topId = {};
+          tops2.forEach(function(n) {
+            isTop2[n.id] = 1;
+          });
+          var topOf = function(id) {
+            if (topId[id] !== void 0) return topId[id];
+            var n = O.nodes[id];
+            return topId[id] = !want[id] ? null : isTop2[id] ? id : n.up != null ? topOf(n.up) : null;
+          };
+          Object.keys(O.nodes).forEach(function(id) {
+            if (topOf(id) != null) covered[id] = 1;
+          });
+          var cuts = {}, arcs = [];
+          tops2.forEach(function(n) {
+            cuts[n.id] = [];
+          });
+          Object.keys(O.nodes).forEach(function(id) {
+            var c = O.nodes[id];
+            if (!covered[id] && c.up != null && covered[c.up]) {
+              var n = O.nodes[topOf(c.up)];
+              cuts[n.id].push([c.start - n.start, c.end - n.start]);
+            }
+          });
+          O.edges.forEach(function(e) {
+            var both = covered[e.s] && covered[e.t], h = e.up != null && covered[e.up] ? O.nodes[topOf(e.up)] : null;
+            if (h && !both) cuts[h.id].push([e.start - h.start, e.end - h.start]);
+            else if (!h && both) arcs.push({ id: e.id, xml: t.slice(e.start, e.end) });
+          });
+          var glyphs = tops2.map(function(n) {
+            return { id: n.id, ref: null, xml: cutOut(t.slice(n.start, n.end), cuts[n.id]) };
+          });
+          var text = glyphs.map(function(g) {
+            return g.xml;
+          }).concat(arcs.map(function(a) {
+            return a.xml;
+          })).join("\n");
+          var K = keysOf(t), keys = {}, res = {}, used = {};
+          retag(text, /<data(?=[\s>\/])[^>]*>/, function(tag) {
+            var k = attrOf2(tag, "key");
+            if (k != null && K[k]) keys[k] = K[k];
+            return tag;
+          });
+          retag(text, /<[^>!?]*\s(?:refid|iconData)\s*=[^>]*>/, function(tag) {
+            ["refid", "iconData"].forEach(function(a) {
+              var r = attrOf2(tag, a);
+              if (r != null) used[r] = 1;
+            });
+            return tag;
+          });
+          if (Object.keys(used).length) {
+            var rm, mt = mask(t);
+            RES.lastIndex = 0;
+            while (rm = RES.exec(mt)) {
+              var rid = attrOf2(/^<y:Resource[^>]*>/.exec(rm[0])[0], "id");
+              if (used[rid]) res[rid] = t.slice(rm.index, rm.index + rm[0].length);
+            }
+            Object.keys(K).forEach(function(k) {
+              if (K[k].type === "resources") keys[k] = K[k];
+            });
+          }
+          var R = read2(t, opt), byId = {}, x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+          R.nodes.forEach(function(n) {
+            byId[n.id] = n;
+          });
+          var grow = function(x, y, w, h) {
+            if (isNaN(x) || isNaN(y)) return;
+            x1 = Math.min(x1, x);
+            y1 = Math.min(y1, y);
+            x2 = Math.max(x2, x + (w || 0));
+            y2 = Math.max(y2, y + (h || 0));
+          };
+          glyphs.forEach(function(g) {
+            var n = byId[g.id], ge = n && R.geos[n.ag];
+            g.box = ge ? [num2(ge, "x"), num2(ge, "y"), num2(ge, "width"), num2(ge, "height")] : null;
+            if (g.box) grow.apply(null, g.box);
+          });
+          arcs.forEach(function(a) {
+            a.xml.replace(/<y:Point\s[^>]*>/g, function(p) {
+              grow(parseFloat(attrOf2(p, "x")), parseFloat(attrOf2(p, "y")));
+              return p;
+            });
+          });
+          var all = Object.keys(covered);
+          glyphs.forEach(function(g) {
+            retag(g.xml, /<edge(?=[\s>\/])[^>]*>/, function(tag) {
+              var i = attrOf2(tag, "id");
+              if (i != null) all.push(i);
+              return tag;
+            });
+          });
+          arcs.forEach(function(a) {
+            if (a.id != null) all.push(a.id);
+          });
+          if (!isFinite(x1)) return null;
+          var root2 = /<graphml(?=[\s>\/])[^>]*>/.exec(t), ns = [];
+          if (root2) root2[0].replace(/\s(xmlns:[\w.-]+)\s*=\s*("[^"]*"|'[^']*')/g, function(m, k, v) {
+            ns.push([k, v.slice(1, -1)]);
+            return m;
+          });
+          return { fmt: "graphml", glyphs, arcs, keys, res, ns, box: [x1, y1, x2 - x1, y2 - y1], all };
+        }
+        function clipIn(t, clip2, o) {
+          o = o || {};
+          var O = outline(t);
+          if (!O.top) throw new Error("the map has no graph");
+          var used = {}, ids = {};
+          Object.keys(O.nodes).forEach(function(q) {
+            used[q] = 1;
+          });
+          O.edges.concat(O.graphs).forEach(function(e) {
+            if (e.id != null) used[e.id] = 1;
+          });
+          var free = function(q) {
+            return !used[q] && !(o.taken && o.taken(q));
+          };
+          var name2 = function(q) {
+            var n = q;
+            for (var k = 2; !free(n); k++) n = q + "_" + k;
+            used[n] = 1;
+            return n;
+          };
+          var pieces = clip2.glyphs.map(function(g) {
+            return g.xml;
+          }).concat(clip2.arcs.map(function(a) {
+            return a.xml;
+          }));
+          var gids = [];
+          pieces.forEach(function(s) {
+            retag(s, /<(node|edge|graph)(?=[\s>\/])[^>]*>/, function(tag, kind) {
+              var i = attrOf2(tag, "id");
+              if (i == null || ids[i] != null) return tag;
+              if (kind === "graph") gids.push(i);
+              else ids[i] = name2(i);
+              return tag;
+            });
+          });
+          gids.forEach(function(i) {
+            if (ids[i] == null) ids[i] = /:$/.test(i) && ids[i.slice(0, -1)] != null && free(ids[i.slice(0, -1)] + ":") ? name2(ids[i.slice(0, -1)] + ":") : name2(i);
+          });
+          var K = keysOf(t), kmap = {}, add = [];
+          Object.keys(clip2.keys || {}).forEach(function(k) {
+            var c = clip2.keys[k], same3 = Object.keys(K).filter(function(q) {
+              var d = K[q];
+              if (d.for !== c.for && d.for !== "all") return false;
+              return c.type ? d.type === c.type : !d.type && d.name === c.name;
+            })[0];
+            if (same3 != null) {
+              kmap[k] = same3;
+              return;
+            }
+            var n = k;
+            for (var j = 0; K[n] || add.some(function(a) {
+              return a[0] === n;
+            }); j++) n = "d" + j;
+            kmap[k] = n;
+            K[n] = c;
+            add.push([n, c.text.replace(/^<key[^>]*>/, function(tag) {
+              return attrSet(tag, "id", n);
+            })]);
+          });
+          var rmap = {}, have = {}, same2 = {}, rm, rtext = [], body = function(x) {
+            return x.replace(/^<y:Resource[^>]*>/, function(tag) {
+              return attrSet(tag, "id", "");
+            });
+          };
+          var mt = mask(t);
+          RES.lastIndex = 0;
+          while (rm = RES.exec(mt)) {
+            var hid = attrOf2(/^<y:Resource[^>]*>/.exec(rm[0])[0], "id"), rt = t.slice(rm.index, rm.index + rm[0].length);
+            have[hid] = 1;
+            if (same2[body(rt)] == null) same2[body(rt)] = hid;
+          }
+          var next = 1;
+          Object.keys(clip2.res || {}).forEach(function(r) {
+            if (same2[body(clip2.res[r])] != null) {
+              rmap[r] = same2[body(clip2.res[r])];
+              return;
+            }
+            while (have[String(next)]) next++;
+            rmap[r] = String(next);
+            have[String(next)] = 1;
+            rtext.push(clip2.res[r].replace(/^<y:Resource[^>]*>/, function(tag) {
+              return attrSet(tag, "id", rmap[r]);
+            }));
+          });
+          var fix = function(s) {
+            s = retag(s, /<(node|edge|graph)(?=[\s>\/])[^>]*>/, function(tag, kind) {
+              ["id"].concat(kind === "edge" ? ["source", "target"] : []).forEach(function(a) {
+                var v = attrOf2(tag, a);
+                if (v != null && ids[v] != null) tag = attrSet(tag, a, ids[v]);
+              });
+              return tag;
+            });
+            s = retag(s, /<data(?=[\s>\/])[^>]*>/, function(tag) {
+              var k = attrOf2(tag, "key");
+              return k != null && kmap[k] != null ? attrSet(tag, "key", kmap[k]) : tag;
+            });
+            s = retag(s, /<[^>!?]*\s(?:refid|iconData)\s*=[^>]*>/, function(tag) {
+              ["refid", "iconData"].forEach(function(a) {
+                var r = attrOf2(tag, a);
+                if (r != null && rmap[r] != null) tag = attrSet(tag, a, rmap[r]);
+              });
+              return tag;
+            });
+            return shift2(s, o.dx || 0, o.dy || 0);
+          };
+          var gx = clip2.glyphs.map(function(g) {
+            return fix(g.xml);
+          }), ax = clip2.arcs.map(function(a) {
+            return fix(a.xml);
+          });
+          var tops2 = clip2.glyphs.map(function(g) {
+            return ids[g.id];
+          }), arcs = [];
+          clip2.arcs.forEach(function(a) {
+            if (a.id != null) arcs.push(ids[a.id]);
+          });
+          clip2.glyphs.forEach(function(g) {
+            retag(g.xml, /<edge(?=[\s>\/])[^>]*>/, function(tag) {
+              var i = attrOf2(tag, "id");
+              if (i != null) arcs.push(ids[i]);
+              return tag;
+            });
+          });
+          var G0 = O.top, own2 = function(it) {
+            return it.depth === G0.depth + 1 && it.start > G0.start && it.end <= G0.end;
+          };
+          var lastN = null, lastE = null;
+          Object.keys(O.nodes).forEach(function(q) {
+            var n = O.nodes[q];
+            if (own2(n) && (!lastN || n.start > lastN.start)) lastN = n;
+          });
+          O.edges.forEach(function(e) {
+            if (own2(e) && (!lastE || e.start > lastE.start)) lastE = e;
+          });
+          var lead2 = function(at2) {
+            var ls = t.lastIndexOf("\n", at2 - 1) + 1, w = t.slice(ls, at2);
+            return /^[ \t]*$/.test(w) ? w : "";
+          };
+          var ed = [], ind = lastN ? lead2(lastN.start) : lastE ? lead2(lastE.start) : lead2(G0.start) + "  ";
+          var lines = function(a) {
+            return a.map(function(x) {
+              return "\n" + ind + x;
+            }).join("");
+          };
+          var gTag = /^<graph[^>]*>/.exec(t.slice(G0.start))[0], selfClosed = /\/>$/.test(gTag);
+          if (selfClosed) ed.push([G0.start, G0.start + gTag.length, gTag.replace(/\s*\/>$/, ">") + lines(gx.concat(ax)) + "\n" + lead2(G0.start) + "</graph>"]);
+          else {
+            var gEnd = G0.start + gTag.length;
+            if (lastN && (!lastE || lastE.start > lastN.start)) ed.push([lastN.end, lastN.end, lines(lastE ? gx : gx.concat(ax))]);
+            else if (lastE) {
+              var e0 = O.edges.filter(own2).sort(function(a, b) {
+                return a.start - b.start;
+              })[0];
+              ed.push([e0.start, e0.start, gx.map(function(x) {
+                return x + "\n" + ind;
+              }).join("")]);
+            } else ed.push([gEnd, gEnd, lines(gx.concat(ax))]);
+            if (lastE) ed.push([lastE.end, lastE.end, lines(ax)]);
+          }
+          if (add.length) {
+            var K0 = keysOf(t), lk = Object.keys(K0).map(function(q) {
+              return K0[q];
+            }).sort(function(a, b) {
+              return b.end - a.end;
+            })[0];
+            var kAt = lk ? lk.end : O.top.start, kInd = lk ? lead2(lk.at) : lead2(O.top.start);
+            ed.push([kAt, kAt, lk ? add.map(function(a) {
+              return "\n" + kInd + a[1];
+            }).join("") : add.map(function(a) {
+              return a[1] + "\n" + kInd;
+            }).join("")]);
+          }
+          if (rtext.length) {
+            var rc = t.lastIndexOf("</y:Resources>"), rk = Object.keys(K).filter(function(q) {
+              return K[q].type === "resources";
+            })[0];
+            if (rc >= 0) ed.push([rc, rc, rtext.join("\n") + "\n" + lead2(rc)]);
+            else if (/<y:Resources\s*\/>/.test(t)) {
+              var m2 = /<y:Resources\s*\/>/.exec(t);
+              ed.push([m2.index, m2.index + m2[0].length, "<y:Resources>" + rtext.join("\n") + "</y:Resources>"]);
+            } else if (rk != null) {
+              var ge = t.lastIndexOf("</graphml>");
+              ed.push([ge, ge, '  <data key="' + xesc(rk) + '">\n    <y:Resources>\n      ' + rtext.join("\n      ") + "\n    </y:Resources>\n  </data>\n"]);
+            }
+          }
+          var rt = /<graphml(?=[\s>\/])[^>]*>/.exec(t);
+          if (rt) {
+            var more = (clip2.ns || []).filter(function(d) {
+              return !new RegExp("\\s" + d[0].replace(/\./g, "\\.") + "\\s*=").test(rt[0]);
+            }).map(function(d) {
+              return " " + d[0] + '="' + d[1] + '"';
+            }).join("");
+            if (more) {
+              var re0 = rt.index + rt[0].length - (/\/>$/.test(rt[0]) ? 2 : 1);
+              ed.push([re0, re0, more]);
+            }
+          }
+          ed.sort(function(a, b) {
+            return b[0] - a[0] || b[1] - a[1];
+          }).forEach(function(q) {
+            t = t.slice(0, q[0]) + q[2] + t.slice(q[1]);
+          });
+          return { text: t, ids, tops: tops2, arcs };
+        }
         var api2 = {
           G: G2,
           Y: Y2,
@@ -347,7 +740,9 @@
           shift: shift2,
           shiftOf,
           fmt: fmt2,
-          num: num2
+          num: num2,
+          clipOut,
+          clipIn
         };
         if (typeof module !== "undefined" && module.exports) module.exports = api2;
         else root.graphml_edit = api2;
@@ -6507,9 +6902,10 @@
   function graphmlFormat() {
     return {
       name: "graphml",
-      pasteNo: function() {
-        return "pasting into a GraphML map comes later";
+      pasteNo: function(c) {
+        return c && c.fmt !== "graphml" ? "pasting into a GraphML map comes later" : "pasting needs Settings, Editing on Full";
       },
+      textClip: true,
       load: yr,
       engineCd: false,
       now: function() {
@@ -15411,12 +15807,51 @@
     return commit(sbJs.arcRemove(shared.text, ids), { name: "arcs deleted", ids, sel: [] });
   }
   var clip;
+  var TEXT_CLIP;
   function __run633() {
     clip = null;
+    TEXT_CLIP = {
+      fmt: "graphml",
+      name: "a GraphML map",
+      out: textClipOut,
+      put: textClipIn,
+      why: function() {
+        return null;
+      },
+      cuts: function() {
+        return false;
+      },
+      del: function() {
+      }
+    };
   }
   function clipPart() {
     var f = propFmt();
-    return f && f.clip ? f.clip : null;
+    return f && f.clip ? f.clip : full() && shared.F && shared.F.textClip && sbJs ? TEXT_CLIP : null;
+  }
+  function textClipOut(ids) {
+    var c = import_graphml_edit.default.clipOut(shared.text, ids);
+    if (c) c.said = "Copied from a GraphML map";
+    return c;
+  }
+  function textClipIn(c, dx, dy, refs2) {
+    var r, t;
+    try {
+      var gone = sbJs.gone(shared.text);
+      r = import_graphml_edit.default.clipIn(shared.text, c, { dx, dy, taken: function(q) {
+        return gone.indexOf(q) >= 0;
+      } });
+      var moves = c.glyphs.filter(function(g) {
+        return refs2[g.id] != null;
+      }).map(function(g) {
+        return [r.ids[g.id], refs2[g.id]];
+      });
+      t = moves.length ? sbJs.moveInto(r.text, moves) : r.text;
+    } catch (err) {
+      warn("The copy could not be pasted: " + (err && err.message || err) + ".");
+      return false;
+    }
+    return commit(t, { name: "pasted", sel: r.tops, selE: r.arcs, ids: r.tops.concat(r.arcs) });
   }
   function clipMapId() {
     return V.chosen ? V.chosen.id : null;
@@ -15430,7 +15865,8 @@
     shared.selN = keep2;
     var c = ids.length ? f.out(ids) : null;
     if (!c) return false;
-    clip = { c, from: clipMapId(), last: {} };
+    clip = { c, from: clipMapId(), last: {}, sum: {} };
+    if (!shared.F.ownFrame) clip.sum[clip.from] = shifted();
     return true;
   }
   function clipCut(sel) {
@@ -15460,18 +15896,19 @@
       d = [cx - (b[0] + b[2] / 2), cy - (b[1] + b[3] / 2)];
       d = gridSet.snap ? [d[0] + toGrid(b[0] + d[0], st), d[1] + toGrid(b[1] + d[1], st)] : [Math.round(d[0]), Math.round(d[1])];
     }
+    var s = shared.F.ownFrame ? null : shifted(), at0 = s && (clip.sum[id] || (clip.sum[id] = s)), m = s ? [d[0] + s[0] - at0[0], d[1] + s[1] - at0[1]] : d;
     var refs2 = {}, own2 = {};
     c.all.forEach(function(q) {
       own2[q] = 1;
     });
     c.glyphs.forEach(function(g) {
       if (g.ref || !g.box) return;
-      var h = holder([g.box[0] + d[0], g.box[1] + d[1], g.box[2], g.box[3]], function(k) {
+      var h = holder([g.box[0] + m[0], g.box[1] + m[1], g.box[2], g.box[3]], function(k) {
         return id === clip.from && !!own2[nodes2[k].id];
       }, boxOf);
       if (h != null && h >= 0) refs2[g.id] = nodes2[h].id;
     });
-    if (!clipPart().put(c, d[0], d[1], refs2)) return false;
+    if (!clipPart().put(c, m[0], m[1], refs2)) return false;
     clip.last[id] = d;
     return true;
   }
@@ -20455,6 +20892,9 @@
     x0 += dx;
     y0 += dy;
   }
+  function shifted() {
+    return shiftSum.slice();
+  }
   function step(stack, t, fresh2) {
     var top = stack.length - 1, rs = stack.rb || (stack.rb = []), ts = stack.ts || (stack.ts = []);
     if (rs.length !== stack.length) rs = stack.rb = stack.map(function() {
@@ -20555,7 +20995,10 @@
     var id = openKey && openKey.tk === opening ? openKey.id : null, h = id && hist[id];
     openKey = null;
     histKey = id;
-    if (!h || h.src !== t) return;
+    if (!h || h.src !== t) {
+      shiftSum = [0, 0];
+      return;
+    }
     delete hist[id];
     histLast = null;
     try {

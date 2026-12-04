@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, site, src, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, x0, y0 } from './core.js';
+import { G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, src, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO } from './sbgn.js';
 import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
@@ -1913,13 +1913,29 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
 
     // copy and paste between maps of the same format (notes/copy-paste.md): one clipboard while the page lives, the
     // selection with what a move takes; the format's part cuts and pastes (PF_SB.clip: SBGN-ML maps, PF_CD.clip:
-    // CellDesigner maps, Full editing), same format only.
+    // CellDesigner maps, TEXT_CLIP where the format's text is the file: GraphML maps; Full editing), same format only.
     // last: where the copy last landed on each map, so a further paste there goes one grid step on
-    var clip;
+    var clip, TEXT_CLIP;
     function __run63() {   // run at start, in order (__start)
     clip = null;
+    TEXT_CLIP = { fmt: 'graphml', name: 'a GraphML map', out: textClipOut, put: textClipIn, why: function () { return null; },
+      cuts: function () { return false; }, del: function () {} };   // Cut as Delete: the Delete key takes nothing on such a map, so Cmd+X copies only
     }
-    function clipPart() { var f = propFmt(); return f && f.clip ? f.clip : null; }
+    function clipPart() { var f = propFmt(); return f && f.clip ? f.clip : full() && shared.F && shared.F.textClip && sbJs ? TEXT_CLIP : null; }
+    // a map whose edited text is its file (F.textClip: GraphML): the copy cut from it and pasted into it by graphml_edit
+    // (clipOut, clipIn: nodes and edges byte for byte, keys, pictures and namespaces carried), a top node landing in a
+    // compartment moved into its group (sbgn_edit.moveInto, as a drop); one undo step
+    function textClipOut(ids) { var c = GE.clipOut(shared.text, ids); if (c) c.said = 'Copied from a GraphML map'; return c; }
+    function textClipIn(c, dx, dy, refs) {
+      var r, t;
+      try {
+        var gone = sbJs.gone(shared.text);   // ids deleted on this map stay taken (sbgn_edit's deleted mark), as for the palette's new ids
+        r = GE.clipIn(shared.text, c, { dx: dx, dy: dy, taken: function (q) { return gone.indexOf(q) >= 0; } });
+        var moves = c.glyphs.filter(function (g) { return refs[g.id] != null; }).map(function (g) { return [r.ids[g.id], refs[g.id]]; });
+        t = moves.length ? sbJs.moveInto(r.text, moves) : r.text;
+      } catch (err) { warn('The copy could not be pasted: ' + (err && err.message || err) + '.'); return false; }
+      return commit(t, { name: 'pasted', sel: r.tops, selE: r.arcs, ids: r.tops.concat(r.arcs) });
+    }
     function clipMapId() { return V.chosen ? V.chosen.id : null; }
     function clipCopy(sel) {   // sel: the nodes chosen; false when nothing could be copied
       var f = clipPart();
@@ -1928,7 +1944,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var ids = movedIds(moving()); shared.selN = keep;
       var c = ids.length ? f.out(ids) : null;
       if (!c) return false;
-      clip = { c: c, from: clipMapId(), last: {} };
+      clip = { c: c, from: clipMapId(), last: {}, sum: {} };
+      if (!shared.F.ownFrame) clip.sum[clip.from] = shifted();   // the editor's places shifted since (a map moved out of negative places at a change): the copy follows
       return true;
     }
     function clipCut(sel) {   // copied, then deleted as Delete deletes it (what Delete keeps stays): the format's own delete where it has one
@@ -1954,14 +1971,15 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         d = [cx - (b[0] + b[2] / 2), cy - (b[1] + b[3] / 2)];
         d = gridSet.snap ? [d[0] + toGrid(b[0] + d[0], st), d[1] + toGrid(b[1] + d[1], st)] : [Math.round(d[0]), Math.round(d[1])];
       }
+      var s = shared.F.ownFrame ? null : shifted(), at0 = s && (clip.sum[id] || (clip.sum[id] = s)), m = s ? [d[0] + s[0] - at0[0], d[1] + s[1] - at0[1]] : d;   // d in the frame of the first paste here (of the copy on its own map), m in today's
       var refs = {}, own = {};   // a glyph copied without its compartment joins the one it lands in, as a drop; never the copy's own original
       c.all.forEach(function (q) { own[q] = 1; });
       c.glyphs.forEach(function (g) {
         if (g.ref || !g.box) return;
-        var h = holder([g.box[0] + d[0], g.box[1] + d[1], g.box[2], g.box[3]], function (k) { return id === clip.from && !!own[nodes2[k].id]; }, boxOf);
+        var h = holder([g.box[0] + m[0], g.box[1] + m[1], g.box[2], g.box[3]], function (k) { return id === clip.from && !!own[nodes2[k].id]; }, boxOf);
         if (h != null && h >= 0) refs[g.id] = nodes2[h].id;
       });
-      if (!clipPart().put(c, d[0], d[1], refs)) return false;
+      if (!clipPart().put(c, m[0], m[1], refs)) return false;
       clip.last[id] = d;
       return true;
     }
