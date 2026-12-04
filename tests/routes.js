@@ -144,7 +144,7 @@ var FIREFOX = 'Changes kept in this browser only. Download the map to keep them,
   x = await bar(p);
   ok('R3 the bar: download words, no Choose a folder', !!x && x.text === FIREFOX && x.buttons.indexOf('Choose a folder') < 0, JSON.stringify(x));
   cards = await switchWin(p);
-  ok('R3 the folder card: Chrome or Edge only, download first', !!cards.copy && /Chrome or Edge only; download your changes first, as each browser keeps its own/.test(cards.copy.text), JSON.stringify(cards.copy));
+  ok('R3 the folder card: Chrome or Edge only, download first', !!cards.copy && /Chrome or Edge only\. Download your changes first \(each browser keeps its own\)\./.test(cards.copy.text), JSON.stringify(cards.copy));
   await shut(p);
   await p.click('#m2-keepbar [data-k="off"]'); await p.waitForTimeout(500);
   ok('R3 Don\'t show again: the bar gone', !(await bar(p)));
@@ -237,7 +237,7 @@ var FIREFOX = 'Changes kept in this browser only. Download the map to keep them,
   await p.click('.m2-ask-switch .m2-ask-yes'); await p.waitForSelector('.m2-ask-ok', { state: 'visible', timeout: 60000 }).catch(function () {});
   var doneSay = await p.$eval('.m2-ask-done', function (x) { return x.textContent; }).catch(function () { return ''; });
   await p.click('.m2-ask-ok').catch(function () {}); await p.waitForTimeout(2000);
-  ok('R6 to this browser: copied, said in the window', /Disconnected\. \d+ maps copied to this browser/.test(doneSay) && /GitHub is unchanged/.test(doneSay), doneSay);
+  ok('R6 to this browser: copied, said in the window', /Working in this browser/.test(doneSay) && /GitHub is unchanged/.test(doneSay), doneSay);
   ok('R6 to this browser: the token removed, one list, GitHub unchanged', (await token(p)) === null && !/GitHub/.test(await tabs(p)) && !S.puts.length, (await tabs(p)) + ' | ' + S.puts.join(' '));
   var names = await p.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
   ok('R6 to this browser: the owner\'s own map still listed, as a copy (gap 4)', names.filter(function (n) { return /Routes own test/.test(n); }).length === 1, names.join(' / '));

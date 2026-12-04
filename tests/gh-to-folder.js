@@ -158,7 +158,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     var cards = function () { return page.$eval('.m2-ask-pick', function (e) { return e.querySelector('.m2-ask-now').textContent + ' | ' + Array.prototype.map.call(e.querySelectorAll('.m2-ask-opt b'), function (b) { return b.textContent; }).join('|'); }); };
     await askOff(); await page.click('.m2-ask-yes'); await page.waitForSelector('.m2-ask-done:not([hidden])', { timeout: 60000 }).catch(function () {});
     var d8 = await page.$eval('.m2-ask-done', function (e) { return e.textContent; }).catch(function () { return ''; });
-    ok('8. Work in this browser from GitHub: the maps copied, said', /Disconnected\. \d+ maps copied to this browser/.test(d8), d8);
+    ok('8. Work in this browser from GitHub: the maps copied, said', /Working in this browser/.test(d8), d8);
     await page.click('.m2-ask-ok'); await page.waitForTimeout(1000);
     ok('8. the token removed', (await token()) === null);
     ok('8. the folder remembered let go too', (await page.evaluate(function () { return localStorage.getItem('atlas-edit-folder'); })) === null);

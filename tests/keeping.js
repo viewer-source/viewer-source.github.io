@@ -97,7 +97,10 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   await open(q5, 'test-colour-glycogen-muscle-sbgn'); await editOn(q5); await move(q5);
   await q5.keyboard.press('Escape');
   var lab = await q5.evaluate(function () { var t = [].find.call(document.querySelectorAll('#m2-view svg text'), function (x) { return /EXTRACELLULAR/.test(x.textContent); }); if (!t) return null; var r = t.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-  if (lab) { await q5.mouse.click(lab[0], lab[1]); await q5.waitForTimeout(800); }
+  // the label under the bar's own buttons is the bar's to press: the compartment is then selected with the rest (Cmd+A)
+  var covered = !!lab && await q5.evaluate(function (l) { var e = document.elementFromPoint(l[0], l[1]); return !!(e && e.closest('#m2-keepbar')); }, lab);
+  if (lab && !covered) { await q5.mouse.click(lab[0], lab[1]); await q5.waitForTimeout(800); }
+  else if (lab) { await q5.mouse.click(760, 520); await q5.keyboard.press('Control+a'); await q5.waitForTimeout(800); }
   var under = await q5.evaluate(function () { var b = document.querySelector('#m2-keepbar [data-k="x"]').getBoundingClientRect(); return getComputedStyle(document.getElementById('m2-view')).cursor; });
   await q5.click('#m2-keepbar [data-k="x"]'); await q5.waitForTimeout(400);
   ok('5b. x closes it with a compartment selected under it', !!lab && !(await bar(q5)), 'label ' + !!lab + ', view cursor ' + under);
@@ -160,7 +163,7 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   // 8. no folder picker
   ctx = await newCtx({ noFolder: true }); p = await pageOf(ctx);
   await open(p, A); await editOn(p); await move(p); x = await bar(p);
-  ok('8. no folder picker: the words for downloads, no Choose a folder', !!x && /each browser keeps its own\. Download the map to keep them, also before moving to Chrome or Edge, where a folder keeps every change by itself\./.test(x.text) && x.buttons.join('|') === "Download|Back to the website's version|Don't show again", JSON.stringify(x));
+  ok('8. no folder picker: the words for downloads, no Choose a folder', !!x && /^Changes kept in this browser only\. Download the map to keep them, also before switching to Chrome or Edge \(a folder there keeps every change\)\.$/.test(x.text) && x.buttons.join('|') === "Download|Back to the website's version|Don't show again", JSON.stringify(x));
   await p.close();
   // 11. Safari
   await ctx.addInitScript(function () { try { localStorage.setItem('atlas-safari-test', '1'); } catch (e) {} });
