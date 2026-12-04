@@ -23590,6 +23590,28 @@
     });
     return best || group;
   }
+  function several() {
+    return shared.selN.length + shared.selE.length + shared.selP.length > 1;
+  }
+  function groupPress(h) {
+    if (!h || h.n != null && !h.glyph) return null;
+    if (!several()) return null;
+    var m = moving(false), ed = h.e != null ? edges2[h.e] : null;
+    var ins = h.p != null ? m.p.has(h.p) : !!ed && (shared.selE.indexOf(h.e) >= 0 || m.n.has(ed.s) && m.n.has(ed.t));
+    if (!ins) return null;
+    var a = shared.selN.find(function(i) {
+      return m.n.has(i);
+    });
+    if (a != null) return { n: a, grp: true };
+    if (h.p != null) {
+      if (shared.selP.indexOf(h.p) >= 0) return { p: h.p, grp: true };
+      var k = shared.selE.find(function(q) {
+        return edges2[q].pts.indexOf(h.p) >= 0;
+      });
+      return k != null ? { e: k, grp: true } : null;
+    }
+    return shared.selE.indexOf(h.e) >= 0 ? { e: h.e, grp: true } : null;
+  }
   function editing(e) {
     return on && V.current === map && !e.target.closest(".m2-ctrl, .m2-info, .m2-ed-type, #m2-keepbar");
   }
@@ -23608,7 +23630,7 @@
       if (e.button !== 0) return;
       if (palDown(e)) return;
       var P = at(e), h = hit(P);
-      var pp = !e.shiftKey && !cardPress(P) && portAt(P);
+      var pp = !e.shiftKey && !cardPress(P) && !several() && portAt(P);
       if (pp) {
         e.stopImmediatePropagation();
         e.preventDefault();
@@ -23668,6 +23690,8 @@
       };
       if (!alone && linkDown(e, P, h)) return;
       if (!h) return tapped();
+      var gp = !e.shiftKey && groupPress(h);
+      if (gp) h = gp;
       if (h.glyph) return tapped();
       var list2 = h.p != null ? shared.selP : h.e != null ? shared.selE : shared.selN, k = h.p != null ? h.p : h.e != null ? h.e : h.n, there = list2.indexOf(k) >= 0;
       var keepE = null;
@@ -23713,7 +23737,7 @@
         alone,
         away: { x0: 0, x1: 0, y0: 0, y1: 0 }
       };
-      if (h.e != null && !e.shiftKey) drag.grab = { k: h.e, P, sx: e.clientX, sy: e.clientY };
+      if (h.e != null && !e.shiftKey && !h.grp) drag.grab = { k: h.e, P, sx: e.clientX, sy: e.clientY };
       mv = moving(alone);
       paint();
     }, true);
@@ -24255,7 +24279,7 @@
         }
         var sel = hh && ((hh.p != null ? shared.selP.indexOf(hh.p) : hh.e != null ? shared.selE.indexOf(hh.e) : shared.selN.indexOf(hh.n)) >= 0 || hh.p != null && shared.selE.some(function(q) {
           return edges2[q].pts.indexOf(hh.p) >= 0;
-        }));
+        }) || !!groupPress(hh));
         V.view.style.cursor = !hh ? "" : sel ? "move" : "pointer";
       }
     }, true);

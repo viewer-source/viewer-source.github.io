@@ -3253,6 +3253,28 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       });
       return best || group;
     }
+    // several things selected (a paste above all): a press on
+    // a line, a bend point or a process glyph that moves with the selection is taken as a press on the selection itself,
+    // never a new bend on that line or one bend point alone; the drag is led by a node of the selection (its guides and
+    // grid), else by the line or point pressed; a line's end there is not taken out of the group (portAt only for a line
+    // selected alone). One line selected alone keeps its own drag (a new bend, its points, its ends).
+    // Returns the press to use in place of h, or null for the gestures as before (a node: as before already)
+    function several() { return shared.selN.length + shared.selE.length + shared.selP.length > 1; }
+    function groupPress(h) {
+      if (!h || (h.n != null && !h.glyph)) return null;
+      if (!several()) return null;
+      var m = moving(false), ed = h.e != null ? edges2[h.e] : null;
+      var ins = h.p != null ? m.p.has(h.p) : !!ed && (shared.selE.indexOf(h.e) >= 0 || (m.n.has(ed.s) && m.n.has(ed.t)));
+      if (!ins) return null;
+      var a = shared.selN.find(function (i) { return m.n.has(i); });
+      if (a != null) return { n: a, grp: true };
+      if (h.p != null) {   // lines and bend points only: the point if selected, else its selected line
+        if (shared.selP.indexOf(h.p) >= 0) return { p: h.p, grp: true };
+        var k = shared.selE.find(function (q) { return edges2[q].pts.indexOf(h.p) >= 0; });
+        return k != null ? { e: k, grp: true } : null;
+      }
+      return shared.selE.indexOf(h.e) >= 0 ? { e: h.e, grp: true } : null;
+    }
     function editing(e) { return on && V.current === map && !e.target.closest('.m2-ctrl, .m2-info, .m2-ed-type, #m2-keepbar'); }   // a press in the name box is the box's; on the bar at the map's top, the bar's
     function __run36() {   // run at start, in order (__start)
     // edit mode is view mode plus the selection (the same gestures as in view mode):
@@ -3274,7 +3296,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (e.button !== 0) return;
       if (palDown(e)) return;   // something in hand from the palette: the click puts it there (create.js)
       var P = at(e), h = hit(P);
-      var pp = !e.shiftKey && !cardPress(P) && portAt(P);   // the selected cardinality's box keeps the press over its line's end squares
+      var pp = !e.shiftKey && !cardPress(P) && !several() && portAt(P);   // the selected cardinality's box keeps the press over its line's end squares; several things selected: the press moves them all
       if (pp) {   // a lit line's end square: its port moved among the node's five places
         e.stopImmediatePropagation(); e.preventDefault();
         V.view.setPointerCapture(e.pointerId); V.view.focus({ preventScroll: true });
@@ -3320,6 +3342,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       };
       if (!alone && linkDown(e, P, h)) return;   // before nothing hit: a process's or gate's antennas start a line too
       if (!h) return tapped();   // an arc's sign picked: a drag from an entity or a process draws it (create.js; a press off a node only where the format's part says the line stands for its process)
+      var gp = !e.shiftKey && groupPress(h);   // several things selected: a press on any part moves them all
+      if (gp) h = gp;
       if (h.glyph) return tapped();   // a glyph is not dragged: a drag on it moves the map, a click selects its reaction
       var list = h.p != null ? shared.selP : h.e != null ? shared.selE : shared.selN, k = h.p != null ? h.p : h.e != null ? h.e : h.n, there = list.indexOf(k) >= 0;
       // a bend point of an arc selected is a part of that connector: dragged at once, as its ends, the arc staying
@@ -3346,7 +3370,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
                n: h.n != null && shared.selN.indexOf(h.n) >= 0 ? h.n : null, e: h.e != null && shared.selE.indexOf(h.e) >= 0 ? h.e : null, keepE: keepE,
                sx0: e.clientX, sy0: e.clientY, alone: alone, away: { x0: 0, x1: 0, y0: 0, y1: 0 } };
       // an arc grabbed anywhere and dragged makes a new bend point there (as yEd); a click selects it
-      if (h.e != null && !e.shiftKey) drag.grab = { k: h.e, P: P, sx: e.clientX, sy: e.clientY };
+      if (h.e != null && !e.shiftKey && !h.grp) drag.grab = { k: h.e, P: P, sx: e.clientX, sy: e.clientY };
       mv = moving(alone);
       paint();
     }, true);
@@ -3747,7 +3771,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         if (oc) { V.view.style.cursor = oc; return; }
         if (ez) { V.view.style.cursor = resizeCursor(ez.s); return; }
         var sel = hh && ((hh.p != null ? shared.selP.indexOf(hh.p) : hh.e != null ? shared.selE.indexOf(hh.e) : shared.selN.indexOf(hh.n)) >= 0 ||
-          (hh.p != null && shared.selE.some(function (q) { return edges2[q].pts.indexOf(hh.p) >= 0; })));
+          (hh.p != null && shared.selE.some(function (q) { return edges2[q].pts.indexOf(hh.p) >= 0; })) || !!groupPress(hh));
         V.view.style.cursor = !hh ? '' : sel ? 'move' : 'pointer';
       }
     }, true);
