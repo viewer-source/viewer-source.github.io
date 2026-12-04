@@ -3350,7 +3350,7 @@
     if (!/^(AttributeError|KeyError|TypeError|ValueError|IndexError|Error)\b/.test(m) && !/NoneType|not subscriptable|index out of range/.test(m)) return m;
     var by = /metaid="COPASI/.test(head) ? "COPASI" : "another tool";
     var v = /<celldesigner:modelVersion>\s*([0-3]\.[^<\s]*)/.exec(head);
-    if (v) return "a CellDesigner " + v[1] + " file, older than the 4.x files this viewer and today\u2019s CellDesigner read (its complexes, reactions and genes are written another way)";
+    if (v) return "a CellDesigner " + v[1] + " file, which this viewer cannot read yet: open it in CellDesigner 4.4, answer Yes to its File conversion needed, save it, and add the saved file";
     if (/<sbml\b[^>]*\blevel="3"/.test(head)) return "an SBML Level 3 file holding CellDesigner\u2019s notes from an earlier version (CellDesigner writes Level 2): " + by + " wrote it after CellDesigner, and SBML files are not opened here yet";
     if (/^KeyError/.test(m)) return "its CellDesigner drawing names species its model no longer has: " + by + " changed the model after CellDesigner saved it, so the drawing cannot be matched to it";
     return "its CellDesigner drawing could not be read: a part CellDesigner writes is missing or written another way";
