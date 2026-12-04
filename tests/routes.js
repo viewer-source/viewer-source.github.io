@@ -21,8 +21,8 @@ var { chromium } = require('playwright'), path = require('path'), OM = require('
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
-var CHROME = 'Changes are kept in this browser only. Choose a folder to keep them safely.';
-var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its own. Download the map to keep them, also before moving to Chrome or Edge, where a folder keeps every change by itself.';
+var CHROME = 'Changes kept in this browser only. Choose a folder to keep them.';
+var FIREFOX = 'Changes kept in this browser only. Download the map to keep them, also before switching to Chrome or Edge (a folder there keeps every change).';
 (async function () {
   var bad = 0, ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var b = await chromium.launch(), ed = local ? require('./editor-now.js')(here) : null, errs = [];
@@ -237,7 +237,7 @@ var FIREFOX = 'Changes are kept in this browser only, and each browser keeps its
   await p.click('.m2-ask-switch .m2-ask-yes'); await p.waitForSelector('.m2-ask-ok', { state: 'visible', timeout: 60000 }).catch(function () {});
   var doneSay = await p.$eval('.m2-ask-done', function (x) { return x.textContent; }).catch(function () { return ''; });
   await p.click('.m2-ask-ok').catch(function () {}); await p.waitForTimeout(2000);
-  ok('R6 to this browser: copied, said in the window', /Working in this browser/.test(doneSay) && /GitHub is left as it was/.test(doneSay), doneSay);
+  ok('R6 to this browser: copied, said in the window', /Disconnected\. \d+ maps copied to this browser/.test(doneSay) && /GitHub is unchanged/.test(doneSay), doneSay);
   ok('R6 to this browser: the token removed, one list, GitHub unchanged', (await token(p)) === null && !/GitHub/.test(await tabs(p)) && !S.puts.length, (await tabs(p)) + ' | ' + S.puts.join(' '));
   var names = await p.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
   ok('R6 to this browser: the owner\'s own map still listed, as a copy (gap 4)', names.filter(function (n) { return /Routes own test/.test(n); }).length === 1, names.join(' / '));

@@ -23,24 +23,24 @@ export function keepAsked() {
 function db() {
   if (!dbP) dbP = new Promise(function (res, rej) {
     var idb = window.indexedDB;
-    if (!idb) return rej(new Error('this browser keeps no data for the page'));
+    if (!idb) return rej(new Error('this browser stores no data for this site'));
     var r = idb.open('atlas-outbox', 1);
     r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains('saves')) r.result.createObjectStore('saves'); };
     r.onsuccess = function () { var d = r.result; d.onversionchange = function () { d.close(); dbP = null; }; res(d); };
     r.onerror = function () { dbP = null; rej(r.error); };
-    r.onblocked = function () { dbP = null; rej(new Error('another tab of this site holds the stored changes')); };
+    r.onblocked = function () { dbP = null; rej(new Error('another tab of this site is using the storage')); };
   });
   return dbP;
 }
 function opsDb() {
   if (!opsP) opsP = new Promise(function (res, rej) {
     var idb = window.indexedDB;
-    if (!idb) return rej(new Error('this browser keeps no data for the page'));
+    if (!idb) return rej(new Error('this browser stores no data for this site'));
     var r = idb.open('atlas-ops', 1);
     r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains('ops')) r.result.createObjectStore('ops', { keyPath: 'seq', autoIncrement: true }); };
     r.onsuccess = function () { var d = r.result; d.onversionchange = function () { d.close(); opsP = null; }; res(d); };
     r.onerror = function () { opsP = null; rej(r.error); };
-    r.onblocked = function () { opsP = null; rej(new Error('another tab of this site holds the stored changes')); };
+    r.onblocked = function () { opsP = null; rej(new Error('another tab of this site is using the storage')); };
   });
   return opsP;
 }

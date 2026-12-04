@@ -44,15 +44,15 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
 
   // a note by the pointer, gone by itself
   await page.mouse.move(600, 400);
-  await say('Image not put on: the file is not an image.');
+  await say('Image not added (the file is not an image).');
   var n = await note();
-  ok('one action not done: a note by the pointer', !!n && /^Image not put on/.test(n.text) && Math.abs(n.x - 614) < 40 && Math.abs(n.y - 418) < 40, JSON.stringify(n));
+  ok('one action not done: a note by the pointer', !!n && /^Image not added/.test(n.text) && Math.abs(n.x - 614) < 40 && Math.abs(n.y - 418) < 40, JSON.stringify(n));
   ok('the note in red', !!n && n.red !== 'rgb(0, 0, 0)', n && n.red);
   await page.waitForTimeout(9000);
   ok('the note gone after a few seconds', !(await note()));
 
   // a save failing: the dot, no window; gone with the next thing that works
-  await say('Not saved to the folder: the disk is full.');
+  await say('Not saved to the folder (the disk is full).');
   ok('a save failing: the dot on the Edit button', await dot());
   ok('no window for it', !(await win()));
   ok('the trouble in the dot', /disk is full/.test((await M.marks(page)).save || ''));
@@ -70,22 +70,22 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   ok('with All messages', !!(await page.$('.m2-say button:has-text("All messages")')));
   await closeWin();
   ok('the dot while it lasts', await dot());
-  await say('Not saved: x.'); await say('GitHub refused the token. Your changes are kept in this browser. Connect again with a new token.');
+  await say('Not saved (x).'); await say('GitHub refused the token. Your changes are kept in this browser. Connect again with a new token.');
   ok('said again: no second window', !(await win()));
   await letGo();
 
   // the map cannot be edited: a window every time it happens (not within a few seconds)
-  await say('Cannot edit Test map: its file did not load (404).');
-  ok('cannot edit: a window', /Cannot edit Test map/.test(await win()));
+  await say('Test map cannot be edited: its file did not load (404).');
+  ok('cannot edit: a window', /Test map cannot be edited/.test(await win()));
   await page.click('.m2-say button:has-text("All messages")'); await page.waitForTimeout(300);
   var all = await win();
-  ok('All messages: the list, newest first', /^Messages/.test(all) && all.indexOf('Cannot edit') < all.indexOf('Image not put on'), all.slice(0, 300));
+  ok('All messages: the list, newest first', /^Messages/.test(all) && all.indexOf('cannot be edited') < all.indexOf('Image not added'), all.slice(0, 300));
   await closeWin();
 
   // a refusal or a cancel: nothing, not listed
   var c0 = (await M.list(page)).length;
-  await say('No folder chosen: the user aborted a request.');
-  ok('a cancel: nothing said, not listed', !(await win()) && !(await dot()) && (await M.list(page)).length === c0 && !(await note()) || ((await note()) || {}).text !== 'No folder chosen: the user aborted a request.');
+  await say('No folder chosen (the user aborted a request).');
+  ok('a cancel: nothing said, not listed', !(await win()) && !(await dot()) && (await M.list(page)).length === c0 && !(await note()) || ((await note()) || {}).text !== 'No folder chosen (the user aborted a request).');
 
   // the list from Settings
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(300);

@@ -53,13 +53,13 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     }
     function sbOwn(t) {
       if (madeHere(t)) return EMPTY_BASE;
-      if (!window.sbgnml_read) throw new Error('the SBGN-ML reader did not load');
+      if (!window.sbgnml_read) throw new Error('the SBGN-ML reader did not load. Reload the page.');
       if (!ownMemo || ownMemo[0] !== t) {
         var r = window.sbgnml_read.graphml(t);
         if (r.text.indexOf('<node ') < 0 && r.messages.some(function (x) { return x[0] === 'left out'; })) {   // glyphs, none drawable (an empty map is taken)
-          if (/<([\w.-]+:)?map\s[^>]*language\s*=\s*["']entity relationship/.test(t.slice(0, 5000))) throw new Error('an Entity Relationship map, which this editor does not read yet');
+          if (/<([\w.-]+:)?map\s[^>]*language\s*=\s*["']entity relationship/.test(t.slice(0, 5000))) throw new Error('an Entity Relationship map, not read yet');
           var gone = r.messages.filter(function (x) { return x[0] === 'left out'; }).map(function (x) { return x[1].replace(/: (\d+) left out \(.*$/, ' ($1)'); });
-          throw new Error('nothing in it can be drawn' + (gone.length ? ' (left out: ' + gone.join(', ') + ')' : ''));
+          throw new Error('nothing in it can be drawn' + (gone.length ? '. Left out: ' + gone.join(', ') : ''));
         }
         ownMemo = [t, r.text];
       }
@@ -79,7 +79,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     function sbNow() {   // a write that fails is said, and the last text written stands (never the file without its moves silently)
       if (!shared.sbLast || shared.sbLast[0] !== shared.text || shared.sbLast[2] !== shared.sb) {
         try { shared.sbLast = [shared.text, edOf(shared.sb.base).write(shared.sb.base, shared.text), shared.sb]; }
-        catch (e) { warn('The moves could not be written into the SBGN-ML file: ' + (e && e.message || e) + '. The last version written is kept.'); return sbOut(shared.sbLast && shared.sbLast[2] === shared.sb ? shared.sbLast[1] : shared.sb.base); }
+        catch (e) { warn('Changes not written to the SBGN-ML file. The last saved version is kept (' + (e && e.message || e) + ').'); return sbOut(shared.sbLast && shared.sbLast[2] === shared.sb ? shared.sbLast[1] : shared.sb.base); }
       }
       return sbOut(shared.sbLast[1]);
     }
@@ -141,7 +141,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         var g, key = shared.text.replace(GEO, '');
         if (sbK.failed === key) return sbK.kind;   // a rebuild that failed: neither tried nor said again until the file's content changes (moves alone do not)
         try { g = edOf(src()).graphml(src(), shared.text); }
-        catch (e) { sbK.failed = key; warn('The map could not be read again after it turned ' + (sbK.af ? 'Activity Flow' : 'Process Description') + ': ' + (e && e.message || e) + '.'); return sbK.kind; }
+        catch (e) { sbK.failed = key; warn('Map not read again after it became ' + (sbK.af ? 'Activity Flow' : 'Process Description') + ' (' + (e && e.message || e) + ').'); return sbK.kind; }
         setText(g); sbRead();
         if (!sbK.bad) sbK.g = sbK.af;
       }
@@ -175,7 +175,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         joinable: function (id, cid) { return sbJs.joinable(shared.text, id, cid); },
         write: function (joins) {   // into the editor's GraphML; the complexes that took a member
           var done = [];
-          joins.forEach(function (q) { try { setText(sbJs.join(shared.text, q[0], q[1], { checked: true })); done.push(q[1]); } catch (err) { warn('A glyph could not be put into the complex.'); } });
+          joins.forEach(function (q) { try { setText(sbJs.join(shared.text, q[0], q[1], { checked: true })); done.push(q[1]); } catch (err) { warn('Glyph not put into the complex.'); } });
           return done;
         }
       };
@@ -187,8 +187,8 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     function sbWhy(e) {
       var m = String(e && e.message || e), q = /^could not convert string to float: (.*)$/.exec(m);
       if (typeof console !== 'undefined') console.warn('SBGN-ML reading: ' + m);
-      if (q) return 'a position or size in the file is not a number (' + q[1] + '): the tool that wrote it left a value out';
-      if (/NoneType|^(TypeError|AttributeError|KeyError|IndexError|ValueError)\b/.test(m)) return 'a glyph or arc in the file lacks a part SBGN-ML requires (its class, id or box)';
+      if (q) return 'a position or size is not a number (' + q[1] + '). The tool that wrote the file left a value out.';
+      if (/NoneType|^(TypeError|AttributeError|KeyError|IndexError|ValueError)\b/.test(m)) return 'a glyph or arc lacks its class, id or box (SBGN-ML requires them)';
       return m;
     }
     function sbFormat() {
@@ -198,7 +198,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         // an undo step keeps the file too, as a paste changes it (sbcreate.js sbClipIn)
         undoKeep: function () { return { g: shared.text, b: shared.sb ? shared.sb.base : '' }; },
         undoPut: function (t) { if (shared.sb && t.b && shared.sb.base !== t.b) { shared.sb.base = t.b; shared.sbLast = null; } return t.g; },
-        pasteNo: function (c) { return shared.sb && !isSb(shared.sb.base) ? 'an SBML map is edited for its layout and takes no paste' : c && c.fmt !== 'sbgn' ? 'pasting into an SBGN-ML map comes later' : 'pasting needs Settings, Editing on Full'; },   // why no paste (create.js clipWhy); the paste itself: sbcreate.js
+        pasteNo: function (c) { return shared.sb && !isSb(shared.sb.base) ? 'Not pasted: an SBML map takes layout changes only.' : c && c.fmt !== 'sbgn' ? 'Not pasted: ' + c.said + ' to SBGN-ML comes later.' : 'Not pasted (needs Settings, Editing on Full).'; },   // why no paste (create.js clipWhy); the paste itself: sbcreate.js
         asRead: true,   // the history and the picture on screen are of the file as read, before the opening put its sites back
         // opening: the GraphML of its text, from the build's (g0) where the text matches it, else the reader's (sbOwn); its
         // sites kept in the notes put back on their circles (sbIn, written as Show sites says, sbOut); the moves written back
@@ -216,14 +216,14 @@ import { sbJs, sbScript, sbpy } from './engines.js';
             return sbReader(t).then(function () { return sbOwn(t); });
           }).then(function (g1) {
             if (!still()) return null;
-            if (!g1) throw 'its GraphML did not load';
+            if (!g1) throw 'part of it did not load. Reload the page.';
             var ed0 = edOf(t);
             if (ed0.unique) t = ed0.unique(t, g1);   // two glyphs of one id: the later renamed as the build's GraphML has it, written at the next save
             var g = sbGraphml(t, g1), sb1 = { base: t, g0: g1 };
             // the sites the file draws on its state variables, written as their glyphs' links while Show sites is off
             // (sbOut): said once the map is drawn, as the file changes on entry
             var n = !V.sites && sbJs && sbJs.sitesOut && isSb(t0) ? (t0.match(/<([\w.-]+:)?state [^>]*variable="[^"]/g) || []).length : 0;
-            var said = [members.length ? sbJs.membersSaid(members) : '', n ? n + (n > 1 ? ' sites' : ' site') + ' kept as links on ' + (n > 1 ? 'their glyphs' : 'its glyph') + ' and drawn as the value alone, as Show sites (Settings, Display) is off.' : ''].filter(Boolean).join(' ') || null;
+            var said = [members.length ? sbJs.membersSaid(members) : '', n ? n + (n > 1 ? ' sites' : ' site') + ' shown as values only (Show sites is off in Settings, Display). The file keeps them.' : ''].filter(Boolean).join(' ') || null;
             return { g: g, t: t, t0: t0, said: said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };   // sbLast kept for src()
           });
         },

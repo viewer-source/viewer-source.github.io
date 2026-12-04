@@ -26,10 +26,10 @@ import { liveOff, sizeOff } from './live.js';
       line: { colour: sbLineColour, set: sbLineSet, width: function (k) { return sbJs.widthOf(sbEdgeEl(k)); }, setWidth: sbLineWidth, ports: true,   // a line's colour, width and its ports' rows (edgeShow, edgeSet)
         count: sbCount, setCount: function (k, v) { return sbLineTo(k, sbJs.recount(shared.text, edges2[k].id, v)); } },   // a consumption's or production's cardinality
       off: sbOff,
-      clip: { fmt: 'sbgn', name: 'an SBGN-ML map', out: sbClipOut, put: sbClipIn, why: sbClipWhy },   // copy and paste (create.js, notes/copy-paste.md)
+      clip: { fmt: 'sbgn', name: 'SBGN-ML', out: sbClipOut, put: sbClipIn, why: sbClipWhy },   // copy and paste (create.js, notes/copy-paste.md)
       look: function (i) {
         var r = realizerOf(nodes2[i].el), o = sbJs.lookOf(r), wf = field('way');
-        if (wf) { wf.disabled = nodes2[i].sub != null; wf.title = wf.disabled ? 'A terminal points into its submap, set by the side it sits on' : ''; }
+        if (wf) { wf.disabled = nodes2[i].sub != null; wf.title = wf.disabled ? 'Set by the side of the submap the terminal sits on' : ''; }
         var an = hubGroup(i) ? sbAnts()[nodes2[i].id] : null;   // read only for a process or gate (every antenna in one reading of the text)
         return { label: nameOf(i), font: o.font, fill: o.fill ? o.fill.slice(0, 7).toLowerCase() : '', line: (o.line || '#000000').slice(0, 7).toLowerCase(), width: o.width, multimer: o.multimer, way: (sbJs.wayOfR && sbJs.wayOfR(r)) || 'right', ant: an == null ? '' : an };
       } };
@@ -72,7 +72,7 @@ import { liveOff, sizeOff } from './live.js';
         });
       });
       try { pairs.forEach(function (q) { var id = nodes2[q[0]].id; ids.push(id); was[id] = boxOf(q[0]); t2 = sbJs.resize(t2, id, q[1]); }); }
-      catch (err) { warn('Not resized: ' + (err && err.message || err) + '.'); liveOff(); sizeOff(); paint(); return; }
+      catch (err) { warn('Not resized (' + (err && err.message || err) + ').'); liveOff(); sizeOff(); paint(); return; }
       if (t2 === shared.text) { liveOff(); sizeOff(); paint(); return; }
       commit(t2, { name: 'resized', ids: ids, then: function () {
       nodes2.forEach(function (n) { if (n.sub != null && ids.indexOf(n.id) >= 0) tids.push(n.id); });   // a terminal resized itself: kept on its side
@@ -374,7 +374,7 @@ import { liveOff, sizeOff } from './live.js';
     }
     var SB_COLS;
     function __run3() {   // run at start, in order (__start)
-    SB_COLS = [['file', 'Original', 'The map\u2019s own colours, as they were before another choice; new glyphs in the colour most glyphs of their kind have on it'], ['default', 'Mist and sage', 'The whole map and new glyphs in the viewer\u2019s starting colours: a pale blue for proteins, a pale green for small molecules'], ['none', 'No colours', 'The whole map and new glyphs unfilled'], ['custom', 'Custom default', 'The whole map and new glyphs in the colours kept by Set as default; a kind with none as it is'], ['confetti', 'Confetti', 'Every glyph of the map, and every new one, a pastel of its own']];
+    SB_COLS = [['file', 'Original', 'The map\u2019s own colours. New glyphs in the colour most of their kind have.'], ['default', 'Mist and sage', 'The whole map and new glyphs in the viewer\u2019s starting colours: a pale blue for proteins, a pale green for small molecules'], ['none', 'No colours', 'The whole map and new glyphs unfilled'], ['custom', 'Custom default', 'The whole map and new glyphs in the colours kept by Set as default (a kind with none stays as it is)'], ['confetti', 'Confetti', 'Every glyph of the map, and every new one, a pastel of its own']];
     }
     var SB_SQ;
     function __run4() {   // run at start, in order (__start)
@@ -391,7 +391,7 @@ import { liveOff, sizeOff } from './live.js';
       if (!items.length) return false;
       var was = {}; items.forEach(function (it) { var i = nodes2.findIndex(function (n) { return n.id === it.id; }); was[it.id] = boxOf(i); });
       var t2;
-      try { t2 = sbJs.fit(shared.text, items, { sbgn: src() }); } catch (err) { warn('Not changed: ' + (err && err.message || err) + '.'); return false; }
+      try { t2 = sbJs.fit(shared.text, items, { sbgn: src() }); } catch (err) { warn('Not changed (' + (err && err.message || err) + ').'); return false; }
       if (t2 === shared.text) return false;
       var sel = shared.selN.map(function (i) { return nodes2[i].id; });
       commit(t2, { name: 'size', ids: Object.keys(was), then: function () {   // the nodes selected again, lines and bend points kept
@@ -416,7 +416,7 @@ import { liveOff, sizeOff } from './live.js';
       if (!c) return null;
       var all = {}, arcs = {};
       c.all.forEach(function (id) { all[id] = 1; }); c.arcs.forEach(function (a) { if (a.id) arcs[a.id] = 1; });
-      c.said = 'Copied from an SBGN-ML map';   // said where a map cannot take it (create.js clipWhy)
+      c.said = 'SBGN-ML';   // its format, said where a map cannot take it (create.js clipWhy)
       c.look = {}; c.line = {}; c.width = {};
       nodes2.forEach(function (n) { var r = all[n.id] && realizerOf(n.el); if (r) { var lk = sbJs.lookOf(r); delete lk.multimer; c.look[n.id] = lk; } });
       edges2.forEach(function (e, k) { if (!arcs[e.id]) return; var el = sbEdgeEl(k); c.line[e.id] = sbJs.lineOf(el); var w = sbJs.widthOf(el); if (w !== 1) c.width[e.id] = w; });
@@ -425,7 +425,7 @@ import { liveOff, sizeOff } from './live.js';
     function sbClipWhy(c) {   // why this map cannot take the copy c; null when it can (an empty map takes either kind)
       var k = sbKind();
       if (k === 'empty' || (c.kind === 'af') === (k === 'af')) return null;
-      return c.kind === 'af' ? 'Copied from an Activity Flow map: this map is Process Description.' : 'Copied from a Process Description map: this map is Activity Flow.';
+      return c.kind === 'af' ? 'Not pasted: the copy is Activity Flow, this map Process Description.' : 'Not pasted: the copy is Process Description, this map Activity Flow.';
     }
     function sbClipIn(c, dx, dy, refs) {   // refs: a top glyph's compartment where it lands, by its id in the copy; false when nothing was pasted
       var raw = sbWritten();
@@ -440,7 +440,7 @@ import { liveOff, sizeOff } from './live.js';
         g = sbJs.restyleAll(sbJs.graphml(r.text, shared.text), M, null, L);
         Object.keys(c.width).forEach(function (k) { if (r.ids[k] != null) g = sbJs.rewidth(g, r.ids[k], c.width[k]); });
         g = sbJs.graphml(sbJs.write(r.text, g), g);   // as a reopen draws it
-      } catch (err) { warn('The copy could not be pasted: ' + (err && err.message || err) + '.'); return false; }
+      } catch (err) { warn('Not pasted (' + (err && err.message || err) + ').'); return false; }
       var b = r.text, sb = shared.sb;
       return commit(g, { name: 'pasted', write: function () { sb.base = b; shared.sbLast = null; setText(g); }, sel: r.tops, selE: r.arcs, ids: r.tops.concat(r.arcs) });
     }

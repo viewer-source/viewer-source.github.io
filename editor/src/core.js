@@ -206,7 +206,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
     // on a site of one repository every write is a push to the site repository, which starts its build by itself
     function startBuild() { if (V.oneRepo) return; clearTimeout(buildTimer); buildTimer = setTimeout(function () { buildTimer = null; dispatchBuild(false); }, 4000); }
-    function buildNote() { return 'Saved, but the site is not rebuilt (' + buildRefused + '): the token cannot start its build.'; }
+    function buildNote() { return 'Saved, but the site is not updated: the token cannot start its build (' + buildRefused + ').'; }
     function __run6() {   // run at start, in order (__start)
     addEventListener('pagehide', function () { if (buildTimer) { clearTimeout(buildTimer); buildTimer = null; dispatchBuild(true); } });
     }
@@ -300,7 +300,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
             } else if (r.status === 401 || r.status === 403 || r.status === 404) {
               sendFailed('token');
             } else if (r.status >= 500) sendFailed('net');   // GitHub not answering for now: as a lost connection, sent again later
-            else warn('Not saved (' + r.status + '): ' + (d.message || '') + '. Your changes are kept in this browser; the next move tries again.');
+            else warn('Not saved, kept in this browser. Tried again with your next change (GitHub ' + r.status + ': ' + (d.message || '') + ').');
           });
         })
         .catch(function () { sendFailed('net'); })
@@ -341,7 +341,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function keepOut(t, body) {
       if (!t || !t.id || !t.path || !(repo() && token())) return Promise.resolve();
       return outboxKeep(recOf(t, body)).catch(function (e) {   // the browser refused to keep it: said, as only the open tab holds the change now
-        warn('This browser could not keep your last change (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + '). Download the map to keep it.');
+        warn('Last change not kept in this browser. Download the map to keep it (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').');
       });
     }
     // a save of map t went through with body: its record let go, or, when a newer text was kept meanwhile on the version
@@ -377,18 +377,18 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function whyFailed(e) {
       var s = typeof e === 'number' ? e : e && e.status;
       if (s === 401 || s === 403) return 'token';
-      if (s >= 500 || (!s && e instanceof TypeError && /fetch|network|load failed/i.test(e.message || ''))) return 'net';
+      if (s >= 500 || (!s && e instanceof TypeError && /fetch|network|load failed|^no connection/i.test(e.message || ''))) return 'net';
       return 'other';
     }
     function waitIds() { var o = {}; here().forEach(function (r) { o[r.id] = 1; }); opsIds().forEach(function (id) { o[id] = 1; }); return o; }   // the maps with a save or a change of the list waiting
     function waitingOf(id) { return !!waitFail && !!waitIds()[id]; }   // the cloud by a map: not on GitHub, and a send has failed
     function waitText() {
       var n = waitFail === 'net' ? Object.keys(waitIds()).length : 0;
-      return n ? 'Offline: changes to ' + n + (n > 1 ? ' maps' : ' map') + ' kept in this browser, sent to GitHub when the connection is back.' : passing;
+      return n ? 'Offline: changes to ' + n + (n > 1 ? ' maps' : ' map') + ' kept in this browser, sent when the connection is back.' : passing;
     }
     function cloudOn(b, id) {   // the cloud put by a row of the list, or taken away (buildList asks for each row, waitShow for the rows shown)
       var c = b.querySelector('.m2-cloud'), w = waitingOf(id);
-      if (w && !c) { c = document.createElement('span'); c.className = 'm2-cloud'; c.title = 'Not on GitHub yet: kept in this browser'; c.innerHTML = CLOUD; var n = b.querySelector('.m2-fx') || b.querySelector('.m2-name'); if (n) n.after(c); else b.appendChild(c); }
+      if (w && !c) { c = document.createElement('span'); c.className = 'm2-cloud'; c.title = 'Not on GitHub yet, kept in this browser'; c.innerHTML = CLOUD; var n = b.querySelector('.m2-fx') || b.querySelector('.m2-name'); if (n) n.after(c); else b.appendChild(c); }
       else if (!w && c) c.remove();
     }
     function waitShow() {
@@ -429,7 +429,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
               return p.then(function () { return sendOne(r).then(function (x) { if (!x) return; sent++; if (lastVisit.indexOf(r.key) >= 0) back.push(r.key); if (x.say) says.push(x.say); waitShow(); }); });
             }, Promise.resolve()).then(function () { return null; }, function (e) {
               var why = sendWhy(e);
-              if (why === 'other') warn('Not saved on GitHub (' + e + '). Your changes are kept in this browser.');
+              if (why === 'other') warn('Not on GitHub, kept in this browser (' + e + ').');
               else sendFailed(why);
               return why;
             }).then(function (failed) {   // the list's changes (own.js) whatever became of the saves: their own order, their own failures
@@ -500,7 +500,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       // taken now: by the time the check below is done another map may be open (local(true) at opening), the globals its own
       var nm = name, back = !s.mine && atSite(), g0 = !s.mine && shared.F.g0 ? shared.F.g0() : null;
       var pic = function () { return own ? Promise.resolve({ svg: own, width: at.width, height: at.height }) : drawText(t, g0); };   // a site map's SBGN-ML drawn from the build's GraphML, as the site draws it
-      var fail = function (e) { if (site === s) warn('Not kept in this browser: ' + String(e && e.message ? e.message : e).replace(/\.$/, '') + '. Download the map to keep your changes.'); };
+      var fail = function (e) { if (site === s) warn('Not kept in this browser. Download the map to keep your changes (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').'); };
       // what this browser keeps of the map read afresh first: written by another tab since this page opened it, it is
       // not written over (clashed). One check and write at a time, so this page's own last write is the one compared
       lq = lq.then(function () { return keptNow(s).catch(function () { return s.known; }); }).then(function (k) {
@@ -567,7 +567,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
     function lost(e) {   // the folder moved, deleted or refused for good: said, and Choose a folder offered again
       folderForget().then(function () { folderOk = null; localBox(); });
-      warn('Not saved to the folder: ' + String(e && e.message ? e.message : e).replace(/\.$/, '') + '.');
+      warn('Not saved to the folder (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').');
     }
     function freeName(dir, file, n) {
       var nm = file.replace(/(\.[^.]+)?$/, '-' + n + '$1');
@@ -601,7 +601,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
             });
           });
         });
-      }).catch(function (e) { if (e && (e.name === 'NotFoundError' || e.name === 'NotAllowedError')) lost(e); else warn('Not saved to the folder: ' + String(e && e.message ? e.message : e).replace(/\.$/, '') + '.'); });
+      }).catch(function (e) { if (e && (e.name === 'NotFoundError' || e.name === 'NotAllowedError')) lost(e); else warn('Not saved to the folder (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').'); });
       return fq;
     }
     // Original's record (create.js colsPick) beside the maps in the folder too, in its hidden .viewer/colours/<file>.json
@@ -628,7 +628,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           if (!nm) return;   // the map not in the folder yet: written with its first file (toFolder)
           return f.dir.queryPermission({ mode: 'readwrite' }).then(function (p) { if (p === 'granted') return origWrite(f, nm, rec); });
         });
-      }).catch(function (e) { if (e && (e.name === 'NotFoundError' || e.name === 'NotAllowedError')) lost(e); else warn('The map\u2019s own colours were not kept in the folder: ' + String(e && e.message ? e.message : e).replace(/\.$/, '') + '.'); });
+      }).catch(function (e) { if (e && (e.name === 'NotFoundError' || e.name === 'NotAllowedError')) lost(e); else warn('Map colours not saved to the folder (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').'); });
     }
     function origFromFolder(id) {   // the record in the folder, or null
       if (!canFolder || !V.folderName() || (repo() && token())) return Promise.resolve(null);
@@ -648,7 +648,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       return window.showDirectoryPicker({ id: 'atlas-maps', mode: 'readwrite' })
         .then(function (dir) { return folderSet(dir); })
         .then(function () { folderOk = true; localBox(); return allToFolder(); }).then(syncFolder)
-        .catch(function (e) { if (e && e.name === 'AbortError') return; warn('No folder chosen: ' + String(e && e.message ? e.message : e).replace(/\.$/, '') + '.'); throw e; });
+        .catch(function (e) { if (e && e.name === 'AbortError') return; warn('No folder chosen (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').'); throw e; });
     }
     function allowFolder() {
       return folder().then(function (f) { return f ? f.dir.requestPermission({ mode: 'readwrite' }) : 'denied'; })
@@ -760,14 +760,14 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       sayFolder(fn && folderOk !== false ? fn : '');
       if (show && !fn && !whereAsked && !V.keepBar) firstKept();   // Site and My Maps: the bar at the map's top says it
       if (!fn || folderOk !== false) markOff('folder');   // the dot lasts while the folder is not allowed, editing or not
-      else if (show) markOn('folder', 'Saving to the folder ' + fn + ' has stopped: the browser asks again for permission. Allow it, and every change is saved there again. In the browser\'s question, Allow on every visit keeps the permission.', true);
+      else if (show) markOn('folder', 'Saving to the folder ' + fn + ' stopped: the browser asks for permission again. Press Allow to go on saving there. In the browser\u2019s question, Allow on every visit stops it asking.', true);
     }
     // the first change kept in this browser only, once in this browser (where to save not asked on this page): a window
     // saying what can lose it, with Choose a folder (Chrome, Edge) or Download the map
     function firstKept() {
       try { if (localStorage.getItem('atlas-edit-told')) return; localStorage.setItem('atlas-edit-told', '1'); } catch (e) { return; }
-      windowSay('Your changes are kept in this browser only. They are lost if the browser\'s site data is cleared or the window is private, and in Safari after a week without a visit.' +
-        (canFolder ? ' To keep them, choose a folder on your computer: every change is then saved there.' : ' Download the map to keep them, also before moving to Chrome or Edge, where changes are saved to a folder automatically: each browser keeps its own.'),
+      windowSay('Your changes are kept in this browser only, and lost if its data is cleared' +
+        (canFolder ? ' or the window is private. Choose a folder to save every change there.' : ', the window is private, or (in Safari) after a week without a visit. Download the map to keep them, also before moving to another browser.'),
         [canFolder ? { word: 'Choose a folder', key: 'folder' } : { word: 'Download the map', key: 'dl' }])
         .then(function (k) { if (k === 'folder') chooseFolder().catch(function () {}); else if (k === 'dl' && shared.text) download(); });
     }
@@ -797,12 +797,12 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       s.clashed = true;
       var m0 = V.byId[s.id], n = m0 ? m0.topic || m0.title : name;
       return keepBeside(s.id, function () { return on && site === s ? src() : t; }, function (title, id, was) {
-        openSay = { id: id, t: (n = was) + ' was changed ' + where + ' since you opened it, so it is not overwritten: your version is kept beside it as ' + title + ', and editing goes on there.' };
+        openSay = { id: id, t: (n = was) + ' was changed ' + where + ' meanwhile. Your version is saved as ' + title + ', and you are now editing that.' };
         warn(openSay.t);
         outboxDone(keyOf(s.id), null).then(waitShow);   // the reader's version is the copy now: the map's own record let go
       }).catch(function (e) {
         if (s.path && repo() && token()) { s.clashed = false; return joinOpen(s, t); }   // no copy made (a map of a kind that cannot be copied, GitHub refusing it): never a dead end, joined on GitHub
-        warn('Not saved: ' + n + ' was changed ' + where + ' since you opened it, so it is not overwritten, and your version could not be kept beside it (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + '). Download the map to keep your changes.');
+        warn('Not saved: ' + n + ' was changed ' + where + ' meanwhile. Download the map to keep your changes (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').');
       });
     }
     // A save of the map open refused as the file changed elsewhere (another tab, another device), or a clash with no copy
@@ -837,7 +837,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       }, function (e) {
         if (site === s) { s.clashed = false; stuck = false; quiet(); }
         var why = sendWhy(e);
-        if (why === 'other') warn('Not saved on GitHub (' + e + '). Your changes are kept in this browser.'); else sendFailed(why);
+        if (why === 'other') warn('Not on GitHub, kept in this browser (' + e + ').'); else sendFailed(why);
       });
     }
     function settled() {   // a move still being drawn into the file, or a drag or an area still held: waited for, so src() holds it and no drag outlives the reopen (its node numbers are the old text's)
@@ -853,9 +853,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // keepOther), else left in the file's history; gives the line said
     function otherKept(id, n, j, other) {
       var line = function (title) {
-        var kept = title ? 'the other version is kept as ' + title + '.' : 'the other version is in its history.';
-        return j.broken ? n + ' had also changed elsewhere and the two could not be joined: your version is saved; ' + kept
-          : n + ' had also changed elsewhere: the changes are joined, yours kept where both changed the same item; ' + kept;
+        var kept = title ? 'saved as ' + title + '.' : 'in the map\u2019s history.';
+        return j.broken ? n + ' also changed elsewhere and the versions could not be joined. Your version is saved, the other is ' + kept
+          : n + ' also changed elsewhere. Both versions joined, yours kept where they differ. The other version is ' + kept;
       };
       return keepOther(id, other).then(line, function () { return line(null); });
     }
@@ -867,7 +867,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     var good, caughtAt, srcMap, PASSED, keptFrame;   // keptFrame: the text put back, drawn in its own frame (no shift) until it changes
     function __run46() {   // run at start, in order (__start)
     good = null, caughtAt = 0, srcMap = null, keptFrame = null;
-    PASSED = /ResizeObserver loop|Failed to fetch|Load failed|NetworkError|network connection was lost|appears to be offline|request timed out|access control checks|The operation was aborted|AbortError|^Script error\.?$/;
+    PASSED = /ResizeObserver loop|Failed to fetch|^no connection \(|Load failed|NetworkError|network connection was lost|appears to be offline|request timed out|access control checks|The operation was aborted|AbortError|^Script error\.?$/;
     addEventListener('error', function (e) { caught(e.error || e.message, e.filename); });
     addEventListener('unhandledrejection', function (e) { caught(e.reason, ''); });
     }
@@ -895,8 +895,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         keptFrame = g;
         try { parse(); render(); paint(); } catch (e) {}
       }
-      var say = function (at) { if (on) warn('Something went wrong in the editor (' + (at ? at + ': ' : '') + msg.split('\n')[0] + ')' + (back ? '; the map is back as it was after the last change.' : '.')); };
-      where(stack).then(say, function () { say(''); });
+      var say = function (at) { if (at) console.warn('Editor error at ' + at + ': ' + msg.split('\n')[0]); if (on) warn('Something went wrong (' + msg.split('\n')[0] + ')' + (back ? '. The map is back as it was after your last change.' : '.')); };
+      where(stack).then(say, function () { say(''); });   // its place in the sources goes to the console, the person reads the message alone
     }
     function where(stack) {   // the first line of the stack in the editor's or a renderer's code, as file:line of its sources
       var m = /(https?:\/\/[^\s()]*\/editor\.js)(\?[^:\s()]*)?:(\d+):(\d+)/.exec(stack);
@@ -955,7 +955,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         s.src = V.renderers + 'layout/layout.js' + V.build; s.onload = function () { res(window.layout); window.dispatchEvent(new Event('m2-layout')); }; s.onerror = function () { rej('layout tools not found'); };
         document.head.appendChild(s);
       });
-      lay.catch(function (e) { lay = null; warn('The layout tools did not load: ' + e); });
+      lay.catch(function (e) { lay = null; warn('Part of the editor did not load (layout tools). Reload the page.'); });
       return lay;
     }
     function layTool(what, ids, same) {   // not tool: create.js's palette sign in hand, of the same scope, replaced it (Snap map to grid and Pack would fail)
@@ -991,7 +991,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         }
         if (what === 'grid') onNeighbour(new Set(points.map(function (p, i) { return i; })), 0.5);   // two bend points snapped onto one place, or onto the line's end: one kept
         render(); paint(); changed();
-      }).catch(function (e) { warn('Not done: ' + (e && e.message ? e.message.split('\n').slice(-2).join(' ') : e)); });
+      }).catch(function (e) { warn('Not done (' + (e && e.message ? e.message.split('\n').slice(-2).join(' ') : e) + ').'); });
     }
     function snapMap() { layTool('grid', []); }
     function pack(ids) {
@@ -1233,7 +1233,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         if (shared.text !== t0) return;   // changed meanwhile (an undo): nothing written on top of it
         var t2 = shared.text, left = moves.slice();
         for (var r = 0; left.length && r <= moves.length; r++) left = left.filter(function (m) { try { t2 = N.moveInto(t2, [m]); return false; } catch (e) { return true; } });   // one put into another that leaves it later: after it
-        if (left.length) { warn('Not regrouped: ' + left.map(function (m) { return m[0]; }).join(', ')); return rest(); }
+        if (left.length) { warn('Not regrouped: ' + left.map(function (m) { return m[0]; }).join(', ') + '.'); return rest(); }
         var ids = shared.selN.map(function (i) { return nodes2[i].id; }), es = shared.selE.map(function (k) { return edges2[k].id; });
         var ps = shared.selP.map(function (pi) { var k = edges2.findIndex(function (e) { return e.pts.indexOf(pi) >= 0; }); return k < 0 ? null : [edges2[k].id, edges2[k].pts.indexOf(pi)]; });
         setText(t2); parse(); shared.dirty = true; shared.part = null;
@@ -1242,7 +1242,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         shared.selE = es.filter(function (id) { return byE[id] != null; }).map(function (id) { return byE[id]; });
         shared.selP = ps.filter(function (x) { return x && byE[x[0]] != null && edges2[byE[x[0]]].pts[x[1]] != null; }).map(function (x) { return edges2[byE[x[0]]].pts[x[1]]; });
         rest();
-      }).catch(function (e) { warn('Not regrouped: ' + (e && e.message || e)); rest(); });
+      }).catch(function (e) { warn('Not regrouped (' + (e && e.message || e) + ').'); rest(); });
     }
     // an edge of a compartment under the pointer (5 px on screen), or a handle of one selected, or of a node that can be
     // resized selected in the full editor (sizable, create.js: the format's part says which): which sides it moves
@@ -1502,7 +1502,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function back(from, to) {
       if (!from.length) return;
       var t;
-      try { t = take(from); } catch (e) { from.length = 0; from.rb = []; from.ts = []; tookShift = null; warn('Undo history lost: ' + e + '.'); return; }
+      try { t = take(from); } catch (e) { from.length = 0; from.rb = []; from.ts = []; tookShift = null; warn('Undo history lost.'); return; }
       clearTimeout(timer); keyDue = null; keyRun = null;   // the keys' run undone: nothing settled on top of it
       var was = undoText(), selN = shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }), selE = shared.selE.map(function (k) { return edges2[k] && edges2[k].id; });
       step(to, was); setText(fromUndo(t)); shared.lastChange = { name: from === undo ? 'undo' : 'redo', ids: [] }; nudgeAt = 0; shared.cdGate = null; parse(true); shared.selP = []; shared.part = null;
@@ -1530,7 +1530,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         if (t !== ticket) return;
         drawing = false;
         showDrawing(r);
-      }).catch(function (e) { if (t === ticket) { drawing = false; warn('Not drawn: ' + (e && e.message ? e.message.split('\n').slice(-2).join(' ') : e)); } });
+      }).catch(function (e) { if (t === ticket) { drawing = false; warn('Not drawn (' + (e && e.message ? e.message.split('\n').slice(-2).join(' ') : e) + ').'); } });
     }
     // a drawing put in place of the picture on screen, the map kept where it is: r = [svg, warnings]. From render(),
     // or from adopt() when the picture on screen is already the editor's drawing of the file opened
@@ -1601,7 +1601,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       };
       if (!o.then) return go(o);   // GraphML: edited as it is, at once
       quiet();
-      return o.then(go).catch(function (e) { if (still()) warn('Cannot edit ' + n + ': ' + e); });
+      // a reason that is a sentence of its own ("... Reload the page.") goes after a colon, any other in brackets
+      return o.then(go).catch(function (e) { if (!still()) return; var r = String(e && e.message ? e.message : e); warn(n + ' cannot be edited' + (/\.$/.test(r) ? ': ' + r : ' (' + r + ').')); });
     }
     var takenIn;
     function __run20() {   // run at start, in order (__start)
@@ -1614,7 +1615,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (own) putMap(own);
       layout();   // its extent() measures what the holders grow round (extOf), at the first move
       sbpy();   // sbgn_edit quietly, on every map: its stacking (stackComps) and moveInto serve GraphML maps too
-      try { setText(g); parse(); } catch (e) { putMap(was); try { parse(); } catch (e2) {} warn('Cannot edit ' + n + ': ' + e); return; }   // its moves not saved still said and kept
+      try { setText(g); parse(); } catch (e) { putMap(was); try { parse(); } catch (e2) {} var r = String(e && e.message ? e.message : e); warn(n + ' cannot be edited' + (/\.$/.test(r) ? ': ' + r : ' (' + r + ').')); return; }   // its moves not saved still said and kept
       siteRef = null; name = n; handle = h; site = s || null;
       t0 = t0 || t;
       if (site) { site.base = site.pending && site.pub != null ? site.pub : t0; site.fromDraft = t0 !== site.base; }   // no token: the site's text, a draft on top of it
@@ -1690,7 +1691,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (helpBox) help(false);
       on = false; drag = null; band = null; V.grid.classList.remove('m2-editing'); paint(); buttons();
       if (site && site.mine && !localTimer) V.refreshMine();   // its last version saved already: the list takes it (else local() does)
-      if (shared.dirty && !site) warn(name + ' has moves not saved: Back to it, or Save.'); else quiet();
+      if (shared.dirty && !site) warn(name + ' has unsaved changes. Go back to it, or Save.'); else quiet();
       // a site map whose last save did not go through (no connection, a GitHub error): its file kept in this page, so
       // editing it again starts from it and saves it, and said until then (else going back read GitHub's older version)
       if (site && site.id && !site.pending && !stuck && shared.dirty && token()) { unsaved[site.id] = { id: site.id, name: name, site: site, text: src() }; leftLater(unsaved[site.id]); }
@@ -1788,11 +1789,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       var blob = new Blob([src()], { type: 'application/xml' });
       var done = function () { shared.dirty = false; quiet(); };
       var into = function (h) { return h.createWritable().then(function (w) { return w.write(blob).then(function () { return w.close(); }); }).then(done); };
-      if (handle) return into(handle).catch(function (e) { warn('Not saved: ' + e.message); });
+      if (handle) return into(handle).catch(function (e) { warn('Not saved (' + e.message + ').'); });
       if (window.showSaveFilePicker) {
         return window.showSaveFilePicker({ suggestedName: name, types: [shared.F.fileType] })
           .then(function (h) { handle = h; name = h.name; return into(h); })
-          .catch(function (e) { if (e.name !== 'AbortError') warn('Not saved: ' + e.message); });
+          .catch(function (e) { if (e.name !== 'AbortError') warn('Not saved (' + e.message + ').'); });
       }
       download(); done();   // other browsers: a download
     }
@@ -2018,7 +2019,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (!V.draftsDone()) { V.draftsIn.then(function () { setTimeout(shown, 0); }); return; }   // a draft of this map read first
       if (shared.dirty && !site && !sure) {
         var was = name;
-        ask({ title: 'Changes not saved', text: was + ' has changes not saved. Edit this map instead?', yes: 'Edit this map' }).then(function (go) { if (go && name === was) editMap(m, true); });
+        ask({ title: 'Changes not saved', text: 'Drop the unsaved changes to ' + was + ' and edit this map?', yes: 'Edit this map' }).then(function (go) { if (go && name === was) editMap(m, true); });
         return;
       }
       if (saveTimer) push();
@@ -2054,13 +2055,13 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       // the map's own file not loaded (the site's copy missing, no connection): said, not left at Opening
       var notLoaded = function (e) {
         if (tk !== opening) return;
-        if (V.offline ? V.offline() : !navigator.onLine) return warn('Cannot edit ' + m.title + ' offline: its file is not kept in this browser. Open the map once with a connection, or choose Keep for offline on its right-click.');   // the picture can be kept while the file is not: viewing works offline, editing needs the file
-        warn('Cannot edit ' + m.title + ': its file did not load (' + e + ').');
+        if (V.offline ? V.offline() : !navigator.onLine) return warn(m.title + ' cannot be edited offline: its file is not in this browser. Open it once online, or choose Keep for offline on its right-click.');   // the picture can be kept while the file is not: viewing works offline, editing needs the file
+        warn(m.title + ' cannot be edited: its file did not load (' + e + ').');
       };
       var fromSite = function (s) { return published.then(function (t) { return go(t, s); }).catch(notLoaded); };
       quiet();
       var w = m.mine && mine[m.id];
-      if (w && w.site && !w.path) { warn('Cannot edit ' + m.title + ' yet: the site is building it (a few minutes).'); return; }   // sent by an older version: its file's sha not known
+      if (w && w.site && !w.path) { warn(m.title + ' is still being built. Try again in a few minutes.'); return; }   // sent by an older version: its file's sha not known
       if (w && w.site && repo() && token()) {   // on its way to the site: edited and saved there, the record kept beside (after a send of its changes under way)
         return Promise.resolve(upRun).then(function () {
           var w2 = mine[m.id];
@@ -2133,7 +2134,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         // no connection: edited from the site's own file, on the version the build drew (index.json's src, its blob
         // sha); the first save waits in the outbox and finds out on sending whether GitHub has changed since
         if (typeof e !== 'number' && !p.F.ahead.path) return published.then(function (t) { return go(t, { path: path, sha: m.src || null, saved: t }); }).catch(notLoaded);
-        warn('Could not read the map from GitHub (' + e + '); the token may be refused.'); ghAgain();
+        warn('Map not read from GitHub. Check the token (' + e + ').'); ghAgain();
       });
     }
     // the repository's version read ahead may have changed since (another tab, another person): checked once more right
@@ -2154,7 +2155,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     box.querySelector('#m2-ed-gh-go').addEventListener('click', function () {
       var v = box.querySelector('#m2-ed-gh-token').value.trim();
       if (!v) return;
-      connect(v).catch(function (e) { warn(e === 'keep' ? 'This browser does not keep the token.' : 'The token was not accepted (' + e + ').'); ghAgain(); });
+      connect(v).catch(function (e) { warn(e === 'keep' ? 'This browser cannot store the token.' : /^The token/.test(e) ? e : 'The token was not accepted (' + e + ').'); ghAgain(); });
     });
     }
     // the token checked against the repository and kept; the maps kept elsewhere go to GitHub. Refused: the token
@@ -2163,7 +2164,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       try { localStorage.setItem(TOKEN_KEY, v); } catch (e) { return Promise.reject('keep'); }
       quiet();
       return api('').then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); }).then(function (d) {
-        if (!d.permissions || !d.permissions.push) throw 'it cannot write to ' + repo();
+        if (!d.permissions || !d.permissions.push) throw 'The token cannot write to ' + repo() + '.';   // said as it is (a refusal by GitHub is said with its status)
         box.querySelector('#m2-ed-gh-token').value = '';
         markAsked(); ghWant = false;
         offSay = null;
@@ -2184,7 +2185,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
               // before a Disconnect read as a change by someone else)
               if (f[1] !== (s0.saved != null ? s0.saved : s0.base)) {
                 if (moved) return conflict(s0, keep);   // changed elsewhere meanwhile: joined (joinOpen), on the version editing knew, so the join sees the change
-                s0.sha = f[0].sha || null; stuck = true; warn('Connected, but the map on GitHub was changed elsewhere since you opened it; you made no move, so nothing is lost. Stop editing and open the map again.'); return;
+                s0.sha = f[0].sha || null; stuck = true; warn('Connected. The map changed on GitHub since you opened it. Nothing is lost: stop editing and open it again.'); return;
               }
               s0.sha = f[0].sha || null;
               if (s0.id) Promise.resolve(unkeep(s0.id)).then(function () { s0.known = null; }, function () {});   // GitHub holds the map from now on; nothing kept in this browser now (else a second Disconnect read the draft's going as another tab's change)
@@ -2213,7 +2214,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         Promise.resolve(w).catch(function () {}).then(function () { if (s.pending && s.saved != null) s.pub = s.saved; });   // the save under way, once through
       }
       privOff(true);   // the data repository's maps out of the list, and their drawings out of this browser
-      offSay = 'Disconnected from GitHub: moves are no longer saved to the site, only kept in this browser. Paste a token below to save them there again.';
+      offSay = 'Disconnected: changes kept in this browser only. Paste a token below to save to GitHub again.';
       buttons(); quiet();
     }
     function askSwitch(first) {   // first: the first edit in this browser, all three places offered, ordered by what the browser can do
@@ -2236,13 +2237,13 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       // one text per place, the same on its card and beside Now; the folder the one marked recommended (GitHub is for
       // those who work with it, its versions the advantage), this browser never
       var about = {
-        gh: 'Every change is saved to this site\'s ' + repoWord() + ' on GitHub, with a token that can write there; the token stays in this browser only. GitHub keeps every version of each map automatically, so a change can be reversed if needed: not in this editor, but from GitHub\'s history. Switching to another place leaves the maps on GitHub as they are.',
-        folder: 'Every change is saved automatically to a folder on your computer, as files yEd or CellDesigner can open. The files stay whatever happens to the browser\'s data. Recommended for most work. Chrome and Edge only: other browsers cannot save into a folder.',
-        browser: 'Every change is kept in this browser only, and lost if the browser\'s site data is cleared, or when the window closes if it is a private window. Nothing is saved outside it.'
+        gh: 'Every change is saved to this site\u2019s ' + repoWord() + ' on GitHub. GitHub keeps every version, so a change can be undone from its history (not in this editor). The token stays in this browser. Switching leaves the maps on GitHub as they are.',
+        folder: 'Every change is saved to a folder on your computer, as files yEd or CellDesigner open. The files stay whatever happens to the browser\u2019s data. Chrome and Edge only.',
+        browser: 'Every change is kept in this browser only, and lost if its data is cleared or when a private window closes.'
       };
-      var cFolder = card('m2-ask-copy', 'Work from a folder' + (canFolder ? ' (recommended)' : ''), !canFolder ? 'Chrome or Edge only; download your changes first, as each browser keeps its own' : first ? 'Fastest setup: saved to a folder on your computer' : 'Saved to a folder on your computer', about.folder, !canFolder);
-      var cGh = card('m2-ask-gh', 'Work on GitHub', first ? 'For this site\'s owners, or on a GitHub site of your own: every save a version' : 'Saved to GitHub', about.gh);
-      var cBrowser = card('m2-ask-yes', 'Work in this browser', first ? 'No setup: kept in this browser only' : 'Saved in this browser only', about.browser);
+      var cFolder = card('m2-ask-copy', 'Work from a folder' + (canFolder ? ' (recommended)' : ''), !canFolder ? 'Chrome or Edge only. Download your changes first (each browser keeps its own).' : first ? 'Saved to a folder on your computer. Fastest setup.' : 'Saved to a folder on your computer', about.folder, !canFolder);
+      var cGh = card('m2-ask-gh', 'Work on GitHub', first ? 'Every save kept as a version' : 'Saved to GitHub', about.gh);
+      var cBrowser = card('m2-ask-yes', 'Work in this browser', first ? 'No setup: kept in this browser only' : 'Kept in this browser only', about.browser);
       var now = (from === 'gh' ? 'GitHub' + (repo() ? ' (' + esc(repo()) + ')' : '') : from === 'folder' ? 'Folder (' + esc(V.folderName()) + ')' : 'This browser') +
         '<button type="button" class="m2-ask-i m2-ask-nowi m2-itip" aria-label="About where maps are saved now" data-info="' + esc(about[from]) + '" aria-expanded="false">' + info + '</button>';
       var cards = first ? (canFolder ? cFolder + cGh + cBrowser : cBrowser + cGh + cFolder) : from === 'gh' ? (canFolder && !n ? '' : cFolder) + cBrowser : from === 'folder' ? cGh + cBrowser : cFolder + cGh;
@@ -2252,7 +2253,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         '<p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Cancel</button></div>' +
         '<div class="m2-ask-tok" hidden><h3 id="m2-ask-th">Work on GitHub</h3><input type="password" class="m2-ask-tin" placeholder="GitHub token" autocomplete="off" aria-label="GitHub token"><button type="button" class="m2-ask-go">Connect</button><p class="m2-ask-say" hidden></p><button type="button" class="m2-ask-no">Back</button></div>' +
         '<div class="m2-ask-busy" hidden><h3></h3><div class="m2-ask-bar"><i></i></div><p class="m2-ask-say"></p></div>' +
-        '<div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder.<br>GitHub is left as it was.</p><button type="button" class="m2-ask-ok">OK</button></div>';
+        '<div class="m2-ask-done" hidden><h3></h3><p>Every change is saved in this folder. GitHub is unchanged.</p><button type="button" class="m2-ask-ok">OK</button></div>';
       veil.appendChild(w); document.body.appendChild(veil);
       var busy = false, cardOpen = false;
       var close = function (then) {   // then: what follows the window, if anything
@@ -2290,7 +2291,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         busy = true; tgo.disabled = true; tsay.hidden = true;
         connect(v).then(function () { busy = false; offSay = null; buttons(); quiet(); localBox(); close(false); }, function (e) {
           busy = false; tgo.disabled = false; tsay.hidden = false; tsay.classList.add('m2-ask-bad');
-          tsay.textContent = e === 'keep' ? 'This browser does not keep the token.' : 'The token was not accepted (' + e + ').';
+          tsay.textContent = e === 'keep' ? 'This browser cannot store the token.' : /^The token/.test(e) ? e : 'The token was not accepted (' + e + ').';
         });
       };
       tgo.addEventListener('click', go);
@@ -2307,7 +2308,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         var tell = function (t) {
           var m = /^Copying (\d+) of (\d+)/.exec(t);
           if (m) { bar.style.width = (100 * (+m[1] - 1) / +m[2]) + '%'; line.textContent = m[1] + ' of ' + m[2] + ' maps'; }
-          else { bar.style.width = '100%'; line.textContent = t.replace(/^Copying the pictures: .*/, 'The pictures'); }
+          else { bar.style.width = '100%'; line.textContent = t.replace(/^Copying the pictures: .*/, 'The images'); }
         };
         var cur = V.current && V.current.id;
         if (on) { var st = box.querySelector('#m2-ed-stop'); if (st && !st.hidden) st.click(); }   // editing stopped first, a save waiting sent, so the copy has every move
@@ -2317,21 +2318,21 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           if (!dir && V.folderName()) return folderForget().then(function () { folderOk = null; });   // this browser chosen: a folder remembered let go too, as from a folder
         }).then(function () {
           offSay = null; buttons(); quiet(); localBox(); V.refreshMine();   // the list without the site's entries, their copies in their place
-          noteSay((dir ? 'Working from the folder ' + dir.name + ': ' + res.n + ' maps copied there, every change saved there' : 'Working in this browser: ' + res.n + ' maps copied here, every change kept here') + '; GitHub is unchanged. Connect again to save what you change back to GitHub.');
+          noteSay('Disconnected. ' + res.n + (dir ? ' maps copied to the folder ' + dir.name + ' and saved there from now on.' : ' maps copied to this browser and kept there from now on.') + ' GitHub is unchanged.');
           if (cur && res.ids[cur]) setTimeout(function () { V.go(res.ids[cur]); }, 0);   // the map shown: its copy in its place
           wait.hidden = true; done.hidden = false; done.querySelector('h3').textContent = dir ? 'Working from ' + where : 'Working in this browser';
-          done.querySelector('p').innerHTML = dir ? 'Every change is saved in this folder.<br>GitHub is left as it was.' : 'Every change is kept in this browser.<br>GitHub is left as it was.';
+          done.querySelector('p').innerHTML = dir ? 'Every change is saved in this folder. GitHub is unchanged.' : 'Every change is kept in this browser only. GitHub is unchanged.';
           busy = false; done.querySelector('.m2-ask-ok').focus();
         }).catch(function (e) {
           busy = false; wait.hidden = true; pick.hidden = false;
           say.hidden = false; say.classList.add('m2-ask-bad');
-          say.textContent = 'Not copied, still connected to GitHub: ' + String(e && e.message ? e.message : e).replace(/\.$/, '') + '.' + (dir ? ' Files already written stay in the folder; copying again goes on from them.' : '');
+          say.textContent = 'Not copied, still connected to GitHub' + (dir ? '. Copying again continues where it stopped' : '') + ' (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').';
         });
       };
       if (cp && canFolder && from === 'gh') cp.addEventListener('click', function () {
         window.showDirectoryPicker({ id: 'atlas-maps', mode: 'readwrite' }).then(copyOut, function (e) {
           if (e && e.name === 'AbortError') return;   // no folder chosen: the window as it was
-          say.hidden = false; say.classList.add('m2-ask-bad'); say.textContent = 'Not copied, still connected to GitHub: ' + String(e && e.message ? e.message : e).replace(/\.$/, '') + '.';
+          say.hidden = false; say.classList.add('m2-ask-bad'); say.textContent = 'Not copied, still connected to GitHub (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').';
         });
       });
       veil.addEventListener('pointerdown', function (e) { if (e.target === veil && !cardOpen) close(false); });
@@ -2360,9 +2361,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       veil.className = 'm2-me-veil'; w.className = 'm2-ask m2-here';
       w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'm2-here-h');
       w.innerHTML = '<h3 id="m2-here-h">Kept in this browser only</h3>' +
-        '<p>' + (many ? 'These ' + ids.length + ' maps are' : '\u201c' + esc(title || 'This map') + '\u201d is') + ' kept in this browser only, with every change to ' + (many ? 'them' : 'it') + '. ' + (many ? 'They are' : 'It is') + ' lost if this site\'s data in the browser is cleared' +
-        (safari ? ', and Safari deletes ' + (many ? 'them' : 'it') + ' after 7 days without a visit to this site.' : '.') + '</p>' +
-        '<p>' + (canFolder ? 'Choose a folder on your computer, and every change is saved there by itself.' : 'Download the map' + (many ? 's' : '') + ' to keep a copy on your computer.') + '</p>' +
+        '<p>' + (many ? 'These ' + ids.length + ' maps are' : '\u201c' + esc(title || 'This map') + '\u201d is') + ' kept in this browser only, and lost if its data is cleared' +
+        (safari ? ' or after 7 days without a visit (Safari).' : '.') + '</p>' +
+        '<p>' + (canFolder ? 'Choose a folder to save every change there.' : 'Download the map' + (many ? 's' : '') + ' to keep a copy.') + '</p>' +
         '<label class="m2-here-never"><input type="checkbox"> Don\'t show this again</label>' +
         '<div class="m2-ask-row">' + (canFolder ? '<button type="button" class="m2-ask-no">Not now</button><button type="button" class="m2-here-go">Choose a folder</button>'
           : '<button type="button" class="m2-here-go">Download the map' + (many ? 's' : '') + '</button><button type="button" class="m2-ask-no">OK</button>') + '</div>';
@@ -3032,7 +3033,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function setPort(pp, merge) { setPorts([pp], null, merge); }
     function setPorts(list, re, merge) {   // ends of lines put at their offsets (pp: k, end, to), one undo step (merge: a key's steps in a row one step); re: { k, att, id }, that edge's source or target set too
       var all = Array.prototype.slice.call(doc.getElementsByTagNameNS(Y, 'Path')), by = new Map();
-      if (re && (shared.text.match(/<edge\b[^>]*>/g) || []).length !== edges2.length) { shared.frozen = false; warn('The line could not be moved to another node: the file is not read edge for edge.'); unshift(); paint(); return; }
+      if (re && (shared.text.match(/<edge\b[^>]*>/g) || []).length !== edges2.length) { shared.frozen = false; warn('Line not moved: this file cannot be edited line by line.'); unshift(); paint(); return; }
       list.forEach(function (pp) {
         var e = edges2[pp.k], a = pp.end ? ['tx', 'ty'] : ['sx', 'sy'], no = spotNo(pp, pp.to), vals = [fmt(pp.to[0]), fmt(pp.to[1])];
         if (no) { a = a.concat('spot'); vals.push(String(no)); }

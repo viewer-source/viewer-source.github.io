@@ -72,7 +72,7 @@
         else if (/^submaps\/[^/]+\.xml$/i.test(e.name) && !/^submaps\/mapping\.xml$/i.test(e.name)) subs.push(e.name);
       });
       if (!tops.length) throw new Error('not a MINERVA project: no map at its top');
-      if (tops.length > 1) throw new Error('not a MINERVA project: ' + tops.length + ' maps at its top (' + tops.join(', ') + '), where MINERVA takes one');
+      if (tops.length > 1) throw new Error('not a MINERVA project: ' + tops.length + ' maps at its top (' + tops.join(', ') + '), MINERVA takes one');
       subs.sort(function (a, b) { return a.localeCompare(b); });
       var maps = tops.concat(subs).map(function (p) {
         var text = dec.decode(files[p]), f = formatName(text);
@@ -84,7 +84,7 @@
         glyphsNamed(m.text).forEach(function (g) {
           if (!/\.png$/i.test(g)) throw new Error(g + ' is named in ' + stem(m.path) + ': MINERVA takes PNG images only');
           if (!/^glyphs\/[^/]+$/.test(g)) throw new Error(g + ' is named in ' + stem(m.path) + ': only images directly in glyphs/ are read here');   // the stores keep glyphs/ as one folder
-          if (!files[g]) throw new Error(g + ' is named in ' + stem(m.path) + ' but missing from the zip');
+          if (!files[g]) throw new Error(g + ' is named in ' + stem(m.path) + ' but not in the zip');
           if (used.indexOf(g) < 0) used.push(g);
         });
       });
@@ -281,13 +281,13 @@
       var paths = {}, need = {}, order = [];
       maps.forEach(function (m) {
         var f = formatName(m.text);
-        if (f !== 'CellDesigner') throw new Error('the map ' + m.title + ' is ' + (f || /<graphml[\s>]/.test(m.text.slice(0, 3000)) && 'GraphML' || 'not CellDesigner') + ': only CellDesigner maps go into a MINERVA zip');
+        if (f !== 'CellDesigner') throw new Error(m.title + ' is ' + (f || /<graphml[\s>]/.test(m.text.slice(0, 3000)) && 'GraphML' || 'not CellDesigner') + ', and only CellDesigner maps go into it');
         var key = m.path.toLowerCase();
-        if (paths[key]) throw new Error('two maps would be ' + m.path + ' in the zip (' + paths[key] + ', ' + m.title + '): rename one file first');
+        if (paths[key]) throw new Error('rename one of ' + paths[key] + ' and ' + m.title + ' first (both would be ' + m.path + ').');
         paths[key] = m.title;
         picturesOn(m.text).pics.forEach(function (p) {
           var g = p.glyph;
-          if (!/^glyphs\/[^/]+\.png$/i.test(g)) throw new Error(g + ' is named in ' + m.title + ': MINERVA reads images as glyphs/<name>.png');
+          if (!/^glyphs\/[^/]+\.png$/i.test(g)) throw new Error(g + ' in ' + m.title + ': MINERVA reads images as glyphs/<name>.png');
           var n = need[g];
           if (!n) { n = need[g] = { name: g, box: null, mixed: false, maps: [] }; order.push(n); }
           if (n.maps.indexOf(m.title) < 0) n.maps.push(m.title);

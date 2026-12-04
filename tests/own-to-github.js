@@ -107,7 +107,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('2. the record knows the save (sha, text)', r2 && r2.sha === gitSha(f2) && r2.saved === f2 && r2.text === f2);
   await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
   await edit();
-  ok('2. after a reload it opens for editing (no refusal)', !/Cannot edit/.test(await status()), await status());
+  ok('2. after a reload it opens for editing (no refusal)', !/cannot be edited/.test(await status()), await status());
   var n0 = puts.length;
   await make(800, 600); await page.waitForTimeout(5000);
   var f2b = files['maps/unnamed-map-2.sbgn'] || '';

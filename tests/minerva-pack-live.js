@@ -164,7 +164,7 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
   await page.click('#m2-list .m2-map:has(.m2-name:text-is("plain"))', { modifiers: ['Meta'] }); await page.waitForTimeout(300);
   said = [];
   var mix = await download('#m2-list .m2-map:has(.m2-name:text-is("plain"))', 'Download 2 maps as MINERVA zip');
-  ok('7. a GraphML map among them: refused, nothing downloaded, the map named', !mix.file && said.some(function (s) { return /the map plain is GraphML: only CellDesigner maps go into a MINERVA zip/.test(s); }), said.join(' | ') + ' / ' + mix.items.join(' | '));
+  ok('7. a GraphML map among them: refused, nothing downloaded, the map named', !mix.file && said.some(function (s) { return /plain is GraphML, and only CellDesigner maps go into it/.test(s); }), said.join(' | ') + ' / ' + mix.items.join(' | '));
   ok('no page errors', !errs.length, errs.join(' | '));
   await b.close();
 })().catch(function (e) { bad++; console.log('WRONG ' + e.stack); }).then(function () {

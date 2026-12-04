@@ -29,6 +29,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   var status = function () { return M.status(page); };
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : null; }); };
   var node = function () { return page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1300 && r.bottom < 800) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; }); };
+  var consoled = []; page.on('console', function (c) { consoled.push(c.text()); });
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); });
   await page.goto(base + '#' + (process.env.MAP || 'test-glycolysis-graphml'), { waitUntil: 'load' });
@@ -47,8 +48,9 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   await page.mouse.move(c[0], c[1]); await page.mouse.down();
   for (var i = 1; i <= 6; i++) { if (i === 3) await page.evaluate(function () { window.__boom = true; }); await page.mouse.move(c[0] + 12 * i, c[1] + 6 * i, { steps: 2 }); await page.waitForTimeout(60); }
   await page.mouse.up(); await page.waitForTimeout(1500);
-  var st = await status(), m = /Something went wrong in the editor \(([\w.-]+\.js):(\d+): test boom\); the map is back as it was after the last change\./.exec(st);
-  ok('the error said in one line with its place in the sources', !!m, st);
+  var st = await status(), m = /Editor error at ([\w.-]+\.js):(\d+): test boom/.exec(consoled.join('\n'));
+  ok('the error said in one line', /^Something went wrong \(test boom\)\. The map is back as it was after your last change\.$/.test(st), st);
+  ok('its place in the sources in the console', !!m, consoled.slice(-3).join(' | '));
   if (m) {
     var f = path.join(here, 'editor', 'src', m[1]), line = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n')[+m[2] - 1] || '' : '';
     ok('that line of the sources is where setAttribute was called', /setAttribute/.test(line), m[1] + ':' + m[2] + '  ' + line.trim().slice(0, 100));

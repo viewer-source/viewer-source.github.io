@@ -55,7 +55,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     // a line joined to a reaction that is already there, as CellDesigner's Add Reactant and Add Product: its main line
     // dotted, the added line meeting it (no arrowhead) or leaving it (with the reaction's arrowhead)
     CD_DOTS = '<path d="M1.5 18h21" class="in" stroke-dasharray="1.4 3.5"/>';   // 5 dashes, both ends a dash, the join (x 11) on one; gaps wide for the round ends (+.65 each) so it reads dashed at 21 px
-    CD_ADD = [['ADD_REACTANT', 'Add reactant (from a species onto a reaction; onto a logic gate, a new input)', CD_DOTS + '<path d="M3.5 4.5L11 18"/>'],
+    CD_ADD = [['ADD_REACTANT', 'Add reactant (from a species onto a reaction, or onto a logic gate as a new input)', CD_DOTS + '<path d="M3.5 4.5L11 18"/>'],
       ['ADD_PRODUCT', 'Add product (from a reaction to a species)', CD_DOTS + '<path d="M11 18l6-9"/><path d="M20.5 4l-.6 6.6-5.2-3.4z" fill="currentColor"/>']];
     // a modifier points down onto a reaction, as in CellDesigner's toolbar. The same signs draw reduced notation: with the
     // Reduced notation tick box ticked, a modifier's sign dragged from species to species makes CellDesigner's reduced
@@ -113,13 +113,13 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     // hybrid maps and SBGN-ML files); palFill puts the SBGN ones back
     var CD_INFO;
     function __run5() {   // run at start, in order (__start)
-    CD_INFO = 'Lets the modifiers\u2019 signs (inhibition, physical stimulation, modulation, trigger) join two species directly, written as CellDesigner\u2019s reduced notation, and allows a logic gate between species. Unticked: reactions and their modifiers only. CellDesigner\u2019s positive influence (an open arrowhead, not an SBGN sign) is made a physical stimulation when a map is opened.';
+    CD_INFO = 'Lets the modifiers\u2019 signs (inhibition, physical stimulation, modulation, trigger) and a logic gate join two species directly, as CellDesigner\u2019s reduced notation. Unticked, reactions and their modifiers only. A positive influence (open arrowhead, not SBGN) becomes a physical stimulation when a map is opened.';
     }
     function cdInfo(hy, on_) {
       var lab = hy.querySelector('label'), ti = hy.querySelector('.m2-ed-ptip');
       if (!lab.dataset.sbgn) { lab.dataset.sbgn = lab.title; ti.dataset.sbgn = ti.dataset.info; }
       var v = on_ ? CD_INFO : ti.dataset.sbgn;
-      if (ti.dataset.info !== v) { lab.title = on_ ? 'Ticked (the default): the reduced notation signs shown' : lab.dataset.sbgn; ti.dataset.info = v; }
+      if (ti.dataset.info !== v) { lab.title = on_ ? 'Ticked (the default), reduced notation signs offered.' : lab.dataset.sbgn; ti.dataset.info = v; }
     }
     function cdCheck() {   // the palette's kinds against cd_make's and cdrender's, once loaded: a drift said in the console
       var g = window.cdrender && window.cdrender.GATE, miss = CD_SP.filter(function (q) { return !cdComp(q[0]) && !cdMk.LOOK[q[0]]; }).map(function (q) { return q[0]; })
@@ -148,7 +148,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       var N = cdNow(), now = N.t;   // a move not drawn yet is in the file too
       var t2;
       cdGrew = {};
-      try { t2 = fn(now, N.sh); } catch (err) { cdGrew = null; if (!(err && err.refused)) warn(String(err && err.message || err).replace(/\.?$/, '.')); return false; }   // a rule of the format (cd_make's refuse): nothing said; a fault in red
+      try { t2 = fn(now, N.sh); } catch (err) { cdGrew = null; if (!(err && err.refused)) warn('Not done (' + String(err && err.message || err).replace(/\.$/, '') + ').'); return false; }   // a rule of the format (cd_make's refuse): nothing said; a fault in red
       if (t2 && t2.text != null) t2 = t2.text;
       var grew = cdGrew; cdGrew = null;
       if (!t2 || t2 === now) return false;
@@ -740,7 +740,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       if (!c) return null;
       var ed_ = function (b) { return [b[0] - sh[0], b[1] - sh[1], b[2], b[3]]; };
       c.box = ed_(c.box); c.glyphs.forEach(function (g) { g.box = ed_(g.box); });
-      c.sh = sh; c.said = 'Copied from a CellDesigner map';   // said where a map cannot take it (create.js clipWhy)
+      c.sh = sh; c.said = 'CellDesigner';   // its format, said where a map cannot take it (create.js clipWhy)
       return c;
     }
     function cdClipIn(c, dx, dy, refs) {   // refs: a top alias's compartment where it lands, by its id in the copy; false when nothing was pasted
@@ -749,7 +749,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         function () { return r ? r.tops : []; }, function () { return r ? r.reactions : []; }, 'pasted');
       if (ok && r.differ.length) {
         var d = r.differ, names = d.length > 3 ? d.slice(0, 3).join(', ') + ' and ' + (d.length - 3) + ' more' : d.length > 1 ? d.slice(0, -1).join(', ') + ' and ' + d[d.length - 1] : d[0];
-        warn('Pasted as new views of species on this map, whose notes and annotation stay as this map has them: ' + names + '.');
+        warn('Pasted as new views of species already on this map (their notes and annotation unchanged): ' + names + '.');
       }
       return !!ok;
     }
@@ -1560,7 +1560,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     var PF_CD;
     function __run33() {   // run at start, in order (__start)
     PF_CD = { sizable: cdProp, size: cdSetSize, def: cdDef,
-      clip: { fmt: 'cd', name: 'a CellDesigner map', out: cdClipOut, put: cdClipIn, why: function () { return null; }, copies: cdClipCopies, cuts: cdClipCuts, del: function (sel) { return cdDelete(sel, shared.selP.length ? [] : shared.selE); } },   // copy and paste (create.js, notes/copy-paste.md)
+      clip: { fmt: 'cd', name: 'CellDesigner', out: cdClipOut, put: cdClipIn, why: function () { return null; }, copies: cdClipCopies, cuts: cdClipCuts, del: function (sel) { return cdDelete(sel, shared.selP.length ? [] : shared.selE); } },   // copy and paste (create.js, notes/copy-paste.md)
       refs: { of: cdRefsOf, set: cdRefsSet }, ids: { of: cdIdsOf, set: cdIdsSet },
       rx: { of: cdRxOf, set: cdReversible,   // a reaction's Reversible (propRx, create.js)
         counts: cdParts,   // its reactants' and products' numbers by name (rxCounts)
@@ -1611,9 +1611,9 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       ['inner', 'Inner line', 'num', ' min="1" max="19"', 'Inner line width, 1 at least']]);
     // a species' structural state as one row (one field, as it is one), after
     // the compartment's rows; its text, empty for none; residues stay on the right-click (many, each its own list)
-    propRows([['ss', 'Structural state', 'text', '', 'The species\u2019 structural state, free text; emptied, it is removed']]);
+    propRows([['ss', 'Structural state', 'text', '', 'The species\u2019 structural state, free text. Emptied, it is removed.']]);
     // MINERVA's picture (notes/minerva-pack-plan.md, step 3), last: Upload and Remove on the node Properties is for
-    propRows([['pic', 'Image', 'pic', '', 'MINERVA’s image, drawn stretched to the box as MINERVA draws it (PNG or SVG)']]);
+    propRows([['pic', 'Image', 'pic', '', 'PNG or SVG, stretched to the box as in MINERVA']]);
     field('pic').addEventListener('click', function () { var ids = cdPicIds(); if (ids.length) cdPicChoose(function (f) { cdPicSet(ids, f); }); });
     field('pic').parentNode.querySelector('.m2-ed-ppicoff').addEventListener('click', function () { var ids = cdPicIds(); if (ids.length) cdPicSet(ids, null); });
     cdPicker = document.createElement('input');
@@ -1662,7 +1662,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     var cdPicker, cdPickFor, cdBg;
     // after a picture's keep (seconds with GitHub): the same map still in edit mode, else nothing written and said so (the
     // picture stays kept, unnamed by any map)
-    function cdStill(m0) { if (on && V.current === m0 && cdPal()) return true; warn('The map was left while its image was being kept; nothing was put on.'); return false; }
+    function cdStill(m0) { if (on && V.current === m0 && cdPal()) return true; warn('Image not added: the map was closed before it was ready.'); return false; }
     function cdPicAble(i) { var n = nodes2[i]; return !!n && (!!n.comp || cdRole(i) === 'epn'); }   // a compartment, a species or complex not inside a complex
     function cdPicOf(id) { try { return cdMk.pictureOf(shared.cd.now, id); } catch (e) { return null; } }
     function cdPicIds() { return shared.selN.filter(cdPicAble).map(function (i) { return nodes2[i].id; }); }
@@ -1673,7 +1673,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       return cdPicKeep(f).then(function (r) {
         if (!cdStill(m0)) return;
         cdApply(function (t) { ids.forEach(function (id) { t = cdMk.picture(t, id, r.note); }); return t; }, ids);
-      }, function (e) { warn('Image not put on: ' + String(e && e.message ? e.message : e).replace(/\.?$/, '.')); });
+      }, function (e) { warn('Image not added (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').'); });
     }
     // a picture's width and height: an SVG's from its own width and height, else its viewBox; a PNG's as the browser reads it
     function cdPicDims(src) {
@@ -1691,7 +1691,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     function cdFitBox(b, d) { var h = b[2] * d[1] / d[0]; return [b[0], b[1] + b[3] / 2 - h / 2, b[2], h]; }   // the picture's proportions, its centre and width kept
     function cdPicFit(id) {
       var src = cdPicUrl(cdPicOf(id)), m0 = map;
-      if (!src) { warn('The image is not read yet; try again once it is drawn.'); return; }
+      if (!src) { warn('Image still loading. Try again when it shows.'); return; }
       cdPicDims(src).then(function (d) {
         var i = nodes2.findIndex(function (n) { return n.id === id; });
         if (!d || i < 0 || !on || V.current !== m0) return;
@@ -1763,7 +1763,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         if (!cdStill(m0)) return;
         var fb;   // the box in the file's places (cdBgSh)
         if (cdApply(function (t, sh) { var box = round_(); fb = [box[0] + sh[0], box[1] + sh[1], box[2], box[3]].map(function (v) { return Math.round(v * 100) / 100; }); return cdMk.background(t, r.note, fb).text; }, []) !== false) cdBgSelect({ name: r.note, box: fb });
-      }, function (e) { warn('Background image not added: ' + String(e && e.message ? e.message : e).replace(/\.?$/, '.')); });
+      }, function (e) { warn('Background image not added (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').'); });
     }
     function cdBgReplace(ref, f) {
       var m0 = map;
@@ -1772,11 +1772,11 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         cdBgDo(ref, function (t, n) { return cdMk.backgroundSet(t, n, { name: r.note }); });
         if (cdBgIs(ref)) cdBg.ref = { name: r.note, box: ref.box.slice() };   // still selected
         paint();
-      }, function (e) { warn('Background image not replaced: ' + String(e && e.message ? e.message : e).replace(/\.?$/, '.')); });
+      }, function (e) { warn('Background image not replaced (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').'); });
     }
     function cdBgFit(ref) {
       var g = cdBgFind(ref), src = g && cdPicUrl(g.name), m0 = map;
-      if (!src) { warn('The image is not read yet; try again once it is drawn.'); return; }
+      if (!src) { warn('Image still loading. Try again when it shows.'); return; }
       cdPicDims(src).then(function (d) {
         var g2 = cdBgFind(ref);
         if (!d || !g2 || !on || V.current !== m0) return;
@@ -1888,7 +1888,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       bs.forEach(function (g, j) {
         var ref = { name: g.name, box: g.box.slice() }, src = cdPicUrl(g.name), nm = g.name.replace(/^glyphs\//, '');
         var r = row(j ? '' : 'Background', '<img alt=""' + (src ? '' : ' hidden') + '><span class="m2-ed-ppicname"></span><button type="button" class="m2-ed-ppicoff">Remove</button>');
-        r.dataset.k = 'bg' + g.n; r.title = 'A background image under the whole map; a click selects it on the map';
+        r.dataset.k = 'bg' + g.n; r.title = 'A background image under the whole map. Click to select it.';
         if (src) r.querySelector('img').setAttribute('src', src);
         var ns = r.querySelector('.m2-ed-ppicname'); ns.textContent = nm; ns.title = g.name;
         if (sel && sel.n === g.n) r.classList.add('m2-ed-pbgsel');
@@ -1896,7 +1896,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         r.querySelector('button').addEventListener('click', function (e) { e.currentTarget.blur(); if (cdBgIs(ref)) cdBg = null; cdBgDo(ref, cdMk.backgroundRemove); });
       });
       var a = row(bs.length ? '' : 'Background', '<button type="button" class="m2-ed-pbgadd">Upload</button>');
-      a.dataset.k = 'bgadd'; a.title = 'A PNG or SVG under the whole map, as MINERVA draws its backgrounds';
+      a.dataset.k = 'bgadd'; a.title = 'A PNG or SVG under the whole map, as in MINERVA';
       a.querySelector('button').addEventListener('click', function (e) { e.currentTarget.blur(); cdPicChoose(cdBgAdd); });
     }
     function cdDouble(k, x, ids) {

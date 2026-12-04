@@ -45,7 +45,7 @@ import { cdBgItems, cdCardDown, cdCheck, cdClsOf, cdFeat, cdFront, cdHow, cdLine
       cdp = (window.cdrender ? Promise.resolve() : script('cdrender')).then(function () { return window.cd_edit ? null : script('cd_edit'); })
         .then(function () { return window.cd_make ? null : script('cd_make').catch(function () {}); })
         .then(function () { cdJs = window.cd_edit; cdMk = window.cd_make || null; if (cdMk) cdCheck(); return cdJs; });
-      cdp.catch(function (e) { cdp = null; if (on || !warming) warn('The CellDesigner renderer did not load: ' + e); });
+      cdp.catch(function (e) { cdp = null; if (on || !warming) warn('Part of the editor did not load (CellDesigner renderer). Reload the page.'); console.warn(e); });
       return cdp;
     }
     // MINERVA's pictures ('Glyph: glyphs/x.png' in a compartment's, a species' or a layer text's notes), drawn by cdrender
@@ -411,13 +411,13 @@ import { cdBgItems, cdCardDown, cdCheck, cdClsOf, cdFeat, cdFront, cdHow, cdLine
       var by = /metaid="COPASI/.test(head) ? 'COPASI' : 'another tool';
       var v = /<celldesigner:modelVersion>\s*([0-3]\.[^<\s]*)/.exec(head);
       if (v) return 'a CellDesigner ' + v[1] + ' file, which this viewer cannot read yet: open it in CellDesigner 4.4, answer Yes to its File conversion needed, save it, and add the saved file';
-      if (/<sbml\b[^>]*\blevel="3"/.test(head)) return 'an SBML Level 3 file holding CellDesigner\u2019s notes from an earlier version (CellDesigner writes Level 2): ' + by + ' wrote it after CellDesigner, and SBML files are not opened here yet';
-      if (/^KeyError/.test(m)) return 'its CellDesigner drawing names species its model no longer has: ' + by + ' changed the model after CellDesigner saved it, so the drawing cannot be matched to it';
-      return 'its CellDesigner drawing could not be read: a part CellDesigner writes is missing or written another way';
+      if (/<sbml\b[^>]*\blevel="3"/.test(head)) return 'an SBML Level 3 file, written by ' + by + ' after CellDesigner (SBML files are not opened here yet)';
+      if (/^KeyError/.test(m)) return 'its drawing names species the model no longer has (' + by + ' changed the model after CellDesigner)';
+      return 'its CellDesigner drawing could not be read (a part is missing or written another way)';
     }
     // CellDesigner's format object (state.js formats): the file is kept beside the GraphML edited, the moves written in
     function cdFormat() {
-      return { name: 'cd', load: cdpy, engineCd: true, now: function () { return shared.cd.now; }, ownFrame: true, live: function () { return liveCd; }, cardDown: cdCardDown, mainLines: true, afView: false, stacks: false, insets: false, magenta: true, opened: plainCanvas, drawn: cdSessionSoon, redraw: cdRedraw, lit: cdLit, endTo: cdEndTo, undoKeep: function () { return { g: shared.text, b: shared.cd.base }; }, undoPut: function (t) { shared.cd.base = t.b; return t.g; }, pasteNo: function (c) { return c && c.fmt !== 'cd' ? 'pasting into a CellDesigner map comes later' : 'pasting needs Settings, Editing on Full'; }, leave: cdLeave, nestReady: function () { return !!cdJs && !!cdJs.nestCheck; }, nestWhy: function (moves) { return cdJs && cdJs.nestCheck ? cdJs.nestCheck(shared.cd.now, moves, { doc: cdDoc(shared.cd.now) }) : null; }, modLine: function (id) { return /\|m\d+$/.test(id); }, ownLine: function (id) { return /\|(a|b|r\d+|p\d+)$/.test(id); }, fileType: { description: 'CellDesigner', accept: { 'application/xml': ['.xml'] } }, join: cdJoin(), line: cdLine(), sv: cdSv(), square: function (id) { var m = /^(.*)\|proc$/.exec(id); return m ? m[1] : null; }, beside: function () { return shared.cd.now; },
+      return { name: 'cd', load: cdpy, engineCd: true, now: function () { return shared.cd.now; }, ownFrame: true, live: function () { return liveCd; }, cardDown: cdCardDown, mainLines: true, afView: false, stacks: false, insets: false, magenta: true, opened: plainCanvas, drawn: cdSessionSoon, redraw: cdRedraw, lit: cdLit, endTo: cdEndTo, undoKeep: function () { return { g: shared.text, b: shared.cd.base }; }, undoPut: function (t) { shared.cd.base = t.b; return t.g; }, pasteNo: function (c) { return c && c.fmt !== 'cd' ? 'Not pasted: ' + c.said + ' to CellDesigner comes later.' : 'Not pasted (needs Settings, Editing on Full).'; }, leave: cdLeave, nestReady: function () { return !!cdJs && !!cdJs.nestCheck; }, nestWhy: function (moves) { return cdJs && cdJs.nestCheck ? cdJs.nestCheck(shared.cd.now, moves, { doc: cdDoc(shared.cd.now) }) : null; }, modLine: function (id) { return /\|m\d+$/.test(id); }, ownLine: function (id) { return /\|(a|b|r\d+|p\d+)$/.test(id); }, fileType: { description: 'CellDesigner', accept: { 'application/xml': ['.xml'] } }, join: cdJoin(), line: cdLine(), sv: cdSv(), square: function (id) { var m = /^(.*)\|proc$/.exec(id); return m ? m[1] : null; }, beside: function () { return shared.cd.now; },
         // a line's end at one of a node's places only, as a CellDesigner file keeps a species' line: places that follow each
         // node's size and so meet no line grid, its bend points lined up by the guides alone (state.js fixedEnds)
         fixedEnds: true, places: nodePlaces,

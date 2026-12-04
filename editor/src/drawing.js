@@ -24,7 +24,7 @@ import { sbJs } from './engines.js';
         s.src = V.renderers + 'yrender/yrender.js' + V.build; s.onload = function () { res(window.yrender); }; s.onerror = function () { rej('renderer not found'); };
         document.head.appendChild(s);
       });
-      yrp.catch(function (e) { yrp = null; warn('The renderer did not load: ' + e); });
+      yrp.catch(function (e) { yrp = null; warn('Part of the editor did not load (renderer). Reload the page.'); console.warn(e); });
       return yrp;
     }
     function drawGraphml(t) {   // the document the editor read is drawn when it is still this text (no second reading)

@@ -90,13 +90,13 @@ var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g)
   await page.mouse.click(20, 880); await page.waitForTimeout(200);
   ok('2. then a click beside closes the dialog, still connected', !(await dlg()) && (await tok()) === 'test-token');
   await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300); await page.click('.m2-ask-yes'); await page.waitForTimeout(500);
-  ok('2. Disconnect: token gone, said in red, the token field shown', !(await dlg()) && !(await tok()) && /Disconnected from GitHub/.test(await status()) &&
+  ok('2. Disconnect: token gone, said in red, the token field shown', !(await dlg()) && !(await tok()) && /^Disconnected: /.test(await status()) &&
     !!(await M.status(page)) && !!(await page.$('#m2-ed-gh-token:visible')), await status());
 
   // 3. a move while disconnected stays in the browser; connected again it is saved, with no false clash
   await make(900, 450); await page.waitForTimeout(3000);
   ok('3. disconnected: the move not on GitHub', prot() === n0 + 1, String(prot()));
-  ok('3. the red line still says it after the move', /Disconnected from GitHub/.test(await status()), await status());
+  ok('3. the red line still says it after the move', /^Disconnected: /.test(await status()), await status());
   await connect();
   ok('3. connected again: no false "changed elsewhere"', !/changed elsewhere|newer than/.test(await status()), await status());
   ok('3. the move made while disconnected saved', prot() === n0 + 2, prot() + ' | ' + (await status()));

@@ -202,7 +202,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
     await key('Control+v');
     var said = await page.evaluate(function () { return window.m2Messages ? window.m2Messages.list().map(function (m) { return m.text; }).join(' | ') : ''; });
     ok('a CellDesigner map: nothing pasted', (await text()) === c0);
-    ok('and said why', /pasting into a CellDesigner map comes later/.test(said), said.slice(-300));
+    ok('and said why', /^Not pasted: SBGN-ML to CellDesigner comes later\.$/m.test(said), said.slice(-300));
   } else ok('the CellDesigner map opened', false);
   // 7. a CellDesigner map's own copy and paste
   var cd = function () {   // the file's aliases (id, species, box, kind), its species and reactions counted
@@ -289,7 +289,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
           await key('Control+v');
           ok('a CellDesigner copy on an SBGN-ML map: nothing pasted', (await text()) === s0);
           var sd = await said();
-          ok('and said why', /Copied from a CellDesigner map: pasting into an SBGN-ML map comes later/.test(sd), sd.slice(-300));
+          ok('and said why', /Not pasted: CellDesigner to SBGN-ML comes later\./.test(sd), sd.slice(-300));
         }
       }
     }
@@ -380,7 +380,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
           await key('Control+v');
           ok('a GraphML copy on an SBGN-ML map: nothing pasted', (await text()) === u0);
           var ud = await said();
-          ok('and said why', /Copied from a GraphML map: pasting into an SBGN-ML map comes later/.test(ud), ud.slice(-300));
+          ok('and said why', /Not pasted: GraphML to SBGN-ML comes later\./.test(ud), ud.slice(-300));
         }
       }
     }

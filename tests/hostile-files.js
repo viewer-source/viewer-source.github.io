@@ -108,7 +108,7 @@ function sbgnml() {
     await page.waitForTimeout(2500);
     var hasMap = await page.evaluate(function () { return !!window.m2EditNow(); });
     var st = hasMap ? '' : await M.status(page);
-    ok('opened in the editor, or refused and said', hasMap || /Cannot edit/.test(st), st);   // an id holding a quote is no SBML id: refusing it is fine
+    ok('opened in the editor, or refused and said', hasMap || /cannot be edited/.test(st), st);   // an id holding a quote is no SBML id: refusing it is fine
     var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 10 && r.left > 300 && r.top > 80 && r.right < 1380 && r.bottom < 880) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });
     if (c) { await page.mouse.click(c[0], c[1]); await page.waitForTimeout(800); }
     await harmless('edited, a node selected');

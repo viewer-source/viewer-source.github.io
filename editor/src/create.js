@@ -181,7 +181,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     function palKeep() { var all = palStore(), id = palId(); if (!id) return; all[id] = palSet; try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (e) {} }
     function palSign(q) {
-      return '<button type="button" data-make="' + q[0] + '" title="' + q[1] + (ARCS[q[0]] ? ': picked, a drag from one node to another draws it (click: once; double click: several)' : CD_GATE[q[0]] ? ': click its inputs, then the reaction\u2019s square or the target species (click: once; double click: several)' : ' (click: once; double click: several)') + '" aria-label="' + q[1] + '" aria-pressed="false">' +
+      return '<button type="button" data-make="' + q[0] + '" title="' + q[1] + (ARCS[q[0]] ? ': drag from one node to another (click: once; double click: several)' : CD_GATE[q[0]] ? ': click the inputs, then the reaction\u2019s square or the target species (click: once; double click: several)' : ' (click: once; double click: several)') + '" aria-label="' + q[1] + '" aria-pressed="false">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + q[2] + '</svg></button>';
     }
     // the one list in blocks: a group marked as starting a block (its third item, true) begins a new row, so the list reads
@@ -226,12 +226,12 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function __run5() {   // run at start, in order (__start)
     INFO = {
       strict: 'Corresponds to CellDesigner\'s Reduced Notation. Stimulation, inhibition, necessary stimulation and modulation may also link entities, phenotypes and submaps. Such maps open in CellDesigner and MINERVA, but other SBGN-ML tools may not read them. Unticked, the SBGN Process Description rules alone. Off while Strict SBGN is ticked.',
-      sbgnPd: 'Keeps what is drawn from now on to the SBGN Process Description specification alone: no reduced notation, one catalysis and one necessary stimulation per process, one line at an empty set, no line from a phenotype. Unticked, the default, the specification and what CellDesigner also allows, such as a phenotype as a reaction\'s reactant or modifier. What the map already holds is not changed.',
+      sbgnPd: 'New drawing keeps to SBGN Process Description alone: no reduced notation, one catalysis and one necessary stimulation per process, one line at an empty set, no line from a phenotype. Unticked (the default), also what CellDesigner allows, such as a phenotype as a reactant or modifier. What the map holds is not changed.',
       rn: 'Corresponds to CellDesigner\'s Reduced Notation palette, which enables an Activity Flow type of representation.',
       sbgn: 'Follows the SBGN Activity Flow specification. The map is saved as an Activity Flow SBGN-ML file.',
       prot: 'When ticked, shows the auxiliary unit on protein activities. An activity with no auxiliary unit is by default a protein activity.',
-      sites: "A state variable shows its site (P@S1177). Unticked, only the value (P): an SBGN-ML map is saved so, its sites kept in the glyphs' notes, and they come back when ticked.",
-      cdc: 'Keeps maps to what CellDesigner and MINERVA can hold. Unticked, the palette also offers tags, and submaps with terminals on their border. What a map already holds is not changed by it.'
+      sites: "A state variable shows its site (P@S1177). Unticked, the value alone (P), and an SBGN-ML map is saved so. The sites stay in the notes and come back when ticked.",
+      cdc: 'The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed.'
     };
     }
     function palTip(line, name, t) {
@@ -249,11 +249,11 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       '<div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' +
       palTip(palView('rn', 'Reduced notation view', 'Reduced notation view: each activity drawn as its entity'), 'Reduced notation view', INFO.rn) +
       palTip(palView('sbgn', 'SBGN AF view', 'SBGN Activity Flow view: each entity drawn as its SBGN activity'), 'SBGN Activity Flow view', INFO.sbgn) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked: every protein activity carries the auxiliary unit of a macromolecule, drawn and saved in the file; unticked: none has it"><input type="checkbox"><span>Protein auxiliary unit</span></label>', 'Protein auxiliary unit', INFO.prot) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked: the palette offers only what CellDesigner and MINERVA can hold; unticked: tags and submaps\u2019 terminals too"><input type="checkbox"><span>CellDesigner compatible</span></label>', 'CellDesigner compatible', INFO.cdc) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked: what is drawn keeps to the SBGN PD specification alone; unticked: CellDesigner\u2019s additions too"><input type="checkbox"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default): under PD a modulation may also end on an entity, and a logic gate\u2019s output go to one (CellDesigner\u2019s reduced notation); with a process on the map the file stays Process Description, without one such a link makes it Activity Flow. Unticked: Process Description only"><input type="checkbox"><span>Reduced notation</span></label>', 'Reduced notation', INFO.strict) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked: every state variable shows its site and the map is saved so; unticked: the value alone, the sites kept in the notes"><input type="checkbox"><span>Show sites</span></label>', 'Show sites', INFO.sites) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity carries a macromolecule\'s auxiliary unit, drawn and saved. Unticked, none has it."><input type="checkbox"><span>Protein auxiliary unit</span></label>', 'Protein auxiliary unit', INFO.prot) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', 'CellDesigner compatible', INFO.cdc) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, CellDesigner\u2019s additions too."><input type="checkbox"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (CellDesigner\u2019s reduced notation). With a process on the map the file stays Process Description, else it becomes Activity Flow. Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', 'Reduced notation', INFO.strict) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites and are saved so. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', 'Show sites', INFO.sites) + '</div>' +
       '<div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector('.m2-ed-psigns');
     }
@@ -420,7 +420,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         var same = !!was && bare(was) === bare(r);
         r.at = same ? was.at : Date.now();
         if (same && was.sent) r.sent = was.sent;
-        if (!origKeep(id, r)) warn('The map\u2019s own colours could not be kept in this browser.');
+        if (!origKeep(id, r)) warn('Map colours not kept in this browser.');
         origToFolder(id, r);   // without a token, the folder's hidden .viewer/ (core.js); a map not in the folder yet gets it with its first file
         if (!r.sent) origPut(r, function () { var all = origAll(); if (all[id] && all[id].at === r.at) { all[id].sent = 1; origKeep(id, all[id]); } });   // GitHub once per change of the colours (own.js)
       }
@@ -448,7 +448,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // atlas-edit-cd-defaults), From map for a kind with none
     var STYLES;
     function __run15() {   // run at start, in order (__start)
-    STYLES = [['file', 'From map', 'New nodes the size most nodes of their kind have on this map'], ['default', 'Standard sizes', 'New nodes at the standard sizes: CellDesigner\u2019s own on a CellDesigner map, the editor\u2019s on others'], ['custom', 'Custom default', 'New nodes the size kept by Set as default; From map for a kind with none']];
+    STYLES = [['file', 'From map', 'New nodes at the size most of their kind have on this map'], ['default', 'Standard sizes', 'New nodes at the standard sizes: CellDesigner\u2019s own on a CellDesigner map, the editor\u2019s on others'], ['custom', 'Custom default', 'New nodes at the size kept by Set as default (From map for a kind with none)']];
     }
     function palStyle() { return mapChoice('style', ['file', 'default', 'custom']) || 'file'; }
     function styleRow() { return palDrop({ key: 'style', label: 'Style', title: 'Sizes of new nodes', list: STYLES, get: palStyle, set: function (v) { palDid([CHOICE_KEY], function () { keepMapChoice('style', v); }); } }); }
@@ -969,7 +969,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var t2, way = null, sm = cls === 'tag' ? subAt(P, Math.max(w, h) / 2) : -1;
       if (cls === 'tag') { var on = sm >= 0 ? onBorder([X, Y2, w, h], boxOf(sm)) : null; way = on ? on[1] : 'right'; if (!on && bx0[3] > bx0[2]) bx0 = [+fmt(P[0] - h / 2), +fmt(P[1] - w / 2), h, w]; if (on) { bx0 = on[0].map(function (v) { return +fmt(v); }); c = nodes2[sm].up; } }   // its box onto the submap's side, pointing in, held where its submap is
       try { t2 = sbJs.add(shared.text, { id: id, cls: act != null ? sbJs.unitClass(act) : cls, activity: act, label: '', box: bx0, parent: c != null ? nodes2[c].id : null, fill: D.fill, line: D.line, width: D.width, multimer: D.multimer, font: D.font, units: units || undefined, way: way, letters: sbJs.GLT.test(cls) ? stdLetters() : null }); if (sm >= 0) t2 = sbJs.terminal(t2, id, true); }
-      catch (err) { warn('The ' + (act != null ? 'activity' : cls) + ' could not be added: ' + (err && err.message || err) + '.'); return; }
+      catch (err) { var kd = act != null ? 'activity' : cls; warn(kd.charAt(0).toUpperCase() + kd.slice(1) + ' not added (' + (err && err.message || err) + ').'); return; }
       remember(false); setText(t2);
       if (cls === 'compartment') {   // what it covers taken in, in the same undo step
         parse();
@@ -1928,13 +1928,13 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     var clip, TEXT_CLIP;
     function __run63() {   // run at start, in order (__start)
     clip = null;
-    TEXT_CLIP = { fmt: 'graphml', name: 'a GraphML map', out: textClipOut, put: textClipIn, why: function () { return null; } };   // Cut as Delete (nodesDelete)
+    TEXT_CLIP = { fmt: 'graphml', name: 'GraphML', out: textClipOut, put: textClipIn, why: function () { return null; } };   // Cut as Delete (nodesDelete)
     }
     function clipPart() { var f = propFmt(); return f && f.clip ? f.clip : full() && shared.F && shared.F.textClip && sbJs ? TEXT_CLIP : null; }
     // a map whose edited text is its file (F.textClip: GraphML): the copy cut from it and pasted into it by graphml_edit
     // (clipOut, clipIn: nodes and edges byte for byte, keys, pictures and namespaces carried), a top node landing in a
     // compartment moved into its group (sbgn_edit.moveInto, as a drop); one undo step
-    function textClipOut(ids) { var c = GE.clipOut(shared.text, ids); if (c) c.said = 'Copied from a GraphML map'; return c; }
+    function textClipOut(ids) { var c = GE.clipOut(shared.text, ids); if (c) c.said = 'GraphML'; return c; }
     function textClipIn(c, dx, dy, refs) {
       var r, t;
       try {
@@ -1942,7 +1942,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         r = GE.clipIn(shared.text, c, { dx: dx, dy: dy, taken: function (q) { return gone.indexOf(q) >= 0; } });
         var moves = c.glyphs.filter(function (g) { return refs[g.id] != null; }).map(function (g) { return [r.ids[g.id], refs[g.id]]; });
         t = moves.length ? sbJs.moveInto(r.text, moves) : r.text;
-      } catch (err) { warn('The copy could not be pasted: ' + (err && err.message || err) + '.'); return false; }
+      } catch (err) { warn('Not pasted (' + (err && err.message || err) + ').'); return false; }
       return commit(t, { name: 'pasted', sel: r.tops, selE: r.arcs, ids: r.tops.concat(r.arcs) });
     }
     function clipMapId() { return V.chosen ? V.chosen.id : null; }
@@ -1965,8 +1965,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     function clipWhy() {   // why the copy cannot go into this map (the format's own words); null when it can
       var f = clipPart();
-      if (!f) return clip.c.said + ': ' + (shared.F.pasteNo ? shared.F.pasteNo(clip.c) : 'this map takes no paste') + '.';
-      if (f.fmt !== clip.c.fmt) return clip.c.said + ': pasting into ' + f.name + ' comes later.';   // across formats: a later trial (part H rule 5)
+      if (!f) return shared.F.pasteNo ? shared.F.pasteNo(clip.c) : 'Not pasted: this map takes no paste.';
+      if (f.fmt !== clip.c.fmt) return 'Not pasted: ' + clip.c.said + ' to ' + f.name + ' comes later.';   // across formats: a later trial (part H rule 5)
       return f.why(clip.c);
     }
     function clipPaste() {
@@ -2386,7 +2386,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
           t2 = sbJs.connect(t2, ids[0], ia, pid, 'consumption', o);
           t2 = sbJs.connect(t2, ids[1], pid, ib, 'production', o);
         }
-      } catch (err) { warn('The arc could not be made: ' + (err && err.message || err) + '.'); return; }
+      } catch (err) { warn('Arc not made (' + (err && err.message || err) + ').'); return; }
       if (sbCols() === 'confetti') ids.forEach(function (id) { t2 = sbJs.recolour(t2, id, confettiLine(confettiHues(t2)).toUpperCase()); });   // a new line a colour of its own, as the map's
       if (t2 === shared.text) return;
       commit(t2, { name: 'arc made', sel: [], selE: ids, quiet: true, then: function () { tagAim([ia, ib]); termsFix(nodes2.map(function (n, k) { return (n.id === ia || n.id === ib) && n.sub != null ? k : -1; }).filter(function (k) { return k >= 0; }));   // a tag's line at its point, a free tag facing it
@@ -2503,8 +2503,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     props.innerHTML = '<p>Properties</p>' + table(ROWS, ' m2-ed-pnode') + table(EROWS, ' m2-ed-pedge') + table(RROWS, ' m2-ed-prx') + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table>' +
       '<table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr>' +
       '<tr class="m2-ed-psay" hidden><td colspan="2"></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table>' +   // the row to add under the heading, over the list it adds to
-      '<button type="button" class="m2-ed-pdef" title="The next ones of this kind made from the palette take these">Set as default</button>' +
-      '<button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map (every process, or every logic gate) takes this one\u2019s size and antenna">Apply to all of this kind</button>' +
+      '<button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button>' +
+      '<button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size and antenna">Apply to all of this kind</button>' +
       '<button type="button" class="m2-ed-pstd" title="The standard size and antenna of processes and logic gates, at the map\u2019s scale (Style, Standard sizes)">Standard size</button>';
     pal.insertAdjacentElement('afterend', props);
     props.insertAdjacentElement('afterend', pmap);
@@ -2700,7 +2700,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       doi: { ok: /^\d{2}\.\d{4}\S*\/\S+$/, say: 'a DOI starts 10., as 10.1038/nature08124' },
       uniprot: { ok: /^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})(?:-\d+)?$/, plain: /^[A-Z][0-9][A-Z0-9]{3}[0-9](?:[A-Z0-9]{4})?(?:-\d+)?$/i, say: 'UniProt is six or ten letters and digits, as Q15831' },
       hgnc: { ok: /^\d{1,6}$/, plain: /^\d+$/, say: 'HGNC is digits, as 11389 or HGNC:11389' },
-      'hgnc.symbol': { ok: /^[A-Za-z0-9][A-Za-z0-9_-]*@?$/, plain: /^[A-Za-z][A-Za-z0-9_-]*$/, say: 'an HGNC symbol is letters and digits, as PDPK1 (the symbol, not the HGNC number)' },
+      'hgnc.symbol': { ok: /^[A-Za-z0-9][A-Za-z0-9_-]*@?$/, plain: /^[A-Za-z][A-Za-z0-9_-]*$/, say: 'an HGNC symbol, as PDPK1 (not the HGNC number)' },
       chebi: { ok: /^CHEBI:\d+$/, plain: /^\d+$/, say: 'ChEBI is digits, as 15346 or CHEBI:15346' },
       go: { ok: /^GO:\d{7}$/, plain: /^\d{7}$/, say: 'GO is seven digits, as GO:0016573' },
       mesh: { ok: /^[CD]\d{6,9}$/, plain: /^[CD]\d{6,9}$/i, say: 'MeSH is D or C and digits, as D012345' }
@@ -2817,20 +2817,22 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var pin = prefs.querySelector('.m2-ed-pin'), v = pin.value.trim(), R = annNow();
       if (!v || !R) return;
       var pick = prefs.querySelector('.m2-ed-pdb').value, P = refsParse(v, R.dbs, pick), had = R.items.map(function (x) { return x.key; }), add = P.keys.filter(function (k) { return had.indexOf(k) < 0; }), said = [];
-      if (add.length) said.push(add.length + ' added');
-      if (P.keys.length > add.length) said.push((P.keys.length - add.length) + ' already there');
-      if (P.bad.length) said.push('not read: ' + P.bad.join(' ') + ' (' + (ANN_DB[pick] ? ANN_DB[pick].say : R.dbs.map(function (d) { return ANN_DB[d].say; }).join('; ')) + ')' +
-        P.fits.map(function (f) { return '; ' + f[0] + ' reads as ' + REF_DB[f[1]] + ': choose ' + REF_DB[f[1]] + ' in the list' + (f[1] === 'uniprot' && pick === 'hgnc.symbol' ? ' (a symbol of that shape: hgnc.symbol:' + f[0] + ')' : ''); }).join(''));
+      var got = [];
+      if (add.length) got.push(add.length + ' added');
+      if (P.keys.length > add.length) got.push((P.keys.length - add.length) + ' already there');
+      if (got.length) said.push(got.join(', '));
+      if (P.bad.length) said.push('Not read: ' + P.bad.join(' ') + ' (' + (ANN_DB[pick] ? ANN_DB[pick].say : R.dbs.map(function (d) { return ANN_DB[d].say; }).join('; ')) + ')' +
+        P.fits.map(function (f) { return '. ' + f[0] + ' looks like ' + REF_DB[f[1]] + ': choose ' + REF_DB[f[1]] + ' in the list'; }).join(''));
       pin.value = P.bad.join(' ');   // what was not read stays to be put right, the row open
       if (!P.bad.length) refsClose();
-      prefsSay = [R.at, said.join('; ') + '.'];
+      prefsSay = [R.at, said.join('. ') + '.'];
       if (add.length) {   // what was just added in sight: the whole list open, the new rows shaded where they landed, faded after a moment
         prefsOpen = true; var mark = prefsNew = [R.at, add];
         setTimeout(function () { if (prefsNew !== mark) return; prefsNew = null; prefs.querySelectorAll('.m2-ed-pnew').forEach(function (r) { r.classList.add('m2-ed-pfade'); }); }, 1200);
       }
       var sym = add.filter(function (k) { return k.indexOf('hgnc.symbol:') === 0; }), ni = nodes2.findIndex(function (n) { return n.id === R.id; });
       var nm = R.kind === 'protein' && sym.length === 1 && ni >= 0 && !nameNow(ni) ? sym[0].slice(12) : null;   // one HGNC symbol added to a protein with no name names it too, in the same step
-      if (add.length && !R.api.set(R.id, add, [], nm)) prefsSay = [R.at, 'Not written: the file did not take them.'];
+      if (add.length && !R.api.set(R.id, add, [], nm)) prefsSay = [R.at, 'Not added (the file did not take them).'];
       prefsKey = null; refsShow();
     }
     function refsShow() {
@@ -2904,7 +2906,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         var f = field(r[0]);
         var port = /^[st][xy]$/.test(r[0]);
         f.closest('tr').hidden = (port && !pl.ports) || (r[0] === 'card' && card === undefined);   // the ports as offsets: yEd's, not every format's; a number only on a consumption or production
-        if (port) { f.disabled = atHub(k, r[0].charAt(0) === 't'); f.closest('tr').title = f.disabled && hubEnd(k, r[0].charAt(0) === 't') ? 'Fixed on the antenna: it moves with the process or gate (drag it, or Turn in its right-click menu).' : ''; }
+        if (port) { f.disabled = atHub(k, r[0].charAt(0) === 't'); f.closest('tr').title = f.disabled && hubEnd(k, r[0].charAt(0) === 't') ? 'Fixed on the antenna. Drag the process or gate, or use Turn in its right-click menu.' : ''; }
         if (!all && document.activeElement === f) return;
         if (f.value !== now[r[0]]) f.value = now[r[0]];
         var pk = f.previousElementSibling;
@@ -3027,7 +3029,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (i >= 0 && pf.def) palDid([DEF_KEY, CD_DEF_KEY, CHOICE_KEY], function () { pf.def(i); });
     });
     }
-    function keepLook(key, all) { try { localStorage.setItem(key, JSON.stringify(all)); return true; } catch (e) { warn('The default could not be kept in this browser.'); return false; } }
+    function keepLook(key, all) { try { localStorage.setItem(key, JSON.stringify(all)); return true; } catch (e) { warn('Default not kept in this browser.'); return false; } }
     // Processes and logic gates as two kinds for sizes and antennas (each drawn alike: Apply to all, Set as default, the
     // antenna of new arcs); hubGroup and sbAnts, the kind of a node and every antenna of the map, are in sbcreate.js
     var HUB_KINDS;

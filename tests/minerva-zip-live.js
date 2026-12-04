@@ -185,7 +185,7 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
   var n5 = z5 ? cp.spawnSync('python3', ['-I', '-c', 'import sys,zipfile; print("|".join(zipfile.ZipFile(sys.argv[1]).namelist()))', z5], { encoding: 'utf8' }).stdout.trim().split('|') : [];
   if (z5) fs.rmSync(z5, { force: true });
   ok('5. the group packed whole: its mapping.xml back from the record on GitHub', n5[0] === 'AD_UC_comparison.xml' && n5.indexOf('submaps/mapping.xml') >= 0, n5.length + ' files ' + n5.slice(0, 3).join(' | ') + ' / ' + said.join(' | ') + ' / ' + it5.join(' | '));
-  said = said.filter(function (x) { return !/^Downloaded as a MINERVA zip/.test(x); });   // what the pack says of the pictures it made
+  said = said.filter(function (x) { return !/^MINERVA zip downloaded/.test(x); });   // what the pack says of the pictures it made
   ok('no message box, no script errors (token)', !said.length && !errs.length, said.concat(errs).join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok'); process.exit(bad ? 1 : 0);

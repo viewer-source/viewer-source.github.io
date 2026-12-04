@@ -259,7 +259,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await page.click('#m2-keepbar [data-k="update"]'); await page.waitForTimeout(9000);
   var said = dialogs.slice(dn).join(' | '), pubThen = (D.files['maps/' + ID + '.md'].match(/published: "(\w+)"/) || [])[1];
   refuse = false;
-  ok('15. the save refused: not updated, said so', /The website was not updated: the latest changes/.test(said) && pubThen === pubNow, said + ' ' + pubNow + ' -> ' + pubThen);
+  ok('15. the save refused: not updated, said so', /Website not updated: the latest changes/.test(said) && pubThen === pubNow, said + ' ' + pubNow + ' -> ' + pubThen);
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(3000);
   ok('15. editing ended: no bar', (await bar()) === '', await bar());
   // the setting Website maps not editable: E in Website opens the map in GitHub

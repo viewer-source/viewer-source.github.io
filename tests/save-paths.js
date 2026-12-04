@@ -122,7 +122,7 @@ async function github(b) {
   n0 = puts.length; await h.move(); var t4b = await h.now(); await page.waitForTimeout(4500);
   var said = await grey(), BS = (body[p] || '').split('\n');
   ok('the same node changed by someone else: the reader\'s version of it saved', gi > 0 && /<y:Fill /.test(mineFill) && theirs !== mineFill && BS[fi] === mineFill && BS[gi] === t4b.split('\n')[gi], gi + ' ' + (BS[fi] || '').trim());
-  ok('and said in the grey line, not in red', /had also changed elsewhere: the changes are joined, yours kept where both changed the same item; the other version is in its history/.test(said) && !/Not saved/.test(await h.status()), said + ' | ' + (await h.status()));
+  ok('and said in the grey line, not in red', /also changed elsewhere\. Both versions joined, yours kept where they differ\. The other version is in the map’s history/.test(said) && !/Not saved/.test(await h.status()), said + ' | ' + (await h.status()));
   await h.move(); var t5 = await h.now(); await page.waitForTimeout(5000);
   ok('after it, editing saves as before', body[p] === t5, (puts.length - n0) + ' saves');
   ok('no script error', !errs.length, errs.join(' | '));

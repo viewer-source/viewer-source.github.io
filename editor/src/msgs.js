@@ -11,15 +11,15 @@ import { choose } from './say.js';
 // [the text's start or kind, place, cause]: a cause is the trouble a window or a dot stands for; the first match wins
 function places() { return [
   // the person's own choice (Disconnect, a place chosen) or a cancel: nothing
-  [/^No folder chosen|^The line could not be moved to another node|^Disconnected from GitHub/, 'none'],
+  [/^No folder chosen|^Line not moved: |^Disconnected: /, 'none'],
   [/^GitHub refused the token/, 'win', 'token'],
-  [/was changed .*since you opened it/, 'win', 'changed'],
-  [/^This browser could not keep your last change|^Not kept in this browser/, 'win', 'kept'],
-  [/^Saved, but the site is not rebuilt/, 'win', 'build'],
-  [/^Something went wrong in the editor/, 'win', 'fault'],
-  [/^Cannot edit .* yet: the site is building it|^The default could not be kept/, 'note'],
-  [/^Cannot edit |did not load|^Not drawn|^Could not read the map from GitHub|^The map could not be read again|has moves not saved/, 'win'],
-  [/^Not saved|^Not on GitHub|^Not moved in the folder|not kept in the folder|not kept in this browser|did not follow its map|kept in this browser only|could not be kept in this browser|could not be written into the SBGN-ML file/, 'mark', 'save'],
+  [/was changed in another tab meanwhile|changed on GitHub since you opened it/, 'win', 'changed'],
+  [/^Last change not kept in this browser|^Not kept in this browser\. /, 'win', 'kept'],
+  [/^Saved, but the site is not updated/, 'win', 'build'],
+  [/^Something went wrong/, 'win', 'fault'],
+  [/ is still being built|^Default not kept/, 'note'],
+  [/ cannot be edited|did not load|^Not drawn|^Map not read (from GitHub|again)|has unsaved changes/, 'win'],
+  [/^Not saved|^Not on GitHub|^Not moved in the folder|not saved to the folder|not kept in this browser|not moved with its map|colours kept in this browser only|(renamed|moved) in this browser only|not written to the SBGN-ML file/, 'mark', 'save'],
   [/./, 'note']
 ]; }
 // causes let go by the next thing that works (quiet); the others by their own state (offline, folder, build) or, for
@@ -143,7 +143,7 @@ function dotShow() {
     eb.appendChild(dot);
   }
   dot.hidden = !ks.length;
-  dot.title = ks.length ? (ks.length > 1 ? ks.length + ' troubles: ' : '') + ks.map(function (k) { return causes[k]; }).join(' ') : '';
+  dot.title = ks.length ? (ks.length > 1 ? ks.length + ' problems: ' : '') + ks.map(function (k) { return causes[k]; }).join(' ') : '';
   dot.setAttribute('aria-label', 'Messages: ' + dot.title);
 }
 function state() {   // the window of the dot: every trouble now

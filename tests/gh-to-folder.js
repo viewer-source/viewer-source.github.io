@@ -147,7 +147,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     var said2 = await page.$eval('.m2-back', function (e) { return e.textContent; }).catch(function () { return ''; });
     ok('7. connected again: a window says it', /Connected to GitHub again/.test(said2), said2);
     ok('7. names the map kept twice', /both versions are kept/.test(said2) && said2.indexOf(bothC.title) >= 0, said2);
-    ok('7. names the map not back yet', /Not back on GitHub yet/.test(said2) && said2.indexOf(failC.title) >= 0, said2);
+    ok('7. names the map not back yet', /Not on GitHub yet: /.test(said2) && said2.indexOf(failC.title) >= 0, said2);
     ok('7. OK focused', (await page.evaluate(function () { return document.activeElement.textContent; })) === 'OK');
     await page.keyboard.press('Escape');
     ok('7. Esc closes it', !(await page.$('.m2-back')));
@@ -158,7 +158,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     var cards = function () { return page.$eval('.m2-ask-pick', function (e) { return e.querySelector('.m2-ask-now').textContent + ' | ' + Array.prototype.map.call(e.querySelectorAll('.m2-ask-opt b'), function (b) { return b.textContent; }).join('|'); }); };
     await askOff(); await page.click('.m2-ask-yes'); await page.waitForSelector('.m2-ask-done:not([hidden])', { timeout: 60000 }).catch(function () {});
     var d8 = await page.$eval('.m2-ask-done', function (e) { return e.textContent; }).catch(function () { return ''; });
-    ok('8. Work in this browser from GitHub: the maps copied, said', /Working in this browser/.test(d8), d8);
+    ok('8. Work in this browser from GitHub: the maps copied, said', /Disconnected\. \d+ maps copied to this browser/.test(d8), d8);
     await page.click('.m2-ask-ok'); await page.waitForTimeout(1000);
     ok('8. the token removed', (await token()) === null);
     ok('8. the folder remembered let go too', (await page.evaluate(function () { return localStorage.getItem('atlas-edit-folder'); })) === null);

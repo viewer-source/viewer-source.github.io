@@ -58,7 +58,7 @@ export var shared = {};
 //              again), whether the file changed; none for the others (a member's leaving is a plain move there)
 //   undoKeep()  an undo step as the format keeps it (CellDesigner, SBGN-ML: { g: the GraphML, b: the file it was made from }); none: the GraphML
 //   undoPut(t)  such a step put back, its GraphML returned (CellDesigner, SBGN-ML: the file set again); none: t.g
-//   pasteNo(c)  why the copy c from another map is not pasted here, in a reader's words (create.js clipWhy)
+//   pasteNo(c)  the sentence that says why the copy c from another map is not pasted here (create.js clipWhy)
 //   textClip   the text edited is the map's file (GraphML), so copy and paste cut from it and paste into it as text
 //              (create.js TEXT_CLIP, graphml_edit clipOut and clipIn); none for the others (their part's clip)
 //   load()     the renderer that draws the map, loaded (a promise: CellDesigner cdpy, cdrender and cd_edit; the others yr, yrender)

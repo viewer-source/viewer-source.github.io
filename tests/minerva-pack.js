@@ -82,7 +82,7 @@ function py(args) { return cp.spawnSync('python3', ['-I', path.join(forge, 'scri
   var pl = M.packPlan([{ path: 'x.xml', text: sp, title: 'x' }]);
   ok('the plan: a species picture with its first box, aliases of other proportions said', pl.length === 1 && pl[0].name === 'glyphs/a & b.png' && pl[0].box.join() === '80,40' && pl[0].mixed);
   var refused = function (what, maps, why) { var m; try { M.packPlan(maps); m = 'planned'; } catch (e) { m = e.message; } ok('refused: ' + what, m.indexOf(why) >= 0, m); };
-  refused('a GraphML map', [{ path: 'a.xml', text: '<?xml version="1.0"?><graphml xmlns="http://graphml.graphdrawing.org/xmlns"/>', title: 'Glycolysis' }], 'the map Glycolysis is GraphML: only CellDesigner maps go into a MINERVA zip');
+  refused('a GraphML map', [{ path: 'a.xml', text: '<?xml version="1.0"?><graphml xmlns="http://graphml.graphdrawing.org/xmlns"/>', title: 'Glycolysis' }], 'Glycolysis is GraphML, and only CellDesigner maps go into it');
   refused('an SBGN-ML map', [{ path: 'a.xml', text: '<sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map/></sbgn>', title: 'B' }], 'the map B is SBGN-ML');
   refused('two maps of one file name', [{ path: 'submaps/a.xml', text: sp, title: 'one' }, { path: 'submaps/A.xml', text: sp, title: 'two' }], 'two maps would be submaps/A.xml in the zip');
   refused('a picture in a folder of glyphs/', [{ path: 'a.xml', text: sp.replace('glyphs/a', 'glyphs/x/a'), title: 'x' }], 'MINERVA reads images as glyphs/<name>.png');

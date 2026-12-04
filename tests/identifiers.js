@@ -99,7 +99,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   ok(mac + ': an HGNC number not read, the symbol asked for', R && /not read: 8816 \(UniProt is/.test(R.say) && (await now()) === t2, JSON.stringify(R));
   await page.fill('.m2-ed-pin', 'PDPK1'); await page.press('.m2-ed-pin', 'Enter'); await page.waitForTimeout(1200);
   R = await rows();
-  ok(mac + ': a symbol with UniProt chosen not read, said to fit HGNC symbol', R && /PDPK1 reads as HGNC symbol: choose HGNC symbol/.test(R.say) && R.box === 'PDPK1' && (await now()) === t2, JSON.stringify(R));
+  ok(mac + ': a symbol with UniProt chosen not read, said to fit HGNC symbol', R && /PDPK1 looks like HGNC symbol: choose HGNC symbol/.test(R.say) && R.box === 'PDPK1' && (await now()) === t2, JSON.stringify(R));
   await page.selectOption('.m2-ed-pdb', 'hgnc.symbol'); await page.waitForTimeout(300);
   ok(mac + ': choosing HGNC symbol puts the cursor back in the box', await page.$eval('.m2-ed-pin', function (f) { return document.activeElement === f; }));
   await page.press('.m2-ed-pin', 'Enter'); await page.waitForTimeout(1200);

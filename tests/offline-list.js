@@ -262,7 +262,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   if (await shown(unread)) {
     await menu(listSel(unread), 'Make a copy'); await page.waitForTimeout(3000);
     if (process.env.DEBUG) console.log('   K copy: ' + S.dialogs.join(' || ') + ' / ops ' + (await ops()).join(' '));
-    ok('K Make a copy of a site map not read: said once that no copy was made', S.dialogs.length === 1 && /No copy was made/.test(S.dialogs[0]), S.dialogs.join(' || '));
+    ok('K Make a copy of a site map not read: said once that no copy was made', S.dialogs.length === 1 && /No copy made/.test(S.dialogs[0]), S.dialogs.join(' || '));
     ok('K Make a copy: nothing kept to send later', !(await ops()).length, (await ops()).join(' '));
   } else console.log('skip  K Make a copy: ' + unread + ' not in the list');
   S.net = 'up';
