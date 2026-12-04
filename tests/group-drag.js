@@ -5,12 +5,13 @@
 // 2: one line selected alone, the same drag: the nodes stay, the line gets a new bend point (its own gesture, as
 // before). Case 3: two nodes and the lines between them selected (Shift with clicks), a drag from one of those lines:
 // both nodes moved. Case 4 (the case seen): everything copied, deleted (where Delete takes it) and pasted, a drag from a
-// line of the paste moves the whole paste, the rest stays. Nothing is saved (no token). No script error.
+// line of the paste moves the whole paste, the rest stays; on CellDesigner also from a modifier's line (Aspirin's
+// inhibitions), which the paste selects with its reactions. Nothing is saved (no token). No script error.
 //   node tests/group-drag.js [base address]      (run from viewer/, after node editor/build.js; OLD=1: the committed editor,
 //   to see a case fail before a change; MAPS=<id>,<id>: those maps only)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
-var MAPS = process.env.MAPS ? process.env.MAPS.split(',') : ['test-glycolysis-sbgn', 'test-glycolysis-celldesigner', 'test-glycolysis-graphml'];
+var MAPS = process.env.MAPS ? process.env.MAPS.split(',') : ['test-glycolysis-sbgn', 'test-glycolysis-celldesigner', 'test-glycolysis-graphml', 'test-aspirin-celldesigner'];
 var ED = process.env.OLD ? require('child_process').execSync('git show HEAD:viewer/editor/editor.js', { maxBuffer: 1 << 28 }).toString() : fs.readFileSync(path.join(__dirname, '..', 'editor', 'editor.js'), 'utf8');
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
@@ -127,6 +128,20 @@ var ED = process.env.OLD ? require('child_process').execSync('git show HEAD:view
     var olds = all.filter(function (k) { return R0[k]; }), news = Object.keys(R0).filter(function (k) { return olds.indexOf(k) < 0 && !/\|proc$/.test(k); });
     var oldE = ms.map(function (q) { return q.e; }), P4 = (await middles()).find(function (q) { return !olds.length || oldE.indexOf(q.e) < 0; });   // the originals gone: any line is the paste's
     ok(h + ', pasted: nodes pasted and a line of the paste on screen', news.length > 0 && !!P4, news.length + ' new');
+    // 4b, first, as the paste left it: a modifier's line of the paste (CellDesigner: inhibition, catalysis), selected
+    // with it, moves it whole too
+    var PM = (await middles()).find(function (q) { return /\|m\d+$/.test(q.e); });
+    if (PM && news.length && !olds.length) {   // the originals deleted (Cmd+A below takes only the paste)
+      R0 = await rects(); t0 = await now();
+      await dragFrom(PM.at, D);
+      R1 = await rects(); wrong = shifted(R0, R1, news, D);
+      var moved = (await now()) !== t0;   // the file changed: the paste moved, not the map (the originals gone, a map moved looks the same)
+      ok(h + ', pasted: a modifier\'s line pressed moves the whole paste', moved && !wrong.length, (moved ? '' : 'the map moved, not the paste; ') + wrong.length + ' not moved, pressed ' + PM.e);
+      if ((await now()) !== t0) { await page.keyboard.press(mod + '+z'); await page.waitForTimeout(1500); }
+      else await dragFrom([PM.at[0] + D[0], PM.at[1] + D[1]], [-D[0], -D[1]]);   // the map moved: moved back
+      await page.keyboard.press(mod + '+a'); await page.waitForTimeout(400);   // the paste selected again, for the case below
+      R0 = await rects(); t0 = await now();
+    }
     if (news.length && P4) {
       await dragFrom(P4.at, D);
       R1 = await rects(); wrong = shifted(R0, R1, news, D);

@@ -4935,7 +4935,13 @@
         return r ? r.tops : [];
       },
       function() {
-        return r ? r.reactions : [];
+        if (!r) return [];
+        var mods = edges2.filter(function(q) {
+          return /\|m\d+$/.test(q.id) && r.reactions.indexOf(q.id.replace(/\|m\d+$/, "")) >= 0;
+        }).map(function(q) {
+          return q.id;
+        });
+        return r.reactions.concat(mods);
       },
       "pasted"
     );

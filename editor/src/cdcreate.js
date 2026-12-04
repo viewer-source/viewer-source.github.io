@@ -746,7 +746,12 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     function cdClipIn(c, dx, dy, refs) {   // refs: a top alias's compartment where it lands, by its id in the copy; false when nothing was pasted
       var r = null;
       var ok = cdApply(function (t, sh) { r = cdMk.clipIn(t, c, { dx: dx + sh[0] - c.sh[0], dy: dy + sh[1] - c.sh[1], refs: refs }); return r.text; },
-        function () { return r ? r.tops : []; }, function () { return r ? r.reactions : []; }, 'pasted');
+        function () { return r ? r.tops : []; }, function () {   // a reaction selected lights its own lines; its modifiers' lines
+          // (inhibition, catalysis) selected too, so the whole paste shows selected and a drag on any of its lines moves it
+          if (!r) return [];
+          var mods = edges2.filter(function (q) { return /\|m\d+$/.test(q.id) && r.reactions.indexOf(q.id.replace(/\|m\d+$/, '')) >= 0; }).map(function (q) { return q.id; });
+          return r.reactions.concat(mods);
+        }, 'pasted');
       if (ok && r.differ.length) {
         var d = r.differ, names = d.length > 3 ? d.slice(0, 3).join(', ') + ' and ' + (d.length - 3) + ' more' : d.length > 1 ? d.slice(0, -1).join(', ') + ' and ' + d[d.length - 1] : d[0];
         warn('Pasted as new views of species already on this map (their notes and annotation unchanged): ' + names + '.');
