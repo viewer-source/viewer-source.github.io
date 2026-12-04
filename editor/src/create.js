@@ -1827,7 +1827,17 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (!ids.length && !eids.length) return false;
       var t2 = ids.length ? sbJs.remove(shared.text, ids) : shared.text;
       if (eids.length) t2 = sbJs.arcRemove(t2, eids);
-      return commit(t2, { name: 'deleted', ids: ids.concat(eids), sel: [] });
+      return commit(unmarked(shared.text, t2), { name: 'deleted', ids: ids.concat(eids), sel: [] });
+    }
+    // a map whose edited text is its file (F.textClip: GraphML) deletes in Full editing as an SBGN-ML map does: what
+    // nodesDelete and arcsDelete take, by the Delete key and the right-click menu
+    function textDel() { return on && V.current === map && full() && !!shared.F && !!shared.F.textClip && !!sbJs; }
+    function delOn() { return palOn() || textDel(); }
+    // sbgn_edit's deleted mark (a comment of ids at the file's end, for an SBGN-ML map's write()) kept out of a text that
+    // is the file itself, which comes back with nothing added; the file's own ending kept
+    function unmarked(t0, t) {
+      if (!textDel() || t === t0 || sbJs.gone(t0).length || !sbJs.gone(t).length) return t;
+      return t.replace(/\s*<!-- deleted: [^>]*? -->\s*$/, t0.match(/\s*$/)[0]);
     }
     // the arrow keys move the state variable selected round its node's border by 1 unit, with Shift by 10, along
     // the border, free of the places. The key's direction along the
@@ -1888,14 +1898,14 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (shared.svSel && (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && /^[zya]$/i.test(e.key) && !V.typing()))) { shared.svSel = null; paint(); }   // not while a field or a small window has the keys
     }, true);
     document.addEventListener('keydown', function (e) {
-      if ((e.key !== 'Delete' && e.key !== 'Backspace') || !svOn() || /input|textarea|select/i.test(document.activeElement.tagName)) return;
-      if (!palOn()) { if (svDelete()) { e.preventDefault(); e.stopImmediatePropagation(); } return; }   // the other palette's map (CellDesigner): the rest of its Delete is its own (cdcreate.js)
+      if ((e.key !== 'Delete' && e.key !== 'Backspace') || !(svOn() || textDel()) || /input|textarea|select/i.test(document.activeElement.tagName)) return;
+      if (!delOn()) { if (svDelete()) { e.preventDefault(); e.stopImmediatePropagation(); } return; }   // the other palette's map (CellDesigner): the rest of its Delete is its own (cdcreate.js)
       if (svDelete() || ((shared.selN.length || (shared.selE.length && !shared.selP.length)) && nodesDelete(shared.selN, shared.selP.length ? [] : shared.selE))) { e.preventDefault(); e.stopImmediatePropagation(); }   // an area's bend points go with their lines, as the menu's Delete; bend points alone are core.js's
     }, true);
     window.m2EditDelete = function () {   // the right-click menu's Delete over a state variable, a unit of information, a macromolecule or a simple chemical
       if (cdPal()) return cdDeleteItem();   // a CellDesigner map's (cdcreate.js)
-      if (!palOn() || !rclick) return null;
-      var q = svAt(rclick);
+      if (!delOn() || !rclick) return null;
+      var q = palOn() ? svAt(rclick) : null;   // state variables are edited on SBGN-ML maps only
       if (q) return function () { shared.svSel = { id: nodes2[q[0]].id, j: q[1] }; svDelete(); };
       var i = madeAt(rclick);
       if (i < 0) i = innermost(rclick, function (n) { return emptyComp(n) || n.shape.kind === 'Complex'; });   // inside a complex off its members: the complex, deleted with them
@@ -1908,7 +1918,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function arcsDelete(list) {   // arcs deleted, the file's own and those made (Settings, Editing on Full, SBGN-ML maps)
       var ids = list.map(function (k) { return edges2[k] && edges2[k].id; }).filter(Boolean);
       if (!ids.length) return false;
-      return commit(sbJs.arcRemove(shared.text, ids), { name: 'arcs deleted', ids: ids, sel: [] });
+      return commit(unmarked(shared.text, sbJs.arcRemove(shared.text, ids)), { name: 'arcs deleted', ids: ids, sel: [] });
     }
 
     // copy and paste between maps of the same format (notes/copy-paste.md): one clipboard while the page lives, the
@@ -1918,8 +1928,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     var clip, TEXT_CLIP;
     function __run63() {   // run at start, in order (__start)
     clip = null;
-    TEXT_CLIP = { fmt: 'graphml', name: 'a GraphML map', out: textClipOut, put: textClipIn, why: function () { return null; },
-      cuts: function () { return false; }, del: function () {} };   // Cut as Delete: the Delete key takes nothing on such a map, so Cmd+X copies only
+    TEXT_CLIP = { fmt: 'graphml', name: 'a GraphML map', out: textClipOut, put: textClipIn, why: function () { return null; } };   // Cut as Delete (nodesDelete)
     }
     function clipPart() { var f = propFmt(); return f && f.clip ? f.clip : full() && shared.F && shared.F.textClip && sbJs ? TEXT_CLIP : null; }
     // a map whose edited text is its file (F.textClip: GraphML): the copy cut from it and pasted into it by graphml_edit

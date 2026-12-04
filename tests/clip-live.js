@@ -16,8 +16,8 @@
 //   9. that copy on an SBGN-ML map: nothing pasted, said why;
 //  10. a node of a GraphML map copied and pasted: a new node at the copied place (a map with negative places shifted out of
 //      them at the change, as at any first change), its text the copied one but for its id and places; again one grid
-//      step on; undone; Cmd+X copies and deletes nothing, as the Delete key takes nothing there; the right-click menu over
-//      it: Copy at the top, no Cut;
+//      step on; undone; Cmd+X takes it, as the Delete key does, and Cmd+Z brings it back; the right-click menu over it:
+//      Cut and Copy at the top;
 //  11. two nodes with the edge between them to another GraphML map: both and the edge pasted, centred in the part shown;
 //      undone;
 //  12. that copy on an SBGN-ML map: nothing pasted, said why.
@@ -339,9 +339,12 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
       gat = await centre(gpick);
       await page.keyboard.press('Escape'); await page.mouse.click(gat[0], gat[1]); await page.waitForTimeout(400);
       await key('Control+x');
-      ok('GraphML: Cmd+X copies and deletes nothing (Delete takes nothing on a GraphML map)', (await text()) === gt1);
+      var M4 = await gm();
+      ok('GraphML: Cmd+X takes the node, as Delete takes it', !M4.N[gpick] && Object.keys(M4.N).length === Object.keys(M3.N).length - 1);
+      await key('Control+z');
+      ok('GraphML: Cmd+Z: back', (await text()) === gt1);
       var mg = await menu(await centre(gpick));
-      ok('GraphML, over a node: Copy at the top, no Cut, a line under it', mg[0] === 'Copy' && mg[1] === '|' && mg.indexOf('Cut') < 0, mg.join(' / '));
+      ok('GraphML, over a node: Cut and Copy at the top, a line under them', mg[0] === 'Cut' && mg[1] === 'Copy' && mg[2] === '|', mg.join(' / '));
     }
     // 11. two nodes and the edge between them to another GraphML map
     var gpair = null;

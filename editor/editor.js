@@ -15687,7 +15687,17 @@
     if (!ids.length && !eids.length) return false;
     var t2 = ids.length ? sbJs.remove(shared.text, ids) : shared.text;
     if (eids.length) t2 = sbJs.arcRemove(t2, eids);
-    return commit(t2, { name: "deleted", ids: ids.concat(eids), sel: [] });
+    return commit(unmarked(shared.text, t2), { name: "deleted", ids: ids.concat(eids), sel: [] });
+  }
+  function textDel() {
+    return on && V.current === map && full() && !!shared.F && !!shared.F.textClip && !!sbJs;
+  }
+  function delOn() {
+    return palOn() || textDel();
+  }
+  function unmarked(t0, t) {
+    if (!textDel() || t === t0 || sbJs.gone(t0).length || !sbJs.gone(t).length) return t;
+    return t.replace(/\s*<!-- deleted: [^>]*? -->\s*$/, t0.match(/\s*$/)[0]);
   }
   var KEYS;
   function __run372() {
@@ -15762,8 +15772,8 @@
       }
     }, true);
     document.addEventListener("keydown", function(e) {
-      if (e.key !== "Delete" && e.key !== "Backspace" || !svOn() || /input|textarea|select/i.test(document.activeElement.tagName)) return;
-      if (!palOn()) {
+      if (e.key !== "Delete" && e.key !== "Backspace" || !(svOn() || textDel()) || /input|textarea|select/i.test(document.activeElement.tagName)) return;
+      if (!delOn()) {
         if (svDelete()) {
           e.preventDefault();
           e.stopImmediatePropagation();
@@ -15777,8 +15787,8 @@
     }, true);
     window.m2EditDelete = function() {
       if (cdPal()) return cdDeleteItem();
-      if (!palOn() || !rclick) return null;
-      var q = svAt(rclick);
+      if (!delOn() || !rclick) return null;
+      var q = palOn() ? svAt(rclick) : null;
       if (q) return function() {
         shared.svSel = { id: nodes2[q[0]].id, j: q[1] };
         svDelete();
@@ -15804,26 +15814,15 @@
       return edges2[k] && edges2[k].id;
     }).filter(Boolean);
     if (!ids.length) return false;
-    return commit(sbJs.arcRemove(shared.text, ids), { name: "arcs deleted", ids, sel: [] });
+    return commit(unmarked(shared.text, sbJs.arcRemove(shared.text, ids)), { name: "arcs deleted", ids, sel: [] });
   }
   var clip;
   var TEXT_CLIP;
   function __run633() {
     clip = null;
-    TEXT_CLIP = {
-      fmt: "graphml",
-      name: "a GraphML map",
-      out: textClipOut,
-      put: textClipIn,
-      why: function() {
-        return null;
-      },
-      cuts: function() {
-        return false;
-      },
-      del: function() {
-      }
-    };
+    TEXT_CLIP = { fmt: "graphml", name: "a GraphML map", out: textClipOut, put: textClipIn, why: function() {
+      return null;
+    } };
   }
   function clipPart() {
     var f = propFmt();
