@@ -1,7 +1,7 @@
 import { shared, V } from './state.js';
 import { boxOf, commit, edges2, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, setBoxes, setText, src, warn } from './core.js';
 import { sbJs } from './engines.js';
-import { sbClasses, sbKind } from './sbgn.js';
+import { isSb, sbClasses, sbKind } from './sbgn.js';
 import { annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
 import { liveOff, sizeOff } from './live.js';
 
@@ -26,6 +26,7 @@ import { liveOff, sizeOff } from './live.js';
       line: { colour: sbLineColour, set: sbLineSet, width: function (k) { return sbJs.widthOf(sbEdgeEl(k)); }, setWidth: sbLineWidth, ports: true,   // a line's colour, width and its ports' rows (edgeShow, edgeSet)
         count: sbCount, setCount: function (k, v) { return sbLineTo(k, sbJs.recount(shared.text, edges2[k].id, v)); } },   // a consumption's or production's cardinality
       off: sbOff,
+      clip: { out: sbClipOut, put: sbClipIn, why: sbClipWhy },   // copy and paste (create.js, notes/copy-paste.md)
       look: function (i) {
         var r = realizerOf(nodes2[i].el), o = sbJs.lookOf(r), wf = field('way');
         if (wf) { wf.disabled = nodes2[i].sub != null; wf.title = wf.disabled ? 'A terminal points into its submap, set by the side it sits on' : ''; }
@@ -400,6 +401,48 @@ import { liveOff, sizeOff } from './live.js';
       refit(Object.keys(was));
       } });
       return true;
+    }
+
+    // copy and paste (notes/copy-paste.md): the copy cut from the file as written now (sbgn_edit.clipOut), with the look
+    // the GraphML gives its glyphs and arcs; the paste put into that file (clipIn), which becomes the file the map is
+    // written from (sb.base, kept by the undo step), and the GraphML made again from it with the copied look
+    function sbWritten() {   // the file as written from the GraphML now, without Show sites' change; null for an SBML map
+      src();
+      var L = shared.sbLast;
+      return L && L[0] === shared.text && L[2] === shared.sb && isSb(L[1]) ? L[1] : null;
+    }
+    function sbClipOut(ids) {
+      var raw = sbWritten(), c = raw && sbJs.clipOut ? sbJs.clipOut(raw, ids) : null;
+      if (!c) return null;
+      var all = {}, arcs = {};
+      c.all.forEach(function (id) { all[id] = 1; }); c.arcs.forEach(function (a) { if (a.id) arcs[a.id] = 1; });
+      c.said = 'Copied from an SBGN-ML map';   // said where a map cannot take it (create.js clipWhy)
+      c.look = {}; c.line = {}; c.width = {};
+      nodes2.forEach(function (n) { var r = all[n.id] && realizerOf(n.el); if (r) { var lk = sbJs.lookOf(r); delete lk.multimer; c.look[n.id] = lk; } });
+      edges2.forEach(function (e, k) { if (!arcs[e.id]) return; var el = sbEdgeEl(k); c.line[e.id] = sbJs.lineOf(el); var w = sbJs.widthOf(el); if (w !== 1) c.width[e.id] = w; });
+      return c;
+    }
+    function sbClipWhy(c) {   // why this map cannot take the copy c; null when it can (an empty map takes either kind)
+      var k = sbKind();
+      if (k === 'empty' || (c.kind === 'af') === (k === 'af')) return null;
+      return c.kind === 'af' ? 'Copied from an Activity Flow map: this map is Process Description.' : 'Copied from a Process Description map: this map is Activity Flow.';
+    }
+    function sbClipIn(c, dx, dy, refs) {   // refs: a top glyph's compartment where it lands, by its id in the copy; false when nothing was pasted
+      var raw = sbWritten();
+      if (!raw) return false;
+      var G = {}, gone = sbJs.gone(shared.text), r, g;
+      nodes2.forEach(function (n) { G[n.id] = 1; }); edges2.forEach(function (e) { G[e.id] = 1; });
+      try {
+        r = sbJs.clipIn(raw, c, { dx: dx, dy: dy, refs: refs, taken: function (q) { return !!G[q] || gone.indexOf(q) >= 0; } });
+        var M = {}, L = {};
+        Object.keys(c.look).forEach(function (k) { if (r.ids[k] != null) M[r.ids[k]] = c.look[k]; });
+        Object.keys(c.line).forEach(function (k) { if (r.ids[k] != null) L[r.ids[k]] = c.line[k]; });
+        g = sbJs.restyleAll(sbJs.graphml(r.text, shared.text), M, null, L);
+        Object.keys(c.width).forEach(function (k) { if (r.ids[k] != null) g = sbJs.rewidth(g, r.ids[k], c.width[k]); });
+        g = sbJs.graphml(sbJs.write(r.text, g), g);   // as a reopen draws it
+      } catch (err) { warn('The copy could not be pasted: ' + (err && err.message || err) + '.'); return false; }
+      var b = r.text, sb = shared.sb;
+      return commit(g, { name: 'pasted', write: function () { sb.base = b; shared.sbLast = null; setText(g); }, sel: r.tops, selE: r.arcs, ids: r.tops.concat(r.arcs) });
     }
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); }   // the part's statements, in their order
     export { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText };

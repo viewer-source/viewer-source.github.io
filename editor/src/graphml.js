@@ -12,7 +12,7 @@ import { sbJs, sbpy } from './engines.js';
     }
     // GraphML's format object (state.js formats): the GraphML edited is the file itself
     function graphmlFormat() {
-      return { name: 'graphml', load: yr, engineCd: false, now: function () { return shared.text; }, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, stacks: true, insets: true, fileType: { description: 'yEd GraphML', accept: { 'application/xml': ['.graphml'] } }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
+      return { name: 'graphml', pasteNo: function () { return 'pasting into a GraphML map comes later'; }, load: yr, engineCd: false, now: function () { return shared.text; }, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, stacks: true, insets: true, fileType: { description: 'yEd GraphML', accept: { 'application/xml': ['.graphml'] } }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
         // edited as it is, but for lines at complex members put right (sbgn_edit.membersOut), said once the map is drawn and
         // written at the next save; at once when the engine is loaded, else once it is
         open: function (t, g0, still) {

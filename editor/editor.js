@@ -1829,6 +1829,21 @@
         if (shared.sb) shared.sb.base = b;
       } },
       // the SBGN-ML file the GraphML was read from (sbKind may read it again)
+      // an undo step keeps the file too, as a paste changes it (sbcreate.js sbClipIn)
+      undoKeep: function() {
+        return { g: shared.text, b: shared.sb ? shared.sb.base : "" };
+      },
+      undoPut: function(t) {
+        if (shared.sb && t.b && shared.sb.base !== t.b) {
+          shared.sb.base = t.b;
+          shared.sbLast = null;
+        }
+        return t.g;
+      },
+      pasteNo: function() {
+        return shared.sb && !isSb(shared.sb.base) ? "an SBML map is edited for its layout and takes no paste" : "pasting needs Settings, Editing on Full";
+      },
+      // why no paste (create.js clipWhy); the paste itself: sbcreate.js
       asRead: true,
       // the history and the picture on screen are of the file as read, before the opening put its sites back
       // opening: the GraphML of its text, from the build's (g0) where the text matches it, else the reader's (sbOwn); its
@@ -1970,6 +1985,8 @@
       },
       // a consumption's or production's cardinality
       off: sbOff,
+      clip: { out: sbClipOut, put: sbClipIn, why: sbClipWhy },
+      // copy and paste (create.js, notes/copy-paste.md)
       look: function(i) {
         var r = realizerOf(nodes2[i].el), o = sbJs.lookOf(r), wf = field("way");
         if (wf) {
@@ -2568,6 +2585,84 @@
       refit(Object.keys(was));
     } });
     return true;
+  }
+  function sbWritten() {
+    src();
+    var L = shared.sbLast;
+    return L && L[0] === shared.text && L[2] === shared.sb && isSb(L[1]) ? L[1] : null;
+  }
+  function sbClipOut(ids) {
+    var raw = sbWritten(), c = raw && sbJs.clipOut ? sbJs.clipOut(raw, ids) : null;
+    if (!c) return null;
+    var all = {}, arcs = {};
+    c.all.forEach(function(id) {
+      all[id] = 1;
+    });
+    c.arcs.forEach(function(a) {
+      if (a.id) arcs[a.id] = 1;
+    });
+    c.said = "Copied from an SBGN-ML map";
+    c.look = {};
+    c.line = {};
+    c.width = {};
+    nodes2.forEach(function(n) {
+      var r = all[n.id] && realizerOf(n.el);
+      if (r) {
+        var lk = sbJs.lookOf(r);
+        delete lk.multimer;
+        c.look[n.id] = lk;
+      }
+    });
+    edges2.forEach(function(e, k) {
+      if (!arcs[e.id]) return;
+      var el = sbEdgeEl(k);
+      c.line[e.id] = sbJs.lineOf(el);
+      var w = sbJs.widthOf(el);
+      if (w !== 1) c.width[e.id] = w;
+    });
+    return c;
+  }
+  function sbClipWhy(c) {
+    var k = sbKind();
+    if (k === "empty" || c.kind === "af" === (k === "af")) return null;
+    return c.kind === "af" ? "Copied from an Activity Flow map: this map is Process Description." : "Copied from a Process Description map: this map is Activity Flow.";
+  }
+  function sbClipIn(c, dx, dy, refs2) {
+    var raw = sbWritten();
+    if (!raw) return false;
+    var G2 = {}, gone = sbJs.gone(shared.text), r, g;
+    nodes2.forEach(function(n) {
+      G2[n.id] = 1;
+    });
+    edges2.forEach(function(e) {
+      G2[e.id] = 1;
+    });
+    try {
+      r = sbJs.clipIn(raw, c, { dx, dy, refs: refs2, taken: function(q) {
+        return !!G2[q] || gone.indexOf(q) >= 0;
+      } });
+      var M = {}, L = {};
+      Object.keys(c.look).forEach(function(k) {
+        if (r.ids[k] != null) M[r.ids[k]] = c.look[k];
+      });
+      Object.keys(c.line).forEach(function(k) {
+        if (r.ids[k] != null) L[r.ids[k]] = c.line[k];
+      });
+      g = sbJs.restyleAll(sbJs.graphml(r.text, shared.text), M, null, L);
+      Object.keys(c.width).forEach(function(k) {
+        if (r.ids[k] != null) g = sbJs.rewidth(g, r.ids[k], c.width[k]);
+      });
+      g = sbJs.graphml(sbJs.write(r.text, g), g);
+    } catch (err) {
+      warn("The copy could not be pasted: " + (err && err.message || err) + ".");
+      return false;
+    }
+    var b = r.text, sb = shared.sb;
+    return commit(g, { name: "pasted", write: function() {
+      sb.base = b;
+      shared.sbLast = null;
+      setText(g);
+    }, sel: r.tops, selE: r.arcs, ids: r.tops.concat(r.arcs) });
   }
   function __start4() {
     __run14();
@@ -3287,6 +3382,9 @@
       undoPut: function(t) {
         shared.cd.base = t.b;
         return t.g;
+      },
+      pasteNo: function() {
+        return "pasting into a CellDesigner map comes later";
       },
       leave: cdLeave,
       nestReady: function() {
@@ -6357,6 +6455,9 @@
   function graphmlFormat() {
     return {
       name: "graphml",
+      pasteNo: function() {
+        return "pasting into a GraphML map comes later";
+      },
       load: yr,
       engineCd: false,
       now: function() {
@@ -15257,6 +15358,115 @@
     if (!ids.length) return false;
     return commit(sbJs.arcRemove(shared.text, ids), { name: "arcs deleted", ids, sel: [] });
   }
+  var clip;
+  function __run633() {
+    clip = null;
+  }
+  function clipPart() {
+    var f = propFmt();
+    return f && f.clip ? f.clip : null;
+  }
+  function clipMapId() {
+    return V.chosen ? V.chosen.id : null;
+  }
+  function clipCopy(sel) {
+    var f = clipPart();
+    if (!f || !sel.length) return false;
+    var keep2 = shared.selN;
+    shared.selN = sel;
+    var ids = movedIds(moving());
+    shared.selN = keep2;
+    var c = ids.length ? f.out(ids) : null;
+    if (!c) return false;
+    clip = { c, from: clipMapId(), last: {} };
+    return true;
+  }
+  function clipCut(sel) {
+    if (!clipCopy(sel)) return false;
+    nodesDelete(sel, shared.selP.length ? [] : shared.selE);
+    return true;
+  }
+  function clipWhy() {
+    var f = clipPart();
+    if (!f) return clip.c.said + ": " + (shared.F.pasteNo ? shared.F.pasteNo() : "this map takes no paste") + ".";
+    return f.why(clip.c);
+  }
+  function clipPaste() {
+    var why = clipWhy();
+    if (why) {
+      warn(why);
+      return false;
+    }
+    var c = clip.c, b = c.box, id = clipMapId(), st = gridSet.step || 10, d;
+    if (clip.last[id]) d = [clip.last[id][0] + st, clip.last[id][1] + st];
+    else if (id === clip.from) d = [0, 0];
+    else {
+      var r = V.view.getBoundingClientRect(), cx = (r.width / V.pz() / 2 - V.tx) / V.z + x0, cy = (r.height / V.pz() / 2 - V.ty) / V.z + y0;
+      d = [cx - (b[0] + b[2] / 2), cy - (b[1] + b[3] / 2)];
+      d = gridSet.snap ? [d[0] + toGrid(b[0] + d[0], st), d[1] + toGrid(b[1] + d[1], st)] : [Math.round(d[0]), Math.round(d[1])];
+    }
+    var refs2 = {}, own2 = {};
+    c.all.forEach(function(q) {
+      own2[q] = 1;
+    });
+    c.glyphs.forEach(function(g) {
+      if (g.ref || !g.box) return;
+      var h = holder([g.box[0] + d[0], g.box[1] + d[1], g.box[2], g.box[3]], function(k) {
+        return id === clip.from && !!own2[nodes2[k].id];
+      }, boxOf);
+      if (h != null && h >= 0) refs2[g.id] = nodes2[h].id;
+    });
+    if (!clipPart().put(c, d[0], d[1], refs2)) return false;
+    clip.last[id] = d;
+    return true;
+  }
+  function __run643() {
+    document.addEventListener("keydown", function(e) {
+      var k = V.letter(e) || (e.key || "").toLowerCase();
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !/^[cxv]$/.test(k)) return;
+      var a = document.activeElement, field2 = a && (/textarea|select/i.test(a.tagName) || a.isContentEditable || /input/i.test(a.tagName) && !/^(checkbox|radio|button|range)$/i.test(a.type || ""));
+      if (!on || V.current !== map || !shared.text || V.typing() || field2) return;
+      if (k !== "v" && window.getSelection && String(window.getSelection())) return;
+      if (k === "v") {
+        if (!clip) return;
+        clipPaste();
+      } else if (!(k === "c" ? clipCopy(shared.selN) : clipCut(shared.selN))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+    window.m2EditClip = function() {
+      if (!on || V.current !== map || !rclick || !clipPart()) return null;
+      var mac = /mac|iphone|ipad|ipod/i.test(navigator.userAgentData && navigator.userAgentData.platform || navigator.platform || navigator.userAgent);
+      var key = function(l) {
+        return '<span class="m2-cx-key">' + (mac ? "\u2318" : "Ctrl+") + l + "</span>";
+      };
+      if (ownMenus.some(function(f) {
+        return f(rclick);
+      })) return null;
+      var h = hit(rclick), i = h && h.n != null && h.p == null ? h.n : -1, out = [];
+      var sel = function() {
+        if (shared.selN.indexOf(i) < 0) {
+          shared.selN = [i];
+          shared.selE = [];
+          shared.selP = [];
+          shared.part = null;
+          paint();
+        }
+        return shared.selN;
+      };
+      var n = i >= 0 ? nodes2[i] : null, gone = n && (isMade(n) || emptyComp(n) || n.shape.kind === "Complex");
+      if (n && gone) out.push(["Cut", function() {
+        clipCut(sel());
+      }, key("X")]);
+      if (n) out.push(["Copy", function() {
+        clipCopy(sel());
+      }, key("C")]);
+      if (emptyClick() && clip && !clipWhy()) out.push(["Paste", function() {
+        clipPaste();
+      }, key("V")]);
+      return out.length ? out : null;
+    };
+  }
   var palDrag;
   var GHOST;
   function __run39() {
@@ -16749,6 +16959,8 @@
     __run362();
     __run372();
     __run38();
+    __run633();
+    __run643();
     __run39();
     __run40();
     __run41();
@@ -20199,7 +20411,7 @@
     ts.push(V.tick(fresh2));
     if (top >= 0) {
       var o = stack[top];
-      stack[top] = typeof t === "string" && typeof o === "string" ? delta(t, o) : t.g != null && o.g != null ? { pg: delta(t.g, o.g), pb: delta(t.b, o.b) } : o;
+      stack[top] = typeof t === "string" && typeof o === "string" ? delta(t, o) : t.g != null && o.g != null ? { pg: delta(t.g, o.g), pb: t.b === o.b ? { a: o.b.length, b: 0, mid: "", len: o.b.length } : delta(t.b, o.b) } : o;
     }
     stack.push(t);
     for (var k = 0, i = stack.length - 1; i >= 0; i--) {

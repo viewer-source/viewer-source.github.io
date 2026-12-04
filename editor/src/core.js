@@ -1400,7 +1400,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (rs.length !== stack.length) rs = stack.rb = stack.map(function () { return null; });   // never expected: steps without a frame are taken as they are
       if (ts.length !== stack.length) ts = stack.ts = stack.map(function () { return 0; });
       rs.push(shiftSum); ts.push(V.tick(fresh));
-      if (top >= 0) { var o = stack[top]; stack[top] = typeof t === 'string' && typeof o === 'string' ? delta(t, o) : t.g != null && o.g != null ? { pg: delta(t.g, o.g), pb: delta(t.b, o.b) } : o; }
+      if (top >= 0) { var o = stack[top]; stack[top] = typeof t === 'string' && typeof o === 'string' ? delta(t, o) : t.g != null && o.g != null ? { pg: delta(t.g, o.g), pb: t.b === o.b ? { a: o.b.length, b: 0, mid: '', len: o.b.length } : delta(t.b, o.b) } : o; }   // the file unchanged (most steps): no scan of it
       stack.push(t);
       for (var k = 0, i = stack.length - 1; i >= 0; i--) { k += sizeOf(stack[i]); if (k > 40e6 || stack.length - i > 200) { stack.splice(0, i + 1); rs.splice(0, i + 1); ts.splice(0, i + 1); break; } }   // 200 steps or 40 million characters
     }
@@ -1411,11 +1411,12 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (top >= 0) stack[top] = rebuild(stack[top], t);
       return t;
     }
-    // on a CellDesigner map a step also keeps the file the GraphML was made from (cd.base): what the palette makes or
-    // deletes changes the file itself, not only the places in the GraphML (cdcreate.js), so undo takes both back. The
+    // on a CellDesigner or SBGN-ML map a step also keeps the file the GraphML was made from (cd.base, sb.base): what the
+    // palette makes or deletes (CellDesigner, cdcreate.js) or a paste (SBGN-ML, sbcreate.js) changes the file itself, not
+    // only the places in the GraphML, so undo takes both back. The
     // two kept apart, { g, b }, each as its own change below the top (as one string a step on the 2 MB mast
     // cell map kept 1.7 MB)
-    function undoText() { return shared.F.undoKeep ? shared.F.undoKeep() : shared.text; }   // F.undoKeep: CellDesigner's { g, b }
+    function undoText() { return shared.F.undoKeep ? shared.F.undoKeep() : shared.text; }   // F.undoKeep: the format's { g, b }
     function fromUndo(t) {   // the GraphML of a step, its file put back where the step kept one, its frame as it was
       if (tookShift) { x0 += tookShift[0] - shiftSum[0]; y0 += tookShift[1] - shiftSum[1]; shiftSum = tookShift; tookShift = null; }
       if (typeof t === 'string') return t;
@@ -1425,8 +1426,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // undo and redo kept per map for the page's life: a map left keeps its history (hist, by the list's map id), given
     // back when it is opened again with its file as it was left (src), else dropped, so a step never lands on a file
     // changed elsewhere (GitHub, the folder, Restore example maps). All kept histories together at most 40 million
-    // characters, the oldest let go first; the map being edited keeps its own limit (step). An SBGN-ML step holds only
-    // the GraphML, the file being written from the file as opened (sb.base), so that file is kept and given back too
+    // characters, the oldest let go first; the map being edited keeps its own limit (step). The file the map is written
+    // from (sb.base, cd.base) is kept and given back too
     var hist, histKey, openKey, histLast, edits;
     function __run18() {   // run at start, in order (__start)
     hist = {}, histKey = null, openKey = null, histLast = null, edits = 0;
@@ -3930,4 +3931,4 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { siteApi, siteRepo, hereWarn, savedNow, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, x0, y0 };
+    export { emptyClick, moving, movedIds, siteApi, siteRepo, hereWarn, savedNow, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, x0, y0 };

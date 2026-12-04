@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { G, GE, HANDLE, MODS, Y, asSpace, at, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, site, src, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, x0, y0 } from './core.js';
+import { G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, site, src, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO } from './sbgn.js';
 import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
@@ -1911,6 +1911,86 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       return commit(sbJs.arcRemove(shared.text, ids), { name: 'arcs deleted', ids: ids, sel: [] });
     }
 
+    // copy and paste between maps of the same format (notes/copy-paste.md): one clipboard while the page lives, the
+    // selection with what a move takes; the format's part cuts and pastes (PF_SB.clip: SBGN-ML maps, Full editing).
+    // last: where the copy last landed on each map, so a further paste there goes one grid step on
+    var clip;
+    function __run63() {   // run at start, in order (__start)
+    clip = null;
+    }
+    function clipPart() { var f = propFmt(); return f && f.clip ? f.clip : null; }
+    function clipMapId() { return V.chosen ? V.chosen.id : null; }
+    function clipCopy(sel) {   // sel: the nodes chosen; false when nothing could be copied
+      var f = clipPart();
+      if (!f || !sel.length) return false;
+      var keep = shared.selN; shared.selN = sel;
+      var ids = movedIds(moving()); shared.selN = keep;
+      var c = ids.length ? f.out(ids) : null;
+      if (!c) return false;
+      clip = { c: c, from: clipMapId(), last: {} };
+      return true;
+    }
+    function clipCut(sel) {   // copied, then deleted as Delete deletes it (what Delete keeps stays)
+      if (!clipCopy(sel)) return false;
+      nodesDelete(sel, shared.selP.length ? [] : shared.selE);
+      return true;
+    }
+    function clipWhy() {   // why the copy cannot go into this map (the format's own words); null when it can
+      var f = clipPart();
+      if (!f) return clip.c.said + ': ' + (shared.F.pasteNo ? shared.F.pasteNo() : 'this map takes no paste') + '.';
+      return f.why(clip.c);
+    }
+    function clipPaste() {
+      var why = clipWhy();
+      if (why) { warn(why); return false; }
+      var c = clip.c, b = c.box, id = clipMapId(), st = gridSet.step || 10, d;
+      if (clip.last[id]) d = [clip.last[id][0] + st, clip.last[id][1] + st];   // again on this map: one grid step on
+      else if (id === clip.from) d = [0, 0];   // its own map: where it was copied
+      else {   // another map: centred in the part shown
+        var r = V.view.getBoundingClientRect(), cx = (r.width / V.pz() / 2 - V.tx) / V.z + x0, cy = (r.height / V.pz() / 2 - V.ty) / V.z + y0;
+        d = [cx - (b[0] + b[2] / 2), cy - (b[1] + b[3] / 2)];
+        d = gridSet.snap ? [d[0] + toGrid(b[0] + d[0], st), d[1] + toGrid(b[1] + d[1], st)] : [Math.round(d[0]), Math.round(d[1])];
+      }
+      var refs = {}, own = {};   // a glyph copied without its compartment joins the one it lands in, as a drop; never the copy's own original
+      c.all.forEach(function (q) { own[q] = 1; });
+      c.glyphs.forEach(function (g) {
+        if (g.ref || !g.box) return;
+        var h = holder([g.box[0] + d[0], g.box[1] + d[1], g.box[2], g.box[3]], function (k) { return id === clip.from && !!own[nodes2[k].id]; }, boxOf);
+        if (h != null && h >= 0) refs[g.id] = nodes2[h].id;
+      });
+      if (!clipPart().put(c, d[0], d[1], refs)) return false;
+      clip.last[id] = d;
+      return true;
+    }
+    function __run64() {   // run at start, in order (__start)
+    // Cmd+C, Cmd+X, Cmd+V (Ctrl on other systems) while editing, no field or text selection having the keys
+    document.addEventListener('keydown', function (e) {
+      var k = V.letter(e) || (e.key || '').toLowerCase();   // the letter typed, else its place on the keyboard (any layout)
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !/^[cxv]$/.test(k)) return;
+      var a = document.activeElement, field = a && (/textarea|select/i.test(a.tagName) || a.isContentEditable || (/input/i.test(a.tagName) && !/^(checkbox|radio|button|range)$/i.test(a.type || '')));   // a tick box keeps no keys
+      if (!on || V.current !== map || !shared.text || V.typing() || field) return;
+      if (k !== 'v' && window.getSelection && String(window.getSelection())) return;   // text selected on the page: the browser's copy
+      if (k === 'v') { if (!clip) return; clipPaste(); }
+      else if (!(k === 'c' ? clipCopy(shared.selN) : clipCut(shared.selN))) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+    }, true);
+    // the right-click menu's clipboard group (atlas-app.html build): Cut and Copy over a glyph, a process, a gate or inside a
+    // compartment (the selection when it is in it, else it alone, selected first); Paste on empty space or inside a
+    // compartment while the copy can go in
+    window.m2EditClip = function () {
+      if (!on || V.current !== map || !rclick || !clipPart()) return null;
+      var mac = /mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent);
+      var key = function (l) { return '<span class="m2-cx-key">' + (mac ? '\u2318' : 'Ctrl+') + l + '</span>'; };
+      if (ownMenus.some(function (f) { return f(rclick); })) return null;
+      var h = hit(rclick), i = h && h.n != null && h.p == null ? h.n : -1, out = [];   // inside a compartment: the compartment
+      var sel = function () { if (shared.selN.indexOf(i) < 0) { shared.selN = [i]; shared.selE = []; shared.selP = []; shared.part = null; paint(); } return shared.selN; };
+      var n = i >= 0 ? nodes2[i] : null, gone = n && (isMade(n) || emptyComp(n) || n.shape.kind === 'Complex');   // Cut where Delete takes it (a compartment with content stays)
+      if (n && gone) out.push(['Cut', function () { clipCut(sel()); }, key('X')]);
+      if (n) out.push(['Copy', function () { clipCopy(sel()); }, key('C')]);
+      if (emptyClick() && clip && !clipWhy()) out.push(['Paste', function () { clipPaste(); }, key('V')]);
+      return out.length ? out : null;
+    };
+    }
     // a sign dragged from the palette onto the map: the future node at its own size and the map's zoom
     // follows the pointer inside the map window only, so over the panel it is hidden behind it and slides in as it nears
     // the map, as if already on the map behind the panel; it is put where it is dropped
@@ -2945,5 +3025,5 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function stdScale() { var D = sbJs.defaults(src(), null, 'process'); return D.w0 / sbJs.SIZE.process[0]; }   // the map's scale (sbgn_edit.defaults)
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
-    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
+    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
     export { ARCS, annItem, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, origAll, origDrop, origKeep, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };

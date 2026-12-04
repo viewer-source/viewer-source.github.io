@@ -140,6 +140,7 @@ function viewerHunks() {
   await page.click('.m2-me-say button:text-is("Here only")'); await page.waitForTimeout(300);
   tops = await page.$$eval('.m2-me-deck .m2-me-mini', function (l) { return l.map(function (c) { var r = c.querySelector('.m2-me-row'); return r && r.dataset.k; }); });
   ok('3. Here only: the others as before', tops.join() === tops0.join(), tops.join(', '));
+  var lines0 = (await page.$$eval('.m2-me-main .m2-me-row, .m2-me-main .m2-me-line', function (l) { return l.map(function (r) { return r.dataset.k; }); })).filter(function (k) { return k === '|'; }).length;
   await page.click('.m2-me-main .m2-me-row:text-is("Add unit of information")', { button: 'right' }); await page.waitForTimeout(200);
   await page.click('.m2-me-rowmenu button:text-is("Add line below")'); await page.waitForTimeout(300);
   var mo = await page.$$eval('.m2-me-main .m2-me-row, .m2-me-main .m2-me-line', function (l) { return l.map(function (r) { return r.dataset.k; }); });
@@ -149,21 +150,21 @@ function viewerHunks() {
   // the arrangement applied to a menu as built: the macromolecule's own items given to menuArrange
   var applied = await page.evaluate(function () {
     var box = document.createElement('div');
-    ['Add state variable', 'Add unit of information', 'Make multimer', 'Select all of this kind', '|', 'Delete'].forEach(function (t) { var n = document.createElement(t === '|' ? 'div' : 'button'); if (t === '|') n.className = 'm2-sep'; else n.textContent = t; box.appendChild(n); });
+    ['Cut', 'Copy', '|', 'Add state variable', 'Add unit of information', 'Make multimer', 'Select all of this kind', '|', 'Delete'].forEach(function (t) { var n = document.createElement(t === '|' ? 'div' : 'button'); if (t === '|') n.className = 'm2-sep'; else n.textContent = t; box.appendChild(n); });
     window.m2Menus.arrange(box, 'edit-macromolecule');
     return Array.prototype.map.call(box.children, function (c) { return c.classList.contains('m2-sep') ? '|' : c.textContent; }).join(' / ');
   });
-  ok('3. the menu as built put in that order', applied === 'Delete / Add state variable / Add unit of information / | / Make multimer / | / Select all of this kind', applied);
+  ok('3. the menu as built put in that order', applied === 'Delete / Cut / Copy / | / Add state variable / Add unit of information / | / Make multimer / | / Select all of this kind', applied);
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   await page.keyboard.press(mod + '+z'); await page.waitForTimeout(300);
   mo = await page.$$eval('.m2-me-main .m2-me-row, .m2-me-main .m2-me-line', function (l) { return l.map(function (r) { return r.dataset.k; }); });
-  ok('3. undone by the keys: the line gone, Delete still on top', mo.indexOf('|') === mo.lastIndexOf('|') && mo[0] === 'Delete', mo.join(' / '));
+  ok('3. undone by the keys: the line gone, Delete still on top', mo.filter(function (k) { return k === '|'; }).length === lines0 && mo[0] === 'Delete', mo.join(' / '));
   await page.click('.m2-me-foot button:text-is("Reset all menus")'); await page.waitForTimeout(300);
   stored = await page.evaluate(function () { return localStorage.getItem('atlas-menus'); });
   ok('3. Reset all menus: nothing kept', stored === null, String(stored));
-  // a real drag: Select all of this kind dragged above Add state variable
+  // a real drag: Select all of this kind dragged above the first item
   await page.click('.m2-me-pickmenu[data-id="edit-macromolecule"]'); await page.waitForTimeout(200);
-  var src = await (await page.$('.m2-me-main .m2-me-row:text-is("Select all of this kind")')).boundingBox(), dst = await (await page.$('.m2-me-main .m2-me-row:text-is("Add state variable")')).boundingBox();
+  var src = await (await page.$('.m2-me-main .m2-me-row:text-is("Select all of this kind")')).boundingBox(), dst = await (await page.$('.m2-me-main .m2-me-row')).boundingBox();
   await page.mouse.move(src.x + 40, src.y + src.height / 2); await page.mouse.down();
   for (var st = 1; st <= 8; st++) await page.mouse.move(src.x + 40, src.y + src.height / 2 + (dst.y + 3 - src.y - src.height / 2) * st / 8);
   await page.mouse.up(); await page.waitForTimeout(300);

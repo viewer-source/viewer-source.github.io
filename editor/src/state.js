@@ -56,8 +56,9 @@ export var shared = {};
 //   nestReady()  nestWhy's check loaded (the arrow keys work out the new holders only then)
 //   leave(moves)  members that left their complex written the format's own way (CellDesigner: cd_make.leave, the GraphML made
 //              again), whether the file changed; none for the others (a member's leaving is a plain move there)
-//   undoKeep()  an undo step as the format keeps it (CellDesigner: { g: the GraphML, b: the file it was made from }); none: the GraphML
-//   undoPut(t)  such a step put back, its GraphML returned (CellDesigner: the file set again); none: t.g
+//   undoKeep()  an undo step as the format keeps it (CellDesigner, SBGN-ML: { g: the GraphML, b: the file it was made from }); none: the GraphML
+//   undoPut(t)  such a step put back, its GraphML returned (CellDesigner, SBGN-ML: the file set again); none: t.g
+//   pasteNo()  why a copy from another map is not pasted here, in a reader's words (create.js clipWhy)
 //   load()     the renderer that draws the map, loaded (a promise: CellDesigner cdpy, cdrender and cd_edit; the others yr, yrender)
 //   redraw(memo)  the map drawn now, the format's own way (CellDesigner: the moves written into its file, drawn by
 //              cdrender, the GraphML made again of it), [svg, warnings]; memo: the drawing made ahead for this opening; none:

@@ -311,15 +311,17 @@
       var g = S.glyph[id], cls = g.el.getAttribute('class') || '', name = nameIn(g.el);
       var au = cls === 'biological activity' ? fileUnit(g.el) : null;   // an activity: its unit
       if (!G.node[id]) {
-        var base = au != null ? actCls(au) : cls === 'perturbation' ? 'perturbing agent' : cls === 'terminal' ? 'tag' : cls.replace(/ multimer$/, ''), dk = au != null ? cls : base;   // AF's perturbation: yEd's perturbing agent; a terminal: a tag
+        var bind = /^(association|dissociation)$/.test(cls);   // a binding glyph (pasted from another map): a process, its class kept as the converter keeps it (the node property SBGN class)
+        var base = au != null ? actCls(au) : cls === 'perturbation' ? 'perturbing agent' : cls === 'terminal' ? 'tag' : bind ? 'process' : cls.replace(/ multimer$/, ''), dk = au != null ? cls : base;   // AF's perturbation: yEd's perturbing agent; a terminal: a tag
         if (cls === 'terminal' && g.el.parentNode.getAttribute('class') !== 'submap') return;
         if (!MAKE[base] || (g.el.parentNode.localName !== 'map' && !inCx(g.el) && cls !== 'terminal') || perf[id]) return;   // a member of a complex: made beside it, then nested (nestG)
         St = St || styles(S); D = D || {}; D[dk] = D[dk] || defaults(t, opt, dk);
         var lk = fileLook(St, id, base), cref = g.el.getAttribute('compartmentRef');
         out = add(out, { id: id, cls: base, activity: au, label: name, box: g.box, parent: cref && S.glyph[cref] ? cref : null, fill: lk.fill, line: lk.line, width: lk.width, font: lk.font || D[dk].font,
-                         states: svOf(g), units: unitsOf(g.el).map(unitText), multimer: fileMulti(g.el), way: base === 'tag' ? fileWay(g.el) : null,
+                         states: svOf(g), units: unitsOf(g.el).map(unitText), multimer: fileMulti(g.el), way: base === 'tag' ? fileWay(g.el) : null, read: true,
                          letters: GLT.test(base) ? (lk.font != null ? lk.font : Math.round(14 * scaleOf(S) + 0.01) !== 14 ? Math.round(14 * scaleOf(S) + 0.01) : 12) : null }, opt);   // a gate's letters as graphml.write draws them: the file's, else 12 (the map's font where it is not 14)
         if (cls === 'terminal') { Hfor = null; out = terminal(out, id, true, opt); }
+        if (bind) { Hfor = null; out = setProps(out, id, { 'SBGN class': cls }, opt); }
         var nlb = cls === 'compartment' && kid(g.el, 'label') && kid(kid(g.el, 'label'), 'bbox');
         if (nlb) {   // its name where the file has it (namePlace), as graphml() reads a compartment of the base
           var NG = gml(out, opt), nl = labelsOf(NG, id).main;
@@ -1330,7 +1332,16 @@
   }
   // the submap a terminal goes into: the one its box touches, if the file holds none under another class there; one
   // rule for retag (what is cut) and write0 (what is written), so the two never disagree and a pass changes nothing
-  function termSub(G, id, S) { var sm = subNode(G, id, S); return sm && !(S.glyph[sm] && S.glyph[sm].el.getAttribute('class') !== 'submap') ? sm : null; }
+  // its own submap first: the one the file holds it in, while its box still touches it (two submaps overlapping, a
+  // pasted copy over its original, each keeps its own terminals)
+  function termSub(G, id, S) {
+    var up = S && S.glyph[id] && S.glyph[id].el.parentNode, own = up && up.getAttribute && up.getAttribute('class') === 'submap' ? up.getAttribute('id') : null;
+    if (own && G.node[own] && G.node[id] && isSub(G, own)) {
+      var b = G.node[id].box, q = G.node[own].box;
+      if (!(b[0] > q[0] + q[2] + 1 || q[0] > b[0] + b[2] + 1 || b[1] > q[1] + q[3] + 1 || q[1] > b[1] + b[3] + 1)) return own;
+    }
+    var sm = subNode(G, id, S); return sm && !(S.glyph[sm] && S.glyph[sm].el.getAttribute('class') !== 'submap') ? sm : null;
+  }
   function termPlace(t, id, opt) {
     var G = gml(t, opt), sm = subNode(G, id);
     if (!sm) return t;
@@ -1484,7 +1495,7 @@
     if (o.activity != null) return activity(add(t, Object.assign({}, o, { activity: null, cls: actCls(o.activity) }), opt), o.id, o.activity, opt);
     if (!MAKE[o.cls]) throw new Error('cannot make a ' + o.cls);
     var svs = [];
-    var mac = o.cls === 'macromolecule', naf = o.cls === 'nucleic acid feature';   // the glyph set the editor offers: state variables on macromolecules only, units of information on them and on nucleic acid features
+    var mac = o.cls === 'macromolecule' || !!o.read, naf = o.cls === 'nucleic acid feature';   // the glyph set the editor offers: state variables on macromolecules only, units of information on them and on nucleic acid features; o.read: a glyph read from the file (made, a paste), all it has
     (mac ? o.states || [] : []).forEach(function (q) { var r = svIcon(t, q[0], opt); t = r[1]; svs.push([r[0], r[2], q[1], q[2]]); });
     (mac || naf ? o.units || [] : []).forEach(function (u, k, all) { var r = svIcon(t, u, opt, null, 'UnitOfInformation'); t = r[1]; svs.push([r[0], r[2], uRatio(k, all.length), -0.5]); });
     var G = gml(t, opt), T = new Tags(t, G.doc), xml = nodeXml(o, svs), graph;
@@ -3298,7 +3309,122 @@
     return any ? T.text() : t;
   }
 
-  var api = { unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
+  // ---------- copy and paste between SBGN-ML maps ----------
+  //   clipOut(sbgnText, ids) -> the clipboard of the glyphs ids (GraphML node ids, which are the glyph ids) as the file
+  //     has them: each top glyph's own XML byte for byte (what it holds with it: state variables, units, members, ports,
+  //     label, notes, annotation, extensions), a glyph inside another copied one going with it; every arc both of whose
+  //     ends (a glyph or a port) are in the copy; the namespaces in scope, the map's kind (mapKind), and the box round the
+  //     glyphs and the arcs' points. Per glyph: its id, box and the compartmentRef kept where that compartment is copied
+  //     too (ref), else null. null when no glyph of ids is in the file
+  //   clipIn(sbgnText, clip, o) -> { text, ids, tops, arcs }: the copy written into the map, the top glyphs after its
+  //     last top glyph, the arcs after its last arc; each place moved by o.dx, o.dy; every id kept where it is free (not
+  //     in the text, nor o.taken(id)), else <id>_2, _3, ..., arc ends and compartmentRefs following; a top glyph
+  //     whose compartment was not copied in o.refs[its old id] (a compartment of the map, or none). The copy's SBGN-ML
+  //     elements in the map's namespace and prefix. ids: old -> new; tops: the new ids of the top glyphs; arcs: of the arcs
+  var NESTED = /^(terminal|state variable|unit of information|cardinality|existence|location|outcome)$/;
+  function clipOut(t, ids, opt) {
+    var S = sbgn(t, opt), T = new Tags(t, S.doc), want = {}, tops = [], covered = {};
+    (ids || []).forEach(function (id) { if (S.glyph[id]) want[id] = 1; });
+    Object.keys(want).forEach(function (id) {
+      var el = S.glyph[id].el;
+      for (var up = el.parentNode; up && up.localName === 'glyph'; up = up.parentNode) if (want[up.getAttribute('id')]) return;
+      if (el.parentNode.localName === 'glyph' && NESTED.test(el.getAttribute('class') || '')) return;   // a terminal, a state variable, a unit: only inside its glyph
+      tops.push(el);
+    });
+    if (!tops.length) return null;
+    var pos = function (el) { return T.at.get(el)[0]; };
+    tops.sort(function (a, b) { return pos(a) - pos(b); });
+    tops.forEach(function (el) {
+      covered[el.getAttribute('id')] = 1;
+      Array.prototype.forEach.call(el.getElementsByTagName('*'), function (c) { if (c.getAttribute('id')) covered[c.getAttribute('id')] = 1; });
+    });
+    var map = kids(S.doc.documentElement, 'map')[0];
+    var arcs = kids(map, 'arc').filter(function (a) { return covered[a.getAttribute('source')] && covered[a.getAttribute('target')]; });
+    var decl = [];
+    [S.doc.documentElement, map].forEach(function (e) {
+      for (var i = 0; i < e.attributes.length; i++) { var a = e.attributes[i]; if (/^xmlns(:|$)/.test(a.name) && !decl.some(function (d) { return d[0] === a.name; })) decl.push([a.name, a.value]); }
+    });
+    if (map.namespaceURI && !decl.some(function (d) { return d[0] === (map.prefix ? 'xmlns:' + map.prefix : 'xmlns'); })) decl.push([map.prefix ? 'xmlns:' + map.prefix : 'xmlns', map.namespaceURI]);
+    var slice = function (el) { return t.slice(T.at.get(el)[0], T.end(el)); };
+    var x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity, grow = function (x, y, w, h) { if (isNaN(x) || isNaN(y)) return; x1 = Math.min(x1, x); y1 = Math.min(y1, y); x2 = Math.max(x2, x + (w || 0)); y2 = Math.max(y2, y + (h || 0)); };
+    var glyphs = tops.map(function (el) {
+      var id = el.getAttribute('id'), b = S.glyph[id].box, ref = el.parentNode.localName === 'map' ? el.getAttribute('compartmentRef') : null;
+      grow(b[0], b[1], b[2], b[3]);
+      return { id: id, box: b, ref: ref && covered[ref] ? ref : null, xml: slice(el) };
+    });
+    arcs.forEach(function (a) { kids(a).forEach(function (c) { if (/^(start|end|next)$/.test(c.localName)) grow(F(c.getAttribute('x')), F(c.getAttribute('y'))); }); });
+    return { fmt: 'sbgn', kind: mapKind(t), ns: map.namespaceURI || '', decl: decl, glyphs: glyphs, arcs: arcs.map(function (a) { return { id: a.getAttribute('id'), xml: slice(a) }; }),
+             box: [x1, y1, x2 - x1, y2 - y1], all: Object.keys(covered) };
+  }
+  function clipIn(t, clip, o, opt) {
+    o = o || {};
+    var S = sbgn(t, opt), map = kids(S.doc.documentElement, 'map')[0], ns = map.namespaceURI || '', pre = map.prefix || '', T = new Tags(t, S.doc);
+    var wrap = '<clip-wrap' + clip.decl.map(function (d) { return ' ' + d[0] + '="' + esc(d[1]) + '"'; }).join('') + '>' + clip.glyphs.map(function (g) { return g.xml; }).join('') + clip.arcs.map(function (a) { return a.xml; }).join('') + '</clip-wrap>';
+    var W = new (DP(opt))().parseFromString(wrap, 'application/xml');
+    if (W.getElementsByTagName('parsererror').length) throw new Error('the copy could not be read');
+    var used = {}, ids = {};
+    Array.prototype.forEach.call(S.doc.getElementsByTagName('*'), function (e) { var i = e.getAttribute('id'); if (i) used[i] = 1; });
+    var free = function (q) { return !used[q] && !(o.taken && o.taken(q)); };
+    Array.prototype.forEach.call(W.documentElement.getElementsByTagName('*'), function (e) {
+      var i = e.getAttribute('id');
+      if (!i || ids[i] != null) return;
+      var n = i;
+      for (var k = 2; !free(n); k++) n = i + '_' + k;
+      ids[i] = n; used[n] = 1;
+    });
+    var rename = clip.ns !== ns, SH = /^(bbox|port|start|end|next)$/;
+    var fix = function (e) {   // ids, ends, references and places
+      if (e.getAttribute('id') && ids[e.getAttribute('id')] != null) e.setAttribute('id', ids[e.getAttribute('id')]);
+      if (e.localName === 'arc') ['source', 'target'].forEach(function (k) { var v = e.getAttribute(k); if (v && ids[v] != null) e.setAttribute(k, ids[v]); });
+      if (e.localName === 'glyph' && e.parentNode !== W.documentElement && ids[e.getAttribute('compartmentRef')] != null) e.setAttribute('compartmentRef', ids[e.getAttribute('compartmentRef')]);   // a member's own
+      for (var j = 0; j < e.attributes.length; j++) {   // an annotation about the glyph (rdf:about="#id"): about the copy
+        var at = e.attributes[j], v0 = at.localName === 'about' && /^#/.test(at.value) ? at.value.slice(1) : null;
+        if (v0 != null && ids[v0] != null) e.setAttributeNS(at.namespaceURI, at.name, '#' + ids[v0]);
+      }
+      if (e.namespaceURI === clip.ns && SH.test(e.localName) && e.getAttribute('x') != null) {
+        e.setAttribute('x', num(F(e.getAttribute('x')) + (o.dx || 0))); e.setAttribute('y', num(F(e.getAttribute('y')) + (o.dy || 0)));
+      }
+      kids(e).forEach(fix);
+    };
+    var conv = function (doc, e) {   // the element in the map's namespace and prefix (a copy from a file of another SBGN-ML version or prefix)
+      if (e.nodeType !== 1) return e.cloneNode(true);
+      if (e.namespaceURI !== clip.ns) return e.cloneNode(true);
+      var n = doc.createElementNS(ns || null, (pre ? pre + ':' : '') + e.localName);
+      for (var i = 0; i < e.attributes.length; i++) { var a = e.attributes[i]; if (/^xmlns(:|$)/.test(a.name)) continue; if (a.namespaceURI) n.setAttributeNS(a.namespaceURI, a.name, a.value); else n.setAttribute(a.name, a.value); }
+      for (var c = e.firstChild; c; c = c.nextSibling) n.appendChild(conv(doc, c));
+      return n;
+    };
+    var XS = (opt && opt.XMLSerializer) || root.XMLSerializer, inScope = {};
+    [S.doc.documentElement, map].forEach(function (e) { for (var i = 0; i < e.attributes.length; i++) { var a = e.attributes[i]; if (/^xmlns(:|$)/.test(a.name)) inScope[a.name] = a.value; } });
+    var out = function (e) {   // its text, the declarations the map has already left off its start tag
+      var x = new XS().serializeToString(rename || pre !== (e.prefix || '') ? conv(W, e) : e), m = x.match(/^<[^>]*>/), tag = m[0];
+      tag = tag.replace(/\s(xmlns(?::[\w.-]+)?)="([^"]*)"/g, function (all, k, v) { return inScope[k] === v.replace(/&quot;/g, '"').replace(/&amp;/g, '&') ? '' : all; });
+      return tag + x.slice(m[0].length);
+    };
+    var tops = [], arcsNew = [], gx = [], ax = [];
+    kids(W.documentElement).forEach(function (e) {
+      if (e.localName === 'glyph') {
+        var old = e.getAttribute('id'), g = clip.glyphs.filter(function (q) { return q.id === old; })[0];
+        fix(e);
+        var ref = g && g.ref ? ids[g.ref] : o.refs ? o.refs[old] : null;
+        if (ref) e.setAttribute('compartmentRef', ref); else e.removeAttribute('compartmentRef');
+        tops.push(e.getAttribute('id')); gx.push(out(e));
+      } else if (e.localName === 'arc') { fix(e); if (e.getAttribute('id')) arcsNew.push(e.getAttribute('id')); ax.push(out(e)); }
+    });
+    var topG = kids(map, 'glyph'), topA = kids(map, 'arc'), mInd = T.indent(map), ind = topG.length ? T.indent(topG[0]) : topA.length ? T.indent(topA[0]) : mInd + '  ';
+    var lines = function (a) { return a.map(function (x) { return '\n' + ind + x; }).join(''); };
+    if (topG.length) T.ed.push([T.end(topG[topG.length - 1]), T.end(topG[topG.length - 1]), lines(topA.length ? gx : gx.concat(ax))]);   // a map with no arcs: the arcs after the glyphs
+    else if (topA.length) { var a0 = T.at.get(topA[0])[0]; T.ed.push([a0, a0, gx.map(function (x) { return x + '\n' + ind; }).join('')]); }
+    if (topA.length) T.ed.push([T.end(topA[topA.length - 1]), T.end(topA[topA.length - 1]), lines(ax)]);
+    if (!topG.length && !topA.length) {   // an empty map: everything before its end tag (a self-closed map opened)
+      var sm = T.at.get(map), body = lines(gx.concat(ax)) + '\n' + mInd;
+      if (sm[2]) T.ed.push([sm[1] - 2, sm[1], '>' + body + '</' + (pre ? pre + ':' : '') + 'map>']);
+      else { var et = t.lastIndexOf('<', T.end(map) - 1), ls = t.lastIndexOf('\n', et - 1) + 1; T.ed.push([/^\s*$/.test(t.slice(ls, et)) ? ls - 1 : et, et, body]); }
+    }
+    return { text: T.text(), ids: ids, tops: tops, arcs: arcsNew };
+  }
+
+  var api = { clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
