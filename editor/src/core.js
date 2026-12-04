@@ -1503,7 +1503,12 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // nodes of their own) and its place, each line by its ends, arrows and path, compared before and after the step. A
     // shift of the whole map (out of negative places, made again after an undo) is taken off the places first, so only
     // what the step moved counts. [selN, selE], or null when nothing it changed is left, or when it changed every node
-    function sigOf(el) { return el ? (sigOf.xs = sigOf.xs || new XMLSerializer()).serializeToString(el) : ''; }
+    // numbers to the hundredth: a label's offset worked out again may come back a hair off (a CellDesigner mark's x
+    // 28.999999999999886 read again as 29.0), and the node would count as changed
+    function sigOf(el) {
+      if (!el) return '';
+      return (sigOf.xs = sigOf.xs || new XMLSerializer()).serializeToString(el).replace(/="(-?\d*\.\d+)"/g, function (m, v) { return '="' + Math.round(parseFloat(v) * 100) / 100 + '"'; });
+    }
     function noXY(t, tag) { return t.replace(new RegExp('<y:' + tag + '\\b[^>]*>', 'g'), function (m) { return m.replace(/\s(x|y)="[^"]*"/g, ''); }); }
     function stepSigs() {
       var n = {}, e = {};
@@ -1514,18 +1519,23 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       });
       return { n: n, e: e };
     }
-    function stepHit(b) {
-      var a = stepSigs(), sn = [], se = [], by = {}, D = [0, 0], most = 0, both = 0;
-      Object.keys(a.n).forEach(function (id) { var p = b.n[id], q = a.n[id]; if (!p) return; both++; var k = Math.round(q.x - p.x) + ',' + Math.round(q.y - p.y); by[k] = (by[k] || 0) + 1; if (by[k] > most) { most = by[k]; D = k.split(',').map(Number); } });
-      if (most * 2 <= both) D = [0, 0];   // no shift shared by most of the map
+    // sd: the whole map's shift between before and now as the shift sum keeps it (after less before), taken first: a vote
+    // by most of the map fails where what the step moved is half of it (a whole map pasted, moved out of negative places)
+    function stepHit(b, sd) {
+      var a = stepSigs(), sn = [], se = [], by = {}, D = sd && (sd[0] || sd[1]) ? sd : [0, 0], most = 0, both = 0;
+      if (D === sd) both = -1;
+      else Object.keys(a.n).forEach(function (id) { var p = b.n[id], q = a.n[id]; if (!p) return; both++; var k = Math.round(q.x - p.x) + ',' + Math.round(q.y - p.y); by[k] = (by[k] || 0) + 1; if (by[k] > most) { most = by[k]; D = k.split(',').map(Number); } });
+      if (both >= 0 && most * 2 <= both) D = [0, 0];   // no shift shared by most of the map
       var near = function (u, v) { return Math.abs(u - v) < 0.5; };
-      nodes2.forEach(function (q, i) { var p = b.n[q.id], r = a.n[q.id]; if (!p || p.s !== r.s || !near(r.x - D[0], p.x) || !near(r.y - D[1], p.y)) sn.push(i); });
+      nodes2.forEach(function (q, i) { var p = b.n[q.id], r = a.n[q.id]; if (shared.F.square(q.id) != null) return;   // a CellDesigner process glyph is no item of its own (its lines are)
+        if (!p || p.s !== r.s || !near(r.x - D[0], p.x) || !near(r.y - D[1], p.y)) sn.push(i); });
       edges2.forEach(function (q, k) {
         var p = b.e[q.id], r = a.e[q.id];
         if (!p || p.s !== r.s || p.p.length !== r.p.length || r.p.some(function (z, j) { return !near(z[0] - D[0], p.p[j][0]) || !near(z[1] - D[1], p.p[j][1]); })) se.push(k);
       });
       if (!sn.length && !se.length) return null;
-      if (nodes2.length > 1 && sn.length === nodes2.length) return null;
+      var items = nodes2.filter(function (q) { return shared.F.square(q.id) == null; }).length;
+      if (items > 1 && sn.length === items) return null;
       return [sn, se];
     }
     function back(from, to) {
@@ -1534,9 +1544,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       try { t = take(from); } catch (e) { from.length = 0; from.rb = []; from.ts = []; tookShift = null; warn('Undo history lost.'); return; }
       clearTimeout(timer); keyDue = null; keyRun = null;   // the keys' run undone: nothing settled on top of it
       var was = undoText(), selN = shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }), selE = shared.selE.map(function (k) { return edges2[k] && edges2[k].id; });
-      var before = stepSigs();
+      var before = stepSigs(), s0 = shiftSum.slice();
       step(to, was); setText(fromUndo(t)); shared.lastChange = { name: from === undo ? 'undo' : 'redo', ids: [] }; nudgeAt = 0; shared.cdGate = null; parse(true); shared.selP = []; shared.part = null;
-      var hit = stepHit(before);   // what the step changed comes back selected (a move undone: the nodes moved, so a click
+      var hit = stepHit(before, [shiftSum[0] - s0[0], shiftSum[1] - s0[1]]);   // what the step changed comes back selected (a move undone: the nodes moved, so a click
       // away before the undo loses nothing); nothing it changed still there (a delete redone): what was
       // selected stays so where the step left it (by id: places in the lists may change), so Properties stays on it
       if (hit) { shared.selN = hit[0]; shared.selE = hit[1]; }

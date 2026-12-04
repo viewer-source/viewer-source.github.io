@@ -21071,7 +21071,10 @@
     return on && V.current === map && s.length && s.ts && s.ts.length === s.length ? s.ts[s.ts.length - 1] : 0;
   }
   function sigOf(el) {
-    return el ? (sigOf.xs = sigOf.xs || new XMLSerializer()).serializeToString(el) : "";
+    if (!el) return "";
+    return (sigOf.xs = sigOf.xs || new XMLSerializer()).serializeToString(el).replace(/="(-?\d*\.\d+)"/g, function(m, v) {
+      return '="' + Math.round(parseFloat(v) * 100) / 100 + '"';
+    });
   }
   function noXY(t, tag) {
     return t.replace(new RegExp("<y:" + tag + "\\b[^>]*>", "g"), function(m) {
@@ -21094,9 +21097,10 @@
     });
     return { n, e };
   }
-  function stepHit(b) {
-    var a = stepSigs(), sn = [], se = [], by = {}, D = [0, 0], most = 0, both = 0;
-    Object.keys(a.n).forEach(function(id) {
+  function stepHit(b, sd) {
+    var a = stepSigs(), sn = [], se = [], by = {}, D = sd && (sd[0] || sd[1]) ? sd : [0, 0], most = 0, both = 0;
+    if (D === sd) both = -1;
+    else Object.keys(a.n).forEach(function(id) {
       var p = b.n[id], q = a.n[id];
       if (!p) return;
       both++;
@@ -21107,12 +21111,13 @@
         D = k.split(",").map(Number);
       }
     });
-    if (most * 2 <= both) D = [0, 0];
+    if (both >= 0 && most * 2 <= both) D = [0, 0];
     var near2 = function(u, v) {
       return Math.abs(u - v) < 0.5;
     };
     nodes2.forEach(function(q, i) {
       var p = b.n[q.id], r = a.n[q.id];
+      if (shared.F.square(q.id) != null) return;
       if (!p || p.s !== r.s || !near2(r.x - D[0], p.x) || !near2(r.y - D[1], p.y)) sn.push(i);
     });
     edges2.forEach(function(q, k) {
@@ -21122,7 +21127,10 @@
       })) se.push(k);
     });
     if (!sn.length && !se.length) return null;
-    if (nodes2.length > 1 && sn.length === nodes2.length) return null;
+    var items2 = nodes2.filter(function(q) {
+      return shared.F.square(q.id) == null;
+    }).length;
+    if (items2 > 1 && sn.length === items2) return null;
     return [sn, se];
   }
   function back(from, to) {
@@ -21146,7 +21154,7 @@
     }), selE = shared.selE.map(function(k) {
       return edges2[k] && edges2[k].id;
     });
-    var before = stepSigs();
+    var before = stepSigs(), s0 = shiftSum.slice();
     step(to, was);
     setText(fromUndo(t));
     shared.lastChange = { name: from === undo ? "undo" : "redo", ids: [] };
@@ -21155,7 +21163,7 @@
     parse(true);
     shared.selP = [];
     shared.part = null;
-    var hit2 = stepHit(before);
+    var hit2 = stepHit(before, [shiftSum[0] - s0[0], shiftSum[1] - s0[1]]);
     if (hit2) {
       shared.selN = hit2[0];
       shared.selE = hit2[1];
