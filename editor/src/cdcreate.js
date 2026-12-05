@@ -1872,7 +1872,9 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       var t = cdTap; cdTap = null;
       if (!t || e.button !== 0 || Math.hypot(e.clientX - t.x, e.clientY - t.y) >= 5 || !cdPal() || !on || V.current !== map) return;
       var ref = cdBgAt(t.P);
-      if (ref) setTimeout(function () { cdBgSelect(ref); }, 0);   // after the editor's own click on empty space, which clears the selection
+      // after the editor's own click on empty space, which clears the selection; nothing was selected at the press
+      // (cdBgDown), so a selection there now is newer (Select all pressed while the page was still busy) and stays
+      if (ref) setTimeout(function () { if (!shared.selN.length && !shared.selE.length && !shared.selP.length && !shared.svSel && on && V.current === map) cdBgSelect(ref); }, 0);
     }
     // Background in the left panel (under Style and Colours, while nothing is selected): one row per background, the
     // topmost first, its preview, its file's name and Remove; a click on a row selects that background on the map (the row

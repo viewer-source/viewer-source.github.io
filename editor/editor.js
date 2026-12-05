@@ -6783,7 +6783,7 @@
     if (!t || e.button !== 0 || Math.hypot(e.clientX - t.x, e.clientY - t.y) >= 5 || !cdPal() || !on || V.current !== map) return;
     var ref = cdBgAt(t.P);
     if (ref) setTimeout(function() {
-      cdBgSelect(ref);
+      if (!shared.selN.length && !shared.selE.length && !shared.selP.length && !shared.svSel && on && V.current === map) cdBgSelect(ref);
     }, 0);
   }
   var cdBgRowsAt;
@@ -17495,7 +17495,10 @@
     if (shared.poseNow && shared.poseNow[i]) return shared.poseNow[i].box;
     if (shared.liveC && shared.liveC[i]) return shared.liveC[i];
     var b = boxOf(i);
-    if (shared.liveG && shared.liveG[i]) return [b[0] + shared.liveG[i][0], b[1] + shared.liveG[i][1], b[2], b[3]];
+    if (shared.liveG && shared.liveG[i]) {
+      var r = restBox(i);
+      return [r[0] + shared.liveG[i][0], r[1] + shared.liveG[i][1], b[2], b[3]];
+    }
     return mv && mv.n.has(i) ? [b[0] + mv.dx, b[1] + mv.dy, b[2], b[3]] : b;
   }
   function liveFit(seed) {

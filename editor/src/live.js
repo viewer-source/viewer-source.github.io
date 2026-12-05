@@ -17,7 +17,9 @@ import { svList, svParts } from './create.js';
     // liveOrig: per holder drawn live, how to put back what the renderer drew (liveRec's record, or a CellDesigner
     // holder's { back, at }: liveBack)
     function bx(i) { if (shared.poseNow && shared.poseNow[i]) return shared.poseNow[i].box; if (shared.liveC && shared.liveC[i]) return shared.liveC[i]; var b = boxOf(i);
-      if (shared.liveG && shared.liveG[i]) return [b[0] + shared.liveG[i][0], b[1] + shared.liveG[i][1], b[2], b[3]]; return mv && mv.n.has(i) ? [b[0] + mv.dx, b[1] + mv.dy, b[2], b[3]] : b; }
+      // a glyph's shift (liveG) counts from where it was last drawn: one the keys moved in the file too (a compartment
+      // selected takes the processes inside it) starts from its place before the keys, else the keys' move counts twice
+      if (shared.liveG && shared.liveG[i]) { var r = restBox(i); return [r[0] + shared.liveG[i][0], r[1] + shared.liveG[i][1], b[2], b[3]]; } return mv && mv.n.has(i) ? [b[0] + mv.dx, b[1] + mv.dy, b[2], b[3]] : b; }
     // the holders round what moves (and round the one resized) grown as on release (grown), drawn at once; seed: the
     // box of the one resized, which grows its holder only in Layout editing (in Full one resized past it leaves it) or
     // when it is no compartment (a macromolecule resized by its handles)

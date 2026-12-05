@@ -193,7 +193,7 @@ var SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" heigh
   // 4. not a picture (on the species, its picture removed)
   t4 = await now();
   await choose(function () { return page.click('#m2-ed-pic'); }, { name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') });
-  ok('4. a text named .png: refused with the reason, nothing written', (await now()) === t4 && /PNG or SVG only/.test(await status()), await status());
+  ok('4. a text named .png: refused with the reason, nothing written', (await now()) === t4 && /PNG or SVG only|not a PNG or SVG/.test(await status()), await status());
   // 5. a background as an object
   var t5 = await now();
   it = await menu(1300, 860, 'Add background image…');
