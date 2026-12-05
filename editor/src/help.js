@@ -30,7 +30,6 @@ import { box, on } from './core.js';
           ['Double click a palette sign', 'keeps it in hand for several uses, Esc lets go', 'all'],
           ['Drag between two entities with Consumption or Production', 'makes the process between them, with both arcs', 'SBGN-ML'],
           ['A sign kept in hand, dragged between two nodes', 'draws what the two ends call for: consumption, modulation, production', 'SBGN-ML, CellDesigner'],
-          ['A line\u2019s sign picked: click the source, then the target', 'draws the line as a drag would; Esc, a click on empty space or on the source drops it (on trial)', 'SBGN-ML, CellDesigner'],
           ['Drop a node on a complex', 'makes it a member, the complex packed round it', 'SBGN-ML, CellDesigner'],
           ['Double click a name', 'types it in place', 'SBGN-ML, CellDesigner'],
           ['Click a state variable already selected', 'types its text in place (P, P@S505)', 'SBGN-ML'],

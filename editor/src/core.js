@@ -5,7 +5,7 @@ import { bx, keyShift, liveFit, liveLines, liveOff, posePort, poseSize, shift, s
 import { AF_KINDS, drawGraphml, noNegative, shiftedAhead } from './drawing.js';
 import { beyond, glyphArcs, glyphPort, joinAt, joinGuides, joinSolve, nodeCentre } from './geometry.js';
 import { sbpy } from './engines.js';
-import { cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkDrop, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool, waitDown, waitUp } from './create.js';
+import { cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
 import { help, helpBox } from './help.js';
 import { merge3 } from './merge.js';
 import { ask } from './say.js';
@@ -3297,12 +3297,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (!editing(e)) return;
       var P0 = at(e);
       if (e.button === 2 || (e.button === 0 && e.ctrlKey && /Mac/.test(navigator.platform))) {   // a right click: the viewer's menu
-        rclick = P0; linkDrop();   // a line waiting for its target (two clicks) dropped
+        rclick = P0;
         e.stopImmediatePropagation();   // (no right drag for the map, two fingers move it)
         return;
       }
       if (e.button !== 0) return;
-      if (waitDown(e)) return;   // a line waiting for its target: a press on a node is its (create.js)
       if (palDown(e)) return;   // something in hand from the palette: the click puts it there (create.js)
       var P = at(e), h = hit(P);
       var pp = !e.shiftKey && !cardPress(P) && !several() && portAt(P);   // the selected cardinality's box keeps the press over its line's end squares; several things selected: the press moves them all
@@ -3787,7 +3786,6 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
     function release(e) {
       if (palUp(e)) return;
-      if (waitUp(e)) return;   // the second click of a line by two clicks (create.js)
       if (linkUp(e)) return;   // an arc drawn (create.js); a click on its node goes on to select it
       var t = shared.tap; shared.tap = null;
       if (t && e.type === 'pointerup' && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 5) {   // a click, not a drag of the map
