@@ -3621,7 +3621,9 @@ page, so its styles keep the base they were made on).
   }
   function movedOf(id) { return Object.prototype.hasOwnProperty.call(regrouped, id) ? regrouped[id] : null; }
   function arrange(list) {  // the site's list in the reader's order
-    var site = list.slice(), groups = siteGroups(site.filter(function (m) { return !m.mine; }));   // a site group keeps the site's place when a reader's map joins it (own maps come first in the list)
+    var site = list.slice(), sites = site.filter(function (m) { return !m.mine; });
+    var groups = siteGroups(sites.map(function (m) { return m.siteGroup != null ? { group: m.siteGroup } : m; }));   // a site group keeps the site's place when a reader's map joins it (own maps come first in the list), also once the reader moved its site maps out (siteGroup: where the site has them)
+    sites.forEach(function (m) { var g = m.group || ''; if (groups.indexOf(g) < 0) groups.push(g); });   // a group a site map was moved into, after the site's own
     groups = site.reduce(function (a, m) { var g = m.group || ''; if (m.mine && groups.indexOf(g) < 0 && a.indexOf(g) < 0) a.push(g); return a; }, []).concat(groups);   // groups of the reader's maps alone first, as before
     var rank = function (known, x, i) { var k = (known || []).indexOf(x); return k < 0 ? 1e6 + i : k; };
     return site.map(function (m, i) {
