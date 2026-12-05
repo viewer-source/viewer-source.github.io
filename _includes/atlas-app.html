@@ -1660,8 +1660,10 @@ page, so its styles keep the base they were made on).
       document.documentElement.removeAttribute('data-theme');
       try { localStorage.removeItem('atlas-theme'); } catch (e) {}
     }
-    s.addEventListener('change', function () { setTheme(s.value); });
+    s.addEventListener('change', function () { s.blur(); setTheme(s.value); });   // the keys go back to the map once a theme is chosen
   })();
+  // a tick box or a choice ticked by the pointer gives the keys back to the map (arrows, E, Delete, Cmd+A), as a list once chosen
+  document.addEventListener('change', function (e) { var t = e.target; if (t && /input/i.test(t.tagName) && /^(checkbox|radio)$/i.test(t.type) && !t.closest('[data-keys-own]')) t.blur(); });
   // Editing, Full (the default) or Layout only, a tick box: full editing changes the network (a line's end moved to
   // another node); layout keeps to what is drawn. Kept in the browser; not offered where the include
   // keeps the editor to layout (edit="layout") or the page has no Edit tab
@@ -2488,8 +2490,8 @@ page, so its styles keep the base they were made on).
         ['?, or the ? at the top of Settings', 'this window (while editing, the ? key gives How to edit)'],
         [MOD + ' + Z, ' + MOD + ' + Shift + Z or ' + MOD + ' + Y', 'undo, redo the last change of a setting: Settings, the grid, the palette’s choices'],
         ['Arrow keys', 'the next or the previous map in the list'],
-        ['S', 'the map’s own file or its SBGN-ML (Settings, Source)'],
-        ['Esc', 'clears the selection, closes a window or a menu']].concat(own ? [
+        ['S', 'outside editing: the map’s own file or its SBGN-ML (Settings, Source)'],
+        ['Esc', 'clears the selection, closes a window or a menu']].concat(document.getElementById('sp-chip') ? [['[ and ]', 'the previous or the next style']] : [], own ? [
         [MOD + ' + Z, ' + MOD + ' + Shift + Z in the list', 'undo, redo the list’s last change: a move, Delete, Restore, a name, a group, a new map (while editing: after a click in the list)'],
         ['Shift or ' + MOD + ' + click on a group’s name', 'selects the group, not opened or closed; ' + MOD + ' + Delete then deletes it, as Delete group'],
         [MOD + ' + Delete', 'with the list in sight and nothing selected on the map: puts the map shown, or the maps selected in the list, in Deleted and shows the next one; Delete alone does not, as in Finder']] : [])));
@@ -3714,6 +3716,11 @@ page, so its styles keep the base they were made on).
     var s = window.getSelection();   // a text selection left on the list (a click on a row, a button, never clears it)
     if (s && !s.isCollapsed && !e.target.closest('input, textarea, [contenteditable]')) s.removeAllRanges();
   }, true);
+  window.addEventListener('keydown', function (e) {   // Cmd+A outside the list, a field or the editor (which selects the map's items): the page's own text is not selected
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || letter(e) !== 'a' || e.defaultPrevented || typingText()) return;
+    var a = document.activeElement; if (a && a.closest && a.closest('.m2-ipop, select')) return;
+    e.preventDefault();
+  });
   window.addEventListener('keydown', function (e) {
     if (!own || !listLast || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || letter(e) !== 'a' || typingText() || document.querySelector('.m2-cx')) return;
     var at = listAt && listAt.isConnected ? listAt : null;

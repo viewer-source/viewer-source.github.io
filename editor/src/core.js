@@ -3946,7 +3946,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     document.addEventListener('keydown', function (e) {
       if (!shared.text) return;
       var mod = e.ctrlKey || e.metaKey, k = V.letter(e) || (e.key || '').toLowerCase();   // the letter typed, else its place on the keyboard, so Z, Y, S, A work in any layout
-      if (mod && k === 's') { e.preventDefault(); save(); return; }
+      if (mod && k === 's') { if (on && V.current === map) { e.preventDefault(); save(); } return; }   // while editing only: in view mode the key is the browser's, as before any editing
       if (!on || V.current !== map || V.typing()) return;
       if (/input|select/i.test(document.activeElement.tagName) && !(mod && (k === 'z' || k === 'y'))) return;   // a tick box or a list: only the undo keys pass (own.js chose the map's)
       if ((mod && k === 'a') || e.key === 'Escape') keyFlush();   // the selection changes: the keys' run ends

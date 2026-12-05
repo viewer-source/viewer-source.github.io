@@ -24,10 +24,12 @@ import { box, on } from './core.js';
           [MOD + ' + Z, ' + MOD + ' + Shift + Z or ' + MOD + ' + Y', 'undo, redo the last change, of the map or of a setting'],
           [MOD + ' + A', 'select all'],
           [MOD + ' + S', 'save at once'],
+          [MOD + ' + C, ' + MOD + ' + X, ' + MOD + ' + V', 'copy, cut, paste what is selected, also into another map of the same format'],
+          ['Esc', 'clears the selection'],
           ['Delete', 'remove what is selected, where it can be removed'],
           ['E', 'switch between editing and viewing']]],
         ['Less obvious', ['Gesture', 'What it does', 'Maps'], [
-          ['Double click a palette sign', 'keeps it in hand for several uses, Esc lets go', 'all'],
+          ['Double click a palette sign', 'keeps it in hand for several uses, Esc lets go', 'SBGN-ML, CellDesigner'],
           ['Drag between two entities with Consumption or Production', 'makes the process between them, with both arcs', 'SBGN-ML'],
           ['A sign kept in hand, dragged between two nodes', 'draws what the two ends call for: consumption, modulation, production', 'SBGN-ML, CellDesigner'],
           ['Drop a node on a complex', 'makes it a member, the complex packed round it', 'SBGN-ML, CellDesigner'],
@@ -48,8 +50,8 @@ import { box, on } from './core.js';
           ['A logic gate sign: click its inputs, then the reaction (NOT and ?: or drag from the input to it)', 'places the gate where CellDesigner would', 'CellDesigner'],
           ['Image in Properties, or a PNG or SVG dropped on a compartment or species', 'MINERVA\u2019s image, drawn in the box as MINERVA draws it; Fit box to image on the right click', 'CellDesigner'],
           ['Right click on empty map space, Add background image, or a PNG or SVG dropped there', 'an image under the whole map, as MINERVA draws it; a click on it where nothing else is selects it, then a drag moves it, its handles resize it (Shift keeps its proportions), Delete removes it; also listed under Background in the panel', 'CellDesigner'],
-          ['Set as default, in Properties', 'the next ones of that kind made this size and look', 'all'],
-          ['Colours, Original', 'puts back the map\u2019s own colours after another choice', 'all']]]
+          ['Set as default, in Properties', 'the next ones of that kind made this size and look', 'SBGN-ML, CellDesigner'],
+          ['Colours, Original', 'puts back the map\u2019s own colours after another choice', 'SBGN-ML, CellDesigner']]]
       ];
     }
     var helpBtn, helpBox;
