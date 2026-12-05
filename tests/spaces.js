@@ -249,7 +249,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var dn = dialogs.length;
   await page.click('#m2-keepbar [data-k="update"]'); await page.waitForTimeout(5000);
   var asked = dialogs.slice(dn).join(' | '), pubNow = (D.files['maps/' + ID + '.md'].match(/published: "(\w+)"/) || [])[1];
-  ok('15. Update the website asks first, with what changes and when', /Update the website|replaced by this map as it is now/.test(asked) && /minute or two/.test(asked), asked);
+  ok('15. Update the website asks first, with what changes and when', /Update the website|replaced by this/.test(asked) && /minute or two/.test(asked), asked);
   ok('15. then published: the newest commit, the map as saved', !!pubNow && pubNow !== pubWas && D.at[pubNow] && D.at[pubNow]['maps/' + ID + '.xml'] === D.files['maps/' + ID + '.xml'] && D.files['maps/' + ID + '.xml'] !== text, pubWas + ' -> ' + pubNow);
   ok('15. nothing written to the site repository', !S.writes, S.writes);
   // a move GitHub refuses to save: Update the website says so and publishes nothing

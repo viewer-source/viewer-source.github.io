@@ -730,6 +730,10 @@ page, so its styles keep the base they were made on).
   .m2-spaces.m2-space-sw button, .m2-spaces.m2-space-sw button:hover { position: relative; z-index: 1; padding: 5px 0 7px; border-radius: 0; background: none; }
   .m2-space-sw button::before { content: ''; position: absolute; z-index: -1; left: 4px; right: 4px; top: 0; bottom: 4px; border-radius: 7px; }   /* as a browser's tab under the pointer: its top level with the shown tab's top, the same 4 px from the line below and the shown tab's side */
   .m2-space-sw button[aria-pressed="false"]:hover::before { background: var(--m2-soft, #f1f3f4); }
+  .m2-space-sw button { touch-action: pan-y; }   /* a sideways press moves the tab, an upward one still scrolls the list */
+  .m2-spaces.m2-space-sw button.m2-tab-drag { z-index: 2; }   /* a tab being dragged, over its neighbour as a browser's */
+  .m2-space-sw button.m2-tab-drag[aria-pressed="false"]::before { background: var(--m2-soft, #f1f3f4); }
+  .m2-space-sw button.m2-tab-drag[aria-pressed="true"]::before { top: 1px; background: var(--m2-sw-bg, #fff); }   /* the open tab hides its neighbour's name, its outline (1 px, the svg's) left showing */
   .m2-space-sw button[aria-pressed="true"] { cursor: default; }
   .m2-map .m2-top { flex: none; white-space: nowrap; margin-left: 6px; color: var(--m2-faint); font-size: 12px; }   /* a MINERVA project's top level: its first map */
   .m2-map .m2-cloud { flex: none; display: inline-flex; margin-left: 6px; color: var(--m2-faint); }   /* a map whose changes wait in this browser for GitHub (editor's outbox) */
@@ -3726,6 +3730,7 @@ page, so its styles keep the base they were made on).
     box.addEventListener('pointerdown', function (e) {
       if (!own || press || e.button !== 0 || e.pointerType !== 'mouse' || e.shiftKey || (e.ctrlKey && MAC)) return;   // press: a row being dragged (movable)
       if (e.target === box && e.offsetX >= box.clientWidth) return;   // the list's scrollbar
+      if (e.target.closest('.m2-space-sw')) return;   // the tabs: dragged as tabs
       var row = e.target.closest('.m2-map, .m2-group, input');
       if (row && (row.tagName === 'INPUT' || row.classList.contains('m2-binned') || row.classList.contains('m2-group'))) return;
       at = { x: e.clientX, y: e.clientY, id: e.pointerId, top: box.scrollTop, add: e.metaKey || e.ctrlKey };
@@ -3971,11 +3976,56 @@ page, so its styles keep the base they were made on).
     var k = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, px = 1 / k, h = px / 2;
     var snap = function (v) { return Math.round(v * k) / k; };   // a page length on whole screen pixels
     var W = sw.clientWidth, H = snap(sw.clientHeight), y = H - h, t = h, f = 7, r = 9;
-    var x0 = snap(b.offsetLeft) + h, x1 = snap(b.offsetLeft + b.offsetWidth) - h;
+    var bx = b.offsetLeft + (parseFloat(b.getAttribute('data-dx')) || 0);   // a tab being dragged: where it is drawn
+    var x0 = snap(bx) + h, x1 = snap(bx + b.offsetWidth) - h;
     path.style.strokeWidth = px;
     path.setAttribute('d', 'M0 ' + y + 'H' + (x0 - f) + 'A' + f + ' ' + f + ' 0 0 0 ' + x0 + ' ' + (y - f) + 'V' + (t + r) +
       'A' + r + ' ' + r + ' 0 0 1 ' + (x0 + r) + ' ' + t + 'H' + (x1 - r) + 'A' + r + ' ' + r + ' 0 0 1 ' + x1 + ' ' + (t + r) +
       'V' + (y - f) + 'A' + f + ' ' + f + ' 0 0 0 ' + (x1 + f) + ' ' + y + 'H' + W);
+  }
+  // the tabs' order, as the reader dragged them (a browser's tabs: pressed and moved sideways past 5 px, the tab follows
+  // the pointer and changes place with a neighbour once its edge passes the neighbour's middle; the click that ends a drag
+  // opens nothing); kept in the browser, no undo step (the window's arrangement)
+  function spaceOrder(l) {
+    var o; try { o = JSON.parse(localStorage.getItem('atlas-space-order') || '[]'); } catch (e) { o = []; }
+    if (!Array.isArray(o)) return l;
+    var at = function (s) { var i = o.indexOf(s[0]); return i < 0 ? o.length : i; };
+    return l.map(function (s, i) { return [at(s), i, s]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
+  }
+  function tabDrag(e, b, sw) {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    var x0 = e.clientX - b.offsetLeft, startX = e.clientX, on = false, pid = e.pointerId;
+    var place = function (x) {
+      var dx = Math.max(-b.offsetLeft, Math.min(sw.clientWidth - b.offsetWidth - b.offsetLeft, x - x0 - b.offsetLeft));
+      b.setAttribute('data-dx', dx); b.style.transform = 'translateX(' + dx + 'px)';
+      return b.offsetLeft + dx;
+    };
+    var move = function (ev) {
+      if (ev.pointerId !== pid) return;
+      if (!on) {
+        if (Math.abs(ev.clientX - startX) < 5) return;
+        on = true; b.classList.add('m2-tab-drag');
+        try { b.setPointerCapture(pid); } catch (er) {}
+      }
+      ev.preventDefault();
+      var at = place(ev.clientX), prev = b.previousElementSibling, next = b.nextElementSibling;
+      if (next && next.tagName === 'BUTTON' && at + b.offsetWidth > next.offsetLeft + next.offsetWidth / 2) { sw.insertBefore(next, b); place(ev.clientX); }
+      else if (prev && prev.tagName === 'BUTTON' && at < prev.offsetLeft + prev.offsetWidth / 2) { sw.insertBefore(b, prev); place(ev.clientX); }
+      spaceLine(sw);
+    };
+    var end = function (ev) {
+      if (ev.pointerId !== pid) return;
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+      if (!on) return;
+      b.classList.remove('m2-tab-drag'); b.removeAttribute('data-dx'); b.style.transform = '';
+      spaceLine(sw);
+      var o = [].map.call(sw.querySelectorAll('button[data-space]'), function (t) { return t.getAttribute('data-space'); });
+      try { localStorage.setItem('atlas-space-order', JSON.stringify(o)); } catch (er) {}
+      var eat = function (c) { c.stopPropagation(); c.preventDefault(); };   // the click a drag's release makes
+      window.addEventListener('click', eat, true);
+      setTimeout(function () { window.removeEventListener('click', eat, true); }, 0);
+    };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
   }
   function setSpace(s) { space = s; try { localStorage.setItem('atlas-space', s); } catch (e) {} }
   // the map last shown in each space, so a tab opens on it again (the first map of the space only when there is none,
@@ -4040,9 +4090,9 @@ page, so its styles keep the base they were made on).
       if (!q) {
         var sw = el('div', 'm2-spaces m2-space-sw');   // the two spaces as tabs on a line
         sw.setAttribute('role', 'tablist');
-        [['mine', 'GitHub'], ['site', 'Website']].forEach(function (s) {
+        spaceOrder([['mine', 'GitHub'], ['site', 'Website']]).forEach(function (s) {
           var sb = el('button', '', s[1]);
-          sb.type = 'button'; sb.setAttribute('role', 'tab'); sb.setAttribute('aria-pressed', String(s[0] === space)); sb.setAttribute('aria-selected', String(s[0] === space));
+          sb.type = 'button'; sb.setAttribute('role', 'tab'); sb.setAttribute('data-space', s[0]); sb.setAttribute('aria-pressed', String(s[0] === space)); sb.setAttribute('aria-selected', String(s[0] === space));
           sb.addEventListener('click', function () {
             if (space === s[0]) return;
             if (s[0] === 'mine') setHeld(null);   // a map edited in Site: My maps shows it as its own row
@@ -4052,6 +4102,7 @@ page, so its styles keep the base they were made on).
             var to = cand.filter(function (m) { return m.id === spaceLast[s[0]]; })[0] || cand[0];
             if (to) go(to.id); else buildList(document.getElementById('m2-search').value, true);
           });
+          sb.addEventListener('pointerdown', function (e) { tabDrag(e, sb, sw); });
           sw.appendChild(sb);
         });
         sw.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg')).appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
