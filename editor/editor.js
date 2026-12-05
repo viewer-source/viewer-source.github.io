@@ -8302,7 +8302,7 @@
       var cds = ms.filter(function(q) {
         return !q.binned;
       });
-      if (cds.some(cdOf)) {
+      if (cds.length && cds.every(cdOf)) {
         if (mapItems.length) mapItems.push(null);
         mapItems.push(packItem("Download " + cds.length + " maps as MINERVA zip", function() {
           packZip(cds, false, cds[0].group || mapName(cds[0]));
@@ -8352,7 +8352,7 @@
       packZip([m], false, mapName(m));
     })];
     var siteG = t && !m && tg && !ownGroup(tg) && !t.dataset.bin && canRenameGroup(tg) ? tg : null;
-    var packG = t && !m && tg && !t.dataset.bin && inGroup(tg).some(cdOf) ? tg : null;
+    var packG = t && !m && tg && !t.dataset.bin && inGroup(tg).length && inGroup(tg).every(cdOf) ? tg : null;
     if (packG) items2 = [packItem("Download as MINERVA zip", function() {
       packZip(inGroup(packG), true, packG);
     }), null].concat(items2);
@@ -14442,6 +14442,7 @@
       return svOn() && svAt(P);
     });
     window.m2EditNodeItems = function() {
+      if (rclick && svOn() && svAt(rclick)) return null;
       var it = nodeItems(), h = rclick && on && V.current === map ? hit(rclick) : null, i = h && h.n != null && h.p == null ? h.n : -1;
       if (i < 0 || svOn() && svAt(rclick) || kindKey(i) == null || asSpace(i)) return it;
       it = it || [];

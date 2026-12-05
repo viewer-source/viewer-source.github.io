@@ -303,7 +303,8 @@ import { ask, tell } from './say.js';
         var ms = sel.map(function (id) { return V.byId[id]; }).filter(Boolean), mv = ms.filter(movable), del = ms.filter(function (x) { return canDelete(x, gh) && !(V.grid.classList.contains('m2-editing') && V.chosen && V.chosen.id === x.id); });
         if (mv.length && V.listGroups().length) mapItems.push(['Move ' + mv.length + ' maps to...', function () { moveMenuMany(mv, x, y); }]);
         var cds = ms.filter(function (q) { return !q.binned; });
-        if (cds.some(cdOf)) { if (mapItems.length) mapItems.push(null); mapItems.push(packItem('Download ' + cds.length + ' maps as MINERVA zip', function () { packZip(cds, false, cds[0].group || mapName(cds[0])); })); }
+        if (cds.length && cds.every(cdOf)) {   // offered only when every map can go in (packPlan refuses any other format)
+          if (mapItems.length) mapItems.push(null); mapItems.push(packItem('Download ' + cds.length + ' maps as MINERVA zip', function () { packZip(cds, false, cds[0].group || mapName(cds[0])); })); }
         items = mapItems.length ? mapItems.concat([null], items) : items;
         if (del.length) items.last = [['Delete ' + del.length + ' maps', function () { binU(del, true); }, false, DEL_KEY]];
         return items;
@@ -323,7 +324,7 @@ import { ask, tell } from './say.js';
       items.mapItems = mapItems.length;   // the viewer puts the map's downloads after them
       if (m && cdOf(m)) items.dl = [packItem('Download as MINERVA zip', function () { packZip([m], false, mapName(m)); })];   // after the map's own downloads
       var siteG = t && !m && tg && !ownGroup(tg) && !t.dataset.bin && canRenameGroup(tg) ? tg : null;   // a site group: renamed too
-      var packG = t && !m && tg && !t.dataset.bin && inGroup(tg).some(cdOf) ? tg : null;   // a group of CellDesigner maps: packed whole
+      var packG = t && !m && tg && !t.dataset.bin && inGroup(tg).length && inGroup(tg).every(cdOf) ? tg : null;   // a group of CellDesigner maps only: packed whole
       if (packG) items = [packItem('Download as MINERVA zip', function () { packZip(inGroup(packG), true, packG); }), null].concat(items);
       if (onGroup || siteG) items = [['Rename group', function () { renameGroup(siteG || g); }], null].concat(items);
       // items.last: put by the viewer under its own entries too, so Delete map is the menu's last line

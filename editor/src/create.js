@@ -1017,6 +1017,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // shape), so Properties sets them together
     ownMenus.push(function (P) { return svOn() && svAt(P); });   // a state variable or unit of information: its own menu only (edited in Full; in Layout the node's menu)
     window.m2EditNodeItems = function () {
+      if (rclick && svOn() && svAt(rclick)) return null;   // a state variable or unit, also where it lies outside its node over a compartment: its own menu alone
       var it = nodeItems(), h = rclick && on && V.current === map ? hit(rclick) : null, i = h && h.n != null && h.p == null ? h.n : -1;
       if (i < 0 || (svOn() && svAt(rclick)) || kindKey(i) == null || asSpace(i)) return it;   // not over a state variable or unit (its own menu; edited in Full); a compartment with members counts as empty space (core.js asSpace): the map's menu alone
       it = it || [];
