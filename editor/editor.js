@@ -13799,7 +13799,7 @@
       if (e.target.closest && e.target.closest("#m2-set-edit")) setTimeout(palShow, 0);
     }, true);
     document.addEventListener("keydown", function(e) {
-      if (tool && e.key === "Escape") palTake(null);
+      if (tool && e.key === "Escape" && !e.defaultPrevented && !link) palTake(null);
     }, true);
     placeAt = null, placedAt = 0;
   }
@@ -16346,6 +16346,15 @@
     return hz ? dy > dx : dx > dy;
   }
   function linkMove(e) {
+    if (link && link.wait) {
+      if (!linkLive()) {
+        linkDrop();
+        return false;
+      }
+      linkAim(at(e));
+      if (!e.buttons) paint();
+      return false;
+    }
     if (!link || e.pointerId !== link.pid) return false;
     e.stopImmediatePropagation();
     if (e.pointerType === "mouse" && !e.buttons || link.at !== shared.text) {
@@ -16357,9 +16366,7 @@
     if (!link.moved && Math.hypot(e.clientX - link.x, e.clientY - link.y) < 5) return true;
     link.moved = true;
     shared.tap = null;
-    link.P = at(e);
-    link.to = linkEnd(link.P, link.from);
-    link.how = linkHow(link.from, link.to, link.P);
+    linkAim(at(e));
     paint();
     return true;
   }
@@ -16367,7 +16374,14 @@
     if (!link || e.pointerId !== link.pid) return false;
     var l = link;
     link = null;
-    if (!l.moved) return false;
+    if (!l.moved) {
+      if (e.type !== "pointerup" || l.at !== shared.text || linkEnd(at(e), -1) !== l.from) return false;
+      e.stopImmediatePropagation();
+      shared.tap = null;
+      link = { from: l.from, wait: true, tool, moved: true, to: -1, P: at(e), how: null, at: l.at };
+      paint();
+      return true;
+    }
     e.stopImmediatePropagation();
     paint();
     if (e.type !== "pointerup" || !l.how || l.at !== shared.text) return true;
@@ -16443,6 +16457,7 @@
   function linkPaint(out) {
     cdGateMarks(out);
     cdOverMarks(out);
+    if (link && link.wait && !linkLive()) link = null;
     if (!link || !link.moved || link.at !== shared.text) return;
     var A = bx(link.from), C = [A[0] + A[2] / 2, A[1] + A[3] / 2], no2 = !!(link.how && link.how.no), L = shared.F.line;
     var H2 = !L && nodes2[link.from].hub && window.yrender && hubPorts()[nodes2[link.from].id], cls = link.how && link.how.cls;
@@ -16471,11 +16486,85 @@
   function __run422() {
     document.addEventListener("keydown", function(e) {
       if (link && e.key === "Escape") {
+        e.preventDefault();
         link = null;
         shared.tap = null;
         paint();
       }
     }, true);
+    waitTap = null;
+    window.addEventListener("keydown", function(e) {
+      if (!link || !link.wait || !(e.ctrlKey || e.metaKey)) return;
+      var k = V.letter(e) || (e.key || "").toLowerCase();
+      if (k !== "z" && k !== "y") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      linkDrop();
+    }, true);
+  }
+  function waitDown(e) {
+    waitTap = null;
+    if (!link || !link.wait) return false;
+    if (!linkLive()) {
+      linkDrop();
+      return false;
+    }
+    if (e.shiftKey || downs.size > 1) return false;
+    var P = at(e), node = linkEnd(P, -1) >= 0;
+    waitTap = { pid: e.pointerId, x: e.clientX, y: e.clientY, node };
+    if (!node) return false;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    V.view.setPointerCapture(e.pointerId);
+    V.view.focus({ preventScroll: true });
+    linkAim(P);
+    paint();
+    return true;
+  }
+  function waitUp(e) {
+    var w = waitTap;
+    waitTap = null;
+    if (!w || !link || !link.wait || e.pointerId !== w.pid || downs.size > 1) return false;
+    if (!linkLive()) {
+      linkDrop();
+      return false;
+    }
+    if (!w.node) {
+      if (e.type === "pointerup" && Math.hypot(e.clientX - w.x, e.clientY - w.y) < 5) link = null;
+      return false;
+    }
+    e.stopImmediatePropagation();
+    var P = at(e), i = linkEnd(P, -1);
+    if (e.type !== "pointerup" || i < 0 || i === link.from) {
+      linkDrop();
+      return true;
+    }
+    linkAim(P);
+    if (!link.how || link.how.no) {
+      paint();
+      return true;
+    }
+    var l = link;
+    link = null;
+    paint();
+    linkMake(l.from, l.to, l.how);
+    if (tool && !tool.sticky) palTake(null);
+    return true;
+  }
+  var waitTap;
+  function linkLive() {
+    return !!link && on && V.current === map && link.at === shared.text && tool === link.tool && !!arcTool() && (palOn() || cdPal());
+  }
+  function linkDrop() {
+    if (!link) return;
+    link = null;
+    waitTap = null;
+    paint();
+  }
+  function linkAim(P) {
+    link.P = P;
+    link.to = linkEnd(P, link.from);
+    link.how = linkHow(link.from, link.to, P);
   }
   function propFmt() {
     return palOn() ? PF_SB : cdPal() ? PF_CD : null;
@@ -17990,6 +18079,7 @@
         ["Double click a palette sign", "keeps it in hand for several uses, Esc lets go", "all"],
         ["Drag between two entities with Consumption or Production", "makes the process between them, with both arcs", "SBGN-ML"],
         ["A sign kept in hand, dragged between two nodes", "draws what the two ends call for: consumption, modulation, production", "SBGN-ML, CellDesigner"],
+        ["A line\u2019s sign picked: click the source, then the target", "draws the line as a drag would; Esc, a click on empty space or on the source drops it (on trial)", "SBGN-ML, CellDesigner"],
         ["Drop a node on a complex", "makes it a member, the complex packed round it", "SBGN-ML, CellDesigner"],
         ["Double click a name", "types it in place", "SBGN-ML, CellDesigner"],
         ["Click a state variable already selected", "types its text in place (P, P@S505)", "SBGN-ML"],
@@ -23628,10 +23718,12 @@
       var P0 = at(e);
       if (e.button === 2 || e.button === 0 && e.ctrlKey && /Mac/.test(navigator.platform)) {
         rclick = P0;
+        linkDrop();
         e.stopImmediatePropagation();
         return;
       }
       if (e.button !== 0) return;
+      if (waitDown(e)) return;
       if (palDown(e)) return;
       var P = at(e), h = hit(P);
       var pp = !e.shiftKey && !cardPress(P) && !several() && portAt(P);
@@ -24290,6 +24382,7 @@
   }
   function release(e) {
     if (palUp(e)) return;
+    if (waitUp(e)) return;
     if (linkUp(e)) return;
     var t = shared.tap;
     shared.tap = null;

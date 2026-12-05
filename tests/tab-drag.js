@@ -1,12 +1,12 @@
 // The tabs GitHub and Website dragged as a browser's tabs (atlas-app.html tabDrag; GitHub played by this script, as in
 // tests/spaces.js, whose setup this copies):
-//   1. The owner: GitHub then Website, Website open.
-//   2. GitHub dragged till its edge passes Website's middle: the order Website GitHub, Website still open (the release opens nothing),
+//   1. The owner: Website then GitHub, Website open.
+//   2. GitHub dragged left till its edge passes Website's middle: the order GitHub Website, Website still open (the release opens nothing),
 //      its outline round it where it now stands.
 //   3. A reload keeps the order.
 //   4. A click still switches; a press moved under 5 px is a click.
 //   5. Dragged less than half way: the order unchanged, the tab back in place.
-//   6. The open tab dragged: the order back to GitHub Website, the same tab open.
+//   6. The open tab dragged: the order back to Website GitHub, the same tab open.
 //   No script error.
 //   node tests/tab-drag.js [base address] [viewer folder]   (PAGE=<built page> serves the working tree's atlas-app.html)
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -118,23 +118,23 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var page = await mk(true);
   await load(page, PN); await list(page);
   var t = await tabsAt(page);
-  ok('1. GitHub then Website, Website open', t && t.names === 'GitHub Website*', JSON.stringify(t));
+  ok('1. Website then GitHub, Website open', t && t.names === 'Website* GitHub', JSON.stringify(t));
   var w = (await (await page.$('#m2-list .m2-space-sw button[data-space="site"]')).boundingBox()).width;
-  await drag(page, 'GitHub', w * 0.6);
+  await drag(page, 'GitHub', -w * 0.6);
   t = await tabsAt(page);
-  ok('2. dragged past the middle (0.6 of a tab): Website GitHub, Website still open', t.names === 'Website* GitHub', JSON.stringify(t));
+  ok('2. GitHub dragged past the middle (0.6 of a tab): GitHub Website, Website still open', t.names === 'GitHub Website*', JSON.stringify(t));
   ok('2. the outline round the open tab where it stands, nothing left mid-drag', t.line && !t.moved, JSON.stringify(t));
   ok('2. still the site\'s map', (await count(page, PN)) === 1);
   await load(page, PN); await list(page); t = await tabsAt(page);
-  ok('3. a reload keeps the order', t && t.names === 'Website* GitHub', JSON.stringify(t));
+  ok('3. a reload keeps the order', t && t.names === 'GitHub Website*', JSON.stringify(t));
   await page.click('#m2-list .m2-space-sw button[data-space="mine"]'); await page.waitForTimeout(3000); t = await tabsAt(page);
-  ok('4. a click switches', t.names === 'Website GitHub*' && t.line, JSON.stringify(t));
+  ok('4. a click switches', t.names === 'GitHub* Website' && t.line, JSON.stringify(t));
   await drag(page, 'Website', 3, 3); await page.waitForTimeout(2500); t = await tabsAt(page);
-  ok('4. a press moved 3 px is a click', t.names === 'Website* GitHub' && t.line, JSON.stringify(t));
-  await drag(page, 'GitHub', -w * 0.3); t = await tabsAt(page);
-  ok('5. less than half way: the order unchanged, back in place', t.names === 'Website* GitHub' && t.line && !t.moved, JSON.stringify(t));
-  await drag(page, 'Website', w * 0.6); t = await tabsAt(page);
-  ok('6. the open tab dragged: GitHub Website, Website still open', t.names === 'GitHub Website*' && t.line && !t.moved, JSON.stringify(t));
+  ok('4. a press moved 3 px is a click', t.names === 'GitHub Website*' && t.line, JSON.stringify(t));
+  await drag(page, 'Website', -w * 0.3); t = await tabsAt(page);
+  ok('5. less than half way: the order unchanged, back in place', t.names === 'GitHub Website*' && t.line && !t.moved, JSON.stringify(t));
+  await drag(page, 'Website', -w * 0.6); t = await tabsAt(page);
+  ok('6. the open tab dragged: Website GitHub, Website still open', t.names === 'Website* GitHub' && t.line && !t.moved, JSON.stringify(t));
   ok('No script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');

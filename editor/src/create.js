@@ -600,7 +600,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (b) palTake(b.dataset.make, true);
     });
     document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#m2-set-edit')) setTimeout(palShow, 0); }, true);   // Settings, Editing changed
-    document.addEventListener('keydown', function (e) { if (tool && e.key === 'Escape') palTake(null); }, true);
+    document.addEventListener('keydown', function (e) { if (tool && e.key === 'Escape' && !e.defaultPrevented && !link) palTake(null); }, true);   // a line being drawn or waiting goes first (Escape does one thing per press)
 
     // the map clicked with something in hand: a press only noted, so a drag still moves the map; the click is taken on release
     placeAt = null, placedAt = 0;
@@ -2352,19 +2352,29 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       return hz ? dy > dx : dx > dy;
     }
     function linkMove(e) {   // the pointer moving with a line begun (core.js)
+      if (link && link.wait) {   // a line waiting for its target follows the pointer; the move goes on to the map (a drag moves it or selects an area)
+        if (!linkLive()) { linkDrop(); return false; }
+        linkAim(at(e)); if (!e.buttons) paint();   // with a button down the drag under way paints
+        return false;
+      }
       if (!link || e.pointerId !== link.pid) return false;
       e.stopImmediatePropagation();
       if ((e.pointerType === 'mouse' && !e.buttons) || link.at !== shared.text) { link = null; shared.tap = null; paint(); return true; }   // its release never came; the map changed under it (undo)
       if (!link.moved && Math.hypot(e.clientX - link.x, e.clientY - link.y) < 5) return true;
       link.moved = true; shared.tap = null;
-      link.P = at(e); link.to = linkEnd(link.P, link.from); link.how = linkHow(link.from, link.to, link.P);
+      linkAim(at(e));
       paint();
       return true;
     }
     function linkUp(e) {   // the release (core.js): a line drawn is made; no drag, the click selects as before
       if (!link || e.pointerId !== link.pid) return false;
       var l = link; link = null;
-      if (!l.moved) return false;
+      if (!l.moved) {   // a click on the node: the line waits for a click on its target (two clicks, as CellDesigner; book/two-click-lines.md)
+        if (e.type !== 'pointerup' || l.at !== shared.text || linkEnd(at(e), -1) !== l.from) return false;
+        e.stopImmediatePropagation(); shared.tap = null;
+        link = { from: l.from, wait: true, tool: tool, moved: true, to: -1, P: at(e), how: null, at: l.at };
+        paint(); return true;
+      }
       e.stopImmediatePropagation(); paint();
       if (e.type !== 'pointerup' || !l.how || l.at !== shared.text) return true;
       if (l.how.no) return true;   // refused (drawn dashed, its target not lit while dragged): nothing made, nothing said
@@ -2416,6 +2426,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     function linkPaint(out) {   // the line being drawn (paint, core.js): from its node's centre to the pointer, where it would be attached marked
       cdGateMarks(out); cdOverMarks(out);   // a CellDesigner gate's inputs clicked so far, Add product's join under the pointer (cdcreate.js)
+      if (link && link.wait && !linkLive()) link = null;   // its sign put down or changed, the map changed or closed: gone
       if (!link || !link.moved || link.at !== shared.text) return;
       var A = bx(link.from), C = [A[0] + A[2] / 2, A[1] + A[3] / 2], no = !!(link.how && link.how.no), L = shared.F.line;
       // drawn behind its nodes, as the line after the drop: from where it leaves its node's shape outline, none while the
@@ -2438,8 +2449,53 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (S) out.push('<path class="m2-ed-live" stroke-width="' + f1(Math.max(1, V.z)) + '"' + (no ? ' stroke-dasharray="4 3"' : '') + ' d="M' + f1(sx(S[0])) + ' ' + f1(sy(S[1])) + 'L' + f1(sx(P[0])) + ' ' + f1(sy(P[1])) + '"/>');
     }
     function __run42() {   // run at start, in order (__start)
-    document.addEventListener('keydown', function (e) { if (link && e.key === 'Escape') { link = null; shared.tap = null; paint(); } }, true);
+    document.addEventListener('keydown', function (e) { if (link && e.key === 'Escape') { e.preventDefault(); link = null; shared.tap = null; paint(); } }, true);   // the line only: a second Escape puts the sign down
+    waitTap = null;
+    window.addEventListener('keydown', function (e) {   // Cmd or Ctrl with Z or Y while a line waits: the line dropped, nothing undone by that press
+      if (!link || !link.wait || !(e.ctrlKey || e.metaKey)) return;
+      var k = V.letter(e) || (e.key || '').toLowerCase();
+      if (k !== 'z' && k !== 'y') return;
+      e.preventDefault(); e.stopImmediatePropagation(); linkDrop();
+    }, true);
     }
+    // The waiting line (two clicks; book/two-click-lines.md), asked by core's press and release (core.js), after its own
+    // tests (editing, the right click): a press on a node is the line's, not the map's; its release on a target makes
+    // the line, on its own node or empty space drops it; a press on empty space goes on to the map (a drag moves the map
+    // or selects an area, the line waiting on; a click drops it and is the map's click as ever); Shift with a click
+    // selects, the line waiting on; a second finger (a pinch) leaves it to the map
+    function waitDown(e) {
+      waitTap = null;
+      if (!link || !link.wait) return false;
+      if (!linkLive()) { linkDrop(); return false; }
+      if (e.shiftKey || downs.size > 1) return false;
+      var P = at(e), node = linkEnd(P, -1) >= 0;
+      waitTap = { pid: e.pointerId, x: e.clientX, y: e.clientY, node: node };
+      if (!node) return false;
+      e.stopImmediatePropagation(); e.preventDefault();
+      V.view.setPointerCapture(e.pointerId); V.view.focus({ preventScroll: true });
+      linkAim(P); paint();   // a touch has no hover: the press shows where the line would land
+      return true;
+    }
+    function waitUp(e) {
+      var w = waitTap; waitTap = null;
+      if (!w || !link || !link.wait || e.pointerId !== w.pid || downs.size > 1) return false;
+      if (!linkLive()) { linkDrop(); return false; }
+      if (!w.node) { if (e.type === 'pointerup' && Math.hypot(e.clientX - w.x, e.clientY - w.y) < 5) link = null; return false; }   // a click on empty space drops it and goes on as the map's click (core paints)
+      e.stopImmediatePropagation();
+      var P = at(e), i = linkEnd(P, -1);
+      if (e.type !== 'pointerup' || i < 0 || i === link.from) { linkDrop(); return true; }   // let go on empty space, or a click on its own node: no line to itself
+      linkAim(P);
+      if (!link.how || link.how.no) { paint(); return true; }   // refused (drawn dashed, as a drag): nothing made, the line waits for another target
+      var l = link; link = null; paint();
+      linkMake(l.from, l.to, l.how);
+      if (tool && !tool.sticky) palTake(null);
+      return true;
+    }
+    var waitTap;   // a press while a line waits: { pid, x, y, node }
+    // a waiting line holds while its sign is in hand, on the map it began on, with drawing on (Full)
+    function linkLive() { return !!link && on && V.current === map && link.at === shared.text && tool === link.tool && !!arcTool() && (palOn() || cdPal()); }
+    function linkDrop() { if (!link) return; link = null; waitTap = null; paint(); }
+    function linkAim(P) { link.P = P; link.to = linkEnd(P, link.from); link.how = linkHow(link.from, link.to, P); }
 
     // ---------- resizing and Properties ----------
     // A glyph selected (a complex's member too, its complex growing round it; a complex with members held round them,
@@ -3060,4 +3116,4 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
-    export { ARCS, annItem, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, origAll, origDrop, origKeep, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };
+    export { ARCS, annItem, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkDrop, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, origAll, origDrop, origKeep, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI, waitDown, waitUp };
