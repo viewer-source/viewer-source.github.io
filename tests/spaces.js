@@ -252,6 +252,11 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('15. Update the website asks first, with what changes and when', /Update the website|replaced by this/.test(asked) && /minute or two/.test(asked), asked);
   ok('15. then published: the newest commit, the map as saved', !!pubNow && pubNow !== pubWas && D.at[pubNow] && D.at[pubNow]['maps/' + ID + '.xml'] === D.files['maps/' + ID + '.xml'] && D.files['maps/' + ID + '.xml'] !== text, pubWas + ' -> ' + pubNow);
   ok('15. nothing written to the site repository', !S.writes, S.writes);
+  // the website rebuilt a minute later: the page reads the site's list again, the map's public version now the one just
+  // put there; editing goes on, the bar with it (the owner's report, 5 Dec 2026: the bar gone after Update the website)
+  extra[0] = Object.assign({}, extra[0], { publicAt: pubNow });
+  await page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); }); await page.waitForTimeout(6000);
+  ok('15. the website rebuilt: still editing, the bar with Update the website', await page.evaluate(function () { return !!document.querySelector('.m2-editing'); }) && /^Editing the website\u2019s map\..*\[Update the website\]$/.test(await bar()), await bar());
   // a move GitHub refuses to save: Update the website says so and publishes nothing
   refuse = true;
   await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(800);
