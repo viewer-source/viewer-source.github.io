@@ -6398,7 +6398,7 @@
         e.preventDefault();
         e.stopImmediatePropagation();
         cdBgDelete();
-      }
+      } else if (/^Arrow(Up|Down|Left|Right)$/.test(e.key)) e.preventDefault();
     }, true);
     var cdEscFor;
     window.addEventListener("keydown", function(e) {
@@ -13353,6 +13353,7 @@
     document.addEventListener("keydown", function(e) {
       if (!ddOpen || e.key === "Enter" || e.key === " " || /^(Shift|Control|Alt|Meta)$/.test(e.key)) return;
       if (!/^(ArrowDown|ArrowUp|Escape)$/.test(e.key)) {
+        if (/^Arrow/.test(e.key)) e.preventDefault();
         ddClose();
         return;
       }
@@ -14445,7 +14446,6 @@
       return svOn() && svAt(P);
     });
     window.m2EditNodeItems = function() {
-      if (rclick && svOn() && svAt(rclick)) return null;
       var it = nodeItems(), h = rclick && on && V.current === map ? hit(rclick) : null, i = h && h.n != null && h.p == null ? h.n : -1;
       if (i < 0 || svOn() && svAt(rclick) || kindKey(i) == null || asSpace(i)) return it;
       it = it || [];
@@ -14474,6 +14474,7 @@
   }
   function nodeItems() {
     if (cdPal()) return cdItems();
+    if (rclick && svAt(rclick)) return null;
     var P = rclick, k = P && palOn() && !svAt(P) ? madeAt(P) : -1;
     if (k < 0 && P && palOn()) {
       var h = hit(P), ed = h && h.e != null && h.p == null ? edges2[h.e] : null, now = ed && Object.keys(MODK).filter(function(c) {

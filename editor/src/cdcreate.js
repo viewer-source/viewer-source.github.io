@@ -1665,6 +1665,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     window.addEventListener('keydown', function (e) {   // Delete or Backspace removes it (one undo step), before the editor's own keys
       if (!cdBg || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector('.m2-cx')) return;
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); cdBgDelete(); }
+      else if (/^Arrow(Up|Down|Left|Right)$/.test(e.key)) e.preventDefault();   // selected: the arrows never step the list to another map
     }, true);
     var cdEscFor;   // a menu or list open when Esc came: that Esc is theirs (they close first, the selection stays)
     window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var hb = document.getElementById('m2-ed-help-box'); cdEscFor = !!document.querySelector('.m2-cx') || !!(hb && !hb.hidden) || !!tool || !!link; } }, true);   // a menu, the help box, a palette tool or a line in hand closes first

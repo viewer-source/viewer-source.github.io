@@ -1660,10 +1660,14 @@ page, so its styles keep the base they were made on).
       document.documentElement.removeAttribute('data-theme');
       try { localStorage.removeItem('atlas-theme'); } catch (e) {}
     }
-    s.addEventListener('change', function () { s.blur(); setTheme(s.value); });   // the keys go back to the map once a theme is chosen
+    s.addEventListener('change', function () { if (pressedOn === s) s.blur(); setTheme(s.value); });   // chosen by the pointer: the keys go back to the map (chosen by the keys, they stay to choose on)
   })();
-  // a tick box or a choice ticked by the pointer gives the keys back to the map (arrows, E, Delete, Cmd+A), as a list once chosen
-  document.addEventListener('change', function (e) { var t = e.target; if (t && /input/i.test(t.tagName) && /^(checkbox|radio)$/i.test(t.type) && !t.closest('[data-keys-own]')) t.blur(); });
+  // a tick box, a choice or the theme changed by the pointer gives the keys back to the map (arrows, E, Delete, Cmd+A), as a
+  // list once chosen; changed by the keyboard (Space, arrows) it keeps the focus
+  var pressedOn = null;
+  document.addEventListener('pointerdown', function (e) { pressedOn = e.target && e.target.closest ? e.target.closest('input, select, label') : null; if (pressedOn && pressedOn.tagName === 'LABEL') pressedOn = pressedOn.control; }, true);
+  document.addEventListener('keydown', function () { pressedOn = null; }, true);
+  document.addEventListener('change', function (e) { var t = e.target; if (t && t === pressedOn && /input/i.test(t.tagName) && /^(checkbox|radio)$/i.test(t.type) && !t.closest('[data-keys-own]')) t.blur(); });
   // Editing, Full (the default) or Layout only, a tick box: full editing changes the network (a line's end moved to
   // another node); layout keeps to what is drawn. Kept in the browser; not offered where the include
   // keeps the editor to layout (edit="layout") or the page has no Edit tab

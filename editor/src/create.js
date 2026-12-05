@@ -321,7 +321,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // Enter or Space choose (the focused button's own click), Escape closes the list only; another key (Tab too) closes it and goes on
     document.addEventListener('keydown', function (e) {
       if (!ddOpen || e.key === 'Enter' || e.key === ' ' || /^(Shift|Control|Alt|Meta)$/.test(e.key)) return;
-      if (!/^(ArrowDown|ArrowUp|Escape)$/.test(e.key)) { ddClose(); return; }
+      if (!/^(ArrowDown|ArrowUp|Escape)$/.test(e.key)) { if (/^Arrow/.test(e.key)) e.preventDefault(); ddClose(); return; }   // left or right only closes it, as Escape (never a step to another map)
       e.stopImmediatePropagation(); e.preventDefault();
       if (e.key === 'Escape') { ddClose(); return; }
       var list = Array.prototype.slice.call(ddOpen.querySelectorAll('button')); if (!list.length) return;
@@ -1019,7 +1019,6 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // shape), so Properties sets them together
     ownMenus.push(function (P) { return svOn() && svAt(P); });   // a state variable or unit of information: its own menu only (edited in Full; in Layout the node's menu)
     window.m2EditNodeItems = function () {
-      if (rclick && svOn() && svAt(rclick)) return null;   // a state variable or unit, also where it lies outside its node over a compartment: its own menu alone
       var it = nodeItems(), h = rclick && on && V.current === map ? hit(rclick) : null, i = h && h.n != null && h.p == null ? h.n : -1;
       if (i < 0 || (svOn() && svAt(rclick)) || kindKey(i) == null || asSpace(i)) return it;   // not over a state variable or unit (its own menu; edited in Full); a compartment with members counts as empty space (core.js asSpace): the map's menu alone
       it = it || [];
@@ -1036,7 +1035,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       paint();
     }
     function nodeItems() {
-      if (cdPal()) return cdItems();   // a CellDesigner map's (cdcreate.js)
+      if (cdPal()) return cdItems();   // a CellDesigner map's (cdcreate.js): a residue's or unit's own items among them
+      if (rclick && svAt(rclick)) return null;   // a state variable or unit, also where it lies outside its node over a compartment: its own menu alone
       var P = rclick, k = P && palOn() && !svAt(P) ? madeAt(P) : -1;
       if (k < 0 && P && palOn()) {   // a modulation under the pointer: Change identity, its kinds
         var h = hit(P), ed = h && h.e != null && h.p == null ? edges2[h.e] : null, now = ed && Object.keys(MODK).filter(function (c) { return sbJs.ARROW[c] === ed.arr[1]; })[0];

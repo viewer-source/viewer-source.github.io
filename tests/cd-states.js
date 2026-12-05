@@ -44,7 +44,8 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   var R = await rect(p), C = [R[0] + R[2] / 2, R[1] + R[3] / 2], B = [R[0] + R[2] / 2, R[1] + R[3] - 1], T = [R[0] + R[2] - 1, R[1] + R[3] / 2];
   var t = await now(), sid = speciesOf(t, p);
   var items = await menu(C);
-  ok('the protein\'s menu offers Add state variable, Add structural state, Add unit of information first', items.slice(0, 3).join('|') === 'Add state variable|Add structural state|Add unit of information', items.join('|'));
+  var own = items.filter(function (t) { return !/^(Cut|Copy|Paste)/.test(t); });   // the clipboard group stands above (menu-order.md, row 0)
+  ok('the protein\'s menu offers Add state variable, Add structural state, Add unit of information first after the clipboard items', own.slice(0, 3).join('|') === 'Add state variable|Add structural state|Add unit of information', items.join('|'));
   await pick('Add state variable');
   t = await now();
   ok('an empty residue on the protein, its state empty on the species', /<celldesigner:modificationResidue [^>]*id="rs\d+"/.test(protein(t, sid)) && /<celldesigner:modification residue="rs\d+" state="empty"\/>/.test(speciesText(t, sid)), protein(t, sid));

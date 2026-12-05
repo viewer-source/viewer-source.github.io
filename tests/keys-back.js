@@ -56,7 +56,7 @@ function pageHunks() {   // [old, new] pieces of the page's include changed sinc
 
   // 2. a theme chosen
   await settings();
-  await page.focus('#m2-set-theme'); await page.selectOption('#m2-set-theme', { index: 1 }); await page.waitForTimeout(400);
+  await page.click('#m2-set-theme'); await page.selectOption('#m2-set-theme', { index: 1 }); await page.waitForTimeout(400);
   var th = await page.$eval('#m2-set-theme', function (s) { return s.value; }); h0 = await hash();
   await press('ArrowDown');
   ok('2. a theme chosen, then ArrowDown steps the list', (await hash()) !== h0);
