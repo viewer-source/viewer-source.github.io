@@ -21104,20 +21104,7 @@
     return { n, e };
   }
   function stepHit(b, sd) {
-    var a = stepSigs(), sn = [], se = [], by = {}, D = sd && (sd[0] || sd[1]) ? sd : [0, 0], most = 0, both = 0;
-    if (D === sd) both = -1;
-    else Object.keys(a.n).forEach(function(id) {
-      var p = b.n[id], q = a.n[id];
-      if (!p) return;
-      both++;
-      var k = Math.round(q.x - p.x) + "," + Math.round(q.y - p.y);
-      by[k] = (by[k] || 0) + 1;
-      if (by[k] > most) {
-        most = by[k];
-        D = k.split(",").map(Number);
-      }
-    });
-    if (both >= 0 && most * 2 <= both) D = [0, 0];
+    var a = stepSigs(), sn = [], se = [], D = sd || [0, 0];
     var near2 = function(u, v) {
       return Math.abs(u - v) < 0.5;
     };

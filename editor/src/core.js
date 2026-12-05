@@ -1519,13 +1519,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       });
       return { n: n, e: e };
     }
-    // sd: the whole map's shift between before and now as the shift sum keeps it (after less before), taken first: a vote
-    // by most of the map fails where what the step moved is half of it (a whole map pasted, moved out of negative places)
+    // sd: the whole map's shift between before and now, as the shift sum keeps it (rebase is the only way the editor's
+    // places move as a whole). Never guessed from the nodes: a vote by most of the map took a moved paste larger than the
+    // rest (a piece stacked 32 times, 128 nodes against 14) for a shift of the whole map and selected the rest
     function stepHit(b, sd) {
-      var a = stepSigs(), sn = [], se = [], by = {}, D = sd && (sd[0] || sd[1]) ? sd : [0, 0], most = 0, both = 0;
-      if (D === sd) both = -1;
-      else Object.keys(a.n).forEach(function (id) { var p = b.n[id], q = a.n[id]; if (!p) return; both++; var k = Math.round(q.x - p.x) + ',' + Math.round(q.y - p.y); by[k] = (by[k] || 0) + 1; if (by[k] > most) { most = by[k]; D = k.split(',').map(Number); } });
-      if (both >= 0 && most * 2 <= both) D = [0, 0];   // no shift shared by most of the map
+      var a = stepSigs(), sn = [], se = [], D = sd || [0, 0];
       var near = function (u, v) { return Math.abs(u - v) < 0.5; };
       nodes2.forEach(function (q, i) { var p = b.n[q.id], r = a.n[q.id]; if (shared.F.square(q.id) != null) return;   // a CellDesigner process glyph is no item of its own (its lines are)
         if (!p || p.s !== r.s || !near(r.x - D[0], p.x) || !near(r.y - D[1], p.y)) sn.push(i); });

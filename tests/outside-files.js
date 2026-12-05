@@ -4,7 +4,7 @@
 // file: added or refused (and the words said), drawn, editing started, everything selected and moved by an arrow
 // key, the text the editor would save read back (m2EditNow): the move changes only numbers, never names, kinds or what
 // is joined to what; a change made on entering edit (a rule kept on purpose, as a line at a complex's member put right) counts
-// only when the status line says it. OUTSIDE_DUMP=<folder>: the text on entry and after.
+// only when it is said (the status line or a note), or when it changes numbers only (the shift out of negative places). OUTSIDE_DUMP=<folder>: the text on entry and after.
 //   node tests/outside-files.js <data clone> [base address] [--local] [files ...]   (default: the list below, from the
 //   site's data repository cloned at <data clone>)
 // --local: the working tree's editor and renderers routed into the live page.
@@ -61,11 +61,15 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
       await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' });
       var t0 = Date.now();
       await page.setInputFiles('input[type=file][accept*=".sbgn"]', copy);
-      var got = await page.waitForFunction(function () {
+      var got = await page.waitForFunction(function (stem) {
         if (location.hash.indexOf('#mine') === 0) return 'added';
-        var red = Array.prototype.map.call(document.querySelectorAll('#m2-list *'), function (e) { return e.children.length ? '' : e.textContent; }).filter(function (s) { return /cannot|not |nothing|refused|fail|Error\b/i.test(s); });   // Error: a reader's own words, said as they are
+        // the list marks a refused file (m2-wait-bad) and gives the reason under its name: read the mark, not the wording
+        var bad = Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-wait-bad'), function (e) { return e.textContent.indexOf(stem) >= 0; })[0];
+        if (bad) { var why = bad.querySelector('.m2-wait-why'); return 'refused: ' + (why ? why.textContent : bad.title); }
+        // the file's own name in the list is not a refusal, even when it holds such a word (libsbgn's pd10103-fail)
+        var red = Array.prototype.map.call(document.querySelectorAll('#m2-list *'), function (e) { return e.children.length ? '' : e.textContent; }).filter(function (s) { return s.indexOf(stem) < 0 && /cannot|not |nothing|refused|fail|Error\b/i.test(s); });   // Error: a reader's own words, said as they are
         return red.length ? 'refused: ' + red.join(' | ') : false;
-      }, null, { polling: 200, timeout: 120000 }).then(function (h) { return h.jsonValue(); }, function () { return 'nothing after 120 s'; });
+      }, name.replace(/\.[^.]+$/, ''), { polling: 200, timeout: 120000 }).then(function (h) { return h.jsonValue(); }, function () { return 'nothing after 120 s'; });
       row.added = got; row.addMs = Date.now() - t0;
       if (got === 'added') {
         await page.waitForTimeout(1500);
@@ -78,6 +82,10 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
         if (ed2) {
           var before = await page.evaluate(function () { return window.m2EditNow().text; });
           row.sameOnEntry = before === orig.replace(/^\uFEFF/, '');
+          // what opening changed is said as a plain note, not as a fault in the status line;
+          // the shift out of negative places is the design and not said at all: a change of numbers only
+          row.notes = (await M.list(page)).map(function (m) { return m.text; }).join(' | ');
+          row.shiftOnly = !row.sameOnEntry && words(before) === words(orig);
           await page.mouse.click(700, 450);
           await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+a');
           await page.keyboard.press('ArrowRight');
@@ -102,7 +110,7 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
   await b.close();
   // short: not added, not editable, not moved, a move changing more than numbers, a change on entry the status did not
   // say, or an error on the page
-  var bad = rows.filter(function (r) { return r.added !== 'added' || !r.edit || !r.moved || !r.moveOnlyNumbers || (!r.sameOnEntry && !r.status) || /Not drawn|Error/.test(r.status || '') || r.errors; }).length;
+  var bad = rows.filter(function (r) { return r.added !== 'added' || !r.edit || !r.moved || !r.moveOnlyNumbers || (!r.sameOnEntry && !r.status && !r.notes && !r.shiftOnly) || /Not drawn|Error/.test(r.status || '') || r.errors; }).length;
   console.log(bad ? bad + ' of ' + rows.length + ' files fall short' : 'all ' + rows.length + ' files open, edit and keep their content');
   process.exit(bad ? 1 : 0);
 })();
