@@ -424,7 +424,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         origToFolder(id, r);   // without a token, the folder's hidden .viewer/ (core.js); a map not in the folder yet gets it with its first file
         if (!r.sent) origPut(r, function () { var all = origAll(); if (all[id] && all[id].at === r.at) { all[id].sent = 1; origKeep(id, all[id]); } });   // GitHub once per change of the colours (own.js)
       }
-      keepMapChoice('cols', v); recolour(v);
+      var keys = [CHOICE_KEY].map(function (k) { return id ? k + '#' + id : k; }), was = V.lsSnap(keys);
+      keepMapChoice('cols', v);
+      if (!recolour(v)) V.lsDid(was, palAgain);   // nothing on the map changed: the choice alone its undo step (as palDid), so Cmd+Z takes it back and the map's waiting redo goes
     }
     // the map's Colours: the choice kept for it while the map still shows it (Custom always); else the first
     // of ids the map shows (is: every filled glyph as that choice colours it, its lines apart; Confetti every one a confetti

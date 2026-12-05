@@ -2837,7 +2837,7 @@
     });
   }
   function sbRecolour(mode) {
-    if (mode === "file" || !palOn()) return;
+    if (mode === "file" || !palOn()) return false;
     var M = {};
     sbPlan(mode, true).forEach(function(q) {
       M[nodes2[q[0]].id] = q[1];
@@ -2845,7 +2845,7 @@
     var lh = [], t2 = sbJs.restyleAll(shared.text, M, null, mode === "custom" ? null : function() {
       return mode === "confetti" ? confettiLine(lh).toUpperCase() : null;
     });
-    commit(t2, { name: "colours", sel: [], quiet: true });
+    return commit(t2, { name: "colours", sel: [], quiet: true });
   }
   function svBase(i) {
     var c = (sbClasses()[nodes2[i].id] || "").replace(/ multimer$/, "") || "macromolecule", b = boxOf(i);
@@ -4294,8 +4294,8 @@
     return added;
   }
   function cdRecolour(mode) {
-    if (mode === "file" || !shared.cd) return;
-    cdApply(function(t0) {
+    if (mode === "file" || !shared.cd) return false;
+    return cdApply(function(t0) {
       var lh = [];
       return cdMk.recolourAll(t0, cdFills(mode, t0), mode === "custom" ? null : function() {
         return mode === "confetti" ? confettiLine(lh) : "#000000";
@@ -13525,8 +13525,11 @@
         }
       });
     }
+    var keys = [CHOICE_KEY].map(function(k) {
+      return id ? k + "#" + id : k;
+    }), was = V.lsSnap(keys);
     keepMapChoice("cols", v);
-    recolour(v);
+    if (!recolour(v)) V.lsDid(was, palAgain);
   }
   function mapCols(ids, is) {
     var id = palId(), b = shared.F.beside(), M = choiceMemo;

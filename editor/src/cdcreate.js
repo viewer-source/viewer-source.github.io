@@ -269,8 +269,8 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     // colour of its own (create.js confettiLine); Custom leaves the lines. One pass
     // (cd_make.recolourAll); a class CellDesigner's own colours do not know (a receptor, an ion) as it is under CellDesigner
     function cdRecolour(mode) {
-      if (mode === 'file' || !shared.cd) return;
-      cdApply(function (t0) {
+      if (mode === 'file' || !shared.cd) return false;
+      return cdApply(function (t0) {   // true when the map changed (an undo step made)
         var lh = [];
         return cdMk.recolourAll(t0, cdFills(mode, t0), mode === 'custom' ? null : function () { return mode === 'confetti' ? confettiLine(lh) : '#000000'; });
       }, []);
