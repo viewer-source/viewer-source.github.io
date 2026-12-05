@@ -181,7 +181,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     function palKeep() { var all = palStore(), id = palId(); if (!id) return; all[id] = palSet; try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (e) {} }
     function palSign(q) {
-      return '<button type="button" data-make="' + q[0] + '" title="' + q[1] + (ARCS[q[0]] ? ': drag from one node to another (click: once; double click: several)' : CD_GATE[q[0]] ? ': click the inputs, then the reaction\u2019s square or the target species (click: once; double click: several)' : ' (click: once; double click: several)') + '" aria-label="' + q[1] + '" aria-pressed="false">' +
+      return '<button type="button" data-make="' + q[0] + '" title="' + q[1] + (ARCS[q[0]] ? ': drag from one node to another (click: once; double click: several)' : CD_GATE[q[0]] ? (/^(NOT|UNKNOWN)$/.test(CD_GATE[q[0]]) ? ': drag from the input to the reaction\u2019s square or the target species, or click one then the other' : ': click the inputs, then the reaction\u2019s square or the target species') + ' (click: once; double click: several)' : ' (click: once; double click: several)') + '" aria-label="' + q[1] + '" aria-pressed="false">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + q[2] + '</svg></button>';
     }
     // the one list in blocks: a group marked as starting a block (its third item, true) begins a new row, so the list reads
@@ -608,11 +608,14 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function palDown(e) {
       if (!tool || arcTool() || !(palOn() || cdPal())) return false;   // an arc's sign: the drag from a node draws it (linkDown)
       placeAt = { x: e.clientX, y: e.clientY, P: at(e) };
+      var L = shared.F.line;   // a gate of one input: a drag from its input draws it as a line (cdcreate.js cdDragGate), a click still picks the input (palUp)
+      if (L && L.dragGate && L.dragGate() && linkDown(e, placeAt.P, hit(placeAt.P))) shared.tap = null;
       return true;
     }
     function palUp(e) {
       var p = placeAt; placeAt = null;
       if (!p || e.type !== 'pointerup' || Math.hypot(e.clientX - p.x, e.clientY - p.y) >= 5) return false;
+      link = null;   // a gate's line begun on the press (palDown): no drag, the click is taken
       e.stopImmediatePropagation();   // not the viewer's click (it would open an annotation)
       if (!tool) return true;   // let go between the press and the release (Esc)
       placedAt = Date.now();
@@ -2110,8 +2113,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // selected moves the map, as in the viewer, so a missed aim never starts a line.
     function linkDown(e, P, h) {   // a press on a node with an arc's sign picked: a line begun there
       if (!(palOn() || cdPal()) || e.shiftKey || downs.size > 1 || link) return false;
-      if (!arcTool()) return false;   // no sign picked: a drag on a node moves the map (or what is selected)
-      var L = shared.F.line, off = !h || (h.n == null && !h.glyph);
+      var L = shared.F.line;
+      if (!arcTool() && !(L && L.dragGate && L.dragGate())) return false;   // no sign picked: a drag on a node moves the map (or what is selected)
+      var off = !h || (h.n == null && !h.glyph);
       // a press on a line or a bend point selects it, but for CellDesigner's Add reactant, Add product and a line's sign
       // kept in hand; on nothing or a line, a process's or gate's antennas and the space beside them start a line (landBox)
       if (off && (L ? !h || !L.onLine() : h && h.p != null)) return false;

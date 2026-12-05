@@ -3660,7 +3660,7 @@
     __run8();
   }
   function cdLine() {
-    return { role: cdRole, lineAt: cdLineAt, onLine: cdOnLine, startOk: cdStartOk, how: cdHow, moveSays: cdMoveSays, make: cdLink, liveEnds: cdLiveEnds, marks: cdLinkMarks };
+    return { role: cdRole, lineAt: cdLineAt, onLine: cdOnLine, startOk: cdStartOk, dragGate: cdDragGate, how: cdHow, moveSays: cdMoveSays, make: cdLink, liveEnds: cdLiveEnds, marks: cdLinkMarks };
   }
   function cdSv() {
     return { list: cdSvList, box: function(i) {
@@ -4390,19 +4390,31 @@
       return;
     }
     if (r !== "proc" && (r !== "epn" || cdStrict())) return;
-    var g = shared.cdGate, target = r === "proc" ? cdRid(i) : nodes2[i].id, out = null, L = cdGateLand(i, P) || {};
-    if (!cdApply(
+    if (!cdGateMake(shared.cdGate.kind, shared.cdGate.inputs, i, cdGateLand(i, P) || {})) return;
+    shared.cdGate = null;
+    if (tool && !tool.sticky) palTake(null);
+  }
+  function cdGateMake(kind, inputs, i, L) {
+    var target = cdRole(i) === "proc" ? cdRid(i) : nodes2[i].id, out = null;
+    return cdApply(
       function(t) {
-        var q = cdMk.gate(t, { kind: g.kind, inputs: g.inputs, target, spot: L.spot, toAt: L.at });
+        var q = cdMk.gate(t, { kind, inputs, target, spot: L.spot, toAt: L.at });
         out = q.gate;
         return q.text;
       },
       function() {
         return [/\|m\d+$/.test(out) ? out.replace(/\|m(\d+)$/, "|g$1") : out + "|g"];
       }
-    )) return;
-    shared.cdGate = null;
-    if (tool && !tool.sticky) palTake(null);
+    );
+  }
+  function cdDragGate() {
+    var k = tool && cdPal() && CD_GATE[tool.kind];
+    return !!k && cdMk.NEED[k] === 1 && !(shared.cdGate && shared.cdGate.kind === k && shared.cdGate.inputs.length);
+  }
+  function cdGateHow(a, b) {
+    if (b < 0 || b === a) return null;
+    var r = cdRole(b);
+    return r === "proc" || r === "epn" && !cdStrict() ? { gk: CD_GATE[tool.kind] } : { no: "A logic gate goes to a reaction\u2019s square, or to a species in reduced notation." };
   }
   var cdHover;
   function __run122() {
@@ -4479,7 +4491,7 @@
       });
       if (i >= 0) cdPicked(out, i);
     });
-    var k = cdHover ? nodes2.findIndex(function(n) {
+    var k = cdHover && !link ? nodes2.findIndex(function(n) {
       return n.id === cdHover.id;
     }) : -1;
     if (k >= 0 && cdGateOk(k)) cdLand(out, k, cdGateLand0(k, cdHover.P));
@@ -4541,6 +4553,7 @@
   }
   function cdStartOk(i) {
     var r = cdRole(i), add = cdAdd();
+    if (cdDragGate()) return r === "epn";
     return r !== "gate" && (cdFree() || (add === "r" ? r === "epn" : add === "p" ? r === "proc" : true));
   }
   function cdMain(i) {
@@ -4599,8 +4612,8 @@
     else cdMake(P, tool.kind);
   }
   function cdHow(a, b, P) {
-    var h = cdHow0(a, b, P);
-    if (h && !h.no && P) h.land = cdPort(b, P, h);
+    var h = cdDragGate() ? cdGateHow(a, b) : cdHow0(a, b, P);
+    if (h && !h.no && P) h.land = h.gk ? cdGateLand(b, P) : cdPort(b, P, h);
     return h;
   }
   var cdClsMemo;
@@ -4809,6 +4822,10 @@
     });
   }
   function cdLink(a, b, how) {
+    if (how.gk) {
+      cdGateMake(how.gk, [nodes2[a].id], b, how.land || {});
+      return;
+    }
     var ia = nodes2[a].id, ib = nodes2[b].id, line2 = null;
     cdApply(function(t) {
       var q;
@@ -13195,7 +13212,7 @@
     }
   }
   function palSign(q) {
-    return '<button type="button" data-make="' + q[0] + '" title="' + q[1] + (ARCS[q[0]] ? ": drag from one node to another (click: once; double click: several)" : CD_GATE[q[0]] ? ": click the inputs, then the reaction\u2019s square or the target species (click: once; double click: several)" : " (click: once; double click: several)") + '" aria-label="' + q[1] + '" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + q[2] + "</svg></button>";
+    return '<button type="button" data-make="' + q[0] + '" title="' + q[1] + (ARCS[q[0]] ? ": drag from one node to another (click: once; double click: several)" : CD_GATE[q[0]] ? (/^(NOT|UNKNOWN)$/.test(CD_GATE[q[0]]) ? ": drag from the input to the reaction\u2019s square or the target species, or click one then the other" : ": click the inputs, then the reaction\u2019s square or the target species") + " (click: once; double click: several)" : " (click: once; double click: several)") + '" aria-label="' + q[1] + '" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + q[2] + "</svg></button>";
   }
   function palSigns(set) {
     var blocks = [];
@@ -13806,12 +13823,15 @@
   function palDown(e) {
     if (!tool || arcTool() || !(palOn() || cdPal())) return false;
     placeAt = { x: e.clientX, y: e.clientY, P: at(e) };
+    var L = shared.F.line;
+    if (L && L.dragGate && L.dragGate() && linkDown(e, placeAt.P, hit(placeAt.P))) shared.tap = null;
     return true;
   }
   function palUp(e) {
     var p = placeAt;
     placeAt = null;
     if (!p || e.type !== "pointerup" || Math.hypot(e.clientX - p.x, e.clientY - p.y) >= 5) return false;
+    link = null;
     e.stopImmediatePropagation();
     if (!tool) return true;
     placedAt = Date.now();
@@ -16064,8 +16084,9 @@
   }
   function linkDown(e, P, h) {
     if (!(palOn() || cdPal()) || e.shiftKey || downs.size > 1 || link) return false;
-    if (!arcTool()) return false;
-    var L = shared.F.line, off = !h || h.n == null && !h.glyph;
+    var L = shared.F.line;
+    if (!arcTool() && !(L && L.dragGate && L.dragGate())) return false;
+    var off = !h || h.n == null && !h.glyph;
     if (off && (L ? !h || !L.onLine() : h && h.p != null)) return false;
     var i = linkEnd(P, -1);
     if (i < 0 || off && !L && !nodes2[i].hub) return false;
@@ -18006,7 +18027,7 @@
         ["Right click on overlapping compartments", "Bring forward, Send backward", "SBGN-ML, GraphML"],
         ["Right click on an added reactant or product", "Make main reactant, Make main product", "CellDesigner"],
         ["Add reactant or Add product, onto a reaction\u2019s line", "joins a line to a reaction already there", "CellDesigner"],
-        ["A logic gate sign: click its inputs, then the reaction", "places the gate where CellDesigner would", "CellDesigner"],
+        ["A logic gate sign: click its inputs, then the reaction (NOT and ?: or drag from the input to it)", "places the gate where CellDesigner would", "CellDesigner"],
         ["Image in Properties, or a PNG or SVG dropped on a compartment or species", "MINERVA\u2019s image, drawn in the box as MINERVA draws it; Fit box to image on the right click", "CellDesigner"],
         ["Right click on empty map space, Add background image, or a PNG or SVG dropped there", "an image under the whole map, as MINERVA draws it; a click on it where nothing else is selects it, then a drag moves it, its handles resize it (Shift keeps its proportions), Delete removes it; also listed under Background in the panel", "CellDesigner"],
         ["Set as default, in Properties", "the next ones of that kind made this size and look", "all"],

@@ -358,12 +358,26 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         return;
       }
       if (r !== 'proc' && (r !== 'epn' || cdStrict())) return;   // the same: a species only in reduced notation
-      var g = shared.cdGate, target = r === 'proc' ? cdRid(i) : nodes2[i].id, out = null, L = cdGateLand(i, P) || {};   // where its line out lands, as shown
-      // refused (nothing said), the inputs clicked stay for another target
-      if (!cdApply(function (t) { var q = cdMk.gate(t, { kind: g.kind, inputs: g.inputs, target: target, spot: L.spot, toAt: L.at }); out = q.gate; return q.text; },
-        function () { return [/\|m\d+$/.test(out) ? out.replace(/\|m(\d+)$/, '|g$1') : out + '|g']; })) return;   // the gate selected: Delete takes it back
+      if (!cdGateMake(shared.cdGate.kind, shared.cdGate.inputs, i, cdGateLand(i, P) || {})) return;   // refused (nothing said), the inputs clicked stay for another target
       shared.cdGate = null;
       if (tool && !tool.sticky) palTake(null);
+    }
+    function cdGateMake(kind, inputs, i, L) {   // the gate from its inputs to node i (a reaction's square or a species), its line out landing at L, as shown
+      var target = cdRole(i) === 'proc' ? cdRid(i) : nodes2[i].id, out = null;
+      return cdApply(function (t) { var q = cdMk.gate(t, { kind: kind, inputs: inputs, target: target, spot: L.spot, toAt: L.at }); out = q.gate; return q.text; },
+        function () { return [/\|m\d+$/.test(out) ? out.replace(/\|m(\d+)$/, '|g$1') : out + '|g']; });   // the gate selected: Delete takes it back
+    }
+    // a gate of one input (NOT, unknown) also by a drag from its input to its target, as a reaction is drawn (create.js
+    // palDown starts the line, linkUp makes it through cdHow and cdLink); only while no input is clicked yet, so the
+    // clicks work as before
+    function cdDragGate() {
+      var k = tool && cdPal() && CD_GATE[tool.kind];
+      return !!k && cdMk.NEED[k] === 1 && !(shared.cdGate && shared.cdGate.kind === k && shared.cdGate.inputs.length);
+    }
+    function cdGateHow(a, b) {   // what a drag from species a makes on node b with such a gate in hand (cdHow)
+      if (b < 0 || b === a) return null;
+      var r = cdRole(b);
+      return r === 'proc' || (r === 'epn' && !cdStrict()) ? { gk: CD_GATE[tool.kind] } : { no: 'A logic gate goes to a reaction\u2019s square, or to a species in reduced notation.' };
     }
     // Marks while a CellDesigner line is made, as CellDesigner shows them: what is picked (a gate's inputs clicked so far)
     // as selected, its outline and handles in magenta with a magenta dot at the port its line takes (the centre); the node
@@ -413,7 +427,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       if (!tool || !CD_GATE[tool.kind] || !cdPal()) { shared.cdGate = null; cdHover = null; return; }
       if (shared.cdGate && CD_GATE[tool.kind] !== shared.cdGate.kind) shared.cdGate = null;
       if (shared.cdGate) shared.cdGate.inputs.forEach(function (id) { var i = nodes2.findIndex(function (n) { return n.id === id; }); if (i >= 0) cdPicked(out, i); });
-      var k = cdHover ? nodes2.findIndex(function (n) { return n.id === cdHover.id; }) : -1;
+      var k = cdHover && !link ? nodes2.findIndex(function (n) { return n.id === cdHover.id; }) : -1;   // a gate drawn by a drag: its line's own marks (cdLinkMarks)
       if (k >= 0 && cdGateOk(k)) cdLand(out, k, cdGateLand0(k, cdHover.P));
     }
     function cdLinkMarks(out) {   // a line drawn by a drag on a CellDesigner map: its start picked, the node it would land on
@@ -456,6 +470,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     function cdOnLine() { return !!cdAdd() || cdFree(); }   // a press on a reaction's main line starts a line (cdLineAt)
     function cdStartOk(i) {   // whether a line may start from node i with the sign picked (linkDown, create.js)
       var r = cdRole(i), add = cdAdd();
+      if (cdDragGate()) return r === 'epn';   // a gate of one input: from a species, its input
       return r !== 'gate' && (cdFree() || (add === 'r' ? r === 'epn' : add === 'p' ? r === 'proc' : true));
     }
     function cdMain(i) {   // the main line of the reaction whose square is node i: the edges into and out of its square
@@ -505,7 +520,11 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     // modifier picked: a species onto a square, or species to species its reduced notation type (the tick box ticked)
     // what a line from a to b makes (cdHow0), with where its end would land when let go at P (land: { Q, at, spot },
     // shown by cdLand and written by cdLink)
-    function cdHow(a, b, P) { var h = cdHow0(a, b, P); if (h && !h.no && P) h.land = cdPort(b, P, h); return h; }
+    function cdHow(a, b, P) {
+      var h = cdDragGate() ? cdGateHow(a, b) : cdHow0(a, b, P);
+      if (h && !h.no && P) h.land = h.gk ? cdGateLand(b, P) : cdPort(b, P, h);
+      return h;
+    }
     // where an end let go at P lands on node i. A species, for a reaction's or reduced line's product end or an added
     // product: one of CellDesigner's 16 places (cdrender anchorAt, its one master), the nearest to P, or the centre while
     // P is in the middle half of the box. A reaction's square, for a modifier: the nearest of its six places, turned with
@@ -668,6 +687,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       });
     }
     function cdLink(a, b, how) {
+      if (how.gk) { cdGateMake(how.gk, [nodes2[a].id], b, how.land || {}); return; }   // a gate of one input drawn by a drag (cdDragGate)
       var ia = nodes2[a].id, ib = nodes2[b].id, line = null;
       cdApply(function (t) {
         var q;
@@ -1945,4 +1965,4 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); __run63(); __run64(); __run33(); }   // the part's statements, in their order
-    export { CD_DEF_KEY, CD_GATE, PF_CD, cdBgItems, cdCardDown, cdCheck, cdClick, cdClsOf, cdDeleteItem, cdFeat, cdFill, cdFront, cdGateMarks, cdGhost, cdHow, cdInfo, cdItems, cdKind, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMake, cdMoveSays, cdNameDown, cdNameOf, cdOnLine, cdOverMarks, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen };
+    export { CD_DEF_KEY, CD_GATE, PF_CD, cdBgItems, cdCardDown, cdCheck, cdClick, cdClsOf, cdDeleteItem, cdDragGate, cdFeat, cdFill, cdFront, cdGateMarks, cdGhost, cdHow, cdInfo, cdItems, cdKind, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMake, cdMoveSays, cdNameDown, cdNameOf, cdOnLine, cdOverMarks, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen };

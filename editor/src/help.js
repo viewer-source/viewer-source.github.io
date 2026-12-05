@@ -45,7 +45,7 @@ import { box, on } from './core.js';
           ['Right click on overlapping compartments', 'Bring forward, Send backward', 'SBGN-ML, GraphML'],
           ['Right click on an added reactant or product', 'Make main reactant, Make main product', 'CellDesigner'],
           ['Add reactant or Add product, onto a reaction\u2019s line', 'joins a line to a reaction already there', 'CellDesigner'],
-          ['A logic gate sign: click its inputs, then the reaction', 'places the gate where CellDesigner would', 'CellDesigner'],
+          ['A logic gate sign: click its inputs, then the reaction (NOT and ?: or drag from the input to it)', 'places the gate where CellDesigner would', 'CellDesigner'],
           ['Image in Properties, or a PNG or SVG dropped on a compartment or species', 'MINERVA\u2019s image, drawn in the box as MINERVA draws it; Fit box to image on the right click', 'CellDesigner'],
           ['Right click on empty map space, Add background image, or a PNG or SVG dropped there', 'an image under the whole map, as MINERVA draws it; a click on it where nothing else is selects it, then a drag moves it, its handles resize it (Shift keeps its proportions), Delete removes it; also listed under Background in the panel', 'CellDesigner'],
           ['Set as default, in Properties', 'the next ones of that kind made this size and look', 'all'],
