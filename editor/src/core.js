@@ -3963,7 +3963,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if ((e.key === 'Delete' || e.key === 'Backspace') && shared.selP.length && !shared.selN.length) { e.preventDefault(); unbend(shared.selP); return; }
       var step = e.shiftKey ? 10 : 1, d = { arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, -step], arrowdown: [0, step] }[k];
       if (!d) return;
-      e.preventDefault(); e.stopPropagation();   // while editing the arrows never step to another map
+      if (!shared.selN.length && !shared.selP.length && !shared.selE.length && !shared.svSel && !tool && !link && !drag && !e.shiftKey) return;   // nothing selected or in hand: the list's arrows step to another map, as in view mode
+      e.preventDefault(); e.stopPropagation();   // something selected: the arrows move it, never another map
       if (!shared.selN.length && !shared.selP.length && !shared.selE.length) return;
       // a line selected alone: only its part last pressed moves, as by hand (a bend point, or an end stepped among the
       // node's five places); none pressed, nothing moves

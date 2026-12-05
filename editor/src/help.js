@@ -20,7 +20,7 @@ import { box, on } from './core.js';
           ['Drag on empty space or an item not selected', V.grab === false ? 'selects an area in place of the selection' : 'moves the map, as outside editing'],
           ['Shift + click, Shift + drag', 'adds an item or an area to the selection; Shift + click takes an item out'],
           ['Shift + drag on what is selected', 'moves it by itself, out of what holds it'],
-          ['Arrow keys', 'move what is selected by 1, with Shift by 10'],
+          ['Arrow keys', 'move what is selected by 1, with Shift by 10; with nothing selected, the next or previous map in the list'],
           [MOD + ' + Z, ' + MOD + ' + Shift + Z or ' + MOD + ' + Y', 'undo, redo the last change, of the map or of a setting'],
           [MOD + ' + A', 'select all'],
           [MOD + ' + S', 'save at once'],

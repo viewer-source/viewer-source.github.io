@@ -18001,7 +18001,7 @@
         ["Drag on empty space or an item not selected", V.grab === false ? "selects an area in place of the selection" : "moves the map, as outside editing"],
         ["Shift + click, Shift + drag", "adds an item or an area to the selection; Shift + click takes an item out"],
         ["Shift + drag on what is selected", "moves it by itself, out of what holds it"],
-        ["Arrow keys", "move what is selected by 1, with Shift by 10"],
+        ["Arrow keys", "move what is selected by 1, with Shift by 10; with nothing selected, the next or previous map in the list"],
         [MOD + " + Z, " + MOD + " + Shift + Z or " + MOD + " + Y", "undo, redo the last change, of the map or of a setting"],
         [MOD + " + A", "select all"],
         [MOD + " + S", "save at once"],
@@ -24662,6 +24662,7 @@
       }
       var step2 = e.shiftKey ? 10 : 1, d = { arrowleft: [-step2, 0], arrowright: [step2, 0], arrowup: [0, -step2], arrowdown: [0, step2] }[k];
       if (!d) return;
+      if (!shared.selN.length && !shared.selP.length && !shared.selE.length && !shared.svSel && !tool && !link && !drag && !e.shiftKey) return;
       e.preventDefault();
       e.stopPropagation();
       if (!shared.selN.length && !shared.selP.length && !shared.selE.length) return;
