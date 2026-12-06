@@ -241,7 +241,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await load(page, PN);
   ok('15. not editing: no bar in Website', (await bar()) === '', await bar());
   var rm = await menuOf(page, PN);
-  ok('15. the Website row\'s menu before its first direct save: Update the website (the working version\'s earlier changes)', rm.indexOf('Update the website') >= 0, rm.join(' / '));
+  ok('15. the Website row\'s menu: no Update the website', rm.indexOf('Update the website') < 0, rm.join(' / '));
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
   ok('15. E: editing in Website, the bar says it, no button, the page not written yet', !/published: "live"/.test(D.files['maps/' + ID + '.md']) && /^You are editing the website\u2019s map\..*\[\]$/.test(await bar()), await bar());
   var xmlWas = D.files['maps/' + ID + '.xml'], dn = dialogs.length;
@@ -254,7 +254,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(3000);
   ok('15. editing ended: no bar', (await bar()) === '', await bar());
   rm = await menuOf(page, PN);
-  ok('15. after the first save: no Update the website (the website follows the map)', rm.indexOf('Update the website') < 0, rm.join(' / '));
+  ok('15. after the first save: still no Update the website', rm.indexOf('Update the website') < 0, rm.join(' / '));
   // the setting Website maps not editable: E in Website opens the map in GitHub
   await list(page); await page.click('.m2-ri[data-win="set"]').catch(function () {}); await page.waitForTimeout(500);
   var seen = await page.isVisible('#m2-set-webro');

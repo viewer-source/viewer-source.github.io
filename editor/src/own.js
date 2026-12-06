@@ -1,5 +1,5 @@
 import { formatOfMap, shared, V } from './state.js';
-import { ahead, api, siteApi, siteRepo, cloudOn, hereWarn, savedNow, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, heldText, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
+import { ahead, api, siteApi, siteRepo, cloudOn, hereWarn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, heldText, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMap, cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, emptyBase, isSb, sbMap } from './sbgn.js';
@@ -1025,10 +1025,6 @@ import { ask, tell } from './say.js';
         : what === 'changes' ? { title: 'Publish this version', text: 'The version on your site is replaced by this one in a minute or two. Its address stays.', yes: 'Publish' } : null;
       return (q ? ask(q) : Promise.resolve(true)).then(function (go) { if (go) return markGo(m, what, id, name, was); });   // Unpublish: no question
     }
-    // Update the website (Site and My Maps, book/keeping.md): the owner's edits of a website map reach the website only by
-    // this, asked first in a window: the map's working version as GitHub holds it (its waiting save sent first) becomes
-    // the website's, as Publish this version
-    function canUpdate(m) { return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !!pubName0(m) && m.publishedAt !== 'live'; }   // as canPublish, also while the map is edited: its waiting save is sent first
     // Editing a website map directly (book/website-editing.md): the first save of a map edited as a website row makes its
     // public version follow the map as saved (published: live), so each save is on the website after its build; written
     // once, no question, the bar says it while editing. Publish this version in GitHub fixes it at a commit again
@@ -1038,17 +1034,6 @@ import { ask, tell } from './say.js';
       m.publishedAt = 'live';
       return siteFront(id, { set: { public: JSON.stringify(name), published: JSON.stringify('live') } }, 'Map edited on the website in the viewer')
         .catch(function (e) { if (e === WAIT) return; m.publishedAt = was; m.liveRefused = true; tell(pubSay(e, 'The website does not follow this map', true)); });   // the bar's notice gone with it (its next look)
-    }
-    function updateSite(m) {
-      if (!canUpdate(m)) return Promise.resolve();
-      var q = { title: 'Update the website', text: 'The website\u2019s version of \u201c' + mapName(m) + '\u201d is replaced by this one, with every change since. Visitors see it in a minute or two. Its address stays.', yes: 'Update the website' };
-      return ask(q).then(function (go) {
-        if (!go) return;
-        return savedNow().then(function (ok) {
-          if (!ok) return tell('Website not updated: the latest changes to \u201c' + mapName(m) + '\u201d are not on GitHub yet. Try again once they are saved.');
-          var n = V.byId[m.id] || m; return markGo(n, 'changes', n.id, pubName0(n) || publicNameFor(n), n.publishedAt || '');
-        });
-      });
     }
     function markGo(m, what, id, name, was) {   // the map's state taken when the question is answered
       var lines = function (at) { return { set: { public: JSON.stringify(name), published: JSON.stringify(at) } }; };
@@ -3004,7 +2989,7 @@ import { ask, tell } from './say.js';
       read: function () { return mineIn; },
       here: function () { return (groupsHere = mineGroupsHere()); }, groups: function () { return groupsHere; }, order: mineGroups,   // order: every group the reader made, on the site or not, in their order
       withMine: withMine, addPaint: addPaint, isGroup: ownGroup, movable: movable, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
-      rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, updateSite: updateSite, canUpdate: canUpdate, goLive: goLive, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
+      rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, goLive: goLive, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
       tool: { kind: function (id) { return fmtOf(V.byId[id] || {}); }, name: function (id) { var m = V.byId[id]; return m ? mapName(m) : ''; }, text: function (id) { var m = V.byId[id]; return m ? textNow(m) : Promise.reject(new Error('the map is no longer in the list')); }, add: fromTool }   // what a tool's run is handed (tools.js)
     };
     mineIn.then(upAll).then(binMigrate);

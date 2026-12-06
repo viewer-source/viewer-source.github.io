@@ -9444,9 +9444,6 @@
       if (go) return markGo(m, what, id, name2, was);
     });
   }
-  function canUpdate(m) {
-    return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !!pubName0(m) && m.publishedAt !== "live";
-  }
   function goLive(m) {
     if (!m || !m.priv || m.binned || V.oneRepo || !pubName0(m) || m.publishedAt === "live" || !(repo() && token() && siteRepo())) return Promise.resolve();
     var id = m.id, name2 = pubName0(m), was = m.publishedAt;
@@ -9456,18 +9453,6 @@
       m.publishedAt = was;
       m.liveRefused = true;
       tell(pubSay(e, "The website does not follow this map", true));
-    });
-  }
-  function updateSite(m) {
-    if (!canUpdate(m)) return Promise.resolve();
-    var q = { title: "Update the website", text: "The website\u2019s version of \u201C" + mapName(m) + "\u201D is replaced by this one, with every change since. Visitors see it in a minute or two. Its address stays.", yes: "Update the website" };
-    return ask(q).then(function(go) {
-      if (!go) return;
-      return savedNow().then(function(ok) {
-        if (!ok) return tell("Website not updated: the latest changes to \u201C" + mapName(m) + "\u201D are not on GitHub yet. Try again once they are saved.");
-        var n = V.byId[m.id] || m;
-        return markGo(n, "changes", n.id, pubName0(n) || publicNameFor(n), n.publishedAt || "");
-      });
     });
   }
   function markGo(m, what, id, name2, was) {
@@ -13084,8 +13069,6 @@
       backToSite,
       backable,
       zipOne,
-      updateSite,
-      canUpdate,
       goLive,
       naming: function() {
         return !!naming;
@@ -19303,29 +19286,6 @@
     note();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(push, AUTOSAVE);
-  }
-  function savedNow() {
-    var tries = 0, wait = function() {
-      return Promise.resolve(saving).catch(function() {
-      });
-    };
-    var done = function() {
-      return !!site && src() === (site.saved != null ? site.saved : site.base);
-    };
-    var round = function() {
-      if (!site || done()) return Promise.resolve(!!site);
-      if (stuck || ++tries > 12) return Promise.resolve(false);
-      return wait().then(function() {
-        return push();
-      }).then(wait).then(function() {
-        return done() || new Promise(function(r) {
-          setTimeout(r, 400);
-        }).then(round);
-      });
-    };
-    return round().catch(function() {
-      return false;
-    });
   }
   function push(again) {
     clearTimeout(saveTimer);
