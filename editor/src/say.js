@@ -21,20 +21,22 @@ function win(o) {
       '<button type="button" class="m2-say-yes">' + esc(o.yes || 'OK') + '</button></div>';
     veil.appendChild(w); document.body.appendChild(veil);
     var bs = [].slice.call(w.querySelectorAll('button')), yes = bs[bs.length - 1];
+    var byKey = false;   // closed by a key: focus goes back with its ring; by a click or press: back without it, so the button that opened the window never keeps an outline
     var close = function (a) {
       veil.remove(); window.removeEventListener('keydown', key, true);
-      if (was && was.isConnected && was.focus) was.focus();
+      if (was && was.isConnected && was.focus) was.focus(byKey ? undefined : { focusVisible: false });
       done(a);
     };
     var key = function (e) {   // Enter or Space press the focused button (the browser's own); Tab goes between the buttons
-      e.stopImmediatePropagation();
+      e.stopImmediatePropagation(); byKey = true;
       if (e.key === 'Escape') { e.preventDefault(); close(!o.no); }
       else if (e.key === 'Tab') { e.preventDefault(); var i = bs.indexOf(document.activeElement); bs[(i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length].focus(); }
     };
     yes.addEventListener('click', function () { close(true); });
     if (o.no) w.querySelector('.m2-say-no').addEventListener('click', function () { close(false); });
     w.querySelectorAll('.m2-say-x').forEach(function (b) { b.addEventListener('click', function () { close(o.extra[+b.getAttribute('data-x')].key); }); });
-    veil.addEventListener('pointerdown', function (e) { if (e.target === veil) close(!o.no); });
+    w.addEventListener('pointerdown', function () { byKey = false; });
+    veil.addEventListener('pointerdown', function (e) { if (e.target === veil) { byKey = false; close(!o.no); } });
     window.addEventListener('keydown', key, true);
     yes.focus();
   });

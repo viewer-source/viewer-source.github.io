@@ -7720,14 +7720,16 @@
       veil.appendChild(w);
       document.body.appendChild(veil);
       var bs = [].slice.call(w.querySelectorAll("button")), yes = bs[bs.length - 1];
+      var byKey = false;
       var close = function(a) {
         veil.remove();
         window.removeEventListener("keydown", key, true);
-        if (was && was.isConnected && was.focus) was.focus();
+        if (was && was.isConnected && was.focus) was.focus(byKey ? void 0 : { focusVisible: false });
         done(a);
       };
       var key = function(e) {
         e.stopImmediatePropagation();
+        byKey = true;
         if (e.key === "Escape") {
           e.preventDefault();
           close(!o.no);
@@ -7748,8 +7750,14 @@
           close(o.extra[+b.getAttribute("data-x")].key);
         });
       });
+      w.addEventListener("pointerdown", function() {
+        byKey = false;
+      });
       veil.addEventListener("pointerdown", function(e) {
-        if (e.target === veil) close(!o.no);
+        if (e.target === veil) {
+          byKey = false;
+          close(!o.no);
+        }
       });
       window.addEventListener("keydown", key, true);
       yes.focus();
