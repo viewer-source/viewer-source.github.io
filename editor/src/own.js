@@ -1028,7 +1028,17 @@ import { ask, tell } from './say.js';
     // Update the website (Site and My Maps, book/keeping.md): the owner's edits of a website map reach the website only by
     // this, asked first in a window: the map's working version as GitHub holds it (its waiting save sent first) becomes
     // the website's, as Publish this version
-    function canUpdate(m) { return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !!pubName0(m); }   // as canPublish, also while the map is edited: its waiting save is sent first
+    function canUpdate(m) { return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !!pubName0(m) && m.publishedAt !== 'live'; }
+    // Editing a website map directly (book/website-editing.md): E on it in Website makes its public version follow the
+    // map as saved (published: live), so each save is on the website after its build; written once, no question, the
+    // bar says it while editing. Publish this version in GitHub fixes it at a commit again
+    function goLive(m) {
+      if (!m || !m.priv || m.binned || V.oneRepo || !pubName0(m) || m.publishedAt === 'live' || !(repo() && token() && siteRepo())) return Promise.resolve();
+      var id = m.id, name = pubName0(m), was = m.publishedAt;
+      m.publishedAt = 'live';
+      return siteFront(id, { set: { public: JSON.stringify(name), published: JSON.stringify('live') } }, 'Map edited on the website in the viewer')
+        .catch(function (e) { if (e === WAIT) return; m.publishedAt = was; tell(pubSay(e, 'Not edited on the website', true)); });
+    }   // as canPublish, also while the map is edited: its waiting save is sent first
     function updateSite(m) {
       if (!canUpdate(m)) return Promise.resolve();
       var q = { title: 'Update the website', text: 'The website\u2019s version of \u201c' + mapName(m) + '\u201d is replaced by this one, with every change since. Visitors see it in a minute or two. Its address stays.', yes: 'Update the website' };
@@ -2847,7 +2857,7 @@ import { ask, tell } from './say.js';
       if (meta.deleted) e.deleted = meta.deleted;
       if (meta.example === 'true') e.example = true;
       e.drawnText = function () { return c.text; };   // the text drawn, sha c.sha (markOnGh)
-      if (meta.public && /^[0-9a-f]{40}$/.test(meta.published || '')) { e.publicName = meta.public; e.publishedAt = meta.published; e.tag = 'public'; }   // published (markU): its public name and the commit drawn for visitors
+      if (meta.public && (meta.published === 'live' || /^[0-9a-f]{40}$/.test(meta.published || ''))) { e.publicName = meta.public; e.publishedAt = meta.published; e.tag = 'public'; }   // published (markU): its public name and the commit drawn for visitors
       if (sbm) { e.editBase = emptyBase(); e.ownText = function () { return c.text; }; e.editPath = 'maps/' + id + '.sbgn'; }   // edited from the GraphML of its own text, saved into its file (sbgn.js)
       return e;
     }
@@ -2992,7 +3002,7 @@ import { ask, tell } from './say.js';
       read: function () { return mineIn; },
       here: function () { return (groupsHere = mineGroupsHere()); }, groups: function () { return groupsHere; }, order: mineGroups,   // order: every group the reader made, on the site or not, in their order
       withMine: withMine, addPaint: addPaint, isGroup: ownGroup, movable: movable, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
-      rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, updateSite: updateSite, canUpdate: canUpdate, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
+      rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, updateSite: updateSite, canUpdate: canUpdate, goLive: goLive, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
       tool: { kind: function (id) { return fmtOf(V.byId[id] || {}); }, name: function (id) { var m = V.byId[id]; return m ? mapName(m) : ''; }, text: function (id) { var m = V.byId[id]; return m ? textNow(m) : Promise.reject(new Error('the map is no longer in the list')); }, add: fromTool }   // what a tool's run is handed (tools.js)
     };
     mineIn.then(upAll).then(binMigrate);

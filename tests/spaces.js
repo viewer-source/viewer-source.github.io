@@ -10,7 +10,8 @@
 //   7. E on the public version in Site: editing in Site, never another space, the map's row chosen, the address its
 //      public name.
 //   8. A reload keeps the space (the map's address kept), the map as edited; the list is never drawn without the switch first.
-//   9. Editing the working version (E in My maps), then a click on the public version in Site: editing stops, the site's state shown.
+//   9. Editing the working version (E in My maps), then a click on the public version in Site: editing goes on, on the
+//      map behind it, in Site at its public name (book/website-editing.md).
 //  10. A map published under its own ID: both rows, the site's state at <ID>@site.
 //  11. Leaving edit after E on the public version (E again, Maps): still in Site, the map as edited on screen (no jump
 //      to another map); the My maps tab shows it as its own row.
@@ -173,7 +174,8 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('9. editing the working version first', await editing(page));
   await list(page); await page.click('#m2-list .m2-spaces button:has-text("Website")'); await page.waitForTimeout(3000);   // Maps, as a person opens it while editing
   var r = await row(page, PN); await r.click(); await page.waitForTimeout(4000);
-  ok('9. editing stops, the site\'s state shown in Site', (await on(page)) === PN && !(await editing(page)) && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await editing(page)) + ' ' + (await sw(page)));
+  ok('9. editing goes on, the map in Site at its public name', (await on(page)) === PN && (await editing(page)) && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await editing(page)) + ' ' + (await sw(page)));
+  await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(2000);
 
   // 10. published under its own ID
   await load(page, ID3);
@@ -232,39 +234,24 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await tab('GitHub');
   ok('14. after a reload, My maps still opens on its last map', (await on(page)) === ID2, await on(page));
 
-  ok('nothing written to GitHub', !puts.length, puts.join(' | '));
+  ok('written to GitHub: the map\'s page alone, its public version following the map (published: live)', puts.every(function (p) { return /^data:/.test(p) && (/\.md$/.test(p) || /git\/(trees|commits|refs|blobs)/.test(p)); }) && /published: "live"/.test(D.files['maps/' + ID + '.md']), puts.join(' | '));
 
-  // 15. Update the website (book/keeping.md, build round 1, item 5): E in Website edits the website's map, the bar says
-  //     the website changes only by Update the website, which asks first and then publishes the map as saved; with the
-//     save refused it says so and publishes nothing
-  var bar = function () { return page.evaluate(function () { var x = document.getElementById('m2-keepbar'); return x && !x.hidden ? x.querySelector('.m2-kb-say').textContent + ' [' + [].filter.call(x.querySelectorAll('button'), function (y) { return !y.hidden; }).map(function (y) { return y.textContent; }).join('|') + ']' : ''; }); };
+  // 15. Editing the website's map directly (book/website-editing.md): E in Website edits it, its public version follows
+  //     the map as saved (published: live), the bar says so with no button, no Update the website anywhere, no question
+  var bar = function () { return page.evaluate(function () { var x = document.getElementById('m2-keepbar'); return x && !x.hidden ? x.querySelector('.m2-kb-say').textContent + ' [' + [].filter.call(x.querySelectorAll('button'), function (y) { return !y.hidden; }).map(function (y) { return y.textContent; }).join(', ') + ']' : ''; }); };
   await load(page, PN);
   ok('15. not editing: no bar in Website', (await bar()) === '', await bar());
   var rm = await menuOf(page, PN);
-  ok('15. the Website row\'s menu: Update the website', rm.indexOf('Update the website') >= 0, rm.join(' / '));
+  ok('15. the Website row\'s menu: no Update the website', rm.indexOf('Update the website') < 0, rm.join(' / '));
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
-  ok('15. E: editing in Website, the bar with Update the website alone', /^Editing the website\u2019s map\..*\[Update the website\]$/.test(await bar()), await bar());
-  var pubWas = (D.files['maps/' + ID + '.md'].match(/published: "(\w+)"/) || [])[1];
+  ok('15. E: editing in Website, the bar says it, no button', /^You are editing the website\u2019s map\..*\[\]$/.test(await bar()), await bar());
+  var xmlWas = D.files['maps/' + ID + '.xml'], dn = dialogs.length;
   await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(6000);
-  var dn = dialogs.length;
-  await page.click('#m2-keepbar [data-k="update"]'); await page.waitForTimeout(5000);
-  var asked = dialogs.slice(dn).join(' | '), pubNow = (D.files['maps/' + ID + '.md'].match(/published: "(\w+)"/) || [])[1];
-  ok('15. Update the website asks first, with what changes and when', /Update the website|replaced by this/.test(asked) && /minute or two/.test(asked), asked);
-  ok('15. then published: the newest commit, the map as saved', !!pubNow && pubNow !== pubWas && D.at[pubNow] && D.at[pubNow]['maps/' + ID + '.xml'] === D.files['maps/' + ID + '.xml'] && D.files['maps/' + ID + '.xml'] !== text, pubWas + ' -> ' + pubNow);
+  ok('15. a move saved, the public version following it, nothing asked', D.files['maps/' + ID + '.xml'] !== xmlWas && /published: "live"/.test(D.files['maps/' + ID + '.md']) && dialogs.length === dn, dialogs.slice(dn).join(' | '));
   ok('15. nothing written to the site repository', !S.writes, S.writes);
-  // the website rebuilt a minute later: the page reads the site's list again, the map's public version now the one just
-  // put there; editing goes on, the bar with it (the owner's report, 5 Dec 2026: the bar gone after Update the website)
-  extra[0] = Object.assign({}, extra[0], { publicAt: pubNow });
+  extra[0] = Object.assign({}, extra[0], { publicAt: 'live' });   // the website rebuilt: the page reads the site's list again
   await page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); }); await page.waitForTimeout(6000);
-  ok('15. the website rebuilt: still editing, the bar with Update the website', await page.evaluate(function () { return !!document.querySelector('.m2-editing'); }) && /^Editing the website\u2019s map\..*\[Update the website\]$/.test(await bar()), await bar());
-  // a move GitHub refuses to save: Update the website says so and publishes nothing
-  refuse = true;
-  await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(800);
-  dn = dialogs.length;
-  await page.click('#m2-keepbar [data-k="update"]'); await page.waitForTimeout(9000);
-  var said = dialogs.slice(dn).join(' | '), pubThen = (D.files['maps/' + ID + '.md'].match(/published: "(\w+)"/) || [])[1];
-  refuse = false;
-  ok('15. the save refused: not updated, said so', /Website not updated: the latest changes/.test(said) && pubThen === pubNow, said + ' ' + pubNow + ' -> ' + pubThen);
+  ok('15. the website rebuilt: still editing, the bar', await page.evaluate(function () { return !!document.querySelector('.m2-editing'); }) && /^You are editing the website/.test(await bar()), await bar());
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(3000);
   ok('15. editing ended: no bar', (await bar()) === '', await bar());
   // the setting Website maps not editable: E in Website opens the map in GitHub

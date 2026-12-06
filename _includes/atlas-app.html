@@ -4075,6 +4075,7 @@ page, so its styles keep the base they were made on).
       return true;
     }
     setHeld({ site: current.id, own: ow.id });
+    if (own && own.goLive) own.goLive(ow);   // edited on the website directly: each save public after its build (book/website-editing.md)
     picked = []; groupOff(); pickFrom = current.id; chosen = ow;
     show(ow);
     buildList(document.getElementById('m2-search').value);
@@ -4469,7 +4470,11 @@ page, so its styles keep the base they were made on).
     if (m !== chosen) { picked = []; groupOff(); pickFrom = m.id; }   // another map shown (arrow keys, back, forward): the list's selection is that map
     if (held && m.id === held.site && byId[held.own] && !byId[held.own].binned) m = byId[held.own];   // the Site row of a map edited there: the map as edited
     else if (held && m.id !== held.own && m.id !== held.site) setHeld(null);   // another map opened: the Site row is the site's state again
-    if (isSite(m) && grid.classList.contains('m2-editing')) { var st = document.getElementById('m2-ed-stop'); if (st && !st.hidden) st.click(); }   // the site's state is never edited: editing stops (its save sent) before it opens
+    if (isSite(m) && grid.classList.contains('m2-editing')) {   // a website row opened while editing: editing goes on, on the map behind it, as E there does; with nothing to edit behind it (a visitor, Website maps not editable) editing stops, its save sent
+      var ow2 = ownerOf(m);
+      if (ow2 && !ow2.binned && !WEBRO && spacesFlow()) { setHeld({ site: m.id, own: ow2.id }); if (own && own.goLive) own.goLive(ow2); m = ow2; }
+      else { var st = document.getElementById('m2-ed-stop'); if (st && !st.hidden) st.click(); }
+    }
     chosen = m;
     if (twoSpaces()) setSpace(inMine(m) && !isHeld(m) ? 'mine' : 'site');   // the switch follows the map opened
     show(m);
@@ -5313,18 +5318,18 @@ page, so its styles keep the base they were made on).
     function keepShut() { try { return JSON.parse(sessionStorage.getItem('atlas-keep-x') || '[]'); } catch (e) { return []; } }
     function keepBar() {
       var bar = document.getElementById('m2-keepbar'), v = document.getElementById('m2-view'), m = keepMap();
-      var up = grid.classList.contains('m2-editing') && hasToken() && isHeld(m) && !!webUpdate(m);   // the owner editing a website map in Website
+      var up = grid.classList.contains('m2-editing') && hasToken() && spacesFlow() && !!m && (isHeld(m) || !inMine(m) || m.publishedAt === 'live');   // the owner editing a map visitors see: a website map (its row, a Tests map, its working version gone live)
       remindRows(); safariCheck();
       var on = up || (keepsHere() && atRisk(m) && remindOn('bar') && keepShut().indexOf(m.id) < 0);
       bar.hidden = !on; v.classList.toggle('m2-kb-on', on);
       if (!on) return;
       var folders = 'showDirectoryPicker' in window;
-      bar.querySelector('.m2-kb-say').textContent = up ? 'Editing the website\u2019s map. Changes are saved on GitHub. Update the website to show them there.' : folders ? 'Changes kept in this browser only. Choose a folder to keep them.'
+      bar.querySelector('.m2-kb-say').textContent = up ? 'You are editing the website\u2019s map. Each change is on the website a minute or two after it is saved.' : folders ? 'Changes kept in this browser only. Choose a folder to keep them.'
         : 'Changes kept in this browser only. Download the map to keep them, also before switching to Chrome or Edge (a folder there keeps every change).';
       bar.querySelector('[data-k="folder"]').hidden = up || !folders;
       bar.querySelector('[data-k="dl"]').hidden = up;
       bar.querySelector('[data-k="back"]').hidden = up || !!m.mine;
-      bar.querySelector('[data-k="update"]').hidden = !up;
+      bar.querySelector('[data-k="update"]').hidden = true;   // editing a website map is direct: nothing to put there (the button kept for a later design)
       bar.querySelector('[data-k="x"]').hidden = up;
       bar.querySelector('[data-k="off"]').hidden = up;
       v.style.setProperty('--m2-kb-h', bar.offsetHeight + 'px');

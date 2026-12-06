@@ -593,7 +593,8 @@ def stage_public(data):
     # public-maps/<name>.md (title, topic, group, order and text of the page at the commit; from: <id>; aka: the address
     # of the copy Publish wrote before, <id>-public), drawn by published() as the site repository's published/ is. A
     # commit not in the clone is fetched alone (the clone is shallow); one not found leaves the map off the site, said
-    # as a warning. Says only counts and public names: the run's log is public
+    # as a warning. published: live (the map edited on the website directly) is public as it is now, from the clone.
+    # Says only counts and public names: the run's log is public
     out = os.path.join(ROOT, PUBLIC)
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
@@ -605,22 +606,30 @@ def stage_public(data):
         name, at = meta.get('public', ''), meta.get('published', '')
         if not name or not at or meta.get('deleted'):
             continue
-        if not re.match(r'^[a-z0-9][a-z0-9-]*$', name) or not re.match(r'^[0-9a-f]{40}$', at):
+        if not re.match(r'^[a-z0-9][a-z0-9-]*$', name) or not (at == 'live' or re.match(r'^[0-9a-f]{40}$', at)):
             print('warning: a map with a public line not read as a name and a commit, left off the site')
             continue
         if name in names:   # two maps of one public name (the viewer never writes it): the first kept
             print('warning: %s: a second map of this public name left off the site' % name)
             continue
-        if git('cat-file', '-e', at + '^{commit}').returncode:
-            git('fetch', '-q', '--depth', '1', 'origin', at)
-        files = git('ls-tree', '--name-only', at, 'maps/').stdout.decode().split()
-        src = next((f for f in ('maps/%s%s' % (mid, e) for e in ('.sbgn', '.xml', '.graphml')) if f in files), None)   # of two files of one id the last of the build's order, as the viewer's list takes it
-        if not src:
-            print('warning: %s: its published commit was not found, or holds no map file of it; left off the site' % name)
-            continue
-        text = git('show', '%s:%s' % (at, src)).stdout
-        md = git('show', '%s:maps/%s.md' % (at, mid))
-        then, body = front(md.stdout.decode('utf-8', errors='replace')) if not md.returncode else ({}, '')
+        if at == 'live':   # edited on the website directly: public as it is now, each save on the site after its build
+            src = next((f for f in ('maps/%s%s' % (mid, e) for e in ('.sbgn', '.xml', '.graphml')) if os.path.exists(os.path.join(data, f))), None)
+            if not src:
+                print('warning: %s: no map file of it; left off the site' % name)
+                continue
+            text = open(os.path.join(data, src), 'rb').read()
+            then, body = meta, front(open(page, encoding='utf-8', errors='replace').read())[1]
+        else:
+            if git('cat-file', '-e', at + '^{commit}').returncode:
+                git('fetch', '-q', '--depth', '1', 'origin', at)
+            files = git('ls-tree', '--name-only', at, 'maps/').stdout.decode().split()
+            src = next((f for f in ('maps/%s%s' % (mid, e) for e in ('.sbgn', '.xml', '.graphml')) if f in files), None)   # of two files of one id the last of the build's order, as the viewer's list takes it
+            if not src:
+                print('warning: %s: its published commit was not found, or holds no map file of it; left off the site' % name)
+                continue
+            text = git('show', '%s:%s' % (at, src)).stdout
+            md = git('show', '%s:maps/%s.md' % (at, mid))
+            then, body = front(md.stdout.decode('utf-8', errors='replace')) if not md.returncode else ({}, '')
         title = then.get('title', mid)   # the name it had at the commit, never a later one
         q = lambda v: json.dumps(str(v).replace('"', '').replace('\\', ''), ensure_ascii=False)
         open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)

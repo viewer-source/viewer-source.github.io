@@ -9445,7 +9445,17 @@
     });
   }
   function canUpdate(m) {
-    return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !!pubName0(m);
+    return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !!pubName0(m) && m.publishedAt !== "live";
+  }
+  function goLive(m) {
+    if (!m || !m.priv || m.binned || V.oneRepo || !pubName0(m) || m.publishedAt === "live" || !(repo() && token() && siteRepo())) return Promise.resolve();
+    var id = m.id, name2 = pubName0(m), was = m.publishedAt;
+    m.publishedAt = "live";
+    return siteFront(id, { set: { public: JSON.stringify(name2), published: JSON.stringify("live") } }, "Map edited on the website in the viewer").catch(function(e) {
+      if (e === WAIT) return;
+      m.publishedAt = was;
+      tell(pubSay(e, "Not edited on the website", true));
+    });
   }
   function updateSite(m) {
     if (!canUpdate(m)) return Promise.resolve();
@@ -12779,7 +12789,7 @@
     e.drawnText = function() {
       return c.text;
     };
-    if (meta.public && /^[0-9a-f]{40}$/.test(meta.published || "")) {
+    if (meta.public && (meta.published === "live" || /^[0-9a-f]{40}$/.test(meta.published || ""))) {
       e.publicName = meta.public;
       e.publishedAt = meta.published;
       e.tag = "public";
@@ -13073,6 +13083,7 @@
       zipOne,
       updateSite,
       canUpdate,
+      goLive,
       naming: function() {
         return !!naming;
       },
