@@ -233,7 +233,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await tab('GitHub');
   ok('14. after a reload, My maps still opens on its last map', (await on(page)) === ID2, await on(page));
 
-  ok('written to GitHub: the map\'s page alone, its public version following the map (published: live)', puts.every(function (p) { return /^data:/.test(p) && (/\.md$/.test(p) || /git\/(trees|commits|refs|blobs)/.test(p)); }) && /published: "live"/.test(D.files['maps/' + ID + '.md']), puts.join(' | '));
+  ok('nothing written to GitHub: E and opening rows while editing publish nothing by themselves', !puts.length, puts.join(' | '));
 
   // 15. Editing the website's map directly (book/website-editing.md): E in Website edits it, its public version follows
   //     the map as saved (published: live), the bar says so with no button, no Update the website anywhere, no question
@@ -243,7 +243,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var rm = await menuOf(page, PN);
   ok('15. the Website row\'s menu: no Update the website', rm.indexOf('Update the website') < 0, rm.join(' / '));
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
-  ok('15. E: editing in Website, the bar says it, no button', /^You are editing the website\u2019s map\..*\[\]$/.test(await bar()), await bar());
+  ok('15. E: editing in Website, the bar says it, no button, the page not written yet', !/published: "live"/.test(D.files['maps/' + ID + '.md']) && /^You are editing the website\u2019s map\..*\[\]$/.test(await bar()), await bar());
   var xmlWas = D.files['maps/' + ID + '.xml'], dn = dialogs.length;
   await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(6000);
   ok('15. a move saved, the public version following it, nothing asked', D.files['maps/' + ID + '.xml'] !== xmlWas && /published: "live"/.test(D.files['maps/' + ID + '.md']) && dialogs.length === dn, dialogs.slice(dn).join(' | '));

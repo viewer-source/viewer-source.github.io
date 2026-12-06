@@ -9454,7 +9454,8 @@
     return siteFront(id, { set: { public: JSON.stringify(name2), published: JSON.stringify("live") } }, "Map edited on the website in the viewer").catch(function(e) {
       if (e === WAIT) return;
       m.publishedAt = was;
-      tell(pubSay(e, "Not edited on the website", true));
+      m.liveRefused = true;
+      tell(pubSay(e, "The website does not follow this map", true));
     });
   }
   function updateSite(m) {
@@ -12995,6 +12996,8 @@
     });
   }
   function privSaved(path, sha, text, drawn) {
+    var lv = /^maps\/([^/]+)\.(graphml|xml|sbgn)$/.exec(path);
+    if (lv && V.liveOnSave && V.liveOnSave(lv[1])) goLive(V.byId[lv[1]]);
     var m = /^maps\/([^/]+)(\.(graphml|xml|sbgn))$/.exec(path), c0 = m && privShown && privNow && privNow[m[1]];
     privSince = Date.now();
     if (!c0 || c0.ext !== m[2] || !drawn || privRun) return privSoon();

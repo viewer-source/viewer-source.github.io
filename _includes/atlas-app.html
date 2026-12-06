@@ -4064,6 +4064,9 @@ page, so its styles keep the base they were made on).
   try { held = JSON.parse(sessionStorage.getItem('atlas-site-held') || 'null'); } catch (e) {}
   function setHeld(h) { held = h; try { if (h) sessionStorage.setItem('atlas-site-held', JSON.stringify(h)); else sessionStorage.removeItem('atlas-site-held'); } catch (e) {} }
   function isHeld(m) { return !!(held && m && m.id === held.own); }
+  // edited on the website directly (book/website-editing.md): the first save of a map edited as a website row makes its
+  // public version follow the map as saved (own.js goLive), so opening a row while editing publishes nothing by itself
+  function liveOnSave(id) { return !!held && held.own === id && !WEBRO && spacesFlow(); }
   function siteToMine(then) {
     if (!spacesFlow() || !isSite(current)) return false;
     var ow = ownerOf(current);
@@ -4075,7 +4078,6 @@ page, so its styles keep the base they were made on).
       return true;
     }
     setHeld({ site: current.id, own: ow.id });
-    if (own && own.goLive) own.goLive(ow);   // edited on the website directly: each save public after its build (book/website-editing.md)
     picked = []; groupOff(); pickFrom = current.id; chosen = ow;
     show(ow);
     buildList(document.getElementById('m2-search').value);
@@ -4472,7 +4474,7 @@ page, so its styles keep the base they were made on).
     else if (held && m.id !== held.own && m.id !== held.site) setHeld(null);   // another map opened: the Site row is the site's state again
     if (isSite(m) && grid.classList.contains('m2-editing')) {   // a website row opened while editing: editing goes on, on the map behind it, as E there does; with nothing to edit behind it (a visitor, Website maps not editable) editing stops, its save sent
       var ow2 = ownerOf(m);
-      if (ow2 && !ow2.binned && !WEBRO && spacesFlow()) { setHeld({ site: m.id, own: ow2.id }); if (own && own.goLive) own.goLive(ow2); m = ow2; }
+      if (ow2 && !ow2.binned && !WEBRO && spacesFlow()) { setHeld({ site: m.id, own: ow2.id }); m = ow2; }
       else { var st = document.getElementById('m2-ed-stop'); if (st && !st.hidden) st.click(); }
     }
     chosen = m;
@@ -5303,7 +5305,7 @@ page, so its styles keep the base they were made on).
     // own. One grey look, no counts or times; its words by what the browser can do (a folder, or downloads only). Choose
     // a folder (where the browser can), Download, Back to the website's version (a website map), x for this visit (this
     // tab). In this way of working it replaces the window at the first change and the lines under the title. The owner
-    // editing a website map in Website sees it too, with Update the website alone (webUpdate)
+    // editing a map visitors see gets it as a notice, with no button (book/website-editing.md)
     var keepDl;   // keepDl(m): the map's file saved as on screen (set by the map's menu part, beside shown, which runs before this line: no initial value)
     // the owner's working map behind a website map shown in Website (held after E, or the website's row itself), when
     // Update the website can put it there; else null
@@ -5318,7 +5320,7 @@ page, so its styles keep the base they were made on).
     function keepShut() { try { return JSON.parse(sessionStorage.getItem('atlas-keep-x') || '[]'); } catch (e) { return []; } }
     function keepBar() {
       var bar = document.getElementById('m2-keepbar'), v = document.getElementById('m2-view'), m = keepMap();
-      var up = grid.classList.contains('m2-editing') && hasToken() && spacesFlow() && !!m && (isHeld(m) || !inMine(m) || m.publishedAt === 'live');   // the owner editing a map visitors see: a website map (its row, a Tests map, its working version gone live)
+      var up = grid.classList.contains('m2-editing') && hasToken() && spacesFlow() && !!m && ((isHeld(m) && !m.liveRefused) || !inMine(m) || m.publishedAt === 'live');   // the owner editing a map visitors see: a website map (its row, a Tests map, its working version gone live)
       remindRows(); safariCheck();
       var on = up || (keepsHere() && atRisk(m) && remindOn('bar') && keepShut().indexOf(m.id) < 0);
       bar.hidden = !on; v.classList.toggle('m2-kb-on', on);
@@ -5510,6 +5512,7 @@ page, so its styles keep the base they were made on).
     publishAll: { get: function () { return PUBLISH_ALL; } },
     oneRepo: { get: function () { return ONE_REPO; } },
     setPrivate: { get: function () { return setPrivate; } },
+    liveOnSave: { get: function () { return liveOnSave; } },
     publicVersions: { get: function () { return publicVersions; } },   // the build's public versions of the owner's published maps, left out of the list
     closed: { get: function () { return closed; } },
     saveClosed: { get: function () { return saveClosed; } },

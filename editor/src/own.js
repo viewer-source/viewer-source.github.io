@@ -1028,17 +1028,17 @@ import { ask, tell } from './say.js';
     // Update the website (Site and My Maps, book/keeping.md): the owner's edits of a website map reach the website only by
     // this, asked first in a window: the map's working version as GitHub holds it (its waiting save sent first) becomes
     // the website's, as Publish this version
-    function canUpdate(m) { return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !!pubName0(m) && m.publishedAt !== 'live'; }
-    // Editing a website map directly (book/website-editing.md): E on it in Website makes its public version follow the
-    // map as saved (published: live), so each save is on the website after its build; written once, no question, the
-    // bar says it while editing. Publish this version in GitHub fixes it at a commit again
+    function canUpdate(m) { return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !!pubName0(m) && m.publishedAt !== 'live'; }   // as canPublish, also while the map is edited: its waiting save is sent first
+    // Editing a website map directly (book/website-editing.md): the first save of a map edited as a website row makes its
+    // public version follow the map as saved (published: live), so each save is on the website after its build; written
+    // once, no question, the bar says it while editing. Publish this version in GitHub fixes it at a commit again
     function goLive(m) {
       if (!m || !m.priv || m.binned || V.oneRepo || !pubName0(m) || m.publishedAt === 'live' || !(repo() && token() && siteRepo())) return Promise.resolve();
       var id = m.id, name = pubName0(m), was = m.publishedAt;
       m.publishedAt = 'live';
       return siteFront(id, { set: { public: JSON.stringify(name), published: JSON.stringify('live') } }, 'Map edited on the website in the viewer')
-        .catch(function (e) { if (e === WAIT) return; m.publishedAt = was; tell(pubSay(e, 'Not edited on the website', true)); });
-    }   // as canPublish, also while the map is edited: its waiting save is sent first
+        .catch(function (e) { if (e === WAIT) return; m.publishedAt = was; m.liveRefused = true; tell(pubSay(e, 'The website does not follow this map', true)); });   // the bar's notice gone with it (its next look)
+    }
     function updateSite(m) {
       if (!canUpdate(m)) return Promise.resolve();
       var q = { title: 'Update the website', text: 'The website\u2019s version of \u201c' + mapName(m) + '\u201d is replaced by this one, with every change since. Visitors see it in a minute or two. Its address stays.', yes: 'Update the website' };
@@ -2968,6 +2968,8 @@ import { ask, tell } from './say.js';
     // the one open, or changed since) or a map not in the list: the whole list read again (privSoon). Its click data is
     // the new version's, written by the build the save started (privClicks)
     function privSaved(path, sha, text, drawn) {
+      var lv = /^maps\/([^/]+)\.(graphml|xml|sbgn)$/.exec(path);
+      if (lv && V.liveOnSave && V.liveOnSave(lv[1])) goLive(V.byId[lv[1]]);   // edited as a website row: public as saved from now on
       var m = /^maps\/([^/]+)(\.(graphml|xml|sbgn))$/.exec(path), c0 = m && privShown && privNow && privNow[m[1]];
       privSince = Date.now();
       if (!c0 || c0.ext !== m[2] || !drawn || privRun) return privSoon();
