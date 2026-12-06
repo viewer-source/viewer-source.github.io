@@ -174,7 +174,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   D.files['maps/' + ID + '.md'] = fixed.replace(/^published: .*$/m, 'published: "live"'); commit('Map edited on the website in the viewer');
   await load(page); dialogs = []; var h7 = head();
   await pick(page, ID, 'Publish this version'); await settle(page);
-  ok('7b. on a map edited directly, its confirm says later saves stay on GitHub', dialogs.length === 1 && dialogs[0] === 'The version on your website is replaced by this one in a minute or two. Its address stays. Later saves stay on GitHub until you publish again.', dialogs.join(' | '));
+  ok('7b. on a map edited directly, its confirm says later saves stay on GitHub', dialogs.length === 1 && dialogs[0] === 'The version on your website is replaced by this one in a minute or two. Its address stays. Later saves stay on GitHub until you publish again or edit it in Website.', dialogs.join(' | '));
   ok('7b. published: fixed at the newest commit again', line('published') === h7, line('published'));
   h1 = line('published');   // what Unpublish's undo (9) puts back
   // 8. renamed after Publish

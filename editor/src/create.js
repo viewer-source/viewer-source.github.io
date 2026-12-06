@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, src, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, x0, y0 } from './core.js';
+import { G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, src, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO } from './sbgn.js';
 import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
@@ -2849,8 +2849,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var nm = R.kind === 'protein' && sym.length === 1 && ni >= 0 && !nameNow(ni) ? sym[0].slice(12) : null;   // one HGNC symbol added to a protein with no name names it too, in the same step
       var refused = add.length && !R.api.set(R.id, add, [], nm);
       prefsKey = null; refsShow();
-      if (refused) warn('Not added (the file did not take them).');   // said by the pointer (warn: a note, msgs.js), as every result in Properties
-      else if (said.length) warn(said.join('. ') + '.');
+      if (refused) warn('Not added (the file did not take them).');   // said by the pointer (msgs.js), as every result in Properties
+      else if (said.length) (P.bad.length ? warn : noteSay)(said.join('. ') + '.');   // a plain note when all was taken in
     }
     function refsShow() {
       var R = !props.hidden && propNodes().length <= 1 ? annNow() : null;
@@ -2864,7 +2864,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         pdb.value = R.dbs[0]; pdb.disabled = R.dbs.length < 2;
         pin.placeholder = 'IDs or links'; pin.setAttribute('aria-label', 'IDs or links to add');
       }
-      var key = prefsOpen + '\u0000' + R.at + '\u0000' + R.title + '\u0000' + R.items.map(function (x) { return x.key + '\u0001' + x.q + (x.own ? '' : '!'); }).join('\u0000') ;
+      var key = prefsOpen + '\u0000' + R.at + '\u0000' + R.title + '\u0000' + R.items.map(function (x) { return x.key + '\u0001' + x.q + (x.own ? '' : '!'); }).join('\u0000');
       if (key === prefsKey) return;
       prefsKey = key;
       var order = R.dbs.concat(R.items.map(function (x) { return x.db; })), rows = R.items.map(function (x, j) { return [x, j]; }).sort(function (a, b) { return (order.indexOf(a[0].db) - order.indexOf(b[0].db)) || a[1] - b[1]; }).map(function (r) { return r[0]; });   // grouped by database, the item's own first in the list's order, each group as the file has it

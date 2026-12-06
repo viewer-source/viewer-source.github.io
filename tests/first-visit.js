@@ -1,4 +1,4 @@
-// First visit: where maps are saved is asked at the first change in a browser, not at the first edit (book/keeping.md,
+// First visit, on the Default page (the bar's page, V.keepBar): where maps are saved is asked at the first change in a browser, not at the first edit (book/keeping.md,
 // An effortless start: nothing is asked before there is something to keep).
 //   0. Editing alone asks nothing; a move (Cmd+A, an arrow key) asks.
 //   1. Chrome (folder picker): Work from a folder, Work on GitHub, Work in this browser, in that order; no token field.

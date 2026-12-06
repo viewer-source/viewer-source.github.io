@@ -9439,7 +9439,7 @@
   }
   function markU(m, what) {
     var id = m.id, name2 = pubName0(m) || publicNameFor(m), was = m.publishedAt || "", address = location.origin + location.pathname + "#" + name2;
-    var q = what === "publish" ? { title: "Publish", text: "This map goes on your website at " + address + " in a minute or two. Anyone can see and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish this version", text: "The version on your website is replaced by this one in a minute or two. Its address stays." + (m.publishedAt === "live" ? " Later saves stay on GitHub until you publish again." : ""), yes: "Publish" } : null;
+    var q = what === "publish" ? { title: "Publish", text: "This map goes on your website at " + address + " in a minute or two. Anyone can see and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish this version", text: "The version on your website is replaced by this one in a minute or two. Its address stays." + (m.publishedAt === "live" ? " Later saves stay on GitHub until you publish again or edit it in Website." : ""), yes: "Publish" } : null;
     return (q ? ask(q) : Promise.resolve(true)).then(function(go) {
       if (go) return markGo(m, what, id, name2, was);
     });
@@ -17271,7 +17271,7 @@
     prefsKey = null;
     refsShow();
     if (refused) warn("Not added (the file did not take them).");
-    else if (said.length) warn(said.join(". ") + ".");
+    else if (said.length) (P.bad.length ? warn : noteSay)(said.join(". ") + ".");
   }
   function refsShow() {
     var R = !props.hidden && propNodes().length <= 1 ? annNow() : null;

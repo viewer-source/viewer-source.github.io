@@ -5,7 +5,7 @@
 //   marks(page): the troubles the dot stands for, { cause: text }
 //   list(page): every message kept, [{ text, where, map }]
 //   chooseFolder(page): a folder chosen as a person does it, by the question of where to save (Work from a folder), asked
-//     at the first edit or opened by Switch where maps are saved
+//     at the first edit (on the Default page the first change) or opened by Switch where maps are saved
 function read(page, k, none) {
   return page.evaluate(function (k) { return window.m2Messages ? window.m2Messages[k]() : null; }, k)
     .then(function (v) { return v == null ? none : v; }, function () { return none; });

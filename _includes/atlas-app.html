@@ -5150,7 +5150,7 @@ page, so its styles keep the base they were made on).
       var i = list.indexOf(a), d = e.key === 'ArrowDown' ? 1 : -1;
       if (list.length) list[i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length].focus();
     }, true);
-    // E, or Ctrl or Cmd with E, switches between view and edit mode, the same as the menu's Edit mode and View mode
+    // E, or Ctrl or Cmd with E, switches between view and edit mode, the same as the map menu's Switch to edit mode and Switch to view mode
     // E alone not while typing (a field, a label being written), the modifier one also then
     document.addEventListener('keydown', function (e) {
       // the key E wherever it is typed: by its place on the keyboard (e.code), so it works in any layout (a Cyrillic or Greek
@@ -5478,7 +5478,7 @@ page, so its styles keep the base they were made on).
     pickedGroup: { get: function () { return function () { return pickedGroup; }; } },   // the group selected by its heading, else null
     mapSelected: { get: function () { return function () { return !!((area && current && area.map === current.id) || sel || lit); }; } },   // an area, an item or a line selected on the map shown (view mode)   // the group selected by its heading, else null
     draftDo: { get: function () { return draftDo; } },
-    keepBar: { get: function () { return spacesFlow(); } },   // Where changes are kept: the bar says it, no window at the first change (core.js firstKept, hereWarn)
+    keepBar: { get: function () { return spacesFlow(); } },   // Where changes are kept: the bar says it (no firstKept or hereWarn window); where to save asked at the first change (core.js askFirst)
     dropKept: { get: function () { return dropKept; } },
     draftIds: { get: function () { return draftIds; } },
     arrived: { get: function () { return arrived; } },
