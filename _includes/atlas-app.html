@@ -5203,7 +5203,7 @@ page, so its styles keep the base they were made on).
         : 'Changes kept in this browser only. Download the map to keep them, also before switching to Chrome or Edge (a folder there keeps every change).';
       bar.querySelector('[data-k="folder"]').hidden = up || !folders;
       bar.querySelector('[data-k="dl"]').hidden = up;
-      bar.querySelector('[data-k="back"]').hidden = up || !!m.mine || !!(own && own.backable && own.backable().indexOf(byId[m.id]) < 0);   // as the right-click offers it (own.js backable: its changes can become a copy)
+      bar.querySelector('[data-k="back"]').hidden = up || !!m.mine;
       bar.querySelector('[data-k="x"]').hidden = up;
       bar.querySelector('[data-k="off"]').hidden = up;
       v.style.setProperty('--m2-kb-h', bar.offsetHeight + 'px');
