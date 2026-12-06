@@ -54,11 +54,11 @@ t 4 node tests/sbgn-names.js python3
 t 4 node tests/sbgn-stack.js python3
 t 4 node tests/membership.js python3
 t 4 node tests/one-element.js
-t 5 node tests/clip-graphml.js --data=.
+t 5 node --max-old-space-size=8000 tests/clip-graphml.js --data=.
 t 5 node tests/cd-make.js
 t 6 node tests/clip.js
 t 6 node tests/clip-cd.js --data=.
-t 6 node tests/sbgn-identity.js
+t 6 node tests/sbgn-identity.js maps/extra/glycogen-muscle-graphml/glycogen-muscle-graphml.sbgn
 t 6 node tests/grid-size.js
 t 6 node tests/merge.js .
 t 6 node tests/corner-ports.js --data=.
