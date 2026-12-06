@@ -8,6 +8,7 @@
 //   5. x closes it for this visit (a reload of the tab too); a new tab shows it again.
 //  5b. x closes it in edit mode with a compartment selected under it (the editor's press on the map left the bar alone).
 //   6. Back to the website's version on the bar: the tag and the bar gone, "<name> (your changes)" in Deleted.
+//  6c. Cmd+Z undoes it (the tag and the bar back, the copy out of Deleted); redo lets go again.
 //  6b. Back a moment after a move: the copy holds that move; the map not edited again a few seconds later.
 //   7. Two website maps edited, Back to the website's versions on the list: both back, both copies in Deleted.
 //   8. No folder picker (Firefox, Safari): the words for downloads, no Choose a folder.
@@ -110,6 +111,14 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   ok('6. Back: no bar, no tag', !(await bar(p2)) && (await tag(p2, A)) === '', (await tag(p2, A)));
   var bn = await binned(p2);
   ok('6. its changes in Deleted', bn.some(function (n) { return / \(your changes\)$/.test(n); }), bn.join(' / '));
+  // 6c. one step of the list's undo: Cmd+Z brings the changes back (tag, bar) and takes the copy out of Deleted; redo lets them go again
+  var copies = function (l) { return l.filter(function (n) { return / \(your changes\)$/.test(n); }).length; }, n6 = copies(bn);
+  await p2.click('#m2-list .m2-map[data-id="' + A + '"]'); await p2.waitForTimeout(800);
+  await p2.keyboard.press('ControlOrMeta+z'); await p2.waitForTimeout(3500);
+  ok('6c. Cmd+Z: tagged edited again, the bar back', (await tag(p2, A)) === 'edited' && !!(await bar(p2)), await tag(p2, A));
+  ok('6c. ... the copy out of Deleted', copies(await binned(p2)) === n6 - 1, (await binned(p2)).join(' / '));
+  await p2.keyboard.press('ControlOrMeta+Shift+z'); await p2.waitForTimeout(4000);
+  ok('6c. redo: no tag, the copy in Deleted again', (await tag(p2, A)) === '' && copies(await binned(p2)) === n6, (await tag(p2, A)) + ' ' + (await binned(p2)).join(' / '));
   // 6b. Back a moment after a move: the copy holds that last move, the map not edited again afterwards
   await editOn(p2); await move(p2);
   await p2.mouse.click(760, 520); await p2.keyboard.press('Control+a'); await p2.keyboard.press('ArrowDown');
@@ -133,6 +142,9 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   if (!did) did = await menu(p, '#m2-list .m2-group', "Back to the website's versions");
   ok('7. Back to the website\'s versions in the list\'s menu', did);
   ok('7. both back', (await tag(p, A)) === '' && (await tag(p, B)) === '', (await tag(p, A)) + '|' + (await tag(p, B)));
+  await p.keyboard.press('ControlOrMeta+z'); await p.waitForTimeout(3500);
+  ok('7. Cmd+Z: both edited again, one step', (await tag(p, A)) === 'edited' && (await tag(p, B)) === 'edited', (await tag(p, A)) + '|' + (await tag(p, B)));
+  await p.keyboard.press('ControlOrMeta+Shift+z'); await p.waitForTimeout(4000);
   bn = await binned(p);
   ok('7. four copies in Deleted in all', bn.filter(function (n) { return / \(your changes\)( \(\d+\))?$/.test(n); }).length === 4, bn.join(' / '));
   // 9. a map of one's own

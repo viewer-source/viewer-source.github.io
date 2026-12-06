@@ -1543,7 +1543,7 @@
     kind = kind || 'StateVariable';
     var G0 = gml(t, opt), n0 = G0.node[id];
     var cf = n0 ? cfgOf(n0.geo.parentNode) : '';
-    if (cf !== 'Macromolecule' && !(kind === 'UnitOfInformation' && (cf === 'NucleicAcidFeature' || actOf(G0, id) != null))) return t;   // the glyph set the editor offers: state variables on macromolecules only, units of information on them, on nucleic acid features and on any activity (its unit's text, AF; none on a simple chemical)
+    if (cf !== 'Macromolecule' && cf !== 'Complex' && !(kind === 'UnitOfInformation' && (cf === 'NucleicAcidFeature' || actOf(G0, id) != null))) return t;   // the glyph set the editor offers: state variables on macromolecules and complexes, units of information on them, on nucleic acid features and on any activity (its unit's text, AF; none on a simple chemical)
     var r = svIcon(t, value, opt, smallOf(t, id, opt, G0), kind); t = r[1];
     var G = gml(t, opt), n = G.node[id], L = n && labelsOf(G, id);
     if (!L || !L.main) return t;

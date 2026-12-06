@@ -458,11 +458,13 @@ def optional(module):
 
 
 def entry_of(title, group, order, d, **more):
-    # a map's entry (_maps/<id>.md front matter) from its drawing (drawn() and its file): its first download the file
+    # a map's entry (_maps/<id>.md front matter) from its drawing (drawn() and its file): its first download the file;
+    # Open in Newt on every SBGN-ML map, Newt's own format, as the converted maps have it
     return dict({'title': title, 'topic': title, 'tab': '', 'page': '', 'group': group, 'order': order, 'kind': 'map',
                  'draft': False, 'tag': '', 'image': d['image'], 'width': d['width'], 'height': d['height'], 'scale': 1,
                  'annotation': d['annotation'], 'image_error': '', 'v': d['v'], 'colours': True, 'legend': 'sbgn',
-                 'downloads': [{'label': 'SBGN-ML', 'url': d['file']}, {'label': 'SVG', 'url': d['image']}]},
+                 'downloads': [{'label': 'SBGN-ML', 'url': d['file']}, {'label': 'SVG', 'url': d['image']},
+                               {'label': 'Newt', 'url': 'http://web.newteditor.org/?URL=' + SITE + d['file']}]},
                 **({'shapes': True} if d.get('shapes') else {}), **{k: d[k] for k in ('src', 'edit_path', 'edit_base', 'made_here') if k in d}, **more)
 
 
@@ -517,7 +519,16 @@ def entry(mid, folder='maps'):
     return front(open(path, encoding='utf-8').read()) if os.path.exists(path) else ({}, '')
 
 
-SITE = 'https://viewer-source.github.io'
+def site_url():   # the site's own address (url and baseurl in _config.yml), for links another tool opens (Newt)
+    try:
+        text = open(os.path.join(ROOT, '_config.yml'), encoding='utf-8').read()
+    except OSError:
+        text = ''
+    get = lambda k: (re.search(r'^%s:\s*["\']?([^"\'#\s]*)' % k, text, re.M) or [None, ''])[1]
+    return (get('url') or 'https://viewer-source.github.io').rstrip('/') + get('baseurl').rstrip('/')
+
+
+SITE = site_url()
 ENDINGS = (('-sbml.xml', 'SBML'), ('.xml', 'CellDesigner'), ('.graphml', 'GraphML'), ('.sbgn', 'SBGN-ML'), ('.png', 'PNG'),
            ('.csv', 'Annotation'))
 

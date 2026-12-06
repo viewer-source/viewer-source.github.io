@@ -322,7 +322,6 @@ import { ask, tell } from './say.js';
       // the clicked map's or group's own items first, as file lists keep them; the new maps and groups under a line
       if (mapItems.length) items = mapItems.concat([null], items);
       items.mapItems = mapItems.length;   // the viewer puts the map's downloads after them
-      if (m && cdOf(m)) items.dl = [packItem('Download as MINERVA zip', function () { packZip([m], false, mapName(m)); })];   // after the map's own downloads
       var siteG = t && !m && tg && !ownGroup(tg) && !t.dataset.bin && canRenameGroup(tg) ? tg : null;   // a site group: renamed too
       var packG = t && !m && tg && !t.dataset.bin && inGroup(tg).length && inGroup(tg).every(cdOf) ? tg : null;   // a group of CellDesigner maps only: packed whole
       if (packG) items = [packItem('Download as MINERVA zip', function () { packZip(inGroup(packG), true, packG); }), null].concat(items);
@@ -485,7 +484,31 @@ import { ask, tell } from './say.js';
       if (!V.keepBar || (repo() && token())) return [];
       return V.maps.filter(function (m) { return !m.mine && !m.binned && !m.shownAs && V.drafts[m.id] && canCopy(m); });   // its changes can become a copy
     }
+    // One step of the list's undo (as Restore example maps): undone, each map's kept changes and its folder file are back
+    // and the copy made in Deleted goes; redo lets them go again (a new copy)
     function backToSite(ms) {
+      var done = [], step = {}, fwd = backRun(ms, done);
+      step.undo = function () { return fwd.then(function () { return backUndo(done); }); };
+      step.redo = function () { var again = done.map(function (x) { return V.byId[x.id]; }); done = []; fwd = backRun(again, done); return fwd; };
+      listDid(step.undo, step.redo, step);
+      return fwd.then(function () { var k = listPast.indexOf(step); if (!done.length && k >= 0) listPast.splice(k, 1); });   // nothing let go: no step
+    }
+    function backUndo(done) {   // editing of one of them ends first, as backRun's does: the draft is put back under no editor
+      var ed = V.grid.classList.contains('m2-editing') && V.chosen && done.some(function (x) { return x.id === V.chosen.id; }), st = document.getElementById('m2-ed-stop');
+      if (ed && (!st || st.hidden)) { tell('Not undone while the map is being edited. Leave editing, then undo.'); return Promise.resolve(); }
+      if (ed) st.click();
+      return new Promise(function (res) { setTimeout(res, ed ? 300 : 0); }).then(function () {
+        return Promise.all(done.map(function (x) {
+          var c = V.byId[x.copy]; if (c) erase([c]);
+          return draftPut(x.id, Object.assign({}, x.d)).then(function () { return folderMove(x.id, false); });
+        }));
+      }).catch(function (e) { tell('Back to the website\'s version not undone (' + (e && e.message ? e.message : e) + ').'); }).then(function () {
+        V.refreshMine();
+        var c = V.current && V.byId[V.current.id];
+        if (c && done.some(function (x) { return x.id === c.id; }) && !V.grid.classList.contains('m2-editing')) V.put(c, true);   // shown with its changes again
+      });
+    }
+    function backRun(ms, done) {   // done: { id, d (the kept changes let go), copy (the copy's id) } of each map let go
       ms = ms.filter(function (m) { return m && !m.mine && V.drafts[m.id]; });
       if (!ms.length) return Promise.resolve();
       var ed = V.grid.classList.contains('m2-editing') && V.chosen && ms.some(function (m) { return m.id === V.chosen.id; }), st = document.getElementById('m2-ed-stop');
@@ -499,7 +522,7 @@ import { ask, tell } from './say.js';
           return p.then(function () {
             var d = V.drafts[m.id]; if (!d || !d.text) return;
             return copyOf(m, function () { return d.text; }, mapName(m) + ' (your changes)', false)
-              .then(function (r) { var c = V.byId[r.id]; return c ? bin(c, true) : null; })
+              .then(function (r) { done.push({ id: m.id, d: d, copy: r.id }); var c = V.byId[r.id]; return c ? bin(c, true) : null; })
               .then(function () { return folderMove(m.id, true); })   // the map's edited file in the folder to its Deleted too: the folder holds no changed file under the website map's name
               .then(function () { return unkeep(m.id); });
           }).catch(function (e) { tell(mapName(m) + ' not set back to the website\'s version (' + (e && e.message ? e.message : e) + ').'); });
@@ -610,6 +633,43 @@ import { ask, tell } from './say.js';
         if (used) letGo(url); else URL.revokeObjectURL(url);
       }, 10000);
     }
+    // A reader's map has no click data from a build (atlas-data/<id>.json): view mode's menu (Show annotation, Copy name,
+    // Find in all maps) reads its molecules from its own drawing (drawText: the data-n groups and the role classes, as
+    // the three formats draw them): each group's kind by its shape's class, its name by its largest named text, its box
+    // measured where the drawing places it, as on a site map. The role names (c-, t-, hl) are the renderers' (yrender.js
+    // role, cdrender.js ROLE, their masters): read here only, kept in step with them. Compartments and processes left out, as
+    // the build's data leaves them; no annotations, the file has none the viewer reads
+    function clickOf(svg) {   // a promise of the nodes, read 400 groups at a time so a large map never holds the page
+      var KIND = { protein: 'Macromolecule', metabolite: 'SimpleChemical', gene: 'NucleicAcidFeature', complex: 'Complex', white: '' };
+      var box = document.createElement('div'), out = [], k = 0;
+      box.style.cssText = 'position:absolute;left:-100000px;top:0;width:10px;height:10px;overflow:hidden;visibility:hidden';
+      box.innerHTML = String(svg || '').replace(/^\s*<\?xml[^>]*>\s*/, '');
+      document.body.appendChild(box);
+      var gs = Array.prototype.slice.call(box.querySelectorAll('svg g[data-n]'));
+      var own = function (g, sel) { return Array.prototype.filter.call(g.querySelectorAll(sel), function (x) { return x.closest('g[data-n]') === g; }); };
+      var size = function (t) { return parseFloat(t.getAttribute('font-size')) || 0; };
+      function one(g) {
+        var sh = own(g, '[class^="c-"], [class*=" c-"]')[0], rm = sh && /(?:^| )c-(?:hl)?([A-Za-z]+)/.exec(sh.getAttribute('class')), role = rm && rm[1].toLowerCase();   // c-hlProtein: a highlighted protein
+        if (!role || !(role in KIND)) return;
+        // its name: its own texts of a role (t-page: a name drawn outside its shape), not its icons' (t-white on a coloured node), the largest
+        var ts = own(g, 'text').filter(function (t) { var c = t.getAttribute('class') || ''; return /(?:^| )t-/.test(c) && (role === 'white' || !/(?:^| )t-white\b/.test(c)); });
+        var big = Math.max.apply(null, ts.map(size).concat(0)), label = '';
+        ts.filter(function (t) { return size(t) === big; }).forEach(function (t) { var x = t.textContent.trim(); if (x) label += !label ? x : /-$/.test(label) ? x : ' ' + x; });   // a wrapped name: IL-1 stays IL-1
+        if (!label || (role === 'white' && /^(AND|OR|NOT|\u2261|\u03c4)$/.test(label))) return;   // a logic gate, an equivalence, a delay: no molecule
+        var b = g.getBBox(), m = g.getCTM(); if (!m || !b.width) return;
+        var xs = [], ys = [];
+        [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].forEach(function (c) { xs.push(m.a * c[0] + m.c * c[1] + m.e); ys.push(m.b * c[0] + m.d * c[1] + m.f); });
+        var x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys);
+        out.push({ label: label, 'class': KIND[role], box: [x0, y0, Math.max.apply(null, xs) - x0, Math.max.apply(null, ys) - y0], props: [] });
+      }
+      return new Promise(function (res, rej) {
+        (function step() {
+          try { for (var end = Math.min(gs.length, k + 400); k < end; k++) one(gs[k]); }
+          catch (e) { box.remove(); rej(e); return; }
+          if (k < gs.length) setTimeout(step, 0); else { box.remove(); res(out); }
+        })();
+      });
+    }
     function mineEntry(r) {
       var u = mineURLs[r.id];
       if (!u || u.at !== r.at) {   // new addresses for a new version, the old ones let go
@@ -623,6 +683,7 @@ import { ask, tell } from './say.js';
       // opens at the size the editor draws it and is fitted on the size it keeps
       // colours: its picture drawn with the role classes (drawText, core.js), so Settings' Map colours (File, Default) apply
       if (sbm) { e.editBase = emptyBase(); e.ownText = function () { return r.text; }; e.editPath = r.file; }   // edited as a site's SBGN-ML map, from the GraphML sbOwn makes of its text (sbgn.js)
+      e.clickOwn = function () { if (!u.nodes) u.nodes = new Promise(function (res) { setTimeout(res, 200); }).then(function () { return clickOf(r.svg); }).catch(function (err) { u.nodes = null; throw err; }); return u.nodes; };   // no build's click data: its molecules read from its drawing once per version, after the map is shown, in steps (Recon 2's 9,000: about 1 s in all)
       if (r.pub) { e.tag = 'public'; e.published = true; e.from = r.pubFrom || ''; }   // a published copy on its way to the site (publish)
       return e;
     }
@@ -1607,11 +1668,14 @@ import { ask, tell } from './say.js';
     function pngFitted(d, px) {
       return createImageBitmap(new Blob([d], { type: 'image/png' })).then(function (bm) { return toPng(bm, px).then(function (x) { bm.close(); return x; }); }, function () { throw new Error('not a PNG this browser can read'); });
     }
+    // one CellDesigner map's Download as MINERVA zip, for the viewer's downloads of it (the map's menu, the list's, the
+    // Downloads window): [label, go, greyed] or null
+    function zipOne(m) { m = m && V.byId[m.id]; return m && !m.binned && cdOf(m) ? packItem('Download as MINERVA zip', function () { packZip([m], false, mapName(m)); }) : null; }
+    // a menu's Download as MINERVA zip: while one zip is being made, greyed and saying so, in place of a pop-up
+    function packItem(label, go) { return packing ? ['Making the MINERVA zip...', go, true] : [label, go]; }
     // Download as MINERVA zip: ms the maps in the list's order (a group's, one map, a selection), whole a group packed
     // whole (its kept files go back with it). The top level first: the group's first map if among them, else the first.
     // Refused whole with the reason; what is left out or changed on the way said once the zip is downloaded
-    // a menu's Download as MINERVA zip: while one zip is being made, greyed and saying so, in place of a pop-up
-    function packItem(label, go) { return packing ? ['Making the MINERVA zip...', go, true] : [label, go]; }
     function packZip(ms, whole, name) {
       if (packing) return;   // its menu item greyed meanwhile (packItem)
       packing = true; storedAll = null;   // the pictures this browser keeps read afresh: the last read may be up to 2 s old
@@ -2928,7 +2992,7 @@ import { ask, tell } from './say.js';
       read: function () { return mineIn; },
       here: function () { return (groupsHere = mineGroupsHere()); }, groups: function () { return groupsHere; }, order: mineGroups,   // order: every group the reader made, on the site or not, in their order
       withMine: withMine, addPaint: addPaint, isGroup: ownGroup, movable: movable, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
-      rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, updateSite: updateSite, canUpdate: canUpdate, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
+      rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, updateSite: updateSite, canUpdate: canUpdate, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
       tool: { kind: function (id) { return fmtOf(V.byId[id] || {}); }, name: function (id) { var m = V.byId[id]; return m ? mapName(m) : ''; }, text: function (id) { var m = V.byId[id]; return m ? textNow(m) : Promise.reject(new Error('the map is no longer in the list')); }, add: fromTool }   // what a tool's run is handed (tools.js)
     };
     mineIn.then(upAll).then(binMigrate);

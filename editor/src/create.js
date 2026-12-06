@@ -2,7 +2,7 @@ import { shared, V } from './state.js';
 import { G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, src, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO } from './sbgn.js';
-import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
+import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
 import { sbJs } from './engines.js';
 import { CD_DEF_KEY, CD_GATE, PF_CD, cdClick, cdDeleteItem, cdFill, cdGateMarks, cdGhost, cdInfo, cdItems, cdKind, cdMake, cdNameDown, cdOverMarks, cdPal } from './cdcreate.js';
 import { origAll, origDrop, origKeep, origGh, origPut } from './own.js';
@@ -994,6 +994,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // the macromolecule under P, only when it is the innermost such glyph there: a simple chemical lying over a protein
     // takes the right click (else Add state variable would go to the protein under it)
     function macroAt(P) { var i = madeAt(P); return i >= 0 && nodes2[i].shape.kind === 'Macromolecule' ? i : -1; }
+    // the complex under P off its members (SBGN-ML: its state variables and units of information, as a macromolecule's)
+    function complexAt(P) { return madeAt(P) >= 0 ? -1 : innermost(P, function (n) { return n.shape.kind === 'Complex'; }); }
     // the places a state variable sits on its node's border, as [rx, ry], as ports:
     // the corners, each side's middle and the points between them; never marked, a drag always lands on the nearest.
     // new ones fill them by svPlaces (worked out from the node's size, below)
@@ -1104,6 +1106,11 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         eout.late = true;   // rarely used: after the common items, above Delete
         return eout;
       }
+      var cx = k < 0 && P && palOn() && !afKind() && !shared.afSbgn ? complexAt(P) : -1;
+      if (cx >= 0) {   // a complex off its members: its icons as a macromolecule's (SBGN PD allows them, Newt writes them)
+        var cxid = nodes2[cx].id;
+        return [['Add state variable', function () { makeState(P); }], ['Add unit of information', function () { makeUnit(cxid); }]];
+      }
       var pc = k >= 0 && nodes2[k].shape.kind === 'Process' ? sbJs.classOf(src(), nodes2[k].id) : '';
       if (sbJs.PROCESSES.indexOf(pc) >= 0) {   // its kinds by Change identity, the palette's names (not an association or dissociation of a file)
         var pid = nodes2[k].id, psigns = PAL_PD.filter(function (g) { return g[0] === 'Process nodes'; })[0][1];
@@ -1121,11 +1128,12 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         return pit;
       }
       // a compartment's name in one of its six places (never in the middle):
-      // over a named compartment and nothing else, the places it is not in (sbgn_edit.nameAt)
-      var stackOn = on && V.current === map && shared.F.stacks && full() && !!sbJs;   // stacking on GraphML maps too (Full editing), names on SBGN-ML maps (F.stacks)
-      var hc = k < 0 && P && (palOn() || stackOn) ? hit(P) : null;
+      // over a named compartment and nothing else, the places it is not in (sbgn_edit.nameAt). Layout only too:
+      // both change only the drawing, as Turn process and bend points do
+      var stackOn = on && V.current === map && shared.F.stacks && !!sbJs;   // stacking on GraphML maps too, names on SBGN-ML maps (F.stacks)
+      var hc = k < 0 && P && stackOn ? hit(P) : null;
       if (hc && hc.n != null && hc.p == null && nodes2[hc.n].comp) {
-        var cid = nodes2[hc.n].id, np = palOn() ? sbJs.namePlaces(shared.text, cid) : null, sm = sbJs.stackMoves(shared.text, cid);   // the places its name can take (a name too wide for a side: the middles only); where it partly overlaps another, its order
+        var cid = nodes2[hc.n].id, np = sbOn() ? sbJs.namePlaces(shared.text, cid) : null, sm = sbJs.stackMoves(shared.text, cid);   // the places its name can take (a name too wide for a side: the middles only); where it partly overlaps another, its order
         var go = function (t2) { commit(t2, { name: 'compartment', sel: [cid], quiet: true }); };
         var its = (np ? np[1] : []).map(function (q) { return [NAME_WORDS[q], function () { go(sbJs.nameAt(shared.text, cid, q)); }]; });
         if (sm[1]) its.push(['Bring forward', function () { go(sbJs.restack(shared.text, cid, 1)); }]);
@@ -1290,6 +1298,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     function makeState(P) {   // an empty state variable on the first free place (svRoom: anywhere on the shape, from the bottom; the glyph grown where none is), selected to be dragged
       var i = macroAt(P);
+      if (i < 0) i = complexAt(P);
       if (i < 0) return;
       var k = svK(i), room = svRoom(i, [18 * k, 18 * k], null), was = boxOf(i);
       var id = nodes2[i].id, j = svList(i).filter(function (h) { return h[3] === SV; }).length;   // after the state variables, before the units
@@ -1555,7 +1564,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (own ? !own.on() : shared.afSbgn || afKind()) return null;
       var res = own ? null : svIcons(), found = null, pad = 3 / V.z, acts = hybridActs();   // a hybrid map's activities keep their units as on an AF map (sbcreate.js)
       nodes2.forEach(function (n, k) {
-        if (own ? own.far(P, k) : n.shape.kind !== 'Macromolecule' && n.shape.kind !== 'NucleicAcidFeature' || (acts && acts[n.id] != null)) return;   // the format's own: too far from its box
+        if (own ? own.far(P, k) : n.shape.kind !== 'Macromolecule' && n.shape.kind !== 'NucleicAcidFeature' && n.shape.kind !== 'Complex' || (acts && acts[n.id] != null)) return;   // the format's own: too far from its box
         svList(k, res).forEach(function (q, j) { if (Math.abs(P[0] - q[1][0]) <= q[2][0] / 2 + pad && Math.abs(P[1] - q[1][1]) <= q[2][1] / 2 + pad) found = [k, j]; });
       });
       return found;

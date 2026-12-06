@@ -1905,7 +1905,7 @@ page, so its styles keep the base they were made on).
     [/^(Add|Edit) unit of information text$/, 'Add or edit unit of information text'],
     [/^Unit of information ct:/, 'Unit of information ct:mRNA or ct:gene']
   ];
-  var MENU_PAGE = ['Switch to viewer or edit', '|', 'New SBGN-ML map', 'New CellDesigner map', '|', 'Full screen with tools', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Copy image as PNG', 'Copy image as SVG', '|', 'Open in Newt', 'Open in MINERVA', '|', "Back to the website's version", 'Update the website'];
+  var MENU_PAGE = ['Switch to viewer or edit', '|', 'New SBGN-ML map', 'New CellDesigner map', '|', 'Full screen with tools', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Copy image as PNG', 'Copy image as SVG', '|', 'Open in Newt', 'Open in MINERVA', '|', "Back to the website's version", 'Update the website'];
   var MENU_MAPTOOLS = ['Snap map to grid', 'Repack all complexes', 'Show grid', 'Snap to grid', 'Add background image…', 'Remove all bend points'];
   var MENU_LISTNEW = ['New SBGN-ML map', 'New CellDesigner map', 'Add map from file', 'Add group', 'Restore example maps', "Back to the website's versions"];
   var MENU_LISTVIEW = ['Open all groups', 'Close all groups', 'Show or hide file extensions'];
@@ -2273,6 +2273,7 @@ page, so its styles keep the base they were made on).
   // the list, down to the page's end (a short list, its groups closed, leaves most of the column empty), as on the
   // list's own empty space; only beside the map and while the list is in sight
   var mapDownloads = null;   // a map's download items, set by the map's right-click menu below (used by the list's too)
+  var zipOne = null;   // the editor's Download as MINERVA zip of one CellDesigner map (own.js zipOne), once it is loaded
   var listNav = document.querySelector('.m2-nav'), listWide = window.matchMedia('(min-width: 941px)');
   function underList(e) {
     var list = document.getElementById('m2-list'), n = listNav.getBoundingClientRect();
@@ -2299,7 +2300,7 @@ page, so its styles keep the base they were made on).
     // Keep for offline: on one map after its downloads (both take the map to this device); on a group or the list a group of its own
     var off = one ? offItems(dm) : !row && !inBin && !e.target.closest('.m2-link-group') ? offItems(null, grp ? grp.dataset.group : null) : [];   // a group of links keeps nothing
     if (one && mapDownloads) {
-      var rect = { left: e.clientX, top: e.clientY }, dls = mapDownloads(dm).map(function (d) { return [d[0], function () { d[1](rect); }]; }).concat(items.dl || [], off);   // the editor's downloads of it after (Download as MINERVA zip)
+      var rect = { left: e.clientX, top: e.clientY }, dls = mapDownloads(dm).map(function (d) { return [d[0], function () { d[1](rect); }, d[2]]; }).concat(off);
       off = [];
       var at = items.mapItems || 0;   // where the editor's map items end
       if (dls.length) items.splice.apply(items, [at, 0].concat(at ? [null] : [], dls, at || !items.length ? [] : [null]));
@@ -3199,8 +3200,8 @@ page, so its styles keep the base they were made on).
   })();
   function loadNodes(m) {
     nodes = null; sel = null; lines = null; lit = null; renderInfo(); drawPin(); drawLit();
-    if (!m.annotation) return;
     var done = function (list) { if (current === m) { nodes = list; renderInfo(); focusNode(); } };
+    if (!m.annotation) { if (m.clickOwn) m.clickOwn().then(done, function () {}); return; }   // a reader's map: its molecules from its drawing (own.js clickOf)
     var kp = ed && !m.shownAs ? ed.keep(m) : null;   // a map just edited: the boxes of the moved nodes where they are drawn now
     // its lines only once the site's build has drawn the map as it is (an edited drawing's lines are not in the data)
     get(m.annotation + ver(m)).then(function (d) { if (d) { if (current === m && !kp) lines = (d.lines || []).map(polys); done(kp ? ed.boxes(kp, d.nodes) : d.nodes); } });
@@ -3364,6 +3365,10 @@ page, so its styles keep the base they were made on).
     pin.style.display = 'block';
     pin.style.transform = 'translate(' + (tx + (b[0] + b[2] / 2) / k * z) + 'px,' + (ty + (b[1] + b[3] / 2) / k * z) + 'px)';
   }
+  function kindHead(n) {   // 'Protein: AKT1'; a node of no known kind (a reader's map's plain glyph): its name alone
+    var k = n.members ? 'Protein family' : (KIND[n['class']] || n['class'] || '');
+    return k && n.label ? k + ': ' + n.label : k || n.label || '';
+  }
   function renderInfo() {
     // --m2-info-float read again here: a style's file can arrive after the panel was first placed (the styles page)
     if (wide.matches && !isFull() && (infoTab() ? info.parentNode !== document.querySelector('.m2-nav') : setting('info-float') !== info.classList.contains('m2-over'))) { placeInfo(); return; }
@@ -3371,7 +3376,7 @@ page, so its styles keep the base they were made on).
     if (!nodes || !sel) return;
     var p = props(sel.props);
     var family = !!sel.members;
-    var head = el('div', 'm2-info-head'), h = el('h3', null, (family ? 'Protein family' : (KIND[sel['class']] || sel['class'])) + (sel.label ? ': ' + sel.label : ''));
+    var head = el('div', 'm2-info-head'), h = el('h3', null, kindHead(sel));
     var x = el('button', 'm2-info-close');
     x.type = 'button'; x.title = 'Close'; x.setAttribute('aria-label', 'Close');
     x.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg>';
@@ -4349,34 +4354,8 @@ page, so its styles keep the base they were made on).
       return (kp.pic = decoded(u).catch(function () { return p; }));
     });
   }
-  function put(m, keep) {
-    if (ed) ed.leaving(m);   // editing ends first, so the edited drawing is kept for this map
-    if (m.mine && byId[m.id]) m = byId[m.id];   // a reader's own map: its newest version (editing just ended may have saved one)
-    var kp = ed && !m.shownAs ? ed.keep(m) : null;   // a map just edited: its edited drawing until the site's build catches up
-    if (kp) m = Object.assign({}, m, { width: kp.width, height: kp.height });
-    current = m;
-    document.getElementById('m2-draft').hidden = !(kp && kp.draft) || spacesFlow();   // Site and My Maps: said by the bar (keepBar)
-    nudge(m, kp);
-    keepBar();
-    sourceRow(); shapesRow();
-    if (ed) ed.left(m);
-    document.getElementById('m2-title').textContent = m.title;
-    document.title = m.title + ' – {{ include.name }}';
-    img.style.visibility = 'hidden';  // only if the new picture is not there yet
-    offNote(false);
-    (kp ? keptPic(kp) : get(m.image + ver(m))).then(function (pic) {
-      if (current !== m) return;
-      if (!pic) { offNote(offline() && !m.mine); ed.pictured(true); return; }   // no picture: the Edit window waiting for it goes on (the editor draws its own); offline, the note
-      if (pic !== img) { img.removeAttribute('id'); pic.id = 'm2-img'; pic.alt = m.title; img.replaceWith(pic); img = pic; }
-      img.style.visibility = '';
-      draw();
-      if (!reloaded()) m2Shown();   // the first map in: the page shown whole (reloaded in edit mode: once editing has started, core.js begin, or at the limit)
-      ed.pictured();   // the Edit window waiting for this picture (a reload in edit mode): editing starts on it
-    });
-    var rv = reloaded();
-    if (rv && !rv.done && m.id === rv.map) { rv.done = true; z = rv.z * rv.bz / bz; tx = rv.tx; ty = rv.ty; moved = rv.moved !== false; panelPlaced(); draw(); }   // reloaded while editing: where it was
-    else if (keep) draw(); else if (mode === 'fit') fit(); else standard();
-    loadNodes(m); // after the view, so that a search result can centre its node
+  // the download row under the map and the Downloads window, for map m (again once the editor loads: its MINERVA zip)
+  function dlRow(m) {
     var dl = document.getElementById('m2-downloads');
     dl.innerHTML = '';
     var url = {};
@@ -4409,6 +4388,7 @@ page, so its styles keep the base they were made on).
       var a = dl.appendChild(file(l, url[l] || '#'));
       if (!url[l]) { a.removeAttribute('download'); a.setAttribute('data-make', l.toLowerCase()); }
     });
+    if (zipOne && zipOne(m)) { var zl = dl.appendChild(file('MINERVA zip', '#')); zl.removeAttribute('download'); zl.setAttribute('data-zip', ''); }   // a CellDesigner map packed for MINERVA by the editor (dlRow again once it loads); no download attribute: the files' own handler leaves it
     if (url.Annotation) dl.appendChild(file('Data', url.Annotation, null, 'Annotation table (CSV)'));
     if (url.References) dl.appendChild(file('References', url.References, null, 'References per process (CSV)'));
     ['Newt', 'MINERVA'].forEach(function (l) {
@@ -4422,6 +4402,36 @@ page, so its styles keep the base they were made on).
     fillMenu(dl, document.getElementById('m2-dlwin'));   // Open in too, shown only with --m2-dl-ext (class m2-x)
     fillMenu(dl, document.getElementById('m2-extwin'), 'ext');
     railFill();
+  }
+  function put(m, keep) {
+    if (ed) ed.leaving(m);   // editing ends first, so the edited drawing is kept for this map
+    if (m.mine && byId[m.id]) m = byId[m.id];   // a reader's own map: its newest version (editing just ended may have saved one)
+    var kp = ed && !m.shownAs ? ed.keep(m) : null;   // a map just edited: its edited drawing until the site's build catches up
+    if (kp) m = Object.assign({}, m, { width: kp.width, height: kp.height });
+    current = m;
+    document.getElementById('m2-draft').hidden = !(kp && kp.draft) || spacesFlow();   // Site and My Maps: said by the bar (keepBar)
+    nudge(m, kp);
+    keepBar();
+    sourceRow(); shapesRow();
+    if (ed) ed.left(m);
+    document.getElementById('m2-title').textContent = m.title;
+    document.title = m.title + ' – {{ include.name }}';
+    img.style.visibility = 'hidden';  // only if the new picture is not there yet
+    offNote(false);
+    (kp ? keptPic(kp) : get(m.image + ver(m))).then(function (pic) {
+      if (current !== m) return;
+      if (!pic) { offNote(offline() && !m.mine); ed.pictured(true); return; }   // no picture: the Edit window waiting for it goes on (the editor draws its own); offline, the note
+      if (pic !== img) { img.removeAttribute('id'); pic.id = 'm2-img'; pic.alt = m.title; img.replaceWith(pic); img = pic; }
+      img.style.visibility = '';
+      draw();
+      if (!reloaded()) m2Shown();   // the first map in: the page shown whole (reloaded in edit mode: once editing has started, core.js begin, or at the limit)
+      ed.pictured();   // the Edit window waiting for this picture (a reload in edit mode): editing starts on it
+    });
+    var rv = reloaded();
+    if (rv && !rv.done && m.id === rv.map) { rv.done = true; z = rv.z * rv.bz / bz; tx = rv.tx; ty = rv.ty; moved = rv.moved !== false; panelPlaced(); draw(); }   // reloaded while editing: where it was
+    else if (keep) draw(); else if (mode === 'fit') fit(); else standard();
+    loadNodes(m); // after the view, so that a search result can centre its node
+    dlRow(m);
     var source = textOf(m), box = document.getElementById('m2-text');
     box.innerHTML = '';
     if (source) get(source.data + ver(source)).then(function (d) { if (current === m && d) box.innerHTML = d.html; });
@@ -4937,8 +4947,16 @@ page, so its styles keep the base they were made on).
       else if (own1) out.push([own1.label === 'CellDesigner' ? 'Download CellDesigner XML' : 'Download ' + own1.label, function () { saveAs(own1.url, fileName(own1.url)); }]);
       if (!m.imageError && (url.PNG || url.SVG || m.image)) out.push(['Download PNG', function (r) { saveImage(m, url, 'png', r, sh); }]);
       if (!m.imageError && (svgOf(m, url) || sh && sh.svg)) out.push(['Download SVG', function (r) { saveImage(m, url, 'svg', r, sh); }]);
+      var z = zipOne && zipOne(m); if (z) out.push([z[0], function () { z[1](); }, z[2]]);   // a CellDesigner map: the editor packs it for MINERVA (greyed while a zip is made)
       return out;
     };
+    // the row's and the Downloads window's MINERVA zip: the editor packs the map shown
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[data-zip]'), m = grid.classList.contains('m2-editing') && chosen ? chosen : current, z = a && m && zipOne && zipOne(m);
+      if (!a) return;
+      e.preventDefault();
+      if (z) z[1]();
+    });
     // the row's and the Downloads window's PNG or SVG with no file of the site's: made here, as the menus make them
     document.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('a[data-make]'), m = grid.classList.contains('m2-editing') && chosen ? chosen : current, url = {};
@@ -4974,7 +4992,7 @@ page, so its styles keep the base they were made on).
       if (a && ax >= a.x && ax <= a.x + a.w && ay >= a.y && ay <= a.y + a.h) return areaMenu(box, m, url, a);   // inside the area selected: its own items
       if (n) {   // a molecule, a complex or a reaction: its name first
         var name = n.label || '';
-        box.appendChild(el('div', 'm2-cx-head', (n.members ? 'Protein family' : (KIND[n['class']] || n['class'])) + (name ? ': ' + name : '')));
+        box.appendChild(el('div', 'm2-cx-head', kindHead(n)));
         item(box, 'Show annotation', function () { sel = n; member = -1; renderInfo(); reopenInfo(); clearOfCard(); drawPin(); });
         if (name) {
           item(box, 'Copy name', function (r) { copyText(name, r); });
@@ -5048,7 +5066,7 @@ page, so its styles keep the base they were made on).
         item(box, isPageFull() ? 'Exit full screen' : 'Full screen with tools', pageFull);
       gap();
       var sh = shown(m);   // a reader's own map: its drawing (sh.svg), as Download SVG takes it
-      mapDownloads(m).forEach(function (d) { item(box, d[0], d[1]); });
+      mapDownloads(m).forEach(function (d) { item(box, d[0], d[1]).disabled = !!d[2]; });
       if (!m.imageError) item(box, 'Copy image as PNG', function (r) { copyPicture(m, url, r, sh); });
       if (!m.imageError && (svgOf(m, url) || sh && sh.svg)) item(box, 'Copy image as SVG', function (r) { copySvg(m, url, r, sh); });
       gap();
@@ -5505,7 +5523,7 @@ page, so its styles keep the base they were made on).
     setTimeout(function () {   // after the viewer's script has run to its end
       var s = document.createElement('script');
       s.src = EDITOR + 'editor.js' + BUILD;
-      s.onload = function () { offCode(); editor = window.m2Editor(V); own = editor.own; draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
+      s.onload = function () { offCode(); editor = window.m2Editor(V); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
       s.onerror = function () { editorAsked = false; ownIn = true; if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };
       document.head.appendChild(s);
     }, 0);

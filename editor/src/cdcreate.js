@@ -897,7 +897,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       if (cdRxSeen[0] !== key) { var ab = null; try { ab = cdMk.about(shared.cd.now, rid); } catch (e) { ab = null; } cdRxSeen = [key, ab ? ab.reversible : null]; }
       return cdRxSeen[1] === null ? null : { rid: rid, on: cdRxSeen[1] };
     }
-    // a compartment's name dragged by itself (its drawn text pressed, in Full editing): it follows the pointer from one
+    // a compartment's name dragged by itself (its drawn text pressed, also in Layout only: the drawing alone): it follows the pointer from one
     // of nine places to the next (cdrender NAME_PLACES, namePoint: just inside the inner line), the nearest to where the
     // name would be, and is written there on release (cd_make.nameAt, one undo step); a press with no move selects the
     // compartment, as a click on it does, and a double click still opens the name. Reached through svDown (create.js),
@@ -950,7 +950,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     }, true);
     }
     function cdNameDown(e, P, h) {
-      if (!cdPal() || tool || e.shiftKey || e.pointerType !== 'mouse' || edgeAt(P) || (h && (h.p != null || h.e != null || (h.n != null && !nodes2[h.n].comp)))) return false;   // a finger moves the map; a compartment's edge, a bend point, a line or a species over the name: theirs
+      if (!(on && V.current === map && shared.cd && cdJs && cdMk) || tool || e.shiftKey || e.pointerType !== 'mouse' || edgeAt(P) || (h && (h.p != null || h.e != null || (h.n != null && !nodes2[h.n].comp)))) return false;   // a finger moves the map; a compartment's edge, a bend point, a line or a species over the name: theirs
       var k = -1, area = Infinity, info = null, pad = 3, res = null;   // the innermost compartment whose drawn name is under the pointer (one still named by its id too)
       nodes2.forEach(function (n, i) {
         var b = boxOf(i);

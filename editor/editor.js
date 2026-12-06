@@ -2398,6 +2398,9 @@
   function palOn() {
     return on && V.current === map && !!shared.sb && !!sbJs && V.level === "full";
   }
+  function sbOn() {
+    return on && V.current === map && !!shared.sb && !!sbJs;
+  }
   function palKind() {
     return sbKind();
   }
@@ -5238,7 +5241,7 @@
     }, true);
   }
   function cdNameDown(e, P, h) {
-    if (!cdPal() || tool || e.shiftKey || e.pointerType !== "mouse" || edgeAt(P) || h && (h.p != null || h.e != null || h.n != null && !nodes2[h.n].comp)) return false;
+    if (!(on && V.current === map && shared.cd && cdJs && cdMk) || tool || e.shiftKey || e.pointerType !== "mouse" || edgeAt(P) || h && (h.p != null || h.e != null || h.n != null && !nodes2[h.n].comp)) return false;
     var k = -1, area = Infinity, info = null, pad = 3, res = null;
     nodes2.forEach(function(n, i) {
       var b = boxOf(i);
@@ -8348,9 +8351,6 @@
     }]);
     if (mapItems.length) items2 = mapItems.concat([null], items2);
     items2.mapItems = mapItems.length;
-    if (m && cdOf(m)) items2.dl = [packItem("Download as MINERVA zip", function() {
-      packZip([m], false, mapName(m));
-    })];
     var siteG = t && !m && tg && !ownGroup(tg) && !t.dataset.bin && canRenameGroup(tg) ? tg : null;
     var packG = t && !m && tg && !t.dataset.bin && inGroup(tg).length && inGroup(tg).every(cdOf) ? tg : null;
     if (packG) items2 = [packItem("Download as MINERVA zip", function() {
@@ -8574,6 +8574,56 @@
     });
   }
   function backToSite(ms) {
+    var done = [], step2 = {}, fwd = backRun(ms, done);
+    step2.undo = function() {
+      return fwd.then(function() {
+        return backUndo(done);
+      });
+    };
+    step2.redo = function() {
+      var again = done.map(function(x) {
+        return V.byId[x.id];
+      });
+      done = [];
+      fwd = backRun(again, done);
+      return fwd;
+    };
+    listDid(step2.undo, step2.redo, step2);
+    return fwd.then(function() {
+      var k = listPast.indexOf(step2);
+      if (!done.length && k >= 0) listPast.splice(k, 1);
+    });
+  }
+  function backUndo(done) {
+    var ed = V.grid.classList.contains("m2-editing") && V.chosen && done.some(function(x) {
+      return x.id === V.chosen.id;
+    }), st = document.getElementById("m2-ed-stop");
+    if (ed && (!st || st.hidden)) {
+      tell("Not undone while the map is being edited. Leave editing, then undo.");
+      return Promise.resolve();
+    }
+    if (ed) st.click();
+    return new Promise(function(res) {
+      setTimeout(res, ed ? 300 : 0);
+    }).then(function() {
+      return Promise.all(done.map(function(x) {
+        var c = V.byId[x.copy];
+        if (c) erase([c]);
+        return draftPut(x.id, Object.assign({}, x.d)).then(function() {
+          return folderMove(x.id, false);
+        });
+      }));
+    }).catch(function(e) {
+      tell("Back to the website's version not undone (" + (e && e.message ? e.message : e) + ").");
+    }).then(function() {
+      V.refreshMine();
+      var c = V.current && V.byId[V.current.id];
+      if (c && done.some(function(x) {
+        return x.id === c.id;
+      }) && !V.grid.classList.contains("m2-editing")) V.put(c, true);
+    });
+  }
+  function backRun(ms, done) {
     ms = ms.filter(function(m) {
       return m && !m.mine && V.drafts[m.id];
     });
@@ -8601,6 +8651,7 @@
           return copyOf(m, function() {
             return d.text;
           }, mapName(m) + " (your changes)", false).then(function(r) {
+            done.push({ id: m.id, d, copy: r.id });
             var c = V.byId[r.id];
             return c ? bin(c, true) : null;
           }).then(function() {
@@ -8781,6 +8832,63 @@
       else URL.revokeObjectURL(url);
     }, 1e4);
   }
+  function clickOf(svg) {
+    var KIND = { protein: "Macromolecule", metabolite: "SimpleChemical", gene: "NucleicAcidFeature", complex: "Complex", white: "" };
+    var box3 = document.createElement("div"), out = [], k = 0;
+    box3.style.cssText = "position:absolute;left:-100000px;top:0;width:10px;height:10px;overflow:hidden;visibility:hidden";
+    box3.innerHTML = String(svg || "").replace(/^\s*<\?xml[^>]*>\s*/, "");
+    document.body.appendChild(box3);
+    var gs = Array.prototype.slice.call(box3.querySelectorAll("svg g[data-n]"));
+    var own2 = function(g, sel) {
+      return Array.prototype.filter.call(g.querySelectorAll(sel), function(x) {
+        return x.closest("g[data-n]") === g;
+      });
+    };
+    var size = function(t) {
+      return parseFloat(t.getAttribute("font-size")) || 0;
+    };
+    function one(g) {
+      var sh = own2(g, '[class^="c-"], [class*=" c-"]')[0], rm = sh && /(?:^| )c-(?:hl)?([A-Za-z]+)/.exec(sh.getAttribute("class")), role = rm && rm[1].toLowerCase();
+      if (!role || !(role in KIND)) return;
+      var ts = own2(g, "text").filter(function(t) {
+        var c = t.getAttribute("class") || "";
+        return /(?:^| )t-/.test(c) && (role === "white" || !/(?:^| )t-white\b/.test(c));
+      });
+      var big = Math.max.apply(null, ts.map(size).concat(0)), label = "";
+      ts.filter(function(t) {
+        return size(t) === big;
+      }).forEach(function(t) {
+        var x = t.textContent.trim();
+        if (x) label += !label ? x : /-$/.test(label) ? x : " " + x;
+      });
+      if (!label || role === "white" && /^(AND|OR|NOT|\u2261|\u03c4)$/.test(label)) return;
+      var b = g.getBBox(), m = g.getCTM();
+      if (!m || !b.width) return;
+      var xs = [], ys = [];
+      [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].forEach(function(c) {
+        xs.push(m.a * c[0] + m.c * c[1] + m.e);
+        ys.push(m.b * c[0] + m.d * c[1] + m.f);
+      });
+      var x02 = Math.min.apply(null, xs), y02 = Math.min.apply(null, ys);
+      out.push({ label, "class": KIND[role], box: [x02, y02, Math.max.apply(null, xs) - x02, Math.max.apply(null, ys) - y02], props: [] });
+    }
+    return new Promise(function(res, rej) {
+      (function step2() {
+        try {
+          for (var end = Math.min(gs.length, k + 400); k < end; k++) one(gs[k]);
+        } catch (e) {
+          box3.remove();
+          rej(e);
+          return;
+        }
+        if (k < gs.length) setTimeout(step2, 0);
+        else {
+          box3.remove();
+          res(out);
+        }
+      })();
+    });
+  }
   function mineEntry(r) {
     var u = mineURLs[r.id];
     if (!u || u.at !== r.at) {
@@ -8814,6 +8922,17 @@
       };
       e.editPath = r.file;
     }
+    e.clickOwn = function() {
+      if (!u.nodes) u.nodes = new Promise(function(res) {
+        setTimeout(res, 200);
+      }).then(function() {
+        return clickOf(r.svg);
+      }).catch(function(err) {
+        u.nodes = null;
+        throw err;
+      });
+      return u.nodes;
+    };
     if (r.pub) {
       e.tag = "public";
       e.published = true;
@@ -10512,6 +10631,12 @@
     }, function() {
       throw new Error("not a PNG this browser can read");
     });
+  }
+  function zipOne(m) {
+    m = m && V.byId[m.id];
+    return m && !m.binned && cdOf(m) ? packItem("Download as MINERVA zip", function() {
+      packZip([m], false, mapName(m));
+    }) : null;
   }
   function packItem(label, go) {
     return packing ? ["Making the MINERVA zip...", go, true] : [label, go];
@@ -12934,6 +13059,7 @@
       },
       backToSite,
       backable,
+      zipOne,
       updateSite,
       canUpdate,
       naming: function() {
@@ -14417,6 +14543,11 @@
     var i = madeAt(P);
     return i >= 0 && nodes2[i].shape.kind === "Macromolecule" ? i : -1;
   }
+  function complexAt(P) {
+    return madeAt(P) >= 0 ? -1 : innermost(P, function(n) {
+      return n.shape.kind === "Complex";
+    });
+  }
   var PLACES;
   function __run273() {
     PLACES = function() {
@@ -14578,6 +14709,15 @@
       eout.late = true;
       return eout;
     }
+    var cx = k < 0 && P && palOn() && !afKind() && !shared.afSbgn ? complexAt(P) : -1;
+    if (cx >= 0) {
+      var cxid = nodes2[cx].id;
+      return [["Add state variable", function() {
+        makeState(P);
+      }], ["Add unit of information", function() {
+        makeUnit(cxid);
+      }]];
+    }
     var pc = k >= 0 && nodes2[k].shape.kind === "Process" ? sbJs.classOf(src(), nodes2[k].id) : "";
     if (sbJs.PROCESSES.indexOf(pc) >= 0) {
       var pid = nodes2[k].id, psigns = PAL_PD.filter(function(g) {
@@ -14599,10 +14739,10 @@
       }]);
       return pit;
     }
-    var stackOn = on && V.current === map && shared.F.stacks && full() && !!sbJs;
-    var hc = k < 0 && P && (palOn() || stackOn) ? hit(P) : null;
+    var stackOn = on && V.current === map && shared.F.stacks && !!sbJs;
+    var hc = k < 0 && P && stackOn ? hit(P) : null;
     if (hc && hc.n != null && hc.p == null && nodes2[hc.n].comp) {
-      var cid = nodes2[hc.n].id, np = palOn() ? sbJs.namePlaces(shared.text, cid) : null, sm = sbJs.stackMoves(shared.text, cid);
+      var cid = nodes2[hc.n].id, np = sbOn() ? sbJs.namePlaces(shared.text, cid) : null, sm = sbJs.stackMoves(shared.text, cid);
       var go = function(t2) {
         commit(t2, { name: "compartment", sel: [cid], quiet: true });
       };
@@ -14867,6 +15007,7 @@
   }
   function makeState(P) {
     var i = macroAt(P);
+    if (i < 0) i = complexAt(P);
     if (i < 0) return;
     var k = svK(i), room = svRoom(i, [18 * k, 18 * k], null), was = boxOf(i);
     var id = nodes2[i].id, j = svList(i).filter(function(h) {
@@ -15284,7 +15425,7 @@
     if (own2 ? !own2.on() : shared.afSbgn || afKind()) return null;
     var res = own2 ? null : svIcons(), found = null, pad = 3 / V.z, acts = hybridActs();
     nodes2.forEach(function(n, k) {
-      if (own2 ? own2.far(P, k) : n.shape.kind !== "Macromolecule" && n.shape.kind !== "NucleicAcidFeature" || acts && acts[n.id] != null) return;
+      if (own2 ? own2.far(P, k) : n.shape.kind !== "Macromolecule" && n.shape.kind !== "NucleicAcidFeature" && n.shape.kind !== "Complex" || acts && acts[n.id] != null) return;
       svList(k, res).forEach(function(q, j) {
         if (Math.abs(P[0] - q[1][0]) <= q[2][0] / 2 + pad && Math.abs(P[1] - q[1][1]) <= q[2][1] / 2 + pad) found = [k, j];
       });

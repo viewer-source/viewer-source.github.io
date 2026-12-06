@@ -36,6 +36,7 @@ import { liveOff, sizeOff } from './live.js';
     }
     // the SBGN-ML palette on: an SBGN-ML map in Full editing (a CellDesigner map's: cdPal, cdcreate.js)
     function palOn() { return on && V.current === map && !!shared.sb && !!sbJs && V.level === 'full'; }
+    function sbOn() { return on && V.current === map && !!shared.sb && !!sbJs; }   // an SBGN-ML map edited, at either level (Layout only too: a compartment's name place)
     // what the map is, read from its file as it is now: sbgn_edit.mapKind, the one
     // master write() also decides by (empty, pd, hybrid, af), the file turned to it as it changes; read once per change of
     // the editor's GraphML (sbKind, sbgn.js), never for a paint
@@ -445,4 +446,4 @@ import { liveOff, sizeOff } from './live.js';
       return commit(g, { name: 'pasted', write: function () { sb.base = b; shared.sbLast = null; setText(g); }, sel: r.tops, selE: r.arcs, ids: r.tops.concat(r.arcs) });
     }
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); }   // the part's statements, in their order
-    export { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText };
+    export { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText };
