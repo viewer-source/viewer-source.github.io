@@ -1,4 +1,6 @@
-// First visit: where maps are saved is asked at the first edit in a browser, before any change.
+// First visit: where maps are saved is asked at the first change in a browser, not at the first edit (book/keeping.md,
+// An effortless start: nothing is asked before there is something to keep).
+//   0. Editing alone asks nothing; a move (Cmd+A, an arrow key) asks.
 //   1. Chrome (folder picker): Work from a folder, Work on GitHub, Work in this browser, in that order; no token field.
 //   2. A browser without the folder picker: this browser, GitHub, the folder greyed.
 //   3. GitHub leads to the owners step (with the link to the own-site guide once there is one), then the token step; Cancel asks again on the next page, a choice does not.
@@ -15,19 +17,22 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
     await page.addInitScript(function () { try { localStorage.setItem('atlas-where-test', '1'); } catch (e) {} });   // a test browser is asked only on request
     if (noFolder) await page.addInitScript(function () { delete window.showDirectoryPicker; delete Window.prototype.showDirectoryPicker; });
     if (local) { var ed = require('./editor-now.js')(here); await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); }); }
-    var opened = false, open = async function () {
+    var opened = false, before = false, open = async function () {
       if (opened) await page.reload({ waitUntil: 'load' }); else await page.goto(base + '#test-glycolysis-sbgn', { waitUntil: 'load' });
       opened = true;
       await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(2500);
       if (!(await page.isVisible('#m2-editwin'))) await page.click('.m2-ri[data-win="edit"]');
       if (await page.isVisible('#m2-ed-this')) await page.click('#m2-ed-this');
       await page.waitForTimeout(1500);
+      before = !!(await page.$('.m2-ask'));
+      if (!before) { await page.keyboard.press('Control+a'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(1500); }
     };
     var cards = function () { return page.$$eval('.m2-ask-pick .m2-ask-opt > button:first-child', function (l) { return l.map(function (x) { return x.querySelector('b').textContent + (x.disabled ? ' [off]' : ''); }); }); };
     await open();
     var t = noFolder ? 'no folder picker' : 'Chrome';
     var h = await page.textContent('#m2-ask-h').catch(function () { return ''; }), c = await cards();
-    ok(t + ': asked at the first edit', h === 'Where should your maps be saved?', h);
+    ok(t + ': 0. nothing asked at the first edit, before a change', !before);
+    ok(t + ': asked at the first change', h === 'Where should your maps be saved?', h);
     ok(t + ': cards in order', noFolder ? /this browser.*GitHub.*folder.*\[off\]/.test(c.join('|')) : /^Work from a folder \(recommended\)\|Work on GitHub\|Work in this browser$/.test(c.join('|')), c.join(' | '));
     ok(t + ': no token field', !(await page.isVisible('#m2-ed-gh')));
     await page.click('.m2-ask-gh'); await page.waitForTimeout(200);

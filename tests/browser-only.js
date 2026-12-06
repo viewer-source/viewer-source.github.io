@@ -84,7 +84,7 @@ var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..
   s = await start({ noFolder: true, safari: true }); p = s.page;
   await edit(p, 'test-glycolysis-graphml'); await move(p);
   w = await win(p);
-  ok('Safari: the 7 days said', !!w && /Safari deletes it after 7 days without a visit/.test(w.text), w && w.text);
+  ok('Safari: the 7 days said', !!w && /after 7 days without a visit \(Safari\)/.test(w.text), w && w.text);
   ok('Safari: no script errors', !s.errs.length, s.errs.join(' | '));
   await s.ctx.close();
   // 6. Don't show this again ticked and unticked before OK: nothing kept, asked again after a reload

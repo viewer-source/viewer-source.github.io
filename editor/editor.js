@@ -20072,8 +20072,17 @@
       return !!on;
     } });
   }
+  function askFirst() {
+    if (!whereAsked && offSay == null && !(canFolder && V.folderName()) && !askedBefore()) {
+      whereAsked = true;
+      setTimeout(function() {
+        askSwitch(true);
+      }, 0);
+    }
+  }
   function localBox() {
     var show = !!(on && site && site.pending && (undo.length || site.fromDraft) && !(repo() && token())), fn = canFolder ? V.folderName() : "";
+    if (show && V.keepBar && !site.mine && !token()) askFirst();
     sayFolder(fn && folderOk !== false ? fn : "");
     if (show && !fn && !whereAsked && !V.keepBar) firstKept();
     if (!fn || folderOk !== false) markOff("folder");
@@ -21685,12 +21694,7 @@
     });
     box2.querySelector("#m2-ed-save").hidden = !!site;
     var visitor = !!(on && site && !site.mine && !token());
-    if (visitor && !whereAsked && offSay == null && !(canFolder && V.folderName()) && !askedBefore()) {
-      whereAsked = true;
-      setTimeout(function() {
-        askSwitch(true);
-      }, 0);
-    }
+    if (visitor && !V.keepBar) askFirst();
     ghForm(visitor && (offSay != null || ghWant));
     localBox();
     box2.querySelector("#m2-ed-back").hidden = on || !shared.text;

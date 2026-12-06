@@ -740,8 +740,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // the folder maps are saved to named in Settings; a map of the site edited with no token, once a move is made, its
     // folder to allow again: a window with Allow (once a visit) and the dot until it is allowed (msgs.js). Kept in this browser only
     // is said by the question of where to save (askSwitch) and the cloud by the map in the list
+    function askFirst() { if (!whereAsked && offSay == null && !(canFolder && V.folderName()) && !askedBefore()) { whereAsked = true; setTimeout(function () { askSwitch(true); }, 0); } }
     function localBox() {
       var show = !!(on && site && site.pending && (undo.length || site.fromDraft) && !(repo() && token())), fn = canFolder ? V.folderName() : '';
+      if (show && V.keepBar && !site.mine && !token()) askFirst();   // Where changes are kept: nothing asked before there is something to keep
       sayFolder(fn && folderOk !== false ? fn : '');
       if (show && !fn && !whereAsked && !V.keepBar) firstKept();   // Site and My Maps: the bar at the map's top says it
       if (!fn || folderOk !== false) markOff('folder');   // the dot lasts while the folder is not allowed, editing or not
@@ -1788,9 +1790,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       ['#m2-ed-save', '#m2-ed-undo', '#m2-ed-redo', '#m2-ed-grid', '#m2-ed-snap', '#m2-ed-tidy-grid', '#m2-ed-tidy-pack', '#m2-ed-help'].forEach(function (k) { box.querySelector(k).disabled = !on; });   // Grid and Snap too (else they would be on while the rest waits, two states in one row)   // the layout skill's tools on both formats (a CellDesigner map through cd_edit's GraphML, its ports kept)
       box.querySelector('#m2-ed-save').hidden = !!site;   // a map of the site saves by itself
       // a visitor editing a map of the site with no token: the first time in this browser, where maps are saved is asked
-      // at once (askSwitch(true)); the token field only after a disconnect or a refused token, else Switch where maps are saved
+      // at once (askSwitch(true)), on the Default page at the first change; the token field only after a disconnect or a refused token, else Switch where maps are saved
       var visitor = !!(on && site && !site.mine && !token());
-      if (visitor && !whereAsked && offSay == null && !(canFolder && V.folderName()) && !askedBefore()) { whereAsked = true; setTimeout(function () { askSwitch(true); }, 0); }
+      if (visitor && !V.keepBar) askFirst();   // the Default page asks at the first change (localBox), as its bar comes
       ghForm(visitor && (offSay != null || ghWant));
       localBox();
       box.querySelector('#m2-ed-back').hidden = on || !shared.text;
