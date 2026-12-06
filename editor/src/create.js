@@ -2519,7 +2519,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function __run44() {   // run at start, in order (__start)
     props.innerHTML = '<p>Properties</p>' + table(ROWS, ' m2-ed-pnode') + table(EROWS, ' m2-ed-pedge') + table(RROWS, ' m2-ed-prx') + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table>' +
       '<table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr>' +
-      '<tr class="m2-ed-psay" hidden><td colspan="2"></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table>' +   // the row to add under the heading, over the list it adds to
+      '</tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table>' +   // the row to add under the heading, over the list it adds to
       '<button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button>' +
       '<button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size and antenna">Apply to all of this kind</button>' +
       '<button type="button" class="m2-ed-pstd" title="The standard size and antenna of processes and logic gates, at the map\u2019s scale (Style, Standard sizes)">Standard size</button>';
@@ -2701,13 +2701,13 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // molecule, ion or drug ChEBI, a phenotype or compartment GO and MeSH). One row each, those it holds as its own (a
     // reference under bqbiol:isDescribedBy, an identifier of those five under bqbiol:is) with a cross that takes one out,
     // every other link as the file has it (a bqmodel one marked about the map). One box takes what is pasted: IDs, their
-    // links or prefixes, several at once; the line under it says what came in. Each Add or cross one undo step. The
+    // links or prefixes, several at once; a note by the pointer says what came in. Each Add or cross one undo step. The
     // format's part reads and writes them: refs and ids { of() -> { id, title, kind (ids), items: [{ key, db, val, q,
     // own (refs), about }] }, set(id, add, del) }, keys as db:id (pubmed:19461003, doi:10.1038/nature08124,
     // uniprot:Q15831, hgnc:11389, chebi:CHEBI:15346, go:GO:0016573, mesh:D012345)
-    var prefs, prefsKey, prefsSay, prefsRid, prefsFor, prefsNew, REF_DB, ID_DBS, ANN_DB, prefsOpen;   // prefsNew: [the item, the keys just added], shaded a moment where they landed   // prefsOpen: the whole list shown, not its first row and +N (kept from item to item until the page reloads)
+    var prefs, prefsKey, prefsRid, prefsFor, prefsNew, REF_DB, ID_DBS, ANN_DB, prefsOpen;   // prefsNew: [the item, the keys just added], shaded a moment where they landed   // prefsOpen: the whole list shown, not its first row and +N (kept from item to item until the page reloads)
     function __run62() {   // run at start, in order (__start)
-    prefs = props.querySelector('.m2-ed-prefs'); prefsKey = null; prefsSay = null; prefsRid = null; prefsFor = null; prefsOpen = false; prefsNew = null;   // prefsSay: [the item, what the last Add said]
+    prefs = props.querySelector('.m2-ed-prefs'); prefsKey = null; prefsRid = null; prefsFor = null; prefsOpen = false; prefsNew = null;
     REF_DB = { pubmed: 'PubMed', doi: 'DOI', uniprot: 'UniProt', hgnc: 'HGNC', 'hgnc.symbol': 'HGNC symbol', chebi: 'ChEBI', go: 'GO', mesh: 'MeSH', ncbigene: 'NCBI Gene', 'entrez.gene': 'NCBI Gene', ensembl: 'Ensembl', refseq: 'RefSeq', 'pubchem.compound': 'PubChem', hmdb: 'HMDB', kegg: 'KEGG', 'kegg.compound': 'KEGG', reactome: 'Reactome', ec: 'EC', 'ec-code': 'EC', taxonomy: 'Taxonomy' };
     ID_DBS = { protein: ['hgnc.symbol', 'uniprot'], gene: ['hgnc.symbol'], molecule: ['chebi'], phenotype: ['go', 'mesh'], compartment: ['go', 'mesh'] };
     // each database: its key's id as checked (identifiers.org's patterns), what a plain value of it looks like, the form
@@ -2754,7 +2754,6 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (e.target.closest && e.target.closest('.m2-ed-pmore')) { prefsOpen = !prefsOpen; prefsKey = null; refsShow(); return; }
       var x = e.target.closest && e.target.closest('.m2-ed-px'), R = annNow();
       if (!x || !R) return;
-      prefsSay = null;
       if (!R.api.set(R.id, [], [x.dataset.key])) { prefsKey = null; refsShow(); }
     });
     }
@@ -2842,15 +2841,16 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         P.fits.map(function (f) { return '. ' + f[0] + ' looks like ' + REF_DB[f[1]] + ': choose ' + REF_DB[f[1]] + ' in the list'; }).join(''));
       pin.value = P.bad.join(' ');   // what was not read stays to be put right, the row open
       if (!P.bad.length) refsClose();
-      prefsSay = [R.at, said.join('. ') + '.'];
       if (add.length) {   // what was just added in sight: the whole list open, the new rows shaded where they landed, faded after a moment
         prefsOpen = true; var mark = prefsNew = [R.at, add];
         setTimeout(function () { if (prefsNew !== mark) return; prefsNew = null; prefs.querySelectorAll('.m2-ed-pnew').forEach(function (r) { r.classList.add('m2-ed-pfade'); }); }, 1200);
       }
       var sym = add.filter(function (k) { return k.indexOf('hgnc.symbol:') === 0; }), ni = nodes2.findIndex(function (n) { return n.id === R.id; });
       var nm = R.kind === 'protein' && sym.length === 1 && ni >= 0 && !nameNow(ni) ? sym[0].slice(12) : null;   // one HGNC symbol added to a protein with no name names it too, in the same step
-      if (add.length && !R.api.set(R.id, add, [], nm)) prefsSay = [R.at, 'Not added (the file did not take them).'];
+      var refused = add.length && !R.api.set(R.id, add, [], nm);
       prefsKey = null; refsShow();
+      if (refused) warn('Not added (the file did not take them).');   // said by the pointer (warn: a note, msgs.js), as every result in Properties
+      else if (said.length) warn(said.join('. ') + '.');
     }
     function refsShow() {
       var R = !props.hidden && propNodes().length <= 1 ? annNow() : null;
@@ -2864,8 +2864,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         pdb.value = R.dbs[0]; pdb.disabled = R.dbs.length < 2;
         pin.placeholder = 'IDs or links'; pin.setAttribute('aria-label', 'IDs or links to add');
       }
-      if (prefsSay && prefsSay[0] !== R.at) prefsSay = null;   // what the last Add said, for its own item only
-      var key = prefsOpen + '\u0000' + R.at + '\u0000' + R.title + '\u0000' + R.items.map(function (x) { return x.key + '\u0001' + x.q + (x.own ? '' : '!'); }).join('\u0000') + '\u0000' + (prefsSay ? prefsSay[1] : '');
+      var key = prefsOpen + '\u0000' + R.at + '\u0000' + R.title + '\u0000' + R.items.map(function (x) { return x.key + '\u0001' + x.q + (x.own ? '' : '!'); }).join('\u0000') ;
       if (key === prefsKey) return;
       prefsKey = key;
       var order = R.dbs.concat(R.items.map(function (x) { return x.db; })), rows = R.items.map(function (x, j) { return [x, j]; }).sort(function (a, b) { return (order.indexOf(a[0].db) - order.indexOf(b[0].db)) || a[1] - b[1]; }).map(function (r) { return r[0]; });   // grouped by database, the item's own first in the list's order, each group as the file has it
@@ -2879,8 +2878,6 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       }).join('');
       var fresh = prefsNew && prefs.querySelector('.m2-ed-pnew');
       if (fresh) fresh.scrollIntoView({ block: 'nearest' });
-      var say = prefs.querySelector('.m2-ed-psay');
-      say.hidden = !prefsSay; say.firstChild.textContent = prefsSay ? prefsSay[1] : '';
     }
     function escHtml(v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
     function escAttr(v) { return escHtml(v).replace(/"/g, '&quot;'); }

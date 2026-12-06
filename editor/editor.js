@@ -16718,7 +16718,7 @@
   var field;
   var pNow;
   function __run442() {
-    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr><tr class="m2-ed-psay" hidden><td colspan="2"></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size and antenna">Apply to all of this kind</button><button type="button" class="m2-ed-pstd" title="The standard size and antenna of processes and logic gates, at the map\u2019s scale (Style, Standard sizes)">Standard size</button>';
+    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size and antenna">Apply to all of this kind</button><button type="button" class="m2-ed-pstd" title="The standard size and antenna of processes and logic gates, at the map\u2019s scale (Style, Standard sizes)">Standard size</button>';
     pal.insertAdjacentElement("afterend", props);
     props.insertAdjacentElement("afterend", pmap);
     inW = props.querySelector("#m2-ed-w"), inH = props.querySelector("#m2-ed-h");
@@ -16997,7 +16997,6 @@
   }
   var prefs;
   var prefsKey;
-  var prefsSay;
   var prefsRid;
   var prefsFor;
   var prefsNew;
@@ -17008,7 +17007,6 @@
   function __run622() {
     prefs = props.querySelector(".m2-ed-prefs");
     prefsKey = null;
-    prefsSay = null;
     prefsRid = null;
     prefsFor = null;
     prefsOpen = false;
@@ -17092,7 +17090,6 @@
       }
       var x = e.target.closest && e.target.closest(".m2-ed-px"), R = annNow();
       if (!x || !R) return;
-      prefsSay = null;
       if (!R.api.set(R.id, [], [x.dataset.key])) {
         prefsKey = null;
         refsShow();
@@ -17253,7 +17250,6 @@
     }).join(""));
     pin.value = P.bad.join(" ");
     if (!P.bad.length) refsClose();
-    prefsSay = [R.at, said.join(". ") + "."];
     if (add.length) {
       prefsOpen = true;
       var mark2 = prefsNew = [R.at, add];
@@ -17271,9 +17267,11 @@
       return n.id === R.id;
     });
     var nm = R.kind === "protein" && sym.length === 1 && ni >= 0 && !nameNow(ni) ? sym[0].slice(12) : null;
-    if (add.length && !R.api.set(R.id, add, [], nm)) prefsSay = [R.at, "Not added (the file did not take them)."];
+    var refused = add.length && !R.api.set(R.id, add, [], nm);
     prefsKey = null;
     refsShow();
+    if (refused) warn("Not added (the file did not take them).");
+    else if (said.length) warn(said.join(". ") + ".");
   }
   function refsShow() {
     var R = !props.hidden && propNodes().length <= 1 ? annNow() : null;
@@ -17296,10 +17294,9 @@
       pin.placeholder = "IDs or links";
       pin.setAttribute("aria-label", "IDs or links to add");
     }
-    if (prefsSay && prefsSay[0] !== R.at) prefsSay = null;
     var key = prefsOpen + "\0" + R.at + "\0" + R.title + "\0" + R.items.map(function(x) {
       return x.key + "" + x.q + (x.own ? "" : "!");
-    }).join("\0") + "\0" + (prefsSay ? prefsSay[1] : "");
+    }).join("\0");
     if (key === prefsKey) return;
     prefsKey = key;
     var order = R.dbs.concat(R.items.map(function(x) {
@@ -17320,9 +17317,6 @@
     }).join("");
     var fresh2 = prefsNew && prefs.querySelector(".m2-ed-pnew");
     if (fresh2) fresh2.scrollIntoView({ block: "nearest" });
-    var say2 = prefs.querySelector(".m2-ed-psay");
-    say2.hidden = !prefsSay;
-    say2.firstChild.textContent = prefsSay ? prefsSay[1] : "";
   }
   function escHtml(v) {
     return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
