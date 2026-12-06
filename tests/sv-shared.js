@@ -3,8 +3,10 @@
 // place; its variable typed (P@S13) is written on the copies with their own empty value; one undo takes the naming back
 // everywhere, another the state variables; moved by the arrow keys on every copy; a glyph renamed PKA-C takes the variable; Delete removes it from every copy.
 // CellDesigner: on a map with one protein entry per species, a state variable added on one HSL shows on every HSL.
+// While Show sites is off (the default) the file is written as seen: the typed circle's state holds P, the site P@S13 a
+// link on its glyph; the checks read the sites as the editor keeps them (sbgn_edit.sitesIn), so they hold either way.
 // No script error.
-// The CellDesigner map is a file of the test set, added by Add map from file before the test starts.
+// Both maps are files kept for tests, added by Add map from file before the test starts.
 //   node tests/sv-shared.js [base address] [viewer folder: its editor and renderers served in place of the page's] --data=<clone of the data repository>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), OM = require('./lib/open-map.js');
 var pos = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
@@ -23,7 +25,7 @@ var base = pos[0] || 'https://viewer-source.github.io/', local = pos[1];
   // every macromolecule: id, name, box, state variables [value, variable, centre ratio]
   var macros = function () {
     return page.evaluate(function () {
-      var d = new DOMParser().parseFromString(window.m2EditNow().text, 'application/xml'), out = {};
+      var t = window.m2EditNow().text, d = new DOMParser().parseFromString(window.sbgn_edit && window.sbgn_edit.sitesIn ? window.sbgn_edit.sitesIn(t) : t, 'application/xml'), out = {};
       var kid = function (x, n) { return Array.prototype.filter.call(x.children, function (c) { return c.localName === n; }); };
       var bb = function (x) { var q = kid(x, 'bbox')[0]; return ['x', 'y', 'w', 'h'].map(function (k) { return +q.getAttribute(k); }); };
       Array.prototype.forEach.call(d.getElementsByTagName('glyph'), function (g) {
@@ -43,8 +45,8 @@ var base = pos[0] || 'https://viewer-source.github.io/', local = pos[1];
     return [r[0] + r[2] / 2 + s[0] * B[2] * sx, r[1] + r[3] / 2 + s[1] * B[3] * sx];
   };
   await page.goto(base, { waitUntil: 'load' });
-  var TAG = await OM.resolve(page, base, 'test-sites-tag-2026-celldesigner');   // its address in this browser
-  await page.goto(base + '#test-glycolysis-sbgn', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
+  var TAG = await OM.resolve(page, base, 'sites-tag-2026-celldesigner'), SB = await OM.resolve(page, base, 'sv-shared-glycolysis-sbgn');   // their addresses in this browser
+  await OM.byAddress(page, base, SB); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
   if (!(await page.$('#m2-editwin button[data-make]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
   var M0 = await macros(), pc = named(M0, 'PKA-C');
@@ -63,6 +65,8 @@ var base = pos[0] || 'https://viewer-source.github.io/', local = pos[1];
   var M2 = await macros();
   ok('typed: P@S13 on the glyph', M2[free].sv[0] && M2[free].sv[0][0] === 'P' && M2[free].sv[0][1] === 'S13', JSON.stringify(M2[free].sv));
   ok('the copies: S13 with their own empty value', pc.filter(function (k) { return k !== free; }).every(function (k) { return M2[k].sv.length === 1 && M2[k].sv[0][0] === '' && M2[k].sv[0][1] === 'S13'; }), JSON.stringify(pc.map(function (k) { return M2[k].sv; })));
+  var seen = await page.evaluate(function (id) { var t = window.m2EditNow().text, i = t.indexOf('<glyph class="state variable" id="' + id + '_sv'); return { st: i < 0 ? '' : /<state [^>]*>/.exec(t.slice(i))[0], link: t.indexOf(':P@S13"') >= 0 }; }, free);
+  ok('written as seen (Show sites off): the circle P, the site in its link', /value="P"/.test(seen.st) && !/variable=/.test(seen.st) && seen.link, JSON.stringify(seen));
   await esc(); await page.keyboard.press('Control+z'); await page.waitForTimeout(800);
   var M3 = await macros();
   ok('one undo: the naming gone everywhere', pc.every(function (k) { return M3[k].sv.length === 1 && !M3[k].sv[0][1]; }), JSON.stringify(pc.map(function (k) { return M3[k].sv; })));
@@ -94,14 +98,14 @@ var base = pos[0] || 'https://viewer-source.github.io/', local = pos[1];
   await esc(); await page.mouse.click(Q[0], Q[1]); await page.waitForTimeout(500); await page.keyboard.press('Delete'); await page.waitForTimeout(900);
   var M8 = await macros();
   ok('deleted from every copy', pc.every(function (k) { return !M8[k].sv.length; }), JSON.stringify(pc.map(function (k) { return M8[k].sv; })));
-  // copies with value-only state variables of their own (PFKFB2: P on one, fvdfcvfgv on the other, at other places):
+  // copies with value-only state variables of their own (PFKFB2: P on one, Ac on the other, at other places):
   // the P deleted on one leaves the other's own
   var pf = named(M8, 'PFKFB2'), withP = pf.filter(function (k) { return M8[k].sv.some(function (q) { return q[0] === 'P'; }); })[0], rest = pf.filter(function (k) { return k !== withP; });
   var jP = M8[withP].sv.map(function (q) { return q[0]; }).indexOf('P'), QP = await screen(withP, M8, jP);
   await esc(); await page.mouse.click(QP[0], QP[1]); await page.waitForTimeout(500); await page.keyboard.press('Delete'); await page.waitForTimeout(900);
   var M9 = await macros();
   ok('P deleted on its PFKFB2', !M9[withP].sv.some(function (q) { return q[0] === 'P'; }), JSON.stringify(M9[withP].sv));
-  ok('the other PFKFB2 keeps its own fvdfcvfgv', rest.every(function (k) { return M9[k].sv.some(function (q) { return q[0] === 'fvdfcvfgv'; }); }), JSON.stringify(rest.map(function (k) { return M9[k].sv; })));
+  ok('the other PFKFB2 keeps its own Ac', rest.length && rest.every(function (k) { return M9[k].sv.some(function (q) { return q[0] === 'Ac'; }); }), JSON.stringify(rest.map(function (k) { return M9[k].sv; })));
   await page.keyboard.press('Control+z'); await page.waitForTimeout(800);
   ok('the other glyphs untouched', Object.keys(M0).filter(function (k) { return pc.indexOf(k) < 0; }).every(function (k) { return JSON.stringify(M8[k].sv.map(function (q) { return q.slice(0, 2); })) === JSON.stringify(M0[k].sv.map(function (q) { return q.slice(0, 2); })); }));
   // CellDesigner: a map with one protein entry per species (the TAG map: HSL four times, each its own entry); a state
