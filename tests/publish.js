@@ -12,6 +12,7 @@
 //      menu has Publish this version.
 //   6. Publish this version: its confirm; published: moved to the newest commit.
 //   7. Undo puts the earlier published: back; redo moves it again.
+//   7b. On a map edited directly (published: live) the confirm adds that later saves stay on GitHub; published: a commit again.
 //   8. Renamed after Publish: still public; the public name kept.
 //   9. Unpublish: no dialog, both lines taken out, the tag gone; undo writes them back; redo takes them out.
 //  10. A map whose public name is taken by another map of its format: -2.
@@ -168,6 +169,14 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   ok('7. undo: the earlier published: back', line('published') === was && eq(await tags(page, ID), 'public'), line('published') + ' ' + (await tags(page, ID)));
   await page.keyboard.press('Control+Shift+z'); await settle(page);
   ok('7. redo: moved again', line('published') === h1 && eq(await tags(page, ID), 'public'), line('published'));
+  // 7b. a map edited directly (published: live, book/website-editing.md): Publish this version says later saves stop reaching the website
+  var fixed = D.files['maps/' + ID + '.md'];
+  D.files['maps/' + ID + '.md'] = fixed.replace(/^published: .*$/m, 'published: "live"'); commit('Map edited on the website in the viewer');
+  await load(page); dialogs = []; var h7 = head();
+  await pick(page, ID, 'Publish this version'); await settle(page);
+  ok('7b. on a map edited directly, its confirm says later saves stay on GitHub', dialogs.length === 1 && dialogs[0] === 'The version on your website is replaced by this one in a minute or two. Its address stays. Later saves stay on GitHub until you publish again.', dialogs.join(' | '));
+  ok('7b. published: fixed at the newest commit again', line('published') === h7, line('published'));
+  h1 = line('published');   // what Unpublish's undo (9) puts back
   // 8. renamed after Publish
   D.files['maps/' + ID + '.md'] = D.files['maps/' + ID + '.md'].replace(/^topic: .*$/m, 'topic: "Publish test map renamed"'); commit('Map renamed in the viewer');
   await load(page);

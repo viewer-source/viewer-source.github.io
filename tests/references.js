@@ -34,7 +34,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   var rows0 = function () { return page.$$eval('.m2-ed-prefs', function (l) {
     var t = l[0]; if (!t || t.hidden || t.closest('[hidden]')) return null;
     return { title: t.querySelector('.m2-ed-prefh th[colspan]').firstChild.textContent, items: Array.from(t.querySelectorAll('.m2-ed-prefl tr')).map(function (r) { return r.querySelector('th').textContent + ' ' + r.querySelector('.m2-ed-ppicname').textContent + (r.querySelector('.m2-ed-px') ? ' x' : ''); }),
-      say: t.querySelector('.m2-ed-psay').hidden ? '' : t.querySelector('.m2-ed-psay').textContent, box: t.querySelector('.m2-ed-pin').value }; }); };
+      say: (function () { var l = window.m2Messages ? window.m2Messages.list() : []; return l.length ? l[l.length - 1].text : ''; })(), box: t.querySelector('.m2-ed-pin').value }; }); };
   var plus = async function () { if (await page.$eval('.m2-ed-padd', function (r) { return r.hidden; })) { await page.click('.m2-ed-pplus'); await page.waitForTimeout(200); } };   // the row to add opened by the + by the heading
   var paste = async function (v) { await plus(); await page.fill('.m2-ed-pin', v); await page.press('.m2-ed-pin', 'Enter'); await page.waitForTimeout(1200); };
   var cross = async function (k) { await page.click('.m2-ed-px[data-key="' + k + '"]'); await page.waitForTimeout(1200); };
@@ -57,7 +57,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   await paste(PASTE);
   R = await rows();
   var t1 = await now();
-  ok(pid + ': three added, one said not read and left in the box', R && R.items.join('|') === 'PubMed 19461003 x|PubMed 23332764 x|DOI 10.1038/nature08124 x' && /3 added/.test(R.say) && /not read: notanid/.test(R.say) && R.box === 'notanid', JSON.stringify(R));
+  ok(pid + ': three added, one said not read and left in the box', R && R.items.join('|') === 'PubMed 19461003 x|PubMed 23332764 x|DOI 10.1038/nature08124 x' && /3 added/.test(R.say) && /Not read: notanid/.test(R.say) && R.box === 'notanid', JSON.stringify(R));
   ok(pid + ': written as bqbiol:isDescribedBy identifiers.org links', /<bqbiol:isDescribedBy[\s>][\s\S]*identifiers\.org\/pubmed:19461003[\s\S]*identifiers\.org\/doi:10\.1038\/nature08124[\s\S]*<\/bqbiol:isDescribedBy>/.test(t1));
   ok(pid + ': nothing else in the file changed', t1.replace(/\s*<(\w+:)?extension>\s*<annotation>[\s\S]*?<\/annotation>\s*<\/(\w+:)?extension>/g, '') === t0.replace(/\s*<(\w+:)?extension>\s*<annotation>[\s\S]*?<\/annotation>\s*<\/(\w+:)?extension>/g, '') || t1.split('\n').length - t0.split('\n').length < 20);
   await paste('PMID:19461003');

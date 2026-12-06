@@ -43,7 +43,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   var rows0 = function () { return page.$$eval('.m2-ed-prefs', function (l) {
     var t = l[0]; if (!t || t.hidden || t.closest('[hidden]')) return null;
     return { title: t.querySelector('.m2-ed-prefh th[colspan]').firstChild.textContent, items: Array.from(t.querySelectorAll('.m2-ed-prefl tr')).map(function (r) { return r.querySelector('th').textContent + ' ' + r.querySelector('.m2-ed-ppicname').textContent + (r.querySelector('.m2-ed-px') ? ' x' : ''); }),
-      say: t.querySelector('.m2-ed-psay').hidden ? '' : t.querySelector('.m2-ed-psay').textContent, box: t.querySelector('.m2-ed-pin').value }; }); };
+      say: (function () { var l = window.m2Messages ? window.m2Messages.list() : []; return l.length ? l[l.length - 1].text : ''; })(), box: t.querySelector('.m2-ed-pin').value }; }); };
   var plus = async function () { if (await page.$eval('.m2-ed-padd', function (r) { return r.hidden; })) { await page.click('.m2-ed-pplus'); await page.waitForTimeout(200); } };   // the row to add opened by the + by the heading
   var paste = async function (v) { await plus(); await page.fill('.m2-ed-pin', v); await page.press('.m2-ed-pin', 'Enter'); await page.waitForTimeout(1200); };
   var cross = async function (k) { await page.click('.m2-ed-px[data-key="' + k + '"]'); await page.waitForTimeout(1200); };
@@ -64,7 +64,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   await paste('CHEBI:15346, https://www.ebi.ac.uk/chebi/searchId.do?chebiId=CHEBI:17234 Q15831');
   R = await rows();
   var t1 = await now();
-  ok(chem + ': two ChEBI added, the UniProt one not read and left in the box', R && R.items.length === had + 2 && /2 added/.test(R.say) && /not read: Q15831 \(ChEBI is digits/.test(R.say) && R.box === 'Q15831', JSON.stringify(R));
+  ok(chem + ': two ChEBI added, the UniProt one not read and left in the box', R && R.items.length === had + 2 && /2 added/.test(R.say) && /Not read: Q15831 \(ChEBI is digits/.test(R.say) && R.box === 'Q15831', JSON.stringify(R));
   ok(chem + ': written under bqbiol:is as the converter writes ChEBI', /<bqbiol:is[\s>][\s\S]*identifiers\.org\/CHEBI:15346[\s\S]*identifiers\.org\/CHEBI:17234[\s\S]*<\/bqbiol:is>/.test(t1));
   ok(chem + ': shown with a cross each', R && R.items.indexOf('ChEBI CHEBI:15346 x') >= 0 && R.items.indexOf('ChEBI CHEBI:17234 x') >= 0, JSON.stringify(R));
   await paste('15346');
@@ -96,7 +96,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   await page.keyboard.press('Escape');
   await plus(); await page.selectOption('.m2-ed-pdb', 'uniprot'); await page.fill('.m2-ed-pin', '8816'); await page.press('.m2-ed-pin', 'Enter'); await page.waitForTimeout(1200);
   R = await rows();
-  ok(mac + ': an HGNC number not read, the symbol asked for', R && /not read: 8816 \(UniProt is/.test(R.say) && (await now()) === t2, JSON.stringify(R));
+  ok(mac + ': an HGNC number not read, the symbol asked for', R && /Not read: 8816 \(UniProt is/.test(R.say) && (await now()) === t2, JSON.stringify(R));
   await page.fill('.m2-ed-pin', 'PDPK1'); await page.press('.m2-ed-pin', 'Enter'); await page.waitForTimeout(1200);
   R = await rows();
   ok(mac + ': a symbol with UniProt chosen not read, said to fit HGNC symbol', R && /PDPK1 looks like HGNC symbol: choose HGNC symbol/.test(R.say) && R.box === 'PDPK1' && (await now()) === t2, JSON.stringify(R));

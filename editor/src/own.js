@@ -1022,7 +1022,7 @@ import { ask, tell } from './say.js';
     function markU(m, what) {
       var id = m.id, name = pubName0(m) || publicNameFor(m), was = m.publishedAt || '', address = location.origin + location.pathname + '#' + name;   // the address visitors use: no ?style= of the page it is published from
       var q = what === 'publish' ? { title: 'Publish', text: 'This map goes on your website at ' + address + ' in a minute or two. Anyone can see and download it.', yes: 'Publish' }
-        : what === 'changes' ? { title: 'Publish this version', text: 'The version on your website is replaced by this one in a minute or two. Its address stays.', yes: 'Publish' } : null;
+        : what === 'changes' ? { title: 'Publish this version', text: 'The version on your website is replaced by this one in a minute or two. Its address stays.' + (m.publishedAt === 'live' ? ' Later saves stay on GitHub until you publish again.' : ''), yes: 'Publish' } : null;
       return (q ? ask(q) : Promise.resolve(true)).then(function (go) { if (go) return markGo(m, what, id, name, was); });   // Unpublish: no question
     }
     // Editing a website map directly (book/website-editing.md): the first save of a map edited as a website row makes its
