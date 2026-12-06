@@ -172,8 +172,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var editing = function (page) { return page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }); };
   await load(page, ID); await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);   // E in My maps
   ok('9. editing the working version first', await editing(page));
-  await list(page); await page.click('#m2-list .m2-spaces button:has-text("Website")'); await page.waitForTimeout(3000);   // Maps, as a person opens it while editing
-  var r = await row(page, PN); await r.click(); await page.waitForTimeout(4000);
+  await page.evaluate(function (pn) { location.hash = pn; }, PN); await page.waitForTimeout(4000);   // the website row opened while editing (the list beside the Edit panel, as in a wide window; here the list would take the Edit window's place, which ends editing)
   ok('9. editing goes on, the map in Site at its public name', (await on(page)) === PN && (await editing(page)) && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await editing(page)) + ' ' + (await sw(page)));
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(2000);
 
