@@ -24,7 +24,10 @@ function win(o) {
     var byKey = false;   // closed by a key: focus goes back with its ring; by a click or press: back without it, so the button that opened the window never keeps an outline
     var close = function (a) {
       veil.remove(); window.removeEventListener('keydown', key, true);
-      if (was && was.isConnected && was.focus) was.focus(byKey ? undefined : { focusVisible: false });
+      if (was && was.isConnected && was.focus) {
+        was.focus(byKey ? undefined : { focusVisible: false });
+        if (!byKey && was.matches && was.matches(':focus-visible') && was.blur) was.blur();   // a browser without that option: no focus at all after a click
+      }
       done(a);
     };
     var key = function (e) {   // Enter or Space press the focused button (the browser's own); Tab goes between the buttons

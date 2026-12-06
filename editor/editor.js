@@ -7724,7 +7724,10 @@
       var close = function(a) {
         veil.remove();
         window.removeEventListener("keydown", key, true);
-        if (was && was.isConnected && was.focus) was.focus(byKey ? void 0 : { focusVisible: false });
+        if (was && was.isConnected && was.focus) {
+          was.focus(byKey ? void 0 : { focusVisible: false });
+          if (!byKey && was.matches && was.matches(":focus-visible") && was.blur) was.blur();
+        }
         done(a);
       };
       var key = function(e) {
