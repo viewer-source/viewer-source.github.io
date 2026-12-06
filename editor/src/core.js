@@ -2219,7 +2219,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
     function __run24b() {   // run at start, in order (__start), after __run24
     // Switch where maps are saved: a change of setup, not of the map, so never one click: a window offers the
-    // places it is not now (all three at the first edit in a browser, on the Default page at the first change) and Cancel is the default (Enter, Esc, a click beside it); from GitHub, once done, nothing more is said (Disconnected: is a choice, msgs.js)
+    // places it is not now (all three at the first change in a browser) and Cancel is the default (Enter, Esc, a click beside it); from GitHub, once done, nothing more is said (Disconnected: is a choice, msgs.js)
     offSay = null; whereAsked = false; ghWant = false;
     box.querySelector('#m2-ed-gh-off').addEventListener('click', function () { askSwitch(false); });
     box.querySelector('#m2-ed-this').addEventListener('click', editShown);

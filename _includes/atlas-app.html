@@ -643,9 +643,8 @@ page, so its styles keep the base they were made on).
   .m2-pend-n { float: right; font-size: 11px; color: #9aa0a6; }
   .m2-marq { position: fixed; z-index: 30; border: 1px solid #9aa0a6; background: rgba(154, 160, 166, 0.12); pointer-events: none; }
   /* a row that can be dragged: no text selection or page scroll by touch while it moves */
-  .m2-grab { touch-action: none; user-select: none; -webkit-user-select: none; }
   /* a row is dragged with Shift held (where the Edit tab is, a map on its name or selected, a group's heading, too), which shows it */
-  .m2-grab { touch-action: auto; }
+  .m2-grab { touch-action: auto; user-select: none; -webkit-user-select: none; }
   body.m2-shift .m2-grab { cursor: grab; touch-action: none; }
   body.m2-dragging, body.m2-dragging * { cursor: grabbing !important; user-select: none; }
   /* development mode: a group with no map yet */
@@ -1293,8 +1292,7 @@ page, so its styles keep the base they were made on).
 
   // the icon column's Downloads and Open in windows hold what the download row holds, built from it: files and images,
   // then the outside viewers; part 'ext' takes only them, else the files with the outside viewers under a line (class m2-x)
-  function fillMenu(dl, into, part) {
-    var menuList = into;
+  function fillMenu(dl, menuList, part) {
     menuList.innerHTML = '';
     var ext = false;
     Array.prototype.forEach.call(dl.children, function (c) {
@@ -1695,6 +1693,7 @@ page, so its styles keep the base they were made on).
   // a map's file downloaded (the bar's Download, the Safari window's, the map's own file from Downloads): when, per map,
   // so the Safari window knows the changes made since; the last visit to the page, for the days away
   var DL_KEY = 'atlas-keep-dl', VISIT_KEY = 'atlas-last-visit', lastVisit = 0;
+  try { ['atlas-here-never', 'atlas-edit-told', 'atlas-edit-nudged', 'atlas-view-height:menu:' + location.pathname].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}   // kept by ways of saying it the bar replaced, and by the menu rows: let go
   function dlGot() { try { return JSON.parse(localStorage.getItem(DL_KEY) || '{}') || {}; } catch (e) { return {}; } }
   function dlMark(id) { var g = dlGot(); g[id] = Date.now(); try { localStorage.setItem(DL_KEY, JSON.stringify(g)); } catch (e) {} }
   try { lastVisit = +localStorage.getItem(VISIT_KEY) || 0; localStorage.setItem(VISIT_KEY, String(Date.now())); } catch (e) {}
@@ -5139,7 +5138,7 @@ page, so its styles keep the base they were made on).
     // browser, a folder on the computer, GitHub): per map the edited file and its drawing, in IndexedDB, shown in place of
     // the site's map and edited further until the reader goes back to the site's map. The ids also in localStorage
     // (atlas-edit-drafts), so a browser with none never opens the database. Lost when the browser's site data is
-    // cleared, a private window closes, or Safari has not seen the site for 7 days: said in the Edit window
+    // cleared, a private window closes, or Safari has not seen the site for 7 days: said by the bar at the map's top
     var DRAFT_KEY = 'atlas-edit-drafts', TOKEN_KEY = 'atlas-edit-token', drafts = {}, draftDb = null, draftsDone = false, draftsIn;
     var draftsWere = '';
     function draftIds() {
@@ -5190,7 +5189,7 @@ page, so its styles keep the base they were made on).
     var keepDl;   // keepDl(m): the map's file saved as on screen (set by the map's menu part, beside shown, which runs before this line: no initial value)
     function keepMap() { var m = grid.classList.contains('m2-editing') && chosen ? chosen : current; return m && byId[m.id] || m; }   // while editing, current is the editor's own
     function keepsHere() { return !hasToken() && !folderName(); }
-    function atRisk(m) { return !!m && !m.binned && !m.shownAs && (m.mine ? !!(own && own.rec(m.id)) : !!(drafts && drafts[m.id])); }
+    function atRisk(m) { return !!m && !m.binned && !m.shownAs && (m.mine ? !!(own && own.rec(m.id)) : !!(editorAsked && drafts && drafts[m.id])); }   // a website map's draft counts only where it is drawn (keep, shown: where the Edit tab is); a style without one shows the website's version
     function keepShut() { try { return JSON.parse(sessionStorage.getItem('atlas-keep-x') || '[]'); } catch (e) { return []; } }
     function keepBar() {
       var bar = document.getElementById('m2-keepbar'), v = document.getElementById('m2-view'), m = keepMap();
@@ -5204,7 +5203,7 @@ page, so its styles keep the base they were made on).
         : 'Changes kept in this browser only. Download the map to keep them, also before switching to Chrome or Edge (a folder there keeps every change).';
       bar.querySelector('[data-k="folder"]').hidden = up || !folders;
       bar.querySelector('[data-k="dl"]').hidden = up;
-      bar.querySelector('[data-k="back"]').hidden = up || !!m.mine;
+      bar.querySelector('[data-k="back"]').hidden = up || !!m.mine || !!(own && own.backable && own.backable().indexOf(byId[m.id]) < 0);   // as the right-click offers it (own.js backable: its changes can become a copy)
       bar.querySelector('[data-k="x"]').hidden = up;
       bar.querySelector('[data-k="off"]').hidden = up;
       v.style.setProperty('--m2-kb-h', bar.offsetHeight + 'px');

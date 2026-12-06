@@ -54,7 +54,7 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   }); };
   var tag = function (p, id) { return p.$$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-edited', function (l) { return l.map(function (x) { return x.textContent; }).join(); }); };
   var tabs = function (p) { return p.$$eval('#m2-list .m2-spaces button', function (l) { return l.length; }); };
-  var win = function (p) { return p.$('.m2-here, .m2-me-veil'); };
+  var win = function (p) { return p.$('.m2-me-veil'); };
   var binned = function (p) { return p.evaluate(function () { var h = document.querySelector('#m2-list .m2-bin'); if (h && h.classList.contains('m2-shut')) h.click(); return [].map.call(document.querySelectorAll('#m2-list .m2-binned .m2-name'), function (x) { return x.textContent; }); }); };
   var menu = async function (p, sel, item) {
     var r = await p.$eval(sel, function (x) { var b = x.getBoundingClientRect(); return [b.left + 20, b.top + b.height / 2]; });

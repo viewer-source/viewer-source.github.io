@@ -201,7 +201,7 @@ async function browser(b) {
   var t1 = await h.now();
   ok('a move kept as a draft in this browser', (await draft()) === t1 && t1 !== t0);
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(2500);
-  ok('after a reload the draft is shown, said by the bar', await page.$eval('#m2-keepbar', function (e) { return !e.hidden && /kept in this browser only/.test(e.textContent); }).catch(function () { return false; }));
+  ok('after a reload the bar says the draft is kept here', await page.$eval('#m2-keepbar', function (e) { return !e.hidden && /kept in this browser only/.test(e.textContent); }).catch(function () { return false; }));
   if (!(await page.$('#m2-editwin:visible'))) await h.edit(); else await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 });
   ok('and editing goes on from it', (await h.now()) === t1);
   await page.evaluate(function () { window.__full = true; });
