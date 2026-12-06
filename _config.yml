@@ -7,8 +7,8 @@ footer-links:
 google_analytics:
 url: https://viewer-source.github.io
 baseurl: ""
-# setup 2 of the own-site guide: visitors see the maps their owner published (each as it was when published, build.py
-# stage_public), the examples in published/ and the group Tests (the maps the browser tests open, build.py tests_only);
+# setup 2 of the own-site guide: visitors see the maps their owner published (each as it was when published, or as saved
+# when edited directly on the website, published: live; build.py stage_public), the examples in published/ and the group Tests (the maps the browser tests open, build.py tests_only);
 # every other map of the data repository is seen only by its owner, connected.
 # publish: all on a line of its own draws every map of the data repository (setup 3)
 

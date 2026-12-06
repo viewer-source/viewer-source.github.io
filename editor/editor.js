@@ -2238,7 +2238,7 @@
         return t.g;
       },
       pasteNo: function(c) {
-        return shared.sb && !isSb(shared.sb.base) ? "Not pasted: an SBML map takes layout changes only." : c && c.fmt !== "sbgn" ? "Not pasted: " + c.said + " to SBGN-ML comes later." : "Not pasted (needs Settings, Editing on Full).";
+        return shared.sb && !isSb(shared.sb.base) ? "Not pasted: an SBML map takes layout changes only." : c && c.fmt !== "sbgn" ? "Not pasted: " + c.said + " to SBGN-ML comes later." : "Not pasted (needs Settings, Editing, Layout only unticked).";
       },
       // why no paste (create.js clipWhy); the paste itself: sbcreate.js
       asRead: true,
@@ -3787,7 +3787,7 @@
         return t.g;
       },
       pasteNo: function(c) {
-        return c && c.fmt !== "cd" ? "Not pasted: " + c.said + " to CellDesigner comes later." : "Not pasted (needs Settings, Editing on Full).";
+        return c && c.fmt !== "cd" ? "Not pasted: " + c.said + " to CellDesigner comes later." : "Not pasted (needs Settings, Editing, Layout only unticked).";
       },
       leave: cdLeave,
       nestReady: function() {
@@ -6932,7 +6932,7 @@
     return {
       name: "graphml",
       pasteNo: function(c) {
-        return c && c.fmt !== "graphml" ? "Not pasted: pasting into a GraphML map comes later." : "Not pasted (needs Settings, Editing on Full).";
+        return c && c.fmt !== "graphml" ? "Not pasted: pasting into a GraphML map comes later." : "Not pasted (needs Settings, Editing, Layout only unticked).";
       },
       textClip: true,
       load: yr,
@@ -8068,7 +8068,7 @@
       if (gh2 && m.published && !m.publicAt) pubs.push(m.id);
     });
     if (pubs.length) pubGroupTo(pubs, v).catch(function(e) {
-      tell(pubSay(e, "Published copies not moved to " + v + " on the site"));
+      tell(pubSay(e, "Published copies not moved to " + v + " on the website"));
     });
     Object.keys(mine).forEach(function(k) {
       var r = mine[k];
@@ -8351,7 +8351,7 @@
     if (m && canPublish(m) && pubName0(m)) mapItems.push(["Publish this version", function() {
       markU(m, "changes");
     }]);
-    if (m && pubName0(m) && siteVersion(m)) mapItems.push(["Open the site's version", function() {
+    if (m && pubName0(m) && siteVersion(m)) mapItems.push(["Open the website's version", function() {
       window.open(new URL(siteVersion(m).image, location.href).href, "_blank", "noopener");
     }]);
     if (m && canPublish(m) && pubName0(m)) mapItems.push(["Unpublish", function() {
@@ -8532,7 +8532,7 @@
         renamed[sid] = { was: was0, to: v };
         var sent = (r.pub ? pubName(sid, v) : toSiteName(sid, shown2, v)).catch(function(e) {
           delete renamed[sid];
-          tell(r.pub ? pubSay(e, shown2 + " renamed in this browser only. Not on the site") : shown2 + " renamed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
+          tell(r.pub ? pubSay(e, shown2 + " renamed in this browser only. Not on the website") : shown2 + " renamed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
         });
       }
       if (V.current && V.current.id === m.id) {
@@ -9439,7 +9439,7 @@
   }
   function markU(m, what) {
     var id = m.id, name2 = pubName0(m) || publicNameFor(m), was = m.publishedAt || "", address = location.origin + location.pathname + "#" + name2;
-    var q = what === "publish" ? { title: "Publish", text: "This map goes on your site at " + address + " in a minute or two. Anyone can see and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish this version", text: "The version on your site is replaced by this one in a minute or two. Its address stays.", yes: "Publish" } : null;
+    var q = what === "publish" ? { title: "Publish", text: "This map goes on your website at " + address + " in a minute or two. Anyone can see and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish this version", text: "The version on your website is replaced by this one in a minute or two. Its address stays.", yes: "Publish" } : null;
     return (q ? ask(q) : Promise.resolve(true)).then(function(go) {
       if (go) return markGo(m, what, id, name2, was);
     });
@@ -9588,7 +9588,7 @@
     var path = "published/" + sid + ".md";
     return siteApi("/contents/" + path + "?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
       if (!r.ok) {
-        var e = new Error("its page on the site was not read");
+        var e = new Error("its page on the website was not read");
         e.status = r.status;
         throw e;
       }
@@ -9604,7 +9604,7 @@
         else if (/\n---[ \t]*\r?\n?$/.test(md)) md = md.replace(/\n---[ \t]*\r?\n?$/, function(end) {
           return "\n" + k + ": " + set[k] + end;
         });
-        else throw new Error("its page on the site has no " + k + " line");
+        else throw new Error("its page on the website has no " + k + " line");
       });
       return siteCommit([{ path, text: md }], message + ": " + sid).then(function() {
         return was;
@@ -9617,7 +9617,7 @@
       pageWas[sid] = was;
       return true;
     }, function(e) {
-      tell(pubSay(e, "Published copy not moved to " + (g || "No group") + " on the site"));
+      tell(pubSay(e, "Published copy not moved to " + (g || "No group") + " on the website"));
       return false;
     });
   }
@@ -12637,7 +12637,7 @@
               if (isPub(m)) {
                 delete set.example;
                 return pubFront(w.id, set, "Published map moved back in the viewer").catch(function(e) {
-                  tell(pubSay(e, "Published copy not moved back on the site"));
+                  tell(pubSay(e, "Published copy not moved back on the website"));
                 });
               }
               return siteFront(w.id, { set }, "Map moved back in the viewer").catch(function() {
@@ -18162,7 +18162,7 @@
         [MOD + " + C, " + MOD + " + X, " + MOD + " + V", "copy, cut, paste what is selected, also into another map of the same format"],
         ["Esc", "clears the selection"],
         ["Delete", "remove what is selected, where it can be removed"],
-        ["E", "switch between editing and viewing"]
+        ["E, or " + MOD + " + E", "switch between editing and viewing"]
       ]],
       ["Less obvious", ["Gesture", "What it does", "Maps"], [
         ["Double click a palette sign", "keeps it in hand for several uses, Esc lets go", "SBGN-ML, CellDesigner"],
@@ -18173,12 +18173,12 @@
         ["Click a state variable already selected", "types its text in place (P, P@S505)", "SBGN-ML"],
         ["Alt held while dragging or resizing", "no snapping: any place, any size", "all"],
         ["Esc during a drag", "puts it back: nothing moved, resized, bent or made", "all"],
-        ["Click a line\u2019s end square, then arrow keys", "moves the end round the node\u2019s outline", "all"],
-        ["Click a state variable, then arrow keys", "moves it round the border", "SBGN-ML, CellDesigner"],
+        ["Click a line\u2019s end square, then arrow keys", "moves its port round the node\u2019s outline", "all"],
+        ["Click a state variable, then arrow keys", "moves it round the node\u2019s outline", "SBGN-ML, CellDesigner"],
         ["Right click on a line", "adds a bend point there, or removes the one clicked", "all"],
         ["Right click on empty space", "Remove all bend points, Snap map to grid, Repack all complexes", "all"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
-        ["Right click on a process", "Turn process, a quarter clockwise", "SBGN-ML, GraphML"],
+        ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on an entity, a process or a modulation", "Change identity: another kind, its lines kept", "SBGN-ML, CellDesigner"],
         ["Right click on overlapping compartments", "Bring forward, Send backward", "SBGN-ML, GraphML"],
         ["Right click on an added reactant or product", "Make main reactant, Make main product", "CellDesigner"],
@@ -18214,7 +18214,7 @@
         }).join("") + "</tr>";
       }).join("") + "</table>";
     };
-    helpBox.innerHTML = '<button type="button" class="m2-ed-help-x" aria-label="Close">\xD7</button><h3>Editing</h3>' + helpList().map(function(s) {
+    helpBox.innerHTML = '<button type="button" class="m2-ed-help-x" aria-label="Close">\xD7</button><h3>How to edit</h3>' + helpList().map(function(s) {
       return "<h4>" + e(s[0]) + "</h4>" + table2(s[1], s[2]);
     }).join("");
     document.body.appendChild(helpBox);
@@ -18648,7 +18648,7 @@
       [/^GitHub refused the token/, "win", "token"],
       [/was changed in another tab meanwhile|changed on GitHub since you opened it/, "win", "changed"],
       [/^Last change not kept in this browser|^Not kept in this browser\. /, "win", "kept"],
-      [/^Saved, but the site is not updated/, "win", "build"],
+      [/^Saved, but the website is not updated/, "win", "build"],
       [/^Something went wrong/, "win", "fault"],
       [/ is still being built|^Default not kept/, "note"],
       [/ cannot be edited|did not load|^Not drawn|^Map not read (from GitHub|again)|has unsaved changes/, "win"],
@@ -19237,7 +19237,7 @@
     }, 4e3);
   }
   function buildNote() {
-    return "Saved, but the site is not updated: the token cannot start its build (" + buildRefused + ").";
+    return "Saved, but the website is not updated: the token cannot start its build (" + buildRefused + ").";
   }
   function __run67() {
     addEventListener("pagehide", function() {
@@ -22508,7 +22508,7 @@
           line2.textContent = m[1] + " of " + m[2] + " maps";
         } else {
           bar.style.width = "100%";
-          line2.textContent = t.replace(/^Copying the pictures: .*/, "The images");
+          line2.textContent = t.replace(/^Copying images: .*/, "The images");
         }
       };
       var cur = V.current && V.current.id;

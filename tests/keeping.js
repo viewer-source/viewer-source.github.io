@@ -1,5 +1,5 @@
 // Where changes are kept, build round 1 (book/keeping.md): a visitor with no token and no folder, on the Default page
-// (Site and My Maps, flow spaces).
+// (Default, flow spaces: Website and GitHub tabs).
 //   1. One list, no tabs, also once the visitor has a map of their own.
 //   2. A website map edited: the bar at the map's top in the page's greys, its words for a browser with folders, no
 //      window at the first change; the row's tag edited after the extension; the zoom controls under the bar; the bar

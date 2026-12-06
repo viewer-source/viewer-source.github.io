@@ -27,7 +27,7 @@ import { box, on } from './core.js';
           [MOD + ' + C, ' + MOD + ' + X, ' + MOD + ' + V', 'copy, cut, paste what is selected, also into another map of the same format'],
           ['Esc', 'clears the selection'],
           ['Delete', 'remove what is selected, where it can be removed'],
-          ['E', 'switch between editing and viewing']]],
+          ['E, or ' + MOD + ' + E', 'switch between editing and viewing']]],
         ['Less obvious', ['Gesture', 'What it does', 'Maps'], [
           ['Double click a palette sign', 'keeps it in hand for several uses, Esc lets go', 'SBGN-ML, CellDesigner'],
           ['Drag between two entities with Consumption or Production', 'makes the process between them, with both arcs', 'SBGN-ML'],
@@ -37,12 +37,12 @@ import { box, on } from './core.js';
           ['Click a state variable already selected', 'types its text in place (P, P@S505)', 'SBGN-ML'],
           ['Alt held while dragging or resizing', 'no snapping: any place, any size', 'all'],
           ['Esc during a drag', 'puts it back: nothing moved, resized, bent or made', 'all'],
-          ['Click a line\u2019s end square, then arrow keys', 'moves the end round the node\u2019s outline', 'all'],
-          ['Click a state variable, then arrow keys', 'moves it round the border', 'SBGN-ML, CellDesigner'],
+          ['Click a line\u2019s end square, then arrow keys', 'moves its port round the node\u2019s outline', 'all'],
+          ['Click a state variable, then arrow keys', 'moves it round the node\u2019s outline', 'SBGN-ML, CellDesigner'],
           ['Right click on a line', 'adds a bend point there, or removes the one clicked', 'all'],
           ['Right click on empty space', 'Remove all bend points, Snap map to grid, Repack all complexes', 'all'],
           ['Right click on a complex', 'Name by members (A:B), Repack complex', 'all'],
-          ['Right click on a process', 'Turn process, a quarter clockwise', 'SBGN-ML, GraphML'],
+          ['Right click on a process or logic gate', 'Turn process or Turn logic gate, a quarter clockwise', 'SBGN-ML, GraphML'],
           ['Right click on an entity, a process or a modulation', 'Change identity: another kind, its lines kept', 'SBGN-ML, CellDesigner'],
           ['Right click on overlapping compartments', 'Bring forward, Send backward', 'SBGN-ML, GraphML'],
           ['Right click on an added reactant or product', 'Make main reactant, Make main product', 'CellDesigner'],
@@ -63,7 +63,7 @@ import { box, on } from './core.js';
       helpBox = document.createElement('div');
       helpBox.id = 'm2-ed-help-box'; helpBox.setAttribute('role', 'dialog'); helpBox.setAttribute('aria-label', 'How to edit'); helpBox.hidden = true;
       var table = function (head, rows) { return '<table>' + (head ? '<tr>' + head.map(function (h) { return '<th>' + e(h) + '</th>'; }).join('') + '</tr>' : '') + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + e(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'; };
-      helpBox.innerHTML = '<button type="button" class="m2-ed-help-x" aria-label="Close">\u00d7</button><h3>Editing</h3>' + helpList().map(function (s) { return '<h4>' + e(s[0]) + '</h4>' + table(s[1], s[2]); }).join('');
+      helpBox.innerHTML = '<button type="button" class="m2-ed-help-x" aria-label="Close">\u00d7</button><h3>How to edit</h3>' + helpList().map(function (s) { return '<h4>' + e(s[0]) + '</h4>' + table(s[1], s[2]); }).join('');
       document.body.appendChild(helpBox);
       helpBox.querySelector('.m2-ed-help-x').addEventListener('click', function () { help(false); });
     }

@@ -178,7 +178,7 @@ import { ask, tell } from './say.js';
         if (gh && canRename(m, true)) pages.push(m.id);
         if (gh && m.published && !m.publicAt) pubs.push(m.id);   // a published copy's page, in the site repository
       });
-      if (pubs.length) pubGroupTo(pubs, v).catch(function (e) { tell(pubSay(e, 'Published copies not moved to ' + v + ' on the site')); });
+      if (pubs.length) pubGroupTo(pubs, v).catch(function (e) { tell(pubSay(e, 'Published copies not moved to ' + v + ' on the website')); });
       Object.keys(mine).forEach(function (k) { var r = mine[k]; if (r.group === was) { r.group = v; minePut(r).catch(function () {}); } });
       V.regroupRename(was, v);   // the reader's order of groups and of the maps in it, and maps moved into it
       if (V.closed[was]) { V.closed[v] = true; delete V.closed[was]; V.saveClosed(); }
@@ -316,7 +316,7 @@ import { ask, tell } from './say.js';
       if (m && backable().indexOf(m) >= 0) mapItems.push(["Back to the website's version", function () { backToSite([m]); }]);   // its changes kept in this view let go, a copy of them into Deleted
       if (m && canPublish(m) && !pubName0(m)) mapItems.push(['Publish', function () { markU(m, 'publish'); }]);   // the map as it is now on the site, at its public name (its page's public: and published:)
       if (m && canPublish(m) && pubName0(m)) mapItems.push(['Publish this version', function () { markU(m, 'changes'); }]);   // the public version replaced by the map as it is now, whenever the owner chooses: no comparison kept between the two
-      if (m && pubName0(m) && siteVersion(m)) mapItems.push(["Open the site's version", function () { window.open(new URL(siteVersion(m).image, location.href).href, '_blank', 'noopener'); }]);   // the drawing visitors see, to look at only
+      if (m && pubName0(m) && siteVersion(m)) mapItems.push(["Open the website's version", function () { window.open(new URL(siteVersion(m).image, location.href).href, '_blank', 'noopener'); }]);   // the drawing visitors see, to look at only
       if (m && canPublish(m) && pubName0(m)) mapItems.push(['Unpublish', function () { markU(m, 'unpublish'); }]);
       if (m && isPub(m) && !m.publicAt && gh && !editing) mapItems.push(['Unpublish', function () { unpublishU(m); }]);   // a map kept in the site repository's published/ (an example): its files taken off; as Delete map, not while it is edited
       // the clicked map's or group's own items first, as file lists keep them; the new maps and groups under a line
@@ -443,7 +443,7 @@ import { ask, tell } from './say.js';
         if (r.site && !(r.pub && local)) {   // its page on the site too, the list's name over the site's until the build has it
           var sid = r.site, was0 = renamed[sid] ? renamed[sid].was : r.siteTitle || shown;
           renamed[sid] = { was: was0, to: v };
-          var sent = (r.pub ? pubName(sid, v) : toSiteName(sid, shown, v)).catch(function (e) { delete renamed[sid]; tell(r.pub ? pubSay(e, shown + ' renamed in this browser only. Not on the site') : shown + ' renamed in this browser only. Not on GitHub (' + (e && e.message ? e.message : e) + ').'); });
+          var sent = (r.pub ? pubName(sid, v) : toSiteName(sid, shown, v)).catch(function (e) { delete renamed[sid]; tell(r.pub ? pubSay(e, shown + ' renamed in this browser only. Not on the website') : shown + ' renamed in this browser only. Not on GitHub (' + (e && e.message ? e.message : e) + ').'); });
         }
         if (V.current && V.current.id === m.id) {   // the map on screen, and the editor's own name of it
           document.getElementById('m2-title').textContent = v;
@@ -1021,8 +1021,8 @@ import { ask, tell } from './say.js';
     }
     function markU(m, what) {
       var id = m.id, name = pubName0(m) || publicNameFor(m), was = m.publishedAt || '', address = location.origin + location.pathname + '#' + name;   // the address visitors use: no ?style= of the page it is published from
-      var q = what === 'publish' ? { title: 'Publish', text: 'This map goes on your site at ' + address + ' in a minute or two. Anyone can see and download it.', yes: 'Publish' }
-        : what === 'changes' ? { title: 'Publish this version', text: 'The version on your site is replaced by this one in a minute or two. Its address stays.', yes: 'Publish' } : null;
+      var q = what === 'publish' ? { title: 'Publish', text: 'This map goes on your website at ' + address + ' in a minute or two. Anyone can see and download it.', yes: 'Publish' }
+        : what === 'changes' ? { title: 'Publish this version', text: 'The version on your website is replaced by this one in a minute or two. Its address stays.', yes: 'Publish' } : null;
       return (q ? ask(q) : Promise.resolve(true)).then(function (go) { if (go) return markGo(m, what, id, name, was); });   // Unpublish: no question
     }
     // Editing a website map directly (book/website-editing.md): the first save of a map edited as a website row makes its
@@ -1108,7 +1108,7 @@ import { ask, tell } from './say.js';
     function pubFrontNow(sid, set, message) {   // gives the lines as they were before
       var path = 'published/' + sid + '.md';
       return siteApi('/contents/' + path + '?ref=main', { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) {
-        if (!r.ok) { var e = new Error('its page on the site was not read'); e.status = r.status; throw e; }
+        if (!r.ok) { var e = new Error('its page on the website was not read'); e.status = r.status; throw e; }
         return r.text();
       }).then(function (md) {
         var was = {};
@@ -1117,7 +1117,7 @@ import { ask, tell } from './say.js';
           was[k] = x ? x[1] : null;
           if (x) md = md.replace(re, function () { return k + ': ' + set[k]; });
           else if (/\n---[ \t]*\r?\n?$/.test(md)) md = md.replace(/\n---[ \t]*\r?\n?$/, function (end) { return '\n' + k + ': ' + set[k] + end; });
-          else throw new Error('its page on the site has no ' + k + ' line');
+          else throw new Error('its page on the website has no ' + k + ' line');
         });
         return siteCommit([{ path: path, text: md }], message + ': ' + sid).then(function () { return was; });
       });
@@ -1125,7 +1125,7 @@ import { ask, tell } from './say.js';
     function pubMove(sid, g, k, top) {   // a copy's page: its group and its order there (as toSiteGroup), the refusal said
       var at = top ? siteFirst(g) - top + (k | 0) : siteOrder(g) + (k | 0);
       return pubFront(sid, { group: JSON.stringify(g.replace(/["\\]/g, '')), order: String(at) }, 'Published map moved in the viewer').then(function (was) { pageWas[sid] = was; return true; }, function (e) {
-        tell(pubSay(e, 'Published copy not moved to ' + (g || 'No group') + ' on the site')); return false;
+        tell(pubSay(e, 'Published copy not moved to ' + (g || 'No group') + ' on the website')); return false;
       });
     }
     function pubName(sid, v) {   // a copy's page: its name (title and topic)
@@ -1900,7 +1900,7 @@ import { ask, tell } from './say.js';
       }).then(function () {
         upRun = null;
         if (went.length || failed.length) V.refreshMine();
-        if (stuck) sendFailed(stuck);   // the grey line and the clouds (core.js), never red for a lost connection
+        if (stuck) sendFailed(stuck);   // the red dot and the clouds (core.js, msgs.js), never red for a lost connection
         if (failed.length) warn('Not on GitHub, kept in this browser only: ' + failed.join(', ') + '.');
         else if (went.length && !stuck) note();
       }));
@@ -2161,7 +2161,7 @@ import { ask, tell } from './say.js';
     // sent with every change kept before it, in the order kept (opsRound: one round at a time in this tab, the lock
     // atlas-ops across tabs, so order holds across tabs and visits), and let go once GitHub has it. A send that fails for
     // want of a connection, with GitHub's 5xx or the token refused ends the round: it and every change after it stay,
-    // nothing is said per action (core.js sendFailed: the grey line and the cloud, or the token's one red line) and the
+    // nothing is said per action (core.js sendFailed: the red dot and the cloud, or the token's window) and the
     // caller gets WAIT, so the list keeps showing the change; the next round is core.js sendWaiting's (the connection
     // back, every 30 s, the page opened, the next save) or the next change's. GitHub refusing a change for another
     // reason lets it go: its caller, when it is this tab's, gets the refusal and puts the list back; else opUndone does.
@@ -2763,7 +2763,7 @@ import { ask, tell } from './say.js';
                 var o = w.pw && w.pw.order != null ? w.pw.order : w.s.order, set = { group: JSON.stringify((ownGroup(w.g) ? w.s.group || '' : w.g).replace(/["\\]/g, '')) };
                 if (o != null) set.order = String(o);
                 if (w.s.example) set.example = 'true';
-                if (isPub(m)) { delete set.example; return pubFront(w.id, set, 'Published map moved back in the viewer').catch(function (e) { tell(pubSay(e, 'Published copy not moved back on the site')); }); }
+                if (isPub(m)) { delete set.example; return pubFront(w.id, set, 'Published map moved back in the viewer').catch(function (e) { tell(pubSay(e, 'Published copy not moved back on the website')); }); }
                 return siteFront(w.id, { set: set }, 'Map moved back in the viewer').catch(function () {});
               }
             }).then(function () {   // its name back, where the move gave it one: in this browser if that one is kept here

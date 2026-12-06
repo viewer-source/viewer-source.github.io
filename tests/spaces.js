@@ -1,23 +1,26 @@
-// Site and My Maps (?style=site-and-my-maps, flow spaces; book/untangle.md, Site and My Maps: the design): the list in two
-// spaces. GitHub played by this script, as in tests/publish.js: a data repository with one published map (its page's
+// Default (?style=site-and-my-maps, flow spaces; book/untangle.md and book/keeping.md): the list in two spaces, the tabs
+// Website and GitHub. GitHub played by this script, as in tests/publish.js: a data repository with one published map (its page's
 // public: and published:) and one private, and the build's public version of the first in the site's index.
 //   1. A visitor: no switch; the public version in the one list.
-//   2. The owner: the switch; Site holds the public version, not the private maps; no tag on any row, each its extension.
-//   3. My maps holds the two private maps, not the public version, and Deleted.
-//   4. The address: the working version's ID opens it in My maps, the public name the site's state in Site.
+//   2. The owner: the switch; Website holds the public version, not the private maps; no tag on any row, each its extension.
+//   3. GitHub holds the two private maps, not the public version, and Deleted.
+//   4. The address: the working version's ID opens it in GitHub, the public name the site's state in Website.
 //   5. The working version changed since published: no mark on either row (no comparison kept between the two).
-//   6. Right-click on the public version in Site: Open in My maps, no Rename, Move or Delete.
-//   7. E on the public version in Site: editing in Site, never another space, the map's row chosen, the address its
+//   6. Right-click on the public version in Website: Open in GitHub, no Rename, Move or Delete.
+//   7. E on the public version in Website: editing in Website, never another space, the map's row chosen, the address its
 //      public name.
 //   8. A reload keeps the space (the map's address kept), the map as edited; the list is never drawn without the switch first.
-//   9. Editing the working version (E in My maps), then a click on the public version in Site: editing goes on, on the
-//      map behind it, in Site at its public name (book/website-editing.md).
+//   9. Editing the working version (E in GitHub), then a click on the public version in Website: editing goes on, on the
+//      map behind it, in Website at its public name (book/website-editing.md).
 //  10. A map published under its own ID: both rows, the site's state at <ID>@site.
-//  11. Leaving edit after E on the public version (E again, Maps): still in Site, the map as edited on screen (no jump
-//      to another map); the My maps tab shows it as its own row.
+//  11. Leaving edit after E on the public version (E again, Maps): still in Website, the map as edited on screen (no jump
+//      to another map); the GitHub tab shows it as its own row.
 //  12. The picker: Default first, ] steps to the next shown style; Default Edit (hidden) not in the menu, by its
 //      address on the owner's map: one row, no switch, as that way has it.
-//  13. An SBGN-ML map's public version in Site: the Edit tab shown (judged by its working map); E edits it there.
+//  13. An SBGN-ML map's public version in Website: the Edit tab shown (judged by its working map); E edits it there.
+//  14. Each tab opens on the map last shown there, also after a reload.
+//  15. A website map edited directly (book/website-editing.md): the bar while editing, no Update the website, the public
+//      version following each save, Website maps not editable sending E to GitHub.
 //   No script error.
 //   node tests/spaces.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -130,16 +133,16 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var tabs = await page.evaluate(function () { var s = document.querySelector('#m2-list .m2-space-sw'), r = s.getBoundingClientRect(), p = s.querySelector('svg path'), bs = [].map.call(s.querySelectorAll('button'), function (x) { return x.getBoundingClientRect().width; }); return { h: Math.round(r.height), w: Math.round(r.width), fill: getComputedStyle(p).fill, bs: bs.map(Math.round) }; });
   ok('2. the tabs drawn as a strip: one line high, the line not filled, each tab half the width', tabs.h < 40 && tabs.fill === 'none' && tabs.bs.every(function (x) { return x > tabs.w / 3; }), JSON.stringify(tabs));   // a CSS comment left open dropped the tab rules
 
-  // 3. My maps
+  // 3. GitHub
   await page.click('#m2-list .m2-spaces button:has-text("GitHub")'); await page.waitForTimeout(3000);
-  ok('3. My maps: the switch follows', (await sw(page)) === 'Website GitHub*', await sw(page));
-  ok('3. My maps: both private maps, not the public version', (await count(page, ID)) === 1 && (await count(page, ID2)) === 1 && (await count(page, PN)) === 0, [await count(page, ID), await count(page, ID2), await count(page, PN)].join(' '));
-  ok('3. My maps: Deleted', !!(await page.$('#m2-list .m2-bin')));
+  ok('3. GitHub: the switch follows', (await sw(page)) === 'Website GitHub*', await sw(page));
+  ok('3. GitHub: both private maps, not the public version', (await count(page, ID)) === 1 && (await count(page, ID2)) === 1 && (await count(page, PN)) === 0, [await count(page, ID), await count(page, ID2), await count(page, PN)].join(' '));
+  ok('3. GitHub: Deleted', !!(await page.$('#m2-list .m2-bin')));
   ok('3. no tag on any row, each its extension', (await marks(page)) === 0 && (await exts(page)) === 0, (await marks(page)) + ' ' + (await exts(page)));
 
   // 4. addresses
   await load(page, ID);
-  ok('4. the working version\'s ID opens it, in My maps', (await on(page)) === ID && (await sw(page)) === 'Website GitHub*', (await on(page)) + ' ' + (await sw(page)));
+  ok('4. the working version\'s ID opens it, in GitHub', (await on(page)) === ID && (await sw(page)) === 'Website GitHub*', (await on(page)) + ' ' + (await sw(page)));
   await load(page, PN);
   ok('4. the public name opens the site\'s state, in Site', (await on(page)) === PN && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await sw(page)));
 
@@ -148,17 +151,17 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await load(page, PN);
   ok('5. Site: no mark on the public version', (await dot(page, PN)) === 0);
   await load(page, ID);
-  ok('5. My maps: no mark on the working version', (await dot(page, ID)) === 0);
+  ok('5. GitHub: no mark on the working version', (await dot(page, ID)) === 0);
 
   // 6. right-click in Site
   await load(page, PN);
   var M = await menuOf(page, PN);
-  ok('6. Open in My maps, nothing of the working version', M.indexOf('Open in GitHub') >= 0 && !M.some(function (x) { return /^(Rename map|Move to\.\.\.|Delete map|Publish|Unpublish)$/.test(x); }), M.join(' / '));
+  ok('6. Open in GitHub, nothing of the working version', M.indexOf('Open in GitHub') >= 0 && !M.some(function (x) { return /^(Rename map|Move to\.\.\.|Delete map|Publish|Unpublish)$/.test(x); }), M.join(' / '));
 
   // 7. E on the public version
   await load(page, PN);
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
-  ok('7. E: editing in Site, the map\'s row chosen, its address kept', (await on(page)) === PN && (await sw(page)) === 'Website* GitHub' && page.url().endsWith('#' + PN) && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), (await on(page)) + ' ' + (await sw(page)) + ' ' + page.url());
+  ok('7. E: editing in Website, the map\'s row chosen, its address kept', (await on(page)) === PN && (await sw(page)) === 'Website* GitHub' && page.url().endsWith('#' + PN) && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), (await on(page)) + ' ' + (await sw(page)) + ' ' + page.url());
 
   // 8. a reload keeps the space; the list's first drawing already the owner's (never the site's maps alone first, then
   // the switch once the private maps are read)
@@ -170,7 +173,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
 
   // 9. editing, then the site's state
   var editing = function (page) { return page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }); };
-  await load(page, ID); await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);   // E in My maps
+  await load(page, ID); await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);   // E in GitHub
   ok('9. editing the working version first', await editing(page));
   await page.evaluate(function (pn) { location.hash = pn; }, PN); await page.waitForTimeout(4000);   // the website row opened while editing (the list beside the Edit panel, as in a wide window; here the list would take the Edit window's place, which ends editing)
   ok('9. editing goes on, the map in Site at its public name', (await on(page)) === PN && (await editing(page)) && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await editing(page)) + ' ' + (await sw(page)));
@@ -178,11 +181,11 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
 
   // 10. published under its own ID
   await load(page, ID3);
-  ok('10. the working version at its ID, in My maps', (await on(page)) === ID3 && (await sw(page)) === 'Website GitHub*', (await on(page)) + ' ' + (await sw(page)));
+  ok('10. the working version at its ID, in GitHub', (await on(page)) === ID3 && (await sw(page)) === 'Website GitHub*', (await on(page)) + ' ' + (await sw(page)));
   await load(page, ID3 + '@site');
   ok('10. the site\'s state at <ID>@site, in Site', (await on(page)) === ID3 + '@site' && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await sw(page)));
   M = await menuOf(page, ID3 + '@site');
-  ok('10. its menu: Open in My maps only of the map\'s items', M.indexOf('Open in GitHub') >= 0 && M.indexOf('Rename map') < 0, M.join(' / '));
+  ok('10. its menu: Open in GitHub only of the map\'s items', M.indexOf('Open in GitHub') >= 0 && M.indexOf('Rename map') < 0, M.join(' / '));
 
   // 11. leaving edit after E on the public version: back in Site on it
   await load(page, PN);
@@ -196,7 +199,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var stillEd = await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; });
   ok('11. E, then Maps: still in Site on the map\'s row', (await on(page)) === PN && (await sw(page)) === 'Website* GitHub', stillEd + ' ' + (await on(page)) + ' ' + (await sw(page)));
   await page.click('#m2-list .m2-spaces button:has-text("GitHub")'); await page.waitForTimeout(2000);
-  ok('11. the My maps tab: the same map as its own row', (await on(page)) === ID && (await sw(page)) === 'Website GitHub*', (await on(page)) + ' ' + (await sw(page)));
+  ok('11. the GitHub tab: the same map as its own row', (await on(page)) === ID && (await sw(page)) === 'Website GitHub*', (await on(page)) + ' ' + (await sw(page)));
 
   // 12. the picker: Default, ] to the next shown style, Default Edit only by its address
   await load(page, PN);
@@ -207,7 +210,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await page.goto('about:blank'); await page.goto(base + '?style=default-edit#' + ID, { waitUntil: 'load' }); await page.waitForTimeout(6000);
   ok('12. Default Edit by its address: the owner\'s map, the public version not listed apart, no switch', (await on(page)) === ID && (await count(page, PN)) === 0 && (await sw(page)) === '', (await on(page)) + ' ' + (await count(page, PN)) + ' ' + (await sw(page)));
 
-  // 13. an SBGN-ML map's public version in Site
+  // 13. an SBGN-ML map's public version in Website
   if (!sbTpl) ok('13. an SBGN-ML public version on the site to copy', false);
   else {
     await load(page, PN4);
@@ -224,14 +227,14 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await tab('Website');
   var siteTo = sbTpl ? PN4 : ID3 + '@site';
   await load(page, siteTo);
-  ok('14. a second Site map shown', (await on(page)) === siteTo && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await sw(page)));
+  ok('14. a second Website map shown', (await on(page)) === siteTo && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await sw(page)));
   await tab('GitHub');
-  ok('14. My maps opens on the map last shown there', (await on(page)) === ID2 && (await sw(page)) === 'Website GitHub*', (await on(page)) + ' ' + (await sw(page)));
+  ok('14. GitHub opens on the map last shown there', (await on(page)) === ID2 && (await sw(page)) === 'Website GitHub*', (await on(page)) + ' ' + (await sw(page)));
   await tab('Website');
-  ok('14. Site opens on the map last shown there', (await on(page)) === siteTo && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await sw(page)));
+  ok('14. Website opens on the map last shown there', (await on(page)) === siteTo && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await sw(page)));
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(6000);
   await tab('GitHub');
-  ok('14. after a reload, My maps still opens on its last map', (await on(page)) === ID2, await on(page));
+  ok('14. after a reload, GitHub still opens on its last map', (await on(page)) === ID2, await on(page));
 
   ok('nothing written to GitHub: E and opening rows while editing publish nothing by themselves', !puts.length, puts.join(' | '));
 

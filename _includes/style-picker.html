@@ -85,7 +85,7 @@ where needed, a few rules. [ and ] step through the styles; the address keeps th
       // a line under the main styles (main: true in styles.json) and
       // above the styles kept only for comparing
       var prev = list[j - 1] || {};
-      // and a line under the top styles, Default Edit and the ways of working beside it (top: true)
+      // and a line under the top styles (top: true; today Default alone)
       // and a line above the styles that mimic other tools, Reactome and MINERVA (mimic: true, kept as
       // they are)
       if ((prev.top && !s.top) || (prev.main && !s.main) || (s.kept && !prev.kept) || (s.mimic && !prev.mimic)) { var r = document.createElement('div'); r.className = 'sp-rule'; menu.appendChild(r); }

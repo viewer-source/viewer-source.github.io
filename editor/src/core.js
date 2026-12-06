@@ -206,7 +206,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
     // on a site of one repository every write is a push to the site repository, which starts its build by itself
     function startBuild() { if (V.oneRepo) return; clearTimeout(buildTimer); buildTimer = setTimeout(function () { buildTimer = null; dispatchBuild(false); }, 4000); }
-    function buildNote() { return 'Saved, but the site is not updated: the token cannot start its build (' + buildRefused + ').'; }
+    function buildNote() { return 'Saved, but the website is not updated: the token cannot start its build (' + buildRefused + ').'; }
     function __run6() {   // run at start, in order (__start)
     addEventListener('pagehide', function () { if (buildTimer) { clearTimeout(buildTimer); buildTimer = null; dispatchBuild(true); } });
     }
@@ -300,7 +300,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // GitHub has it. A send that fails for want of a connection (or GitHub not answering) is said by no message: the map
     // waits in the outbox and is sent again when the browser says the connection is back, at the next move, when the page
     // opens, and every half minute while anything waits. Said as states, not messages: once a send has failed and changes
-    // still wait, one grey line in the Edit window and above the list ("Offline: changes to 2 maps kept in this browser,
+    // still wait, the red dot on the Edit button (msgs.js; its window says "Offline: changes to 2 maps kept in this browser,
     // sent to GitHub when the connection is back.") and a crossed-out cloud by each map waiting; nothing online, nothing
     // once all is sent. A file changed on GitHub meanwhile (another tab, another device): the versions joined by element
     // (sendOne, merge.js), the other side's kept as a copy where both changed one item. A token refused: kept, said once.
@@ -2229,12 +2229,12 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
     function __run24b() {   // run at start, in order (__start), after __run24
     // Switch where maps are saved: a change of setup, not of the map, so never one click: a window offers the
-    // places it is not now (all three at the first edit in a browser) and Cancel is the default (Enter, Esc, a click beside it); from GitHub, once done, the red line says it until the token is pasted again
+    // places it is not now (all three at the first edit in a browser) and Cancel is the default (Enter, Esc, a click beside it); from GitHub, once done, nothing more is said (Disconnected: is a choice, msgs.js)
     offSay = null; whereAsked = false; ghWant = false;
     box.querySelector('#m2-ed-gh-off').addEventListener('click', function () { askSwitch(false); });
     box.querySelector('#m2-ed-this').addEventListener('click', editShown);
     }
-    var offSay;   // the red line said while disconnected (null: connected, or never disconnected on this page)
+    var offSay;   // the state while disconnected, kept in Settings, Messages, shown nowhere (null: connected, or never disconnected on this page)
     function disconnect() {
       var s = site, w = saveTimer ? push() : (saving || Promise.resolve());   // a save waiting goes now, with the token still there
       try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
@@ -2337,7 +2337,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         var tell = function (t) {
           var m = /^Copying (\d+) of (\d+)/.exec(t);
           if (m) { bar.style.width = (100 * (+m[1] - 1) / +m[2]) + '%'; line.textContent = m[1] + ' of ' + m[2] + ' maps'; }
-          else { bar.style.width = '100%'; line.textContent = t.replace(/^Copying the pictures: .*/, 'The images'); }
+          else { bar.style.width = '100%'; line.textContent = t.replace(/^Copying images: .*/, 'The images'); }
         };
         var cur = V.current && V.current.id;
         if (on) { var st = box.querySelector('#m2-ed-stop'); if (st && !st.hidden) st.click(); }   // editing stopped first, a save waiting sent, so the copy has every move

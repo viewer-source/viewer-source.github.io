@@ -1,11 +1,11 @@
 #!/bin/sh
-# Every test that runs without a browser, in one list: the workflow Compare renderers runs it, and so does the release
-# before anything is published. Run from the viewer's root after `python3 build.py` (some tests read downloads/), with
+# Every test that runs without a browser, in one list: the workflow Compare renderers runs it (by hand, at the end of a
+# build round; the release itself runs no tests). Run from the viewer's root after `python3 build.py` (some tests read downloads/), with
 # the demo and test maps in maps/, test-maps/ and parked/ (the site's data), and BASE an earlier release's checkout
 # for the comparisons (tests/compare.js; without it they run their own checks only). Every test runs; the exit is 1 when any
 # failed, and the last lines name them.
 #   sh tests/run-all.sh       every test
-#   sh tests/run-all.sh 2     only part 2 of 4: the release runs the four parts at once on four machines (about 5 min
+#   sh tests/run-all.sh 2     only part 2 of 4: Compare renderers runs the four parts at once on four machines (about 5 min
 #                             in place of 18). The number before each test is its part, chosen so each part takes about
 #                             4.5 min on GitHub (cd-make-main alone 4 min, so more parts would not be faster); a new
 #                             test goes into the part with the least time, by the times in notes/tests-on-github.md.

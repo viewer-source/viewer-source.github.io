@@ -15,7 +15,7 @@ function places() { return [
   [/^GitHub refused the token/, 'win', 'token'],
   [/was changed in another tab meanwhile|changed on GitHub since you opened it/, 'win', 'changed'],
   [/^Last change not kept in this browser|^Not kept in this browser\. /, 'win', 'kept'],
-  [/^Saved, but the site is not updated/, 'win', 'build'],
+  [/^Saved, but the website is not updated/, 'win', 'build'],
   [/^Something went wrong/, 'win', 'fault'],
   [/ is still being built|^Default not kept/, 'note'],
   [/ cannot be edited|did not load|^Not drawn|^Map not read (from GitHub|again)|has unsaved changes/, 'win'],
