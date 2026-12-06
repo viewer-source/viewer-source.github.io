@@ -17,7 +17,7 @@
 //  10. A map whose public name is taken by another map of its format: -2.
 //  11. A token the data repository refuses (403): nothing written, the map untagged, the token's refusal said (tests/lib/messages.js).
 //  12. The build's public version in the site's index (id its public name, publicAt, aka): the owner sees one row, the
-//      public name opens the owner's map, Open the site's version offered; a visitor sees the public version, and the
+//      public name opens the owner's map, Open the website's version offered; a visitor sees the public version, and the
 //      old copy's address (<id>-public) opens it.
 //   No script error.
 //   SAY=1: the viewer's own window in place of the browser's confirm and alert (editor/src/say.js; atlas-say-test set),

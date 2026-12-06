@@ -1,4 +1,4 @@
-// Cardinality in a line's Properties (create.js edgeSet, rxCounts; sbgn_edit recount, cd_make restoich): on the styles
+// Cardinality in a line's Properties (create.js edgeSet, rxCounts; sbgn_edit recount, cd_make restoich): on the root
 // page, an SBGN-ML consumption and production on Testing Glycolysis each typed 2 (written as the arc's cardinality glyph,
 // drawn on the line, shown), 1 typed (taken out), 3 typed; no row on a modulation; a CellDesigner added reactant's or
 // product's line typed 2 (its speciesReference's stoichiometry, drawn), a reaction's Cardinality rows (one per reactant and

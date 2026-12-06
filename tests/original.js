@@ -1,6 +1,6 @@
 // Colours' Original (create.js colsPick): a map's own colours taken when another choice is made, and put back by Original
 // after another map was opened in between; an element added under another choice keeps its colour and is counted. On the
-// styles page, the triacylglycerol map (CellDesigner, red HSL) and SREBP (SBGN-ML). Read from the editor's drawing (every
+// root page, the triacylglycerol map (CellDesigner, red HSL) and SREBP (SBGN-ML). Read from the editor's drawing (every
 // fill and stroke in order). Nothing is saved (no token).
 //   node tests/original.js [base address] [viewer folder: its editor served in place of the page's]
 var chromium = require('playwright').chromium, fs = require('fs'), path = require('path');

@@ -1,4 +1,4 @@
-// Once a variable, always a variable, on the live styles page, an
+// Once a variable, always a variable, on the live root page, an
 // SBGN-ML map: a state variable added on one PKA-C appears on its two other copies (one a complex member) at the same
 // place; its variable typed (P@S13) is written on the copies with their own empty value; one undo takes the naming back
 // everywhere, another the state variables; moved by the arrow keys on every copy; a glyph renamed PKA-C takes the variable; Delete removes it from every copy.

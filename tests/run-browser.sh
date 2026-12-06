@@ -1,6 +1,6 @@
 #!/bin/sh
-# The browser tests run at the end of each step of the restructuring, on the live page (by default the root page),
-# after the release of that step is live. The tests without a browser are in run-all.sh. Every test runs; the exit is
+# Browser tests run by hand on the live page (by default the root page) after a release, and by the workflow Other
+# browsers in WebKit or Firefox. The tests without a browser are in run-all.sh. Every test runs; the exit is
 # 1 when any failed, and the last lines name them.
 #   sh tests/run-browser.sh <clone of the site's data repository>
 failed=''; ran=0

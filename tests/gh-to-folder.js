@@ -89,7 +89,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   var after = await ids(), tt = await titles();
   ok('2. each map listed once, from the folder', after.length === 4 && after.every(function (x) { return /^mine-/.test(x); }) && !twice(tt).length, after.join(' ') + ' | ' + tt.join(' / '));
   var red = (await M.list(page)).map(function (e) { return e.text; }).join(' | ');   // said as a note, kept in the list
-  ok('2. said: copied, GitHub unchanged', /4 maps copied there/.test(red), red);
+  ok('2. said: copied, GitHub unchanged', /4 maps copied to the folder .* GitHub is unchanged/.test(red), red);
 
   // a reload: still once each, read from the folder; a file changed there as another program would
   await open(); await list();
@@ -146,7 +146,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     await page.waitForSelector('.m2-back', { timeout: 30000 }).catch(function () {});
     var said2 = await page.$eval('.m2-back', function (e) { return e.textContent; }).catch(function () { return ''; });
     ok('7. connected again: a window says it', /Connected to GitHub again/.test(said2), said2);
-    ok('7. names the map kept twice', /both versions are kept/.test(said2) && said2.indexOf(bothC.title) >= 0, said2);
+    ok('7. names the map kept twice', /Changed in both places, so kept twice: /.test(said2) && said2.indexOf(bothC.title) >= 0, said2);
     ok('7. names the map not back yet', /Not on GitHub yet: /.test(said2) && said2.indexOf(failC.title) >= 0, said2);
     ok('7. OK focused', (await page.evaluate(function () { return document.activeElement.textContent; })) === 'OK');
     await page.keyboard.press('Escape');

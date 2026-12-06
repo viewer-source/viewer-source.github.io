@@ -1,6 +1,6 @@
 # Every test that runs without a browser (tests/run-all.sh, the one list): the JavaScript renderers, layout.js and
 # cd_edit's writes on the test set compared with the release the previous run tested (tests/compare.js; input base
-# names another release commit), the editor's writes into CellDesigner, SBGN-ML and SBML read back by the converter. Runs by hand only, at the end of a build round, in four parts at once on four machines, every part to its end even when another fails.
+# names another release commit), the editor's writes into CellDesigner, SBGN-ML and SBML read back by the converter. Runs by hand only, at the end of a build round, in six parts at once on six machines, every part to its end even when another fails.
 # Beside them, on a fifth machine: the routes between ways of working (tests/routes.js) walked on the live page.
 name: Compare renderers
 on:
@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6]
     name: compare ${{ matrix.part }}
     concurrency:
       group: compare-${{ matrix.part }}

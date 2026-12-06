@@ -5,16 +5,16 @@
 # for the comparisons (tests/compare.js; without it they run their own checks only). Every test runs; the exit is 1 when any
 # failed, and the last lines name them.
 #   sh tests/run-all.sh       every test
-#   sh tests/run-all.sh 2     only part 2 of 4: Compare renderers runs the four parts at once on four machines (about 5 min
+#   sh tests/run-all.sh 2     only part 2 of 6: Compare renderers runs the six parts at once on six machines (about 5 min
 #                             in place of 18). The number before each test is its part, chosen so each part takes about
 #                             4.5 min on GitHub (cd-make-main alone 4 min, so more parts would not be faster); a new
 #                             test goes into the part with the least time, by the times in notes/tests-on-github.md.
 part="$1"
-case "$part" in ''|1|2|3|4) ;; *) echo "::error::no part $part (1 to 4)"; exit 1;; esac
+case "$part" in ''|1|2|3|4|5|6) ;; *) echo "::error::no part $part (1 to 6)"; exit 1;; esac
 failed=''; ran=0
 t() {
   p=$1; shift
-  case "$p" in 1|2|3|4) ;; *) echo "::error::no part for: $p $*"; failed="$failed
+  case "$p" in 1|2|3|4|5|6) ;; *) echo "::error::no part for: $p $*"; failed="$failed
   $p $*"; return;; esac
   if [ -n "$part" ] && [ "$p" != "$part" ]; then return; fi
   ran=$((ran + 1))
@@ -54,5 +54,19 @@ t 4 node tests/sbgn-names.js python3
 t 4 node tests/sbgn-stack.js python3
 t 4 node tests/membership.js python3
 t 4 node tests/one-element.js
+t 5 node tests/clip-graphml.js --data=.
+t 5 node tests/cd-make.js
+t 6 node tests/clip.js
+t 6 node tests/clip-cd.js --data=.
+t 6 node tests/sbgn-identity.js
+t 6 node tests/grid-size.js
+t 6 node tests/merge.js .
+t 6 node tests/corner-ports.js --data=.
+t 6 node tests/cd-name-markup.js
+t 6 node tests/cd-name-places.js
+t 6 node tests/cd-sbgn-look.js
+t 6 node tests/port-grid.js
+t 6 node tests/sbgn-unique.js
+t 6 node tests/sbgn-tags.js
 if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
 echo "All $ran tests passed${part:+ (part $part)}."
