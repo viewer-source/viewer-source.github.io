@@ -1,8 +1,8 @@
-// On Default Edit (?style=default-edit): the Default page says it with the bar at the map's top (tests/keeping.js).
-// Without a token: the first change said once in a window (kept in this browser only), nothing in the Edit window, the folder chosen named in Settings (editor/src/msgs.js), and Colours' Original kept in the chosen folder (core.js origToFolder,
-// .viewer/colours/<file>.json), so it is found when this browser's own record is gone. The folder is played by the
-// browser's private file system (navigator.storage), handed out by showDirectoryPicker. On the root page, the
-// triacylglycerol map (CellDesigner). Nothing is saved to the site.
+// On Default Edit (?style=default-edit), as on every page: without a token the first change is said by the bar at the
+// map's top, no window (tests/keeping.js for the bar itself); the folder chosen named in Settings (editor/src/msgs.js), and
+// Colours' Original kept in the chosen folder (core.js origToFolder, .viewer/colours/<file>.json), so it is found when
+// this browser's own record is gone. The folder is played by the browser's private file system (navigator.storage),
+// handed out by showDirectoryPicker. Nothing is saved to the site.
 //   node tests/original-folder.js [base address] [viewer folder: its editor served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -35,10 +35,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   var p0 = await paint();
   await pick('Mist and sage');
   var l1 = await M.list(page);
-  ok('First change: a window, kept in this browser only, once', l1.length === 1 && l1[0].where === 'window' && /kept in this browser only/.test(l1[0].text), JSON.stringify(l1));
-  await page.reload({ waitUntil: 'load' }); await open();
-  await pick('Original'); await page.waitForTimeout(1000);
-  ok('Next visit: not said again', !(await M.list(page)).length, JSON.stringify(await M.list(page)));
+  ok('First change: no window, the bar at the map\u2019s top says it', !l1.some(function (x) { return x.where === 'window'; }) && await page.isVisible('#m2-keepbar'), JSON.stringify(l1));
   await page.click('#m2-ed-gh-off'); await page.click('.m2-ask .m2-ask-copy'); await page.waitForTimeout(3000);
   var named = await page.$eval('#m2-setwin .m2-set-folder', function (e) { return e.hidden ? '' : e.textContent; }).catch(function () { return ''; });
   ok('Folder chosen: named in Settings, nothing in the Edit window', /Saving to the folder maps/.test(named), named);

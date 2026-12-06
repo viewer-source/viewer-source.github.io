@@ -19,7 +19,6 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   // the worker keeping the page, the code and the picture but not the file; the code loaded first by editing another map
   await page.addInitScript(function () {
     Object.defineProperty(Navigator.prototype, 'onLine', { get: function () { return !window.__off; }, configurable: true });
-    try { localStorage.setItem('atlas-here-never', '1'); } catch (e) {}
   });
   var ID = 'test-colour-glycogen-muscle-sbgn', OTHER = 'test-glycolysis-sbgn';
   var ready = async function () {

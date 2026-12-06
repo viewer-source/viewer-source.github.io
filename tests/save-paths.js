@@ -201,7 +201,7 @@ async function browser(b) {
   var t1 = await h.now();
   ok('a move kept as a draft in this browser', (await draft()) === t1 && t1 !== t0);
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(2500);
-  ok('after a reload the draft is shown', await page.$eval('#m2-draft', function (e) { return !e.hidden; }).catch(function () { return false; }));
+  ok('after a reload the draft is shown, said by the bar', await page.$eval('#m2-keepbar', function (e) { return !e.hidden && /kept in this browser only/.test(e.textContent); }).catch(function () { return false; }));
   if (!(await page.$('#m2-editwin:visible'))) await h.edit(); else await page.waitForFunction(function () { return !!window.m2EditNow(); }, null, { timeout: 30000 });
   ok('and editing goes on from it', (await h.now()) === t1);
   await page.evaluate(function () { window.__full = true; });
@@ -215,7 +215,7 @@ async function browser(b) {
     return new Promise(function (res) { var q = indexedDB.deleteDatabase('atlas-edit-drafts'); q.onsuccess = q.onerror = q.onblocked = function () { res(); }; });
   });
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(2500);
-  ok("the site's data cleared: no draft shown", await page.$eval('#m2-draft', function (e) { return e.hidden; }).catch(function () { return true; }));
+  ok("the site's data cleared: no draft shown, no bar", await page.$eval('#m2-keepbar', function (e) { return e.hidden; }).catch(function () { return true; }));
   await h.edit();
   ok("and editing starts from the site's map", (await h.now()) === t0);
   ok('no script error', !errs.length, errs.join(' | '));

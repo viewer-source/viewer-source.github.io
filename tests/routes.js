@@ -29,7 +29,7 @@ var FIREFOX = 'Changes kept in this browser only. Download the map to keep them,
   var newCtx = async function (opt) {
     opt = opt || {};
     var ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
-    await ctx.addInitScript(function () { try { localStorage.setItem('atlas-here-test', '1'); localStorage.setItem('atlas-where-asked', '1'); } catch (e) {} });
+    await ctx.addInitScript(function () { try { localStorage.setItem('atlas-where-asked', '1'); } catch (e) {} });
     if (opt.noFolder) await ctx.addInitScript(function () { delete window.showDirectoryPicker; delete Window.prototype.showDirectoryPicker; });
     else await ctx.addInitScript(function () { window.showDirectoryPicker = function () { return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps', { create: true }); }); }; });
     if (opt.safari) await ctx.addInitScript(function () { try { localStorage.setItem('atlas-safari-test', '1'); } catch (e) {} });
@@ -181,7 +181,7 @@ var FIREFOX = 'Changes kept in this browser only. Download the map to keep them,
   var bText = await (await c5.request.get(new URL(bm.downloads[0].url, base).href)).text(), bName = bm.downloads[0].url.split('?')[0].split('/').pop();
   await toFolderFile(p, bName, bText);   // the website's own text under B's name: no change
   var blank = await pageOf(c5); await p.close(); await blank.goto(new URL('index.json', base).href);
-  var gone = await blank.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-here-test', '1'); localStorage.setItem('atlas-where-asked', '1'); return new Promise(function (res) { var d = indexedDB.deleteDatabase('atlas-edit-drafts'); d.onsuccess = function () { res(true); }; d.onerror = d.onblocked = function () { res(false); }; }); });
+  var gone = await blank.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-where-asked', '1'); return new Promise(function (res) { var d = indexedDB.deleteDatabase('atlas-edit-drafts'); d.onsuccess = function () { res(true); }; d.onerror = d.onblocked = function () { res(false); }; }); });
   ok('R5 site data cleared', gone);
   q = await pageOf(c5); await blank.close(); await open(q, A);
   ok('R5 site data cleared: a first visit (no tag)', (await tag(q, A)) === '');

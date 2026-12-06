@@ -46,7 +46,7 @@ async function run(how, onLine, after) {
   var name = how + ', navigator.onLine ' + onLine + ', ' + after;
   var ctx = await firefox.launchPersistentContext(profile(), { viewport: { width: 1400, height: 900 } });
   await ctx.addInitScript(function (held) {
-    try { localStorage.setItem('atlas-sw-test', '1'); localStorage.setItem('atlas-here-never', '1'); } catch (e) {}
+    try { localStorage.setItem('atlas-sw-test', '1'); } catch (e) {}
     if (held) Object.defineProperty(Navigator.prototype, 'onLine', { get: function () { return true; }, configurable: true });
   }, onLine === 'true');
   var page = ctx.pages()[0] || await ctx.newPage(), errs = [];

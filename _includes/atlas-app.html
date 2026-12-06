@@ -67,14 +67,6 @@ page, so its styles keep the base they were made on).
     --m2-hover: transparent;     /* a map in the list under the pointer: no highlight (as on phones) */
     --m2-grip: transparent;      /* the three dots on the separator beside the list: none in the viewer's own look */
     --m2-grip-h: transparent;    /* the dots on the one under the map window: none */
-    /* behaviours, on: the separators in place of the corner grip, a second click on a molecule
-       closing its panel, dragging in the list only with Shift held (where the Edit tab is, a selected map too);
-       0 turns one off */
-    --m2-separators: 1;
-    --m2-click-closes: 1;
-    --m2-drag-shift: 1;
-    --m2-menu: 0;                /* Search and Downloads as two rows at the top of the list in place of the search field and
-                                    the download buttons: off, a style turns it on */
     --m2-icons: 0;               /* a narrow column of icons on the left, each opening its window in the list's place (as
                                     in MINERVA): off, a style turns it on */
     --m2-icon-row: 0;            /* with --m2-icons: the icons as a row at the top of the list's panel, tabs over the windows they
@@ -137,9 +129,8 @@ page, so its styles keep the base they were made on).
   body.m2-splitting-h, body.m2-splitting-h * { cursor: row-resize !important; user-select: none; }
   .m2-list-shut .m2-nav { display: none; }
   .m2-below #m2-view { max-height: calc(200vh / var(--zoom, 1)); }   /* dragged taller than the window, up to twice its height; nothing under it is hidden */
-  /* the separators only with --m2-separators: 1 (the class m2-seps); then no grip in the map window's corner */
-  .m2:not(.m2-seps) #m2-split, .m2:not(.m2-seps) #m2-split-h, .m2:not(.m2-below) #m2-split-h { display: none; }
-  .m2-seps #m2-view { resize: none; }
+  /* the separator under the map window only where a style turns it on (--m2-separator-below); no grip in the map window's corner */
+  .m2:not(.m2-below) #m2-split-h { display: none; }
   body.m2-splitting, body.m2-splitting * { cursor: col-resize !important; user-select: none; }
   /* the separator between the map and the panel, while the panel is open beside the map: placed by the script in the
      gap (or on the line where there is none), dragged sideways for the panel's width */
@@ -161,7 +152,6 @@ page, so its styles keep the base they were made on).
   #m2-split-e { position: absolute; top: 0; left: calc(-1 * var(--m2-split)); width: var(--m2-split); height: 100%; cursor: col-resize; touch-action: none; z-index: 1; }
   #m2-split-e::after { content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 20px; margin: -10px 0 0 -2px;
     background: radial-gradient(circle, var(--m2-grip) 1.5px, transparent 2px) center / 4px 8px repeat-y; }
-  .m2:not(.m2-seps) #m2-split-e { display: none; }
   /* narrow windows (phones): the map first, as the page is about it, then its download buttons, its name, the search
      and the list (about three maps tall, scrolling inside), then the text and references; the map
      column's boxes take their places in one column beside the list (display: contents) */
@@ -186,32 +176,6 @@ page, so its styles keep the base they were made on).
   #m2-search::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 12px; height: 12px; cursor: pointer;
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 2l10 10M12 2L2 12' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / 12px; }
   #m2-list { display: flex; flex-direction: column; gap: 2px; }
-  /* --m2-menu: 1: at the top of the list two rows, Search with a magnifying glass
-     and Downloads with the download sign, in place of the search field and the download buttons, so the room under the
-     map goes to the map. Search shows the search field under the rows (a click again empties and hides it), Downloads
-     opens a menu of what the map offers. Rows filled in the accent under the pointer and while open, as the buttons. */
-  #m2-menu { display: none; margin-bottom: 8px; }
-  .m2-menu-on #m2-menu { display: block; }
-  .m2-menu-on #m2-downloads { display: none; }
-  .m2-menu-on #m2-view { max-height: calc(200vh / var(--zoom, 1)); }   /* dragged taller than the window, up to twice its height */
-  .m2-menu-on .m2-nav:not(.m2-search-open) #m2-search { display: none; }
-  /* Search opens in its own place, in place of the row, not below it: the row gives way to the
-     field, which keeps the magnifying glass at the row's place; emptied and left, it turns back into the row */
-  .m2-search-open #m2-menu-search { display: none; }
-  .m2-menu-on #m2-search { margin: 0 0 2px; padding-left: 30px; background-repeat: no-repeat; background-position: 6px center; background-size: 16px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5L21 21'/%3E%3C/svg%3E"); }
-  .m2-mi { display: flex; align-items: center; gap: 9px; width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; line-height: 20px; padding: 3px 4px; margin: 0 0 2px; border: 0; border-radius: var(--m2-radius); background: none; color: var(--m2-text); cursor: pointer; text-align: left; }
-  .m2-mi svg { width: 17px; height: 17px; flex: none; }
-  .m2-mi:hover, .m2-mi.m2-open { background: var(--m2-accent); color: var(--m2-on-accent); }
-  .m2-mi:focus { outline: none; }
-  #m2-menu-dl { position: relative; }
-  #m2-menu-list { display: none; position: absolute; z-index: 6; left: 0; right: 0; top: 28px; background: var(--m2-bg); border: 1px solid var(--m2-line); border-radius: var(--m2-radius-button); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); padding: 4px 0; }
-  #m2-menu-dl.m2-open #m2-menu-list { display: block; }
-  #m2-menu-list a { display: flex; align-items: center; justify-content: space-between; font-size: 14px; line-height: 20px; padding: 4px 12px; color: var(--m2-text); text-decoration: none; }
-  #m2-menu-list a:hover { background: var(--m2-accent); color: var(--m2-on-accent); }
-  #m2-menu-list a svg { width: 13px; height: 13px; margin-left: 8px; flex: none; }
-  #m2-menu-list a.m2-bad { color: var(--m2-error); cursor: help; }
-  #m2-menu-list .m2-sep { border-top: 1px solid var(--m2-line); margin: 4px 0; }
   /* --m2-icons: 1 (after MINERVA's icon column, narrower): a column of small icons at the page's left
      edge, each opening its own window in the list's place: the list of maps, the search (its field over the list),
      the downloads. A click on
@@ -230,7 +194,7 @@ page, so its styles keep the base they were made on).
        column is collapsible too, as the rest of the layout); a click on the separator brings both back */
     .m2.m2-icons-on.m2-rail-shut { padding-left: 0; }
     .m2-icons-on.m2-rail-shut #m2-rail { display: none; }
-    .m2-icons-on #m2-downloads, .m2-icons-on #m2-menu { display: none; }
+    .m2-icons-on #m2-downloads { display: none; }
     .m2-icons-on #m2-view { max-height: calc(200vh / var(--zoom, 1)); }
     .m2-icons-on .m2-winhead { display: flex; }
     .m2-icons-on .m2-winhead h3 { font-size: 14px; font-weight: 400;   /* no bold anywhere */ }
@@ -320,9 +284,6 @@ page, so its styles keep the base they were made on).
   #m2-ed-this, #m2-ed-back, #m2-ed-stop { display: none !important; }   /* silent editing: the tab is the switch */
   #m2-editwin input[type="password"] { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 4px 8px; margin: 0 0 8px; border: 1px solid var(--m2-button, #777); border-radius: var(--m2-radius-button, 4px); }
   #m2-ed-gh[hidden] { display: none; }
-  #m2-draft, #m2-draft-keep { margin: 6px 0 0; font-size: 12px; color: var(--m2-muted); }
-  #m2-draft a, #m2-draft-keep a { color: inherit; }
-  #m2-draft[hidden], #m2-draft-keep[hidden], .m2-editing #m2-draft, .m2-editing #m2-draft-keep { display: none; }
   /* the Edit window's text in two colours, on every format: names, headings and tick boxes' labels in one grey, a value
      in a field or a dropdown darker */
   #m2-editwin, #m2-setwin { --m2-ed-name: #5f6368; --m2-ed-value: #202124; }   /* Settings in the same two colours, one place for both */
@@ -683,9 +644,9 @@ page, so its styles keep the base they were made on).
   .m2-marq { position: fixed; z-index: 30; border: 1px solid #9aa0a6; background: rgba(154, 160, 166, 0.12); pointer-events: none; }
   /* a row that can be dragged: no text selection or page scroll by touch while it moves */
   .m2-grab { touch-action: none; user-select: none; -webkit-user-select: none; }
-  /* with --m2-drag-shift: the rows can be dragged only with Shift held, which shows it */
-  .m2-shift-drag .m2-grab, .m2:not(.m2-dev) .m2-grab { touch-action: auto; }
-  body.m2-shift .m2-shift-drag .m2-grab { cursor: grab; touch-action: none; }
+  /* a row is dragged with Shift held (where the Edit tab is, a map on its name or selected, a group's heading, too), which shows it */
+  .m2-grab { touch-action: auto; }
+  body.m2-shift .m2-grab { cursor: grab; touch-action: none; }
   body.m2-dragging, body.m2-dragging * { cursor: grabbing !important; user-select: none; }
   /* development mode: a group with no map yet */
   .m2-empty { font-size: 14px; color: var(--m2-faint); padding: 2px 4px; margin-left: 14px; }
@@ -747,9 +708,8 @@ page, so its styles keep the base they were made on).
   #m2-title { font-size: 22px; margin: 20px 0 0; }
   /* the view spans the middle column. Its height reaches down to the download row, which stays in sight
      (set in the script), and its lower edge
-     can be dragged down to the whole window without the header; with --m2-separators by the
-     separator under it instead of the grip in its corner */
-  #m2-view { position: relative; width: 100%; height: 504px; min-height: 300px; max-height: calc(100vh / var(--zoom, 1) - var(--m2-below-view, 56px)); resize: vertical; overflow: hidden; box-sizing: border-box; border: 1px solid var(--m2-frame); border-radius: var(--m2-radius); background: var(--m2-bg); cursor: default; touch-action: none; user-select: none; }
+     can be dragged down to the whole window without the header, by the separator under it where a style turns it on */
+  #m2-view { position: relative; width: 100%; height: 504px; min-height: 300px; max-height: calc(100vh / var(--zoom, 1) - var(--m2-below-view, 56px)); overflow: hidden; box-sizing: border-box; border: 1px solid var(--m2-frame); border-radius: var(--m2-radius); background: var(--m2-bg); cursor: default; touch-action: none; user-select: none; }
   #m2-view.m2-drag { cursor: grabbing; }
   #m2-area { position: absolute; left: 0; top: 0; display: none; box-sizing: border-box; border: 1.5px solid #9aa0a6; background: none; pointer-events: none; }   /* as the editor's area being selected */
   /* full screen: the map alone, the annotation over its right side */
@@ -908,8 +868,6 @@ page, so its styles keep the base they were made on).
   .m2-ask-say { color: var(--m2-muted, inherit); }   /* the copy's progress (Copy to a folder, then disconnect) */
   .m2-ask-say.m2-ask-bad { color: var(--m2-error); }
   .m2-ask-row button:disabled { opacity: .5; cursor: default; }
-  .m2-here-never { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; color: var(--m2-muted); cursor: pointer; }   /* the browser-only window's Don't show this again (core.js hereWarn) */
-  .m2-here-never input { margin: 0; }
   .m2-ask-row button { font: inherit; font-size: 14px; line-height: 20px; padding: 5px 14px; border: 1px solid var(--m2-line); border-radius: 4px; background: var(--m2-bg); color: var(--m2-text); cursor: pointer; }
   .m2-ask-row button:hover, .m2-ask-row button:focus-visible { background: var(--m2-soft); }
   /* Switch where maps are saved (core.js askOff): a title, where they are saved now, two cards of one size (a name, one
@@ -1020,10 +978,6 @@ page, so its styles keep the base they were made on).
 </div>
 <div class="m2-nav">
 <div class="m2-winhead m2-info-head"><h3 id="m2-wintitle">Maps</h3><button type="button" class="m2-info-close" id="m2-winclose" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div>
-<div id="m2-menu">
-<button type="button" class="m2-mi" id="m2-menu-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>Search</button>
-<div id="m2-menu-dl"><button type="button" class="m2-mi" id="m2-menu-dl-button" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 15v5h16v-5"/></svg>Downloads</button><div id="m2-menu-list"></div></div>
-</div>
 <input type="search" id="m2-search" placeholder="Search" autocomplete="off">
 <div id="m2-list"></div>
 <div id="m2-dlwin"></div>
@@ -1049,8 +1003,6 @@ page, so its styles keep the base they were made on).
 </div>
 </div>
 <div id="m2-downloads"></div>
-<p id="m2-draft" hidden>Your earlier changes to this map are shown. <a href="#" id="m2-draft-back">Back to the website's version</a></p>
-<p id="m2-draft-keep" hidden>Changes kept in this browser only. <a href="#" id="m2-draft-folder">Choose a folder</a> to keep them.</p>
 <!-- the full title opens the text; the list already names the map -->
 <h2 id="m2-title"></h2>
 <div id="m2-text"></div>
@@ -1339,53 +1291,22 @@ page, so its styles keep the base they were made on).
   var z = STANDARD, tx = 0, ty = 0;
   var moved = false; // zoomed or panned away from the mode's view
 
-  // --m2-menu: 1: the Search and Downloads rows at the top of the list; the class m2-menu-on on the
-  // grid, set again on every resize (the styles page sends one after a style is chosen)
-  var menuNav = document.querySelector('.m2-nav'), menuSearch = document.getElementById('m2-search'),
-      menuDl = document.getElementById('m2-menu-dl'), menuDlButton = document.getElementById('m2-menu-dl-button'),
-      menuList = document.getElementById('m2-menu-list');
-  // with the menu the field sits between the two rows, where the Search row was; without it, above the list
-  function menuOn() {
-    var on = setting('menu');
-    document.querySelector('.m2').classList.toggle('m2-menu-on', on);
-    if (on && menuSearch.nextElementSibling !== menuDl) menuDl.parentNode.insertBefore(menuSearch, menuDl);
-    if (!on && menuSearch.parentNode !== menuNav) menuNav.insertBefore(menuSearch, document.getElementById('m2-list'));
-  }
-  menuOn();
-  window.addEventListener('resize', menuOn);
-  function menuDlOpen(on) { menuDl.classList.toggle('m2-open', on); menuDlButton.classList.toggle('m2-open', on); }
-  document.getElementById('m2-menu-search').addEventListener('click', function () {
-    menuNav.classList.add('m2-search-open');
-    menuSearch.focus();
-    window.dispatchEvent(new Event('resize'));  // the list's height
-  });
-  function searchClose() { menuNav.classList.remove('m2-search-open'); window.dispatchEvent(new Event('resize')); }
-  menuSearch.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && setting('menu')) { if (menuSearch.value) { menuSearch.value = ''; buildList(''); } menuSearch.blur(); searchClose(); }
-  });
-  // left empty, the field turns back into the Search row
-  menuSearch.addEventListener('blur', function () { if (setting('menu') && !menuSearch.value.trim()) searchClose(); });
-  menuDlButton.addEventListener('click', function () { menuDlOpen(!menuDl.classList.contains('m2-open')); });
-  document.addEventListener('click', function (e) {
-    if (!menuDl.contains(e.target) || e.target.closest('#m2-menu-list a:not(.m2-bad)')) menuDlOpen(false);
-  });
-  // the menu holds what the download row holds, built from it: files and images, then the outside viewers
-  // part (the icon column's windows): 'files' leaves out the outside viewers, 'ext' takes only them, so no link shows twice
+  // the icon column's Downloads and Open in windows hold what the download row holds, built from it: files and images,
+  // then the outside viewers; part 'ext' takes only them, else the files with the outside viewers under a line (class m2-x)
   function fillMenu(dl, into, part) {
-    var menuList = into || document.getElementById('m2-menu-list');
+    var menuList = into;
     menuList.innerHTML = '';
     var ext = false;
     Array.prototype.forEach.call(dl.children, function (c) {
       if (c.tagName !== 'A') return;
       if (part && (part === 'ext') !== c.classList.contains('m2-ext')) return;
-      if (c.classList.contains('m2-ext') && !ext) { ext = true; if (menuList.children.length) menuList.appendChild(el('div', into ? 'm2-sep m2-x' : 'm2-sep')); }
+      if (c.classList.contains('m2-ext') && !ext) { ext = true; if (menuList.children.length) menuList.appendChild(el('div', 'm2-sep m2-x')); }
       var b = c.cloneNode(true);
       b.className = c.classList.contains('m2-bad') ? 'm2-bad' : '';
-      if (into && c.classList.contains('m2-ext')) b.classList.add('m2-x');   // the Downloads window: Open in links, --m2-dl-ext
+      if (c.classList.contains('m2-ext')) b.classList.add('m2-x');   // the Downloads window: Open in links, --m2-dl-ext
       if (b.className) b.addEventListener('click', function (e) { e.preventDefault(); });
       menuList.appendChild(b);
     });
-    if (!into) menuDl.style.display = menuList.children.length ? '' : 'none';
   }
 
 
@@ -1779,7 +1700,7 @@ page, so its styles keep the base they were made on).
   try { lastVisit = +localStorage.getItem(VISIT_KEY) || 0; localStorage.setItem(VISIT_KEY, String(Date.now())); } catch (e) {}
   window.addEventListener('pagehide', function () { try { localStorage.setItem(VISIT_KEY, String(Date.now())); } catch (e) {} });
   // Safari, where a site's stored data goes after seven days without a visit (WebKit); atlas-safari-test: a test's browser
-  // taken as Safari (tests/keeping.js), as atlas-here-test
+  // taken as Safari (tests/keeping.js), as atlas-where-test
   function isSafari() {
     try { if (localStorage.getItem('atlas-safari-test')) return true; } catch (e) {}
     var u = navigator.userAgent;
@@ -2612,9 +2533,6 @@ page, so its styles keep the base they were made on).
     // the left button only: a right press (a two-finger click or Ctrl with a click on a Mac) opens the context menu,
     // which swallows the release, and a drag begun then went on with no button held
     if (e.pointerType === 'mouse' && (e.button !== 0 || (e.ctrlKey && /mac/i.test(navigator.platform)))) return;
-    // leave the lower right corner to the browser's resize handle (not there with the separators)
-    var r = view.getBoundingClientRect();
-    if (!setting('separators') && e.clientX > r.right - 18 && e.clientY > r.bottom - 18) return;
     if (e.target.closest('.m2-info, .m2-ed-type')) return;   // the panel; a name being typed in the editor
     if (e.pointerType === 'mouse' && (e.shiftKey || !GRAB)) {
       if (grid.classList.contains('m2-editing') || !current) return;   // the editor selects its own way
@@ -2698,21 +2616,16 @@ page, so its styles keep the base they were made on).
   // header above. The separator under it (in place of the grip in its corner) sets
   // another height, kept in this browser; a double click on it gives the page's height back
   var autoH = null; // the room under it: the setting --m2-below-view (56 px), read each time so a style can change it
-  // with the menu (--m2-menu) a height of its own, so a height dragged without it never keeps the room under the map the
-  // menu frees, the space at the bottom used
   var heightKey = null, userH = null;
   function viewHeight() {
-    var k = 'atlas-view-height:' + (setting('menu') ? 'menu:' : '') + location.pathname;
+    var k = 'atlas-view-height:' + location.pathname;
     if (k !== heightKey) { heightKey = k; userH = null; try { userH = parseFloat(localStorage.getItem(k)) || null; } catch (e) {} }
-    if (!setting('separators')) {
-      if (autoH !== null && view.style.height !== autoH) return; // resized by the reader with the grip in the corner
-    }
     var ROW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m2-below-view')) || 56;
     var top = (view.getBoundingClientRect().top + window.scrollY) / pz();
     // the height dragged by the reader, from 300 px up to twice the window's height, the page scrolling; nothing under
     // the map is hidden, the download row, the title and the text follow it (the window
     // simply grows)
-    if (userH && setting('separators') && setting('separator-below')) { autoH = view.style.height = Math.round(Math.max(300, Math.min(userH, 2 * winH() / pz()))) + 'px'; return; }
+    if (userH && setting('separator-below')) { autoH = view.style.height = Math.round(Math.max(300, Math.min(userH, 2 * winH() / pz()))) + 'px'; return; }
     autoH = Math.round(Math.max(300, winH() / pz() - top - ROW)) + 'px';
     view.style.height = autoH;
   }
@@ -2807,14 +2720,12 @@ page, so its styles keep the base they were made on).
     if (w >= minW && railShut) setRailShut(false);
     var shut = w < minW;
     listW = shut ? 0 : w; if (!shut) lastW = w;
-    var on = setting('separators');
-    grid.classList.toggle('m2-seps', on);
-    grid.classList.toggle('m2-below', on && setting('separator-below'));
-    grid.classList.toggle('m2-list-shut', on && shut);
+    grid.classList.toggle('m2-below', setting('separator-below'));
+    grid.classList.toggle('m2-list-shut', shut);
     grid.classList.toggle('m2-nav-float', setting('icons') && setting('nav-float'));
     if (!shut) grid.style.setProperty('--m2-float-w', listW + 'px');
     railMark();
-    if (!on || listW === LIST_W) grid.style.removeProperty('--m2-list-w'); else grid.style.setProperty('--m2-list-w', listW + 'px');
+    if (listW === LIST_W) grid.style.removeProperty('--m2-list-w'); else grid.style.setProperty('--m2-list-w', listW + 'px');
     if (save) { try { if (listW === LIST_W) localStorage.removeItem(widthKey); else localStorage.setItem(widthKey, listW); } catch (e) {} }
     listHeight();
     draw();   // the map stays where it is (followPanel)
@@ -2842,15 +2753,13 @@ page, so its styles keep the base they were made on).
     if (!sideBySide.matches || isFull()) return 0;
     var g = grid.getBoundingClientRect(), v = view.getBoundingClientRect(), k = pz();
     var start = g.left + (parseFloat(getComputedStyle(grid).paddingLeft) || 0) * k;
-    var w = Math.max(LIST_W, setting('separators') ? listW : 0);   // without separators the panel keeps its usual width
+    var w = Math.max(LIST_W, listW);
     return Math.max(0, Math.min(view.clientWidth / 2, (start + w * k - v.left) / k));
   }
   grid.classList.toggle('m2-rail-shut', railShut);
   setListWidth(listW, false);
-  // a style chosen later (the styles page) turns the separators on or off: the page measures again on resize
-  window.addEventListener('resize', function () { setListWidth(listW, false); grid.classList.toggle('m2-shift-drag', setting('drag-shift')); });
-  grid.classList.toggle('m2-shift-drag', setting('drag-shift'));
-  grid.classList.toggle('m2-dev', {% if include.mode == "development" %}true{% else %}false{% endif %});
+  // a style chosen later (the styles page): the page measures again on resize
+  window.addEventListener('resize', function () { setListWidth(listW, false); });
   (function () {
     var drag = null;
     split.addEventListener('pointerdown', function (e) {
@@ -3152,7 +3061,7 @@ page, so its styles keep the base they were made on).
     function place() {
       // shown while the panel is open, out of sight, or its column is kept empty beside the map (Default, Compact)
       var g = grid.getBoundingClientRect(), v = view.getBoundingClientRect(), z = pz(), has = info.childNodes.length > 0;
-      var on = setting('separators') && info.parentNode === grid && !info.classList.contains('m2-over') && (has || shut || v.right < g.right - 2);
+      var on = info.parentNode === grid && !info.classList.contains('m2-over') && (has || shut || v.right < g.right - 2);
       rs.style.display = on ? 'block' : 'none';
       if (!on) return;
       var aside = shut || !has, i = aside ? { left: v.right, top: v.top, bottom: v.bottom } : info.getBoundingClientRect();
@@ -3284,7 +3193,7 @@ page, so its styles keep the base they were made on).
       renderInfo(); clearOfCard(); drawPin(); drawLit();
       return;
     }
-    sel = setting('click-closes') && best === sel ? null : best; // with --m2-click-closes a second click unselects
+    sel = best === sel ? null : best;   // a second click on the same molecule unselects it
     lit = sel && sel.reaction && sel.r && lines ? { proc: sel } : null;
     drawLit();
     member = -1;
@@ -3786,8 +3695,7 @@ page, so its styles keep the base they were made on).
       // is, with a mouse; a press beside the names starts the selection box; Shift with a drag as before
       if (e.button !== 0 || (e.ctrlKey && MAC)) return;   // Ctrl with a click on a Mac is a right click: its release never comes
       var grab = !!own && e.pointerType === 'mouse' && (!what.map || !!e.target.closest('.m2-name, .m2-fx') || inPick(what.map));
-      if (!e.shiftKey && !grab && (setting('drag-shift') || (own && what.map))) return;   // beside a name: the selection box
-      if (!DEV && !setting('drag-shift')) return; // drag=true in presentation mode: only for a style with Shift dragging
+      if (!e.shiftKey && !grab) return;   // beside a name: the selection box
       press = { what: what, row: b, y: e.clientY, id: e.pointerId, on: false };
     });
   }
@@ -4398,7 +4306,6 @@ page, so its styles keep the base they were made on).
       a.insertAdjacentHTML('beforeend', EXT_ICON);
       dl.appendChild(a);
     });
-    fillMenu(dl);
     fillMenu(dl, document.getElementById('m2-dlwin'));   // Open in too, shown only with --m2-dl-ext (class m2-x)
     fillMenu(dl, document.getElementById('m2-extwin'), 'ext');
     railFill();
@@ -4409,9 +4316,7 @@ page, so its styles keep the base they were made on).
     var kp = ed && !m.shownAs ? ed.keep(m) : null;   // a map just edited: its edited drawing until the site's build catches up
     if (kp) m = Object.assign({}, m, { width: kp.width, height: kp.height });
     current = m;
-    document.getElementById('m2-draft').hidden = !(kp && kp.draft) || spacesFlow();   // Site and My Maps: said by the bar (keepBar)
-    nudge(m, kp);
-    keepBar();
+    keepBar();   // changes kept in this browser only: said by the bar at the map's top
     sourceRow(); shapesRow();
     if (ed) ed.left(m);
     document.getElementById('m2-title').textContent = m.title;
@@ -4889,7 +4794,7 @@ page, so its styles keep the base they were made on).
     // the Downloads tab and the download row the same, consistent: a
     // click on the map's own file, its SVG or its PNG gives them as on screen; the tables stay the site's, made by its build
     document.addEventListener('click', function (e) {
-      var a = e.target.closest && e.target.closest('#m2-downloads a[download], #m2-dlwin a[download], #m2-menu-list a[download]');
+      var a = e.target.closest && e.target.closest('#m2-downloads a[download], #m2-dlwin a[download]');
       var m = grid.classList.contains('m2-editing') && chosen ? chosen : current, sh = a && m && shown(m);
       if (!a || !m) return;
       var url = {}, f = fileName(a.getAttribute('href'));
@@ -5241,7 +5146,7 @@ page, so its styles keep the base they were made on).
       var ids = Object.keys(drafts);
       try { if (ids.length) localStorage.setItem(DRAFT_KEY, JSON.stringify(ids)); else localStorage.removeItem(DRAFT_KEY); } catch (e) {}
       var now = ids.sort().join(' ');
-      if (now !== draftsWere) { draftsWere = now; if (spacesFlow()) setTimeout(function () { buildList(document.getElementById('m2-search').value, true); keepBar(); }, 0); }   // a map edited or let go: its tag and the bar follow
+      if (now !== draftsWere) { draftsWere = now; setTimeout(function () { if (spacesFlow()) buildList(document.getElementById('m2-search').value, true); keepBar(); }, 0); }   // a map edited or let go: its tag (Default page) and the bar follow
     }
     // a website map with changes kept in this view (this browser, and the folder when one is chosen): not one's own map,
     // and not the connected owner's (GitHub holds their changes, drafts are ignored)
@@ -5276,34 +5181,15 @@ page, so its styles keep the base they were made on).
     // opens the database for it; the folder itself is the editor's (editor/src/own.js)
     var FOLDER_KEY = 'atlas-edit-folder';
     function folderName() { try { return localStorage.getItem(FOLDER_KEY) || ''; } catch (e) { return ''; } }
-    // a reminder after editing, the changes in this browser only and no folder yet, once a
-    // day at most, where a folder can be chosen
-    var nudged = null;
-    function nudge(m, kp) {
-      var show = false;
-      if (kp && kp.draft && 'showDirectoryPicker' in window && !folderName() && !spacesFlow()) {
-        var day = new Date().toDateString(), last = null;
-        try { last = localStorage.getItem('atlas-edit-nudged'); } catch (e) {}
-        if (nudged === m.id) show = true;
-        else if (last !== day && !nudged) { show = true; nudged = m.id; try { localStorage.setItem('atlas-edit-nudged', day); } catch (e) {} }
-      }
-      document.getElementById('m2-draft-keep').hidden = !show;
-    }
-    document.getElementById('m2-draft-folder').addEventListener('click', function (e) {
-      e.preventDefault();
-      var k = document.getElementById('m2-draft-keep');
-      if (!editor) { editorLoad(); return; }   // the editor not loaded yet (a page just opened): a moment, then the link works
-      editor.chooseFolder().then(function () { if (folderName()) k.hidden = true; }, function (er) { k.textContent = 'No folder chosen (' + (er && er.message ? er.message : er) + ').'; });
-    });
-    // Where changes are kept (Site and My Maps, book/keeping.md): the bar at the map's top while the map shown holds
-    // changes kept in this browser only (no token, no folder): a website map edited here (its draft) or a map of one's
-    // own. One grey look, no counts or times; its words by what the browser can do (a folder, or downloads only). Choose
-    // a folder (where the browser can), Download, Back to the website's version (a website map), x for this visit (this
-    // tab). In this way of working it replaces the window at the first change and the lines under the title. The owner
-    // editing a map visitors see gets it as a notice, with no button (book/website-editing.md)
+    // Where changes are kept (book/keeping.md): the bar at the map's top, on every page that takes the viewer, while the
+    // map shown holds changes kept in this browser only (no token, no folder): a website map edited here (its draft) or a
+    // map of one's own. One grey look, no counts or times; its words by what the browser can do (a folder, or downloads
+    // only). Choose a folder (where the browser can), Download, Back to the website's version (a website map), x for this
+    // visit (this tab). The one way this is said: no window at the first change, no line under the title. The owner
+    // editing a map visitors see (Default page) gets it as a notice, with no button (book/website-editing.md)
     var keepDl;   // keepDl(m): the map's file saved as on screen (set by the map's menu part, beside shown, which runs before this line: no initial value)
     function keepMap() { var m = grid.classList.contains('m2-editing') && chosen ? chosen : current; return m && byId[m.id] || m; }   // while editing, current is the editor's own
-    function keepsHere() { return spacesFlow() && !hasToken() && !folderName(); }
+    function keepsHere() { return !hasToken() && !folderName(); }
     function atRisk(m) { return !!m && !m.binned && !m.shownAs && (m.mine ? !!(own && own.rec(m.id)) : !!(drafts && drafts[m.id])); }
     function keepShut() { try { return JSON.parse(sessionStorage.getItem('atlas-keep-x') || '[]'); } catch (e) { return []; } }
     function keepBar() {
@@ -5323,14 +5209,14 @@ page, so its styles keep the base they were made on).
       bar.querySelector('[data-k="off"]').hidden = up;
       v.style.setProperty('--m2-kb-h', bar.offsetHeight + 'px');
     }
-    // Settings, Messages: a row per reminder where it can come (the bar: the Default page without GitHub; the window:
-    // Safari too), ticked while it is shown; the section shown once it has a row (or the editor's Show messages)
+    // Settings, Messages: a row per reminder where it can come (the bar: without GitHub; the window: Safari too), ticked
+    // while it is shown; the section shown once it has a row (or the editor's Show messages)
     function remindRows() {
       var d = document.querySelector('#m2-setwin .m2-set-msgs');
       if (!d) return;
       [].forEach.call(d.querySelectorAll('.m2-set-rm'), function (l) {
         var k = l.getAttribute('data-rm');
-        l.hidden = !(spacesFlow() && !hasToken() && (k !== 'safari' || isSafari()));
+        l.hidden = !(!hasToken() && (k !== 'safari' || isSafari()));
         l.querySelector('input').checked = remindOn(k);
       });
       d.hidden = !d.querySelector('.m2-set-rm:not([hidden]), .m2-set-msgs-go');
@@ -5424,12 +5310,6 @@ page, so its styles keep the base they were made on).
       var m = current && byId[current.id];
       if (m && drafts[m.id] && editorAsked && !hasToken() && !grid.classList.contains('m2-editing')) put(m, true);
     }
-    document.getElementById('m2-draft-back').addEventListener('click', function (e) {   // the reader's changes let go
-      e.preventDefault();
-      var m = current && byId[current.id];
-      var back = function () { editor.unkeep(m.id).then(function () { if (current && current.id === m.id) put(m, true); }); };
-      if (m) { if (editor) back(); else { editorWait.push(back); editorLoad(); } }   // drafts are shown only where the editor loads (tried again if it failed)
-    });
   // the viewer's names the editor reads and writes
   var V = Object.defineProperties({ build: BUILD, renderers: RENDERERS }, {
     level: { get: function () { return editLevel(); } },
@@ -5478,7 +5358,6 @@ page, so its styles keep the base they were made on).
     pickedGroup: { get: function () { return function () { return pickedGroup; }; } },   // the group selected by its heading, else null
     mapSelected: { get: function () { return function () { return !!((area && current && area.map === current.id) || sel || lit); }; } },   // an area, an item or a line selected on the map shown (view mode)   // the group selected by its heading, else null
     draftDo: { get: function () { return draftDo; } },
-    keepBar: { get: function () { return spacesFlow(); } },   // Where changes are kept: the bar says it (no firstKept or hereWarn window); where to save asked at the first change (core.js askFirst)
     dropKept: { get: function () { return dropKept; } },
     draftIds: { get: function () { return draftIds; } },
     arrived: { get: function () { return arrived; } },

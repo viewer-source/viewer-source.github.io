@@ -1,5 +1,5 @@
 import { formatOfMap, shared, V } from './state.js';
-import { ahead, api, siteApi, siteRepo, cloudOn, hereWarn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, heldText, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
+import { ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, heldText, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMap, cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, emptyBase, isSb, sbMap } from './sbgn.js';
@@ -481,7 +481,7 @@ import { ask, tell } from './say.js';
     // brings them back as a map of one's own; the map then shows as the website has it. Several (the list's Back to the
     // website's versions) one after another. Not with a token: GitHub keeps the owner's changes, drafts are not used
     function backable() {
-      if (!V.keepBar || (repo() && token())) return [];
+      if (repo() && token()) return [];
       return V.maps.filter(function (m) { return !m.mine && !m.binned && !m.shownAs && V.drafts[m.id] && canCopy(m); });   // its changes can become a copy
     }
     // One step of the list's undo (as Restore example maps): undone, each map's kept changes and its folder file are back
@@ -2738,8 +2738,6 @@ import { ask, tell } from './say.js';
         return Promise.resolve(run()).then(function () {
           Object.keys(mine).forEach(function (id) { if (!had[id] && !mine[id].hidden) ks.push(listKey(mine[id])); });
           if (!ks.length) listPast.splice(listPast.indexOf(e) >>> 0, 1);   // nothing made: no step left behind
-          var made = Object.keys(mine).filter(function (id) { return !had[id] && !mine[id].hidden && !mine[id].site; }).map(function (id) { return mine[id]; });   // kept in this browser only (not on GitHub)
-          if (made.length) hereWarn(made.map(function (r) { return r.id; }), made[0].title, function () { return made.map(function (r) { var c = mine[r.id] || r; return { name: c.file, text: c.text }; }); });
         });
       });
       listDid(e.undo, e.redo, e);   // in the steps at once, so an undo meanwhile waits for it

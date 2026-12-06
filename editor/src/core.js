@@ -221,7 +221,6 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (openSay) { if (msgNow() === openSay.t) quiet(); openSay = null; }   // the save clash said until the reader's next change
       goodNow();
       if (shared.F.moved) shared.F.moved();   // the format's own after a move (SBGN-ML: a file the move turned, its GraphML made again)
-      if (site && (site.pending || site.mine)) hereWarn(site.id, V.byId[site.id] && V.byId[site.id].title || name, function () { return [{ name: name, text: src() }]; });   // the first change in this visit, kept in this browser only
       if (site && site.pending) { localFor = site; clearTimeout(localTimer); localTimer = setTimeout(local, 800); localBox(); return; }   // no token: kept in this browser
       if (site && site.mine) { localFor = site; clearTimeout(localTimer); localTimer = setTimeout(local, 800); }   // a reader's map saved on GitHub: its record follows too, so no move waits on GitHub alone
       if (!site || !token() || stuck) return;
@@ -743,20 +742,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function askFirst() { if (!whereAsked && offSay == null && !(canFolder && V.folderName()) && !askedBefore()) { whereAsked = true; setTimeout(function () { askSwitch(true); }, 0); } }
     function localBox() {
       var show = !!(on && site && site.pending && (undo.length || site.fromDraft) && !(repo() && token())), fn = canFolder ? V.folderName() : '';
-      if (show && V.keepBar && !site.mine && !token()) askFirst();   // Where changes are kept: nothing asked before there is something to keep
+      if (show && !site.mine && !token()) askFirst();   // Where changes are kept: nothing asked before there is something to keep
       sayFolder(fn && folderOk !== false ? fn : '');
-      if (show && !fn && !whereAsked && !V.keepBar) firstKept();   // Site and My Maps: the bar at the map's top says it
       if (!fn || folderOk !== false) markOff('folder');   // the dot lasts while the folder is not allowed, editing or not
       else if (show) markOn('folder', 'Saving to the folder ' + fn + ' stopped: the browser asks for permission again. Press Allow to go on saving there. In the browser\u2019s question, Allow on every visit stops it asking.', true);
-    }
-    // the first change kept in this browser only, once in this browser (where to save not asked on this page): a window
-    // saying what can lose it, with Choose a folder (Chrome, Edge) or Download the map
-    function firstKept() {
-      try { if (localStorage.getItem('atlas-edit-told')) return; localStorage.setItem('atlas-edit-told', '1'); } catch (e) { return; }
-      windowSay('Your changes are kept in this browser only, and lost if its data is cleared' +
-        (canFolder ? ' or the window is private. Choose a folder to save every change there.' : ', the window is private, or (in Safari) after a week without a visit. Download the map to keep them, also before moving to another browser.'),
-        [canFolder ? { word: 'Choose a folder', key: 'folder' } : { word: 'Download the map', key: 'dl' }])
-        .then(function (k) { if (k === 'folder') chooseFolder().catch(function () {}); else if (k === 'dl' && shared.text) download(); });
     }
     function download() {   // the map's file as it is now, where the browser puts downloads
       var a = document.createElement('a');
@@ -1789,10 +1778,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function buttons() {
       ['#m2-ed-save', '#m2-ed-undo', '#m2-ed-redo', '#m2-ed-grid', '#m2-ed-snap', '#m2-ed-tidy-grid', '#m2-ed-tidy-pack', '#m2-ed-help'].forEach(function (k) { box.querySelector(k).disabled = !on; });   // Grid and Snap too (else they would be on while the rest waits, two states in one row)   // the layout skill's tools on both formats (a CellDesigner map through cd_edit's GraphML, its ports kept)
       box.querySelector('#m2-ed-save').hidden = !!site;   // a map of the site saves by itself
-      // a visitor editing a map of the site with no token: the first time in this browser, where maps are saved is asked
-      // at once (askSwitch(true)), on the Default page at the first change; the token field only after a disconnect or a refused token, else Switch where maps are saved
+      // a visitor editing a map of the site with no token: where maps are saved is asked at the first change, the first time
+      // in this browser (localBox, askFirst); the token field only after a disconnect or a refused token, else Switch where maps are saved
       var visitor = !!(on && site && !site.mine && !token());
-      if (visitor && !V.keepBar) askFirst();   // the Default page asks at the first change (localBox), as its bar comes
       ghForm(visitor && (offSay != null || ghWant));
       localBox();
       box.querySelector('#m2-ed-back').hidden = on || !shared.text;
@@ -2311,7 +2299,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       no.addEventListener('click', function () { close(false); });
       if (yes) yes.addEventListener('click', function () {
         if (from === 'gh') return copyOut(null);   // the maps copied into this browser first, as into a folder (asked, once copied)
-        markAsked(); hereChosen = true;   // this browser chosen: the browser-only window not shown again in this visit
+        markAsked();   // this browser chosen
         close(from === 'folder' ? function () { folderForget().then(function () { folderOk = null; buttons(); localBox(); V.refreshMine(); }); } : null);
       });
       var tsay = tok.querySelector('.m2-ask-say'), tin = tok.querySelector('.m2-ask-tin'), tgo = tok.querySelector('.m2-ask-go');
@@ -2345,7 +2333,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         if (on) { var st = box.querySelector('#m2-ed-stop'); if (st && !st.hidden) st.click(); }   // editing stopped first, a save waiting sent, so the copy has every move
         var res;
         return Promise.resolve(saveTimer ? push() : saving).catch(function () {}).then(function () { return moveOut(dir, tell); }).then(function (r) {
-          res = r; disconnect(); if (!dir) { markAsked(); hereChosen = true; }   // this browser chosen, only now it holds the maps
+          res = r; disconnect(); if (!dir) markAsked();   // this browser chosen, only now it holds the maps
           if (!dir && V.folderName()) return folderForget().then(function () { folderOk = null; });   // this browser chosen: a folder remembered let go too, as from a folder
         }).then(function () {
           offSay = null; buttons(); quiet(); localBox(); V.refreshMine();   // the list without the site's entries, their copies in their place
@@ -2367,61 +2355,6 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         });
       });
       veil.addEventListener('pointerdown', function (e) { if (e.target === veil && !cardOpen) close(false); });
-      window.addEventListener('keydown', key, true);
-      no.focus();
-    }
-    // The browser-only warning: with no token and no folder, a window at the first change to a map in a visit (changed),
-    // and at New map, Add map from file and Make a copy (own.js listMade), at most once per map per visit, never again once
-    // Don't show this again is ticked (localStorage, so it comes back if the browser's data is cleared). Not in the
-    // visit where this browser was chosen (askSwitch says the same on its card), nor in a browser driven by a test unless
-    // it sets atlas-here-test (tests/browser-only.js). With a folder possible: Choose a folder, Not now; else Download the
-    // map, OK (Safari also deletes a site's data after 7 days without a visit; Firefox does not by time)
-    var hereSeen, hereChosen;
-    function __run48() {   // run at start, in order (__start)
-    hereSeen = {}, hereChosen = false;
-    }
-    function hereOnly() { return !(repo() && token()) && !(canFolder && V.folderName()); }
-    function hereWarn(ids, title, get) {   // ids: the map's id, or the maps made at once; get: their files [{ name, text }] as they are now, for Download the map
-      ids = [].concat(ids || []).filter(function (i) { return !hereSeen[i]; });
-      if (!ids.length || !hereOnly() || hereChosen || V.keepBar || document.querySelector('.m2-me-veil')) return;   // V.keepBar: said by the bar at the map's top   // another window open (the first-visit window): not over it
-      ids.forEach(function (i) { hereSeen[i] = 1; });
-      try { if (localStorage.getItem('atlas-here-never') || (navigator.webdriver && !localStorage.getItem('atlas-here-test'))) return; } catch (e) { return; }
-      var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-      var many = ids.length > 1, safari = /Apple/.test(navigator.vendor || '') && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
-      var veil = document.createElement('div'), w = document.createElement('div'), was = document.activeElement;
-      veil.className = 'm2-me-veil'; w.className = 'm2-ask m2-here';
-      w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'm2-here-h');
-      w.innerHTML = '<h3 id="m2-here-h">Kept in this browser only</h3>' +
-        '<p>' + (many ? 'These ' + ids.length + ' maps are' : '\u201c' + esc(title || 'This map') + '\u201d is') + ' kept in this browser only, and lost if its data is cleared' +
-        (safari ? ' or after 7 days without a visit (Safari).' : '.') + '</p>' +
-        '<p>' + (canFolder ? 'Choose a folder to save every change there.' : 'Download the map' + (many ? 's' : '') + ' to keep a copy.') + '</p>' +
-        '<label class="m2-here-never"><input type="checkbox"> Don\'t show this again</label>' +
-        '<div class="m2-ask-row">' + (canFolder ? '<button type="button" class="m2-ask-no">Not now</button><button type="button" class="m2-here-go">Choose a folder</button>'
-          : '<button type="button" class="m2-here-go">Download the map' + (many ? 's' : '') + '</button><button type="button" class="m2-ask-no">OK</button>') + '</div>';
-      veil.appendChild(w); document.body.appendChild(veil);
-      var tick = w.querySelector('input'), go = w.querySelector('.m2-here-go'), no = w.querySelector('.m2-ask-no');
-      var close = function () {
-        if (tick.checked) { try { localStorage.setItem('atlas-here-never', '1'); } catch (e) {} }
-        veil.remove(); window.removeEventListener('keydown', key, true);
-        if (was && was.isConnected && was.focus) was.focus();
-      };
-      var key = function (e) {   // the page behind takes no keys; Esc closes it as Not now or OK
-        e.stopImmediatePropagation();
-        if (e.key === 'Escape') { e.preventDefault(); close(); }
-        else if (e.key === 'Tab') { e.preventDefault(); var o = [tick, w.querySelector('.m2-ask-row button'), w.querySelector('.m2-ask-row button:last-child')], i = o.indexOf(document.activeElement); o[(i + (e.shiftKey ? o.length - 1 : 1)) % o.length].focus(); }
-      };
-      no.addEventListener('click', close);
-      go.addEventListener('click', function () {
-        close();
-        if (canFolder) return void chooseFolder().then(function () { buttons(); localBox(); }, function () {});
-        (get && get() || []).forEach(function (f) {
-          if (!f || !f.text) return;
-          var a = document.createElement('a');
-          a.href = URL.createObjectURL(new Blob([f.text], { type: 'application/xml' })); a.download = f.name; a.click();
-          setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-        });
-      });
-      veil.addEventListener('pointerdown', function (e) { if (e.target === veil) close(); });
       window.addEventListener('keydown', key, true);
       no.focus();
     }
@@ -3988,5 +3921,5 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }, true);
     }
 
-    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { emptyClick, moving, movedIds, siteApi, siteRepo, hereWarn, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); }   // the part's statements, in their order
+    export { emptyClick, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

@@ -10,7 +10,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } });
   await ctx.addInitScript(function () {
-    try { localStorage.setItem('atlas-sw-test', '1'); localStorage.setItem('atlas-here-never', '1'); } catch (e) {}
+    try { localStorage.setItem('atlas-sw-test', '1'); } catch (e) {}
     Object.defineProperty(Navigator.prototype, 'onLine', { get: function () { return true; }, configurable: true });
   });
   var page = await ctx.newPage(), errs = [];

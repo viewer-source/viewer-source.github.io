@@ -72,7 +72,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   await new Promise(function (r) { server.listen(0, '127.0.0.1', r); });
   var at = 'http://localhost:' + server.address().port + scope;
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } });
-  await ctx.addInitScript(function () { try { localStorage.setItem('atlas-sw-test', '1'); localStorage.setItem('atlas-here-never', '1'); } catch (e) {} });
+  await ctx.addInitScript(function () { try { localStorage.setItem('atlas-sw-test', '1'); } catch (e) {} });
   var page = await ctx.newPage(), errs = [];
   page.on('pageerror', function (e) { errs.push(e.message); });
   var state = function () {

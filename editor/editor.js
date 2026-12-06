@@ -8579,7 +8579,7 @@
     });
   }
   function backable() {
-    if (!V.keepBar || repo() && token()) return [];
+    if (repo() && token()) return [];
     return V.maps.filter(function(m) {
       return !m.mine && !m.binned && !m.shownAs && V.drafts[m.id] && canCopy(m);
     });
@@ -12589,19 +12589,6 @@
           if (!had[id] && !mine[id].hidden) ks.push(listKey(mine[id]));
         });
         if (!ks.length) listPast.splice(listPast.indexOf(e) >>> 0, 1);
-        var made2 = Object.keys(mine).filter(function(id) {
-          return !had[id] && !mine[id].hidden && !mine[id].site;
-        }).map(function(id) {
-          return mine[id];
-        });
-        if (made2.length) hereWarn(made2.map(function(r) {
-          return r.id;
-        }), made2[0].title, function() {
-          return made2.map(function(r) {
-            var c = mine[r.id] || r;
-            return { name: c.file, text: c.text };
-          });
-        });
       });
     });
     listDid(e.undo, e.redo, e);
@@ -18808,11 +18795,6 @@
       }
     }
   }
-  function windowSay(t, extra) {
-    ready();
-    keep(t, "window");
-    return choose({ text: t, extra });
-  }
   function noteSay(t) {
     ready();
     if (fresh(t)) {
@@ -19260,9 +19242,6 @@
     }
     goodNow();
     if (shared.F.moved) shared.F.moved();
-    if (site && (site.pending || site.mine)) hereWarn(site.id, V.byId[site.id] && V.byId[site.id].title || name, function() {
-      return [{ name, text: src() }];
-    });
     if (site && site.pending) {
       localFor = site;
       clearTimeout(localTimer);
@@ -20076,27 +20055,10 @@
   }
   function localBox() {
     var show = !!(on && site && site.pending && (undo.length || site.fromDraft) && !(repo() && token())), fn = canFolder ? V.folderName() : "";
-    if (show && V.keepBar && !site.mine && !token()) askFirst();
+    if (show && !site.mine && !token()) askFirst();
     sayFolder(fn && folderOk !== false ? fn : "");
-    if (show && !fn && !whereAsked && !V.keepBar) firstKept();
     if (!fn || folderOk !== false) markOff("folder");
     else if (show) markOn("folder", "Saving to the folder " + fn + " stopped: the browser asks for permission again. Press Allow to go on saving there. In the browser\u2019s question, Allow on every visit stops it asking.", true);
-  }
-  function firstKept() {
-    try {
-      if (localStorage.getItem("atlas-edit-told")) return;
-      localStorage.setItem("atlas-edit-told", "1");
-    } catch (e) {
-      return;
-    }
-    windowSay(
-      "Your changes are kept in this browser only, and lost if its data is cleared" + (canFolder ? " or the window is private. Choose a folder to save every change there." : ", the window is private, or (in Safari) after a week without a visit. Download the map to keep them, also before moving to another browser."),
-      [canFolder ? { word: "Choose a folder", key: "folder" } : { word: "Download the map", key: "dl" }]
-    ).then(function(k) {
-      if (k === "folder") chooseFolder().catch(function() {
-      });
-      else if (k === "dl" && shared.text) download();
-    });
   }
   function download() {
     var a = document.createElement("a");
@@ -21688,7 +21650,6 @@
     });
     box2.querySelector("#m2-ed-save").hidden = !!site;
     var visitor = !!(on && site && !site.mine && !token());
-    if (visitor && !V.keepBar) askFirst();
     ghForm(visitor && (offSay != null || ghWant));
     localBox();
     box2.querySelector("#m2-ed-back").hidden = on || !shared.text;
@@ -22430,7 +22391,6 @@
     if (yes) yes.addEventListener("click", function() {
       if (from === "gh") return copyOut(null);
       markAsked();
-      hereChosen = true;
       close(from === "folder" ? function() {
         folderForget().then(function() {
           folderOk = null;
@@ -22521,10 +22481,7 @@
       }).then(function(r) {
         res = r;
         disconnect();
-        if (!dir) {
-          markAsked();
-          hereChosen = true;
-        }
+        if (!dir) markAsked();
         if (!dir && V.folderName()) return folderForget().then(function() {
           folderOk = null;
         });
@@ -22563,90 +22520,6 @@
     });
     veil.addEventListener("pointerdown", function(e) {
       if (e.target === veil && !cardOpen) close(false);
-    });
-    window.addEventListener("keydown", key, true);
-    no2.focus();
-  }
-  var hereSeen;
-  var hereChosen;
-  function __run482() {
-    hereSeen = {}, hereChosen = false;
-  }
-  function hereOnly() {
-    return !(repo() && token()) && !(canFolder && V.folderName());
-  }
-  function hereWarn(ids, title, get) {
-    ids = [].concat(ids || []).filter(function(i) {
-      return !hereSeen[i];
-    });
-    if (!ids.length || !hereOnly() || hereChosen || V.keepBar || document.querySelector(".m2-me-veil")) return;
-    ids.forEach(function(i) {
-      hereSeen[i] = 1;
-    });
-    try {
-      if (localStorage.getItem("atlas-here-never") || navigator.webdriver && !localStorage.getItem("atlas-here-test")) return;
-    } catch (e) {
-      return;
-    }
-    var esc2 = function(t) {
-      return String(t).replace(/[&<>"]/g, function(c) {
-        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
-      });
-    };
-    var many = ids.length > 1, safari = /Apple/.test(navigator.vendor || "") && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
-    var veil = document.createElement("div"), w = document.createElement("div"), was = document.activeElement;
-    veil.className = "m2-me-veil";
-    w.className = "m2-ask m2-here";
-    w.setAttribute("role", "alertdialog");
-    w.setAttribute("aria-modal", "true");
-    w.setAttribute("aria-labelledby", "m2-here-h");
-    w.innerHTML = '<h3 id="m2-here-h">Kept in this browser only</h3><p>' + (many ? "These " + ids.length + " maps are" : "\u201C" + esc2(title || "This map") + "\u201D is") + " kept in this browser only, and lost if its data is cleared" + (safari ? " or after 7 days without a visit (Safari)." : ".") + "</p><p>" + (canFolder ? "Choose a folder to save every change there." : "Download the map" + (many ? "s" : "") + " to keep a copy.") + `</p><label class="m2-here-never"><input type="checkbox"> Don't show this again</label><div class="m2-ask-row">` + (canFolder ? '<button type="button" class="m2-ask-no">Not now</button><button type="button" class="m2-here-go">Choose a folder</button>' : '<button type="button" class="m2-here-go">Download the map' + (many ? "s" : "") + '</button><button type="button" class="m2-ask-no">OK</button>') + "</div>";
-    veil.appendChild(w);
-    document.body.appendChild(veil);
-    var tick = w.querySelector("input"), go = w.querySelector(".m2-here-go"), no2 = w.querySelector(".m2-ask-no");
-    var close = function() {
-      if (tick.checked) {
-        try {
-          localStorage.setItem("atlas-here-never", "1");
-        } catch (e) {
-        }
-      }
-      veil.remove();
-      window.removeEventListener("keydown", key, true);
-      if (was && was.isConnected && was.focus) was.focus();
-    };
-    var key = function(e) {
-      e.stopImmediatePropagation();
-      if (e.key === "Escape") {
-        e.preventDefault();
-        close();
-      } else if (e.key === "Tab") {
-        e.preventDefault();
-        var o = [tick, w.querySelector(".m2-ask-row button"), w.querySelector(".m2-ask-row button:last-child")], i = o.indexOf(document.activeElement);
-        o[(i + (e.shiftKey ? o.length - 1 : 1)) % o.length].focus();
-      }
-    };
-    no2.addEventListener("click", close);
-    go.addEventListener("click", function() {
-      close();
-      if (canFolder) return void chooseFolder().then(function() {
-        buttons();
-        localBox();
-      }, function() {
-      });
-      (get && get() || []).forEach(function(f) {
-        if (!f || !f.text) return;
-        var a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([f.text], { type: "application/xml" }));
-        a.download = f.name;
-        a.click();
-        setTimeout(function() {
-          URL.revokeObjectURL(a.href);
-        }, 1e3);
-      });
-    });
-    veil.addEventListener("pointerdown", function(e) {
-      if (e.target === veil) close();
     });
     window.addEventListener("keydown", key, true);
     no2.focus();
@@ -24925,7 +24798,6 @@
     __run452();
     __run46();
     __run472();
-    __run482();
   }
 
   // editor/src/tools.js

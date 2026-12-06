@@ -2,7 +2,7 @@
 // in-page window of Disconnect and of the reconnect summary (.m2-ask in atlas-app.html), the page behind left as it is. One window per message; the page behind
 // takes no keys while it is open; Esc, or a press beside it, answers no (OK for a message).
 // A browser driven by a test gets the browser's own alert and confirm, so the tests that answer those keep working,
-// unless it sets atlas-say-test (tests/say-window.js), as atlas-where-test and atlas-here-test.
+// unless it sets atlas-say-test (tests/say-window.js), as atlas-where-test.
 function native() { try { return !!navigator.webdriver && !localStorage.getItem('atlas-say-test'); } catch (e) { return false; } }
 function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 // o: { title, text (plain; a blank line starts a paragraph), yes: the button's word (OK by default), no: the other
