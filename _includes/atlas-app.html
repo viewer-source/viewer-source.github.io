@@ -3887,7 +3887,10 @@ page, so its styles keep the base they were made on).
   function spacesFlow() { return flow() === 'spaces'; }
   function inMine(m) { return !!(m.priv || m.mine); }
   function connected() { try { return !!localStorage.getItem('atlas-edit-token'); } catch (e) { return false; } }
-  function twoSpaces() { return spacesFlow() && connected() && maps.some(function (m) { return !m.binned && inMine(m); }); }
+  // on a site with private maps (not publish: all) the tabs stay while connected, the GitHub tab empty too (its Deleted in
+  // sight), so deleting the last own map never takes the list to the website's maps and an undo brings the map back where
+  // it is looked for; a site of all its maps public has its tabs only with maps of the reader's
+  function twoSpaces() { return spacesFlow() && connected() && (!PUBLISH_ALL || maps.some(function (m) { return !m.binned && inMine(m); })); }
   var space = (function () { try { return localStorage.getItem('atlas-space') === 'mine' ? 'mine' : 'site'; } catch (e) { return 'site'; } })();
   // the tabs' line as one path: along the bottom, a curved foot up into the chosen tab, its rounded top, down and out
   // again. One screen pixel wide whatever the page's zoom (the line under the icons is a 1 px border, which the

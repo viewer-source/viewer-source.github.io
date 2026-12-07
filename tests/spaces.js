@@ -21,6 +21,8 @@
 //  14. Each tab opens on the map last shown there, also after a reload.
 //  15. A website map edited directly (book/website-editing.md): the bar while editing, no Update the website, the public
 //      version following each save, Website maps not editable sending E to GitHub.
+//  16. The GitHub tab emptied by deleting its last map: the tabs stay, GitHub chosen, Deleted in sight; Cmd+Z brings it back
+//      there.
 //   No script error.
 //   node tests/spaces.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -267,6 +269,17 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page); await page.waitForTimeout(2000);
   ok('15. Website maps not editable: shown to the owner; E opens the map in GitHub, editing', seen && (await on(page)) === ID && (await sw(page)) === 'Website GitHub*' && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), seen + ' ' + (await on(page)) + ' ' + (await sw(page)));
   await page.evaluate(function () { localStorage.removeItem('atlas-website-ro'); });
+  // 16. the GitHub tab emptied: the tabs stay, GitHub chosen with Deleted in sight; Cmd+Z brings the map back there
+  ['maps/' + ID + '.xml', 'maps/' + ID + '.md', 'maps/' + ID3 + '.xml', 'maps/' + ID3 + '.md', 'maps/' + ID4 + '.sbgn', 'maps/' + ID4 + '.md'].forEach(function (f) { delete D.files[f]; });
+  commit('only the second'); extra = [];
+  var mod16 = process.platform === 'darwin' ? 'Meta' : 'Control', p16 = await mk(true); await load(p16, ID2); await list(p16);
+  var bin16 = function () { return p16.$eval('#m2-list .m2-bin', function (h) { return h.textContent; }).catch(function () { return ''; }); };
+  ok('16. one private map: GitHub chosen', (await sw(p16)) === 'Website GitHub*' && (await count(p16, ID2)) === 1, await sw(p16));
+  var r16 = await row(p16, ID2); await r16.click({ button: 'right' }); await p16.waitForTimeout(300);
+  await p16.click('.m2-cx[role="menu"] > button:text-is("Delete map")'); await p16.waitForTimeout(3000);
+  ok('16. its only map deleted: the tabs stay, GitHub chosen, Deleted (1) in sight', (await sw(p16)) === 'Website GitHub*' && /^Deleted \(1\)/.test(await bin16()) && !(await p16.$('#m2-list .m2-map:not(.m2-binned)[data-id="' + ID2 + '"]')), (await sw(p16)) + ' | ' + await bin16());
+  await p16.keyboard.press(mod16 + '+z'); await p16.waitForTimeout(3000);
+  ok('16. Cmd+Z: the map back in sight, GitHub still chosen', (await sw(p16)) === 'Website GitHub*' && !!(await p16.$('#m2-list .m2-map:not(.m2-binned)[data-id="' + ID2 + '"]')), await sw(p16));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');
