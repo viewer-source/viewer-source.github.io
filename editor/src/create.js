@@ -226,7 +226,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function __run5() {   // run at start, in order (__start)
     INFO = {
       strict: 'Corresponds to CellDesigner\'s Reduced Notation. Stimulation, inhibition, necessary stimulation and modulation may also link entities, phenotypes and submaps. Such maps open in CellDesigner and MINERVA, but other SBGN-ML tools may not read them. Unticked, the SBGN Process Description rules alone. Off while Strict SBGN is ticked.',
-      sbgnPd: 'New drawing keeps to SBGN Process Description alone: no reduced notation, one catalysis and one necessary stimulation per process, one line at an empty set, no line from a phenotype. Unticked (the default), also what CellDesigner allows, such as a phenotype as a reactant or modifier. What the map holds is not changed.',
+      sbgnPd: 'New drawing keeps to SBGN Process Description alone: no reduced notation, one catalysis and one necessary stimulation per process, one line at an empty set, no line from a phenotype. Unticked (the default), also what goes beyond it, such as a phenotype as a reactant or modifier. What the map holds is not changed.',
       rn: 'Corresponds to CellDesigner\'s Reduced Notation palette, which enables an Activity Flow type of representation.',
       sbgn: 'Follows the SBGN Activity Flow specification. The map is saved as an Activity Flow SBGN-ML file.',
       prot: 'When ticked, shows the auxiliary unit on protein activities. An activity with no auxiliary unit is by default a protein activity.',
@@ -251,8 +251,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       palTip(palView('sbgn', 'SBGN AF view', 'SBGN Activity Flow view: each entity drawn as its SBGN activity'), 'SBGN Activity Flow view', INFO.sbgn) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity carries a macromolecule\'s auxiliary unit, drawn and saved. Unticked, none has it."><input type="checkbox"><span>Protein auxiliary unit</span></label>', 'Protein auxiliary unit', INFO.prot) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', 'CellDesigner compatible', INFO.cdc) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, CellDesigner\u2019s additions too."><input type="checkbox"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (CellDesigner\u2019s reduced notation). With a process on the map the file stays Process Description, else it becomes Activity Flow. Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', 'Reduced notation', INFO.strict) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). With a process on the map the file stays Process Description, else it becomes Activity Flow. Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', 'Reduced notation', INFO.strict) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites and are saved so. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', 'Show sites', INFO.sites) + '</div>' +
       '<div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector('.m2-ed-psigns');
@@ -450,7 +450,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // atlas-edit-cd-defaults), From map for a kind with none
     var STYLES;
     function __run15() {   // run at start, in order (__start)
-    STYLES = [['file', 'From map', 'New nodes at the size most of their kind have on this map'], ['default', 'Standard sizes', 'New nodes at the standard sizes: CellDesigner\u2019s own on a CellDesigner map, the editor\u2019s on others'], ['custom', 'Custom default', 'New nodes at the size kept by Set as default (From map for a kind with none)']];
+    STYLES = [['file', 'From map', 'New nodes at the size most of their kind have on this map'], ['default', 'Standard sizes', 'New nodes at the standard sizes'], ['custom', 'Custom default', 'New nodes at the size kept by Set as default (From map for a kind with none)']];
     }
     function palStyle() { return mapChoice('style', ['file', 'default', 'custom']) || 'file'; }
     function styleRow() { return palDrop({ key: 'style', label: 'Style', title: 'Sizes of new nodes', list: STYLES, get: palStyle, set: function (v) { palDid([CHOICE_KEY], function () { keepMapChoice('style', v); }); } }); }

@@ -93,7 +93,7 @@
           var geos2 = Array.prototype.slice.call(doc2.getElementsByTagNameNS(Y2, "Geometry"));
           var points2 = Array.prototype.slice.call(doc2.getElementsByTagNameNS(Y2, "Point"));
           if ((t.match(/<y:Geometry\s/g) || []).length !== geos2.length || (t.match(/<y:Point\s/g) || []).length !== points2.length)
-            throw "not written as yEd writes it";
+            throw "its layout is written in a way not read here";
           var owner2 = function(e, tag) {
             for (var p = e.parentNode; p; p = p.parentNode) if (p.localName === tag && p.namespaceURI === G2) return p;
             return null;
@@ -2185,7 +2185,7 @@
   function sbWhy(e) {
     var m = String(e && e.message || e), q = /^could not convert string to float: (.*)$/.exec(m);
     if (typeof console !== "undefined") console.warn("SBGN-ML reading: " + m);
-    if (q) return "a position or size is not a number (" + q[1] + "). The tool that wrote the file left a value out.";
+    if (q) return "a position or size is not a number (" + q[1] + ")";
     if (/NoneType|^(TypeError|AttributeError|KeyError|IndexError|ValueError)\b/.test(m)) return "a glyph or arc lacks its class, id or box (SBGN-ML requires them)";
     return m;
   }
@@ -3749,12 +3749,11 @@
     var m = String(e && e.message || e), head = t.slice(0, 3e3);
     if (typeof console !== "undefined") console.warn("CellDesigner reading: " + m);
     if (!/^(AttributeError|KeyError|TypeError|ValueError|IndexError|Error)\b/.test(m) && !/NoneType|not subscriptable|index out of range/.test(m)) return m;
-    var by = /metaid="COPASI/.test(head) ? "COPASI" : "another tool";
     var v = /<celldesigner:modelVersion>\s*([0-3]\.[^<\s]*)/.exec(head);
     if (v) return "a CellDesigner " + v[1] + " file, which this viewer cannot read yet: open it in CellDesigner 4.4, answer Yes to its File conversion needed, save it, and add the saved file";
-    if (/<sbml\b[^>]*\blevel="3"/.test(head)) return "an SBML Level 3 file, written by " + by + " after CellDesigner (SBML files are not opened here yet)";
-    if (/^KeyError/.test(m)) return "its drawing names species the model no longer has (" + by + " changed the model after CellDesigner)";
-    return "its CellDesigner drawing could not be read (a part is missing or written another way)";
+    if (/<sbml\b[^>]*\blevel="3"/.test(head)) return "an SBML Level 3 file (SBML files are not opened here yet)";
+    if (/^KeyError/.test(m)) return "its drawing names species the model no longer has";
+    return "its drawing could not be read (a part is missing or written another way)";
   }
   function cdFormat() {
     return {
@@ -4015,7 +4014,7 @@
   }
   var CD_INFO;
   function __run54() {
-    CD_INFO = "Lets the modifiers\u2019 signs (inhibition, physical stimulation, modulation, trigger) and a logic gate join two species directly, as CellDesigner\u2019s reduced notation. Unticked, reactions and their modifiers only. A positive influence (open arrowhead, not SBGN) becomes a physical stimulation when a map is opened.";
+    CD_INFO = "Lets the modifiers\u2019 signs (inhibition, physical stimulation, modulation, trigger) and a logic gate join two species directly (reduced notation). Unticked, reactions and their modifiers only. A positive influence (open arrowhead, not SBGN) becomes a physical stimulation when a map is opened.";
   }
   function cdInfo(hy, on_) {
     var lab = hy.querySelector("label"), ti = hy.querySelector(".m2-ed-ptip");
@@ -4150,7 +4149,7 @@
   var CD_COLS;
   var CD_COMP_DEFAULT;
   function __run74() {
-    CD_COLS = [["file", "Original", "The map\u2019s own colours, as they were before another choice; new species and compartments in the colour most of their class have on it, Default for a class it has none of"], ["cd", "CellDesigner", "The whole map and new species and compartments in CellDesigner\u2019s own colours"], ["default", "Mist and sage", "The whole map and new species and compartments in the viewer\u2019s starting colours: a pale blue for proteins, a pale green for small molecules"], ["none", "No colours", "The whole map and new species and compartments white"], ["custom", "Custom default", "The whole map and new species in the colours kept by Set as default; a class with none as it is"], ["confetti", "Confetti", "Every species of the map, and every new one, a pastel of its own; compartments as they are"]];
+    CD_COLS = [["file", "Original", "The map\u2019s own colours, as they were before another choice; new species and compartments in the colour most of their class have on it, Default for a class it has none of"], ["cd", "CellDesigner", "The whole map and new species and compartments in the format\u2019s own colours"], ["default", "Mist and sage", "The whole map and new species and compartments in the viewer\u2019s starting colours: a pale blue for proteins, a pale green for small molecules"], ["none", "No colours", "The whole map and new species and compartments white"], ["custom", "Custom default", "The whole map and new species in the colours kept by Set as default; a class with none as it is"], ["confetti", "Confetti", "Every species of the map, and every new one, a pastel of its own; compartments as they are"]];
     CD_COMP_DEFAULT = "ffdfdbce";
   }
   function cdCols() {
@@ -4782,7 +4781,7 @@
       return isRx ? { no: "A reactant added to a reaction is drawn with Add reactant; a reaction\u2019s sign makes a new reaction between two species." } : { mod: want || "CATALYSIS" };
     }
     if (isMod) {
-      if (!RED_OF[want]) return { no: "CellDesigner has no catalysis between species: it ends on a reaction\u2019s square (between species, physical stimulation)." };
+      if (!RED_OF[want]) return { no: "No catalysis between species on this map: it ends on a reaction\u2019s square (between species, physical stimulation)." };
       return cdStrict() ? { no: "A " + CD_NAME[want].toLowerCase() + " between species is reduced notation, unticked in the palette; it ends on a reaction\u2019s square." } : { red: redIn(RED_OF[want]) };
     }
     return { rx: want || "STATE_TRANSITION" };
@@ -6354,7 +6353,7 @@
       ["inner", "Inner line", "num", ' min="1" max="19"', "Inner line width, 1 at least"]
     ]);
     propRows([["ss", "Structural state", "text", "", "The species\u2019 structural state, free text. Emptied, it is removed."]]);
-    propRows([["pic", "Image", "pic", "", "PNG or SVG, stretched to the box as in MINERVA"]]);
+    propRows([["pic", "Image", "pic", "", "PNG or SVG, stretched to the box"]]);
     field("pic").addEventListener("click", function() {
       var ids = cdPicIds();
       if (ids.length) cdPicChoose(function(f) {
@@ -6845,7 +6844,7 @@
     });
     var a = row(bs.length ? "" : "Background", '<button type="button" class="m2-ed-pbgadd">Upload</button>');
     a.dataset.k = "bgadd";
-    a.title = "A PNG or SVG under the whole map, as in MINERVA";
+    a.title = "A PNG or SVG under the whole map";
     a.querySelector("button").addEventListener("click", function(e) {
       e.currentTarget.blur();
       cdPicChoose(cdBgAdd);
@@ -6926,7 +6925,7 @@
 
   // editor/src/graphml.js
   function noLayout(t) {
-    return /<graphml[\s>]/.test(t.slice(0, 3e3)) && !/yworks\.com/.test(t.slice(0, 5e3)) ? "a GraphML file with no layout (as Cytoscape, Gephi or NetworkX write it). Lay it out and save it in yEd, then add it again" : null;
+    return /<graphml[\s>]/.test(t.slice(0, 3e3)) && !/yworks\.com/.test(t.slice(0, 5e3)) ? "a GraphML file with no layout. Lay it out in a graph editor, then add it again" : null;
   }
   function graphmlFormat() {
     return {
@@ -7266,7 +7265,7 @@
       else if (/^submaps\/[^/]+\.xml$/i.test(e.name) && !/^submaps\/mapping\.xml$/i.test(e.name)) subs.push(e.name);
     });
     if (!tops2.length) throw new Error("not a MINERVA project: no map at its top");
-    if (tops2.length > 1) throw new Error("not a MINERVA project: " + tops2.length + " maps at its top (" + tops2.join(", ") + "), MINERVA takes one");
+    if (tops2.length > 1) throw new Error("not a MINERVA project: " + tops2.length + " maps at its top (" + tops2.join(", ") + "), a project has one");
     subs.sort(function(a, b) {
       return a.localeCompare(b);
     });
@@ -7278,7 +7277,7 @@
     var used = [], glyphs = {}, kept = {};
     maps.forEach(function(m) {
       glyphsNamed(m.text).forEach(function(g) {
-        if (!/\.png$/i.test(g)) throw new Error(g + " is named in " + stem(m.path) + ": MINERVA takes PNG images only");
+        if (!/\.png$/i.test(g)) throw new Error(g + " is named in " + stem(m.path) + ": only PNG images are read");
         if (!/^glyphs\/[^/]+$/.test(g)) throw new Error(g + " is named in " + stem(m.path) + ": only images directly in glyphs/ are read here");
         if (!files[g]) throw new Error(g + " is named in " + stem(m.path) + " but not in the zip");
         if (used.indexOf(g) < 0) used.push(g);
@@ -10674,7 +10673,7 @@
         if (p !== p0) renamed2.push(p);
         return { m, text: texts[i], title: mapName(m), path: p };
       });
-      if (renamed2.length) said.push("Numbered, as MINERVA needs each name once: " + renamed2.join(", ") + ".");
+      if (renamed2.length) said.push("Numbered, so each name is used once: " + renamed2.join(", ") + ".");
       var top = recOf(ms[0]) || ms.map(recOf).filter(Boolean)[0] || null;
       var plan = packPlan(maps), kept = {}, missing = [];
       var others = ms.map(recOf).filter(function(r, i, a) {
@@ -10761,7 +10760,7 @@
           var e = packEntries(maps.map(function(x) {
             return { path: x.path, text: x.text };
           }), pics, keptBytes, missing);
-          if (fitted.length) said.push(fitted.length + " image" + (fitted.length > 1 ? "s" : "") + " stretched to " + (fitted.length > 1 ? "their boxes" : "its box") + " as shown here (MINERVA would keep " + (fitted.length > 1 ? "their" : "its") + " own shape): " + fitted.join(", ") + ".");
+          if (fitted.length) said.push(fitted.length + " image" + (fitted.length > 1 ? "s" : "") + " stretched to " + (fitted.length > 1 ? "their boxes" : "its box") + " as shown here: " + fitted.join(", ") + ".");
           if (e.z.length) said.push("Z-Index set from nesting: " + e.z.join(", ") + ".");
           if (e.gone.length) said.push("Links to maps no longer in the group left out: " + e.gone.join(", ") + ".");
           return zip(e.entries);
@@ -10826,7 +10825,7 @@
     return isCd(t) ? ".xml" : isSb(t) ? ".sbgn" : /yworks\.com/.test(t.slice(0, 5e3)) ? ".graphml" : null;
   }
   function siteWhy(t) {
-    return t && noLayout(t) || "not a yEd GraphML, CellDesigner or SBGN-ML file";
+    return t && noLayout(t) || "not a GraphML, CellDesigner or SBGN-ML file";
   }
   function onSite(r, s, title) {
     r.site = s.id;
@@ -13374,7 +13373,7 @@
   function __run56() {
     INFO = {
       strict: "Corresponds to CellDesigner's Reduced Notation. Stimulation, inhibition, necessary stimulation and modulation may also link entities, phenotypes and submaps. Such maps open in CellDesigner and MINERVA, but other SBGN-ML tools may not read them. Unticked, the SBGN Process Description rules alone. Off while Strict SBGN is ticked.",
-      sbgnPd: "New drawing keeps to SBGN Process Description alone: no reduced notation, one catalysis and one necessary stimulation per process, one line at an empty set, no line from a phenotype. Unticked (the default), also what CellDesigner allows, such as a phenotype as a reactant or modifier. What the map holds is not changed.",
+      sbgnPd: "New drawing keeps to SBGN Process Description alone: no reduced notation, one catalysis and one necessary stimulation per process, one line at an empty set, no line from a phenotype. Unticked (the default), also what goes beyond it, such as a phenotype as a reactant or modifier. What the map holds is not changed.",
       rn: "Corresponds to CellDesigner's Reduced Notation palette, which enables an Activity Flow type of representation.",
       sbgn: "Follows the SBGN Activity Flow specification. The map is saved as an Activity Flow SBGN-ML file.",
       prot: "When ticked, shows the auxiliary unit on protein activities. An activity with no auxiliary unit is by default a protein activity.",
@@ -13388,7 +13387,7 @@
   }
   var palSignsEl;
   function __run66() {
-    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity drawn as its entity"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity drawn as its SBGN activity"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pblk m2-ed-pprot">' + palTip(`<label class="m2-ed-phyb" title="Ticked, every protein activity carries a macromolecule's auxiliary unit, drawn and saved. Unticked, none has it."><input type="checkbox"><span>Protein auxiliary unit</span></label>`, "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, CellDesigner\u2019s additions too."><input type="checkbox"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (CellDesigner\u2019s reduced notation). With a process on the map the file stays Process Description, else it becomes Activity Flow. Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', "Reduced notation", INFO.strict) + '</div><div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites and are saved so. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', "Show sites", INFO.sites) + '</div><div class="m2-ed-psigns"></div>';
+    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity drawn as its entity"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity drawn as its SBGN activity"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pblk m2-ed-pprot">' + palTip(`<label class="m2-ed-phyb" title="Ticked, every protein activity carries a macromolecule's auxiliary unit, drawn and saved. Unticked, none has it."><input type="checkbox"><span>Protein auxiliary unit</span></label>`, "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). With a process on the map the file stays Process Description, else it becomes Activity Flow. Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', "Reduced notation", INFO.strict) + '</div><div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites and are saved so. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', "Show sites", INFO.sites) + '</div><div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector(".m2-ed-psigns");
   }
   function palBlocks() {
@@ -13670,7 +13669,7 @@
   }
   var STYLES;
   function __run154() {
-    STYLES = [["file", "From map", "New nodes at the size most of their kind have on this map"], ["default", "Standard sizes", "New nodes at the standard sizes: CellDesigner\u2019s own on a CellDesigner map, the editor\u2019s on others"], ["custom", "Custom default", "New nodes at the size kept by Set as default (From map for a kind with none)"]];
+    STYLES = [["file", "From map", "New nodes at the size most of their kind have on this map"], ["default", "Standard sizes", "New nodes at the standard sizes"], ["custom", "Custom default", "New nodes at the size kept by Set as default (From map for a kind with none)"]];
   }
   function palStyle() {
     return mapChoice("style", ["file", "default", "custom"]) || "file";
@@ -18172,9 +18171,9 @@
         ["Right click on overlapping compartments", "Bring forward, Send backward", "SBGN-ML, GraphML"],
         ["Right click on an added reactant or product", "Make main reactant, Make main product", "CellDesigner"],
         ["Add reactant or Add product, onto a reaction\u2019s line", "joins a line to a reaction already there", "CellDesigner"],
-        ["A logic gate sign: click its inputs, then the reaction (NOT and ?: or drag from the input to it)", "places the gate where CellDesigner would", "CellDesigner"],
-        ["Image in Properties, or a PNG or SVG dropped on a compartment or species", "MINERVA\u2019s image, drawn in the box as MINERVA draws it; Fit box to image on the right click", "CellDesigner"],
-        ["Right click on empty map space, Add background image, or a PNG or SVG dropped there", "an image under the whole map, as MINERVA draws it; a click on it where nothing else is selects it, then a drag moves it, its handles resize it (Shift keeps its proportions), Delete removes it; also listed under Background in the panel", "CellDesigner"],
+        ["A logic gate sign: click its inputs, then the reaction (NOT and ?: or drag from the input to it)", "places the gate by itself", "CellDesigner"],
+        ["Image in Properties, or a PNG or SVG dropped on a compartment or species", "an image drawn in the box; Fit box to image on the right click", "CellDesigner"],
+        ["Right click on empty map space, Add background image, or a PNG or SVG dropped there", "an image under the whole map; a click on it where nothing else is selects it, then a drag moves it, its handles resize it (Shift keeps its proportions), Delete removes it; also listed under Background in the panel", "CellDesigner"],
         ["Set as default, in Properties", "the next ones of that kind made this size and look", "SBGN-ML, CellDesigner"],
         ["Colours, Original", "puts back the map\u2019s own colours after another choice", "SBGN-ML, CellDesigner"]
       ]]
@@ -20066,7 +20065,7 @@
     if (show && !site.mine && !token()) askFirst();
     sayFolder(fn && folderOk !== false ? fn : "");
     if (!fn || folderOk !== false) markOff("folder");
-    else if (show) markOn("folder", "Saving to the folder " + fn + " stopped: the browser asks for permission again. Press Allow to go on saving there. In the browser\u2019s question, Allow on every visit stops it asking.", true);
+    else if (show) markOn("folder", "Saving to the folder " + fn + " stopped: the browser asks for permission again. Press Allow, then Allow on every visit.", true);
   }
   function download() {
     var a = document.createElement("a");
@@ -22342,7 +22341,7 @@
     };
     var from = repo() && token() ? "gh" : canFolder && V.folderName() ? "folder" : "browser";
     var about = {
-      gh: "Every change is saved to this site\u2019s " + repoWord() + " on GitHub. GitHub keeps every version, so a change can be undone from its history (not in this editor). The token stays in this browser. Switching leaves the maps on GitHub as they are.",
+      gh: "Every change is saved to this site\u2019s " + repoWord() + " on GitHub, which keeps every version. The token stays in this browser.",
       folder: "Every change is saved to a folder on your computer. Chrome and Edge only.",
       browser: "Every change is kept in this browser only, and lost if the browser\u2019s cookies and site data are cleared."
     };

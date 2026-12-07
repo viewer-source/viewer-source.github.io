@@ -113,7 +113,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     // hybrid maps and SBGN-ML files); palFill puts the SBGN ones back
     var CD_INFO;
     function __run5() {   // run at start, in order (__start)
-    CD_INFO = 'Lets the modifiers\u2019 signs (inhibition, physical stimulation, modulation, trigger) and a logic gate join two species directly, as CellDesigner\u2019s reduced notation. Unticked, reactions and their modifiers only. A positive influence (open arrowhead, not SBGN) becomes a physical stimulation when a map is opened.';
+    CD_INFO = 'Lets the modifiers\u2019 signs (inhibition, physical stimulation, modulation, trigger) and a logic gate join two species directly (reduced notation). Unticked, reactions and their modifiers only. A positive influence (open arrowhead, not SBGN) becomes a physical stimulation when a map is opened.';
     }
     function cdInfo(hy, on_) {
       var lab = hy.querySelector('label'), ti = hy.querySelector('.m2-ed-ptip');
@@ -183,7 +183,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     // CellDesigner has no unfilled species), or Confetti (a pastel of its own, create.js confettiFill)
     var CD_COLS, CD_COMP_DEFAULT;
     function __run7() {   // run at start, in order (__start)
-    CD_COLS = [['file', 'Original', 'The map\u2019s own colours, as they were before another choice; new species and compartments in the colour most of their class have on it, Default for a class it has none of'], ['cd', 'CellDesigner', 'The whole map and new species and compartments in CellDesigner\u2019s own colours'], ['default', 'Mist and sage', 'The whole map and new species and compartments in the viewer\u2019s starting colours: a pale blue for proteins, a pale green for small molecules'], ['none', 'No colours', 'The whole map and new species and compartments white'], ['custom', 'Custom default', 'The whole map and new species in the colours kept by Set as default; a class with none as it is'], ['confetti', 'Confetti', 'Every species of the map, and every new one, a pastel of its own; compartments as they are']];
+    CD_COLS = [['file', 'Original', 'The map\u2019s own colours, as they were before another choice; new species and compartments in the colour most of their class have on it, Default for a class it has none of'], ['cd', 'CellDesigner', 'The whole map and new species and compartments in the format\u2019s own colours'], ['default', 'Mist and sage', 'The whole map and new species and compartments in the viewer\u2019s starting colours: a pale blue for proteins, a pale green for small molecules'], ['none', 'No colours', 'The whole map and new species and compartments white'], ['custom', 'Custom default', 'The whole map and new species in the colours kept by Set as default; a class with none as it is'], ['confetti', 'Confetti', 'Every species of the map, and every new one, a pastel of its own; compartments as they are']];
     // the Default compartment's paint, the official maps': cdrender draws a compartment's band at a quarter of its colour,
     // so this shows as the Default scheme's compartment (#F7F6F3, sbgn_edit FILL; tests/cd-colours-default.js checks the two agree)
     CD_COMP_DEFAULT = 'ffdfdbce';
@@ -651,7 +651,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         return isRx ? { no: 'A reactant added to a reaction is drawn with Add reactant; a reaction’s sign makes a new reaction between two species.' } : { mod: want || 'CATALYSIS' };
       }
       if (isMod) {   // between species: its reduced notation type, with the tick box ticked
-        if (!RED_OF[want]) return { no: 'CellDesigner has no catalysis between species: it ends on a reaction’s square (between species, physical stimulation).' };
+        if (!RED_OF[want]) return { no: 'No catalysis between species on this map: it ends on a reaction’s square (between species, physical stimulation).' };
         return cdStrict() ? { no: 'A ' + CD_NAME[want].toLowerCase() + ' between species is reduced notation, unticked in the palette; it ends on a reaction’s square.' } : { red: redIn(RED_OF[want]) };
       }
       return { rx: want || 'STATE_TRANSITION' };
@@ -1638,7 +1638,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     // the compartment's rows; its text, empty for none; residues stay on the right-click (many, each its own list)
     propRows([['ss', 'Structural state', 'text', '', 'The species\u2019 structural state, free text. Emptied, it is removed.']]);
     // MINERVA's picture (notes/minerva-pack-plan.md, step 3), last: Upload and Remove on the node Properties is for
-    propRows([['pic', 'Image', 'pic', '', 'PNG or SVG, stretched to the box as in MINERVA']]);
+    propRows([['pic', 'Image', 'pic', '', 'PNG or SVG, stretched to the box']]);
     field('pic').addEventListener('click', function () { var ids = cdPicIds(); if (ids.length) cdPicChoose(function (f) { cdPicSet(ids, f); }); });
     field('pic').parentNode.querySelector('.m2-ed-ppicoff').addEventListener('click', function () { var ids = cdPicIds(); if (ids.length) cdPicSet(ids, null); });
     cdPicker = document.createElement('input');
@@ -1924,7 +1924,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         r.querySelector('button').addEventListener('click', function (e) { e.currentTarget.blur(); if (cdBgIs(ref)) cdBg = null; cdBgDo(ref, cdMk.backgroundRemove); });
       });
       var a = row(bs.length ? '' : 'Background', '<button type="button" class="m2-ed-pbgadd">Upload</button>');
-      a.dataset.k = 'bgadd'; a.title = 'A PNG or SVG under the whole map, as in MINERVA';
+      a.dataset.k = 'bgadd'; a.title = 'A PNG or SVG under the whole map';
       a.querySelector('button').addEventListener('click', function (e) { e.currentTarget.blur(); cdPicChoose(cdBgAdd); });
     }
     function cdDouble(k, x, ids) {

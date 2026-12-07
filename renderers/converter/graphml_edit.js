@@ -7,7 +7,7 @@
 //     shown ag, what they hold, shape, a process or gate hub, insets, labels inside), the edges (source and target node
 //     indices, path, arrows, bend point indices, smoothed), a CellDesigner reaction's process glyph with its two base
 //     lines. opt.DOMParser (the browser's by default), opt.doc (a document of t already read), opt.cd (CellDesigner's
-//     GraphML: no hubs). Throws 'not a readable XML file' or 'not written as yEd writes it'.
+//     GraphML: no hubs). Throws 'not a readable XML file' or 'its layout is written in a way not read here'.
 //   place(t, g, p): new x and y for some y:Geometry (index -> [x, y] as text) and y:Point, in one pass.
 //   boxes(t, at): new x, y, width and height for some y:Geometry (index -> four texts).
 //   insets(t, id, ins, bins): the y:Insets (a null side kept) and y:BorderInsets of node id's realizer shown, each side's whole number cut as yEd writes it (6 beside 6.5).
@@ -65,7 +65,7 @@
     var geos = Array.prototype.slice.call(doc.getElementsByTagNameNS(Y, 'Geometry'));
     var points = Array.prototype.slice.call(doc.getElementsByTagNameNS(Y, 'Point'));
     if ((t.match(/<y:Geometry\s/g) || []).length !== geos.length || (t.match(/<y:Point\s/g) || []).length !== points.length)
-      throw 'not written as yEd writes it';
+      throw 'its layout is written in a way not read here';
     var owner = function (e, tag) { for (var p = e.parentNode; p; p = p.parentNode) if (p.localName === tag && p.namespaceURI === G) return p; return null; };
     var gi = new Map(), byEl = new Map();
     geos.forEach(function (g, i) { gi.set(g, i); });

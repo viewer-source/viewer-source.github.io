@@ -50,7 +50,7 @@ function zipOf(entries) {
   await refuse('two maps at the top', [['a.xml', cd], ['b.xml', cd], ['glyphs/a b.png', png]], '2 maps at its top');
   await refuse('an SBGN-ML submap', [['a.xml', cd], ['glyphs/a b.png', png], ['submaps/AF14 Th0.xml', sb]], 'the map AF14 Th0 is SBGN-ML: only CellDesigner projects open here');
   await refuse('a picture named but missing', [['a.xml', cd]], 'glyphs/a b.png is named in a but not in the zip');
-  await refuse('an SVG named', [['a.xml', cd.replace('a b.png', 'x.svg')], ['glyphs/x.svg', '<svg/>']], 'MINERVA takes PNG images only');
+  await refuse('an SVG named', [['a.xml', cd.replace('a b.png', 'x.svg')], ['glyphs/x.svg', '<svg/>']], 'only PNG images are read');
   await refuse('a picture in a folder inside glyphs/', [['a.xml', cd.replace('a b.png', 'icons/x.png')], ['glyphs/icons/x.png', png]], 'only images directly in glyphs/ are read here');
   var crlf = zipOf([['a.xml', cd.replace('a b.png\n', 'a b.png\r\n')], ['glyphs/a b.png', png]]), pc = M.minervaProject(await M.unzip(crlf.buffer.slice(crlf.byteOffset, crlf.byteOffset + crlf.length)));
   ok('notes with Windows line ends: the picture named, kept', Object.keys(pc.glyphs).join() === 'glyphs/a b.png');

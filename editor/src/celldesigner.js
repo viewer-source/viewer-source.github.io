@@ -408,12 +408,11 @@ import { cdBgItems, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat, cdFront, c
       var m = String(e && e.message || e), head = t.slice(0, 3000);
       if (typeof console !== 'undefined') console.warn('CellDesigner reading: ' + m);
       if (!/^(AttributeError|KeyError|TypeError|ValueError|IndexError|Error)\b/.test(m) && !/NoneType|not subscriptable|index out of range/.test(m)) return m;   // already in words
-      var by = /metaid="COPASI/.test(head) ? 'COPASI' : 'another tool';
       var v = /<celldesigner:modelVersion>\s*([0-3]\.[^<\s]*)/.exec(head);
       if (v) return 'a CellDesigner ' + v[1] + ' file, which this viewer cannot read yet: open it in CellDesigner 4.4, answer Yes to its File conversion needed, save it, and add the saved file';
-      if (/<sbml\b[^>]*\blevel="3"/.test(head)) return 'an SBML Level 3 file, written by ' + by + ' after CellDesigner (SBML files are not opened here yet)';
-      if (/^KeyError/.test(m)) return 'its drawing names species the model no longer has (' + by + ' changed the model after CellDesigner)';
-      return 'its CellDesigner drawing could not be read (a part is missing or written another way)';
+      if (/<sbml\b[^>]*\blevel="3"/.test(head)) return 'an SBML Level 3 file (SBML files are not opened here yet)';
+      if (/^KeyError/.test(m)) return 'its drawing names species the model no longer has';
+      return 'its drawing could not be read (a part is missing or written another way)';
     }
     // CellDesigner's format object (state.js formats): the file is kept beside the GraphML edited, the moves written in
     function cdFormat() {

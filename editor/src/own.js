@@ -1690,7 +1690,7 @@ import { ask, tell } from './say.js';
           if (p !== p0) renamed.push(p);
           return { m: m, text: texts[i], title: mapName(m), path: p };
         });
-        if (renamed.length) said.push('Numbered, as MINERVA needs each name once: ' + renamed.join(', ') + '.');
+        if (renamed.length) said.push('Numbered, so each name is used once: ' + renamed.join(', ') + '.');
         var top = recOf(ms[0]) || ms.map(recOf).filter(Boolean)[0] || null;   // the project of the top level, else of the first map from a zip
         var plan = packPlan(maps), kept = {}, missing = [];
         var others = ms.map(recOf).filter(function (r, i, a) { return r && r !== top && a.indexOf(r) === i; });
@@ -1724,7 +1724,7 @@ import { ask, tell } from './say.js';
           }, Promise.resolve()).then(function () {
             Object.keys(pics).forEach(function (x) { if (pics[x].length > 5 * 1048576) said.push(x + ' is ' + (pics[x].length / 1048576).toFixed(1) + ' MB. MINERVA opens it, but its editor refuses images over 5 MB.'); });
             var e = packEntries(maps.map(function (x) { return { path: x.path, text: x.text }; }), pics, keptBytes, missing);
-            if (fitted.length) said.push(fitted.length + ' image' + (fitted.length > 1 ? 's' : '') + ' stretched to ' + (fitted.length > 1 ? 'their boxes' : 'its box') + ' as shown here (MINERVA would keep ' + (fitted.length > 1 ? 'their' : 'its') + ' own shape): ' + fitted.join(', ') + '.');
+            if (fitted.length) said.push(fitted.length + ' image' + (fitted.length > 1 ? 's' : '') + ' stretched to ' + (fitted.length > 1 ? 'their boxes' : 'its box') + ' as shown here: ' + fitted.join(', ') + '.');
             if (e.z.length) said.push('Z-Index set from nesting: ' + e.z.join(', ') + '.');
             if (e.gone.length) said.push('Links to maps no longer in the group left out: ' + e.gone.join(', ') + '.');
             return zip(e.entries);
@@ -1760,7 +1760,7 @@ import { ask, tell } from './say.js';
     // path and sha, and the text GitHub has (saved), so editing saves there (core.js push) and withMine knows when the
     // build has it. The file kinds the site's build takes: a yEd GraphML, a CellDesigner file, an SBGN-ML map
     function siteExt(t) { return isCd(t) ? '.xml' : isSb(t) ? '.sbgn' : /yworks\.com/.test(t.slice(0, 5000)) ? '.graphml' : null; }
-    function siteWhy(t) { return (t && noLayout(t)) || 'not a yEd GraphML, CellDesigner or SBGN-ML file'; }
+    function siteWhy(t) { return (t && noLayout(t)) || 'not a GraphML, CellDesigner or SBGN-ML file'; }
     function onSite(r, s, title) { r.site = s.id; r.path = s.path; r.sha = s.sha; r.saved = s.text; r.siteTitle = title; return r; }
     // readers' maps put on the site (ext from siteExt: only what the build takes, any other file would stop it): each
     // file as maps/<id><ext> and its maps/<id>.md (title, group, order), all in one commit on main (the files' text in

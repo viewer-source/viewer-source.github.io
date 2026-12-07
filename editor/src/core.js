@@ -745,7 +745,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (show && !site.mine && !token()) askFirst();   // Where changes are kept: nothing asked before there is something to keep
       sayFolder(fn && folderOk !== false ? fn : '');
       if (!fn || folderOk !== false) markOff('folder');   // the dot lasts while the folder is not allowed, editing or not
-      else if (show) markOn('folder', 'Saving to the folder ' + fn + ' stopped: the browser asks for permission again. Press Allow to go on saving there. In the browser\u2019s question, Allow on every visit stops it asking.', true);
+      else if (show) markOn('folder', 'Saving to the folder ' + fn + ' stopped: the browser asks for permission again. Press Allow, then Allow on every visit.', true);
     }
     function download() {   // the map's file as it is now, where the browser puts downloads
       var a = document.createElement('a');
@@ -2256,7 +2256,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       // one text per place, the same on its card and beside Now; the folder the one marked recommended (GitHub is for
       // those who work with it, its versions the advantage), this browser never
       var about = {
-        gh: 'Every change is saved to this site\u2019s ' + repoWord() + ' on GitHub. GitHub keeps every version, so a change can be undone from its history (not in this editor). The token stays in this browser. Switching leaves the maps on GitHub as they are.',
+        gh: 'Every change is saved to this site\u2019s ' + repoWord() + ' on GitHub, which keeps every version. The token stays in this browser.',
         folder: 'Every change is saved to a folder on your computer. Chrome and Edge only.',
         browser: 'Every change is kept in this browser only, and lost if the browser\u2019s cookies and site data are cleared.'
       };

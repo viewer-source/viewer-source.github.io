@@ -72,7 +72,7 @@
         else if (/^submaps\/[^/]+\.xml$/i.test(e.name) && !/^submaps\/mapping\.xml$/i.test(e.name)) subs.push(e.name);
       });
       if (!tops.length) throw new Error('not a MINERVA project: no map at its top');
-      if (tops.length > 1) throw new Error('not a MINERVA project: ' + tops.length + ' maps at its top (' + tops.join(', ') + '), MINERVA takes one');
+      if (tops.length > 1) throw new Error('not a MINERVA project: ' + tops.length + ' maps at its top (' + tops.join(', ') + '), a project has one');
       subs.sort(function (a, b) { return a.localeCompare(b); });
       var maps = tops.concat(subs).map(function (p) {
         var text = dec.decode(files[p]), f = formatName(text);
@@ -82,7 +82,7 @@
       var used = [], glyphs = {}, kept = {};
       maps.forEach(function (m) {
         glyphsNamed(m.text).forEach(function (g) {
-          if (!/\.png$/i.test(g)) throw new Error(g + ' is named in ' + stem(m.path) + ': MINERVA takes PNG images only');
+          if (!/\.png$/i.test(g)) throw new Error(g + ' is named in ' + stem(m.path) + ': only PNG images are read');
           if (!/^glyphs\/[^/]+$/.test(g)) throw new Error(g + ' is named in ' + stem(m.path) + ': only images directly in glyphs/ are read here');   // the stores keep glyphs/ as one folder
           if (!files[g]) throw new Error(g + ' is named in ' + stem(m.path) + ' but not in the zip');
           if (used.indexOf(g) < 0) used.push(g);
