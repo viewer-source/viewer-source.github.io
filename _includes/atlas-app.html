@@ -1830,23 +1830,23 @@ page, so its styles keep the base they were made on).
     { id: 'view-object', head: 'Map, view mode', name: 'Molecule, complex or reaction', items: ['Show annotation', 'Copy name', 'Find in all maps'] },
     { id: 'view-area', head: 'Map, view mode', name: 'Area selected by a drag', items: ['Zoom to area', 'Copy image as PNG'] },
     { id: 'view-empty', head: 'Map, view mode', name: 'Empty map space', items: MENU_PAGE },
-    { id: 'edit-bend', head: 'Map, edit mode', name: 'Bend point', items: ['Remove bend point', 'Make main reactant or product'] },
-    { id: 'edit-line', head: 'Map, edit mode', name: 'Line', items: ['Add bend point', '|', 'Delete'] },
-    { id: 'edit-cd-line', cd: true, head: 'Map, edit mode', name: 'Reaction line (CellDesigner)', items: ['Add bend point', 'Make main reactant or product', 'Change identity', 'Make reversible or irreversible', '|', 'Delete'] },
-    { id: 'edit-modulation', head: 'Map, edit mode', name: 'Modulation', items: ['Add bend point', 'Change identity', '|', 'Delete'] },
-    { id: 'edit-process', head: 'Map, edit mode', name: 'Process or reaction', items: ['Cut', 'Copy', '|', 'Turn process or logic gate', 'Change identity', 'Make reversible or irreversible', '|', 'Select all of this kind', '|', 'Delete'] },
-    { id: 'edit-gate', head: 'Map, edit mode', name: 'Logic gate', items: ['Cut', 'Copy', '|', 'Turn process or logic gate', 'Make <another kind>', '|', 'Select all of this kind', '|', 'Delete'] },
-    { id: 'edit-macromolecule', cd: false, head: 'Map, edit mode', name: 'Macromolecule (SBGN-ML)', items: ['Cut', 'Copy', '|', 'Add state variable', 'Add unit of information', 'Change identity', 'Make multimer or monomer', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
-    { id: 'edit-naf', cd: false, head: 'Map, edit mode', name: 'Nucleic acid feature (SBGN-ML)', items: ['Cut', 'Copy', '|', 'Add unit of information', 'Add unit of information ct:mRNA or ct:gene', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
-    { id: 'edit-af', cd: false, head: 'Map, edit mode', name: 'Activity (Activity Flow)', items: ['Cut', 'Copy', '|', 'Make <another kind>', 'Remove unit of information', 'Add or edit unit of information text', 'Unit of information ct:mRNA or ct:gene', 'Remove unit of information text', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
-    { id: 'edit-glyph', head: 'Map, edit mode', name: 'Other node, complex', items: ['Cut', 'Copy', '|', 'Change identity', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
-    { id: 'edit-sv', cd: false, head: 'Map, edit mode', name: 'State variable or unit of information (SBGN-ML)', items: ['Delete'] },
-    { id: 'edit-cd-species', cd: true, head: 'Map, edit mode', name: 'Species (CellDesigner)', items: ['Add state variable', 'Add structural state', 'Add unit of information', 'Change identity', 'Make multimer or monomer', 'Set or replace image', 'Fit box to image', 'Remove image', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
-    { id: 'edit-cd-background', cd: true, head: 'Map, edit mode', name: 'Background image (CellDesigner)', items: ['Set or replace image', 'Fit box to image', '|', 'Delete'] },
-    { id: 'edit-cd-residue', cd: true, head: 'Map, edit mode', name: 'Residue (CellDesigner)', items: ['Edit', 'Change state', '|', 'Delete'] },
-    { id: 'edit-cd-unit', cd: true, head: 'Map, edit mode', name: 'Unit of information or structural state (CellDesigner)', items: ['Edit', 'Change unit', '|', 'Delete'] },
-    { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Cut', 'Copy', 'Paste', '|', 'Name at <place>', 'Bring forward', 'Send backward', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|', 'Delete', '|'].concat(MENU_MAPTOOLS, '|', MENU_PAGE) },
-    { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Paste', '|'].concat(MENU_MAPTOOLS, '|', MENU_PAGE) },
+    { id: 'edit-bend', head: 'Map, edit mode', name: 'Bend point', items: ['Save changes', '|', 'Remove bend point', 'Make main reactant or product'] },
+    { id: 'edit-line', head: 'Map, edit mode', name: 'Line', items: ['Save changes', '|', 'Add bend point', '|', 'Delete'] },
+    { id: 'edit-cd-line', cd: true, head: 'Map, edit mode', name: 'Reaction line (CellDesigner)', items: ['Save changes', '|', 'Add bend point', 'Make main reactant or product', 'Change identity', 'Make reversible or irreversible', '|', 'Delete'] },
+    { id: 'edit-modulation', head: 'Map, edit mode', name: 'Modulation', items: ['Save changes', '|', 'Add bend point', 'Change identity', '|', 'Delete'] },
+    { id: 'edit-process', head: 'Map, edit mode', name: 'Process or reaction', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Turn process or logic gate', 'Change identity', 'Make reversible or irreversible', '|', 'Select all of this kind', '|', 'Delete'] },
+    { id: 'edit-gate', head: 'Map, edit mode', name: 'Logic gate', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Turn process or logic gate', 'Make <another kind>', '|', 'Select all of this kind', '|', 'Delete'] },
+    { id: 'edit-macromolecule', cd: false, head: 'Map, edit mode', name: 'Macromolecule (SBGN-ML)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Add state variable', 'Add unit of information', 'Change identity', 'Make multimer or monomer', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
+    { id: 'edit-naf', cd: false, head: 'Map, edit mode', name: 'Nucleic acid feature (SBGN-ML)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Add unit of information', 'Add unit of information ct:mRNA or ct:gene', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
+    { id: 'edit-af', cd: false, head: 'Map, edit mode', name: 'Activity (Activity Flow)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Make <another kind>', 'Remove unit of information', 'Add or edit unit of information text', 'Unit of information ct:mRNA or ct:gene', 'Remove unit of information text', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
+    { id: 'edit-glyph', head: 'Map, edit mode', name: 'Other node, complex', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Change identity', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
+    { id: 'edit-sv', cd: false, head: 'Map, edit mode', name: 'State variable or unit of information (SBGN-ML)', items: ['Save changes', '|', 'Delete'] },
+    { id: 'edit-cd-species', cd: true, head: 'Map, edit mode', name: 'Species (CellDesigner)', items: ['Save changes', '|', 'Add state variable', 'Add structural state', 'Add unit of information', 'Change identity', 'Make multimer or monomer', 'Set or replace image', 'Fit box to image', 'Remove image', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
+    { id: 'edit-cd-background', cd: true, head: 'Map, edit mode', name: 'Background image (CellDesigner)', items: ['Save changes', '|', 'Set or replace image', 'Fit box to image', '|', 'Delete'] },
+    { id: 'edit-cd-residue', cd: true, head: 'Map, edit mode', name: 'Residue (CellDesigner)', items: ['Save changes', '|', 'Edit', 'Change state', '|', 'Delete'] },
+    { id: 'edit-cd-unit', cd: true, head: 'Map, edit mode', name: 'Unit of information or structural state (CellDesigner)', items: ['Save changes', '|', 'Edit', 'Change unit', '|', 'Delete'] },
+    { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Save changes', '|', 'Cut', 'Copy', 'Paste', '|', 'Name at <place>', 'Bring forward', 'Send backward', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|', 'Delete', '|'].concat(MENU_MAPTOOLS, '|', MENU_PAGE) },
+    { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', '|'].concat(MENU_MAPTOOLS, '|', MENU_PAGE) },
     { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Make a copy', 'Move to...', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Keep or stop keeping for offline', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
     { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Move to...', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
     { id: 'list-group', head: 'Map list', name: 'A group\'s heading', items: ['Rename group', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Remove group', 'Delete group') },
@@ -4925,6 +4925,9 @@ page, so its styles keep the base they were made on).
       var unbendAll = ed && window.m2EditAllBends && window.m2EditAllBends();
       // the clipboard group first, a line under it (hub web/context-menus.md, group 2; nothing of group 1 in the editor's menus): Cut and
       // Copy over a glyph, Paste on empty space while a copy can go in (create.js m2EditClip)
+      // Save changes first, a line under it, while the map's changes are kept in this browser only (core.js m2EditSave)
+      var saveQ = ed && window.m2EditSave && window.m2EditSave();
+      if (saveQ) { item(box, 'Save changes', saveQ, '<span class="m2-cx-key">' + (/mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent) ? '\u2318S' : 'Ctrl+S') + '</span>'); sep(box); }
       var clipQ = ed && !unbend && window.m2EditClip && window.m2EditClip();
       if (clipQ && clipQ.length) { clipQ.forEach(function (q) { item(box, q[0], q[1], q[2]); }); sep(box); }
       if (unbend) item(box, 'Remove bend point', unbend);
@@ -5189,12 +5192,26 @@ page, so its styles keep the base they were made on).
     function keepMap() { var m = grid.classList.contains('m2-editing') && chosen ? chosen : current; return m && byId[m.id] || m; }   // while editing, current is the editor's own
     function keepsHere() { return !hasToken() && !folderName(); }
     function atRisk(m) { return !!m && !m.binned && !m.shownAs && (m.mine ? !!(own && own.rec(m.id)) : !!(editorAsked && drafts && drafts[m.id])); }   // a website map's draft counts only where it is drawn (keep, shown: where the Edit tab is); a style without one shows the website's version
+    // the bar comes after about ten minutes of editing, never at the first change (book/keeping.md, A quiet start): only
+    // the time between changes a moment apart counts (a pause of two minutes or more adds nothing), summed in this browser
+    // while changes are kept here only; Cmd+S and Save changes on the map's right-click ask where to keep them before that
+    var ACT_KEY = 'atlas-keep-active', ACT_DUE = 6e5, ACT_GAP = 12e4;
+    function actRead() { try { return JSON.parse(localStorage.getItem(ACT_KEY) || '{}') || {}; } catch (e) { return {}; } }
+    function keepDue() { return (actRead().ms || 0) >= ACT_DUE; }
+    function keepTick() {   // a change kept in this browser (the editor's local write)
+      if (!keepsHere()) return;
+      var a = actRead(), t = Date.now(), was = (a.ms || 0) >= ACT_DUE, gap = t - (a.last || 0);
+      if (a.last && gap > 0 && gap < ACT_GAP) a.ms = (a.ms || 0) + gap;
+      a.last = t;
+      try { localStorage.setItem(ACT_KEY, JSON.stringify(a)); } catch (e) {}
+      if (!was && (a.ms || 0) >= ACT_DUE) keepBar();
+    }
     function keepShut() { try { return JSON.parse(sessionStorage.getItem('atlas-keep-x') || '[]'); } catch (e) { return []; } }
     function keepBar() {
       var bar = document.getElementById('m2-keepbar'), v = document.getElementById('m2-view'), m = keepMap();
       var up = grid.classList.contains('m2-editing') && hasToken() && spacesFlow() && !!m && ((isHeld(m) && !m.liveRefused) || !inMine(m) || m.publishedAt === 'live');   // the owner editing a map visitors see: a website map (its row, a Tests map, its working version gone live)
       remindRows(); safariCheck();
-      var on = up || (keepsHere() && atRisk(m) && remindOn('bar') && keepShut().indexOf(m.id) < 0);
+      var on = up || (keepsHere() && atRisk(m) && keepDue() && remindOn('bar') && keepShut().indexOf(m.id) < 0);
       bar.hidden = !on; v.classList.toggle('m2-kb-on', on);
       if (!on) return;
       var folders = 'showDirectoryPicker' in window;
@@ -5358,6 +5375,8 @@ page, so its styles keep the base they were made on).
     draftDo: { get: function () { return draftDo; } },
     dropKept: { get: function () { return dropKept; } },
     draftIds: { get: function () { return draftIds; } },
+    keepTick: { get: function () { return keepTick; } }, keepDue: { get: function () { return keepDue; } },   // the bar's ten minutes (keepBar)
+    keepRisk: { get: function () { return function (m) { return keepsHere() && atRisk(m && byId[m.id] || m); }; } },   // changes kept in this browser only
     arrived: { get: function () { return arrived; } },
     siteGroupOf: { get: function () { return siteGroupOf; } },
     placeMap: { get: function () { return placeMap; } },

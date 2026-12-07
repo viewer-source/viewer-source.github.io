@@ -194,7 +194,7 @@ async function browser(b) {
     }, MAP);
   };
   await page.goto(base, { waitUntil: 'load' });
-  await page.evaluate(function () { localStorage.clear(); });
+  await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-keep-active', '{"ms":600000}'); });   // the bar's ten minutes reached (first-visit.js checks the count)
   await h.open(); await h.edit();
   var t0 = await h.now();
   await h.move(); await page.waitForTimeout(2500);

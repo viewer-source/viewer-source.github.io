@@ -35,7 +35,7 @@ async function drag(p, id, dy, o) {
   for (var k = 1; k <= 15; k++) { await p.mouse.move(x, y + dy * k / 15); await p.waitForTimeout(30); }
   await p.mouse.up(); if (o.shift) await p.keyboard.up('Shift');
   await p.waitForTimeout(3500);
-  // the first change brings the keep bar over the map's top, where INS lies: closed, so the next press reaches the map
+  // the keep bar, once ten minutes of editing are reached in this browser, lies over the map's top, where INS lies: closed, so the next press reaches the map
   var x = await p.$('#m2-keepbar:not([hidden]) [data-k="x"]'); if (x) { await x.click(); await p.waitForTimeout(400); }
 }
 function inside(n, c) { return c[0] <= n[0] && c[1] <= n[1] && n[2] <= c[2] && n[3] <= c[3]; }

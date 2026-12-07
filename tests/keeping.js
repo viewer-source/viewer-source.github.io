@@ -30,7 +30,7 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   var b = await chromium.launch(), ed = local ? require('./editor-now.js')(here) : null, errs = [];
   var newCtx = async function (opt) {
     var ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
-    await ctx.addInitScript(function () { try { localStorage.setItem('atlas-where-asked', '1'); } catch (e) {} });
+    await ctx.addInitScript(function () { try { localStorage.setItem('atlas-where-asked', '1'); localStorage.setItem('atlas-keep-active', '{"ms":600000}'); } catch (e) {} });   // the bar's ten minutes of editing reached (first-visit.js checks the count)
     if (opt && opt.noFolder) await ctx.addInitScript(function () { delete window.showDirectoryPicker; delete Window.prototype.showDirectoryPicker; });
     if (process.env.PAGE) await ctx.route(function (u) { return u.origin + u.pathname === base.replace(/\/$/, '') + '/'; }, function (r) { r.fulfill({ status: 200, contentType: 'text/html', body: fs.readFileSync(process.env.PAGE, 'utf8') }); });
     if (ed) await ctx.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });

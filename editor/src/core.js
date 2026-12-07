@@ -493,6 +493,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         return write();
       }).catch(fail);   // never left rejected: every later check and write waits on it
       function write() {
+      if (V.keepTick) V.keepTick();   // a change kept: the bar's ten minutes
       if (s.mine) {   // a reader's own map: the map itself changed, in this browser and its folder (no draft), and on GitHub with a token
         if (!mine[s.id]) return;   // gone from this browser meanwhile: nothing to keep
         toFolder(s.id, nm, t);
@@ -735,18 +736,21 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
     function __run10() {   // run at start, in order (__start)
     msgSetup({ map: function () { return on ? name : ''; }, allow: allowFolder, editing: function () { return !!on; } });
+    window.m2EditSave = function () { return keptHereOnly() && V.current === map ? function () { save(); } : null; };   // the map's right-click, first (atlas-app.html)
     }
     // the folder maps are saved to named in Settings; a map of the site edited with no token, once a move is made, its
     // folder to allow again: a window with Allow (once a visit) and the dot until it is allowed (msgs.js). Kept in this browser only
-    // is said by the question of where to save (askSwitch) and the cloud by the map in the list
-    function askFirst() { if (!whereAsked && offSay == null && !(canFolder && V.folderName()) && !askedBefore()) { whereAsked = true; setTimeout(function () { askSwitch(true); }, 0); } }
+    // is said by the bar at the map's top after about ten minutes of editing (atlas-app.html keepBar); nothing is asked at
+    // the first change: where to keep the maps is asked when the person saves (save, m2EditSave)
     function localBox() {
       var show = !!(on && site && site.pending && (undo.length || site.fromDraft) && !(repo() && token())), fn = canFolder ? V.folderName() : '';
-      if (show && !site.mine && !token()) askFirst();   // Where changes are kept: nothing asked before there is something to keep
       sayFolder(fn && folderOk !== false ? fn : '');
       if (!fn || folderOk !== false) markOff('folder');   // the dot lasts while the folder is not allowed, editing or not
       else if (show) markOn('folder', 'Saving to ' + fn + ' paused. Press Allow, then Allow on every visit.', true);
     }
+    // changes to the map being edited kept in this browser only (no token, no folder; a website map's draft or a map of
+    // one's own): Cmd+S and the right-click's Save changes ask where to keep them (book/keeping.md, A quiet start)
+    function keptHereOnly() { return !!(on && site && !token() && !(canFolder && V.folderName()) && (site.pending || (V.keepRisk && V.keepRisk(site)))); }
     function download() {   // the map's file as it is now, where the browser puts downloads
       var a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([src()], { type: 'application/xml' })); a.download = name; a.click();
@@ -895,7 +899,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       }
       return best ? String(sm.sources[best[0]]).split('/').pop() + ':' + (best[1] + 1) : '';
     }
-    var whereAsked, ghWant;   // asked on this page; the token field wanted again (a refused token); set in __run24b
+    var ghWant;   // the token field wanted again (a refused token); set in __run24b
     function askedBefore() {   // a browser driven by a test counts as answered unless it sets atlas-where-test (tests/first-visit.js)
       try { return !!localStorage.getItem('atlas-where-asked') || (navigator.webdriver && !localStorage.getItem('atlas-where-test')); } catch (e) { return true; }
     }
@@ -1804,7 +1808,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
 
     function save() {
       if (!shared.text) return;
-      if (site) { if (site.pending) { if (localTimer) local(); } else if (token()) push(); return; }   // kept in this browser (and the folder), never GitHub
+      if (site) {   // kept in this browser (and the folder), never GitHub
+        if (site.pending) { if (localTimer) local(); } else if (token()) push();
+        if (keptHereOnly() && !document.querySelector('.m2-ask-switch')) askSwitch(!askedBefore());   // saved where nothing is kept but this browser: where to keep it, asked now
+        return;
+      }
       var blob = new Blob([src()], { type: 'application/xml' });
       var done = function () { shared.dirty = false; quiet(); };
       var into = function (h) { return h.createWritable().then(function (w) { return w.write(blob).then(function () { return w.close(); }); }).then(done); };
@@ -2220,7 +2228,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function __run24b() {   // run at start, in order (__start), after __run24
     // Switch where maps are saved: a change of setup, not of the map, so never one click: a window offers the
     // places it is not now (all three at the first change in a browser) and Cancel is the default (Enter, Esc, a click beside it); from GitHub, once done, nothing more is said (Disconnected: is a choice, msgs.js)
-    offSay = null; whereAsked = false; ghWant = false;
+    offSay = null; ghWant = false;
     box.querySelector('#m2-ed-gh-off').addEventListener('click', function () { askSwitch(false); });
     box.querySelector('#m2-ed-this').addEventListener('click', editShown);
     }

@@ -7783,7 +7783,7 @@
 
   // editor/src/own.js
   function draftPut(id, rec) {
-    keepAsked();
+    if (!V.keepDue || V.keepDue()) keepAsked();
     rec.id = id;
     V.drafts[id] = rec;
     V.draftIds();
@@ -19679,6 +19679,7 @@
       return write2();
     }).catch(fail);
     function write2() {
+      if (V.keepTick) V.keepTick();
       if (s.mine) {
         if (!mine[s.id]) return;
         toFolder(s.id, nm, t);
@@ -20051,21 +20052,20 @@
     }, allow: allowFolder, editing: function() {
       return !!on;
     } });
-  }
-  function askFirst() {
-    if (!whereAsked && offSay == null && !(canFolder && V.folderName()) && !askedBefore()) {
-      whereAsked = true;
-      setTimeout(function() {
-        askSwitch(true);
-      }, 0);
-    }
+    window.m2EditSave = function() {
+      return keptHereOnly() && V.current === map ? function() {
+        save();
+      } : null;
+    };
   }
   function localBox() {
     var show = !!(on && site && site.pending && (undo.length || site.fromDraft) && !(repo() && token())), fn = canFolder ? V.folderName() : "";
-    if (show && !site.mine && !token()) askFirst();
     sayFolder(fn && folderOk !== false ? fn : "");
     if (!fn || folderOk !== false) markOff("folder");
     else if (show) markOn("folder", "Saving to " + fn + " paused. Press Allow, then Allow on every visit.", true);
+  }
+  function keptHereOnly() {
+    return !!(on && site && !token() && !(canFolder && V.folderName()) && (site.pending || V.keepRisk && V.keepRisk(site)));
   }
   function download() {
     var a = document.createElement("a");
@@ -20309,7 +20309,6 @@
     }
     return best ? String(sm.sources[best[0]]).split("/").pop() + ":" + (best[1] + 1) : "";
   }
-  var whereAsked;
   var ghWant;
   function askedBefore() {
     try {
@@ -21682,6 +21681,7 @@
       if (site.pending) {
         if (localTimer) local();
       } else if (token()) push();
+      if (keptHereOnly() && !document.querySelector(".m2-ask-switch")) askSwitch(!askedBefore());
       return;
     }
     var blob = new Blob([src()], { type: "application/xml" });
@@ -22297,7 +22297,6 @@
   }
   function __run24b() {
     offSay = null;
-    whereAsked = false;
     ghWant = false;
     box2.querySelector("#m2-ed-gh-off").addEventListener("click", function() {
       askSwitch(false);
