@@ -35,9 +35,10 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   await page.evaluate(function () { window.__off = true; dispatchEvent(new Event('offline')); });
   await page.evaluate(function (id) { location.hash = id; }, ID); await ready(); await page.waitForTimeout(1500);
   await page.keyboard.press('e');
-  await page.waitForFunction(function () { return !!window.m2Messages && /cannot be edited/.test(window.m2Messages.now()); }, null, { timeout: 20000 }).catch(function () {});
-  var said = await M.status(page);
+  await page.waitForFunction(function () { return !!window.m2Messages && / is not in this browser/.test(window.m2Messages.now()); }, null, { timeout: 20000 }).catch(function () {});
+  var said = await M.status(page), how = await page.evaluate(function () { var l = window.m2Messages && window.m2Messages.list ? window.m2Messages.list() : []; return l.length ? l[l.length - 1].where : ''; });
   ok('the Edit window says the file is not kept offline', / is not in this browser\. Open it once online/.test(said), said);
+  ok('it is a window, not a note', how === 'window', how);
   ok('no raw error in it', !/TypeError|Failed to fetch|service worker/.test(said));
   ok('no page error', !errs.length, errs.slice(0, 3).join(' | '));
   await b.close();
