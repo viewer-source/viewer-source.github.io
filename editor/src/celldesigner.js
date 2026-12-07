@@ -410,9 +410,9 @@ import { cdBgItems, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat, cdFront, c
       if (!/^(AttributeError|KeyError|TypeError|ValueError|IndexError|Error)\b/.test(m) && !/NoneType|not subscriptable|index out of range/.test(m)) return m;   // already in words
       var v = /<celldesigner:modelVersion>\s*([0-3]\.[^<\s]*)/.exec(head);
       if (v) return 'a CellDesigner ' + v[1] + ' file, which this viewer cannot read yet: open it in CellDesigner 4.4, answer Yes to its File conversion needed, save it, and add the saved file';
-      if (/<sbml\b[^>]*\blevel="3"/.test(head)) return 'an SBML Level 3 file (SBML files are not opened here yet)';
+      if (/<sbml\b[^>]*\blevel="3"/.test(head)) return 'an SBML file (not opened here yet)';
       if (/^KeyError/.test(m)) return 'its drawing names species the model no longer has';
-      return 'its drawing could not be read (a part is missing or written another way)';
+      return 'its drawing could not be read';
     }
     // CellDesigner's format object (state.js formats): the file is kept beside the GraphML edited, the moves written in
     function cdFormat() {

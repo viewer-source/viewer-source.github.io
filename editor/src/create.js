@@ -225,12 +225,12 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     var INFO;
     function __run5() {   // run at start, in order (__start)
     INFO = {
-      strict: 'Corresponds to CellDesigner\'s Reduced Notation. Stimulation, inhibition, necessary stimulation and modulation may also link entities, phenotypes and submaps. Such maps open in CellDesigner and MINERVA, but other SBGN-ML tools may not read them. Unticked, the SBGN Process Description rules alone. Off while Strict SBGN is ticked.',
-      sbgnPd: 'New drawing keeps to SBGN Process Description alone: no reduced notation, one catalysis and one necessary stimulation per process, one line at an empty set, no line from a phenotype. Unticked (the default), also what goes beyond it, such as a phenotype as a reactant or modifier. What the map holds is not changed.',
-      rn: 'Corresponds to CellDesigner\'s Reduced Notation palette, which enables an Activity Flow type of representation.',
+      strict: 'Stimulation, inhibition, necessary stimulation and modulation may also link entities, phenotypes and submaps (reduced notation). Other tools may not read such maps. Unticked, the SBGN Process Description rules alone. Off while Strict SBGN is ticked.',
+      sbgnPd: 'New drawing keeps to SBGN Process Description alone. Unticked (the default), also extensions such as a phenotype as a reactant or modifier.',
+      rn: 'Reduced notation: an Activity Flow kind of drawing.',
       sbgn: 'Follows the SBGN Activity Flow specification. The map is saved as an Activity Flow SBGN-ML file.',
       prot: 'When ticked, shows the auxiliary unit on protein activities. An activity with no auxiliary unit is by default a protein activity.',
-      sites: "A state variable shows its site (P@S1177). Unticked, the value alone (P), and an SBGN-ML map is saved so. The sites stay in the notes and come back when ticked.",
+      sites: "A state variable shows its site (P@S1177). Unticked, the value alone (P), also in a saved SBGN-ML map; the sites stay in the notes.",
       cdc: 'The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed.'
     };
     }
@@ -252,7 +252,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       '<div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity carries a macromolecule\'s auxiliary unit, drawn and saved. Unticked, none has it."><input type="checkbox"><span>Protein auxiliary unit</span></label>', 'Protein auxiliary unit', INFO.prot) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', 'CellDesigner compatible', INFO.cdc) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). With a process on the map the file stays Process Description, else it becomes Activity Flow. Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', 'Reduced notation', INFO.strict) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', 'Reduced notation', INFO.strict) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites and are saved so. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', 'Show sites', INFO.sites) + '</div>' +
       '<div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector('.m2-ed-psigns');

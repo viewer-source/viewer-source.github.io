@@ -49,7 +49,7 @@ import { box, on } from './core.js';
           ['Add reactant or Add product, onto a reaction\u2019s line', 'joins a line to a reaction already there', 'CellDesigner'],
           ['A logic gate sign: click its inputs, then the reaction (NOT and ?: or drag from the input to it)', 'places the gate by itself', 'CellDesigner'],
           ['Image in Properties, or a PNG or SVG dropped on a compartment or species', 'an image drawn in the box; Fit box to image on the right click', 'CellDesigner'],
-          ['Right click on empty map space, Add background image, or a PNG or SVG dropped there', 'an image under the whole map; a click on it where nothing else is selects it, then a drag moves it, its handles resize it (Shift keeps its proportions), Delete removes it; also listed under Background in the panel', 'CellDesigner'],
+          ['Right click on empty map space, Add background image, or a PNG or SVG dropped there', 'an image under the whole map: click to select, drag to move, handles to resize (Shift keeps proportions), Delete to remove', 'CellDesigner'],
           ['Set as default, in Properties', 'the next ones of that kind made this size and look', 'SBGN-ML, CellDesigner'],
           ['Colours, Original', 'puts back the map\u2019s own colours after another choice', 'SBGN-ML, CellDesigner']]]
       ];

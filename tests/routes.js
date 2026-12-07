@@ -22,7 +22,7 @@ var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'ht
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
 var CHROME = 'Changes kept in this browser only. Choose a folder to keep them.';
-var FIREFOX = 'Changes kept in this browser only. Download the map to keep them, also before switching to Chrome or Edge (a folder there keeps every change).';
+var FIREFOX = 'Changes kept in this browser only. Download the map to keep them.';
 (async function () {
   var bad = 0, ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var b = await chromium.launch(), ed = local ? require('./editor-now.js')(here) : null, errs = [];
@@ -144,7 +144,7 @@ var FIREFOX = 'Changes kept in this browser only. Download the map to keep them,
   x = await bar(p);
   ok('R3 the bar: download words, no Choose a folder', !!x && x.text === FIREFOX && x.buttons.indexOf('Choose a folder') < 0, JSON.stringify(x));
   cards = await switchWin(p);
-  ok('R3 the folder card: Chrome or Edge only, download first', !!cards.copy && /Chrome or Edge only\. Download your changes first \(each browser keeps its own\)\./.test(cards.copy.text), JSON.stringify(cards.copy));
+  ok('R3 the folder card: Chrome or Edge only, download first', !!cards.copy && /Chrome or Edge only\./.test(cards.copy.text), JSON.stringify(cards.copy));
   await shut(p);
   await p.click('#m2-keepbar [data-k="off"]'); await p.waitForTimeout(500);
   ok('R3 Don\'t show again: the bar gone', !(await bar(p)));

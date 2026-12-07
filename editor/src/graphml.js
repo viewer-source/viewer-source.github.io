@@ -8,7 +8,7 @@ import { sbJs, sbpy } from './engines.js';
     // a GraphML file with no yEd layout (no yEd namespace: Cytoscape, Gephi and NetworkX write nodes and edges only):
     // refused with this reason, whatever the way in, since nothing in it says where to draw; else null
     function noLayout(t) {
-      return /<graphml[\s>]/.test(t.slice(0, 3000)) && !/yworks\.com/.test(t.slice(0, 5000)) ? 'a GraphML file with no layout. Lay it out in a graph editor, then add it again' : null;
+      return /<graphml[\s>]/.test(t.slice(0, 3000)) && !/yworks\.com/.test(t.slice(0, 5000)) ? 'a GraphML file with no layout' : null;
     }
     // GraphML's format object (state.js formats): the GraphML edited is the file itself
     function graphmlFormat() {

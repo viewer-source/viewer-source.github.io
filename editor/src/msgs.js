@@ -13,7 +13,7 @@ function places() { return [
   // the person's own choice (Disconnect, a place chosen) or a cancel: nothing
   [/^No folder chosen|^Line not moved: |^Disconnected: /, 'none'],
   [/^GitHub refused the token/, 'win', 'token'],
-  [/was changed in another tab meanwhile|changed on GitHub since you opened it/, 'win', 'changed'],
+  [/was changed in another tab|changed on GitHub since you opened it/, 'win', 'changed'],
   [/^Last change not kept in this browser|^Not kept in this browser\. /, 'win', 'kept'],
   [/^Saved, but the website is not updated/, 'win', 'build'],
   [/^Something went wrong/, 'win', 'fault'],

@@ -187,7 +187,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     function sbWhy(e) {
       var m = String(e && e.message || e), q = /^could not convert string to float: (.*)$/.exec(m);
       if (typeof console !== 'undefined') console.warn('SBGN-ML reading: ' + m);
-      if (q) return 'a position or size is not a number (' + q[1] + ')';
+      if (q) return 'a position or size is not a number';
       if (/NoneType|^(TypeError|AttributeError|KeyError|IndexError|ValueError)\b/.test(m)) return 'a glyph or arc lacks its class, id or box (SBGN-ML requires them)';
       return m;
     }

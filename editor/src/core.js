@@ -745,7 +745,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (show && !site.mine && !token()) askFirst();   // Where changes are kept: nothing asked before there is something to keep
       sayFolder(fn && folderOk !== false ? fn : '');
       if (!fn || folderOk !== false) markOff('folder');   // the dot lasts while the folder is not allowed, editing or not
-      else if (show) markOn('folder', 'Saving to the folder ' + fn + ' stopped: the browser asks for permission again. Press Allow, then Allow on every visit.', true);
+      else if (show) markOn('folder', 'Saving to ' + fn + ' paused. Press Allow, then Allow on every visit.', true);
     }
     function download() {   // the map's file as it is now, where the browser puts downloads
       var a = document.createElement('a');
@@ -773,7 +773,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       s.clashed = true;
       var m0 = V.byId[s.id], n = m0 ? m0.topic || m0.title : name;
       return keepBeside(s.id, function () { return on && site === s ? src() : t; }, function (title, id, was) {
-        openSay = { id: id, t: (n = was) + ' was changed ' + where + ' meanwhile. Your version is saved as ' + title + ', and you are now editing that.' };
+        openSay = { id: id, t: (n = was) + ' was changed ' + where + '. Yours is saved as ' + title + ', which you are now editing.' };
         warn(openSay.t);
         outboxDone(keyOf(s.id), null).then(waitShow);   // the reader's version is the copy now: the map's own record let go
       }).catch(function (e) {
@@ -2074,7 +2074,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       // the map's own file not loaded (the site's copy missing, no connection): said, not left at Opening
       var notLoaded = function (e) {
         if (tk !== opening) return;
-        if (V.offline ? V.offline() : !navigator.onLine) return warn(m.title + ' cannot be edited offline: its file is not in this browser. Open it once online, or choose Keep for offline on its right-click.');   // the picture can be kept while the file is not: viewing works offline, editing needs the file
+        if (V.offline ? V.offline() : !navigator.onLine) return warn(m.title + ' is not in this browser. Open it once online, or choose Keep for offline on its right-click.');   // the picture can be kept while the file is not: viewing works offline, editing needs the file
         warn(m.title + ' cannot be edited: its file did not load (' + e + ').');
       };
       var fromSite = function (s) { return published.then(function (t) { return go(t, s); }).catch(notLoaded); };
@@ -2204,7 +2204,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
               // before a Disconnect read as a change by someone else)
               if (f[1] !== (s0.saved != null ? s0.saved : s0.base)) {
                 if (moved) return conflict(s0, keep);   // changed elsewhere meanwhile: joined (joinOpen), on the version editing knew, so the join sees the change
-                s0.sha = f[0].sha || null; stuck = true; warn('Connected. The map changed on GitHub since you opened it. Nothing is lost: stop editing and open it again.'); return;
+                s0.sha = f[0].sha || null; stuck = true; warn('The map changed on GitHub since you opened it. Stop editing and open it again; nothing is lost.'); return;
               }
               s0.sha = f[0].sha || null;
               if (s0.id) Promise.resolve(unkeep(s0.id)).then(function () { s0.known = null; }, function () {});   // GitHub holds the map from now on; nothing kept in this browser now (else a second Disconnect read the draft's going as another tab's change)
@@ -2256,11 +2256,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       // one text per place, the same on its card and beside Now; the folder the one marked recommended (GitHub is for
       // those who work with it, its versions the advantage), this browser never
       var about = {
-        gh: 'Every change is saved to this site\u2019s ' + repoWord() + ' on GitHub, which keeps every version. The token stays in this browser.',
+        gh: 'Every change is saved on GitHub, which keeps every version.',
         folder: 'Every change is saved to a folder on your computer. Chrome and Edge only.',
         browser: 'Every change is kept in this browser only, and lost if the browser\u2019s cookies and site data are cleared.'
       };
-      var cFolder = card('m2-ask-copy', 'Work from a folder' + (canFolder ? ' (recommended)' : ''), !canFolder ? 'Chrome or Edge only. Download your changes first (each browser keeps its own).' : first ? 'Saved to a folder on your computer. Fastest setup.' : 'Saved to a folder on your computer', about.folder, !canFolder);
+      var cFolder = card('m2-ask-copy', 'Work from a folder' + (canFolder ? ' (recommended)' : ''), !canFolder ? 'Chrome or Edge only.' : first ? 'Saved to a folder on your computer. Fastest setup.' : 'Saved to a folder on your computer', about.folder, !canFolder);
       var cGh = card('m2-ask-gh', 'Work on GitHub', first ? 'Every save kept as a version' : 'Saved to GitHub', about.gh);
       var cBrowser = card('m2-ask-yes', 'Work in this browser', first ? 'No setup: kept in this browser only' : 'Kept in this browser only', about.browser);
       var now = (from === 'gh' ? 'GitHub' + (repo() ? ' (' + esc(repo()) + ')' : '') : from === 'folder' ? 'Folder (' + esc(V.folderName()) + ')' : 'This browser') +

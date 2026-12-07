@@ -175,7 +175,7 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   // 8. no folder picker
   ctx = await newCtx({ noFolder: true }); p = await pageOf(ctx);
   await open(p, A); await editOn(p); await move(p); x = await bar(p);
-  ok('8. no folder picker: the words for downloads, no Choose a folder', !!x && /^Changes kept in this browser only\. Download the map to keep them, also before switching to Chrome or Edge \(a folder there keeps every change\)\.$/.test(x.text) && x.buttons.join('|') === "Download|Back to the website's version|Don't show again", JSON.stringify(x));
+  ok('8. no folder picker: the words for downloads, no Choose a folder', !!x && /^Changes kept in this browser only\. Download the map to keep them\.$/.test(x.text) && x.buttons.join('|') === "Download|Back to the website's version|Don't show again", JSON.stringify(x));
   await p.close();
   // 11. Safari
   await ctx.addInitScript(function () { try { localStorage.setItem('atlas-safari-test', '1'); } catch (e) {} });
@@ -190,7 +190,7 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   ok('11. Safari, 3 days away: no window', !v.text, v.text);
   await v.q.close();
   v = await visit(5);
-  ok('11. Safari, 5 days away, changes not downloaded: the window, its words', /^Changes from \w+day \d+ \w+ kept in this browser only\. Safari deletes them after a week without a visit\. Download them to keep them\.$/.test(v.text), v.text);
+  ok('11. Safari, 5 days away, changes not downloaded: the window, its words', /^Changes from \w+day \d+ \w+ kept in this browser only, and Safari deletes them after a week without a visit\. Download them\.$/.test(v.text), v.text);
   await v.q.click('.m2-safari input[type="checkbox"]'); await v.q.click('.m2-safari .m2-say-no'); await v.q.waitForTimeout(400);
   ok('11. Don\'t show this again, Not now: the window gone, the Safari row unticked', !(await v.q.$('.m2-safari')) && (await rows(v.q)) === 'bar:on safari:off', await rows(v.q));
   await v.q.mouse.click(760, 520); await v.q.keyboard.press('Control+z'); await v.q.waitForTimeout(400);

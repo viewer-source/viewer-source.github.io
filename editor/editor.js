@@ -93,7 +93,7 @@
           var geos2 = Array.prototype.slice.call(doc2.getElementsByTagNameNS(Y2, "Geometry"));
           var points2 = Array.prototype.slice.call(doc2.getElementsByTagNameNS(Y2, "Point"));
           if ((t.match(/<y:Geometry\s/g) || []).length !== geos2.length || (t.match(/<y:Point\s/g) || []).length !== points2.length)
-            throw "its layout is written in a way not read here";
+            throw "layout not readable";
           var owner2 = function(e, tag) {
             for (var p = e.parentNode; p; p = p.parentNode) if (p.localName === tag && p.namespaceURI === G2) return p;
             return null;
@@ -2185,7 +2185,7 @@
   function sbWhy(e) {
     var m = String(e && e.message || e), q = /^could not convert string to float: (.*)$/.exec(m);
     if (typeof console !== "undefined") console.warn("SBGN-ML reading: " + m);
-    if (q) return "a position or size is not a number (" + q[1] + ")";
+    if (q) return "a position or size is not a number";
     if (/NoneType|^(TypeError|AttributeError|KeyError|IndexError|ValueError)\b/.test(m)) return "a glyph or arc lacks its class, id or box (SBGN-ML requires them)";
     return m;
   }
@@ -3751,9 +3751,9 @@
     if (!/^(AttributeError|KeyError|TypeError|ValueError|IndexError|Error)\b/.test(m) && !/NoneType|not subscriptable|index out of range/.test(m)) return m;
     var v = /<celldesigner:modelVersion>\s*([0-3]\.[^<\s]*)/.exec(head);
     if (v) return "a CellDesigner " + v[1] + " file, which this viewer cannot read yet: open it in CellDesigner 4.4, answer Yes to its File conversion needed, save it, and add the saved file";
-    if (/<sbml\b[^>]*\blevel="3"/.test(head)) return "an SBML Level 3 file (SBML files are not opened here yet)";
+    if (/<sbml\b[^>]*\blevel="3"/.test(head)) return "an SBML file (not opened here yet)";
     if (/^KeyError/.test(m)) return "its drawing names species the model no longer has";
-    return "its drawing could not be read (a part is missing or written another way)";
+    return "its drawing could not be read";
   }
   function cdFormat() {
     return {
@@ -4014,7 +4014,7 @@
   }
   var CD_INFO;
   function __run54() {
-    CD_INFO = "Lets the modifiers\u2019 signs (inhibition, physical stimulation, modulation, trigger) and a logic gate join two species directly (reduced notation). Unticked, reactions and their modifiers only. A positive influence (open arrowhead, not SBGN) becomes a physical stimulation when a map is opened.";
+    CD_INFO = "Modifier signs and logic gates may join two species directly (reduced notation). Unticked, reactions and their modifiers only.";
   }
   function cdInfo(hy, on_) {
     var lab = hy.querySelector("label"), ti = hy.querySelector(".m2-ed-ptip");
@@ -4781,7 +4781,7 @@
       return isRx ? { no: "A reactant added to a reaction is drawn with Add reactant; a reaction\u2019s sign makes a new reaction between two species." } : { mod: want || "CATALYSIS" };
     }
     if (isMod) {
-      if (!RED_OF[want]) return { no: "No catalysis between species on this map: it ends on a reaction\u2019s square (between species, physical stimulation)." };
+      if (!RED_OF[want]) return { no: "A catalysis ends on a reaction\u2019s square. Between species, use physical stimulation." };
       return cdStrict() ? { no: "A " + CD_NAME[want].toLowerCase() + " between species is reduced notation, unticked in the palette; it ends on a reaction\u2019s square." } : { red: redIn(RED_OF[want]) };
     }
     return { rx: want || "STATE_TRANSITION" };
@@ -4966,7 +4966,7 @@
     );
     if (ok && r.differ.length) {
       var d = r.differ, names = d.length > 3 ? d.slice(0, 3).join(", ") + " and " + (d.length - 3) + " more" : d.length > 1 ? d.slice(0, -1).join(", ") + " and " + d[d.length - 1] : d[0];
-      warn("Pasted as new views of species already on this map (their notes and annotation unchanged): " + names + ".");
+      warn("Pasted as new views of species already here: " + names + ".");
     }
     return !!ok;
   }
@@ -6925,7 +6925,7 @@
 
   // editor/src/graphml.js
   function noLayout(t) {
-    return /<graphml[\s>]/.test(t.slice(0, 3e3)) && !/yworks\.com/.test(t.slice(0, 5e3)) ? "a GraphML file with no layout. Lay it out in a graph editor, then add it again" : null;
+    return /<graphml[\s>]/.test(t.slice(0, 3e3)) && !/yworks\.com/.test(t.slice(0, 5e3)) ? "a GraphML file with no layout" : null;
   }
   function graphmlFormat() {
     return {
@@ -13372,12 +13372,12 @@
   var INFO;
   function __run56() {
     INFO = {
-      strict: "Corresponds to CellDesigner's Reduced Notation. Stimulation, inhibition, necessary stimulation and modulation may also link entities, phenotypes and submaps. Such maps open in CellDesigner and MINERVA, but other SBGN-ML tools may not read them. Unticked, the SBGN Process Description rules alone. Off while Strict SBGN is ticked.",
-      sbgnPd: "New drawing keeps to SBGN Process Description alone: no reduced notation, one catalysis and one necessary stimulation per process, one line at an empty set, no line from a phenotype. Unticked (the default), also what goes beyond it, such as a phenotype as a reactant or modifier. What the map holds is not changed.",
-      rn: "Corresponds to CellDesigner's Reduced Notation palette, which enables an Activity Flow type of representation.",
+      strict: "Stimulation, inhibition, necessary stimulation and modulation may also link entities, phenotypes and submaps (reduced notation). Other tools may not read such maps. Unticked, the SBGN Process Description rules alone. Off while Strict SBGN is ticked.",
+      sbgnPd: "New drawing keeps to SBGN Process Description alone. Unticked (the default), also extensions such as a phenotype as a reactant or modifier.",
+      rn: "Reduced notation: an Activity Flow kind of drawing.",
       sbgn: "Follows the SBGN Activity Flow specification. The map is saved as an Activity Flow SBGN-ML file.",
       prot: "When ticked, shows the auxiliary unit on protein activities. An activity with no auxiliary unit is by default a protein activity.",
-      sites: "A state variable shows its site (P@S1177). Unticked, the value alone (P), and an SBGN-ML map is saved so. The sites stay in the notes and come back when ticked.",
+      sites: "A state variable shows its site (P@S1177). Unticked, the value alone (P), also in a saved SBGN-ML map; the sites stay in the notes.",
       cdc: "The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed."
     };
   }
@@ -13387,7 +13387,7 @@
   }
   var palSignsEl;
   function __run66() {
-    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity drawn as its entity"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity drawn as its SBGN activity"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pblk m2-ed-pprot">' + palTip(`<label class="m2-ed-phyb" title="Ticked, every protein activity carries a macromolecule's auxiliary unit, drawn and saved. Unticked, none has it."><input type="checkbox"><span>Protein auxiliary unit</span></label>`, "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). With a process on the map the file stays Process Description, else it becomes Activity Flow. Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', "Reduced notation", INFO.strict) + '</div><div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites and are saved so. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', "Show sites", INFO.sites) + '</div><div class="m2-ed-psigns"></div>';
+    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity drawn as its entity"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity drawn as its SBGN activity"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pblk m2-ed-pprot">' + palTip(`<label class="m2-ed-phyb" title="Ticked, every protein activity carries a macromolecule's auxiliary unit, drawn and saved. Unticked, none has it."><input type="checkbox"><span>Protein auxiliary unit</span></label>`, "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', "Reduced notation", INFO.strict) + '</div><div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites and are saved so. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', "Show sites", INFO.sites) + '</div><div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector(".m2-ed-psigns");
   }
   function palBlocks() {
@@ -18173,7 +18173,7 @@
         ["Add reactant or Add product, onto a reaction\u2019s line", "joins a line to a reaction already there", "CellDesigner"],
         ["A logic gate sign: click its inputs, then the reaction (NOT and ?: or drag from the input to it)", "places the gate by itself", "CellDesigner"],
         ["Image in Properties, or a PNG or SVG dropped on a compartment or species", "an image drawn in the box; Fit box to image on the right click", "CellDesigner"],
-        ["Right click on empty map space, Add background image, or a PNG or SVG dropped there", "an image under the whole map; a click on it where nothing else is selects it, then a drag moves it, its handles resize it (Shift keeps its proportions), Delete removes it; also listed under Background in the panel", "CellDesigner"],
+        ["Right click on empty map space, Add background image, or a PNG or SVG dropped there", "an image under the whole map: click to select, drag to move, handles to resize (Shift keeps proportions), Delete to remove", "CellDesigner"],
         ["Set as default, in Properties", "the next ones of that kind made this size and look", "SBGN-ML, CellDesigner"],
         ["Colours, Original", "puts back the map\u2019s own colours after another choice", "SBGN-ML, CellDesigner"]
       ]]
@@ -18634,7 +18634,7 @@
       // the person's own choice (Disconnect, a place chosen) or a cancel: nothing
       [/^No folder chosen|^Line not moved: |^Disconnected: /, "none"],
       [/^GitHub refused the token/, "win", "token"],
-      [/was changed in another tab meanwhile|changed on GitHub since you opened it/, "win", "changed"],
+      [/was changed in another tab|changed on GitHub since you opened it/, "win", "changed"],
       [/^Last change not kept in this browser|^Not kept in this browser\. /, "win", "kept"],
       [/^Saved, but the website is not updated/, "win", "build"],
       [/^Something went wrong/, "win", "fault"],
@@ -19157,9 +19157,6 @@
   function repo() {
     var o = owner();
     return !o ? null : V.oneRepo ? siteRepo() : o + "/" + o + "-data";
-  }
-  function repoWord() {
-    return V.oneRepo ? "repository" : "data repository";
   }
   function siteRepo() {
     var o = owner();
@@ -20065,7 +20062,7 @@
     if (show && !site.mine && !token()) askFirst();
     sayFolder(fn && folderOk !== false ? fn : "");
     if (!fn || folderOk !== false) markOff("folder");
-    else if (show) markOn("folder", "Saving to the folder " + fn + " stopped: the browser asks for permission again. Press Allow, then Allow on every visit.", true);
+    else if (show) markOn("folder", "Saving to " + fn + " paused. Press Allow, then Allow on every visit.", true);
   }
   function download() {
     var a = document.createElement("a");
@@ -20099,7 +20096,7 @@
     return keepBeside(s.id, function() {
       return on && site === s ? src() : t;
     }, function(title, id, was) {
-      openSay = { id, t: (n = was) + " was changed " + where2 + " meanwhile. Your version is saved as " + title + ", and you are now editing that." };
+      openSay = { id, t: (n = was) + " was changed " + where2 + ". Yours is saved as " + title + ", which you are now editing." };
       warn(openSay.t);
       outboxDone(keyOf(s.id), null).then(waitShow);
     }).catch(function(e) {
@@ -22077,7 +22074,7 @@
     };
     var notLoaded = function(e) {
       if (tk !== opening) return;
-      if (V.offline ? V.offline() : !navigator.onLine) return warn(m.title + " cannot be edited offline: its file is not in this browser. Open it once online, or choose Keep for offline on its right-click.");
+      if (V.offline ? V.offline() : !navigator.onLine) return warn(m.title + " is not in this browser. Open it once online, or choose Keep for offline on its right-click.");
       warn(m.title + " cannot be edited: its file did not load (" + e + ").");
     };
     var fromSite = function(s) {
@@ -22267,7 +22264,7 @@
               if (moved) return conflict(s0, keep2);
               s0.sha = f[0].sha || null;
               stuck = true;
-              warn("Connected. The map changed on GitHub since you opened it. Nothing is lost: stop editing and open it again.");
+              warn("The map changed on GitHub since you opened it. Stop editing and open it again; nothing is lost.");
               return;
             }
             s0.sha = f[0].sha || null;
@@ -22341,11 +22338,11 @@
     };
     var from = repo() && token() ? "gh" : canFolder && V.folderName() ? "folder" : "browser";
     var about = {
-      gh: "Every change is saved to this site\u2019s " + repoWord() + " on GitHub, which keeps every version. The token stays in this browser.",
+      gh: "Every change is saved on GitHub, which keeps every version.",
       folder: "Every change is saved to a folder on your computer. Chrome and Edge only.",
       browser: "Every change is kept in this browser only, and lost if the browser\u2019s cookies and site data are cleared."
     };
-    var cFolder = card("m2-ask-copy", "Work from a folder" + (canFolder ? " (recommended)" : ""), !canFolder ? "Chrome or Edge only. Download your changes first (each browser keeps its own)." : first ? "Saved to a folder on your computer. Fastest setup." : "Saved to a folder on your computer", about.folder, !canFolder);
+    var cFolder = card("m2-ask-copy", "Work from a folder" + (canFolder ? " (recommended)" : ""), !canFolder ? "Chrome or Edge only." : first ? "Saved to a folder on your computer. Fastest setup." : "Saved to a folder on your computer", about.folder, !canFolder);
     var cGh = card("m2-ask-gh", "Work on GitHub", first ? "Every save kept as a version" : "Saved to GitHub", about.gh);
     var cBrowser = card("m2-ask-yes", "Work in this browser", first ? "No setup: kept in this browser only" : "Kept in this browser only", about.browser);
     var now = (from === "gh" ? "GitHub" + (repo() ? " (" + esc2(repo()) + ")" : "") : from === "folder" ? "Folder (" + esc2(V.folderName()) + ")" : "This browser") + '<button type="button" class="m2-ask-i m2-ask-nowi m2-itip" aria-label="About where maps are saved now" data-info="' + esc2(about[from]) + '" aria-expanded="false">' + info + "</button>";

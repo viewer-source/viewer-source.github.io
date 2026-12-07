@@ -113,7 +113,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     // hybrid maps and SBGN-ML files); palFill puts the SBGN ones back
     var CD_INFO;
     function __run5() {   // run at start, in order (__start)
-    CD_INFO = 'Lets the modifiers\u2019 signs (inhibition, physical stimulation, modulation, trigger) and a logic gate join two species directly (reduced notation). Unticked, reactions and their modifiers only. A positive influence (open arrowhead, not SBGN) becomes a physical stimulation when a map is opened.';
+    CD_INFO = 'Modifier signs and logic gates may join two species directly (reduced notation). Unticked, reactions and their modifiers only.';
     }
     function cdInfo(hy, on_) {
       var lab = hy.querySelector('label'), ti = hy.querySelector('.m2-ed-ptip');
@@ -651,7 +651,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         return isRx ? { no: 'A reactant added to a reaction is drawn with Add reactant; a reaction’s sign makes a new reaction between two species.' } : { mod: want || 'CATALYSIS' };
       }
       if (isMod) {   // between species: its reduced notation type, with the tick box ticked
-        if (!RED_OF[want]) return { no: 'No catalysis between species on this map: it ends on a reaction’s square (between species, physical stimulation).' };
+        if (!RED_OF[want]) return { no: 'A catalysis ends on a reaction’s square. Between species, use physical stimulation.' };
         return cdStrict() ? { no: 'A ' + CD_NAME[want].toLowerCase() + ' between species is reduced notation, unticked in the palette; it ends on a reaction’s square.' } : { red: redIn(RED_OF[want]) };
       }
       return { rx: want || 'STATE_TRANSITION' };
@@ -774,7 +774,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         }, 'pasted');
       if (ok && r.differ.length) {
         var d = r.differ, names = d.length > 3 ? d.slice(0, 3).join(', ') + ' and ' + (d.length - 3) + ' more' : d.length > 1 ? d.slice(0, -1).join(', ') + ' and ' + d[d.length - 1] : d[0];
-        warn('Pasted as new views of species already on this map (their notes and annotation unchanged): ' + names + '.');
+        warn('Pasted as new views of species already here: ' + names + '.');
       }
       return !!ok;
     }
