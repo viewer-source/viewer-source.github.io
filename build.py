@@ -579,8 +579,27 @@ TESTS = 'Tests'
 def tests_only(files, data):
     # every map file where publish: all is set; else the maps of the group Tests alone (maps/<id>.md group: "Tests"):
     # public as they are saved, so the viewer's browser tests open them by address on a site whose other maps stay
-    # private (setup 2)
-    return files if data else [f for f in files if entry(os.path.splitext(os.path.basename(f))[0])[0].get('group') == TESTS]
+    # private (setup 2). Where tests/public-maps.txt exists (the viewer's own demo; a site made from the template has
+    # none), a map of the group Tests is drawn only when listed there, so a map not public where it comes from is never
+    # shown by being put in the group; the log says how many were left off, never their names (the run's log is public)
+    if data:
+        return files
+    tests = [f for f in files if entry(os.path.splitext(os.path.basename(f))[0])[0].get('group') == TESTS]
+    listed = public_tests()
+    if listed is None:
+        return tests
+    kept = [f for f in tests if os.path.splitext(os.path.basename(f))[0] in listed]
+    if len(kept) < len(tests):
+        print('warning: %d map(s) of the group Tests not in tests/public-maps.txt, left off the site' % (len(tests) - len(kept)))
+    return kept
+
+
+def public_tests():
+    # the ids tests/public-maps.txt lists (one a line, # for a comment), or None where there is no such file
+    p = os.path.join(ROOT, 'tests', 'public-maps.txt')
+    if not os.path.exists(p):
+        return None
+    return {l.split('#')[0].strip() for l in open(p, encoding='utf-8')} - {''}
 
 
 PUBLIC = 'public-maps'   # the public versions staged by --stage-public, never committed (.gitignore, _config.yml exclude)

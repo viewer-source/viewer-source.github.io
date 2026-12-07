@@ -1,0 +1,32 @@
+# The maps of the group Tests the demo may show (build.py, tests_only): each one already public where it comes from
+# (the Metabolism Regulation website's maps, AsthmaMap's mast cell map in MINERVA) or a copy of one changed for a test
+# (colours, an older file of the same map). A map of the group Tests not listed here is left off the site and the
+# build says how many were; a new one is listed here on purpose, with where it comes from in the commit message.
+# Not read on a site made from the template (it has no tests/).
+test-acly-celldesigner
+test-acly-graphml
+test-aspirin-celldesigner
+test-aspirin-graphml
+test-asthmamap-mast-cell-celldesigner
+test-asthmamap-mast-cell-graphml
+test-carnitine-celldesigner
+test-carnitine-graphml
+test-colour-glycogen-muscle-sbgn
+test-colour-glycolysis-sbgn
+test-colour-test
+test-enos-celldesigner
+test-enos-graphml
+test-estrogen-graphml
+test-glycogen-liver-celldesigner
+test-glycogen-liver-graphml
+test-glycogen-muscle-graphml
+test-glycolysis-celldesigner
+test-glycolysis-graphml
+test-pdh-celldesigner
+test-pdh-graphml
+test-sites-aspirin-2023-celldesigner
+test-sites-tag-2026-celldesigner
+test-srebp-celldesigner
+test-srebp-graphml
+test-tag-celldesigner
+test-tag-graphml
