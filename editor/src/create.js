@@ -2004,7 +2004,15 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         var h = holder([g.box[0] + m[0], g.box[1] + m[1], g.box[2], g.box[3]], function (k) { return id === clip.from && !!own[nodes2[k].id]; }, boxOf);
         if (h != null && h >= 0) refs[g.id] = nodes2[h].id;
       });
+      var before = new Set(nodes2.map(function (n) { return n.id; }));
       if (!clipPart().put(c, m[0], m[1], refs)) return false;
+      // everything pasted selected, by identity: every node new on the map (a complex's members, a compartment's or a
+      // group's content, a submap's terminals), never one already there that geometry would place inside a pasted one;
+      // a reaction's square left out, as a move leaves it out (it goes with its lines). So the paste shows selected as it
+      // was copied, and a drag or an undo after it keeps that selection
+      var had = new Set(shared.selN);
+      nodes2.forEach(function (n, k) { if (!before.has(n.id) && !had.has(k) && shared.F.square(n.id) == null) shared.selN.push(k); });
+      paint();
       clip.last[id] = d;
       return true;
     }

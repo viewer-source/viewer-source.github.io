@@ -16080,7 +16080,15 @@
       }, boxOf);
       if (h != null && h >= 0) refs2[g.id] = nodes2[h].id;
     });
+    var before = new Set(nodes2.map(function(n) {
+      return n.id;
+    }));
     if (!clipPart().put(c, m[0], m[1], refs2)) return false;
+    var had = new Set(shared.selN);
+    nodes2.forEach(function(n, k) {
+      if (!before.has(n.id) && !had.has(k) && shared.F.square(n.id) == null) shared.selN.push(k);
+    });
+    paint();
     clip.last[id] = d;
     return true;
   }
@@ -23881,6 +23889,11 @@
     };
     window.m2EditNow = function() {
       return on && site && site.id && shared.text ? { id: site.id, text: src(), svg: shownSvg(), file: name } : null;
+    };
+    window.m2EditSel = function() {
+      return shared.selN.map(function(i) {
+        return nodes2[i] && nodes2[i].id;
+      }).sort();
     };
     window.m2EditTurn = function() {
       if (!on || V.current !== map || !rclick || !window.yrender || onOwnMenu()) return null;

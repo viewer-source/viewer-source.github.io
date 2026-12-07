@@ -3399,6 +3399,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       shared.dirty = true; changed();
     };
     window.m2EditNow = function () { return on && site && site.id && shared.text ? { id: site.id, text: src(), svg: shownSvg(), file: name } : null; };
+    window.m2EditSel = function () { return shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }).sort(); };   // the nodes selected, by id, read by the tests (tests/clip-select.js)
     window.m2EditTurn = function () {   // the right-click menu's Turn process over a process or logic gate
       if (!on || V.current !== map || !rclick || !window.yrender || onOwnMenu()) return null;
       var h = hit(rclick);
