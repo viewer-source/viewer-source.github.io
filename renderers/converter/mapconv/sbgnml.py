@@ -607,6 +607,13 @@ def maps(path):
             (etree.QName(m).namespace or '').startswith('http://sbgn.org/libsbgn/')]
 
 
+def num(v):
+    # a coordinate or size; a decimal comma (60,5), as tools write numbers in some languages, is read as a point
+    if isinstance(v, str) and v.count(',') == 1 and '.' not in v:
+        v = v.replace(',', '.')
+    return float(v)
+
+
 def read(path, which=0):
     # the file's map number which (0: the first); a file of several maps names them each in the messages
     root = etree.parse(path, etree.XMLParser(remove_comments=True, remove_pis=True)).getroot()  # a comment among a glyph's children is no element
@@ -652,7 +659,7 @@ def read(path, which=0):
     def glyph(g, parent):
         cls, oid = g.get('class'), g.get('id')
         i = new_id.get(g, oid)
-        x, y, w, h = (float(g.find(S + 'bbox').get(k)) for k in 'xywh')
+        x, y, w, h = (num(g.find(S + 'bbox').get(k)) for k in 'xywh')
         base = cls[:-len(' multimer')] if cls.endswith(' multimer') else cls
         kind = 'Operator' if cls in OPERATORS else KIND.get(base)
         unit = None  # a biological activity's unit of information: its entity's name, '' for none
@@ -670,19 +677,19 @@ def read(path, which=0):
             skipped.setdefault(cls, []).append(i); return
         for p in g.findall(S + 'port'):
             port[p.get('id')] = i
-            at_port[p.get('id')] = (float(p.get('x')), float(p.get('y')))
+            at_port[p.get('id')] = (num(p.get('x')), num(p.get('y')))
         states, units, unit_at, sv_ids = [], [], [], []
         for c in g.findall(S + 'glyph'):
             cb = c.find(S + 'bbox')
             if c.get('class') == 'state variable':
                 st = c.find(S + 'state')
                 v, var = (st.get('value') or '', st.get('variable') or '') if st is not None else ('', '')
-                cx, cy = float(cb.get('x')) + float(cb.get('w')) / 2, float(cb.get('y')) + float(cb.get('h')) / 2
+                cx, cy = num(cb.get('x')) + num(cb.get('w')) / 2, num(cb.get('y')) + num(cb.get('h')) / 2
                 states.append((v + ('@' + var if var else ''), (cx - x - w / 2) / w, (cy - y - h / 2) / h))
                 sv_ids.append(c.get('id'))
             elif c.get('class') == 'unit of information' and (text(c) or cls != 'biological activity'):
                 units.append(text(c))  # with its place on the border, as a state variable's
-                unit_at.append(((float(cb.get('x')) + float(cb.get('w')) / 2 - x - w / 2) / w, (float(cb.get('y')) + float(cb.get('h')) / 2 - y - h / 2) / h) if cb is not None and w and h else None)
+                unit_at.append(((num(cb.get('x')) + num(cb.get('w')) / 2 - x - w / 2) / w, (num(cb.get('y')) + num(cb.get('h')) / 2 - y - h / 2) / h) if cb is not None and w and h else None)
         n = [int(u[2:]) for u in units if re.fullmatch(r'N:\d+', u)]
         lab = g.find(S + 'label')
         lb = lab.find(S + 'bbox') if lab is not None else None
@@ -725,7 +732,7 @@ def read(path, which=0):
                         weight=weight.get(oid),
                         states=states, units=units, unit_at=unit_at,
                         count=(n[0] if n else 2) if cls.endswith(' multimer') else 1,
-                        label_at=(float(lb.get('x')) - x, float(lb.get('y')) - y) if kind == 'Compartment' and lb is not None else None,
+                        label_at=(num(lb.get('x')) - x, num(lb.get('y')) - y) if kind == 'Compartment' and lb is not None else None,
                         data=data, font=font.get(oid),
                         small=next((font[c.get('id')] for c in g.findall(S + 'glyph') if c.get('id') in font and
                                     c.get('class') in ('state variable', 'unit of information')), None))
@@ -751,17 +758,17 @@ def read(path, which=0):
             if r in port or r not in same:
                 return port.get(r, r)
             return same[r][0] if len(same[r]) == 1 else nearest([(c, nodes[c].box, nodes[c].kind in PROCESSES + ('Operator',)) for c in same[r]],
-                           (float(e.get('x')), float(e.get('y'))) if e is not None else None, hub)
+                           (num(e.get('x')), num(e.get('y'))) if e is not None else None, hub)
         s = end('source', e0, cls == 'production')
         t = end('target', e1, cls not in ('production', 'equivalence arc'))
         if cls == 'performance arc' and t in activities and s in nodes and s not in activities:
             performers.setdefault(t, []).append((s, a.get('id'))); continue
         if cls not in head or s not in nodes or t not in nodes:
             skipped.setdefault(cls + ' arc' if cls not in head else 'arc to a glyph left out', []).append(a.get('id')); continue
-        pts = [(float(p.get('x')), float(p.get('y'))) for p in a.findall(S + 'next')]
+        pts = [(num(p.get('x')), num(p.get('y'))) for p in a.findall(S + 'next')]
         flux = cls in ('consumption', 'logic arc')  # a port where an arc starts (a product, a gate's output) is kept, where
         # it ends only for these: a modifier aimed at a port ends on the glyph
-        ends = [(float(e.get('x')), float(e.get('y'))) if e is not None else None for e in (a.find(S + 'start'), a.find(S + 'end'))]
+        ends = [(num(e.get('x')), num(e.get('y'))) if e is not None else None for e in (a.find(S + 'start'), a.find(S + 'end'))]
         cg = next((g for g in a.findall(S + 'glyph') if g.get('class') == 'cardinality'), None)
         card, cb = (cg.find(S + 'label'), cg.find(S + 'bbox')) if cg is not None else (None, None)
         arcs.append(Arc(id=a.get('id'), source=s, target=t, head=head[cls], dashed=UNKNOWN in text_of(a), points=pts,
@@ -770,7 +777,7 @@ def read(path, which=0):
                         source_at=at(nodes[s], a.get('source'), ends[0], (pts or ends[1:])[0], at_port.get(a.get('source'))),
                         target_at=at(nodes[t], a.get('target'), ends[1], (pts[-1:] or ends[:1])[0], flux and at_port.get(a.get('target')))))
         if arcs[-1].count and cb is not None:  # its place along the line, from the box the file gives
-            arcs[-1].count_at = count_place(count_line(nodes, arcs[-1]), [float(cb.get(k, 0)) for k in ('x', 'y', 'w', 'h')])
+            arcs[-1].count_at = count_place(count_line(nodes, arcs[-1]), [num(cb.get(k, 0)) for k in ('x', 'y', 'w', 'h')])
     for t, ps in performers.items():
         if len(ps) > 1:  # which entity it stands for is not guessed
             skipped.setdefault('performance arc', []).extend(i for _, i in ps); continue

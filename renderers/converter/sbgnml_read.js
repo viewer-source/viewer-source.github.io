@@ -10,7 +10,7 @@
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = '608da2c';   // the converter's commit this copy was taken from
+  var VERSION = '03f5c58';   // the converter's commit this copy was taken from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
@@ -73,6 +73,10 @@
     var t = String(s).trim().replace(/(\d)_(?=\d)/g, '$1'), v = /^[+-]?(\d+\.?\d*(e[+-]?\d+)?|\.\d+(e[+-]?\d+)?|inf(inity)?|nan)$/i.test(t) ? Number(t.replace(/^([+-]?)inf(inity)?$/i, '$1Infinity')) : NaN;
     if (v !== v && !/nan/i.test(t)) throw new Error('could not convert string to float: ' + JSON.stringify(String(s)));
     return v;
+  }
+  function num(s) {   // a coordinate or size; a decimal comma (60,5), as tools write numbers in some languages, is read as a point
+    if (typeof s === 'string' && s.split(',').length === 2 && s.indexOf('.') < 0) s = s.replace(',', '.');
+    return pyFloat(s);
   }
   function has(o, k) { return k !== null && Object.prototype.hasOwnProperty.call(o, k); }
   function plen(s) { return Array.from(s).length; }   // Python's len of a str: code points
@@ -372,7 +376,7 @@
     function glyph(g, parent) {
       var cls = get(g, 'class'), oid = get(g, 'id'), i = newId.has(g) ? newId.get(g) : oid;
       if (cls === null) throw new TypeError("'NoneType' object has no attribute 'endswith'");
-      var bb = sKid(g, 'bbox'), x = pyFloat(get(bb, 'x')), y = pyFloat(get(bb, 'y')), w = pyFloat(get(bb, 'w')), h = pyFloat(get(bb, 'h'));
+      var bb = sKid(g, 'bbox'), x = num(get(bb, 'x')), y = num(get(bb, 'y')), w = num(get(bb, 'w')), h = num(get(bb, 'h'));
       var base = / multimer$/.test(cls) ? cls.slice(0, -' multimer'.length) : cls;
       var kind = has(OPERATORS, cls) ? 'Operator' : has(KIND, base) ? KIND[base] : null, unit = null;
       if (cls === 'biological activity') {
@@ -384,18 +388,18 @@
       }
       if (cls === 'terminal') kind = 'Tag';
       if (kind === null) { skip(cls, i); return; }
-      sKids(g, 'port').forEach(function (p) { port.set(get(p, 'id'), i); atPort.set(get(p, 'id'), [pyFloat(get(p, 'x')), pyFloat(get(p, 'y'))]); });
+      sKids(g, 'port').forEach(function (p) { port.set(get(p, 'id'), i); atPort.set(get(p, 'id'), [num(get(p, 'x')), num(get(p, 'y'))]); });
       var states = [], units = [], unitAt = [], svIds = [];
       sKids(g, 'glyph').forEach(function (c) {
         var cb = sKid(c, 'bbox');
         if (get(c, 'class') === 'state variable') {
           var st = sKid(c, 'state'), v = st ? get(st, 'value') || '' : '', vr = st ? get(st, 'variable') || '' : '';
-          var cx = pyFloat(get(cb, 'x')) + pyFloat(get(cb, 'w')) / 2, cy = pyFloat(get(cb, 'y')) + pyFloat(get(cb, 'h')) / 2;
+          var cx = num(get(cb, 'x')) + num(get(cb, 'w')) / 2, cy = num(get(cb, 'y')) + num(get(cb, 'h')) / 2;
           states.push([v + (vr ? '@' + vr : ''), (cx - x - w / 2) / w, (cy - y - h / 2) / h]);
           svIds.push(get(c, 'id'));
         } else if (get(c, 'class') === 'unit of information' && (label(c) || cls !== 'biological activity')) {
           units.push(label(c));
-          unitAt.push(cb && w && h ? [(pyFloat(get(cb, 'x')) + pyFloat(get(cb, 'w')) / 2 - x - w / 2) / w, (pyFloat(get(cb, 'y')) + pyFloat(get(cb, 'h')) / 2 - y - h / 2) / h] : null);
+          unitAt.push(cb && w && h ? [(num(get(cb, 'x')) + num(get(cb, 'w')) / 2 - x - w / 2) / w, (num(get(cb, 'y')) + num(get(cb, 'h')) / 2 - y - h / 2) / h] : null);
         }
       });
       var nn = units.filter(function (u) { return /^N:\d+$/.test(u); }).map(function (u) { return parseInt(u.slice(2), 10); });
@@ -428,7 +432,7 @@
       var d = { id: i, kind: kind, box: [x, y, w, h], parent: parent, labels: kind === 'Operator' ? [OPERATORS[cls]] : [label(g)],
         fill: colour(opt2(fill, oid), defs), line: colour(opt2(line, oid), defs), weight: opt2(weight, oid), states: states, units: units,
         unit_at: unitAt, count: / multimer$/.test(cls) ? (nn.length ? nn[0] : 2) : 1,
-        label_at: kind === 'Compartment' && lb ? [pyFloat(get(lb, 'x')) - x, pyFloat(get(lb, 'y')) - y] : null,
+        label_at: kind === 'Compartment' && lb ? [num(get(lb, 'x')) - x, num(get(lb, 'y')) - y] : null,
         data: data, font: opt2(font, oid), small: small, way: null };
       nodes.set(i, d);
       if (kind === 'Tag') {
@@ -448,7 +452,7 @@
         if (port.has(r) || !same.has(r)) return port.has(r) ? port.get(r) : r;
         var ids = same.get(r);
         return ids.length === 1 ? ids[0] : nearest(ids.map(function (c) { return [c, nodes.get(c).box, PROCESSES.concat(['Operator']).indexOf(nodes.get(c).kind) >= 0]; }),
-          e ? [pyFloat(get(e, 'x')), pyFloat(get(e, 'y'))] : null, hub);
+          e ? [num(get(e, 'x')), num(get(e, 'y'))] : null, hub);
       }
       var s = end('source', e0, cls === 'production'), t = end('target', e1, cls !== 'production' && cls !== 'equivalence arc');
       if (cls === 'performance arc' && activities.has(t) && nodes.has(s) && !activities.has(s)) {
@@ -456,9 +460,9 @@
         performers.get(t).push([s, get(a, 'id')]); return;
       }
       if (!has(head, cls) || !nodes.has(s) || !nodes.has(t)) { skip(!has(head, cls) ? cls + ' arc' : 'arc to a glyph left out', get(a, 'id')); return; }
-      var pts = sKids(a, 'next').map(function (p) { return [pyFloat(get(p, 'x')), pyFloat(get(p, 'y'))]; });
+      var pts = sKids(a, 'next').map(function (p) { return [num(get(p, 'x')), num(get(p, 'y'))]; });
       var isFlux = cls === 'consumption' || cls === 'logic arc';
-      var ends = [e0, e1].map(function (e) { return e ? [pyFloat(get(e, 'x')), pyFloat(get(e, 'y'))] : null; });
+      var ends = [e0, e1].map(function (e) { return e ? [num(get(e, 'x')), num(get(e, 'y'))] : null; });
       var cg = sKids(a, 'glyph').filter(function (g) { return get(g, 'class') === 'cardinality'; })[0];
       var card = cg ? sKid(cg, 'label') : null, cb = cg ? sKid(cg, 'bbox') : null, aid = get(a, 'id');
       var wv = weight.has(aid) ? weight.get(aid) : 1;
@@ -469,7 +473,7 @@
         target_at: at(nodes.get(t), get(a, 'target'), ends[1], (pts.length ? pts.slice(-1) : ends.slice(0, 1))[0], isFlux && opt2(atPort, get(a, 'target'))),
         count_at: null };
       arcs.push(arc);
-      if (arc.count && cb) arc.count_at = countPlace(countLine(nodes, arc), ['x', 'y', 'w', 'h'].map(function (k) { return cb.hasAttribute(k) ? pyFloat(get(cb, k)) : 0; }));
+      if (arc.count && cb) arc.count_at = countPlace(countLine(nodes, arc), ['x', 'y', 'w', 'h'].map(function (k) { return cb.hasAttribute(k) ? num(get(cb, k)) : 0; }));
     });
     performers.forEach(function (ps, t) {
       if (ps.length > 1) { ps.forEach(function (p) { skip('performance arc', p[1]); }); return; }
