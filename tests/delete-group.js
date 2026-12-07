@@ -11,7 +11,7 @@
 //   6. A GraphML map and its twin selected and deleted together: the twin goes with it, no line of its own.
 //   7. Shift-click on a group's heading selects it; Esc lets it go; the Delete key deletes it, all shown in Deleted at once; Cmd+Z.
 //   node tests/delete-group.js [base address] [--local]
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), SL = require('./lib/site-list.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
@@ -31,6 +31,7 @@ function viewerHunks() {
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { d.accept().catch(function () {}); });
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
+  if (!local) await SL.routeSetup3(page, base);   // a site of setup 3 (tests/lib/site-list.js)
   if (local) {
     var ed = editorNow(), hunks = viewerHunks();
     await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
@@ -38,7 +39,7 @@ function viewerHunks() {
       var res = await r.fetch(), t = await res.text(), miss = 0;
       hunks.forEach(function (h) { if (t.indexOf(h[0]) < 0) miss++; else t = t.replace(h[0], function () { return h[1]; }); });
       if (miss) console.log('WRONG the viewer\'s changes did not apply to the page (' + miss + ' of ' + hunks.length + ')');
-      r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
+      r.fulfill({ response: res, body: SL.setup3(t), headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
     });
   }
   var SID = 'copy-of-glycolysis-graphml';
@@ -83,8 +84,12 @@ function viewerHunks() {
   });
   var built = {};   // id -> the deleted date the build would list
   var inFlight = false, refused = 0, refuseNext = false;   // refuseNext: the next write refused once, as when another tab wrote first
+  // part 5: four SBGN-ML twins (maps the build makes with no page of their own) as one group, as the external examples were
+  var G5 = 'Built here', BUILT_HERE = ['test-acly-sbgn', 'test-aspirin-sbgn', 'test-carnitine-sbgn', 'test-enos-sbgn'];
   await page.route('**/index.json*', async function (route) {
-    var res = await route.fetch(), list = JSON.parse(await res.text());
+    var res = await route.fetch(), all = JSON.parse(await res.text());
+    all.forEach(function (m) { var k = BUILT_HERE.indexOf(m.id); if (k >= 0) { m.group = G5; m.order = 950 + k; } });   // part 5's group of maps made here with no page
+    var list = SL.fromPages(all, files);   // the groups of the pages this script holds
     list.forEach(function (m) { m.deleted = built[m.id] || ''; if (/^maps\/.+\//.test(m.editPath || '')) m.pageless = true; });   // as build.py marks the maps it makes with no page   // the site's own deletions left out, so the test starts the same
     list.forEach(function (m) { var t = files['maps/' + m.id + '.md'], w = t && t.match(/^written: "(.*)"$/m); if (t != null) m.written = w ? w[1] : ''; });   // as build.py: the page's written: (the viewer waits for a build that new)
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
@@ -99,6 +104,10 @@ function viewerHunks() {
     await page.click(sel, { button: 'right' }); await page.waitForTimeout(300);
     await page.click('.m2-cx button:text-is("' + item + '")'); await page.waitForTimeout(2000);
   };
+  // with a map of the reader's and a token the list has the tabs Website | GitHub, the reader's maps under GitHub: that
+  // tab chosen where a check looks for them (the list follows the map shown, here a site map)
+  var tab = async function (sp) { var t = await page.$('.m2-space-sw button[data-space="' + sp + '"][aria-pressed="false"]'); if (t) { await t.click(); await page.waitForTimeout(1000); } };
+  var mineTab = function () { return tab('mine'); };
   var openBin = async function () { if (/shut/.test(await head())) { await page.click('#m2-list .m2-bin'); await page.waitForTimeout(300); } };
   var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
   var load = async function (h) { await page.goto(base + '#' + (h || 'test-glycolysis-graphml'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // the same address with its # alone is no reload
@@ -142,13 +151,14 @@ function viewerHunks() {
 
   // 3. a site group
   files['maps/test-pdh-graphml.md'] = '---\ntitle: "PDH"\ntopic: "PDH"\ngroup: "GraphML"\norder: 2\n---\n';
-  ['test-asthmamap-mast-cell-celldesigner', 'test-asthmamap-mast-cell-graphml'].forEach(function (id, i) { files['maps/' + id + '.md'] = '---\ntitle: "Mast cell"\ntopic: "Mast cell"\ngroup: "AsthmaMap"\norder: ' + (i + 1) + '\n---\n'; });
+  ['test-asthmamap-mast-cell-celldesigner', 'test-asthmamap-mast-cell-graphml'].forEach(function (id, i) { files['maps/' + id + '.md'] = '---\ntitle: "Mast cell"\ntopic: "Mast cell"\ngroup: "AsthmaMap"\norder: ' + (i + 11) + '\n---\n'; });   // after the GraphML group's pages, so each group stands in one piece
   await load(); await list();
   var t3 = await menuItems('#m2-list .m2-group[data-group="AsthmaMap"]');
   ok('3. Delete group offered on a site group', t3.indexOf('Delete group') >= 0, t3.join(', '));
   await menu('#m2-list .m2-group[data-group="AsthmaMap"]', 'Delete group'); await page.waitForTimeout(3000);
   ok('3. both pages say deleted:', /deleted:/.test(files['maps/test-asthmamap-mast-cell-celldesigner.md']) && /deleted:/.test(files['maps/test-asthmamap-mast-cell-graphml.md']));
-  ok('3. the group gone from the list, Deleted (2)', (await groups()).indexOf('AsthmaMap') < 0 && /^Deleted \(2\)/.test(await head()), (await groups()).join(', ') + ' | ' + await head());
+  // the GraphML map's SBGN-ML twin goes with it (part 6), so three
+  ok('3. the group gone from the list, Deleted (3): its two maps and the GraphML map\'s twin', (await groups()).indexOf('AsthmaMap') < 0 && /^Deleted \(3\)/.test(await head()), (await groups()).join(', ') + ' | ' + await head());
   await openBin();
   await menu('#m2-list .m2-binned[data-id="test-asthmamap-mast-cell-graphml"]', 'Restore');
   ok('3. Restore: back in AsthmaMap', (await groups()).indexOf('AsthmaMap') >= 0 && (await page.$('#m2-list .m2-map[data-id="test-asthmamap-mast-cell-graphml"][data-group="AsthmaMap"]')) !== null, (await groups()).join(', '));
@@ -167,15 +177,18 @@ function viewerHunks() {
   ok('4. Mine gone, its map in Deleted', (await groups()).indexOf('Mine') < 0 && (await ids()).indexOf(id4) < 0 && /^Deleted \(1\)/.test(await head()), (await groups()).join(', ') + ' | ' + await head());
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await page.waitForTimeout(500);
   await page.keyboard.press(mod + '+z'); await page.waitForTimeout(2500);
+  await mineTab();
   ok('4. Cmd+Z: Mine back with its map', (await groups()).indexOf('Mine') >= 0 && (await page.$('#m2-list .m2-map[data-id="' + id4 + '"][data-group="Mine"]')) !== null, (await groups()).join(', '));
   await menu('#m2-list .m2-group[data-group="Mine"]', 'Delete group');
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(4000); await list(); await openBin();
   ok('4. after a reload: Mine still gone, the map in Deleted', (await groups()).indexOf('Mine') < 0 && (await binned()).indexOf(id4) >= 0);
   await menu('#m2-list .m2-binned[data-id="' + id4 + '"]', 'Restore');
+  await mineTab();
   ok('4. Restore: Mine back with the map in it', (await groups()).indexOf('Mine') >= 0 && (await page.$('#m2-list .m2-map[data-id="' + id4 + '"][data-group="Mine"]')) !== null, (await groups()).join(', '));
 
   // 5. a whole group of the build's own maps: one write, and one for its undo
-  var G = 'SBGN-ML external AF', inG = await page.$$eval('#m2-list .m2-map[data-group="' + G + '"]', function (l) { return l.map(function (x) { return x.dataset.id; }); });
+  await tab('site');   // the site's maps (part 4 left the list on GitHub, the reader's map there)
+  var G = G5, inG = await page.$$eval('#m2-list .m2-map[data-group="' + G + '"]', function (l) { return l.map(function (x) { return x.dataset.id; }); });
   var p0 = puts.length;
   await menu('#m2-list .m2-group[data-group="' + G + '"]', 'Delete group'); await page.waitForTimeout(2000);
   var bf = binFile(), w5 = puts.slice(p0).filter(function (p) { return p === 'maps/deleted.json'; }).length;
@@ -197,6 +210,9 @@ function viewerHunks() {
 
   // 7. Shift with a click on a group's heading selects the group (not opened or closed); Esc lets it go; the Delete key
   //    deletes it, every map shown in Deleted at once while the pages' writes follow one at a time; Cmd+Z brings it back
+  // the reader's map of part 4 let go, so the list has no tabs and Deleted is in sight with the site's maps
+  await tab('mine'); await menu('#m2-list .m2-map[data-id="' + id4 + '"]', 'Delete map'); await openBin();
+  await menu('#m2-list .m2-binned[data-id="' + id4 + '"]', 'Delete forever');
   var AM = ['test-asthmamap-mast-cell-celldesigner', 'test-asthmamap-mast-cell-graphml'], AH = '#m2-list .m2-group[data-group="AsthmaMap"]';
   await load(); await list();
   var lit = function () { return page.$eval(AH, function (h) { return h.classList.contains('m2-on') + ' ' + h.classList.contains('m2-shut'); }).catch(function () { return 'none'; }); };
@@ -214,7 +230,7 @@ function viewerHunks() {
   ok('7. Delete alone: the group kept, as in Finder', (await groups()).indexOf('AsthmaMap') >= 0, (await groups()).join(', '));
   await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(150);
   var h7b = await head(), w7 = AM.filter(function (id) { return /deleted:/.test(files['maps/' + id + '.md']); }).length;
-  ok('7. ' + mod + '+Delete: the group gone, Deleted 2 more at once (pages written meanwhile: ' + w7 + ')', (await groups()).indexOf('AsthmaMap') < 0 && n7(h7b) === n7(h7) + 2 && w7 < 2, h7 + ' -> ' + h7b);
+  ok('7. ' + mod + '+Delete: the group gone, Deleted 3 more at once, the GraphML map\'s twin with it (pages written meanwhile: ' + w7 + ')', (await groups()).indexOf('AsthmaMap') < 0 && n7(h7b) === n7(h7) + 3 && w7 < 2, h7 + ' -> ' + h7b);
   await page.waitForTimeout(3000);
   ok('7. both pages say deleted:', AM.every(function (id) { return /deleted:/.test(files['maps/' + id + '.md']); }), puts.slice(p7).join(', '));
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await page.waitForTimeout(300);

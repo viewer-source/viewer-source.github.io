@@ -11,7 +11,7 @@
 //   7. Case as on a Mac: a name differing only in case is taken; a map renamed to its own name in other case is fine.
 //   node tests/names.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first)
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), SL = require('./lib/site-list.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/?style=default-edit';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 function editorNow() {
@@ -41,6 +41,14 @@ function viewerHunks() {
     });
   }
   await page.route('https://api.github.com/**', function (r) { r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }); });
+  // the site groups the test works in, made here (tests/lib/site-list.js): Acetyl-CoA synthesis in GraphML, the two
+  // Mast cell maps in AsthmaMap
+  var pages = { 'maps/test-acly-graphml.md': SL.page('Acetyl-CoA synthesis', 'GraphML', 1),
+    'maps/test-asthmamap-mast-cell-celldesigner.md': SL.page('Mast cell', 'AsthmaMap', 2), 'maps/test-asthmamap-mast-cell-graphml.md': SL.page('Mast cell', 'AsthmaMap', 3) };
+  await page.route('**/index.json*', async function (route) {
+    var res = await route.fetch();
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SL.fromPages(JSON.parse(await res.text()), pages)) });
+  });
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var menu = async function (sel, item) {
     await list();

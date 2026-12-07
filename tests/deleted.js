@@ -15,7 +15,7 @@
 //   node tests/deleted.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (the page's changes since
 // REV, default HEAD; build the editor first), as tests/edit-reload.js
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), SL = require('./lib/site-list.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
@@ -35,6 +35,7 @@ function viewerHunks() {
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { d.accept().catch(function () {}); });
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
+  if (!local) await SL.routeSetup3(page, base);   // a site of setup 3 (tests/lib/site-list.js)
   if (local) {
     var ed = editorNow(), hunks = viewerHunks();
     await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
@@ -42,7 +43,7 @@ function viewerHunks() {
       var res = await r.fetch(), t = await res.text(), miss = 0;
       hunks.forEach(function (h) { if (t.indexOf(h[0]) < 0) miss++; else t = t.replace(h[0], function () { return h[1]; }); });
       if (miss) console.log('WRONG the viewer\'s changes did not apply to the page (' + miss + ' of ' + hunks.length + ')');
-      r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
+      r.fulfill({ response: res, body: SL.setup3(t), headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
     });
   }
   var SID = 'test-asthmamap-mast-cell-graphml';   // a GraphML demo map still on the site (Copy of Glycolysis, the one before, was deleted forever there)
@@ -88,7 +89,7 @@ function viewerHunks() {
   var built = {};   // id -> the deleted date the build would list
   var inFlight = false, refused = 0, refuseNext = false;   // refuseNext: the next write refused once, as when another tab wrote first
   await page.route('**/index.json*', async function (route) {
-    var res = await route.fetch(), list = JSON.parse(await res.text());
+    var res = await route.fetch(), list = SL.fromPages(JSON.parse(await res.text()), files);   // the groups of the pages this script holds
     list.forEach(function (m) { m.deleted = built[m.id] || ''; if (/^maps\/.+\//.test(m.editPath || '')) m.pageless = true; });   // as build.py marks the maps it makes with no page   // the site's own deletions left out, so the test starts the same
     list.forEach(function (m) { var t = files['maps/' + m.id + '.md'], w = t && t.match(/^written: "(.*)"$/m); if (t != null) m.written = w ? w[1] : ''; });   // as build.py: the page's written: (the viewer waits for a build that new)
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
@@ -134,10 +135,14 @@ function viewerHunks() {
   await openBin();
   await menu('#m2-list .m2-binned[data-id="' + id1 + '"]', 'Delete forever');
   ok('1. deleted forever: its record gone, Deleted (0) stays', !(await recs()).some(function (r) { return r.id === id1; }) && /^Deleted \(0\) /.test(await head()), await head());
+  // the second new map let go too, so the parts with a token have no map of the reader's (with one, the owner's list
+  // has the tabs Website | GitHub and Deleted only under GitHub)
+  await menu('#m2-list .m2-map[data-id="' + id1b + '"]', 'Delete map'); await openBin();
+  await menu('#m2-list .m2-binned[data-id="' + id1b + '"]', 'Delete forever');
 
   // 2. a site map with a token
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
-  await load('f001-glycolysis'); await list();
+  await load(); await list();
   await menu('#m2-list .m2-map[data-id="test-glycolysis-graphml"]', 'Rename map');   // the page's front matter, the same writer as Delete map's
   await page.keyboard.type('Glycolysis renamed'); await page.keyboard.press('Enter'); await page.waitForTimeout(2000);
   ok('2. Rename map on a site map: topic and title written', /^title: "Glycolysis renamed"$/m.test(files['maps/test-glycolysis-graphml.md']) && /^topic: "Glycolysis renamed"$/m.test(files['maps/test-glycolysis-graphml.md']), files['maps/test-glycolysis-graphml.md']);
@@ -148,7 +153,7 @@ function viewerHunks() {
   await openBin();
   ok('2. shown in Deleted at once, out of the list', (await binned()).indexOf(SID) >= 0 && (await ids()).indexOf(SID) < 0);
   built[SID] = md.match(/^deleted: "(.*)"$/m)[1];
-  await load('f001-glycolysis'); await list(); await openBin();
+  await load(); await list(); await openBin();
   ok('2. the build listing it deleted: still in Deleted, nothing pending', (await binned()).indexOf(SID) >= 0 && !(await page.evaluate(function () { return localStorage.getItem('atlas-bin-pending'); })));
   await menu('#m2-list .m2-binned[data-id="' + SID + '"]', 'Restore');
   md = files['maps/' + SID + '.md'];
@@ -178,7 +183,7 @@ function viewerHunks() {
   // 3. without a token a deleted site map is not listed
   built['test-glycolysis-graphml'] = built['test-glycolysis-sbgn'] = '2026-11-19T10:00:00Z';
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-token'); });
-  await load('f001-glycolysis'); await list();
+  await load(); await list();
   ok('3. no token: a deleted site map not listed, Deleted (0)', (await ids()).indexOf('test-glycolysis-graphml') < 0 && (await ids()).indexOf('test-glycolysis-sbgn') < 0 && /^Deleted \(0\) /.test(await head()), await head());
   delete built['test-glycolysis-graphml']; delete built['test-glycolysis-sbgn'];
 
@@ -186,7 +191,7 @@ function viewerHunks() {
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   files['maps/test-glycolysis-graphml.md'] = '---\ntitle: "Glycolysis"\ntopic: "Glycolysis"\ngroup: "GraphML"\norder: 1\ndeleted: "2026-11-19T10:00:00Z"\n---\n';
   built['test-glycolysis-graphml'] = built['test-glycolysis-sbgn'] = '2026-11-19T10:00:00Z';
-  await load('f001-glycolysis'); await list(); await openBin();
+  await load(); await list(); await openBin();
   var alerts3 = []; page.on('dialog', function (d) { if (d.type() === 'alert') alerts3.push(d.message()); });
   await menu('#m2-list .m2-binned[data-id="test-glycolysis-sbgn"]', 'Restore');
   ok('3b. Restore on the twin: no message, the GraphML map\'s page restored under its own name', !alerts3.length && !/deleted:/.test(files['maps/test-glycolysis-graphml.md']) && /topic: "Glycolysis"\n/.test(files['maps/test-glycolysis-graphml.md']), alerts3.join(' | ') + ' ' + JSON.stringify(files['maps/test-glycolysis-graphml.md']));
@@ -196,13 +201,13 @@ function viewerHunks() {
 
   // 4. an older version's hidden map moved into Deleted
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-hidden-maps', '["test-glycolysis-graphml"]'); });
-  await load('f001-glycolysis'); await page.waitForTimeout(4000);
+  await load(); await page.waitForTimeout(4000);
   ok('4. the hidden map marked deleted on its page, the old key gone', /^deleted: /m.test(files['maps/test-glycolysis-graphml.md']) && !(await page.evaluate(function () { return localStorage.getItem('atlas-hidden-maps'); })), files['maps/test-glycolysis-graphml.md']);
 
   // 5. Cmd+Delete (Ctrl+Delete elsewhere); Delete alone keeps the map, as in Finder
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-token'); localStorage.removeItem('atlas-bin-pending'); });
-  await load('f001-glycolysis'); await list();
+  await load(); await list();
   await menu('#m2-list .m2-map >> nth=0', 'New SBGN-ML map'); await page.waitForTimeout(1500);
   var k1 = await hash();
   await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(800);
@@ -228,6 +233,8 @@ function viewerHunks() {
   ok('5. ' + mod + '+Delete on a site map without a token: kept', (await ids()).indexOf(k2) >= 0 && (await hash()) === k2);
   // 6. the list kept where it is
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await page.waitForTimeout(1500);
+  // the group Tests (started closed on this site) opened, so the list is taller than its panel
+  var tests6 = await page.$('#m2-list .m2-group.m2-shut[data-group="Tests"]'); if (tests6) { await tests6.click(); await page.waitForTimeout(800); }
   var still = async function (sel) {
     var top = await page.$eval('#m2-list', function (b) { b.scrollTop = b.scrollHeight; return b.scrollTop; });
     await page.waitForTimeout(300);
