@@ -17,9 +17,9 @@
 //   9. Unpublish: no dialog, both lines taken out, the tag gone; undo writes them back; redo takes them out.
 //  10. A map whose public name is taken by another map of its format: -2.
 //  11. A token the data repository refuses (403): nothing written, the map untagged, the token's refusal said (tests/lib/messages.js).
-//  12. The build's public version in the site's index (id its public name, publicAt, aka): the owner sees one row, the
-//      public name opens the owner's map, Open the website's version offered; a visitor sees the public version, and the
-//      old copy's address (<id>-public) opens it.
+//  12. The build's public version in the site's index (id its public name, publicAt): the owner sees one row, the
+//      public name opens the owner's map, Open the website's version offered; a visitor sees the public version at its
+//      public name.
 //   No script error.
 //   SAY=1: the viewer's own window in place of the browser's confirm and alert (editor/src/say.js; atlas-say-test set),
 //   answered by clicking its buttons; adds 3. Cancel writes nothing, and the page behind not darkened (live only).
@@ -217,7 +217,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   await page.context().close();
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
   var pn = line('public');
-  extra = [Object.assign({}, tpl, { id: pn, title: 'Publish test map', topic: 'Publish test map', group: 'Publish test', tag: 'public', published: true, publicAt: line('published'), aka: ID + '-public', editPath: '' })];
+  extra = [Object.assign({}, tpl, { id: pn, title: 'Publish test map', topic: 'Publish test map', group: 'Publish test', tag: 'public', published: true, publicAt: line('published'), editPath: '' })];
   page = await mk(true);
   await load(page);
   ok('12. the owner: one row, the map\'s own', (await count(page, ID)) === 1 && (await count(page, pn)) === 0, (await count(page, ID)) + ' ' + (await count(page, pn)));
@@ -227,8 +227,8 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   ok('12. the public name opens the owner\'s map', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; })) === ID);
   await page.context().close();
   page = await mk(false);
-  await load(page, ID + '-public');
-  ok('12. a visitor: the old copy\'s address opens the public version', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; })) === pn);
+  await load(page, pn);
+  ok('12. a visitor: the public name opens the public version', (await page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c && c.dataset.id; })) === pn);
   ok('12. a visitor sees no tag on it', eq(await tags(page, pn), ''), await tags(page, pn));
   extra = [];
 

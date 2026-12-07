@@ -4432,7 +4432,6 @@ page, so its styles keep the base they were made on).
       t.maps.push(m);
     });
     maps.forEach(function (m) {
-      if (m.aka && !byId[m.aka]) akaOf[m.aka] = m.id;   // the address of the copy an earlier Publish wrote opens the public version, once that copy is gone
       if (m.publicName) akaOf[m.publicName] = m.id;   // the public name opens the owner's map, before any map of that ID (route)
     });
     // Site and My Maps: the public versions in byId, each at its public name (at <name>@site where the owner's map has

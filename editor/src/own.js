@@ -1000,7 +1000,7 @@ import { ask, tell } from './say.js';
     function publicNameFor(m) {   // its name in small letters joined by dashes, free among every map's ID and public name (its own ID does not count)
       pubGiven = pubGiven || {};
       var taken = {}, mark = function (n, x) { if (n && !taken[n]) taken[n] = fmtOf(x) || '?'; };
-      (V.siteList || []).concat(V.maps || []).forEach(function (x) { if (x.id === m.id) return; mark(x.id, x); mark(x.publicName, x); mark(x.aka, x); });
+      (V.siteList || []).concat(V.maps || []).forEach(function (x) { if (x.id === m.id) return; mark(x.id, x); mark(x.publicName, x); });
       Object.keys(pubGiven).forEach(function (id) { if (id !== m.id) mark(pubGiven[id], V.byId[id] || {}); });
       var base = slug(mapName(m)), id = base, fmt = fmtOf(m);
       if (taken[id] && taken[id] !== fmt) id = base = base + '-' + ({ 'CellDesigner': 'celldesigner', 'SBGN-ML': 'sbgn', 'GraphML': 'graphml' }[fmt] || 'map');   // taken by a map in another format: the format's word

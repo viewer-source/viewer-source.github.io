@@ -9408,7 +9408,6 @@
       if (x.id === m.id) return;
       mark2(x.id, x);
       mark2(x.publicName, x);
-      mark2(x.aka, x);
     });
     Object.keys(pubGiven).forEach(function(id2) {
       if (id2 !== m.id) mark2(pubGiven[id2], V.byId[id2] || {});

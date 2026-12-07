@@ -610,8 +610,7 @@ def stage_public(data):
     # python3 build.py --stage-public DATA (the book's Publishing, one public version per map): DATA a clone of the data
     # repository. A map whose page (maps/<id>.md) says public: <name> and published: <commit>, and is not deleted, is
     # public as it was at that commit: its file and page there are written into public-maps/<name><ext> and
-    # public-maps/<name>.md (title, topic, group, order and text of the page at the commit; aka: the address
-    # of the copy Publish wrote before, <id>-public), drawn by published() as the site repository's published/ is. A
+    # public-maps/<name>.md (title, topic, group, order and text of the page at the commit), drawn by published() as the site repository's published/ is. A
     # commit not in the clone is fetched alone (the clone is shallow); one not found leaves the map off the site, said
     # as a warning. published: live (the map edited on the website directly) is public as it is now, from the clone.
     # Says only counts and public names: the run's log is public
@@ -654,9 +653,8 @@ def stage_public(data):
         q = lambda v: json.dumps(str(v).replace('"', '').replace('\\', ''), ensure_ascii=False)
         open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)
         open(os.path.join(out, name + '.md'), 'w', encoding='utf-8').write(
-            '---\ntitle: %s\ntopic: %s\ngroup: %s\norder: %d\npublished: %s\naka: %s\n---\n%s' % (
-                q(title), q(then.get('topic', title)), q(then.get('group', '')), number(then.get('order')), q(at),
-                q(mid + '-public'), body.strip() + '\n'))
+            '---\ntitle: %s\ntopic: %s\ngroup: %s\norder: %d\npublished: %s\n---\n%s' % (
+                q(title), q(then.get('topic', title)), q(then.get('group', '')), number(then.get('order')), q(at), body.strip() + '\n'))
         names.add(name)
         n += 1
     print('public versions: %d staged' % n)
@@ -685,7 +683,7 @@ def published(search, taken, folder='published'):
     # published/<id>.<ext> and its published/<id>.md (title, topic, group, order). Each a
     # map of its own, public, its entry marked published (the list's public tag) and edited in place (edit_path
     # published/<file>, saved into the site repository). folder public-maps: the public versions of maps of the data
-    # repository (stage_public), the same entries with published: the commit, aka, and
+    # repository (stage_public), the same entries with published: the commit and
     # no edit_path (the owner edits the map and publishes the changes)
     own = folder == PUBLIC
     for f in sorted(glob.glob(os.path.join(ROOT, folder, '*'))):
@@ -701,7 +699,7 @@ def published(search, taken, folder='published'):
         title = meta.get('title', mid)
         more = {'topic': meta.get('topic', title), 'published': True, 'tag': 'public', 'written': meta.get('written', '')}
         if own:   # its map's ID stays out of the public index: the owner's list knows it by its public name (this entry's id)
-            more['public_at'], more['aka'] = meta.get('published', ''), meta.get('aka', '')
+            more['public_at'] = meta.get('published', '')
         if ext == '.sbgn':
             d, nodes = converted(f, mid, body, keep=True)
             if not d:
