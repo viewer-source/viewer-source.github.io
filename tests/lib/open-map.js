@@ -45,6 +45,7 @@ var TESTSET = {
   'sites-aspirin-2023-celldesigner': 'test-maps/kept-for-tests/sites-aspirin-2023-celldesigner.xml',
   'sites-tag-2026-celldesigner': 'test-maps/kept-for-tests/sites-tag-2026-celldesigner.xml',
   'sv-shared-glycolysis-sbgn': 'test-maps/kept-for-tests/sv-shared-glycolysis-sbgn.sbgn',
+  'recon2-v01': 'test-maps/kept-for-tests/recon2-v01.graphml',
   'external-newt-unstable-atm-mediated-phosphorylation-of-repair-proteins-nwt': 'test-maps/sbgn-ml/pd/newt-unstable/atm_mediated_phosphorylation_of_repair_proteins.nwt',
   'external-sbgn-website-downloads-examples-insulin-like-growth-factor-signaling-withsubmap-mapk-cascade-sbgn': 'test-maps/sbgn-ml/pd/sbgn-website/downloads/examples/insulin-like_growth_factor_signaling_withSubmap_mapk_cascade.sbgn'
 };
