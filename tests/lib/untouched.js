@@ -11,22 +11,32 @@
 //   U.diff(before, after, touched, opt) -> [] when nothing else changed, else one line per difference
 //     touched: an array of ids, or a function (id) -> true for an id the change may touch (added and removed ids too)
 //     opt.DOMParser: a DOMParser (default @xmldom/xmldom's)
-//   U.elements(text, opt) -> { id: own text } (an id met again is keyed id#2, id#3, ...)
+//   U.elements(text, opt) -> { id: own text } (an id met again is keyed id#2, id#3, ...); the object is shared with
+//     the next call on the same text, read only
 var X = require('@xmldom/xmldom');
-function own(el, S) {   // the element as text, its id'd descendants as a mark in their place
-  var c = el.cloneNode(true);
+function own(el, S) {   // the element as text, its id'd descendants as a mark in their place: swapped in for the print and back, no copy
+  var swaps = [];
   (function cut(n) {
-    var kids = Array.prototype.slice.call(n.childNodes);
-    kids.forEach(function (k) {
-      if (k.nodeType !== 1) return;
-      if (k.getAttribute('id')) n.replaceChild(c.ownerDocument.createComment('#' + k.getAttribute('id')), k);
+    for (var k = n.firstChild; k; k = k.nextSibling) {
+      if (k.nodeType !== 1) continue;
+      if (k.getAttribute('id')) { var m = el.ownerDocument.createComment('#' + k.getAttribute('id')); n.replaceChild(m, k); swaps.push([n, m, k]); k = m; }
       else cut(k);
-    });
-  })(c);
-  return S.serializeToString(c);
+    }
+  })(el);
+  var out = S.serializeToString(el);
+  for (var i = swaps.length - 1; i >= 0; i--) swaps[i][0].replaceChild(swaps[i][2], swaps[i][1]);
+  return out;
 }
+var seenTexts = [];   // the last few texts read, with their parser: a text compared again (the same before for every edit of a file) is read once
 function elements(text, opt) {
-  var DP = (opt && opt.DOMParser) || X.DOMParser, S = new X.XMLSerializer();
+  var key = String(text), dp = (opt && opt.DOMParser) || X.DOMParser;
+  for (var i = 0; i < seenTexts.length; i++) if (seenTexts[i].dp === dp && seenTexts[i].text === key) return seenTexts[i].out;
+  var out = read(key, dp);
+  seenTexts.unshift({ text: key, dp: dp, out: out }); if (seenTexts.length > 4) seenTexts.pop();
+  return out;
+}
+function read(text, DP) {   // what elements answers, read from the text
+  var S = new X.XMLSerializer();
   var d = new DP().parseFromString(String(text).replace(/^﻿/, ''), 'application/xml'), out = {}, seen = {};
   (function walk(n) {
     Array.prototype.forEach.call(n.childNodes, function (k) {
