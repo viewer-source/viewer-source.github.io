@@ -15,7 +15,7 @@
 //      website's own text is no change; Back moves the file into the folder's Deleted, not read back when chosen again.
 //   R6 the owner: Website and GitHub tabs; to a folder and back; to this browser, the owner's maps copied (gap 4).
 //   R7 two computers: two sets of changes, neither aware of the other.
-//   P  a private window: said in the info on this browser.
+//   P  a private window: not named; the info on this browser names cookies and site data.
 //   node tests/routes.js [base address] [--local]   (--local: this checkout's editor served in place of the site's)
 var { chromium } = require('playwright'), path = require('path'), OM = require('./lib/open-map.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -251,7 +251,7 @@ var FIREFOX = 'Changes kept in this browser only. Download the map to keep them,
   await switchWin(q6); await q6.click('.m2-ask-switch .m2-ask-gh'); await q6.waitForSelector('.m2-ask-tin', { state: 'visible', timeout: 10000 }); await q6.fill('.m2-ask-tin', 'test-token'); await q6.keyboard.press('Enter');
   await q6.waitForTimeout(8000); await q6.click('.m2-ask-ok').catch(function () {});
   ok('R6 connected again: the colours changed here sent back to GitHub', /#222222/.test(S.files['maps/colours/routes-own-test.json'] || ''), S.puts.join(' ') + ' | ' + S.files['maps/colours/routes-own-test.json']);
-  ok('P  the info on this browser names private windows', /private window/.test(info), info);
+  ok('P  the info on this browser names cookies and site data', /cookies and site data are cleared/.test(info) && !/private window/.test(info), info);
   await c6.close();
 
   // R7, two computers: each keeps its own

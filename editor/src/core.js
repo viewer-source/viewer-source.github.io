@@ -2257,8 +2257,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       // those who work with it, its versions the advantage), this browser never
       var about = {
         gh: 'Every change is saved to this site\u2019s ' + repoWord() + ' on GitHub. GitHub keeps every version, so a change can be undone from its history (not in this editor). The token stays in this browser. Switching leaves the maps on GitHub as they are.',
-        folder: 'Every change is saved to a folder on your computer, as files yEd or CellDesigner open. The files stay whatever happens to the browser\u2019s data. Chrome and Edge only.',
-        browser: 'Every change is kept in this browser only, and lost if its data is cleared or when a private window closes.'
+        folder: 'Every change is saved to a folder on your computer. Chrome and Edge only.',
+        browser: 'Every change is kept in this browser only, and lost if the browser\u2019s cookies and site data are cleared.'
       };
       var cFolder = card('m2-ask-copy', 'Work from a folder' + (canFolder ? ' (recommended)' : ''), !canFolder ? 'Chrome or Edge only. Download your changes first (each browser keeps its own).' : first ? 'Saved to a folder on your computer. Fastest setup.' : 'Saved to a folder on your computer', about.folder, !canFolder);
       var cGh = card('m2-ask-gh', 'Work on GitHub', first ? 'Every save kept as a version' : 'Saved to GitHub', about.gh);
