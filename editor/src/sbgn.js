@@ -79,7 +79,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     function sbNow() {   // a write that fails is said, and the last text written stands (never the file without its moves silently)
       if (!shared.sbLast || shared.sbLast[0] !== shared.text || shared.sbLast[2] !== shared.sb) {
         try { shared.sbLast = [shared.text, edOf(shared.sb.base).write(shared.sb.base, shared.text), shared.sb]; }
-        catch (e) { warn('Changes not written to the SBGN-ML file. The last saved version is kept (' + (e && e.message || e) + ').'); return sbOut(shared.sbLast && shared.sbLast[2] === shared.sb ? shared.sbLast[1] : shared.sb.base); }
+        catch (e) { warn('Not written to the SBGN-ML file (' + (e && e.message || e) + '). The last saved version is kept.'); return sbOut(shared.sbLast && shared.sbLast[2] === shared.sb ? shared.sbLast[1] : shared.sb.base); }
       }
       return sbOut(shared.sbLast[1]);
     }
@@ -223,7 +223,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
             // the sites the file draws on its state variables, written as their glyphs' links while Show sites is off
             // (sbOut): said once the map is drawn, as the file changes on entry
             var n = !V.sites && sbJs && sbJs.sitesOut && isSb(t0) ? (t0.match(/<([\w.-]+:)?state [^>]*variable="[^"]/g) || []).length : 0;
-            var said = [members.length ? sbJs.membersSaid(members) : '', n ? n + (n > 1 ? ' sites' : ' site') + ' shown as values only (Show sites is off in Settings, Display). The file keeps them.' : ''].filter(Boolean).join(' ') || null;
+            var said = [members.length ? sbJs.membersSaid(members) : '', n ? n + (n > 1 ? ' sites' : ' site') + ' shown as values only (Show sites is off). The file keeps them.' : ''].filter(Boolean).join(' ') || null;
             return { g: g, t: t, t0: t0, said: said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };   // sbLast kept for src()
           });
         },

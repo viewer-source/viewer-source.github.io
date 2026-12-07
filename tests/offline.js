@@ -131,7 +131,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   var k = (await box())[ID];
   ok('A kept in this browser with its text and the version it was made on', !!k && k.text !== t0 && k.sha === gitSha(t0) && k.saved === t0 && k.path === FILE);
   ok('A no red line', !(await status()), await status());
-  ok('A the grey line in the Edit window', /^Offline: changes to 1 map kept in this browser, sent when the connection is back\.$/.test(await edLine()), await edLine());
+  ok('A the grey line in the Edit window', /^Offline: changes to 1 map kept in this browser, sent when back online\.$/.test(await edLine()), await edLine());
   await edit(); await page.waitForTimeout(5000);
   var k2 = (await box())[ID];
   ok('A a second move: kept too, on the same version, the line unchanged', !!k2 && k2.text !== k.text && k2.sha === gitSha(t0) && /changes to 1 map/.test(await edLine()));
@@ -181,7 +181,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   ok('D2 one node changed on both: the reader\'s kept, the rest joined', !!mine2 && noC(f[FILE]) === noC(mine2.text) && f[FILE].indexOf('<!-- changed elsewhere -->') > 0 && f[FILE].indexOf('(renamed elsewhere)') < 0, f[FILE] === theirs ? 'theirs on GitHub' : '');
   var cp2 = copies(), cpFile = cp2.length ? f[cp2[0].replace(/\.md$/, '.graphml')] : null;
   ok('D2 the other version kept as a copy, named so', cp2.length === 1 && cpFile === theirs && /title: "Glycolysis \(other version\)"/.test(f[cp2[0]] || ''), cp2.join(','));
-  var dl = 'Glycolysis also changed elsewhere. Both versions joined, yours kept where they differ. The other version is saved as Glycolysis (other version).';
+  var dl = 'Glycolysis also changed elsewhere. Joined, yours kept where they differ. The other version is saved as Glycolysis (other version).';
   ok('D2 said in one grey line', (await listLine()) === dl, await listLine());
   await page.waitForTimeout(7000);
   ok('D2 the line stays until the next move', (await listLine()) === dl, await listLine());
@@ -225,7 +225,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   ok('K2 the large edit first, the small one from the other machine after: the large kept outside the node both changed', big !== w0 && f[FILE].indexOf('(small edit)') > 0 && f[FILE].indexOf('<!-- small edit -->') > 0, f[FILE] === big ? 'the large edit alone' : '');
   var k2 = copies();
   ok('K2 the large edit kept as the copy on that machine', k2.length === 1 && f[k2[0].replace(/\.md$/, '.graphml')] === big, k2.join(','));
-  ok('K2 that machine says it', /^Glycolysis also changed elsewhere\. Both versions joined, yours kept where they differ\. The other version is saved as Glycolysis \(other version\)\.$/.test(await p2.$eval('#m2-list > .m2-wait', function (s) { return s.textContent; }).catch(function () { return ''; })));
+  ok('K2 that machine says it', /^Glycolysis also changed elsewhere\. Joined, yours kept where they differ\. The other version is saved as Glycolysis \(other version\)\.$/.test(await p2.$eval('#m2-list > .m2-wait', function (s) { return s.textContent; }).catch(function () { return ''; })));
   k2.forEach(function (p) { delete f[p]; delete f[p.replace(/\.md$/, '.graphml')]; });
   await ctx2.close();
 
@@ -234,7 +234,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   await edit(); await page.waitForTimeout(5000);   // editing started while GitHub answers
   S.net = 'refused'; var p0 = f[FILE];
   await edit(); await page.waitForTimeout(5000);
-  ok('E said once, in the Edit window', /^GitHub refused the token\. Your changes are kept in this browser\. Connect again with a new token\.$/.test(await status()), await status());
+  ok('E said once, in the Edit window', /^GitHub refused the token\. Changes are kept in this browser\. Connect with a new token\.$/.test(await status()), await status());
   var ke = (await box())[ID];
   ok('E kept', !!ke && f[FILE] === p0);
   ok('E no offline line (not a connection)', !(await edLine()), await edLine());

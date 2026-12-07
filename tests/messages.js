@@ -65,12 +65,12 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   ok('the next thing that works: the dot gone', !(await dot()));
 
   // work in danger: a window, once per cause, the dot while it lasts
-  await say('GitHub refused the token. Your changes are kept in this browser. Connect again with a new token.');
+  await say('GitHub refused the token. Changes are kept in this browser. Connect with a new token.');
   ok('the token refused: a window', /GitHub refused the token/.test(await win()));
   ok('with All messages', !!(await page.$('.m2-say button:has-text("All messages")')));
   await closeWin();
   ok('the dot while it lasts', await dot());
-  await say('Not saved (x).'); await say('GitHub refused the token. Your changes are kept in this browser. Connect again with a new token.');
+  await say('Not saved (x).'); await say('GitHub refused the token. Changes are kept in this browser. Connect with a new token.');
   ok('said again: no second window', !(await win()));
   await letGo();
 

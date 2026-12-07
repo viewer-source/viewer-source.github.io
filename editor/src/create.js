@@ -181,7 +181,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     function palKeep() { var all = palStore(), id = palId(); if (!id) return; all[id] = palSet; try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (e) {} }
     function palSign(q) {
-      return '<button type="button" data-make="' + q[0] + '" title="' + q[1] + (ARCS[q[0]] ? ': drag from one node to another (click: once; double click: several)' : CD_GATE[q[0]] ? (/^(NOT|UNKNOWN)$/.test(CD_GATE[q[0]]) ? ': drag from the input to the reaction\u2019s square or the target species, or click one then the other' : ': click the inputs, then the reaction\u2019s square or the target species') + ' (click: once; double click: several)' : ' (click: once; double click: several)') + '" aria-label="' + q[1] + '" aria-pressed="false">' +
+      return '<button type="button" data-make="' + q[0] + '" title="' + q[1] + (ARCS[q[0]] ? ': drag from one node to another (click: once; double click: several)' : CD_GATE[q[0]] ? (/^(NOT|UNKNOWN)$/.test(CD_GATE[q[0]]) ? ': drag from the input to the reaction\u2019s square or the target species, or click one then the other' : ': click the inputs, then the reaction\u2019s square or the target species') + ' (double click: several)' : ' (click: once; double click: several)') + '" aria-label="' + q[1] + '" aria-pressed="false">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + q[2] + '</svg></button>';
     }
     // the one list in blocks: a group marked as starting a block (its third item, true) begins a new row, so the list reads
@@ -228,8 +228,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       strict: 'Corresponds to CellDesigner\'s Reduced Notation. Stimulation, inhibition, necessary stimulation and modulation may also link entities, phenotypes and submaps (reduced notation). Other tools may not read such maps. Unticked, the SBGN Process Description rules alone. Off while Strict SBGN is ticked.',
       sbgnPd: 'New drawing keeps to SBGN Process Description alone. Unticked (the default), also extensions such as a phenotype as a reactant or modifier.',
       rn: 'Reduced notation: compatible with Activity Flow.',
-      sbgn: 'Follows the SBGN Activity Flow specification. The map is saved as an Activity Flow SBGN-ML file.',
-      prot: 'When ticked, shows the auxiliary unit on protein activities. An activity with no auxiliary unit is by default a protein activity.',
+      sbgn: 'Follows SBGN Activity Flow. The map is saved as an Activity Flow SBGN-ML file.',
+      prot: 'Ticked, protein activities show their auxiliary unit. An activity without one is a protein activity by default.',
       sites: "A state variable shows its site (P@S1177). Unticked, the value alone (P), also in a saved SBGN-ML map; the sites stay in the notes.",
       cdc: 'The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed.'
     };
@@ -249,11 +249,11 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       '<div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' +
       palTip(palView('rn', 'Reduced notation view', 'Reduced notation view: each activity drawn as its entity'), 'Reduced notation view', INFO.rn) +
       palTip(palView('sbgn', 'SBGN AF view', 'SBGN Activity Flow view: each entity drawn as its SBGN activity'), 'SBGN Activity Flow view', INFO.sbgn) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity carries a macromolecule\'s auxiliary unit, drawn and saved. Unticked, none has it."><input type="checkbox"><span>Protein auxiliary unit</span></label>', 'Protein auxiliary unit', INFO.prot) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox"><span>Protein auxiliary unit</span></label>', 'Protein auxiliary unit', INFO.prot) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', 'CellDesigner compatible', INFO.cdc) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', 'Reduced notation', INFO.strict) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites and are saved so. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', 'Show sites', INFO.sites) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', 'Show sites', INFO.sites) + '</div>' +
       '<div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector('.m2-ed-psigns');
     }
@@ -450,7 +450,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // atlas-edit-cd-defaults), From map for a kind with none
     var STYLES;
     function __run15() {   // run at start, in order (__start)
-    STYLES = [['file', 'From map', 'New nodes at the size most of their kind have on this map'], ['default', 'Standard sizes', 'New nodes at the standard sizes'], ['custom', 'Custom default', 'New nodes at the size kept by Set as default (From map for a kind with none)']];
+    STYLES = [['file', 'From map', 'New nodes at the size most of their kind have on this map'], ['default', 'Standard sizes', 'New nodes at the standard sizes'], ['custom', 'Custom default', 'New nodes at the size kept by Set as default (else From map)']];
     }
     function palStyle() { return mapChoice('style', ['file', 'default', 'custom']) || 'file'; }
     function styleRow() { return palDrop({ key: 'style', label: 'Style', title: 'Sizes of new nodes', list: STYLES, get: palStyle, set: function (v) { palDid([CHOICE_KEY], function () { keepMapChoice('style', v); }); } }); }
@@ -2530,7 +2530,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       '</tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table>' +   // the row to add under the heading, over the list it adds to
       '<button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button>' +
       '<button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size and antenna">Apply to all of this kind</button>' +
-      '<button type="button" class="m2-ed-pstd" title="The standard size and antenna of processes and logic gates, at the map\u2019s scale (Style, Standard sizes)">Standard size</button>';
+      '<button type="button" class="m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button>';
     pal.insertAdjacentElement('afterend', props);
     props.insertAdjacentElement('afterend', pmap);
     inW = props.querySelector('#m2-ed-w'), inH = props.querySelector('#m2-ed-h');
@@ -2846,7 +2846,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (P.keys.length > add.length) got.push((P.keys.length - add.length) + ' already there');
       if (got.length) said.push(got.join(', '));
       if (P.bad.length) said.push('Not read: ' + P.bad.join(' ') + ' (' + (ANN_DB[pick] ? ANN_DB[pick].say : R.dbs.map(function (d) { return ANN_DB[d].say; }).join('; ')) + ')' +
-        P.fits.map(function (f) { return '. ' + f[0] + ' looks like ' + REF_DB[f[1]] + ': choose ' + REF_DB[f[1]] + ' in the list'; }).join(''));
+        P.fits.map(function (f) { return '. ' + f[0] + ' looks like ' + REF_DB[f[1]] + ': choose it in the list'; }).join(''));
       pin.value = P.bad.join(' ');   // what was not read stays to be put right, the row open
       if (!P.bad.length) refsClose();
       if (add.length) {   // what was just added in sight: the whole list open, the new rows shaded where they landed, faded after a moment

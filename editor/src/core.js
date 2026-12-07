@@ -284,7 +284,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
             } else if (r.status === 401 || r.status === 403 || r.status === 404) {
               sendFailed('token');
             } else if (r.status >= 500) sendFailed('net');   // GitHub not answering for now: as a lost connection, sent again later
-            else warn('Not saved, kept in this browser. Tried again with your next change (GitHub ' + r.status + ': ' + (d.message || '') + ').');
+            else warn('Not saved to GitHub (' + r.status + ': ' + (d.message || '') + '). Kept in this browser, tried again with your next change.');
           });
         })
         .catch(function () { sendFailed('net'); })
@@ -325,7 +325,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function keepOut(t, body) {
       if (!t || !t.id || !t.path || !(repo() && token())) return Promise.resolve();
       return outboxKeep(recOf(t, body)).catch(function (e) {   // the browser refused to keep it: said, as only the open tab holds the change now
-        warn('Last change not kept in this browser. Download the map to keep it (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').');
+        warn('Last change not kept in this browser (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + '). Download the map.');
       });
     }
     // a save of map t went through with body: its record let go, or, when a newer text was kept meanwhile on the version
@@ -344,7 +344,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
     function sendFailed(why) {   // 'net': no connection, GitHub not answering; 'token': the token refused; also the list's changes' (own.js opsRound, upAll)
       if (why === 'token') {
-        if (waitFail !== 'token') { warn('GitHub refused the token. Your changes are kept in this browser. Connect again with a new token.'); ghAgain(); }
+        if (waitFail !== 'token') { warn('GitHub refused the token. Changes are kept in this browser. Connect with a new token.'); ghAgain(); }
         waitFail = 'token';
       } else {
         waitFail = 'net';
@@ -368,7 +368,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function waitingOf(id) { return !!waitFail && !!waitIds()[id]; }   // the cloud by a map: not on GitHub, and a send has failed
     function waitText() {
       var n = waitFail === 'net' ? Object.keys(waitIds()).length : 0;
-      return n ? 'Offline: changes to ' + n + (n > 1 ? ' maps' : ' map') + ' kept in this browser, sent when the connection is back.' : passing;
+      return n ? 'Offline: changes to ' + n + (n > 1 ? ' maps' : ' map') + ' kept in this browser, sent when back online.' : passing;
     }
     function cloudOn(b, id) {   // the cloud put by a row of the list, or taken away (buildList asks for each row, waitShow for the rows shown)
       var c = b.querySelector('.m2-cloud'), w = waitingOf(id);
@@ -778,7 +778,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         outboxDone(keyOf(s.id), null).then(waitShow);   // the reader's version is the copy now: the map's own record let go
       }).catch(function (e) {
         if (s.path && repo() && token()) { s.clashed = false; return joinOpen(s, t); }   // no copy made (a map of a kind that cannot be copied, GitHub refusing it): never a dead end, joined on GitHub
-        warn('Not saved: ' + n + ' was changed ' + where + ' meanwhile. Download the map to keep your changes (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').');
+        warn('Not saved: ' + n + ' was changed ' + where + ' (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + '). Download the map to keep your changes.');
       });
     }
     // A save of the map open refused as the file changed elsewhere (another tab, another device), or a clash with no copy
@@ -830,8 +830,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function otherKept(id, n, j, other) {
       var line = function (title) {
         var kept = title ? 'saved as ' + title + '.' : 'in the map\u2019s history.';
-        return j.broken ? n + ' also changed elsewhere and the versions could not be joined. Your version is saved, the other is ' + kept
-          : n + ' also changed elsewhere. Both versions joined, yours kept where they differ. The other version is ' + kept;
+        return j.broken ? n + ' also changed elsewhere and could not be joined. Yours is saved, the other is ' + kept
+          : n + ' also changed elsewhere. Joined, yours kept where they differ. The other version is ' + kept;
       };
       return keepOther(id, other).then(line, function () { return line(null); });
     }
@@ -871,7 +871,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         keptFrame = g;
         try { parse(); render(); paint(); } catch (e) {}
       }
-      var say = function (at) { if (at) console.warn('Editor error at ' + at + ': ' + msg.split('\n')[0]); if (on) warn('Something went wrong (' + msg.split('\n')[0] + ')' + (back ? '. The map is back as it was after your last change.' : '.')); };
+      var say = function (at) { if (at) console.warn('Editor error at ' + at + ': ' + msg.split('\n')[0]); if (on) warn('Something went wrong (' + msg.split('\n')[0] + ')' + (back ? '. The map is back to your last change.' : '.')); };
       where(stack).then(say, function () { say(''); });   // its place in the sources goes to the console, the person reads the message alone
     }
     function where(stack) {   // the first line of the stack in the editor's or a renderer's code, as file:line of its sources
@@ -2337,7 +2337,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           if (!dir && V.folderName()) return folderForget().then(function () { folderOk = null; });   // this browser chosen: a folder remembered let go too, as from a folder
         }).then(function () {
           offSay = null; buttons(); quiet(); localBox(); V.refreshMine();   // the list without the site's entries, their copies in their place
-          noteSay('Disconnected. ' + res.n + (dir ? ' maps copied to the folder ' + dir.name + ' and saved there from now on.' : ' maps copied to this browser and kept there from now on.') + ' GitHub is unchanged.');
+          noteSay('Disconnected. ' + res.n + (dir ? ' maps copied to ' + dir.name + ' and saved there from now on.' : ' maps copied to this browser and kept there from now on.'));
           if (cur && res.ids[cur]) setTimeout(function () { V.go(res.ids[cur]); }, 0);   // the map shown: its copy in its place
           wait.hidden = true; done.hidden = false; done.querySelector('h3').textContent = dir ? 'Working from ' + where : 'Working in this browser';
           done.querySelector('p').innerHTML = dir ? 'Every change is saved in this folder. GitHub is unchanged.' : 'Every change is kept in this browser only. GitHub is unchanged.';
@@ -2345,7 +2345,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         }).catch(function (e) {
           busy = false; wait.hidden = true; pick.hidden = false;
           say.hidden = false; say.classList.add('m2-ask-bad');
-          say.textContent = 'Not copied, still connected to GitHub' + (dir ? '. Copying again continues where it stopped' : '') + ' (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').';
+          say.textContent = 'Not copied, still on GitHub (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ')' + (dir ? '. Copy again to go on where it stopped.' : '.');
         });
       };
       if (cp && canFolder && from === 'gh') cp.addEventListener('click', function () {

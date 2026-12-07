@@ -774,7 +774,7 @@ import { ask, tell } from './say.js';
           return examplesBack(done).then(function (kept) {
             examplesPut(was);
             if (kept.length) tell('Restore undone, except for maps changed since: ' + kept.join(', ') + '.');
-          }, function (e) { tell('Restore not undone (' + (e && e.message ? e.message : e) + '). Your earlier edits are still in the map\'s history on GitHub.'); });
+          }, function (e) { tell('Restore not undone (' + (e && e.message ? e.message : e) + '). Your earlier edits are in the map\'s history on GitHub.'); });
         });
       };
       step.redo = function () { done = null; fwd = run(); return fwd; };
@@ -1697,8 +1697,8 @@ import { ask, tell } from './say.js';
         if (whole && top) {
           kept = top.kept;
           missing = top.maps.filter(function (x) { return !ms.some(function (m) { return sameMap(x, m); }); }).map(function (x) { return x.path; });
-          if (others.length && others.some(function (r) { return Object.keys(r.kept).length; })) said.push('Left out: the links of maps from another zip. Only the top map\'s links are kept.');
-        } else if (ms.some(function (m) { var r = recOf(m); return r && Object.keys(r.kept).length; })) said.push('Links between maps left out. They are kept when the whole group is downloaded.');
+          if (others.length && others.some(function (r) { return Object.keys(r.kept).length; })) said.push('Links of maps from another zip left out. Only the top map\'s links are kept.');
+        } else if (ms.some(function (m) { var r = recOf(m); return r && Object.keys(r.kept).length; })) said.push('Links between maps left out. Download the whole group to keep them.');
         var keptNames = Object.keys(kept);
         return keptNames.reduce(function (q, k) { return q.then(function (o) { return kept[k]().then(function (d) { o[k] = d; return o; }); }); }, Promise.resolve({})).then(function (keptBytes) {
           var linked = keptGlyphs(keptBytes), pics = {};
@@ -1871,7 +1871,7 @@ import { ask, tell } from './say.js';
       }, function (e) {
         var why = whyFailed(e);
         if (why !== 'other') { mineStuck[s.id] = 1; sendFailed(why); }   // kept in this browser, sent with the connection back (opsDrain)
-        else if (site === s) warn('Not on GitHub (' + String(e && e.message ? e.message : e).replace(/\.$/, '').replace(/^GitHub refused \((.*)\)$/, '$1') + '). Kept in this browser only, sent again with your next change.');
+        else if (site === s) warn('Not on GitHub (' + String(e && e.message ? e.message : e).replace(/\.$/, '').replace(/^GitHub refused \((.*)\)$/, '$1') + '). Kept in this browser, sent again with your next change.');
       });
     }
     // every map of the reader's not on GitHub, or with changes GitHub does not have (a save that failed, a disconnect,
@@ -2090,8 +2090,8 @@ import { ask, tell } from './say.js';
       w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'm2-back-h');
       w.innerHTML = '<h3 id="m2-back-h">Connected to GitHub again</h3>' +
         (back ? '<p>' + back + (back === 1 ? ' map' : ' maps') + ' back on GitHub.</p>' : '') +
-        (both.length ? '<p>Changed in both places, so kept twice: ' + both.map(esc).join(', ') + '. Delete the copy you do not need.</p>' : '') +
-        (failed.length ? '<p>Not on GitHub yet: ' + failed.map(esc).join(', ') + '. Kept in the folder, sent the next time you connect.</p>' : '') +
+        (both.length ? '<p>Changed in both places, kept twice: ' + both.map(esc).join(', ') + '. Delete the copy you do not need.</p>' : '') +
+        (failed.length ? '<p>Not on GitHub yet: ' + failed.map(esc).join(', ') + '. Kept in the folder, sent when you connect.</p>' : '') +
         '<div class="m2-ask-row"><button type="button" class="m2-ask-no">OK</button></div>';
       veil.appendChild(w); document.body.appendChild(veil);
       var ok = w.querySelector('button');

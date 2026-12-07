@@ -49,7 +49,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   for (var i = 1; i <= 6; i++) { if (i === 3) await page.evaluate(function () { window.__boom = true; }); await page.mouse.move(c[0] + 12 * i, c[1] + 6 * i, { steps: 2 }); await page.waitForTimeout(60); }
   await page.mouse.up(); await page.waitForTimeout(1500);
   var st = await status(), m = /Editor error at ([\w.-]+\.js):(\d+): test boom/.exec(consoled.join('\n'));
-  ok('the error said in one line', /^Something went wrong \(test boom\)\. The map is back as it was after your last change\.$/.test(st), st);
+  ok('the error said in one line', /^Something went wrong \(test boom\)\. The map is back to your last change\.$/.test(st), st);
   ok('its place in the sources in the console', !!m, consoled.slice(-3).join(' | '));
   if (m) {
     var f = path.join(here, 'editor', 'src', m[1]), line = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n')[+m[2] - 1] || '' : '';

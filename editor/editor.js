@@ -2043,7 +2043,7 @@
       try {
         shared.sbLast = [shared.text, edOf(shared.sb.base).write(shared.sb.base, shared.text), shared.sb];
       } catch (e) {
-        warn("Changes not written to the SBGN-ML file. The last saved version is kept (" + (e && e.message || e) + ").");
+        warn("Not written to the SBGN-ML file (" + (e && e.message || e) + "). The last saved version is kept.");
         return sbOut(shared.sbLast && shared.sbLast[2] === shared.sb ? shared.sbLast[1] : shared.sb.base);
       }
     }
@@ -2274,7 +2274,7 @@
           if (ed0.unique) t = ed0.unique(t, g1);
           var g = sbGraphml(t, g1), sb1 = { base: t, g0: g1 };
           var n = !V.sites && sbJs && sbJs.sitesOut && isSb(t0) ? (t0.match(/<([\w.-]+:)?state [^>]*variable="[^"]/g) || []).length : 0;
-          var said = [members.length ? sbJs.membersSaid(members) : "", n ? n + (n > 1 ? " sites" : " site") + " shown as values only (Show sites is off in Settings, Display). The file keeps them." : ""].filter(Boolean).join(" ") || null;
+          var said = [members.length ? sbJs.membersSaid(members) : "", n ? n + (n > 1 ? " sites" : " site") + " shown as values only (Show sites is off). The file keeps them." : ""].filter(Boolean).join(" ") || null;
           return { g, t, t0, said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };
         });
       },
@@ -2928,7 +2928,7 @@
   }
   var SB_COLS;
   function __run33() {
-    SB_COLS = [["file", "Original", "The map\u2019s own colours. New glyphs in the colour most of their kind have."], ["default", "Mist and sage", "The whole map and new glyphs in the viewer\u2019s starting colours: a pale blue for proteins, a pale green for small molecules"], ["none", "No colours", "The whole map and new glyphs unfilled"], ["custom", "Custom default", "The whole map and new glyphs in the colours kept by Set as default (a kind with none stays as it is)"], ["confetti", "Confetti", "Every glyph of the map, and every new one, a pastel of its own"]];
+    SB_COLS = [["file", "Original", "The map\u2019s own colours. New glyphs in the colour most of their kind have."], ["default", "Mist and sage", "The whole map and new glyphs in the starting colours: pale blue proteins, pale green small molecules"], ["none", "No colours", "The whole map and new glyphs unfilled"], ["custom", "Custom default", "The whole map and new glyphs in the colours kept by Set as default"], ["confetti", "Confetti", "Every glyph of the map, and every new one, a pastel of its own"]];
   }
   var SB_SQ;
   function __run4() {
@@ -7040,7 +7040,7 @@
       };
       r.onblocked = function() {
         dbP = null;
-        rej(new Error("another tab of this site is using the storage"));
+        rej(new Error("another tab is using the storage"));
       };
     });
     return dbP;
@@ -7067,7 +7067,7 @@
       };
       r.onblocked = function() {
         opsP = null;
-        rej(new Error("another tab of this site is using the storage"));
+        rej(new Error("another tab is using the storage"));
       };
     });
     return opsP;
@@ -9071,7 +9071,7 @@
           examplesPut(was);
           if (kept.length) tell("Restore undone, except for maps changed since: " + kept.join(", ") + ".");
         }, function(e) {
-          tell("Restore not undone (" + (e && e.message ? e.message : e) + "). Your earlier edits are still in the map's history on GitHub.");
+          tell("Restore not undone (" + (e && e.message ? e.message : e) + "). Your earlier edits are in the map's history on GitHub.");
         });
       });
     };
@@ -10690,11 +10690,11 @@
         });
         if (others.length && others.some(function(r) {
           return Object.keys(r.kept).length;
-        })) said.push("Left out: the links of maps from another zip. Only the top map's links are kept.");
+        })) said.push("Links of maps from another zip left out. Only the top map's links are kept.");
       } else if (ms.some(function(m) {
         var r = recOf(m);
         return r && Object.keys(r.kept).length;
-      })) said.push("Links between maps left out. They are kept when the whole group is downloaded.");
+      })) said.push("Links between maps left out. Download the whole group to keep them.");
       var keptNames = Object.keys(kept);
       return keptNames.reduce(function(q, k) {
         return q.then(function(o) {
@@ -11019,7 +11019,7 @@
       if (why !== "other") {
         mineStuck[s.id] = 1;
         sendFailed(why);
-      } else if (site === s) warn("Not on GitHub (" + String(e && e.message ? e.message : e).replace(/\.$/, "").replace(/^GitHub refused \((.*)\)$/, "$1") + "). Kept in this browser only, sent again with your next change.");
+      } else if (site === s) warn("Not on GitHub (" + String(e && e.message ? e.message : e).replace(/\.$/, "").replace(/^GitHub refused \((.*)\)$/, "$1") + "). Kept in this browser, sent again with your next change.");
     });
   }
   var upRun;
@@ -11401,7 +11401,7 @@
     w.setAttribute("role", "alertdialog");
     w.setAttribute("aria-modal", "true");
     w.setAttribute("aria-labelledby", "m2-back-h");
-    w.innerHTML = '<h3 id="m2-back-h">Connected to GitHub again</h3>' + (back2 ? "<p>" + back2 + (back2 === 1 ? " map" : " maps") + " back on GitHub.</p>" : "") + (both.length ? "<p>Changed in both places, so kept twice: " + both.map(esc2).join(", ") + ". Delete the copy you do not need.</p>" : "") + (failed.length ? "<p>Not on GitHub yet: " + failed.map(esc2).join(", ") + ". Kept in the folder, sent the next time you connect.</p>" : "") + '<div class="m2-ask-row"><button type="button" class="m2-ask-no">OK</button></div>';
+    w.innerHTML = '<h3 id="m2-back-h">Connected to GitHub again</h3>' + (back2 ? "<p>" + back2 + (back2 === 1 ? " map" : " maps") + " back on GitHub.</p>" : "") + (both.length ? "<p>Changed in both places, kept twice: " + both.map(esc2).join(", ") + ". Delete the copy you do not need.</p>" : "") + (failed.length ? "<p>Not on GitHub yet: " + failed.map(esc2).join(", ") + ". Kept in the folder, sent when you connect.</p>" : "") + '<div class="m2-ask-row"><button type="button" class="m2-ask-no">OK</button></div>';
     veil.appendChild(w);
     document.body.appendChild(veil);
     var ok = w.querySelector("button");
@@ -13332,7 +13332,7 @@
     }
   }
   function palSign(q) {
-    return '<button type="button" data-make="' + q[0] + '" title="' + q[1] + (ARCS[q[0]] ? ": drag from one node to another (click: once; double click: several)" : CD_GATE[q[0]] ? (/^(NOT|UNKNOWN)$/.test(CD_GATE[q[0]]) ? ": drag from the input to the reaction\u2019s square or the target species, or click one then the other" : ": click the inputs, then the reaction\u2019s square or the target species") + " (click: once; double click: several)" : " (click: once; double click: several)") + '" aria-label="' + q[1] + '" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + q[2] + "</svg></button>";
+    return '<button type="button" data-make="' + q[0] + '" title="' + q[1] + (ARCS[q[0]] ? ": drag from one node to another (click: once; double click: several)" : CD_GATE[q[0]] ? (/^(NOT|UNKNOWN)$/.test(CD_GATE[q[0]]) ? ": drag from the input to the reaction\u2019s square or the target species, or click one then the other" : ": click the inputs, then the reaction\u2019s square or the target species") + " (double click: several)" : " (click: once; double click: several)") + '" aria-label="' + q[1] + '" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + q[2] + "</svg></button>";
   }
   function palSigns(set) {
     var blocks = [];
@@ -13375,8 +13375,8 @@
       strict: "Corresponds to CellDesigner's Reduced Notation. Stimulation, inhibition, necessary stimulation and modulation may also link entities, phenotypes and submaps (reduced notation). Other tools may not read such maps. Unticked, the SBGN Process Description rules alone. Off while Strict SBGN is ticked.",
       sbgnPd: "New drawing keeps to SBGN Process Description alone. Unticked (the default), also extensions such as a phenotype as a reactant or modifier.",
       rn: "Reduced notation: compatible with Activity Flow.",
-      sbgn: "Follows the SBGN Activity Flow specification. The map is saved as an Activity Flow SBGN-ML file.",
-      prot: "When ticked, shows the auxiliary unit on protein activities. An activity with no auxiliary unit is by default a protein activity.",
+      sbgn: "Follows SBGN Activity Flow. The map is saved as an Activity Flow SBGN-ML file.",
+      prot: "Ticked, protein activities show their auxiliary unit. An activity without one is a protein activity by default.",
       sites: "A state variable shows its site (P@S1177). Unticked, the value alone (P), also in a saved SBGN-ML map; the sites stay in the notes.",
       cdc: "The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed."
     };
@@ -13387,7 +13387,7 @@
   }
   var palSignsEl;
   function __run66() {
-    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity drawn as its entity"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity drawn as its SBGN activity"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pblk m2-ed-pprot">' + palTip(`<label class="m2-ed-phyb" title="Ticked, every protein activity carries a macromolecule's auxiliary unit, drawn and saved. Unticked, none has it."><input type="checkbox"><span>Protein auxiliary unit</span></label>`, "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', "Reduced notation", INFO.strict) + '</div><div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites and are saved so. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', "Show sites", INFO.sites) + '</div><div class="m2-ed-psigns"></div>';
+    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity drawn as its entity"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity drawn as its SBGN activity"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox"><span>Protein auxiliary unit</span></label>', "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', "Reduced notation", INFO.strict) + '</div><div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', "Show sites", INFO.sites) + '</div><div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector(".m2-ed-psigns");
   }
   function palBlocks() {
@@ -13669,7 +13669,7 @@
   }
   var STYLES;
   function __run154() {
-    STYLES = [["file", "From map", "New nodes at the size most of their kind have on this map"], ["default", "Standard sizes", "New nodes at the standard sizes"], ["custom", "Custom default", "New nodes at the size kept by Set as default (From map for a kind with none)"]];
+    STYLES = [["file", "From map", "New nodes at the size most of their kind have on this map"], ["default", "Standard sizes", "New nodes at the standard sizes"], ["custom", "Custom default", "New nodes at the size kept by Set as default (else From map)"]];
   }
   function palStyle() {
     return mapChoice("style", ["file", "default", "custom"]) || "file";
@@ -16712,7 +16712,7 @@
   var field;
   var pNow;
   function __run442() {
-    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size and antenna">Apply to all of this kind</button><button type="button" class="m2-ed-pstd" title="The standard size and antenna of processes and logic gates, at the map\u2019s scale (Style, Standard sizes)">Standard size</button>';
+    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size and antenna">Apply to all of this kind</button><button type="button" class="m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button>';
     pal.insertAdjacentElement("afterend", props);
     props.insertAdjacentElement("afterend", pmap);
     inW = props.querySelector("#m2-ed-w"), inH = props.querySelector("#m2-ed-h");
@@ -17240,7 +17240,7 @@
     if (P.bad.length) said.push("Not read: " + P.bad.join(" ") + " (" + (ANN_DB[pick] ? ANN_DB[pick].say : R.dbs.map(function(d) {
       return ANN_DB[d].say;
     }).join("; ")) + ")" + P.fits.map(function(f) {
-      return ". " + f[0] + " looks like " + REF_DB[f[1]] + ": choose " + REF_DB[f[1]] + " in the list";
+      return ". " + f[0] + " looks like " + REF_DB[f[1]] + ": choose it in the list";
     }).join(""));
     pin.value = P.bad.join(" ");
     if (!P.bad.length) refsClose();
@@ -18640,7 +18640,7 @@
       [/^Something went wrong/, "win", "fault"],
       [/ is still being built|^Default not kept/, "note"],
       [/ cannot be edited| is not in this browser\. Open it once online|did not load|^Not drawn|^Map not read (from GitHub|again)|has unsaved changes/, "win"],
-      [/^Not saved|^Not on GitHub|^Not moved in the folder|not saved to the folder|not kept in this browser|not moved with its map|colours kept in this browser only|(renamed|moved) in this browser only|not written to the SBGN-ML file/, "mark", "save"],
+      [/^Not saved|^Not on GitHub|^Not moved in the folder|not saved to the folder|not kept in this browser|not moved with its map|colours kept in this browser only|(renamed|moved) in this browser only|[Nn]ot written to the SBGN-ML file/, "mark", "save"],
       [/./, "note"]
     ];
   }
@@ -19348,7 +19348,7 @@
         } else if (r.status === 401 || r.status === 403 || r.status === 404) {
           sendFailed("token");
         } else if (r.status >= 500) sendFailed("net");
-        else warn("Not saved, kept in this browser. Tried again with your next change (GitHub " + r.status + ": " + (d.message || "") + ").");
+        else warn("Not saved to GitHub (" + r.status + ": " + (d.message || "") + "). Kept in this browser, tried again with your next change.");
       });
     }).catch(function() {
       sendFailed("net");
@@ -19421,7 +19421,7 @@
   function keepOut(t, body) {
     if (!t || !t.id || !t.path || !(repo() && token())) return Promise.resolve();
     return outboxKeep(recOf2(t, body)).catch(function(e) {
-      warn("Last change not kept in this browser. Download the map to keep it (" + String(e && e.message ? e.message : e).replace(/\.$/, "") + ").");
+      warn("Last change not kept in this browser (" + String(e && e.message ? e.message : e).replace(/\.$/, "") + "). Download the map.");
     });
   }
   function outSent(t, body, was) {
@@ -19447,7 +19447,7 @@
   function sendFailed(why) {
     if (why === "token") {
       if (waitFail !== "token") {
-        warn("GitHub refused the token. Your changes are kept in this browser. Connect again with a new token.");
+        warn("GitHub refused the token. Changes are kept in this browser. Connect with a new token.");
         ghAgain();
       }
       waitFail = "token";
@@ -19487,7 +19487,7 @@
   }
   function waitText() {
     var n = waitFail === "net" ? Object.keys(waitIds()).length : 0;
-    return n ? "Offline: changes to " + n + (n > 1 ? " maps" : " map") + " kept in this browser, sent when the connection is back." : passing2;
+    return n ? "Offline: changes to " + n + (n > 1 ? " maps" : " map") + " kept in this browser, sent when back online." : passing2;
   }
   function cloudOn(b, id) {
     var c = b.querySelector(".m2-cloud"), w = waitingOf(id);
@@ -20104,7 +20104,7 @@
         s.clashed = false;
         return joinOpen(s, t);
       }
-      warn("Not saved: " + n + " was changed " + where2 + " meanwhile. Download the map to keep your changes (" + String(e && e.message ? e.message : e).replace(/\.$/, "") + ").");
+      warn("Not saved: " + n + " was changed " + where2 + " (" + String(e && e.message ? e.message : e).replace(/\.$/, "") + "). Download the map to keep your changes.");
     });
   }
   function joinOpen(s, body) {
@@ -20187,7 +20187,7 @@
   function otherKept(id, n, j, other) {
     var line2 = function(title) {
       var kept = title ? "saved as " + title + "." : "in the map\u2019s history.";
-      return j.broken ? n + " also changed elsewhere and the versions could not be joined. Your version is saved, the other is " + kept : n + " also changed elsewhere. Both versions joined, yours kept where they differ. The other version is " + kept;
+      return j.broken ? n + " also changed elsewhere and could not be joined. Yours is saved, the other is " + kept : n + " also changed elsewhere. Joined, yours kept where they differ. The other version is " + kept;
     };
     return keepOther(id, other).then(line2, function() {
       return line2(null);
@@ -20254,7 +20254,7 @@
     }
     var say2 = function(at2) {
       if (at2) console.warn("Editor error at " + at2 + ": " + msg.split("\n")[0]);
-      if (on) warn("Something went wrong (" + msg.split("\n")[0] + ")" + (back2 ? ". The map is back as it was after your last change." : "."));
+      if (on) warn("Something went wrong (" + msg.split("\n")[0] + ")" + (back2 ? ". The map is back to your last change." : "."));
     };
     where(stack).then(say2, function() {
       say2("");
@@ -22495,7 +22495,7 @@
         quiet();
         localBox();
         V.refreshMine();
-        noteSay("Disconnected. " + res.n + (dir ? " maps copied to the folder " + dir.name + " and saved there from now on." : " maps copied to this browser and kept there from now on.") + " GitHub is unchanged.");
+        noteSay("Disconnected. " + res.n + (dir ? " maps copied to " + dir.name + " and saved there from now on." : " maps copied to this browser and kept there from now on."));
         if (cur && res.ids[cur]) setTimeout(function() {
           V.go(res.ids[cur]);
         }, 0);
@@ -22511,7 +22511,7 @@
         pick.hidden = false;
         say2.hidden = false;
         say2.classList.add("m2-ask-bad");
-        say2.textContent = "Not copied, still connected to GitHub" + (dir ? ". Copying again continues where it stopped" : "") + " (" + String(e && e.message ? e.message : e).replace(/\.$/, "") + ").";
+        say2.textContent = "Not copied, still on GitHub (" + String(e && e.message ? e.message : e).replace(/\.$/, "") + ")" + (dir ? ". Copy again to go on where it stopped." : ".");
       });
     };
     if (cp && canFolder && from === "gh") cp.addEventListener("click", function() {

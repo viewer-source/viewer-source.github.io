@@ -28,7 +28,7 @@ function db() {
     r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains('saves')) r.result.createObjectStore('saves'); };
     r.onsuccess = function () { var d = r.result; d.onversionchange = function () { d.close(); dbP = null; }; res(d); };
     r.onerror = function () { dbP = null; rej(r.error); };
-    r.onblocked = function () { dbP = null; rej(new Error('another tab of this site is using the storage')); };
+    r.onblocked = function () { dbP = null; rej(new Error('another tab is using the storage')); };
   });
   return dbP;
 }
@@ -40,7 +40,7 @@ function opsDb() {
     r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains('ops')) r.result.createObjectStore('ops', { keyPath: 'seq', autoIncrement: true }); };
     r.onsuccess = function () { var d = r.result; d.onversionchange = function () { d.close(); opsP = null; }; res(d); };
     r.onerror = function () { opsP = null; rej(r.error); };
-    r.onblocked = function () { opsP = null; rej(new Error('another tab of this site is using the storage')); };
+    r.onblocked = function () { opsP = null; rej(new Error('another tab is using the storage')); };
   });
   return opsP;
 }
