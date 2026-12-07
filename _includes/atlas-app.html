@@ -4386,7 +4386,7 @@ page, so its styles keep the base they were made on).
   window.addEventListener('hashchange', route);
 
   var siteList = null, privWait = null, akaOf = {}, publicVersions = [];
-  // the data repository's maps the editor read for the site's owner where the build draws only the published copies
+  // the data repository's maps the editor read for the site's owner where the build draws only the published maps
   // (_config.yml without publish: all; editor/src/own.js privRead): maps of the site to the owner, beside the built ones
   // privIn: the private maps in (or none to wait for), so the list's records of them are pruned only once they are known
   // ONE_REPO: repositories: one in _config.yml, a site of one repository (setup 1): its maps in its own maps/, all
@@ -5400,7 +5400,7 @@ page, so its styles keep the base they were made on).
       document.head.appendChild(s);
     }, 0);
   }
-  // the site's owner on a site that draws only the published copies: the editor loads with the page, as it reads their
+  // the site's owner on a site that draws only the published maps: the editor loads with the page, as it reads their
   // private maps into the list (own.js privRead), also with editing off in Settings
   (function () { var t = null; try { t = localStorage.getItem('atlas-edit-token'); } catch (e) {} if (!PUBLISH_ALL && t && !CLOSED) editorLoad(); })();
   var ed = { paint: function () { if (editor) editor.paint(); }, away: function () { if (editor) editor.away(); },

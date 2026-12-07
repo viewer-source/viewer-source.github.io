@@ -8067,7 +8067,7 @@
       if (gh2 && m.published && !m.publicAt) pubs.push(m.id);
     });
     if (pubs.length) pubGroupTo(pubs, v).catch(function(e) {
-      tell(pubSay(e, "Published copies not moved to " + v + " on the website"));
+      tell(pubSay(e, "Published maps not moved to " + v + " on the website"));
     });
     Object.keys(mine).forEach(function(k) {
       var r = mine[k];
@@ -8946,7 +8946,6 @@
     if (r.pub) {
       e.tag = "public";
       e.published = true;
-      e.from = r.pubFrom || "";
     }
     return e;
   }
@@ -9536,7 +9535,7 @@
       var bare1 = function(v) {
         return String(v || "").replace(/["\\]/g, "");
       };
-      var md = "---\ntitle: " + JSON.stringify(bare1(w.title)) + "\ntopic: " + JSON.stringify(bare1(w.title)) + "\ngroup: " + JSON.stringify(bare1(w.group)) + "\norder: " + (w.order | 0) + "\nfrom: " + JSON.stringify(w.from || "") + "\n---\n";
+      var md = w.md != null ? w.md : "---\ntitle: " + JSON.stringify(bare1(w.title)) + "\ntopic: " + JSON.stringify(bare1(w.title)) + "\ngroup: " + JSON.stringify(bare1(w.group)) + "\norder: " + (w.order | 0) + "\n---\n";
       return siteCommit([{ path: "published/" + w.id + w.ext, text: w.text }, { path: "published/" + w.id + ".md", text: md }], "Map published in the viewer: " + w.id + w.ext);
     }).then(function() {
       delete hiddenGone[w.id];
@@ -9548,7 +9547,7 @@
         V.refreshMine();
         return w;
       }
-      var r = { id: w.rec || newId(), title: w.title, file: w.id + w.ext, text: w.text, svg: x[1].svg, width: x[1].width, height: x[1].height, at: Date.now(), src: textHash(w.text), hidden: false, group: w.group, pub: true, pubFrom: w.from || "", pubOrder: w.order | 0 };
+      var r = { id: w.rec || newId(), title: w.title, file: w.id + w.ext, text: w.text, svg: x[1].svg, width: x[1].width, height: x[1].height, at: Date.now(), src: textHash(w.text), hidden: false, group: w.group, pub: true, pubOrder: w.order | 0 };
       w.rec = r.id;
       return minePut(onSite(r, { id: w.id, path: "published/" + w.id + w.ext, sha: x[0], text: w.text }, w.title)).then(function() {
         put(r.id, w.group);
@@ -9559,7 +9558,7 @@
   }
   function pubOf(m) {
     var r = m.mine ? mine[m.id] : null, sid = r ? r.site : m.id, file = r ? r.file : (m.editPath || "").split("/").pop();
-    return { sid, rec: r ? r.id : null, ext: (file.match(/\.[^.]+$/) || [""])[0], title: mapName(m), group: m.group || "", order: r ? r.pubOrder | 0 : m.order || 0, from: m.from || "" };
+    return { sid, rec: r ? r.id : null, ext: (file.match(/\.[^.]+$/) || [""])[0], title: mapName(m), group: m.group || "", order: r ? r.pubOrder | 0 : m.order || 0 };
   }
   function pubGroupTo(ids, g) {
     return Promise.all(ids.map(function(id) {
@@ -9616,7 +9615,7 @@
       pageWas[sid] = was;
       return true;
     }, function(e) {
-      tell(pubSay(e, "Published copy not moved to " + (g || "No group") + " on the website"));
+      tell(pubSay(e, "Published map not moved to " + (g || "No group") + " on the website"));
       return false;
     });
   }
@@ -9659,8 +9658,13 @@
   }
   function unpublishU(m) {
     var p = pubOf(m), w = null;
-    var fwd = textNow(m).then(function(t) {
-      w = { id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, from: p.from, text: t };
+    var page = siteApi("/contents/published/" + p.sid + ".md?ref=main", { headers: { Accept: "application/vnd.github.raw" } }).then(function(r) {
+      return r.ok ? r.text() : null;
+    }, function() {
+      return null;
+    });
+    var fwd = Promise.all([textNow(m), page]).then(function(x) {
+      w = { id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, text: x[0], md: x[1] };
       return unpublish(p);
     }).catch(function(err) {
       listPast.splice(listPast.indexOf(e) >>> 0, 1);
@@ -12623,7 +12627,7 @@
               if (isPub(m)) {
                 delete set.example;
                 return pubFront(w.id, set, "Published map moved back in the viewer").catch(function(e) {
-                  tell(pubSay(e, "Published copy not moved back on the website"));
+                  tell(pubSay(e, "Published map not moved back on the website"));
                 });
               }
               return siteFront(w.id, { set }, "Map moved back in the viewer").catch(function() {

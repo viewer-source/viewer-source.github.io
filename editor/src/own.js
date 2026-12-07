@@ -176,9 +176,9 @@ import { ask, tell } from './say.js';
         if (g !== was) return;
         V.setMoved(m.id, v);
         if (gh && canRename(m, true)) pages.push(m.id);
-        if (gh && m.published && !m.publicAt) pubs.push(m.id);   // a published copy's page, in the site repository
+        if (gh && m.published && !m.publicAt) pubs.push(m.id);   // a map of published/: its page, in the site repository
       });
-      if (pubs.length) pubGroupTo(pubs, v).catch(function (e) { tell(pubSay(e, 'Published copies not moved to ' + v + ' on the website')); });
+      if (pubs.length) pubGroupTo(pubs, v).catch(function (e) { tell(pubSay(e, 'Published maps not moved to ' + v + ' on the website')); });
       Object.keys(mine).forEach(function (k) { var r = mine[k]; if (r.group === was) { r.group = v; minePut(r).catch(function () {}); } });
       V.regroupRename(was, v);   // the reader's order of groups and of the maps in it, and maps moved into it
       if (V.closed[was]) { V.closed[v] = true; delete V.closed[was]; V.saveClosed(); }
@@ -340,7 +340,7 @@ import { ask, tell } from './say.js';
     // after the group's last on the site), as Rename map; the build's own maps (no page of their own) stay in this browser
     function movable(m) {
       if (!m || m.shownAs) return false;
-      if (isPub(m)) return !m.binned;   // a published copy as any map: its page in the site repository with a token (pubFront), else this browser
+      if (isPub(m)) return !m.binned;   // a map of published/ as any map: its page in the site repository with a token (pubFront), else this browser
       var r = m.mine && mine[m.id]; return m.mine ? !!r && !r.site : true;
     }
     function moveTo(id, g, before, k, many) {   // k: its place among `many` maps moved together (their order on the site); before true: first in the group (Move to)
@@ -352,7 +352,7 @@ import { ask, tell } from './say.js';
           if (ownGroup(g)) V.setMoved(r.site, g);   // the build's entry of it, when it comes, stays in this group
           else sent = pubMove(r.site, g, k, before === true ? many || 1 : 0);
         }
-      } else if (m && isPub(m)) {   // a published copy the build drew: kept in this browser, and its page on the site given the group
+      } else if (m && isPub(m)) {   // a map of published/ the build drew: kept in this browser, and its page on the site given the group
         if (g !== (m.group || '')) {
           V.setMoved(id, g);
           if (!ownGroup(g) && !m.publicAt && repo() && token() && siteRepo()) sent = pubMove(id, g, k, before === true ? many || 1 : 0);
@@ -374,7 +374,7 @@ import { ask, tell } from './say.js';
       // is written. A site map's new name goes where its move went: its page with a token into one of the site's groups,
       // else this browser (no token, a group of the reader's own, a map with no page), so no group ever shows two
       var moved = !!m && g !== (m.group || ''), n = m && mapName(m);
-      var keep = moved && nameTaken(n, g, fmtOf(m), id, m.tab), local = r ? !!(r.pub && ownGroup(g)) : !(canRename(m, !!(repo() && token())) && !ownGroup(g));   // a copy's record in a group of the reader's own: its name kept here, as its group
+      var keep = moved && nameTaken(n, g, fmtOf(m), id, m.tab), local = r ? !!(r.pub && ownGroup(g)) : !(canRename(m, !!(repo() && token())) && !ownGroup(g));   // a published map's record in a group of the reader's own: its name kept here, as its group
       return Promise.resolve(sent).then(function (ok) {
         if (keep) { var done = nameTo(V.byId[id] || m, freeTitle(n, g, fmtOf(m), null, id, m.tab), local || ok === false); V.refreshMine(); return done; }
       });
@@ -413,7 +413,7 @@ import { ask, tell } from './say.js';
     // the original, opened at once (no name field: one command at a time, as Finder's Duplicate). Of a reader's own map, or of the site's
     // GraphML or CellDesigner map as it is now (the edits this page holds, else GitHub's version, else the site's);
     // with a token every copy goes to the site, as Add map does
-    function canCopy(m) { return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m) && (!sbMap(m) || /^(maps|published)\/[^/]+\.sbgn$/.test(m.editPath || ''))); }   // an SBGN-ML map of the site's own (maps/<id>.sbgn, a published copy's published/<id>.sbgn), not one of its groups'
+    function canCopy(m) { return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m) && (!sbMap(m) || /^(maps|published)\/[^/]+\.sbgn$/.test(m.editPath || ''))); }   // an SBGN-ML map of the site's own (maps/<id>.sbgn, published/<id>.sbgn), not one of its groups'
     // Names as in Finder, the format being the extension the list shows: two maps may share a name unless they are in
     // the same group and of the same format. A name taken there is refused when typed (Rename map); a name the viewer
     // makes (Make a copy, New map, Add map from file), or a clash a move or a Restore brings, takes (1), (2), ... after it
@@ -684,7 +684,7 @@ import { ask, tell } from './say.js';
       // colours: its picture drawn with the role classes (drawText, core.js), so Settings' Map colours (File, Default) apply
       if (sbm) { e.editBase = emptyBase(); e.ownText = function () { return r.text; }; e.editPath = r.file; }   // edited as a site's SBGN-ML map, from the GraphML sbOwn makes of its text (sbgn.js)
       e.clickOwn = function () { if (!u.nodes) u.nodes = new Promise(function (res) { setTimeout(res, 200); }).then(function () { return clickOf(r.svg); }).catch(function (err) { u.nodes = null; throw err; }); return u.nodes; };   // no build's click data: its molecules read from its drawing once per version, after the map is shown, in steps (Recon 2's 9,000: about 1 s in all)
-      if (r.pub) { e.tag = 'public'; e.published = true; e.from = r.pubFrom || ''; }   // a published copy on its way to the site (publish)
+      if (r.pub) { e.tag = 'public'; e.published = true; }   // a map of published/ written again, on its way to the site (Unpublish undone)
       return e;
     }
     // with a token a map added goes to the site (toSite): until the site's build has it, it is shown from this
@@ -986,10 +986,11 @@ import { ask, tell } from './say.js';
     // page's outbox (siteFront). The map's file on GitHub must be the one shown here, so a save still on its way is not
     // published in its earlier state. Offered with a token on a private map only (setup 2): a folder or this browser has
     // no site of the person's own; setup 1 and 3 publish every map as saved.
-    // The maps kept in the site repository's published/ (the examples a new site starts with; copies an earlier Publish
-    // wrote) stay maps of their own there, edited in place, taken off by Unpublish (unpublishU)
+    // The maps kept in the site repository's published/ (the examples a new site starts with) stay maps of their own
+    // there, edited in place, taken off by Unpublish (unpublishU)
     // a map's public version the build drew (publicAt: its map is the owner's private one) is moved in this browser as a
-    // copy is, but has no page of its own in the site repository: no Unpublish, rename or page write of the copies' kind
+    // map of published/ is, but has no page of its own in the site repository: no Unpublish, rename or page write of
+    // published/'s kind
     function isPub(m) { return !!m && (!!m.published || (!!m.mine && !!mine[m.id] && !!mine[m.id].pub)); }
     function canPublish(m) { return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !(V.grid.classList.contains('m2-editing') && V.chosen && V.chosen.id === m.id); }
     function pubName0(m) { return (m && m.publicName) || ''; }
@@ -1067,28 +1068,28 @@ import { ask, tell } from './say.js';
     }
     function pubFail(what, data) { return function (e) { if (e !== WAIT) tell(pubSay(e, what, data)); }; }   // an undo or redo refused: said (the list's steps swallow a throw)
     function pubSay(e, what, data) { return what + ' (' + (e && (e.status === 401 || e.status === 403 || e.status === 404) ? 'the token cannot write to ' + (data ? repo() : siteRepo()) + '). Connect a token with Contents: Read and write.' : (e && e.message ? e.message : e) + ').'); }
-    // a map of published/ written again (Unpublish undone): w { id, ext, title, group, order, from, text }; the record
-    // of it shown from this browser until the build has it
+    // a map of published/ written again (Unpublish undone): w { id, ext, title, group, order, text, md: its page as it
+    // was, else one made of the fields }; the record of it shown from this browser until the build has it
     function pubWrite(w) {
       return Promise.resolve().then(function () {
         var bare1 = function (v) { return String(v || '').replace(/["\\]/g, ''); };   // the build reads the front matter's quotes plainly (as toSiteMany's pages)
-        var md = '---\ntitle: ' + JSON.stringify(bare1(w.title)) + '\ntopic: ' + JSON.stringify(bare1(w.title)) + '\ngroup: ' + JSON.stringify(bare1(w.group)) + '\norder: ' + (w.order | 0) + '\nfrom: ' + JSON.stringify(w.from || '') + '\n---\n';
+        var md = w.md != null ? w.md : '---\ntitle: ' + JSON.stringify(bare1(w.title)) + '\ntopic: ' + JSON.stringify(bare1(w.title)) + '\ngroup: ' + JSON.stringify(bare1(w.group)) + '\norder: ' + (w.order | 0) + '\n---\n';
         return siteCommit([{ path: 'published/' + w.id + w.ext, text: w.text }, { path: 'published/' + w.id + '.md', text: md }], 'Map published in the viewer: ' + w.id + w.ext);
       }).then(function () {
         delete hiddenGone[w.id];
         return Promise.all([blobSha(w.text), drawText(w.text)]).catch(function () { return null; });   // on the site already: no drawing here, the build's shown when it comes
       }).then(function (x) {
         if (!x) { V.refreshMine(); return w; }
-        var r = { id: w.rec || newId(), title: w.title, file: w.id + w.ext, text: w.text, svg: x[1].svg, width: x[1].width, height: x[1].height, at: Date.now(), src: textHash(w.text), hidden: false, group: w.group, pub: true, pubFrom: w.from || '', pubOrder: w.order | 0 };
+        var r = { id: w.rec || newId(), title: w.title, file: w.id + w.ext, text: w.text, svg: x[1].svg, width: x[1].width, height: x[1].height, at: Date.now(), src: textHash(w.text), hidden: false, group: w.group, pub: true, pubOrder: w.order | 0 };
         w.rec = r.id;
         return minePut(onSite(r, { id: w.id, path: 'published/' + w.id + w.ext, sha: x[0], text: w.text }, w.title)).then(function () { put(r.id, w.group); V.refreshMine(); return w; });
       });
     }
-    function pubOf(m) {   // a published copy's id on the site, its two paths and what undo needs to write it again
+    function pubOf(m) {   // a map of published/: its id on the site, its two paths and what undo needs to write it again
       var r = m.mine ? mine[m.id] : null, sid = r ? r.site : m.id, file = r ? r.file : (m.editPath || '').split('/').pop();
-      return { sid: sid, rec: r ? r.id : null, ext: (file.match(/\.[^.]+$/) || [''])[0], title: mapName(m), group: m.group || '', order: r ? r.pubOrder | 0 : m.order || 0, from: m.from || '' };
+      return { sid: sid, rec: r ? r.id : null, ext: (file.match(/\.[^.]+$/) || [''])[0], title: mapName(m), group: m.group || '', order: r ? r.pubOrder | 0 : m.order || 0 };
     }
-    function pubGroupTo(ids, g) {   // published copies' pages (published/<id>.md) given group g, in one commit on the site repository
+    function pubGroupTo(ids, g) {   // pages of maps of published/ (published/<id>.md) given group g, in one commit on the site repository
       return Promise.all(ids.map(function (id) {
         var path = 'published/' + id + '.md';
         return siteApi('/contents/' + path + '?ref=main', { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) { return r.ok ? r.text() : null; }).then(function (md) {
@@ -1096,9 +1097,9 @@ import { ask, tell } from './say.js';
         });
       })).then(function (fs) { fs = fs.filter(Boolean); return fs.length ? siteCommit(fs, 'Group renamed in the viewer: ' + g) : null; });
     }
-    // a published copy's page (published/<sid>.md) with these lines set (values as written there), one commit on the site
+    // the page of a map of published/ (published/<sid>.md) with these lines set (values as written there), one commit on the site
     // repository
-    var pubQ;   // a copy's page writes, one after another per copy, so none reads a page an earlier one is changing
+    var pubQ;   // page writes, one after another per map, so none reads a page an earlier one is changing
     function pubFront(sid, set, message) {
       pubQ = pubQ || {};
       var go = function () { return pubFrontNow(sid, set, message); };
@@ -1122,13 +1123,13 @@ import { ask, tell } from './say.js';
         return siteCommit([{ path: path, text: md }], message + ': ' + sid).then(function () { return was; });
       });
     }
-    function pubMove(sid, g, k, top) {   // a copy's page: its group and its order there (as toSiteGroup), the refusal said
+    function pubMove(sid, g, k, top) {   // its page: its group and its order there (as toSiteGroup), the refusal said
       var at = top ? siteFirst(g) - top + (k | 0) : siteOrder(g) + (k | 0);
       return pubFront(sid, { group: JSON.stringify(g.replace(/["\\]/g, '')), order: String(at) }, 'Published map moved in the viewer').then(function (was) { pageWas[sid] = was; return true; }, function (e) {
-        tell(pubSay(e, 'Published copy not moved to ' + (g || 'No group') + ' on the website')); return false;
+        tell(pubSay(e, 'Published map not moved to ' + (g || 'No group') + ' on the website')); return false;
       });
     }
-    function pubName(sid, v) {   // a copy's page: its name (title and topic)
+    function pubName(sid, v) {   // its page: its name (title and topic)
       var q = JSON.stringify(String(v).replace(/["\\]/g, ''));
       return pubFront(sid, { title: q, topic: q }, 'Published map renamed in the viewer');
     }
@@ -1150,7 +1151,8 @@ import { ask, tell } from './say.js';
     }
     function unpublishU(m) {   // a map of published/: no confirm; undone by Cmd+Z, its files written again with the text it had
       var p = pubOf(m), w = null;
-      var fwd = textNow(m).then(function (t) { w = { id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, from: p.from, text: t }; return unpublish(p); }).catch(function (err) { listPast.splice(listPast.indexOf(e) >>> 0, 1); tell(pubSay(err, 'Not unpublished')); throw err; });
+      var page = siteApi('/contents/published/' + p.sid + '.md?ref=main', { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) { return r.ok ? r.text() : null; }, function () { return null; });   // its page with the text under the map, written back as it was
+      var fwd = Promise.all([textNow(m), page]).then(function (x) { w = { id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, text: x[0], md: x[1] }; return unpublish(p); }).catch(function (err) { listPast.splice(listPast.indexOf(e) >>> 0, 1); tell(pubSay(err, 'Not unpublished')); throw err; });
       // the undo's record (w.rec) is the one the redo takes away, so a redo leaves no row behind
       var e = { undo: function () { return fwd.then(function () { return pubWrite(w); }).catch(pubFail('Not published again')); },
         redo: function () { return unpublish(Object.assign({}, p, { rec: w.rec })).catch(pubFail('Not unpublished')); } };
@@ -1935,7 +1937,7 @@ import { ask, tell } from './say.js';
     // map into Deleted there. A step refused keeps `from`, so the next connection tries again from there
     function movedSites() { var o = {}; Object.keys(mine).forEach(function (k) { var r = mine[k]; if (r.from) o[r.from.site] = k; }); return o; }
     function toMove() {
-      // published copies stay where they are, on the site: a folder copy would come back as a map of the data repository
+      // maps of published/ stay where they are, on the site: a folder copy would come back as a map of the data repository
       var wait = Object.keys(mine).map(function (k) { return mine[k]; }).filter(function (r) { return r.site && !r.hidden && !r.from && !r.pub; });
       return (V.maps || []).filter(function (m) { return !m.mine && !m.binned && !m.shownAs && !m.published && graphmlOf(m) && formatOfMap(m); }).concat(wait);
     }
@@ -2761,7 +2763,7 @@ import { ask, tell } from './say.js';
                 var o = w.pw && w.pw.order != null ? w.pw.order : w.s.order, set = { group: JSON.stringify((ownGroup(w.g) ? w.s.group || '' : w.g).replace(/["\\]/g, '')) };
                 if (o != null) set.order = String(o);
                 if (w.s.example) set.example = 'true';
-                if (isPub(m)) { delete set.example; return pubFront(w.id, set, 'Published map moved back in the viewer').catch(function (e) { tell(pubSay(e, 'Published copy not moved back on the website')); }); }
+                if (isPub(m)) { delete set.example; return pubFront(w.id, set, 'Published map moved back in the viewer').catch(function (e) { tell(pubSay(e, 'Published map not moved back on the website')); }); }
                 return siteFront(w.id, { set: set }, 'Map moved back in the viewer').catch(function () {});
               }
             }).then(function () {   // its name back, where the move gave it one: in this browser if that one is kept here
@@ -2786,7 +2788,7 @@ import { ask, tell } from './say.js';
       }, function () { removeGroup(name); });
     }
     // The owner's view of private maps (the book's Own sites, piece 3): where _config.yml does not say publish: all, the
-    // build draws only the published copies, so the data repository's maps (maps/<id>.graphml, .xml or .sbgn with
+    // build draws only the published maps, so the data repository's maps (maps/<id>.graphml, .xml or .sbgn with
     // maps/<id>.md) reach the list only here: with a token, read through GitHub's API and drawn in this browser
     // (drawText), each the entry the build would write for it (build.py main), handed to the list as a map of the
     // site (V.setPrivate), so it is opened, edited, renamed, moved, deleted and published as one. Its file and

@@ -1,7 +1,8 @@
 # Builds the atlas from maps/: every map file drawn as its own editor draws it, with the data a click shows.
 #   python3 build.py
-# What is drawn (the book's Own sites): the published copies in published/ of the site repository always (the
-#   viewer's Publish writes them; published() below); the maps of the data repository (maps/, test-maps/) only where
+# What is drawn (the book's Own sites): the public versions of the data repository's maps (the viewer's Publish, staged
+#   by --stage-public) and the maps in published/ of the site repository (a new site's examples) always (published()
+#   below); the maps of the data repository (maps/, test-maps/) only where
 #   _config.yml says publish: all (setup 3, how the sites made before Publish work), else they stay unseen, but for
 #   the group Tests (tests_only: the maps the browser tests open by address, public as saved).
 # maps/<id>.graphml (yEd) is drawn by renderers/yrender/yrender.js, maps/<id>.xml (CellDesigner) by
@@ -514,7 +515,7 @@ def write_entry(eid, e, body):
 
 
 def entry(mid, folder='maps'):
-    # maps/<id>.md (published/<id>.md for a published copy): front matter (simple "key: value" lines) and the text
+    # maps/<id>.md (published/<id>.md for a map kept in published/): front matter (simple "key: value" lines) and the text
     path = os.path.join(ROOT, folder, mid + '.md')
     return front(open(path, encoding='utf-8').read()) if os.path.exists(path) else ({}, '')
 
@@ -568,7 +569,7 @@ def one_repo():
 def publish_all():
     # setup 3 (publish: all in _config.yml): every map of the data repository is drawn onto the site, as the sites
     # made before Publish work; setup 1 the same with the maps in the site repository. Without either only the
-    # published copies are (setup 2): a map of the data repository stays unseen unless its owner publishes a copy, so a
+    # published maps are (setup 2): a map of the data repository stays unseen unless its owner publishes it, so a
     # mistake leaves a map unseen, never exposed
     return one_repo() or config_is('publish', 'all')
 
@@ -609,7 +610,7 @@ def stage_public(data):
     # python3 build.py --stage-public DATA (the book's Publishing, one public version per map): DATA a clone of the data
     # repository. A map whose page (maps/<id>.md) says public: <name> and published: <commit>, and is not deleted, is
     # public as it was at that commit: its file and page there are written into public-maps/<name><ext> and
-    # public-maps/<name>.md (title, topic, group, order and text of the page at the commit; from: <id>; aka: the address
+    # public-maps/<name>.md (title, topic, group, order and text of the page at the commit; aka: the address
     # of the copy Publish wrote before, <id>-public), drawn by published() as the site repository's published/ is. A
     # commit not in the clone is fetched alone (the clone is shallow); one not found leaves the map off the site, said
     # as a warning. published: live (the map edited on the website directly) is public as it is now, from the clone.
@@ -653,8 +654,8 @@ def stage_public(data):
         q = lambda v: json.dumps(str(v).replace('"', '').replace('\\', ''), ensure_ascii=False)
         open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)
         open(os.path.join(out, name + '.md'), 'w', encoding='utf-8').write(
-            '---\ntitle: %s\ntopic: %s\ngroup: %s\norder: %d\nfrom: %s\npublished: %s\naka: %s\n---\n%s' % (
-                q(title), q(then.get('topic', title)), q(then.get('group', '')), number(then.get('order')), q(mid), q(at),
+            '---\ntitle: %s\ntopic: %s\ngroup: %s\norder: %d\npublished: %s\naka: %s\n---\n%s' % (
+                q(title), q(then.get('topic', title)), q(then.get('group', '')), number(then.get('order')), q(at),
                 q(mid + '-public'), body.strip() + '\n'))
         names.add(name)
         n += 1
@@ -680,11 +681,11 @@ def number(v):
 
 def published(search, taken, folder='published'):
     pub = set()
-    # published/ of the site repository: the maps kept there (the examples a new site starts with; the copies an
-    # earlier Publish wrote): published/<id>.<ext> and its published/<id>.md (title, topic, group, order, from). Each a
+    # published/ of the site repository: the maps kept there (the examples a new site starts with):
+    # published/<id>.<ext> and its published/<id>.md (title, topic, group, order). Each a
     # map of its own, public, its entry marked published (the list's public tag) and edited in place (edit_path
     # published/<file>, saved into the site repository). folder public-maps: the public versions of maps of the data
-    # repository (stage_public), the same entries with from: the map they are a state of, published: the commit, and
+    # repository (stage_public), the same entries with published: the commit, aka, and
     # no edit_path (the owner edits the map and publishes the changes)
     own = folder == PUBLIC
     for f in sorted(glob.glob(os.path.join(ROOT, folder, '*'))):
@@ -699,8 +700,6 @@ def published(search, taken, folder='published'):
         meta, body = entry(mid, folder)
         title = meta.get('title', mid)
         more = {'topic': meta.get('topic', title), 'published': True, 'tag': 'public', 'written': meta.get('written', '')}
-        if meta.get('from') and not own:
-            more['from'] = meta['from']
         if own:   # its map's ID stays out of the public index: the owner's list knows it by its public name (this entry's id)
             more['public_at'], more['aka'] = meta.get('published', ''), meta.get('aka', '')
         if ext == '.sbgn':
@@ -806,7 +805,7 @@ def main():
     search, sids = [], set()
     data = publish_all()
     if not data:
-        print('note: publish: all is not in _config.yml, so only the published copies and the group Tests are drawn')
+        print('note: publish: all is not in _config.yml, so only the published maps and the group Tests are drawn')
     sources = tests_only(sorted(glob.glob(os.path.join(ROOT, 'maps', '*.graphml')) + glob.glob(os.path.join(ROOT, 'maps', '*.xml'))), data)
     for src in sources:
         mid, ext = os.path.splitext(os.path.basename(src))
