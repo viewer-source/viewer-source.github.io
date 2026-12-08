@@ -820,6 +820,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         if (why === 'other') warn('Not on GitHub, kept in this browser (' + e + ').'); else sendFailed(why);
       });
     }
+    // editing just started and left alone: the GitHub recheck answered (it reopens a newer version only with no change
+    // made) and nothing held; resolves true while no change, drag or typing came first (a format's change on opening)
+    function untouchedStart() {
+      return Promise.resolve(shared.recheckP).catch(function () {}).then(settled).then(function () { return on && !edits && !shared.dirty && !shared.typing; });
+    }
     function settled() {   // a move still being drawn into the file, or a drag or an area still held: waited for, so src() holds it and no drag outlives the reopen (its node numbers are the old text's)
       return new Promise(function (res) { (function w() { if (drawing || drag || band) setTimeout(w, 100); else res(); })(); });
     }
@@ -1653,7 +1658,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (site) { site.base = site.pending && site.pub != null ? site.pub : t0; site.fromDraft = t0 !== site.base; }   // no token: the site's text, a draft on top of it
       if (site) { site.known = site.mine ? (mine[site.id] ? mine[site.id].text : null) : V.drafts[site.id] ? V.drafts[site.id].text : null; site.clashed = false; }   // what this browser kept of the map when it was opened (local: the save clash)
       if (site && site.pending && canFolder && V.folderName()) folderCheck();
-      stuck = false; undo = []; frameTake = false;
+      stuck = false; undo = []; frameTake = false; shared.recheckP = null;
       histTake(F.asRead ? t0 : t, g);   // SBGN-ML: the file as read (its sites put back on opening, sbIn), as it was left
       edits = 0;
       if (reSel && V.chosen && reSel.map === V.chosen.id) {   // reloaded while editing this map: its selection back
@@ -2177,7 +2182,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // move made the save finds it and says so, as before
     function recheck(p, g, m) {
       var s0 = site;
-      api('/contents/' + p.path + '?ref=main').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      shared.recheckP = api('/contents/' + p.path + '?ref=main').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
         if (!d || d.sha === g.sha || !on || site !== s0) return;
         if (passed[p.path] && passed[p.path][d.sha]) return;   // the file's path answered with a version this page's own save replaced (GitHub does for a while after a save): not newer
         learnt(p.path, d.sha);
@@ -3945,4 +3950,4 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); }   // the part's statements, in their order
-    export { emptyClick, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { untouchedStart, emptyClick, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

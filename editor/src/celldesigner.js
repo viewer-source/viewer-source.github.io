@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { boxOf, drag, edges2, f1, gE, gN, gridBlock, lastFor, lastSvg, nodes2, num, on, parse, placed, points, pt, rebase, setText, spotNo, undo, warn } from './core.js';
+import { untouchedStart, boxOf, drag, edges2, f1, gE, gN, gridBlock, lastFor, lastSvg, nodes2, num, on, parse, placed, points, pt, rebase, setText, spotNo, undo, warn } from './core.js';
 import { bx, dropCopies, picOff, toPic } from './live.js';
 import { glyphMid } from './geometry.js';
 import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat, cdFront, cdHow, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMoveSays, cdNameOf, cdOnLine, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen } from './cdcreate.js';
@@ -295,7 +295,7 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
     function cdOpened() {   // the canvas's white taken off; Settings, Editing, Open with SBGN glyphs once the engines are in
       plainCanvas();
       var m = V.current;
-      shared.F.load().then(function () { (window.requestIdleCallback || function (f) { setTimeout(f, 0); })(function () { if (on && V.current === m) cdOpenSbgn(); }); });
+      shared.F.load().then(function () { return V.current === m && untouchedStart(); }).then(function (ok) { if (ok && V.current === m) cdOpenSbgn(); }, function () {});   // a failed load is said by load itself
     }
     function plainCanvas() {
       var el = V.img;

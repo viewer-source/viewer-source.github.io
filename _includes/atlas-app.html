@@ -5405,8 +5405,8 @@ page, so its styles keep the base they were made on).
   // the viewer's names the editor reads and writes
   var V = Object.defineProperties({ build: BUILD, renderers: RENDERERS }, {
     level: { get: function () { return editLevel(); } },
-    fanout: { get: function () { return FANOUT; } },
-    cdSbgnOpen: { get: function () { return CDSBGN; } },   // Settings, Editing, Open with SBGN glyphs (cdcreate.js cdOpenSbgn)   // Settings, Editing, Proposed: AND and OR gates may have several lines out
+    fanout: { get: function () { return FANOUT; } },   // Settings, Editing, Proposed: AND and OR gates may have several lines out
+    cdSbgnOpen: { get: function () { return CDSBGN; } },   // Settings, Editing, Open with SBGN glyphs (cdcreate.js cdOpenSbgn)
     grab: { get: function () { return GRAB; } },   // Settings, Gestures: a mouse or trackpad drag moves the map (else it selects an area)   // 'full' or 'layout': the include's ceiling, then Settings, Editing
     tick: { get: function () { return tick; } }, setDid: { get: function () { return setDid; } }, lsSnap: { get: function () { return lsSnap; } },   // undo of settings (above)
     lsDid: { get: function () { return lsDid; } }, setFirst: { get: function () { return setFirst; } }, typing: { get: function () { return typingText; } }, letter: { get: function () { return letter; } },

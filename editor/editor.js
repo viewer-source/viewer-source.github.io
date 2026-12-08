@@ -1506,6 +1506,8 @@
       // a press waiting to become a click
       typing: none,
       // a name being typed on the map (create.js typeIn)
+      recheckP: none,
+      // the GitHub recheck of the map just opened for editing, while it runs (core.js recheck, untouchedStart)
       cdPend: none
       // a CellDesigner structural state or unit of information shown before it is in the file, written once it has a value: { id, kind, angle } (cdcreate.js)
     },
@@ -3579,11 +3581,10 @@
     plainCanvas();
     var m = V.current;
     shared.F.load().then(function() {
-      (window.requestIdleCallback || function(f) {
-        setTimeout(f, 0);
-      })(function() {
-        if (on && V.current === m) cdOpenSbgn();
-      });
+      return V.current === m && untouchedStart();
+    }).then(function(ok) {
+      if (ok && V.current === m) cdOpenSbgn();
+    }, function() {
     });
   }
   function plainCanvas() {
@@ -20199,6 +20200,12 @@
       else sendFailed(why);
     });
   }
+  function untouchedStart() {
+    return Promise.resolve(shared.recheckP).catch(function() {
+    }).then(settled).then(function() {
+      return on && !edits && !shared.dirty && !shared.typing;
+    });
+  }
   function settled() {
     return new Promise(function(res) {
       (function w() {
@@ -21495,6 +21502,7 @@
     stuck = false;
     undo = [];
     frameTake = false;
+    shared.recheckP = null;
     histTake(F.asRead ? t0 : t, g);
     edits = 0;
     if (reSel && V.chosen && reSel.map === V.chosen.id) {
@@ -22226,7 +22234,7 @@
   }
   function recheck(p, g, m) {
     var s0 = site;
-    api("/contents/" + p.path + "?ref=main").then(function(r) {
+    shared.recheckP = api("/contents/" + p.path + "?ref=main").then(function(r) {
       return r.ok ? r.json() : null;
     }).then(function(d) {
       if (!d || d.sha === g.sha || !on || site !== s0) return;
