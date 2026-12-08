@@ -2,6 +2,7 @@
 // (padding 0) keeps that closer room only while it stays there; dragged away from the corner and back past where it
 // began, in one drag, the holder grows with the padding (12). On a CellDesigner and an SBGN-ML map. Nothing is saved.
 //   node tests/pad-away.js [viewer folder: its editor and renderers served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var local = process.argv[2];
 var MAPS = [['https://viewer-source.github.io/#test-acly-celldesigner', 'cd:COMPARTMENT', 'cd:PROTEIN', 12], ['https://viewer-source.github.io/#test-glycolysis-sbgn', 'compartment', 'macromolecule', 0]];

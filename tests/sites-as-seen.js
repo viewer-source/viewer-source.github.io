@@ -6,6 +6,7 @@
 // 3. That file of 1, as another tool saves it with the links kept, added again with Show sites ticked: its sites
 //    drawn again from the notes.
 //   node tests/sites-as-seen.js <SBGN-ML file with sites> [base address] [--local]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var file = args[0], base = args[1] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..'), bad = 0;

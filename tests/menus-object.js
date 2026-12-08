@@ -7,6 +7,7 @@
 // on empty space the page's; inside a complex with no annotation (no item in view mode) the map's menu. Nothing is
 // saved (no token). No script error.
 //   node tests/menus-object.js [base address]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var PAGE = /^(Switch to|New SBGN-ML map|New CellDesigner map|Full screen|Download|Copy image|Open in)/, GRID = /^(Show grid|Snap to grid|Snap map to grid|Repack all complexes|Remove all bend points)/;

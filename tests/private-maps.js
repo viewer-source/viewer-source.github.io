@@ -20,6 +20,7 @@
 //      is let go; after a reload no click data read again.
 //   No script error.
 //   node tests/private-maps.js [base address] [viewer folder: its editor served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto');
 var base = process.argv[2] || 'https://viewer-source.github.io/?style=default-edit';
 var local = process.argv[3], edNow = local ? require('./editor-now.js')(local) : null;   // a viewer folder: its editor served in place of the page's

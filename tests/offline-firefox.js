@@ -4,6 +4,7 @@
 //   PLAYWRIGHT_BROWSERS_PATH=<folder with Playwright's Firefox> node tests/offline-firefox.js [base address] [--map=<id>]
 // Each run starts from an empty profile. Behind a proxy with its own certificate authority (CA_BUNDLE, a PEM file),
 // the authority is put into that profile with certutil, as Firefox refuses a worker on a site it does not trust.
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { firefox } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 var args = process.argv.slice(2);
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';

@@ -3,6 +3,7 @@
 // fails every request to it as a lost connection would (route.abort), "refused" answers 401. Part T: with a token.
 // Part F: no token, a folder (the browser's private file system), the whole browser offline (context.setOffline).
 //   node tests/offline-probe.js [base address] [T|F]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown

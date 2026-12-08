@@ -4,6 +4,7 @@
 // a recolour undone shows the map as it is again. CellDesigner and SBGN-ML. Nothing is saved (no token).
 // The SBGN-ML colour test is a file of the test set, added by Add map from file before the test starts.
 //   node tests/map-choices.js [base address] [viewer folder: its editor served in place of the page's] --data=<clone of the data repository>
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var chromium = require('playwright').chromium, fs = require('fs'), path = require('path'), OM = require('./lib/open-map.js');
 var pos = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = pos[0] || 'https://viewer-source.github.io/', local = pos[1], bad = 0;

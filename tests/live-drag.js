@@ -12,6 +12,7 @@
 // difference there is run again before it is believed. After the change is committed, pass the commit before it. Maps are the site's, read live: the two runs of a case follow each
 // other, so a map changed on the site between them shows as a difference (run again).
 //   node tests/live-drag.js [commit]        (needs Playwright; run from viewer/; ONLY=<part of a case's name> runs those)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var here = path.join(__dirname, '..'), rev = process.argv[2] || 'HEAD', URL = 'https://viewer-source.github.io/#';
 function src(which, rel) {   // a file of the working tree or of the commit

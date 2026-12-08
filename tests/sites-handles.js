@@ -3,6 +3,7 @@
 // ticked, round the whole one. On the live page with this tree's editor (--local) or the page's own, a reader's file
 // with sites on its state variables added with no token; up to six circles clicked each way.
 //   node tests/sites-handles.js <SBGN-ML file with sites on its state variables: notes/check-files/sites-shown-camk-v01.sbgn> [base address] [--local]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var file = args[0], base = args[1] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..'), bad = 0;

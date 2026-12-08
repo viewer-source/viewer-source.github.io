@@ -11,6 +11,7 @@
 //      5b. Make a copy of it: the copy committed at once.
 //   6. Disconnected while editing: the moves kept in this browser; the page opened connected again sends them.
 //   node tests/own-to-github.js [base address] [viewer folder: its editor served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];

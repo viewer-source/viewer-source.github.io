@@ -8,6 +8,7 @@
 // which fits no two entities or species: a stimulation (SBGN-ML), a reduced physical stimulation (CellDesigner); taken
 // for one line, nothing. Nothing is saved.
 //   node tests/sign-in-hand.js [viewer folder: its editor served in place of the page's] [base address]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var local = process.argv[2], base = process.argv[3] || 'https://viewer-source.github.io/';
 (async function () {

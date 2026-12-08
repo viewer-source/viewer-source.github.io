@@ -15,6 +15,7 @@
 //   node tests/deleted.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (the page's changes since
 // REV, default HEAD; build the editor first), as tests/edit-reload.js
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), SL = require('./lib/site-list.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';

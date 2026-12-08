@@ -8,6 +8,7 @@
 // No script error.
 // Both maps are files kept for tests, added by Add map from file before the test starts.
 //   node tests/sv-shared.js [base address] [viewer folder: its editor and renderers served in place of the page's] --data=<clone of the data repository>
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), OM = require('./lib/open-map.js');
 var pos = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = pos[0] || 'https://viewer-source.github.io/', local = pos[1];

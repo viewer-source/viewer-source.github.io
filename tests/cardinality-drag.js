@@ -7,6 +7,7 @@
 // CellDesigner (Testing Glycolysis): a click on a reactant's box selects its line, a drag is not done, says nothing and changes
 // nothing, Delete then takes out the number (not the line). Nothing is saved (no token). No script error.
 //   node tests/cardinality-drag.js [base address] [viewer folder: its editor and renderers served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];

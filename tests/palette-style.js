@@ -10,6 +10,7 @@
 // as a page of its own (about:blank first: a hash change alone keeps the Edit window open). Nothing is saved (no token).
 // No script error.
 //   node tests/palette-style.js [base address] [viewer folder: its editor served in place of the page's] --data=<clone of the data repository>   (Testing Glycolysis from its test set, added as a person adds a file)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');   // BROWSER=webkit or firefox: the same test in another engine
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var args = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });

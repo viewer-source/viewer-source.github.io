@@ -3,6 +3,7 @@
 // root page, the triacylglycerol map (CellDesigner, red HSL) and SREBP (SBGN-ML). Read from the editor's drawing (every
 // fill and stroke in order). Nothing is saved (no token).
 //   node tests/original.js [base address] [viewer folder: its editor served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var chromium = require('playwright').chromium, fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;

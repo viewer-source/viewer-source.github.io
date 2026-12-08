@@ -5,6 +5,7 @@
 // layer text's own x and y the same as its bounds in the file; moved and resized after that shift; undone; added again
 // on the shifted map. Before the fix the outline stayed where the map was before the shift and handles missed the image.
 //   node tests/bg-drift-live.js [base address] [--local]   (--local: the editor and renderers of the working tree routed in)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/', local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0;
 var ok = (w, v, m) => { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + w + (v ? '' : '  ' + (m || ''))); };

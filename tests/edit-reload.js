@@ -8,6 +8,7 @@
 //   node tests/edit-reload.js <base address> <clone of the site's data repository> [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (the page's changes since
 // REV, default HEAD, applied to the page's text; build the editor first), to check before a release.
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/';

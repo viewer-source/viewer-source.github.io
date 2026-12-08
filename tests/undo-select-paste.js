@@ -11,6 +11,7 @@
 // species), pasted on Glutaminolysis CellDesigner (14), moved by the keys, a click away, Cmd+Z: the paste selected, no
 // node of Glutaminolysis.
 //   node tests/undo-select-paste.js [--data=<clone of the data repository>]   (run from viewer/, after node editor/build.js; OLD=1: the committed editor)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), OM = require('./lib/open-map.js');
 var DATA = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7);
 var MAPS = process.env.MAPS ? process.env.MAPS.split(',') : ['test-glycolysis-sbgn', 'test-aspirin-celldesigner', 'test-aspirin-graphml'];

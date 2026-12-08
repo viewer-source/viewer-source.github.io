@@ -4,6 +4,7 @@
 // there; an added product drawn from a point of the main line (not the square) to a new species, leaving at the
 // products' join; a reaction sign onto a square and Add reactant between two species refused. Nothing is saved.
 //   node tests/cd-add.js [address] [viewer folder: its editor served in place of the page's] [screenshot folder]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldesigner', local = process.argv[3], shots = process.argv[4];

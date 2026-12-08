@@ -6,6 +6,7 @@
 // other way round, is a difference. Testing Glycolysis SBGN-ML, the full editor, no token, the working tree's editor
 // and renderers routed into the live page.
 //   node tests/drag-preview.js --data=<clone of the data repository> [viewer folder]   (LIVE=1: the page's own code; ONLY=<case name part>; SHOT=<prefix>)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });   // --data=... is no address or folder

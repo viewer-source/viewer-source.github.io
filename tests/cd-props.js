@@ -5,6 +5,7 @@
 // file and undone; a modifier's Line colour and a reaction's (no ports' rows), written and drawn, the reaction's added
 // reactants and products keeping their own. Nothing is saved (no token). No script error.
 //   node tests/cd-props.js [address] [viewer folder: its editor and renderers served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldesigner', local = process.argv[3];
 (async function () {

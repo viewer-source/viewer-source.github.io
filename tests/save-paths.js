@@ -13,6 +13,7 @@
 // What happens to the reader's version after a refusal as changed (kept beside the map): tests/save-clash.js.
 //   node tests/save-paths.js <base address> <clone of the site's data repository> [--local]
 // --local: the editor of the working tree routed into the live page, to check before a release.
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');   // BROWSER=webkit or firefox: the same test in another engine
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page

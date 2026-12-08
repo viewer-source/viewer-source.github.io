@@ -8,6 +8,7 @@
 //   3. two compartments overlapping in the larger-in-front order: everything moved, then the larger alone dragged a
 //      little within the same overlap: the order stays both times.
 // node tests/stack-live.js [base address] [--local]   (--local: the working tree's editor and renderers routed in)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var base = args[0] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..');

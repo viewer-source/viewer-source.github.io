@@ -3,6 +3,7 @@
 // SBGN-ML text holds both arcs from the gate; a NOT gate keeps one line out either way; unticked again, the lines the
 // map holds stay. The tick box is undone by Cmd+Z as every setting. Nothing is saved (no token).
 //   node tests/fanout.js [address]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn';
 (async function () {

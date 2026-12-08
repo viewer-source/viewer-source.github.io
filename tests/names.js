@@ -11,6 +11,7 @@
 //   7. Case as on a Mac: a name differing only in case is taken; a map renamed to its own name in other case is fine.
 //   node tests/names.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), SL = require('./lib/site-list.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/?style=default-edit';

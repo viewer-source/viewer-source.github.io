@@ -9,6 +9,7 @@
 // inhibitions), which the paste selects with its reactions. Nothing is saved (no token). No script error.
 //   node tests/group-drag.js [base address]      (run from viewer/, after node editor/build.js; OLD=1: the committed editor,
 //   to see a case fail before a change; MAPS=<id>,<id>: those maps only)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var MAPS = process.env.MAPS ? process.env.MAPS.split(',') : ['test-glycolysis-sbgn', 'test-glycolysis-celldesigner', 'test-glycolysis-graphml', 'test-aspirin-celldesigner'];

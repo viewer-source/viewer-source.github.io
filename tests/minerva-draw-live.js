@@ -14,6 +14,7 @@
 //   [FROM3=1] node tests/minerva-draw-live.js <folder of the zips> [base address] [--local]   (FROM3: cases 3 to 5 only)
 // The zips: pathwayforge sources/minerva/ (open projects). --local: the editor and the renderers of the working tree
 // routed into the live page (build the editor first).
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var zips = process.argv[2], base = process.argv[3] && process.argv[3][0] !== '-' ? process.argv[3] : 'https://viewer-source.github.io/';

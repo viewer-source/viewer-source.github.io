@@ -17,6 +17,7 @@
 // answered 502); --file: the map's text
 // to start from (default the data repository's maps/pdh-celldesigner.xml); a .sbgn file is played as an SBGN-ML map of the
 // owner's (the examples' extra/pdh-graphml/pdh-graphml.sbgn), its leftmost glyph moved
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var fs = require('fs'), path = require('path'), crypto = require('crypto'), { chromium } = require('playwright'), editorNow = require('./editor-now.js');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, pos = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var opt = function (k) { return (args.filter(function (a) { return a.indexOf('--' + k + '=') === 0; })[0] || '').slice(k.length + 3); };

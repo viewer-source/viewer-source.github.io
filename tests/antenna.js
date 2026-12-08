@@ -6,6 +6,7 @@
 // selected by Select all of this kind. Read from the SBGN-ML text the editor would save (bboxes, ports, render font
 // sizes). Nothing is saved (no token). No script error.
 //   node tests/antenna.js --data=<clone of the data repository> [address] [viewer folder: its editor and renderers served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });   // --data=... is no address or folder
 var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn', local = argv[1], base = url.split('#')[0], ref = url.split('#')[1] || '', fs = require('fs'), path = require('path');

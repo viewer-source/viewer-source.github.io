@@ -12,6 +12,7 @@
 //   node tests/complex-names.js [base address] [--local] [--data=<clone of the data repository>]   (--local: the working
 //   tree's editor and renderers routed in; f001-glycolysis is the test set's file, added by Add map from file; --data
 //   defaults to this viewer's test-maps link)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var path = require('path'), fs = require('fs'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
 var OM = require('./lib/open-map.js');

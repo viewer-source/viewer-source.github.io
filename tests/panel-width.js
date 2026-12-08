@@ -3,6 +3,7 @@
 // Properties shows, and compares every visible control's place and size. Runs on a page with the editor, by default
 // the root page on an SBGN-ML map; [css] adds a style sheet first (to try a change before it is pushed).
 //   node tests/panel-width.js [address] [css]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', css = process.argv[3];
 var WIDE = 520, NODE = 'ADCY';

@@ -8,6 +8,7 @@
 //   4. Switch where maps are saved: the GitHub card names the site's repository, never a data repository.
 //   No script error.
 //   node tests/one-repo.js [base address] [viewer folder: its editor served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] || 'https://viewer-source.github.io/';

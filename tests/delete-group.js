@@ -11,6 +11,7 @@
 //   6. A GraphML map and its twin selected and deleted together: the twin goes with it, no line of its own.
 //   7. Shift-click on a group's heading selects it; Esc lets it go; the Delete key deletes it, all shown in Deleted at once; Cmd+Z.
 //   node tests/delete-group.js [base address] [--local]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), SL = require('./lib/site-list.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';

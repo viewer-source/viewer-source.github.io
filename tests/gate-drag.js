@@ -5,6 +5,7 @@
 // Unchanged: an AND gate's drag on a species moves the map; a NOT gate's drag on empty space moves the map. Nothing is
 // saved (no token). No script error anywhere.
 //   node tests/gate-drag.js [address] [--local]   (--local: the working tree's editor and renderers routed in)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var path = require('path'), fs = require('fs'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });

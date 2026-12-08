@@ -4,6 +4,7 @@
 //    120 by 60 in Properties, one species moved.
 // 2. GraphML (Glycolysis): two nodes moved by the arrow keys (the GraphML editor moves, it makes nothing).
 //   node tests/make-check-files.js <out folder> [base address]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var out = process.argv[2], base = process.argv[3] || 'https://viewer-source.github.io/';
 fs.mkdirSync(out, { recursive: true });   // the out folder made when it is missing

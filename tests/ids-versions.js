@@ -3,6 +3,7 @@
 // its members' identifiers each with a cross; a cross takes one out of the hasVersion bag; + adds a new one into that
 // bag, not under bqbiol:is; undo puts the file back byte for byte. Nothing is saved (no token). No script error.
 //   node tests/ids-versions.js [base address] [viewer folder: its editor and renderers served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
 (async function () {

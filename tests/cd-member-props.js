@@ -6,6 +6,7 @@
 // sa_n5_n0 inside sa_n5 on Glycolysis CellDesigner shows a complex's rows (no Multimer). Nothing is saved (no token).
 // No script error.
 //   node tests/cd-member-props.js [base address] [--data=<clone of the data repository>]   (default: this viewer's test-maps link)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path'), OM = require('./lib/open-map.js');
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7) || path.join(__dirname, '..');

@@ -20,6 +20,7 @@
 //   8. With a token (GitHub played here): a picture put on is sent to maps/glyphs/ before the note is written.
 //   node tests/minerva-pic-live.js [base address] [--local] --data=<clone of the data repository>   (--local: the editor and renderers
 //   of the working tree routed into the page; --data: the files GitHub gives in case 8)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';

@@ -55,7 +55,8 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   await page.keyboard.press('?'); await page.waitForTimeout(300);
   ok('while editing, the ? key opens the editor\'s help', (await shown('m2-ed-help-box')) && !(await shown('m2-tips')));
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-  await page.click('#m2-rail .m2-ri[data-win="set"]'); await page.waitForTimeout(300);
+  // with the Edit window on the right (the default) Settings stay open on the left while editing: opened only if not in sight
+  if (!(await page.$eval(sign, function (x) { return !!x.offsetParent; }))) { await page.click('#m2-rail .m2-ri[data-win="set"]'); await page.waitForTimeout(300); }
   await page.click(sign); await page.waitForTimeout(300);
   ok('while editing, the Settings ? opens Gestures and keys', (await shown('m2-tips')) && !(await shown('m2-ed-help-box')));
   ok('no page errors', !errs.length); if (errs.length) console.log(errs.join('\n'));

@@ -9,6 +9,7 @@
 //   4. Make a copy: the copy shown, no name field open.
 //   5. Move to..., Cmd+Z: its page back with its order; the move's build arriving after the undo changes nothing.
 //   node tests/build-lag.js [base address] [--local]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';

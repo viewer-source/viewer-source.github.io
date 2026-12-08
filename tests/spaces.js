@@ -25,6 +25,7 @@
 //      there.
 //   No script error.
 //   node tests/spaces.js [base address] [viewer folder: its editor served in place of the site's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], fs = require('fs'), path = require('path');

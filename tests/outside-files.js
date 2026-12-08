@@ -8,6 +8,7 @@
 //   node tests/outside-files.js <data clone> [base address] [--local] [files ...]   (default: the list below, from the
 //   site's data repository cloned at <data clone>)
 // --local: the working tree's editor and renderers routed into the live page.
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });

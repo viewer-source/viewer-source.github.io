@@ -4,6 +4,7 @@
 // production and its process made; a stimulation dragged from the first over that process: the square on the middle of
 // one of the process's sides, inside its box's reach. Nothing is saved (no token). No script error.
 //   node tests/landing-marks.js --data=<clone of the data repository> [address] [viewer folder: its editor served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });   // --data=... is no address or folder
 var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn', local = argv[1], base = url.split('#')[0], ref = url.split('#')[1] || '';

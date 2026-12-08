@@ -7,6 +7,7 @@
 // working tree's editor.js routed into the page.
 // The maps are files of the test set, added by Add map from file in each page's own browser context.
 //   node tests/transmembrane.js [--local] --data=<clone of the data repository>   (needs Playwright; run from viewer/)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), OM = require('./lib/open-map.js');
 var here = path.join(__dirname, '..'), local = process.argv.indexOf('--local') >= 0, BASE = 'https://viewer-source.github.io/';
 function editor() {   // editor.js joined as Jekyll joins it

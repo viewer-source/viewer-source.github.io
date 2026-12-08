@@ -14,6 +14,7 @@
 //   6. Catalysis dragged from one macromolecule to another (a catalysis ends only at a process): nothing made.
 //   7. a glyph with lines dragged onto a complex: the move taken back.
 //   node tests/silent-editor.js [base address] --data=<clone of the data repository>   (Testing Glycolysis from its test set, added as a person adds a file)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
 var OM = require('./lib/open-map.js');   // a map by its address, checked; a test-set map added from its file

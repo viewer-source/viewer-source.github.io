@@ -14,6 +14,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/graphml-delete.js [base address] [--local] --data=<clone of the data repository>   (--local: the working
 //   tree's editor, renderers and page routed in)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), cp = require('child_process'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
 var argv = process.argv.slice(2), local = argv.indexOf('--local') >= 0, data = (argv.filter(function (a) { return a.indexOf('--data=') === 0; })[0] || '').slice(7);
 var args = argv.filter(function (a) { return a.slice(0, 2) !== '--'; });

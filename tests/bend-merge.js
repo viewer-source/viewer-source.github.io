@@ -6,6 +6,7 @@
 // two bends that were close already.
 // Nothing is saved (no token). No script error.
 //   node tests/bend-merge.js [base address] [--local]   (--local: the working tree's editor routed in)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var path = require('path'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });

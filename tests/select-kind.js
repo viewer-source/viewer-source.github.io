@@ -7,6 +7,7 @@
 // each node's centre (GraphML maps have no Properties: there the selection alone is checked). Maps: Testing
 // Glycolysis (SBGN-ML), Glycolysis (CellDesigner), Glycolysis (GraphML). Nothing is saved (no token). No script error.
 //   node tests/select-kind.js [base address] [--local]   (--local: the working tree's editor and renderers routed in)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var path = require('path'), fs = require('fs'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });

@@ -6,6 +6,7 @@
 // reaction into the phenotype and one from it taken (CellDesigner's phenotype is a species); the reaction's product end
 // dragged onto the third protein moves there, then onto the phenotype. Nothing is saved (no token).
 //   node tests/cd-rules.js [address] [viewer folder: its editor and renderers served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldesigner', local = process.argv[3];

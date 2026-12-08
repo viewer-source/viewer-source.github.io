@@ -14,6 +14,7 @@
 //   node tests/minerva-zip-live.js <folder of the zips> [base address] [--local]
 // The zips: pathwayforge sources/minerva/ (AD_UC_comparison.zip, asthma_map_bg.zip, HIDmap_v14.zip; open projects). --local: the editor
 // and the viewer of the working tree routed into the live page (build the editor first).
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), zlib = require('zlib');
 var zips = process.argv[2], base = process.argv[3] && process.argv[3][0] !== '-' ? process.argv[3] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0;

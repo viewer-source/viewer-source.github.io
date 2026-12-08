@@ -4,6 +4,7 @@
 // Cmd+Z again gives the selection back too. On an SBGN-ML map and a CellDesigner one. No script error.
 // The maps from the test set, added by Add map from file (kept in this browser, editable without a token).
 //   node tests/undo-select.js --data=<clone of the data repository> [viewer folder: its editor served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), OM = require('./lib/open-map.js');
 var local = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); })[0], BASE = 'https://viewer-source.github.io/';
 var MAPS = process.env.ONE ? [process.env.ONE] : ['testing-glycolysis-sbgn', 'test-maps/test-set/maps/enos-celldesigner.xml', 'test-maps/test-set/maps/enos-graphml.graphml'];   // a test-set name, or a file of the test set

@@ -6,6 +6,7 @@
 // A test-set name in MAP is added by Add map from file and opened by the address it gets in this browser.
 //   node tests/tag-colours.js [base address] [viewer folder: its editor served in place of the page's] --data=<clone of the data repository>
 var OM = require('./lib/open-map.js'), pos = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');   // BROWSER=webkit or firefox: the same test in another engine
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var base = pos[0] || 'https://viewer-source.github.io/', local = pos[1], bad = 0, ID = process.env.ID || 'glyph41';

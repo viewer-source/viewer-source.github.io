@@ -6,6 +6,7 @@
 // 5. view mode after editing: Cmd+S is not taken by the editor (as before any editing)
 //   node tests/keys-back.js [base address] [--local] --data=<clone of the data repository>
 // --local: the working tree's editor and the page's changes since HEAD (or REV, the commit live now) routed in
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';

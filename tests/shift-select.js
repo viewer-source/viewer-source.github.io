@@ -7,6 +7,7 @@
 // it (these maps have no compartment), then Shift with a drag from the compartment's inside round the protein: the
 // protein selected, the compartment not, nothing moved. Nothing is saved (no token). No script error.
 //   node tests/shift-select.js [base address]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var MAPS = [['test-glycolysis-sbgn', 'compartment', 'macromolecule'], ['test-glycolysis-celldesigner', 'cd:COMPARTMENT', 'cd:PROTEIN'], ['test-glycolysis-graphml', null, null]];

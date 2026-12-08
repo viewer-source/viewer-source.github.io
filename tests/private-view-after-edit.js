@@ -16,6 +16,7 @@
 // GitHub is played by this script.
 //   node tests/private-view-after-edit.js [base address] [--local] --data=<clone of the site's data repository>
 // --local: the working tree's editor routed in
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var fs = require('fs'), path = require('path'), crypto = require('crypto'), { chromium } = require('playwright'), editorNow = require('./editor-now.js');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, pos = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = pos[0] || 'https://viewer-source.github.io/', data = (args.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7);

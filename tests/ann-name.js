@@ -3,6 +3,7 @@
 // symbol PDPK1 as its name too; a second symbol leaves the name; two symbols pasted at once on another unnamed protein
 // name nothing; a molecule is never named by an identifier. Nothing is saved (no token). No script error.
 //   node tests/ann-name.js [base address] [viewer folder: its editor and renderers served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
 (async function () {

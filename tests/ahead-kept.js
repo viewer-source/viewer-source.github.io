@@ -6,6 +6,7 @@
 // data repository.
 //   node tests/ahead-kept.js <clone of the site's data repository> [base address] [--local] --data=<clone of the data repository>
 // --local: the working tree's editor and renderers routed in
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), OM = require('./lib/open-map.js');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });

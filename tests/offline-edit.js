@@ -2,6 +2,7 @@
 // the Edit window says in one line that the file is not kept and how to have it, never the browser's own error.
 //   node tests/offline-edit.js [base address] [--local]
 // --local: the editor of the working tree routed into the live page.
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0;

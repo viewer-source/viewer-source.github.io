@@ -7,6 +7,7 @@
 // a species deleted with its reaction; New CellDesigner map making species and a reaction on an empty map. Nothing is
 // saved (no token). No script error anywhere.
 //   node tests/cd-palette.js [address] [--local]   (--local: the working tree's editor and renderers routed in)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var path = require('path'), fs = require('fs'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');

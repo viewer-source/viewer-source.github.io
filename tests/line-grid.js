@@ -8,6 +8,7 @@
 // units from the bend point's Shift move of 10), and the bend point made by a drag on the lattice (the arc's next point
 // in the file). CellDesigner maps have no line grid (F.fixedEnds, celldesigner.js), not tested here. Nothing is saved (no token). No script error.
 //   node tests/line-grid.js [base address]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var STEPS = [[8, 4], [16, 8], [10, 5]];

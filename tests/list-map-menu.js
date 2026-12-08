@@ -14,6 +14,7 @@
 //   8. Move to... another group: its page's group written too, the map first in that group in the list.
 //   No script error, no dialog.
 //   node tests/list-map-menu.js [base address] [--local]   (--local: the working tree's editor routed in)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var base = args[0] || 'https://viewer-source.github.io/', ed = local ? require('./editor-now.js')(path.join(__dirname, '..')) : null;

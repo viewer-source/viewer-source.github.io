@@ -5,6 +5,7 @@
 // bbox and the stroke-width of its style; CellDesigner: the alias's bounds and its singleLine width), shown at the limit
 // in its field, no warning in the Edit window's status line. Nothing is saved (no token). No script error.
 //   node tests/props-range.js [base address]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=webkit or firefox: the same test in another engine
 var Msg = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page

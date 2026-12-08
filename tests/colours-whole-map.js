@@ -3,6 +3,7 @@
 // Default colours, No colours every species white, Confetti every protein a colour of its own, Original puts the map's own colours back,
 // one undo takes a choice back. Read from the editor's drawing (the role classes c-<role>). Nothing is saved (no token).
 //   node tests/colours-whole-map.js [base address] [viewer folder: its editor served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var chromium = require('playwright').chromium, fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };

@@ -5,6 +5,7 @@
 // PD's rules alone: nothing to or from a submap, nothing out of a phenotype or a perturbing agent onto an entity. Read
 // from the SBGN-ML text the editor would save. Nothing is saved (no token). No script error.
 //   node tests/phenotype-lines.js [address] [viewer folder: its editor and renderers served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', local = process.argv[3], fs = require('fs'), path = require('path');
 (async function () {

@@ -5,6 +5,7 @@
 // within 20 px of the compartment's top; the moves and resizes checked in the file's bounds. Nothing is saved (no
 // token). No script error.
 //   node tests/cd-comp-name.js [address]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var url = process.argv[2] || 'https://viewer-source.github.io/#f001-glycolysis';
 (async function () {

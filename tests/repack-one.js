@@ -4,6 +4,7 @@
 // complex's members move back, nothing outside it moves, and one undo takes the repack back. On an SBGN-ML map, a state variable added to a member has its own menu, without Repack complex.
 // Nothing is saved (no token). No script error.
 //   node tests/repack-one.js [base address]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=webkit or firefox: the same test in another engine
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var base = process.argv[2] || 'https://viewer-source.github.io/';

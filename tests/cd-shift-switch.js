@@ -5,6 +5,7 @@
 // switch back to edit kept the jump. The PDH map as kept for tests, added by Add map from file (no token: kept in this
 // browser). No script error.
 //   node tests/cd-shift-switch.js --data=<clone of the site's data repository> [address] [viewer folder: its editor served in place of the site's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path'), om = require('./lib/open-map.js');
 var args = process.argv.filter(function (a) { return !/^--/.test(a); }), url = args[2] || 'https://viewer-source.github.io/', local = args[3], fs = require('fs');
 (async function () {

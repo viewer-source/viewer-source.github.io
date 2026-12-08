@@ -5,6 +5,7 @@
 // 2. CellDesigner: the compartment's drawn name dragged by itself moves it (the text changes), Cmd+Z takes it back
 //   node tests/layout-compartments.js [base address] [--local] --data=<clone of the data repository>
 // --local: the working tree's editor routed in
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path'), OM = require('./lib/open-map.js');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';

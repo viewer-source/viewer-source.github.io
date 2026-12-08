@@ -6,6 +6,7 @@
 // editor's GraphML (every node's holder and box) is compared with holding.settle run under Node on the GraphML from
 // before the gesture, given the same moves; then the gesture is undone. Any holder or box that differs is named.
 //   node tests/holding-live.js --data=<clone of the data repository> [viewer folder]   (LIVE=1: the page's own code)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });   // --data=... is no address or folder

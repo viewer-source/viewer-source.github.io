@@ -5,6 +5,7 @@
 // that move undone and out at once: editing again starts from the draft, not from the undone move. The folder is
 // played by the browser's private file system.
 //   node tests/quick-leave.js [base address] [map id] [viewer folder: its editor served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/', id = process.argv[3] || 'test-glycolysis-graphml', local = process.argv[4], bad = 0;

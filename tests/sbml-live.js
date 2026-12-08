@@ -10,6 +10,7 @@
 // is parked, the demo does not list it, so the test says so and stops with exit 2; run it on a build with the group
 // back (test-maps/sbml).
 //   node tests/sbml-live.js [base address]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), OM = require('./lib/open-map.js');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var MAPS = ['sbml-biomodels-biomd0000000899-ota2015', 'sbml-biomodels-biomd0000000786-lipniacki2004',

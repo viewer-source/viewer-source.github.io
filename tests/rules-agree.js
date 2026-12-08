@@ -7,6 +7,7 @@
 //   node tests/rules-agree.js [address] [viewer folder: its editor and renderers served in place of the page's] [out.json]
 // It lists and exits 0; with --check it exits 1 on any question answered differently: since drawing and dragging ask the
 // table (plan 3 step 6, item 6) every question should agree, and tests/run-browser.sh runs it so.
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var args = process.argv.slice(2), check = args.indexOf('--check') >= 0; args = args.filter(function (a) { return a !== '--check'; });

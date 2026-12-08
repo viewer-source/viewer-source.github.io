@@ -6,6 +6,7 @@
 // port moved, the turned productions written from the process's port in); Properties' Reversible tick box on a process
 // selected alone, both ways, undone. No script error.
 //   node tests/sbgn-reversible.js [address] [viewer folder: its editor and renderers served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), { DOMParser } = require('@xmldom/xmldom');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', local = process.argv[3];
 (async function () {

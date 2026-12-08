@@ -7,6 +7,7 @@
 // 3. Cmd+Z: the receptor and the ion back;
 // 4. unticked: a second map's receptor stays.
 //   node tests/cd-sbgn-open.js [base address] [--local]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var base = args[0] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..'), bad = 0;

@@ -5,6 +5,7 @@
 // Properties shows, a picture put on so Remove shows). [css] adds a style sheet first (to try a change before it is
 // pushed).
 //   node tests/edit-quiet.js [base address] [css]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs');
 var base = process.argv[2] && !/\.css$/.test(process.argv[2]) ? process.argv[2] : 'https://viewer-source.github.io/';
 var css = process.argv.filter(function (a) { return /\.css$/.test(a); })[0];

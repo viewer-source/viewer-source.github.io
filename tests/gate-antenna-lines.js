@@ -7,6 +7,7 @@
 // gate, well off its antennas, starts nothing. A gate just made, with no lines and no ports: a line drawn into it shows
 // its antenna to the port it will get (facing the line's source), and the line made lands there. Nothing is saved (no token). No script error.
 //   node tests/gate-antenna-lines.js --data=<clone of the data repository> [address] [viewer folder: its editor and renderers served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn', local = argv[1], base = url.split('#')[0], ref = url.split('#')[1] || '';

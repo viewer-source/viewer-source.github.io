@@ -4,6 +4,7 @@
 // glyph's border, the glyph grown only in the steps of the design (width +20 and height in its kind's proportion, 80 by 40:
 // +10), at most one step per state variable added, never smaller; one undo takes back the icon and the growth together. No script error.
 //   node tests/states-crowd.js [base address] [viewer folder: its editor and renderers served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
 (async function () {

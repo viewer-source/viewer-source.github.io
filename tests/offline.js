@@ -11,6 +11,7 @@
 // connection back sends at once, and the map opens from GitHub's new version; G the map open in the editor sent when the
 // connection is back; I another tab's newer text sent, not this tab's older one; J the token pasted again sends what
 // waits; H no token: nothing sent when the connection comes back.
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0;

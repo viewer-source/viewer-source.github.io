@@ -7,6 +7,7 @@
 // 3. CellDesigner (Glycolysis): a species and a line selected, Delete from the right-click menu over the line: both gone.
 // 4. Activity Flow (CaMKII): an influence's arrow end dragged onto another activity lands there.
 //   node tests/delete-escape.js [base address] --data=<clone of the data repository>   (Testing Glycolysis and the Activity Flow CaMKII from its test set, added as a person adds a file)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path'), OM = require('./lib/open-map.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7) ;

@@ -3,6 +3,7 @@
 // a move past the edge left a shift pending; undo and redo across those shifts keep the map still; no negative place in
 // the file. On Glycolysis (SBGN-ML) a node moved past the edge, undone and redone, the map still. Nothing is saved.
 //   node tests/edge-shift.js [viewer folder: its editor served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var local = process.argv[2];
 async function sbgn(page, ok) {   // a node moved past the edge on an SBGN-ML map, undone and redone

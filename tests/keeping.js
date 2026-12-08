@@ -21,6 +21,7 @@
 //      Download: the map's file, then no window on the next visit.
 //   No script error.
 //   node tests/keeping.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path'), fs = require('fs');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');

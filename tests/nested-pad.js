@@ -3,6 +3,7 @@
 // outer line to the holder's inner line (CellDesigner: inside the membrane, 12 by default). Set to 48 in this browser
 // before the page loads, on a CellDesigner and an SBGN-ML map; a species keeps the same 48. Nothing is saved.
 //   node tests/nested-pad.js [viewer folder: its editor and renderers served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var local = process.argv[2];
 var MAPS = [['https://viewer-source.github.io/#test-acly-celldesigner', 'cd:COMPARTMENT', 'cd:PROTEIN', 12], ['https://viewer-source.github.io/#test-glycolysis-sbgn', 'compartment', 'macromolecule', 0]];

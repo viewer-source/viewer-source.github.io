@@ -4,6 +4,7 @@
 // 2. SBGN-ML (Testing Glycolysis): two macromolecules joined from the handle (a process made between them, with its
 //    consumption and production), an inhibition from a third macromolecule onto the process.
 //   node tests/make-check-files-lines.js <out folder> [base address] --data=<clone of the data repository>   (Testing Glycolysis from its test set, added as a person adds a file)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var args = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
 var out = args[0], base = args[1] || 'https://viewer-source.github.io/';

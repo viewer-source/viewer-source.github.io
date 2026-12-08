@@ -4,6 +4,7 @@
 // Glycolysis (GraphML), edit mode. Prints the numbers; fails when a click on a node's drawn centre selects another or
 // none, or when the zoom an element reports differs from the one its boxes show.
 //   node tests/zoom-probe.js [base address]      BROWSER=webkit or firefox: the same in another engine
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];
 var base = process.argv[2] || 'https://viewer-source.github.io/', bad = 0;
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };

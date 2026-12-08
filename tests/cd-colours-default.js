@@ -6,6 +6,7 @@
 // light grey (#DDDDDD) under From map with none on the map, Default and No colours; the squares of Default and Custom show no
 // CellDesigner colour. Nothing is saved (no token). No script error.
 //   node tests/cd-colours-default.js [base address] [viewer folder: its editor and converter scripts served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
 (async function () {

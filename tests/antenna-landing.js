@@ -6,6 +6,7 @@
 // released, its arc ends on that port. A stimulation drawn over the antenna's middle: the blue square on a side
 // middle, as over the square. Nothing is saved (no token). No script error.
 //   node tests/antenna-landing.js --data=<clone of the data repository> [address] [viewer folder: its editor served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn', local = argv[1], base = url.split('#')[0], ref = url.split('#')[1] || '';

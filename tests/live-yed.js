@@ -6,6 +6,7 @@
 // itself dragged, a bend point dragged, the arrow keys. The working tree's editor and renderers routed into the live
 // root page.
 //   node tests/live-yed.js [viewer folder]   (needs Playwright; run from viewer/; LIVE=1: the page's own code, not routed)
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var here = process.argv[2] || path.join(__dirname, '..'), URL = 'https://viewer-source.github.io/#';
 function editor() {   // editor.js joined as Jekyll joins it

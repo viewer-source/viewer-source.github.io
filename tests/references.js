@@ -5,6 +5,7 @@
 // paste of one already there adds nothing; a cross takes one out; a modulation's line shows its process's or reaction's
 // references; undo puts each file back byte for byte. Nothing is saved (no token). No script error.
 //   node tests/references.js [base address] [viewer folder: its editor and renderers served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
 (async function () {

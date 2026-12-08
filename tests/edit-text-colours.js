@@ -3,6 +3,7 @@
 // field or a dropdown #202124; every tick box there 12 px with the same grey tick. SBGN-ML, CellDesigner and GraphML,
 // a node selected so Properties shows (GraphML has no palette here). No script error.
 //   node tests/edit-text-colours.js [site address]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 (async function () {

@@ -2,6 +2,7 @@
 // the sign buttons: the light grey square, no frame, the sign unchanged. Runs on a page with the
 // editor, by default the root page on an SBGN-ML map (Editing on Full, so the palette shows); on a CellDesigner map its own palette.
 //   node tests/hover.js [address]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn';
 var WANT = { bg: 'rgb(241, 243, 244)', border: 'rgba(0, 0, 0, 0)', color: 'rgb(128, 134, 139)' };

@@ -4,6 +4,7 @@
 // shift was taken as the frame, so every click landed the shift's width off the picture. The map is the PDH map as kept for
 // tests (kept-for-tests/pdh-shift-celldesigner.xml) added by Add map from file (no token: kept in this browser). No script error.
 //   node tests/cd-shift-reload.js --data=<clone of the site's data repository> [address] [viewer folder: its editor served in place of the site's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path'), om = require('./lib/open-map.js');
 var args = process.argv.filter(function (a) { return !/^--/.test(a); }), url = args[2] || 'https://viewer-source.github.io/', local = args[3], fs = require('fs');
 (async function () {

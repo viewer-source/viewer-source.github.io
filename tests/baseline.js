@@ -6,6 +6,7 @@
 // from file first, untimed, and then opened by the address it got, as a site map. Each map in a fresh page; numbers
 // printed, not checked.
 //   node tests/baseline.js [base address] [map ids ...] [--add <file> ...] [--runs N] --data=<clone of the data repository>
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path'), zlib = require('zlib'), OM = require('./lib/open-map.js');
 var args = process.argv.slice(2), base = 'https://viewer-source.github.io/', ids = [], adds = [], runs = 1;
 for (var i = 0; i < args.length; i++) {

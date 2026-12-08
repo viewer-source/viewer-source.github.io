@@ -7,6 +7,7 @@
 // 3. A file with no such line: nothing said, the text as it came.
 // 4. The mast cell map (yEd, compartments and complexes), from the site's data folder (--data): every line kept.
 //   node tests/member-arcs-live.js <the converter's repository> [base address] [--local] [--data <the site's data folder>]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process'), { chromium } = require('playwright');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, di = args.indexOf('--data'), data = di >= 0 ? args.splice(di, 2)[1] : null; args = args.filter(function (a) { return a !== '--local'; });
 var conv = args[0], base = args[1] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..'), bad = 0;

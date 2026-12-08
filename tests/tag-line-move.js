@@ -2,6 +2,7 @@
 // to that entity in the SBGN-ML text, one undo step; its tag end dragged elsewhere and its entity end onto a process stay
 // where they are (an end let go there goes back onto its own node, a port move of its own). On Testing Glycolysis SBGN-ML, a tag and two macromolecules made. Nothing is saved (no token).
 //   node tests/tag-line-move.js [address] [viewer folder: its editor served in place of the page's]
+require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', local = process.argv[3];
 (async function () {
