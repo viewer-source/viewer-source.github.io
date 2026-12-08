@@ -78,7 +78,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   await page.evaluate(function () { localStorage.clear(); });
   // the SBGN-ML map of the palette's part, from the test set unless named: added before the token, so kept in this browser
   var pm = await OM.resolve(page, base, process.env.PALMAP || 'testing-glycolysis-sbgn');
-  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-edit-side', 'right'); });
+  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-info-side'); });
   var id = await OM.resolve(page, base, process.env.MAP || 'test-glycolysis-celldesigner');
   await OM.byAddress(page, base, id); await settle();
   await page.click('.m2-ri[data-win="edit"]'); await waitEdit();
@@ -133,7 +133,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   await key(true); ok('Cmd+Shift+Z: 24 again', (await page.$eval('#m2-set-pad-comp', function (x) { return x.value; })) === '24');
 
   console.log('-- outside editing');
-  await page.goto(base + '#' + id, { waitUntil: 'load' }); await page.evaluate(function () { localStorage.removeItem('atlas-edit-side'); }); await page.reload({ waitUntil: 'load' }); await settle();
+  await page.goto(base + '#' + id, { waitUntil: 'load' }); await page.evaluate(function () { localStorage.setItem('atlas-info-side', 'left'); }); await page.reload({ waitUntil: 'load' }); await settle();
   if (await page.evaluate(function () { return document.querySelector('.m2').classList.contains('m2-editing'); })) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800); }
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
   var f0 = await page.$eval('#m2-set-formats', function (x) { return x.checked; });
@@ -193,7 +193,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   } else ok('Source offered on ' + sbId, false);
 
   console.log('-- the palette on an SBGN-ML map (PD or AF, Style, Set as default), Complexes');
-  await page.evaluate(function () { localStorage.setItem('atlas-edit-side', 'right'); });
+  await page.evaluate(function () { localStorage.removeItem('atlas-info-side'); });
   await OM.byAddress(page, base, pm); await page.reload({ waitUntil: 'load' }); await settle();
   if (!(await page.evaluate(function () { return document.querySelector('.m2').classList.contains('m2-editing'); }))) { await page.click('.m2-ri[data-win="edit"]'); }
   await waitEdit();

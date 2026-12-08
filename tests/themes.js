@@ -122,7 +122,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('a theme no longer offered falls back to Default', (await theme()) === null && (await chosenBg()) === BLUE);
 
   console.log('-- Edit window in Linen');
-  await page.evaluate(function () { localStorage.setItem('atlas-theme', 'linen'); localStorage.setItem('atlas-edit-level', 'full'); }); await page.reload({ waitUntil: 'load' }); await settle();
+  await page.evaluate(function () { localStorage.setItem('atlas-theme', 'linen'); localStorage.setItem('atlas-info-side', 'left'); localStorage.setItem('atlas-edit-level', 'full'); }); await page.reload({ waitUntil: 'load' }); await settle();
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(3500);
   var pal = await page.$('#m2-editwin .m2-ed-palette button:not(.m2-ed-pinfo):not([aria-pressed="true"])');
   if (pal) { await pal.hover(); await page.waitForTimeout(200); }
@@ -130,7 +130,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('a palette sign under the pointer: a square darker than the panel', sq && sq !== LINEN && sq !== 'rgba(0, 0, 0, 0)' && sq !== 'rgb(241, 243, 244)', sq);
   ok('the Edit window on the linen column', (await bg('.m2-nav')) === LINEN);
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);   // Edit panel Right while editing, as a reader does
-  await page.click('#m2-set-eside button[data-eside="right"]'); await page.waitForTimeout(3000);
+  await page.click('#m2-set-side button[data-side="right"]'); await page.waitForTimeout(3000);
   ok('the Edit panel on the right linen', (await page.$eval('#m2-epanel', function (e) { return !!e.offsetParent; })) && (await bg('#m2-epanel')) === LINEN, await bg('#m2-epanel'));
 
   console.log('-- a dark style in Linen');

@@ -1,4 +1,4 @@
-// Settings, Editing, Edit panel chosen while editing: editing moves with the panel. From the Edit window on the left,
+// Settings, the Annotations and editing row's side chosen while editing: editing moves with the panel. From the Edit window on the left,
 // Settings, Right: the panel on the right open and editing, Settings still open on the left. Then Settings, Left: the
 // Edit window in Settings' place, still editing, the map not moved (also after a change to it). GitHub played by the script.
 //   node tests/edit-side-switch.js <base address> <clone of the site's data repository> [--local]
@@ -65,7 +65,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   var st = function () { return page.evaluate(function () { var g = document.querySelector('.m2'); return { editing: g.classList.contains('m2-editing'), right: g.classList.contains('m2-edit-right'), list: g.classList.contains('m2-win-list'), set: g.classList.contains('m2-win-set'), edwin: g.classList.contains('m2-win-edit') }; }); };
   var waitEdit = function () { return page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }).catch(function () {}); };
   await page.goto(base, { waitUntil: 'load' });
-  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.removeItem('atlas-edit-side'); });
+  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-info-side', 'left'); });
   var id = process.env.MAP || 'test-glycolysis-graphml';
   await page.goto(base + '#' + id, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
@@ -79,18 +79,18 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   await page.waitForTimeout(6000);   // a change, saved: the viewer then shows the edited drawing
   var p0 = await pos();
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
-  await page.click('#m2-set-eside button[data-eside="right"]'); await waitEdit(); await page.waitForTimeout(2000);
+  await page.click('#m2-set-side button[data-side="right"]'); await waitEdit(); await page.waitForTimeout(2000);
   var a = await st();
   ok('Right: still editing, the panel on the right, Settings still open on the left', a.editing && a.right && a.set, JSON.stringify(a));
   if (!(await st()).set) { await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800); }   // open already after Right
   ok('Settings on the left: editing goes on', (await st()).editing);
-  await page.click('#m2-set-eside button[data-eside="left"]'); await waitEdit(); await page.waitForTimeout(2000);
+  await page.click('#m2-set-side button[data-side="left"]'); await waitEdit(); await page.waitForTimeout(2000);
   var c = await st();
   ok('Left: still editing, the Edit window in Settings\' place', c.editing && !c.right && c.edwin, JSON.stringify(c));
   ok('the map not moved through Right and back to Left', (await pos()) === p0, p0 + ' then ' + (await pos()));
   await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
-  await page.click('#m2-set-eside button[data-eside="right"]'); await page.waitForTimeout(2000);
+  await page.click('#m2-set-side button[data-side="right"]'); await page.waitForTimeout(2000);
   var d = await st();
   ok('not editing before: Right does not start editing', !d.editing, JSON.stringify(d));
   ok('no script error', !errs.length, errs.join(' | '));

@@ -48,7 +48,7 @@ var OPENED = ['text', 'F', 'cd', 'sb', 'sbLast', 'procs', 'cdBase'];   // F: the
     return true;
   };
   await page.goto(base, { waitUntil: 'load' });
-  await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-edit-side', 'right'); });
+  await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-info-side'); });
   MAPS.sbgn = await OM.resolve(page, base, MAPS.sbgn);   // after the storage is cleared: the test-set map's address in this browser
   var kinds = Object.keys(MAPS), first = true;
   for (var i = 0; i < kinds.length; i++) for (var j = 0; j < kinds.length; j++) {

@@ -68,7 +68,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
     return json(404, { message: 'Not Found' });
   });
   await page.goto(base, { waitUntil: 'load' });
-  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-side', 'right'); });
+  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.removeItem('atlas-info-side'); });
   var id = process.env.MAP || 'test-glycolysis-celldesigner', next = process.env.NEXT || 'test-glycolysis-graphml';
   await page.goto(base + '#' + id, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);

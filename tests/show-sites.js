@@ -89,7 +89,7 @@ var SBSITE = 'external-newt-unstable-atm-mediated-phosphorylation-of-repair-prot
   ok('ticked: residue names drawn', c1.sites > 0, c1.sites + ' names');
 
   console.log('-- while editing (CellDesigner)');
-  await page.evaluate(function () { localStorage.setItem('atlas-edit-side', 'right'); localStorage.setItem('atlas-edit-level', 'full'); });
+  await page.evaluate(function () { localStorage.removeItem('atlas-info-side'); localStorage.setItem('atlas-edit-level', 'full'); });
   await OM.byAddress(page, base, CD); await settle();
   await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(2500);

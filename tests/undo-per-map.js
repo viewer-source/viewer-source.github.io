@@ -83,7 +83,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   var choose = async function (id) { await page.click('.m2-map[data-id="' + id + '"]'); await page.waitForTimeout(500); await waitEdit(); };
   var editNode = async function () { await page.keyboard.press('Escape'); await page.waitForTimeout(200); await pickNode(); await nudge(); };
   await page.goto(base, { waitUntil: 'load' });
-  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-edit-side', 'right'); });
+  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-info-side'); });
   var maps = (process.env.MAPS || 'test-glycolysis-graphml,test-glycolysis-celldesigner,test-colour-glycolysis-sbgn').split(',');
   var other = process.env.OTHER || 'test-glycogen-muscle-graphml';
   for (var mi = 0; mi < maps.length; mi++) {
@@ -136,7 +136,7 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
     await page.waitForTimeout(5000);
   }
   console.log('-- Edit window on the left');
-  await page.evaluate(function () { localStorage.removeItem('atlas-edit-side'); });
+  await page.evaluate(function () { localStorage.setItem('atlas-info-side', 'left'); });
   var id2 = maps[0];
   await page.goto(base + '#' + id2, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await settle();
   if (await editing()) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800); }

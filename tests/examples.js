@@ -151,7 +151,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
 
   // 4. Not while an example is edited
   delete built['test-srebp-celldesigner'];
-  await page.evaluate(function () { localStorage.setItem('atlas-edit-side', 'right'); });   // the Edit window beside the list
+  await page.evaluate(function () { localStorage.removeItem('atlas-info-side'); });   // the Edit window beside the list
   await load('test-acly-graphml'); await list();
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('.m2-grid.m2-editing, .m2-editing', { timeout: 30000 }).catch(function () {}); await page.waitForTimeout(2000);
   ok('4. editing, the list in sight', await page.evaluate(function () { return !!document.querySelector('.m2-editing') && !!document.querySelector('#m2-list .m2-map:not([hidden])'); }));
@@ -161,7 +161,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   ok('4. the map edited offers no Delete map', t5.indexOf('Delete map') < 0, t5.join(' | '));
 
   // 5. at once, and back on a refusal
-  await page.evaluate(function () { localStorage.setItem('atlas-edit-side', 'left'); });
+  await page.evaluate(function () { localStorage.setItem('atlas-info-side', 'left'); });
   built['test-srebp-celldesigner'] = '2026-11-19T10:00:00Z';
   slow = 6000; refuse = true;
   var alerts = [];
@@ -176,7 +176,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   slow = 0; refuse = false;
 
   // 6. a site group renamed, then the examples restored
-  await page.evaluate(function () { localStorage.removeItem('atlas-edit-side'); });
+  await page.evaluate(function () { localStorage.setItem('atlas-info-side', 'left'); });
   await load(); await list();
   var inG = await page.evaluate(function () { return Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map[data-group="Tests"]')).map(function (b) { return b.dataset.id; }); });
   inG.forEach(function (id) { if (!files['maps/' + id + '.md'] || id === 'test-glycolysis-graphml') put('maps/' + id + '.md', '---\ntitle: "' + id + '"\ngroup: "Tests"\norder: 1\n' + (EX.test(id) ? 'example: true\n' : '') + '---\nText.\n'); });

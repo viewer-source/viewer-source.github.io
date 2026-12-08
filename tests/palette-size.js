@@ -13,7 +13,7 @@ var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn',
   var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } });
   async function open(page, listW) {
     await OM.open(page, base, ref);
-    await page.evaluate(function (w) { localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-edit-side'); if (w) localStorage.setItem('atlas-list-width:' + location.pathname, String(w)); else localStorage.removeItem('atlas-list-width:' + location.pathname); }, listW || 0);
+    await page.evaluate(function (w) { localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-info-side', 'left'); if (w) localStorage.setItem('atlas-list-width:' + location.pathname, String(w)); else localStorage.removeItem('atlas-list-width:' + location.pathname); }, listW || 0);
     await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   }
