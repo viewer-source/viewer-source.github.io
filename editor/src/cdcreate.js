@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { holds, roomy, asSpace, at, boxOf, ownMenus, ownCursors, changed, commit, cutShape, edgeAt, edges2, editing, f1, fmt, gridSet, grown, handleMarks, hit, keyFlush, lastFor, lastSvg, kindWindow, landMarks, lateItem, line, map, near, nodes2, on, paint, parse, ports, procPlaces, quiet, rclick, setBoxes, shapeD, subItem, sx, sy, toGrid, warn, x0, y0 } from './core.js';
+import { noteSay, holds, roomy, asSpace, at, boxOf, ownMenus, ownCursors, changed, commit, cutShape, edgeAt, edges2, editing, f1, fmt, gridSet, grown, handleMarks, hit, keyFlush, lastFor, lastSvg, kindWindow, landMarks, lateItem, line, map, near, nodes2, on, paint, parse, ports, procPlaces, quiet, rclick, setBoxes, shapeD, subItem, sx, sy, toGrid, warn, x0, y0 } from './core.js';
 import { bx, liveOff, sizeOff } from './live.js';
 import { cdJs, cdMk, cdNow, cdPicKeep, cdPicUrl, cdRebuild, nodePlaces } from './celldesigner.js';
 import { nodeCentre } from './geometry.js';
@@ -1789,7 +1789,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       if (cdMk.cdOnlyKinds(cdNow().t)) items.push(['Replace with SBGN glyphs', function () {
         var key = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent) ? 'Cmd' : 'Ctrl';
         if (cdApply(function (t) { return cdMk.sbgnKinds(t).text; }, [], null, 'Replace with SBGN glyphs') !== false)
-          warn('Replaced CellDesigner-only glyphs with SBGN glyphs. ' + key + '+Z undoes it.');
+          noteSay('Replaced CellDesigner-only glyphs with SBGN glyphs. ' + key + '+Z undoes it.');   // the person's own change: a plain note
       }]);
       return items;
     }

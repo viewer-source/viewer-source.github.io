@@ -6619,7 +6619,7 @@
       if (cdApply(function(t) {
         return cdMk.sbgnKinds(t).text;
       }, [], null, "Replace with SBGN glyphs") !== false)
-        warn("Replaced CellDesigner-only glyphs with SBGN glyphs. " + key + "+Z undoes it.");
+        noteSay("Replaced CellDesigner-only glyphs with SBGN glyphs. " + key + "+Z undoes it.");
     }]);
     return items2;
   }
