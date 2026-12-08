@@ -2413,6 +2413,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         }
       } catch (err) { warn('Arc not made (' + (err && err.message || err) + ').'); return; }
       if (sbCols() === 'confetti') ids.forEach(function (id) { t2 = sbJs.recolour(t2, id, confettiLine(confettiHues(t2)).toUpperCase()); });   // a new line a colour of its own, as the map's
+      if (bendsOn() && allRounded(shared.text)) t2 = sbJs.rebend(t2, ids, true);   // rounded when every line already on the map is
       if (t2 === shared.text) return;
       commit(t2, { name: 'arc made', sel: [], selE: ids, quiet: true, then: function () { tagAim([ia, ib]); termsFix(nodes2.map(function (n, k) { return (n.id === ia || n.id === ib) && n.sub != null ? k : -1; }).filter(function (k) { return k >= 0; }));   // a tag's line at its point, a free tag facing it
       } });   // the new arcs selected: Delete takes them back at once
@@ -2508,7 +2509,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // and a consumption's or production's Cardinality (SBGN's, CellDesigner's stoichiometry; empty: 1, none shown)
     // (a text field: a file's ? is shown as it is; typed, a number above 0 up to 1000; empty shows the default 1 in grey,
     // which the file holds by writing nothing)
-    EROWS = [['ecol', 'Line colour', 'colour'], ['ewid', 'Line width', 'num', ' min="0.25" max="20"'], ['sx', 'Source port X', 'num'], ['sy', 'Source port Y', 'num'],
+    EROWS = [['ecol', 'Line colour', 'colour'], ['ewid', 'Line width', 'num', ' min="0.25" max="20"'], ['bend', 'Bends', 'select', ['Sharp', 'Rounded']], ['sx', 'Source port X', 'num'], ['sy', 'Source port Y', 'num'],
       ['tx', 'Target port X', 'num'], ['ty', 'Target port Y', 'num'], ['card', 'Cardinality', 'card']]   // Cardinality last;
     // a reaction's rows, one reaction selected on a map whose format's part has a reaction's answers (PF_CD.rx)
     RROWS = [['rev', 'Reversible', 'check']];
@@ -2530,7 +2531,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       '</tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table>' +   // the row to add under the heading, over the list it adds to
       '<button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button>' +
       '<button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size and antenna">Apply to all of this kind</button>' +
-      '<button type="button" class="m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button>';
+      '<button type="button" class="m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button>' +
+      '<button type="button" class="m2-ed-plall" title="Every line on the map takes this line\u2019s bends">Apply to all lines</button>';
     pal.insertAdjacentElement('afterend', props);
     props.insertAdjacentElement('afterend', pmap);
     inW = props.querySelector('#m2-ed-w'), inH = props.querySelector('#m2-ed-h');
@@ -2554,7 +2556,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function propsShow(all) { propsShow0(all); refsShow(); }   // the item's references or identifiers after its other rows
     function propsShow0(all) {   // all: every field shown again, the one focused too (Esc)
       var i = propNode(), k = propEdge(), r2 = function (v) { return String(Math.round(v * 100) / 100); }, ns = propNodes();
-      props.querySelector('.m2-ed-prx').hidden = true; pcard.hidden = true;
+      props.querySelector('.m2-ed-prx').hidden = true; pcard.hidden = true; props.querySelector('.m2-ed-plall').hidden = true;   // Apply to all lines: a line's (edgeShow)
       if (ns.length > 1 || (ns.length && shared.selN.length > 1)) return propsMany(ns, all, r2);
       var rx = propRx();
       if (rx && !propFmt().rx.withNode) {   // one reaction: its Reversible tick box alone (a CellDesigner reaction; an SBGN-ML process shows it under its own rows, below)
@@ -2907,9 +2909,28 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // a line selected alone that its format's part gives Properties (PF_SB.line, PF_CD.line: a colour it reads, null when
     // it has none of its own)
     function propEdge() {
-      var f = propFmt(), k = shared.selE[0];
-      return f && f.line && shared.selE.length === 1 && !shared.selN.length && !shared.selP.length && !shared.svSel && edges2[k] && edges2[k].path && f.line.colour(k) != null ? k : -1;
+      var f = lineFmt(), k = shared.selE[0];
+      return f && f.line && shared.selE.length === 1 && !shared.selN.length && !shared.selP.length && !shared.svSel && edges2[k] && edges2[k].path && (!f.line.colour || f.line.colour(k) != null) ? k : -1;
     }
+    // a line's bends, sharp or rounded, on a map whose format keeps them (F.bends: GraphML, SBGN-ML; sbgn_edit rebend,
+    // roundedOf): Properties' Bends with Apply to all lines, a line's right-click, a new line rounded when every line on the
+    // map is; read from the map's lines, nothing kept beside them. A map with no Properties of its own (GraphML, Layout
+    // only) shows a line's Bends alone (PF_LINES)
+    function bendsOn() { return on && V.current === map && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends(); }
+    var PF_LINES;
+    function lineFmt() { var f = propFmt(); return f || (bendsOn() ? PF_LINES : null); }
+    function lineEl(k) { var el = edges2[k] && edges2[k].path; while (el && el.localName !== 'edge') el = el.parentNode; return el; }
+    function lineBendable(k) { var el = lineEl(k); return !!el && sbJs.bendable(el); }   // yEd's curved edges have no bend style
+    function lineRounded(k) { var el = lineEl(k); return !!el && sbJs.roundedOf(el); }
+    function lineRound(k, v) { return linesRound([edges2[k].id], v); }
+    function linesRound(ids, v) {   // one undo step, the lines selected kept; false when nothing changed
+      var t2 = sbJs.rebend(shared.text, ids, v);
+      if (t2 === shared.text) return false;
+      var sel = shared.selE.map(function (j) { return edges2[j] && edges2[j].id; });
+      commit(t2, { name: v ? 'bends rounded' : 'bends sharp', ids: ids, then: function () { shared.selE = []; edges2.forEach(function (q, j) { if (sel.indexOf(q.id) >= 0) shared.selE.push(j); }); } });
+      return true;
+    }
+    function allRounded(t) { var B = sbJs.bends(t), ks = Object.keys(B); return ks.length > 0 && ks.every(function (k) { return B[k]; }); }   // a new line follows the map
     function lineOfRx() {   // a line of the one reaction selected (Properties' reaction rows) whose colour is the reaction's, else -1
       var r = propRx(), f = propFmt();
       if (!r || !f.line) return -1;
@@ -2921,13 +2942,14 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function atHub(k, end) { var e = edges2[k]; return (end ? e.t : e.s) == null || hubEnd(k, end) != null; }
     function edgeShow(k, all, r2, rxLine) {   // rxLine: the line of a whole reaction selected (its colour, not one participant's number)
       props.querySelector('.m2-ed-pdef').hidden = props.querySelector('.m2-ed-pall').hidden = props.querySelector('.m2-ed-pstd').hidden = true;
-      var e = edges2[k], pl = propFmt().line, card = !rxLine && pl.count ? pl.count(k) : undefined;
-      var now = { ecol: (pl.colour(k) || '#000000').slice(0, 7).toLowerCase(), ewid: r2(pl.width(k)), card: card || '' };
+      var e = edges2[k], pl = lineFmt().line, card = !rxLine && pl.count ? pl.count(k) : undefined, bends = !rxLine && bendsOn() && lineBendable(k);
+      var now = { ecol: pl.colour ? (pl.colour(k) || '#000000').slice(0, 7).toLowerCase() : '', ewid: pl.width ? r2(pl.width(k)) : '', card: card || '', bend: bends && lineRounded(k) ? 'Rounded' : 'Sharp' };
+      props.querySelector('.m2-ed-plall').hidden = !bends;
       ['sx', 'sy', 'tx', 'ty'].forEach(function (a) { now[a] = r2(num(e.path, a) || 0); });
       EROWS.forEach(function (r) {
         var f = field(r[0]);
         var port = /^[st][xy]$/.test(r[0]);
-        f.closest('tr').hidden = (port && !pl.ports) || (r[0] === 'card' && card === undefined);   // the ports as offsets: yEd's, not every format's; a number only on a consumption or production
+        f.closest('tr').hidden = (port && !pl.ports) || (r[0] === 'card' && card === undefined) || (r[0] === 'bend' && !bends) || (r[0] === 'ecol' && !pl.colour) || (r[0] === 'ewid' && !pl.width);   // the ports as offsets: yEd's, not every format's; a number only on a consumption or production
         if (port) { f.disabled = atHub(k, r[0].charAt(0) === 't'); f.closest('tr').title = f.disabled && hubEnd(k, r[0].charAt(0) === 't') ? 'Fixed on the antenna. Drag the process or gate, or use Turn in its right-click menu.' : ''; }
         if (!all && document.activeElement === f) return;
         if (f.value !== now[r[0]]) f.value = now[r[0]];
@@ -2936,9 +2958,14 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       });
     }
     function edgeSet(key) {   // one undo step; a field left unchanged or not a number puts the value back
-      var f = field(key), k = edges2.findIndex(function (q) { return q.id === eFor; }), pf = propFmt();
+      var f = field(key), k = key === 'bend' ? propEdge() : edges2.findIndex(function (q) { return q.id === eFor; }), pf = lineFmt();   // a choice applies at once, to the line selected
       if (k < 0 || !pf || !pf.line) return;
       var e = edges2[k];
+      if (key === 'bend') {   // Sharp or Rounded
+        f.blur();   // the editor's keys (undo) work at once
+        if (!bendsOn() || !lineRound(k, f.value === 'Rounded')) propsShow(true);
+        return;
+      }
       if (key === 'ecol') {
         var c = hex(f.value);
         if (c === null) { propsShow(true); return; }
@@ -2961,6 +2988,19 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       setPort({ k: k, end: end, n: end ? e.t : e.s, to: to });
     }
     function __run54() {   // run at start, in order (__start)
+    PF_LINES = { line: {} };   // a line's Bends alone (edgeShow)
+    // the right-click's Make bends rounded or Make bends sharp, over a line of such a map (a line's own items)
+    window.m2EditBends = function () {
+      if (!bendsOn() || !rclick || ownMenus.some(function (f) { return f(rclick); })) return null;
+      var h = hit(rclick), k = h && h.e != null && !h.glyph ? h.e : -1;
+      if (k < 0 || !edges2[k] || !lineBendable(k)) return null;
+      var r = lineRounded(k);
+      return [r ? 'Make bends sharp' : 'Make bends rounded', function () { linesRound([edges2[k].id], !r); }];
+    };
+    props.querySelector('.m2-ed-plall').addEventListener('click', function () {   // every line on the map takes this one's bends, one undo step
+      var k = propEdge();
+      if (k >= 0) linesRound(Object.keys(sbJs.bends(shared.text)), lineRounded(k));
+    });
     EROWS.forEach(function (r) {
       var f = field(r[0]);
       [f, f.previousElementSibling].filter(Boolean).forEach(function (x) { x.addEventListener('focus', function () { var k = propEdge(); if (k < 0) k = lineOfRx(); eFor = k < 0 ? null : edges2[k].id; }); });

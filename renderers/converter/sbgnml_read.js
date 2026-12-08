@@ -10,9 +10,10 @@
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = '03f5c58';   // the converter's commit this copy was taken from
+  var VERSION = '2d57ff2';   // the converter's commit this copy was taken from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
+  var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
   var RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
   var GNS = 'http://graphml.graphdrawing.org/xmlns', YNS = 'http://www.yworks.com/xml/graphml', YED = 'http://www.yworks.com/xml/yed/3';
   var EQUIV = '\u2261', DELAY = '\u03c4';
@@ -469,6 +470,7 @@
       var arc = { id: aid, source: s, target: t, head: head[cls], tail: false, dashed: textOf(a).indexOf(UNKNOWN) >= 0, points: pts,
         count: card && (cls === 'consumption' || cls === 'production') ? countText(get(card, 'text')) : null,
         line: colour(opt2(line, aid), defs), weight: wv !== 1 ? opt2(weight, aid) : null,
+        rounded: sKids(a, 'extension').some(function (x) { return kids(x).some(function (d) { return d.localName === 'drawing' && d.namespaceURI === DRAWING && get(d, 'rounded') === 'true'; }); }),
         source_at: at(nodes.get(s), get(a, 'source'), ends[0], (pts.length ? pts : ends.slice(1))[0], opt2(atPort, get(a, 'source'))),
         target_at: at(nodes.get(t), get(a, 'target'), ends[1], (pts.length ? pts.slice(-1) : ends.slice(0, 1))[0], isFlux && opt2(atPort, get(a, 'target'))),
         count_at: null };
@@ -692,6 +694,7 @@
         [['x', bx[0] - s0[0]], ['y', bx[1] - s0[1]], ['width', bx[2]], ['height', bx[3]]].forEach(function (q) { lb.setAttribute(q[0], repr(q[1])); });
         insertAt(pl, kids(pl).indexOf(yk(pl, 'BendStyle')) + 1, lc);
       }
+      if (a.rounded) yk(pl, 'BendStyle').setAttribute('smoothed', 'true');   // a line its file draws rounded; else sharp
       append(g, c);
     });
     var rs = sub(sub(rootEl, GNS, 'data', [['key', 'res']]), YNS, 'y:Resources');

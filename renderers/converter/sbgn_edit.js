@@ -271,7 +271,7 @@
       var a = S.arc[id], e = G.edge[id];
       if (!a) return;
       var fl = fileLook(St, id);
-      setLine(T, e.el, fl.line); setWidth(T, e.el, fl.width);   // the file's colour and width (a draft, a build of an older converter)
+      setLine(T, e.el, fl.line); setWidth(T, e.el, fl.width); setRounded(T, e.el, fileRounded(a));   // the file's colour, width and bends (a draft, a build of an older converter)
       var E = ends(S, a), pts = E[4], want = ARROW[a.getAttribute('class')], ar = e.el.getElementsByTagNameNS(YNS, 'Arrows')[0];
       if (want != null && ar && ar.getAttribute('target') !== want) T.set(ar, 'target', want);   // an id used again by another arc (else a draft reopened over an old build keeps the old arrowhead)
       [['source', 's', 0], ['target', 't', 1]].forEach(function (q) {   // an end moved to another glyph in the editor: that glyph
@@ -380,7 +380,7 @@
       if (!H.node[E[0]] || !H.node[E[1]]) return;
       var pts = E[4], o = at(S, E[0], a.getAttribute('source'), E[2], (pts.length ? pts : [E[3]])[0])
         .concat(at(S, E[1], a.getAttribute('target'), E[3], (pts.length ? pts[pts.length - 1] : E[2]), flux(a)));
-      A.push([id, E[0], E[1], o, head, pts]);
+      A.push([id, E[0], E[1], o, head, pts, fileRounded(a)]);
     });
     if (A.length) out = edgesIn(out, H, A);
     return countsIn(out, S, opt);
@@ -574,7 +574,7 @@
 
   // ---------- back into the SBGN-ML text ----------
   function write(t, gtext, opt) { return binding(t, writeAll(t, gtext, opt), opt); }
-  function writeAll(t, gtext, opt) { return idsOut(refsOut(countsOut(nest(write0(t, gtext, opt), gtext, opt, t), gtext, opt, t), gtext, opt), gtext, opt); }
+  function writeAll(t, gtext, opt) { return bendsOut(idsOut(refsOut(countsOut(nest(write0(t, gtext, opt), gtext, opt, t), gtext, opt, t), gtext, opt), gtext, opt), gtext, opt); }
 
   // ---------- association and dissociation in a file's style ----------
   // A process made in the editor (its id not in the file it was opened from) is written as an association or a
@@ -1735,6 +1735,58 @@
     setWidth(T, e.el, w);
     return T.text();
   }
+  // a line's bends drawn rounded or sharp (Properties' Bends, a line's right-click): in the GraphML its y:BendStyle
+  // smoothed, as yrender draws it, on a y:PolyLineEdge only (yEd's other edges have no bend style); in the SBGN-ML file the arc's extension
+  // <drawing xmlns=DRAWING rounded="true"/>, as the converter reads and writes Arc.rounded. Sharp, the default, writes none
+  var DRAWING = 'https://viewer-source.github.io/ns/drawing';
+  function bendable(e) { return e.getElementsByTagNameNS(YNS, 'PolyLineEdge').length > 0; }
+  function roundedOf(e) {   // an edge of the editor's GraphML, read as the converter reads it
+    var b = e.getElementsByTagNameNS(YNS, 'BendStyle')[0];
+    return !!b && b.getAttribute('smoothed') === 'true';
+  }
+  function setRounded(T, e, on) {
+    if (roundedOf(e) === on || !bendable(e)) return;
+    var b = e.getElementsByTagNameNS(YNS, 'BendStyle')[0];
+    if (b) { T.set(b, 'smoothed', on ? 'true' : 'false'); return; }
+    var p = e.getElementsByTagNameNS(YNS, 'Path')[0], pl = p && p.parentNode;   // an edge written with no bend style
+    if (!pl) return;
+    var c = T.t.lastIndexOf('</', T.end(pl) - 1);
+    T.ed.push([c, c, '<' + (p.prefix ? p.prefix + ':' : '') + 'BendStyle smoothed="true"/>']);
+  }
+  function drawingsOf(a) { var out = []; kids(a, 'extension').forEach(function (x) { kids(x, 'drawing').forEach(function (d) { if (d.namespaceURI === DRAWING) out.push(d); }); }); return out; }
+  function fileRounded(a) { return drawingsOf(a).some(function (d) { return d.getAttribute('rounded') === 'true'; }); }
+  //   rebend(g, ids, on) -> g with every edge of ids drawn rounded (on) or sharp; one parse for them all
+  function rebend(t, ids, on, opt) {
+    var G = gml(t, opt), T = new Tags(t, G.doc);
+    ids.forEach(function (id) { if (G.edge[id]) setRounded(T, G.edge[id].el, on); });
+    return T.text();
+  }
+  //   bends(g) -> { edge id: true when rounded }, every edge that can be switched (a polyline), in one parse
+  function bends(t, opt) { var G = gml(t, opt), o = {}; Object.keys(G.edge).forEach(function (id) { if (bendable(G.edge[id].el)) o[id] = roundedOf(G.edge[id].el); }); return o; }
+  // the GraphML's bends written into the file, arc by arc where they differ: the extension made (after the arc's notes),
+  // its drawing set, or taken out with the extension when nothing else is in it
+  function bendsOut(t, gtext, opt) {
+    if (gtext.indexOf('smoothed="true"') < 0 && t.indexOf(DRAWING) < 0) return t;   // no rounded line on either side: no parse
+    var S = sbgn(t, opt), G = gml(gtext, opt), T = null;
+    Object.keys(S.arc).forEach(function (id) {
+      var a = S.arc[id], e = G.edge[id];
+      if (!e || roundedOf(e.el) === fileRounded(a)) return;
+      T = T || new Tags(t, S.doc);
+      var ds = drawingsOf(a), pre = a.prefix ? a.prefix + ':' : '';
+      if (!roundedOf(e.el)) {
+        var xs = [];   // an extension holding drawings alone goes whole, else only its drawings
+        ds.forEach(function (d) { var x = d.parentNode; if (kids(x).every(function (k) { return ds.indexOf(k) >= 0; })) { if (xs.indexOf(x) < 0) { xs.push(x); T.cut(x); } } else T.cut(d); });
+        return;
+      }
+      if (ds.length) { T.set(ds[0], 'rounded', 'true'); return; }
+      var x0 = kids(a, 'extension')[0], d0 = '<drawing xmlns="' + DRAWING + '" rounded="true"/>', s0;
+      if (x0 && (s0 = T.at.get(x0))[2]) { T.ed.push([s0[0], s0[1], '<' + pre + 'extension>' + d0 + '</' + pre + 'extension>']); return; }   // <extension/>
+      if (x0) { var c = T.t.lastIndexOf('</', T.end(x0) - 1); T.ed.push([c, c, '  ' + d0 + '\n' + T.indent(x0)]); return; }   // before its end tag
+      var first = kids(a).filter(function (k) { return k.localName !== 'notes'; })[0], ind = T.indent(first), p = T.at.get(first)[0];   // an arc holds its start
+      T.ed.push([p, p, '<' + pre + 'extension>\n' + ind + '  ' + d0 + '\n' + ind + '</' + pre + 'extension>\n' + ind]);
+    });
+    return T ? T.text() : t;
+  }
   // the looks wanted put into the file's render styles: each glyph out of the styles naming it, into a plain style of its
   // fill, border and font (for a glyph made in the editor, a style with no font as well: the map's own), the one most of
   // the map's glyphs of its class use; else a style made for it, with the attributes of its old style it does not set
@@ -2159,17 +2211,17 @@
   // an arrowhead reads back as the PD class (headClass), named again by AF_ARC where the map is Activity Flow
   var AF_ARC = { stimulation: 'positive influence', inhibition: 'negative influence', modulation: 'unknown influence' }, PD_ARC = {};
   Object.keys(AF_ARC).forEach(function (k) { PD_ARC[AF_ARC[k]] = k; ARROW[AF_ARC[k]] = ARROW[k]; });
-  function edgeXml(id, s, t, off, head, pts, ind) {   // graphml.write's edge (pretty printed as lxml writes it)
+  function edgeXml(id, s, t, off, head, pts, ind, round) {   // graphml.write's edge (pretty printed as lxml writes it); round: its bends rounded
     var i1 = ind + '  ', i2 = i1 + '  ', i3 = i2 + '  ';
     return '<edge id="' + esc(id) + '" source="' + esc(s) + '" target="' + esc(t) + '">\n' + i1 + '<data key="eg">\n' + i2 + '<y:PolyLineEdge>\n' + i3 +
       '<y:Path sx="' + repr(off[0]) + '" sy="' + repr(off[1]) + '" tx="' + repr(off[2]) + '" ty="' + repr(off[3]) + '"' +
       (pts.length ? '>' + pts.map(function (p) { return '<y:Point x="' + repr(p[0]) + '" y="' + repr(p[1]) + '"/>'; }).join('') + '</y:Path>' : '/>') + '\n' + i3 +
-      '<y:LineStyle color="#000000" type="line" width="1.0"/>\n' + i3 + '<y:Arrows source="none" target="' + head + '"/>\n' + i3 + '<y:BendStyle smoothed="false"/>\n' + i2 +
+      '<y:LineStyle color="#000000" type="line" width="1.0"/>\n' + i3 + '<y:Arrows source="none" target="' + head + '"/>\n' + i3 + '<y:BendStyle smoothed="' + (round ? 'true' : 'false') + '"/>\n' + i2 +
       '</y:PolyLineEdge>\n' + i1 + '</data>\n' + ind + '</edge>';
   }
-  function edgesIn(t, G, list) {   // the edges ([id, s, t, off, head, pts]) put after the last edge of the map's graph
+  function edgesIn(t, G, list) {   // the edges ([id, s, t, off, head, pts, rounded]) put after the last edge of the map's graph
     var T = new Tags(t, G.doc), graph = kids(G.doc.documentElement, 'graph')[0], es = kids(graph, 'edge'), last = es[es.length - 1];
-    var ind = last ? T.indent(last) : T.indent(graph) + '  ', xml = list.map(function (q) { return edgeXml(q[0], q[1], q[2], q[3], q[4], q[5], ind); });
+    var ind = last ? T.indent(last) : T.indent(graph) + '  ', xml = list.map(function (q) { return edgeXml(q[0], q[1], q[2], q[3], q[4], q[5], ind, q[6]); });
     var s = T.at.get(graph);
     if (s[2]) T.ed.push([s[0], s[1], T.t.slice(s[0], s[1] - 2) + '>\n' + ind + xml.join('\n' + ind) + '\n' + T.indent(graph) + '</graph>']);
     else if (last) { var e = T.end(last); T.ed.push([e, e, '\n' + ind + xml.join('\n' + ind)]); }
@@ -2332,7 +2384,7 @@
     var r = revSides(G, pid, opt), turn = on ? r[0] : r[1];
     if (!turn.length || ids.length < turn.length) return t;
     var looks = turn.map(function (e) { var ls = e.el.getElementsByTagNameNS(YNS, 'LineStyle')[0]; return ls ? [ls.getAttribute('color') || '#000000', ls.getAttribute('width') || '1.0', ls.getAttribute('type') || 'line'] : null; });
-    var list = turn.map(function (e, k) { return [ids[k], e.t, e.s, [e.off[2], e.off[3], e.off[0], e.off[1]], on ? ARROW.production : 'none', e.pts.slice().reverse()]; });
+    var list = turn.map(function (e, k) { return [ids[k], e.t, e.s, [e.off[2], e.off[3], e.off[0], e.off[1]], on ? ARROW.production : 'none', e.pts.slice().reverse(), roundedOf(e.el)]; });
     t = arcRemove(t, turn.map(function (e) { return e.el.getAttribute('id'); }), opt);
     t = edgesIn(t, gml(t, opt), list);
     list.forEach(function (q, k) {   // the line's own colour and width, as before
@@ -3427,7 +3479,7 @@
     return { text: T.text(), ids: ids, tops: tops, arcs: arcsNew };
   }
 
-  var api = { clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
+  var api = { clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,

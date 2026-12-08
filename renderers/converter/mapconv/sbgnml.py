@@ -18,6 +18,7 @@ RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'
 XH = 'http://www.w3.org/1999/xhtml'
 BQBIOL = 'http://biomodels.net/biology-qualifiers/'
 BQMODEL = 'http://biomodels.net/model-qualifiers/'
+DRAWING = 'https://viewer-source.github.io/ns/drawing'  # an arc's look SBGN-ML has no element for: rounded bends
 S, R = '{%s}' % NS, '{%s}' % RENDER
 OLD_RENDER = '{http://projects.eml.org/bcb/sbml/render'  # the render extension before SBML Level 3 (libSBGN's 0.2 examples)
 CLASS = {'Macromolecule': 'macromolecule', 'SimpleChemical': 'simple chemical', 'NucleicAcidFeature': 'nucleic acid feature',
@@ -454,6 +455,9 @@ def write(diagram, newt=False, af=None):
         e = etree.SubElement(m, S + 'arc', {'class': cls, 'id': xml_id(a.id), 'source': src, 'target': tgt})
         if a.dashed:  # SBGN PD has no unknown arc: kept in its notes
             note(e, [UNKNOWN])
+        if a.rounded and not newt:  # its bends drawn rounded, in the arc's extension (SBGN-ML has bend points, no corner
+            # style; Newt writes no arc extension back)
+            etree.SubElement(etree.SubElement(e, S + 'extension'), '{%s}drawing' % DRAWING, nsmap={None: DRAWING}, rounded='true')
         if a.count and cls in ('consumption', 'production'):  # its cardinality, a glyph of the arc beside it
             drawn = [p0] + pts + [p1]  # the line as written, from the entity: a reader measures the place on it
             x, y, w, h = count_on(drawn[::-1] if N[s].kind in PROCESSES else drawn, a.count, a.count_at)
@@ -774,6 +778,7 @@ def read(path, which=0):
         arcs.append(Arc(id=a.get('id'), source=s, target=t, head=head[cls], dashed=UNKNOWN in text_of(a), points=pts,
                         count=count_text(card.get('text')) if card is not None and cls in ('consumption', 'production') else None,
                         line=colour(line.get(a.get('id')), defs), weight=weight.get(a.get('id')) if weight.get(a.get('id'), 1) != 1 else None,
+                        rounded=any(d.get('rounded') == 'true' for x in a.findall(S + 'extension') for d in x.findall('{%s}drawing' % DRAWING)),
                         source_at=at(nodes[s], a.get('source'), ends[0], (pts or ends[1:])[0], at_port.get(a.get('source'))),
                         target_at=at(nodes[t], a.get('target'), ends[1], (pts[-1:] or ends[:1])[0], flux and at_port.get(a.get('target')))))
         if arcs[-1].count and cb is not None:  # its place along the line, from the box the file gives

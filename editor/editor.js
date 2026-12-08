@@ -2219,6 +2219,10 @@
       beside: function() {
         return null;
       },
+      bends: function() {
+        return !!shared.sb && isSb(shared.sb.base || "");
+      },
+      // a line's bends, kept in the arc's extension (sbgn_edit bendsOut); not an SBML layout's
       reads: viaGraphml,
       entry: sbMap,
       // an SBML file with a layout too, edited the same way
@@ -6985,6 +6989,10 @@
       beside: function() {
         return null;
       },
+      bends: function() {
+        return true;
+      },
+      // a line's bends sharp or rounded (yEd's smoothed), line by line
       // edited as it is, but for lines at complex members put right (sbgn_edit.membersOut), said once the map is drawn and
       // written at the next save; at once when the engine is loaded, else once it is
       open: function(t, g0, still) {
@@ -16609,6 +16617,7 @@
     if (sbCols() === "confetti") ids.forEach(function(id) {
       t2 = sbJs.recolour(t2, id, confettiLine(confettiHues(t2)).toUpperCase());
     });
+    if (bendsOn() && allRounded(shared.text)) t2 = sbJs.rebend(t2, ids, true);
     if (t2 === shared.text) return;
     commit(t2, { name: "arc made", sel: [], selE: ids, quiet: true, then: function() {
       tagAim([ia, ib]);
@@ -16722,6 +16731,7 @@
     EROWS = [
       ["ecol", "Line colour", "colour"],
       ["ewid", "Line width", "num", ' min="0.25" max="20"'],
+      ["bend", "Bends", "select", ["Sharp", "Rounded"]],
       ["sx", "Source port X", "num"],
       ["sy", "Source port Y", "num"],
       ["tx", "Target port X", "num"],
@@ -16743,7 +16753,7 @@
   var field;
   var pNow;
   function __run442() {
-    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size and antenna">Apply to all of this kind</button><button type="button" class="m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button>';
+    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size and antenna">Apply to all of this kind</button><button type="button" class="m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button><button type="button" class="m2-ed-plall" title="Every line on the map takes this line\u2019s bends">Apply to all lines</button>';
     pal.insertAdjacentElement("afterend", props);
     props.insertAdjacentElement("afterend", pmap);
     inW = props.querySelector("#m2-ed-w"), inH = props.querySelector("#m2-ed-h");
@@ -16781,6 +16791,7 @@
     }, ns = propNodes();
     props.querySelector(".m2-ed-prx").hidden = true;
     pcard.hidden = true;
+    props.querySelector(".m2-ed-plall").hidden = true;
     if (ns.length > 1 || ns.length && shared.selN.length > 1) return propsMany(ns, all, r2);
     var rx2 = propRx();
     if (rx2 && !propFmt().rx.withNode) {
@@ -17365,8 +17376,52 @@
     });
   }
   function propEdge() {
-    var f = propFmt(), k = shared.selE[0];
-    return f && f.line && shared.selE.length === 1 && !shared.selN.length && !shared.selP.length && !shared.svSel && edges2[k] && edges2[k].path && f.line.colour(k) != null ? k : -1;
+    var f = lineFmt(), k = shared.selE[0];
+    return f && f.line && shared.selE.length === 1 && !shared.selN.length && !shared.selP.length && !shared.svSel && edges2[k] && edges2[k].path && (!f.line.colour || f.line.colour(k) != null) ? k : -1;
+  }
+  function bendsOn() {
+    return on && V.current === map && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends();
+  }
+  var PF_LINES;
+  function lineFmt() {
+    var f = propFmt();
+    return f || (bendsOn() ? PF_LINES : null);
+  }
+  function lineEl(k) {
+    var el = edges2[k] && edges2[k].path;
+    while (el && el.localName !== "edge") el = el.parentNode;
+    return el;
+  }
+  function lineBendable(k) {
+    var el = lineEl(k);
+    return !!el && sbJs.bendable(el);
+  }
+  function lineRounded(k) {
+    var el = lineEl(k);
+    return !!el && sbJs.roundedOf(el);
+  }
+  function lineRound(k, v) {
+    return linesRound([edges2[k].id], v);
+  }
+  function linesRound(ids, v) {
+    var t2 = sbJs.rebend(shared.text, ids, v);
+    if (t2 === shared.text) return false;
+    var sel = shared.selE.map(function(j) {
+      return edges2[j] && edges2[j].id;
+    });
+    commit(t2, { name: v ? "bends rounded" : "bends sharp", ids, then: function() {
+      shared.selE = [];
+      edges2.forEach(function(q, j) {
+        if (sel.indexOf(q.id) >= 0) shared.selE.push(j);
+      });
+    } });
+    return true;
+  }
+  function allRounded(t) {
+    var B = sbJs.bends(t), ks = Object.keys(B);
+    return ks.length > 0 && ks.every(function(k) {
+      return B[k];
+    });
   }
   function lineOfRx() {
     var r = propRx(), f = propFmt();
@@ -17382,15 +17437,16 @@
   }
   function edgeShow(k, all, r2, rxLine) {
     props.querySelector(".m2-ed-pdef").hidden = props.querySelector(".m2-ed-pall").hidden = props.querySelector(".m2-ed-pstd").hidden = true;
-    var e = edges2[k], pl = propFmt().line, card = !rxLine && pl.count ? pl.count(k) : void 0;
-    var now = { ecol: (pl.colour(k) || "#000000").slice(0, 7).toLowerCase(), ewid: r2(pl.width(k)), card: card || "" };
+    var e = edges2[k], pl = lineFmt().line, card = !rxLine && pl.count ? pl.count(k) : void 0, bends = !rxLine && bendsOn() && lineBendable(k);
+    var now = { ecol: pl.colour ? (pl.colour(k) || "#000000").slice(0, 7).toLowerCase() : "", ewid: pl.width ? r2(pl.width(k)) : "", card: card || "", bend: bends && lineRounded(k) ? "Rounded" : "Sharp" };
+    props.querySelector(".m2-ed-plall").hidden = !bends;
     ["sx", "sy", "tx", "ty"].forEach(function(a) {
       now[a] = r2(num(e.path, a) || 0);
     });
     EROWS.forEach(function(r) {
       var f = field(r[0]);
       var port = /^[st][xy]$/.test(r[0]);
-      f.closest("tr").hidden = port && !pl.ports || r[0] === "card" && card === void 0;
+      f.closest("tr").hidden = port && !pl.ports || r[0] === "card" && card === void 0 || r[0] === "bend" && !bends || r[0] === "ecol" && !pl.colour || r[0] === "ewid" && !pl.width;
       if (port) {
         f.disabled = atHub(k, r[0].charAt(0) === "t");
         f.closest("tr").title = f.disabled && hubEnd(k, r[0].charAt(0) === "t") ? "Fixed on the antenna. Drag the process or gate, or use Turn in its right-click menu." : "";
@@ -17402,11 +17458,16 @@
     });
   }
   function edgeSet(key) {
-    var f = field(key), k = edges2.findIndex(function(q) {
+    var f = field(key), k = key === "bend" ? propEdge() : edges2.findIndex(function(q) {
       return q.id === eFor;
-    }), pf = propFmt();
+    }), pf = lineFmt();
     if (k < 0 || !pf || !pf.line) return;
     var e = edges2[k];
+    if (key === "bend") {
+      f.blur();
+      if (!bendsOn() || !lineRound(k, f.value === "Rounded")) propsShow(true);
+      return;
+    }
     if (key === "ecol") {
       var c = hex(f.value);
       if (c === null) {
@@ -17437,6 +17498,22 @@
     setPort({ k, end, n: end ? e.t : e.s, to });
   }
   function __run542() {
+    PF_LINES = { line: {} };
+    window.m2EditBends = function() {
+      if (!bendsOn() || !rclick || ownMenus.some(function(f) {
+        return f(rclick);
+      })) return null;
+      var h = hit(rclick), k = h && h.e != null && !h.glyph ? h.e : -1;
+      if (k < 0 || !edges2[k] || !lineBendable(k)) return null;
+      var r = lineRounded(k);
+      return [r ? "Make bends sharp" : "Make bends rounded", function() {
+        linesRound([edges2[k].id], !r);
+      }];
+    };
+    props.querySelector(".m2-ed-plall").addEventListener("click", function() {
+      var k = propEdge();
+      if (k >= 0) linesRound(Object.keys(sbJs.bends(shared.text)), lineRounded(k));
+    });
     EROWS.forEach(function(r) {
       var f = field(r[0]);
       [f, f.previousElementSibling].filter(Boolean).forEach(function(x) {

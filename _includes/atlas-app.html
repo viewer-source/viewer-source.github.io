@@ -468,8 +468,8 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-ptab tr.m2-mixed input[type="color"] { background: linear-gradient(to top right, transparent calc(50% - .6px), #9aa0a6 50%, transparent calc(50% + .6px)); }
   #m2-editwin .m2-ed-ptab tr.m2-mixed input[type="color"]::-webkit-color-swatch { background: transparent !important; }
   #m2-editwin .m2-ed-ptab tr.m2-mixed input[type="color"]::-moz-color-swatch { background: transparent !important; }
-  #m2-editwin .m2-ed-props .m2-ed-pdef, #m2-editwin .m2-ed-props .m2-ed-pall, #m2-editwin .m2-ed-props .m2-ed-pstd { display: inline-block; width: auto; margin: 0 0 4px; padding: 2px 10px; font-size: 12px; }   /* small, as a text button */
-  #m2-editwin .m2-ed-props .m2-ed-pdef[hidden], #m2-editwin .m2-ed-props .m2-ed-pall[hidden], #m2-editwin .m2-ed-props .m2-ed-pstd[hidden] { display: none; }
+  #m2-editwin .m2-ed-props .m2-ed-pdef, #m2-editwin .m2-ed-props .m2-ed-pall, #m2-editwin .m2-ed-props .m2-ed-pstd, #m2-editwin .m2-ed-props .m2-ed-plall { display: inline-block; width: auto; margin: 0 0 4px; padding: 2px 10px; font-size: 12px; }   /* small, as a text button */
+  #m2-editwin .m2-ed-props .m2-ed-pdef[hidden], #m2-editwin .m2-ed-props .m2-ed-pall[hidden], #m2-editwin .m2-ed-props .m2-ed-pstd[hidden], #m2-editwin .m2-ed-props .m2-ed-plall[hidden] { display: none; }
   #m2-view .m2-ed-palghost { position: absolute; z-index: 5; pointer-events: none; } #m2-view .m2-ed-palghost svg { display: block; }   /* the future node dragged from the palette, at its size */
   #m2-view .m2-ed-type { position: absolute; z-index: 5; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 0; background: #fff; color: #000; text-align: center; font-family: Dialog, Arial, Helvetica, sans-serif; outline: none; box-shadow: none; }   /* the text edited in place, in the glyph's own colours (create.js), no frame */
   /* How to edit (kept out of the window: the long how-to took the room the tools need): the "?" after the tools opens it as
@@ -1832,6 +1832,7 @@ page, so its styles keep the base they were made on).
     [/^Delete (\d+ maps|map)$/, 'Delete map'],
     [/^(Show|Hide) file extensions$/, 'Show or hide file extensions'],
     [/^(Keep for offline|Stop keeping for offline)/, 'Keep or stop keeping for offline'],
+    [/^Make bends (rounded|sharp)$/, 'Make bends rounded or sharp'],
     [/^Add unit of information ct:/, 'Add unit of information ct:mRNA or ct:gene'],
     [/^(Add|Edit) unit of information text$/, 'Add or edit unit of information text'],
     [/^Unit of information ct:/, 'Unit of information ct:mRNA or ct:gene']
@@ -1845,9 +1846,9 @@ page, so its styles keep the base they were made on).
     { id: 'view-area', head: 'Map, view mode', name: 'Area selected by a drag', items: ['Zoom to area', 'Copy image as PNG'] },
     { id: 'view-empty', head: 'Map, view mode', name: 'Empty map space', items: MENU_PAGE },
     { id: 'edit-bend', head: 'Map, edit mode', name: 'Bend point', items: ['Save changes', '|', 'Remove bend point', 'Make main reactant or product'] },
-    { id: 'edit-line', head: 'Map, edit mode', name: 'Line', items: ['Save changes', '|', 'Add bend point', '|', 'Delete'] },
+    { id: 'edit-line', head: 'Map, edit mode', name: 'Line', items: ['Save changes', '|', 'Add bend point', 'Make bends rounded or sharp', '|', 'Delete'] },
     { id: 'edit-cd-line', cd: true, head: 'Map, edit mode', name: 'Reaction line (CellDesigner)', items: ['Save changes', '|', 'Add bend point', 'Make main reactant or product', 'Change identity', 'Make reversible or irreversible', '|', 'Delete'] },
-    { id: 'edit-modulation', head: 'Map, edit mode', name: 'Modulation', items: ['Save changes', '|', 'Add bend point', 'Change identity', '|', 'Delete'] },
+    { id: 'edit-modulation', head: 'Map, edit mode', name: 'Modulation', items: ['Save changes', '|', 'Add bend point', 'Make bends rounded or sharp', 'Change identity', '|', 'Delete'] },
     { id: 'edit-process', head: 'Map, edit mode', name: 'Process or reaction', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Turn process or logic gate', 'Change identity', 'Make reversible or irreversible', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-gate', head: 'Map, edit mode', name: 'Logic gate', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Turn process or logic gate', 'Make <another kind>', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-macromolecule', cd: false, head: 'Map, edit mode', name: 'Macromolecule (SBGN-ML)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Add state variable', 'Add unit of information', 'Change identity', 'Make multimer or monomer', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
@@ -4989,6 +4990,7 @@ page, so its styles keep the base they were made on).
       var bend = ed && !unbend && window.m2EditAddBend && window.m2EditAddBend();   // a line under the pointer
       var turn = ed && window.m2EditTurn && window.m2EditTurn();   // a process or logic gate under the pointer: turned a quarter
       var main = ed && window.m2EditMain && window.m2EditMain();   // an added reactant's or product's line of a CellDesigner reaction
+      var bendsQ = ed && !unbend && window.m2EditBends && window.m2EditBends();   // a line of a GraphML or SBGN-ML map: Make bends rounded or Make bends sharp
       var mac = ed && !unbend && window.m2EditNodeItems && window.m2EditNodeItems();   // also under Turn process; a process (its other kinds), a macromolecule (Add state variable, Add unit of information, Make multimer or Make macromolecule) or a nucleic acid feature (Add unit of information, with ct:mRNA, with ct:gene) under the pointer (Full, SBGN-ML)
       var del = ed && !unbend && window.m2EditDelete && window.m2EditDelete();   // a state variable, unit of information, glyph the palette makes or empty compartment under the pointer (Full: SBGN-ML, CellDesigner and GraphML maps)
       // every bend point of the map, on empty map space only (a right click on a bend point means that
@@ -5005,6 +5007,7 @@ page, so its styles keep the base they were made on).
       else if (bend) item(box, 'Add bend point', bend);
       else if (turn) item(box, turn.label, turn.go);
       if (main) item(box, main.label, main.go);
+      if (bendsQ) item(box, bendsQ[0], bendsQ[1]);
       // the object's items, the common before the rarely used (late), then Select all of this kind (tail), then a line
       // and Delete last, as file and drawing tools keep it
       if (mac && !mac.late) mac.forEach(function (q) { item(box, q[0], q[1]); });
@@ -5024,7 +5027,7 @@ page, so its styles keep the base they were made on).
       });
       if (unbendAll) item(box, 'Remove all bend points', unbendAll);   // a removal: under the map's tools
       // the editing items at the top, one separator below them, then the general ones
-      if (unbend || bend || turn || main || mac || packHere || del || unbendAll || whole || clipQ) sep(box);
+      if (unbend || bend || turn || main || bendsQ || mac || packHere || del || unbendAll || whole || clipQ) sep(box);
       // over an item (a molecule in view mode, anything the editor's right click is on) its own items only: the page's
       // and the whole map's items are for empty map space
       if (n || ed && window.m2EditOnObject && window.m2EditOnObject()) {   // with no item of its own (a reaction's square in Layout only): no menu, never the page's

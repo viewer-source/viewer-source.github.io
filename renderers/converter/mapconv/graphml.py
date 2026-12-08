@@ -207,7 +207,8 @@ def read(path):
                         source_at=(float(yp.get('sx')), float(yp.get('sy'))),
                         target_at=(float(yp.get('tx')), float(yp.get('ty'))),
                         dashed=pl.find('y:LineStyle', NS).get('type') != 'line',
-                        count=lab.text if lab is not None else None))
+                        count=lab.text if lab is not None else None,
+                        rounded=pl.find('y:BendStyle', NS) is not None and pl.find('y:BendStyle', NS).get('smoothed') == 'true'))
         if lab is not None and lab.get('modelPosition') in ('scentr', 'tcentr'):  # a cardinality moved along its line (count_on)
             arcs[-1].count_at = (float(lab.get('ratio', 0.5)), 1 if lab.get('modelPosition') == 'scentr' else -1)
     for a in arcs:  # a number on a consumption or production line is its cardinality
@@ -428,7 +429,8 @@ def write(diagram, soft=False):
             for k, v in (('x', x - s_[0]), ('y', y - s_[1]), ('width', w), ('height', h)):
                 lb.set(k, repr(float(v)))
             pl.insert(list(pl).index(pl.find('y:BendStyle', NS)) + 1, lb)
-        if soft:  # soft bends on a map from yEd; from CellDesigner or Newt as they draw them, sharp
+        if soft or a.rounded:  # soft bends on a map from yEd and on a line its file draws rounded; else sharp, as CellDesigner
+            # and Newt draw them
             pl.find('y:BendStyle', NS).set('smoothed', 'true')
         g.append(e)
     rs = etree.SubElement(etree.SubElement(root, G + 'data', key='res'), Y + 'Resources')
