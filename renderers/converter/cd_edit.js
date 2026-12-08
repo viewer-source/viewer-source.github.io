@@ -24,6 +24,16 @@
   // a reaction's id: one with a metaid and no id (SBML requires one) is read by its metaid, as the converter reads it;
   // rxOpen finds its start tag in the text by either
   function rxid(rx) { return get(rx, 'id') || get(rx, 'metaid'); }
+  // the box the editor edits: an ion's circle's own square (cdrender ionBox), so its handles sit on the circle; place()
+  // writes the file's box back from it (ionBack); every other kind its box
+  function shown(A) { return A[0] === 'ION' ? cdr.ionBox(A[1]) : A[1]; }
+  // an ion's file box from the square the editor gives: moved, the file's box by as much, its width and height kept; resized,
+  // the square itself (w equal to h)
+  function ionBack(b, n) {
+    var q = cdr.ionBox(b);
+    if (Math.abs(n[2] - q[2]) < 1e-3 && Math.abs(n[3] - q[3]) < 1e-3) return [b[0] + n[0] - q[0], b[1] + n[1] - q[1], b[2], b[3]];
+    var s = Math.max(n[2], n[3]); return [n[0] + (n[2] - s) / 2, n[1] + (n[3] - s) / 2, s, s];
+  }
   function boxed(a, box) { var b = a.slice(); b[1] = box; return b; }   // a cdrender alias entry with another box, every other field kept
   // a species alias's tag as the file has it: by its species' class, else the other tag (a map merged from several, as
   // ACSN's global master, may keep a complex's alias as a plain speciesAlias)
@@ -187,7 +197,7 @@
       if (r.gate) { ks.get(p).push(r.id + '|g'); gnodes[r.id + '|g'] = r.G; }
       r.gates.forEach(function (g) { ks.get(p).push(r.id + '|g' + g.n); gnodes[r.id + '|g' + g.n] = g.G; });
     });
-    var box = function (i) { return comps.has(i) ? comps.get(i)[0] : d.alias.get(i)[1]; };
+    var box = function (i) { return comps.has(i) ? comps.get(i)[0] : shown(d.alias.get(i)); };
     var out = ['<?xml version="1.0" encoding="UTF-8"?>', '<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:y="http://www.yworks.com/xml/graphml">',
       '  <key for="node" id="d6" yfiles.type="nodegraphics"/>', '  <key for="edge" id="d10" yfiles.type="edgegraphics"/>',
       '  <key for="graphml" id="d7" yfiles.type="resources"/>', '  <graph edgedefault="directed" id="G">'];
@@ -214,12 +224,13 @@
       } else if (d.alias.get(i)[0] === 'COMPLEX') {
         real = '<y:GenericGroupNode configuration="com.yworks.sbgn.Complex">' + geo(b) + labels(d, i, b) + '<y:StyleProperties><y:Property name="com.yworks.sbgn.style.radiusX" value="5"/><y:Property name="com.yworks.sbgn.style.radiusY" value="5"/></y:StyleProperties>' + ZERO + ZB + '</y:GenericGroupNode>';
       } else {
-        var k = SHAPE[d.alias.get(i)[0]] || 'rectangle';
-        // a phenotype's points indented half its height, as cdrender's hexagon (the editor's outline reads indent)
-        var props = k === 'Macromolecule' ? '<y:StyleProperties><y:Property name="com.yworks.sbgn.style.radius" value="5"/></y:StyleProperties>'
-          : k === 'Phenotype' ? '<y:StyleProperties><y:Property name="com.yworks.sbgn.style.indent" value="0.5"/></y:StyleProperties>' : '';
-        // a degraded species' circle inset an eighth of its box on each side, as cdrender draws it (the editor's outline reads inset)
-        var ins = d.alias.get(i)[0] === 'DEGRADED' ? '<y:StyleProperties><y:Property name="com.yworks.sbgn.style.inset" value="0.125"/></y:StyleProperties>' : '';
+        var kd = d.alias.get(i)[0], k = SHAPE[kd] || 'rectangle', sp = function (n, v) { return '<y:StyleProperties><y:Property name="com.yworks.sbgn.style.' + n + '" value="' + v + '"/></y:StyleProperties>'; };
+        // a phenotype's points indented half its height, as cdrender's hexagon (the editor's outline reads indent); a
+        // receptor's notch a fifth of its height (cdrender outline; the editor's outline reads notch)
+        var props = kd === 'RECEPTOR' ? sp('notch', '0.2') : k === 'Macromolecule' ? sp('radius', '5') : k === 'Phenotype' ? sp('indent', '0.5') : '';
+        // a degraded species' circle inset an eighth of its box on each side, as cdrender draws it (the editor's outline
+        // reads inset); a drug's capsule, its ends a fifth of its width deep (capsule)
+        var ins = kd === 'DEGRADED' ? sp('inset', '0.125') : kd === 'DRUG' ? sp('capsule', '0.2') : kd === 'ION' ? sp('circle', '1') : '';   // an ion one measure (circle): resized as a circle
         if (k === 'ellipse' || k === 'rectangle') out.push(s + '<node id="' + escape(i) + '"><data key="d6"><y:ShapeNode>' + geo(b) + labels(d, i, b) + '<y:Shape type="' + k + '"/>' + ins + '</y:ShapeNode></data></node>');
         else out.push(s + '<node id="' + escape(i) + '"><data key="d6"><y:GenericNode configuration="com.yworks.sbgn.' + k + '">' + geo(b) + labels(d, i, b) + props + '</y:GenericNode></data></node>');
         return;
@@ -730,7 +741,7 @@
     comps.forEach(function (v, c) { old.set(c, v[0]); });
     var T = new Text(t), nw = new Map(), ups = rd[1];
     var regrouped = function (i) { if (!ups.has(i)) return false; var q = ups.get(i); return q !== (up.has(i) ? up.get(i) : null) && (q === null || comps.has(q)) && !comps.has(i) && get(d.alias.get(i)[2], 'complexSpeciesAlias') === null; };   // its compartment set in the editor (written below)
-    old.forEach(function (b, i) { nw.set(i, boxes.has(i) ? boxes.get(i) : b); });
+    old.forEach(function (b, i) { nw.set(i, !boxes.has(i) ? b : !comps.has(i) && d.alias.get(i)[0] === 'ION' ? ionBack(b, boxes.get(i)) : boxes.get(i)); });
     gatesOf(boxes, old, nw);
     old.forEach(function (b, i) {
       var n = nw.get(i);

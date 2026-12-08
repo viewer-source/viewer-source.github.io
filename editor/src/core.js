@@ -1267,6 +1267,14 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       var b = d.rs.b0, s = d.rs.s, st = gridSet.step, dx = P[0] - d.x, dy = P[1] - d.y;
       var size = function (v) { return free ? Math.max(4, Math.round(v * 100) / 100) : Math.max(st, Math.round(v / st) * st); };
       var w = /[lr]/.test(s) ? size(b[2] + (/l/.test(s) ? -dx : dx)) : b[2], h = /[tb]/.test(s) ? size(b[3] + (/t/.test(s) ? -dy : dy)) : b[3];
+      // circle: a node that is one measure (a CellDesigner ion), kept square, the side dragged setting both, a side
+      // handle growing it about the other axis's middle
+      var round = nodes2[d.rs.c] && nodes2[d.rs.c].shape.props.circle === '1';
+      if (round) {
+        var m = /[lr]/.test(s) && /[tb]/.test(s) ? Math.max(w, h) : /[lr]/.test(s) ? w : h;
+        var nx = /l/.test(s) ? b[0] + b[2] - m : /r/.test(s) ? b[0] : b[0] + (b[2] - m) / 2, ny = /t/.test(s) ? b[1] + b[3] - m : /b/.test(s) ? b[1] : b[1] + (b[3] - m) / 2;
+        return [nx, ny, m, m];
+      }
       return [/l/.test(s) ? b[0] + b[2] - w : b[0], /t/.test(s) ? b[1] + b[3] - h : b[1], w, h];
     }
     // a node that holds others (a compartment; a complex with members, the only other holder a format part makes
@@ -2568,6 +2576,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       var f = parseFloat(sh.props.inset || 0);   // inset: the shape drawn inside its box by that share of it on each side (CellDesigner's degraded 0.125)
       if (f > 0) { x += w * f; y += h * f; w *= 1 - 2 * f; h *= 1 - 2 * f; }
       var k = sh.kind, pr = sh.props, i = h * parseFloat(pr.indent || 0.25);   // indent: a hexagon's points as a share of the height (CellDesigner's phenotype 0.5)
+      if (pr.notch) { var nh = h * parseFloat(pr.notch); return poly([[x, y], [x + w / 2, y + nh], [x + w, y], [x + w, y + h - nh], [x + w / 2, y + h], [x, y + h - nh]]); }   // notch: CellDesigner's receptor, its top's dip and its sides' end as a share of the height
+      if (pr.capsule) {   // capsule: CellDesigner's drug, its ends that share of the width deep
+        var cw = w * parseFloat(pr.capsule), ca = 'A' + cw + ' ' + h / 2 + ' 0 0 1 ';
+        return 'M' + (x + cw) + ' ' + y + 'L' + (x + w - cw) + ' ' + y + ca + (x + w - cw) + ' ' + (y + h) + 'L' + (x + cw) + ' ' + (y + h) + ca + (x + cw) + ' ' + y + 'Z';
+      }
       if (k === 'Macromolecule') return rr(x, y, w, h, parseFloat(pr.radius || 12), true);
       if (k === 'SimpleChemical' || k === 'StateVariable') return rr(x, y, w, h, Math.min(w, h) / 2, false);
       if (k === 'Complex') {

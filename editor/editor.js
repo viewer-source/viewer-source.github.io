@@ -6610,9 +6610,18 @@
     }]];
   }
   function cdBgItems() {
-    return cdPal() ? [["Add background image\u2026", function() {
+    if (!cdPal()) return null;
+    var items2 = [["Add background image\u2026", function() {
       cdPicChoose(cdBgAdd);
-    }]] : null;
+    }]];
+    if (cdMk.cdOnlyKinds(cdNow().t)) items2.push(["Replace with SBGN glyphs", function() {
+      var key = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent) ? "Cmd" : "Ctrl";
+      if (cdApply(function(t) {
+        return cdMk.sbgnKinds(t).text;
+      }, [], null, "Replace with SBGN glyphs") !== false)
+        warn("Replaced CellDesigner-only glyphs with SBGN glyphs. " + key + "+Z undoes it.");
+    }]);
+    return items2;
   }
   function cdBgAdd(f) {
     var m0 = map;
@@ -20895,6 +20904,12 @@
       return free ? Math.max(4, Math.round(v * 100) / 100) : Math.max(st, Math.round(v / st) * st);
     };
     var w = /[lr]/.test(s) ? size(b[2] + (/l/.test(s) ? -dx : dx)) : b[2], h = /[tb]/.test(s) ? size(b[3] + (/t/.test(s) ? -dy : dy)) : b[3];
+    var round = nodes2[d.rs.c] && nodes2[d.rs.c].shape.props.circle === "1";
+    if (round) {
+      var m = /[lr]/.test(s) && /[tb]/.test(s) ? Math.max(w, h) : /[lr]/.test(s) ? w : h;
+      var nx = /l/.test(s) ? b[0] + b[2] - m : /r/.test(s) ? b[0] : b[0] + (b[2] - m) / 2, ny = /t/.test(s) ? b[1] + b[3] - m : /b/.test(s) ? b[1] : b[1] + (b[3] - m) / 2;
+      return [nx, ny, m, m];
+    }
     return [/l/.test(s) ? b[0] + b[2] - w : b[0], /t/.test(s) ? b[1] + b[3] - h : b[1], w, h];
   }
   function holds(i) {
@@ -22874,6 +22889,14 @@
       h *= 1 - 2 * f;
     }
     var k = sh.kind, pr = sh.props, i = h * parseFloat(pr.indent || 0.25);
+    if (pr.notch) {
+      var nh = h * parseFloat(pr.notch);
+      return poly([[x, y], [x + w / 2, y + nh], [x + w, y], [x + w, y + h - nh], [x + w / 2, y + h], [x, y + h - nh]]);
+    }
+    if (pr.capsule) {
+      var cw = w * parseFloat(pr.capsule), ca = "A" + cw + " " + h / 2 + " 0 0 1 ";
+      return "M" + (x + cw) + " " + y + "L" + (x + w - cw) + " " + y + ca + (x + w - cw) + " " + (y + h) + "L" + (x + cw) + " " + (y + h) + ca + (x + cw) + " " + y + "Z";
+    }
     if (k === "Macromolecule") return rr(x, y, w, h, parseFloat(pr.radius || 12), true);
     if (k === "SimpleChemical" || k === "StateVariable") return rr(x, y, w, h, Math.min(w, h) / 2, false);
     if (k === "Complex") {

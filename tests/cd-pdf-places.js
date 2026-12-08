@@ -28,12 +28,12 @@ if (!fs.existsSync(dir)) { console.log('no ' + dir + ': give the data repository
 var h = hits('pd-microglial-phagocytosis-v01.xml').pdm2493.lines[0];
 ok(near(h[0], [905, 1715]), 'TLR4 SE: ' + h[0]);
 ok(Math.abs(h[1][1] - h[0][1]) < 0.5 && Math.abs(h[2][0] - h[1][0]) < 0.5, 'TLR4\'s line at right angles: ' + JSON.stringify(h));
-// the drawn end at TLR4's E (on the box's edge) stays there with its line going west across the box; at its N (inside
-// the box, the top's dip) with its line going up, it goes out to the top edge
+// the drawn end at TLR4's E (on the box's edge) stays there with its line going west across the box; at its N (the
+// top's dip, on the receptor's outline as drawn) with its line going up, it stays at the dip too
 var D = new cd.Drawing(fs.readFileSync(path.join(dir, 'pd-microglial-phagocytosis-v01.xml'), 'utf8'), { DOMParser: xd.DOMParser });
 var f = D.front('pdmb8d'), E = D.at('pdmb8d', 'E'), N = D.at('pdmb8d', 'N');
 ok(near(D.whole('pdmb8d', E, [f[0] - 100, E[1]], true), E), 'TLR4 E, line west: ' + D.whole('pdmb8d', E, [f[0] - 100, E[1]], true));
-ok(near(D.whole('pdmb8d', N, [N[0], f[1] - 100], true), [N[0], f[1]]), 'TLR4 N, line up: ' + D.whole('pdmb8d', N, [N[0], f[1] - 100], true));
+ok(near(D.whole('pdmb8d', N, [N[0], f[1] - 100], true), N), 'TLR4 N, line up: ' + D.whole('pdmb8d', N, [N[0], f[1] - 100], true));
 // 2. the PD map's Glycolysis, CDH1 from APC/C: the square where the PDF draws it, between the bend and the point
 var g = hits('pd-glycolysis-v01.xml').gl178;
 ok(near(g.at, [4463.5, 999.4], 0.6), 'the dissociation\'s square: ' + g.at);

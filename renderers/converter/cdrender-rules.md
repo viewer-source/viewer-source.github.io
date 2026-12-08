@@ -114,7 +114,9 @@ an unknown entity has no outline in CellDesigner (group labels drawn as unknown 
 
 - `if cls == 'ION_CHANNEL' and fill != 'none':`: a channel and its 20 wide gate: touching when closed, apart when open
 - `elif cls == 'TRUNCATED':`: a protein whose right end is cut: square corners there, a notch in from the bottom
-- A drug is drawn as a simple molecule or as unknown (drawnAs: a compound database's identifier in the file), never as CellDesigner's stadium
+- The kind drawn is the file's (kindOf: the screen and CellDesigner never differ): a receptor, an ion channel and a truncated protein, which CellDesigner 4 keeps as class PROTEIN with that protein type, drawn in their own shapes
+- `elif cls == 'ION':`: a circle of the box's smaller side in its middle (ionBox; CellDesigner's PDF: Ca2+ 46.25 by 36.25 a circle of 36.25), the box kept as the file has it
+- `elif cls == 'DRUG':`: a capsule, its ends a fifth of the width deep (16 for 80, 36 for 180 in the PDF), a second outline 4 inside
 - `elif cls == 'DEGRADED':`: a circle of 3/8 the box, a slash across the whole box
 
 ## states
@@ -148,11 +150,12 @@ slanted sides (a large map's PDF from CellDesigner: SSE three quarters along the
 
 - `if self.alias[i][0] == 'DEGRADED':`: on its drawn circle, 3/4 of the box (AsthmaMap mast cell PDF: no gap)
 - `if self.alias[i][0] == 'COMPLEX' and side in ('NE', 'SE', 'SW', 'NW'):`: a corner on the middle of its cut
-- `if cls == 'RECEPTOR':`: on the receptor's outline, whatever is drawn: the top dipping to h/5 at the middle, the
+- `if cls == 'RECEPTOR':`: on the receptor's outline: the top dipping to h/5 at the middle, the
 sides ending at 4h/5, the bottom's point at h; quarter points halfway between (CellDesigner's PDF of eight PD map and
 COVID-19 map submaps, MINERVA the same). CellDesigner keeps a receptor as class PROTEIN with its protein's type
-RECEPTOR, so the class taken is portClass's (the alias's [6]); the edit points are in the frame of the two anchors, so
+RECEPTOR, so the kind taken is kindOf's (the alias's [0] and [6]); the edit points are in the frame of the two anchors, so
 an anchor on the box moved every bend by up to a fifth of its height
+an ion's on its circle (ionBox), as CellDesigner puts them (an ion of 50 by 25 saved in CellDesigner);
 on an ellipse at 22.5 degree steps, on a phenotype's hexagon, else on the box (the converter's rule)
 
 ## clip
@@ -161,8 +164,7 @@ the line's visual end at alias i: an anchor as it is, else where the line from t
 
 ## whole
 
-an anchor inside the shape drawn (a receptor's top places on the plain protein drawn for it) starts the line where it
-leaves that shape; then a multimer's visual end (the line meets the whole shape, the copies over it, not the front copy alone): where the line, coming from its other end Q, first meets the outline of any copy, from the anchor on the front copy or, with no anchor, from the centre of the whole box. Only the drawn end moves: the port (CellDesigner's anchor on the front copy, at), the shape-only ends the square is placed from and the editor's 16 landing places stay CellDesigner's. CellDesigner itself stops the line at the front copy's anchor, or at the whole box with no anchor (a gap by the back copy's corner); this departs from its look on purpose
+a multimer's visual end (the line meets the whole shape, the copies over it, not the front copy alone): where the line, coming from its other end Q, first meets the outline of any copy, from the anchor on the front copy or, with no anchor, from the centre of the whole box. Only the drawn end moves: the port (CellDesigner's anchor on the front copy, at), the shape-only ends the square is placed from and the editor's 16 landing places stay CellDesigner's. CellDesigner itself stops the line at the front copy's anchor, or at the whole box with no anchor (a gap by the back copy's corner); this departs from its look on purpose
 
 ## ends
 

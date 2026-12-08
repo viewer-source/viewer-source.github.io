@@ -391,7 +391,9 @@
   // identity's (classes without a reference). A protein, gene or RNA, with every species of its reference that had the
   // old name (CellDesigner keeps a species' name as its reference's): onto the reference of the new name when there is
   // one (one reference per name, as the converter; their residue states go, the residues being the old protein's), else
-  // its reference renamed when no other species names it, else a new reference; the old one dropped when unused
+  // its reference renamed when no other species names it, else a new reference; the old one dropped when unused.
+  // A species alias that shares its species, or its entity, with another is split off (split). Every rename drops the
+  // species' identifiers and notes, unless the file gives the new name as its own (ownName); the same name changes nothing
   function rename(t, id, name) {
     var A = alias(t, id), nm = esc(cdName(name)), set = function (open) {   // the name attribute and a <celldesigner:name> inside
       t = attrs(t, span(t, open)[0], [['name', nm]]);
@@ -407,19 +409,120 @@
     }
     if (A.cls === 'DEGRADED') refuse('A degraded species keeps its id as its name.');
     var S = A.s, old = S.name;
+    if (nm === old) return t;   // the name as it was: nothing renamed, its identity kept
+    var keep = ownName(t, S.id, name);   // a name the file gives the element as its own: its identity kept
+    if (A.kind !== 'complexSpeciesAlias' && !S.inc && aliasesOf(t, S.id).length > 1) return split(t, id, nm, false, keep);   // a copy renamed: a species of its own
+    if (!keep) t = noIdentity(t, S.id);
     if (!S.ref) { set((S.inc ? '<celldesigner:species' : '<species') + '(?=\\s)[^>]*\\sid="' + q(S.id) + '"'); return t; }
     var named = users(t, S.ref), group = named.filter(function (s) { return s === S.id || species(t, s).name === old; });
-    var to = referenceOf(t, A.cls, nm);
+    // another species shows the same entity (its protein and name; a copy pasted in another compartment): this one split
+    // off under the new name, the others as they are
+    if (A.kind !== 'complexSpeciesAlias' && !S.inc && group.length > 1) return split(t, id, nm, true, keep);
+    var key = refKind(t, S), to = referenceOf(t, key, nm);   // a receptor's, an ion channel's, a truncated protein's of its own type
     if (to === S.ref) to = null;
     if (!to && group.length === named.length) t = attrs(t, reference(t, S.ref)[0], [['name', nm]]);
-    else if (!to) { var rr = referenceFor(t, A.cls, nm); t = rr[0]; to = rr[1]; }
+    else if (!to) { var rr = referenceFor(t, key, nm); t = rr[0]; to = rr[1]; }
     group.forEach(function (sid) {
+      if (!keep) t = noIdentity(t, sid);   // every species renamed with it (a complex's member renames its protein's others)
       t = attrs(t, species(t, sid).sp[0], [['name', nm]]);
       if (!to) return;
       var P = species(t, sid), tag = REF[P.cls][1], s = span(t, '<celldesigner:' + tag + '>', P.sp[0], P.sp[1]);
       t = noResidues(put(t, s[0], s[1], '<celldesigner:' + tag + '>' + to + '</celldesigner:' + tag + '>'), sid);
     });
     return unused(t, S.ref);
+  }
+  // the REF key of a species' reference: its class, a protein's type where it has its own (receptor, ion channel, truncated)
+  function refKind(t, S) { var R = S.ref && reference(t, S.ref); return R ? cdr.kindOf(S.cls, at(head(t, R), 'type')) : S.cls; }
+  // a species alias renamed that shares its species with another alias (a copy pasted beside it): split off as a species
+  // of its own under the new name (nm, written), what is seen kept (class, protein type, residues and their states,
+  // structural state, size, colour), its identifiers and notes not carried unless keep (ownName), its catalysed list not; its protein that of the new
+  // name and type where the map has one (its residue states then dropped, as a rename does), else a copy of the old one
+  // under the new name (its residues kept); every line at the alias then names the new species, catalysis listed on the
+  // species that catalyses. The other aliases keep the old species
+  // own: the alias is already the only one of its species (another species shows the same entity): that species renamed
+  // in place, its own protein given, its identifiers and notes dropped unless keep, its lines as they are
+  // a rename keeps the element's identity (its identifiers and notes) only when the file already gives the new name as
+  // the element's own: a Synonyms or Symbol line in its notes, or an HGNC symbol among its identifiers, matched whole,
+  // case and spaces aside; never a mention in free text (notes name other proteins), never looked up outside
+  function ownName(t, sid, name) {
+    var S = species(t, sid), x = t.slice(S.sp[0], S.sp[1]), norm = function (v) { return String(v).replace(/\s+/g, '').toLowerCase(); };
+    var want = norm(name); if (!want) return false;
+    var hgnc = /(?:urn:miriam:hgnc\.symbol:|identifiers\.org\/hgnc\.symbol[:\/])([^"<\s]+)/g, m;
+    while ((m = hgnc.exec(x))) if (norm(decodeURIComponent(m[1])) === want) return true;
+    var notes = (/<notes>([\s\S]*?)<\/notes>/.exec(x) || /<celldesigner:notes>([\s\S]*?)<\/celldesigner:notes>/.exec(x) || [])[1];
+    if (!notes) return false;
+    var plain = notes.replace(/<br\s*\/?>|<\/(?:p|div|li)>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+    return plain.split(/\r?\n/).some(function (line) {
+      var l = /^\s*(?:synonyms?|symbol)\s*:\s*(.*)$/i.exec(line);
+      return l && l[1].split(/[,;]/).some(function (v) { return norm(v) === want; });
+    });
+  }
+  // a species without its identifiers and notes (a rename that is not to a name of its own)
+  function noIdentity(t, sid) {
+    var S = species(t, sid), x = t.slice(S.sp[0], S.sp[1]);
+    var y = x.replace(/\r?\n?<notes>[\s\S]*?<\/notes>/, '').replace(/\r?\n?<celldesigner:notes>[\s\S]*?<\/celldesigner:notes>/, '').replace(/\r?\n?<rdf:RDF[\s\S]*?<\/rdf:RDF>/g, '');
+    return y === x ? t : put(t, S.sp[0], S.sp[1], y);
+  }
+  function split(t, id, nm, own, keep) {
+    var A = alias(t, id), S = A.s, sid = own ? S.id : next(t, 's'), seg = t.slice(S.sp[0], S.sp[1]), states = true;
+    seg = seg.replace(/^<species(?=\s)[^>]*>/, function (tag) {
+      tag = tag.replace(/\sid="[^"]*"/, ' id="' + sid + '"').replace(/\sname="[^"]*"/, ' name="' + nm + '"');
+      return tag.replace(/\smetaid="[^"]*"/, ' metaid="' + sid + '"');
+    });
+    if (!keep) seg = seg.replace(/\r?\n?<notes>[\s\S]*?<\/notes>/, '').replace(/\r?\n?<rdf:RDF[\s\S]*?<\/rdf:RDF>/g, '');
+    if (!own) seg = seg.replace(/\r?\n?<celldesigner:listOfCatalyzedReactions>[\s\S]*?<\/celldesigner:listOfCatalyzedReactions>/, '');
+    seg = seg.replace(/(<celldesigner:name>)[^<]*(<\/celldesigner:name>)/, '$1' + nm + '$2');
+    if (S.ref) {
+      var key = refKind(t, S), r = REF[key], to = referenceOf(t, key, nm);
+      if (to) states = false;
+      else {   // a copy of the old reference under the new name, its type and residues with it
+        var R0 = reference(t, S.ref), rt = t.slice(R0[0], R0[1]);
+        to = next(t, r[3]);
+        rt = rt.replace(/^<[^>]*>/, function (tag) { return tag.replace(/\sid="[^"]*"/, ' id="' + to + '"').replace(/\sname="[^"]*"/, ' name="' + nm + '"'); });
+        t = add(t, CD + r[2], rt, 0, t.length, extEnd(t));
+      }
+      seg = seg.replace(new RegExp('(<celldesigner:' + r[1] + '>)[^<]*(<)'), '$1' + to + '$2');
+      if (!states) seg = seg.replace(/\r?\n?<celldesigner:listOfModifications>[\s\S]*?<\/celldesigner:listOfModifications>/, '');
+    }
+    var S2 = species(t, S.id), e = eol(t, S2.sp[1]);
+    if (own) return put(t, S2.sp[0], S2.sp[1], seg);
+    t = put(t, e, e, seg + '\n');
+    t = attrs(t, alias(t, id).sp[0], [['species', sid]]);
+    var cat = [], i = 0, rs;
+    while ((rs = span(t, '<reaction(?=\\s)', i))) {   // every line at the alias: the new species
+      var x = t.slice(rs[0], rs[1]);
+      if (x.indexOf('"' + id + '"') < 0 && x.indexOf('>' + id + '<') < 0 && x.indexOf(',' + id) < 0 && x.indexOf(id + ',') < 0) { i = rs[1]; continue; }
+      var y = x.replace(/<celldesigner:\w+\s[^>]*>/g, function (tag) {
+        if (at(tag, 'alias') === id) ['species', 'reactant', 'product'].forEach(function (k) { if (at(tag, k) === S.id) tag = tag.replace(new RegExp('\\s' + k + '="[^"]*"'), ' ' + k + '="' + sid + '"'); });
+        var al = at(tag, 'aliases'), md = at(tag, 'modifiers');
+        if (al && md) {
+          var a1 = al.split(','), m1 = md.split(',');
+          if (a1.length === m1.length && a1.indexOf(id) >= 0) {
+            a1.forEach(function (a, k) { if (a === id && m1[k] === S.id) m1[k] = sid; });
+            tag = tag.replace(/\smodifiers="[^"]*"/, ' modifiers="' + m1.join(',') + '"');
+            if (/^(UNKNOWN_)?CATALYSIS$/.test(at(tag, 'type') || '')) cat.push(at(head(t, rs), 'id'));
+          }
+        }
+        return tag;
+      });
+      // SBML's references: one naming the alias moves; one naming none (a file of CellDesigner 4.0's form) moves when no
+      // CellDesigner tag of the reaction still names the old species, else stays (two aliases of it in one reaction)
+      var old_ = new RegExp('\\s(?:species|reactant|product)="' + q(S.id) + '"|\\smodifiers="(?:[^"]*,)?' + q(S.id) + '[,"]');
+      var still = (y.match(/<celldesigner:\w+\s[^>]*>/g) || []).some(function (tag) { return old_.test(tag); });
+      y = y.replace(/<(speciesReference|modifierSpeciesReference)(?=\s)[^>]*?(?:\/>|>[\s\S]*?<\/\1>)/g, function (m) {
+        var tag = head(m, [0]), named = /<celldesigner:alias>([^<]*)</.exec(m);
+        if (at(tag, 'species') !== S.id || (named ? named[1] !== id : still)) return m;
+        return m.replace(/^(<\w+(?=\s)[^>]*?\sspecies=")[^"]*"/, function (all_, a) { return a + sid + '"'; });
+      });
+      t = put(t, rs[0], rs[1], y);
+      i = rs[0] + y.length;
+    }
+    cat.forEach(function (rid) {   // catalysis listed on the species that catalyses: the new one, and the old one only while one of its aliases still does
+      t = catalyze(t, sid, rid);
+      var still = new RegExp('type="(?:UNKNOWN_)?CATALYSIS"[^>]*\\smodifiers="(?:[^"]*,)?' + q(S.id) + '(?:,[^"]*)?"').test(t.slice(rspan(t, rid)[0], rspan(t, rid)[1]));
+      if (!still) t = uncatalyze(t, S.id, rid);
+    });
+    return t;
   }
   // a class changed into one of the palette's: the identity's reference (the one of the new class's name and type) or
   // name; residue states dropped when the protein changes (the residues are the protein's); the old reference dropped when
@@ -1632,6 +1735,46 @@
     return { kind: A.kind, cls: A.cls || null, id: A.species || A.compartment, name: A.s ? A.s.name : C ? at(head(t, C), 'name') : null, complex: A.complex, box: A.box, homodimer: hd ? +hd[1] : 1,
       port: A.cls ? cdr.portClass(A.cls, pt ? pt[1] : null) : null };   // the class whose 16 places its lines take (cdrender portClass)
   }
+  // ---- Replace with SBGN glyphs: CellDesigner's own kinds written as what SBGN has ----
+  //   sbgnKinds(t) -> { text, changed }: a receptor, an ion channel and a truncated protein a generic protein (its
+  //   protein's type GENERIC; name, residues and their states kept); an ion a simple molecule, its box first set to its
+  //   circle's square (cdrender ionBox), so nothing moves on the screen; a drug a simple molecule or unknown by its
+  //   identifiers (below); identifiers kept; changed: how many classes and types were written (0: none, the text as it was)
+  var ONLY_CLASS = /<celldesigner:class>(ION|DRUG)<\/celldesigner:class>/g, ONLY_TYPE = /(<celldesigner:protein(?=\s)[^>]*\stype=")(RECEPTOR|ION_CHANNEL|TRUNCATED)(")/g;
+  function cdOnlyKinds(t) { return (t.match(ONLY_CLASS) || []).length + (t.match(ONLY_TYPE) || []).length; }
+  function sbgnKinds(t) {
+    var n = cdOnlyKinds(t);
+    if (!n) return { text: t, changed: 0 };
+    ids(t, '<celldesigner:(?:speciesAlias|complexSpeciesAlias)(?=\\s)').forEach(function (id) {
+      var A = alias(t, id);
+      if (A.cls !== 'ION' || !A.box) return;
+      var b = A.box, q = cdr.ionBox(b);
+      if (q[2] === b[2] && q[3] === b[3]) return;
+      t = bounds(t, id, q);
+      var B = alias(t, id), ip = span(t, '<celldesigner:innerPosition ', B.sp[0], B.sp[1]);   // its offset in its compartment or complex, by as much
+      if (ip) { var tg = head(t, ip); t = attrs(t, ip[0], [['x', num(F(at(tg, 'x')) + q[0] - b[0])], ['y', num(F(at(tg, 'y')) + q[1] - b[1])]]); }
+    });
+    // a drug: a simple molecule when the species names a compound database's identifier (its notes left out), else
+    // unknown; an unknown left white would not show (CellDesigner draws it with no outline), so it takes unknown's grey
+    var unknown = {};
+    t = t.replace(/<(species|celldesigner:species)(?=\s)[^>]*>[\s\S]*?<\/\1>/g, function (x, tag) {
+      if (x.indexOf('<celldesigner:class>DRUG<') < 0) return x;
+      // its identifiers wherever CellDesigner keeps them (a complex's member: inside its celldesigner:notes), the notes' text
+      // left out
+      var bare = x.replace(/<notes>[\s\S]*?<\/notes>|<celldesigner:notes>[\s\S]*?<\/celldesigner:notes>/g, '') + (x.match(/<rdf:RDF[\s\S]*?<\/rdf:RDF>/g) || []).join('');
+      if (COMPOUND.test(bare)) return x.replace(/<celldesigner:class>DRUG</g, '<celldesigner:class>SIMPLE_MOLECULE<');
+      unknown[at(x.slice(0, x.indexOf('>') + 1), 'id')] = 1;
+      return x.replace(/<celldesigner:class>DRUG</g, '<celldesigner:class>UNKNOWN<');
+    });
+    ids(t, '<celldesigner:(?:speciesAlias|complexSpeciesAlias)(?=\\s)').forEach(function (id) {
+      var B = alias(t, id); if (!unknown[B.species]) return;
+      var u = span(t, '<celldesigner:usualView>', B.sp[0], B.sp[1]), pt = u && span(t, '<celldesigner:paint ', u[0], u[1]);
+      if (pt && /^ffffffff$/i.test(at(head(t, pt), 'color'))) t = attrs(t, pt[0], [['color', LOOK.UNKNOWN[2]]]);
+    });
+    t = t.replace(ONLY_CLASS, '<celldesigner:class>SIMPLE_MOLECULE</celldesigner:class>').replace(ONLY_TYPE, '$1GENERIC$3');
+    return { text: t, changed: n };
+  }
+  var COMPOUND = /(?:urn:miriam:|identifiers\.org\/)(?:obo\.chebi|chebi|pubchem\.compound|kegg\.compound|drugbank)[:\/]/i;
   // ---- copy and paste between CellDesigner maps (the editor's Cut, Copy and Paste) ----
   //   clipOut(t, ids) -> the clipboard of the aliases ids (the editor's node ids, those a move of the selection takes), null
   //     when none is an alias: { fmt: 'cd', text, glyphs, box, all }. text: a CellDesigner document of the piece alone, each
@@ -1898,7 +2041,7 @@
     return { text: t, ids: amap, tops: topIds, reactions: rnewIds, joined: joined, differ: differ };
   }
 
-  var api = { clipOut: clipOut, clipIn: clipIn, refs: refs, setRefs: setRefs, idsOf: idsOf, setIds: setIds, picture: picture, pictureOf: pictureOf, backgrounds: backgrounds, background: background, backgroundSet: backgroundSet, backgroundRemove: backgroundRemove, LOOK: LOOK, COMP: COMP, lineColour: lineColour, recolourLine: recolourLine, lineWidth: lineWidth, rewidthLine: rewidthLine, stoichiometry: stoichiometry, restoich: restoich, participants: participants, PROCESS: PROCESS, REDUCED: REDUCED, stimStyle: stimStyle, MODS: MODS, NEED: NEED, about: about, aliasInfo: aliasInfo, classColour: classColour, compartmentColour: compartmentColour, classColours: classColours, classSize: classSize, empty: empty, species: newSpecies, compartment: compartment, rename: rename, namePlace: namePlace, nameAt: nameAt, nameInfo: nameInfo, retype: retype, remove: remove, reaction: reaction, reduced: reduced,
+  var api = { sbgnKinds: sbgnKinds, cdOnlyKinds: cdOnlyKinds, clipOut: clipOut, clipIn: clipIn, refs: refs, setRefs: setRefs, idsOf: idsOf, setIds: setIds, picture: picture, pictureOf: pictureOf, backgrounds: backgrounds, background: background, backgroundSet: backgroundSet, backgroundRemove: backgroundRemove, LOOK: LOOK, COMP: COMP, lineColour: lineColour, recolourLine: recolourLine, lineWidth: lineWidth, rewidthLine: rewidthLine, stoichiometry: stoichiometry, restoich: restoich, participants: participants, PROCESS: PROCESS, REDUCED: REDUCED, stimStyle: stimStyle, MODS: MODS, NEED: NEED, about: about, aliasInfo: aliasInfo, classColour: classColour, compartmentColour: compartmentColour, classColours: classColours, classSize: classSize, empty: empty, species: newSpecies, compartment: compartment, rename: rename, namePlace: namePlace, nameAt: nameAt, nameInfo: nameInfo, retype: retype, remove: remove, reaction: reaction, reduced: reduced,
     reactant: reactant, product: product, modifier: modifier, reactionType: reactionType, reversible: reversible, modifierType: modifierType, removeLine: removeLine,
     gate: gate, gateInput: gateInput, gateInputRemove: gateInputRemove, gateType: gateType, residue: residue, residueState: residueState,
     residueRemove: residueRemove, residueName: residueName, residueMove: residueMove, structuralMove: structuralMove, features: features, STATES: STATES, placesFor: placesFor, ratioAngle: ratioAngle, bounds: bounds, proteinAliases: proteinAliases, joinKin: joinKin, structural: structural, info: info, infoUnit: infoUnit, INFO: INFO, homodimer: homodimer, look: look, restyle: restyle, recolourAll: recolourAll, colours: colours, cdName: cdName, joinable: joinable, join: join, leave: leave };

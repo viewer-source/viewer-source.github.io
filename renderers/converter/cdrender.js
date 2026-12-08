@@ -187,17 +187,19 @@
     myristoylated: 'My', palmytoylated: 'Pa', prenylated: 'Pr', sulfated: 'S', protonated: 'H', "don't care": '*', unknown: '?', empty: '' };
   var GATE = { AND: '&amp;', OR: '|', NOT: '!', UNKNOWN: '?' };
   var ROUND = ['SIMPLE_MOLECULE', 'ION', 'DRUG', 'UNKNOWN', 'DEGRADED'];
-  // a class SBGN does not have drawn as the SBGN glyph it stands for, from the file alone (the file keeps its class):
-  // a drug with an identifier of a compound database a simple molecule, any other drug unknown
-  var COMPOUND = /(?:urn:miriam:|identifiers\.org\/)(?:obo\.chebi|chebi|pubchem\.compound|kegg\.compound|drugbank)[:\/]/i;
-  function drawnAs(cls, sp) {
-    if (cls !== 'DRUG') return cls;
-    var found = false;
-    (function walk(e) {   // the identifiers' addresses (rdf:resource) and texts in the species, its notes left out
-      for (var i = 0; !found && e.attributes && i < e.attributes.length; i++) found = COMPOUND.test(e.attributes[i].value);
-      for (var c = e.firstChild; !found && c; c = c.nextSibling) found = c.nodeType === 1 ? (c.localName !== 'notes' && walk(c), found) : c.nodeType === 3 && COMPOUND.test(c.nodeValue);
-    })(sp || {});
-    return found ? 'SIMPLE_MOLECULE' : 'UNKNOWN';
+  // the kind drawn: the file's own, a protein's type where CellDesigner 4 keeps a receptor, an ion channel or a
+  // truncated protein (class PROTEIN with that type), so the drawing and CellDesigner's never differ
+  var PROTEIN_TYPES = ['RECEPTOR', 'ION_CHANNEL', 'TRUNCATED'];
+  function kindOf(cls, type) { return cls === 'PROTEIN' && PROTEIN_TYPES.indexOf(type) >= 0 ? type : cls; }
+  // an ion: a circle of its box's smaller side, in its middle (CellDesigner keeps the box, draws the circle and puts the
+  // 16 places on it)
+  function ionBox(b) { var s = Math.min(b[2], b[3]); return [b[0] + (b[2] - s) / 2, b[1] + (b[3] - s) / 2, s, s]; }
+  // a drug: a capsule, its ends a fifth of the width deep and the box's height, a second outline 4 inside
+  function capsule(x, y, w, h, n) {
+    n = n || 24; var c = w / 5, o = [];
+    for (var i = 0; i <= n; i++) { var a = Math.PI / 2 + Math.PI * i / n; o.push([x + c + c * Math.cos(a), y + h / 2 - h / 2 * Math.sin(a)]); }
+    for (var j = 0; j <= n; j++) { var b = -Math.PI / 2 + Math.PI * j / n; o.push([x + w - c + c * Math.cos(b), y + h / 2 - h / 2 * Math.sin(b)]); }
+    return o;
   }
   var ROLE = { PROTEIN: 'protein', RECEPTOR: 'protein', ION_CHANNEL: 'protein', TRUNCATED: 'protein', COMPLEX: 'complex', SIMPLE_MOLECULE: 'metabolite',
     ION: 'metabolite', DRUG: 'metabolite', GENE: 'gene', RNA: 'gene', ANTISENSE_RNA: 'gene' };
@@ -239,6 +241,8 @@
   function outline(cls, b) {
     var x = b[0], y = b[1], w = b[2], h = b[3];
     if (cls === 'DEGRADED') return ellipse(x + w / 8, y + h / 8, w * 3 / 4, h * 3 / 4);
+    if (cls === 'ION') { var q = ionBox(b); return ellipse(q[0], q[1], q[2], q[3]); }
+    if (cls === 'DRUG') return capsule(x, y, w, h);
     if (ROUND.indexOf(cls) >= 0) return ellipse(x, y, w, h);
     if (cls === 'COMPLEX') return octagon(x, y, w, h, 5);
     if (cls === 'PHENOTYPE') return hexagon(x, y, w, h);
@@ -334,10 +338,9 @@
     findall(ext, 'cd:listOfComplexSpeciesAliases/cd:complexSpeciesAlias').concat(findall(ext, 'cd:listOfSpeciesAliases/cd:speciesAlias')).forEach(function (a) {
       if (!species.has(get(a, 'species'))) throw new Error('KeyError: ' + get(a, 'species'));
       var sp = species.get(get(a, 'species')), b = find(a, 'cd:bounds');
-      var cls = text(find(sp[1], 'cd:class')), as = drawnAs(cls, sp[2]), pr = as === 'PROTEIN' ? find(sp[1], 'cd:proteinReference') : null;
-      // [6]: the class whose 16 places a line's end takes (portClass), a receptor's on its own outline whatever is drawn
-      self.alias.set(get(a, 'id'), [as, ['x', 'y', 'w', 'h'].map(function (k) { return F(get(b, k)); }), a, sp[0], sp[1], cls,
-        portClass(as, pr ? ptype[text(pr)] : null)]);
+      var cls = text(find(sp[1], 'cd:class')), pr = cls === 'PROTEIN' ? find(sp[1], 'cd:proteinReference') : null, as = kindOf(cls, pr ? ptype[text(pr)] : null);
+      // [0] the kind drawn (kindOf), [5] the file's class, [6] the kind whose 16 places a line's end takes (the same)
+      self.alias.set(get(a, 'id'), [as, ['x', 'y', 'w', 'h'].map(function (k) { return F(get(b, k)); }), a, sp[0], sp[1], cls, as]);
     });
     this.ext = ext; this.model = model; this.under = []; this.over = [];
     this.hitReactions = new Map(); this.cur = null;
@@ -457,7 +460,6 @@
     if (pic) { this.out.push(image(pic, x, y, w, h)); return; }   // a species drawn as its picture: no shape, marks or name (MINERVA's way)
     var hd = find(si, 'cd:state/cd:homodimer'), n = hd ? I(text(hd)) : 1;
     var paint = find(a, 'cd:usualView/cd:paint'), c = colour(paint ? get(paint, 'color') : 'ffffffff', '#ffffff'), fill = c[0], alpha = c[1];   // a paint that is no colour: white, as none
-    if (A[5] === 'DRUG' && cls === 'UNKNOWN' && /^#f{6}$/i.test(fill)) fill = '#dddddd';   // drawn as unknown, with no outline: a white one would not show
     var hyp = find(si, 'cd:hypothetical');
     var dash = hyp && text(hyp) === 'true' ? ' stroke-dasharray="5,3"' : '';
     var sl = find(a, 'cd:usualView/cd:singleLine');
@@ -493,6 +495,11 @@
       var cx = x + w / 2, cy = y + h / 2;
       this.out.push('<circle cx="' + fmt(cx) + '" cy="' + fmt(cy) + '" r="' + fmt(w * 3 / 8) + '" ' + style + '/>');
       this.out.push('<line x1="' + fmt(cx + w / 5) + '" y1="' + fmt(cy - h / 2) + '" x2="' + fmt(cx - w / 5) + '" y2="' + fmt(cy + h / 2) + '" stroke="#000"/>');
+    } else if (cls === 'ION') { var q = ionBox(b); this.out.push('<circle cx="' + fmt(q[0] + q[2] / 2) + '" cy="' + fmt(q[1] + q[3] / 2) + '" r="' + fmt(q[2] / 2) + '" ' + style + '/>'); }
+    else if (cls === 'DRUG') {   // its outer capsule, then the inner one 4 inside, unfilled
+      var cw = w / 5, ci = Math.max(cw - 4, 0), A2 = function (rx, ry) { return 'A' + fmt(rx) + ' ' + fmt(ry) + ' 0 0 1 '; };
+      this.out.push('<path d="M' + fmt(x + cw) + ' ' + fmt(y) + ' H' + fmt(x + w - cw) + ' ' + A2(cw, h / 2) + fmt(x + w - cw) + ' ' + fmt(y + h) + ' H' + fmt(x + cw) + ' ' + A2(cw, h / 2) + fmt(x + cw) + ' ' + fmt(y) + ' Z" ' + style + '/>');
+      if (fill !== 'none' && h > 8 && w > 8) this.out.push('<path d="M' + fmt(x + cw) + ' ' + fmt(y + 4) + ' H' + fmt(x + w - cw) + ' ' + A2(ci, h / 2 - 4) + fmt(x + w - cw) + ' ' + fmt(y + h - 4) + ' H' + fmt(x + cw) + ' ' + A2(ci, h / 2 - 4) + fmt(x + cw) + ' ' + fmt(y + 4) + ' Z" fill="none" stroke="#000"' + dash + '/>');
     } else if (ROUND.indexOf(cls) >= 0) this.out.push('<ellipse cx="' + fmt(x + w / 2) + '" cy="' + fmt(y + h / 2) + '" rx="' + fmt(w / 2) + '" ry="' + fmt(h / 2) + '" ' + style + '/>');
     else this.out.push('<polygon points="' + pts(outline(cls, b)) + '" ' + style + '/>');
   };
@@ -554,10 +561,9 @@
     return [this.at(i, side), true];
   };
   D.at = function (i, side) { return anchorAt(this.al(i)[6], this.front(i), side); };   // anchor side's point on alias i (at in cdrender-rules.md)
-  // the class whose 16 places a species' lines take: its own, a protein's type where CellDesigner gives that type its own
-  // outline (a receptor: its ports where CellDesigner and MINERVA put them, so the edit points, kept in the frame of the
-  // two ports, land where the file means; the line's drawn end then on the shape drawn, whole below)
-  function portClass(cls, type) { return cls === 'PROTEIN' && type === 'RECEPTOR' ? 'RECEPTOR' : cls; }
+  // the kind whose 16 places a species' lines take: the kind drawn (kindOf; a receptor's on its own outline, where
+  // CellDesigner and MINERVA put them, so the edit points, kept in the frame of the two ports, land where the file means)
+  function portClass(cls, type) { return kindOf(cls, type); }
   function anchorAt(cls, f, side) {   // anchor side's point on a species of class cls drawn in box f (the editor's landing places too)
     var x = f[0], y = f[1], w = f[2], h = f[3];
     if (cls === 'RNA') {
@@ -574,6 +580,7 @@
       return [x + rx * w, y + (ry === 0 ? dip : ry === 1 ? h * 4 / 5 + dip : ry * h * 4 / 5)];
     }
     if (cls === 'DEGRADED') { x += w / 8; y += h / 8; w *= 3 / 4; h *= 3 / 4; }  // on its drawn circle, 3/4 of the box (AsthmaMap mast cell PDF: no gap)
+    if (cls === 'ION') { var q = ionBox(f); x = q[0]; y = q[1]; w = q[2]; h = q[3]; }   // on its circle (an ion of 50 by 25 saved in CellDesigner)
     return anchorPoint([x, y, w, h], side, ROUND.indexOf(cls) >= 0, cls === 'PHENOTYPE');
   }
   D.clip = function (i, P, anchored, Q, shapeOnly) {   // the visual end (clip in cdrender-rules.md)
@@ -582,8 +589,6 @@
   };
   D.whole = function (i, P, Q, anchored) {   // a multimer's visual end on the outline of all its copies (whole in cdrender-rules.md)
     var A = this.al(i), b = A[1], f = this.front(i), s = b[2] - f[2], n = Math.round(s / 6) + 1;
-    if (anchored && A[6] !== A[0] && P[0] > f[0] && P[0] < f[0] + f[2] && P[1] > f[1] && P[1] < f[1] + f[3])
-      P = leave(outline(A[0], f), P, Q);   // a port inside the shape drawn (a receptor's top on a plain protein): out to its outline; one on its edge stays
     if (n < 2) return P;
     var C = anchored ? P : this.centre(i), best = P, d = Infinity;
     for (var k = 0; k < n; k++) {
@@ -973,7 +978,7 @@
     return [svg, { aliases: aliases, reactions: reactions }];
   }
   var api = { render: render, renderHits: renderHits, elements: elements, one: one, Drawing: Drawing, py: py, xml: xml, SQUARE: SQUARE, ANCHOR: ANCHOR, fromFrame: fromFrame, toFrame: toFrame,
-    editPoints: editPoints, unit: unit, onBorder: onBorder, width: width, target: target, plainName: plainName, NAME: NAME, SUB: SUB, SUP: SUP, GATE: GATE, SYMBOL: SYMBOL, ROLE: ROLE, anchorAt: anchorAt, portClass: portClass, frontBox: frontBox, compartmentShape: compartmentShape, nameLeft: nameLeft, NAME_PLACES: NAME_PLACES, namePoint: namePoint, namePlaceOf: namePlaceOf };   // GATE: the editor's palette checks its signs against it   // NAME: cd_make.js writes names
+    editPoints: editPoints, unit: unit, onBorder: onBorder, width: width, target: target, plainName: plainName, NAME: NAME, SUB: SUB, SUP: SUP, GATE: GATE, SYMBOL: SYMBOL, ROLE: ROLE, anchorAt: anchorAt, portClass: portClass, kindOf: kindOf, ionBox: ionBox, PROTEIN_TYPES: PROTEIN_TYPES, frontBox: frontBox, compartmentShape: compartmentShape, nameLeft: nameLeft, NAME_PLACES: NAME_PLACES, namePoint: namePoint, namePlaceOf: namePlaceOf };   // GATE: the editor's palette checks its signs against it   // NAME: cd_make.js writes names
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.cdrender = api;
 
   if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.main === module) {   // node cdrender.js map.xml out.svg

@@ -1781,7 +1781,18 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       return [['Replace image…', function () { cdPicChoose(function (f) { cdBgReplace(ref, f); }); }], ['Fit box to image', function () { cdBgFit(ref); }]];   // Delete after them (cdDeleteItem)
     }
     // empty map space's item of its own (celldesigner.js F.mapItems, core.js m2EditMapItems): Add background image...
-    function cdBgItems() { return cdPal() ? [['Add background image…', function () { cdPicChoose(cdBgAdd); }]] : null; }
+    function cdBgItems() {
+      if (!cdPal()) return null;
+      var items = [['Add background image…', function () { cdPicChoose(cdBgAdd); }]];
+      // Replace with SBGN glyphs, shown while the map has a CellDesigner-only kind (receptor, ion channel, truncated
+      // protein, ion, drug): each written as SBGN's (cd_make sbgnKinds), one undo step, then said in a note
+      if (cdMk.cdOnlyKinds(cdNow().t)) items.push(['Replace with SBGN glyphs', function () {
+        var key = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent) ? 'Cmd' : 'Ctrl';
+        if (cdApply(function (t) { return cdMk.sbgnKinds(t).text; }, [], null, 'Replace with SBGN glyphs') !== false)
+          warn('Replaced CellDesigner-only glyphs with SBGN glyphs. ' + key + '+Z undoes it.');
+      }]);
+      return items;
+    }
     function cdBgAdd(f) {   // kept, then put round the whole drawing and selected
       var m0 = map;
       var round_ = function () { var bs = nodes2.map(function (n, i) { return boxOf(i); }).filter(Boolean); return (bs.length ? bs.reduce(function (a, b) { var x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]); return [x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y]; }) : [0, 0, 800, 600]); };   // round the whole drawing, measured when written (keeping the image may take seconds, the map may change meanwhile)

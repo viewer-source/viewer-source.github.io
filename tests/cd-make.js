@@ -199,7 +199,12 @@ step('unit of information, free text', function (x) { return mk.info(x, A.c, 'fr
 step('multimer 2', function (x) { return mk.homodimer(x, A.d, 2); }, {});
 step('multimer 3', function (x) { return mk.homodimer(x, A.d, 3); }, {});
 // renames and retypes
-step('rename protein', function (x) { return mk.rename(x, A.a, 'PKA cat/β'); }, {});
+step('rename a species whose protein another species holds (it splits off)', function (x) { return mk.rename(x, A.a, 'PKA cat/β'); }, {});
+(function () {
+  var f = mk.features(t, A.a), g = mk.features(t, A.a2);
+  if (!/<celldesigner:protein id="[^"]*" name="a"/.test(t) || !/<celldesigner:protein id="[^"]*" name="PKA_space_cat_slash__beta_"/.test(t)) fault('rename split: not a protein of each name');
+  if (f.residues.length !== 2 || f.residues[0].state !== 'phosphorylated' || g.residues.length !== 2 || g.residues[0].state !== 'acetylated') fault('rename split: residues read as ' + JSON.stringify([f.residues, g.residues]));
+})();
 step('rename complex', function (x) { return mk.rename(x, A.COMPLEX, 'the complex'); }, {});
 step('rename member', function (x) { return mk.rename(x, A.m2, 'cAMP'); }, {});
 step('rename compartment', function (x) { return mk.rename(x, cmp, 'cytosol'); }, {});
@@ -216,8 +221,9 @@ step('retype protein to gene', function (x) { return mk.retype(x, A.b, 'GENE'); 
 step('retype gene to RNA', function (x) { return mk.retype(x, A.b, 'RNA'); }, {});
 step('retype RNA to simple molecule', function (x) { return mk.retype(x, A.b, 'SIMPLE_MOLECULE'); }, { NucleicAcidFeature: -1, SimpleChemical: 1 });
 step('retype back to protein', function (x) { return mk.retype(x, A.b, 'PROTEIN'); }, { SimpleChemical: -1, Macromolecule: 1 });
+sp('a3', { cls: 'PROTEIN', name: 'a', box: [1100, 400] }, { Macromolecule: 1 });   // holds the protein while a2 is a gene
 step('retype a protein with residue states (they stay on the protein)', function (x) { return mk.retype(x, A.a2, 'GENE'); }, { Macromolecule: -1, NucleicAcidFeature: 1 });
-if (!/<celldesigner:protein id="[^"]*" name="PKA_space_cat_slash__beta_" type="GENERIC">/.test(t)) fault('retype: the protein lost its residues or name');
+if (!/<celldesigner:protein id="[^"]*" name="a" type="GENERIC">/.test(t)) fault('retype: the protein lost its residues or name');
 step('retyped back: the protein of its name again', function (x) { return mk.retype(x, A.a2, 'PROTEIN'); }, { Macromolecule: 1, NucleicAcidFeature: -1 });
 if ((t.match(/<celldesigner:gene id=/g) || []).length !== 1) fault('retype back: the unused gene reference not removed');
 step('retype member', function (x) { return mk.retype(x, A.m1, 'UNKNOWN'); }, { Macromolecule: -1, UnspecifiedEntity: 1 });
@@ -326,8 +332,11 @@ maps.forEach(function (f) {
   var al = (t0.match(/<celldesigner:speciesAlias [^>]*>/g) || []).map(function (s) { return { id: /\sid="([^"]*)"/.exec(s)[1], cx: /complexSpeciesAlias=/.test(s), ca: (/compartmentAlias="([^"]*)"/.exec(s) || [])[1] }; })
     .filter(function (q) { return !q.cx; });
   var nameOf = function (q) { var s = /\sspecies="([^"]*)"/.exec(t0.match(new RegExp('<celldesigner:speciesAlias(?=\\s)[^>]*\\sid="' + q.id + '"[^>]*>'))[0])[1]; return (/<species [^>]*\sname="([^"]*)"/.exec(t0.match(new RegExp('<species(?=\\s)[^>]*\\sid="' + s + '"[^>]*>'))[0]) || [0, ''])[1]; };   // a species with no name (older files): ''
+  // the only alias of its species (a shared one splits off when renamed)
+  var sole = function (q) { var sid = /\sspecies="([^"]*)"/.exec(t0.match(new RegExp('<celldesigner:speciesAlias(?=\\s)[^>]*\\sid="' + q.id + '"[^>]*>'))[0])[1];
+    return (t0.match(new RegExp('<celldesigner:(?:complexS|s)peciesAlias [^>]*species="' + sid + '"', 'g')) || []).length === 1; };
   // an existing species whose name the editor's encoding gives back as written
-  var X = al.filter(function (q) { var n = nameOf(q); return t0.split('name="' + n + '"').length <= 3 && !/<celldesigner:class>DEGRADED</.test(t0.slice(t0.indexOf('name="' + n + '"'), t0.indexOf('name="' + n + '"') + 400)) && mk.cdName(cdr.plainName(unxml(n))) === unxml(n) && !/[&<>"]/.test(unxml(n)); })[0], Y = al.filter(function (q) { return q !== X; })[0];
+  var X = al.filter(function (q) { var n = nameOf(q); return t0.split('name="' + n + '"').length <= 3 && !/<celldesigner:class>DEGRADED</.test(t0.slice(t0.indexOf('name="' + n + '"'), t0.indexOf('name="' + n + '"') + 400)) && mk.cdName(cdr.plainName(unxml(n))) === unxml(n) && !/[&<>"]/.test(unxml(n)); }), X = X.filter(sole)[0] || X[0], Y = al.filter(function (q) { return q !== X; })[0];
   if (!X || !Y) { fault(tag + ': no species to work with'); return; }
   var b = /<celldesigner:bounds [^>]*>/.exec(t0.slice(t0.search(new RegExp('<celldesigner:speciesAlias(?=\\s)[^>]*\\sid="' + X.id + '"'))))[0], v = function (k) { return +new RegExp('\\s' + k + '="([^"]*)"').exec(b)[1]; };
   check(c, t0, {}, c);
@@ -338,11 +347,22 @@ maps.forEach(function (f) {
     kept(c + ' reaction', x, r1.text); x = r1.text; check(c + ' reaction', x, { Process: 1, line: 1, production: 1 }, c);
     var m1 = mk.modifier(x, r1.reaction, Y.id, 'CATALYSIS');
     kept(c + ' modifier', x, m1.text); x = m1.text; check(c + ' modifier', x, { catalysis: 1 }, c);
+    // a rename drops the species' identifiers and notes (none of these names is the species' own): held against the map
+    // with them taken out beforehand
+    var sidX = /\sspecies="([^"]*)"/.exec(x.match(new RegExp('<celldesigner:speciesAlias(?=\\s)[^>]*\\sid="' + X.id + '"[^>]*>'))[0])[1];
+    var bare = function (z) {
+      var i = z.search(new RegExp('<species(?=\\s)[^>]*\\sid="' + sidX + '"')), j = z.indexOf('</species>', i);
+      return z.slice(0, i) + z.slice(i, j).replace(/\r?\n?<notes>[\s\S]*?<\/notes>/, '').replace(/\r?\n?<rdf:RDF[\s\S]*?<\/rdf:RDF>/g, '') + z.slice(j);
+    };
+    if (sole(X)) x = bare(x);
     var old = cdr.plainName(unxml(nameOf(X))), x1 = mk.rename(x, X.id, old + ' renamed\nand & "q" <x>');
-    kept(c + ' rename', x, x1, /\sname="|<celldesigner:name>/); x = x1; check(c + ' rename', x, {}, c);
-    x = mk.rename(x, X.id, old); check(c + ' named back', x, {}, c);
+    if (!sole(X)) check(c + ' rename (split off: no plain-named species with one alias)', x1, {}, c);   // read as a map; the byte-for-byte steps go on without it
+    else {
+      kept(c + ' rename', x, x1, /\sname="|<celldesigner:name>/); x = x1; check(c + ' rename', x, {}, c);
+      x = mk.rename(x, X.id, old); check(c + ' named back', x, {}, c);
+    }
     x = mk.remove(x, [s1.alias]); check(c + ' removed', x, { Macromolecule: -1, Process: -1, line: -1, production: -1, catalysis: -1 }, c);
-    if (x !== t0) fault(tag + ': added and removed again, not the original byte for byte');
+    if (x !== (sole(X) ? bare(t0) : t0)) fault(tag + ': added and removed again, not the original byte for byte (but the renamed species\' identifiers and notes)');
     if (f === 'test-acly-celldesigner.xml' || f === 'test-glycolysis-celldesigner.xml') {   // a compartment drawn round an existing species
       var Z = al.filter(function (q) { return !q.ca; })[0] || al[0], zb = /<celldesigner:bounds [^>]*>/.exec(t0.slice(t0.search(new RegExp('<celldesigner:speciesAlias(?=\\s)[^>]*\\sid="' + Z.id + '"'))))[0];
       var zv = function (k) { return +new RegExp('\\s' + k + '="([^"]*)"').exec(zb)[1]; }, k1 = mk.compartment(t0, { name: 'round', box: [zv('x') - 5, zv('y') - 5, zv('w') + 10, zv('h') + 10] });
