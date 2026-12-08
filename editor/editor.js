@@ -3575,6 +3575,17 @@
     });
     return true;
   }
+  function cdOpened() {
+    plainCanvas();
+    var m = V.current;
+    shared.F.load().then(function() {
+      (window.requestIdleCallback || function(f) {
+        setTimeout(f, 0);
+      })(function() {
+        if (on && V.current === m) cdOpenSbgn();
+      });
+    });
+  }
   function plainCanvas() {
     var el = V.img;
     if (!el || el.tagName !== "IMG" || !el.src) return;
@@ -3773,7 +3784,7 @@
       stacks: false,
       insets: false,
       magenta: true,
-      opened: plainCanvas,
+      opened: cdOpened,
       drawn: cdSessionSoon,
       redraw: cdRedraw,
       lit: cdLit,
@@ -6614,14 +6625,18 @@
     var items2 = [["Add background image\u2026", function() {
       cdPicChoose(cdBgAdd);
     }]];
-    if (cdMk.cdOnlyKinds(cdNow().t)) items2.push(["Replace with SBGN glyphs", function() {
-      var key = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent) ? "Cmd" : "Ctrl";
-      if (cdApply(function(t) {
-        return cdMk.sbgnKinds(t).text;
-      }, [], null, "Replace with SBGN glyphs") !== false)
-        noteSay("Replaced CellDesigner-only glyphs with SBGN glyphs. " + key + "+Z undoes it.");
-    }]);
+    if (cdMk.cdOnlyKinds(cdNow().t)) items2.push(["Replace with SBGN glyphs", cdSbgnKinds]);
     return items2;
+  }
+  function cdSbgnKinds() {
+    var key = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent) ? "Cmd" : "Ctrl";
+    if (cdApply(function(t) {
+      return cdMk.sbgnKinds(t).text;
+    }, [], null, "Replace with SBGN glyphs") !== false)
+      noteSay("Replaced CellDesigner-only glyphs with SBGN glyphs. " + key + "+Z undoes it.");
+  }
+  function cdOpenSbgn() {
+    if (V.cdSbgnOpen && cdPal() && cdMk.cdOnlyKinds(cdNow().t)) cdSbgnKinds();
   }
   function cdBgAdd(f) {
     var m0 = map;
