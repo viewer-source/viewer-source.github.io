@@ -166,6 +166,14 @@ page, so its styles keep the base they were made on).
     .m2 #m2-list, .m2 #m2-setwin, .m2 #m2-editwin, .m2 #m2-infowin, .m2 .m2-info { overscroll-behavior: auto; }   /* in the page's flow on a phone: a swipe over them goes on to the page */
     #m2-split { display: none; }
     .m2-list-shut .m2-nav { display: block; }
+    /* the molecule's panel on narrow windows: a sheet at the screen's foot, in view however the page is scrolled;
+       its head (name, cross) stays at its top while the rest scrolls inside, dragged by the head to be taller or shorter */
+    .m2 .m2-info.m2-over.m2-sheet { position: fixed; z-index: 20; left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none;
+      height: var(--m2-sheet-h, 40vh); max-height: none; box-sizing: border-box; padding: 0 16px 16px; border: 1px solid var(--m2-line); border-bottom: 0;
+      border-radius: 12px 12px 0 0; box-shadow: 0 -2px 10px #0002; overscroll-behavior: contain; animation: none; }
+    .m2-sheet .m2-info-head { position: sticky; top: 0; z-index: 1; margin: 0 -16px 8px; padding: 18px 16px 8px; background: var(--m2-bg); touch-action: none; cursor: ns-resize; }
+    .m2-sheet .m2-info-head::before { content: ''; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: #d0d0d0; }
+    .m2-sheet .m2-info-close { padding: 8px; margin: -8px -8px -8px 0; }
   }
 
   #m2-search { width: 100%; box-sizing: border-box; background-color: var(--m2-bg); font-size: 14px; padding: 4px 6px; border: 1px solid var(--m2-line); border-radius: var(--m2-radius); margin-bottom: 16px; }
@@ -3039,11 +3047,12 @@ page, so its styles keep the base they were made on).
   };
   var IDS = ['ChEBI', 'LIPID MAPS', 'HGNC symbol', 'HGNC', 'Entrez', 'Ensembl', 'RefSeq', 'UniProt', 'KEGG', 'HMDB', 'InChI', 'InChIKey'];
   // wide windows: the right column; narrower: over the right side of the map
-  var wide = window.matchMedia('(min-width: 1030px)');
+  var wide = window.matchMedia('(min-width: 1030px)'), narrow = window.matchMedia('(max-width: 940px)');
   function placeInfo() {
     var float = setting('info-float'), tab = infoTab(), over = !tab && (!wide.matches || isFull() || float);
     document.querySelector('.m2').classList.toggle('m2-info-float', float);
     info.classList.toggle('m2-over', over);
+    info.classList.toggle('m2-sheet', over && narrow.matches);
     var home = tab ? document.querySelector('.m2-nav') : over ? view : document.querySelector('.m2');
     if (info.parentNode !== home) home.appendChild(info);
     renderInfo();
@@ -3051,6 +3060,30 @@ page, so its styles keep the base they were made on).
   // annotations on the left with the icon row: a tab in the list's panel
   function infoTab() { return SIDE === 'left' && tabsOn() && wide.matches && !isFull(); }
   wide.addEventListener ? wide.addEventListener('change', placeInfo) : wide.addListener(placeInfo);
+  narrow.addEventListener ? narrow.addEventListener('change', placeInfo) : narrow.addListener(placeInfo);
+  // the sheet's head dragged: up taller (to 90% of the window), down shorter; let go under 15% it closes, and opens
+  // next at 40% again
+  (function () {
+    var drag = null;
+    info.addEventListener('pointerdown', function (e) {
+      if (!info.classList.contains('m2-sheet') || !e.target.closest('.m2-info-head') || e.target.closest('.m2-info-close')) return;
+      drag = { y: e.clientY, h: info.getBoundingClientRect().height, id: e.pointerId };
+      try { info.setPointerCapture(e.pointerId); } catch (x) {}
+      e.preventDefault();
+    });
+    info.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var h = Math.max(0, Math.min(winH() * 0.9, drag.h - (e.clientY - drag.y)));
+      info.style.setProperty('--m2-sheet-h', Math.round(h / pz()) + 'px');
+    });
+    function end(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      drag = null;
+      if (info.getBoundingClientRect().height < winH() * 0.15) { info.style.removeProperty('--m2-sheet-h'); closeInfo(); }
+      else clearOfCard();
+    }
+    info.addEventListener('pointerup', end); info.addEventListener('pointercancel', end);
+  })();
   // a style chosen later (the styles page) turns the floating panel on or off: placed again only when that changes
   window.addEventListener('resize', function () { if (document.querySelector('.m2').classList.contains('m2-info-float') !== setting('info-float')) placeInfo(); });
   // the separator between the map and the panel beside it: in the gap between them (centred on the line where they
@@ -3224,6 +3257,12 @@ page, so its styles keep the base they were made on).
     if (!sel || !info.classList.contains('m2-over') || !info.childNodes.length) return;
     var k = scaleOf(current), b = sel.box, z0 = pz();
     var r = info.getBoundingClientRect(), v = view.getBoundingClientRect();
+    if (info.classList.contains('m2-sheet')) {   // the sheet at the screen's foot: the drawing shifts up just enough
+      var bottom = ty + (b[1] + b[3]) / k * z, edgeB = (Math.min(r.top, v.bottom) - v.top) / z0 - 16;
+      var top = ty + b[1] / k * z, edgeT = (Math.max(v.top, 0) - v.top) / z0 + 16;
+      if (bottom > edgeB) { ty -= Math.min(bottom - edgeB, Math.max(0, top - edgeT)); draw(); }
+      return;
+    }
     if (grid.classList.contains('m2-info-left')) {   // annotations on the left: the drawing shifts right just enough
       var left = tx + b[0] / k * z, edgeL = (r.right - v.left) / z0 + 16;
       if (left < edgeL) { tx += edgeL - left; draw(); }
@@ -3248,6 +3287,7 @@ page, so its styles keep the base they were made on).
     moved = true;
     renderInfo();
     reopenInfo();
+    if (info.classList.contains('m2-sheet')) clearOfCard();   // centred in the window, it may lie under the sheet
     draw();
   }
   // the legend window: SBGN or CellDesigner, each picture loaded the first time it shows
