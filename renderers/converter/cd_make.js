@@ -32,8 +32,9 @@
   var CD = 'celldesigner:';
   // CellDesigner 4.4's new species: box width, height and fill (its saves and maps made in it); the palette. A simple
   // molecule 40 by 40, a circle as the palette's sign and SBGN's simple chemical (CellDesigner's own is 70 by 25); a gene,
-  // an RNA and a phenotype 80 by 40, a protein's size (CellDesigner's own is 80 by 30)
-  var LOOK = { PROTEIN: [80, 40, 'ffccffcc'], GENE: [80, 40, 'ffffff66'], RNA: [80, 40, 'ff66ff66'], SIMPLE_MOLECULE: [40, 40, 'ffccff66'],
+  // an RNA, an antisense RNA and a phenotype 80 by 40, a protein's size (CellDesigner's own is 80 by 30); an antisense RNA in
+  // CellDesigner's own pink, as every one of the ACSN maps has it
+  var LOOK = { PROTEIN: [80, 40, 'ffccffcc'], GENE: [80, 40, 'ffffff66'], RNA: [80, 40, 'ff66ff66'], ANTISENSE_RNA: [80, 40, 'ffff6666'], SIMPLE_MOLECULE: [40, 40, 'ffccff66'],
     UNKNOWN: [70, 25, 'ffcccccc'], PHENOTYPE: [80, 40, 'ffcc99ff'], DEGRADED: [30, 30, 'ffffcccc'], COMPLEX: [100, 120, 'fff7f7f7'] };
   // a new compartment: its size, CellDesigner's yellow, its two lines (outer, inner) and the band between them
   var COMP = { size: [160, 160], colour: 'ffcccc00', thickness: 12, outer: 2, inner: 1 };

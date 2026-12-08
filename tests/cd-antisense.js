@@ -3,6 +3,8 @@
 // that outline (cdrender outline, anchorAt).
 // 1. the 16 places of a 90 by 25 box lie on the outline;
 // 2. every antisense RNA of the maps given (the ACSN maps of the quick outside set) is drawn as that polygon.
+// 3. one made as the palette makes it (cd_make.species): its reference in listOfAntisenseRNAs, CellDesigner's pink, drawn as
+//    that polygon; removed, the empty map back byte for byte.
 //   node tests/cd-antisense.js [<map.xml> ...] [--data=<the site's data folder>]
 var path = require('path'), fs = require('fs');
 var here = path.join(__dirname, '..'), DP = require('@xmldom/xmldom').DOMParser;
@@ -21,6 +23,15 @@ Object.keys(cdr.ANCHOR).forEach(function (s) {
   var p = cdr.anchorAt('ANTISENSE_RNA', B, s);
   ok(P.some(function (a, i) { return onSeg(p, a, P[(i + 1) % 4]); }), '1. place ' + s + ' ' + p + ' on the outline');
 });
+// 3.
+var mk = require(path.join(here, 'renderers/converter/cd_make.js')), E = mk.empty({ W: 600, H: 400 });
+var made = mk.species(E, { cls: 'ANTISENSE_RNA', name: 'asMIR21', box: [100, 50] }), mt = made.text;
+ok(/<celldesigner:listOfAntisenseRNAs>\s*<celldesigner:AntisenseRNA id="arn1" name="asMIR21" type="ANTISENSE_RNA"\/>/.test(mt), '3. its reference in listOfAntisenseRNAs');
+ok(/<celldesigner:class>ANTISENSE_RNA<\/celldesigner:class>\s*<celldesigner:antisensernaReference>arn1</.test(mt), '3. the species names it');
+ok(/paint color="ffff6666"/.test(mt) && /w="80.0" h="40.0"/.test(mt), '3. CellDesigner\u2019s pink, 80 by 40');
+var mp = shape([100, 50, 80, 40]), msvg = cdr.render(mt, { DOMParser: DP });
+ok((msvg.match(/<polygon points="[^"]+"/g) || []).some(function (x) { var v = /points="([^"]+)"/.exec(x)[1].trim().split(/[\s,]+/).map(Number); return v.length === 8 && mp.every(function (w, i) { return Math.abs(v[2 * i] - w[0]) < 0.01 && Math.abs(v[2 * i + 1] - w[1]) < 0.01; }); }), '3. drawn as the mirrored parallelogram');
+ok(mk.remove(mt, [made.alias]) === E, '3. removed, the empty map back byte for byte');
 // 2.
 var files = process.argv.slice(2).filter(function (a) { return !/^--data=/.test(a); }), da = process.argv.filter(function (a) { return /^--data=/.test(a); })[0];
 if (da) {   // the site's data folder: the quick outside set's CellDesigner files

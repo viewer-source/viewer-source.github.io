@@ -1,5 +1,6 @@
 // The CellDesigner palette (editor/src/cdcreate.js) on a page with the editor, by default the root page on a
-// CellDesigner demo map: its signs shown in place of PD and AF; species, a compartment and a complex placed by a click
+// CellDesigner demo map: its signs shown in place of PD and AF; species (an antisense RNA drawn as RNA's parallelogram
+// mirrored), a compartment and a complex placed by a click
 // and by a drag from the palette; a protein placed on a complex its member; a state transition drawn between two species, undone
 // and redone with the species made before it; an AND gate by three clicks onto the reaction's square; an inhibition onto
 // the square; the gate's menu (no NOT for two inputs); the gate's line out and an input line deleted together; a reduced physical stimulation between two species; a name typed in place; the right-click menus' other kinds, a species' through Change identity's window;
@@ -42,10 +43,12 @@ var url = args[0] || 'https://viewer-source.github.io/#test-acly-celldesigner';
     await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
   };
   await start(url);
-  ok('24 CellDesigner signs, no PD and AF', (await page.$$eval('#m2-editwin .m2-ed-psigns button', function (l) { return l.filter(function (x) { return x.offsetParent; }).length; })) === 24 && !(await page.$('#m2-editwin button[data-lang="pd"]:visible')));
+  ok('25 CellDesigner signs, no PD and AF', (await page.$$eval('#m2-editwin .m2-ed-psigns button', function (l) { return l.filter(function (x) { return x.offsetParent; }).length; })) === 25 && !(await page.$('#m2-editwin button[data-lang="pd"]:visible')));
   var p = await made('cd:PROTEIN', 1150, 250), m = await made('cd:SIMPLE_MOLECULE', 1150, 420), r = await made('cd:RNA', 1000, 180), g = await made('cd:GENE', 1300, 180);
   var c = await made('cd:COMPARTMENT', 900, 790);
   ok('species and a compartment placed by clicks', !!(p && m && r && g && c));
+  var as = await made('cd:ANTISENSE_RNA', 1150, 110), asPts = as && await page.$eval('#m2-img [data-n="' + as + '"] polygon', function (x) { return x.getAttribute('points').trim().split(/[\s,]+/).map(Number); }).catch(function () { return null; });
+  ok('an antisense RNA placed: RNA\u2019s parallelogram mirrored, its top from the left corner', !!asPts && asPts.length === 8 && asPts[0] === Math.min(asPts[0], asPts[2], asPts[4], asPts[6]) && asPts[1] === Math.min(asPts[1], asPts[3], asPts[5], asPts[7]) && asPts[4] === Math.max(asPts[0], asPts[2], asPts[4], asPts[6]), String(asPts));
   var before = await ids(), sg = await page.$eval('#m2-editwin button[data-make="cd:COMPLEX"]', function (x) { var q = x.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
   await page.mouse.move(sg[0], sg[1]); await page.mouse.down(); await page.mouse.move(600, 500, { steps: 6 }); await page.mouse.move(1280, 450, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(800);
   var cx = (await ids()).filter(function (i) { return before.indexOf(i) < 0; })[0];
@@ -93,7 +96,7 @@ var url = args[0] || 'https://viewer-source.github.io/#test-acly-celldesigner';
   var l2 = await menu(await at(p)); await page.click('.m2-cx button:has-text("Change identity")').catch(function () {}); await page.waitForTimeout(300);
   var k2 = await ci(); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   ok('the species menu has one Change identity, above Delete, Delete the last of its items', l1.indexOf('Change identity\u25B6') >= 0 && l1.indexOf('Change identity\u25B6') < del(l1) && l1.indexOf('Select all of this kind') < del(l1) && !l1.some(function (t) { return /^Make (protein|gene|rna|simple|unknown|phenotype|degraded)/i.test(t); }));
-  ok('its window lists the seven kinds, the own checked, and retypes', k1.length === 7 && k1[0] === 'Protein*' && k2.indexOf('Gene*') >= 0 && k2.indexOf('Protein') >= 0);
+  ok('its window lists the eight kinds, the own checked, and retypes', k1.length === 8 && k1[0] === 'Protein*' && k2.indexOf('Gene*') >= 0 && k2.indexOf('Protein') >= 0);
   ok('Escape closes the list', !(await page.$('.m2-ci')));
   await menu(await at(p)); await page.click('.m2-cx button:has-text("Change identity")').catch(function () {}); await page.waitForTimeout(300);
   var k3 = !!(await page.$('.m2-ci')); await page.keyboard.press('Control+z'); await page.waitForTimeout(800);

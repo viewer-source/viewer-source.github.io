@@ -99,7 +99,7 @@ check('empty', t, {}, chain);
 function step(tag, f, delta) { var out = f(t); t = typeof out === 'string' ? out : out.text; check(tag, t, delta, chain); return out; }
 function sp(key, o, delta) { var out = step('species ' + key, function (x) { return mk.species(x, o); }, delta); A[key] = out.alias; return out; }
 var cmp = step('compartment', function (x) { return mk.compartment(x, { name: 'cell', box: [20, 20, 1900, 1500] }); }, { Compartment: 1 }).alias;
-var KIND = { PROTEIN: 'Macromolecule', GENE: 'NucleicAcidFeature', RNA: 'NucleicAcidFeature', SIMPLE_MOLECULE: 'SimpleChemical', UNKNOWN: 'UnspecifiedEntity',
+var KIND = { PROTEIN: 'Macromolecule', GENE: 'NucleicAcidFeature', RNA: 'NucleicAcidFeature', ANTISENSE_RNA: 'NucleicAcidFeature', SIMPLE_MOLECULE: 'SimpleChemical', UNKNOWN: 'UnspecifiedEntity',
   PHENOTYPE: 'Phenotype', DEGRADED: 'EmptySet', COMPLEX: 'Complex' };
 Object.keys(KIND).forEach(function (cls, k) { var d = {}; d[KIND[cls]] = 1; sp(cls, { cls: cls, name: cls.toLowerCase() + ' α-1', box: [60 + 200 * k, 60], compartment: k % 2 ? cmp : null }, d); });
 sp('m1', { cls: 'PROTEIN', name: 'member one', box: [1475, 75], complex: A.COMPLEX }, { Macromolecule: 1 });
