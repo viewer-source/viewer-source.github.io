@@ -162,7 +162,7 @@ page, so its styles keep the base they were made on).
     #m2-view { order: 2; } #m2-split-h { order: 3; } #m2-downloads { order: 4; }
     #m2-title { order: 5; margin-top: 12px; } .m2-nav { order: 6; margin: 10px 0 0; } #m2-text { order: 7; }
     #m2-search { margin-bottom: 8px; }
-    #m2-list { max-height: 92px; border-bottom: 1px solid #eee; }
+    #m2-list { max-height: 110px; border-bottom: 1px solid #eee; }   /* ended at a whole row by listHeight */
     .m2 #m2-list, .m2 #m2-setwin, .m2 #m2-editwin, .m2 #m2-infowin, .m2 .m2-info { overscroll-behavior: auto; }   /* in the page's flow on a phone: a swipe over them goes on to the page */
     #m2-split { display: none; }
     .m2-list-shut .m2-nav { display: block; }
@@ -2676,8 +2676,21 @@ page, so its styles keep the base they were made on).
   // and however many rows the buttons take (a fixed height stops short of the buttons once the map window
   // reaches the download row). Above the map on narrow screens the CSS decides.
   var listBox = document.getElementById('m2-list'), sideBySide = window.matchMedia('(min-width: 941px)');
+  // above the map on narrow screens: about four rows, ending at a row's bottom so no row is shown cut through (rows and
+  // the gaps between groups differ in height, so a fixed height always cuts one)
+  var PHONE_LIST = 110;
+  function phoneListHeight() {
+    if (listBox.scrollHeight <= PHONE_LIST) return '';
+    var top = listBox.getBoundingClientRect().top, z = pz(), end = 0;
+    Array.prototype.forEach.call(listBox.children, function (c) {
+      var r = c.getBoundingClientRect(); if (!r.height) return;
+      var b = (r.bottom - top) / z + listBox.scrollTop;
+      if (b <= PHONE_LIST + 0.5 || !end) end = Math.max(end, b);
+    });
+    return end ? Math.ceil(end) + 'px' : '';
+  }
   function listHeight() {
-    if (!sideBySide.matches) { listBox.style.maxHeight = ''; return; }
+    if (!sideBySide.matches) { listBox.style.maxHeight = phoneListHeight(); return; }
     var dl = document.getElementById('m2-downloads').getBoundingClientRect(), vb = view.getBoundingClientRect();
     var bottom = Math.max(dl.bottom, vb.bottom);
     // a style that keeps the list in sight while the page scrolls (position sticky): the list reaches 8 px above the
@@ -2930,6 +2943,10 @@ page, so its styles keep the base they were made on).
     new ResizeObserver(listHeight).observe(view);
     new ResizeObserver(listHeight).observe(document.getElementById('m2-epanel'));   // the Edit panel on the right, opened or shut
     new ResizeObserver(listHeight).observe(document.getElementById('m2-downloads'));
+  }
+  if (window.MutationObserver) {
+    // the list drawn again or a group opened or closed: the phone list's height follows its rows
+    new MutationObserver(function () { if (!sideBySide.matches) listHeight(); }).observe(listBox, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   }
   // with the floating list (--m2-nav-float) a map not yet zoomed or panned is fitted again when the map window's width
   // changes (the style's file arriving, the icon column closed), so a small map stays centred in the whole width
