@@ -7,6 +7,8 @@
 //      three lines meet
 //      a line's end at a place on the box's edge stays there, wherever the line goes; one inside goes out to the edge
 //   3. the editor's places for a line's end on a receptor (cd_make aliasInfo's port) are the drawing's
+//   4. Replace with SBGN glyphs (cd_make sbgnKinds) on the maps with receptors keeps every bend point where it is drawn
+//      and every line's place (linkAnchor) as the file has it; only the receptors' lines' edit points are written again
 //   node tests/cd-pdf-places.js [the data repository]   (default: the test-maps beside the viewer)
 var fs = require('fs'), path = require('path');
 var V = path.join(__dirname, '..'), cd = require(path.join(V, 'renderers/converter/cdrender.js'));
@@ -43,5 +45,27 @@ ok(A.cls === 'PROTEIN' && A.port === 'RECEPTOR', 'aliasInfo of TLR4: ' + A.cls +
 // the same with each protein written type first (attribute order is the writer's)
 var t2 = t.replace(/<celldesigner:protein id="([^"]+)" name="([^"]*)" type="(\w+)"/g, '<celldesigner:protein type="$3" id="$1" name="$2"');
 ok(t2 !== t && mk.aliasInfo(t2, 'pdmb8d').port === 'RECEPTOR', 'aliasInfo of TLR4, type written first: ' + mk.aliasInfo(t2, 'pdmb8d').port);
+// 4. Replace with SBGN glyphs: the bend points stay, the places stay
+global.DOMParser = xd.DOMParser; global.cdrender = cd; var ed = require(path.join(V, 'renderers/converter/cd_edit.js'));
+function bends(g) {
+  var out = {}, re = /<edge id="([^"]+)"[\s\S]*?<\/edge>/g, m;
+  while ((m = re.exec(g))) out[m[1]] = (m[0].match(/<y:Point x="[^"]+" y="[^"]+"/g) || []).map(function (p) { return p.match(/-?[\d.]+(?:e-?\d+)?/g).map(Number); });
+  return out;
+}
+var anchors = function (x) { return x.match(/<celldesigner:linkAnchor position="\w+"\/>/g) || []; }, withBends = 0;
+fs.readdirSync(dir).filter(function (f) { return /\.xml$/.test(f); }).forEach(function (f) {
+  var x = fs.readFileSync(path.join(dir, f), 'utf8');
+  if (!/<celldesigner:protein(?=\s)[^>]*\stype="RECEPTOR"/.test(x)) return;
+  var y = mk.sbgnKinds(x).text, a = bends(ed.graphml(x, null, { DOMParser: xd.DOMParser })), b = bends(ed.graphml(y, null, { DOMParser: xd.DOMParser })), worst = 0;
+  Object.keys(a).forEach(function (k) {
+    if (a[k].length) withBends++;
+    if (!b[k] || b[k].length !== a[k].length) { worst = Infinity; return; }
+    a[k].forEach(function (p, i) { worst = Math.max(worst, Math.hypot(p[0] - b[k][i][0], p[1] - b[k][i][1])); });
+  });
+  ok(!/type="RECEPTOR"/.test(y), f + ': no receptor left');
+  ok(worst < 0.01, f + ': every bend point where it was drawn (worst ' + worst + ')');
+  ok(anchors(y).join() === anchors(x).join(), f + ': every line\'s place as the file had it');
+});
+ok(withBends > 20, 'maps with receptors and bent lines read (' + withBends + ' lines)');
 console.log(n + ' checks: ' + (bad ? bad + ' wrong' : 'all right'));
 process.exit(bad ? 1 : 0);

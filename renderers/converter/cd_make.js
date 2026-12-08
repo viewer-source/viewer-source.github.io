@@ -1739,7 +1739,8 @@
   //   sbgnKinds(t) -> { text, changed }: a receptor, an ion channel and a truncated protein a generic protein (its
   //   protein's type GENERIC; name, residues and their states kept); an ion a simple molecule, its box first set to its
   //   circle's square (cdrender ionBox), so nothing moves on the screen; a drug a simple molecule or unknown by its
-  //   identifiers (below); identifiers kept; changed: how many classes and types were written (0: none, the text as it was)
+  //   identifiers (below); identifiers kept; the bend points of lines at a receptor kept where they are drawn (keptBends);
+  //   changed: how many classes and types were written (0: none, the text as it was)
   var ONLY_CLASS = /<celldesigner:class>(ION|DRUG)<\/celldesigner:class>/g, ONLY_TYPE = /(<celldesigner:protein(?=\s)[^>]*\stype=")(RECEPTOR|ION_CHANNEL|TRUNCATED)(")/g;
   function cdOnlyKinds(t) { return (t.match(ONLY_CLASS) || []).length + (t.match(ONLY_TYPE) || []).length; }
   function sbgnKinds(t) {
@@ -1771,8 +1772,25 @@
       var u = span(t, '<celldesigner:usualView>', B.sp[0], B.sp[1]), pt = u && span(t, '<celldesigner:paint ', u[0], u[1]);
       if (pt && /^ffffffff$/i.test(at(head(t, pt), 'color'))) t = attrs(t, pt[0], [['color', LOOK.UNKNOWN[2]]]);
     });
+    // a receptor's lines end on its outline, a protein's on its box: the bend points, kept in the frame of a line's two
+    // ends, are written again in the new frame, so none moves (keptBends)
+    var bent = /<celldesigner:protein(?=\s)[^>]*\stype="RECEPTOR"/.test(t) && /<celldesigner:editPoints[\s>]|\seditPoints="/.test(t);
+    var before = bent ? ed.graphml(t, null, { DOMParser: DP }) : null;
     t = t.replace(ONLY_CLASS, '<celldesigner:class>SIMPLE_MOLECULE</celldesigner:class>').replace(ONLY_TYPE, '$1GENERIC$3');
+    if (before) t = keptBends(t, before);
     return { text: t, changed: n };
+  }
+  // the text t with every line's bend points where the GraphML g (cd_edit's, of the text before) has them: t's own GraphML
+  // (its ports, so every linkAnchor stays as it is) given g's absolute bend points, edge by edge, then written back by
+  // cd_edit's apply, which writes a line's points again only where its frame or its points differ
+  function keptBends(t, g) {
+    var o = { DOMParser: DP }, was = {}, E = /<edge id="([^"]*)"[\s\S]*?<\/edge>/g, P = /(<y:Path\b[^>]*?)(\/>|>([\s\S]*?)<\/y:Path>)/, m;
+    while ((m = E.exec(g))) { var p = P.exec(m[0]); was[m[1]] = p && p[3] ? p[3] : ''; }
+    var now = ed.graphml(t, null, o).replace(E, function (x, id) {
+      if (!Object.prototype.hasOwnProperty.call(was, id)) return x;
+      return x.replace(P, function (y, h) { return was[id] ? h + '>' + was[id] + '</y:Path>' : h + '/>'; });
+    });
+    return ed.apply(t, now, o);
   }
   var COMPOUND = /(?:urn:miriam:|identifiers\.org\/)(?:obo\.chebi|chebi|pubchem\.compound|kegg\.compound|drugbank)[:\/]/i;
   // ---- copy and paste between CellDesigner maps (the editor's Cut, Copy and Paste) ----
