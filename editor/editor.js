@@ -3191,7 +3191,7 @@
     if (!cl) return null;
     var b = bx(n), C = [b[0] + b[2] / 2, b[1] + b[3] / 2], f = R.frontBox(b, cl[1]);
     return Object.keys(R.ANCHOR).map(function(k) {
-      var A = R.anchorAt(cl[0], f, k);
+      var A = R.anchorAt(cl[2] || cl[0], f, k);
       return [A[0] - C[0], A[1] - C[1], k];
     });
   }
@@ -4632,7 +4632,7 @@
     if (!(id in M.cls)) {
       try {
         var A = cdMk.aliasInfo(M.t, id);
-        M.cls[id] = A.cls && [A.cls, A.homodimer || 1];
+        M.cls[id] = A.cls && [A.cls, A.homodimer || 1, A.port || A.cls];
       } catch (e) {
         M.cls[id] = null;
       }

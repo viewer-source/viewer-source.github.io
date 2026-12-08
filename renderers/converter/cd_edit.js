@@ -24,6 +24,7 @@
   // a reaction's id: one with a metaid and no id (SBML requires one) is read by its metaid, as the converter reads it;
   // rxOpen finds its start tag in the text by either
   function rxid(rx) { return get(rx, 'id') || get(rx, 'metaid'); }
+  function boxed(a, box) { var b = a.slice(); b[1] = box; return b; }   // a cdrender alias entry with another box, every other field kept
   // a species alias's tag as the file has it: by its species' class, else the other tag (a map merged from several, as
   // ACSN's global master, may keep a complex's alias as a plain speciesAlias)
   function spKind(T, d, i) { var k = d.alias.get(i)[0] === 'COMPLEX' ? 'complexSpeciesAlias' : 'speciesAlias', o = k === 'speciesAlias' ? 'complexSpeciesAlias' : 'speciesAlias'; return T.at(k, i) == null && T.at(o, i) != null ? o : k; }
@@ -823,7 +824,7 @@
       if (F(fW) !== d.W || F(fH) !== d.H) T.attrs(md[0], [['sizeX', fW], ['sizeY', fH]]);
     } else if (md && (far[0] > d.W || far[1] > d.H))
       T.attrs(md[0], [['sizeX', far[0], d.W], ['sizeY', far[1], d.H]].filter(function (q) { return q[1] > q[2]; }).map(function (q) { return [q[0], String(Math.ceil(q[1] + 40))]; }));
-    d.alias.forEach(function (a, i) { d.alias.set(i, [a[0], nw.get(i), a[2], a[3], a[4]]); });
+    d.alias.forEach(function (a, i) { d.alias.set(i, boxed(a, nw.get(i))); });
     rxsAll.forEach(function (rx) {
       var o = olds[rxid(rx)];
       if (!o) return;
@@ -946,7 +947,7 @@
         });
         gatesOf(boxes, old, nw);
         var ids = Array.from(new Set(Array.from(boxes.keys()).concat(last))).filter(function (i) { return alias0.has(i); });
-        var put = function (m) { ids.forEach(function (i) { var a0 = alias0.get(i); d.alias.set(i, [a0[0], m.get(i), a0[2], a0[3], a0[4]]); }); };
+        var put = function (m) { ids.forEach(function (i) { d.alias.set(i, boxed(alias0.get(i), m.get(i))); }); };
         last = Array.from(boxes.keys());
         bends.forEach(function (v, k) { B.set(k, v); });
         paths.forEach(function (v, k) { P.set(k, v); });
@@ -981,7 +982,7 @@
         if (comps.has(id)) d.compartment(comps.get(id)[1], box);
         else if (alias0.has(id)) {
           var a = d.alias.get(id);
-          d.alias.set(id, [a[0], box, a[2], a[3], a[4]]);
+          d.alias.set(id, boxed(a, box));
           try { d.node(id); } finally { d.alias.set(id, a); }
         } else return null;
         return d.out.join('\n');

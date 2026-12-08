@@ -148,6 +148,11 @@ slanted sides (a large map's PDF from CellDesigner: SSE three quarters along the
 
 - `if self.alias[i][0] == 'DEGRADED':`: on its drawn circle, 3/4 of the box (AsthmaMap mast cell PDF: no gap)
 - `if self.alias[i][0] == 'COMPLEX' and side in ('NE', 'SE', 'SW', 'NW'):`: a corner on the middle of its cut
+- `if cls == 'RECEPTOR':`: on the receptor's outline, whatever is drawn: the top dipping to h/5 at the middle, the
+sides ending at 4h/5, the bottom's point at h; quarter points halfway between (CellDesigner's PDF of eight PD map and
+COVID-19 map submaps, MINERVA the same). CellDesigner keeps a receptor as class PROTEIN with its protein's type
+RECEPTOR, so the class taken is portClass's (the alias's [6]); the edit points are in the frame of the two anchors, so
+an anchor on the box moved every bend by up to a fifth of its height
 on an ellipse at 22.5 degree steps, on a phenotype's hexagon, else on the box (the converter's rule)
 
 ## clip
@@ -156,7 +161,8 @@ the line's visual end at alias i: an anchor as it is, else where the line from t
 
 ## whole
 
-a multimer's visual end (the line meets the whole shape, the copies over it, not the front copy alone): where the line, coming from its other end Q, first meets the outline of any copy, from the anchor on the front copy or, with no anchor, from the centre of the whole box. Only the drawn end moves: the port (CellDesigner's anchor on the front copy, at), the shape-only ends the square is placed from and the editor's 16 landing places stay CellDesigner's. CellDesigner itself stops the line at the front copy's anchor, or at the whole box with no anchor (a gap by the back copy's corner); this departs from its look on purpose
+an anchor inside the shape drawn (a receptor's top places on the plain protein drawn for it) starts the line where it
+leaves that shape; then a multimer's visual end (the line meets the whole shape, the copies over it, not the front copy alone): where the line, coming from its other end Q, first meets the outline of any copy, from the anchor on the front copy or, with no anchor, from the centre of the whole box. Only the drawn end moves: the port (CellDesigner's anchor on the front copy, at), the shape-only ends the square is placed from and the editor's 16 landing places stay CellDesigner's. CellDesigner itself stops the line at the front copy's anchor, or at the whole box with no anchor (a gap by the back copy's corner); this departs from its look on purpose
 
 ## ends
 
@@ -196,7 +202,7 @@ the main line: reactant to product, the head at the product (and the reactant if
 
 ## branched
 
-two entities binding into one (heterodimer association) or one coming apart into two (dissociation): three arms meeting at a point. The point is the last edit point, in the frame of the three species' centres (the first as origin, to the second and the third, not orthogonal); the arms' own edit points come before it, num0, num1 and num2 of them, each in the frame of the point to its species (checked against CellDesigner's PDFs of two large maps). The square sits halfway along the single arm, a dissociation draws two circles at the point.
+two entities binding into one (heterodimer association) or one coming apart into two (dissociation): three arms meeting at a point. The point is the last edit point, in the frame of the three species' centres (the first as origin, to the second and the third, not orthogonal); the arms' own edit points come before it, num0, num1 and num2 of them, each in the frame of the point to its species (checked against CellDesigner's PDFs of two large maps). The square sits halfway along segment tShapeIndex of the single arm, its segments counted from the point (to the product of an association, to the reactant of a dissociation: CellDesigner's PDF of the PD map's Glycolysis, MINERVA the same), a dissociation draws two circles at the point.
 
 - `ends = br + bp`: association: reactant, reactant, product; dissociation: reactant, product, product
 - `inward = (k < 2) if assoc else (k == 0)`: the line runs from the species to the point

@@ -26,7 +26,7 @@ import { cdBgItems, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat, cdFront, c
       var R = window.cdrender, cl = shared.cd && R && R.anchorAt && cdRole(n) === 'epn' ? cdClsOf(nodes2[n].id) : null;
       if (!cl) return null;
       var b = bx(n), C = [b[0] + b[2] / 2, b[1] + b[3] / 2], f = R.frontBox(b, cl[1]);
-      return Object.keys(R.ANCHOR).map(function (k) { var A = R.anchorAt(cl[0], f, k); return [A[0] - C[0], A[1] - C[1], k]; });
+      return Object.keys(R.ANCHOR).map(function (k) { var A = R.anchorAt(cl[2] || cl[0], f, k); return [A[0] - C[0], A[1] - C[1], k]; });
     }
     // a process glyph not moved itself stays midway on its segment of the main line wherever that goes (cd_edit), so
     // while a drag or the keys move a segment's end it follows at once (not only on

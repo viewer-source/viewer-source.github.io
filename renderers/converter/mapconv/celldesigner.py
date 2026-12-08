@@ -810,10 +810,12 @@ def read(path):
     # species sets no state. Entries of one name and type (a file with one per species) count as one protein: their
     # residues joined, matched by site name, an unnamed one by its angle. kin: protein id -> its joined residues
     # [(angle, site)]; residues: (protein id, residue id) -> (its place in that list, its own angle)
-    residues, kin, joined, truncated = {}, {}, {}, set()
+    residues, kin, joined, truncated, receptor, on_receptor = {}, {}, {}, set(), set(), set()
     for p in xs(ext, 'cd:listOfProteins/cd:protein'):
         if p.get('type') == 'TRUNCATED':  # a fragment: not its full protein, though it has the same identifier
             truncated.add(p.get('id'))
+        if p.get('type') == 'RECEPTOR':  # its lines' anchors on the receptor's own outline (end, below)
+            receptor.add(p.get('id'))
         rs = joined.setdefault((p.get('name'), p.get('type') or 'GENERIC'), [])
         kin[p.get('id')] = rs
         for m in xs(p, 'cd:listOfModificationResidues/cd:modificationResidue'):
@@ -842,6 +844,8 @@ def read(path):
         states = []
         pref = f(si, 'cd:proteinReference')
         pid = pref.text if pref is not None else None
+        if pid in receptor and cls == 'PROTEIN':  # as the viewer draws it (cdrender portClass): a receptor drawn as a protein
+            on_receptor.add(a.get('id'))
         rs, own = kin.get(pid, []), []  # the species' states in its own order, then the protein's other residues, empty
         for m in xs(si, 'cd:state/cd:listOfModifications/cd:modification'):
             k, ang = residues.get((pid, m.get('residue')), (None, 0))
@@ -902,7 +906,7 @@ def read(path):
         circle = d.kind in cd_layout.ROUND
         x_, y_, w_, h_ = d.box  # a multimer's anchors on its front shape, 6 smaller (cd_layout.draw)
         k = 6 if d.count > 1 and not circle else 0
-        return anchor_point((x_, y_, w_ - k, h_ - k), b.get('position'), circle, d.kind == 'Phenotype')
+        return anchor_point((x_, y_, w_ - k, h_ - k), b.get('position'), circle, d.kind == 'Phenotype', d.id in on_receptor)
     # an arc's port: where it meets its node, from the node's centre
     port = lambda i, P: (P[0] - cen(i)[0], P[1] - cen(i)[1])
 
@@ -952,9 +956,9 @@ def read(path):
             # meeting at a point, the last edit point in the frame of the three species (origin the first, axes to the
             # other two); each arm's own edit points (num0, num1, num2) in the frame point -> its species (cd2sbgnml,
             # AssociationReactionModel). CellDesigner draws the process glyph midway on segment tShapeIndex of the
-            # single arm (from the point to the product of an association, from the reactant to the point of a
-            # dissociation; its PDF of ReconMap 2), so the process goes there and the two other arms run through the
-            # point to it
+            # single arm, its segments counted from the point (to the product of an association, to the reactant of a
+            # dissociation; its PDF of ReconMap 2 and of the PD map), so the process goes there and the two other arms
+            # run through the point to it
             three = [alias_of(e) for e in br + bp]
             O, X, Y = (cen(i) for i in three)
             u, v = pts[-1]
@@ -970,6 +974,8 @@ def read(path):
             if assoc: run[-1] = rim(e_, run[-1], run[-2])
             else: run[0] = rim(e_, run[0], run[1])
             k = min(int(ep.get('tShapeIndex', 0)), len(run) - 2)
+            if not assoc:  # the segments counted from the point, so a dissociation's from the far end of its run
+                k = len(run) - 2 - k
             P, Q = run[k], run[k + 1]
             sq = ((P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2)
             L = math.hypot(Q[0] - P[0], Q[1] - P[1]) or 1
@@ -1066,6 +1072,23 @@ def read(path):
                             dashed=t.startswith('UNKNOWN_')))
     if unplaced:
         report.say('left out', 'references of %d reactions drawn as arcs (no process glyph to hold them): %s' % (len(unplaced), ', '.join(unplaced)))
+    # an end at a receptor's anchor inside its box (its top's dip, its bottom's point): out to the box's edge along the
+    # arc, as the viewer draws it on the plain macromolecule (cdrender whole), so no other tool draws it inside the glyph;
+    # the bends stay where the anchor put them
+    def out_of(i, at, Q):
+        x_, y_, w_, h_ = nodes[i].box
+        k = 6 if nodes[i].count > 1 else 0
+        c = cen(i); P = (c[0] + at[0], c[1] + at[1])
+        if not (x_ < P[0] < x_ + w_ - k and y_ < P[1] < y_ + h_ - k):
+            return at
+        E = cd_layout.layout.exit_point((x_, y_, w_ - k, h_ - k), P, Q)
+        return (E[0] - c[0], E[1] - c[1])
+    far = lambda i, at: (cen(i)[0] + at[0], cen(i)[1] + at[1])
+    for a in arcs:
+        if a.source in on_receptor:
+            a.source_at = out_of(a.source, a.source_at, a.points[0] if a.points else far(a.target, a.target_at))
+        if a.target in on_receptor:
+            a.target_at = out_of(a.target, a.target_at, a.points[-1] if a.points else far(a.source, a.source_at))
     for tag in ('cd:listOfLayers/cd:layer', 'cd:listOfGroups/cd:group'):  # an empty layer (CellDesigner's default two) says nothing
         k = sum(1 for x in xs(ext, tag) if x.tag.endswith('group') or any(len(c) for c in x))
         if k: report.say('left out', '%d %s left out' % (k, tag.split(':')[-1] + 's'))

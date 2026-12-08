@@ -310,7 +310,9 @@
     findall(ext, 'cd:listOfIncludedSpecies/cd:species').forEach(function (s) { species.set(get(s, 'id'), [get(s, 'name'), find(s, 'cd:annotation/cd:speciesIdentity'), s]); });
     this.extra = new Map();   // extras(): per alias, what does not depend on its box
     this.residues = new Map();
+    var ptype = {};   // a protein's own type (CellDesigner keeps a receptor as class PROTEIN with type RECEPTOR here)
     findall(ext, 'cd:listOfProteins/cd:protein').forEach(function (p) {
+      ptype[get(p, 'id')] = get(p, 'type');
       findall(p, 'cd:listOfModificationResidues/cd:modificationResidue').forEach(function (m) {
         self.residues.set(get(p, 'id') + '\u0001' + get(m, 'id'), [F(get(m, 'angle', 0)), get(m, 'name'), get(p, 'id'), get(m, 'id')]);
       });
@@ -332,8 +334,10 @@
     findall(ext, 'cd:listOfComplexSpeciesAliases/cd:complexSpeciesAlias').concat(findall(ext, 'cd:listOfSpeciesAliases/cd:speciesAlias')).forEach(function (a) {
       if (!species.has(get(a, 'species'))) throw new Error('KeyError: ' + get(a, 'species'));
       var sp = species.get(get(a, 'species')), b = find(a, 'cd:bounds');
-      var cls = text(find(sp[1], 'cd:class'));
-      self.alias.set(get(a, 'id'), [drawnAs(cls, sp[2]), ['x', 'y', 'w', 'h'].map(function (k) { return F(get(b, k)); }), a, sp[0], sp[1], cls]);
+      var cls = text(find(sp[1], 'cd:class')), as = drawnAs(cls, sp[2]), pr = as === 'PROTEIN' ? find(sp[1], 'cd:proteinReference') : null;
+      // [6]: the class whose 16 places a line's end takes (portClass), a receptor's on its own outline whatever is drawn
+      self.alias.set(get(a, 'id'), [as, ['x', 'y', 'w', 'h'].map(function (k) { return F(get(b, k)); }), a, sp[0], sp[1], cls,
+        portClass(as, pr ? ptype[text(pr)] : null)]);
     });
     this.ext = ext; this.model = model; this.under = []; this.over = [];
     this.hitReactions = new Map(); this.cur = null;
@@ -549,7 +553,11 @@
     if (!side || !has(ANCHOR, side)) return [[x + w / 2, y + h / 2], false];
     return [this.at(i, side), true];
   };
-  D.at = function (i, side) { return anchorAt(this.al(i)[0], this.front(i), side); };   // anchor side's point on alias i (at in cdrender-rules.md)
+  D.at = function (i, side) { return anchorAt(this.al(i)[6], this.front(i), side); };   // anchor side's point on alias i (at in cdrender-rules.md)
+  // the class whose 16 places a species' lines take: its own, a protein's type where CellDesigner gives that type its own
+  // outline (a receptor: its ports where CellDesigner and MINERVA put them, so the edit points, kept in the frame of the
+  // two ports, land where the file means; the line's drawn end then on the shape drawn, whole below)
+  function portClass(cls, type) { return cls === 'PROTEIN' && type === 'RECEPTOR' ? 'RECEPTOR' : cls; }
   function anchorAt(cls, f, side) {   // anchor side's point on a species of class cls drawn in box f (the editor's landing places too)
     var x = f[0], y = f[1], w = f[2], h = f[3];
     if (cls === 'RNA') {
@@ -561,6 +569,10 @@
       var cx = ANCHOR[side][0], cy = ANCHOR[side][1];
       return [x + cx * w + (cx === 0 ? 2.5 : -2.5), y + cy * h + (cy === 0 ? 2.5 : -2.5)];
     }
+    if (cls === 'RECEPTOR') {   // on its outline (outline above): the top dips to h/5 at the middle, the sides end at 4h/5, the bottom's point at h
+      var rx = ANCHOR[side][0], ry = ANCHOR[side][1], dip = h / 5 * (1 - Math.abs(2 * rx - 1));
+      return [x + rx * w, y + (ry === 0 ? dip : ry === 1 ? h * 4 / 5 + dip : ry * h * 4 / 5)];
+    }
     if (cls === 'DEGRADED') { x += w / 8; y += h / 8; w *= 3 / 4; h *= 3 / 4; }  // on its drawn circle, 3/4 of the box (AsthmaMap mast cell PDF: no gap)
     return anchorPoint([x, y, w, h], side, ROUND.indexOf(cls) >= 0, cls === 'PHENOTYPE');
   }
@@ -570,6 +582,8 @@
   };
   D.whole = function (i, P, Q, anchored) {   // a multimer's visual end on the outline of all its copies (whole in cdrender-rules.md)
     var A = this.al(i), b = A[1], f = this.front(i), s = b[2] - f[2], n = Math.round(s / 6) + 1;
+    if (anchored && A[6] !== A[0] && P[0] > f[0] && P[0] < f[0] + f[2] && P[1] > f[1] && P[1] < f[1] + f[3])
+      P = leave(outline(A[0], f), P, Q);   // a port inside the shape drawn (a receptor's top on a plain protein): out to its outline; one on its edge stays
     if (n < 2) return P;
     var C = anchored ? P : this.centre(i), best = P, d = Infinity;
     for (var k = 0; k < n; k++) {
@@ -737,8 +751,11 @@
       else seq[seq.length - 1] = self.clip(get(e, 'alias'), E, anc, seq[seq.length - 2], true);
       arms.push([seq, inward, get(e, 'alias'), anc]);
     });
+    // the square midway on segment tShapeIndex of the single arm, its segments counted from the point the three arms
+    // meet (as CellDesigner's PDF and MINERVA place it), so a dissociation's from the far end of its run
     var seq = assoc ? arms[2][0] : arms[0][0];
     var k = Math.min(ep ? I(get(ep, 'tShapeIndex', 0)) : 0, seq.length - 2);
+    if (!assoc) k = seq.length - 2 - k;
     var P = seq[k], Q = seq[k + 1], sq = [(P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2], fl = unit(Q[0] - P[0], Q[1] - P[1]);
     arms.forEach(function (arm) {   // the visual ends, once the square is placed
       var s = arm[0], L = s.length;
@@ -956,7 +973,7 @@
     return [svg, { aliases: aliases, reactions: reactions }];
   }
   var api = { render: render, renderHits: renderHits, elements: elements, one: one, Drawing: Drawing, py: py, xml: xml, SQUARE: SQUARE, ANCHOR: ANCHOR, fromFrame: fromFrame, toFrame: toFrame,
-    editPoints: editPoints, unit: unit, onBorder: onBorder, width: width, target: target, plainName: plainName, NAME: NAME, SUB: SUB, SUP: SUP, GATE: GATE, SYMBOL: SYMBOL, ROLE: ROLE, anchorAt: anchorAt, frontBox: frontBox, compartmentShape: compartmentShape, nameLeft: nameLeft, NAME_PLACES: NAME_PLACES, namePoint: namePoint, namePlaceOf: namePlaceOf };   // GATE: the editor's palette checks its signs against it   // NAME: cd_make.js writes names
+    editPoints: editPoints, unit: unit, onBorder: onBorder, width: width, target: target, plainName: plainName, NAME: NAME, SUB: SUB, SUP: SUP, GATE: GATE, SYMBOL: SYMBOL, ROLE: ROLE, anchorAt: anchorAt, portClass: portClass, frontBox: frontBox, compartmentShape: compartmentShape, nameLeft: nameLeft, NAME_PLACES: NAME_PLACES, namePoint: namePoint, namePlaceOf: namePlaceOf };   // GATE: the editor's palette checks its signs against it   // NAME: cd_make.js writes names
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.cdrender = api;
 
   if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.main === module) {   // node cdrender.js map.xml out.svg

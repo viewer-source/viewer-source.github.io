@@ -536,7 +536,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     function cdMemo() { var t = shared.cd.now; if (cdClsMemo.t !== t) cdClsMemo = { t: t, cls: {}, about: {} }; return cdClsMemo; }   // read once per file: a species' class (cdClsOf), a reaction (cdAbout)
     function cdClsOf(id) {
       var M = cdMemo();
-      if (!(id in M.cls)) { try { var A = cdMk.aliasInfo(M.t, id); M.cls[id] = A.cls && [A.cls, A.homodimer || 1]; } catch (e) { M.cls[id] = null; } }
+      if (!(id in M.cls)) { try { var A = cdMk.aliasInfo(M.t, id); M.cls[id] = A.cls && [A.cls, A.homodimer || 1, A.port || A.cls]; } catch (e) { M.cls[id] = null; } }
       return M.cls[id];
     }
     function cdPort(i, P, how) {   // all: every place offered, for the marks (cdLand)

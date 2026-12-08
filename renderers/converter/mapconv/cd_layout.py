@@ -33,10 +33,15 @@ ANGLE = {k: 22.5 * i for i, k in enumerate(['E', 'ENE', 'NE', 'NNE', 'N', 'NNW',
                                             'W', 'WSW', 'SW', 'SSW', 'S', 'SSE', 'SE', 'ESE'])}
 
 
-def anchor_point(box, side, circle=False, hexagon=False):
+def anchor_point(box, side, circle=False, hexagon=False, receptor=False):
     x, y, w, h = box
     if not side:  # no anchor: the centre
         return (x + w / 2, y + h / 2)
+    if receptor:  # a receptor (a protein of that type): on its own outline, as CellDesigner and MINERVA place it, the top
+        # dipping to h/5 at the middle, the sides ending at 4h/5, the bottom's point at h (CellDesigner's PDF of the PD map)
+        fx, fy = ANCHOR[side]
+        dip = h / 5 * (1 - abs(2 * fx - 1))
+        return (x + fx * w, y + (dip if fy == 0 else h * 4 / 5 + dip if fy == 1 else fy * h * 4 / 5))
     if circle:
         a = math.radians(ANGLE[side])
         return (x + w / 2 * (1 + math.cos(a)), y + h / 2 * (1 - math.sin(a)))

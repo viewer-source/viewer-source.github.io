@@ -36,6 +36,7 @@ t 3 node tests/cd-reconnect.js
 t 1 node tests/graphml-edit.js
 t 1 node tests/cd-make-main.js
 t 4 node tests/cd-square.js
+t 4 node tests/cd-pdf-places.js
 t 4 node tests/cd-metaid.js
 t 3 node tests/sbgn-edit.js python3
 t 4 node tests/sbml-edit.js parked/sbml
