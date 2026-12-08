@@ -2597,6 +2597,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (k === 'Phenotype') return poly([[x + i, y], [x + w - i, y], [x + w, y + h / 2], [x + w - i, y + h], [x + i, y + h], [x, y + h / 2]]);
       if (k === 'PerturbingAgent') return poly([[x, y], [x + w, y], [x + w - i, y + h / 2], [x + w, y + h], [x, y + h], [x + i, y + h / 2]]);
       if (k === 'roundrectangle') return rr(x, y, w, h, 4, false);
+      if (k === 'com.yworks.flowchart.terminator') return rr(x, y, w, h, Math.min(w, h) / 2, false);   // yEd's flowchart terminator, as yrender draws it
       if (k === 'Tag') {   // yrender's tagShape: the point 3/8 as deep as the box across it, its way by inverse or orientation
         var o = pr.orientation, way = /^(left|right|up|down)$/.test(o || '') ? o : pr.inverse === 'true' ? 'left' : 'right', a = Math.min(h * 3 / 8, w), b2 = Math.min(w * 3 / 8, h);
         if (way === 'right') return poly([[x, y], [x + w - a, y], [x + w, y + h / 2], [x + w - a, y + h], [x, y + h]]);

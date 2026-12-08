@@ -8,7 +8,8 @@
 //   3. each pasted top node's text is the copied one but for ids, edge ends, data keys, picture numbers and places;
 //   4. every data element names a key the map declares, of the same kind as the one it named in the copy (yEd's type,
 //      else the property's name);
-//   5. yrender draws every pasted node and edge the source map drew.
+//   5. yrender draws every pasted node and edge the source map drew; a map yrender cannot draw alone (a shape of yEd's it
+//      does not know) is said once on a line of its own, its pastes still held to 1 to 4.
 //   node tests/clip-graphml.js --data=<clone of the site's data repository> | GraphML files or folders ...
 var fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), GE = require(path.join(here, 'renderers/converter/graphml_edit.js')), yr = require(path.join(here, 'renderers/yrender/yrender.js'));
@@ -43,7 +44,7 @@ function piece(R) {   // the first compartment with content and what it holds, a
   R.nodes.filter(function (n, i) { return n.up == null && !n.comp && !ids[n.id]; }).slice(0, 3).forEach(function (n) { add(R.nodes.indexOf(n)); });
   return Object.keys(ids);
 }
-var bad = 0, done = 0, pasted = 0, edgesPasted = 0, keysMade = 0;
+var bad = 0, done = 0, pasted = 0, edgesPasted = 0, keysMade = 0, undrawn = {};
 function check(label, t0, t1, c, r, src) {
   var problems = [], R1;
   try { R1 = GE.read(t1, opt); } catch (e) { problems.push('not read: ' + e); }
@@ -67,7 +68,9 @@ function check(label, t0, t1, c, r, src) {
     });
     (t1.match(/<data(?=[\s>\/])[^>]*>/g) || []).forEach(function (tag) { if (!K1[at(tag, 'key')]) problems.push('data key not declared: ' + at(tag, 'key')); });
     var E0 = yr.elements(src, { DOMParser: X.DOMParser, classes: true }), E1 = yr.elements(t1, { DOMParser: X.DOMParser, classes: true });
-    if (!E1) problems.push('yrender cannot draw it: ' + yr.render(t1, { DOMParser: X.DOMParser, classes: true }).errors.slice(0, 2).join(', ') + (yr.render(t0, { DOMParser: X.DOMParser, classes: true }).errors.length ? ' (the map alone too)' : ''));
+    var alone = !E1 && yr.render(t0, { DOMParser: X.DOMParser, classes: true }).errors;   // the map's own limit of drawing, not the paste's
+    if (alone && alone.length) undrawn[label.replace(/ into itself$/, '').replace(/^.* into /, '')] = alone.slice(0, 2).join(', ');
+    else if (!E1) problems.push('yrender cannot draw it: ' + yr.render(t1, { DOMParser: X.DOMParser, classes: true }).errors.slice(0, 2).join(', '));
     else Object.keys(r.ids).forEach(function (k) { if (E0 && E0.one(k) && !E1.one(r.ids[k])) problems.push('not drawn: ' + k + ' as ' + r.ids[k]); });
     pasted += nNew; edgesPasted += r.arcs.length;
   }
@@ -90,5 +93,6 @@ files.forEach(function (f, i) {
   keysMade += Object.keys(keys(r2.text)).length - k2;
   check(path.basename(f) + ' into ' + path.basename(files[j]), t2, r2.text, c, r2, t);
 });
+Object.keys(undrawn).forEach(function (f) { console.log('NOT DRAWN ALONE ' + f + ' (the map\'s own shapes, not the paste): ' + undrawn[f]); });
 console.log(files.length + ' maps, ' + done + ' pastes, ' + pasted + ' nodes and ' + edgesPasted + ' edges pasted, ' + keysMade + ' keys declared from copies; ' + (bad ? bad + ' with problems' : '0 problems'));
 process.exit(bad ? 1 : 0);

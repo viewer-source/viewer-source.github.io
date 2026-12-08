@@ -125,7 +125,7 @@ an arc goes behind the node it starts at (a bend or an antenna's tip inside the 
 
 ## outline
 
-- `return rect(x, y, w, h)`: Process, Submap, UnitOfInformation, rectangle
+- `return rect(x, y, w, h)`: Process, Submap, UnitOfInformation, rectangle; yEd's plain ellipse (a ShapeNode of type ellipse) the oval of its box, its flowchart terminator (GenericNode com.yworks.flowchart.terminator) a box with ends rounded by half its smaller side, as yEd draws them in another tool's GraphML
 
 ## paint_layer
 

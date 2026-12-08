@@ -10,10 +10,10 @@
 (function (root) {
   'use strict';
   var G = 'http://graphml.graphdrawing.org/xmlns', Y = 'http://www.yworks.com/xml/graphml';
-  var MARGIN = 15, SBGN = 'com.yworks.sbgn.';
+  var MARGIN = 15, SBGN = 'com.yworks.sbgn.', TERMINATOR = 'com.yworks.flowchart.terminator';   // yEd's flowchart terminator, a box with round ends
   var NODE_STYLES = new Set(['Macromolecule', 'SimpleChemical', 'Complex', 'Process', 'EmptySet', 'Operator', 'Phenotype', 'Submap',
-    'NucleicAcidFeature', 'StateVariable', 'UnitOfInformation', 'UnspecifiedEntity', 'PerturbingAgent', 'Tag']);
-  var SHAPES = new Set(['rectangle', 'roundrectangle']);
+    'NucleicAcidFeature', 'StateVariable', 'UnitOfInformation', 'UnspecifiedEntity', 'PerturbingAgent', 'Tag', TERMINATOR]);
+  var SHAPES = new Set(['rectangle', 'roundrectangle', 'ellipse']);
   var HUBS = new Set(['Process', 'Operator']), ANTENNA = 0.5, ANTENNA_MIN = 9, EQUIV = '\u2261';   // ports: rules.md, Header
   var STYLE_PROPS = new Set(['radius', 'radiusX', 'radiusY', 'mcount', 'inverse', 'orientation']);
   var ARROWS = new Set(['none', 'delta', 'white_delta', 'white_circle', 'white_delta_bar', 't_shape', 'white_diamond']);
@@ -266,6 +266,8 @@
     if (kind === 'PerturbingAgent') return hexagon(x, y, w, h, true);
     if (kind === 'Tag') return tagShape(x, y, w, h, tagWay(props));
     if (kind === 'roundrectangle') return roundRect(x, y, w, h, 4, false);
+    if (kind === 'ellipse') return oval(x, y, w, h);   // yEd's plain ellipse: the oval of its box, as the editor's outline has it
+    if (kind === TERMINATOR) return roundRect(x, y, w, h, Math.min(w, h) / 2, false);
     return rect(x, y, w, h);
   }
   // a tag (SBGN's tag and a submap's terminal): a box with a point on one side, the point 3/8 as deep as the box across

@@ -17,6 +17,7 @@
 //   R7 two computers: two sets of changes, neither aware of the other.
 //   P  a private window: not named; the info on this browser names cookies and site data.
 //   node tests/routes.js [base address] [--local]   (--local: this checkout's editor served in place of the site's)
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var { chromium } = require('playwright'), path = require('path'), OM = require('./lib/open-map.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
