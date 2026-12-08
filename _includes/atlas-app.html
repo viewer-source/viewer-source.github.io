@@ -3471,7 +3471,7 @@ page, so its styles keep the base they were made on).
   function siteGroups(list) {
     var names = GROUPS.map(function (g) { return g.name; });
     list.forEach(function (m) { if (names.indexOf(m.group || '') < 0) names.push(m.group || ''); });
-    return names;
+    return showHidden ? names : names.filter(function (n) { return HIDE.indexOf(n) < 0; });   // a hidden group has no heading either
   }
   function groupNames() {  // every group in the reader's order, empty ones included
     var site = siteGroups(maps.filter(function (m) { return !m.mine && !m.binned && !hiddenHere(m); })), known = order.groups || [];
