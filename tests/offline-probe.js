@@ -4,6 +4,7 @@
 // Part F: no token, a folder (the browser's private file system), the whole browser offline (context.setOffline).
 //   node tests/offline-probe.js [base address] [T|F]
 var { chromium } = require('playwright'), crypto = require('crypto');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var part = process.argv[3] || 'TF';

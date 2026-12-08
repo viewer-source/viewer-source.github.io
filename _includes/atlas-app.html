@@ -3463,13 +3463,18 @@ page, so its styles keep the base they were made on).
   var GROUPS = DEV ? ({{ include.groups | jsonify }} || []) : [];
   GROUPS.forEach(function (g) { if (g.closed && !(g.name in closed)) closed[g.name] = true; });
   ({{ include.shut | jsonify }} || '').split(',').forEach(function (n) { n = n.trim(); if (n && !(n in closed)) closed[n] = true; });   // shut="A, B" on the include: those groups start closed in any mode, until the reader opens them (closed= is the closed site)
+  // hide="A, B" on the include: the site's maps of those groups are left out of the list in every mode, for the owner too;
+  // they are still built and open by their address (the browser tests open the group Tests that way)
+  var HIDE = ({{ include.hide | jsonify }} || '').split(',').map(function (n) { return n.trim(); }).filter(Boolean);
+  var showHidden = (function () { try { return localStorage.getItem('atlas-show-hidden') === '1'; } catch (e) { return false; } })();   // set by the browser tests (tests/lib/show-hidden.js)
+  function hiddenHere(m) { return !showHidden && !m.mine && HIDE.indexOf(m.group || '') >= 0; }
   function siteGroups(list) {
     var names = GROUPS.map(function (g) { return g.name; });
     list.forEach(function (m) { if (names.indexOf(m.group || '') < 0) names.push(m.group || ''); });
     return names;
   }
   function groupNames() {  // every group in the reader's order, empty ones included
-    var site = siteGroups(maps.filter(function (m) { return !m.mine && !m.binned; })), known = order.groups || [];
+    var site = siteGroups(maps.filter(function (m) { return !m.mine && !m.binned && !hiddenHere(m); })), known = order.groups || [];
     var rank = function (g) { var k = known.indexOf(g); return k < 0 ? 1e6 + site.indexOf(g) : k; };
     return site.slice().sort(function (a, b) { return rank(a) - rank(b); });
   }
@@ -4008,7 +4013,7 @@ page, so its styles keep the base they were made on).
     var q = (filter || '').trim();
     if (q) loadIndex();
     // a search matches the list name, the full title or the group name
-    var live = maps.filter(function (m) { return !m.binned; });   // Deleted drawn apart, at the end
+    var live = maps.filter(function (m) { return !m.binned && !hiddenHere(m); });   // Deleted drawn apart, at the end
     var two = twoSpaces(), cm = chosen || current;
     if (two && cm && !cm.binned) { setSpace(inMine(cm) && !isHeld(cm) ? 'mine' : 'site'); keepLast(space, isHeld(cm) ? held.site : cm.id); }   // the list follows the map shown (also once the private maps arrive after it), kept as its space's last
     var inSite = two && space === 'site';

@@ -10,6 +10,7 @@
 // reader's made and renamed offline, sent once the connection is back; K what still needs the connection (Restore example
 // maps, Make a copy of a site map not read): said once, nothing kept; H with nothing waiting, no line.
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0;
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';

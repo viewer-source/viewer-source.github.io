@@ -7,6 +7,7 @@
 // 5. Gestures and keys: + and - zoom in and out; S, Esc and Delete listed.
 //   node tests/keys-consistency.js [base address] --data=<clone of the data repository>
 var { chromium } = require('playwright'), OM = require('./lib/open-map.js');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
 (async function () {

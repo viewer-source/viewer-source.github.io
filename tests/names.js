@@ -12,6 +12,7 @@
 //   node tests/names.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), SL = require('./lib/site-list.js');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/?style=default-edit';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 function editorNow() {

@@ -8,6 +8,7 @@
 //   node tests/menus-consistency.js [base address] [--local] --data=<clone of the data repository>
 // --local: the working tree's editor and the page's changes since HEAD (or REV, the commit live now) routed in
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
 function pageHunks() {   // [old, new] pieces of the page's include changed since HEAD

@@ -6,6 +6,7 @@
 // Parts: A first visit kept; B a reload offline; C a map not kept; D the editor offline; E online again; F a new page
 // taken at the next load.
 var { chromium } = require('playwright');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var scope = new URL(base).pathname;
