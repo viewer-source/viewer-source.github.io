@@ -11,6 +11,9 @@
 var path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
+// --refused=<file>: names (one a line) of files whose refusal was decided (the set's expect column): refused, they pass;
+// opened, they fall short (a decision no longer true)
+var refusedOk = {}; args = args.filter(function (a) { var m = a.match(/^--refused=(.+)$/); if (m) fs.readFileSync(m[1], 'utf8').split('\n').forEach(function (l) { if (l.trim()) refusedOk[l.trim()] = 1; }); return !m; });
 var data = args.shift();
 var base = args[0] && /^https?:/.test(args[0]) ? args.shift() : 'https://viewer-source.github.io/';
 var here = path.join(__dirname, '..');
@@ -60,7 +63,10 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
       await page.goto(base, { waitUntil: 'networkidle' });
       await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' });
       var t0 = Date.now();
-      await page.setInputFiles('input[type=file][accept*=".sbgn"]', copy);
+      // a path with a sign outside ASCII (an en dash) gives the page no file at all in Playwright under a container with
+      // no locale, though the editor takes such a name: such a file goes as its bytes with its name (Playwright takes
+      // bytes up to 50 MB only, so every other file by its path)
+      await page.setInputFiles('input[type=file][accept*=".sbgn"]', /^[\x00-\x7f]*$/.test(copy) ? copy : { name: path.basename(copy), mimeType: '', buffer: fs.readFileSync(copy) });
       var got = await page.waitForFunction(function (stem) {
         if (location.hash.indexOf('#mine') === 0) return 'added';
         // the list marks a refused file (m2-wait-bad) and gives the reason under its name: read the mark, not the wording
@@ -90,6 +96,9 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
           await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+a');
           await page.keyboard.press('ArrowRight');
           await page.waitForTimeout(2500);
+          // a very large map (ACSN 2.0's global map, 60 MB) under several browsers at once can take longer: wait for the
+          // move to reach the text, up to a minute, before reading it
+          await page.waitForFunction(function (n) { return window.m2EditNow().text !== n; }, before, { polling: 1000, timeout: 60000 }).catch(function () {});
           var after = await page.evaluate(function () { return window.m2EditNow().text; });
           row.moved = after !== before;
           row.onlyNumbers = words(after) === words(orig);
@@ -110,7 +119,9 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
   await b.close();
   // short: not added, not editable, not moved, a move changing more than numbers, a change on entry the status did not
   // say, or an error on the page
-  var bad = rows.filter(function (r) { return r.added !== 'added' || !r.edit || !r.moved || !r.moveOnlyNumbers || (!r.sameOnEntry && !r.status && !r.notes && !r.shiftOnly) || /Not drawn|Error/.test(r.status || '') || r.errors; }).length;
-  console.log(bad ? bad + ' of ' + rows.length + ' files fall short' : 'all ' + rows.length + ' files open, edit and keep their content');
+  rows.forEach(function (r) { if (refusedOk[r.name]) r.expect = 'refused'; });
+  var bad = rows.filter(function (r) { if (r.expect === 'refused') return !/^refused: /.test(r.added || ''); return r.added !== 'added' || !r.edit || !r.moved || !r.moveOnlyNumbers || (!r.sameOnEntry && !r.status && !r.notes && !r.shiftOnly) || /Not drawn|Error/.test(r.status || '') || r.errors; }).length;
+  var nr = rows.filter(function (r) { return r.expect === 'refused'; }).length;
+  console.log(bad ? bad + ' of ' + rows.length + ' files fall short' : 'all ' + (rows.length - nr) + ' files open, edit and keep their content' + (nr ? '; ' + nr + ' refused as decided' : ''));
   process.exit(bad ? 1 : 0);
 })();
