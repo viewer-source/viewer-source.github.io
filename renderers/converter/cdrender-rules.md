@@ -147,6 +147,8 @@ anchor side's point on alias i an anchor sits on a multimer's front copy (a larg
 
 - `if self.alias[i][0] == 'RNA':`: on the parallelogram, slant h: along its top and bottom edges, down its
 slanted sides (a large map's PDF from CellDesigner: SSE three quarters along the bottom edge)
+- `ANTISENSE_RNA`: RNA's places mirrored, on its mirrored parallelogram (the top edge from x to x+w-h, the bottom from
+x+h to x+w)
 
 - `if self.alias[i][0] == 'DEGRADED':`: on its drawn circle, 3/4 of the box (AsthmaMap mast cell PDF: no gap)
 - `if self.alias[i][0] == 'COMPLEX' and side in ('NE', 'SE', 'SW', 'NW'):`: a corner on the middle of its cut

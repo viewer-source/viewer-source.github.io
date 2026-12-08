@@ -247,6 +247,7 @@
     if (cls === 'COMPLEX') return octagon(x, y, w, h, 5);
     if (cls === 'PHENOTYPE') return hexagon(x, y, w, h);
     if (cls === 'RNA') return parallelogram(x, y, w, h, h);
+    if (cls === 'ANTISENSE_RNA') return [[x, y], [x + w - h, y], [x + w, y + h], [x + h, y + h]];   // RNA's mirror: the top from the left corner, the slant h
     if (cls === 'RECEPTOR') return [[x, y], [x + w / 2, y + h / 5], [x + w, y], [x + w, y + h * 4 / 5], [x + w / 2, y + h], [x, y + h * 4 / 5]];
     return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
   }
@@ -570,6 +571,11 @@
       var fx = ANCHOR[side][0], fy = ANCHOR[side][1];
       if (fy === 0 || fy === 1) return [x + (fy === 0 ? h : 0) + fx * (w - h), y + fy * h];
       return [fx === 0 ? x + h * (1 - fy) : x + w - h * fy, y + fy * h];
+    }
+    if (cls === 'ANTISENSE_RNA') {   // RNA's places mirrored: the top edge from x to x+w-h, the bottom from x+h to x+w
+      var ax = ANCHOR[side][0], ay = ANCHOR[side][1];
+      if (ay === 0 || ay === 1) return [x + (ay === 1 ? h : 0) + ax * (w - h), y + ay * h];
+      return [ax === 0 ? x + h * ay : x + w - h + h * ay, y + ay * h];
     }
     if (cls === 'COMPLEX' && /^(NE|SE|SW|NW)$/.test(side)) {   // a corner on the middle of its cut (the cut 5)
       var cx = ANCHOR[side][0], cy = ANCHOR[side][1];
