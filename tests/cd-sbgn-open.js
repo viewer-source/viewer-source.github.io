@@ -48,7 +48,7 @@ var kinds = function (t) { return { receptor: /type="RECEPTOR"/.test(t), ion: /<
     await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
     await page.waitForTimeout(3000);
-    return page.evaluate(function () { return { text: window.m2EditNow().text, said: window.m2Messages ? window.m2Messages.now() : '' }; });
+    return page.evaluate(function () { return { text: window.m2EditNow().text, said: window.m2Messages ? window.m2Messages.list().map(function (m) { return m.where + ': ' + m.text; }).join(' | ') : '' }; });
   };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-keep-active', JSON.stringify({ ms: 0 })); });
@@ -61,7 +61,7 @@ var kinds = function (t) { return { receptor: /type="RECEPTOR"/.test(t), ion: /<
   var r2 = await add(path.join(dir, 'kinds-open-v01.xml')), k2 = kinds(r2.text);
   ok('2. ticked: the receptor a protein once editing started', !k2.receptor && /type="GENERIC"/.test(r2.text));
   ok('2. ticked: the ion a simple molecule', !k2.ion);
-  ok('2. said in a note', /Replaced CellDesigner-only glyphs with SBGN glyphs/.test(r2.said), r2.said || '(nothing)');
+  ok('2. said in a note', /note: Replaced CellDesigner-only glyphs with SBGN glyphs/.test(r2.said), r2.said || '(nothing)');
   await page.mouse.click(700, 600);
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
   await page.waitForTimeout(2500);
