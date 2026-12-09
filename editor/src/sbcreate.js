@@ -285,8 +285,8 @@ import { liveOff, sizeOff } from './live.js';
     }
     function sbDef(i) {
       var o = sbJs.lookOf(realizerOf(nodes2[i].el)), b = boxOf(i), all = defsKept(), g = hubGroup(i);
-      if (g) HUB_KINDS[g].forEach(function (c) { all[c] = { w: b[2], h: b[3], fill: o.fill, line: o.line, width: o.width, ant: sbAnts()[nodes2[i].id] }; });   // every kind drawn alike (a process's three, the gates), the letters left standard
-      else all[kindOf(i)] = { w: b[2], h: b[3], fill: o.fill, line: o.line, width: o.width, multimer: o.multimer, font: o.font };   // as it is, no share of another size
+      if (g) HUB_KINDS[g].forEach(function (c) { all[c] = { w: b[2], h: b[3], fill: sbJs.flat(o.fill), line: o.line, width: o.width, ant: sbAnts()[nodes2[i].id] }; });   // every kind drawn alike (a process's three, the gates), the letters left standard
+      else all[kindOf(i)] = { w: b[2], h: b[3], fill: sbJs.flat(o.fill), line: o.line, width: o.width, multimer: o.multimer, font: o.font };   // kept for every map: a gradient as one colour   // as it is, no share of another size
       if (!keepLook(DEF_KEY, all)) return;
       keepMapChoice('style', 'custom'); keepMapChoice('cols', 'custom'); styleRow(); sbColsRow();
     }
@@ -327,7 +327,7 @@ import { liveOff, sizeOff } from './live.js';
       var seen = {}, h = '', kept = mode === 'custom' ? defsKept() : {};
       SB_SQ.forEach(function (c) {
         var k = kept[c], x = mode === 'none' ? '#FFFFFF' : mode === 'default' ? sbJs.fillFor(c) : k && k.fill ? k.fill : sbJs.defaults(src(), null, c).fill || '#FFFFFF';
-        x = String(x).toUpperCase();
+        x = String(sbJs.flat(x)).toUpperCase();
         if (seen[x]) return; seen[x] = 1;
         h += '<i style="background:' + x + '" title="' + c + ', ' + x + '"></i>';
       });

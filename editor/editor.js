@@ -2805,9 +2805,9 @@
   function sbDef(i) {
     var o = sbJs.lookOf(realizerOf(nodes2[i].el)), b = boxOf(i), all = defsKept(), g = hubGroup(i);
     if (g) HUB_KINDS[g].forEach(function(c) {
-      all[c] = { w: b[2], h: b[3], fill: o.fill, line: o.line, width: o.width, ant: sbAnts()[nodes2[i].id] };
+      all[c] = { w: b[2], h: b[3], fill: sbJs.flat(o.fill), line: o.line, width: o.width, ant: sbAnts()[nodes2[i].id] };
     });
-    else all[kindOf(i)] = { w: b[2], h: b[3], fill: o.fill, line: o.line, width: o.width, multimer: o.multimer, font: o.font };
+    else all[kindOf(i)] = { w: b[2], h: b[3], fill: sbJs.flat(o.fill), line: o.line, width: o.width, multimer: o.multimer, font: o.font };
     if (!keepLook(DEF_KEY, all)) return;
     keepMapChoice("style", "custom");
     keepMapChoice("cols", "custom");
@@ -2859,7 +2859,7 @@
     var seen2 = {}, h = "", kept = mode === "custom" ? defsKept() : {};
     SB_SQ.forEach(function(c) {
       var k = kept[c], x = mode === "none" ? "#FFFFFF" : mode === "default" ? sbJs.fillFor(c) : k && k.fill ? k.fill : sbJs.defaults(src(), null, c).fill || "#FFFFFF";
-      x = String(x).toUpperCase();
+      x = String(sbJs.flat(x)).toUpperCase();
       if (seen2[x]) return;
       seen2[x] = 1;
       h += '<i style="background:' + x + '" title="' + c + ", " + x + '"></i>';
@@ -16459,7 +16459,7 @@
         palDrag.img.className = "m2-ed-palghost";
         palDrag.img.style.cssText = "width:" + D.w * V.z + "px;height:" + D.h * V.z + "px";
         var w = D.w, h = D.h, cmp = palDrag.kind === "compartment", au = ACT_UNIT[baseKind(palDrag.kind)], act = shared.afSbgn && au != null, sh = act ? { kind: "Macromolecule", props: { radius: "0" } } : { kind: GHOST[palDrag.kind] || sbJs.MAKE[au != null ? sbJs.unitClass(au) : baseKind(palDrag.kind)], props: { radius: "10", radiusX: "12", radiusY: "12" } };
-        var ink = '" fill="' + (D.fill || (cmp ? "none" : "#fff")) + '" stroke="' + (D.line || "#000") + '" stroke-width="' + (D.width || (cmp ? 2 : 1)) + '"/>';
+        var ink = '" fill="' + (D.fill ? String(D.fill).split(">")[0] : cmp ? "none" : "#fff") + '" stroke="' + (D.line || "#000") + '" stroke-width="' + (D.width || (cmp ? 2 : 1)) + '"/>';
         palDrag.img.innerHTML = '<svg width="100%" height="100%" viewBox="0 0 ' + w + " " + h + '" overflow="visible"><path d="' + outlineD(sh, 0, 0, w, h) + ink + (palDrag.kind === "source and sink" ? '<path d="M0 ' + h + "L" + w + " 0" + ink : "") + (sbJs.SIGN[palDrag.kind] ? '<text x="' + w / 2 + '" y="' + h * 0.75 + '" text-anchor="middle" font-family="Dialog, Arial, sans-serif" font-size="' + h * 0.75 + '">' + sbJs.SIGN[palDrag.kind] + "</text>" : "") + (sbJs.GATE[palDrag.kind] ? '<text x="' + w / 2 + '" y="' + (h / 2 + 4.5) + '" text-anchor="middle" font-family="Dialog, Arial, sans-serif" font-size="12">' + sbJs.GATE[palDrag.kind] + "</text>" : "") + "</svg>";
         V.view.appendChild(palDrag.img);
       }

@@ -1444,7 +1444,7 @@
     return [id, T.text(), sz];
   }
   function nodeXml(o, svs) {   // svs: [[icon id, size, rx, ry], ...], state variables then units of information
-    var w = o.box[2], h = o.box[3], fs = o.font || 14, fill = o.fill ? '<y:Fill color="' + o.fill + '" transparent="false"/>' : '<y:Fill transparent="false" hasColor="false"/>';
+    var w = o.box[2], h = o.box[3], fs = o.font || 14, fill = fillXml(o.fill, 'false');
     var border = '<y:BorderStyle color="' + (o.line || '#000000') + '" type="line" width="' + repr(o.width || (o.cls === 'compartment' ? 2 : 1)) + '"/>';
     if (o.cls === 'compartment') {   // yed.graphml's Compartment: its name centred at the top (graphml.write), the folded realizer as the template's
       var b = labelBox(o.label || '', w, h, fs / 14), named = o.label ? ' xml:space="preserve"' : '';
@@ -1571,18 +1571,35 @@
   // sbgnml.read takes them), and the name it has in the file
   function anode(el, k) { if (!el) return null; for (var i = 0; i < el.attributes.length; i++) { var a = el.attributes[i]; if ((a.localName || a.name) === k) return a; } return null; }
   function av(el, k) { var a = anode(el, k); return a ? a.value : null; }
+  // the colour halfway between two (#RRGGBB or #RRGGBBAA), as sbgnml.read takes a gradient's: halves rounded to even
+  function middle(a, b) {
+    var ab = [a, b].map(function (c) { c = c.replace(/^#/, ''); return (c.length === 8 ? c : c + 'FF').toUpperCase(); }), m = '#';
+    for (var j = 0; j < 8; j += 2) { var x = (parseInt(ab[0].slice(j, j + 2), 16) + parseInt(ab[1].slice(j, j + 2), 16)) / 2, n = x % 1 === 0.5 && Math.floor(x) % 2 === 0 ? Math.floor(x) : Math.round(x); m += (n < 16 ? '0' : '') + n.toString(16).toUpperCase(); }
+    return /FF$/.test(m) ? m.slice(0, 7) : m;
+  }
   function styles(S) {
-    var defs = {};
-    Array.prototype.forEach.call(S.doc.getElementsByTagName('*'), function (e) { if (e.localName === 'colorDefinition') defs[av(e, 'id')] = av(e, 'value'); });
-    var colour = function (c) { var v = defs[c] || c; if (!v || !/^#[0-9A-Fa-f]{3,8}$/.test(v)) return null; v = v.toUpperCase();   // hex only: a file's text never reaches markup
+    var defs = {}, grads = {}, els = S.doc.getElementsByTagName('*');
+    Array.prototype.forEach.call(els, function (e) { if (e.localName === 'colorDefinition') defs[av(e, 'id')] = av(e, 'value'); });
+    var colour = function (c, fill) { if (grads[c]) return fill || grads[c].length < 2 ? grads[c][0] : grads[c][1]; var v = defs[c] || c; if (!v || !/^#[0-9A-Fa-f]{3,8}$/.test(v)) return null; v = v.toUpperCase();   // hex only: a file's text never reaches markup
       return v.length === 9 && /FF$/.test(v) ? v.slice(0, 7) : v; };
+    // a gradient as sbgnml.read takes it: a linear one as a fill its first and last stop ('#C1>#C2', the GraphML's
+    // color and color2), anything else (a radial one, a stroke) the colour halfway between first and last
+    Array.prototype.forEach.call(els, function (e) {
+      if (e.localName !== 'linearGradient' && e.localName !== 'radialGradient') return;
+      var cs = kids(e, 'stop').map(function (st) { var c = av(st, 'stop-color'); return (defs[c] || c || '').slice(1); }).filter(function (c) { return /^[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(c); });
+      if (!cs.length) return;
+      var a = cs[0], b = cs[cs.length - 1];
+      grads[av(e, 'id')] = e.localName === 'linearGradient' && cs.length > 1 ? [[a, b].map(function (c) { return colour('#' + (c.length === 8 ? c : c + 'ff')); }).join('>'), middle(a, b)] : [middle(a, b)];
+    });
     var out = Array.prototype.filter.call(S.doc.getElementsByTagName('*'), function (e) { return e.localName === 'style'; }).map(function (st) {
       var g = kids(st, 'g')[0], a = function (k) { return av(g, k) || null; }, il = anode(st, 'idList');
-      return { el: st, g: g, fill: colour(a('fill')), line: colour(a('stroke')), width: a('stroke-width') ? F(a('stroke-width')) : null, font: a('font-size') ? F(a('font-size')) : null,
+      return { el: st, g: g, fill: colour(a('fill'), true), raw: a('fill'), line: colour(a('stroke')), width: a('stroke-width') ? F(a('stroke-width')) : null, font: a('font-size') ? F(a('font-size')) : null,
                has: { fill: !!a('fill'), line: !!a('stroke'), width: !!a('stroke-width'), font: !!a('font-size') },
                ids: ((il && il.value) || '').split(/\s+/).filter(Boolean), plain: !!il, idName: il ? il.name : 'idList' };
     });
     out.defs = defs;
+    out.grads = {};   // '#C1>#C2' -> the linear gradient's id
+    Object.keys(grads).forEach(function (k) { if (grads[k].length > 1 && !out.grads[grads[k][0]]) out.grads[grads[k][0]] = k; });
     return out;
   }
   // a new glyph's fill where the map has no glyph of its kind (never left transparent; one with glyphs of its kind none
@@ -1637,7 +1654,7 @@
   function lookOf(r) {   // a node's realizer: its fill, border colour (null: black) and width, drawn as a multimer, its name's font size (null: no name label)
     var fl = kid(r, 'Fill'), bs = kid(r, 'BorderStyle'), line = ((bs && bs.getAttribute('color')) || '#000000').toUpperCase();
     var lab = kids(r, 'NodeLabel').filter(function (l) { return !l.getAttribute('iconData'); })[0];
-    return { font: lab ? F(lab.getAttribute('fontSize')) || 12 : null, fill: fl && fl.getAttribute('hasColor') !== 'false' && fl.getAttribute('color') ? fl.getAttribute('color').toUpperCase() : null,
+    return { font: lab ? F(lab.getAttribute('fontSize')) || 12 : null, fill: fl && fl.getAttribute('hasColor') !== 'false' && fl.getAttribute('color') ? fl.getAttribute('color').toUpperCase() + (fl.getAttribute('color2') ? '>' + fl.getAttribute('color2').toUpperCase() : '') : null,
              line: line === '#000000' ? null : line, width: bs && bs.getAttribute('width') ? F(bs.getAttribute('width')) : 1,
              multimer: kids(kid(r, 'StyleProperties') || r, 'Property').some(function (q) { return q.getAttribute('name') === 'com.yworks.sbgn.style.mcount' && q.getAttribute('value') !== '1'; }) };
   }
@@ -1654,11 +1671,16 @@
     return o;
   }
   // the node's look in the GraphML set to o (fill, line, width: those given)
+  // a GraphML fill as graphml.write writes it: color first, a gradient's color2 last, or hasColor last for none
+  function fillXml(f, tr) {
+    var c = (f || '').split('>');
+    return f ? '<y:Fill color="' + c[0] + '" transparent="' + tr + '"' + (c[1] ? ' color2="' + c[1] + '"' : '') + '/>' : '<y:Fill transparent="' + tr + '" hasColor="false"/>';
+  }
   function setLook(T, G, id, o, keep) {   // keep: setFont's; returns the name's new width where its font changed
     var n = G.node[id], r = n.geo.parentNode, fl = kid(r, 'Fill'), bs = kid(r, 'BorderStyle'), now = lookG(G, id);
     if ('fill' in o && o.fill !== now.fill && fl) {   // as graphml.write writes it: color first, or hasColor last
       var fs0 = T.at.get(fl), tr = fl.getAttribute('transparent') || 'false';
-      T.ed.push([fs0[0], fs0[1], o.fill ? '<y:Fill color="' + o.fill + '" transparent="' + tr + '"/>' : '<y:Fill transparent="' + tr + '" hasColor="false"/>']);
+      T.ed.push([fs0[0], fs0[1], fillXml(o.fill, tr)]);
     }
     if ('line' in o && o.line !== now.line && bs) T.set(bs, 'color', o.line || '#000000');
     if ('width' in o && o.width !== now.width && bs) T.set(bs, 'width', repr(o.width));
@@ -1812,12 +1834,14 @@
       St.forEach(function (st) { if (st.plain && st.ids.indexOf(id) >= 0) { old.push(st); lists.set(st, (lists.get(st) || st.ids.slice()).filter(function (x) { return x !== id; })); } });
       var arc = o.cls === 'arc';
       if (arc && !o.line && !o.fill && o.width == null && !o.font) return;   // a line set back to black: out of the styles that coloured it
-      var cand = St.filter(function (x) { return x.plain && x.fill === o.fill && (x.line === '#000000' ? null : x.line) === o.line && (o.width == null ? !x.has.width : (x.has.width ? x.width || 1 : o.cls === 'compartment' ? 2 : 1) === o.width) &&
+      var grad = !!o.fill && o.fill.indexOf('>') > 0, own = grad ? old.filter(function (st) { return st.has.fill && st.fill === o.fill; }).pop() : null;
+      var raw = own ? own.raw : grad ? St.grads[o.fill] || null : null;   // a gradient: the glyph's own (another of the same two colours may differ), else the file's first with them
+      var cand = St.filter(function (x) { return x.plain && x.fill === o.fill && (!grad || x.raw === raw) && (x.line === '#000000' ? null : x.line) === o.line && (o.width == null ? !x.has.width : (x.has.width ? x.width || 1 : o.cls === 'compartment' ? 2 : 1) === o.width) &&
         (x.font === o.font || (o.fresh && !o.own && x.font == null)) && x.ids.every(function (i) { return !!S.arc[i] === arc; }); });   // arcs' styles and glyphs' apart
       cand.sort(function (a, b) { return (b.font === o.font) - (a.font === o.font) || cnt(b, o.cls) - cnt(a, o.cls); });
       if (cand[0]) { lists.set(cand[0], (lists.get(cand[0]) || cand[0].ids.slice()).concat(id)); return; }
-      var key = [arc, o.fill, o.line, o.width, o.font, JSON.stringify(carried(o.fresh ? [] : old))].join('\u0000');   // arcs' styles and glyphs' apart   // the same look and the same attributes kept: one style
-      if (!made[key]) { made[key] = { o: o, old: o.fresh ? [] : old, ids: [] }; order.push(made[key]); }
+      var key = [arc, o.fill, raw, o.line, o.width, o.font, JSON.stringify(carried(o.fresh ? [] : old))].join('\u0000');   // arcs' styles and glyphs' apart   // the same look and the same attributes kept: one style
+      if (!made[key]) { made[key] = { o: o, raw: raw, old: o.fresh ? [] : old, ids: [] }; order.push(made[key]); }
       made[key].ids.push(id);
     });
     lists.forEach(function (ids, st) { if (ids.length) T.set(st.el, st.idName, ids.join(' ')); else T.cut(st.el); });   // a style left naming nothing taken out
@@ -1840,6 +1864,7 @@
     if (!order.length) { tidy(); return; }
     var rp = lsEl && lsEl.prefix ? lsEl.prefix + ':' : '', ap = St.some(function (x) { return x.idName.indexOf(':') > 0; }) ? rp : '', bi = lsEl ? T.indent(lsEl) : T.indent(mapEl) + '      ', colours = '', styles = '';
     var cid = function (v) {   // a colour's id in the map's definitions, one added when it has none
+      if (v.indexOf('>') > 0) v = middle.apply(null, v.split('>'));   // a gradient the file lacks: its middle colour (no gradient is made)
       if (!lcEl && lsEl) return v;   // a map whose styles give their colours as values
       for (var k in defs) if (defs[k] && defs[k].toUpperCase().replace(/^(#[0-9A-F]{6})FF$/, '$1') === v) { newRefs[k] = 1; return k; }
       var i = fresh('color_e'); defs[i] = v;
@@ -1849,7 +1874,7 @@
     order.forEach(function (m) {
       var o = m.o, at = carried(m.old);
       at[ap + 'stroke'] = cid(o.line || '#000000');
-      if (o.fill) at[ap + 'fill'] = cid(o.fill);
+      if (o.fill) at[ap + 'fill'] = m.raw || cid(o.fill);
       if (o.width != null) at[ap + 'stroke-width'] = num(o.width);   // a line's width only where its style gave one
       if (o.font) at[ap + 'font-size'] = num(o.font);
       styles += '\n' + bi + '  <' + rp + 'style ' + ap + 'id="' + fresh('style_e') + '" ' + ap + 'idList="' + m.ids.map(esc).join(' ') + '">\n' + bi + '    <' + rp + 'g' +
@@ -3499,7 +3524,8 @@
     return { text: T.text(), ids: ids, tops: tops, arcs: arcsNew };
   }
 
-  var api = { clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
+  function flat(f) { return f && f.indexOf('>') > 0 ? middle.apply(null, f.split('>')) : f; }   // one colour for a look's fill: a gradient's middle
+  var api = { flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,

@@ -142,7 +142,7 @@
   }
   function refuse(where, what) { errors.push(where + ': ' + what); }
   function color(c) {
-    c = c.replace(/^#+/, '');
+    c = c.split('>')[0].replace(/^#+/, '');   // a gradient ('#C1>#C2'): its first colour
     return [esc('#' + c.slice(0, 6)), c.length === 8 ? parseInt(c.slice(6, 8), 16) / 255 : 1];   // escaped: six characters of a file's colour are enough for markup
   }
   function paint(attr, c) {
@@ -318,15 +318,28 @@
   }
   function checkFillBorder(r, where) {
     var f = kid(r, Y, 'Fill'), b = kid(r, Y, 'BorderStyle');
-    if (f && get(f, 'color2')) refuse(where, 'gradient fill');
     if (b && get(b, 'type') !== 'line') refuse(where, 'border type ' + get(b, 'type'));
-    var fill = !f || get(f, 'transparent') === 'true' || !get(f, 'color') ? null : get(f, 'color');
+    var fill = !f || get(f, 'transparent') === 'true' || !get(f, 'color') ? null : get(f, 'color') + (get(f, 'color2') ? '>' + get(f, 'color2') : '');   // yEd's gradient: color to color2
     var stroke = !b || get(b, 'hasColor') === 'false' ? null : [get(b, 'color'), pyFloat(get(b, 'width'))];
     return [fill, stroke];
   }
+  // yEd's gradient fill, color at the shape's top left corner to color2 at its bottom right, in the page's units (as
+  // yEd paints it, so the colours run across a wide shape, not along its diagonal's normal in a stretched box); one
+  // definition per shape, beside it so a shape drawn alone keeps it, its id from its colours and place
+  function gradFill(cmds, fill, rl) {
+    var xs = [], ys = [];
+    cmds.forEach(function (c) { for (var i = 1; i + 1 < c.length; i += 2) { xs.push(c[i]); ys.push(c[i + 1]); } });
+    var b = [Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)], c = fill.split('>').map(color);
+    var id = 'yg' + c.map(function (q) { return q[0].replace(/[^0-9A-Fa-f]/g, '') + Math.round(q[1] * 255); }).join('_') + '_' + b.map(function (v) { return num(v).replace('-', 'm').replace('.', 'p'); }).join('_');
+    return ['<defs><linearGradient id="' + id + '" gradientUnits="userSpaceOnUse" x1="' + num(b[0]) + '" y1="' + num(b[1]) + '" x2="' + num(b[2]) + '" y2="' + num(b[3]) + '">' +
+      c.map(function (q, k) { return '<stop offset="' + k + '" stop-color="' + q[0] + '"' + (q[1] < 1 ? ' stop-opacity="' + num(q[1]) + '"' : '') + '/>'; }).join('') + '</linearGradient></defs>',
+      ' fill="url(#' + id + ')"' + (CLASSES ? ' class="c-' + rl + '"' : '')];
+  }
   function shapeSvg(cmds, fill, stroke, rl) {
     var s = '';
-    if (fill) s += '<path d="' + d(cmds) + '"' + area(fill, rl || 'white') + ' stroke="none"/>';
+    var gf = fill && !ROLES && fill.indexOf('>') > 0 ? gradFill(cmds, fill, rl || 'white') : null;
+    if (gf) s += gf[0];
+    if (fill) s += '<path d="' + d(cmds) + '"' + (gf ? gf[1] : area(fill, rl || 'white')) + ' stroke="none"/>';
     if (stroke) s += '<path d="' + d(cmds) + '" fill="none"' + ink('stroke', stroke[0]) + (stroke[1] !== 1 ? ' stroke-width="' + num(stroke[1]) + '"' : '') + '/>';
     return s;
   }

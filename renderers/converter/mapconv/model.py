@@ -16,6 +16,7 @@ class Node:
     labels: list       # label texts, the name first
     parent: str = None  # enclosing complex or compartment
     fill: str = None   # '#RRGGBB' or '#RRGGBBAA'
+    grad: tuple = None  # a linear gradient's first and last colour, fill being their middle (yEd's color and color2)
     line: str = None   # a compartment's outline colour '#RRGGBB', None for black (CellDesigner's paint)
     weight: float = None  # a compartment's outline width, where the file gives one (yEd, SBGN-ML), kept on conversion
     states: list = field(default_factory=list)  # state variables: (text, rx, ry), place as offset from the centre in node widths and heights

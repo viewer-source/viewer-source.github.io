@@ -921,6 +921,50 @@ def bnet(f):
                                                      for x in f[1])
 
 
+def holds(f, on):
+    # a rule's value for the set of variables that are on
+    if f[0] == 'var':
+        return f[1] in on
+    if f[0] == 'true':
+        return True
+    if f[0] == 'not':
+        return not holds(f[1], on)
+    if f[0] in ('and', 'or'):
+        return (all if f[0] == 'and' else any)(holds(x, on) for x in f[1])
+    raise ValueError('a rule with %s' % f[0])
+
+
+def names_in(f, out=None):
+    # the variables of a rule, in the order first met
+    out = [] if out is None else out
+    if f[0] == 'var':
+        if f[1] not in out:
+            out.append(f[1])
+    elif f[0] in ('and', 'or', 'not'):
+        for x in ([f[1]] if f[0] == 'not' else f[1]):
+            names_in(x, out)
+    return out
+
+
+EFFECT_LIMIT = 14  # regulators of one rule tried in every state (2^14 states); more: the sign is read from the formula
+
+
+def effects(f):
+    # each variable of a rule with its effect on the result, from the rule's truth table: positive (turning it on only
+    # ever raises the result), negative (only ever lowers it), dual (both), None (never changes it: named but not
+    # essential). None for the whole rule when it has more variables than EFFECT_LIMIT
+    vs = names_in(f)
+    if len(vs) > EFFECT_LIMIT:
+        return None
+    table = [holds(f, {v for k, v in enumerate(vs) if s >> k & 1}) for s in range(1 << len(vs))]
+    out = {}
+    for k, x in enumerate(vs):
+        bit = 1 << k
+        steps = {table[s | bit] - table[s] for s in range(len(table)) if not s & bit}
+        out[x] = 'dual' if steps >= {1, -1} else 'positive' if 1 in steps else 'negative' if -1 in steps else None
+    return out
+
+
 def mathml(parent, f):
     M = '{%s}' % MATHML
     if f[0] == 'var':  # the level compared with 1: qual asks for a boolean, never a bare level (3.6.5)
@@ -989,6 +1033,9 @@ def write_qual(diagram, rules=None, names=None):
         src = [b.source for b in into[i] if b.source in glyph_of]
         delays[i] = sid(names[i] if names and i in names else 'delay_' + (var(src[0]) if src else i), used)
 
+    shown = {qs[e.id]: (names.get(e.id) if names and e.id in names else label(N[e.glyphs[0]])) or qs[e.id] for e in ents}
+    lab = lambda x: shown.get(x, x)  # a node in messages: its name, as the map shows it
+
     def term(i, seen=()):
         # what a glyph stands for in a rule: an activity's level, or a gate's function of its inputs (every line into
         # a gate is an input, whatever its head)
@@ -1025,12 +1072,18 @@ def write_qual(diagram, rules=None, names=None):
 
     given, own = rules, rules is None  # own: the rules read off the drawing
     rules, unknown_of, unknown = {}, {}, []
-    for e in (ents if own else []):
+    lines = {}  # each node's regulators as drawn, with the signs of their lines (through gates), also beside given rules
+    for e in ents:
         arcs = [a for g in e.glyphs for a in into[g]]
         kind = lambda a: a.head if a.head in SIGN else 'stimulation' if a.head is None and a.source in ops else None
         terms = lambda h: [t for a in arcs if kind(a) in h for t in [term(a.source)] if t]
         pos, nec, neg, unk = terms(('stimulation', 'catalysis')), terms(('trigger',)), terms(('inhibition',)), terms(('modulation',))
-        v = qs[e.id]
+        v, drawn = qs[e.id], lines.setdefault(qs[e.id], {})
+        for t, sg in [(t, 'positive') for t in pos + nec] + [(('not', t), 'positive') for t in neg] + [(t, 'unknown') for t in unk]:
+            for x, k in polarity(t).items():
+                drawn.setdefault(x, set()).update([sg] if sg == 'unknown' else ['positive', 'negative'] if k == 'dual' else [k])
+        if not own:
+            continue
         if unk:
             unknown.append(label(N[e.glyphs[0]]))
             unknown_of[v] = unk
@@ -1039,6 +1092,8 @@ def write_qual(diagram, rules=None, names=None):
             rules[v] = ('and', parts) if len(parts) > 1 else parts[0]
         elif unk:
             rules[v] = ('var', v)  # unknown influences only: the node keeps its level, as an input does
+    if not own:
+        del said[:]  # gates read for the comparison only: the given rules leave nothing out
     for i, v in (delays.items() if own else []):
         ins = [t for b in into[i] for t in [term(b.source)] if t]
         if ins:
@@ -1053,6 +1108,32 @@ def write_qual(diagram, rules=None, names=None):
         to_qs = lambda f: ('var', name(f[1])) if f[0] == 'var' else ('not', to_qs(f[1])) if f[0] == 'not' else \
             (f[0], [to_qs(x) for x in f[1]]) if f[0] in ('and', 'or') else f
         rules = {name(i): to_qs(f) for i, f in given.items() if f != ('var', i)}  # a node that keeps itself: an input
+        free = sorted(lab(v) for v, d in lines.items() if d and v not in rules)
+        if free:
+            report.say('problem', 'lines drawn into nodes given no rule (inputs): %s' % ', '.join(free))
+
+    def signs(v, f):
+        # the rule's regulators with their effects, tried in every state, or read from the formula past EFFECT_LIMIT
+        e = effects(f)
+        if e is None:
+            report.say('warning', '%s: %d regulators, signs read from the rule as written, not tried in every state'
+                       % (lab(v), len(names_in(f))))
+            return polarity(f)
+        return e
+    effect = {v: signs(v, f) for v, f in rules.items()}
+    for v in sorted((v for v in rules if v in lines), key=lab):  # each rule against the lines drawn into its node
+        got, drawn = effect[v], lines[v]
+        for x in sorted(set(got) | set(drawn), key=lab):
+            g, known = got.get(x, 'absent'), drawn.get(x, set()) - {'unknown'}
+            if g is None:
+                continue  # named, never acting: said where its input is written
+            if g == 'absent':
+                if known or not own:
+                    report.say('problem', 'a line from %s to %s is drawn, but its rule never uses %s' % (lab(x), lab(v), lab(x)))
+            elif x not in drawn and not own:  # own rules are read off the lines
+                report.say('problem', 'the rule of %s uses %s, with no line drawn from it' % (lab(v), lab(x)))
+            elif known and known != ({'positive', 'negative'} if g == 'dual' else {g}):
+                report.say('problem', '%s acts on %s as %s in its rule, drawn as %s' % (lab(x), lab(v), g, ' and '.join(sorted(known))))
 
     lq = QE(model, 'listOfQualitativeSpecies')
     for e in ents:
@@ -1075,7 +1156,10 @@ def write_qual(diagram, rules=None, names=None):
             el = QE(lt, 'transition', id=t)
             body = etree.SubElement(etree.SubElement(el, 'notes'), '{%s}body' % sbgnml.XH, nsmap={None: sbgnml.XH})
             etree.SubElement(body, '{%s}p' % sbgnml.XH).text = '%s = %s' % (v, bnet(f))
-            ins = polarity(f)
+            ins = dict(effect[v])
+            for x in [x for x, sg in ins.items() if sg is None]:
+                ins[x] = 'unknown'  # still an input, as the rule names it
+                report.say('problem', '%s is named in the rule of %s but never changes it: input of sign unknown' % (lab(x), lab(v)))
             for x in unknown_of.get(v, []):
                 for k in polarity(x):
                     ins.setdefault(k, 'unknown')

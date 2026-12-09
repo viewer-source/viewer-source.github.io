@@ -163,11 +163,12 @@ def read(path):
         outline = kind if kind in OUTLINE else None
         if outline:
             kind = 'Operator' if (l is not None and l.text.strip() in ('AND', 'OR', 'NOT') and 'ellipse' in outline) else OUTLINE[outline]
+        fills = fill_of(fill)
         nodes[n.get('id')] = Node(
             id=n.get('id'), kind=kind, outline=outline, box=tuple(float(geo.get(a)) for a in ('x', 'y', 'width', 'height')),
             labels=[(l.text or '').strip() for l in labs if not l.get('iconData')],
             parent=p.get('id') if p.tag.endswith('node') else None,
-            fill=fill.get('color') if fill is not None else None,
+            fill=fills[0], grad=fills[1],
             line=line if kind == 'Compartment' and line != '#000000' else None,
             weight=float(border.get('width')) if kind == 'Compartment' and border is not None and border.get('width') else None,
             states=states(gn, res), units=us, unit_at=[at for _, at in ua], count=count(gn, us),
@@ -275,6 +276,15 @@ def corrected(m):
     return write(m, soft=True) if any(d.outline for d in m.nodes.values()) else None
 
 
+def fill_of(f):  # a node's fill and, for yEd's gradient (color to color2), its two colours, the fill their middle
+    a, b = (f.get('color'), f.get('color2')) if f is not None else (None, None)
+    if not (a and b and all(re.fullmatch(r'#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?', c) for c in (a, b))):
+        return a, None
+    a8, b8 = (c[1:] if len(c) == 9 else c[1:] + 'FF' for c in (a, b))
+    m = '#' + ''.join('%02X' % round((int(a8[k:k + 2], 16) + int(b8[k:k + 2], 16)) / 2) for k in range(0, 8, 2))
+    return (m[:7] if m.endswith('FF') else m), (a, b)
+
+
 def text_colour(l):  # a label's colour, None for black (the default)
     v = ((l.get('textColor') if l is not None else None) or '').upper()
     return None if v in ('', '#000000', '#000000FF') else v[:7] if len(v) == 9 and v.endswith('FF') else v
@@ -344,7 +354,8 @@ def write(diagram, soft=False):
         for k, v in zip(('x', 'y', 'width', 'height'), d.box):
             gn.find('y:Geometry', NS).set(k, repr(float(v)))
         fill = gn.find('y:Fill', NS)
-        if d.fill: fill.set('color', d.fill)
+        if d.grad: fill.set('color', d.grad[0]); fill.set('color2', d.grad[1])
+        elif d.fill: fill.set('color', d.fill)
         else: del fill.attrib['color']; fill.set('hasColor', 'false')  # no fill (aspirin's drugs)
         if d.line: gn.find('y:BorderStyle', NS).set('color', d.line)
         if d.weight: gn.find('y:BorderStyle', NS).set('width', repr(float(d.weight)))

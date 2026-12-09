@@ -73,7 +73,7 @@ the /colours/ role of a node: its realizer's tag, yEd style (or shape) and fill
 
 ## color
 
-'#RRGGBB' or '#RRGGBBAA' -> (rgb, opacity)
+'#RRGGBB' or '#RRGGBBAA' -> (rgb, opacity); a gradient's ('#C1>#C2') its first colour
 
 ## ink
 
@@ -82,6 +82,15 @@ a line's colour; with roles none, so the root's
 ## area
 
 a fill's colour; with roles its class (and its transparency unless opaque)
+
+## grad_fill
+
+yEd's gradient fill (`y:Fill` `color2`, the converter's reading of an SBGN-ML linear gradient): `color` at the
+shape's top left corner to `color2` at its bottom right, in the page's units (`userSpaceOnUse`), so on a shape wider
+than high the colours change mostly across it, as on the SBGN website's colour example of the neuro-muscular
+junction (measured: about 26 degrees on a 64 by 32 box); a definition per shape beside it, its id from its colours and
+place. With roles (a style's colours) a gradient is drawn in its role's colour, as any fill; anywhere else (a
+border, a line) a two-colour value is drawn in its first colour.
 
 ## white
 

@@ -10,7 +10,7 @@
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = 'b8a1b50';   // the converter's commit this copy was taken from
+  var VERSION = 'ffead41';   // the converter's commit this copy was taken from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
@@ -351,6 +351,7 @@
     if (every.length > 1) say('summary', 'map ' + (which + 1) + ' of ' + every.length + ' in the file (' + (get(m, 'id') || 'no id') + ')');
     var defs = new Map();
     below(m, function (e) { return isR(e, 'colorDefinition'); }).forEach(function (c) { defs.set(get(c, 'id'), rget(c, 'value')); });
+    var grads = new Map();   // a linear gradient's id -> its first and last stop, as yEd's two fill colours
     ['linearGradient', 'radialGradient'].forEach(function (k) {
       below(m, function (e) { return isR(e, k); }).forEach(function (gr) {
         var cs = kids(gr).filter(function (s) { return isR(s, 'stop'); }).map(function (s) { var sc = rget(s, 'stop-color'); return (defs.has(sc) ? defs.get(sc) : sc) || ''; });
@@ -359,6 +360,7 @@
           var ab = [cs[0], cs[cs.length - 1]].map(function (c) { return c.length === 8 ? c : c + 'ff'; }), v = '#';
           for (var j = 0; j < 8; j += 2) { var n = pyRound((parseInt(ab[0].slice(j, j + 2), 16) + parseInt(ab[1].slice(j, j + 2), 16)) / 2); v += (n < 16 ? '0' : '') + n.toString(16).toUpperCase(); }
           defs.set(get(gr, 'id'), v);
+          if (k === 'linearGradient' && cs.length > 1) grads.set(get(gr, 'id'), ab.map(function (c) { return colour('#' + c, new Map()); }));
         }
       });
     });
@@ -437,7 +439,7 @@
       var small = null;
       sKids(g, 'glyph').some(function (c) { if (font.has(get(c, 'id')) && (get(c, 'class') === 'state variable' || get(c, 'class') === 'unit of information')) { small = font.get(get(c, 'id')); return true; } return false; });
       var d = { id: i, kind: kind, box: [x, y, w, h], parent: parent, labels: kind === 'Operator' ? [OPERATORS[cls]] : [label(g)],
-        fill: colour(opt2(fill, oid), defs), line: colour(opt2(line, oid), defs), weight: opt2(weight, oid), states: states, units: units,
+        fill: colour(opt2(fill, oid), defs), grad: grads.get(opt2(fill, oid)) || null, line: colour(opt2(line, oid), defs), weight: opt2(weight, oid), states: states, units: units,
         unit_at: unitAt, count: / multimer$/.test(cls) ? (nn.length ? nn[0] : 2) : 1,
         label_at: kind === 'Compartment' && lb ? [num(get(lb, 'x')) - x, num(get(lb, 'y')) - y] : null,
         data: data, font: opt2(font, oid), text: textColour(opt2(tcolour, oid), defs),
@@ -625,7 +627,7 @@
       var gn = realizer(n), w = d.box[2], h = d.box[3], geo = yk(gn, 'Geometry');
       ['x', 'y', 'width', 'height'].forEach(function (k, j) { geo.setAttribute(k, repr(d.box[j])); });
       var fl = yk(gn, 'Fill');
-      if (d.fill) fl.setAttribute('color', d.fill); else { fl.removeAttribute('color'); fl.setAttribute('hasColor', 'false'); }
+      if (d.grad) { fl.setAttribute('color', d.grad[0]); fl.setAttribute('color2', d.grad[1]); } else if (d.fill) fl.setAttribute('color', d.fill); else { fl.removeAttribute('color'); fl.setAttribute('hasColor', 'false'); }
       var bs = yk(gn, 'BorderStyle');
       if (d.line) bs.setAttribute('color', d.line);
       if (d.weight) bs.setAttribute('width', repr(d.weight));

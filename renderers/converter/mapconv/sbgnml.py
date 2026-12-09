@@ -652,12 +652,15 @@ def read(path, which=0):
     if len(every) > 1:
         report.say('summary', 'map %d of %d in the file (%s)' % (which + 1, len(every), m.get('id') or 'no id'))
     defs = {c.get('id'): c.get('value') for c in m.iter(R + 'colorDefinition')}
+    grads = {}  # a linear gradient's id -> its first and last stop, as yEd's two fill colours
     for gr in (x for k in ('linearGradient', 'radialGradient') for x in m.iter(R + k)):  # a gradient: its middle colour,
         cs = [defs.get(s.get('stop-color'), s.get('stop-color')) or '' for s in gr.findall(R + 'stop')]  # halfway from first to last stop
         cs = [c[1:9] for c in cs if re.fullmatch(r'#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?', c)]
         if cs:
             a, b = (c if len(c) == 8 else c + 'ff' for c in (cs[0], cs[-1]))
             defs[gr.get('id')] = '#' + ''.join('%02X' % round((int(a[k:k + 2], 16) + int(b[k:k + 2], 16)) / 2) for k in range(0, 8, 2))
+            if etree.QName(gr).localname == 'linearGradient' and len(cs) > 1:
+                grads[gr.get('id')] = tuple(colour('#' + c, {}) for c in (a, b))
     def style(a, f=str):  # glyph id -> one render attribute of its style, where the style gives it
         return {i: f(st.find(R + 'g').get(a)) for st in m.iter(R + 'style') if st.find(R + 'g') is not None
                 and st.find(R + 'g').get(a) for i in (st.get('idList') or '').split()}
@@ -747,7 +750,7 @@ def read(path, which=0):
             same.setdefault(oid, []).append(i)
         nodes[i] = Node(id=i, kind=kind, box=(x, y, w, h), parent=parent,
                         labels=[OPERATORS[cls]] if kind == 'Operator' else [text(g)],
-                        fill=colour(fill.get(oid), defs), line=colour(line.get(oid), defs),
+                        fill=colour(fill.get(oid), defs), grad=grads.get(fill.get(oid)), line=colour(line.get(oid), defs),
                         weight=weight.get(oid),
                         states=states, units=units, unit_at=unit_at,
                         count=(n[0] if n else 2) if cls.endswith(' multimer') else 1,
