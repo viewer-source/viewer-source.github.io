@@ -493,9 +493,10 @@
     if (txt) w = Math.max(w, pyStrip(String(txt)).replace(/\s*\n\s*/g, ' ').length * h * 0.72 * 0.56 + h * 0.6);
     return [b[0] + b[2] - w - Math.max(4, b[2] * 0.1), b[1] - h / 2, w, h];
   }
-  function actUnit(unit, cx, cy, txt, b, stroke, aux, boxes) {
+  function actUnit(unit, cx, cy, txt, b, stroke, aux, boxes, size) {
     var B = actUnitBox(b, unit, txt);
     if (!B) return '';
+    if (size) { B[2] = size[0]; B[3] = size[1]; }
     if (cx != null) { B[0] = cx - B[2] / 2; B[1] = cy - B[3] / 2; }
     var k = ACT_UNIT[unit.replace(/ multimer$/, '')] || 'Macromolecule', r = String(B[3] * 0.3);
     var c = outline(k, B[0], B[1], B[2], B[3], new Map([['radius', r], ['radiusX', r], ['radiusY', r]]));
@@ -710,8 +711,9 @@
       }
     });
     if (act && !act.done) {   // a unit with no text: where the file had it (SBGN unit at, its centre on the box), else the editor's place
-      var at = act.at.split(/\s+/).map(Number), c0 = at.length === 2 && at.every(isFinite) ? [x + w / 2 + at[0] * w, y + h / 2 + at[1] * h] : null;
-      s += actUnit(act.unit, c0 ? c0[0] : null, c0 ? c0[1] : null, '', [x, y, w, h], stroke, aux, this.boxes);
+      var at = act.at.split(/\s+/).map(Number), c0 = (at.length === 2 || at.length === 4) && at.every(isFinite) ? [x + w / 2 + at[0] * w, y + h / 2 + at[1] * h] : null;
+      if (c0 && at.length === 4 && at[2] > 0 && at[3] > 0) c0.push(at[2] * w, at[3] * h);   // the file's size, where kept
+      s += actUnit(act.unit, c0 ? c0[0] : null, c0 ? c0[1] : null, '', [x, y, w, h], stroke, aux, this.boxes, c0 && c0.length === 4 ? c0.slice(2) : null);
     }
     var url = this.link(node);
     if (url) s = '<a xlink:href="' + esc(url) + '" target="_blank">' + s + '</a>';

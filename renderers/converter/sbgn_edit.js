@@ -2661,10 +2661,10 @@
     var q = labelsOf(G, id).icons.filter(function (x) { return x[1].kind === 'UnitOfInformation'; })[0];
     return q ? q[1].text || '' : '';
   }
-  function fileUnitAt(g) {   // the place sbgnml.read keeps for an activity's first unit when it has no text (SBGN unit at): its centre on the box; else null
+  function fileUnitAt(g) {   // the place sbgnml.read keeps for an activity's first unit when it has no text (SBGN unit at): its centre on the box, then its size, as ratios; else null
     var u = kids(g.el, 'glyph').filter(function (c) { return c.getAttribute('class') === 'unit of information'; })[0], ub = u && !unitText(u) ? kid(u, 'bbox') : null, B = g.box;
     if (!ub || !B[2] || !B[3]) return null;
-    return repr((F(ub.getAttribute('x')) + F(ub.getAttribute('w')) / 2 - B[0] - B[2] / 2) / B[2]) + ' ' + repr((F(ub.getAttribute('y')) + F(ub.getAttribute('h')) / 2 - B[1] - B[3] / 2) / B[3]);
+    return repr((F(ub.getAttribute('x')) + F(ub.getAttribute('w')) / 2 - B[0] - B[2] / 2) / B[2]) + ' ' + repr((F(ub.getAttribute('y')) + F(ub.getAttribute('h')) / 2 - B[1] - B[3] / 2) / B[3]) + ' ' + repr(F(ub.getAttribute('w')) / B[2]) + ' ' + repr(F(ub.getAttribute('h')) / B[3]);
   }
   function fileUText(el) { var u = unitsOf(el)[0]; return u ? unitText(u) : ''; }   // the file's, as the converter reads it: its first unit with text
   function afUnitFont(h) { return h * 0.72; }   // the text in an activity's unit, drawn in the SBGN AF view (the box's height 0.3 of the activity's)

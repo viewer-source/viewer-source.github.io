@@ -10,7 +10,7 @@
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = '40f2b96';   // the converter's commit this copy was taken from
+  var VERSION = '5ecaea7';   // the converter's commit this copy was taken from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
@@ -442,7 +442,7 @@
       if (unit !== null) {
         data['SBGN class'] = cls; if (unit) data['SBGN unit'] = unit;
         var u0 = sKids(g, 'glyph').filter(function (c) { return get(c, 'class') === 'unit of information'; })[0], ub0 = u0 && !label(u0) ? sKid(u0, 'bbox') : null;
-        if (ub0 && w && h) data['SBGN unit at'] = repr((num(get(ub0, 'x')) + num(get(ub0, 'w')) / 2 - x - w / 2) / w) + ' ' + repr((num(get(ub0, 'y')) + num(get(ub0, 'h')) / 2 - y - h / 2) / h);   // a unit with no text (not kept as a unit): its centre on the box, as unit_at
+        if (ub0 && w && h) data['SBGN unit at'] = repr((num(get(ub0, 'x')) + num(get(ub0, 'w')) / 2 - x - w / 2) / w) + ' ' + repr((num(get(ub0, 'y')) + num(get(ub0, 'h')) / 2 - y - h / 2) / h) + ' ' + repr(num(get(ub0, 'w')) / w) + ' ' + repr(num(get(ub0, 'h')) / h);   // a unit with no text (not kept as a unit): its centre on the box, as unit_at, then its size as ratios of the box's
       }
       if (shared.has(oid)) { if (!same.has(oid)) same.set(oid, []); same.get(oid).push(i); }
       var small = null;

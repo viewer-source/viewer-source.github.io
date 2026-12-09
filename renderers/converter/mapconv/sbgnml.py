@@ -368,10 +368,8 @@ def write(diagram, newt=False, af=None):
         # an activity's first unit names its entity (its shape; the reader's SBGN unit), its label the molecule's name;
         # none for a protein without a name in a unit, as the reader takes it
         entity = af and cls == 'biological activity' and (d.kind != 'Macromolecule' or d.data.get('SBGN unit') or d.units or d.count > 1)
-        if entity and not d.units:  # where the reader found it (SBGN unit at), else at the top's middle
-            at = [float(v) for v in (d.data.get('SBGN unit at') or '').split()]
-            cx, cy = (x + w / 2 + at[0] * w, y + h / 2 + at[1] * h) if len(at) == 2 else (x + w / 2, y)
-            units = [('', (cx - 20, cy - 8, 40, 16))] + list(units)
+        if entity and not d.units:  # where the reader found it (SBGN unit at), else where the viewer draws it
+            units = [('', unit_box(d, x, y, w, h))] + list(units)
         for k, (u, box) in enumerate(units):
             ui = etree.SubElement(g, S + 'glyph', {'class': 'unit of information', 'id': '%s_ui%d' % (ids[i], k)})
             etree.SubElement(ui, S + 'label', text=u)
@@ -547,6 +545,26 @@ ACTIVITY = {'macromolecule': 'Macromolecule', 'nucleic acid feature': 'NucleicAc
 HEAD.update({'positive influence': 'stimulation', 'negative influence': 'inhibition', 'unknown influence': 'modulation'})
 INFLUENCE = {'stimulation': 'positive influence', 'inhibition': 'negative influence', 'modulation': 'unknown influence'}  # written
 URN = {v: k for k, v in DB.items()}
+
+
+def unit_box(d, x, y, w, h):
+    # the box of an activity's unit with no text, from SBGN unit at (its centre on the activity's box as two ratios,
+    # then its width and height as ratios of the box's); a size not kept, or a value that is not a number, gives the
+    # viewer's: 0.3 of the activity's height, twice as wide (as high for a simple chemical), at the top right
+    try:
+        at = [float(v) for v in (d.data.get('SBGN unit at') or '').split()]
+    except ValueError:
+        at = []
+    if len(at) not in (2, 4) or not all(math.isfinite(v) for v in at):
+        at = []
+    uh = h * 0.3
+    entity = d.data.get('SBGN unit') or {v: k for k, v in ACTIVITY.items()}.get(d.kind, '')
+    uw = uh if entity.replace(' multimer', '') == 'simple chemical' else 2 * uh
+    if len(at) == 4 and at[2] > 0 and at[3] > 0:
+        uw, uh = at[2] * w, at[3] * h
+    if at:
+        return (x + w / 2 + at[0] * w - uw / 2, y + h / 2 + at[1] * h - uh / 2, uw, uh)
+    return (x + w - uw - max(4, w * 0.1), y - uh / 2, uw, uh)
 
 
 def urn(uri):
@@ -764,8 +782,9 @@ def read(path, which=0):
             u0 = next((c for c in g.findall(S + 'glyph') if c.get('class') == 'unit of information'), None)
             ub = u0.find(S + 'bbox') if u0 is not None and not text(u0) else None
             if ub is not None and w and h:  # a unit with no text (not kept as a unit): its centre on the box, as unit_at
-                data['SBGN unit at'] = '%r %r' % ((num(ub.get('x')) + num(ub.get('w')) / 2 - x - w / 2) / w,
-                                                  (num(ub.get('y')) + num(ub.get('h')) / 2 - y - h / 2) / h)
+                data['SBGN unit at'] = '%r %r %r %r' % ((num(ub.get('x')) + num(ub.get('w')) / 2 - x - w / 2) / w,
+                                                        (num(ub.get('y')) + num(ub.get('h')) / 2 - y - h / 2) / h,
+                                                        num(ub.get('w')) / w, num(ub.get('h')) / h)
         if oid in shared:
             same.setdefault(oid, []).append(i)
         nodes[i] = Node(id=i, kind=kind, box=(x, y, w, h), parent=parent,
