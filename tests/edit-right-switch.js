@@ -7,6 +7,7 @@
 // centred in the map window between the two panels. GitHub played by the script.
 //   node tests/edit-right-centre.js <base address> <clone of the site's data repository> [--local]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var data = process.argv[3], local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');

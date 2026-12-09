@@ -4,6 +4,7 @@
 // the file would go to GitHub and get no address of this browser).
 //   node tests/edit-right-centre.js [base address] --data=<clone of the site's data repository> [--local]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var pos = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = pos[0] || 'https://viewer-source.github.io/';
 var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7) || pos[1], local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');

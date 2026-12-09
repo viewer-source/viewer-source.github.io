@@ -1,12 +1,13 @@
 // Undo by place: Cmd+Z and Cmd+Shift+Z, and the Edit window's Undo and Redo, go to the list's history when the last
 // press was in the list, else to the map being edited, whichever step is newer (a setting newer than that place's step
 // first, as tests/undo-settings.js checks). A move on the map and a group added in the list, undone and redone from each.
-//   node tests/undo-place.js <base address> <clone of the site's data repository> [--local]
+//   node tests/undo-place.js [base address] [--local]
+// No token: with one the list shows Website and GitHub as tabs, and Add group on a Website map makes the group in GitHub.
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/edit-reload.js).
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] || 'https://viewer-source.github.io/';
-var data = process.argv[3], local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
-if (!data) { console.log('usage: node tests/undo-place.js <base address> <clone of the data repository> [--local]'); process.exit(2); }
+var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 function editorNow() {   // editor.js joined as Jekyll joins it
   return require('./editor-now.js')(here);
 }
@@ -38,25 +39,6 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
     });
   }
-  var sha = {};
-  await page.route('https://api.github.com/**', async function (route) {
-    var r = route.request(), u = new URL(r.url()), m = u.pathname.match(/^\/repos\/[^/]+\/[^/]+(\/.*)?$/), rest = m ? m[1] || '' : '';
-    var json = function (s, o) { return route.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) }); };
-    if (!m) return json(404, {});
-    if (rest === '') return json(200, { permissions: { push: true } });
-    var c = rest.match(/^\/contents\/(.+)$/);
-    if (c && r.method() === 'PUT') { var p = decodeURIComponent(c[1]); sha[p] = 'saved' + Date.now(); return json(200, { content: { sha: sha[p] } }).catch(function () {}); }
-    if (c) {
-      var p2 = decodeURIComponent(c[1].split('?')[0]), f = path.join(data, p2);
-      var text = fs.existsSync(f) && fs.statSync(f).isFile() ? fs.readFileSync(f, 'utf8') : null;
-      if (text == null) return json(404, { message: 'Not Found' });
-      if (!sha[p2]) sha[p2] = 'start';
-      if (/raw/.test(r.headers().accept || '')) return route.fulfill({ status: 200, contentType: 'text/plain', body: text });
-      return json(200, { sha: sha[p2], content: Buffer.from(text).toString('base64') });
-    }
-    if (/dispatches$/.test(rest)) return route.fulfill({ status: 204, body: '' });
-    return json(404, { message: 'Not Found' });
-  });
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : null; }); };
   var waitEdit = async function () { await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(1500); };
   var settle = async function () { await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500); };
@@ -83,7 +65,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   };
 
   await page.goto(base, { waitUntil: 'load' });
-  await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-info-side'); });
+  await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-info-side'); });
   var id = process.env.MAP || 'test-glycolysis-celldesigner';
   await page.goto(base + '#' + id, { waitUntil: 'load' }); await settle();
   await page.click('.m2-ri[data-win="edit"]'); await waitEdit();

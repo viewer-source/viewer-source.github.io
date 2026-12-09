@@ -1,15 +1,15 @@
 // Undo of settings: Cmd+Z and Cmd+Shift+Z, and the Edit window's Undo and Redo, take back and
 // give again a change of Grid size, Grid, Snap, Settings' rows (Layout only, Drag selects an area, Paddings, File
 // extensions), the palette's Reduced notation tick box; with a map's change and a setting's mixed, in the order made.
-// Outside editing too (the list's undo when its last change is older). GitHub is played by this script, as in
-// tests/undo-per-map.js.
-//   node tests/undo-settings.js <base address> <clone of the site's data repository> [--local] --data=<clone of the data repository>
+// Outside editing too (the list's undo when its last change is older). No token: with one the list shows Website and
+// GitHub as tabs, and Add group on a Website map makes the group in GitHub.
+//   node tests/undo-settings.js [base address] [--local] --data=<clone of the data repository>
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/edit-reload.js).
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var pos = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = pos[0] || 'https://viewer-source.github.io/';
-var data = pos[1], local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
-if (!data) { console.log('usage: node tests/undo-settings.js <base address> <clone of the data repository> [--local] --data=<clone of the data repository>'); process.exit(2); }
+var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 function editorNow() {   // editor.js joined as Jekyll joins it
   return require('./editor-now.js')(here);
 }
@@ -41,25 +41,6 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
     });
   }
-  var sha = {};
-  await page.route('https://api.github.com/**', async function (route) {
-    var r = route.request(), u = new URL(r.url()), m = u.pathname.match(/^\/repos\/[^/]+\/[^/]+(\/.*)?$/), rest = m ? m[1] || '' : '';
-    var json = function (s, o) { return route.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) }); };
-    if (!m) return json(404, {});
-    if (rest === '') return json(200, { permissions: { push: true } });
-    var c = rest.match(/^\/contents\/(.+)$/);
-    if (c && r.method() === 'PUT') { var p = decodeURIComponent(c[1]); sha[p] = 'saved' + Date.now(); return json(200, { content: { sha: sha[p] } }).catch(function () {}); }
-    if (c) {
-      var p2 = decodeURIComponent(c[1].split('?')[0]), f = path.join(data, p2);
-      var text = fs.existsSync(f) && fs.statSync(f).isFile() ? fs.readFileSync(f, 'utf8') : null;
-      if (text == null) return json(404, { message: 'Not Found' });
-      if (!sha[p2]) sha[p2] = 'start';
-      if (/raw/.test(r.headers().accept || '')) return route.fulfill({ status: 200, contentType: 'text/plain', body: text });
-      return json(200, { sha: sha[p2], content: Buffer.from(text).toString('base64') });
-    }
-    if (/dispatches$/.test(rest)) return route.fulfill({ status: 204, body: '' });
-    return json(404, { message: 'Not Found' });
-  });
   var now = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : null; }); };
   var waitEdit = async function () { await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(1500); };
   var settle = async function () { await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500); };
@@ -76,9 +57,9 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
 
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); });
-  // the SBGN-ML map of the palette's part, from the test set unless named: added before the token, so kept in this browser
+  // the SBGN-ML map of the palette's part, from the test set unless named, kept in this browser
   var pm = await OM.resolve(page, base, process.env.PALMAP || 'testing-glycolysis-sbgn');
-  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-info-side'); });
+  await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'full'); localStorage.removeItem('atlas-info-side'); });
   var id = await OM.resolve(page, base, process.env.MAP || 'test-glycolysis-celldesigner');
   await OM.byAddress(page, base, id); await settle();
   await page.click('.m2-ri[data-win="edit"]'); await waitEdit();

@@ -9,6 +9,7 @@
 // --local: the working tree's editor routed in
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), OM = require('./lib/open-map.js');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, pos = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var data = (args.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7), base = pos[0] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..');
 if (!data) { console.log('usage: node tests/view-after-edit.js [base address] [--local] --data=<clone of the data repository>'); process.exit(2); }

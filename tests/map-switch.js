@@ -7,6 +7,7 @@
 // shown. Read through window.m2EditState, which only reads.
 //   node tests/map-switch.js [base address] [--local] --data=<clone of the data repository>   (--local: the working tree's editor and renderers routed in)
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), OM = require('./lib/open-map.js');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = args[0] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..');
 var MAPS = { graphml: 'test-glycolysis-graphml', celldesigner: 'test-glycolysis-celldesigner', sbgn: 'testing-glycolysis-sbgn' };

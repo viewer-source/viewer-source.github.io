@@ -9,6 +9,7 @@
 //   node tests/join-live.js [base address] [--local] --data=<clone of the data repository>   (--local: the working tree's editor and renderers routed in; Testing Glycolysis from its test set, added as a person adds a file)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var OM = require('./lib/open-map.js');   // a map by its address, checked; a test-set map added from its file
 var base = args[0] || 'https://viewer-source.github.io/';

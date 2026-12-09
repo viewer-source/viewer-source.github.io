@@ -8,6 +8,7 @@
 //   node tests/repack-bottom.js [base address] --data=<clone of the data repository>   (Testing Glycolysis from its test set, added as a person adds a file)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=webkit or firefox: the same test in another engine
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
 var OM = require('./lib/open-map.js');   // a map by its address, checked; a test-set map added from its file

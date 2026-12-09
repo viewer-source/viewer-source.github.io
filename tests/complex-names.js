@@ -14,6 +14,7 @@
 //   defaults to this viewer's test-maps link)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var path = require('path'), fs = require('fs'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
 var OM = require('./lib/open-map.js');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a[0] !== '-'; });

@@ -8,13 +8,17 @@
 // step 4; three parses before), and at most twice for the move (cd_edit.place's own, written into, and one for the
 // new drawing, its GraphML and the live session after it). The file is added as a copy with a comment at its end, so
 // the site's own map of the same file, read ahead by the page, is not counted with it.
-//   node tests/edit-entry.js [base address] [map files ...] [--local]   (default: the root page, two demo maps)
+//   node tests/edit-entry.js [base address] [map files ...] [--local] [--data=<clone of the data repository>]
+//   (default: the root page, two demo maps from the data repository's maps/)
 // --local: the working tree's editor routed into the live page.
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js');
-var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
+var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, data = (args.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7);
+args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = args[0] && /^https?:/.test(args[0]) ? args.shift() : 'https://viewer-source.github.io/';
 var here = path.join(__dirname, '..');
-var files = args.length ? args : [path.join(here, 'maps', 'test-srebp-celldesigner.xml'), path.join(here, 'maps', 'test-srebp-graphml.graphml')];
+var maps = path.join(data, 'maps');   // the demo maps live in the site's data repository
+if (!args.length && !data) { console.log('give map files or --data=<clone of the data repository>'); process.exit(2); }
+var files = args.length ? args : [path.join(maps, 'test-srebp-celldesigner.xml'), path.join(maps, 'test-srebp-graphml.graphml')];
 (async function () {
   var b = await chromium.launch(), bad = 0;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
