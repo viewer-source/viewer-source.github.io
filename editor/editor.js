@@ -2806,8 +2806,14 @@
         var o = boxOf(k);
         return { id: n.id, box: [+fmt(o[0] + o[2] / 2 - b[2] / 2), +fmt(o[1] + o[3] / 2 - b[3] / 2), b[2], b[3]], ant, letters: lt };
       }).filter(Boolean);
+      var bw = sbJs.lookOf(realizerOf(nodes2[i].el)).width, M = {};
+      items2.forEach(function(it) {
+        M[it.id] = { width: bw };
+      });
       keepSel(function() {
-        return fitHubs(items2);
+        return fitHubs(items2, function(t) {
+          return sbJs.restyleAll(t, M);
+        });
       });
     });
     props.querySelector(".m2-ed-pstd").addEventListener("click", function() {
@@ -3021,7 +3027,7 @@
   function svNm(i) {
     return nameOf(i).replace(/\s+/g, " ").trim();
   }
-  function fitHubs(items2) {
+  function fitHubs(items2, also) {
     if (!items2.length) return false;
     var was = {};
     items2.forEach(function(it) {
@@ -3033,6 +3039,7 @@
     var t2;
     try {
       t2 = sbJs.fit(shared.text, items2, { sbgn: src() });
+      if (also) t2 = also(t2);
     } catch (err) {
       warn("Not changed (" + (err && err.message || err) + ").");
       return false;
@@ -16967,7 +16974,7 @@
   var field;
   var pNow;
   function __run442() {
-    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size and antenna">Apply to all of this kind</button><button type="button" class="m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button><button type="button" class="m2-ed-plall" title="Every line on the map takes this line\u2019s bends">Apply to all lines</button>';
+    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size, antenna and border width">Apply to all of this kind</button><button type="button" class="m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button><button type="button" class="m2-ed-plall" title="Every line on the map takes this line\u2019s bends and width">Apply to all lines</button>';
     pal.insertAdjacentElement("afterend", props);
     props.insertAdjacentElement("afterend", pmap);
     inW = props.querySelector("#m2-ed-w"), inH = props.querySelector("#m2-ed-h");
@@ -17725,8 +17732,20 @@
       }];
     };
     props.querySelector(".m2-ed-plall").addEventListener("click", function() {
-      var k = propEdge();
-      if (k >= 0) linesRound(Object.keys(sbJs.bends(shared.text)), lineRounded(k));
+      var k = propEdge(), pl = k >= 0 && lineFmt().line;
+      if (!pl) return;
+      var t2 = sbJs.rebend(shared.text, Object.keys(sbJs.bends(shared.text)), lineRounded(k));
+      if (pl.width && pl.setWidth) t2 = sbJs.rewidth(t2, sbJs.edgeIds(t2), sbJs.widthOf(lineEl(k)));
+      if (t2 === shared.text) return;
+      var sel = shared.selE.map(function(j) {
+        return edges2[j] && edges2[j].id;
+      });
+      commit(t2, { name: "lines alike", ids: Object.keys(sbJs.bends(shared.text)), then: function() {
+        shared.selE = [];
+        edges2.forEach(function(q, j) {
+          if (sel.indexOf(q.id) >= 0) shared.selE.push(j);
+        });
+      } });
     });
     EROWS.forEach(function(r) {
       var f = field(r[0]);
@@ -18488,7 +18507,7 @@
         ["Right click on a line", "adds a bend point there, or removes the one clicked", "all"],
         ["Right click on empty space", "Remove all bend points, Snap map to grid, Repack all complexes; Save changes while the changes are in this browser only", "all"],
         ["Right click on empty space, Replace with SBGN glyphs", "turns the CellDesigner-only shapes (receptor, ion channel, truncated protein, ion, drug) into SBGN glyphs, one undo step", "CellDesigner"],
-        ["Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click", "a line\u2019s bends drawn rounded or sharp; Apply to all lines sets every line", "SBGN-ML, GraphML"],
+        ["Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click", "a line\u2019s bends drawn rounded or sharp; Apply to all lines gives every line its bends and width", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on an entity, a process or a modulation", "Change identity: another kind, its lines kept", "SBGN-ML, CellDesigner"],

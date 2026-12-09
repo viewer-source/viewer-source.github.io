@@ -42,7 +42,7 @@ import { box, on } from './core.js';
           ['Right click on a line', 'adds a bend point there, or removes the one clicked', 'all'],
           ['Right click on empty space', 'Remove all bend points, Snap map to grid, Repack all complexes; Save changes while the changes are in this browser only', 'all'],
           ['Right click on empty space, Replace with SBGN glyphs', 'turns the CellDesigner-only shapes (receptor, ion channel, truncated protein, ion, drug) into SBGN glyphs, one undo step', 'CellDesigner'],
-          ['Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click', 'a line\u2019s bends drawn rounded or sharp; Apply to all lines sets every line', 'SBGN-ML, GraphML'],
+          ['Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click', 'a line\u2019s bends drawn rounded or sharp; Apply to all lines gives every line its bends and width', 'SBGN-ML, GraphML'],
           ['Right click on a complex', 'Name by members (A:B), Repack complex', 'all'],
           ['Right click on a process or logic gate', 'Turn process or Turn logic gate, a quarter clockwise', 'SBGN-ML, GraphML'],
           ['Right click on an entity, a process or a modulation', 'Change identity: another kind, its lines kept', 'SBGN-ML, CellDesigner'],

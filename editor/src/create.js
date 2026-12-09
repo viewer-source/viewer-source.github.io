@@ -2542,9 +2542,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       '<table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr>' +
       '</tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table>' +   // the row to add under the heading, over the list it adds to
       '<button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button>' +
-      '<button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size and antenna">Apply to all of this kind</button>' +
+      '<button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size, antenna and border width">Apply to all of this kind</button>' +
       '<button type="button" class="m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button>' +
-      '<button type="button" class="m2-ed-plall" title="Every line on the map takes this line\u2019s bends">Apply to all lines</button>';
+      '<button type="button" class="m2-ed-plall" title="Every line on the map takes this line\u2019s bends and width">Apply to all lines</button>';
     pal.insertAdjacentElement('afterend', props);
     props.insertAdjacentElement('afterend', pmap);
     inW = props.querySelector('#m2-ed-w'), inH = props.querySelector('#m2-ed-h');
@@ -3009,9 +3009,14 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var r = lineRounded(k);
       return [r ? 'Make bends sharp' : 'Make bends rounded', function () { linesRound([edges2[k].id], !r); }];
     };
-    props.querySelector('.m2-ed-plall').addEventListener('click', function () {   // every line on the map takes this one's bends, one undo step
-      var k = propEdge();
-      if (k >= 0) linesRound(Object.keys(sbJs.bends(shared.text)), lineRounded(k));
+    props.querySelector('.m2-ed-plall').addEventListener('click', function () {   // every line on the map takes this one's bends and, where Properties shows it, its width; one undo step
+      var k = propEdge(), pl = k >= 0 && lineFmt().line;
+      if (!pl) return;
+      var t2 = sbJs.rebend(shared.text, Object.keys(sbJs.bends(shared.text)), lineRounded(k));
+      if (pl.width && pl.setWidth) t2 = sbJs.rewidth(t2, sbJs.edgeIds(t2), sbJs.widthOf(lineEl(k)));
+      if (t2 === shared.text) return;
+      var sel = shared.selE.map(function (j) { return edges2[j] && edges2[j].id; });
+      commit(t2, { name: 'lines alike', ids: Object.keys(sbJs.bends(shared.text)), then: function () { shared.selE = []; edges2.forEach(function (q, j) { if (sel.indexOf(q.id) >= 0) shared.selE.push(j); }); } });
     });
     EROWS.forEach(function (r) {
       var f = field(r[0]);

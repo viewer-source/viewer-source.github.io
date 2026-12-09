@@ -308,7 +308,9 @@ import { liveOff, sizeOff } from './live.js';
         var o = boxOf(k);
         return { id: n.id, box: [+fmt(o[0] + o[2] / 2 - b[2] / 2), +fmt(o[1] + o[3] / 2 - b[3] / 2), b[2], b[3]], ant: ant, letters: lt };
       }).filter(Boolean);
-      keepSel(function () { return fitHubs(items); });   // nothing to change: nothing done
+      var bw = sbJs.lookOf(realizerOf(nodes2[i].el)).width, M = {};   // the border width too, so their antennas match (they take the glyph's)
+      items.forEach(function (it) { M[it.id] = { width: bw }; });
+      keepSel(function () { return fitHubs(items, function (t) { return sbJs.restyleAll(t, M); }); });   // nothing to change: nothing done
     });
     props.querySelector('.m2-ed-pstd').addEventListener('click', function () {
       var ns = propNodes().filter(function (i) { return hubGroup(i); });
@@ -452,11 +454,11 @@ import { liveOff, sizeOff } from './live.js';
     }
     function svVal(s) { var a = (s || '').indexOf('@'); return a < 0 ? s || '' : s.slice(0, a); }
     function svNm(i) { return nameOf(i).replace(/\s+/g, ' ').trim(); }
-    function fitHubs(items) {
+    function fitHubs(items, also) {   // also(text) -> text: a further change in the same undo step (Apply to all of this kind's border width)
       if (!items.length) return false;
       var was = {}; items.forEach(function (it) { var i = nodes2.findIndex(function (n) { return n.id === it.id; }); was[it.id] = boxOf(i); });
       var t2;
-      try { t2 = sbJs.fit(shared.text, items, { sbgn: src() }); } catch (err) { warn('Not changed (' + (err && err.message || err) + ').'); return false; }
+      try { t2 = sbJs.fit(shared.text, items, { sbgn: src() }); if (also) t2 = also(t2); } catch (err) { warn('Not changed (' + (err && err.message || err) + ').'); return false; }
       if (t2 === shared.text) return false;
       var sel = shared.selN.map(function (i) { return nodes2[i].id; });
       commit(t2, { name: 'size', ids: Object.keys(was), then: function () {   // the nodes selected again, lines and bend points kept
