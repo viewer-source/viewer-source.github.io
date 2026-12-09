@@ -23285,6 +23285,10 @@
       return pa ? parseFloat(pa.getAttribute(a)) || 0 : 0;
     };
     var so = [o("sx"), o("sy")], to = [o("tx"), o("ty")];
+    if (!mine2) {
+      to = antennaOff(k, true, to, null);
+      so = antennaOff(k, false, so, to);
+    }
     if (B === bx) {
       so = posePort(e.s, glyphPort(e.s, so, e.id), k);
       to = posePort(e.t, glyphPort(e.t, to, e.id), k);
@@ -23297,6 +23301,21 @@
     pts[0] = cutShape(mine2 && !pp.end && pp.n2 != null ? pp.n2 : e.s, pts[0], pts[1], S, B !== bx);
     pts[pts.length - 1] = cutShape(mine2 && pp.end && pp.n2 != null ? pp.n2 : e.t, pts[pts.length - 1], pts[pts.length - 2], T, B !== bx);
     return pts;
+  }
+  function antennaOff(k, end, off, to) {
+    var e = edges2[k], i = end ? e.t : e.s, role = hubEnd(k, end);
+    if (!role || !window.yrender) return off;
+    var P = hubPorts()[nodes2[i].id];
+    if (!P) return off;
+    var b = boxOf(i), c = [b[0] + b[2] / 2, b[1] + b[3] / 2], q = P[0];
+    if (!end && role === "out") {
+      if (P[2]) q = P[1];
+      else {
+        var T = boxOf(e.t), nx = e.pts.length ? [num(points[e.pts[0]], "x"), num(points[e.pts[0]], "y")] : [T[0] + T[2] / 2 + to[0], T[1] + T[3] / 2 + to[1]];
+        q = Math.hypot(P[1][0] - nx[0], P[1][1] - nx[1]) <= Math.hypot(P[0][0] - nx[0], P[0][1] - nx[1]) ? P[1] : P[0];
+      }
+    }
+    return [q[0] - c[0], q[1] - c[1]];
   }
   function cutShape(n, port, outer, b, still) {
     var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, R = rimOf(n, b, still), q = [port[0] - cx, port[1] - cy];

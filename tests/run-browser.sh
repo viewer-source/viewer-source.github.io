@@ -32,5 +32,6 @@ t node tests/tool-map.js https://viewer-source.github.io/ "$1"
 t node tests/modifier-ends.js --data="$1"
 t node tests/antenna-landing.js --data="$1"
 t node tests/tab-drag.js
+t node tests/line-click-unbend.js
 if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
 echo "All $ran browser tests passed."

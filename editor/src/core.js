@@ -2641,6 +2641,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         return pa ? parseFloat(pa.getAttribute(a)) || 0 : 0;
       };
       var so = [o('sx'), o('sy')], to = [o('tx'), o('ty')];
+      if (!mine) { to = antennaOff(k, true, to, null); so = antennaOff(k, false, so, to); }
       if (B === bx) { so = posePort(e.s, glyphPort(e.s, so, e.id), k); to = posePort(e.t, glyphPort(e.t, to, e.id), k); }
       var pts = [[S[0] + S[2] / 2 + so[0], S[1] + S[3] / 2 + so[1]]];
       e.pts.forEach(function (pi) { pts.push(P(pi)); });
@@ -2648,6 +2649,25 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       pts[0] = cutShape(mine && !pp.end && pp.n2 != null ? pp.n2 : e.s, pts[0], pts[1], S, B !== bx);
       pts[pts.length - 1] = cutShape(mine && pp.end && pp.n2 != null ? pp.n2 : e.t, pts[pts.length - 1], pts[pts.length - 2], T, B !== bx);
       return pts;
+    }
+    // an end at a process's or gate's antenna: the antenna's tip the renderer draws it from (yrender's ports), as an offset
+    // from the node's centre, whatever port the file gives (a line whose bend points were removed keeps its end on the
+    // glyph's box, while the drawing starts it at the tip, so a click on the drawn line missed it); else off. to: the
+    // target's offset, for a leaving line with no bend point (the renderer's nearer tip)
+    function antennaOff(k, end, off, to) {
+      var e = edges2[k], i = end ? e.t : e.s, role = hubEnd(k, end);
+      if (!role || !window.yrender) return off;
+      var P = hubPorts()[nodes2[i].id];
+      if (!P) return off;
+      var b = boxOf(i), c = [b[0] + b[2] / 2, b[1] + b[3] / 2], q = P[0];
+      if (!end && role === 'out') {
+        if (P[2]) q = P[1];
+        else {
+          var T = boxOf(e.t), nx = e.pts.length ? [num(points[e.pts[0]], 'x'), num(points[e.pts[0]], 'y')] : [T[0] + T[2] / 2 + to[0], T[1] + T[3] / 2 + to[1]];
+          q = Math.hypot(P[1][0] - nx[0], P[1][1] - nx[1]) <= Math.hypot(P[0][0] - nx[0], P[0][1] - nx[1]) ? P[1] : P[0];
+        }
+      }
+      return [q[0] - c[0], q[1] - c[1]];
     }
     // where the arc from outer to its port inside node n's shape (at box b) first meets the shape outline, as the
     // renderer's visual end (so a line followed live ends where the drawing after the drop ends it, not at the box's
