@@ -6,7 +6,7 @@
 // 2. ticked: the receptor and the ion of a made map are a protein and a simple molecule once editing has started, the note said;
 // 3. Cmd+Z: the receptor and the ion back;
 // 4. unticked: a second map's receptor stays.
-//   node tests/cd-sbgn-open.js [base address] [--local]
+//   node tests/cd-sbgn-open.js [base address] [--local]   (npm ci in viewer/ first: it reads the maps with @xmldom/xmldom)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });

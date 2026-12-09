@@ -40,7 +40,7 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
 
   // 1. SBGN-ML
   var page = await fresh();
-  await edit(page, 'test-colour-glycogen-muscle-sbgn');
+  await edit(page, 'colour-glycogen-muscle-sbgn');
   var nb = await nameBox(page, /CYTOPLASM|EXTRACELLULAR/i), its = [], at = null;
   if (nb) for (var dy of [nb[3] + 6, nb[3] + 14, -nb[3] - 6]) for (var dx of [0, -nb[2], nb[2]]) {
     if (its.some(function (t) { return /^Name at/.test(t); })) break;

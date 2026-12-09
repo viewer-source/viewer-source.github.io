@@ -8,6 +8,7 @@
 // 4. Activity Flow (CaMKII): an influence's arrow end dragged onto another activity lands there.
 //   node tests/delete-escape.js [base address] --data=<clone of the data repository>   (Testing Glycolysis and the Activity Flow CaMKII from its test set, added as a person adds a file)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
+require('./lib/show-hidden.js');   // its CellDesigner map is in the group Tests, hidden from the list
 var { chromium } = require('playwright'), path = require('path'), OM = require('./lib/open-map.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7) ;
@@ -53,6 +54,7 @@ var CAMKII_AF = path.join(data, 'test-maps/test-set/test-maps/sbgn-ml/af/sbgn-we
   ok('and the line gone too', a1 === a0 - 1, a0 + ' -> ' + a1);
   await page.keyboard.press('Control+z'); await page.waitForTimeout(900);
   ok('one undo brings both back', (await count('glyph')) === g0 && (await count('arc')) === a0);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);   // the undo left the node selected: cleared first, so the click selects it (a click on a selected node takes it out)
   await page.mouse.click.apply(page.mouse, await centre(m)); await page.waitForTimeout(300);
   var selMarks = function () { return page.$$eval('#m2-edit-layer .m2-ed-handle, #m2-edit-layer .m2-ed-sel', function (l) { return l.length; }); };
   var s1 = await selMarks();

@@ -27,7 +27,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   var status = function () { return M.status(page); };
   var rect = function (id) { return page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }); };
   var menu = async function (P) { for (var n = 0; n < 2 && (await page.$('.m2-cx')); n++) await page.keyboard.press('Escape');
-    await page.mouse.click(P[0], P[1], { button: 'right' }); await page.waitForTimeout(300); return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); };
+    await page.mouse.click(P[0], P[1], { button: 'right' }); await page.waitForTimeout(300); return page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }).filter(function (x) { return !/^Save changes/.test(x); }); }); };   // Save changes, first while the changes are in this browser only, left out: a group of its own above
   var pick = async function (label) { await page.click('.m2-cx button:text-is("' + label + '")'); await page.waitForTimeout(800); };
   var type = async function (v) { await page.waitForSelector('input.m2-ed-type', { timeout: 3000 }); await page.fill('input.m2-ed-type', v); await page.press('input.m2-ed-type', 'Enter'); await page.waitForTimeout(900); };
   var protein = function (t, sid) { var m = new RegExp('<species [^>]*id="' + sid + '"[\\s\\S]*?<celldesigner:proteinReference>([^<]*)<').exec(t); if (!m) return ''; var p = new RegExp('<celldesigner:protein [^>]*id="' + m[1] + '"([^>]*/>|[\\s\\S]*?</celldesigner:protein>)').exec(t); return p ? p[0] : ''; };

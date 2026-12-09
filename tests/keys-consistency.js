@@ -79,7 +79,7 @@ var base = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== 
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   B = await mapBox();
   await shiftDrag(B[0] + 2, B[1] + 2, B[2] - 2, B[3] - 2);
-  var sel = await page.evaluate(function () { var s = window.m2EditSel && window.m2EditSel(); return s ? [s.n.length, s.p.length] : null; });
+  var sel = await page.evaluate(function () { var s = window.m2EditSel && window.m2EditSel(); return s ? s.length : null; });   // the nodes selected, by id
   await page.keyboard.press('Delete'); await page.waitForTimeout(2500);
   var n1 = await glyphs();
   ok('3. an area over the map, then Delete: glyphs removed', n1 >= 0 && n1 < n0, n0 + ' -> ' + n1 + ' (selected ' + JSON.stringify(sel) + ')');
