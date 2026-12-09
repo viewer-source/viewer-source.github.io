@@ -1,5 +1,5 @@
 // Properties' Text colour and Bold: on Testing Glycolysis SBGN-ML a macromolecule has both rows; a colour typed is
-// written into its render style as Newt writes it (font-color) and drawn; Bold ticked writes font-weight="bold" and
+// written into its render style as Newt writes it (font-color, the colour by value) and drawn; Bold ticked writes font-weight="bold" and
 // draws bold; each undone in one step; black and unticked take them out of the file again. On the CaMKII PD sample
 // (names white in its file) a white name shows #ffffff and stays white after another row is changed. A process has
 // neither. Nothing is saved (no token). No script error.
@@ -53,6 +53,7 @@ var local = process.argv[2], BASE = 'https://viewer-source.github.io/';
   ok('Bold unticked', !(await page.isChecked('#m2-ed-bold')));
   await type('tcol', '#ffffff');
   ok('the colour written into its style as font-color', has(await now(), MM, 'font-color', '#FFFFFF'), styled(await now(), MM));
+  ok('by value, as Newt reads it', /font-color="#ffffff"/i.test(styled(await now(), MM)), styled(await now(), MM));
   ok('drawn white', ((await drawn(MM)) || {}).fill === '#FFFFFF', JSON.stringify(await drawn(MM)));
   await select(MM); await page.check('#m2-ed-bold'); await page.waitForTimeout(1200);
   ok('Bold written as font-weight="bold"', /font-weight="bold"/.test(styled(await now(), MM)), styled(await now(), MM));

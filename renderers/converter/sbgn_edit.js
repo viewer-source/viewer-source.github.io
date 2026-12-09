@@ -1901,7 +1901,7 @@
       if (o.fill) at[ap + 'fill'] = m.raw || cid(o.fill);
       if (o.width != null) at[ap + 'stroke-width'] = num(o.width);   // a line's width only where its style gave one
       if (o.font) at[ap + 'font-size'] = num(o.font);
-      if (o.text) at[ap + 'font-color'] = cid(o.text);   // a name's colour and bold as Newt writes them
+      if (o.text) at[ap + 'font-color'] = o.text.toLowerCase();   // a name's colour and bold as Newt writes them: the colour by value, as Newt reads no definition there
       if (o.bold) at[ap + 'font-weight'] = 'bold';
       styles += '\n' + bi + '  <' + rp + 'style ' + ap + 'id="' + fresh('style_e') + '" ' + ap + 'idList="' + m.ids.map(esc).join(' ') + '">\n' + bi + '    <' + rp + 'g' +
         Object.keys(at).map(function (k) { return ' ' + k + '="' + esc(at[k]) + '"'; }).join('') + '/>\n' + bi + '  </' + rp + 'style>';
