@@ -160,7 +160,7 @@ page, so its styles keep the base they were made on).
     .m2-main { display: contents; }
     .m2 > *, .m2-main > * { order: 9; }
     #m2-view { order: 2; } #m2-split-h { order: 3; } #m2-downloads { order: 4; }
-    #m2-title { order: 5; margin-top: 12px; } .m2-nav { order: 6; margin: 10px 0 0; } #m2-text { order: 7; }
+    #m2-title, #m2-mapid { order: 5; } #m2-title { margin-top: 12px; } .m2-nav { order: 6; margin: 10px 0 0; } #m2-text { order: 7; }
     #m2-search { margin-bottom: 8px; }
     #m2-list { max-height: 110px; border-bottom: 1px solid #eee; }   /* ended at a whole row by listHeight */
     .m2 #m2-list, .m2 #m2-setwin, .m2 #m2-editwin, .m2 #m2-infowin, .m2 .m2-info { overscroll-behavior: auto; }   /* in the page's flow on a phone: a swipe over them goes on to the page */
@@ -4428,6 +4428,7 @@ page, so its styles keep the base they were made on).
     var p = document.getElementById('m2-mapid'), a = idAsked && idAsked.at === m.id ? idAsked : null;
     p.innerHTML = ''; p.hidden = true;
     if (!MAP_IDS) return;
+    var tc = getComputedStyle(document.getElementById('m2-title')); p.style.paddingLeft = tc.paddingLeft; p.style.paddingRight = tc.paddingRight;   // under the title's first letter, whatever padding the style gives it
     if (a && !a.found) { p.textContent = 'No map on this site has the ID ' + a.id + '.'; p.hidden = false; return; }
     if (!m.mapId) return;
     var v = m.mapVersion || 1, full = m.mapId + '.' + v;
