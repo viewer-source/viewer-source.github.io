@@ -13,6 +13,7 @@
 //   node tests/own-to-github.js [base address] [viewer folder: its editor served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
@@ -159,19 +160,23 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var id5c = await hash(), r5c = (await recs()).filter(function (r) { return r.id === id5c; })[0];
   ok('5b. Make a copy with a token: the copy committed at once, as the original is now', id5c !== id5 && commits > c0 && r5c && r5c.site && /\.xml$/.test(r5c.path || '') && /PROTEIN/.test(files[r5c.path] || ''), id5c + ' ' + JSON.stringify(r5c && [r5c.site, r5c.path]));
 
-  // 6. disconnected while editing: the moves kept in this browser, sent when the page opens connected again
+  // 6. Work in this browser while editing (the switch window): the maps copied here, the move made next kept in this
+  // browser on the map's copy; Work on GitHub with the token again sends it to the map's file (own.js moveBack)
   await page.goto(base + '#' + id4, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
   await edit();
-  await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300); await page.click('.m2-ask-yes'); await page.waitForTimeout(500);
-  await make(1000, 500); await page.waitForTimeout(3000);
-  r4 = (await recs()).filter(function (r) { return r.id === id4; })[0];
+  var path4 = ((await recs()).filter(function (r) { return r.id === id4; })[0] || {}).path;
+  await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300); await page.click('.m2-ask-yes');
+  await page.waitForSelector('.m2-ask-ok', { state: 'visible', timeout: 60000 }).catch(function () {}); await page.click('.m2-ask-ok').catch(function () {}); await page.waitForTimeout(1500);
+  var id6 = await hash();
+  await edit(); await make(1000, 500); await page.waitForTimeout(3000);
   var count = function (t) { return ((t || '').match(/class="macromolecule"/g) || []).length; };
-  ok('6. disconnected: the move kept in this browser, not on GitHub', r4 && count(r4.text) === 2 && count(files[r4.path]) === 1, r4 && count(r4.text) + ' ' + count(files[r4.path]));
-  await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
-  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
-  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(5000);
-  r4 = (await recs()).filter(function (r) { return r.id === id4; })[0];
-  ok('6. connected again: sent to GitHub, the record knows it', count(files[r4.path]) === 2 && r4.saved === r4.text && r4.sha === gitSha(files[r4.path]), count(files[r4.path]) + ' | ' + (await status()));
+  var r6 = (await recs()).filter(function (r) { return r.id === id6; })[0];
+  ok('6. in this browser: the same map shown (its copy), the move kept here, not on GitHub', !!path4 && !!r6 && r6.from && r6.from.path === path4 && count(r6.text) === 2 && count(files[path4]) === 1, id6 + ' ' + (r6 && count(r6.text)) + ' ' + count(files[path4]));
+  await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300); await page.click('.m2-ask-gh');
+  await page.waitForSelector('.m2-ask-tin', { state: 'visible', timeout: 10000 }); await page.fill('.m2-ask-tin', 'test-token'); await page.keyboard.press('Enter');
+  await page.waitForTimeout(6000); await page.click('.m2-ask-ok').catch(function () {}); await page.waitForTimeout(1500);
+  var r6b = (await recs()).filter(function (r) { return r.path === path4; })[0];
+  ok('6. on GitHub again: sent to the map\'s file, the record knows it', count(files[path4]) === 2 && !!r6b && r6b.saved === r6b.text && r6b.sha === gitSha(files[path4]), count(files[path4]) + ' | ' + (await status()));
 
   ok('no script errors', errs.length === 0, errs.join(' | '));
   await b.close();
