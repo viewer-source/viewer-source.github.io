@@ -95,7 +95,8 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     // browser's own error page); anything else (a page of the site that did not draw its list) is neither
     await ctx.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 }).catch(function () {});
-    var got = await page.waitForFunction(function () { return document.querySelectorAll('#m2-list .m2-map').length > 3; }, null, { timeout: 15000 }).then(function () { return 'opened'; }, function () { return null; });
+    // any row: the list drawn from the copies (a visitor's list may be short: the site's maps may change)
+    var got = await page.waitForFunction(function () { return document.querySelectorAll('#m2-list .m2-map').length > 0; }, null, { timeout: 15000 }).then(function () { return 'opened'; }, function () { return null; });
     if (!got) got = await page.evaluate(function () { return document.querySelector('.m2') ? 'a page of the site without its list' : 'none'; }).catch(function () { return 'none'; });
     await ctx.setOffline(false);
     return got;
