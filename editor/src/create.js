@@ -995,6 +995,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // takes the right click (else Add state variable would go to the protein under it)
     function macroAt(P) { var i = madeAt(P); return i >= 0 && nodes2[i].shape.kind === 'Macromolecule' ? i : -1; }
     // the complex under P off its members (SBGN-ML: its state variables and units of information, as a macromolecule's)
+    function lineAt(P) { var h = hit(P); return !!(h && h.e != null && h.p == null); }   // a line (not its bend point) under P
     function complexAt(P) { return madeAt(P) >= 0 ? -1 : innermost(P, function (n) { return n.shape.kind === 'Complex'; }); }
     // the places a state variable sits on its node's border, as [rx, ry], as ports:
     // the corners, each side's middle and the points between them; never marked, a drag always lands on the nearest.
@@ -1106,7 +1107,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         eout.late = true;   // rarely used: after the common items, above Delete
         return eout;
       }
-      var cx = k < 0 && P && palOn() && !afKind() && !shared.afSbgn ? complexAt(P) : -1;
+      var cx = k < 0 && P && palOn() && !afKind() && !shared.afSbgn && !lineAt(P) ? complexAt(P) : -1;   // a line entering the complex there: the line's menu alone
       if (cx >= 0) {   // a complex off its members: its icons as a macromolecule's (SBGN PD allows them, Newt writes them)
         var cxid = nodes2[cx].id;
         return [['Add state variable', function () { makeState(P); }], ['Add unit of information', function () { makeUnit(cxid); }]];
@@ -1923,7 +1924,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var q = palOn() ? svAt(rclick) : null;   // state variables are edited on SBGN-ML maps only
       if (q) return function () { shared.svSel = { id: nodes2[q[0]].id, j: q[1] }; svDelete(); };
       var i = madeAt(rclick);
-      if (i < 0) i = innermost(rclick, function (n) { return emptyComp(n) || n.shape.kind === 'Complex'; });   // inside a complex off its members: the complex, deleted with them
+      if (i < 0 && !lineAt(rclick)) i = innermost(rclick, function (n) { return emptyComp(n) || n.shape.kind === 'Complex'; });   // inside a complex off its members and off any line: the complex, deleted with them
       if (i >= 0) return function () { if (shared.selN.indexOf(i) >= 0) nodesDelete(shared.selN, shared.selP.length ? [] : shared.selE); else nodesDelete([i]); };   // over the selection: all of it (as the key)
       var h = hit(rclick);   // a line: everything selected with it, or it alone
       if (!h || h.e == null || h.p != null) return null;

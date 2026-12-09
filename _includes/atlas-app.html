@@ -1825,6 +1825,7 @@ page, so its styles keep the base they were made on).
     [/^Make main (reactant|product)$/, 'Make main reactant or product'],
     [/^Make (multimer|monomer|macromolecule)$/, 'Make multimer or monomer'],
     [/^Make (reversible|irreversible)$/, 'Make reversible or irreversible'],
+    [/^Make bends (rounded|sharp)$/, 'Make bends rounded or sharp'],   // before Make <another kind>: the first that matches names the item
     [/^Make a copy$/, ''],
     [/^Make /, 'Make <another kind>'],
     [/^Name at /, 'Name at <place>'],
@@ -1832,13 +1833,12 @@ page, so its styles keep the base they were made on).
     [/^Delete (\d+ maps|map)$/, 'Delete map'],
     [/^(Show|Hide) file extensions$/, 'Show or hide file extensions'],
     [/^(Keep for offline|Stop keeping for offline)/, 'Keep or stop keeping for offline'],
-    [/^Make bends (rounded|sharp)$/, 'Make bends rounded or sharp'],
     [/^Add unit of information ct:/, 'Add unit of information ct:mRNA or ct:gene'],
     [/^(Add|Edit) unit of information text$/, 'Add or edit unit of information text'],
     [/^Unit of information ct:/, 'Unit of information ct:mRNA or ct:gene']
   ];
   var MENU_PAGE = ['Switch to view or edit mode', '|', 'New SBGN-ML map', 'New CellDesigner map', '|', 'Full screen with tools', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Copy image as PNG', 'Copy image as SVG', '|', 'Open in Newt', 'Open in MINERVA', '|', "Back to the website's version"];
-  var MENU_MAPTOOLS = ['Snap map to grid', 'Repack all complexes', 'Show grid', 'Snap to grid', 'Add background image…', 'Remove all bend points'];
+  var MENU_MAPTOOLS = ['Snap map to grid', 'Repack all complexes', 'Show grid', 'Snap to grid', 'Add background image…', 'Replace with SBGN glyphs', 'Remove all bend points'];
   var MENU_LISTNEW = ['New SBGN-ML map', 'New CellDesigner map', 'Add map from file', 'Add group', 'Restore example maps', "Back to the website's versions"];
   var MENU_LISTVIEW = ['Open all groups', 'Close all groups', 'Show or hide file extensions'];
   var MENUS = [
@@ -2417,6 +2417,7 @@ page, so its styles keep the base they were made on).
       '<h4>More</h4>' + table(null, [
         ['Click on a line', 'lights that line alone, to follow it; click it again, Esc or empty space to let go'],
         ['Click on a process', 'lights the process and all its lines'],
+        ['Click on the same molecule again', 'lets it go and closes its panel'],
         ['Shift + two fingers', 'move the map sideways only'],
         ['Right click inside an area', 'Zoom to area, or Copy image as PNG of that part'],
         ['Esc, or a click', 'ends the area'],
@@ -2427,11 +2428,12 @@ page, so its styles keep the base they were made on).
         ['?, or the ? at the top of Settings', 'this window (while editing, the ? key gives How to edit)'],
         [MOD + ' + Z, ' + MOD + ' + Shift + Z or ' + MOD + ' + Y', 'undo, redo the last change of a setting: Settings, the grid, the palette’s choices'],
         ['Arrow keys', 'the next or the previous map in the list'],
+      ].concat(ARRANGE ? [['Shift + drag in the list', 'puts a map or a group in another place' + (own ? ' (where the Edit tab is, a plain drag on its name too)' : '')]] : [], [
         ['S', 'outside editing: the map’s own file or its SBGN-ML (Settings, Source)'],
         ['Esc', 'clears the selection, closes a window or a menu']].concat(document.getElementById('sp-chip') ? [['[ and ]', 'the previous or the next style']] : [], own ? [
         [MOD + ' + Z, ' + MOD + ' + Shift + Z in the list', 'undo, redo the list’s last change: a move, Delete, Restore, a name, a group, a new map (while editing: after a click in the list)'],
         ['Shift or ' + MOD + ' + click on a group’s name', 'selects the group, not opened or closed; ' + MOD + ' + Delete then deletes it, as Delete group'],
-        [MOD + ' + Delete', 'with the list in sight and nothing selected on the map: puts the map shown, or the maps selected in the list, in Deleted and shows the next one; Delete alone does not, as in Finder']] : [])));
+        [MOD + ' + Delete', 'with the list in sight and nothing selected on the map: puts the map shown, or the maps selected in the list, in Deleted and shows the next one; Delete alone does not, as in Finder']] : []))));
     document.body.appendChild(tipsBox);
     tipsBox.querySelector('.m2-tips-x').addEventListener('click', function () { tips(false); });
   }

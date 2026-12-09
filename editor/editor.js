@@ -14576,6 +14576,10 @@
     var i = madeAt(P);
     return i >= 0 && nodes2[i].shape.kind === "Macromolecule" ? i : -1;
   }
+  function lineAt2(P) {
+    var h = hit(P);
+    return !!(h && h.e != null && h.p == null);
+  }
   function complexAt(P) {
     return madeAt(P) >= 0 ? -1 : innermost(P, function(n) {
       return n.shape.kind === "Complex";
@@ -14742,7 +14746,7 @@
       eout.late = true;
       return eout;
     }
-    var cx = k < 0 && P && palOn() && !afKind() && !shared.afSbgn ? complexAt(P) : -1;
+    var cx = k < 0 && P && palOn() && !afKind() && !shared.afSbgn && !lineAt2(P) ? complexAt(P) : -1;
     if (cx >= 0) {
       var cxid = nodes2[cx].id;
       return [["Add state variable", function() {
@@ -16004,7 +16008,7 @@
         svDelete();
       };
       var i = madeAt(rclick);
-      if (i < 0) i = innermost(rclick, function(n) {
+      if (i < 0 && !lineAt2(rclick)) i = innermost(rclick, function(n) {
         return emptyComp(n) || n.shape.kind === "Complex";
       });
       if (i >= 0) return function() {
@@ -18254,7 +18258,7 @@
         ["Arrow keys", "move what is selected by 1, with Shift by 10; with nothing selected, the next or previous map in the list"],
         [MOD + " + Z, " + MOD + " + Shift + Z or " + MOD + " + Y", "undo, redo the last change, of the map or of a setting"],
         [MOD + " + A", "select all"],
-        [MOD + " + S", "save at once"],
+        [MOD + " + S", "save at once; while the changes are in this browser only, asks where to keep them"],
         [MOD + " + C, " + MOD + " + X, " + MOD + " + V", "copy, cut, paste what is selected, also into another map of the same format"],
         ["Esc", "clears the selection"],
         ["Delete", "remove what is selected, where it can be removed"],
@@ -18272,7 +18276,9 @@
         ["Click a line\u2019s end square, then arrow keys", "moves its port round the node\u2019s outline", "all"],
         ["Click a state variable, then arrow keys", "moves it round the node\u2019s outline", "SBGN-ML, CellDesigner"],
         ["Right click on a line", "adds a bend point there, or removes the one clicked", "all"],
-        ["Right click on empty space", "Remove all bend points, Snap map to grid, Repack all complexes", "all"],
+        ["Right click on empty space", "Remove all bend points, Snap map to grid, Repack all complexes; Save changes while the changes are in this browser only", "all"],
+        ["Right click on empty space, Replace with SBGN glyphs", "turns the CellDesigner-only shapes (receptor, ion channel, truncated protein, ion, drug) into SBGN glyphs, one undo step", "CellDesigner"],
+        ["Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click", "a line\u2019s bends drawn rounded or sharp; Apply to all lines sets every line", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on an entity, a process or a modulation", "Change identity: another kind, its lines kept", "SBGN-ML, CellDesigner"],
