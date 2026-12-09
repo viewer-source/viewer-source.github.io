@@ -656,6 +656,8 @@ def stage_public(data):
         ids = ''
         if re.match(r'^[0-9A-HJKMNP-TV-Z]{5}$', meta.get('map-id', '')) and re.match(r'^[1-9][0-9]*$', meta.get('map-id-version', '')):
             ids = 'map-id: %s\nmap-id-version: %s\nmap-id-versions: %s\n' % (q(meta['map-id']), meta['map-id-version'], q(re.sub(r'[^0-9A-Za-z ,.:-]', '', meta.get('map-id-versions', ''))))
+        if specific(meta):   # SBGN's circles on first view (specific), from the page as it is now, as the short ID
+            ids += 'association: "specific"\n'
         open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)
         open(os.path.join(out, name + '.md'), 'w', encoding='utf-8').write(
             '---\ntitle: %s\ntopic: %s\ngroup: %s\norder: %d\npublished: %s\n%s---\n%s' % (
