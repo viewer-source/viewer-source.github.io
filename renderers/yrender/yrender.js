@@ -520,7 +520,7 @@
       self.ports[nid] = [one, two, nid in ins];
       if (!I.length && !O.length) return;   // no arcs: a bare glyph, its antennas grown by its first arc, in the direction it needs
       var st = n.stroke, col = st ? st[0] : '#000000', bw = st ? st[1] : 1;
-      var w1 = Math.max(bw, I.length ? wide[nid + '\u0000in'] || 0 : 0), w2 = Math.max(bw, I.length ? wide[nid + '\u0000out'] || 0 : 0);   // a stick as wide as its widest arc, never thinner than the glyph's border
+      var w1 = I.length ? wide[nid + '\u0000in'] || 0 : 0, w2 = I.length ? wide[nid + '\u0000out'] || 0 : 0;   // a stick as wide as its widest arc, not the glyph's border: it reads as part of the line
       var e1 = clip(one, [cx, cy], n.polys), e2 = clip(two, [cx, cy], n.polys);
       var nIn = near[nid + '\u0000in'] || [], nOut = near[nid + '\u0000out'] || [];
       // a stick only where an arc is attached (hub_ports in rules.md): nothing coming in, each leaving arc on the nearer port
@@ -531,6 +531,7 @@
         var q = L[j];
         if (dist(two, q) <= dist(one, q)) { use2 = true; w2 = Math.max(w2, L.w); } else { use1 = true; w1 = Math.max(w1, L.w); }
       });
+      if (!w1) w1 = bw; if (!w2) w2 = bw;   // an arc with no width of its own: the border's
       var d = '', d1, d2, s1 = '', s2 = '';
       if (use1) { d1 = self.stickEnd(nid, e1, one, I.length ? nIn : nIn.concat(nOut)); s1 = 'M' + num(d1[0]) + ' ' + num(d1[1]) + ' L' + num(e1[0]) + ' ' + num(e1[1]); }   // reversible: either
       if (use2) { d2 = self.stickEnd(nid, e2, two, nOut); s2 = 'M' + num(e2[0]) + ' ' + num(e2[1]) + ' L' + num(d2[0]) + ' ' + num(d2[1]); }
