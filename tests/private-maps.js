@@ -79,7 +79,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     });
     if (edNow) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: edNow }); });   // after the page's route, which lets other files through
     await page.goto(base, { waitUntil: 'load' });
-    if (tok) await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
+    if (tok) await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-space', 'mine'); });   // the owner's maps are in the GitHub tab
     return page;
   };
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
@@ -208,9 +208,11 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // 8. Disconnect
   await page.evaluate(function () { var t = document.querySelector('#m2-ed-gh-off'); if (t) t.click(); });
   await page.waitForTimeout(800);
-  var sw = await page.$$eval('.m2-ask-switch button', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
-  var off = await page.$('.m2-ask-switch button:has-text("This browser"), .m2-ask-switch [data-to="browser"]');
-  if (off) { await off.click(); await page.waitForTimeout(800); var go = await page.$('.m2-ask-switch button:has-text("Switch")'); if (go) await go.click(); }
+  var sw = await page.$$eval('.m2-ask-opt b', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
+  if (await page.$('.m2-ask-yes')) {   // Work in this browser: the maps copied here, then the token goes
+    await page.click('.m2-ask-yes'); await page.waitForSelector('.m2-ask-done:not([hidden])', { timeout: 60000 }).catch(function () {});
+    await page.click('.m2-ask-ok').catch(function () {});
+  }
   await page.waitForTimeout(3000);
   var tokenGone = await page.evaluate(function () { return !localStorage.getItem('atlas-edit-token'); });
   ok('8. disconnected (the switch window)', tokenGone, sw.join(' / '));
@@ -230,8 +232,9 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // 9. a site with publish: all
   setup2 = false;
   page = await mk(true);
+  await page.evaluate(function () { localStorage.setItem('atlas-space', 'site'); });   // the Website tab: the GitHub tab holds the data repository's maps on any site
   await load(page, ''); await page.waitForTimeout(4000);
-  ok('9. publish: all: the page adds no private map', !(await rows(page)).some(function (x) { return /^priv-/.test(x.id) && x.tag !== 'public'; }));
+  ok('9. publish: all: the Website tab gets no map the build did not draw', !(await rows(page)).some(function (x) { return /^priv-/.test(x.id) && x.tag !== 'public'; }), JSON.stringify((await rows(page)).filter(function (x) { return /^priv-/.test(x.id); })));
   await page.context().close();
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();

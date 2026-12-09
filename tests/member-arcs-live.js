@@ -39,8 +39,8 @@ fs.writeFileSync(path.join(dir, 'members-v01.graphml'), g.stdout);
       if (fs.existsSync(f)) r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(f, 'utf8') }); else r.continue();
     });
   }
-  var add = async function (f) {   // added from a file, then edited (E); the text the editor works on and the status line
-    var was = await page.evaluate(function () { return location.hash; });
+  var add = async function (f) {   // added from a file, then edited (E); the text the editor works on and the messages its opening gave
+    var was = await page.evaluate(function () { return location.hash; }), n0 = await page.evaluate(function () { return window.m2Messages ? window.m2Messages.list().length : 0; });
     if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1200); }
     await page.setInputFiles('input[type=file][accept*=".sbgn"]', f);
     await page.waitForFunction(function (was) { return location.hash.indexOf('#mine') === 0 && location.hash !== was; }, was, { polling: 200 });
@@ -48,7 +48,7 @@ fs.writeFileSync(path.join(dir, 'members-v01.graphml'), g.stdout);
     await page.keyboard.press('e');
     await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
     await page.waitForTimeout(1500);
-    return page.evaluate(function () { return { text: window.m2EditNow().text, said: window.m2Messages ? window.m2Messages.now() : '' }; });
+    return page.evaluate(function (n0) { return { text: window.m2EditNow().text, said: window.m2Messages ? window.m2Messages.list().slice(n0).map(function (e) { return e.text; }).join(' | ') : '' }; }, n0);   // what this file's opening said
   };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); }); await page.reload({ waitUntil: 'load' });

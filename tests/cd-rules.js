@@ -53,8 +53,9 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
-  var gene = await make('cd:GENE', 1000, 560), p1 = await make('cd:PROTEIN', 1000, 700), p2 = await make('cd:PROTEIN', 1250, 700);
-  var ph = await make('cd:PHENOTYPE', 1250, 560), p3 = await make('cd:PROTEIN', 1120, 800);
+  // the new elements top left, where the map has nothing: below and right of the middle it has grown
+  var gene = await make('cd:GENE', 300, 130), p1 = await make('cd:PROTEIN', 300, 270), p2 = await make('cd:PROTEIN', 550, 270);
+  var ph = await make('cd:PHENOTYPE', 550, 130), p3 = await make('cd:PROTEIN', 420, 370);
   ok('a gene, three proteins and a phenotype made', [gene, p1, p2, ph, p3].every(Boolean), [gene, p1, p2, ph, p3].join(' '));
   var t0 = await text(), rx0 = count(t0, /<reaction\b/g);
   await draw('cd:STATE_TRANSITION', await at(p1), await at(p2));
@@ -67,7 +68,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   ok('a catalysis from the gene onto its square refused (SBGN: a nucleic acid feature is no catalyst)', count(t2, /<celldesigner:modification\b/g) === m0 && cat(t2) === cat(t1));
   await draw('cd:PHYSICAL_STIMULATION', await at(gene), sq);
   var t2b = await text();
-  ok('a stimulation from the gene onto its square taken', count(t2b, /<celldesigner:modification\b/g) === m0 + 1);
+  ok('a stimulation from the gene onto its square taken', count(t2b, /<celldesigner:modification\b/g) === m0 + 1, await page.evaluate(function () { return window.m2Messages ? window.m2Messages.list().slice(-2).map(function (e) { return e.text; }).join(' | ') : ''; }));
   await draw('cd:PHYSICAL_STIMULATION', await at(gene), sq);
   var t3 = await text();
   ok('the same stimulation again refused (the line is there already)', count(t3, /<celldesigner:modification\b/g) === m0 + 1);

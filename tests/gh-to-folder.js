@@ -8,6 +8,7 @@
 // GraphML, SBGN-ML.
 //   node tests/gh-to-folder.js [base address] [viewer folder: its editor served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
@@ -25,17 +26,18 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   // the list's maps, in both tabs where the connected owner has them (Website and GitHub, book/keeping.md): each tab read,
   // the one open first, then the tab open before pressed again
   var rows = async function (f) {
-    var all = await page.$$eval('#m2-list .m2-map', f), tabs = await page.$$eval('#m2-list .m2-spaces button', function (l) { return l.map(function (x) { return x.getAttribute('aria-pressed') === 'true'; }); });
+    var all = await page.$$eval('#m2-list .m2-map', f), first = all, tabs = await page.$$eval('#m2-list .m2-spaces button', function (l) { return l.map(function (x) { return x.getAttribute('aria-pressed') === 'true'; }); });
     if (tabs.length < 2) return all;
     var on = tabs.indexOf(true), other = on ? 0 : 1;
     await page.click('#m2-list .m2-spaces button >> nth=' + other); await page.waitForTimeout(800);
-    all = all.concat(await page.$$eval('#m2-list .m2-map', f));
+    var second = await page.$$eval('#m2-list .m2-map', f);
+    all = all.concat(second); all.parts = [first, second];   // each tab its own list: a published map is in both
     await page.click('#m2-list .m2-spaces button >> nth=' + on); await page.waitForTimeout(800);
     return all;
   };
   var ids = function () { return rows(function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
   var titles = function () { return rows(function (l) { return l.map(function (x) { return x.textContent.trim(); }); }); };
-  var twice = function (a) { return a.filter(function (x, i) { return a.indexOf(x) !== i; }); };
+  var twice = function (a) { return [].concat.apply([], (a.parts || [a]).map(function (p) { return p.filter(function (x, i) { return p.indexOf(x) !== i; }); })); };   // listed twice within one tab
   var recs = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { try { var g = q.result.transaction('mine').objectStore('mine').getAll(); g.onsuccess = function () { res(g.result); }; } catch (e) { res([]); } }; q.onerror = function () { res([]); }; }); }); };
   var inFolder = function () { return page.evaluate(async function () { var d = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps', { create: true }), o = []; for await (var h of d.values()) if (h.kind === 'file') o.push(h.name); return o.sort(); }); };
   var token = function () { return page.evaluate(function () { return localStorage.getItem('atlas-edit-token'); }); };
@@ -59,7 +61,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   await open(); await list();
   var before = await ids();
-  ok('0. connected: the four maps, each once', before.length === 4 && !twice(before).length, before.join(' '));
+  ok('0. connected: the four maps, each once', new Set(before).size === 4 && !twice(before).length, before.join(' '));
 
   // a copy refused halfway: nothing changes
   S.refuse = 'maps/test-tag-celldesigner.xml';
@@ -68,7 +70,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   await page.click('.m2-ask-copy');
   await page.waitForSelector('.m2-ask-say.m2-ask-bad', { timeout: 60000 }).catch(function () {});
   var said = await page.$eval('.m2-ask-say', function (e) { return e.textContent; }).catch(function () { return ''; });
-  ok('1. refused halfway: said in the window, still connected', /Not copied, still connected/.test(said) && (await token()) === 'test-token', said);
+  ok('1. refused halfway: said in the window, still connected', /Not copied, still on GitHub/.test(said) && (await token()) === 'test-token', said);
   await page.keyboard.press('Escape'); await page.waitForTimeout(800);
   await list();
   var mid = await ids();

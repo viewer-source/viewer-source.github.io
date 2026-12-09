@@ -45,7 +45,8 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     ok(f.hash + ': a protein placed, no name', p1 && (await nameOf(p1)) === '', p1 + ' ' + (p1 && await nameOf(p1)));
     if (!p1) continue;
     await pick(p1); await paste('P04637');
-    ok(f.hash + ': a UniProt accession with HGNC symbol chosen: not added, not named, said', (await nameOf(p1)) === '' && /P04637 looks like UniProt: choose UniProt/.test(await page.evaluate(function () { var l = window.m2Messages.list(); return l.length ? l[l.length - 1].text : ''; })) && (await page.$eval('.m2-ed-pin', function (f) { return document.activeElement === f && f.value; })) === 'P04637');
+    var said = await page.evaluate(function () { var l = window.m2Messages.list(); return l.length ? l[l.length - 1].text : ''; });
+    ok(f.hash + ': a UniProt accession with HGNC symbol chosen: not added, not named, said', (await nameOf(p1)) === '' && /P04637 looks like UniProt: choose it in the list/.test(said) && (await page.$eval('.m2-ed-pin', function (f) { return document.activeElement === f && f.value; })) === 'P04637', said);
     await page.fill('.m2-ed-pin', ''); await page.keyboard.press('Escape');
     var tn = await page.evaluate(function () { return window.m2EditNow().text; });
     await pick(p1); await paste('PDPK1');

@@ -156,7 +156,7 @@ async function folder(b) {
   ok("the second tab: the first tab's file kept", f[nm] === tA);
   var beside = Object.keys(f).filter(function (k) { return k !== nm && f[k] === tB; });
   ok("the second tab's version written beside it", beside.length === 1, Object.keys(f).join(','));
-  ok('and said', /beside/i.test(await B.h.status()), await B.h.status());
+  ok('and said', /your version/i.test(await B.h.status()), await B.h.status());
   ok('no script error', !A.errs.length && !B.errs.length, A.errs.concat(B.errs).join(' | '));
   await ctx.close();
 }

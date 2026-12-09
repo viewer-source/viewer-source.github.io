@@ -5,7 +5,7 @@
 //   2. A map's menu: Rename map and Delete map, no Publish (every map is public already).
 //   3. Moved in the editor: saved into maps/<file> of the site repository.
 //   3b. No build started by the editor: each write is a push, which starts the site's build by itself.
-//   4. Switch where maps are saved: the GitHub card names the site's repository, never a data repository.
+//   4. Switch where maps are saved: GitHub offered, a data repository never named.
 //   No script error.
 //   node tests/one-repo.js [base address] [viewer folder: its editor served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
@@ -101,8 +101,9 @@ var FLAG = 'var ONE_REPO = !CLOSED && null === \'one\'';
   var sw = await page.$('#m2-ed-gh-off:visible');
   if (sw) { await sw.click(); await page.waitForTimeout(800); }
   var info = await page.$$eval('.m2-ask-i[data-info]', function (l) { return l.map(function (x) { return x.getAttribute('data-info'); }); });
-  var ghInfo = info.filter(function (t) { return /GitHub/.test(t) && /saved to this site/.test(t); });
-  ok('4. Switch where maps are saved: GitHub said as "this site\'s repository"', ghInfo.length > 0 && ghInfo.every(function (t) { return t.indexOf("this site's repository on GitHub") >= 0; }), info.join(' || ').slice(0, 300));
+  var said = await page.evaluate(function () { var d = document.querySelector('.m2-ask-now'); return d ? d.parentNode.textContent : ''; });
+  var ghInfo = info.filter(function (t) { return /GitHub/.test(t); });
+  ok('4. Switch where maps are saved: GitHub offered, no data repository named', ghInfo.length > 0 && !/-data\b/.test(info.join(' ') + said), (info.join(' || ') + ' || ' + said).slice(0, 400));
   ok('1. nothing asked of a data repository', !dataAsked.length, dataAsked.slice(0, 5).join(' ; '));
   ok('no script error', !errs.length, errs.slice(0, 3).join(' ; '));
   await b.close();
