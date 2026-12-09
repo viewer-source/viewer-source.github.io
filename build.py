@@ -651,10 +651,16 @@ def stage_public(data):
             then, body = front(md.stdout.decode('utf-8', errors='replace')) if not md.returncode else ({}, '')
         title = then.get('title', mid)   # the name it had at the commit, never a later one
         q = lambda v: json.dumps(str(v).replace('"', '').replace('\\', ''), ensure_ascii=False)
+        # its short ID (map_ids: trial; book File names and map IDs, Build: an experiment), read from the page as it is
+        # now: Publish writes it with published:, so the newest page names the version drawn
+        ids = ''
+        if re.match(r'^[0-9A-HJKMNP-TV-Z]{5}$', meta.get('map-id', '')) and re.match(r'^[1-9][0-9]*$', meta.get('map-id-version', '')):
+            ids = 'map-id: %s\nmap-id-version: %s\nmap-id-versions: %s\n%s' % (q(meta['map-id']), meta['map-id-version'], q(re.sub(r'[^0-9A-Za-z ,.:-]', '', meta.get('map-id-versions', ''))),
+                                                                       'map-id-trial: true\n' if meta.get('map-id-trial') == 'yes' else '')
         open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)
         open(os.path.join(out, name + '.md'), 'w', encoding='utf-8').write(
-            '---\ntitle: %s\ntopic: %s\ngroup: %s\norder: %d\npublished: %s\n---\n%s' % (
-                q(title), q(then.get('topic', title)), q(then.get('group', '')), number(then.get('order')), q(at), body.strip() + '\n'))
+            '---\ntitle: %s\ntopic: %s\ngroup: %s\norder: %d\npublished: %s\n%s---\n%s' % (
+                q(title), q(then.get('topic', title)), q(then.get('group', '')), number(then.get('order')), q(at), ids, body.strip() + '\n'))
         names.add(name)
         n += 1
     print('public versions: %d staged' % n)
@@ -700,6 +706,9 @@ def published(search, taken, folder='published'):
         more = {'topic': meta.get('topic', title), 'published': True, 'tag': 'public', 'written': meta.get('written', '')}
         if own:   # its map's ID stays out of the public index: the owner's list knows it by its public name (this entry's id)
             more['public_at'] = meta.get('published', '')
+            if meta.get('map-id'):   # its short ID (stage_public), for the address and the line under its title
+                more.update(map_id=meta['map-id'], map_version=number(meta.get('map-id-version')), map_versions=meta.get('map-id-versions', ''),
+                            map_id_trial=meta.get('map-id-trial') == 'true')
         if ext == '.sbgn':
             d, nodes = converted(f, mid, body, keep=True)
             if not d:

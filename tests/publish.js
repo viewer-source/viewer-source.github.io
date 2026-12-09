@@ -94,7 +94,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
       return json(404, { message: 'Not Found' });
     });
     await page.goto(base + Q, { waitUntil: 'load' });
-    if (tok) await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
+    await page.evaluate(function (tok) { if (tok) localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-addr', 'name'); }, tok);   // addresses by public name (plain)
     return page;
   };
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
@@ -117,6 +117,9 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   var count = function (page, id) { return page.$$eval('#m2-list .m2-map', function (l, id) { return l.filter(function (x) { return x.dataset.id === id; }).length; }, id); };
   var line = function (k, id) { var x = (D.files['maps/' + (id || ID) + '.md'] || '').match(new RegExp('^' + k + ': "([^"]*)"', 'm')); return x ? x[1] : null; };
   var settle = async function (page) { await page.waitForTimeout(5000); };
+  // short IDs on trial (map_ids: trial, tests/map-ids.js): the confirms name the ID and the address is the ID's; read here
+  // without them, and the address in Settings' Address 'name' form, so these checks hold with IDs on or off
+  var plain = function (t) { return t.replace(/#[0-9A-Z]{5}\/([a-z0-9-]+)/, '#$1').replace(/, with the ID [0-9A-Z]{5}\.[0-9]+ \(on trial\)/, '').replace(/; (its ID becomes|it gets the ID) [0-9A-Z]{5}\.[0-9]+( \(on trial\))?/, ''); };
 
   // 1. without a token
   var page = await mk(false);
@@ -140,7 +143,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   }
   dialogs = []; puts = []; var h0 = head();
   await pick(page, ID, 'Publish'); await settle(page);
-  ok('3. one confirm, the design\'s words and the address', dialogs.length === 1 && dialogs[0] === 'This map goes on your website at ' + base + '#publish-test-map in a minute or two. Anyone can see and download it.', dialogs.join(' | '));
+  ok('3. one confirm, the design\'s words and the address', dialogs.length === 1 && plain(dialogs[0]) === 'This map goes on your website at ' + base + '#publish-test-map in a minute or two. Anyone can see and download it.', dialogs.join(' | '));
   ok('3. one write, to the map\'s page in the data repository', puts.length === 1 && puts[0] === 'data:PUT:/contents/maps/' + ID + '.md', puts.join());
   ok('3. public: the name in small letters with dashes', line('public') === 'publish-test-map', line('public'));
   ok('3. published: the newest commit before the write, holding the file shown', line('published') === h0 && D.at[h0]['maps/' + ID + '.xml'] === text, line('published') + ' ' + h0);
@@ -161,7 +164,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   // 6. Publish this version
   dialogs = []; var was = line('published'), h1 = head();
   await pick(page, ID, 'Publish this version'); await settle(page);
-  ok('6. its confirm', dialogs.length === 1 && dialogs[0] === 'The version on your website is replaced by this one in a minute or two. Its address stays.', dialogs.join(' | '));
+  ok('6. its confirm', dialogs.length === 1 && plain(dialogs[0]) === 'The version on your website is replaced by this one in a minute or two. Its address stays.', dialogs.join(' | '));
   ok('6. published: moved to the newest commit, the name kept', line('published') === h1 && line('published') !== was && line('public') === 'publish-test-map', line('published'));
   // 7. undo and redo
   await (await row(page, ID)).click(); await page.waitForTimeout(500);
@@ -174,7 +177,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   D.files['maps/' + ID + '.md'] = fixed.replace(/^published: .*$/m, 'published: "live"'); commit('Map edited on the website in the viewer');
   await load(page); dialogs = []; var h7 = head();
   await pick(page, ID, 'Publish this version'); await settle(page);
-  ok('7b. on a map edited directly, its confirm says later saves stay on GitHub', dialogs.length === 1 && dialogs[0] === 'The version on your website is replaced by this one in a minute or two. Its address stays. Later saves stay on GitHub until you publish again or edit it in Website.', dialogs.join(' | '));
+  ok('7b. on a map edited directly, its confirm says later saves stay on GitHub', dialogs.length === 1 && plain(dialogs[0]) === 'The version on your website is replaced by this one in a minute or two. Its address stays. Later saves stay on GitHub until you publish again or edit it in Website.', dialogs.join(' | '));
   ok('7b. published: fixed at the newest commit again', line('published') === h7, line('published'));
   h1 = line('published');   // what Unpublish's undo (9) puts back
   // 8. renamed after Publish

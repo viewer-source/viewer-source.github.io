@@ -9484,11 +9484,47 @@
       });
     });
   }
+  var idGiven;
+  function idNow(m) {
+    idGiven = idGiven || {};
+    return idGiven[m.id] || (m.mapId ? { id: m.mapId, v: m.mapVersion || 0, vs: m.mapVersions || "" } : null);
+  }
+  function mapIdFor(m) {
+    var have = idNow(m);
+    if (have) return have.id;
+    var taken = {};
+    (V.siteList || []).concat(V.maps || [], V.publicVersions || []).forEach(function(x) {
+      if (x.mapId) taken[x.mapId] = 1;
+    });
+    Object.keys(idGiven).forEach(function(k) {
+      taken[idGiven[k].id] = 1;
+    });
+    for (var CROCK = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; ; ) {
+      var b = new Uint8Array(5), t = "";
+      crypto.getRandomValues(b);
+      for (var i = 0; i < 5; i++) t += CROCK[b[i] & 31];
+      if (!taken[t]) return t;
+    }
+  }
+  function today() {
+    var d = /* @__PURE__ */ new Date();
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+  function idNext(m) {
+    if (!V.mapIds) return null;
+    var h = idNow(m), id = mapIdFor(m), v = (h ? h.v : 0) + 1, vs = (h && h.vs ? h.vs + ", " : "") + v + " " + today();
+    return { id, v, vs, set: { "map-id": JSON.stringify(id), "map-id-version": String(v), "map-id-versions": JSON.stringify(vs), "map-id-trial": "yes" } };
+  }
+  function idBack(m) {
+    var h = idNow(m);
+    return h ? { set: { "map-id": JSON.stringify(h.id), "map-id-version": String(h.v), "map-id-versions": JSON.stringify(h.vs), "map-id-trial": "yes" }, h } : { drop: ["map-id", "map-id-version", "map-id-versions", "map-id-trial"], h: null };
+  }
   function markU(m, what) {
-    var id = m.id, name2 = pubName0(m) || publicNameFor(m), was = m.publishedAt || "", address = location.origin + location.pathname + "#" + name2;
-    var q = what === "publish" ? { title: "Publish", text: "This map goes on your website at " + address + " in a minute or two. Anyone can see and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish this version", text: "The version on your website is replaced by this one in a minute or two. Its address stays." + (m.publishedAt === "live" ? " Later saves stay on GitHub until you publish again or edit it in Website." : ""), yes: "Publish" } : null;
+    var id = m.id, name2 = pubName0(m) || publicNameFor(m), was = m.publishedAt || "", nx = what === "unpublish" ? null : idNext(m);
+    var address = location.origin + location.pathname + "#" + (nx ? nx.id + "/" + slug(mapName(m)) : name2);
+    var q = what === "publish" ? { title: "Publish", text: "This map goes on your website at " + address + " in a minute or two" + (nx ? ", with the ID " + nx.id + "." + nx.v + " (on trial)" : "") + ". Anyone can see and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish this version", text: "The version on your website is replaced by this one in a minute or two. Its address stays" + (nx ? (nx.v > 1 ? "; its ID becomes " : "; it gets the ID ") + nx.id + "." + nx.v + (nx.v > 1 ? "" : " (on trial)") : "") + "." + (m.publishedAt === "live" ? " Later saves stay on GitHub until you publish again or edit it in Website." : ""), yes: "Publish" } : null;
     return (q ? ask(q) : Promise.resolve(true)).then(function(go) {
-      if (go) return markGo(m, what, id, name2, was);
+      if (go) return markGo(m, what, id, name2, was, nx);
     });
   }
   var liveNow;
@@ -9511,17 +9547,23 @@
       tell(pubSay(e, "The website does not follow this map", true));
     });
   }
-  function markGo(m, what, id, name2, was) {
-    var lines = function(at3) {
-      return { set: { public: JSON.stringify(name2), published: JSON.stringify(at3) } };
+  function markGo(m, what, id, name2, was, nx) {
+    var ib = nx ? idBack(m) : null;
+    var lines = function(at3, ids) {
+      return { set: Object.assign({ public: JSON.stringify(name2), published: JSON.stringify(at3) }, ids && ids.set), drop: ids && ids.drop };
     };
-    var off = { drop: ["public", "published"] }, msg = { publish: "Map published in the viewer", changes: "Map published again in the viewer", unpublish: "Map unpublished in the viewer" }[what];
+    var off = { drop: ["public", "published"].concat(nx && ib.drop ? ib.drop : []), set: nx && ib.set ? ib.set : void 0 }, msg = { publish: "Map published in the viewer", changes: "Map published again in the viewer", unpublish: "Map unpublished in the viewer" }[what];
     var write2 = function(spec, message) {
       pubGiven = pubGiven || {};
       if (spec.set && spec.set.published === JSON.stringify("live")) liveNow[id] = 1;
       else delete liveNow[id];
-      if (spec.set) pubGiven[id] = name2;
+      if (spec.set && spec.set.public) pubGiven[id] = name2;
       else delete pubGiven[id];
+      if (nx) {
+        idGiven = idGiven || {};
+        if (spec.set && spec.set["map-id"]) idGiven[id] = { id: JSON.parse(spec.set["map-id"]), v: +spec.set["map-id-version"], vs: JSON.parse(spec.set["map-id-versions"]) };
+        else delete idGiven[id];
+      }
       return siteFront(id, spec, message).then(function() {
         privSoon();
         if (!privRun) privRead();
@@ -9535,7 +9577,7 @@
       at2 = h;
       return markOnGh(m, h);
     }).then(function() {
-      return write2(lines(at2), msg);
+      return write2(lines(at2, nx), msg);
     })).catch(function(err) {
       if (err === WAIT) return;
       listPast.splice(listPast.indexOf(e) >>> 0, 1);
@@ -9543,10 +9585,10 @@
       throw err;
     });
     var back2 = function() {
-      return what === "publish" ? write2(off, "Map unpublished in the viewer") : write2(lines(was), what === "changes" ? "Published version put back in the viewer" : "Map published again in the viewer");
+      return what === "publish" ? write2(off, "Map unpublished in the viewer") : write2(lines(was, ib), what === "changes" ? "Published version put back in the viewer" : "Map published again in the viewer");
     };
     var again = function() {
-      return what === "unpublish" ? write2(off, msg) : write2(lines(at2), msg);
+      return what === "unpublish" ? write2(off, msg) : write2(lines(at2, nx), msg);
     };
     e = { undo: function() {
       return fwd.then(back2).catch(pubFail("Not undone", true));
@@ -12849,6 +12891,12 @@
       e.publicName = meta.public;
       e.publishedAt = meta.published;
       e.tag = "public";
+    }
+    if (/^[0-9A-HJKMNP-TV-Z]{5}$/.test(meta["map-id"] || "")) {
+      e.mapId = meta["map-id"];
+      e.mapVersion = parseInt(meta["map-id-version"], 10) || 0;
+      e.mapVersions = meta["map-id-versions"] || "";
+      e.mapIdTrial = meta["map-id-trial"] === "yes";
     }
     if (sbm) {
       e.editBase = emptyBase();
