@@ -15,7 +15,7 @@
 //   node tests/edit-view-rounds.js [base address] [--local] --data=<clone of the site's data repository> [--file=<map file>]
 // --local: the working tree's editor routed in. Env PUT_MS (2500), STALE_MS (15000), BACK_MS (900), FAIL_PUT (the nth save
 // answered 502); --file: the map's text
-// to start from (default the data repository's maps/pdh-celldesigner.xml); a .sbgn file is played as an SBGN-ML map of the
+// to start from (default the data repository's test-maps/kept-for-tests/pdh-compartments-celldesigner.xml, played as maps/pdh-celldesigner.xml); a .sbgn file is played as an SBGN-ML map of the
 // owner's (the examples' extra/pdh-graphml/pdh-graphml.sbgn), its leftmost glyph moved
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var fs = require('fs'), path = require('path'), crypto = require('crypto'), { chromium } = require('playwright'), editorNow = require('./editor-now.js');
@@ -26,7 +26,7 @@ if (!data) { console.log('usage: node tests/edit-view-rounds.js [base] [--local]
 var PUT_MS = +(process.env.PUT_MS || 2500), STALE_MS = +(process.env.STALE_MS || 15000), BACK_MS = +(process.env.BACK_MS || 900), FAIL_PUT = +(process.env.FAIL_PUT || 0), fails = 0;
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 var SB = /\.sbgn$/.test(opt('file')), ID = SB ? 'pdh-sbgn' : 'pdh-celldesigner', PATH = 'maps/' + ID + (SB ? '.sbgn' : '.xml'), before = {}, putAt = 0, blobs = {}, puts = 0;   // --file=<...>.sbgn: the map as an SBGN-ML map of the owner's
-var files = {}; files[PATH] = fs.readFileSync(opt('file') || path.join(data, PATH), 'utf8');
+var files = {}; files[PATH] = fs.readFileSync(opt('file') || path.join(data, 'test-maps/kept-for-tests/pdh-compartments-celldesigner.xml'), 'utf8');   // the PDH map with two compartments besides the mitochondrion, kept for the test (the site's own may change)
 files['maps/' + ID + '.md'] = '---\ntitle: "Regulation of pyruvate dehydrogenase via PDK and PDP"\ntopic: "Pyruvate dehydrogenase"\ngroup: "CellDesigner"\norder: 18\n---\n';
 Object.keys(files).forEach(function (k) { blobs[gitSha(files[k])] = files[k]; });
 // the compartment moved: the one furthest left (its move re-fits the file); the region compared: the mitochondrion's
