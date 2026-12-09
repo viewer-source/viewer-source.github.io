@@ -146,7 +146,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await page.click('#m2-list .m2-spaces button:has-text("GitHub")'); await page.waitForTimeout(3000);
   ok('3. GitHub: the switch follows', (await sw(page)) === 'Website GitHub*', await sw(page));
   ok('3. GitHub: both private maps, not the public version', (await count(page, ID)) === 1 && (await count(page, ID2)) === 1 && (await count(page, PN)) === 0, [await count(page, ID), await count(page, ID2), await count(page, PN)].join(' '));
-  ok('3. GitHub: Deleted', !!(await page.$('#m2-list .m2-bin')));
+  ok('3. GitHub: no Deleted while nothing is deleted', !(await page.$('#m2-list .m2-bin')));
   ok('3. no tag on any row, each its extension', (await marks(page)) === 0 && (await exts(page)) === 0, (await marks(page)) + ' ' + (await exts(page)));
 
   // 4. addresses
