@@ -132,11 +132,11 @@ function viewerHunks() {
   ok('1. its name free: the new map is Unnamed map', (await title(id1b)) === 'Unnamed map', await title(id1b));
   await openBin();
   await menu('#m2-list .m2-binned[data-id="' + id1 + '"]', 'Restore');
-  ok('1. restored where its group has the name in its format by then: Unnamed map (1), as Finder; Deleted (0) stays', (await title(id1)) === 'Unnamed map (1)' && /^Deleted \(0\) /.test(await head()), (await title(id1)) + ' | ' + (await head()));
+  ok('1. restored where its group has the name in its format by then: Unnamed map (1), as Finder; Deleted gone with nothing in it', (await title(id1)) === 'Unnamed map (1)' && (await head()) === '', (await title(id1)) + ' | ' + (await head()));
   await menu('#m2-list .m2-map[data-id="' + id1 + '"]', 'Delete map');
   await openBin();
   await menu('#m2-list .m2-binned[data-id="' + id1 + '"]', 'Delete forever');
-  ok('1. deleted forever: its record gone, Deleted (0) stays', !(await recs()).some(function (r) { return r.id === id1; }) && /^Deleted \(0\) /.test(await head()), await head());
+  ok('1. deleted forever: its record gone, Deleted gone with nothing in it', !(await recs()).some(function (r) { return r.id === id1; }) && (await head()) === '', await head());
   // the second new map let go too, so the parts with a token have no map of the reader's (with one, the owner's list
   // has the tabs Website | GitHub and Deleted only under GitHub)
   await menu('#m2-list .m2-map[data-id="' + id1b + '"]', 'Delete map'); await openBin();
@@ -186,7 +186,7 @@ function viewerHunks() {
   built['test-glycolysis-graphml'] = built['test-glycolysis-sbgn'] = '2026-11-19T10:00:00Z';
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-token'); });
   await load(); await list();
-  ok('3. no token: a deleted site map not listed, Deleted (0)', (await ids()).indexOf('test-glycolysis-graphml') < 0 && (await ids()).indexOf('test-glycolysis-sbgn') < 0 && /^Deleted \(0\) /.test(await head()), await head());
+  ok('3. no token: a deleted site map not listed, no Deleted', (await ids()).indexOf('test-glycolysis-graphml') < 0 && (await ids()).indexOf('test-glycolysis-sbgn') < 0 && (await head()) === '', await head());
   delete built['test-glycolysis-graphml']; delete built['test-glycolysis-sbgn'];
 
   // 3b. the twin restored through its GraphML map

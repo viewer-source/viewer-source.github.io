@@ -1,6 +1,7 @@
-// Delete group, Restore into the group a map came from, the build's own maps (no page of their own) deleted, Deleted (0).
+// Delete group, Restore into the group a map came from, the build's own maps (no page of their own) deleted, Deleted hidden while empty.
 // GitHub is played by this script (page.route on api.github.com, a repository held in memory), as tests/deleted.js.
-//   1. Deleted is there with nothing in it: Deleted (0); its menu offers nothing to delete forever; opened, No deleted maps.
+//   1. Nothing deleted: no Deleted heading and no line above it (a first visit shows maps alone); the first delete (2)
+//      brings Deleted (1) in, closed and lit once.
 //   2. An SBGN-ML twin deleted on its own: maps/deleted.json says so, its GraphML map stays; the build listing it keeps it
 //      in Deleted; Restore takes its line out. Deleted forever: one commit, maps/deleted.json says forever.
 //   3. Delete group on a site group (AsthmaMap): every map's page says deleted:, the group gone, Deleted shows maps only;
@@ -122,22 +123,19 @@ function viewerHunks() {
   var binFile = function () { try { return JSON.parse(files['maps/deleted.json'] || '{}'); } catch (e) { return {}; } };
   await page.addInitScript(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
 
-  // 1. Deleted (0)
+  // 1. nothing deleted: no Deleted
   await load(); await list();
-  ok('1. Deleted (0) shown, closed', (await head()) === 'Deleted (0) shut', await head());
-  var t1 = await menuItems('#m2-list .m2-bin');
-  ok('1. its menu: no Delete all forever', t1.indexOf('Delete all forever') < 0, t1.join(', '));
-  await openBin();
-  ok('1. opened: No deleted maps', !!(await page.$('#m2-list .m2-bin-empty:text-is("No deleted maps")')));
-  var t1b = await menuItems('#m2-list .m2-bin-empty');
-  ok('1. the empty line\'s menu is the heading\'s (no New map there)', t1b.indexOf('New SBGN-ML map') < 0, t1b.join(', '));
+  ok('1. nothing deleted: no Deleted heading, no line', (await head()) === '' && !(await page.$('#m2-list .m2-bin-line')), await head());
 
   // 2. a twin alone
   var T = 'test-glycolysis-sbgn';
   var t2 = await menuItems('#m2-list .m2-map[data-id="' + T + '"]');
   ok('2. Delete map offered on an SBGN-ML twin', t2.indexOf('Delete map') >= 0, t2.join(', '));
   await menu('#m2-list .m2-map[data-id="' + T + '"]', 'Delete map');
+  var lit2 = await page.$eval('#m2-list .m2-bin', function (h) { return h.classList.contains('m2-bin-new'); }).catch(function () { return false; });
+  ok('2. the first delete brings Deleted (1) in, closed and lit once', (await head()) === 'Deleted (1) shut' && lit2, (await head()) + ' lit ' + lit2);
   ok('2. maps/deleted.json: the twin in Deleted', !!(binFile()[T] && binFile()[T].deleted && binFile()[T].written), files['maps/deleted.json']);
+  await openBin();
   ok('2. in Deleted, its GraphML map still listed', (await binned()).indexOf(T) >= 0 && (await ids()).indexOf('test-glycolysis-graphml') >= 0 && /glycolysis-graphml\.md/.test(Object.keys(files).join(' ')) && !/deleted:/.test(files['maps/test-glycolysis-graphml.md']));
   built[T] = binFile()[T].deleted;
   await load(); await list(); await openBin();

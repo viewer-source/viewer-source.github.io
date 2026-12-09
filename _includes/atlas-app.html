@@ -668,6 +668,8 @@ page, so its styles keep the base they were made on).
      closed url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 12 12%22%3E%3Cpath d=%22M3.5 1.5v9L9 6z%22 fill=%22%23888%22/%3E%3C/svg%3E') */
   .m2-group::before { content: ''; float: right; width: 12px; height: 12px; margin-top: 3px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 12px; }
   .m2-bin-line { border-top: 1px solid var(--m2-line); margin: 10px 0 0; }
+  .m2-bin-new { animation: m2-bin-new 1.6s ease-out; }   /* a map just deleted: the heading lit once */
+  @keyframes m2-bin-new { from { background: rgba(255, 200, 0, .28); } to { background: transparent; } }
   .m2-binned .m2-when { margin-left: 6px; font-size: 12px; opacity: .7; }   /* a deleted map looks as any other, chosen too: only its date lighter */
   .m2-group.m2-shut::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4 2l4 4-4 4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   .m2-drug { width: 16px; height: 16px; margin-left: 5px; vertical-align: -3px; }
@@ -3962,6 +3964,7 @@ page, so its styles keep the base they were made on).
     else go(e.m);
   }
   var binOpen = false;   // Deleted's heading: closed on every page load
+  var binSeenOut = {};   // the maps out of Deleted at the list's last drawing: one of them in Deleted now was deleted here
   // the list's scroll kept over a reload of this tab, any mode: the builds after the reload put it back where it was
   // (no scroll to the chosen map) until the reader moves the list or another map is shown
   var listTop = (function () {
@@ -4245,11 +4248,14 @@ page, so its styles keep the base they were made on).
     if (picked.length) { var inSight = pickRows().map(function (b) { return b.dataset.id; }); picked = picked.filter(function (id) { return inSight.indexOf(id) >= 0; }); }   // a group closed, a search: the selection is what is seen
     // Deleted (own.js: Delete map, Restore, Delete forever): under a line after every group, closed on each page load
     // (binOpen is never kept), its count in the heading; a date beside a name another deleted map has too. Shown
-    // whenever the editor is there, empty too (Deleted (0)), so where a deleted map goes is always in sight
+    // only while it holds a map, so a first visit shows maps alone; a map deleted on this page (seen out of Deleted at
+    // the last drawing) lights the heading once, so the eye follows it there
     var bin = q ? [] : maps.filter(function (m) { return m.binned; });
-    if (own && !q && !inSite) {   // Deleted: one's own, in GitHub
+    var binNew = bin.some(function (m) { return binSeenOut[m.id]; });
+    if (!q) { binSeenOut = {}; maps.forEach(function (m) { if (!m.binned) binSeenOut[m.id] = 1; }); }
+    if (own && !q && !inSite && bin.length) {   // Deleted: one's own, in GitHub
       box.appendChild(el('div', 'm2-bin-line'));
-      var bh = el('button', 'm2-group m2-bin' + (binOpen ? '' : ' m2-shut'), 'Deleted (' + bin.length + ')');
+      var bh = el('button', 'm2-group m2-bin' + (binOpen ? '' : ' m2-shut') + (binNew ? ' m2-bin-new' : ''), 'Deleted (' + bin.length + ')');
       bh.type = 'button'; bh.setAttribute('data-bin', '1');
       bh.addEventListener('click', function () { binOpen = !binOpen; buildList(document.getElementById('m2-search').value, true); });
       box.appendChild(bh);
@@ -4266,7 +4272,6 @@ page, so its styles keep the base they were made on).
         });
         box.appendChild(b);
       });
-      if (binOpen && !bin.length) { var be = el('div', 'm2-empty m2-bin-empty', 'No deleted maps'); be.setAttribute('data-bin', '1'); box.appendChild(be); }   // its menu is the heading's
     }
     // the links after the maps, in their groups (a group folds as any other); a search matches their names
     var hitLinks = links.filter(function (l) { return !q || matchMap(q, l); });
