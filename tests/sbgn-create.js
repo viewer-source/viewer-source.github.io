@@ -147,14 +147,15 @@ made.forEach(function (m, i) {
   if (!c2) why.push('the converter cannot read the file written');
   else {
     var want = d3(draw(c2));
-    if (d3(draw(m.g2)) !== want) why.push('the editor\'s drawing differs from the converter\'s of the file written');
+    var M = se.follow(m.s2, m.g2, opt), gf = Object.keys(M).length ? se.setPropsAll(m.g2, M, opt) : m.g2;   // as the editor follows the file written (sbgn.js sbKind)
+    if (d3(draw(gf)) !== want) why.push('the editor\'s drawing differs from the converter\'s of the file written');
     var re = se.graphml(m.s2, m.g, opt);
     if (d3(draw(re)) !== want) why.push('graphml(s2, base) is drawn differently');
     if (se.write(m.s2, c2, opt) !== m.s2) why.push('write(s2, conv(s2)) is not s2');
   }
   if (m.s2.indexOf('id="made1"') < 0 || m.s2.indexOf('value="P" variable="S12"') < 0 || m.s2.indexOf('text="Made one"') < 0) why.push('made1 not written as made');
   if (m.comp && !/id="made2" compartmentRef="/.test(m.s2)) why.push('made2 not in its compartment');
-  if (!/<(\w+:)?glyph class="simple chemical" id="chem1">\s*<(\w+:)?label text="ATP"\/>\s*<(\w+:)?bbox [^>]*\/>\s*<\/(\w+:)?glyph>/.test(m.s2)) why.push('chem1 not written as made');
+  if (!/<(\w+:)?glyph class="simple chemical" id="chem1">\s*<(\w+:)?label text="ATP"\/>\s*(<(\w+:)?clone\/>\s*)?<(\w+:)?bbox [^>]*\/>\s*<\/(\w+:)?glyph>/.test(m.s2)) why.push('chem1 not written as made');   // a clone marker where the map marks its copies of ATP
   if (m.comp && !/class="simple chemical" id="chem2" compartmentRef="/.test(m.s2)) why.push('chem2 not in its compartment');
   if (m.chem[0] && m.s2.indexOf('text="Renamed chemical"') < 0) why.push('the chemical\'s rename not written');
   if (m.chem[1] && m.s2.indexOf('id="' + m.chem[1].id + '"') >= 0) why.push('a deleted simple chemical still in the file');

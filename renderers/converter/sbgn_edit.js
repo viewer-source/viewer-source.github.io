@@ -204,7 +204,10 @@
   }
 
   // the GraphML of sbgnText: baseGraphml with the places sbgnml.read takes from sbgnText (graphml.write's numbers)
-  function graphml(t, base, opt) { return refsIn(t, graphml0(t, base, opt), opt); }   // a glyph's references taken from the file last (refsIn)
+  function graphml(t, base, opt) {   // a glyph's references taken from the file last (refsIn); its clone marker and binding class as the file has them (follow)
+    var g = refsIn(t, graphml0(t, base, opt), opt), M = follow(t, g, opt);
+    return Object.keys(M).length ? setPropsAll(g, M, opt) : g;
+  }
   function graphml0(t, base, opt) {
     var S = sbgn(t, opt), G = gml(base, opt), T = new Tags(base, G.doc), out = {}, St = styles(S);
     Object.keys(G.node).forEach(function (id) {   // a glyph deleted in the editor: its node and lines out
