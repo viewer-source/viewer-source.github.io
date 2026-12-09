@@ -4484,7 +4484,7 @@ page, so its styles keep the base they were made on).
   // second click or key press always starts from the map just chosen
   function addr(id) {
     var m = byId[id];
-    if (m && m.mapId && MAP_IDS && ADDR !== 'name' && !spacesFlow()) return m.mapId + (ADDR === 'words' && words(m.topic || m.title) ? '/' + words(m.topic || m.title) : '');   // a short ID (map_ids: trial), as Settings' Address says
+    if (m && m.mapId && MAP_IDS && ADDR !== 'name' && !(spacesFlow() && inMine(m))) return m.mapId + (ADDR === 'words' && words(m.topic || m.title) ? '/' + words(m.topic || m.title) : '');   // a short ID (map_ids: trial), as Settings' Address says; in Website and GitHub the website's map only (its ID opens the website row)
     return (!spacesFlow() && m && m.publicName) || id;
   }   // a published map's address: its public name, which opens the owner's map (akaOf); in Website and GitHub its own ID, the public name being the site's state
   function go(id) {

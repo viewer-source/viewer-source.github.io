@@ -11,6 +11,7 @@
 //      open it, the address rewritten to #<ID>/<name words>; the public name still opens it; #<ID>.1 says version 1 is
 //      not kept and names the versions; #<ID>.9 that there is none; an ID no map has said so.
 //   7. Settings' Address: ID alone gives #<ID>, Name the public name; kept after a reload.
+//   8. The same addresses in the site's Default style (Website and GitHub), the one a visitor opens.
 //   No script error.
 //   node tests/map-ids.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -185,6 +186,17 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   await page.waitForTimeout(300);
   ok('7. Address: Name, the public name', (await hash(page)) === '#' + pn, await hash(page));
   await page.evaluate(function () { localStorage.removeItem('atlas-addr'); });
+  // 8. the site's Default style (Website and GitHub, flow spaces), as a visitor opens the site: the same addresses
+  var Q0 = Q; Q = '?style=site-and-my-maps';
+  await load(page, MID);
+  ok('8. Default style: #<ID> opens it, the address the ID with the name\'s words', (await on(page)) === pn && (await hash(page)) === '#' + MID + '/publish-test-map', (await on(page)) + ' ' + (await hash(page)));
+  await load(page, pn);
+  ok('8. Default style: the public name opens it', (await on(page)) === pn, await on(page));
+  await page.evaluate(function () { var s = document.getElementById('m2-set-addr'); s.value = 'id'; s.dispatchEvent(new Event('change')); });
+  await page.waitForTimeout(300);
+  ok('8. Default style: Address: ID alone', (await hash(page)) === '#' + MID, await hash(page));
+  await page.evaluate(function () { localStorage.removeItem('atlas-addr'); });
+  Q = Q0;
   extra = [];
 
   ok('no script error', !errs.length, errs.join(' | '));
