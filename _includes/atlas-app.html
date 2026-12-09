@@ -2886,7 +2886,7 @@ page, so its styles keep the base they were made on).
     // Info is about the whole project, briefly, as MINERVA's (brief, on the whole project,
     // not the map): its name, its description, how many maps; the map's name and text stay under the map
     var pc = document.getElementById('m2-info-count');
-    var nm = typeof maps !== 'undefined' && maps ? maps.filter(function (m) { return !m.binned; }).length : 0;   // Deleted not counted
+    var nm = typeof maps !== 'undefined' && maps ? maps.filter(function (m) { return !m.binned && !hiddenHere(m); }).length : 0;   // Deleted and the hidden groups not counted
     if (pc && nm) pc.textContent = nm + (nm === 1 ? ' map' : ' maps');
     var t = document.getElementById('m2-wintitle'); if (t) t.textContent = WIN_NAMES[w];
     document.querySelectorAll('#m2-rail .m2-ri').forEach(function (b) { b.classList.toggle('m2-open', on && ((open && b.dataset.win === w) || (right && edOn && b.dataset.win === 'edit'))); });
@@ -3656,7 +3656,7 @@ page, so its styles keep the base they were made on).
   // Cmd+Delete then deletes the group, as the list's Delete group (own.js). Any other selection ends it
   var picked = [], pickFrom = null, pickedGroup = null;
   function pickGroup(name) {
-    pickSet(maps.filter(function (m) { return !m.binned && (m.group || '') === name; }).map(function (m) { return m.id; }));
+    pickSet(maps.filter(function (m) { return !m.binned && (m.group || '') === name && inSight(m); }).map(function (m) { return m.id; }));
     pickedGroup = name; groupLit();
   }
   function groupOff() { if (pickedGroup !== null) { pickedGroup = null; groupLit(); } }   // any other selection ends the group's
@@ -3957,6 +3957,8 @@ page, so its styles keep the base they were made on).
   function flow() { return document.documentElement.getAttribute('data-flow') || ''; }
   function spacesFlow() { return flow() === 'spaces'; }
   function inMine(m) { return !!(m.priv || m.mine); }
+  // a map of the list's tab in sight: with the Website and GitHub tabs, a group's heading acts on its own tab's maps only
+  function inSight(m) { return !hiddenHere(m) && (!twoSpaces() || (space === 'site') !== inMine(m)); }
   function connected() { try { return !!localStorage.getItem('atlas-edit-token'); } catch (e) { return false; } }
   // on a site with private maps (not publish: all) the tabs stay while connected, the GitHub tab empty too (its Deleted in
   // sight), so deleting the last own map never takes the list to the website's maps and an undo brings the map back where
@@ -4085,7 +4087,7 @@ page, so its styles keep the base they were made on).
     var inSite = two && space === 'site';
     if (two) {
       live = live.filter(function (m) { return inSite !== inMine(m); });
-      if (inSite) live = live.concat(siteVerList).map(function (m, i) { return [m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
+      if (inSite) live = live.concat(siteVerList.filter(function (m) { return !hiddenHere(m); })).map(function (m, i) { return [m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
       if (!q) {
         var sw = el('div', 'm2-spaces m2-space-sw');   // the two spaces as tabs on a line
         sw.setAttribute('role', 'tablist');
@@ -4661,7 +4663,7 @@ page, so its styles keep the base they were made on).
     add(m.downloads && m.downloads[0] && m.downloads[0].url);
     return out;
   }
-  function offSite() { return maps ? maps.filter(function (x) { return !x.mine && !x.binned; }) : []; }
+  function offSite() { return maps ? maps.filter(function (x) { return !x.mine && !x.priv && !x.binned && !hiddenHere(x); }) : []; }   // the site's maps in the list: not the reader's, not the owner's private ones, not a hidden group's
   function offSize(l) { return l.reduce(function (a, x) { return a + (x.size > 0 ? x.size : Infinity); }, 0); }
   function offChosen(x) { return !!(offChoice.all || offChoice.maps[x.id] || x.group && offChoice.groups[x.group]); }
   function offAhead() {
@@ -5480,6 +5482,7 @@ page, so its styles keep the base they were made on).
     tokenKey: { get: function () { return TOKEN_KEY; } },
     drafts: { get: function () { return drafts; } },
     folderName: { get: function () { return folderName; } },
+    inSight: { get: function () { return inSight; } },   // a map of the list's tab in sight (a group heading's actions)
     maps: { get: function () { return maps; } },   // the list in its order (the editor reads ahead nearest the map shown first)
     netIdle: { get: function () { return function () { return !busy && !queue.length; }; } }   // the pictures all in
   });

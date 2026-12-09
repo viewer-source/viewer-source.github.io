@@ -3,7 +3,7 @@ import { ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobS
 import { cdMap, cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, emptyBase, isSb, sbMap } from './sbgn.js';
-import { keepAsked, opsAll, opsDone, opsHas, opsKeep } from './outbox.js';
+import { keepAsked, keepGate, opsAll, opsDone, opsHas, opsKeep } from './outbox.js';
 import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntries, packPlan, pngSize, settleGlyphs, svgPixels, unzip, zip } from './minerva.js';
 import { ask, tell } from './say.js';
 
@@ -14,7 +14,7 @@ import { ask, tell } from './say.js';
     // viewer, so a page without the Edit tab loads none of it; the viewer keeps the
     // database's opening (V.draftDo, one place for its version), the drafts' read, the folder's name, the list's refresh
     // and the maps arrived on the site (V.arrived), and asks this part for the reader's maps (own, below).
-    function draftPut(id, rec) { if (!V.keepDue || V.keepDue()) keepAsked(); rec.id = id; V.drafts[id] = rec; V.draftIds(); return V.draftDo('readwrite', function (st) { return st.put(rec, id); }); }
+    function draftPut(id, rec) { keepAsked(); rec.id = id; V.drafts[id] = rec; V.draftIds(); return V.draftDo('readwrite', function (st) { return st.put(rec, id); }); }
     function draftDrop(id) {
       if (V.kept && V.kept.id === id && V.kept.draft) V.dropKept();
       if (!V.drafts[id]) return Promise.resolve();
@@ -77,6 +77,7 @@ import { ask, tell } from './say.js';
     })();
     }
     function minePut(r) {
+      keepAsked();   // a reader who keeps only maps of their own is asked too, after the same ten minutes
       mine[r.id] = r; mineFlag();
       return V.draftDo('readwrite', function (st) { return st.put(r, r.id); }, 'mine');
     }
@@ -87,6 +88,7 @@ import { ask, tell } from './say.js';
     var GROUPS_KEY;
     function __run4() {   // run at start, in order (__start)
     GROUPS_KEY = 'atlas-mine-groups';
+    keepGate(function () { return !V.keepDue || V.keepDue(); });
     }
     function mineGroups() {
       try { var a = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]'); return Array.isArray(a) ? a.filter(function (g) { return typeof g === 'string' && g; }) : []; } catch (e) { return []; }
@@ -323,8 +325,8 @@ import { ask, tell } from './say.js';
       if (mapItems.length) items = mapItems.concat([null], items);
       items.mapItems = mapItems.length;   // the viewer puts the map's downloads after them
       var siteG = t && !m && tg && !ownGroup(tg) && !t.dataset.bin && canRenameGroup(tg) ? tg : null;   // a site group: renamed too
-      var packG = t && !m && tg && !t.dataset.bin && inGroup(tg).length && inGroup(tg).every(cdOf) ? tg : null;   // a group of CellDesigner maps only: packed whole
-      if (packG) items = [packItem('Download as MINERVA zip', function () { packZip(inGroup(packG), true, packG); }), null].concat(items);
+      var packG = t && !m && tg && !t.dataset.bin && inSightGroup(tg).length && inSightGroup(tg).every(cdOf) ? tg : null;   // a group of CellDesigner maps only: packed whole
+      if (packG) items = [packItem('Download as MINERVA zip', function () { packZip(inSightGroup(packG), true, packG); }), null].concat(items);
       if (onGroup || siteG) items = [['Rename group', function () { renameGroup(siteG || g); }], null].concat(items);
       // items.last: put by the viewer under its own entries too, so Delete map is the menu's last line
       if (onGroup) items.last = [['Remove group', function () { removeU(g); }]];   // a removal: last, as Delete map
@@ -482,7 +484,7 @@ import { ask, tell } from './say.js';
     // website's versions) one after another. Not with a token: GitHub keeps the owner's changes, drafts are not used
     function backable() {
       if (repo() && token()) return [];
-      return V.maps.filter(function (m) { return !m.mine && !m.binned && !m.shownAs && V.drafts[m.id] && canCopy(m); });   // its changes can become a copy
+      return V.maps.filter(function (m) { return !m.mine && !m.binned && !m.shownAs && V.drafts[m.id]; });   // every website map with changes, as the bar offers it: the copy is made from the kept text itself
     }
     // One step of the list's undo (as Restore example maps): undone, each map's kept changes and its folder file are back
     // and the copy made in Deleted goes; redo lets them go again (a new copy)
@@ -1031,10 +1033,11 @@ import { ask, tell } from './say.js';
     // once, no question, the bar says it while editing. Publish this version in GitHub fixes it at a commit again
     function goLive(m) {
       if (!m || !m.priv || m.binned || V.oneRepo || !pubName0(m) || m.publishedAt === 'live' || !(repo() && token() && siteRepo())) return Promise.resolve();
-      var id = m.id, name = pubName0(m), was = m.publishedAt;
+      var id = m.id, name = pubName0(m), was = m.publishedAt, c = privNow && privNow[id], meta0 = c && c.meta;
       m.publishedAt = 'live';
+      if (c) c.meta = Object.assign({}, meta0, { public: name, published: 'live' });   // the kept row too: privSaved's fast path rebuilds the row from it, which would find the map not live at the next save
       return siteFront(id, { set: { public: JSON.stringify(name), published: JSON.stringify('live') } }, 'Map edited on the website in the viewer')
-        .catch(function (e) { if (e === WAIT) return; m.publishedAt = was; m.liveRefused = true; tell(pubSay(e, 'The website does not follow this map', true)); });   // the bar's notice gone with it (its next look)
+        .catch(function (e) { if (e === WAIT) return; m.publishedAt = was; if (c) c.meta = meta0; m.liveRefused = true; tell(pubSay(e, 'The website does not follow this map', true)); });   // the bar's notice gone with it (its next look)
     }
     function markGo(m, what, id, name, was) {   // the map's state taken when the question is answered
       var lines = function (at) { return { set: { public: JSON.stringify(name), published: JSON.stringify(at) } }; };
@@ -2410,10 +2413,11 @@ import { ask, tell } from './say.js';
       V.refreshMine();
     }
     function inGroup(name) { return V.maps.filter(function (m) { return !m.binned && (m.group || '') === name; }); }
+    function inSightGroup(name) { return inGroup(name).filter(function (m) { return !V.inSight || V.inSight(m); }); }   // the heading's tab only: a Website heading never reaches the GitHub tab's working maps
     function groupMaps(name, gh) {
       var editing = V.grid.classList.contains('m2-editing') && V.chosen, q = (document.getElementById('m2-search') || {}).value;
       var seen = q ? Array.prototype.map.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)'), function (b) { return b.dataset.id; }) : null;
-      return inGroup(name).filter(function (m) { return canDelete(m, gh) && !(editing && V.chosen.id === m.id) && (!seen || seen.indexOf(m.id) >= 0); });
+      return inSightGroup(name).filter(function (m) { return canDelete(m, gh) && !(editing && V.chosen.id === m.id) && (!seen || seen.indexOf(m.id) >= 0); });
     }
     function deleteGroupU(name, ms) {
       var own = ownGroup(name), at = mineGroups().indexOf(name), shut = !!V.closed[name], ks = ms.map(listKey);

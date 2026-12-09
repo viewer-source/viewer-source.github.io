@@ -7043,8 +7043,12 @@
   var box;
   var loaded;
   var persisted;
+  var due;
+  function keepGate(f) {
+    due = f;
+  }
   function keepAsked() {
-    if (persisted) return;
+    if (persisted || due && !due()) return;
     persisted = true;
     try {
       if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(function(y) {
@@ -7819,7 +7823,7 @@
 
   // editor/src/own.js
   function draftPut(id, rec) {
-    if (!V.keepDue || V.keepDue()) keepAsked();
+    keepAsked();
     rec.id = id;
     V.drafts[id] = rec;
     V.draftIds();
@@ -7938,6 +7942,7 @@
     }();
   }
   function minePut(r) {
+    keepAsked();
     mine[r.id] = r;
     mineFlag();
     return V.draftDo("readwrite", function(st) {
@@ -7954,6 +7959,9 @@
   var GROUPS_KEY;
   function __run43() {
     GROUPS_KEY = "atlas-mine-groups";
+    keepGate(function() {
+      return !V.keepDue || V.keepDue();
+    });
   }
   function mineGroups() {
     try {
@@ -8398,9 +8406,9 @@
     if (mapItems.length) items2 = mapItems.concat([null], items2);
     items2.mapItems = mapItems.length;
     var siteG = t && !m && tg && !ownGroup(tg) && !t.dataset.bin && canRenameGroup(tg) ? tg : null;
-    var packG = t && !m && tg && !t.dataset.bin && inGroup(tg).length && inGroup(tg).every(cdOf) ? tg : null;
+    var packG = t && !m && tg && !t.dataset.bin && inSightGroup(tg).length && inSightGroup(tg).every(cdOf) ? tg : null;
     if (packG) items2 = [packItem("Download as MINERVA zip", function() {
-      packZip(inGroup(packG), true, packG);
+      packZip(inSightGroup(packG), true, packG);
     }), null].concat(items2);
     if (onGroup || siteG) items2 = [["Rename group", function() {
       renameGroup(siteG || g);
@@ -8616,7 +8624,7 @@
   function backable() {
     if (repo() && token()) return [];
     return V.maps.filter(function(m) {
-      return !m.mine && !m.binned && !m.shownAs && V.drafts[m.id] && canCopy(m);
+      return !m.mine && !m.binned && !m.shownAs && V.drafts[m.id];
     });
   }
   function backToSite(ms) {
@@ -9479,11 +9487,13 @@
   }
   function goLive(m) {
     if (!m || !m.priv || m.binned || V.oneRepo || !pubName0(m) || m.publishedAt === "live" || !(repo() && token() && siteRepo())) return Promise.resolve();
-    var id = m.id, name2 = pubName0(m), was = m.publishedAt;
+    var id = m.id, name2 = pubName0(m), was = m.publishedAt, c = privNow && privNow[id], meta0 = c && c.meta;
     m.publishedAt = "live";
+    if (c) c.meta = Object.assign({}, meta0, { public: name2, published: "live" });
     return siteFront(id, { set: { public: JSON.stringify(name2), published: JSON.stringify("live") } }, "Map edited on the website in the viewer").catch(function(e) {
       if (e === WAIT) return;
       m.publishedAt = was;
+      if (c) c.meta = meta0;
       m.liveRefused = true;
       tell(pubSay(e, "The website does not follow this map", true));
     });
@@ -11984,12 +11994,17 @@
       return !m.binned && (m.group || "") === name2;
     });
   }
+  function inSightGroup(name2) {
+    return inGroup(name2).filter(function(m) {
+      return !V.inSight || V.inSight(m);
+    });
+  }
   function groupMaps(name2, gh2) {
     var editing2 = V.grid.classList.contains("m2-editing") && V.chosen, q = (document.getElementById("m2-search") || {}).value;
     var seen2 = q ? Array.prototype.map.call(document.querySelectorAll("#m2-list .m2-map:not(.m2-binned)"), function(b) {
       return b.dataset.id;
     }) : null;
-    return inGroup(name2).filter(function(m) {
+    return inSightGroup(name2).filter(function(m) {
       return canDelete(m, gh2) && !(editing2 && V.chosen.id === m.id) && (!seen2 || seen2.indexOf(m.id) >= 0);
     });
   }
@@ -15909,8 +15924,11 @@
   function delOn() {
     return palOn() || textDel();
   }
+  var textGone;
   function unmarked(t0, t) {
     if (!textDel() || t === t0 || sbJs.gone(t0).length || !sbJs.gone(t).length) return t;
+    var k = V.current && V.current.id;
+    if (k) textGone[k] = (textGone[k] || []).concat(sbJs.gone(t));
     return t.replace(/\s*<!-- deleted: [^>]*? -->\s*$/, t0.match(/\s*$/)[0]);
   }
   var KEYS;
@@ -16034,6 +16052,7 @@
   var TEXT_CLIP;
   function __run633() {
     clip = null;
+    textGone = {};
     TEXT_CLIP = { fmt: "graphml", name: "GraphML", out: textClipOut, put: textClipIn, why: function() {
       return null;
     } };
@@ -16050,7 +16069,7 @@
   function textClipIn(c, dx, dy, refs2) {
     var r, t;
     try {
-      var gone = sbJs.gone(shared.text);
+      var gone = sbJs.gone(shared.text).concat(textGone[V.current && V.current.id] || []);
       r = import_graphml_edit.default.clipIn(shared.text, c, { dx, dy, taken: function(q) {
         return gone.indexOf(q) >= 0;
       } });
@@ -19464,8 +19483,10 @@
         } else if (r.status >= 500) sendFailed("net");
         else warn("Not saved to GitHub (" + r.status + ": " + (d.message || "") + "). Kept in this browser, tried again with your next change.");
       });
-    }).catch(function() {
-      sendFailed("net");
+    }).catch(function(e) {
+      var w = whyFailed(e);
+      if (w === "other") warn("Not on GitHub, kept in this browser (" + (e && e.message ? e.message : e) + ").");
+      else sendFailed(w);
     }).then(function() {
       if (putOpen === target) putOpen = null;
       if (sending[target.id] === body) delete sending[target.id];

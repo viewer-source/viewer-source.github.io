@@ -25,6 +25,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/clip-live.js [base address] [--local] --data=<clone of the data repository>   (--local: the working tree's
 //   editor, renderers and page routed in; Testing Glycolysis from its test set, added as a person adds a file)
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), cp = require('child_process'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
@@ -104,7 +105,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
       return Array.prototype.map.call(m.children, function (c) { return c.classList.contains('m2-sep') ? '|' : c.classList.contains('m2-cx-head') ? null : ((c.querySelector('button') || c).childNodes[0].nodeValue || '').trim(); }).filter(function (x) { return x != null; });
     });
     await page.keyboard.press('Escape'); await page.waitForTimeout(100);
-    return rows;
+    return rows[0] === 'Save changes' && rows[1] === '|' ? rows.slice(2) : rows;   // Save changes first while changes wait in this browser: the items under test after it
   };
   var key = async function (k) { await page.keyboard.press(k); await page.waitForTimeout(1500); };
   var fresh = function (now, was) { return Object.keys(now).filter(function (id) { return !was[id]; }); };

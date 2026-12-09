@@ -287,7 +287,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
             else warn('Not saved to GitHub (' + r.status + ': ' + (d.message || '') + '). Kept in this browser, tried again with your next change.');
           });
         })
-        .catch(function () { sendFailed('net'); })
+        .catch(function (e) {   // a lost connection waits; a fault of the code (in the success branch: privSaved, the store) is said, never taken for Offline
+          var w = whyFailed(e);
+          if (w === 'other') warn('Not on GitHub, kept in this browser (' + (e && e.message ? e.message : e) + ').'); else sendFailed(w);
+        })
         .then(function () {
           if (putOpen === target) putOpen = null;
           if (sending[target.id] === body) delete sending[target.id];

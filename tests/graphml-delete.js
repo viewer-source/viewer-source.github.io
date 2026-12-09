@@ -6,7 +6,8 @@
 //      negative places, shifted out of them at the first change), byte for byte from then on;
 //      Cmd+Shift+Z: deleted again; Cmd+Z;
 //   2. the right-click menu over it: Cut and Copy at the top, Delete last; the menu's Delete takes it; Cmd+Z;
-//   3. Cmd+X on it: gone from the file; Cmd+Z: back;
+//   3. Cmd+X on it: gone from the file; Cmd+Z: back; copied, deleted and pasted: the paste under a new id, not the
+//      deleted node's; Cmd+Z twice;
 //   4. a complex: the Delete key takes it with its members and the lines at them; Cmd+Z;
 //   5. a compartment with content: the Delete key changes nothing; its menu has neither Cut nor Delete;
 //   6. a line alone, by the right-click menu over it: Delete takes the line, its ends stay; Cmd+Z;
@@ -134,7 +135,8 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
     ok('Cmd+Z: back', (await text()) === t0);
     // 2. the right-click menu
     var mr = await menu(await centre(pid), true);
-    ok('its menu: Cut and Copy at the top, Delete last', mr[0] === 'Cut' && mr[1] === 'Copy' && mr[mr.length - 1] === 'Delete', mr.join(' / '));
+    var mo = mr[0] === 'Save changes' ? mr.slice(2) : mr;   // Save changes first while changes wait in this browser (the quiet start)
+    ok('its menu: Cut and Copy at the top (after Save changes), Delete last', mo[0] === 'Cut' && mo[1] === 'Copy' && mo[mo.length - 1] === 'Delete', mr.join(' / '));
     if (mr.indexOf('Delete') >= 0) {
       await choose('Delete');
       ok('the menu\'s Delete takes it, as the key does', (await text()) === t1);
@@ -148,6 +150,14 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
     ok('Cmd+X: gone from the file, as Delete takes it', tx === t1);
     await key('Control+z');
     ok('Cmd+Z: back', (await text()) === t0);
+    // 3b. copied, deleted, pasted: the paste takes a new id, never the deleted node's (the three-way join would read it as
+    // the old node changed)
+    await select(await centre(pid));
+    await key('Control+c'); await key('Delete'); await key('Control+v');
+    var Mp = await gm(), np = Object.keys(Mp.N).filter(function (id) { return !M0.N[id]; });
+    ok('copied, deleted and pasted: one new node, not under the deleted node\'s id', !Mp.N[pid] && np.length === 1, 'new: ' + np.join(' ') + (Mp.N[pid] ? ', ' + pid + ' taken again' : ''));
+    await key('Control+z'); await key('Control+z');
+    ok('Cmd+Z twice: back', (await text()) === t0);
   }
   // 4. a complex with its members
   var cx = Object.keys(M0.N).filter(function (id) { return M0.N[id].kind === 'Complex' && M0.N[id].group && M0.N[id].kids > 0; });

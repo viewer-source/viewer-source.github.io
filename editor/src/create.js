@@ -1851,8 +1851,13 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function delOn() { return palOn() || textDel(); }
     // sbgn_edit's deleted mark (a comment of ids at the file's end, for an SBGN-ML map's write()) kept out of a text that
     // is the file itself, which comes back with nothing added; the file's own ending kept
+    // The ids it held are kept beside the text (textGone, by map), so a paste later in the same visit never takes the id of
+    // a node deleted here: the three-way join would read the new node as the old one changed
+    var textGone;   // set at start (__run63)
     function unmarked(t0, t) {
       if (!textDel() || t === t0 || sbJs.gone(t0).length || !sbJs.gone(t).length) return t;
+      var k = V.current && V.current.id;
+      if (k) textGone[k] = (textGone[k] || []).concat(sbJs.gone(t));
       return t.replace(/\s*<!-- deleted: [^>]*? -->\s*$/, t0.match(/\s*$/)[0]);
     }
     // the arrow keys move the state variable selected round its node's border by 1 unit, with Shift by 10, along
@@ -1943,7 +1948,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // last: where the copy last landed on each map, so a further paste there goes one grid step on
     var clip, TEXT_CLIP;
     function __run63() {   // run at start, in order (__start)
-    clip = null;
+    clip = null; textGone = {};
     TEXT_CLIP = { fmt: 'graphml', name: 'GraphML', out: textClipOut, put: textClipIn, why: function () { return null; } };   // Cut as Delete (nodesDelete)
     }
     function clipPart() { var f = propFmt(); return f && f.clip ? f.clip : full() && shared.F && shared.F.textClip && sbJs ? TEXT_CLIP : null; }
@@ -1954,7 +1959,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function textClipIn(c, dx, dy, refs) {
       var r, t;
       try {
-        var gone = sbJs.gone(shared.text);   // ids deleted on this map stay taken (sbgn_edit's deleted mark), as for the palette's new ids
+        var gone = sbJs.gone(shared.text).concat(textGone[V.current && V.current.id] || []);   // ids deleted on this map stay taken (sbgn_edit's deleted mark, kept apart by unmarked), as for the palette's new ids
         r = GE.clipIn(shared.text, c, { dx: dx, dy: dy, taken: function (q) { return gone.indexOf(q) >= 0; } });
         var moves = c.glyphs.filter(function (g) { return refs[g.id] != null; }).map(function (g) { return [r.ids[g.id], refs[g.id]]; });
         t = moves.length ? sbJs.moveInto(r.text, moves) : r.text;

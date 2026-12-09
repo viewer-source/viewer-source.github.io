@@ -12,11 +12,13 @@
 // map deleted forever; Deleted's file for the build's own maps), one record per change in the order made, its key the
 // store's own counter (seq): { seq, key: the data repository, kind, args, ids, show, at }; own.js sends them (opSend,
 // opsDrain) one at a time and lets each go once GitHub has it.
-var dbP, opsP, box, loaded, persisted;
-// the browser asked once a change is first kept here to keep the site's data when storage runs short (Safari's seven
-// days, a full disk); asked then, not at the first visit, as Firefox puts it to the reader
+var dbP, opsP, box, loaded, persisted, due;
+// the browser asked to keep the site's data when storage runs short (Safari's seven days, a full disk) at a change kept
+// here once the quiet start's ten minutes of editing have passed (due, given by own.js from the page's keepDue), not at
+// the first visit or the first change, as Firefox puts the question to the reader
+export function keepGate(f) { due = f; }
 export function keepAsked() {
-  if (persisted) return;
+  if (persisted || (due && !due())) return;
   persisted = true;
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(function (y) { if (!y) return navigator.storage.persist(); }).catch(function () {}); } catch (e) {}
 }
