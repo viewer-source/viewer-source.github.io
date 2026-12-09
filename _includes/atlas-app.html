@@ -4552,7 +4552,7 @@ page, so its styles keep the base they were made on).
   var ONE_REPO = !CLOSED && {{ site.repositories | jsonify }} === 'one';
   // map_ids: yes in _config.yml (the demo; book File names and map IDs): Publish gives a
   // published map a short ID, which opens it (#7K2QX, #7K2QX/<name words>, #7K2QX.3) and shows under its title
-  var MAP_IDS = !CLOSED && {{ site.map_ids | jsonify }} === 'yes';
+  var MAP_IDS = !CLOSED && {{ site.map_ids | jsonify }} === true;   // YAML reads yes as true
   var PUBLISH_ALL = !!CLOSED || ONE_REPO || {{ site.publish | jsonify }} === 'all', privList = [], privIn = PUBLISH_ALL || !(function () { try { return localStorage.getItem('atlas-edit-token'); } catch (e) { return null; } })();
   // the owner's list waits for their private maps (setPrivate), at most 3 s, so a reload never shows the list without them
   // first (the site's maps alone, their own groups empty, no Website | GitHub) and then jumps to the right one; the map is shown meanwhile
