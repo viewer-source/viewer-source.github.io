@@ -228,7 +228,7 @@ the two ports of every process and gate (the header's ports), their sticks put b
 - `if gin and gout and math.dist(gin, gout) < 2:`: both in one place (a file's slip): computed instead
 - `if gin or gout:`: the file's own ports (SBGN-ML's, through the converter), a missing one mirrored
 - `if not I and not O:`: no arcs: a bare glyph, its antennas grown by its first arc
-a stick as wide as its widest arc, thinner than the glyph's border when the arc is (it reads as part of the line, not of the glyph) a stick only where an arc is attached (the second grows only when another link is attached to it): port one with an arc coming in, port two with one leaving; nothing coming in (reversible), each leaving arc on the nearer port, as edge_svg puts it
+a stick as wide as its widest arc and in that arc's colour, thinner than the glyph's border or another colour when the arc is (it reads as part of the line, not of the glyph) a stick only where an arc is attached (the second grows only when another link is attached to it): port one with an arc coming in, port two with one leaving; nothing coming in (reversible), each leaving arc on the nearer port, as edge_svg puts it
 
 - `q = next(p for p in q if p is q[-1] or not self.on_stick(nid, p))`: bends on a stick left out first, as edge_svg
 - `d1 = self.stick_end(nid, e1, one, n_in + ([] if I else n_out))`: reversible: a leaving arc may take either
