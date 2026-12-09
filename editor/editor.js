@@ -2397,7 +2397,7 @@
           wf.title = wf.disabled ? "Set by the side of the submap the terminal sits on" : "";
         }
         var an = hubGroup(i) ? sbAnts()[nodes2[i].id] : null;
-        return { label: nameOf(i), font: o.font, fill: o.fill ? o.fill.slice(0, 7).toLowerCase() : "", line: (o.line || "#000000").slice(0, 7).toLowerCase(), width: o.width, multimer: o.multimer, way: sbJs.wayOfR && sbJs.wayOfR(r) || "right", ant: an == null ? "" : an };
+        return { label: nameOf(i), font: o.font, fill: o.fill ? o.fill.slice(0, 7).toLowerCase() : "", line: (o.line || "#000000").slice(0, 7).toLowerCase(), width: o.width, multimer: o.multimer, tcol: (o.text || "#000000").slice(0, 7).toLowerCase(), bold: !!o.bold, way: sbJs.wayOfR && sbJs.wayOfR(r) || "right", ant: an == null ? "" : an };
       }
     };
   }
@@ -2496,8 +2496,8 @@
   function sbOff(k, i) {
     var c = sbClasses()[nodes2[i].id] || "";
     if (k === "way") return !TAGS.test(c);
-    if (TAGS.test(c)) return !/^(label|font|w|h|fill|line|width)$/.test(k);
-    if (k === "label" || k === "font") return !sbJs.NAMED.test(c);
+    if (TAGS.test(c)) return !/^(label|font|tcol|bold|w|h|fill|line|width)$/.test(k);
+    if (k === "label" || k === "font" || k === "tcol" || k === "bold") return !sbJs.NAMED.test(c);
     if (k === "multimer") return !hasMulti(c.replace(/ multimer$/, ""));
     if (k === "ant") return !hubGroup(i) || sbAnts()[nodes2[i].id] == null;
     if (EXTRA.indexOf(k) >= 0) return true;
@@ -2524,7 +2524,11 @@
     ids.forEach(function(id) {
       if (k === "label") t2 = sbJs.label(t2, id, v.replace(/[\r\n]+/g, " "));
       else if (k === "multimer") t2 = sbJs.multimer(t2, id, v);
-      else if (k === "width") {
+      else if (k === "bold") t2 = sbJs.restyle(t2, id, { bold: !!v });
+      else if (k === "tcol") {
+        var tc = hex(v);
+        if (tc !== null) t2 = sbJs.restyle(t2, id, { text: tc && tc !== "#000000" ? tc : null });
+      } else if (k === "width") {
         var x = parseFloat(v);
         if (isFinite(x)) t2 = sbJs.restyle(t2, id, { width: Math.min(Math.max(x, 0.25), 20) });
       } else if (k === "font") {
@@ -6396,7 +6400,7 @@
       },
       off: function(k, i) {
         if (k === "pic") return !cdPicAble(i);
-        return k === "line" || k === "ant" || k === "way" || k === "ss" && /^(COMPARTMENT|DEGRADED)$/.test(pNow.cls) || /^(mem|outer|inner)$/.test(k) && pNow.cls !== "COMPARTMENT" || /^(label|font|fill|multimer)$/.test(k) && pNow.cls === "DEGRADED" || /^(width|multimer|def|font)$/.test(k) && pNow.cls === "COMPARTMENT" || /^(multimer|def)$/.test(k) && pNow.cls === "COMPLEX" || k === "width" && pNow.cls === "UNKNOWN";
+        return k === "line" || k === "ant" || k === "way" || k === "tcol" || k === "bold" || k === "ss" && /^(COMPARTMENT|DEGRADED)$/.test(pNow.cls) || /^(mem|outer|inner)$/.test(k) && pNow.cls !== "COMPARTMENT" || /^(label|font|fill|multimer)$/.test(k) && pNow.cls === "DEGRADED" || /^(width|multimer|def|font)$/.test(k) && pNow.cls === "COMPARTMENT" || /^(multimer|def)$/.test(k) && pNow.cls === "COMPLEX" || k === "width" && pNow.cls === "UNKNOWN";
       },
       look: function(i) {
         var id = nodes2[i].id;
@@ -16956,6 +16960,8 @@
     ROWS = [
       ["label", "Label", "text"],
       ["font", "Font size", "num", ' min="1" max="200"', "The name\u2019s size"],
+      ["tcol", "Text colour", "colour", "", "The name\u2019s colour"],
+      ["bold", "Bold", "check", "", "The name in bold"],
       ["w", "Width", "num"],
       ["h", "Height", "num"],
       ["fill", "Fill colour", "colour"],
@@ -17051,7 +17057,7 @@
     Array.prototype.forEach.call(props.querySelectorAll(".m2-mixed"), function(tr) {
       tr.classList.remove("m2-mixed");
     });
-    props.querySelector("#m2-ed-multimer").indeterminate = false;
+    props.querySelector("#m2-ed-multimer").indeterminate = props.querySelector("#m2-ed-bold").indeterminate = false;
     ROWS.forEach(function(r) {
       if (r[2] !== "check") field(r[0]).placeholder = r[0] === "fill" ? "none" : "";
     });
@@ -17216,8 +17222,8 @@
   function propSet(k) {
     var ns = propNodes();
     if (!ns.length) return;
-    var f = field(k), v = k === "multimer" ? f.checked : f.value;
-    if (ns.length > 1 && k !== "multimer" && v === "" && f.closest("tr").classList.contains("m2-mixed")) {
+    var f = field(k), chk = f.type === "checkbox", v = chk ? f.checked : f.value;
+    if (ns.length > 1 && !chk && v === "" && f.closest("tr").classList.contains("m2-mixed")) {
       propsShow(true);
       return;
     }
@@ -24224,11 +24230,11 @@
     parse();
     return { p: edges2[k].pts[at2], at: Q, k: k + 1 };
   }
-  function unbend(list2) {
+  function unbend(list2, selE) {
     var t = import_graphml_edit.default.unbend(shared.text, list2);
     if (t === shared.text) return false;
     keyGuides = null;
-    return commit(t, { name: "bend point removed", sel: [] });
+    return commit(t, { name: "bend point removed", sel: [], selE });
   }
   var rclick;
   function __run373() {
@@ -24994,6 +25000,14 @@
     setPort({ k: pp.k, end: pp.end, n: pp.n, to }, true);
   }
   function __run443() {
+    window.addEventListener("keydown", function(e) {
+      if (e.key !== "Delete" && e.key !== "Backspace" || e.ctrlKey || e.metaKey || e.altKey || !shared.text || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName)) return;
+      var pt2 = partSel();
+      if (!pt2 || pt2.p == null || !edges2[pt2.k]) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      unbend([pt2.p], [edges2[pt2.k].id]);
+    }, true);
     document.addEventListener("keydown", function(e) {
       if (!shared.text) return;
       var mod = e.ctrlKey || e.metaKey, k = V.letter(e) || (e.key || "").toLowerCase();

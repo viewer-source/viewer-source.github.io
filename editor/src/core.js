@@ -3407,11 +3407,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // a bend point taken away (CellDesigner's own model: bend points are put and removed by hand,
     // CellDesigner's right click Remove Anchor Point; yEd: Delete): its y:Point out of the text, one undo step.
     // On a CellDesigner map the glyph then sits midway on the segment it is on, as CellDesigner puts it
-    function unbend(list) {
+    function unbend(list, selE) {   // selE: the lines kept selected after (a bend point picked on a line selected alone)
       var t = GE.unbend(shared.text, list);
       if (t === shared.text) return false;
       keyGuides = null;
-      return commit(t, { name: 'bend point removed', sel: [] });
+      return commit(t, { name: 'bend point removed', sel: [], selE: selE });
     }
     var rclick;
     function __run37() {   // run at start, in order (__start)
@@ -3904,6 +3904,13 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
     // the keys: arrows move the selection by 1 (Shift: 10), Ctrl or Cmd with Z undoes, with S saves; Esc clears
     function __run44() {   // run at start, in order (__start)
+    window.addEventListener('keydown', function (e) {   // a bend point picked on a line selected alone: Delete removes that point and the line stays selected (before the formats' Delete, which takes the line)
+      if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.ctrlKey || e.metaKey || e.altKey || !shared.text || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName)) return;
+      var pt = partSel();
+      if (!pt || pt.p == null || !edges2[pt.k]) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      unbend([pt.p], [edges2[pt.k].id]);
+    }, true);
     document.addEventListener('keydown', function (e) {
       if (!shared.text) return;
       var mod = e.ctrlKey || e.metaKey, k = V.letter(e) || (e.key || '').toLowerCase();   // the letter typed, else its place on the keyboard, so Z, Y, S, A work in any layout

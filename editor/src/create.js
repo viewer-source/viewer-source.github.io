@@ -2512,7 +2512,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // its handles resize it (holderSize). Grid size is beside the Grid and Snap switches (core.js)
     var ROWS, props, EROWS, RROWS;
     function __run43() {   // run at start, in order (__start)
-    ROWS = [['label', 'Label', 'text'], ['font', 'Font size', 'num', ' min="1" max="200"', 'The name\u2019s size'], ['w', 'Width', 'num'], ['h', 'Height', 'num'], ['fill', 'Fill colour', 'colour'],
+    ROWS = [['label', 'Label', 'text'], ['font', 'Font size', 'num', ' min="1" max="200"', 'The name\u2019s size'], ['tcol', 'Text colour', 'colour', '', 'The name\u2019s colour'], ['bold', 'Bold', 'check', '', 'The name in bold'], ['w', 'Width', 'num'], ['h', 'Height', 'num'], ['fill', 'Fill colour', 'colour'],
       ['line', 'Border colour', 'colour'], ['width', 'Border width', 'num'], ['multimer', 'Multimer', 'check']];
     // a row: [key, name, kind (text, num, colour, check), its input's limits, its title]; a format's part may add its own rows (propRows)
     props = document.createElement('div');
@@ -2583,7 +2583,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         return;
       }
       Array.prototype.forEach.call(props.querySelectorAll('.m2-mixed'), function (tr) { tr.classList.remove('m2-mixed'); });
-      props.querySelector('#m2-ed-multimer').indeterminate = false;
+      props.querySelector('#m2-ed-multimer').indeterminate = props.querySelector('#m2-ed-bold').indeterminate = false;
       ROWS.forEach(function (r) { if (r[2] !== 'check') field(r[0]).placeholder = r[0] === 'fill' ? 'none' : ''; });
       props.hidden = i < 0 && k < 0;   // only with its node or line: nothing selected, no Properties
       if (props.hidden) return;
@@ -2676,8 +2676,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function propSet(k) {   // the label, its font size, a colour, the border width or multimer, from its field (the format's part writes it), to every node it is for
       var ns = propNodes();
       if (!ns.length) return;
-      var f = field(k), v = k === 'multimer' ? f.checked : f.value;
-      if (ns.length > 1 && k !== 'multimer' && v === '' && f.closest('tr').classList.contains('m2-mixed')) { propsShow(true); return; }   // left mixed: nothing set
+      var f = field(k), chk = f.type === 'checkbox', v = chk ? f.checked : f.value;
+      if (ns.length > 1 && !chk && v === '' && f.closest('tr').classList.contains('m2-mixed')) { propsShow(true); return; }   // left mixed: nothing set
       if (!keepSel(function () { return propFmt().set(k, v, ns); })) propsShow(true);
     }
     function keepSel(f) {   // a change made, the selection as it was (by id) selected again: a value set keeps every node chosen

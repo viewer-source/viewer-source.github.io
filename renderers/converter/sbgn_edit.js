@@ -895,12 +895,13 @@
       var want = lookG(G, id), have = fileLook(St, id, cls);
       // the name's font: written where it differs from the file's (a file stating none drawn at the map's, graphml.write)
       var font = (NAMED.test(cls) || GLT.test(cls)) && want.font != null && want.font !== (have.font != null ? have.font : NAMED.test(cls) ? mapFont() : gateFont()) ? want.font : have.font;   // a name's, or AND, OR and NOT's letters
-      if (want.fill !== have.fill || want.line !== have.line || want.width !== have.width || font !== have.font) looks.set(id, { fill: want.fill, line: want.line, width: want.width, font: font, cls: cls });
+      var tx = want.font != null ? want.text : have.text, bd = want.font != null ? want.bold : have.bold;   // the name's colour and bold: the GraphML's where it has a name
+      if (want.fill !== have.fill || want.line !== have.line || want.width !== have.width || font !== have.font || tx !== have.text || bd !== have.bold) looks.set(id, { fill: want.fill, line: want.line, width: want.width, font: font, text: tx, bold: bd, cls: cls });
     });
     Object.keys(S.arc).forEach(function (id) {   // a line's colour and width: the rest of its style (a fill some tools give) kept
       if (!G.edge[id]) return;
       var want = lineOf(G.edge[id].el), ww = widthOf(G.edge[id].el), have = fileLook(St, id), w = St.some(function (st) { return st.plain && st.has.width && st.ids.indexOf(id) >= 0; });
-      if (want !== have.line || ww !== have.width) looks.set(id, { fill: have.fill, line: want, width: ww !== 1 || w ? ww : null, font: have.font, cls: 'arc' });   // black and 1 with nothing else: only out of its styles; 1 written where its style gave a width (Newt's own default is 1.25)
+      if (want !== have.line || ww !== have.width) looks.set(id, { fill: have.fill, line: want, width: ww !== 1 || w ? ww : null, font: have.font, text: have.text, bold: have.bold, cls: 'arc' });   // black and 1 with nothing else: only out of its styles; 1 written where its style gave a width (Newt's own default is 1.25)
     });
     Object.keys(S.glyph).forEach(function (id) {   // a tag or terminal turned in the editor: its orientation
       var el = S.glyph[id].el;
@@ -921,7 +922,7 @@
         '\n' + si + '  ' + bboxXml(G.node[id].box) + '\n' + si + '</' + pre + 'glyph>';
       termXml[sm] = (termXml[sm] || '') + '\n' + si + xml;   // in the order made (one insertion per submap)
       var lk = lookG(G, id), lf = L0.main ? F(L0.main.getAttribute('fontSize')) || 12 : null, own = lf != null && lf !== mapFont();   // its look, as a glyph made below
-      if (lk.fill || lk.line || lk.width !== 1 || own) looks.set(id, { fill: lk.fill, line: lk.line, width: lk.width, font: L0.main ? lf : null, cls: 'terminal', fresh: true, own: own });
+      if (lk.fill || lk.line || lk.width !== 1 || own || lk.text || lk.bold) looks.set(id, { fill: lk.fill, line: lk.line, width: lk.width, font: L0.main ? lf : null, text: lk.text, bold: lk.bold, cls: 'terminal', fresh: true, own: own });
     });
     Object.keys(termXml).forEach(function (sm) {   // into a submap of the file, before its end
       if (!S.glyph[sm]) return;
@@ -949,7 +950,7 @@
         fu.map(function (q, k) { return uiXml(id, k, q[0], uBoxAt(q[0], n.box, q[1], q[2]), ind0 + '  '); }).join('')) + (termXml[id] || '') + '\n' + ind0 + '</' + pre + 'glyph>';
       if (cls === 'compartment') front += xml; else fresh += xml;   // a compartment before the glyphs, as the editor draws it under them
       var lf = L.main ? F(L.main.getAttribute('fontSize')) || 12 : null, own = lf != null && (NAMED.test(cls) ? lf !== mapFont() : GLT.test(cls) && lf !== gateFont());   // a font of its own, not the map's (a gate's letters: not the converter's)
-      if (lk.fill || lk.line || lk.width !== 1 || own) looks.set(id, { fill: lk.fill, line: lk.line, width: lk.width, font: L.main ? lf : null, cls: cls, fresh: true, own: own });
+      if (lk.fill || lk.line || lk.width !== 1 || own || lk.text || lk.bold) looks.set(id, { fill: lk.fill, line: lk.line, width: lk.width, font: L.main ? lf : null, text: lk.text, bold: lk.bold, cls: cls, fresh: true, own: own });
     });
     var ext = restyle0(S, T, St, looks, pre);   // a render extension written for an empty <map/>: put into it below
     if (front && tops.length) { var f0 = T.at.get(tops[0])[0]; T.ed.push([f0, f0, front.replace(/^\n\s*/, '') + '\n' + T.indent(tops[0])]); }
@@ -1577,6 +1578,7 @@
     for (var j = 0; j < 8; j += 2) { var x = (parseInt(ab[0].slice(j, j + 2), 16) + parseInt(ab[1].slice(j, j + 2), 16)) / 2, n = x % 1 === 0.5 && Math.floor(x) % 2 === 0 ? Math.floor(x) : Math.round(x); m += (n < 16 ? '0' : '') + n.toString(16).toUpperCase(); }
     return /FF$/.test(m) ? m.slice(0, 7) : m;
   }
+  function boldOf(w) { return (w || '').trim().toLowerCase() === 'bold'; }   // font-weight bold, as sbgnml_read draws it
   function styles(S) {
     var defs = {}, grads = {}, els = S.doc.getElementsByTagName('*');
     Array.prototype.forEach.call(els, function (e) { if (e.localName === 'colorDefinition') defs[av(e, 'id')] = av(e, 'value'); });
@@ -1594,7 +1596,8 @@
     var out = Array.prototype.filter.call(S.doc.getElementsByTagName('*'), function (e) { return e.localName === 'style'; }).map(function (st) {
       var g = kids(st, 'g')[0], a = function (k) { return av(g, k) || null; }, il = anode(st, 'idList');
       return { el: st, g: g, fill: colour(a('fill'), true), raw: a('fill'), line: colour(a('stroke')), width: a('stroke-width') ? F(a('stroke-width')) : null, font: a('font-size') ? F(a('font-size')) : null,
-               has: { fill: !!a('fill'), line: !!a('stroke'), width: !!a('stroke-width'), font: !!a('font-size') },
+               text: colour(a('font-color')), bold: boldOf(a('font-weight')),   // a name's colour and weight (Newt's Font Properties)
+               has: { fill: !!a('fill'), line: !!a('stroke'), width: !!a('stroke-width'), font: !!a('font-size'), text: !!a('font-color'), bold: !!a('font-weight') },
                ids: ((il && il.value) || '').split(/\s+/).filter(Boolean), plain: !!il, idName: il ? il.name : 'idList' };
     });
     out.defs = defs;
@@ -1651,23 +1654,28 @@
   // black border and a width of 1 are the defaults, a compartment's 2). LOOKS: every glyph Properties restyles
   var LOOKS = /^(macromolecule|simple chemical|nucleic acid feature|complex)( multimer)?$|^(biological activity|unspecified entity|perturbing agent|perturbation|phenotype|submap|source and sink|compartment|process|omitted process|uncertain process|association|dissociation|and|or|not|equivalence|delay|tag|terminal)$/;
   function lookG(G, id) { return lookOf(G.node[id].geo.parentNode); }
-  function lookOf(r) {   // a node's realizer: its fill, border colour (null: black) and width, drawn as a multimer, its name's font size (null: no name label)
+  function lookOf(r) {   // a node's realizer: its fill, border colour (null: black) and width, drawn as a multimer, its name's font size (null: no name label), colour (null: black) and bold
     var fl = kid(r, 'Fill'), bs = kid(r, 'BorderStyle'), line = ((bs && bs.getAttribute('color')) || '#000000').toUpperCase();
     var lab = kids(r, 'NodeLabel').filter(function (l) { return !l.getAttribute('iconData'); })[0];
-    return { font: lab ? F(lab.getAttribute('fontSize')) || 12 : null, fill: fl && fl.getAttribute('hasColor') !== 'false' && fl.getAttribute('color') ? fl.getAttribute('color').toUpperCase() + (fl.getAttribute('color2') ? '>' + fl.getAttribute('color2').toUpperCase() : '') : null,
+    var tc = lab ? (lab.getAttribute('textColor') || '#000000').toUpperCase().slice(0, 7) : '#000000';
+    return { font: lab ? F(lab.getAttribute('fontSize')) || 12 : null, text: tc === '#000000' ? null : tc, bold: !!lab && /bold/i.test(lab.getAttribute('fontStyle') || ''), fill: fl && fl.getAttribute('hasColor') !== 'false' && fl.getAttribute('color') ? fl.getAttribute('color').toUpperCase() + (fl.getAttribute('color2') ? '>' + fl.getAttribute('color2').toUpperCase() : '') : null,
              line: line === '#000000' ? null : line, width: bs && bs.getAttribute('width') ? F(bs.getAttribute('width')) : 1,
              multimer: kids(kid(r, 'StyleProperties') || r, 'Property').some(function (q) { return q.getAttribute('name') === 'com.yworks.sbgn.style.mcount' && q.getAttribute('value') !== '1'; }) };
   }
   function fileLook(St, id, cls) {   // cls: the glyph's, for the converter's default border (a compartment's 2, else 1)
-    var o = { fill: null, line: null, width: cls === 'compartment' ? 2 : 1, font: null };
+    var o = { fill: null, line: null, width: cls === 'compartment' ? 2 : 1, font: null, text: null, bold: false };
     St.forEach(function (st) {
       if (!st.plain || st.ids.indexOf(id) < 0) return;
       if (st.has.fill) o.fill = st.fill;
       if (st.has.line) o.line = st.line;
       if (st.has.width) o.width = st.width || o.width;
       if (st.has.font) o.font = st.font;
+      if (st.has.text) o.text = st.text;
+      if (st.has.bold) o.bold = st.bold;
     });
     if (o.line === '#000000') o.line = null;
+    if (o.text && /^#[0-9A-F]{3}$/.test(o.text)) o.text = '#' + o.text.slice(1).replace(/./g, '$&$&');   // as sbgnml_read's textColour: #RGB written out, black none
+    if (o.text) o.text = o.text.slice(0, 7) === '#000000' ? null : o.text.slice(0, 7);
     return o;
   }
   // the node's look in the GraphML set to o (fill, line, width: those given)
@@ -1684,7 +1692,22 @@
     }
     if ('line' in o && o.line !== now.line && bs) T.set(bs, 'color', o.line || '#000000');
     if ('width' in o && o.width !== now.width && bs) T.set(bs, 'width', repr(o.width));
+    if (('text' in o && (o.text || null) !== now.text) || ('bold' in o && !!o.bold !== now.bold)) setText(G, id, T, 'text' in o ? o.text || null : now.text, 'bold' in o ? !!o.bold : now.bold);
     if (o.font != null && now.font != null && o.font !== now.font) return setFont(T, G, id, o.font, keep);
+  }
+  // the name's colour and bold in the GraphML (yEd's textColor and fontStyle; italic kept: bolditalic), on each of a
+  // group's realizers as setFont
+  function setText(G, id, T, c, b) {
+    var L = labelsOf(G, id).main;
+    if (!L) return;
+    var one = function (l) {
+      var st = (l.getAttribute('fontStyle') || 'plain').toLowerCase(), it = /italic/.test(st), want = b ? (it ? 'bolditalic' : 'bold') : (it ? 'italic' : 'plain');
+      if (st !== want) T.set(l, 'fontStyle', want);
+      if ((l.getAttribute('textColor') || '#000000').toUpperCase() !== (c || '#000000')) T.set(l, 'textColor', c || '#000000');
+    };
+    one(L);
+    var rs = L.parentNode.parentNode;
+    if (rs && rs.localName === 'Realizers') kids(rs).forEach(function (r) { var l2 = r !== L.parentNode && kid(r, 'NodeLabel'); if (l2) one(l2); });
   }
   // the name's font size in the GraphML, its label box measured again for it (as label() and graphml.write's _label);
   // a group's other realizers (folded in yEd) the same size
@@ -1706,7 +1729,8 @@
     return b[0];
   }
   //   lookOf(realizer) -> { fill, line, width, multimer, font } of a node of the editor's GraphML (its parsed realizer)
-  //   restyle(g, id, o) -> g with the node's look set to o (any of fill, line, width, font: its name's size)
+  //   restyle(g, id, o) -> g with the node's look set to o (any of fill, line, width, font: its name's size, text: its
+  //   colour, null for black, bold)
   function restyle(t, id, o, opt) {
     var G = gml(t, opt);
     if (!G.node[id]) return t;
@@ -1817,9 +1841,9 @@
   // the map's glyphs of its class use; else a style made for it, with the attributes of its old style it does not set
   // (font family, text colour), its colours in the map's colour definitions; a style left naming nothing taken out. Returns
   // the render extension's text when it is new and the map an empty <map/> (write() puts it in with the glyphs made)
-  function carried(old) {   // the attributes a glyph's old styles give that a look does not set (font family, text colour)
+  function carried(old) {   // the attributes a glyph's old styles give that a look does not set (font family, font style)
     var at = {};
-    old.forEach(function (st) { if (st.g) Array.prototype.forEach.call(st.g.attributes, function (a) { if (!/^(fill|stroke|stroke-width|font-size)$/.test(a.localName || a.name) && !/^xmlns/.test(a.name)) at[a.name] = a.value; }); });
+    old.forEach(function (st) { if (st.g) Array.prototype.forEach.call(st.g.attributes, function (a) { if (!/^(fill|stroke|stroke-width|font-size|font-color|font-weight)$/.test(a.localName || a.name) && !/^xmlns/.test(a.name)) at[a.name] = a.value; }); });
     return at;
   }
   function restyle0(S, T, St, looks, pre) {
@@ -1837,10 +1861,10 @@
       var grad = !!o.fill && o.fill.indexOf('>') > 0, own = grad ? old.filter(function (st) { return st.has.fill && st.fill === o.fill; }).pop() : null;
       var raw = own ? own.raw : grad ? St.grads[o.fill] || null : null;   // a gradient: the glyph's own (another of the same two colours may differ), else the file's first with them
       var cand = St.filter(function (x) { return x.plain && x.fill === o.fill && (!grad || x.raw === raw) && (x.line === '#000000' ? null : x.line) === o.line && (o.width == null ? !x.has.width : (x.has.width ? x.width || 1 : o.cls === 'compartment' ? 2 : 1) === o.width) &&
-        (x.font === o.font || (o.fresh && !o.own && x.font == null)) && x.ids.every(function (i) { return !!S.arc[i] === arc; }); });   // arcs' styles and glyphs' apart
+        (x.font === o.font || (o.fresh && !o.own && x.font == null)) && (fileLook([{ plain: true, ids: [0], has: x.has, text: x.text }], 0).text === (o.text || null)) && !!x.bold === !!o.bold && x.ids.every(function (i) { return !!S.arc[i] === arc; }); });   // arcs' styles and glyphs' apart
       cand.sort(function (a, b) { return (b.font === o.font) - (a.font === o.font) || cnt(b, o.cls) - cnt(a, o.cls); });
       if (cand[0]) { lists.set(cand[0], (lists.get(cand[0]) || cand[0].ids.slice()).concat(id)); return; }
-      var key = [arc, o.fill, raw, o.line, o.width, o.font, JSON.stringify(carried(o.fresh ? [] : old))].join('\u0000');   // arcs' styles and glyphs' apart   // the same look and the same attributes kept: one style
+      var key = [arc, o.fill, raw, o.line, o.width, o.font, o.text || '', !!o.bold, JSON.stringify(carried(o.fresh ? [] : old))].join('\u0000');   // arcs' styles and glyphs' apart   // the same look and the same attributes kept: one style
       if (!made[key]) { made[key] = { o: o, raw: raw, old: o.fresh ? [] : old, ids: [] }; order.push(made[key]); }
       made[key].ids.push(id);
     });
@@ -1877,6 +1901,8 @@
       if (o.fill) at[ap + 'fill'] = m.raw || cid(o.fill);
       if (o.width != null) at[ap + 'stroke-width'] = num(o.width);   // a line's width only where its style gave one
       if (o.font) at[ap + 'font-size'] = num(o.font);
+      if (o.text) at[ap + 'font-color'] = cid(o.text);   // a name's colour and bold as Newt writes them
+      if (o.bold) at[ap + 'font-weight'] = 'bold';
       styles += '\n' + bi + '  <' + rp + 'style ' + ap + 'id="' + fresh('style_e') + '" ' + ap + 'idList="' + m.ids.map(esc).join(' ') + '">\n' + bi + '    <' + rp + 'g' +
         Object.keys(at).map(function (k) { return ' ' + k + '="' + esc(at[k]) + '"'; }).join('') + '/>\n' + bi + '  </' + rp + 'style>';
     });
