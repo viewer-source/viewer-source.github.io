@@ -1,7 +1,7 @@
 // Line width in a line's Properties (create.js edgeSet; sbgn_edit rewidth, cd_make rewidthLine): on the root page, an
 // SBGN-ML arc on Testing Glycolysis, an arc at a process with its stick (antenna) drawn as wide, and a CellDesigner modifier and main line on Glycolysis each typed 3: written into
 // the file (SBGN-ML: the stroke-width of a style naming the arc; CellDesigner: its celldesigner:line width), drawn 3
-// wide, shown in the field; 50 typed sets 20 (the limit, silently); undo puts the file back as it was. Nothing is saved
+// wide, shown in the field; 50 typed sets 7 (the limit, yEd's widest line, silently); undo puts the file back as it was. Nothing is saved
 // (no token). No script error.
 //   node tests/line-width.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
@@ -52,7 +52,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   ok('SBGN-ML: drawn 3 wide', (await widths(arc)).indexOf('3') >= 0, JSON.stringify(await widths(arc)));
   ok('SBGN-ML: shown 3', (await page.inputValue('#m2-ed-ewid')) === '3');
   await type('ewid', '50');
-  ok('SBGN-ML: 50 typed sets 20', /stroke-width="20"/.test(st(await now())), st(await now()));
+  ok('SBGN-ML: 50 typed sets 7', /stroke-width="7"/.test(st(await now())), st(await now()));
   await undo(); await undo();
   ok('SBGN-ML: undone twice, the file as it was', (await now()) === t0);
 
