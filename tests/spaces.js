@@ -6,7 +6,7 @@
 //   3. GitHub holds the two private maps, not the public version, and Deleted.
 //   4. The address: the working version's ID opens it in GitHub, the public name the site's state in Website.
 //   5. The working version changed since published: no mark on either row (no comparison kept between the two).
-//   6. Right-click on the public version in Website: Open in GitHub, no Rename, Move or Delete.
+//   6. Right-click on the public version in Website: Rename map and Open in GitHub, no Move, Delete or Publish.
 //   7. E on the public version in Website: editing in Website, never another space, the map's row chosen, the address its
 //      public name.
 //   8. A reload keeps the space (the map's address kept), the map as edited; the list is never drawn without the switch first.
@@ -21,6 +21,10 @@
 //  14. Each tab opens on the map last shown there, also after a reload.
 //  15. A website map edited directly (book/website-editing.md): the bar while editing, no Update the website, the public
 //      version following each save, Website maps not editable sending E to GitHub.
+//  17. A Website row renamed (a double-click, or Rename map on its right-click), as an edit made in Website: its working
+//      map's page takes the name, its public version follows the map from then on (published: live), the row shows the
+//      new name at once and keeps its address; Cmd+Z gives the name back; a visitor, and Website maps not editable,
+//      get no rename. Run before 16.
 //  16. The GitHub tab emptied by deleting its last map: the tabs stay, GitHub chosen, Deleted in sight; Cmd+Z brings it back
 //      there.
 //   No script error.
@@ -124,6 +128,8 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await load(page);
   ok('1. a visitor: no switch', (await sw(page)) === '', await sw(page));
   ok('1. a visitor: the public version listed', (await count(page, PN)) === 1);
+  var tip1 = await page.$eval('#m2-list .m2-map[data-id="' + PN + '"]', function (x) { return x.title; }).catch(function () { return ''; });
+  ok('1. a visitor: no rename on it', !/Double-click to rename/.test(tip1), tip1);
   await page.context().close();
 
   // 2. the owner, Site
@@ -159,7 +165,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   // 6. right-click in Site
   await load(page, PN);
   var M = await menuOf(page, PN);
-  ok('6. Open in GitHub, nothing of the working version', M.indexOf('Open in GitHub') >= 0 && !M.some(function (x) { return /^(Rename map|Move to\.\.\.|Delete map|Publish|Unpublish)$/.test(x); }), M.join(' / '));
+  ok('6. Rename map first, then Open in GitHub, nothing else of the working version', M[0] === 'Rename map' && M[1] === 'Open in GitHub' && !M.some(function (x) { return /^(Move to\.\.\.|Delete map|Publish|Publish this version|Unpublish)$/.test(x); }), M.join(' / '));
 
   // 7. E on the public version
   await load(page, PN);
@@ -188,7 +194,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await load(page, ID3 + '@site');
   ok('10. the site\'s state at <ID>@site, in Site', (await on(page)) === ID3 + '@site' && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await sw(page)));
   M = await menuOf(page, ID3 + '@site');
-  ok('10. its menu: Open in GitHub only of the map\'s items', M.indexOf('Open in GitHub') >= 0 && M.indexOf('Rename map') < 0, M.join(' / '));
+  ok('10. its menu: Rename map and Open in GitHub of the map\'s items', M[0] === 'Rename map' && M[1] === 'Open in GitHub' && M.indexOf('Delete map') < 0, M.join(' / '));
 
   // 11. leaving edit after E on the public version: back in Site on it
   await load(page, PN);
@@ -269,7 +275,50 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await load(page, PN);
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page); await page.waitForTimeout(2000);
   ok('15. Website maps not editable: shown to the owner; E opens the map in GitHub, editing', seen && (await on(page)) === ID && (await sw(page)) === 'Website GitHub*' && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), seen + ' ' + (await on(page)) + ' ' + (await sw(page)));
+  // 17 (with the setting still on): no rename in Website
+  await load(page, ID3 + '@site');
+  M = await menuOf(page, ID3 + '@site');
+  var tip17 = await page.$eval('#m2-list .m2-map[data-id="' + ID3 + '@site"]', function (x) { return x.title; });
+  await page.dblclick('#m2-list .m2-map[data-id="' + ID3 + '@site"]'); await page.waitForTimeout(500);
+  var noField = !(await page.$('#m2-list input.m2-map-edit'));
+  ok('17. Website maps not editable: no Rename map, no double-click rename', M.indexOf('Rename map') < 0 && !/Double-click to rename/.test(tip17) && noField, M.join(' / ') + ' | ' + tip17 + ' | field ' + !noField);
   await page.evaluate(function () { localStorage.removeItem('atlas-website-ro'); });
+  // 17. a Website row renamed: ID3 (published at a commit, under its own ID) by a double-click
+  var mod = process.platform === 'darwin' ? 'Meta' : 'Control', NEW3 = 'Space test same renamed', front3 = function () { return D.files['maps/' + ID3 + '.md']; };
+  var name = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-name', function (x) { return x.textContent; }).catch(function () { return '(no row)'; }); };
+  await load(page, ID3 + '@site');
+  tip17 = await page.$eval('#m2-list .m2-map[data-id="' + ID3 + '@site"]', function (x) { return x.title; });
+  ok('17. the Website row says Double-click to rename', /Double-click to rename/.test(tip17), tip17);
+  var w0 = puts.length;
+  await page.dblclick('#m2-list .m2-map[data-id="' + ID3 + '@site"]'); await page.waitForTimeout(500);
+  var field = await page.$eval('#m2-list input.m2-map-edit', function (f) { return f.value; }).catch(function () { return null; });
+  ok('17. a double-click: the name in a field in place', field === 'Space test same', field);
+  await page.fill('#m2-list input.m2-map-edit', NEW3); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+  var soon = await name(ID3 + '@site');
+  ok('17. the Website row\'s new name a moment after Enter, before the private maps are read again', soon === NEW3, soon);
+  await page.waitForTimeout(6000);
+  ok('17. the working map\'s page: the new topic and title, its public version following the map, nothing asked', /topic: "Space test same renamed"/.test(front3()) && /title: "Space test same renamed"/.test(front3()) && /published: "live"/.test(front3()) && /public: "spacetest-same"/.test(front3()), front3());
+  ok('17. the Website row shows the new name at once (the website not rebuilt), its address kept', (await name(ID3 + '@site')) === NEW3 && (await on(page)) === ID3 + '@site' && page.url().endsWith('#' + ID3 + '@site') && (await sw(page)) === 'Website* GitHub', (await name(ID3 + '@site')) + ' ' + (await on(page)) + ' ' + page.url());
+  ok('17. nothing written to the site repository', !S.writes, S.writes);
+  ok('17. written to the data repository only', puts.slice(w0).length > 0 && puts.slice(w0).every(function (x) { return /^data:/.test(x); }), puts.slice(w0).join(' | '));
+  await page.mouse.click(700, 450); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(6000);
+  ok('17. Cmd+Z: the old name back on the page and the row, the map still followed', /topic: "Space test same"\n/.test(front3()) && /published: "live"/.test(front3()) && (await name(ID3 + '@site')) === 'Space test same', front3() + ' | ' + (await name(ID3 + '@site')));
+  await page.keyboard.press(mod + '+Shift+z'); await page.waitForTimeout(6000);
+  ok('17. Cmd+Shift+Z: the new name again', /topic: "Space test same renamed"/.test(front3()) && (await name(ID3 + '@site')) === NEW3, front3() + ' | ' + (await name(ID3 + '@site')));
+  // the website rebuilt with the new name: the row stays
+  extra[1] = Object.assign({}, extra[1], { title: NEW3, topic: NEW3, publicAt: 'live' });
+  await page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); }); await page.waitForTimeout(6000);
+  ok('17. the website rebuilt: one row, the new name', (await count(page, ID3 + '@site')) === 1 && (await name(ID3 + '@site')) === NEW3, (await count(page, ID3 + '@site')) + ' ' + (await name(ID3 + '@site')));
+  // by Rename map on the right-click, on PN (already following its map since 15)
+  await load(page, PN);
+  var rr = await row(page, PN); await rr.click({ button: 'right' }); await page.waitForTimeout(300);
+  var ri = await page.$('.m2-cx[role="menu"] > button:text-is("Rename map")'); if (ri) await ri.click();
+  ok('17. Rename map on the Website row\'s right-click', !!ri);
+  await page.waitForTimeout(300);
+  await page.fill('#m2-list input.m2-map-edit', 'Space test map renamed'); await page.keyboard.press('Enter'); await page.waitForTimeout(6000);
+  ok('17. its working map renamed, the row too', /topic: "Space test map renamed"/.test(D.files['maps/' + ID + '.md']) && (await name(PN)) === 'Space test map renamed', D.files['maps/' + ID + '.md'] + ' | ' + (await name(PN)));
+  await page.click('#m2-list .m2-spaces button:has-text("GitHub")'); await page.waitForTimeout(3000);
+  ok('17. the GitHub tab: the working map under the new name', (await name(ID)) === 'Space test map renamed', await name(ID));
   // 16. the GitHub tab emptied: the tabs stay, GitHub chosen with Deleted in sight; Cmd+Z brings the map back there
   ['maps/' + ID + '.xml', 'maps/' + ID + '.md', 'maps/' + ID3 + '.xml', 'maps/' + ID3 + '.md', 'maps/' + ID4 + '.sbgn', 'maps/' + ID4 + '.md'].forEach(function (f) { delete D.files[f]; });
   commit('only the second'); extra = [];

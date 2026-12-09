@@ -2222,9 +2222,10 @@ page, so its styles keep the base they were made on).
     // on one map (not several selected, not in Deleted) its downloads, as the map's own menu has them: a group of their
     // own under the map's own items (Rename map, Make a copy, Move to...), as Finder keeps Copy and Share apart
     var row = e.target.closest('.m2-map'), dm = row && !inBin && byId[row.dataset.id];
-    if (isSite(dm)) {   // Website and GitHub: a published map in Website is acted on in GitHub
+    if (isSite(dm)) {   // Website and GitHub: a published map in Website is acted on in GitHub, its name too here
       var ow = ownerOf(dm);
       items = ow ? [['Open in GitHub', function () { setHeld(null); setSpace('mine'); go(ow.id); }]] : [];
+      if (ow && own && own.canRename(dm, editor.hasToken())) items.unshift(['Rename map', function () { own.renameMap(dm.id); }]);   // its name, as an edit made in Website (own.js renameMap)
       items.mapItems = items.length; last = [];
     }
     var one = dm && !(picked.length > 1 && picked.indexOf(dm.id) >= 0), grp = !row && !inBin && e.target.closest('.m2-group:not(.m2-link-group)');
@@ -4197,7 +4198,7 @@ page, so its styles keep the base they were made on).
       if (namesOnly && FORMATS_OFF && formatOf(m)) tips.push({ '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.graphml': 'GraphML', '.sbml': 'SBML' }[formatOf(m)]);
       if (m.imageError) { b.insertAdjacentHTML('beforeend', ERROR_ICON); tips.push('Images not made from the current GraphML'); }
       if (offKept && !m.mine && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js)
-      var named = !isSite(m) && !!own && own.canRename(m, ghNow);   // a map whose name can be changed here (own.js): a double-click on it
+      var named = !!own && own.canRename(m, ghNow);   // a map whose name can be changed here (own.js; a Website row by its working map): a double-click on it
       if (named) tips.push('Double-click to rename');
       b.title = tips.join(', ');
       b.addEventListener('click', function (e) {
@@ -4519,7 +4520,8 @@ page, so its styles keep the base they were made on).
     if (spacesFlow()) {
       maps.forEach(function (m) { if (m.priv && !m.binned && m.publicName) ownerByPn[m.publicName] = m; });
       publicVersions.forEach(function (m) {
-        var s = asSource(byId[m.id] ? Object.assign({}, m, { id: m.id + '@site' }) : m);
+        var s = asSource(byId[m.id] ? Object.assign({}, m, { id: m.id + '@site' }) : m), ow = ownerByPn[m.id];
+        if (ow && own && own.isLive && own.isLive(ow) && ow.topic && ow.topic !== s.topic) s = Object.assign({}, s, { topic: ow.topic, title: s.title === s.topic ? ow.topic : s.title });   // following its map (own.js goLive): the map's name, the build's to come
         byId[s.id] = siteVers[s.id] = s; pnOf[s.id] = m.id; siteVerList.push(s);
       });
     }
@@ -5477,6 +5479,7 @@ page, so its styles keep the base they were made on).
     oneRepo: { get: function () { return ONE_REPO; } },
     setPrivate: { get: function () { return setPrivate; } },
     liveOnSave: { get: function () { return liveOnSave; } },
+    webRo: { get: function () { return WEBRO; } },   // Settings, Editing, Website maps not editable
     publicVersions: { get: function () { return publicVersions; } },   // the build's public versions of the owner's published maps, left out of the list
     closed: { get: function () { return closed; } },
     saveClosed: { get: function () { return saveClosed; } },

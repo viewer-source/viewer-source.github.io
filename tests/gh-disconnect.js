@@ -1,13 +1,15 @@
 // Disconnect from GitHub and connect again while editing a site's map (core.js askOff, disconnect, the token's Connect):
-// Disconnect asks first (Cancel focused, Esc, Enter and a click beside it leave everything as it was), says it in red once
-// done; moves made while disconnected are kept in the browser and saved when the token is pasted again, with no false
+// Disconnect is the window Switch where maps are saved (Cancel focused, Esc, Enter and a click beside it leave everything
+// as it was); Work in this browser copies the maps here, says so in the window and takes the token out; moves made while
+// disconnected are kept in the browser and saved when Work on GitHub is chosen with the token again, with no false
 // "changed elsewhere" after saves made before the Disconnect; a map really changed
-// elsewhere meanwhile keeps the reader's moves beside it. GitHub is played by this script. On the root page, the
+// elsewhere meanwhile is left as it is, the reader's moves kept beside it as a map of its own, said in a window. GitHub is played by this script. On the root page, the
 // tag map (CellDesigner).
 //   node tests/gh-disconnect.js [base address] [viewer folder: its editor served in place of the page's] [clone of the data repository]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list (and of the copy into this browser), shown again for the test
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], data = process.argv[4], bad = 0;
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
 if (!data) { console.log('usage: node tests/gh-disconnect.js <base address> <viewer folder or ""> <clone of the data repository>'); process.exit(2); }
@@ -48,8 +50,21 @@ var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g)
   var status = function () { return M.status(page); };
   var tok = function () { return page.evaluate(function () { return localStorage.getItem('atlas-edit-token'); }); };
   var dlg = function () { return page.$('.m2-ask'); };
-  var make = async function (x, y) { await page.click('#m2-editwin button[data-make="cd:PROTEIN"]'); await page.mouse.click(x, y); await page.waitForTimeout(900); await page.keyboard.press('Escape'); };
-  var connect = async function () { await page.fill('#m2-ed-gh-token', 'test-token'); await page.click('#m2-ed-gh-go'); await page.waitForTimeout(6000); };
+  var editOn = async function () { if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500); };   // the switch leaves editing
+  var make = async function (x, y) { await editOn(); await page.click('#m2-editwin button[data-make="cd:PROTEIN"]'); await page.mouse.click(x, y); await page.waitForTimeout(900); await page.keyboard.press('Escape'); };
+  // Work in this browser: the maps copied here, the window says so, OK; the switch's text returned
+  var offline = async function () {
+    await editOn(); await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300); await page.click('.m2-ask-yes');
+    await page.waitForSelector('.m2-ask-ok', { state: 'visible', timeout: 60000 }).catch(function () {});
+    var t = await page.$eval('.m2-ask-done', function (x) { return x.textContent; }).catch(function () { return ''; });
+    await page.click('.m2-ask-ok').catch(function () {}); await page.waitForTimeout(1500); return t;
+  };
+  // Work on GitHub, the token pasted
+  var connect = async function () {
+    await editOn(); await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300); await page.click('.m2-ask-gh');
+    await page.waitForSelector('.m2-ask-tin', { state: 'visible', timeout: 10000 }); await page.fill('.m2-ask-tin', 'test-token'); await page.keyboard.press('Enter');
+    await page.waitForTimeout(6000); await page.click('.m2-ask-ok').catch(function () {}); await page.waitForTimeout(1500);
+  };
   await page.goto(base + '#test-tag-celldesigner', { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
   await page.reload({ waitUntil: 'load' });
@@ -90,28 +105,36 @@ var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g)
   ok('2. Esc with the text open: the text closed, the dialog kept', !(await page.$('.m2-ipop')) && !!(await dlg()));
   await page.mouse.click(20, 880); await page.waitForTimeout(200);
   ok('2. then a click beside closes the dialog, still connected', !(await dlg()) && (await tok()) === 'test-token');
-  await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300); await page.click('.m2-ask-yes'); await page.waitForTimeout(500);
-  ok('2. Disconnect: token gone, said in red, the token field shown', !(await dlg()) && !(await tok()) && /^Disconnected: /.test(await status()) &&
-    !!(await M.status(page)) && !!(await page.$('#m2-ed-gh-token:visible')), await status());
+  var n1 = prot(), said = await offline();
+  ok('2. Work in this browser: copied, said in the window, the token gone, GitHub unchanged', !(await dlg()) && !(await tok()) && /Working in this browser/.test(said) && /GitHub is unchanged/.test(said) && prot() === n1, said);
 
   // 3. a move while disconnected stays in the browser; connected again it is saved, with no false clash
   await make(900, 450); await page.waitForTimeout(3000);
   ok('3. disconnected: the move not on GitHub', prot() === n0 + 1, String(prot()));
-  ok('3. the red line still says it after the move', /^Disconnected: /.test(await status()), await status());
+  ok('3. still in this browser after the move', !(await tok()), String(await tok()));
   await connect();
   ok('3. connected again: no false "changed elsewhere"', !/changed elsewhere|newer than/.test(await status()), await status());
   ok('3. the move made while disconnected saved', prot() === n0 + 2, prot() + ' | ' + (await status()));
   await make(950, 500); await page.waitForTimeout(6000);
   ok('3. saving goes on after', prot() === n0 + 3, String(prot()));
 
-  // 4. changed elsewhere while disconnected, with a move: the two joined by element (editor/src/merge.js), silently, as
-  // they changed different things (a protein made here, a comment written there)
-  await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300); await page.click('.m2-ask-yes'); await page.waitForTimeout(500);
+  // 4. changed on GitHub while disconnected, with a move here: connected again, GitHub's version stays as it is and the
+  // copy with the move is kept as a map of its own, said in a window (own.js moveBack, tellBack: kept twice)
+  await offline();
   await make(1000, 550); await page.waitForTimeout(2000);
   files[P] = files[P].replace('</sbml>', '</sbml>\n<!-- changed elsewhere -->');
-  await connect(); await page.waitForTimeout(4000);
-  var gl = await M.waiting(page);   // null: a page older than the line (only the editor served)
-  ok('4. changed elsewhere, something else: both kept, nothing said', /<!-- changed elsewhere -->/.test(files[P]) && prot() === n0 + 4 && !gl && !/newer than|Not saved|changed elsewhere/.test(await status()), prot() + '/' + (n0 + 4) + ' comment ' + /<!-- changed elsewhere -->/.test(files[P]) + ' | ' + gl + ' | ' + (await status()));
+  var gh4 = files[P];
+  await connect(); await page.waitForTimeout(2000);
+  var back = await page.$eval('.m2-back', function (x) { return x.textContent; }).catch(function () { return ''; });
+  ok('4. changed in both places: GitHub\'s version left as it is', files[P] === gh4 && prot() === n0 + 3, prot() + '/' + (n0 + 3));
+  ok('4. said in a window: kept twice', /Changed in both places, kept twice/.test(back), back);
+  await page.click('.m2-back .m2-ask-no').catch(function () {}); await page.waitForTimeout(500);
+  var named = async function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.filter(function (x) { return /triacylglycerol/i.test(x.textContent); }).map(function (x) { return x.dataset.id; }); }); };
+  if (!(await page.$('#m2-list .m2-map:visible'))) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(500); }   // the list in the Edit window's place
+  var tabs4 = await page.$$eval('button[data-space]', function (l) { return l.map(function (x) { return x.getAttribute('data-space'); }); }), seen4 = [];
+  if (!tabs4.length) seen4 = await named();
+  for (var t4 = 0; t4 < tabs4.length; t4++) { await page.click('button[data-space="' + tabs4[t4] + '"]'); await page.waitForTimeout(500); seen4 = seen4.concat(await named()); }   // the Website and GitHub tabs: each read
+  ok('4. the copy with the move in the list beside the map', seen4.indexOf('test-tag-celldesigner') >= 0 && seen4.some(function (id) { return /^mine-/.test(id); }), seen4.join());   // the map and a copy of one's own
 
   ok('no script errors', errs.length === 0, errs.join(' | '));
   await b.close();

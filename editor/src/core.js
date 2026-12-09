@@ -2355,7 +2355,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           if (m) { bar.style.width = (100 * (+m[1] - 1) / +m[2]) + '%'; line.textContent = m[1] + ' of ' + m[2] + ' maps'; }
           else { bar.style.width = '100%'; line.textContent = t.replace(/^Copying images: .*/, 'The images'); }
         };
-        var cur = V.current && V.current.id;
+        var cur = (on ? V.chosen : V.current || V.chosen) || null; cur = cur && cur.id;   // the map shown: while editing V.current is the editor's own map (id edit), the list's chosen one is the map
         if (on) { var st = box.querySelector('#m2-ed-stop'); if (st && !st.hidden) st.click(); }   // editing stopped first, a save waiting sent, so the copy has every move
         var res;
         return Promise.resolve(saveTimer ? push() : saving).catch(function () {}).then(function () { return moveOut(dir, tell); }).then(function (r) {

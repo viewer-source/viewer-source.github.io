@@ -972,6 +972,7 @@ import { ask, tell } from './say.js';
     var renamed, NAMED_KEY, nk;
     function __run14() {   // run at start, in order (__start)
     renamed = {};   // site map id -> { was, to }: the list's name before and the one given here
+    liveNow = {};
     // a site map's name given in this browser only (local: no token, or a clash in a group of the reader's own, where the
     // site's page is not the place): kept per page as the moves are, until the site's own name of it changes
     NAMED_KEY = 'atlas-named:' + location.pathname;
@@ -1032,19 +1033,22 @@ import { ask, tell } from './say.js';
     // Editing a website map directly (book/website-editing.md): the first save of a map edited as a website row makes its
     // public version follow the map as saved (published: live), so each save is on the website after its build; written
     // once, no question, the bar says it while editing. Publish this version in GitHub fixes it at a commit again
+    var liveNow;   // ids made to follow their map (goLive) in this page, set at start (__run14)
+    function isLive(m) { return !!m && (m.publishedAt === 'live' || !!liveNow[m.id]); }   // its public version follows the map as saved
     function goLive(m) {
       if (!m || !m.priv || m.binned || V.oneRepo || !pubName0(m) || m.publishedAt === 'live' || !(repo() && token() && siteRepo())) return Promise.resolve();
       var id = m.id, name = pubName0(m), was = m.publishedAt, c = privNow && privNow[id], meta0 = c && c.meta;
-      m.publishedAt = 'live';
+      m.publishedAt = 'live'; liveNow[id] = 1;   // liveNow: the list's next rows know it before the private maps are read again (isLive)
       if (c) c.meta = Object.assign({}, meta0, { public: name, published: 'live' });   // the kept row too: privSaved's fast path rebuilds the row from it, which would find the map not live at the next save
       return siteFront(id, { set: { public: JSON.stringify(name), published: JSON.stringify('live') } }, 'Map edited on the website in the viewer')
-        .catch(function (e) { if (e === WAIT) return; m.publishedAt = was; if (c) c.meta = meta0; m.liveRefused = true; tell(pubSay(e, 'The website does not follow this map', true)); });   // the bar's notice gone with it (its next look)
+        .catch(function (e) { if (e === WAIT) return; m.publishedAt = was; delete liveNow[id]; if (c) c.meta = meta0; m.liveRefused = true; V.refreshMine(); tell(pubSay(e, 'The website does not follow this map', true)); });   // a Website row renamed shows the build's name again   // the bar's notice gone with it (its next look)
     }
     function markGo(m, what, id, name, was) {   // the map's state taken when the question is answered
       var lines = function (at) { return { set: { public: JSON.stringify(name), published: JSON.stringify(at) } }; };
       var off = { drop: ['public', 'published'] }, msg = { publish: 'Map published in the viewer', changes: 'Map published again in the viewer', unpublish: 'Map unpublished in the viewer' }[what];
       var write = function (spec, message) {
         pubGiven = pubGiven || {};
+        if (spec.set && spec.set.published === JSON.stringify('live')) liveNow[id] = 1; else delete liveNow[id];   // fixed at a commit, or off the site: no longer following the map (isLive)
         if (spec.set) pubGiven[id] = name; else delete pubGiven[id];
         return siteFront(id, spec, message).then(function () { privSoon(); if (!privRun) privRead(); });
       };
@@ -1164,7 +1168,10 @@ import { ask, tell } from './say.js';
       return fwd.catch(function () {});
     }
     function canDelete(m, gh) { return !!m && !m.shownAs && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh); }   // every map in sight, with a token the site's too (one with no page of its own: maps/deleted.json)
-    function canRename(m, gh) { if (isPub(m)) return !m.publicAt && !!gh && !!siteRepo() && !m.binned; return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh && !/^maps\/sbgn-ml\//.test(m.editPath || '')); }   // one on its way to the site: in its page there too
+    // a Website row (a published map's public version, Website and GitHub): renamed by its working map, as an edit made
+    // in Website (book/website-editing.md), so not with Website maps not editable
+    function siteWork(m) { return m && V.workOf ? V.workOf(m) : null; }
+    function canRename(m, gh) { var w = siteWork(m); if (w) return !!gh && !V.webRo && !w.binned && canRename(w, gh); if (isPub(m)) return !m.publicAt && !!gh && !!siteRepo() && !m.binned; return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh && !/^maps\/sbgn-ml\//.test(m.editPath || '')); }   // one on its way to the site: in its page there too
     function siteNamed(list) {   // the names given here over the site's list (copies: the site's own entries untouched)
       return list.map(function (m) {
         var n = renamed[m.id];
@@ -1173,18 +1180,24 @@ import { ask, tell } from './say.js';
         return m.topic === n.was ? Object.assign({}, m, { topic: n.to }) : m;
       });
     }
+    // a Website row (siteWork) is renamed by its working map: the field shows the row's name, the working map's page takes
+    // the new one and, as any edit made in Website, its public version follows the map from then on (goLive, nothing
+    // asked), so visitors get the name after the build; the address stays. Undo gives the working map its name back, the
+    // public version still following the map, as after an edit undone
     function renameMap(id) {
       if (naming) naming(true);
       var m = V.byId[id], b = document.querySelector('#m2-list .m2-map[data-id="' + CSS.escape(id) + '"]');
       if (!m || !b || !canRename(m, repo() && token())) return;
-      var shown = m.mine ? m.title : m.topic;
+      var w = siteWork(m), t = w || m, shown = w ? m.topic : m.mine ? m.title : m.topic, was = w ? mapName(w) : shown;
+      var site = !w && m.mine && mine[id] ? mine[id].site : null;
+      var to = w ? function (n) { var c = listCur(w.id); if (!c) return; goLive(c); nameTo(c, n); V.refreshMine(); if (V.current && V.current.id === id) document.getElementById('m2-title').textContent = n; }
+        : function (n) { var c = listCur(id, site); if (c) nameTo(c, n); };
       inPlace(b, { cls: 'm2-group-edit m2-map-edit' + (b.classList.contains('m2-sub') ? ' m2-sub' : ''), max: 120, value: shown, label: 'Name of the map',
-        bad: function (v) { return v && v !== shown && nameTaken(v, m.group, fmtOf(m), id, m.tab) ? 'Name taken by a map of this format in this group.' : ''; },
+        bad: function (v) { return v && v !== shown && nameTaken(v, t.group, fmtOf(t), t.id, t.tab) ? 'Name taken by a map of this format in this group.' : ''; },
         end: function (v) {
-          if (!v || v === shown || nameTaken(v, m.group, fmtOf(m), id, m.tab)) return;
-          var site = m.mine && mine[id] ? mine[id].site : null;
-          nameTo(m, v);
-          listDid(function () { var c = listCur(id, site); if (c) nameTo(c, shown); }, function () { var c = listCur(id, site); if (c) nameTo(c, v); });
+          if (!v || v === shown || nameTaken(v, t.group, fmtOf(t), t.id, t.tab)) return;
+          if (w) to(v); else nameTo(m, v);
+          listDid(function () { to(was); }, function () { to(v); });
         } });
     }
     function toSiteName(id, was, v) {   // maps/<id>.md: its topic, and its title where it was the same; one commit
@@ -2994,7 +3007,7 @@ import { ask, tell } from './say.js';
       read: function () { return mineIn; },
       here: function () { return (groupsHere = mineGroupsHere()); }, groups: function () { return groupsHere; }, order: mineGroups,   // order: every group the reader made, on the site or not, in their order
       withMine: withMine, addPaint: addPaint, isGroup: ownGroup, movable: movable, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
-      rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, goLive: goLive, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
+      rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, goLive: goLive, isLive: isLive, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
       tool: { kind: function (id) { return fmtOf(V.byId[id] || {}); }, name: function (id) { var m = V.byId[id]; return m ? mapName(m) : ''; }, text: function (id) { var m = V.byId[id]; return m ? textNow(m) : Promise.reject(new Error('the map is no longer in the list')); }, add: fromTool }   // what a tool's run is handed (tools.js)
     };
     mineIn.then(upAll).then(binMigrate);

@@ -14,6 +14,7 @@
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0;
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var here = path.join(__dirname, '..');
@@ -115,7 +116,10 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
     moves++;
     return c[2];
   };
-  var toList = async function () { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800); };
+  var toList = async function () {   // editing ended (its own stop: the list's icon alone shows the list beside it), the list shown
+    await page.evaluate(function () { var st = document.querySelector('#m2-ed-stop'); if (st && !st.hidden) st.click(); }); await page.waitForTimeout(800);
+    if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
+  };
   var online = function () { return page.evaluate(function () { dispatchEvent(new Event('online')); }); };
 
   await page.goto(base, { waitUntil: 'load' });
@@ -186,7 +190,15 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   ok('D2 said in one grey line', (await listLine()) === dl, await listLine());
   await page.waitForTimeout(7000);
   ok('D2 the line stays until the next move', (await listLine()) === dl, await listLine());
-  ok('D2 the copy in the list', (await page.$$eval('#m2-list .m2-map', function (l) { return l.filter(function (e) { return /other version/.test(e.textContent); }).length; })) === 1);
+  var otherRows = async function () {   // with the Website and GitHub tabs the copy, a map of one's own, is under GitHub: each tab read, then back
+    var tabs = await page.$$eval('button[data-space]', function (l) { return l.map(function (x) { return [x.getAttribute('data-space'), x.getAttribute('aria-pressed')]; }); }), n = 0;
+    var count = function () { return page.$$eval('#m2-list .m2-map', function (l) { return l.filter(function (e) { return /other version/.test(e.textContent); }).length; }); };
+    if (!tabs.length) return count();
+    for (var i = 0; i < tabs.length; i++) { await page.click('button[data-space="' + tabs[i][0] + '"]'); await page.waitForTimeout(500); n += await count(); }
+    var was = tabs.filter(function (t) { return t[1] === 'true'; })[0]; if (was) { await page.click('button[data-space="' + was[0] + '"]'); await page.waitForTimeout(500); }
+    return n;
+  };
+  ok('D2 the copy in the list', (await otherRows()) === 1);
   ok('D2 no red, no pop-up', !(await status()) && !S.dialogs.filter(function (d) { return !/^beforeunload/.test(d); }).length, (await status()) + ' ' + S.dialogs.join(' | '));
   await page.click('#m2-list .m2-map[data-id="' + ID + '"]').catch(function () {}); await page.waitForTimeout(1500);
   await edit(); await page.waitForTimeout(5000);

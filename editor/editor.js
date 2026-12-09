@@ -9410,6 +9410,7 @@
   var nk;
   function __run143() {
     renamed = {};
+    liveNow = {};
     NAMED_KEY = "atlas-named:" + location.pathname;
     try {
       nk = JSON.parse(localStorage.getItem(NAMED_KEY) || "{}");
@@ -9490,16 +9491,23 @@
       if (go) return markGo(m, what, id, name2, was);
     });
   }
+  var liveNow;
+  function isLive(m) {
+    return !!m && (m.publishedAt === "live" || !!liveNow[m.id]);
+  }
   function goLive(m) {
     if (!m || !m.priv || m.binned || V.oneRepo || !pubName0(m) || m.publishedAt === "live" || !(repo() && token() && siteRepo())) return Promise.resolve();
     var id = m.id, name2 = pubName0(m), was = m.publishedAt, c = privNow && privNow[id], meta0 = c && c.meta;
     m.publishedAt = "live";
+    liveNow[id] = 1;
     if (c) c.meta = Object.assign({}, meta0, { public: name2, published: "live" });
     return siteFront(id, { set: { public: JSON.stringify(name2), published: JSON.stringify("live") } }, "Map edited on the website in the viewer").catch(function(e) {
       if (e === WAIT) return;
       m.publishedAt = was;
+      delete liveNow[id];
       if (c) c.meta = meta0;
       m.liveRefused = true;
+      V.refreshMine();
       tell(pubSay(e, "The website does not follow this map", true));
     });
   }
@@ -9510,6 +9518,8 @@
     var off = { drop: ["public", "published"] }, msg = { publish: "Map published in the viewer", changes: "Map published again in the viewer", unpublish: "Map unpublished in the viewer" }[what];
     var write2 = function(spec, message) {
       pubGiven = pubGiven || {};
+      if (spec.set && spec.set.published === JSON.stringify("live")) liveNow[id] = 1;
+      else delete liveNow[id];
       if (spec.set) pubGiven[id] = name2;
       else delete pubGiven[id];
       return siteFront(id, spec, message).then(function() {
@@ -9738,7 +9748,12 @@
   function canDelete(m, gh2) {
     return !!m && !m.shownAs && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2);
   }
+  function siteWork(m) {
+    return m && V.workOf ? V.workOf(m) : null;
+  }
   function canRename(m, gh2) {
+    var w = siteWork(m);
+    if (w) return !!gh2 && !V.webRo && !w.binned && canRename(w, gh2);
     if (isPub(m)) return !m.publicAt && !!gh2 && !!siteRepo() && !m.binned;
     return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2 && !/^maps\/sbgn-ml\//.test(m.editPath || ""));
   }
@@ -9758,25 +9773,35 @@
     if (naming) naming(true);
     var m = V.byId[id], b = document.querySelector('#m2-list .m2-map[data-id="' + CSS.escape(id) + '"]');
     if (!m || !b || !canRename(m, repo() && token())) return;
-    var shown2 = m.mine ? m.title : m.topic;
+    var w = siteWork(m), t = w || m, shown2 = w ? m.topic : m.mine ? m.title : m.topic, was = w ? mapName(w) : shown2;
+    var site2 = !w && m.mine && mine[id] ? mine[id].site : null;
+    var to = w ? function(n) {
+      var c = listCur(w.id);
+      if (!c) return;
+      goLive(c);
+      nameTo(c, n);
+      V.refreshMine();
+      if (V.current && V.current.id === id) document.getElementById("m2-title").textContent = n;
+    } : function(n) {
+      var c = listCur(id, site2);
+      if (c) nameTo(c, n);
+    };
     inPlace(b, {
       cls: "m2-group-edit m2-map-edit" + (b.classList.contains("m2-sub") ? " m2-sub" : ""),
       max: 120,
       value: shown2,
       label: "Name of the map",
       bad: function(v) {
-        return v && v !== shown2 && nameTaken(v, m.group, fmtOf(m), id, m.tab) ? "Name taken by a map of this format in this group." : "";
+        return v && v !== shown2 && nameTaken(v, t.group, fmtOf(t), t.id, t.tab) ? "Name taken by a map of this format in this group." : "";
       },
       end: function(v) {
-        if (!v || v === shown2 || nameTaken(v, m.group, fmtOf(m), id, m.tab)) return;
-        var site2 = m.mine && mine[id] ? mine[id].site : null;
-        nameTo(m, v);
+        if (!v || v === shown2 || nameTaken(v, t.group, fmtOf(t), t.id, t.tab)) return;
+        if (w) to(v);
+        else nameTo(m, v);
         listDid(function() {
-          var c = listCur(id, site2);
-          if (c) nameTo(c, shown2);
+          to(was);
         }, function() {
-          var c = listCur(id, site2);
-          if (c) nameTo(c, v);
+          to(v);
         });
       }
     });
@@ -13115,6 +13140,7 @@
       backable,
       zipOne,
       goLive,
+      isLive,
       naming: function() {
         return !!naming;
       },
@@ -22629,7 +22655,8 @@
           line2.textContent = t.replace(/^Copying images: .*/, "The images");
         }
       };
-      var cur = V.current && V.current.id;
+      var cur = (on ? V.chosen : V.current || V.chosen) || null;
+      cur = cur && cur.id;
       if (on) {
         var st = box2.querySelector("#m2-ed-stop");
         if (st && !st.hidden) st.click();
