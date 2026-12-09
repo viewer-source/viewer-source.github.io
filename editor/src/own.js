@@ -1,5 +1,5 @@
 import { formatOfMap, shared, V } from './state.js';
-import { ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, heldText, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
+import { ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMap, cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, emptyBase, isSb, sbMap } from './sbgn.js';
@@ -1980,8 +1980,8 @@ import { ask, tell } from './say.js';
     // group, the text and colours copied). Only once every map is there is the token removed; GitHub is left as it is.
     // While a copy has `from`, connected or not, it stands in the site's map's place (withMine) and is never sent as a
     // new map (upAll, upOne). Connected again (moveBack, before upAll): unchanged, the copy goes and the site's map is
-    // shown; changed, its file (and colours) saved over GitHub's on the sha copied (changed there meanwhile: both kept,
-    // the copy then a map of its own), renamed or moved its page follows, and it is shown from this browser until the
+    // shown; changed, its file (and colours) saved over GitHub's on the sha copied (changed there meanwhile: the two
+    // joined by element as a send after a lost connection is, joinBack), renamed or moved its page follows, and it is shown from this browser until the
     // build has the save (a map on its way, as any sent); deleted, or deleted for good, while in the folder: the site's
     // map into Deleted there. A step refused keeps `from`, so the next connection tries again from there
     function movedSites() { var o = {}; Object.keys(mine).forEach(function (k) { var r = mine[k]; if (r.from) o[r.from.site] = k; }); return o; }
@@ -2087,7 +2087,7 @@ import { ask, tell } from './say.js';
         body: JSON.stringify({ message: 'Moved in the viewer: ' + path.split('/').pop(), content: b64(t), sha: sha || undefined, branch: 'main' }) })
         .then(function (q) {
           if (q.ok) return q.json().then(function (d) { return d.content.sha; });
-          if (q.status !== 409 && q.status !== 422) throw ghErr(q.status);
+          if (q.status !== 409 && q.status !== 422 && !(q.status === 404 && sha)) throw ghErr(q.status);   // 404 with a sha: the file gone since
           return ghRaw(path).then(function (g) { return g && g.text === t ? g.sha : null; });
         });
     }
@@ -2095,24 +2095,32 @@ import { ask, tell } from './say.js';
       if (!(repo() && token())) return Promise.resolve();
       var ks = Object.keys(mine).filter(function (k) { return mine[k].from; });
       if (!ks.length) return Promise.resolve();
-      var both = [], failed = [], back = 0;
+      var joins = [], said = [], failed = [], back = 0;
       return folder().catch(function () { return null; }).then(function (f) {
         return ks.reduce(function (q, k) {
           return q.then(function () {
             var r = mine[k]; if (!r || !r.from) return;
-            var fr = r.from, t = r.text, keep = function () { return minePut(r); };
+            var fr = r.from, t = r.text, join = null, keep = function () { return minePut(r); };
             if (r.hidden) return siteBin(fr.site, true).then(function () { return dropCopy(k); });   // deleted (or for good) while in the folder: in Deleted on the site too
             return (f ? origRead(f, r.file) : Promise.resolve(origAll()[k] || null)).then(function (c) {   // no folder: copied into this browser, its colours in this browser's record
               if (c) c = Object.assign({}, c, { sent: undefined });
               var cols = c ? JSON.stringify(c) : null, colsWas = fr.cols ? JSON.stringify(JSON.parse(fr.cols)) : null;
               var named = r.title === fr.title, grouped = (r.group || '') === fr.group, colsSame = !cols || cols === colsWas;
               if (t === fr.saved && named && grouped && colsSame) { V.arrived[k] = fr.site; back++; origDrop(k); return dropCopy(k); }   // unchanged: the site's map in its place
-              return (t === fr.saved ? Promise.resolve(fr.sha) : putOn(fr.path, t, fr.sha)).then(function (sha) {
-                if (sha === null) { delete r.from; both.push(r.title); return keep(); }   // changed on GitHub meanwhile: both kept, the copy sent as a map of its own
+              return (t === fr.saved ? Promise.resolve(fr.sha) : putOn(fr.path, t, fr.sha).then(function (sha) {
+                return sha === null ? joinBack(fr, t).then(function (x) {   // joined: GitHub's changes in the copy, drawn too
+                  t = x.text; join = x.j ? { k: k, j: x.j, other: x.other } : null;
+                  if (x.d) { r.text = t; r.svg = x.d.svg; r.width = x.d.width; r.height = x.d.height; }
+                  return x.sha;
+                }) : sha;
+              })).then(function (sha) {
                 fr.saved = t; fr.sha = sha; r.at = Date.now();
                 return keep().then(function () {
                   if (colsSame) return;
-                  return putOn('maps/colours/' + fr.site + '.json', JSON.stringify(c, null, 1) + '\n', fr.colSha).then(function (cs) { if (cs) { fr.cols = cols; fr.colSha = cs; } return keep(); });
+                  return putOn('maps/colours/' + fr.site + '.json', JSON.stringify(c, null, 1) + '\n', fr.colSha).then(function (cs) {
+                    if (cs) { fr.cols = cols; fr.colSha = cs; } else said.push(r.title + ': its colours were changed on GitHub too. GitHub\u2019s are kept.');   // never written over
+                    return keep();
+                  });
                 }).then(function () {
                   if (/^maps\/sbgn-ml\//.test(fr.path)) return;   // an SBGN-ML copy of its own: no page of its own (canRename)
                   if (!named) renamed[fr.site] = { was: fr.title, to: r.title };   // the list shows the new name until the build has the page
@@ -2120,7 +2128,7 @@ import { ask, tell } from './say.js';
                     .then(function () { return grouped ? null : toSiteGroup(fr.site, r.group || '', 0).then(function () { fr.group = r.group || ''; return keep(); }); });
                 }).then(function () {   // all of it on GitHub: a map on its way, shown from this browser until the build has the save
                   var n = Object.assign({}, r, { site: fr.site, path: fr.path, sha: fr.sha || null, saved: t, siteTitle: fr.title });
-                  delete n.from; back++;
+                  delete n.from; back++; if (join) joins.push(join);   // back whole: a clash then said, its other version kept
                   return minePut(n);
                 });
               });
@@ -2129,19 +2137,41 @@ import { ask, tell } from './say.js';
         }, Promise.resolve());
       }).then(function () {
         V.refreshMine();
-        if (both.length || failed.length) tellBack(back, both, failed);   // all back cleanly: nothing said
+        // a clash, or versions that could not be joined: GitHub's kept as '<map> (other version)' under the map, said as a send's is
+        return joins.filter(function (x) { return x.j.real; }).reduce(function (q, x) {
+          return q.then(function () { var r = mine[x.k]; return otherKept(x.k, r ? r.title : 'A map', x.j, x.other).then(function (l) { said.push(l); }); });
+        }, Promise.resolve());
+      }).then(function () {
+        if (said.length || failed.length) tellBack(back, said, failed);   // all back cleanly, joins without a clash included: nothing said
+      });
+    }
+    // The copy changed and GitHub's file too since it was copied: the three versions joined by element (core.js joined,
+    // merge.js), as the outbox joins a send after a lost connection, drawn (a text that cannot be drawn is never sent) and
+    // saved on the sha GitHub gives now (ghRead: its own, not one worked out from the text); GitHub's file gone: the copy
+    // written again. Gives { text, sha, j, other, d }; GitHub changed once more meanwhile: refused, the copy keeps `from`
+    // and the next connection tries again
+    function joinBack(fr, t) {
+      return ghRead(fr.path).then(function (g) {
+        var j = g ? joined(fr.saved, t, g.text) : null, text = j ? j.text : t;
+        return (text === t ? Promise.resolve(null) : drawText(text)).then(function (d) {
+          if (g && text === g.text) return { text: text, sha: g.sha, j: j, other: g.text, d: d };   // nothing of the copy's beyond what GitHub has
+          return putOn(fr.path, text, g ? g.sha : null).then(function (sha) {
+            if (sha === null) throw new Error('changed on GitHub again while joining');
+            return { text: text, sha: sha, j: j, other: g ? g.text : null, d: d };
+          });
+        });
       });
     }
     // Connected to GitHub again after a folder: a change of setup, so what did not go back cleanly is said in a window
     // (as Disconnect's, one OK), never only in the status line; silent when every copy went back
-    function tellBack(back, both, failed) {
+    function tellBack(back, said, failed) {
       var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
       var veil = document.createElement('div'), w = document.createElement('div'), was = document.activeElement;
       veil.className = 'm2-me-veil'; w.className = 'm2-ask m2-back';
       w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'm2-back-h');
       w.innerHTML = '<h3 id="m2-back-h">Connected to GitHub again</h3>' +
         (back ? '<p>' + back + (back === 1 ? ' map' : ' maps') + ' back on GitHub.</p>' : '') +
-        (both.length ? '<p>Changed in both places, kept twice: ' + both.map(esc).join(', ') + '. Delete the copy you do not need.</p>' : '') +
+        said.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') +
         (failed.length ? '<p>Not on GitHub yet: ' + failed.map(esc).join(', ') + '. Kept in the folder, sent when you connect.</p>' : '') +
         '<div class="m2-ask-row"><button type="button" class="m2-ask-no">OK</button></div>';
       veil.appendChild(w); document.body.appendChild(veil);

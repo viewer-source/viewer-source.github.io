@@ -7,6 +7,7 @@
 var crypto = require('crypto');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 module.exports = async function (target, ctx, base, keep) {
+  var G = { head: 'c0', trees: {}, blobs: {}, n: 0 };
   var S = { files: {}, puts: [], refuse: null, refusePut: null, site: null, built: {}, listing: null, gitSha: gitSha };
   await target.route('**/index.json*', async function (route) {
     var res = await route.fetch(), list = JSON.parse(await res.text());
@@ -30,6 +31,12 @@ module.exports = async function (target, ctx, base, keep) {
     if (!m) return json(404, {});
     if (/dispatches$/.test(rest)) return route.fulfill({ status: 204, body: '' });
     if (rest === '') return json(200, { permissions: { push: true } });
+    if (rest === '/git/ref/heads/main') return json(200, { object: { sha: G.head } });   // a commit of several files (own.js toSiteMany: a new map)
+    if (/^\/git\/commits\//.test(rest) && meth === 'GET') return json(200, { sha: G.head, tree: { sha: 't-' + G.head } });
+    if (rest === '/git/blobs' && meth === 'POST') { var bs = 'b' + (++G.n); G.blobs[bs] = Buffer.from(JSON.parse(r.postData()).content, 'base64').toString('utf8'); return json(201, { sha: bs }); }
+    if (rest === '/git/trees' && meth === 'POST') { var ts = 'tree' + (++G.n); G.trees[ts] = JSON.parse(r.postData()).tree; return json(201, { sha: ts }); }
+    if (rest === '/git/commits' && meth === 'POST') { var cs = 'c' + (++G.n); G.trees[cs] = G.trees[JSON.parse(r.postData()).tree]; return json(201, { sha: cs }); }
+    if (rest === '/git/refs/heads/main') { G.head = JSON.parse(r.postData()).sha; (G.trees[G.head] || []).forEach(function (x) { if (x.sha === null) delete S.files[x.path]; else S.files[x.path] = x.content != null ? x.content : G.blobs[x.sha]; }); return json(200, { object: { sha: G.head } }); }
     var c = rest.match(/^\/contents\/(.+)$/);
     if (c && meth === 'PUT') {
       var p = decodeURIComponent(c[1]), d = JSON.parse(r.postData()), now = await fileOf(p);

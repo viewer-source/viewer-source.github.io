@@ -3,7 +3,7 @@
 // as it was); Work in this browser copies the maps here, says so in the window and takes the token out; moves made while
 // disconnected are kept in the browser and saved when Work on GitHub is chosen with the token again, with no false
 // "changed elsewhere" after saves made before the Disconnect; a map really changed
-// elsewhere meanwhile is left as it is, the reader's moves kept beside it as a map of its own, said in a window. GitHub is played by this script. On the root page, the
+// elsewhere meanwhile is joined with them by element, as after a lost connection (a clash or a file that cannot be joined: GitHub's version kept beside as the other version, said in a window). GitHub is played by this script. On the root page, the
 // tag map (CellDesigner).
 //   node tests/gh-disconnect.js [base address] [viewer folder: its editor served in place of the page's] [clone of the data repository]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
@@ -14,7 +14,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
 if (!data) { console.log('usage: node tests/gh-disconnect.js <base address> <viewer folder or ""> <clone of the data repository>'); process.exit(2); }
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
-var P = 'maps/test-tag-celldesigner.xml', files = {}, errs = [];
+var P = 'maps/test-tag-celldesigner.xml', files = {}, errs = [], G = { head: 'c0', trees: {}, blobs: {}, n: 0 };
 files[P] = fs.readFileSync(path.join(data, P), 'utf8');
 files['maps/test-tag-celldesigner.md'] = fs.readFileSync(path.join(data, 'maps/test-tag-celldesigner.md'), 'utf8');
 var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g) || []).length; };
@@ -32,6 +32,12 @@ var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g)
     if (/dispatches$/.test(rest)) return route.fulfill({ status: 204, body: '' });
     if (rest === '') return json(200, { permissions: { push: true } });
     if (rest === '/contents/maps') return json(200, Object.keys(files).filter(function (p) { return /^maps\/[^/]+$/.test(p); }).map(function (p) { return { name: p.slice(5), path: p, type: 'file', sha: gitSha(files[p]) }; }));
+    if (rest === '/git/ref/heads/main') return json(200, { object: { sha: G.head } });   // a commit of several files (own.js toSiteMany: a new map)
+    if (/^\/git\/commits\//.test(rest) && meth === 'GET') return json(200, { sha: G.head, tree: { sha: 't-' + G.head } });
+    if (rest === '/git/blobs' && meth === 'POST') { var bs = 'b' + (++G.n); G.blobs[bs] = Buffer.from(JSON.parse(r.postData()).content, 'base64').toString('utf8'); return json(201, { sha: bs }); }
+    if (rest === '/git/trees' && meth === 'POST') { var ts = 'tree' + (++G.n); G.trees[ts] = JSON.parse(r.postData()).tree; return json(201, { sha: ts }); }
+    if (rest === '/git/commits' && meth === 'POST') { var cs = 'c' + (++G.n); G.trees[cs] = G.trees[JSON.parse(r.postData()).tree]; return json(201, { sha: cs }); }
+    if (rest === '/git/refs/heads/main') { G.head = JSON.parse(r.postData()).sha; (G.trees[G.head] || []).forEach(function (x) { if (x.sha === null) delete files[x.path]; else files[x.path] = x.content != null ? x.content : G.blobs[x.sha]; }); return json(200, { object: { sha: G.head } }); }
     var c = rest.match(/^\/contents\/([^?]+)/);
     if (c && meth === 'PUT') {
       var p = decodeURIComponent(c[1]), d = JSON.parse(r.postData());
@@ -118,23 +124,39 @@ var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g)
   await make(950, 500); await page.waitForTimeout(6000);
   ok('3. saving goes on after', prot() === n0 + 3, String(prot()));
 
-  // 4. changed on GitHub while disconnected, with a move here: connected again, GitHub's version stays as it is and the
-  // copy with the move is kept as a map of its own, said in a window (own.js moveBack, tellBack: kept twice)
+  // 4. changed on GitHub while disconnected, with a move here: connected again, the two joined by element as after a
+  // lost connection (own.js moveBack, joinBack; merge.js): GitHub has both changes, nothing said, the map listed once
   await offline();
   await make(1000, 550); await page.waitForTimeout(2000);
-  files[P] = files[P].replace('</sbml>', '</sbml>\n<!-- changed elsewhere -->');
-  var gh4 = files[P];
+  files[P] = files[P].replace('name="glycerol"', 'name="glycerol on GitHub"');
   await connect(); await page.waitForTimeout(2000);
   var back = await page.$eval('.m2-back', function (x) { return x.textContent; }).catch(function () { return ''; });
-  ok('4. changed in both places: GitHub\'s version left as it is', files[P] === gh4 && prot() === n0 + 3, prot() + '/' + (n0 + 3));
-  ok('4. said in a window: kept twice', /Changed in both places, kept twice/.test(back), back);
+  ok('4. changed in both places: joined on GitHub, the move and GitHub\'s change both there', /name="glycerol on GitHub"/.test(files[P]) && prot() === n0 + 4, prot() + '/' + (n0 + 4));
+  ok('4. joined without a clash: no window', !back, back);
+  var named = async function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.filter(function (x) { return /triacylglycerol/i.test(x.textContent); }).map(function (x) { return x.textContent.trim(); }); }); };
+  var seen = async function () {
+    if (!(await page.$('#m2-list .m2-map:visible'))) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(500); }   // the list in the Edit window's place
+    var tabs = await page.$$eval('button[data-space]', function (l) { return l.map(function (x) { return x.getAttribute('data-space'); }); }), all = [];
+    if (!tabs.length) return named();
+    for (var t = 0; t < tabs.length; t++) { await page.click('button[data-space="' + tabs[t] + '"]'); await page.waitForTimeout(500); all = all.concat(await named()); }   // the Website and GitHub tabs: each read
+    return all;
+  };
+  var seen4 = await seen();
+  ok('4. the map listed once, no other version beside it', seen4.filter(function (x) { return x === 'Triacylglycerol hydrolysis.xml'; }).length === 1 && !seen4.some(function (x) { return /other version/.test(x); }), seen4.join(' / '));
+
+  // 4b. GitHub's file no longer read as XML: not joined; as a send after a lost connection, the move saved and GitHub's
+  // version kept as '<map> (other version)' under the map, said in the window
+  await offline();
+  await make(1050, 600); await page.waitForTimeout(2000);
+  var gh4b = files[P] = files[P].replace('</sbml>', '');
+  await connect(); await page.waitForTimeout(3000);
+  back = await page.$eval('.m2-back', function (x) { return x.textContent; }).catch(function () { return ''; });
+  ok('4b. not joined: the move saved over GitHub\'s', prot() === n0 + 5 && /<\/sbml>/.test(files[P]), prot() + '/' + (n0 + 5));
+  ok('4b. said in the window: could not be joined, the other version saved', /could not be joined/.test(back) && /other version/.test(back), back);
   await page.click('.m2-back .m2-ask-no').catch(function () {}); await page.waitForTimeout(500);
-  var named = async function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.filter(function (x) { return /triacylglycerol/i.test(x.textContent); }).map(function (x) { return x.dataset.id; }); }); };
-  if (!(await page.$('#m2-list .m2-map:visible'))) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(500); }   // the list in the Edit window's place
-  var tabs4 = await page.$$eval('button[data-space]', function (l) { return l.map(function (x) { return x.getAttribute('data-space'); }); }), seen4 = [];
-  if (!tabs4.length) seen4 = await named();
-  for (var t4 = 0; t4 < tabs4.length; t4++) { await page.click('button[data-space="' + tabs4[t4] + '"]'); await page.waitForTimeout(500); seen4 = seen4.concat(await named()); }   // the Website and GitHub tabs: each read
-  ok('4. the copy with the move in the list beside the map', seen4.indexOf('test-tag-celldesigner') >= 0 && seen4.some(function (id) { return /^mine-/.test(id); }), seen4.join());   // the map and a copy of one's own
+  var seen4b = await seen();
+  ok('4b. the other version listed beside the map', seen4b.some(function (x) { return /other version/.test(x); }), seen4b.join(' / '));
+  ok('4b. GitHub\'s version kept in it', Object.keys(files).some(function (k) { return k !== P && files[k] === gh4b; }), Object.keys(files).join());
 
   ok('no script errors', errs.length === 0, errs.join(' | '));
   await b.close();

@@ -11424,7 +11424,7 @@
       if (q.ok) return q.json().then(function(d) {
         return d.content.sha;
       });
-      if (q.status !== 409 && q.status !== 422) throw ghErr(q.status);
+      if (q.status !== 409 && q.status !== 422 && !(q.status === 404 && sha)) throw ghErr(q.status);
       return ghRaw(path).then(function(g) {
         return g && g.text === t ? g.sha : null;
       });
@@ -11436,7 +11436,7 @@
       return mine[k].from;
     });
     if (!ks.length) return Promise.resolve();
-    var both = [], failed = [], back2 = 0;
+    var joins = [], said = [], failed = [], back2 = 0;
     return folder().catch(function() {
       return null;
     }).then(function(f) {
@@ -11444,7 +11444,7 @@
         return q.then(function() {
           var r = mine[k];
           if (!r || !r.from) return;
-          var fr = r.from, t = r.text, keep2 = function() {
+          var fr = r.from, t = r.text, join2 = null, keep2 = function() {
             return minePut(r);
           };
           if (r.hidden) return siteBin(fr.site, true).then(function() {
@@ -11460,12 +11460,19 @@
               origDrop(k);
               return dropCopy(k);
             }
-            return (t === fr.saved ? Promise.resolve(fr.sha) : putOn(fr.path, t, fr.sha)).then(function(sha) {
-              if (sha === null) {
-                delete r.from;
-                both.push(r.title);
-                return keep2();
-              }
+            return (t === fr.saved ? Promise.resolve(fr.sha) : putOn(fr.path, t, fr.sha).then(function(sha) {
+              return sha === null ? joinBack(fr, t).then(function(x) {
+                t = x.text;
+                join2 = x.j ? { k, j: x.j, other: x.other } : null;
+                if (x.d) {
+                  r.text = t;
+                  r.svg = x.d.svg;
+                  r.width = x.d.width;
+                  r.height = x.d.height;
+                }
+                return x.sha;
+              }) : sha;
+            })).then(function(sha) {
               fr.saved = t;
               fr.sha = sha;
               r.at = Date.now();
@@ -11475,7 +11482,7 @@
                   if (cs) {
                     fr.cols = cols;
                     fr.colSha = cs;
-                  }
+                  } else said.push(r.title + ": its colours were changed on GitHub too. GitHub\u2019s are kept.");
                   return keep2();
                 });
               }).then(function() {
@@ -11497,6 +11504,7 @@
                 var n = Object.assign({}, r, { site: fr.site, path: fr.path, sha: fr.sha || null, saved: t, siteTitle: fr.title });
                 delete n.from;
                 back2++;
+                if (join2) joins.push(join2);
                 return minePut(n);
               });
             });
@@ -11507,10 +11515,33 @@
       }, Promise.resolve());
     }).then(function() {
       V.refreshMine();
-      if (both.length || failed.length) tellBack(back2, both, failed);
+      return joins.filter(function(x) {
+        return x.j.real;
+      }).reduce(function(q, x) {
+        return q.then(function() {
+          var r = mine[x.k];
+          return otherKept(x.k, r ? r.title : "A map", x.j, x.other).then(function(l) {
+            said.push(l);
+          });
+        });
+      }, Promise.resolve());
+    }).then(function() {
+      if (said.length || failed.length) tellBack(back2, said, failed);
     });
   }
-  function tellBack(back2, both, failed) {
+  function joinBack(fr, t) {
+    return ghRead(fr.path).then(function(g) {
+      var j = g ? joined(fr.saved, t, g.text) : null, text = j ? j.text : t;
+      return (text === t ? Promise.resolve(null) : drawText(text)).then(function(d) {
+        if (g && text === g.text) return { text, sha: g.sha, j, other: g.text, d };
+        return putOn(fr.path, text, g ? g.sha : null).then(function(sha) {
+          if (sha === null) throw new Error("changed on GitHub again while joining");
+          return { text, sha, j, other: g ? g.text : null, d };
+        });
+      });
+    });
+  }
+  function tellBack(back2, said, failed) {
     var esc2 = function(t) {
       return String(t).replace(/[&<>"]/g, function(c) {
         return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
@@ -11522,7 +11553,9 @@
     w.setAttribute("role", "alertdialog");
     w.setAttribute("aria-modal", "true");
     w.setAttribute("aria-labelledby", "m2-back-h");
-    w.innerHTML = '<h3 id="m2-back-h">Connected to GitHub again</h3>' + (back2 ? "<p>" + back2 + (back2 === 1 ? " map" : " maps") + " back on GitHub.</p>" : "") + (both.length ? "<p>Changed in both places, kept twice: " + both.map(esc2).join(", ") + ". Delete the copy you do not need.</p>" : "") + (failed.length ? "<p>Not on GitHub yet: " + failed.map(esc2).join(", ") + ". Kept in the folder, sent when you connect.</p>" : "") + '<div class="m2-ask-row"><button type="button" class="m2-ask-no">OK</button></div>';
+    w.innerHTML = '<h3 id="m2-back-h">Connected to GitHub again</h3>' + (back2 ? "<p>" + back2 + (back2 === 1 ? " map" : " maps") + " back on GitHub.</p>" : "") + said.map(function(l) {
+      return "<p>" + esc2(l) + "</p>";
+    }).join("") + (failed.length ? "<p>Not on GitHub yet: " + failed.map(esc2).join(", ") + ". Kept in the folder, sent when you connect.</p>" : "") + '<div class="m2-ask-row"><button type="button" class="m2-ask-no">OK</button></div>';
     veil.appendChild(w);
     document.body.appendChild(veil);
     var ok = w.querySelector("button");

@@ -131,7 +131,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   await page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); }); await page.waitForTimeout(3000);
   after = await ids();
   ok('5. the builds of the saves: the site\'s maps in the copies\' places, each once', !twice(after).length && !after.some(function (x) { return /^mine-/.test(x); }) && after.indexOf('test-colour-test') >= 0 && after.indexOf('test-tag-celldesigner') >= 0 && !(await recs()).length, after.join(' '));
-  // a second time in the folder: one copy changed both there and on GitHub (both kept), one GitHub refuses (not back yet)
+  // a second time in the folder: one copy changed both there and on GitHub (joined, a clash: GitHub's kept as the other version), one GitHub refuses (not back yet)
   await askOff(); await page.click('.m2-ask-copy');
   await page.waitForSelector('.m2-ask-done:not([hidden])', { timeout: 120000 }); await page.click('.m2-ask-ok'); await page.waitForTimeout(2500);
   var rs2 = (await recs()).filter(function (r) { return r.from; });
@@ -145,17 +145,19 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
     await open();
     files[bothC.from.path] = files[bothC.from.path] + '\n<!-- changed on GitHub meanwhile -->\n';
     S.refusePut = failC.from.path;
+    S.listing = Object.keys(files).filter(function (k) { return /^maps\/[^/]+$/.test(k) && files[k] != null; });   // maps/ listed as GitHub has it: the other version made as a new map reads it (own.js toSiteMany)
     await byWindow('7.');
     await page.waitForSelector('.m2-back', { timeout: 30000 }).catch(function () {});
     var said2 = await page.$eval('.m2-back', function (e) { return e.textContent; }).catch(function () { return ''; });
     ok('7. connected again: a window says it', /Connected to GitHub again/.test(said2), said2);
-    ok('7. names the map kept twice', /Changed in both places, kept twice: /.test(said2) && said2.indexOf(bothC.title) >= 0, said2);
+    ok('7. names the map joined, its other version saved', /also changed elsewhere\. Joined, yours kept where they differ/.test(said2) && said2.indexOf(bothC.title + ' (other version)') >= 0, said2);
+    ok('7. GitHub has the folder\'s change', /changed in the folder again/.test(files[bothC.from.path]), files[bothC.from.path].slice(-120));
     ok('7. names the map not back yet', /Not on GitHub yet: /.test(said2) && said2.indexOf(failC.title) >= 0, said2);
     ok('7. OK focused', (await page.evaluate(function () { return document.activeElement.textContent; })) === 'OK');
     await page.keyboard.press('Escape');
     ok('7. Esc closes it', !(await page.$('.m2-back')));
     await list(); var tt7 = await titles();
-    ok('7. the map changed in both places listed twice, as the window says', tt7.filter(function (x) { return x.indexOf(bothC.title) === 0; }).length === 2, tt7.join(' / '));
+    ok('7. the map changed in both places listed with its other version, as the window says', tt7.map(function (x) { return x.replace(/\.[a-z]+$/, ''); }).filter(function (x) { return x === bothC.title; }).length === 1 && tt7.some(function (x) { return x.indexOf(bothC.title + ' (other version)') === 0; }), tt7.join(' / '));
     S.refusePut = null;
     // 8. from GitHub to this browser, a folder remembered: the maps copied here, the folder let go too
     var cards = function () { return page.$eval('.m2-ask-pick', function (e) { return e.querySelector('.m2-ask-now').textContent + ' | ' + Array.prototype.map.call(e.querySelectorAll('.m2-ask-opt b'), function (b) { return b.textContent; }).join('|'); }); };
