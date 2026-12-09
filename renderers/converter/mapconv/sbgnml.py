@@ -241,22 +241,23 @@ def write(diagram, newt=False, af=None):
     # colours and font sizes: one render style per fill, outline and size (the source's sizes kept)
     fills = {}
     for i, d in N.items():
-        if d.fill or d.line or d.font or d.weight:
-            fills.setdefault((d.fill.lower() if d.fill else None, d.line and d.line.lower(), d.font, d.weight, False), []).append(ids[i])
+        if d.fill or d.line or d.font or d.weight or d.text or d.bold:
+            fills.setdefault((d.fill.lower() if d.fill else None, d.line and d.line.lower(), d.font, d.weight, False,
+                              d.text and d.text.lower(), d.bold), []).append(ids[i])
         if d.small:
             n = len(decorations(d)[1])
-            fills.setdefault((None, None, d.small, None, False), []).extend(['%s_sv%d' % (ids[i], k) for k in range(len(d.states))] +
+            fills.setdefault((None, None, d.small, None, False, None, False), []).extend(['%s_sv%d' % (ids[i], k) for k in range(len(d.states))] +
                                                          ['%s_ui%d' % (ids[i], k) for k in range(n)])
     for a, *_ in arcs:  # an arc's colour and width: a style naming the arc (arcs' styles and glyphs' apart)
         if a.line or a.weight:
-            fills.setdefault((None, a.line and a.line.lower(), None, a.weight, True), []).append(xml_id(a.id))
+            fills.setdefault((None, a.line and a.line.lower(), None, a.weight, True, None, False), []).append(xml_id(a.id))
     if fills:
         ri = etree.SubElement(etree.SubElement(m, S + 'extension'), R + 'renderInformation', nsmap={None: RENDER},
                               id='renderInformation')
         cd = etree.SubElement(ri, R + 'listOfColorDefinitions')
         etree.SubElement(cd, R + 'colorDefinition', id='black', value='#000000')
         st = etree.SubElement(ri, R + 'listOfStyles')
-        for k, ((f, line, size, weight, _), members) in enumerate(fills.items()):
+        for k, ((f, line, size, weight, _, text, bold), members) in enumerate(fills.items()):
             s = etree.SubElement(st, R + 'style', id='style_%d' % k, idList=' '.join(members))
             g = etree.SubElement(s, R + 'g', stroke='black')
             if f:
@@ -268,6 +269,11 @@ def write(diagram, newt=False, af=None):
             g.set('stroke-width', '%g' % (weight or 1))
             if size:
                 g.set('font-size', '%g' % size)
+            if text:  # a label's colour and weight as Newt writes them
+                etree.SubElement(cd, R + 'colorDefinition', id='text_%d' % k, value=text)
+                g.set('font-color', 'text_%d' % k)
+            if bold:
+                g.set('font-weight', 'bold')
 
     def rdf(g, i, bags):  # the glyph's annotation: one Description, a (namespace, qualifier, links) bag each
         e = etree.SubElement(g, S + 'extension')
@@ -556,6 +562,14 @@ def colour(c, defs):
     return v[:7] if len(v) == 9 and v.endswith('FF') else v
 
 
+def text_colour(c, defs):
+    # a label's colour as yEd writes it (#RGB written out), None for black, the default
+    v = colour(c, defs)
+    if v and re.fullmatch(r'#[0-9A-F]{3}', v):
+        v = '#' + ''.join(k * 2 for k in v[1:])
+    return None if not v or v in ('#000000', '#000000FF') else v
+
+
 def hidden_sites(states, sv_ids, links):
     # the sites of a glyph's site links in the order of its circles: each on the circle it names when the value
     # matches, else on the first circle of its value showing no site; a circle that draws its site keeps it (the
@@ -648,6 +662,7 @@ def read(path, which=0):
         return {i: f(st.find(R + 'g').get(a)) for st in m.iter(R + 'style') if st.find(R + 'g') is not None
                 and st.find(R + 'g').get(a) for i in (st.get('idList') or '').split()}
     fill, line, weight, font = style('fill'), style('stroke'), style('stroke-width', float), style('font-size', float)
+    tcolour, tbold = style('font-color'), style('font-weight')
     line = {i: c for i, c in line.items() if colour(c, defs) != '#000000'}  # black: the default outline
     port, at_port = {}, {}
     nodes, skipped, activities, renamed = {}, {}, set(), []
@@ -737,7 +752,8 @@ def read(path, which=0):
                         states=states, units=units, unit_at=unit_at,
                         count=(n[0] if n else 2) if cls.endswith(' multimer') else 1,
                         label_at=(num(lb.get('x')) - x, num(lb.get('y')) - y) if kind == 'Compartment' and lb is not None else None,
-                        data=data, font=font.get(oid),
+                        data=data, font=font.get(oid), text=text_colour(tcolour.get(oid), defs),
+                        bold=(tbold.get(oid) or '').strip().lower() == 'bold',
                         small=next((font[c.get('id')] for c in g.findall(S + 'glyph') if c.get('id') in font and
                                     c.get('class') in ('state variable', 'unit of information')), None))
         if kind == 'Tag':  # SBGN-ML's orientation, horizontal (its default) pointing right

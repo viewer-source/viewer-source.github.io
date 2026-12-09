@@ -10,7 +10,7 @@
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = '2d57ff2';   // the converter's commit this copy was taken from
+  var VERSION = 'b8a1b50';   // the converter's commit this copy was taken from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
@@ -120,6 +120,11 @@
     if (!v || v[0] !== '#') return null;
     v = v.toUpperCase();
     return v.length === 9 && /FF$/.test(v) ? v.slice(0, 7) : v;
+  }
+  function textColour(c, defs) {   // a label's colour as yEd writes it (#RGB written out), null for black, the default
+    var v = colour(c, defs);
+    if (v && /^#[0-9A-F]{3}$/.test(v)) v = '#' + v.slice(1).split('').map(function (k) { return k + k; }).join('');
+    return !v || v === '#000000' || v === '#000000FF' ? null : v;
   }
   // annotation.py
   function toProperties(family, uris) {
@@ -367,6 +372,7 @@
       return out;
     }
     var fill = style('fill'), line = style('stroke'), weight = style('stroke-width', pyFloat), font = style('font-size', pyFloat);
+    var tcolour = style('font-color'), tbold = style('font-weight');
     line.forEach(function (c, i) { if (colour(c, defs) === '#000000') line.delete(i); });
     var port = new Map(), atPort = new Map(), nodes = new Map(), skipped = new Map(), activities = new Set(), renamed = [];
     var skip = function (k, i) { if (!skipped.has(k)) skipped.set(k, []); skipped.get(k).push(i); };
@@ -434,7 +440,8 @@
         fill: colour(opt2(fill, oid), defs), line: colour(opt2(line, oid), defs), weight: opt2(weight, oid), states: states, units: units,
         unit_at: unitAt, count: / multimer$/.test(cls) ? (nn.length ? nn[0] : 2) : 1,
         label_at: kind === 'Compartment' && lb ? [num(get(lb, 'x')) - x, num(get(lb, 'y')) - y] : null,
-        data: data, font: opt2(font, oid), small: small, way: null };
+        data: data, font: opt2(font, oid), text: textColour(opt2(tcolour, oid), defs),
+        bold: (opt2(tbold, oid) || '').trim().toLowerCase() === 'bold', small: small, way: null };
       nodes.set(i, d);
       if (kind === 'Tag') {
         d.way = ['left', 'right', 'up', 'down'].indexOf(get(g, 'orientation')) >= 0 ? get(g, 'orientation') : 'right';
@@ -626,6 +633,8 @@
       if (!sign && (d.font || font !== 14)) l.setAttribute('fontSize', pctg(fs));
       var lt = sign || d.labels.filter(function (x) { return x; })[0] || '';
       label(l, lt, w, h, fs / 14);
+      if (d.text) l.setAttribute('textColor', d.text);
+      if (d.bold) l.setAttribute('fontStyle', 'bold');
       if (d.kind === 'Operator' && (lt === EQUIV || lt === DELAY)) { l.setAttribute('fontFamily', 'Monospaced'); l.setAttribute('fontSize', '18'); }
       if (d.kind === 'Compartment') {
         var lx = d.label_at ? d.label_at[0] : pyFloat(l.getAttribute('x')), ly = d.label_at ? d.label_at[1] : 0.0;

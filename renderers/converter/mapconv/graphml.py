@@ -176,6 +176,8 @@ def read(path):
                   if x.get('key') in names and (x.text or '').strip()},
             dashed=border is not None and border.get('type') != 'line',
             font=float(l.get('fontSize')) if l is not None and l.get('fontSize') else None,  # kept on conversion
+            text=text_colour(l),
+            bold=l is not None and 'bold' in (l.get('fontStyle') or ''),
             small=next((float(f) for f in map(small, labs[1:]) if f), None))
         if kind == 'Tag':  # yEd's two ways (plain right, inverse left), the orientation property for up and down
             sp = {q.get('name').replace('com.yworks.sbgn.style.', ''): q.get('value') for q in gn.findall('y:StyleProperties/y:Property', NS)}
@@ -273,6 +275,11 @@ def corrected(m):
     return write(m, soft=True) if any(d.outline for d in m.nodes.values()) else None
 
 
+def text_colour(l):  # a label's colour, None for black (the default)
+    v = ((l.get('textColor') if l is not None else None) or '').upper()
+    return None if v in ('', '#000000', '#000000FF') else v[:7] if len(v) == 9 and v.endswith('FF') else v
+
+
 def write(diagram, soft=False):
     # the font follows the map's scale: 14 on the standard protein height (40), so Newt's 30 high gives 11
     font = round(14 * scale_of(diagram) + 0.01)
@@ -349,6 +356,10 @@ def write(diagram, soft=False):
         if not sign and (d.font or font != 14):
             l.set('fontSize', '%g' % fs)
         _label(l, sign or next((x for x in d.labels if x), ''), w, h, fs / 14)  # the name; a second label is a unit (N:4)
+        if d.text:
+            l.set('textColor', d.text)
+        if d.bold:
+            l.set('fontStyle', 'bold')
         if d.kind == 'Operator' and l.text in (EQUIV, DELAY):  # as yEd's palette draws the equivalence
             l.set('fontFamily', 'Monospaced'); l.set('fontSize', '18')
         if d.kind == 'Compartment':  # its name where the source has it, else centred at the top (the template's place)
