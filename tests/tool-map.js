@@ -1,6 +1,6 @@
 // A map made from a tool's text (window.m2Tools, editor/src/tools.js; own.js fromTool): a tool registered on the page
 // runs on the map shown and adds its text as a new map of the reader's, right under the map in its group, opened, in
-// every way of keeping maps:
+// every way of keeping maps (on GitHub, with the Website and GitHub tabs: under GitHub, in the map's group):
 // 1. GitHub (a token; GitHub played by this script, files from a clone of the site's data repository): committed as
 //    maps/<id>.<ext> with its page in the map's group.
 // 2. A folder on the computer (the browser's private file system, handed out by showDirectoryPicker), no token: written
@@ -49,6 +49,8 @@ async function common(P, kept, label) {   // kept(): { texts: [text], files: [na
   var tools = await page.evaluate(function () { return window.m2Tools.forMap().map(function (t) { return t.id; }).join(','); });
   ok('the tools for a GraphML map listed, the CellDesigner one left out', tools === 'mark,to-sbgn,other', tools);
   var src = await page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map[data-id="test-glycolysis-graphml"]'); return r ? r.querySelector('.m2-name').textContent : ''; });   // the name alone, not a tag after it
+  await page.waitForSelector('#m2-list .m2-map[data-id="' + MAP + '"]', { state: 'attached', timeout: 120000 }).catch(function () {});   // with a token the list waits for the owner's private maps (setPrivate)
+  var srcGroup = await page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map[data-id="test-glycolysis-graphml"]'); return r ? r.dataset.group || '' : null; });
   var made = await page.evaluate(function () { return window.m2Tools.run('mark').then(function (r) { return r; }, function (e) { return { err: e.message }; }); });
   await page.waitForTimeout(label === 'on GitHub' ? 3000 : 1500);
   ok('the tool\'s map made', made && made.id && !made.err, JSON.stringify(made));
@@ -60,8 +62,13 @@ async function common(P, kept, label) {   // kept(): { texts: [text], files: [na
     var j = rows.findIndex(function (r) { return r.dataset.id === id || (r.textContent || '').indexOf('(Marked)') >= 0; });
     return [i, j, location.hash];
   }, made && made.id);
-  ok('right under its source in the list', near[0] >= 0 && near[1] === near[0] + 1, near.join(' '));
+  var tabsNow = await page.$$eval('button[data-space]', function (l) { return l.map(function (x) { return x.getAttribute('data-space') + ':' + x.getAttribute('aria-pressed'); }).join(' '); });
+  if (tabsNow) {   // the owner on GitHub: the Website and GitHub tabs; the new map is one's own, under GitHub, in its source's group, shown
+    var mg = await page.evaluate(function (id) { var r = document.querySelector('#m2-list .m2-map[data-id="' + id + '"]'); return r ? r.dataset.group || '' : null; }, made && made.id);
+    ok('under the GitHub tab, in its source\'s group, shown', /mine:true/.test(tabsNow) && mg === srcGroup && near[2] === '#' + (made && made.id), tabsNow + ' | ' + mg + ' / ' + srcGroup + ' ' + near[2]);
+  } else ok('right under its source in the list', near[0] >= 0 && near[1] === near[0] + 1, near.join(' '));
   ok('opened', near[2] !== '#' + MAP, near[2]);
+  if (tabsNow) { await page.click('button[data-space="site"]'); await page.waitForTimeout(800); }   // the source is under Website
   await page.click('#m2-list .m2-map[data-id="' + MAP + '"]'); await page.waitForTimeout(1500);   // the source shown again: its tools
   var sb = await page.evaluate(function () { return window.m2Tools.run('to-sbgn').then(function (r) { return r; }, function (e) { return { err: e.message }; }); });
   await page.waitForTimeout(label === 'on GitHub' ? 3000 : 1500);
