@@ -8,6 +8,7 @@
 //   E offline: no Keep for offline; Stop keeping still there.
 //   node tests/offline-keep.js [base address]
 var { chromium } = require('playwright');
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var scope = new URL(base).pathname, bad = 0;
 function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); }

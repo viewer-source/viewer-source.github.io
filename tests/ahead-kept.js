@@ -9,6 +9,7 @@
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), OM = require('./lib/open-map.js');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
+require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var data = args[0], base = args[1] || 'https://viewer-source.github.io/', here = path.join(__dirname, '..');
 var MAPS = { graphml: 'test-glycolysis-graphml', celldesigner: 'test-glycolysis-celldesigner', sbgn: 'test-glycolysis-sbgn' }, OTHER = 'test-glycolysis-graphml';   // sbgn: an example's SBGN-ML copy, the kind whose edited copy may be missing on GitHub
@@ -59,7 +60,8 @@ if (!data) { console.log('usage: node tests/ahead-kept.js <clone of the data rep
     ok(kind + ': editing', await editing());
     var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1350 && r.bottom < 850) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });
     if (c && !noCopy) { await page.mouse.click(c[0], c[1]); await page.waitForTimeout(400); await page.keyboard.press('Shift+ArrowRight'); await page.waitForTimeout(800); }
-    await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1500);   // editing left with a move: its entry kept (keepAhead)
+    await page.evaluate(function () { var st = document.querySelector('#m2-ed-stop'); if (st && !st.hidden) st.click(); }); await page.waitForTimeout(1000);   // editing left with a move: its entry kept (keepAhead); the list's icon alone no longer ends editing
+    if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1500);
     await page.click('#m2-list .m2-map[data-id="' + other + '"]'); await page.waitForTimeout(6000);
     await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await page.waitForTimeout(8000);   // the sweep reads the kept entry ahead
     await page.click('.m2-ri[data-win="edit"]');
