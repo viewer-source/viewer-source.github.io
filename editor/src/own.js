@@ -1998,7 +1998,7 @@ import { ask, tell } from './say.js';
             var w0 = m.site !== undefined && mine[m.id] === m, sid = w0 ? m.site : m.id, title = w0 ? m.title : mapName(m), group = (w0 ? m.group : m.group) || '';
             say('Copying ' + (i + 1) + ' of ' + maps.length + ': ' + title);
             var url = w0 ? null : graphmlOf(m), F = w0 ? null : formatOfMap(m), path = w0 ? m.path : 'maps/' + url.split('?')[0].split('/').pop();
-            if (F && F.ahead && F.ahead.path) path = F.ahead.path(m);   // an SBGN-ML map edited as a copy of its own
+            if (F && F.ahead && F.ahead.path) path = F.ahead.path(m) || path;   // an SBGN-ML map edited as a copy of its own (a public version: none)
             var file = path.split('/').pop();
             return (w0 ? Promise.resolve({ text: m.saved != null ? m.saved : m.text, sha: m.sha || null }) : ghRaw(path).then(function (g) {
               return g || fetch(url, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(title + ' not read (' + r.status + ')'); return r.text(); }).then(function (t) { return { text: t, sha: null }; });

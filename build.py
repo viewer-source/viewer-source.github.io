@@ -706,8 +706,9 @@ def published(search, taken, folder='published'):
                 continue
             shutil.copy(f, os.path.join(ROOT, 'downloads', mid + ext))
             d['file'], d['src'] = '/downloads/%s%s' % (mid, ext), blob_sha(f)
+            d['edit_base'] = '/atlas-data/%s.graphml' % mid   # a public version too: a visitor edits it in the browser
             if not own:
-                d['edit_path'], d['edit_base'] = 'published/%s%s' % (mid, ext), '/atlas-data/%s.graphml' % mid
+                d['edit_path'] = 'published/%s%s' % (mid, ext)
             e = entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, **more)
         else:
             svg = os.path.join(ROOT, 'downloads', mid + '.svg')

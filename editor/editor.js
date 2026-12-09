@@ -11262,7 +11262,7 @@
           var w0 = m.site !== void 0 && mine[m.id] === m, sid = w0 ? m.site : m.id, title = w0 ? m.title : mapName(m), group = (w0 ? m.group : m.group) || "";
           say2("Copying " + (i + 1) + " of " + maps.length + ": " + title);
           var url = w0 ? null : graphmlOf(m), F = w0 ? null : formatOfMap(m), path = w0 ? m.path : "maps/" + url.split("?")[0].split("/").pop();
-          if (F && F.ahead && F.ahead.path) path = F.ahead.path(m);
+          if (F && F.ahead && F.ahead.path) path = F.ahead.path(m) || path;
           var file = path.split("/").pop();
           return (w0 ? Promise.resolve({ text: m.saved != null ? m.saved : m.text, sha: m.sha || null }) : ghRaw(path).then(function(g) {
             return g || fetch(url, { cache: "no-cache" }).then(function(r) {
@@ -22038,8 +22038,9 @@
     var key = preKey(m), old = bank[m.id];
     if (old && old.key === key && (!old.bad || low && Date.now() - old.bad < 3e5)) return old;
     var file = url.split("?")[0].split("/").pop(), path = "maps/" + file;
-    if (A.path) {
-      path = A.path(m);
+    var own2 = A.path && A.path(m);
+    if (own2) {
+      path = own2;
       file = path.split("/").pop();
     }
     if (m.published && m.editPath) {
