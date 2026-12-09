@@ -2792,7 +2792,7 @@
     var t2 = sbJs.restyleAll(shared.text, M, null, function(id) {
       return r.edge && id in r.edge && r.edge[id] !== now.edge[id] ? r.edge[id] : void 0;
     });
-    commit(t2, { name: "colours from a file", sel: [], quiet: true });
+    commit(t2, { name: "colours from a file", sel: [], quiet: true, keepSel: true });
     return added;
   }
   function sbPlan(mode, pick) {
@@ -2854,7 +2854,7 @@
     var lh = [], t2 = sbJs.restyleAll(shared.text, M, null, mode === "custom" ? null : function() {
       return mode === "confetti" ? confettiLine(lh).toUpperCase() : null;
     });
-    return commit(t2, { name: "colours", sel: [], quiet: true });
+    return commit(t2, { name: "colours", sel: [], quiet: true, keepSel: true });
   }
   function svBase(i) {
     var c = (sbClasses()[nodes2[i].id] || "").replace(/ multimer$/, "") || "macromolecule", b = boxOf(i);
@@ -3880,10 +3880,13 @@
         }
       },
       kind: function(n) {
+        if (/\|g\d*$/.test(n.id)) {
+          var g = cdGateOf(nodes2.indexOf(n));
+          return g ? "gate " + g.kind : null;
+        }
         var c = cdClsOf(n.id);
         return c ? c[0] : n.comp ? "compartment" : null;
       },
-      // its species class, or compartment
       ownName: cdNameOf,
       rename: cdRename,
       nameable: function() {
@@ -5098,7 +5101,7 @@
     return kindWindow(r, CD_SP.filter(function(q) {
       return q[0] !== "COMPLEX" && !cdComp(q[0]) && !(A.complex && /^(PHENOTYPE|DEGRADED)$/.test(q[0]));
     }).map(function(q) {
-      return { name: q[1], own: q[0] === A.cls, go: function() {
+      return { name: q[1], own: q[0] === A.cls && !(A.ptype && A.ptype !== "GENERIC"), go: function() {
         cdApply(function(t) {
           return cdMk.retype(t, id, q[0], { from: cdColour(t, A.cls), to: cdColour(t, q[0]) });
         }, [id]);
@@ -21171,8 +21174,9 @@
   var shiftSum;
   var tookShift;
   var frameTake;
+  var keepSelSteps;
   function __run173() {
-    shiftSum = [0, 0], tookShift = null, frameTake = false;
+    shiftSum = [0, 0], tookShift = null, frameTake = false, keepSelSteps = {};
   }
   function rebase(dx, dy) {
     shiftSum = [shiftSum[0] + dx, shiftSum[1] + dy];
@@ -21311,6 +21315,7 @@
     o = o || {};
     if (!o.write && t2 === shared.text) return false;
     remember(!!o.merge);
+    if (o.keepSel && undo.ts && undo.ts.length === undo.length && undo.length) keepSelSteps[undo.ts[undo.ts.length - 1]] = 1;
     if (o.write) o.write();
     else setText(t2);
     if (!o.parsed) parse();
@@ -21401,7 +21406,7 @@
   }
   function back(from, to) {
     if (!from.length) return;
-    var t;
+    var t, keepSel2 = !!(from.ts && from.ts.length === from.length && keepSelSteps[from.ts[from.ts.length - 1]]);
     try {
       t = take(from);
     } catch (e) {
@@ -21422,6 +21427,7 @@
     });
     var before = stepSigs(), s0 = shiftSum.slice();
     step(to, was);
+    if (keepSel2) keepSelSteps[to.ts[to.ts.length - 1]] = 1;
     setText(fromUndo(t));
     shared.lastChange = { name: from === undo ? "undo" : "redo", ids: [] };
     nudgeAt = 0;
@@ -21429,7 +21435,7 @@
     parse(true);
     shared.selP = [];
     shared.part = null;
-    var hit2 = stepHit(before, [shiftSum[0] - s0[0], shiftSum[1] - s0[1]]);
+    var hit2 = keepSel2 ? null : stepHit(before, [shiftSum[0] - s0[0], shiftSum[1] - s0[1]]);
     if (hit2) {
       shared.selN = hit2[0];
       shared.selE = hit2[1];

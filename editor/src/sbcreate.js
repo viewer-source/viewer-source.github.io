@@ -277,7 +277,7 @@ import { liveOff, sizeOff } from './live.js';
       Object.keys(now.node).forEach(function (id) { var o = r.node && r.node[id], a = now.node[id]; if (!o) added++; else if (o.fill !== a.fill || o.line !== a.line) M[id] = { fill: o.fill, line: o.line }; });
       Object.keys(now.edge).forEach(function (id) { if (!r.edge || !(id in r.edge)) added++; });
       var t2 = sbJs.restyleAll(shared.text, M, null, function (id) { return r.edge && id in r.edge && r.edge[id] !== now.edge[id] ? r.edge[id] : undefined; });
-      commit(t2, { name: 'colours from a file', sel: [], quiet: true });
+      commit(t2, { name: 'colours from a file', sel: [], quiet: true, keepSel: true });
       return added;
     }
     // a choice of Colours recolours the whole map, one undo step: every entity, complex, compartment, tag and terminal its fill by the
@@ -323,7 +323,7 @@ import { liveOff, sizeOff } from './live.js';
       var M = {};
       sbPlan(mode, true).forEach(function (q) { M[nodes2[q[0]].id] = q[1]; });
       var lh = [], t2 = sbJs.restyleAll(shared.text, M, null, mode === 'custom' ? null : function () { return mode === 'confetti' ? confettiLine(lh).toUpperCase() : null; });
-      return commit(t2, { name: 'colours', sel: [], quiet: true });   // true when the map changed (an undo step made)
+      return commit(t2, { name: 'colours', sel: [], quiet: true, keepSel: true });   // true when the map changed (an undo step made)
     }
     function svBase(i) {
       var c = ((sbClasses()[nodes2[i].id] || '').replace(/ multimer$/, '')) || 'macromolecule', b = boxOf(i);

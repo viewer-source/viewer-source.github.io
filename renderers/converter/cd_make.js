@@ -534,7 +534,7 @@
     var A = entity(t, id), was = A.cls;
     if (!LOOK[cls]) fail('The CellDesigner class ' + cls + ' is not offered.');
     if (cls === 'COMPLEX' || was === 'COMPLEX') refuse('A complex and a single species cannot be changed into one another: delete it and draw anew.');
-    if (cls === was) return t;
+    if (cls === was) return cls === 'PROTEIN' ? protGeneric(t, A.s) : t;
     var hd = cls === 'DEGRADED' && inState(t, A.species, '<celldesigner:homodimer>');   // a degraded species is no multimer: the count to 1 first, its box with it, a count of 1 dropped
     if (hd) { t = +/>(\d+)</.exec(t.slice(hd[0], hd[1]))[1] > 1 ? homodimer(t, id, 1) : drop(t, hd, [CD + 'state']); A = entity(t, id); }
     var S = A.s, name = S.name, ref = null;
@@ -553,6 +553,17 @@
       if (now && (LOOK[was] && now === LOOK[was][2] || cols && cols.from && now === cols.from)) t = attrs(t, p[0], [['color', cols && cols.to || LOOK[cls][2]]]);
     });
     return t;
+  }
+
+  // a receptor, ion channel or truncated protein made a protein (Change identity's Protein): its protein's type GENERIC, as
+  // Replace with SBGN glyphs writes it (name, residues and their states kept; the type is the protein's, so every species
+  // of that protein turns with it); a receptor's bend points kept where they are drawn (keptBends)
+  function protGeneric(t, S) {
+    var P = S && S.ref ? reference(t, S.ref) : null, ty = P ? at(head(t, P), 'type') : null;
+    if (!ty || ty === 'GENERIC') return t;
+    var before = ty === 'RECEPTOR' && /<celldesigner:editPoints[\s>]|\seditPoints="/.test(t) ? ed.graphml(t, null, { DOMParser: DP }) : null;
+    t = attrs(t, P[0], [['type', 'GENERIC']]);
+    return before ? keptBends(t, before) : t;
   }
 
   // ---- reactions ----
@@ -1733,7 +1744,7 @@
     var A = alias(t, id), C = A.kind === 'compartmentAlias' ? span(t, '<compartment(?=\\s)[^>]*\\sid="' + q(A.compartment) + '"') : null;
     var sp = A.s ? t.slice(A.s.sp[0], A.s.sp[1]) : '', hd = /<celldesigner:homodimer>(\d+)</.exec(sp);
     var P = A.cls === 'PROTEIN' && A.s.ref ? reference(t, A.s.ref) : null, pt = P ? [null, at(head(t, P), 'type')] : null;   // its protein's type, read for a protein only
-    return { kind: A.kind, cls: A.cls || null, id: A.species || A.compartment, name: A.s ? A.s.name : C ? at(head(t, C), 'name') : null, complex: A.complex, box: A.box, homodimer: hd ? +hd[1] : 1,
+    return { kind: A.kind, cls: A.cls || null, ptype: pt ? pt[1] : null, id: A.species || A.compartment, name: A.s ? A.s.name : C ? at(head(t, C), 'name') : null, complex: A.complex, box: A.box, homodimer: hd ? +hd[1] : 1,
       port: A.cls ? cdr.portClass(A.cls, pt ? pt[1] : null) : null };   // the class whose 16 places its lines take (cdrender portClass)
   }
   // ---- Replace with SBGN glyphs: CellDesigner's own kinds written as what SBGN has ----
