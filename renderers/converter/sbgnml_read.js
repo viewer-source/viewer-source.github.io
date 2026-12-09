@@ -10,7 +10,7 @@
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = '5ecaea7';   // the converter's commit this copy was taken from
+  var VERSION = '547f2a3';   // the converter's commit this copy was taken from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
@@ -26,6 +26,7 @@
   var DB = { 'obo.chebi': 'CHEBI', hgnc: 'hgnc', 'hgnc.symbol': 'hgnc.symbol', uniprot: 'uniprot', pubmed: 'pubmed', doi: 'doi', reactome: 'reactome' };
   var URN = {}; Object.keys(DB).forEach(function (k) { URN[DB[k]] = k; });
   var KIND = {}; Object.keys(CLASS).forEach(function (k) { if (k !== 'SourceAndSink') KIND[CLASS[k]] = k; });
+  KIND['empty set'] = 'EmptySet';  // SBGN PD L1 V2's name for source and sink (2.4.7), not yet in libSBGN 0.3's schema
   KIND.association = 'Process'; KIND.dissociation = 'Process'; KIND['perturbing agent'] = 'Phenotype'; KIND.perturbation = 'Phenotype';
   var DRAWN_AS = { association: 1, dissociation: 1, 'perturbing agent': 1, perturbation: 1 };
   var HEAD = { consumption: null, 'logic arc': null, production: 'production', catalysis: 'catalysis', inhibition: 'inhibition',

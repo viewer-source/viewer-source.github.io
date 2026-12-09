@@ -180,6 +180,8 @@ def _sbgnml(root, which=0):
             c = {'perturbation': 'phenotype', '': 'macromolecule'}.get(c, c)
         if c in ('submap', 'perturbing agent', 'perturbation'):
             c = 'phenotype'
+        if c == 'empty set':
+            c = 'source and sink'
         if c in ENTITIES + ('compartment',):
             out[c][name] += 1
         elif c in ('process', 'omitted process', 'uncertain process', 'association', 'dissociation'):

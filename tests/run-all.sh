@@ -47,6 +47,7 @@ t 3 node tests/sbgn-connect.js python3
 t 4 node tests/sbgn-af.js python3
 t 4 node tests/binding.js
 t 4 node tests/notation-choices.js
+t 4 node tests/submap-under.js
 t 4 node tests/sbgnml-read.js maps test-maps parked
 t 4 node tests/sites-notes.js maps test-maps
 t 4 node tests/sbgn-restyle.js python3

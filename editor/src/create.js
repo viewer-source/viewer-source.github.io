@@ -2531,7 +2531,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // and a consumption's or production's Cardinality (SBGN's, CellDesigner's stoichiometry; empty: 1, none shown)
     // (a text field: a file's ? is shown as it is; typed, a number above 0 up to 1000; empty shows the default 1 in grey,
     // which the file holds by writing nothing)
-    EROWS = [['ecol', 'Line colour', 'colour'], ['ewid', 'Line width', 'num', ' min="0.25" max="7"'], ['bend', 'Bends', 'select', ['Sharp', 'Rounded']], ['sx', 'Source port X', 'num'], ['sy', 'Source port Y', 'num'],
+    EROWS = [['ecol', 'Line colour', 'colour'], ['ewid', 'Line width', 'num', ' min="0.25" max="6"'], ['bend', 'Bends', 'select', ['Sharp', 'Rounded']], ['sx', 'Source port X', 'num'], ['sy', 'Source port Y', 'num'],
       ['tx', 'Target port X', 'num'], ['ty', 'Target port Y', 'num'], ['card', 'Cardinality', 'card']]   // Cardinality last;
     // a reaction's rows, one reaction selected on a map whose format's part has a reaction's answers (PF_CD.rx)
     RROWS = [['rev', 'Reversible', 'check']];
@@ -2999,9 +2999,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         if (v === null || !pf.line.setCount || !pf.line.setCount(k, v)) propsShow(true);
         return;
       }
-      if (key === 'ewid') {   // outside 0.25 to 7: the nearest, silently (as yEd's widest line; Border width keeps 20)
+      if (key === 'ewid') {   // outside 0.25 to 6: the nearest, silently (Border width keeps 20)
         var w = parseFloat(f.value);
-        if (!isFinite(w) || !pf.line.setWidth(k, Math.round(Math.min(Math.max(w, 0.25), 7) * 100) / 100)) propsShow(true);   // in hundredths, as shown and written
+        if (!isFinite(w) || !pf.line.setWidth(k, Math.round(Math.min(Math.max(w, 0.25), 6) * 100) / 100)) propsShow(true);   // in hundredths, as shown and written
         return;
       }
       var end = key.charAt(0) === 't', v = parseFloat(f.value), a = end ? ['tx', 'ty'] : ['sx', 'sy'];

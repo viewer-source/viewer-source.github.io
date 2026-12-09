@@ -17047,7 +17047,7 @@
     props.hidden = true;
     EROWS = [
       ["ecol", "Line colour", "colour"],
-      ["ewid", "Line width", "num", ' min="0.25" max="7"'],
+      ["ewid", "Line width", "num", ' min="0.25" max="6"'],
       ["bend", "Bends", "select", ["Sharp", "Rounded"]],
       ["sx", "Source port X", "num"],
       ["sy", "Source port Y", "num"],
@@ -17801,7 +17801,7 @@
     }
     if (key === "ewid") {
       var w = parseFloat(f.value);
-      if (!isFinite(w) || !pf.line.setWidth(k, Math.round(Math.min(Math.max(w, 0.25), 7) * 100) / 100)) propsShow(true);
+      if (!isFinite(w) || !pf.line.setWidth(k, Math.round(Math.min(Math.max(w, 0.25), 6) * 100) / 100)) propsShow(true);
       return;
     }
     var end = key.charAt(0) === "t", v = parseFloat(f.value), a = end ? ["tx", "ty"] : ["sx", "sy"];

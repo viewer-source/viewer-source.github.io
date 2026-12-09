@@ -520,6 +520,7 @@ def text_of(el):  # an element's notes as plain text
 
 # --- reading SBGN-ML (and Newt's .nwt) into the map model (docs/SBGNML.md, The way back)
 KIND = {v: k for k, v in CLASS.items() if k != 'SourceAndSink'}  # source and sink: yEd's EmptySet
+KIND['empty set'] = 'EmptySet'  # SBGN PD L1 V2's name for source and sink (2.4.7), not yet in libSBGN 0.3's schema
 KIND.update(association='Process', dissociation='Process')  # read as the generic process (MINERVA, Newt)
 KIND['perturbing agent'] = 'Phenotype'  # as in CellDesigner
 KIND['perturbation'] = 'Phenotype'  # Activity Flow's perturbation, drawn as the perturbing agent (else left out: CaMKII's Depolarization)
