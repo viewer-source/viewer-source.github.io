@@ -143,7 +143,7 @@
   function refuse(where, what) { errors.push(where + ': ' + what); }
   function color(c) {
     c = c.replace(/^#+/, '');
-    return ['#' + c.slice(0, 6), c.length === 8 ? parseInt(c.slice(6, 8), 16) / 255 : 1];
+    return [esc('#' + c.slice(0, 6)), c.length === 8 ? parseInt(c.slice(6, 8), 16) / 255 : 1];   // escaped: six characters of a file's colour are enough for markup
   }
   function paint(attr, c) {
     var r = color(c);
