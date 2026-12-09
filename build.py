@@ -665,6 +665,12 @@ def stage_public(data):
     print('public versions: %d staged' % n)
 
 
+def specific(meta):
+    # association: specific in a map's page: the map opens with SBGN's association and dissociation circles while the
+    # browser keeps no choice of its own (Settings, Association, dissociation)
+    return {'specific': True} if meta.get('association') == 'specific' else {}
+
+
 def front(text):
     # a page's front matter (simple "key: value" lines, quotes taken off) and its text, as entry() reads them; line ends
     # of either kind; none: nothing
@@ -702,7 +708,7 @@ def published(search, taken, folder='published'):
         db.current = mid
         meta, body = entry(mid, folder)
         title = meta.get('title', mid)
-        more = {'topic': meta.get('topic', title), 'published': True, 'tag': 'public', 'written': meta.get('written', '')}
+        more = {'topic': meta.get('topic', title), 'published': True, 'tag': 'public', 'written': meta.get('written', ''), **specific(meta)}
         if own:   # its map's ID stays out of the public index: the owner's list knows it by its public name (this entry's id)
             more['public_at'] = meta.get('published', '')
             if meta.get('map-id'):   # its short ID (stage_public), for the address and the line under its title
@@ -836,6 +842,7 @@ def main():
                             {'label': 'SVG', 'url': '/downloads/%s.svg' % mid}]}
         if d.get('shapes'):
             fm['shapes'] = True
+        fm.update(specific(meta))
         if meta.get('deleted'):
             fm['deleted'] = meta['deleted']
         if meta.get('example') == 'true':
@@ -879,7 +886,7 @@ def main():
             d['made_here'] = True
         search += search_entries(mid, nodes)
         title = meta.get('title', mid)
-        write_entry(mid, entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, topic=meta.get('topic', title), written=meta.get('written', ''),
+        write_entry(mid, entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, topic=meta.get('topic', title), written=meta.get('written', ''), **specific(meta),
                                   **({'deleted': meta['deleted']} if meta.get('deleted') else {}), **({} if data else {'tag': 'public'})), body)
         print('%s: SBGN-ML, %d clickable' % (mid, len(nodes)))
     for f in sorted(glob.glob(os.path.join(ROOT, 'maps', 'sbgn-ml', '*.sbgn'))) if data else []:   # an edited copy whose GraphML map went

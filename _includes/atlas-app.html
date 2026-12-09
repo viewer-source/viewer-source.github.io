@@ -1188,9 +1188,20 @@ page, so its styles keep the base they were made on).
   }
   try { localStorage.removeItem('atlas-map-colours'); } catch (e) {}   // a recolouring kept from the former Settings row, dropped
   // Association and dissociation (Settings): the generic process the renderer keeps hidden beside SBGN's circles
-  // (<g class="sbgn-generic">, the default), or the circles themselves (Specific); shown for a map whose entry has 'shapes'
-  var GENERIC = true;
-  try { GENERIC = localStorage.getItem('atlas-sbgn-shapes') !== 'sbgn'; } catch (e) {}
+  // (<g class="sbgn-generic">, the default), or the circles themselves (Specific); shown for a map whose entry has 'shapes'.
+  // A map whose entry has 'specific' (its page's association: specific) opens with the circles while the browser keeps
+  // no choice; a choice kept ('sbgn' Specific, 'process' Generic) holds for every map
+  var SHAPES = '';
+  try { SHAPES = localStorage.getItem('atlas-sbgn-shapes') || ''; } catch (e) {}
+  function pictureMap(url) {   // the map whose picture (or SBGN-ML drawing) is at url
+    for (var i = 0; i < maps.length; i++) if ([maps[i], maps[i].sbgn].some(function (e) { return e && e.image && url.indexOf(e.image) === 0; })) return maps[i];
+    return null;
+  }
+  function generic(url) {   // Generic for the map at url (the map on screen without one)
+    if (SHAPES) return SHAPES !== 'sbgn';
+    var m = url ? pictureMap(url) : current;
+    return !(m && m.specific);
+  }
   function shaped(url) {   // a picture with SBGN's circles (its entry's 'shapes', or its SBGN-ML drawing's): only these change
     return maps.some(function (m) { return [m, m.sbgn].some(function (e) { return e && e.shapes && url.indexOf(e.image) === 0; }); });
   }
@@ -1202,8 +1213,8 @@ page, so its styles keep the base they were made on).
   try { SITES = localStorage.getItem('atlas-show-sites') === 'on'; } catch (e) {}
   var SITES_CSS = '.m2-sv .sv-site{display:inline}.m2-sv .sv-value{display:none}';
   (function () { var st = document.createElement('style'); st.textContent = SITES_CSS; document.head.appendChild(st); })();
-  function recolour(svg) {   // the generic process and the sites, a style put into the picture's text
-    var css = (GENERIC ? '.m2-pic .sbgn-association,.m2-pic .sbgn-dissociation{display:none}.m2-pic .sbgn-generic{display:inline}' : '') + (SITES ? SITES_CSS : '');
+  function recolour(svg, url) {   // the generic process and the sites, a style put into the picture's text
+    var css = (generic(url) ? '.m2-pic .sbgn-association,.m2-pic .sbgn-dissociation{display:none}.m2-pic .sbgn-generic{display:inline}' : '') + (SITES ? SITES_CSS : '');
     return css ? svg.replace(/<svg\b[^>]*>/, function (t) { return t.replace(/^<svg\b/, '<svg class="m2-pic' + (SITES ? ' m2-sv' : '') + '"') + '<style>' + css + '</style>'; }) : svg;   // the renderers' root has no class
   }
   function isMapPicture(url) { return (/\.svg\?/.test(url) && url.indexOf('/images/') < 0) || /^blob:/.test(url); }
@@ -1236,8 +1247,8 @@ page, so its styles keep the base they were made on).
       return fetch(url).then(function (r) { if (!r.ok) throw r.status; return r.blob(); })
         .then(function (b) { return URL.createObjectURL(b); }).then(decoded);
     }
-    var src = (CLOSED || GENERIC && shaped(url) || SITES) && isMapPicture(url) ? fetch(url).then(function (r) { if (!r.ok) throw r.status; return r.text(); })
-      .then(function (t) { return URL.createObjectURL(new Blob([recolour(t)], { type: 'image/svg+xml' })); }) : Promise.resolve(url);
+    var src = (CLOSED || generic(url) && shaped(url) || SITES) && isMapPicture(url) ? fetch(url).then(function (r) { if (!r.ok) throw r.status; return r.text(); })
+      .then(function (t) { return URL.createObjectURL(new Blob([recolour(t, url)], { type: 'image/svg+xml' })); }) : Promise.resolve(url);
     return src.then(decoded);
   }
   function decoded(s) {   // the image at s, decoded before it is shown
@@ -1539,11 +1550,15 @@ page, so its styles keep the base they were made on).
       Promise.resolve(g.p).then(function (i) { if (i && /^blob:/.test(i.src || '') && i !== img) URL.revokeObjectURL(i.src); }, function () {});
     });
   }
-  function setShapes(g) {
-    if (g === GENERIC) return;
-    setDid(setShapes, GENERIC, g);
-    GENERIC = g;
-    try { if (GENERIC) localStorage.removeItem('atlas-sbgn-shapes'); else localStorage.setItem('atlas-sbgn-shapes', 'sbgn'); } catch (e) {}
+  function setShapes(g) {   // a choice from Settings, kept for every map
+    if (g === generic()) return;
+    keepShapes(g ? 'process' : 'sbgn');
+  }
+  function keepShapes(k) {   // the kept choice ('' none, 'sbgn', 'process'), its undo putting back the one before
+    if (k === SHAPES) return;
+    setDid(keepShapes, SHAPES, k);
+    SHAPES = k;
+    try { if (SHAPES) localStorage.setItem('atlas-sbgn-shapes', SHAPES); else localStorage.removeItem('atlas-sbgn-shapes'); } catch (e) {}
     dropPictures();
     showSettings();
     if (current) show(current, true);
@@ -1775,7 +1790,7 @@ page, so its styles keep the base they were made on).
     document.getElementById('m2-set-size').value = SIZES.indexOf(SIZE);
     document.getElementById('m2-set-theme').value = themeNow();
     shapesRow();
-    document.querySelectorAll('#m2-set-shapes button').forEach(function (b) { b.classList.toggle('m2-on', (b.dataset.shapes === 'process') === GENERIC); });
+    document.querySelectorAll('#m2-set-shapes button').forEach(function (b) { b.classList.toggle('m2-on', (b.dataset.shapes === 'process') === generic()); });
     document.querySelectorAll('#m2-set-source button').forEach(function (b) { b.classList.toggle('m2-on', b.dataset.source === SOURCE); });
     sourceRow();
     editRow();

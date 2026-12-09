@@ -12919,6 +12919,7 @@
     if (c.click) e.annotation = u.click;
     if (meta.deleted) e.deleted = meta.deleted;
     if (meta.example === "true") e.example = true;
+    if (meta.association === "specific") e.specific = true;
     e.drawnText = function() {
       return c.text;
     };
