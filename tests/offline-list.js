@@ -79,20 +79,28 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
   });
   var listSel = function (id) { return '#m2-list .m2-map[data-id="' + id + '"]'; };
-  var toList = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
+  var toList = async function () { if (!(await page.$('#m2-list .m2-map:visible, #m2-list .m2-bin:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map, #m2-list .m2-bin', { state: 'visible', timeout: 30000 }); };   // the GitHub tab may hold Deleted alone
+  // with the Website and GitHub tabs (the owner connected) a row is under one of them, Deleted under GitHub: the other tab
+  // chosen when the row is not in the one shown (Deleted opened there)
+  var reach = async function (sel) {
+    if (await page.$(sel)) return;
+    var t = await page.$('button[data-space][aria-pressed="false"]'); if (!t) return;
+    await toList(); await t.click(); await page.waitForTimeout(600);
+    var h = await page.$eval('#m2-list .m2-bin', function (h) { return h.classList.contains('m2-shut'); }).catch(function () { return false; }); if (h) { await page.click('#m2-list .m2-bin'); await page.waitForTimeout(300); }
+  };
   var menu = async function (sel, item) {
-    await toList();
+    await toList(); await reach(sel);
     await page.click(sel, { button: 'right' }); await page.waitForTimeout(300);
     var btn = await page.$('.m2-cx button:text-is("' + item + '")');
     if (!btn) { var have = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); await page.keyboard.press('Escape'); throw new Error('no item ' + item + ' (' + have.join(' / ') + ')'); }
     await btn.click(); await page.waitForTimeout(400);
   };
   var typeIn = async function (v) { await page.waitForTimeout(300); await page.keyboard.press('Control+A'); await page.keyboard.type(v); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); };
-  var nameOf = function (id) { return page.$eval(listSel(id) + ' .m2-name', function (x) { return x.textContent.trim(); }).catch(function () { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { return x.textContent.trim(); }).catch(function () { return '(gone)'; }); }); };
-  var binned = function (id) { return page.$('#m2-list .m2-binned[data-id="' + id + '"]').then(function (x) { return !!x; }); };
-  var shown = function (id) { return page.$(listSel(id)).then(function (x) { return !!x; }); };
-  var groupOf = function (id) { return page.$eval(listSel(id) + ':not(.m2-binned)', function (x) { var g = x.previousElementSibling; while (g && !g.classList.contains('m2-group') && !g.classList.contains('m2-bin')) g = g.previousElementSibling; return g ? (g.getAttribute('data-group') || g.textContent.trim()) : '(top)'; }).catch(function () { return '(gone)'; }); };
-  var cloud = function (id) { return page.$(listSel(id) + ' .m2-cloud').then(function (x) { return !!x; }); };
+  var nameOf = async function (id) { await reach(listSel(id)); return page.$eval(listSel(id) + ' .m2-name', function (x) { return x.textContent.trim(); }).catch(function () { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { return x.textContent.trim(); }).catch(function () { return '(gone)'; }); }); };
+  var binned = async function (id) { await reach('#m2-list .m2-binned[data-id="' + id + '"]'); return page.$('#m2-list .m2-binned[data-id="' + id + '"]').then(function (x) { return !!x; }); };
+  var shown = async function (id) { await reach(listSel(id)); return page.$(listSel(id)).then(function (x) { return !!x; }); };
+  var groupOf = async function (id) { await reach(listSel(id) + ':not(.m2-binned)'); return page.$eval(listSel(id) + ':not(.m2-binned)', function (x) { var g = x.previousElementSibling; while (g && !g.classList.contains('m2-group') && !g.classList.contains('m2-bin')) g = g.previousElementSibling; return g ? (g.getAttribute('data-group') || g.textContent.trim()) : '(top)'; }).catch(function () { return '(gone)'; }); };
+  var cloud = async function (id) { await reach(listSel(id)); return page.$(listSel(id) + ' .m2-cloud').then(function (x) { return !!x; }); };
   var line = function () { return page.$eval('#m2-list > .m2-wait', function (s) { return s.textContent; }).catch(function () { return ''; }); };
   var red = function () { return M.status(page); };
   var ops = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-ops', 1); q.onupgradeneeded = function () { q.result.createObjectStore('ops', { keyPath: 'seq', autoIncrement: true }); }; q.onsuccess = function () { var d = q.result; if (!d.objectStoreNames.contains('ops')) { d.close(); return res([]); } var g = d.transaction('ops').objectStore('ops').getAll(); g.onsuccess = function () { d.close(); res(g.result.map(function (o) { return o.kind + ':' + (o.ids || []).join(','); })); }; }; q.onerror = function () { res([]); }; }); }); };
