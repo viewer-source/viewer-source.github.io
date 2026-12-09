@@ -1822,13 +1822,13 @@ page, so its styles keep the base they were made on).
   }
   function hasIds() { return MAP_IDS && !!(maps && maps.some(function (m) { return m.mapId; })); }
   function words(t) { return String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
-  // an address that names a short ID: five characters of Crockford's base32, a version .N, words after a slash; read
-  // as Crockford's (small letters as capitals, I and L as 1, O as 0); null where it is not one
+  // an address that names a short ID: six characters of Crockford's base32, a version .N, words after a slash; read
+  // as Crockford's (capitals as small letters, i and l as 1, o as 0); null where it is not one
   function idAddr(h) {
-    var x = /^([0-9A-Za-z]{5})(?:\.([1-9][0-9]*))?(?:\/.*)?$/.exec(h || '');
+    var x = /^([0-9A-Za-z]{6})(?:\.([1-9][0-9]*))?(?:\/.*)?$/.exec(h || '');
     if (!x || !MAP_IDS) return null;
-    var b = x[1].toUpperCase().replace(/[IL]/g, '1').replace(/O/g, '0');
-    return /U/.test(b) ? null : { id: b, v: x[2] ? +x[2] : 0, typed: x[1] };
+    var b = x[1].toLowerCase().replace(/[il]/g, '1').replace(/o/g, '0');
+    return /u/.test(b) ? null : { id: b, v: x[2] ? +x[2] : 0, typed: x[1] };
   }
   function setFormats(off) {   // File extensions shown or hidden, kept in the browser
     setDid(setFormats, FORMATS_OFF, off);
@@ -4522,7 +4522,7 @@ page, so its styles keep the base they were made on).
       if (!privWait) privWait = setTimeout(function () { privIn = true; if (!chosen) route(); }, 10000);
       return buildList(document.getElementById('m2-search').value);
     }
-    idAsked = ia && (byIdA === m || !byIdA && /^[0-9A-Z]{5}$/.test(ia.typed) && !byId[h0]) ? Object.assign({ found: byIdA === m, at: m.id }, ia) : null;   // said under the title: a version not kept, an ID no map has
+    idAsked = ia && (byIdA === m || !byIdA && /^[0-9A-Za-z]{6}$/.test(ia.typed) && !byId[h0]) ? Object.assign({ found: byIdA === m, at: m.id }, ia) : null;   // said under the title: a version not kept, an ID no map has
     if (byIdA === m && addr(m.id) !== h0 && !ia.v) location.replace('#' + addr(m.id));   // the address in the form Settings' Address says (a version asked for stays as typed)
     if (e && e.type === 'hashchange' && m === chosen) { if (current === m) idLine(m); return; } // already routed by go() or an arrow key (the line under the title for the address now)
     if (!pending) lastHit = null; // chosen from the map list, not a search result
@@ -4550,7 +4550,7 @@ page, so its styles keep the base they were made on).
   // public (not site.maps: that is the collection of the maps' pages)
   var ONE_REPO = !CLOSED && {{ site.repositories | jsonify }} === 'one';
   // map_ids: yes in _config.yml (the demo; book File names and map IDs): Publish gives a
-  // published map a short ID, which opens it (#7K2QX, #7K2QX/<name words>, #7K2QX.3) and shows under its title
+  // published map a short ID, which opens it (#cxnegq, #cxnegq/<name words>, #cxnegq.3) and shows under its title
   var MAP_IDS = !CLOSED && {{ site.map_ids | jsonify }} === true;   // YAML reads yes as true
   var PUBLISH_ALL = !!CLOSED || ONE_REPO || {{ site.publish | jsonify }} === 'all', privList = [], privIn = PUBLISH_ALL || !(function () { try { return localStorage.getItem('atlas-edit-token'); } catch (e) { return null; } })();
   // the owner's list waits for their private maps (setPrivate), at most 3 s, so a reload never shows the list without them

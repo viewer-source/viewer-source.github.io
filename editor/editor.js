@@ -9598,10 +9598,10 @@
     Object.keys(idGiven).forEach(function(k) {
       taken[idGiven[k].id] = 1;
     });
-    for (var CROCK = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; ; ) {
-      var b = new Uint8Array(5), t = "";
+    for (var CROCK = "0123456789abcdefghjkmnpqrstvwxyz"; ; ) {
+      var b = new Uint8Array(6), t = "";
       crypto.getRandomValues(b);
-      for (var i = 0; i < 5; i++) t += CROCK[b[i] & 31];
+      for (var i = 0; i < 6; i++) t += CROCK[b[i] & 31];
       if (!taken[t]) return t;
     }
   }
@@ -13027,7 +13027,7 @@
       e.publishedAt = meta.published;
       e.tag = "public";
     }
-    if (/^[0-9A-HJKMNP-TV-Z]{5}$/.test(meta["map-id"] || "")) {
+    if (/^[0-9a-hjkmnp-tv-z]{6}$/.test(meta["map-id"] || "")) {
       e.mapId = meta["map-id"];
       e.mapVersion = parseInt(meta["map-id-version"], 10) || 0;
       e.mapVersions = meta["map-id-versions"] || "";

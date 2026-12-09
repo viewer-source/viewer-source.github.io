@@ -1025,7 +1025,7 @@ import { ask, tell } from './say.js';
       });
     }
     // Short IDs (map_ids: yes in _config.yml, the demo; book File names and map IDs): the
-    // first Publish gives the map an ID, five characters of Crockford's base32 (digits and capitals without I, L, O, U),
+    // first Publish gives the map an ID, six characters of Crockford's base32 (digits and small letters without i, l, o, u),
     // free among every ID this site's list knows; each Publish raises its version. Written into the map's page beside
     // public: and published: (map-id, map-id-version, map-id-versions: each version with its date), never
     // into its file or its name; kept through Unpublish, so an ID is never given to another map
@@ -1036,10 +1036,10 @@ import { ask, tell } from './say.js';
       var taken = {};
       (V.siteList || []).concat(V.maps || [], V.publicVersions || []).forEach(function (x) { if (x.mapId) taken[x.mapId] = 1; });
       Object.keys(idGiven).forEach(function (k) { taken[idGiven[k].id] = 1; });
-      for (var CROCK = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; ;) {
-        var b = new Uint8Array(5), t = '';
+      for (var CROCK = '0123456789abcdefghjkmnpqrstvwxyz'; ;) {
+        var b = new Uint8Array(6), t = '';
         crypto.getRandomValues(b);
-        for (var i = 0; i < 5; i++) t += CROCK[b[i] & 31];
+        for (var i = 0; i < 6; i++) t += CROCK[b[i] & 31];
         if (!taken[t]) return t;
       }
     }
@@ -2928,7 +2928,7 @@ import { ask, tell } from './say.js';
       if (meta.association === 'specific') e.specific = true;   // opens with SBGN's circles while the browser keeps no choice (generic())
       e.drawnText = function () { return c.text; };   // the text drawn, sha c.sha (markOnGh)
       if (meta.public && (meta.published === 'live' || /^[0-9a-f]{40}$/.test(meta.published || ''))) { e.publicName = meta.public; e.publishedAt = meta.published; e.tag = 'public'; }   // published (markU): its public name and the commit drawn for visitors
-      if (/^[0-9A-HJKMNP-TV-Z]{5}$/.test(meta['map-id'] || '')) { e.mapId = meta['map-id']; e.mapVersion = parseInt(meta['map-id-version'], 10) || 0; e.mapVersions = meta['map-id-versions'] || ''; }   // its short ID (idNext), kept through Unpublish
+      if (/^[0-9a-hjkmnp-tv-z]{6}$/.test(meta['map-id'] || '')) { e.mapId = meta['map-id']; e.mapVersion = parseInt(meta['map-id-version'], 10) || 0; e.mapVersions = meta['map-id-versions'] || ''; }   // its short ID (idNext), kept through Unpublish
       if (sbm) { e.editBase = emptyBase(); e.ownText = function () { return c.text; }; e.editPath = 'maps/' + id + '.sbgn'; }   // edited from the GraphML of its own text, saved into its file (sbgn.js)
       return e;
     }

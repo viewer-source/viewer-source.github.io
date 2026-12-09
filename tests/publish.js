@@ -119,7 +119,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   var settle = async function (page) { await page.waitForTimeout(5000); };
   // short IDs (map_ids: yes, tests/map-ids.js): the confirm of Publish this version names the version and the address is
   // the ID's; read here without them, and the address in Settings' Address 'name' form, so these checks hold with IDs on or off
-  var plain = function (t) { return t.replace(/#[0-9A-Z]{5}\/([a-z0-9-]+)/, '#$1').replace(/, [0-9A-Z]{5}\.[0-9]+,/, ''); };
+  var plain = function (t) { return t.replace(/#[0-9a-z]{6}\/([a-z0-9-]+)/, '#$1').replace(/, [0-9a-z]{6}\.[0-9]+,/, ''); };
 
   // 1. without a token
   var page = await mk(false);

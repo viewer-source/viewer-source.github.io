@@ -1,13 +1,13 @@
 // Short IDs for published maps (map_ids: yes in _config.yml, the demo; book File names and map IDs, Build: an
 // experiment; own.js idNext, atlas-app.html idAddr, addr, idLine; build.py stage_public). GitHub played by this script, as
 // tests/publish.js plays it.
-//   1. Publish writes map-id (five characters of Crockford's base32), map-id-version 1, map-id-versions "1 <today> <commit>"
+//   1. Publish writes map-id (six characters of Crockford's base32, small letters), map-id-version 1, map-id-versions "1 <today> <commit>"
 //      into the map's page beside public: and published: (a page's map-id-trial line dropped); its confirm names the ID's address.
 //   2. The owner opens it: its address is #<ID>/<name words>, the line under its title: ID <ID>.1, with Copy.
 //   3. Publish this version: the same ID, version 2, versions "1 <today> <commit>, 2 <today> <commit>"; undo puts 1 back, redo 2.
 //   4. Unpublish keeps the ID lines; Publish again: the same ID, version 3.
 //   5. The first Publish of another map undone: its ID lines gone with public: and published:; a new ID, not the first's.
-//   6. A visitor (the build's public version in the index with its ID): #<ID>, #<id> in small letters and #<ID>/any words
+//   6. A visitor (the build's public version in the index with its ID): #<ID>, #<ID> in capitals and #<ID>/any words
 //      open it, the address rewritten to #<ID>/<name words>; the public name still opens it; #<ID>.1 says version 1 is
 //      not kept and which is shown; #<ID>.9 that there is none; an ID no map has said so.
 //   7. Settings' Address: ID alone gives #<ID>, Name the public name; kept after a reload.
@@ -120,7 +120,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   dialogs = []; puts = [];
   await pick(page, ID, 'Publish'); await settle(page);
   var MID = bare('map-id');
-  ok('1. an ID of five Crockford characters', /^[0-9A-HJKMNP-TV-Z]{5}$/.test(MID || ''), D.files['maps/' + ID + '.md']);
+  ok('1. an ID of six Crockford characters in small letters', /^[0-9a-hjkmnp-tv-z]{6}$/.test(MID || ''), D.files['maps/' + ID + '.md']);
   var P1 = (bare('published') || '').slice(0, 7);
   ok('1. version 1, its date and commit, beside public: and published:', bare('map-id-version') === '1' && bare('map-id-versions') === '1 ' + today + ' ' + P1 && bare('map-id-trial') === null && bare('public') === 'publish-test-map' && /^[0-9a-f]{40}$/.test(bare('published') || ''), D.files['maps/' + ID + '.md']);
   ok('1. one write, nothing in the map\'s file', puts.length === 1 && puts[0] === 'data:PUT:/contents/maps/' + ID + '.md' && D.files['maps/' + ID + '.xml'] === text, puts.join());
@@ -129,7 +129,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   await load(page);
   await (await row(page, ID)).click(); await page.waitForTimeout(1500);
   ok('2. the address is the ID with the name\'s words', (await hash(page)) === '#' + MID + '/publish-test-map', await hash(page));
-  ok('2. the line under the title', /^ID [0-9A-Z]{5}\.1Copy$/.test(await under(page)) && (await under(page)).indexOf(MID + '.1') === 3, await under(page));
+  ok('2. the line under the title', /^ID [0-9a-z]{6}\.1Copy$/.test(await under(page)) && (await under(page)).indexOf(MID + '.1') === 3, await under(page));
   // 3. Publish this version, undo, redo
   D.files['maps/' + ID + '.xml'] = text.replace('</sbml>', '</sbml>\n<!-- edited -->'); commit('Moved in the viewer');
   await load(page); dialogs = [];
@@ -151,7 +151,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   // 5. another map's first Publish undone
   await pick(page, ID2, 'Publish'); await settle(page);
   var MID2 = bare('map-id', ID2);
-  ok('5. another map: an ID of its own', /^[0-9A-HJKMNP-TV-Z]{5}$/.test(MID2 || '') && MID2 !== MID, MID2);
+  ok('5. another map: an ID of its own', /^[0-9a-hjkmnp-tv-z]{6}$/.test(MID2 || '') && MID2 !== MID, MID2);
   await (await row(page, ID2)).click(); await page.waitForTimeout(500);
   await page.keyboard.press('Control+z'); await settle(page);
   ok('5. its first Publish undone: no ID lines left', bare('public', ID2) === null && bare('map-id', ID2) === null && bare('map-id-version', ID2) === null && bare('map-id-versions', ID2) === null && bare('map-id-trial', ID2) === null, D.files['maps/' + ID2 + '.md']);
@@ -166,15 +166,15 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   ok('6. #<ID> opens it', (await on(page)) === pn, await on(page));
   ok('6. the address rewritten to the ID with the name\'s words', (await hash(page)) === '#' + MID + '/publish-test-map', await hash(page));
   ok('6. the line under the title', (await under(page)) === 'ID ' + MID + '.3Copy', await under(page));
-  await load(page, MID.toLowerCase() + '/any-words');
-  ok('6. small letters and other words open it too', (await on(page)) === pn && (await hash(page)) === '#' + MID + '/publish-test-map', (await on(page)) + ' ' + (await hash(page)));
+  await load(page, MID.toUpperCase() + '/any-words');
+  ok('6. capitals and other words open it too', (await on(page)) === pn && (await hash(page)) === '#' + MID + '/publish-test-map', (await on(page)) + ' ' + (await hash(page)));
   await load(page, pn);
   ok('6. the public name still opens it', (await on(page)) === pn);
   await load(page, MID + '.1');
   ok('6. an older version: said not kept, the one shown named', (await on(page)) === pn && (await under(page)).indexOf('Version 1 is not kept. Showing version 3.') >= 0, await under(page));
   await load(page, MID + '.9');
   ok('6. a version that does not exist: said', (await under(page)).indexOf('No version 9. Showing version 3.') >= 0, await under(page));
-  var none = MID === 'ZZZZZ' ? 'YYYYY' : 'ZZZZZ';
+  var none = MID === 'zzzzzz' ? 'yyyyyy' : 'zzzzzz';
   await load(page, none);
   ok('6. an ID no map has: said', (await under(page)) === 'No map with ID ' + none + '.', await under(page));
   // 7. Settings' Address

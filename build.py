@@ -654,7 +654,7 @@ def stage_public(data):
         # its short ID (map_ids: yes; book File names and map IDs), read from the page as it is
         # now: Publish writes it with published:, so the newest page names the version drawn
         ids = ''
-        if re.match(r'^[0-9A-HJKMNP-TV-Z]{5}$', meta.get('map-id', '')) and re.match(r'^[1-9][0-9]*$', meta.get('map-id-version', '')):
+        if re.match(r'^[0-9a-hjkmnp-tv-z]{6}$', meta.get('map-id', '')) and re.match(r'^[1-9][0-9]*$', meta.get('map-id-version', '')):
             ids = 'map-id: %s\nmap-id-version: %s\nmap-id-versions: %s\n' % (q(meta['map-id']), meta['map-id-version'], q(re.sub(r'[^0-9A-Za-z ,.:-]', '', meta.get('map-id-versions', ''))))
         if specific(meta):   # SBGN's circles on first view (specific), from the page as it is now, as the short ID
             ids += 'association: "specific"\n'
