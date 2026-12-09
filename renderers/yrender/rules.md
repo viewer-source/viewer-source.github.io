@@ -288,6 +288,9 @@ the arrow head at tip, pointing away from prev; returns (svg, how far the line s
 - `EQUIV = '\u2261'`: the equivalence operator's label in yEd's SBGN palette
 - `AIR, AIR_MAX = {'white_circle': 2, 't_shape': 2}, 16`: px of white each head keeps off the outline (the header, arrows)
 - `FONTS = {`: ascent and line height / font size as yEd measured them; fallbacks for systems without the font
+- `fontOf`: a label's font, Dialog's measures and drawing for a family with none (any font installed where the map was
+  saved): the name stays in the file, the text is drawn and placed as Dialog's, never left out. The exception to the
+  closed vocabulary, as a label's font is the saving computer's, not a kind of thing on the map
 - `ROLES = False`: set by render(roles=True)
 - `CLASSES = False`: set by the caller (the viewer's build and editor): the classes of --roles beside the colours, so a
 - colour scheme (the viewer's Settings, Map colours) can recolour the fills by role; off, the output is unchanged

@@ -23,6 +23,7 @@
     Arial: [0.905, 1.1172, 'Arial, Helvetica, sans-serif'],
     Monospaced: [0.9282, 1.1641, 'monospace']
   };
+  function fontOf(lab) { var f = get(lab, 'fontFamily'); return FONTS[has(FONTS, f) ? f : 'Dialog']; }   // a font with no measures: Dialog's
   var FONT_STYLES = { plain: '', bold: ' font-weight="bold"', italic: ' font-style="italic"', bolditalic: ' font-weight="bold" font-style="italic"' };
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
 
@@ -346,8 +347,7 @@
   function inset(lab, a) { var v = get(lab, a + 'Inset'); return pyFloat(v || 2); }
   function textLines(lab, x, y, w, h, where, rl, align, text) {   // text: drawn in place of the label's own
     rl = rl || 'page';
-    var fam = get(lab, 'fontFamily'), size = pyFloat(get(lab, 'fontSize'));
-    if (!has(FONTS, fam)) { refuse(where, 'unknown font ' + fam); return ''; }
+    var size = pyFloat(get(lab, 'fontSize'));
     if (!has(FONT_STYLES, get(lab, 'fontStyle'))) { refuse(where, 'font style ' + get(lab, 'fontStyle')); return ''; }
     if (get(lab, 'underlinedText') === 'true' || pyFloat(get(lab, 'rotationAngle') || 0)) { refuse(where, 'underlined or rotated label'); return ''; }
     align = align || get(lab, 'alignment') || 'center';
@@ -355,7 +355,7 @@
     var lines = text != null ? text.split('\n') : leadText(lab) ? itertext(lab).split('\n') : [];
     while (lines.length && !pyStrip(lines[lines.length - 1]) && lines.length > 1) lines.pop();
     if (!lines.length || !lines.join('')) return '';
-    var F = FONTS[fam], asc = F[0] * size, lh = F[1] * size, family = F[2];
+    var F = fontOf(lab), asc = F[0] * size, lh = F[1] * size, family = F[2];
     var top = inset(lab, 'top'), bottom = inset(lab, 'bottom'), left = inset(lab, 'left'), right = inset(lab, 'right');
     var y0 = y + top + (h - top - bottom - lines.length * lh) / 2;
     var at = { center: [x + w / 2, 'middle'], left: [x + left, 'start'], right: [x + w - right, 'end'] }[align];
@@ -376,12 +376,11 @@
       var hz = 'lr'.indexOf(pos[pos.length - 1]) >= 0 ? pos[pos.length - 1] : 'c', vt = 'tb'.indexOf(pos[0]) >= 0 ? pos[0] : 'c';
       return [x + { l: bd, r: w - lw0 - bd, c: (w - lw0) / 2 }[hz], y + { t: bd, b: h - lh0 - bd, c: (h - lh0) / 2 }[vt], lw0, lh0];
     }
-    if (!has(FONTS, get(lab, 'fontFamily'))) return null;
     var f = function (a) { return pyFloat(get(p, a)); };
     var n = itertext(lab).replace(/\n+$/, '').split('\n').length;
     var top = inset(lab, 'top'), bottom = inset(lab, 'bottom');
     var lw = pyFloat(get(lab, 'width') || 0);
-    var lh = get(lab, 'height') ? pyFloat(get(lab, 'height')) : n * FONTS[get(lab, 'fontFamily')][1] * pyFloat(get(lab, 'fontSize')) + top + bottom;
+    var lh = get(lab, 'height') ? pyFloat(get(lab, 'height')) : n * fontOf(lab)[1] * pyFloat(get(lab, 'fontSize')) + top + bottom;
     if (!lw && f('labelRatioX')) return null;
     var cx = x + w / 2 + f('nodeRatioX') * w - f('labelRatioX') * lw + f('offsetX');
     var cy = y + h / 2 + f('nodeRatioY') * h - f('labelRatioY') * lh + f('offsetY');

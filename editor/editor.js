@@ -13476,7 +13476,7 @@
     PAL_PD[4][1].forEach(function(q) {
       ARC_PD[q[0]] = q;
     });
-    DELAY = ["delay", "Delay", '<circle cx="12" cy="12" r="10"/><text x="12" y="17" text-anchor="middle" font-size="14" font-family="Times New Roman, serif" fill="currentColor" stroke="none">\u03C4</text>'];
+    DELAY = ["delay", "Delay", '<circle cx="12" cy="12" r="10"/><text x="12" y="17" text-anchor="middle" font-size="14" fill="currentColor" stroke="none">\u03C4</text>'];
     INFL = [["stimulation", "Positive influence"], ["inhibition", "Negative influence"], ["modulation", "Unknown influence"], ["necessary stimulation", "Necessary stimulation"]];
     ACT = ["activity", "Activity", '<rect x="1.5" y="5" width="21" height="14"/>'];
     ACT_UNIT = { activity: "" }, ACT_NAME = {};

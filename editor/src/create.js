@@ -94,7 +94,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     PHENO = PAL_PD[1][1].filter(function (q) { return q[0] === 'phenotype'; })[0], OTHER = PAL_PD[2];
     GATES_PD = PAL_PD[3][1], ARC_PD = {};
     PAL_PD[4][1].forEach(function (q) { ARC_PD[q[0]] = q; });
-    DELAY = ['delay', 'Delay', '<circle cx="12" cy="12" r="10"/><text x="12" y="17" text-anchor="middle" font-size="14" font-family="Times New Roman, serif" fill="currentColor" stroke="none">\u03c4</text>'];
+    DELAY = ['delay', 'Delay', '<circle cx="12" cy="12" r="10"/><text x="12" y="17" text-anchor="middle" font-size="14" fill="currentColor" stroke="none">\u03c4</text>'];
     INFL = [['stimulation', 'Positive influence'], ['inhibition', 'Negative influence'], ['modulation', 'Unknown influence'], ['necessary stimulation', 'Necessary stimulation']];
     // the activities, all the same size: Activity, a sharp rectangle with no unit (a protein's, as SBGN's AF examples), then one for each
     // entity with its unit at the top right (sbgn_edit.afUnitBox), the protein's twice as wide as high, the metabolite's a
