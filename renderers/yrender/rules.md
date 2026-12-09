@@ -255,6 +255,7 @@ upside down: turned half round its centre
 
 - `xs = self.boxes or [(0, 0, 0, 0)]`: an empty map (a new one): an empty picture of its margins
 - `for item in self.order:`: every node, then every edge over them (SBGN PD 4.2.2: an edge crossing a node is drawn on top)
+- `back`: every compartment of the map first, in the order read (a holder before the compartments it holds), then every other node in that order, so no compartment covers a glyph of another compartment (a compartment always behind everything else, whichever compartment holds the glyph)
 
 ## seg_dist
 

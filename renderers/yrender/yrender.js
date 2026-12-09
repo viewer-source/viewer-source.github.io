@@ -742,10 +742,12 @@
     var x0 = Math.floor(mn(function (g) { return g[0]; })) - MARGIN, y0 = Math.floor(mn(function (g) { return g[1]; })) - MARGIN;
     var x1 = Math.ceil(mx(function (g) { return g[0] + g[2]; })) + MARGIN, y1 = Math.ceil(mx(function (g) { return g[1] + g[3]; })) + MARGIN;
     var W = x1 - x0, H = y1 - y0, body = [], edges = [];
+    var back = [];   // every compartment of the map first, holders before what they hold, then every other node (svg in rules.md)
     this.order.forEach(function (item) {   // every node, then every edge over them (SBGN PD 4.2.2: an edge crossing a node is drawn on top)
-      if (item[0] === 'n') body.push(self.nodes[item[1]].svg);
+      if (item[0] === 'n') (paintLayer(self.els[item[1]][0]) === 0 ? back : body).push(self.nodes[item[1]].svg);
       else if (item[0] === 'e') edges.push(item[1]);
     });
+    body = back.concat(body);
     edges.forEach(function (e) { body.push(self.edgeSvg(e[0], e[1])); });
     var int = function (v) { return String(v === 0 ? 0 : v); };
     return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="' + int(W) + '" height="' + int(H) +
