@@ -277,7 +277,8 @@ import { ask, tell } from './say.js';
       var gh = !!(repo() && token()), tg = t && !t.classList.contains('m2-link-group') && t.dataset.group;   // with a token a site group takes maps too
       var g = m ? (m.mine || gh ? m.group || '' : '') : tg && (ownGroup(tg) || gh) ? tg : '', onGroup = t && !m && ownGroup(g);
       var into = m ? m.group || '' : tg && (ownGroup(tg) || V.siteGroupOf(tg) || t.classList.contains('m2-empty')) ? tg : '';   // a new map: into the group clicked, whoever's it is
-      var items = [['New SBGN-ML map', function () { listMade(function () { return newMap(into); }); }], ['New CellDesigner map', function () { listMade(function () { return newMap(into, 'cd'); }); }], ['Add map from file', function () { addTo = g; picker.click(); }], ['Add group', function () { renameGroup(null); }]];
+      var items = [['New SBGN-ML map', function () { listMade(function () { return newMap(into); }); }], ['New CellDesigner map', function () { listMade(function () { return newMap(into, 'cd'); }); }], ['Add map from file', function () { addTo = g; picker.click(); }]];
+      if (!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]')) items.push(['Add group', function () { renameGroup(null); }]);   // not in the Website tab: it draws none of the reader's groups, so the new group would have no heading to name
       if (canRestoreExamples()) items.push(['Restore example maps', restoreExamples]);   // maps back into the list, rarely: the group's end
       var backs = backable();
       if (backs.length) items.push(["Back to the website's versions", function () { backToSite(backs); }]);   // every website map edited in this view, one's own maps untouched

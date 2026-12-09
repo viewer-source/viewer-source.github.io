@@ -1987,8 +1987,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     function clipWhy() {   // why the copy cannot go into this map (the format's own words); null when it can
       var f = clipPart();
-      if (!f) return shared.F.pasteNo ? shared.F.pasteNo(clip.c) : 'Not pasted: this map takes no paste.';
-      if (f.fmt !== clip.c.fmt) return 'Not pasted: ' + clip.c.said + ' to ' + f.name + ' comes later.';   // across formats: a later trial (part H rule 5)
+      if (!f) return shared.F.pasteNo ? shared.F.pasteNo(clip.c) : 'Not pasted (this map takes no paste).';
+      if (f.fmt !== clip.c.fmt) return 'Not pasted. Paste it into a map of the same format (' + clip.c.said + ' to ' + f.name + ' comes later).';   // across formats: a later trial (part H rule 5)
       return f.why(clip.c);
     }
     function clipPaste() {

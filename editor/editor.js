@@ -2244,7 +2244,7 @@
         return t.g;
       },
       pasteNo: function(c) {
-        return shared.sb && !isSb(shared.sb.base) ? "Not pasted: an SBML map takes layout changes only." : c && c.fmt !== "sbgn" ? "Not pasted: " + c.said + " to SBGN-ML comes later." : "Not pasted (needs Settings, Editing, Layout only unticked).";
+        return shared.sb && !isSb(shared.sb.base) ? "Not pasted (an SBML map takes layout changes only)." : c && c.fmt !== "sbgn" ? "Not pasted. Paste it into a map of the same format (" + c.said + " to SBGN-ML comes later)." : "Not pasted. Untick Settings, Editing, Layout only to paste (Layout only changes the drawing alone).";
       },
       // why no paste (create.js clipWhy); the paste itself: sbcreate.js
       asRead: true,
@@ -3031,7 +3031,7 @@
   function sbClipWhy(c) {
     var k = sbKind();
     if (k === "empty" || c.kind === "af" === (k === "af")) return null;
-    return c.kind === "af" ? "Not pasted: the copy is Activity Flow, this map Process Description." : "Not pasted: the copy is Process Description, this map Activity Flow.";
+    return c.kind === "af" ? "Not pasted. Paste it into an Activity Flow map (the copy is Activity Flow, this map Process Description)." : "Not pasted. Paste it into a Process Description map (the copy is Process Description, this map Activity Flow).";
   }
   function sbClipIn(c, dx, dy, refs2) {
     var raw = sbWritten();
@@ -3802,7 +3802,7 @@
         return t.g;
       },
       pasteNo: function(c) {
-        return c && c.fmt !== "cd" ? "Not pasted: " + c.said + " to CellDesigner comes later." : "Not pasted (needs Settings, Editing, Layout only unticked).";
+        return c && c.fmt !== "cd" ? "Not pasted. Paste it into a map of the same format (" + c.said + " to CellDesigner comes later)." : "Not pasted. Untick Settings, Editing, Layout only to paste (Layout only changes the drawing alone).";
       },
       leave: cdLeave,
       nestReady: function() {
@@ -6966,7 +6966,7 @@
     return {
       name: "graphml",
       pasteNo: function(c) {
-        return c && c.fmt !== "graphml" ? "Not pasted: pasting into a GraphML map comes later." : "Not pasted (needs Settings, Editing, Layout only unticked).";
+        return c && c.fmt !== "graphml" ? "Not pasted. Paste it into a map of the same format (" + c.said + " to GraphML comes later)." : "Not pasted. Untick Settings, Editing, Layout only to paste (Layout only changes the drawing alone).";
       },
       textClip: true,
       load: yr,
@@ -8304,9 +8304,10 @@
     }], ["Add map from file", function() {
       addTo = g;
       picker.click();
-    }], ["Add group", function() {
-      renameGroup(null);
     }]];
+    if (!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]')) items2.push(["Add group", function() {
+      renameGroup(null);
+    }]);
     if (canRestoreExamples()) items2.push(["Restore example maps", restoreExamples]);
     var backs = backable();
     if (backs.length) items2.push(["Back to the website's versions", function() {
@@ -16114,8 +16115,8 @@
   }
   function clipWhy() {
     var f = clipPart();
-    if (!f) return shared.F.pasteNo ? shared.F.pasteNo(clip.c) : "Not pasted: this map takes no paste.";
-    if (f.fmt !== clip.c.fmt) return "Not pasted: " + clip.c.said + " to " + f.name + " comes later.";
+    if (!f) return shared.F.pasteNo ? shared.F.pasteNo(clip.c) : "Not pasted (this map takes no paste).";
+    if (f.fmt !== clip.c.fmt) return "Not pasted. Paste it into a map of the same format (" + clip.c.said + " to " + f.name + " comes later).";
     return f.why(clip.c);
   }
   function clipPaste() {
@@ -20313,7 +20314,7 @@
   function untouchedStart() {
     return Promise.resolve(shared.recheckP).catch(function() {
     }).then(settled).then(function() {
-      return on && !edits && !shared.dirty && !shared.typing;
+      return on && !edits && !shared.dirty && !shared.typing && !undo.length && !shared.redo.length;
     });
   }
   function settled() {

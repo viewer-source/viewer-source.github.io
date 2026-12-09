@@ -2,7 +2,7 @@
 // give again a change of Grid size, Grid, Snap, Settings' rows (Layout only, Drag selects an area, Paddings, File
 // extensions), the palette's Reduced notation tick box; with a map's change and a setting's mixed, in the order made.
 // Outside editing too (the list's undo when its last change is older). No token: with one the list shows Website and
-// GitHub as tabs, and Add group on a Website map makes the group in GitHub.
+// GitHub as tabs, and the Website tab offers no Add group.
 //   node tests/undo-settings.js [base address] [--local] --data=<clone of the data repository>
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/edit-reload.js).
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');

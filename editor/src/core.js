@@ -826,7 +826,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // editing just started and left alone: the GitHub recheck answered (it reopens a newer version only with no change
     // made) and nothing held; resolves true while no change, drag or typing came first (a format's change on opening)
     function untouchedStart() {
-      return Promise.resolve(shared.recheckP).catch(function () {}).then(settled).then(function () { return on && !edits && !shared.dirty && !shared.typing; });
+      return Promise.resolve(shared.recheckP).catch(function () {}).then(settled).then(function () { return on && !edits && !shared.dirty && !shared.typing && !undo.length && !shared.redo.length; });   // a history kept from earlier in the visit (an undone change): not untouched
     }
     function settled() {   // a move still being drawn into the file, or a drag or an area still held: waited for, so src() holds it and no drag outlives the reopen (its node numbers are the old text's)
       return new Promise(function (res) { (function w() { if (drawing || drag || band) setTimeout(w, 100); else res(); })(); });

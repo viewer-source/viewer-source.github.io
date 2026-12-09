@@ -426,7 +426,7 @@ import { liveOff, sizeOff } from './live.js';
     function sbClipWhy(c) {   // why this map cannot take the copy c; null when it can (an empty map takes either kind)
       var k = sbKind();
       if (k === 'empty' || (c.kind === 'af') === (k === 'af')) return null;
-      return c.kind === 'af' ? 'Not pasted: the copy is Activity Flow, this map Process Description.' : 'Not pasted: the copy is Process Description, this map Activity Flow.';
+      return c.kind === 'af' ? 'Not pasted. Paste it into an Activity Flow map (the copy is Activity Flow, this map Process Description).' : 'Not pasted. Paste it into a Process Description map (the copy is Process Description, this map Activity Flow).';
     }
     function sbClipIn(c, dx, dy, refs) {   // refs: a top glyph's compartment where it lands, by its id in the copy; false when nothing was pasted
       var raw = sbWritten();

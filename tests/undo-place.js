@@ -2,7 +2,7 @@
 // press was in the list, else to the map being edited, whichever step is newer (a setting newer than that place's step
 // first, as tests/undo-settings.js checks). A move on the map and a group added in the list, undone and redone from each.
 //   node tests/undo-place.js [base address] [--local]
-// No token: with one the list shows Website and GitHub as tabs, and Add group on a Website map makes the group in GitHub.
+// No token: with one the list shows Website and GitHub as tabs, and the Website tab offers no Add group.
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/edit-reload.js).
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test

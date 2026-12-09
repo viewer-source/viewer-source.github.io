@@ -4,7 +4,7 @@
 // a file added as a reader adds it (Add map from file), no token:
 // 1. the row is in Settings, unticked by default;
 // 2. ticked: the receptor and the ion of a made map are a protein and a simple molecule once editing has started, the note said;
-// 3. Cmd+Z: the receptor and the ion back;
+// 3. Cmd+Z: the receptor and the ion back, and still back once the map is viewed and edited again;
 // 4. unticked: a second map's receptor stays.
 //   node tests/cd-sbgn-open.js [base address] [--local]   (npm ci in viewer/ first: it reads the maps with @xmldom/xmldom)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
@@ -68,6 +68,14 @@ var kinds = function (t) { return { receptor: /type="RECEPTOR"/.test(t), ion: /<
   await page.waitForTimeout(2500);
   var k3 = kinds(await page.evaluate(function () { return window.m2EditNow().text; }));
   ok('3. Cmd+Z: the receptor and the ion back', k3.receptor && k3.ion, JSON.stringify(k3));
+  await page.keyboard.press('e');   // view, then edit again: the replacement undone is not made a second time
+  await page.waitForFunction(function () { return !document.querySelector('.m2-editing'); }, null, { polling: 200 });
+  await page.waitForTimeout(1200);
+  await page.keyboard.press('e');
+  await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
+  await page.waitForTimeout(3000);
+  var k3b = kinds(await page.evaluate(function () { return window.m2EditNow().text; }));
+  ok('3. edited again after the undo: the receptor and the ion stay', k3b.receptor && k3b.ion, JSON.stringify(k3b));
   await page.evaluate(function () { var e = document.getElementById('m2-set-cdsbgn'); e.checked = false; e.dispatchEvent(new Event('change')); });
   var r4 = await add(path.join(dir, 'kinds-plain-v01.xml')), k4 = kinds(r4.text);
   ok('4. unticked: the receptor and the ion stay', k4.receptor && k4.ion, JSON.stringify(k4));
