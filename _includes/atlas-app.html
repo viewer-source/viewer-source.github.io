@@ -4497,9 +4497,29 @@ page, so its styles keep the base they were made on).
     dlRow(m);
     var source = textOf(m), box = document.getElementById('m2-text');
     box.innerHTML = '';
-    if (source) get(source.data + ver(source)).then(function (d) { if (current === m && d) box.innerHTML = d.html; });
+    if (source) get(source.data + ver(source)).then(function (d) { if (current === m && d) { box.innerHTML = d.html; refLinks(box); } });
     prefetch();
     offSoon();
+  }
+  // a map's text: a DOI or PMID written as text becomes a link to doi.org or PubMed, so a cited paper opens in one
+  // click; text already inside a link is left as it is
+  function refLinks(box) {
+    var re = /\b(doi:\s*)(10\.\d{4,9}\/[^\s<>"]*[^\s<>".,;:)\]])|\b(PMID:\s*)(\d{1,9})\b/gi;
+    var walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), nodes = [], t;
+    while ((t = walk.nextNode())) if (!t.parentNode.closest('a') && /doi:|PMID:/i.test(t.nodeValue)) nodes.push(t);
+    nodes.forEach(function (n) {
+      var s = n.nodeValue, frag = document.createDocumentFragment(), last = 0, k;
+      re.lastIndex = 0;
+      while ((k = re.exec(s))) {
+        frag.appendChild(document.createTextNode(s.slice(last, k.index) + (k[1] || k[3])));
+        var a = document.createElement('a');
+        a.href = k[2] ? 'https://doi.org/' + k[2] : 'https://pubmed.ncbi.nlm.nih.gov/' + k[4] + '/';
+        a.textContent = k[2] || k[4]; a.target = '_blank'; a.rel = 'noopener';
+        frag.appendChild(a); last = re.lastIndex;
+      }
+      frag.appendChild(document.createTextNode(s.slice(last)));
+      n.parentNode.replaceChild(frag, n);
+    });
   }
   // the list and the arrow keys route at once, not on the browser's hashchange, which comes a moment later: so a
   // second click or key press always starts from the map just chosen
