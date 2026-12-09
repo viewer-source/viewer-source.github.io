@@ -1,5 +1,5 @@
 // Line width in a line's Properties (create.js edgeSet; sbgn_edit rewidth, cd_make rewidthLine): on the root page, an
-// SBGN-ML arc on Testing Glycolysis, an arc at a process with its stick (antenna) drawn as wide, and a CellDesigner modifier and main line on Glycolysis each typed 3: written into
+// SBGN-ML arc on Testing Glycolysis, an arc at a process whose sticks (antennas) keep the process's own width, and a CellDesigner modifier and main line on Glycolysis each typed 3: written into
 // the file (SBGN-ML: the stroke-width of a style naming the arc; CellDesigner: its celldesigner:line width), drawn 3
 // wide, shown in the field; 50 typed sets 7 (the limit, yEd's widest line, silently); undo puts the file back as it was. Nothing is saved
 // (no token). No script error.
@@ -56,7 +56,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   await undo(); await undo();
   ok('SBGN-ML: undone twice, the file as it was', (await now()) === t0);
 
-  // SBGN-ML: an arc at a process, its stick (antenna) as wide as the arc, the other stick as it was
+  // SBGN-ML: an arc at a process typed 3: the process's sticks (antennas) unchanged, part of the glyph, not of the line
   var at = await page.evaluate(function () {   // a consumption or production arc whose process is drawn with its sticks
     var t = window.m2EditNow().text, d = new DOMParser().parseFromString(t, 'text/xml'), cls = {}, best = null;
     Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) { cls[g.getAttribute('id')] = g.getAttribute('class'); });
@@ -71,9 +71,8 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     var sticks = function () { return page.$$eval('#m2-img [data-n="' + at[1] + '"] > path[fill="none"]', function (l) { return l.map(function (x) { return [x.getAttribute('d').split('M').length - 1, x.getAttribute('stroke-width') || '1']; }); }); };
     var s0 = await sticks();
     await pick(at[0]); await type('ewid', '3');
-    var s1 = await sticks(), w3 = s1.filter(function (x) { return x[1] === '3'; });
-    ok('SBGN-ML: the arc\'s stick drawn 3 wide', w3.length === 1 && w3[0][0] === 1, JSON.stringify(s1));
-    ok('SBGN-ML: the other stick as it was', s1.some(function (x) { return x[1] === s0[0][1]; }) || s0[0][0] === 1, JSON.stringify(s0) + ' ' + JSON.stringify(s1));
+    var s1 = await sticks();
+    ok('SBGN-ML: the process\'s sticks as they were (its own width)', JSON.stringify(s1) === JSON.stringify(s0), JSON.stringify(s0) + ' ' + JSON.stringify(s1));
     await undo();
     ok('SBGN-ML: undone, the sticks as they were', JSON.stringify(await sticks()) === JSON.stringify(s0), JSON.stringify(await sticks()));
   }

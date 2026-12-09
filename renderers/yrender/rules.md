@@ -213,12 +213,11 @@ how an arc meets a hub at its source and at its target: 'in' (port one), 'out' (
 the two ports of every process and gate (the header's ports), their sticks put beside the glyph
 
 - `ins, outs, given, near, lead = {}, {}, {}, {}, {}`: near: (hub, 'in' or 'out') -> the nodes whose arcs use that port
-- `wide = {}`: (hub, 'in' or 'out') -> the widest arc at that port, its stick drawn as wide
 - `def mean(q):`: added in order (not sum(), which compensates since Python 3.12): as yrender.js adds
 
-## widen
+## lead
 
-- `lead.setdefault(s, []).append((bends + [self.mid(t)], ew))`: its points, for the stick it leaves from
+- `lead.setdefault(s, []).append(bends + [self.mid(t)])`: its points, for the stick it leaves from
 
 ## mean
 
@@ -228,7 +227,7 @@ the two ports of every process and gate (the header's ports), their sticks put b
 - `if gin and gout and math.dist(gin, gout) < 2:`: both in one place (a file's slip): computed instead
 - `if gin or gout:`: the file's own ports (SBGN-ML's, through the converter), a missing one mirrored
 - `if not I and not O:`: no arcs: a bare glyph, its antennas grown by its first arc
-a stick as wide as its widest arc and in that arc's colour, thinner than the glyph's border or another colour when the arc is (it reads as part of the line, not of the glyph) a stick only where an arc is attached (the second grows only when another link is attached to it): port one with an arc coming in, port two with one leaving; nothing coming in (reversible), each leaving arc on the nearer port, as edge_svg puts it
+a stick is part of its glyph: the glyph's border colour and width, never the lines' (one source, as SBGN-ML styles the process glyph; lines of several widths or colours at one port need no rule) a stick only where an arc is attached (the second grows only when another link is attached to it): port one with an arc coming in, port two with one leaving; nothing coming in (reversible), each leaving arc on the nearer port, as edge_svg puts it
 
 - `q = next(p for p in q if p is q[-1] or not self.on_stick(nid, p))`: bends on a stick left out first, as edge_svg
 - `d1 = self.stick_end(nid, e1, one, n_in + ([] if I else n_out))`: reversible: a leaving arc may take either
