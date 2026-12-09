@@ -1675,7 +1675,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         // no shift: a drawing kept from a session where the map was shifted out of negative places (a compartment dropped
         // past the left edge) holds that shift, while the file opened again is already in the shifted places, so adopting it
         // put every click and handle the shift's width off the picture (a compartment not selectable after a reload)
-        var held = F.ownFrame && /<g transform="translate\(([-\d.]+),([-\d.]+)\)">/.exec(same.svg || ''), grouped = same.svg && same.svg.indexOf(' data-n="') >= 0 && !(held && (+held[1] || +held[2]));
+        var held = F.ownFrame && /<g transform="translate\(([-\d.]+),([-\d.]+)\)">/.exec(same.svg || ''), grouped = same.svg && same.svg.indexOf(' data-n="') >= 0 && same.svg.indexOf(' data-act="') < 0 && !(held && (+held[1] || +held[2]));
         // drawn again on a format drawn in the file's own places (CellDesigner): the picture on screen shows the file's places,
         // which the editor's drawing shows too, whatever shift it carries inside (a map moved out of negative places is edited
         // in its places of before, drawn with the shift), so its first drawing takes its frame from itself and nothing moves
@@ -2000,9 +2000,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         // drawn again, editing takes it as it is (adopt); only its page elements made ahead, and only on a map small
         // enough for one idle moment (a larger one is put in when editing starts)
         var fr = x[0];
-        if (fr && fr.svg && fr.svg.indexOf(' data-n="') >= 0 && p.t === x[1]) { dm = { cd: null, text: null, pic: null, own: fr.svg }; p.memo = dm; return waitFor(m); }
+        if (fr && fr.svg && fr.svg.indexOf(' data-n="') >= 0 && fr.svg.indexOf(' data-act="') < 0 && p.t === x[1]) { dm = { cd: null, text: null, pic: null, own: fr.svg }; p.memo = dm; return waitFor(m); }
         if (F.ahead.draw) dm = F.ahead.draw(p.t, g);   // CellDesigner: its own renderer, { cd: true, base, text, q }
-        else { var y = window.yrender.render(d2, { classes: true, groups: true, sbgn: !!F.ahead.sbgn }); dm = { cd: false, text: g2, r: [y.svg, y.errors] }; }   // the renderer only reads the document
+        else { var y = window.yrender.render(d2, { classes: true, groups: true, sbgn: !!F.ahead.sbgn, activities: false }); dm = { cd: false, text: g2, r: [y.svg, y.errors] }; }   // the renderer only reads the document
         p.memo = dm;
         return waitFor(m);
       }).then(function () {

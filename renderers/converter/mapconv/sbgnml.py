@@ -269,9 +269,8 @@ def write(diagram, newt=False, af=None):
             g.set('stroke-width', '%g' % (weight or 1))
             if size:
                 g.set('font-size', '%g' % size)
-            if text:  # a label's colour and weight as Newt writes them
-                etree.SubElement(cd, R + 'colorDefinition', id='text_%d' % k, value=text)
-                g.set('font-color', 'text_%d' % k)
+            if text:  # a label's colour and weight as Newt writes them: the colour by value, as Newt reads no definition there
+                g.set('font-color', text.lower())
             if bold:
                 g.set('font-weight', 'bold')
 
@@ -359,8 +358,10 @@ def write(diagram, newt=False, af=None):
         # an activity's first unit names its entity (its shape; the reader's SBGN unit), its label the molecule's name;
         # none for a protein without a name in a unit, as the reader takes it
         entity = af and cls == 'biological activity' and (d.kind != 'Macromolecule' or d.data.get('SBGN unit') or d.units or d.count > 1)
-        if entity and not d.units:
-            units = [('', (x + w / 2 - 20, y - 8, 40, 16))] + list(units)
+        if entity and not d.units:  # where the reader found it (SBGN unit at), else at the top's middle
+            at = [float(v) for v in (d.data.get('SBGN unit at') or '').split()]
+            cx, cy = (x + w / 2 + at[0] * w, y + h / 2 + at[1] * h) if len(at) == 2 else (x + w / 2, y)
+            units = [('', (cx - 20, cy - 8, 40, 16))] + list(units)
         for k, (u, box) in enumerate(units):
             ui = etree.SubElement(g, S + 'glyph', {'class': 'unit of information', 'id': '%s_ui%d' % (ids[i], k)})
             etree.SubElement(ui, S + 'label', text=u)
@@ -746,6 +747,11 @@ def read(path, which=0):
             data['SBGN class'] = cls
             if unit:
                 data['SBGN unit'] = unit
+            u0 = next((c for c in g.findall(S + 'glyph') if c.get('class') == 'unit of information'), None)
+            ub = u0.find(S + 'bbox') if u0 is not None and not text(u0) else None
+            if ub is not None and w and h:  # a unit with no text (not kept as a unit): its centre on the box, as unit_at
+                data['SBGN unit at'] = '%r %r' % ((num(ub.get('x')) + num(ub.get('w')) / 2 - x - w / 2) / w,
+                                                  (num(ub.get('y')) + num(ub.get('h')) / 2 - y - h / 2) / h)
         if oid in shared:
             same.setdefault(oid, []).append(i)
         nodes[i] = Node(id=i, kind=kind, box=(x, y, w, h), parent=parent,

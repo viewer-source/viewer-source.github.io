@@ -3,7 +3,7 @@
 // previous release's (tests/yrender-compare.js, the workflow Compare renderers). Other sites' Python copies are their own.
 // Comments here are short: the rules and their reasons are in rules.md beside it, function by function, under the same
 // names (snake_case there).
-//   browser: yrender.render(text or XML document, { classes, roles, groups }) -> { svg, errors }
+//   browser: yrender.render(text or XML document, { classes, roles, groups, sbgn, activities }) -> { svg, errors }
 //            yrender.elements(text or document, opt).one(id), yrender.one(text, id, opt) -> the svg of one node or
 //            arc drawn alone, as in the whole
 //   node:    node renderers/yrender/yrender.js map.graphml map.svg [--roles] [--classes]   (needs @xmldom/xmldom)
@@ -16,6 +16,11 @@
   var SHAPES = new Set(['rectangle', 'roundrectangle', 'ellipse']);
   var HUBS = new Set(['Process', 'Operator']), ANTENNA = 0.5, ANTENNA_MIN = 9, EQUIV = '\u2261';   // ports: rules.md, Header
   var STYLE_PROPS = new Set(['radius', 'radiusX', 'radiusY', 'mcount', 'inverse', 'orientation']);
+  // an Activity Flow activity (node property SBGN class biological activity) on one of these: a rectangle, its entity the
+  // shape of its unit of information (SBGN AF 1.3, Biological activity); the unit's entity (SBGN unit) -> that shape
+  var ACT_KINDS = new Set(['Macromolecule', 'SimpleChemical', 'NucleicAcidFeature', 'UnspecifiedEntity', 'Complex', 'Phenotype']);
+  var ACT_UNIT = { '': 'Macromolecule', macromolecule: 'Macromolecule', 'simple chemical': 'SimpleChemical', 'nucleic acid feature': 'NucleicAcidFeature',
+    complex: 'Complex', 'unspecified entity': 'UnspecifiedEntity', perturbation: 'PerturbingAgent' };
   var ARROWS = new Set(['none', 'delta', 'white_delta', 'white_circle', 'white_delta_bar', 't_shape', 'white_diamond']);
   var AIR = { white_circle: 2, t_shape: 2 }, AIR_MAX = 16;   // px of white each head keeps off the outline: rules.md, Header
   var FONTS = {
@@ -27,7 +32,7 @@
   var FONT_STYLES = { plain: '', bold: ' font-weight="bold"', italic: ' font-style="italic"', bolditalic: ' font-weight="bold" font-style="italic"' };
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
 
-  var errors = [], ROLES = false, CLASSES = false, FROM_SBGN = false;   // FROM_SBGN: the GraphML made from an SBGN-ML file (opt.sbgn, the build and the editor), rules.md, At the module level
+  var errors = [], ROLES = false, CLASSES = false, FROM_SBGN = false, ACTS = true;   // FROM_SBGN: the GraphML made from an SBGN-ML file (opt.sbgn, the build and the editor), rules.md, At the module level; ACTS: biological activities drawn as SBGN draws them (opt.activities, on unless false)
 
   // ---- numbers as Python writes them ----
   // '%.4f' % v: the exact value of the double rounded to 4 places, an exact half to even (toFixed rounds it up), then
@@ -447,6 +452,28 @@
     return '<g class="sv-site" display="none">' + drawn(ix, iw) + '</g><g class="sv-value">' + drawn(ix + (iw - sw) / 2, sw, val, aux) + '</g>';
   }
 
+  // an activity's unit of information: its box as the editor gives it (sbgn_edit.js afUnitBox, the master: 0.3 of the
+  // activity's height, twice as wide, a simple chemical's square, wider for its text on one line, at the top right),
+  // centred at (cx, cy) where given; drawn in its entity's shape, in the activity's border, white, the text in it
+  function actUnitBox(b, unit, txt) {
+    if (!unit && !txt) return null;   // a protein's activity with no unit
+    var h = b[3] * 0.3, w = (ACT_UNIT[unit.replace(/ multimer$/, '')] || 'Macromolecule') === 'SimpleChemical' ? h : 2 * h;
+    if (txt) w = Math.max(w, pyStrip(String(txt)).replace(/\s*\n\s*/g, ' ').length * h * 0.72 * 0.56 + h * 0.6);
+    return [b[0] + b[2] - w - Math.max(4, b[2] * 0.1), b[1] - h / 2, w, h];
+  }
+  function actUnit(unit, cx, cy, txt, b, stroke, aux, boxes) {
+    var B = actUnitBox(b, unit, txt);
+    if (!B) return '';
+    if (cx != null) { B[0] = cx - B[2] / 2; B[1] = cy - B[3] / 2; }
+    var k = ACT_UNIT[unit.replace(/ multimer$/, '')] || 'Macromolecule', r = String(B[3] * 0.3);
+    var c = outline(k, B[0], B[1], B[2], B[3], new Map([['radius', r], ['radiusX', r], ['radiusY', r]]));
+    aux.push(polygon(c)); boxes.push(B.slice());
+    var t = pyStrip(String(txt)).replace(/\s*\n\s*/g, ' '), size = B[3] * 0.72, F = FONTS.Arial;
+    var paintText = ROLES ? ' class="t-white"' : ' fill="#000000"' + (CLASSES ? ' class="t-white"' : '');
+    return shapeSvg(c, '#FFFFFF', stroke || ['#000000', 1], 'white') + (t ? '<text x="' + num(B[0] + B[2] / 2) + '" y="' + num(B[1] + (B[3] - F[1] * size) / 2 + F[0] * size) +
+      '" text-anchor="middle" font-family="' + F[2] + '" font-size="' + num(size) + '"' + paintText + ' stroke="none" xml:space="preserve">' + esc(t) + '</text>' : '');
+  }
+
   function YMap(doc, opt) {
     this.groups = !!(opt && opt.groups);   // each node and arc in a group of its own (data-n, data-e), for the editor
     this.root = doc.documentElement;
@@ -457,6 +484,7 @@
     kids(this.root, G, 'key').forEach(function (k) { keys[get(k, 'id')] = [get(k, 'for'), get(k, 'attr.name')]; });
     this.url = new Set(Object.keys(keys).filter(function (k) { return keys[k][1] === 'url'; }));
     this.cls = new Set(Object.keys(keys).filter(function (k) { return keys[k][1] === 'SBGN class'; }));
+    this.keys = keys;
     this.nodes = {}; this.order = []; this.boxes = []; this.els = {};   // els: each node's element and parent's role, for live (JavaScript only)
     this.readGraph(kid(this.root, G, 'graph'), 'page');
     this.ports = {};
@@ -533,7 +561,7 @@
       if (use1) { d1 = self.stickEnd(nid, e1, one, I.length ? nIn : nIn.concat(nOut)); s1 = 'M' + num(d1[0]) + ' ' + num(d1[1]) + ' L' + num(e1[0]) + ' ' + num(e1[1]); }   // reversible: either
       if (use2) { d2 = self.stickEnd(nid, e2, two, nOut); s2 = 'M' + num(e2[0]) + ' ' + num(e2[1]) + ' L' + num(d2[0]) + ' ' + num(d2[1]); }
       var ant = '<path d="' + s1 + (s1 && s2 ? ' ' : '') + s2 + '" fill="none"' + ink('stroke', col) + (bw !== 1 ? ' stroke-width="' + num(bw) + '"' : '') + '/>';
-      n.svg = self.groups ? n.svg.replace(/^(<g data-n="[^"]*">)/, function (m) { return m + ant; }) : ant + n.svg;
+      n.svg = self.groups ? n.svg.replace(/^(<g data-n="[^"]*"[^>]*>)/, function (m) { return m + ant; }) : ant + n.svg;
       if (use1) self.boxes.push([one[0], one[1], 0, 0]);
       if (use2) self.boxes.push([two[0], two[1], 0, 0]);
     });
@@ -576,6 +604,11 @@
     for (var i = 0; i < dds.length; i++) if (this.cls.has(get(dds[i], 'key'))) return pyStrip(leadText(dds[i]));
     return '';
   };
+  YMap.prototype.prop = function (el, name) {   // a node property's text, '' for none
+    var dds = kids(el, G, 'data'), K = this.keys;
+    for (var i = 0; i < dds.length; i++) { var k = K[get(dds[i], 'key')]; if (k && k[0] === 'node' && k[1] === name) return pyStrip(leadText(dds[i])); }
+    return '';
+  };
   YMap.prototype.readGraph = function (graph, parent) {   // compartments, then complexes, then the rest (read_graph in rules.md)
     var self = this, nodes = elems(graph).filter(function (el) { return el.namespaceURI === G && el.localName === 'node'; });
     nodes = nodes.map(function (el, i) { return [paintLayer(el), i, el]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (q) { return q[2]; });
@@ -600,12 +633,14 @@
     var fs = checkFillBorder(r, where), fill = fs[0], stroke = fs[1];
     var rl = role(r.localName, k, fill);
     if (!fill && (ROLES || (FROM_SBGN && r.localName === 'GenericNode' && k !== 'Compartment'))) fill = '#FFFFFF';   // a glyph of an SBGN-ML file with no fill white, a compartment transparent; a yEd GraphML node as yEd draws it
-    var outlines = [outline(k, x, y, w, h, props)];
-    if (props.get('mcount') === '2') { outlines.unshift(outline(k, x + 6, y + 6, w, h, props)); this.boxes.push([x + 6, y + 6, w, h]); }
+    var sc = this.sbgnClass(node), act = ACTS && sc === 'biological activity' && ACT_KINDS.has(k) ? { unit: this.prop(node, 'SBGN unit'), at: this.prop(node, 'SBGN unit at') } : null;
+    var ok = act ? 'rectangle' : k;   // the outline drawn
+    var outlines = [outline(ok, x, y, w, h, props)];
+    // an activity: one rectangle, a multimer's too
+    if (props.get('mcount') === '2' && !act) { outlines.unshift(outline(ok, x + 6, y + 6, w, h, props)); this.boxes.push([x + 6, y + 6, w, h]); }
     var s = outlines.map(function (c) { return shapeSvg(c, fill, stroke, rl); }).join('');
     if (k === 'EmptySet' && stroke) s += '<path d="M' + num(x) + ' ' + num(y + h) + ' L' + num(x + w) + ' ' + num(y) + '" fill="none"' + ink('stroke', stroke[0]) + '/>';
-    var sc = k === 'Process' ? this.sbgnClass(node) : '';
-    if (sc === 'association' || sc === 'dissociation') {   // SBGN's circles, the generic square kept hidden (rules.md, Header)
+    if (k === 'Process' && (sc === 'association' || sc === 'dissociation')) {   // SBGN's circles, the generic square kept hidden (rules.md, Header)
       var c = shapeSvg(ellipse(x, y, w, h), sc === 'dissociation' ? fill : null, stroke, rl);
       if (sc === 'association') c = '<path d="' + d(ellipse(x, y, w, h)) + '"' + ink('fill', stroke ? stroke[0] : '#000000') + ' stroke="none"/>' + c;
       else c += shapeSvg(ellipse(x + w * 0.2, y + h * 0.2, w * 0.6, h * 0.6), null, stroke, rl);
@@ -620,6 +655,12 @@
       var ax = box[0], ay = box[1], lw = box[2], lh = box[3];
       self.boxes.push([ax, ay, lw, lh]);
       s += labelBox(lab, ax, ay, lw, lh);
+      var res = act && !act.done && get(lab, 'iconData') && has(self.res, get(lab, 'iconData')) ? self.res[get(lab, 'iconData')] : null, rg = res && iter(res, Y, ['GenericNode'])[0];
+      if (rg && kindOf(rg, where) === 'UnitOfInformation') {   // the activity's unit, with its text, where the icon is
+        act.done = true;
+        s += actUnit(act.unit, ax + lw / 2, ay + lh / 2, kids(rg, Y, 'NodeLabel').map(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false' ? itertext(il) : ''; }).join(''), [x, y, w, h], stroke, aux, self.boxes);
+        return;
+      }
       if (get(lab, 'iconData')) s += iconSvg(has(self.res, get(lab, 'iconData')) ? self.res[get(lab, 'iconData')] : null, lab, ax, ay, lw, lh, where, aux);
       if (get(lab, 'hasText') !== 'false') {
         var on = get(lab, 'hasBackgroundColor') !== 'false' && get(lab, 'backgroundColor') ? 'white'
@@ -627,9 +668,13 @@
         s += textLines(lab, ax, ay, lw, lh, where, on);
       }
     });
+    if (act && !act.done) {   // a unit with no text: where the file had it (SBGN unit at, its centre on the box), else the editor's place
+      var at = act.at.split(/\s+/).map(Number), c0 = at.length === 2 && at.every(isFinite) ? [x + w / 2 + at[0] * w, y + h / 2 + at[1] * h] : null;
+      s += actUnit(act.unit, c0 ? c0[0] : null, c0 ? c0[1] : null, '', [x, y, w, h], stroke, aux, this.boxes);
+    }
     var url = this.link(node);
     if (url) s = '<a xlink:href="' + esc(url) + '" target="_blank">' + s + '</a>';
-    if (this.groups) s = '<g data-n="' + esc(nid) + '">' + s + '</g>';
+    if (this.groups) s = '<g data-n="' + esc(nid) + '"' + (act ? ' data-act=""' : '') + '>' + s + '</g>';   // data-act: drawn in SBGN's look, so the editor's plain look does not take the picture as its own
     var eq = k === 'Operator' && kids(r, Y, 'NodeLabel').some(function (lb) { return pyStrip(itertext(lb)) === EQUIV; });
     this.els[nid] = [node, parent];
     this.nodes[nid] = { geo: [x, y, w, h], polys: outlines.map(function (c) { return polygon(c); }), aux: aux, svg: s, kind: k, stroke: stroke, eq: eq };
@@ -823,7 +868,7 @@
   // the drawing of a GraphML (its text, or a parsed document): { svg, errors, ports }; nothing thrown for what it cannot draw
   function render(src, opt) {
     opt = opt || {};
-    errors = []; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn;
+    errors = []; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false;
     var doc = typeof src === 'string' ? new (root.DOMParser || opt.DOMParser)().parseFromString(src, 'application/xml') : src;
     var m = new YMap(doc, opt), svg = m.svg();
     return { svg: svg, errors: errors.slice(), ports: m.ports };   // ports: each process's and gate's two, for the editor (JavaScript only)
@@ -837,7 +882,7 @@
   // (its nodes and bend points by the same step) is left out: its group, shifted as a whole, is already right
   function live(src, opt) {
     opt = opt || {};
-    var setG = function () { errors = []; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; };
+    var setG = function () { errors = []; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false; };
     setG();
     var doc = typeof src === 'string' ? new (root.DOMParser || opt.DOMParser)().parseFromString(src, 'application/xml') : src.cloneNode(true);
     var m = new YMap(doc, { groups: true });
@@ -942,19 +987,20 @@
   // map cannot be drawn. one(src, id, opt): the same for a single element
   function elements(src, opt) {
     opt = Object.assign({}, opt || {}, { groups: true });
-    errors = []; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn;
+    errors = []; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false;
     var doc = typeof src === 'string' ? new (root.DOMParser || opt.DOMParser)().parseFromString(src, 'application/xml') : src;
     var m = new YMap(doc, opt), byE = {};
     if (errors.length) return null;
     m.order.forEach(function (item) { if (item[0] === 'e') byE[get(item[1][0], 'id')] = item[1]; });
     return { one: function (id) {
-      ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn;
+      ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false;
       if (has(m.nodes, id)) return m.nodes[id].svg || null;
       return has(byE, id) ? m.edgeSvg(byE[id][0], byE[id][1]) || null : null;
     } };
   }
   function one(src, id, opt) { var E = elements(src, opt); return E && E.one(id); }
-  var api = { render: render, live: live, elements: elements, one: one, num: num, dist: dist };
+  var api = { render: render, live: live, elements: elements, one: one, num: num, dist: dist, actUnitBox: actUnitBox,
+    actUnit: function (unit, b, txt) { return actUnit(unit, null, null, txt || '', b, null, [], []); } };   // the editor's SBGN view of an AF map
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.yrender = api;
 
   if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.main === module) {   // node yrender.js map.graphml map.svg [--roles] [--classes] [--sbgn]

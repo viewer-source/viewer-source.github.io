@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { G, GE, Y, boxOf, doc, docText, edges2, gE, gN, gridBlock, lastFor, mv, nodes2, num, on, points, pt, realizerOf, setText, warn } from './core.js';
+import { G, GE, Y, boxOf, doc, docText, edges2, gE, gN, gridBlock, lastFor, mv, nodes2, num, on, points, pt, setText, warn } from './core.js';
 import { bx, dropCopies, posePort, restBox, restPt } from './live.js';
 import { sbJs } from './engines.js';
 
@@ -29,52 +29,46 @@ import { sbJs } from './engines.js';
     }
     function drawGraphml(t) {   // the document the editor read is drawn when it is still this text (no second reading)
       var A = shared.afSbgn ? afGraphml(t === docText && doc ? doc.cloneNode(true) : new DOMParser().parseFromString(t, 'application/xml')) : null;
-      var r = window.yrender.render(A ? A.doc : t === docText && doc ? doc : t, { classes: true, groups: true, sbgn: !!shared.F.sbgnLook });   // an SBGN-ML map's glyphs with no fill drawn white (state.js F.sbgnLook)
+      var r = window.yrender.render(A || (t === docText && doc ? doc : t), { classes: true, groups: true, sbgn: !!shared.F.sbgnLook, activities: !!A });   // an SBGN-ML map's glyphs with no fill drawn white (state.js F.sbgnLook); the file's activities drawn as their entities outside the SBGN AF view (the plain look, as yEd draws them)
       if (!A) shared.hpMemo = [t, r.ports];   // the processes' ports as drawn, for Turn process and modifier ends (hubPorts); not from the SBGN AF view's changed lines
       if (!A && on) yAhead(t);
-      return [A ? afUnits(r.svg, A.units) : r.svg, r.errors];
+      return [r.svg, r.errors];
     }
     // the SBGN view of an Activity Flow map (the palette's AF tab, SBGN view; only on a map with no
-    // process, create.js palLookNow): each entity drawn as a biological activity, a sharp-cornered rectangle, with a small
-    // unit of information in the entity's shape at its top right: an activity's own unit (the node properties SBGN class
-    // and SBGN unit, sbgn_edit), none when it has none (as in SBGN's own AF examples: an activity with no
-    // auxiliary unit is a protein activity), another entity's by its kind, none on a protein; a perturbation drawn as
-    // itself); its state variables and units of information and a complex's members not drawn (never deleted:
-    // the file keeps them, Reduced notation shows them again), a line to a member drawn to its complex. The drawing
-    // only: the editor's GraphML and the file stay as they are
+    // process, create.js palLookNow): each entity drawn as a biological activity, as yrender draws one (a sharp-cornered
+    // rectangle, its unit of information in its entity's shape: yrender actUnit), marked so in the drawing's copy (the
+    // node properties SBGN class and SBGN unit, its entity's unit: sbJs.unitFor, none on a protein); an activity stays as
+    // the file has it (its unit where the file puts it); a perturbation drawn as itself; an entity's state variables and
+    // units of information and a complex's members not drawn (never deleted: the file keeps them, Reduced notation shows
+    // them again), a line to a member drawn to its complex. The drawing only: the editor's GraphML and the file stay as
+    // they are
     var AF_KINDS;
     function __run2() {   // run at start, in order (__start)
     AF_KINDS = /^(Macromolecule|SimpleChemical|NucleicAcidFeature|UnspecifiedEntity|Complex)$/;
     }
     function afGraphml(d) {   // d: a document of its own, changed in place
-      var units = [], up = {}, keys = {};
-      Array.prototype.forEach.call(d.getElementsByTagNameNS(G, 'key'), function (k) { if (k.getAttribute('for') === 'node') keys[k.getAttribute('id')] = k.getAttribute('attr.name'); });
-      var prop = function (n, name) { var x = Array.prototype.filter.call(n.childNodes, function (c) { return c.localName === 'data' && keys[c.getAttribute('key')] === name; })[0]; return x ? x.textContent.trim() : null; };
-      var uText = {};   // a unit of information's text, by its icon's resource id (an activity's unit drawn with it)
-      Array.prototype.forEach.call(d.getElementsByTagNameNS(Y, 'Resource'), function (q) {
-        var gn = q.getElementsByTagNameNS(Y, 'GenericNode')[0], l = gn && /UnitOfInformation$/.test(gn.getAttribute('configuration') || '') && gn.getElementsByTagNameNS(Y, 'NodeLabel')[0];
-        if (l) uText[q.getAttribute('id')] = l.textContent;
-      });
+      var up = {}, keys = {}, root = d.documentElement;
+      Array.prototype.forEach.call(d.getElementsByTagNameNS(G, 'key'), function (k) { if (k.getAttribute('for') === 'node') keys[k.getAttribute('attr.name')] = k.getAttribute('id'); });
+      var keyOf = function (name) {   // the node property's key, declared where missing
+        if (keys[name]) return keys[name];
+        var k = d.createElementNS(G, 'key'), id = 'af' + Object.keys(keys).length;
+        k.setAttribute('attr.name', name); k.setAttribute('attr.type', 'string'); k.setAttribute('for', 'node'); k.setAttribute('id', id);
+        root.insertBefore(k, root.firstChild);
+        return (keys[name] = id);
+      };
+      var prop = function (n, name) { var x = Array.prototype.filter.call(n.childNodes, function (c) { return c.localName === 'data' && c.getAttribute('key') === keys[name]; })[0]; return x ? x.textContent.trim() : null; };
+      var setProp = function (n, name, v) { var k = keyOf(name), x = d.createElementNS(G, 'data'); Array.prototype.slice.call(n.childNodes).forEach(function (c) { if (c.localName === 'data' && c.getAttribute('key') === k) n.removeChild(c); }); x.setAttribute('key', k); x.textContent = v; n.insertBefore(x, n.firstChild); };
       var ownNode = function (e) { for (var q = e.parentNode; q; q = q.parentNode) if (q.localName === 'node' && q.namespaceURI === G) return q; return null; };
       Array.prototype.slice.call(d.getElementsByTagNameNS(G, 'node')).forEach(function (n) {
         if (up[n.getAttribute('id')]) return;   // a member, cut with its complex's graph
         var rs = ['GenericNode', 'GenericGroupNode'].reduce(function (a, k) { return a.concat(Array.prototype.slice.call(n.getElementsByTagNameNS(Y, k))); }, []).filter(function (r) { return ownNode(r) === n; });
-        var kind = null, txt = '';
-        rs.forEach(function (r) {
-          var k = (r.getAttribute('configuration') || '').replace('com.yworks.sbgn.', '');
-          if (!AF_KINDS.test(k)) return;
-          kind = kind || k;
-          r.setAttribute('configuration', 'com.yworks.sbgn.Macromolecule');
-          Array.prototype.slice.call(r.getElementsByTagNameNS(Y, 'StyleProperties')).forEach(function (x) { x.parentNode.removeChild(x); });
-          var sp = d.createElementNS(Y, 'y:StyleProperties'), pr = d.createElementNS(Y, 'y:Property');
-          pr.setAttribute('class', 'java.lang.Integer'); pr.setAttribute('name', 'com.yworks.sbgn.style.radius'); pr.setAttribute('value', '0');
-          sp.appendChild(pr); r.appendChild(sp);
-          Array.prototype.slice.call(r.getElementsByTagNameNS(Y, 'NodeLabel')).forEach(function (l) { var q = l.getAttribute('iconData'); if (!q) return; if (!txt && uText[q]) txt = uText[q]; l.parentNode.removeChild(l); });
-        });
-        if (!kind) return;
-        var r0 = realizerOf(n) || rs[0], g = r0.getElementsByTagNameNS(Y, 'Geometry')[0];   // the active realizer's box (a closed complex's other one)
-        var act = prop(n, 'SBGN class') === 'biological activity';
-        units.push([n.getAttribute('id'), act ? prop(n, 'SBGN unit') || '' : sbJs.unitFor(kind) || '', +g.getAttribute('x'), +g.getAttribute('y'), +g.getAttribute('width'), +g.getAttribute('height'), act ? txt.trim() : '']);
+        var kind = null;
+        rs.forEach(function (r) { var k = (r.getAttribute('configuration') || '').replace('com.yworks.sbgn.', ''); if (AF_KINDS.test(k)) kind = kind || k; });
+        if (!kind || prop(n, 'SBGN class') === 'biological activity') return;   // an activity: drawn by yrender as the file has it
+        rs.forEach(function (r) { Array.prototype.slice.call(r.getElementsByTagNameNS(Y, 'NodeLabel')).forEach(function (l) { if (l.getAttribute('iconData')) l.parentNode.removeChild(l); }); });
+        setProp(n, 'SBGN class', 'biological activity');
+        var u = sbJs.unitFor(kind) || '';
+        if (u) setProp(n, 'SBGN unit', u);
         Array.prototype.slice.call(n.childNodes).forEach(function (c) {   // a complex's members: not drawn, their lines to it
           if (c.localName !== 'graph') return;
           var names = [];
@@ -103,35 +97,7 @@ import { sbJs } from './engines.js';
           if (p) { p.setAttribute(q[1], '0.0'); p.setAttribute(q[2], '0.0'); }
         });
       });
-      return { doc: d, units: units };
-    }
-    function afUnits(svg, units) {   // each activity's unit of information, last in its node's group so it lies over the top edge
-      var esc = function (x) { return x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;'); };   // as yrender's esc
-      var byId = {};
-      units.forEach(function (u) {
-        // small, at the top right, twice as wide as high for a protein, square
-        // for a metabolite: its box sbgn_edit's afUnitBox, the one the file is given, wider for its text (free
-        // text allowed, ct:gene and ct:mRNA), the text centred in it
-        var B = sbJs.afUnitBox(u.slice(2, 6), u[1], u[6]);
-        if (!B) return;   // none: a protein's activity
-        var x = B[0], y = B[1], w = B[2], h = B[3], c = h * 0.3, m = y + h / 2, f = function (v) { return Math.round(v * 100) / 100; }, k = sbJs.unitClass(u[1]), D;
-        if (k === 'macromolecule') D = 'M' + f(x + c) + ' ' + f(y) + 'H' + f(x + w - c) + 'Q' + f(x + w) + ' ' + f(y) + ' ' + f(x + w) + ' ' + f(y + c) + 'V' + f(y + h - c) + 'Q' + f(x + w) + ' ' + f(y + h) + ' ' + f(x + w - c) + ' ' + f(y + h) +
-          'H' + f(x + c) + 'Q' + f(x) + ' ' + f(y + h) + ' ' + f(x) + ' ' + f(y + h - c) + 'V' + f(y + c) + 'Q' + f(x) + ' ' + f(y) + ' ' + f(x + c) + ' ' + f(y) + 'Z';   // rounded corners, as the protein's own
-        else if (k === 'nucleic acid feature') D = 'M' + f(x) + ' ' + f(y) + 'H' + f(x + w) + 'V' + f(y + h - c) + 'Q' + f(x + w) + ' ' + f(y + h) + ' ' + f(x + w - c) + ' ' + f(y + h) + 'H' + f(x + c) + 'Q' + f(x) + ' ' + f(y + h) + ' ' + f(x) + ' ' + f(y + h - c) + 'Z';
-        else if (k === 'complex') D = 'M' + f(x + c) + ' ' + f(y) + 'H' + f(x + w - c) + 'L' + f(x + w) + ' ' + f(y + c) + 'V' + f(y + h - c) + 'L' + f(x + w - c) + ' ' + f(y + h) + 'H' + f(x + c) + 'L' + f(x) + ' ' + f(y + h - c) + 'V' + f(y + c) + 'Z';
-        else if (k === 'phenotype') D = 'M' + f(x) + ' ' + f(y) + 'H' + f(x + w) + 'L' + f(x + w - c) + ' ' + f(m) + 'L' + f(x + w) + ' ' + f(y + h) + 'H' + f(x) + 'L' + f(x + c) + ' ' + f(m) + 'Z';   // a perturbation's unit, the perturbing agent's shape
-        else D = 'M' + f(x) + ' ' + f(m) + 'A' + f(w / 2) + ' ' + f(h / 2) + ' 0 1 0 ' + f(x + w) + ' ' + f(m) + 'A' + f(w / 2) + ' ' + f(h / 2) + ' 0 1 0 ' + f(x) + ' ' + f(m) + 'Z';   // a simple chemical's circle, an unspecified entity's ellipse
-        var fs = sbJs.afUnitFont(h), T = u[6] ? '<text class="m2-af-ut" x="' + f(x + w / 2) + '" y="' + f(m) + '" font-family="Arial, Helvetica, sans-serif" font-size="' + f(fs) + '" text-anchor="middle" dominant-baseline="central" fill="#000000">' + esc(u[6].replace(/\s*\n\s*/g, ' ')) + '</text>' : '';
-        byId[esc(u[0])] = '<path d="' + D + '" fill="white" class="c-white" stroke="#000000"/>' + T;
-      });
-      // one pass over the drawing: each node group's own closing tag takes its unit
-      var out = [], at = 0, stack = [], re = /<g data-n="([^"]*)">|<g[\s>]|<\/g>/g, mt;
-      while ((mt = re.exec(svg))) {
-        if (mt[0] === '</g>') { var id = stack.pop(); if (id && byId[id]) { out.push(svg.slice(at, mt.index), byId[id]); at = mt.index; } }
-        else stack.push(mt[1] || null);
-      }
-      out.push(svg.slice(at));
-      return out.join('');
+      return d;
     }
     // the live drawing of a move on a map the yEd renderer draws (GraphML, SBGN-ML): the arcs it touches, and the
     // processes and gates whose antennas turn with every arc at them, drawn by the renderer itself as the drop will
@@ -155,7 +121,7 @@ import { sbJs } from './engines.js';
       if (yLive && yLive.t === t) return yLive;
       var ix = {};
       edges2.forEach(function (e, k) { ix[e.id] = k; });
-      yLive = { t: t, ix: ix, s: window.yrender.live(t === docText && doc ? doc : t, { classes: true, sbgn: !!shared.F.sbgnLook }) };
+      yLive = { t: t, ix: ix, s: window.yrender.live(t === docText && doc ? doc : t, { classes: true, sbgn: !!shared.F.sbgnLook, activities: false }) };
       return yLive;
     }
     function yAhead(t) {   // made while the browser is idle after a drawing, so the next drag starts at once (0.2 s on the largest map)

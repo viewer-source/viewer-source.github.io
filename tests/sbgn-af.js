@@ -3,7 +3,8 @@
 // under AF: an activity of each kind of the palette (Activity with no unit, protein, metabolite, nucleic acid feature,
 // complex, unspecified entity), influences between them, a file's activity given another unit and one with its unit
 // taken off, a file's influence made another. Then s2 = write(s, g2). Checks:
-//   1. the converter's GraphML of s2 is drawn by yrender exactly as g2, and graphml(s2, conv(s)) too (a reopened draft);
+//   1. the converter's GraphML of s2 is drawn by yrender exactly as g2 (the editor's plain look), and graphml(s2, conv(s)) too (a reopened
+//      draft), also with the activities in SBGN's look (each activity's unit where the file has it);
 //   2. write(s2, conv(s2)) is s2 (the written file is stable);
 //   3. the file is Activity Flow (an empty map marked language="activity flow"), the made glyphs biological activities whose unit holds only
 //      the entity (no label, none typed), none on Activity; the influences under AF's names; the file's own classes kept; a plain
@@ -14,6 +15,8 @@
 //   4. sbgn_edit.mapKind on small maps (the one master of what a map is), what only PD has included.
 //   5. the map following what it holds: an empty map turned AF by an influence (also from its saved PD file), back to
 //      PD (hybrid) by a process, kept hybrid by a state variable or a text unit, turned back by a state variable on an activity (below).
+//   6. yrender's activity: actUnitBox as afUnitBox; a file's activity a sharp rectangle, its unit where the file puts it, its
+//      group marked data-act (never adopted by the plain look), unmarked with activities: false.
 //   node tests/sbgn-af.js [python] [SBGN-ML files or folders ...]   (default: python3; test-maps/sbgn-ml/af)
 var fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
@@ -42,7 +45,8 @@ var DRIVER = [
   '    except Exception as e: out.append(None)',
   'json.dump(out, sys.stdout)'].join('\n');
 function conv(paths) { return JSON.parse(cp.execFileSync(py, ['-c', DRIVER], { input: JSON.stringify(paths), maxBuffer: 1 << 30 }).toString()); }
-function draw(g) { return yr.render(g, { DOMParser: DP }).svg; }
+function draw(g) { return yr.render(g, { DOMParser: DP, activities: false }).svg; }   // the editor's plain look (drawing.js): an activity as its entity
+function drawA(g) { return yr.render(g, { DOMParser: DP }).svg; }   // the activities in SBGN's look (yrender actUnit), as the viewer draws a file
 function d3(svg) { return svg.replace(/-?\d+\.\d+/g, function (v) { return String(Math.round(parseFloat(v) * 1000) / 1000); }); }
 function kid(el, name) { return Array.prototype.filter.call(el.childNodes, function (c) { return c.localName === name; })[0] || null; }
 function bb(el) { var b = kid(el, 'bbox'); return ['x', 'y', 'w', 'h'].map(function (k) { return +b.getAttribute(k); }); }
@@ -98,6 +102,7 @@ made.forEach(function (m, i) {
     var want = d3(draw(c2));
     if (d3(draw(m.g2)) !== want) why.push('the editor\'s drawing differs from the converter\'s of the file written');
     if (d3(draw(se.graphml(m.s2, m.g, opt))) !== want) why.push('graphml(s2, base) is drawn differently');
+    if (d3(drawA(se.graphml(m.s2, m.g, opt))) !== d3(drawA(c2))) why.push('graphml(s2, base) is drawn differently in SBGN\'s look (an activity\'s unit place)');
     if (se.write(m.s2, c2, opt) !== m.s2) why.push('write(s2, conv(s2)) is not s2');
   }
   var R = read(m.s2);
@@ -146,6 +151,7 @@ function steps(list) {   // [[name, s, g, g2], ...] -> the files written, checke
       }
       if (d3(draw(ed)) !== want) why.push('the editor\'s drawing differs from the converter\'s of the file written');
       if (d3(draw(se.graphml(x, q[2], opt))) !== want) why.push('graphml(s2, base) is drawn differently');
+      if (d3(drawA(se.graphml(x, q[2], opt))) !== d3(drawA(c))) why.push('graphml(s2, base) is drawn differently in SBGN\'s look (an activity\'s unit place)');
       if (se.write(x, c, opt) !== x) why.push('write(s2, conv(s2)) is not s2');
     }
     if (why.length) { bad++; console.log('DIFFERENT ' + q[0] + ': ' + why.join('; ')); }
@@ -319,6 +325,22 @@ var E = '<glyph id="a" class="macromolecule"/><glyph id="b" class="simple chemic
   var got = se.mapKind(q[0]);
   if (got !== q[1]) { bad++; console.log('DIFFERENT mapKind case ' + k + ': ' + got + ', not ' + q[1]); }
 });
+// 6. yrender draws an activity in SBGN's look (rules.md, read_node): actUnitBox kept as sbgn_edit's afUnitBox (its master); a
+// file's metabolite activity a sharp rectangle, its unit with no text a metabolite's circle centred where the file puts it
+[[[0, 0, 80, 40], 'macromolecule', ''], [[0, 0, 80, 40], 'simple chemical', ''], [[10, 20, 120, 60], 'nucleic acid feature', 'ct:mRNA'], [[0, 0, 80, 40], '', 'TP53']].forEach(function (q) {
+  var a = yr.actUnitBox(q[0], q[1], q[2]), b = se.afUnitBox(q[0], q[1], q[2]);
+  if (a.some(function (v, j) { return Math.abs(v - b[j]) > 1e-9; })) { bad++; console.log('DIFFERENT yrender actUnitBox ' + JSON.stringify(a) + ', sbgn_edit afUnitBox ' + JSON.stringify(b)); }
+});
+(function () {
+  var f = path.join(tmp, 'act.sbgn');
+  fs.writeFileSync(f, '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map id="m" language="activity flow">' +
+    '<glyph id="a" class="biological activity"><label text="cAMP"/><bbox x="0" y="0" w="60" h="40"/><glyph id="a1" class="unit of information"><entity name="simple chemical"/><bbox x="10" y="-6" w="12" h="12"/></glyph></glyph></map></sbgn>\n');
+  var svg = drawA(conv([f])[0]), r = /<path d="M(-?[\d.]+) (-?[\d.]+) L(-?[\d.]+) \2 L\3 (-?[\d.]+) L\1 \4 Z" fill="none"/.exec(svg);
+  var x = r && +r[1], y = r && +r[2], u = r && new RegExp('<path d="M' + (x + 10) + ' ' + y + ' C').test(svg);   // the circle starts at its left (cx - 6, cy)
+  var gA = conv([f])[0], marked = yr.render(gA, { DOMParser: DP, groups: true }).svg.indexOf(' data-act=""') >= 0, plain = yr.render(gA, { DOMParser: DP, groups: true, activities: false }).svg.indexOf(' data-act=') >= 0;
+  if (!marked || plain) { bad++; console.log('DIFFERENT the activity\'s group ' + (marked ? 'marked in the plain look' : 'not marked data-act (the editor would take view mode\'s picture)')); }
+  if (!r || +r[3] - x !== 60 || +r[4] - y !== 40 || !u) { bad++; console.log('DIFFERENT a file\'s metabolite activity drawn ' + (r ? 'its unit not at the file\'s place' : 'not as a sharp rectangle')); }
+})();
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(made.length + ' maps, activities of every kind and influences made, ' + made.filter(function (m) { return m.changed; }).length + ' file activities given another unit, ' +
   made.filter(function (m) { return m.removed; }).length + ' units taken off, ' + made.filter(function (m) { return m.finf; }).length + ' file influences switched, ' +

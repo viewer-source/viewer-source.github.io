@@ -1661,31 +1661,45 @@
   }
   function drawGraphml(t) {
     var A = shared.afSbgn ? afGraphml(t === docText && doc ? doc.cloneNode(true) : new DOMParser().parseFromString(t, "application/xml")) : null;
-    var r = window.yrender.render(A ? A.doc : t === docText && doc ? doc : t, { classes: true, groups: true, sbgn: !!shared.F.sbgnLook });
+    var r = window.yrender.render(A || (t === docText && doc ? doc : t), { classes: true, groups: true, sbgn: !!shared.F.sbgnLook, activities: !!A });
     if (!A) shared.hpMemo = [t, r.ports];
     if (!A && on) yAhead(t);
-    return [A ? afUnits(r.svg, A.units) : r.svg, r.errors];
+    return [r.svg, r.errors];
   }
   var AF_KINDS;
   function __run2() {
     AF_KINDS = /^(Macromolecule|SimpleChemical|NucleicAcidFeature|UnspecifiedEntity|Complex)$/;
   }
   function afGraphml(d) {
-    var units = [], up = {}, keys = {};
+    var up = {}, keys = {}, root = d.documentElement;
     Array.prototype.forEach.call(d.getElementsByTagNameNS(G, "key"), function(k) {
-      if (k.getAttribute("for") === "node") keys[k.getAttribute("id")] = k.getAttribute("attr.name");
+      if (k.getAttribute("for") === "node") keys[k.getAttribute("attr.name")] = k.getAttribute("id");
     });
+    var keyOf2 = function(name2) {
+      if (keys[name2]) return keys[name2];
+      var k = d.createElementNS(G, "key"), id = "af" + Object.keys(keys).length;
+      k.setAttribute("attr.name", name2);
+      k.setAttribute("attr.type", "string");
+      k.setAttribute("for", "node");
+      k.setAttribute("id", id);
+      root.insertBefore(k, root.firstChild);
+      return keys[name2] = id;
+    };
     var prop = function(n, name2) {
       var x = Array.prototype.filter.call(n.childNodes, function(c) {
-        return c.localName === "data" && keys[c.getAttribute("key")] === name2;
+        return c.localName === "data" && c.getAttribute("key") === keys[name2];
       })[0];
       return x ? x.textContent.trim() : null;
     };
-    var uText = {};
-    Array.prototype.forEach.call(d.getElementsByTagNameNS(Y, "Resource"), function(q) {
-      var gn = q.getElementsByTagNameNS(Y, "GenericNode")[0], l = gn && /UnitOfInformation$/.test(gn.getAttribute("configuration") || "") && gn.getElementsByTagNameNS(Y, "NodeLabel")[0];
-      if (l) uText[q.getAttribute("id")] = l.textContent;
-    });
+    var setProp = function(n, name2, v) {
+      var k = keyOf2(name2), x = d.createElementNS(G, "data");
+      Array.prototype.slice.call(n.childNodes).forEach(function(c) {
+        if (c.localName === "data" && c.getAttribute("key") === k) n.removeChild(c);
+      });
+      x.setAttribute("key", k);
+      x.textContent = v;
+      n.insertBefore(x, n.firstChild);
+    };
     var ownNode = function(e) {
       for (var q = e.parentNode; q; q = q.parentNode) if (q.localName === "node" && q.namespaceURI === G) return q;
       return null;
@@ -1697,32 +1711,20 @@
       }, []).filter(function(r) {
         return ownNode(r) === n;
       });
-      var kind = null, txt = "";
+      var kind = null;
       rs.forEach(function(r) {
         var k = (r.getAttribute("configuration") || "").replace("com.yworks.sbgn.", "");
-        if (!AF_KINDS.test(k)) return;
-        kind = kind || k;
-        r.setAttribute("configuration", "com.yworks.sbgn.Macromolecule");
-        Array.prototype.slice.call(r.getElementsByTagNameNS(Y, "StyleProperties")).forEach(function(x) {
-          x.parentNode.removeChild(x);
-        });
-        var sp = d.createElementNS(Y, "y:StyleProperties"), pr = d.createElementNS(Y, "y:Property");
-        pr.setAttribute("class", "java.lang.Integer");
-        pr.setAttribute("name", "com.yworks.sbgn.style.radius");
-        pr.setAttribute("value", "0");
-        sp.appendChild(pr);
-        r.appendChild(sp);
+        if (AF_KINDS.test(k)) kind = kind || k;
+      });
+      if (!kind || prop(n, "SBGN class") === "biological activity") return;
+      rs.forEach(function(r) {
         Array.prototype.slice.call(r.getElementsByTagNameNS(Y, "NodeLabel")).forEach(function(l) {
-          var q = l.getAttribute("iconData");
-          if (!q) return;
-          if (!txt && uText[q]) txt = uText[q];
-          l.parentNode.removeChild(l);
+          if (l.getAttribute("iconData")) l.parentNode.removeChild(l);
         });
       });
-      if (!kind) return;
-      var r0 = realizerOf(n) || rs[0], g = r0.getElementsByTagNameNS(Y, "Geometry")[0];
-      var act = prop(n, "SBGN class") === "biological activity";
-      units.push([n.getAttribute("id"), act ? prop(n, "SBGN unit") || "" : sbJs.unitFor(kind) || "", +g.getAttribute("x"), +g.getAttribute("y"), +g.getAttribute("width"), +g.getAttribute("height"), act ? txt.trim() : ""]);
+      setProp(n, "SBGN class", "biological activity");
+      var u = sbJs.unitFor(kind) || "";
+      if (u) setProp(n, "SBGN unit", u);
       Array.prototype.slice.call(n.childNodes).forEach(function(c) {
         if (c.localName !== "graph") return;
         var names = [];
@@ -1765,39 +1767,7 @@
         }
       });
     });
-    return { doc: d, units };
-  }
-  function afUnits(svg, units) {
-    var esc2 = function(x) {
-      return x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
-    };
-    var byId = {};
-    units.forEach(function(u) {
-      var B = sbJs.afUnitBox(u.slice(2, 6), u[1], u[6]);
-      if (!B) return;
-      var x = B[0], y = B[1], w = B[2], h = B[3], c = h * 0.3, m = y + h / 2, f = function(v) {
-        return Math.round(v * 100) / 100;
-      }, k = sbJs.unitClass(u[1]), D;
-      if (k === "macromolecule") D = "M" + f(x + c) + " " + f(y) + "H" + f(x + w - c) + "Q" + f(x + w) + " " + f(y) + " " + f(x + w) + " " + f(y + c) + "V" + f(y + h - c) + "Q" + f(x + w) + " " + f(y + h) + " " + f(x + w - c) + " " + f(y + h) + "H" + f(x + c) + "Q" + f(x) + " " + f(y + h) + " " + f(x) + " " + f(y + h - c) + "V" + f(y + c) + "Q" + f(x) + " " + f(y) + " " + f(x + c) + " " + f(y) + "Z";
-      else if (k === "nucleic acid feature") D = "M" + f(x) + " " + f(y) + "H" + f(x + w) + "V" + f(y + h - c) + "Q" + f(x + w) + " " + f(y + h) + " " + f(x + w - c) + " " + f(y + h) + "H" + f(x + c) + "Q" + f(x) + " " + f(y + h) + " " + f(x) + " " + f(y + h - c) + "Z";
-      else if (k === "complex") D = "M" + f(x + c) + " " + f(y) + "H" + f(x + w - c) + "L" + f(x + w) + " " + f(y + c) + "V" + f(y + h - c) + "L" + f(x + w - c) + " " + f(y + h) + "H" + f(x + c) + "L" + f(x) + " " + f(y + h - c) + "V" + f(y + c) + "Z";
-      else if (k === "phenotype") D = "M" + f(x) + " " + f(y) + "H" + f(x + w) + "L" + f(x + w - c) + " " + f(m) + "L" + f(x + w) + " " + f(y + h) + "H" + f(x) + "L" + f(x + c) + " " + f(m) + "Z";
-      else D = "M" + f(x) + " " + f(m) + "A" + f(w / 2) + " " + f(h / 2) + " 0 1 0 " + f(x + w) + " " + f(m) + "A" + f(w / 2) + " " + f(h / 2) + " 0 1 0 " + f(x) + " " + f(m) + "Z";
-      var fs = sbJs.afUnitFont(h), T = u[6] ? '<text class="m2-af-ut" x="' + f(x + w / 2) + '" y="' + f(m) + '" font-family="Arial, Helvetica, sans-serif" font-size="' + f(fs) + '" text-anchor="middle" dominant-baseline="central" fill="#000000">' + esc2(u[6].replace(/\s*\n\s*/g, " ")) + "</text>" : "";
-      byId[esc2(u[0])] = '<path d="' + D + '" fill="white" class="c-white" stroke="#000000"/>' + T;
-    });
-    var out = [], at2 = 0, stack = [], re = /<g data-n="([^"]*)">|<g[\s>]|<\/g>/g, mt;
-    while (mt = re.exec(svg)) {
-      if (mt[0] === "</g>") {
-        var id = stack.pop();
-        if (id && byId[id]) {
-          out.push(svg.slice(at2, mt.index), byId[id]);
-          at2 = mt.index;
-        }
-      } else stack.push(mt[1] || null);
-    }
-    out.push(svg.slice(at2));
-    return out.join("");
+    return d;
   }
   var yLive;
   var liveY;
@@ -1821,7 +1791,7 @@
     edges2.forEach(function(e, k) {
       ix[e.id] = k;
     });
-    yLive = { t, ix, s: window.yrender.live(t === docText && doc ? doc : t, { classes: true, sbgn: !!shared.F.sbgnLook }) };
+    yLive = { t, ix, s: window.yrender.live(t === docText && doc ? doc : t, { classes: true, sbgn: !!shared.F.sbgnLook, activities: false }) };
     return yLive;
   }
   function yAhead(t) {
@@ -21857,7 +21827,7 @@
     gN = gE = null;
     mv = null;
     if (same2 && same2.text === (F.asRead ? t0 : t)) {
-      var held2 = F.ownFrame && /<g transform="translate\(([-\d.]+),([-\d.]+)\)">/.exec(same2.svg || ""), grouped = same2.svg && same2.svg.indexOf(' data-n="') >= 0 && !(held2 && (+held2[1] || +held2[2]));
+      var held2 = F.ownFrame && /<g transform="translate\(([-\d.]+),([-\d.]+)\)">/.exec(same2.svg || ""), grouped = same2.svg && same2.svg.indexOf(' data-n="') >= 0 && same2.svg.indexOf(' data-act="') < 0 && !(held2 && (+held2[1] || +held2[2]));
       frameTake = !!F.ownFrame && !grouped;
       shared.F.load().then(function() {
         if (on && V.current === map && !edits && !gN && !grouped) render();
@@ -22286,14 +22256,14 @@
     }).then(function(x) {
       if (!still()) throw 0;
       var fr = x[0];
-      if (fr && fr.svg && fr.svg.indexOf(' data-n="') >= 0 && p.t === x[1]) {
+      if (fr && fr.svg && fr.svg.indexOf(' data-n="') >= 0 && fr.svg.indexOf(' data-act="') < 0 && p.t === x[1]) {
         dm = { cd: null, text: null, pic: null, own: fr.svg };
         p.memo = dm;
         return waitFor(m);
       }
       if (F.ahead.draw) dm = F.ahead.draw(p.t, g);
       else {
-        var y = window.yrender.render(d2, { classes: true, groups: true, sbgn: !!F.ahead.sbgn });
+        var y = window.yrender.render(d2, { classes: true, groups: true, sbgn: !!F.ahead.sbgn, activities: false });
         dm = { cd: false, text: g2, r: [y.svg, y.errors] };
       }
       p.memo = dm;

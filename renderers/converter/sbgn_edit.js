@@ -320,6 +320,7 @@
         out = add(out, { id: id, cls: base, activity: au, label: name, box: g.box, parent: cref && S.glyph[cref] ? cref : null, fill: lk.fill, line: lk.line, width: lk.width, font: lk.font || D[dk].font,
                          states: svOf(g), units: unitsOf(g.el).map(unitText), multimer: fileMulti(g.el), way: base === 'tag' ? fileWay(g.el) : null, read: true,
                          letters: GLT.test(base) ? (lk.font != null ? lk.font : Math.round(14 * scaleOf(S) + 0.01) !== 14 ? Math.round(14 * scaleOf(S) + 0.01) : 12) : null }, opt);   // a gate's letters as graphml.write draws them: the file's, else 12 (the map's font where it is not 14)
+        if (au != null && fileUnitAt(g)) props[id] = { 'SBGN unit at': fileUnitAt(g) };
         if (cls === 'terminal') { Hfor = null; out = terminal(out, id, true, opt); }
         if (bind) { Hfor = null; out = setProps(out, id, { 'SBGN class': cls }, opt); }
         var nlb = cls === 'compartment' && kid(g.el, 'label') && kid(kid(g.el, 'label'), 'bbox');
@@ -335,6 +336,9 @@
           if (cfgOf(H.node[id].geo.parentNode) === MAKE[actCls(au)] && actOf(H, id) == null) props[id] = { 'SBGN class': 'biological activity', 'SBGN unit': au || null, 'SBGN AF class': null };   // drawn so already: its properties, all in one pass below (a reading per activity takes seconds)
           else out = activity(out, id, au, opt);
         }
+        if (Hfor !== out) { H = gml(out, opt); Hfor = out; }
+        var pat = propEl(H, id, 'SBGN unit at'), at = fileUnitAt(g);
+        if ((pat ? ownText(pat).trim() : null) !== at) props[id] = Object.assign(props[id] || {}, { 'SBGN unit at': at });   // the unit's place as the file has it now (moved on a resize)
       } else if (KEPN.test(cls) || cls === 'phenotype' || cls === 'perturbation') {   // an activity of the base that the file has since turned PD (toPd): its class off, as the converter reads the entity; a perturbing agent turned a perturbation or back (toAf, toPd): its class
         if (Hfor !== out) { H = gml(out, opt); Hfor = out; }
         var pc = H.node[id] && propEl(H, id, 'SBGN class'), pv = pc ? ownText(pc).trim() : '', agent = cls === 'perturbing agent' || cls === 'perturbation';
@@ -1991,13 +1995,16 @@
     });
     return T.text();
   }
-  function unit(t, id, value, opt) { return withText(respace(state(t, id, value, 0, -0.5, opt, 'UnitOfInformation'), id, opt), id, value, opt); }
+  function unit(t, id, value, opt) { return withText(respace(state(atGone(t, id, opt), id, value, 0, -0.5, opt, 'UnitOfInformation'), id, opt), id, value, opt); }
+  // an activity's unit with no text is kept by the reader as its place alone (SBGN unit at, its centre on the box): once
+  // its units change, its unit is set or it is resized, the file's unit is where the editor puts it, so the place goes
+  function atGone(t, id, opt) { return propEl(gml(t, opt), id, 'SBGN unit at') ? setProps(t, id, { 'SBGN unit at': null }, opt) : t; }
   function withText(t, id, value, opt) {   // text given to an activity with no unit: its unit a protein's (SBGN-ML requires an entity beside the text), so the editing reads as the file written
     return value && actOf(gml(t, opt), id) === '' ? activity(t, id, 'macromolecule', opt) : t;
   }
-  function unitValue(t, id, j, value, opt) { return withText(stateValue(t, id, j, value, opt, 'UnitOfInformation'), id, value, opt); }
-  function unitDelete(t, id, j, opt) { return stateDelete(t, id, j, opt, 'UnitOfInformation'); }
-  function unitMove(t, id, j, rx, ry, opt) { return stateMove(t, id, j, rx, ry, opt, 'UnitOfInformation'); }
+  function unitValue(t, id, j, value, opt) { return withText(stateValue(atGone(t, id, opt), id, j, value, opt, 'UnitOfInformation'), id, value, opt); }
+  function unitDelete(t, id, j, opt) { return stateDelete(atGone(t, id, opt), id, j, opt, 'UnitOfInformation'); }
+  function unitMove(t, id, j, rx, ry, opt) { return stateMove(atGone(t, id, opt), id, j, rx, ry, opt, 'UnitOfInformation'); }
   // a multimer (Make multimer, Make macromolecule): yEd's two shapes, mcount 2 (graphml.write); the
   // count, if any, is a unit of information the reader types (N:3)
   var MCOUNT = '<y:Property class="java.lang.Integer" name="com.yworks.sbgn.style.mcount" value="2"/>', MULTI = /^(macromolecule|simple chemical|nucleic acid feature)$/;
@@ -2070,6 +2077,7 @@
   // an activity's unit icon where write() puts the unit in the file after a resize or a unit set (afUnitBox), so the
   // GraphML draws as the converter draws the file written
   function afIcon(t, id, opt) {
+    t = atGone(t, id, opt);
     var G = gml(t, opt), n = G.node[id], act = n ? actOf(G, id) : null;
     if (!act) return t;
     var q = labelsOf(G, id).icons.filter(function (x) { return x[1].kind === 'UnitOfInformation'; })[0], l = q && q[0];
@@ -2512,6 +2520,11 @@
   function actText(G, id) {   // the text of an activity's unit: its node's first unit of information ('' none)
     var q = labelsOf(G, id).icons.filter(function (x) { return x[1].kind === 'UnitOfInformation'; })[0];
     return q ? q[1].text || '' : '';
+  }
+  function fileUnitAt(g) {   // the place sbgnml.read keeps for an activity's first unit when it has no text (SBGN unit at): its centre on the box; else null
+    var u = kids(g.el, 'glyph').filter(function (c) { return c.getAttribute('class') === 'unit of information'; })[0], ub = u && !unitText(u) ? kid(u, 'bbox') : null, B = g.box;
+    if (!ub || !B[2] || !B[3]) return null;
+    return repr((F(ub.getAttribute('x')) + F(ub.getAttribute('w')) / 2 - B[0] - B[2] / 2) / B[2]) + ' ' + repr((F(ub.getAttribute('y')) + F(ub.getAttribute('h')) / 2 - B[1] - B[3] / 2) / B[3]);
   }
   function fileUText(el) { var u = unitsOf(el)[0]; return u ? unitText(u) : ''; }   // the file's, as the converter reads it: its first unit with text
   function afUnitFont(h) { return h * 0.72; }   // the text in an activity's unit, drawn in the SBGN AF view (the box's height 0.3 of the activity's)

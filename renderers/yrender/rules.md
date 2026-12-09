@@ -202,7 +202,25 @@ nodes depth first, groups before their members; parent: the role of the group th
 a node drawn without fill (SBGN-ML has none) takes its role's colour too; a glyph of an SBGN-ML file with no fill is white, not transparent (an edge behind a transparent glyph shows through it), compartments stay transparent; a yEd GraphML node with no fill stays as yEd draws it the generic square white as every process (Newt fills an association dark grey)
 
 - `aux = []`: the outlines of its state variables and units of information (visual_end)
+- a biological activity (the node property SBGN class, as sbgnml.read keeps it) whose shape is an entity's is drawn as
+  SBGN draws it: a sharp-cornered rectangle, with one unit of information in its entity's shape (the property SBGN
+  unit, none for a protein's activity with no unit): the file's unit icon where it has one (its text), else where the
+  file put a unit with no text (SBGN unit at), else at actUnitBox. Off when the caller asks (render(activities=False):
+  the editor's plain look, where an activity keeps its entity's shape as yEd draws it)
+  An activity is one rectangle, a multimer's too (no second outline). Its node's group is marked data-act, so the
+  editor's plain look never takes such a picture (view mode's) as its own drawing
 the text's role: of the fill under its start, the label's box, the node or the group
+
+## actUnitBox
+
+an activity's unit of information where none is placed: sbgn_edit.afUnitBox copied (its master; a test keeps them alike): at
+the top right, 0.3 of the activity's height, twice as wide (a simple chemical's as high), wider for its text
+
+## actUnit
+
+an Activity Flow biological activity's unit of information (SBGN AF 1.2, 2.3.1): its entity's shape (a protein's rounded
+rectangle, a simple chemical's stadium, a gene's cut corners, a complex, an unspecified entity's ellipse, a perturbing
+agent), white, the activity's line, its text if any centred in it. The outline joins aux, its box the image's boxes
 
 ## ends
 
@@ -294,6 +312,7 @@ the arrow head at tip, pointing away from prev; returns (svg, how far the line s
 - `CLASSES = False`: set by the caller (the viewer's build and editor): the classes of --roles beside the colours, so a
 - colour scheme (the viewer's Settings, Map colours) can recolour the fills by role; off, the output is unchanged
 - `FROM_SBGN = False`: set by the caller (render(sbgn=True), the viewer's build and editor): the GraphML made from an SBGN-ML file
+- `ACTS = True`: off by the caller (render(activities=False), the editor's plain look): activities drawn as their entities
 - Outlines: lists of ('M'|'L', x, y), ('Q', cx, cy, x, y), ('C', c1x, c1y, c2x, c2y, x, y), ('Z',)
 - ---- reading the GraphML ----
 - a state variable with its site (value@site): drawn twice, the site hidden (sv-site, shown by the viewer's Show sites)
