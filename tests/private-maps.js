@@ -28,7 +28,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
 (async function () {
   var b = await chromium.launch(), errs = [], dialogs = [], bad = 0;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
-  var repos = {}, commits = {}, puts = [], gets = [], refuse = false, refuseData = false, setup2 = true, noFlag = false;
+  var repos = {}, commits = {}, puts = [], gets = [], refuse = false, refuseData = false, setup2 = true, noFlag = false, served = 0;
   var R = function (k) { return repos[k] = repos[k] || { files: {}, trees: {}, n: 0 }; };
   var mk = async function (tok) {
     var ctx = await b.newContext(Object.assign({ viewport: { width: 1400, height: 900 } }, edNow ? { serviceWorkers: 'block' } : {})), page = await ctx.newPage();   // a local editor: no worker, which would serve the page's own
@@ -71,8 +71,9 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       }
       return json(404, { message: 'Not Found' });
     });
-    await page.route(base.replace(/\/$/, '') + '/**', async function (route) {   // the page as a site with or without publish: all serves it, whichever the site is
+    await page.route(new URL(base).origin + '/**', async function (route) {   // the page as a site with or without publish: all serves it, whichever the site is (by its origin: a pattern from the address with ?style= in it never matched)
       if (route.request().resourceType() !== 'document') return route.continue();
+      served++;
       var r = await route.fetch(), t = await r.text(), re = /(var PUBLISH_ALL = !!CLOSED \|\| ONE_REPO \|\| )(null|"[^"]*")( === 'all')/;
       if (!re.test(t)) noFlag = true;
       return route.fulfill({ response: r, body: t.replace(re, function (x, a, v, c) { return a + (setup2 ? 'null' : '"all"') + c; }) });
@@ -113,7 +114,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // 1. without a token
   var page = await mk(false), page2;
   await load(page, '');
-  ok('the page served without publish: all', !noFlag);   // the line found and set
+  ok('the page served without publish: all', served > 0 && !noFlag, 'served ' + served);   // the line found and set
   ok('1. no private map without a token', !(await rows(page)).some(function (x) { return /^priv-/.test(x.id); }));
   await page.context().close();
 
@@ -234,6 +235,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   page = await mk(true);
   await page.evaluate(function () { localStorage.setItem('atlas-space', 'site'); });   // the Website tab: the GitHub tab holds the data repository's maps on any site
   await load(page, ''); await page.waitForTimeout(4000);
+  ok('9. the page served with publish: all', !noFlag && await page.evaluate(function () { return /PUBLISH_ALL = [^;]*"all" === 'all'/.test(document.documentElement.innerHTML); }));
   ok('9. publish: all: the Website tab gets no map the build did not draw', !(await rows(page)).some(function (x) { return /^priv-/.test(x.id) && x.tag !== 'public'; }), JSON.stringify((await rows(page)).filter(function (x) { return /^priv-/.test(x.id); })));
   await page.context().close();
   ok('no script error', !errs.length, errs.join(' | '));

@@ -1,7 +1,7 @@
 // A site map's page written from the list (Delete map, Restore, Move to) while the site's builds lag behind: the list
 // keeps what this page did until a build of that write or later (its entry's written, stamped into the page), never an
 // earlier build, also one that agrees (a restore gives the page as it was before the delete). GitHub and the builds are played by this script.
-//   1. Delete map, then Cmd+Z (Restore); an old build (before the delete) served, then the delete's build: the map stays
+//   1. Delete map (into Deleted, under the GitHub tab), then Cmd+Z (Restore); an old build (before the delete) served, then the delete's build: the map stays
 //      out of Deleted; the restore's build settles it (atlas-page-sent emptied); every write stamps written:.
 //   2. Move to... another group, then to a third: an older build agreeing, then the first move's build: the map stays
 //      where it was put; the last move's build settles it.
@@ -93,7 +93,14 @@ function viewerHunks() {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
   });
   var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
-  var binned = async function () { var h = await page.$('#m2-list .m2-bin.m2-shut'); if (h) { await h.click(); await page.waitForTimeout(300); } return page.$$eval('#m2-list .m2-binned', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
+  // Deleted is under the GitHub tab (the owner connected has the Website and GitHub tabs): read there, then back to Website
+  var tab = async function (s) { var t = await page.$('button[data-space="' + s + '"][aria-pressed="false"]'); if (t) { await t.click(); await page.waitForTimeout(500); } };
+  var binned = async function () {
+    await tab('mine');
+    var h = await page.$('#m2-list .m2-bin.m2-shut'); if (h) { await h.click(); await page.waitForTimeout(300); }
+    var l = await page.$$eval('#m2-list .m2-binned', function (l) { return l.map(function (x) { return x.dataset.id; }); });
+    await tab('site'); return l;
+  };
   var groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { return x.dataset.group; }).catch(function () { return null; }); };
   var sent = function () { return page.evaluate(function () { return localStorage.getItem('atlas-page-sent:' + location.pathname); }); };
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };

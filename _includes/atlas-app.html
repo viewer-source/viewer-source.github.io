@@ -4026,6 +4026,7 @@ page, so its styles keep the base they were made on).
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
   }
   function setSpace(s) { space = s; try { localStorage.setItem('atlas-space', s); } catch (e) {} }
+  var tabKept = null;   // the map shown when a tab was chosen that had no map to open: the list stays on that tab until another map is shown
   // the map last shown in each space, so a tab opens on it again (the first map of the space only when there is none,
   // or it is gone)
   var spaceLast = (function () { try { return JSON.parse(localStorage.getItem('atlas-space-last') || '{}') || {}; } catch (e) { return {}; } })();
@@ -4083,7 +4084,8 @@ page, so its styles keep the base they were made on).
     // a search matches the list name, the full title or the group name
     var live = maps.filter(function (m) { return !m.binned && !hiddenHere(m); });   // Deleted drawn apart, at the end
     var two = twoSpaces(), cm = chosen || current;
-    if (two && cm && !cm.binned) { setSpace(inMine(cm) && !isHeld(cm) ? 'mine' : 'site'); keepLast(space, isHeld(cm) ? held.site : cm.id); }   // the list follows the map shown (also once the private maps arrive after it), kept as its space's last
+    if (cm && tabKept !== cm.id) tabKept = null;   // another map shown: the list follows it again
+    if (two && cm && !cm.binned && tabKept === null) { setSpace(inMine(cm) && !isHeld(cm) ? 'mine' : 'site'); keepLast(space, isHeld(cm) ? held.site : cm.id); }   // the list follows the map shown (also once the private maps arrive after it), kept as its space's last
     var inSite = two && space === 'site';
     if (two) {
       live = live.filter(function (m) { return inSite !== inMine(m); });
@@ -4101,7 +4103,8 @@ page, so its styles keep the base they were made on).
             var cur = chosen || current, here = function (m) { return (s[0] === 'mine') === inMine(m); };
             var cand = cur && here(cur) ? [] : maps.concat(s[0] === 'site' ? siteVerList : []).filter(function (m) { return !m.binned && here(m); });
             var to = cand.filter(function (m) { return m.id === spaceLast[s[0]]; })[0] || cand[0];
-            if (to) go(to.id); else buildList(document.getElementById('m2-search').value, true);
+            if (to) go(to.id);
+            else { tabKept = cur ? cur.id : null; buildList(document.getElementById('m2-search').value, true); }   // a tab with no map to open (GitHub empty, its Deleted in sight): kept while the map shown stays the same
           });
           sb.addEventListener('pointerdown', function (e) { tabDrag(e, sb, sw); });
           sw.appendChild(sb);
