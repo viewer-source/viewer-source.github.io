@@ -411,7 +411,8 @@
     if (A.cls === 'DEGRADED') refuse('A degraded species keeps its id as its name.');
     var S = A.s, old = S.name;
     if (nm === old) return t;   // the name as it was: nothing renamed, its identity kept
-    var keep = ownName(t, S.id, name);   // a name the file gives the element as its own: its identity kept
+    var same = function (v) { return String(v).replace(/\s+/g, '').toLowerCase(); };
+    var keep = same(nm) === same(old) || ownName(t, S.id, name);   // the same name but for case or spaces ("Tnf" to "TNF"), or a name the file gives the element as its own: its identity kept
     if (A.kind !== 'complexSpeciesAlias' && !S.inc && aliasesOf(t, S.id).length > 1) return split(t, id, nm, false, keep);   // a copy renamed: a species of its own
     if (!keep) t = noIdentity(t, S.id);
     if (!S.ref) { set((S.inc ? '<celldesigner:species' : '<species') + '(?=\\s)[^>]*\\sid="' + q(S.id) + '"'); return t; }
@@ -465,11 +466,13 @@
     return y === x ? t : put(t, S.sp[0], S.sp[1], y);
   }
   function split(t, id, nm, own, keep) {
-    var A = alias(t, id), S = A.s, sid = own ? S.id : next(t, 's'), seg = t.slice(S.sp[0], S.sp[1]), states = true;
+    var A = alias(t, id), S = A.s, sid = own ? S.id : next(t, 's'), seg = t.slice(S.sp[0], S.sp[1]), states = true, mt = null;
     seg = seg.replace(/^<species(?=\s)[^>]*>/, function (tag) {
       tag = tag.replace(/\sid="[^"]*"/, ' id="' + sid + '"').replace(/\sname="[^"]*"/, ' name="' + nm + '"');
-      return tag.replace(/\smetaid="[^"]*"/, ' metaid="' + sid + '"');
+      mt = at(tag, 'metaid');
+      return own ? tag : tag.replace(/\smetaid="[^"]*"/, ' metaid="' + sid + '"');   // renamed in place: its metaid as it was
     });
+    if (!own && mt != null && mt !== sid) seg = seg.split('rdf:about="#' + mt + '"').join('rdf:about="#' + sid + '"');   // the kept identifiers follow the new metaid, as SBML reads them
     if (!keep) seg = seg.replace(/\r?\n?<notes>[\s\S]*?<\/notes>/, '').replace(/\r?\n?<rdf:RDF[\s\S]*?<\/rdf:RDF>/g, '');
     if (!own) seg = seg.replace(/\r?\n?<celldesigner:listOfCatalyzedReactions>[\s\S]*?<\/celldesigner:listOfCatalyzedReactions>/, '');
     seg = seg.replace(/(<celldesigner:name>)[^<]*(<\/celldesigner:name>)/, '$1' + nm + '$2');
@@ -1772,10 +1775,10 @@
     var unknown = {};
     t = t.replace(/<(species|celldesigner:species)(?=\s)[^>]*>[\s\S]*?<\/\1>/g, function (x, tag) {
       if (x.indexOf('<celldesigner:class>DRUG<') < 0) return x;
-      // its identifiers wherever CellDesigner keeps them (a complex's member: inside its celldesigner:notes), the notes' text
-      // left out
+      // its identifiers wherever CellDesigner keeps them (a complex's member: inside its celldesigner:notes), read from
+      // attribute values only, the notes' text left out: the converter's drug_kind reads them the same way
       var bare = x.replace(/<notes>[\s\S]*?<\/notes>|<celldesigner:notes>[\s\S]*?<\/celldesigner:notes>/g, '') + (x.match(/<rdf:RDF[\s\S]*?<\/rdf:RDF>/g) || []).join('');
-      if (COMPOUND.test(bare)) return x.replace(/<celldesigner:class>DRUG</g, '<celldesigner:class>SIMPLE_MOLECULE<');
+      if ((bare.match(/="[^"]*"/g) || []).some(function (v) { return COMPOUND.test(v); })) return x.replace(/<celldesigner:class>DRUG</g, '<celldesigner:class>SIMPLE_MOLECULE<');
       unknown[at(x.slice(0, x.indexOf('>') + 1), 'id')] = 1;
       return x.replace(/<celldesigner:class>DRUG</g, '<celldesigner:class>UNKNOWN<');
     });
@@ -1804,7 +1807,7 @@
     });
     return ed.apply(t, now, o);
   }
-  var COMPOUND = /(?:urn:miriam:|identifiers\.org\/)(?:obo\.chebi|chebi|pubchem\.compound|kegg\.compound|drugbank)[:\/]/i;
+  var COMPOUND = /(?:urn:miriam:|identifiers\.org\/)(?:obo\.chebi|chebi|pubchem\.compound|kegg\.compound|drugbank)[:\/]/i;   // a copy of the converter's celldesigner.py COMPOUND, its master
   // ---- copy and paste between CellDesigner maps (the editor's Cut, Copy and Paste) ----
   //   clipOut(t, ids) -> the clipboard of the aliases ids (the editor's node ids, those a move of the selection takes), null
   //     when none is an alias: { fmt: 'cd', text, glyphs, box, all }. text: a CellDesigner document of the piece alone, each

@@ -73,11 +73,11 @@ import { box, on } from './core.js';
       if (!helpBox) helpBuild();
       show = show === undefined ? helpBox.hidden : show;
       if (show) { helpBox.remove(); helpBuild(); }   // built again, so the rows follow Settings (Drag selects an area)
-      if (show) {   // over the map's left edge, level with the "?"; on a narrow page under it
-        var b = helpBtn.getBoundingClientRect(), p = V.view.getBoundingClientRect();
+      if (show) {   // over the map's edge on the "?"'s side (left, or right with the Edit window on the right), level with it; on a narrow page under it
+        var b = helpBtn.getBoundingClientRect(), p = V.view.getBoundingClientRect(), right = b.left > p.left + p.width / 2;
         helpBox.hidden = false;
-        var k = V.pz(), w = helpBox.offsetWidth * k, h = helpBox.offsetHeight * k, left = Math.max(p.left + 28, b.right + 8), top = b.top;   // past the separator over the map window's edge
-        if (left + w > V.winW() - 16) { left = Math.max(16, Math.min(b.right - w, V.winW() - 16 - w)); top = b.bottom + 6; }
+        var k = V.pz(), w = helpBox.offsetWidth * k, h = helpBox.offsetHeight * k, left = right ? Math.min(p.right - 28 - w, b.left - 8 - w) : Math.max(p.left + 28, b.right + 8), top = b.top;   // past the separator over the map window's edge
+        if (right ? left < 16 : left + w > V.winW() - 16) { left = Math.max(16, Math.min(b.right - w, V.winW() - 16 - w)); top = b.bottom + 6; }
         helpBox.style.left = left / k + 'px'; helpBox.style.top = Math.max(16, Math.min(top, V.winH() - 16 - h)) / k + 'px';   // a fixed box in the page's zoomed units
         var h4 = at && Array.prototype.filter.call(helpBox.querySelectorAll('h4'), function (x) { return x.textContent === at; })[0];
         if (h4) helpBox.scrollTop = h4.offsetTop - 8;

@@ -33,6 +33,14 @@ ANGLE = {k: 22.5 * i for i, k in enumerate(['E', 'ENE', 'NE', 'NNE', 'N', 'NNW',
                                             'W', 'WSW', 'SW', 'SSW', 'S', 'SSE', 'SE', 'ESE'])}
 
 
+def ion_box(box):
+    # an ion is drawn as a circle of its box's smaller side in the box's middle (CellDesigner's PDF; the viewer's
+    # cdrender.js ionBox): its lines end on that circle, not on the ellipse of the whole box
+    x, y, w, h = box
+    s = min(w, h)
+    return (x + (w - s) / 2, y + (h - s) / 2, s, s)
+
+
 def anchor_point(box, side, circle=False, hexagon=False, receptor=False):
     x, y, w, h = box
     if not side:  # no anchor: the centre

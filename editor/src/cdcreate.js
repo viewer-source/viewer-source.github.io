@@ -751,7 +751,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       if ((shared.selN.length || (shared.selE.length && !shared.selP.length)) && cdDelete(shared.selN, shared.selE)) { e.preventDefault(); e.stopImmediatePropagation(); }   // an area's bend points go with their lines, as the menu's Delete
     }, true);
     }
-    // copy and paste (create.js clipCopy, clipPaste; notes/copy-paste.md, session 2): the copy cut from the file as drawn
+    // copy and paste (create.js clipCopy, clipPaste): the copy cut from the file as drawn
     // now (cd_make.clipOut), its boxes in the editor's places (the file's less that drawing's shift, sh); the paste written
     // into the file (clipIn) by cdApply, one undo step, moved by the step in the editor's places and the two drawings'
     // shifts. A species pasted onto one the map has (the same key) keeps the map's notes and annotation, said when the

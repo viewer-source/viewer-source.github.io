@@ -86,6 +86,11 @@ ok(/color="ffcccccc"/.test(S.text.slice(S.text.search(new RegExp('<celldesigner:
 ok(JSON.stringify(boundsOf(S.text, A.ION)) === JSON.stringify([712.5, 60, 25, 25]), 'the ion\'s box its circle\'s square, so nothing jumps: ' + boundsOf(S.text, A.ION));
 ok(JSON.stringify(boundsOf(S.text, A.DRUG)) === JSON.stringify([900, 60, 80, 40]), 'the drug\'s box as it was');
 ok(mk.sbgnKinds(S.text).text === S.text, 'a map with none of them: unchanged (the item greyed)');
+// the drug's identifiers read as the converter's drug_kind reads them: an RDF block inside its notes (where a complex's
+// member keeps it) counts, an identifier only written in the notes' text does not
+var sD = speciesOf(t, A.DRUG), withNotes = function (inner) { var i = t.search(new RegExp('<species [^>]*id="' + sD + '"')); return t.slice(0, i) + t.slice(i).replace(/(<species [^>]*>)/, '$1\n<notes><html xmlns="http://www.w3.org/1999/xhtml"><body>' + inner + '</body></html></notes>'); };
+ok(new cdr.Drawing(mk.sbgnKinds(withNotes(rdfOf(sD, 'urn:miriam:obo.chebi:CHEBI%3A15365'))).text, opt).alias.get(A.DRUG)[0] === 'SIMPLE_MOLECULE', 'a drug with its compound identifier in an RDF block inside its notes: a simple molecule');
+ok(new cdr.Drawing(mk.sbgnKinds(withNotes('Also urn:miriam:obo.chebi:CHEBI:15365 in the text.')).text, opt).alias.get(A.DRUG)[0] === 'UNKNOWN', 'an identifier only in the notes\' text: unknown');
 
 // 4. a renamed copy splits off
 var u = mk.species(t, { cls: 'PROTEIN', name: 'PKA', box: [60, 300] }), P1 = u.alias; t = u.text;
@@ -123,6 +128,16 @@ ok(/Synonyms: target one/.test(spec(txt(mk.rename(t, T1, 'Target  One')), sT)) &
 ok(/TGT1/.test(spec(txt(mk.rename(t, T1, 'tgt1')), sT)), 'its HGNC symbol: identity kept');
 ok(!/TGT1/.test(spec(txt(mk.rename(t, T1, 'target two')), sT)), 'a name only mentioned in the notes\' text: dropped');
 ok(txt(mk.rename(t, T1, 'target')) === t, 'the same name: nothing changed');
+ok(/Synonyms: target one/.test(spec(txt(mk.rename(t, T1, 'TARGET')), sT)) && /TGT1/.test(spec(txt(mk.rename(t, T1, 'TARGET')), sT)), 'the same name but for case ("target" to "TARGET"): identity kept');
+// a copy renamed to a name the file gives as its own: split off with its identifiers, which name its new metaid (SBML's
+// rdf:about follows the metaid, else no tool reads them); a sole alias renamed in place keeps its metaid
+var tk = t.slice(0, t.indexOf('</celldesigner:extension>', t.search(new RegExp('<species [^>]*id="' + s0 + '"'))) + '</celldesigner:extension>'.length);
+tk = tk + '\n' + rdfOf(s0, 'urn:miriam:hgnc.symbol:PRKACA') + t.slice(tk.length);
+var t8 = txt(mk.rename(tk, P2, 'prkaca')), s8 = speciesOf(t8, P2), sp8 = spec(t8, s8), mt8 = (/<species [^>]*metaid="([^"]*)"/.exec(sp8) || [])[1];
+ok(s8 !== s0 && /PRKACA/.test(sp8), 'a copy renamed to its HGNC symbol: split off, its identifiers kept');
+ok(!!mt8 && new RegExp('rdf:about="#' + mt8 + '"').test(sp8) && !new RegExp('rdf:about="#' + s0 + '"').test(sp8), 'its rdf:about names its own metaid (' + mt8 + ')');
+var mT0 = (/<species [^>]*metaid="([^"]*)"/.exec(spec(t, sT)) || [])[1], t9 = txt(mk.rename(t, T1, 'TGT1'));
+ok((/<species [^>]*metaid="([^"]*)"/.exec(spec(t9, sT)) || [])[1] === mT0, 'a sole alias renamed in place keeps its metaid');
 
 console.log(n + ' checks: ' + (bad ? bad + ' wrong' : 'all right'));
 process.exit(bad ? 1 : 0);

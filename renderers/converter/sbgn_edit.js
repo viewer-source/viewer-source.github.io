@@ -1765,6 +1765,9 @@
   function bends(t, opt) { var G = gml(t, opt), o = {}; Object.keys(G.edge).forEach(function (id) { if (bendable(G.edge[id].el)) o[id] = roundedOf(G.edge[id].el); }); return o; }
   // the GraphML's bends written into the file, arc by arc where they differ: the extension made (after the arc's notes),
   // its drawing set, or taken out with the extension when nothing else is in it
+  // Written into every SBGN-ML file, Newt's too: the file edited here is the person's own, and the extension keeps the
+  // rounding for this editor between visits; Newt drops it on its next save. The converter leaves it out of its SBGN-ML
+  // for Newt, a new file made for Newt alone, which would carry it for no reader.
   function bendsOut(t, gtext, opt) {
     if (gtext.indexOf('smoothed="true"') < 0 && t.indexOf(DRAWING) < 0) return t;   // no rounded line on either side: no parse
     var S = sbgn(t, opt), G = gml(gtext, opt), T = null;

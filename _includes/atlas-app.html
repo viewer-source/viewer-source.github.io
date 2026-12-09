@@ -681,10 +681,10 @@ page, so its styles keep the base they were made on).
   .m2-map .m2-edited { flex: none; white-space: nowrap; margin-left: .35em; color: var(--m2-muted); }   /* a website map changed in this view, after the extension */
   .m2-map.m2-on .m2-edited { color: inherit; }
   .m2-map .m2-draft { flex: none; }
-  .m2-spaces { display: flex; gap: 2px; padding: 2px; margin: 0 0 6px; border: 1px solid var(--m2-frame, #dadce0); border-radius: 6px; flex: none; }   /* Site and My Maps: the switch above the list */
+  .m2-spaces { display: flex; gap: 2px; padding: 2px; margin: 0 0 6px; border: 1px solid var(--m2-frame, #dadce0); border-radius: 6px; flex: none; }   /* Website and GitHub: the switch above the list */
   .m2-spaces button { flex: 1; border: 0; border-radius: 4px; background: none; padding: 3px 0; font: inherit; font-size: 13px; color: inherit; cursor: pointer; }
   .m2-spaces button:hover, .m2-spaces button[aria-pressed="true"] { background: var(--m2-soft, #f1f3f4); }
-  /* Site and My Maps as tabs: one line across the list's width, ending where the line under the icons ends, rising
+  /* Website and GitHub as tabs: one line across the list's width, ending where the line under the icons ends, rising
      into the tab of the space shown (open at the bottom, joined to the list) with curved feet and rounded top corners.
      The line is one SVG path (spaceLine), so it stays one width and smooth at every zoom; the other space is its name
      on the line, its hover a soft rounded shade inside its place, kept above the line. Kept at the list's top while it scrolls */
@@ -1663,7 +1663,7 @@ page, so its styles keep the base they were made on).
   }
   document.getElementById('m2-set-cdsbgn').checked = CDSBGN;
   document.getElementById('m2-set-cdsbgn').addEventListener('change', function () { setCdSbgn(this.checked); });
-  // Website maps not editable (Site and My Maps, the connected owner only): unticked, the default, E on a map in Website
+  // Website maps not editable (Website and GitHub, the connected owner only): unticked, the default, E on a map in Website
   // edits it there, each save on the website (book/website-editing.md); ticked, E opens the map in GitHub instead.
   // Kept in the browser, undone as every setting
   var WEBRO_KEY = 'atlas-website-ro', WEBRO = false;
@@ -2222,7 +2222,7 @@ page, so its styles keep the base they were made on).
     // on one map (not several selected, not in Deleted) its downloads, as the map's own menu has them: a group of their
     // own under the map's own items (Rename map, Make a copy, Move to...), as Finder keeps Copy and Share apart
     var row = e.target.closest('.m2-map'), dm = row && !inBin && byId[row.dataset.id];
-    if (isSite(dm)) {   // Site and My Maps: a published map in Website is acted on in GitHub
+    if (isSite(dm)) {   // Website and GitHub: a published map in Website is acted on in GitHub
       var ow = ownerOf(dm);
       items = ow ? [['Open in GitHub', function () { setHeld(null); setSpace('mine'); go(ow.id); }]] : [];
       items.mapItems = items.length; last = [];
@@ -2895,7 +2895,7 @@ page, so its styles keep the base they were made on).
     b.addEventListener('click', function () {
       if (b.dataset.win === 'ovl' || b.dataset.win === 'full') return;   // Overlays signs: no window, Overlays are not implemented; full: the page full screen (pageFull)
       if (b.dataset.win === 'leg') { legBtn = b; legend(!document.getElementById('m2-legend').classList.contains('m2-open')); return; }
-      if (b.dataset.win === 'edit' && !grid.classList.contains('m2-editing') && siteToMine(function () { b.click(); })) return;   // Site and My Maps: the working version
+      if (b.dataset.win === 'edit' && !grid.classList.contains('m2-editing') && siteToMine(function () { b.click(); })) return;   // Website and GitHub: the working version
       if (b.dataset.win === 'edit' && eRight()) { eRight.open = !eRight.open; railMark(); window.dispatchEvent(new Event('resize')); return; }   // the panel on the right opened or closed; the left panel stays
       setFromEdit = b.dataset.win === 'set' && win === 'edit' && !grid.classList.contains('m2-list-shut');   // Settings opened from the Edit window (the side chosen there, above)
       // annotations on the left cover the window: an icon closes them and shows its window
@@ -3950,7 +3950,7 @@ page, so its styles keep the base they were made on).
   ['wheel', 'pointerdown', 'touchstart', 'keydown'].forEach(function (t) {
     document.getElementById('m2-list').addEventListener(t, function () { listTop = null; }, { passive: true });
   });
-  // Site and My Maps (flow spaces in styles.json): the list in two spaces, the site's maps (what visitors get, a published
+  // Website and GitHub (flow spaces in styles.json): the list in two spaces, the site's maps (what visitors get, a published
   // map in its published state) and one's own (the owner's working versions, a reader's own maps). Tabs (Website, GitHub)
   // only for the owner connected to GitHub, the one person with two places to change; everyone else, the owner after
   // switching to a folder too, has one list, their own maps in their own groups at its top
@@ -4035,10 +4035,10 @@ page, so its styles keep the base they were made on).
   var siteVers = {}, siteVerList = [], pnOf = {}, ownerByPn = {};
   function isSite(m) { return !!m && !!siteVers[m.id]; }
   function ownerOf(m) { return isSite(m) ? ownerByPn[pnOf[m.id]] || null : null; }
-  // E on a published map in Site: editing stays in Site, never another space or another map. The map's one file is
-  // edited where it is shown, the list kept in Site with the map's row chosen and the address its public name; after
+  // E on a published map in Website: editing stays in Website, never another space or another map. The map's one file is
+  // edited where it is shown, the list kept in Website with the map's row chosen and the address its public name; after
   // editing the edited map stays shown there. held: { site: the public version's
-  // list id, own: the working map's }, kept for this tab (a reload in Site opens the map as edited). How the site's state
+  // list id, own: the working map's }, kept for this tab (a reload in Website opens the map as edited). How the site's state
   // follows an edit (Publish, a confirm, a warning) is designed apart.
   var held = null;
   try { held = JSON.parse(sessionStorage.getItem('atlas-site-held') || 'null'); } catch (e) {}
@@ -4096,7 +4096,7 @@ page, so its styles keep the base they were made on).
           sb.type = 'button'; sb.setAttribute('role', 'tab'); sb.setAttribute('data-space', s[0]); sb.setAttribute('aria-pressed', String(s[0] === space)); sb.setAttribute('aria-selected', String(s[0] === space));
           sb.addEventListener('click', function () {
             if (space === s[0]) return;
-            if (s[0] === 'mine') setHeld(null);   // a map edited in Site: My maps shows it as its own row
+            if (s[0] === 'mine') setHeld(null);   // a map edited in Website: GitHub shows it as its own row
             setSpace(s[0]);
             var cur = chosen || current, here = function (m) { return (s[0] === 'mine') === inMine(m); };
             var cand = cur && here(cur) ? [] : maps.concat(s[0] === 'site' ? siteVerList : []).filter(function (m) { return !m.binned && here(m); });
@@ -4139,7 +4139,7 @@ page, so its styles keep the base they were made on).
       box.appendChild(g);
     }
     // development mode: the site's groups with no map yet, in their places (not while searching)
-    var names = DEV && !q && !(two && !inSite) ? groupNames() : [], ni = 0;   // My maps: no site group
+    var names = DEV && !q && !(two && !inSite) ? groupNames() : [], ni = 0;   // GitHub: no site group
     function emptyGroups(upTo) {  // the empty groups before upTo (undefined: all left)
       for (; ni < names.length && names[ni] !== upTo; ni++) {
         var name = names[ni];
@@ -4175,7 +4175,7 @@ page, so its styles keep the base they were made on).
       if (shut) return;
       var b = el('button', 'm2-item m2-map' + (m.mine ? ' m2-mine' : '') + (m.group ? ' m2-sub' : '') + (m.tag === 'draft-ext' ? ' m2-ext' : '') + (m.source ? ' m2-src-' + m.source : '') + (picked.length ? (picked.indexOf(m.id) >= 0 ? ' m2-on' : '') : m === (chosen || current) || (isHeld(chosen || current) && m.id === held.site) ? ' m2-on' : ''));
       b.appendChild(el('span', 'm2-name', label(m)));
-      var namesOnly = spacesFlow();   // Site and My Maps: no public tag on a row (Site is what is public); the extension as Settings has it
+      var namesOnly = spacesFlow();   // Website and GitHub: no public tag on a row (Website is what is public); the extension as Settings has it
       var fmt = !FORMATS_OFF && formatOf(m);
       if (fmt) b.appendChild(el('span', 'm2-fx', fmt));
       var edited = editedHere(m);
@@ -4198,7 +4198,7 @@ page, so its styles keep the base they were made on).
       if (named) tips.push('Double-click to rename');
       b.title = tips.join(', ');
       b.addEventListener('click', function (e) {
-        if (own && (e.metaKey || e.ctrlKey || e.shiftKey) && !isSite(m)) return pickClick(m.id, e);   // several maps selected, as in Finder (a public version in Site: not, it is acted on in My maps)
+        if (own && (e.metaKey || e.ctrlKey || e.shiftKey) && !isSite(m)) return pickClick(m.id, e);   // several maps selected, as in Finder (a public version in Website: not, it is acted on in GitHub)
         // as a group's double-click (heading): the list is built again after the first click, so the second lands on a new button
         if (twice('m:' + m.id) && named) return own.renameMap(m.id);
         go(m.id);
@@ -4215,7 +4215,7 @@ page, so its styles keep the base they were made on).
     // (binOpen is never kept), its count in the heading; a date beside a name another deleted map has too. Shown
     // whenever the editor is there, empty too (Deleted (0)), so where a deleted map goes is always in sight
     var bin = q ? [] : maps.filter(function (m) { return m.binned; });
-    if (own && !q && !inSite) {   // Deleted: one's own, in My maps
+    if (own && !q && !inSite) {   // Deleted: one's own, in GitHub
       box.appendChild(el('div', 'm2-bin-line'));
       var bh = el('button', 'm2-group m2-bin' + (binOpen ? '' : ' m2-shut'), 'Deleted (' + bin.length + ')');
       bh.type = 'button'; bh.setAttribute('data-bin', '1');
@@ -4420,7 +4420,7 @@ page, so its styles keep the base they were made on).
   }
   // the list and the arrow keys route at once, not on the browser's hashchange, which comes a moment later: so a
   // second click or key press always starts from the map just chosen
-  function addr(id) { return (!spacesFlow() && byId[id] && byId[id].publicName) || id; }   // a published map's address: its public name, which opens the owner's map (akaOf); in Site and My Maps its own ID, the public name being the site's state
+  function addr(id) { return (!spacesFlow() && byId[id] && byId[id].publicName) || id; }   // a published map's address: its public name, which opens the owner's map (akaOf); in Website and GitHub its own ID, the public name being the site's state
   function go(id) {
     picked = []; groupOff(); pickFrom = id;   // a map opened: the list's selection is that map again (also when it is shown already)
     var h = addr(id);
@@ -4470,7 +4470,7 @@ page, so its styles keep the base they were made on).
   var ONE_REPO = !CLOSED && {{ site.repositories | jsonify }} === 'one';
   var PUBLISH_ALL = !!CLOSED || ONE_REPO || {{ site.publish | jsonify }} === 'all', privList = [], privIn = PUBLISH_ALL || !(function () { try { return localStorage.getItem('atlas-edit-token'); } catch (e) { return null; } })();
   // the owner's list waits for their private maps (setPrivate), at most 3 s, so a reload never shows the list without them
-  // first (the site's maps alone, their own groups empty, no Site | My maps) and then jumps to the right one; the map is shown meanwhile
+  // first (the site's maps alone, their own groups empty, no Website | GitHub) and then jumps to the right one; the map is shown meanwhile
   var listHold = !privIn && !CLOSED;
   if (listHold) setTimeout(function () { if (listHold) { listHold = false; if (siteList) buildList(document.getElementById('m2-search').value); } }, 3000);
   function setPrivate(list) { privList = list; privIn = true; listHold = false; if (siteList) refreshMine(); }
@@ -4510,7 +4510,7 @@ page, so its styles keep the base they were made on).
     maps.forEach(function (m) {
       if (m.publicName) akaOf[m.publicName] = m.id;   // the public name opens the owner's map, before any map of that ID (route)
     });
-    // Site and My Maps: the public versions in byId, each at its public name (at <name>@site where the owner's map has
+    // Website and GitHub: the public versions in byId, each at its public name (at <name>@site where the owner's map has
     // that ID); in the other ways they stay out of the list
     siteVers = {}; siteVerList = []; pnOf = {}; ownerByPn = {};
     if (spacesFlow()) {
@@ -5393,7 +5393,7 @@ page, so its styles keep the base they were made on).
       if (!chosen) return route();   // nothing shown yet (route waited for the reader's maps): the map asked for, else the first
       var ha = byId[h] ? h : byId[arrived[h]] ? arrived[h] : null;   // an own map's address after a reload, once the reader's maps are in (or the site's map it became)
       if (ha && (!was || was !== ha)) return route();
-      if (held && was === held.site && byId[held.own]) return route();   // a map edited in Site, reloaded: shown as edited once its file is read
+      if (held && was === held.site && byId[held.own]) return route();   // a map edited in Website, reloaded: shown as edited once its file is read
       if (was && !byId[was] && maps[0]) return go(maps[0].id);
       var m = current && byId[current.id];
       if (m && (m.mine || m.priv) && ver(m) !== ver(current)) show(m, true);   // its new version on screen (the old addresses are let go)
@@ -5432,7 +5432,7 @@ page, so its styles keep the base they were made on).
     win: { get: function () { return eRight() && eRight.open ? 'edit' : win; },   // with the Edit panel on the right, 'edit' is that panel open
            set: function (v) { if (eRight() && (v === 'edit' || eRight.open)) eRight.open = v === 'edit'; else win = v; } },
     railMark: { get: function () { return railMark; } },
-    workOf: { get: function () { return function (m) { return spacesFlow() ? ownerOf(m) : null; }; } },   // Site and My Maps: a public version's working map, the one the Edit tab and E open
+    workOf: { get: function () { return function (m) { return spacesFlow() ? ownerOf(m) : null; }; } },   // Website and GitHub: a public version's working map, the one the Edit tab and E open
     chosen: { get: function () { return chosen; } },
     put: { get: function () { return put; } },
     pz: { get: function () { return pz; } },

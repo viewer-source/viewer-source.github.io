@@ -696,12 +696,16 @@ KIND = {'PROTEIN': 'Macromolecule', 'GENE': 'NucleicAcidFeature', 'RNA': 'Nuclei
         'DEGRADED': 'EmptySet'}
 UNIT = {'GENE': 'ct:gene', 'RNA': 'ct:mRNA', 'ANTISENSE_RNA': 'ct:asRNA'}  # when the file has no ct: unit
 # a drug (no SBGN glyph of its own) is a simple chemical when the file gives it an identifier of a compound database,
-# else an unspecified entity (a mixture, a class of drugs, a peptide): from the file alone, its notes left out
+# else an unspecified entity (a mixture, a class of drugs, a peptide): from the file alone, its notes' text left out.
+# Its identifiers count wherever CellDesigner keeps them, a complex's member's in an RDF block inside its
+# celldesigner:notes (the viewer's cd_make, Replace with SBGN glyphs, reads them the same way)
 COMPOUND = re.compile(r'(?:urn:miriam:|identifiers\.org/)(?:obo\.chebi|chebi|pubchem\.compound|kegg\.compound|drugbank)[:/]', re.I)
 
 
 def drug_kind(species):
-    noted = {x for n in species.iter() if isinstance(n.tag, str) and etree.QName(n).localname == 'notes' for x in n.iter()}
+    local = lambda n: etree.QName(n).localname if isinstance(n.tag, str) else ''
+    rdf = {x for n in species.iter() if local(n) == 'RDF' for x in n.iter()}
+    noted = {x for n in species.iter() if local(n) == 'notes' for x in n.iter()} - rdf
     hit = any(COMPOUND.search(v) for e in species.iter() if isinstance(e.tag, str) and e not in noted for v in e.attrib.values())
     return 'SimpleChemical' if hit else 'UnspecifiedEntity'
 PROCESS = {'KNOWN_TRANSITION_OMITTED': 'OmittedProcess', 'UNKNOWN_TRANSITION': 'UncertainProcess'}  # others: Process
@@ -810,7 +814,7 @@ def read(path):
     # species sets no state. Entries of one name and type (a file with one per species) count as one protein: their
     # residues joined, matched by site name, an unnamed one by its angle. kin: protein id -> its joined residues
     # [(angle, site)]; residues: (protein id, residue id) -> (its place in that list, its own angle)
-    residues, kin, joined, truncated, receptor, on_receptor = {}, {}, {}, set(), set(), set()
+    residues, kin, joined, truncated, receptor, on_receptor, ions = {}, {}, {}, set(), set(), set(), set()
     for p in xs(ext, 'cd:listOfProteins/cd:protein'):
         if p.get('type') == 'TRUNCATED':  # a fragment: not its full protein, though it has the same identifier
             truncated.add(p.get('id'))
@@ -837,6 +841,8 @@ def read(path):
         if cls not in KIND:
             report.say('left out', 'species %s: class %s, not converted' % (s.get('name'), cls)); continue
         kind = drug_kind(s) if cls == 'DRUG' else KIND[cls]
+        if cls == 'ION':  # its lines end on its circle (cd_layout.ion_box)
+            ions.add(a.get('id'))
         b = f(a, 'cd:bounds'); box = tuple(float(b.get(k)) for k in ('x', 'y', 'w', 'h'))
         n = int(f(si, 'cd:state/cd:homodimer').text) if f(si, 'cd:state/cd:homodimer') is not None else 1
         if n > 2:  # CellDesigner grew the box 6 per unit beyond 2, top left kept
@@ -904,7 +910,7 @@ def read(path):
         if b is None or b.get('position') not in ANCHOR:
             return cen(d.id)
         circle = d.kind in cd_layout.ROUND
-        x_, y_, w_, h_ = d.box  # a multimer's anchors on its front shape, 6 smaller (cd_layout.draw)
+        x_, y_, w_, h_ = cd_layout.ion_box(d.box) if d.id in ions else d.box  # a multimer's anchors on its front shape, 6 smaller (cd_layout.draw)
         k = 6 if d.count > 1 and not circle else 0
         return anchor_point((x_, y_, w_ - k, h_ - k), b.get('position'), circle, d.kind == 'Phenotype', d.id in on_receptor)
     # an arc's port: where it meets its node, from the node's centre
@@ -915,7 +921,7 @@ def read(path):
         if b is not None and b.get('position') in ANCHOR:
             return P
         d = nodes[alias_of(e)]
-        return cd_layout.rim(d.box, d.kind in cd_layout.ROUND, P, Q)
+        return cd_layout.rim(cd_layout.ion_box(d.box) if d.id in ions else d.box, d.kind in cd_layout.ROUND, P, Q)
     # a reaction's references (isDescribedBy, either qualifier set; MINERVA reads both): the process's property References
     refs = lambda rx: from_references([li.get('{%s}resource' % ns['rdf']) for q in ('bq', 'bqm')
                                        for li in xs(rx, 's:annotation/rdf:RDF/rdf:Description/%s:isDescribedBy/rdf:Bag/rdf:li' % q)])

@@ -7900,8 +7900,9 @@
   var MINE_KEY;
   var mine;
   var mineURLs;
+  var ORIG;
   function __run26() {
-    MINE_KEY = "atlas-mine", mine = {}, mineURLs = {};
+    MINE_KEY = "atlas-mine", mine = {}, mineURLs = {}, ORIG = "atlas-edit-originals";
   }
   function mineFlag() {
     try {
@@ -12180,7 +12181,7 @@
   }
   function origAll() {
     try {
-      return JSON.parse(localStorage.getItem("atlas-edit-originals")) || {};
+      return JSON.parse(localStorage.getItem(ORIG)) || {};
     } catch (e) {
       return {};
     }
@@ -12190,7 +12191,7 @@
     if (!(id in all)) return;
     delete all[id];
     try {
-      localStorage.setItem("atlas-edit-originals", JSON.stringify(all));
+      localStorage.setItem(ORIG, JSON.stringify(all));
     } catch (e) {
     }
   }
@@ -12198,7 +12199,7 @@
     var all = origAll();
     all[id] = r;
     try {
-      localStorage.setItem("atlas-edit-originals", JSON.stringify(all));
+      localStorage.setItem(ORIG, JSON.stringify(all));
       return true;
     } catch (e) {
       return false;
@@ -16108,9 +16109,10 @@
   function clipCut(sel) {
     var f = clipPart();
     if (!clipCopy(sel)) return false;
-    clip.cut = true;
+    var r0 = shared.redo;
     if (f.del) f.del(sel);
     else nodesDelete(sel, shared.selP.length ? [] : shared.selE);
+    clip.cut = shared.redo !== r0;
     return true;
   }
   function clipWhy() {
@@ -18355,10 +18357,10 @@
       helpBuild();
     }
     if (show) {
-      var b = helpBtn.getBoundingClientRect(), p = V.view.getBoundingClientRect();
+      var b = helpBtn.getBoundingClientRect(), p = V.view.getBoundingClientRect(), right = b.left > p.left + p.width / 2;
       helpBox.hidden = false;
-      var k = V.pz(), w = helpBox.offsetWidth * k, h = helpBox.offsetHeight * k, left = Math.max(p.left + 28, b.right + 8), top = b.top;
-      if (left + w > V.winW() - 16) {
+      var k = V.pz(), w = helpBox.offsetWidth * k, h = helpBox.offsetHeight * k, left = right ? Math.min(p.right - 28 - w, b.left - 8 - w) : Math.max(p.left + 28, b.right + 8), top = b.top;
+      if (right ? left < 16 : left + w > V.winW() - 16) {
         left = Math.max(16, Math.min(b.right - w, V.winW() - 16 - w));
         top = b.bottom + 6;
       }
@@ -24840,7 +24842,7 @@
       }
       var step2 = e.shiftKey ? 10 : 1, d = { arrowleft: [-step2, 0], arrowright: [step2, 0], arrowup: [0, -step2], arrowdown: [0, step2] }[k];
       if (!d) return;
-      if (!shared.selN.length && !shared.selP.length && !shared.selE.length && !shared.svSel && !tool && !link && !drag && !e.shiftKey) return;
+      if (!shared.selN.length && !shared.selP.length && !shared.selE.length && !shared.svSel && !tool && !link && !drag && !band && !e.shiftKey) return;
       e.preventDefault();
       e.stopPropagation();
       if (!shared.selN.length && !shared.selP.length && !shared.selE.length) return;

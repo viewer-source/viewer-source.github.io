@@ -5,8 +5,8 @@ import { GEO } from './sbgn.js';
 import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
 import { sbJs } from './engines.js';
 import { CD_DEF_KEY, CD_GATE, PF_CD, cdClick, cdDeleteItem, cdFill, cdGateMarks, cdGhost, cdInfo, cdItems, cdKind, cdMake, cdNameDown, cdOverMarks, cdPal } from './cdcreate.js';
-import { origAll, origDrop, origKeep, origGh, origPut } from './own.js';
-import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table (plan 3 step 6)
+import { origAll, origKeep, origGh, origPut } from './own.js';
+import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table
 
     // ---------- making new things: the palette (editor/src/create.js) ----------
     // The full editor: entities taken from a palette in the Edit window, as in yEd and Newt. A click on
@@ -1981,14 +1981,15 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function clipCut(sel) {   // copied, then deleted as Delete deletes it (what Delete keeps stays): the format's own delete where it has one
       var f = clipPart();
       if (!clipCopy(sel)) return false;
-      clip.cut = true;
+      var r0 = shared.redo;   // every change made starts a new redo list (core.js remember): the same list, nothing was removed
       if (f.del) f.del(sel); else nodesDelete(sel, shared.selP.length ? [] : shared.selE);
+      clip.cut = shared.redo !== r0;   // a cut that removed nothing (a compartment with content, a node the format refuses to remove) is a copy: its paste goes one step off, as a copy's
       return true;
     }
     function clipWhy() {   // why the copy cannot go into this map (the format's own words); null when it can
       var f = clipPart();
       if (!f) return shared.F.pasteNo ? shared.F.pasteNo(clip.c) : 'Not pasted (this map takes no paste).';
-      if (f.fmt !== clip.c.fmt) return 'Not pasted. Paste it into a map of the same format (' + clip.c.said + ' to ' + f.name + ' comes later).';   // across formats: a later trial (part H rule 5)
+      if (f.fmt !== clip.c.fmt) return 'Not pasted. Paste it into a map of the same format (' + clip.c.said + ' to ' + f.name + ' comes later).';   // across formats: not offered yet
       return f.why(clip.c);
     }
     function clipPaste() {
@@ -3127,4 +3128,4 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
-    export { ARCS, annItem, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, origAll, origDrop, origKeep, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };
+    export { ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };

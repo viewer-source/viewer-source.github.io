@@ -157,8 +157,8 @@ sides ending at 4h/5, the bottom's point at h; quarter points halfway between (C
 COVID-19 map submaps, MINERVA the same). CellDesigner keeps a receptor as class PROTEIN with its protein's type
 RECEPTOR, so the kind taken is kindOf's (the alias's [0] and [6]); the edit points are in the frame of the two anchors, so
 an anchor on the box moved every bend by up to a fifth of its height
-an ion's on its circle (ionBox), as CellDesigner puts them (an ion of 50 by 25 saved in CellDesigner);
-on an ellipse at 22.5 degree steps, on a phenotype's hexagon, else on the box (the converter's rule)
+- an ion: on its circle (ionBox), as CellDesigner puts them (an ion of 50 by 25 saved in CellDesigner)
+- else: on an ellipse at 22.5 degree steps, on a phenotype's hexagon, else on the box (the converter's rule)
 
 ## clip
 

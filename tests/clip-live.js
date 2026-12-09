@@ -199,6 +199,25 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
       ok('the compartment pasted on its own map, with its content, not inside its original', !!kc && k1.length > 1 && ref !== comp, JSON.stringify([kc, k1.length, ref]));
       await key('Control+z');
       ok('and undone', (await text()) === t0c);
+      // Cmd+X on the compartment selected by its edge: Delete keeps a compartment with content, so the cut is a copy and
+      // its paste lands one step off, never exactly on the original
+      var edge = await page.evaluate(function (cid) {
+        var me = Array.prototype.filter.call(document.querySelectorAll('#m2-img [data-n]'), function (g) { return (g.getAttribute('data-n') || '').split('__').pop() === cid; })[0];
+        var r = me && me.getBoundingClientRect(); return r ? [r.left + 2, r.top + r.height / 2] : null;
+      }, comp);
+      await page.keyboard.press('Escape'); await page.mouse.click(edge[0], edge[1]); await page.waitForTimeout(400);
+      var sx = await page.evaluate(function () { return window.m2EditSel(); });
+      if (sx.length === 1 && sx[0] === comp) {
+        await key('Control+x');
+        ok('Cmd+X on a compartment with content: nothing removed', (await text()) === t0c);
+        var X0 = await glyphs();
+        await key('Control+v');
+        var X1 = await glyphs(), xn = fresh(X1, X0), xc = xn.filter(function (id) { return X1[id].cls === 'compartment'; })[0];
+        var at = function (G, id) { return G[id] && G[id].box ? G[id].box.join(',') : JSON.stringify(G[id]); };
+        ok('and its paste lands off the original, as a copy\'s', !!xc && at(X1, xc) !== at(X0, comp), at(X1, xc) + ' / ' + at(X0, comp));
+        await key('Control+z');
+        ok('undone', (await text()) === t0c);
+      } else console.log('-     the compartment not selected by its edge (' + sx.join(' ') + '): Cmd+X not checked');
     } else console.log('-     no compartment in sight with room inside: not checked');
   }
   // 6. a CellDesigner map: nothing pasted, said why

@@ -58,9 +58,9 @@ import { ask, tell } from './say.js';
     // folder and no token, as their files in it. Delete map puts one in Deleted (hidden, with deleted: the time; below),
     // the same file added again brings it back. Example maps: the site's maps marked example: true in their pages
     // (below, exampleIds), every other map being the reader's, however it was made
-    var MINE_KEY, mine, mineURLs;
+    var MINE_KEY, mine, mineURLs, ORIG;
     function __run2() {   // run at start, in order (__start)
-    MINE_KEY = 'atlas-mine', mine = {}, mineURLs = {};
+    MINE_KEY = 'atlas-mine', mine = {}, mineURLs = {}, ORIG = 'atlas-edit-originals';   // ORIG: each map's own colours, origAll below
     }
     function mineFlag() { try { if (Object.keys(mine).length) localStorage.setItem(MINE_KEY, '1'); else localStorage.removeItem(MINE_KEY); } catch (e) {} }
     var mineIn;
@@ -479,7 +479,7 @@ import { ask, tell } from './say.js';
       if (!p) return Promise.reject(new Error('its file was not found'));
       return Promise.all([p.sitePub, p.gh.catch(function () { return null; })]).then(function (x) { return x[1] ? x[1].text : x[0]; });
     }
-    // Back to the website's version (Site and My Maps, book/keeping.md): a website map's changes kept in this view (this
+    // Back to the website's version (Website and GitHub, book/keeping.md): a website map's changes kept in this view (this
     // browser, the folder) let go, a copy of them made first and put into Deleted as '<name> (your changes)', so Restore
     // brings them back as a map of one's own; the map then shows as the website has it. Several (the list's Back to the
     // website's versions) one after another. Not with a token: GitHub keeps the owner's changes, drafts are not used
@@ -2519,9 +2519,9 @@ import { ask, tell } from './say.js';
       return pm && pm.binned ? Object.assign({}, pm, { binned: m.binned }) : m;   // in Deleted with its GraphML map: restored and deleted forever with it; deleted alone: alone
     }
     // this browser's record of each map's own colours (create.js colsPick), by map id
-    function origAll() { try { return JSON.parse(localStorage.getItem('atlas-edit-originals')) || {}; } catch (e) { return {}; } }
-    function origDrop(id) { var all = origAll(); if (!(id in all)) return; delete all[id]; try { localStorage.setItem('atlas-edit-originals', JSON.stringify(all)); } catch (e) {} }   // a copy let go: its colours with it
-    function origKeep(id, r) { var all = origAll(); all[id] = r; try { localStorage.setItem('atlas-edit-originals', JSON.stringify(all)); return true; } catch (e) { return false; } }
+    function origAll() { try { return JSON.parse(localStorage.getItem(ORIG)) || {}; } catch (e) { return {}; } }
+    function origDrop(id) { var all = origAll(); if (!(id in all)) return; delete all[id]; try { localStorage.setItem(ORIG, JSON.stringify(all)); } catch (e) {} }   // a copy let go: its colours with it
+    function origKeep(id, r) { var all = origAll(); all[id] = r; try { localStorage.setItem(ORIG, JSON.stringify(all)); return true; } catch (e) { return false; } }
     // Original's record (create.js colsPick) kept with the map on GitHub too, while the page is connected and the map is
     // there: maps/colours/<its GitHub id>.json in the data repository (the site's build reads no such folder; written with
     // gh, so no build is started), found by another computer; a reader's own map by the id it has on GitHub, none while
@@ -3002,4 +3002,4 @@ import { ask, tell } from './say.js';
     }   // connected: the reader's maps kept in this browser go to GitHub
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); }   // the part's statements, in their order
-    export { origAll, origDrop, origKeep, privOff, privRead, privSaved, privSoon, opsDrain, opsIds, moveOut, toMove, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, openZipFolder, origGh, origPut, own, savedMine, toGh, upAll, upRun };
+    export { origAll, origKeep, privOff, privRead, privSaved, privSoon, opsDrain, opsIds, moveOut, toMove, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, openZipFolder, origGh, origPut, own, savedMine, toGh, upAll, upRun };

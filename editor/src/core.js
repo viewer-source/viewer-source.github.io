@@ -646,7 +646,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         })
         .catch(lost);
     }
-    // the folder as the list (My maps): the GraphML and CellDesigner files a reader put there, and SBGN-ML ones made here (New map), are added, one changed
+    // the folder as the list of own maps: the GraphML and CellDesigner files a reader put there, and SBGN-ML ones made here (New map), are added, one changed
     // since by another program (yEd, CellDesigner) is read again; the files written here for the site's maps are left
     // out, a map in Deleted stays there (its file in the folder's Deleted/, not read). A zip put there is opened once as
     // a MINERVA project (own.js openZip; its maps then written beside it as any added map), noted as zip:<name> in the
@@ -727,7 +727,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         });
       }).catch(function () {});   // the site's text not read: tried again at the next scan
     }
-    // a reader's own map drawn for the list (My maps): as the build draws, with the role classes
+    // a reader's own map drawn for the list of own maps: as the build draws, with the role classes
     function drawText(t, g0, keep) {   // a reader's map, GraphML, CellDesigner or SBGN-ML, drawn its format's way (drawOwn); g0: a site SBGN-ML map's build GraphML; keep: 'adding' when the map is shown next
       var F = formatOfText(t), made = F && F.drawOwn(t, g0, keep);   // grouped: the editor's own drawing, taken as it is on entering edit (adopt)
       if (!made) return Promise.reject(new Error('not a GraphML, CellDesigner or SBGN-ML file'));
@@ -1808,7 +1808,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       box.querySelector('#m2-ed-back').hidden = on || !shared.text;
       box.querySelector('#m2-ed-back').textContent = 'Back to ' + name;
       box.querySelector('#m2-ed-stop').hidden = !on;
-      var cur = (V.workOf && V.workOf(V.current)) || V.current;   // a public version in Site: judged by its working map, which the tab opens
+      var cur = (V.workOf && V.workOf(V.current)) || V.current;   // a public version in Website: judged by its working map, which the tab opens
       var g = cur && cur.binned ? null : graphmlOf(cur);   // a map in Deleted is not edited
       box.querySelector('#m2-ed-this').hidden = on || !g;
       // the Edit tab only on a map that can be edited, or while a file is being edited (no edit icon
@@ -3916,7 +3916,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if ((e.key === 'Delete' || e.key === 'Backspace') && shared.selP.length && !shared.selN.length) { e.preventDefault(); unbend(shared.selP); return; }
       var step = e.shiftKey ? 10 : 1, d = { arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, -step], arrowdown: [0, step] }[k];
       if (!d) return;
-      if (!shared.selN.length && !shared.selP.length && !shared.selE.length && !shared.svSel && !tool && !link && !drag && !e.shiftKey) return;   // nothing selected or in hand: the list's arrows step to another map, as in view mode
+      if (!shared.selN.length && !shared.selP.length && !shared.selE.length && !shared.svSel && !tool && !link && !drag && !band && !e.shiftKey) return;   // nothing selected or in hand (an area being dragged is in hand): the list's arrows step to another map, as in view mode
       e.preventDefault(); e.stopPropagation();   // something selected: the arrows move it, never another map
       if (!shared.selN.length && !shared.selP.length && !shared.selE.length) return;
       // a line selected alone: only its part last pressed moves, as by hand (a bend point, or an end stepped among the
