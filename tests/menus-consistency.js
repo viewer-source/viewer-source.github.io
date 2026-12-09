@@ -4,7 +4,7 @@
 // 3. a CellDesigner map: Download as MINERVA zip in the map's own menu (view mode, empty space), the list's one-map menu
 //    (once) and the Downloads window, which downloads a zip; an SBGN-ML map: none of them
 // 2. edit mode, SBGN-ML: a unit of information whose outer half lies over a compartment gives its own menu, not the
-//    compartment's Name at ... (which moved the compartment's name)
+//    compartment's Place name (which moves the compartment's name)
 //   node tests/menus-consistency.js [base address] [--local] --data=<clone of the data repository>
 // --local: the working tree's editor and the page's changes since HEAD (or REV, the commit live now) routed in
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
@@ -102,7 +102,7 @@ function pageHunks() {   // [old, new] pieces of the page's include changed sinc
   if (!P) ok('2. a unit "processed form" on the map', false);
   else {
     var mu = await rclick(page, P[0], P[1]);
-    ok('2. right click on the unit: no compartment Name at ...', !mu.some(function (t) { return /^Name at/.test(t); }), JSON.stringify(mu));
+    ok('2. right click on the unit: no compartment Place name', !mu.some(function (t) { return /^(Name at|Place name)/.test(t); }), JSON.stringify(mu));
     ok('2. ... its own Delete there', mu.some(function (t) { return /^Delete/.test(t); }), JSON.stringify(mu));
   }
   ok('2. no script error', !page.errs.length, page.errs.slice(0, 3).join(' | '));

@@ -1,6 +1,7 @@
 // Layout only (Settings, Editing): a compartment's name place and its order change only the drawing, so they are there
 // as in Full editing:
-// 1. SBGN-ML: a right click inside a compartment gives Name at ...; one chosen moves the name (the text changes), Cmd+Z
+// 1. SBGN-ML: a right click inside a compartment gives Place name, its places in a list beside the menu (its own
+//    greyed); one chosen moves the name (the text changes), Cmd+Z
 //    takes it back
 // 2. CellDesigner: the compartment's drawn name dragged by itself moves it (the text changes), Cmd+Z takes it back
 //   node tests/layout-compartments.js [base address] [--local] --data=<clone of the data repository>
@@ -43,18 +44,23 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
   await edit(page, 'colour-glycogen-muscle-sbgn');
   var nb = await nameBox(page, /CYTOPLASM|EXTRACELLULAR/i), its = [], at = null;
   if (nb) for (var dy of [nb[3] + 6, nb[3] + 14, -nb[3] - 6]) for (var dx of [0, -nb[2], nb[2]]) {
-    if (its.some(function (t) { return /^Name at/.test(t); })) break;
+    if (its.some(function (t) { return /^Place name/.test(t); })) break;
     if (await page.$('.m2-cx')) { await page.keyboard.press('Escape'); await page.waitForTimeout(100); }
     await page.mouse.click(nb[0] + dx, nb[1] + dy, { button: 'right' }); await page.waitForTimeout(400);
     its = await menu(page); at = [nb[0] + dx, nb[1] + dy];
   }
-  var place = its.filter(function (t) { return /^Name at/.test(t); })[0];
-  ok('1. SBGN-ML, Layout only: Name at ... inside a compartment', !!place, JSON.stringify(its));
+  var place = its.some(function (t) { return /^Place name/.test(t); });
+  ok('1. SBGN-ML, Layout only: Place name inside a compartment', place, JSON.stringify(its));
+  ok('1. ... no place listed in the menu itself', !its.some(function (t) { return /^(Name at|Top |Bottom )/.test(t); }), JSON.stringify(its));
   if (place) {
     var t0 = await text(page);
-    await page.click('.m2-cx button:has-text("' + place + '")'); await page.waitForTimeout(1500);
+    await page.click('.m2-cx button:has-text("Place name")'); await page.waitForTimeout(500);
+    var list = await page.$$eval('.m2-ci button', function (l) { return l.map(function (x) { return [x.textContent.trim(), x.disabled]; }); }).catch(function () { return []; });
+    ok('1. ... its places beside the menu, the one it is in greyed', list.length >= 2 && list.filter(function (q) { return q[1]; }).length === 1, JSON.stringify(list));
+    var to = list.filter(function (q) { return !q[1]; })[0];
+    if (to) await page.click('.m2-ci button:has-text("' + to[0] + '")'); await page.waitForTimeout(1500);
     var t1 = await text(page);
-    ok('1. ... ' + place + ' changes the file', t1 !== t0);
+    ok('1. ... ' + (to ? to[0] : 'a place') + ' changes the file', t1 !== t0);
     await page.keyboard.press('ControlOrMeta+z'); await page.waitForTimeout(1500);
     ok('1. ... Cmd+Z takes it back', (await text(page)) === t0);
   }

@@ -2,7 +2,7 @@ import { shared, V } from './state.js';
 import { G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, src, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO } from './sbgn.js';
-import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
+import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
 import { sbJs } from './engines.js';
 import { CD_DEF_KEY, CD_GATE, PF_CD, cdClick, cdDeleteItem, cdFill, cdGateMarks, cdGhost, cdInfo, cdItems, cdKind, cdMake, cdNameDown, cdOverMarks, cdPal } from './cdcreate.js';
 import { origAll, origKeep, origGh, origPut } from './own.js';
@@ -1016,7 +1016,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // multimer); [label, action] pairs
     var NAME_WORDS;
     function __run28() {   // run at start, in order (__start)
-    NAME_WORDS = { tl: 'Name at top left', t: 'Name at top middle', tr: 'Name at top right', bl: 'Name at bottom left', b: 'Name at bottom middle', br: 'Name at bottom right' };
+    NAME_WORDS = { tl: 'Top left', t: 'Top middle', tr: 'Top right', bl: 'Bottom left', b: 'Bottom middle', br: 'Bottom right' };
     // Select all of this kind, at the end of the right-click menu over a node: every node of the map of its kind selected
     // (SBGN-ML: its class, a multimer with its plain kind; CellDesigner: its species class, or compartment; GraphML: its
     // shape), so Properties sets them together
@@ -1128,15 +1128,19 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         if (rv && (rv.can || rv.rev)) pit.push([rv.rev ? 'Make irreversible' : 'Make reversible', function () { sbReversible(pid, !rv.rev, false); }]);
         return pit;
       }
-      // a compartment's name in one of its six places (never in the middle):
-      // over a named compartment and nothing else, the places it is not in (sbgn_edit.nameAt). Layout only too:
+      // a compartment's name in one of its six places (never in the middle): Place name
+      // over a named compartment and nothing else, its places in a list beside the menu, its own greyed (sbgn_edit.nameAt). Layout only too:
       // both change only the drawing, as Turn process and bend points do
       var stackOn = on && V.current === map && shared.F.stacks && !!sbJs;   // stacking on GraphML maps too, names on SBGN-ML maps (F.stacks)
       var hc = k < 0 && P && stackOn ? hit(P) : null;
       if (hc && hc.n != null && hc.p == null && nodes2[hc.n].comp) {
         var cid = nodes2[hc.n].id, np = sbOn() ? sbJs.namePlaces(shared.text, cid) : null, sm = sbJs.stackMoves(shared.text, cid);   // the places its name can take (a name too wide for a side: the middles only); where it partly overlaps another, its order
         var go = function (t2) { commit(t2, { name: 'compartment', sel: [cid], quiet: true }); };
-        var its = (np ? np[1] : []).map(function (q) { return [NAME_WORDS[q], function () { go(sbJs.nameAt(shared.text, cid, q)); }]; });
+        var its = np && np[1].length ? [['Place name', subItem(function (r, done) {   // one item, its places in a list beside the menu (core.js kindWindow)
+          return kindWindow(r, sbJs.NAME_PLACES.filter(function (q) { return q === np[0] || np[1].indexOf(q) >= 0; }).map(function (q) {
+            return { name: NAME_WORDS[q], own: q === np[0], go: function () { go(sbJs.nameAt(shared.text, cid, q)); } };
+          }), done, 'Place name');
+        })]] : [];
         if (sm[1]) its.push(['Bring forward', function () { go(sbJs.restack(shared.text, cid, 1)); }]);
         if (sm[0]) its.push(['Send backward', function () { go(sbJs.restack(shared.text, cid, -1)); }]);
         if (its.length) return its;
@@ -1596,6 +1600,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // top): a click on it selects it, also over its macromolecule, selected or not; true when it takes the press
     function svDown(e, P, h) {
       if (cdNameDown(e, P, h)) return true;   // a CellDesigner compartment's name dragged by itself (cdcreate.js)
+      if (sbNameDown(e, P, h)) return true;   // an SBGN-ML compartment's name dragged by itself (sbcreate.js)
       if (cardDown(e, P)) return true;   // a cardinality, over its line and what lies under it
       var q = svOn() && !tool ? svAt(P) : null;
       if (!q || e.shiftKey || (h && h.p != null)) { if (shared.svSel) { shared.svSel = null; paint(); } return false; }   // Shift or a bend point there: the core's

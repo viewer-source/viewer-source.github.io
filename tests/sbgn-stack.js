@@ -6,13 +6,14 @@
 //   1. the converter's GraphML of s2 is drawn as g2 (the editor shows what the file will hold);
 //   2. graphml(s2, conv(s)) is drawn the same (a draft reopened before the build);
 //   3. write(s2, conv(s2)) is s2 (the file is stable).
-// node tests/sbgn-stack.js [python3]
+// node tests/sbgn-stack.js [python3] [--data=<clone of the site's data repository>; by default the viewer's folder, where the workflow puts the site's data]
 var fs = require('fs'), path = require('path'), cp = require('child_process');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
 var yr = require(path.join(here, 'renderers/yrender/yrender.js'));
 var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP };
-var py = process.argv[2] || 'python3', files = [];
-['maps/sbgn-ml', 'test-maps/sbgn-ml/pd'].map(function (p) { return path.join(here, p); }).forEach(function walk(p) {
+var data = (process.argv.find(function (a) { return a.indexOf('--data=') === 0; }) || '').slice(7) || here, argv = process.argv.filter(function (a) { return a.indexOf('--data=') !== 0; });
+var py = argv[2] || 'python3', files = [];
+['maps/sbgn-ml', 'test-maps/sbgn-ml/pd'].map(function (p) { return path.join(data, p); }).forEach(function walk(p) {
   if (!fs.existsSync(p)) return;
   if (fs.statSync(p).isDirectory()) fs.readdirSync(p).sort().forEach(function (f) { walk(path.join(p, f)); });
   else if (/\.(sbgn|nwt)$/.test(p) && !/-sbgnml\.sbgn$/.test(p)) files.push(p);

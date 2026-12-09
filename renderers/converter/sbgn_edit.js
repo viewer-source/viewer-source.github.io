@@ -2704,19 +2704,36 @@
     var hz = /[lr]$/.test(pos) ? pos.slice(-1) : 'c';
     return [hz === 'l' ? bd : hz === 'r' ? w - lw - bd : (w - lw) / 2, pos.charAt(0) === 'b' ? h - lh - bd : bd];
   }
+  // NAME_ROOM: the least room between a name and its compartment's border line, past the line's inner half; a name
+  // closer than that is put there when it is placed (nameAt), its distance from the border otherwise kept
+  var NAME_ROOM = 4;
+  function nameRoom(n) {
+    var bs = kid(n.geo.parentNode, 'BorderStyle');
+    return (bs ? F(bs.getAttribute('width')) || 0 : 1) / 2 + NAME_ROOM;
+  }
   function nameAt(t, id, pos, opt, dist) {   // compartment id's name put at pos, its distance from the border kept (dist: given)
     if (NAME_PLACES.indexOf(pos) < 0) throw new Error('no such place ' + pos);
     var G = gml(t, opt), n = G.node[id], l = n && labelsOf(G, id).main;
     if (!l || cfgOf(n.geo.parentNode) !== 'Compartment') return t;
-    var bd = dist != null ? dist : F(l.getAttribute('borderDistance')) || 0, lw = F(l.getAttribute('width')), lh = F(l.getAttribute('height')), at = nameBox(pos, bd, lw, lh, n.box[2], n.box[3]), T = new Tags(t, G.doc);
+    var bd = Math.max(dist != null ? dist : F(l.getAttribute('borderDistance')) || 0, nameRoom(n)), lw = F(l.getAttribute('width')), lh = F(l.getAttribute('height')), at = nameBox(pos, bd, lw, lh, n.box[2], n.box[3]), T = new Tags(t, G.doc);
     pos = namePlace(at[0], at[1], lw, lh, n.box[2], n.box[3])[0];   // where the file will read it (a name too wide for a side is in the middle)
     T.set(l, 'modelPosition', pos); T.set(l, 'borderDistance', repr(bd)); T.set(l, 'x', repr(at[0])); T.set(l, 'y', repr(at[1]));
     return T.text();
   }
+  // nameSpots(t, id): where a named compartment's name stands and would stand at each place it can take, for a drag
+  // (the editor): { now: its place, at: [x, y] of its box on the map, spots: { place: [x, y] } }, else null
+  function nameSpots(t, id, opt) {
+    var np = namePlaces(t, id, opt);
+    if (!np) return null;
+    var G = gml(t, opt), n = G.node[id], l = labelsOf(G, id).main, lw = F(l.getAttribute('width')), lh = F(l.getAttribute('height'));
+    var bd = Math.max(F(l.getAttribute('borderDistance')) || 0, nameRoom(n)), out = { now: np[0], at: [n.box[0] + F(l.getAttribute('x')), n.box[1] + F(l.getAttribute('y'))], spots: {} };
+    [np[0]].concat(np[1]).forEach(function (q) { var b = nameBox(q, bd, lw, lh, n.box[2], n.box[3]); out.spots[q] = [n.box[0] + b[0], n.box[1] + b[1]]; });
+    return out;
+  }
   function namePlaces(t, id, opt) {   // a named compartment's name: [its place, the other places it can take], else null
     var G = gml(t, opt), n = G.node[id], l = n && labelsOf(G, id).main;
     if (!l || !ownText(l).trim()) return null;
-    var now = l.getAttribute('modelPosition') || 't', bd = F(l.getAttribute('borderDistance')) || 0, lw = F(l.getAttribute('width')), lh = F(l.getAttribute('height'));
+    var now = l.getAttribute('modelPosition') || 't', bd = Math.max(F(l.getAttribute('borderDistance')) || 0, nameRoom(n)), lw = F(l.getAttribute('width')), lh = F(l.getAttribute('height'));
     return [now, NAME_PLACES.filter(function (q) { var at = nameBox(q, bd, lw, lh, n.box[2], n.box[3]); return q !== now && namePlace(at[0], at[1], lw, lh, n.box[2], n.box[3])[0] === q; })];
   }
 
@@ -2726,7 +2743,7 @@
   // first, in file order; the converter keeps the file's order among the compartments of one compartment, sbgnml.read).
   //   stack(g, id): compartment id put among its sibling compartments (those of its graph) after every larger one it
   //     partly overlaps and before every smaller one, moved as little as it can be (where the two cannot both hold, after
-  //     the larger ones); the editor calls it for a compartment whose box changed. restack(g, id, +1 or -1): moved past
+  //     the larger ones); the editor calls it for a compartment whose holder changed. restack(g, id, +1 or -1): moved past
   //     the next (or the one before) sibling it partly overlaps, Bring forward / Send backward. stackMoves(g, id): [can it
   //     go back, can it go forward].
   // write() puts the GraphML's order of each compartment's compartments into the file (order), graphml() the file's into
@@ -3482,7 +3499,7 @@
     return { text: T.text(), ids: ids, tops: tops, arcs: arcsNew };
   }
 
-  var api = { clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
+  var api = { clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,

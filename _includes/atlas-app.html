@@ -1873,7 +1873,6 @@ page, so its styles keep the base they were made on).
     [/^Make bends (rounded|sharp)$/, 'Make bends rounded or sharp'],   // before Make <another kind>: the first that matches names the item
     [/^Make a copy$/, ''],
     [/^Make /, 'Make <another kind>'],
-    [/^Name at /, 'Name at <place>'],
     [/^Move (\d+ maps )?to\.\.\.$/, 'Move to...'],
     [/^Delete (\d+ maps|map)$/, 'Delete map'],
     [/^(Show|Hide) file extensions$/, 'Show or hide file extensions'],
@@ -1905,7 +1904,7 @@ page, so its styles keep the base they were made on).
     { id: 'edit-cd-background', cd: true, head: 'Map, edit mode', name: 'Background image (CellDesigner)', items: ['Save changes', '|', 'Set or replace image', 'Fit box to image', '|', 'Delete'] },
     { id: 'edit-cd-residue', cd: true, head: 'Map, edit mode', name: 'Residue (CellDesigner)', items: ['Save changes', '|', 'Edit', 'Change state', '|', 'Delete'] },
     { id: 'edit-cd-unit', cd: true, head: 'Map, edit mode', name: 'Unit of information or structural state (CellDesigner)', items: ['Save changes', '|', 'Edit', 'Change unit', '|', 'Delete'] },
-    { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Save changes', '|', 'Cut', 'Copy', 'Paste', '|', 'Name at <place>', 'Bring forward', 'Send backward', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|', 'Delete', '|'].concat(MENU_MAPTOOLS, '|', MENU_PAGE) },
+    { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Save changes', '|', 'Cut', 'Copy', 'Paste', '|', 'Place name', 'Bring forward', 'Send backward', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|', 'Delete', '|'].concat(MENU_MAPTOOLS, '|', MENU_PAGE) },
     { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', '|'].concat(MENU_MAPTOOLS, '|', MENU_PAGE) },
     { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Make a copy', 'Move to...', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Keep or stop keeping for offline', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
     { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Move to...', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },

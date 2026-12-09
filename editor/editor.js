@@ -2630,6 +2630,100 @@
   }
   var sbIdsMemo;
   var SB_ID_KIND;
+  var sbNm;
+  var sbXY;
+  var sbIconsMemo;
+  function sbNameUnder(cx, cy, P) {
+    var k = -1, area = Infinity, pad = 3, res = null;
+    if (sbIconsMemo[0] !== shared.text) sbIconsMemo = [shared.text, null];
+    nodes2.forEach(function(n, i) {
+      var b = boxOf(i);
+      if (!n.comp || b[2] * b[3] >= area || P[0] < b[0] || P[1] < b[1] || P[0] > b[0] + b[2] || P[1] > b[1] + b[3]) return;
+      if (textsOf(i, null, res = res || sbIconsMemo[1] || (sbIconsMemo[1] = svIcons())).some(function(el) {
+        var r = el.getBoundingClientRect();
+        return cx >= r.left - pad && cx <= r.right + pad && cy >= r.top - pad && cy <= r.bottom + pad;
+      })) {
+        k = i;
+        area = b[2] * b[3];
+      }
+    });
+    return k;
+  }
+  function sbNameCursor(P) {
+    if (!sbOn() || tool || sbNm || !sbXY || sbXY[2] || !shared.selN.some(function(i) {
+      return nodes2[i] && nodes2[i].comp;
+    })) return null;
+    var h = hit(P);
+    if (edgeAt(P) || h && (h.p != null || h.e != null || h.n != null && !nodes2[h.n].comp)) return null;
+    var k = sbNameUnder(sbXY[0], sbXY[1], P);
+    return k >= 0 && shared.selN.indexOf(k) >= 0 ? "move" : null;
+  }
+  function sbNameDown(e, P, h) {
+    if (!sbOn() || tool || e.shiftKey || e.pointerType !== "mouse" || edgeAt(P) || h && (h.p != null || h.e != null || h.n != null && !nodes2[h.n].comp)) return false;
+    var k = sbNameUnder(e.clientX, e.clientY, P);
+    if (k < 0 || shared.selN.indexOf(k) < 0) return false;
+    var sp = null;
+    try {
+      sp = sbJs.nameSpots(shared.text, nodes2[k].id);
+    } catch (err) {
+      sp = null;
+    }
+    if (!sp) return false;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    V.view.setPointerCapture(e.pointerId);
+    V.view.focus({ preventScroll: true });
+    sbNm = { k, id: nodes2[k].id, sp, P, x: e.clientX, y: e.clientY, p: null, parts: null, pid: e.pointerId };
+    return true;
+  }
+  function sbNameUp(cancel) {
+    var d = sbNm;
+    sbNm = null;
+    if (!d) return;
+    (d.parts || []).forEach(function(el) {
+      el.removeAttribute("transform");
+    });
+    if (cancel || !d.p) return;
+    var t2 = sbJs.nameAt(shared.text, d.id, d.p);
+    if (t2 !== shared.text) commit(t2, { name: "compartment", sel: [d.id], quiet: true });
+  }
+  function __run8() {
+    sbNm = null;
+    sbXY = null;
+    sbIconsMemo = [null, null];
+    ownCursors.push(sbNameCursor);
+    window.addEventListener("pointermove", function(e) {
+      sbXY = [e.clientX, e.clientY, e.shiftKey];
+      var d = sbNm;
+      if (!d || e.pointerId !== d.pid) return;
+      if (!e.buttons) {
+        sbNameUp();
+        return;
+      }
+      if (!d.p && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
+      var Q = at(e), want = [d.sp.at[0] + Q[0] - d.P[0], d.sp.at[1] + Q[1] - d.P[1]], best = null, bd = Infinity;
+      Object.keys(d.sp.spots).forEach(function(q) {
+        var c = d.sp.spots[q], dd = Math.hypot(c[0] - want[0], c[1] - want[1]);
+        if (dd < bd) {
+          bd = dd;
+          best = q;
+        }
+      });
+      if (!d.parts) d.parts = textsOf(d.k, null);
+      d.p = best;
+      var dx = d.sp.spots[best][0] - d.sp.at[0], dy = d.sp.spots[best][1] - d.sp.at[1];
+      d.parts.forEach(function(el) {
+        if (dx || dy) el.setAttribute("transform", "translate(" + f1(dx) + " " + f1(dy) + ")");
+        else el.removeAttribute("transform");
+      });
+    }, true);
+    window.addEventListener("pointerup", function(e) {
+      if (sbNm && e.pointerId === sbNm.pid) sbNameUp();
+    }, true);
+    window.addEventListener("pointercancel", function(e) {
+      if (sbNm && e.pointerId === sbNm.pid) sbNameUp(true);
+    }, true);
+  }
   function __run72() {
     sbIdsMemo = [null, null, null, null];
     SB_ID_KIND = { "macromolecule": "protein", "macromolecule multimer": "protein", "nucleic acid feature": "gene", "nucleic acid feature multimer": "gene", "simple chemical": "molecule", "simple chemical multimer": "molecule", "phenotype": "phenotype", "compartment": "compartment" };
@@ -3078,6 +3172,7 @@
     __run52();
     __run62();
     __run72();
+    __run8();
   }
 
   // editor/src/geometry.js
@@ -3237,7 +3332,7 @@
   var cdPicNames;
   var cdPicMiss;
   var cdPicKeeper;
-  function __run8() {
+  function __run82() {
     cdPics = {};
     cdPicRead = null;
     cdPicNames = null;
@@ -3676,7 +3771,7 @@
     __run53();
     __run63();
     __run73();
-    __run8();
+    __run82();
   }
   function cdLine() {
     return { role: cdRole, lineAt: cdLineAt, onLine: cdOnLine, startOk: cdStartOk, dragGate: cdDragGate, how: cdHow, moveSays: cdMoveSays, make: cdLink, liveEnds: cdLiveEnds, marks: cdLinkMarks };
@@ -4213,7 +4308,7 @@
     return read2 ? all : null;
   }
   var CD_UNKNOWN;
-  function __run82() {
+  function __run83() {
     CD_UNKNOWN = "ffdddddd";
   }
   function cdColour(t, cls) {
@@ -6930,7 +7025,7 @@
     __run54();
     __run64();
     __run74();
-    __run82();
+    __run83();
     __run9();
     __run10();
     __run122();
@@ -8286,7 +8381,7 @@
     V.refreshMine();
   }
   var addTo;
-  function __run83() {
+  function __run84() {
     addTo = "";
   }
   function listItems(e) {
@@ -13254,7 +13349,7 @@
     __run55();
     __run65();
     __run75();
-    __run83();
+    __run84();
     __run92();
     __run102();
     __run11();
@@ -13579,7 +13674,7 @@
   }
   var EXTENDED;
   var CDC_KEY;
-  function __run84() {
+  function __run85() {
     EXTENDED = { tag: 1, delay: 1 };
     CDC_KEY = "atlas-cd-compatible";
   }
@@ -14738,7 +14833,7 @@
   }
   var NAME_WORDS;
   function __run283() {
-    NAME_WORDS = { tl: "Name at top left", t: "Name at top middle", tr: "Name at top right", bl: "Name at bottom left", b: "Name at bottom middle", br: "Name at bottom right" };
+    NAME_WORDS = { tl: "Top left", t: "Top middle", tr: "Top right", bl: "Bottom left", b: "Bottom middle", br: "Bottom right" };
     ownMenus.push(function(P) {
       return svOn() && svAt(P);
     });
@@ -14912,11 +15007,15 @@
       var go = function(t2) {
         commit(t2, { name: "compartment", sel: [cid], quiet: true });
       };
-      var its = (np ? np[1] : []).map(function(q) {
-        return [NAME_WORDS[q], function() {
-          go(sbJs.nameAt(shared.text, cid, q));
-        }];
-      });
+      var its = np && np[1].length ? [["Place name", subItem(function(r, done) {
+        return kindWindow(r, sbJs.NAME_PLACES.filter(function(q) {
+          return q === np[0] || np[1].indexOf(q) >= 0;
+        }).map(function(q) {
+          return { name: NAME_WORDS[q], own: q === np[0], go: function() {
+            go(sbJs.nameAt(shared.text, cid, q));
+          } };
+        }), done, "Place name");
+      })]] : [];
       if (sm[1]) its.push(["Bring forward", function() {
         go(sbJs.restack(shared.text, cid, 1));
       }]);
@@ -15634,6 +15733,7 @@
   }
   function svDown(e, P, h) {
     if (cdNameDown(e, P, h)) return true;
+    if (sbNameDown(e, P, h)) return true;
     if (cardDown(e, P)) return true;
     var q = svOn() && !tool ? svAt(P) : null;
     if (!q || e.shiftKey || h && h.p != null) {
@@ -17849,7 +17949,7 @@
     __run56();
     __run66();
     __run76();
-    __run84();
+    __run85();
     __run93();
     __run103();
     __run112();
@@ -19960,7 +20060,7 @@
     }
   }
   var leftMoves;
-  function __run85() {
+  function __run86() {
     leftMoves = null;
   }
   function atSite() {
@@ -20915,32 +21015,16 @@
   function regroup(how, set, B, B0) {
     return hm().regroup(how, set, B, B0);
   }
-  function stackComps(ids, before, always) {
+  function stackComps(ids) {
     var S = shared.F.stackComp;
     if (!S || !full()) return;
     var t2 = shared.text, at2 = {};
     nodes2.forEach(function(n, i) {
       at2[n.id] = i;
     });
-    var part = function(a, b) {
-      var ix = Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]), iy = Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]);
-      var holds2 = function(p, q) {
-        return p[0] <= q[0] && p[1] <= q[1] && p[0] + p[2] >= q[0] + q[2] && p[1] + p[3] >= q[1] + q[3];
-      };
-      return ix > 0 && iy > 0 && !holds2(a, b) && !holds2(b, a);
-    };
-    var asWas = function(i) {
-      var b1 = boxOf(i), b0 = before && before[nodes2[i].id];
-      if (!b0 || Math.abs(b0[2] - b1[2]) > 1e-6 || Math.abs(b0[3] - b1[3]) > 1e-6) return false;
-      return nodes2.every(function(n, j) {
-        if (j === i || !n.comp) return true;
-        var c1 = boxOf(j), c0 = before[n.id] || c1;
-        return part(b1, c1) === part(b0, c0);
-      });
-    };
     ids.forEach(function(id) {
       var i = at2[id];
-      if (i != null && nodes2[i].comp && ((always || []).indexOf(id) >= 0 || !asWas(i))) t2 = S(t2, id);
+      if (i != null && nodes2[i].comp) t2 = S(t2, id);
     });
     if (t2 === shared.text) return;
     var keep2 = shared.selN.map(function(i) {
@@ -20988,7 +21072,6 @@
     var rest = function() {
       leftComplex();
       var cids = joinDo(jp.joins);
-      var grew = [];
       if (arg.grow && arg.grow.length) {
         var idx = {}, mvd = {};
         nodes2.forEach(function(n, i) {
@@ -21012,14 +21095,9 @@
           },
           arg.away
         );
-        Object.keys(gb || {}).forEach(function(k) {
-          if (nodes2[+k]) grew.push(nodes2[+k].id);
-        });
         setBoxes(gb);
       }
-      stackComps((arg.moving || []).concat(moves.map(function(m) {
-        return m[0];
-      }), grew), arg.before, moves.map(function(m) {
+      stackComps(moves.map(function(m) {
         return m[0];
       }));
       refit((arg.moving || []).concat(moves.map(function(m) {
@@ -22904,13 +22982,13 @@
     if (back2 && kwBy && kwBy.by && kwBy.by.isConnected) kwBy.by.focus();
     kwBy = null;
   }
-  function kindWindow(r, items2, done) {
+  function kindWindow(r, items2, done, label) {
     kwClose();
     var t0 = shared.text, m0 = map;
     kwBox = document.createElement("div");
     kwBox.className = "m2-cx m2-ci";
     kwBox.setAttribute("role", "menu");
-    kwBox.setAttribute("aria-label", "Change identity");
+    kwBox.setAttribute("aria-label", label || "Change identity");
     kwBy = r;
     items2.forEach(function(q) {
       var b = document.createElement("button");
@@ -25045,7 +25123,7 @@
     __run59();
     __run67();
     __run77();
-    __run85();
+    __run86();
     __run94();
     __run104();
     __run125();

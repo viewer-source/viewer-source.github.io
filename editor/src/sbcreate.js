@@ -1,8 +1,8 @@
 import { shared, V } from './state.js';
-import { boxOf, commit, edges2, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, setBoxes, setText, src, warn } from './core.js';
+import { at, boxOf, commit, edgeAt, edges2, f1, hit, ownCursors, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, setBoxes, setText, src, warn } from './core.js';
 import { sbJs } from './engines.js';
 import { isSb, sbClasses, sbKind } from './sbgn.js';
-import { annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
+import { svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
 import { liveOff, sizeOff } from './live.js';
 
     // ---------- the SBGN-ML palette's own part (editor/src/sbcreate.js) ----------
@@ -184,6 +184,68 @@ import { liveOff, sizeOff } from './live.js';
     // kind by its class (create.js ID_DBS); sbgn_edit.idsOf reads them from the file, or from the GraphML's Identity once
     // changed here
     var sbIdsMemo, SB_ID_KIND;
+    var sbNm, sbXY, sbIconsMemo;
+    // an SBGN-ML compartment's name dragged by itself (its drawn text pressed, the compartment selected first; also in
+    // Layout only: the drawing alone), as a CellDesigner compartment's (cdcreate.js cdNameDown): it follows the pointer
+    // from one of its six places to the next (sbgn_edit.nameSpots), the nearest to where the name would be, and is
+    // written there on release (sbgn_edit.nameAt, one undo step); a press with no move leaves the compartment selected.
+    // A compartment's edge, a bend point, a line or a glyph over the name: theirs
+    function sbNameUnder(cx, cy, P) {   // the innermost compartment whose drawn name is at the pointer (cx, cy on screen, P on the map), else -1
+      var k = -1, area = Infinity, pad = 3, res = null;
+      if (sbIconsMemo[0] !== shared.text) sbIconsMemo = [shared.text, null];   // the map's icons read once per text (the sign asks on every move)
+      nodes2.forEach(function (n, i) {
+        var b = boxOf(i);
+        if (!n.comp || b[2] * b[3] >= area || P[0] < b[0] || P[1] < b[1] || P[0] > b[0] + b[2] || P[1] > b[1] + b[3]) return;
+        if (textsOf(i, null, res = res || sbIconsMemo[1] || (sbIconsMemo[1] = svIcons())).some(function (el) { var r = el.getBoundingClientRect(); return cx >= r.left - pad && cx <= r.right + pad && cy >= r.top - pad && cy <= r.bottom + pad; })) { k = i; area = b[2] * b[3]; }
+      });
+      return k;
+    }
+    function sbNameCursor(P) {   // the move sign over the name of a selected compartment (core.js ownCursors), where a press would drag it (sbNameDown's own refusals)
+      if (!sbOn() || tool || sbNm || !sbXY || sbXY[2] || !shared.selN.some(function (i) { return nodes2[i] && nodes2[i].comp; })) return null;
+      var h = hit(P);
+      if (edgeAt(P) || (h && (h.p != null || h.e != null || (h.n != null && !nodes2[h.n].comp)))) return null;
+      var k = sbNameUnder(sbXY[0], sbXY[1], P);
+      return k >= 0 && shared.selN.indexOf(k) >= 0 ? 'move' : null;
+    }
+    function sbNameDown(e, P, h) {
+      if (!sbOn() || tool || e.shiftKey || e.pointerType !== 'mouse' || edgeAt(P) || (h && (h.p != null || h.e != null || (h.n != null && !nodes2[h.n].comp)))) return false;
+      var k = sbNameUnder(e.clientX, e.clientY, P);
+      if (k < 0 || shared.selN.indexOf(k) < 0) return false;   // the compartment selected first: a drag on the name of one not selected moves the map
+      var sp = null;
+      try { sp = sbJs.nameSpots(shared.text, nodes2[k].id); } catch (err) { sp = null; }
+      if (!sp) return false;
+      e.stopImmediatePropagation(); e.preventDefault();
+      V.view.setPointerCapture(e.pointerId); V.view.focus({ preventScroll: true });
+      sbNm = { k: k, id: nodes2[k].id, sp: sp, P: P, x: e.clientX, y: e.clientY, p: null, parts: null, pid: e.pointerId };
+      return true;
+    }
+    function sbNameUp(cancel) {
+      var d = sbNm; sbNm = null;
+      if (!d) return;
+      (d.parts || []).forEach(function (el) { el.removeAttribute('transform'); });
+      if (cancel || !d.p) return;
+      var t2 = sbJs.nameAt(shared.text, d.id, d.p);
+      if (t2 !== shared.text) commit(t2, { name: 'compartment', sel: [d.id], quiet: true });
+    }
+    function __run8() {   // run at start, in order (__start)
+    sbNm = null; sbXY = null; sbIconsMemo = [null, null];   // the name's drag; the pointer on screen and Shift, for its sign; [text, svIcons()]
+    ownCursors.push(sbNameCursor);
+    window.addEventListener('pointermove', function (e) {   // the name's drag (sbNameDown)
+      sbXY = [e.clientX, e.clientY, e.shiftKey];
+      var d = sbNm;
+      if (!d || e.pointerId !== d.pid) return;
+      if (!e.buttons) { sbNameUp(); return; }   // released outside the window
+      if (!d.p && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
+      var Q = at(e), want = [d.sp.at[0] + Q[0] - d.P[0], d.sp.at[1] + Q[1] - d.P[1]], best = null, bd = Infinity;
+      Object.keys(d.sp.spots).forEach(function (q) { var c = d.sp.spots[q], dd = Math.hypot(c[0] - want[0], c[1] - want[1]); if (dd < bd) { bd = dd; best = q; } });
+      if (!d.parts) d.parts = textsOf(d.k, null);   // the name's own text, moved as it is
+      d.p = best;
+      var dx = d.sp.spots[best][0] - d.sp.at[0], dy = d.sp.spots[best][1] - d.sp.at[1];
+      d.parts.forEach(function (el) { if (dx || dy) el.setAttribute('transform', 'translate(' + f1(dx) + ' ' + f1(dy) + ')'); else el.removeAttribute('transform'); });
+    }, true);
+    window.addEventListener('pointerup', function (e) { if (sbNm && e.pointerId === sbNm.pid) sbNameUp(); }, true);
+    window.addEventListener('pointercancel', function (e) { if (sbNm && e.pointerId === sbNm.pid) sbNameUp(true); }, true);
+    }
     function __run7() {   // run at start, in order (__start)
     sbIdsMemo = [null, null, null, null];
     SB_ID_KIND = { 'macromolecule': 'protein', 'macromolecule multimer': 'protein', 'nucleic acid feature': 'gene', 'nucleic acid feature multimer': 'gene', 'simple chemical': 'molecule', 'simple chemical multimer': 'molecule', 'phenotype': 'phenotype', 'compartment': 'compartment' };
@@ -445,5 +507,5 @@ import { liveOff, sizeOff } from './live.js';
       var b = r.text, sb = shared.sb;
       return commit(g, { name: 'pasted', write: function () { sb.base = b; shared.sbLast = null; setText(g); }, sel: r.tops, selE: r.arcs, ids: r.tops.concat(r.arcs) });
     }
-    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); }   // the part's statements, in their order
-    export { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText };
+    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); }   // the part's statements, in their order
+    export { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText };

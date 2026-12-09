@@ -1159,27 +1159,16 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // moved (arg.grow: the ids grown round, arg.before: every node's box before, by id, arg.moving: the ids that moved, arg.away: the drag's furthest moves, grown);
     // all in the undo step taken before. A CellDesigner file that cannot hold the change (cd_edit.nestCheck, a species
     // dropped on a complex) is not changed: refused(), nothing said. An undo while it waits stops it
-    // a compartment that partly overlaps another of its holder is
-    // drawn behind it when larger, in front when smaller (sbgn_edit.stack, the order in the file); not on CellDesigner maps
-    // before: every node's box before the change, by id; a compartment whose size and partial overlaps with the others
-    // are as they were (moved together with them, or within the same overlaps) keeps the file's order; always: the ids
-    // stacked anyway (a new holder)
-    function stackComps(ids, before, always) {   // in Full editing (Layout keeps the file's order), GraphML and SBGN-ML maps (sbgn_edit loaded at the start, begin)
+    // a compartment whose holder changed (taken in, let go, made from the palette) is drawn behind a sibling it partly
+    // overlaps when larger, in front when smaller (sbgn_edit.stack, the order in the file); a compartment moved or
+    // resized within the same holder keeps its place in the order, changed then only by Bring forward and Send
+    // backward; not on CellDesigner maps
+    function stackComps(ids) {   // in Full editing (Layout keeps the file's order), GraphML and SBGN-ML maps (sbgn_edit loaded at the start, begin)
       var S = shared.F.stackComp;   // the format's writing of a compartment's order (F.stackComp); none on CellDesigner maps
       if (!S || !full()) return;
       var t2 = shared.text, at = {};
       nodes2.forEach(function (n, i) { at[n.id] = i; });
-      var part = function (a, b) {   // the boxes share some area, neither holds the other (sbgn_edit's overlapOnly)
-        var ix = Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]), iy = Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]);
-        var holds = function (p, q) { return p[0] <= q[0] && p[1] <= q[1] && p[0] + p[2] >= q[0] + q[2] && p[1] + p[3] >= q[1] + q[3]; };
-        return ix > 0 && iy > 0 && !holds(a, b) && !holds(b, a);
-      };
-      var asWas = function (i) {
-        var b1 = boxOf(i), b0 = before && before[nodes2[i].id];
-        if (!b0 || Math.abs(b0[2] - b1[2]) > 1e-6 || Math.abs(b0[3] - b1[3]) > 1e-6) return false;
-        return nodes2.every(function (n, j) { if (j === i || !n.comp) return true; var c1 = boxOf(j), c0 = before[n.id] || c1; return part(b1, c1) === part(b0, c0); });
-      };
-      ids.forEach(function (id) { var i = at[id]; if (i != null && nodes2[i].comp && ((always || []).indexOf(id) >= 0 || !asWas(i))) t2 = S(t2, id); });
+      ids.forEach(function (id) { var i = at[id]; if (i != null && nodes2[i].comp) t2 = S(t2, id); });
       if (t2 === shared.text) return;
       var keep = shared.selN.map(function (i) { return nodes2[i].id; }); setText(t2); parse(); shared.dirty = true;
       shared.selN = []; nodes2.forEach(function (n, i) { if (keep.indexOf(n.id) >= 0) shared.selN.push(i); });
@@ -1203,15 +1192,13 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       var rest = function () {
         leftComplex();
         var cids = joinDo(jp.joins);
-        var grew = [];   // the holders grown: their boxes changed too (stacked below)
         if (arg.grow && arg.grow.length) {
           var idx = {}, mvd = {}; nodes2.forEach(function (n, i) { idx[n.id] = i; }); (arg.moving || []).forEach(function (id) { mvd[id] = 1; });
           var gb = grown(arg.grow.map(function (id) { return idx[id]; }).filter(function (i) { return i != null; }), boxOf,
             function (k) { return (arg.before && arg.before[nodes2[k].id]) || boxOf(k); }, function (k) { return !!mvd[nodes2[k].id]; }, arg.away);
-          Object.keys(gb || {}).forEach(function (k) { if (nodes2[+k]) grew.push(nodes2[+k].id); });
           setBoxes(gb);
         }
-        stackComps((arg.moving || []).concat(moves.map(function (m) { return m[0]; }), grew), arg.before, moves.map(function (m) { return m[0]; }));   // compartments whose box or holder changed: the smaller in front where they partly overlap (sbgn_edit.stack)
+        stackComps(moves.map(function (m) { return m[0]; }));   // compartments whose holder changed: the smaller in front where they partly overlap (sbgn_edit.stack)
         refit((arg.moving || []).concat(moves.map(function (m) { return m[0]; })), arg.before);   // yEd's box the one saved; a group moved whole keeps its insets
         done(); joinPack(cids);   // the complexes that took a member packed, in this undo step
       };
@@ -2435,10 +2422,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (back && kwBy && kwBy.by && kwBy.by.isConnected) kwBy.by.focus();
       kwBy = null;
     }
-    function kindWindow(r, items, done) {
+    function kindWindow(r, items, done, label) {   // label: the list's name for a screen reader (Change identity when none)
       kwClose();
       var t0 = shared.text, m0 = map;
-      kwBox = document.createElement('div'); kwBox.className = 'm2-cx m2-ci'; kwBox.setAttribute('role', 'menu'); kwBox.setAttribute('aria-label', 'Change identity'); kwBy = r;
+      kwBox = document.createElement('div'); kwBox.className = 'm2-cx m2-ci'; kwBox.setAttribute('role', 'menu'); kwBox.setAttribute('aria-label', label || 'Change identity'); kwBy = r;
       items.forEach(function (q) {
         var b = document.createElement('button'); b.type = 'button';
         b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(!!q.own)); b.disabled = !!q.own;
