@@ -11,9 +11,9 @@ baseurl: ""
 # when edited directly on the website, published: live; build.py stage_public), the examples in published/ and the group Tests (the maps the browser tests open, build.py tests_only);
 # every other map of the data repository is seen only by its owner, connected.
 # publish: all on a line of its own draws every map of the data repository (setup 3)
-# short IDs for published maps on trial (book File names and map IDs, Build: an experiment): Publish gives a published
+# short IDs for published maps (book File names and map IDs): Publish gives a published
 # map a short ID, written in its page, never in its file or name; #<ID> opens it. Not copied to the atlas sites
-map_ids: trial
+map_ids: yes
 
 collections:
   # one file per map in _maps/, written by build.py, published as /data/<name>/ (JSON), read by the atlas page

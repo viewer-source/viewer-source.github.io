@@ -715,7 +715,7 @@ page, so its styles keep the base they were made on).
   .m2-on .m2-n { color: var(--m2-on-accent); }
 
   #m2-title { font-size: 22px; margin: 20px 0 0; }
-  #m2-mapid { margin: 4px 0 0; font-size: 13px; color: var(--m2-muted); }   /* a published map's short ID (map_ids: trial), under its title */
+  #m2-mapid { margin: 4px 0 0; font-size: 13px; color: var(--m2-muted); }   /* a published map's short ID (map_ids: yes), under its title */
   #m2-mapid b { font-weight: 500; color: var(--m2-text-soft); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
   #m2-mapid button { margin: 0 0 0 6px; padding: 0 6px; height: 20px; font: inherit; font-size: 12px; color: var(--m2-text-soft); background: none; border: 1px solid var(--m2-frame); border-radius: 4px; cursor: pointer; }
   #m2-mapid button:hover { border-color: #70757a; color: var(--m2-text); }
@@ -1794,8 +1794,8 @@ page, so its styles keep the base they were made on).
   }
   document.getElementById('m2-set-formats').addEventListener('change', function () { setFormats(!this.checked); });
   document.getElementById('m2-set-addr').addEventListener('change', function () { setAddr(this.value); });
-  // the address of a map with a short ID (map_ids: trial): words (the default), the ID with its name's words; id, the ID
-  // alone; name, its public name as before IDs. Kept in this browser for the trial (a setting of the site's owner later)
+  // the address of a map with a short ID (map_ids: yes): words (the default), the ID with its name's words; id, the ID
+  // alone; name, its public name as before IDs. Kept in this browser (a setting of the site's owner later)
   var ADDR = (function () { try { return localStorage.getItem('atlas-addr') || 'words'; } catch (e) { return 'words'; } })();
   if (!/^(words|id|name)$/.test(ADDR)) ADDR = 'words';
   function setAddr(v) {
@@ -4422,18 +4422,17 @@ page, so its styles keep the base they were made on).
     fillMenu(dl, document.getElementById('m2-extwin'), 'ext');
     railFill();
   }
-  // a published map's short ID under its title (map_ids: trial), with a button copying it with its version; a version
+  // a published map's short ID under its title (map_ids: yes), with a button copying it with its version; a version
   // asked for that the site does not keep, or an ID no map of the site has, said there
   function idLine(m) {
     var p = document.getElementById('m2-mapid'), a = idAsked && idAsked.at === m.id ? idAsked : null;
     p.innerHTML = ''; p.hidden = true;
     if (!MAP_IDS) return;
     var tc = getComputedStyle(document.getElementById('m2-title')); p.style.paddingLeft = tc.paddingLeft; p.style.paddingRight = tc.paddingRight;   // under the title's first letter, whatever padding the style gives it
-    if (a && !a.found) { p.textContent = 'No map on this site has the ID ' + a.id + '.'; p.hidden = false; return; }
+    if (a && !a.found) { p.textContent = 'No map with ID ' + a.id + '.'; p.hidden = false; return; }
     if (!m.mapId) return;
     var v = m.mapVersion || 1, full = m.mapId + '.' + v;
     p.appendChild(document.createTextNode('ID ')); p.appendChild(el('b', null, full));
-    if (m.mapIdTrial) p.appendChild(document.createTextNode(' (trial)'));
     var b = p.appendChild(el('button', null, 'Copy'));
     b.type = 'button'; b.title = 'Copy ' + full + ', this version\'s ID';
     b.addEventListener('click', function () {
@@ -4441,8 +4440,7 @@ page, so its styles keep the base they were made on).
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(full).then(done, function () {}); 
     });
     if (a && a.v && a.v !== v) {
-      var list = String(m.mapVersions || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-      p.appendChild(el('span', 'm2-mapid-v', (a.v > v ? 'There is no version ' + a.v + ' of ' + m.mapId + '. ' : 'Version ' + a.v + ' of ' + m.mapId + ' is not kept on this site. ') + 'This is version ' + v + ', the newest' + (list.length > 1 ? '; versions: ' + list.join(', ') : '') + '.'));
+      p.appendChild(el('span', 'm2-mapid-v', (a.v > v ? 'No version ' + a.v + '. ' : 'Version ' + a.v + ' is not kept. ') + 'Showing version ' + v + '.'));
     }
     p.hidden = false;
   }
@@ -4484,7 +4482,7 @@ page, so its styles keep the base they were made on).
   // second click or key press always starts from the map just chosen
   function addr(id) {
     var m = byId[id];
-    if (m && m.mapId && MAP_IDS && ADDR !== 'name' && !(spacesFlow() && inMine(m))) return m.mapId + (ADDR === 'words' && words(m.topic || m.title) ? '/' + words(m.topic || m.title) : '');   // a short ID (map_ids: trial), as Settings' Address says; in Website and GitHub the website's map only (its ID opens the website row)
+    if (m && m.mapId && MAP_IDS && ADDR !== 'name' && !(spacesFlow() && inMine(m))) return m.mapId + (ADDR === 'words' && words(m.topic || m.title) ? '/' + words(m.topic || m.title) : '');   // a short ID (map_ids: yes), as Settings' Address says; in Website and GitHub the website's map only (its ID opens the website row)
     return (!spacesFlow() && m && m.publicName) || id;
   }   // a published map's address: its public name, which opens the owner's map (akaOf); in Website and GitHub its own ID, the public name being the site's state
   function go(id) {
@@ -4537,9 +4535,9 @@ page, so its styles keep the base they were made on).
   // ONE_REPO: repositories: one in _config.yml, a site of one repository (setup 1): its maps in its own maps/, all
   // public (not site.maps: that is the collection of the maps' pages)
   var ONE_REPO = !CLOSED && {{ site.repositories | jsonify }} === 'one';
-  // map_ids: trial in _config.yml (the demo; book File names and map IDs, Build: an experiment): Publish gives a
+  // map_ids: yes in _config.yml (the demo; book File names and map IDs): Publish gives a
   // published map a short ID, which opens it (#7K2QX, #7K2QX/<name words>, #7K2QX.3) and shows under its title
-  var MAP_IDS = !CLOSED && {{ site.map_ids | jsonify }} === 'trial';
+  var MAP_IDS = !CLOSED && {{ site.map_ids | jsonify }} === 'yes';
   var PUBLISH_ALL = !!CLOSED || ONE_REPO || {{ site.publish | jsonify }} === 'all', privList = [], privIn = PUBLISH_ALL || !(function () { try { return localStorage.getItem('atlas-edit-token'); } catch (e) { return null; } })();
   // the owner's list waits for their private maps (setPrivate), at most 3 s, so a reload never shows the list without them
   // first (the site's maps alone, their own groups empty, no Website | GitHub) and then jumps to the right one; the map is shown meanwhile
@@ -5547,7 +5545,7 @@ page, so its styles keep the base they were made on).
     siteList: { get: function () { return siteList; } },
     publishAll: { get: function () { return PUBLISH_ALL; } },
     oneRepo: { get: function () { return ONE_REPO; } },
-    mapIds: { get: function () { return MAP_IDS; } },   // map_ids: trial: Publish gives short IDs (own.js mapIdFor)
+    mapIds: { get: function () { return MAP_IDS; } },   // map_ids: yes: Publish gives short IDs (own.js mapIdFor)
     setPrivate: { get: function () { return setPrivate; } },
     liveOnSave: { get: function () { return liveOnSave; } },
     webRo: { get: function () { return WEBRO; } },   // Settings, Editing, Website maps not editable

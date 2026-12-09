@@ -1,15 +1,15 @@
-// Short IDs for published maps on trial (map_ids: trial in _config.yml, the demo; book File names and map IDs, Build: an
+// Short IDs for published maps (map_ids: yes in _config.yml, the demo; book File names and map IDs, Build: an
 // experiment; own.js idNext, atlas-app.html idAddr, addr, idLine; build.py stage_public). GitHub played by this script, as
 // tests/publish.js plays it.
-//   1. Publish writes map-id (five characters of Crockford's base32), map-id-version 1, map-id-versions "1 <today>" and
-//      map-id-trial: yes into the map's page beside public: and published:; its confirm names the ID and the ID's address.
-//   2. The owner opens it: its address is #<ID>/<name words>, the line under its title: ID <ID>.1 (trial), with Copy.
-//   3. Publish this version: the same ID, version 2, versions "1 <today>, 2 <today>"; undo puts 1 back, redo 2.
+//   1. Publish writes map-id (five characters of Crockford's base32), map-id-version 1, map-id-versions "1 <today> <commit>"
+//      into the map's page beside public: and published: (a page's map-id-trial line dropped); its confirm names the ID's address.
+//   2. The owner opens it: its address is #<ID>/<name words>, the line under its title: ID <ID>.1, with Copy.
+//   3. Publish this version: the same ID, version 2, versions "1 <today> <commit>, 2 <today> <commit>"; undo puts 1 back, redo 2.
 //   4. Unpublish keeps the ID lines; Publish again: the same ID, version 3.
 //   5. The first Publish of another map undone: its ID lines gone with public: and published:; a new ID, not the first's.
 //   6. A visitor (the build's public version in the index with its ID): #<ID>, #<id> in small letters and #<ID>/any words
 //      open it, the address rewritten to #<ID>/<name words>; the public name still opens it; #<ID>.1 says version 1 is
-//      not kept and names the versions; #<ID>.9 that there is none; an ID no map has said so.
+//      not kept and which is shown; #<ID>.9 that there is none; an ID no map has said so.
 //   7. Settings' Address: ID alone gives #<ID>, Name the public name; kept after a reload.
 //   8. The same addresses in the site's Default style (Website and GitHub), the one a visitor opens.
 //   No script error.
@@ -28,7 +28,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   // the data repository: files now, and each commit's files
   var D = { files: {}, commits: [], at: {} }, S = { writes: 0 }, puts = [], refuse = false, extra = [];   // extra: entries added to the site's index.json
   var commit = function (msg) { var sha = crypto.createHash('sha1').update('c' + D.commits.length + msg).digest('hex'); D.commits.push(sha); D.at[sha] = Object.assign({}, D.files); return sha; };
-  D.files['maps/' + ID + '.xml'] = text; D.files['maps/' + ID + '.md'] = page0('Publish test map');
+  D.files['maps/' + ID + '.xml'] = text; D.files['maps/' + ID + '.md'] = page0('Publish test map', 'map-id-trial: yes\n');   // a line of the trial's pages, dropped at the first Publish
   D.files['maps/' + ID2 + '.xml'] = text; D.files['maps/' + ID2 + '.md'] = page0('Test glycolysis');   // a second map, for the names (10)
   commit('start');
   var head = function () { return D.commits[D.commits.length - 1]; };
@@ -121,23 +121,25 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   await pick(page, ID, 'Publish'); await settle(page);
   var MID = bare('map-id');
   ok('1. an ID of five Crockford characters', /^[0-9A-HJKMNP-TV-Z]{5}$/.test(MID || ''), D.files['maps/' + ID + '.md']);
-  ok('1. version 1, its date, on trial, beside public: and published:', bare('map-id-version') === '1' && bare('map-id-versions') === '1 ' + today && bare('map-id-trial') === 'yes' && bare('public') === 'publish-test-map' && /^[0-9a-f]{40}$/.test(bare('published') || ''), D.files['maps/' + ID + '.md']);
+  var P1 = (bare('published') || '').slice(0, 7);
+  ok('1. version 1, its date and commit, beside public: and published:', bare('map-id-version') === '1' && bare('map-id-versions') === '1 ' + today + ' ' + P1 && bare('map-id-trial') === null && bare('public') === 'publish-test-map' && /^[0-9a-f]{40}$/.test(bare('published') || ''), D.files['maps/' + ID + '.md']);
   ok('1. one write, nothing in the map\'s file', puts.length === 1 && puts[0] === 'data:PUT:/contents/maps/' + ID + '.md' && D.files['maps/' + ID + '.xml'] === text, puts.join());
-  ok('1. the confirm names the ID and its address', dialogs.length === 1 && dialogs[0] === 'This map goes on your website at ' + base + '#' + MID + '/publish-test-map in a minute or two, with the ID ' + MID + '.1 (on trial). Anyone can see and download it.', dialogs.join(' | '));
+  ok('1. the confirm names the ID\'s address', dialogs.length === 1 && dialogs[0] === 'This map goes on your website at ' + base + '#' + MID + '/publish-test-map in a minute or two. Anyone can see and download it.', dialogs.join(' | '));
   // 2. the owner's view
   await load(page);
   await (await row(page, ID)).click(); await page.waitForTimeout(1500);
   ok('2. the address is the ID with the name\'s words', (await hash(page)) === '#' + MID + '/publish-test-map', await hash(page));
-  ok('2. the line under the title', /^ID [0-9A-Z]{5}\.1 \(trial\)Copy$/.test(await under(page)) && (await under(page)).indexOf(MID + '.1') === 3, await under(page));
+  ok('2. the line under the title', /^ID [0-9A-Z]{5}\.1Copy$/.test(await under(page)) && (await under(page)).indexOf(MID + '.1') === 3, await under(page));
   // 3. Publish this version, undo, redo
   D.files['maps/' + ID + '.xml'] = text.replace('</sbml>', '</sbml>\n<!-- edited -->'); commit('Moved in the viewer');
   await load(page); dialogs = [];
   await pick(page, ID, 'Publish this version'); await settle(page);
-  ok('3. the same ID, version 2, both dates', bare('map-id') === MID && bare('map-id-version') === '2' && bare('map-id-versions') === '1 ' + today + ', 2 ' + today, D.files['maps/' + ID + '.md']);
-  ok('3. its confirm names the new version', dialogs.length === 1 && dialogs[0] === 'The version on your website is replaced by this one in a minute or two. Its address stays; its ID becomes ' + MID + '.2.', dialogs.join(' | '));
+  var P2 = (bare('published') || '').slice(0, 7);
+  ok('3. the same ID, version 2, both dates and commits', bare('map-id') === MID && bare('map-id-version') === '2' && P2 !== P1 && bare('map-id-versions') === '1 ' + today + ' ' + P1 + ', 2 ' + today + ' ' + P2, D.files['maps/' + ID + '.md']);
+  ok('3. its confirm names the new version', dialogs.length === 1 && dialogs[0] === 'The version on your website is replaced by this one, ' + MID + '.2, in a minute or two.', dialogs.join(' | '));
   await (await row(page, ID)).click(); await page.waitForTimeout(500);
   await page.keyboard.press('Control+z'); await settle(page);
-  ok('3. undo: version 1 back', bare('map-id') === MID && bare('map-id-version') === '1' && bare('map-id-versions') === '1 ' + today, D.files['maps/' + ID + '.md']);
+  ok('3. undo: version 1 back', bare('map-id') === MID && bare('map-id-version') === '1' && bare('map-id-versions') === '1 ' + today + ' ' + P1, D.files['maps/' + ID + '.md']);
   await page.keyboard.press('Control+Shift+z'); await settle(page);
   ok('3. redo: version 2 again', bare('map-id-version') === '2', D.files['maps/' + ID + '.md']);
   // 4. Unpublish keeps the ID; Publish again
@@ -158,23 +160,23 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   // 6. a visitor
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
   var pn = bare('public');
-  extra = [Object.assign({}, tpl, { id: pn, title: 'Publish test map', topic: 'Publish test map', group: 'Publish test', tag: 'public', published: true, publicAt: bare('published'), editPath: '', mapId: MID, mapVersion: 3, mapVersions: bare('map-id-versions'), mapIdTrial: true })];
+  extra = [Object.assign({}, tpl, { id: pn, title: 'Publish test map', topic: 'Publish test map', group: 'Publish test', tag: 'public', published: true, publicAt: bare('published'), editPath: '', mapId: MID, mapVersion: 3, mapVersions: bare('map-id-versions') })];
   page = await mk(false);
   await load(page, MID);
   ok('6. #<ID> opens it', (await on(page)) === pn, await on(page));
   ok('6. the address rewritten to the ID with the name\'s words', (await hash(page)) === '#' + MID + '/publish-test-map', await hash(page));
-  ok('6. the line under the title', (await under(page)) === 'ID ' + MID + '.3 (trial)Copy', await under(page));
+  ok('6. the line under the title', (await under(page)) === 'ID ' + MID + '.3Copy', await under(page));
   await load(page, MID.toLowerCase() + '/any-words');
   ok('6. small letters and other words open it too', (await on(page)) === pn && (await hash(page)) === '#' + MID + '/publish-test-map', (await on(page)) + ' ' + (await hash(page)));
   await load(page, pn);
   ok('6. the public name still opens it', (await on(page)) === pn);
   await load(page, MID + '.1');
-  ok('6. an older version: said not kept, the versions named', (await on(page)) === pn && (await under(page)).indexOf('Version 1 of ' + MID + ' is not kept on this site. This is version 3, the newest; versions: 1 ' + today) >= 0, await under(page));
+  ok('6. an older version: said not kept, the one shown named', (await on(page)) === pn && (await under(page)).indexOf('Version 1 is not kept. Showing version 3.') >= 0, await under(page));
   await load(page, MID + '.9');
-  ok('6. a version that does not exist: said', (await under(page)).indexOf('There is no version 9 of ' + MID + '.') >= 0, await under(page));
+  ok('6. a version that does not exist: said', (await under(page)).indexOf('No version 9. Showing version 3.') >= 0, await under(page));
   var none = MID === 'ZZZZZ' ? 'YYYYY' : 'ZZZZZ';
   await load(page, none);
-  ok('6. an ID no map has: said', (await under(page)) === 'No map on this site has the ID ' + none + '.', await under(page));
+  ok('6. an ID no map has: said', (await under(page)) === 'No map with ID ' + none + '.', await under(page));
   // 7. Settings' Address
   await load(page, MID);
   await page.evaluate(function () { var s = document.getElementById('m2-set-addr'); s.value = 'id'; s.dispatchEvent(new Event('change')); });

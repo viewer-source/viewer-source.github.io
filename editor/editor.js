@@ -9513,16 +9513,16 @@
   function idNext(m) {
     if (!V.mapIds) return null;
     var h = idNow(m), id = mapIdFor(m), v = (h ? h.v : 0) + 1, vs = (h && h.vs ? h.vs + ", " : "") + v + " " + today();
-    return { id, v, vs, set: { "map-id": JSON.stringify(id), "map-id-version": String(v), "map-id-versions": JSON.stringify(vs), "map-id-trial": "yes" } };
+    return { id, v, vs, set: { "map-id": JSON.stringify(id), "map-id-version": String(v), "map-id-versions": JSON.stringify(vs) }, drop: ["map-id-trial"] };
   }
   function idBack(m) {
     var h = idNow(m);
-    return h ? { set: { "map-id": JSON.stringify(h.id), "map-id-version": String(h.v), "map-id-versions": JSON.stringify(h.vs), "map-id-trial": "yes" }, h } : { drop: ["map-id", "map-id-version", "map-id-versions", "map-id-trial"], h: null };
+    return h ? { set: { "map-id": JSON.stringify(h.id), "map-id-version": String(h.v), "map-id-versions": JSON.stringify(h.vs) }, h } : { drop: ["map-id", "map-id-version", "map-id-versions"], h: null };
   }
   function markU(m, what) {
     var id = m.id, name2 = pubName0(m) || publicNameFor(m), was = m.publishedAt || "", nx = what === "unpublish" ? null : idNext(m);
     var address = location.origin + location.pathname + "#" + (nx ? nx.id + "/" + slug(mapName(m)) : name2);
-    var q = what === "publish" ? { title: "Publish", text: "This map goes on your website at " + address + " in a minute or two" + (nx ? ", with the ID " + nx.id + "." + nx.v + " (on trial)" : "") + ". Anyone can see and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish this version", text: "The version on your website is replaced by this one in a minute or two. Its address stays" + (nx ? (nx.v > 1 ? "; its ID becomes " : "; it gets the ID ") + nx.id + "." + nx.v + (nx.v > 1 ? "" : " (on trial)") : "") + "." + (m.publishedAt === "live" ? " Later saves stay on GitHub until you publish again or edit it in Website." : ""), yes: "Publish" } : null;
+    var q = what === "publish" ? { title: "Publish", text: "This map goes on your website at " + address + " in a minute or two. Anyone can see and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish this version", text: "The version on your website is replaced by this one" + (nx ? ", " + nx.id + "." + nx.v + "," : "") + " in a minute or two." + (m.publishedAt === "live" ? " Later saves stay on GitHub until you publish again or edit it in Website." : ""), yes: "Publish" } : null;
     return (q ? ask(q) : Promise.resolve(true)).then(function(go) {
       if (go) return markGo(m, what, id, name2, was, nx);
     });
@@ -9550,7 +9550,9 @@
   function markGo(m, what, id, name2, was, nx) {
     var ib = nx ? idBack(m) : null;
     var lines = function(at3, ids) {
-      return { set: Object.assign({ public: JSON.stringify(name2), published: JSON.stringify(at3) }, ids && ids.set), drop: ids && ids.drop };
+      var set = Object.assign({ public: JSON.stringify(name2), published: JSON.stringify(at3) }, ids && ids.set);
+      if (ids && ids.vs != null && /^[0-9a-f]{40}$/.test(at3 || "")) set["map-id-versions"] = JSON.stringify(ids.vs + " " + at3.slice(0, 7));
+      return { set, drop: ids && ids.drop };
     };
     var off = { drop: ["public", "published"].concat(nx && ib.drop ? ib.drop : []), set: nx && ib.set ? ib.set : void 0 }, msg = { publish: "Map published in the viewer", changes: "Map published again in the viewer", unpublish: "Map unpublished in the viewer" }[what];
     var write2 = function(spec, message) {
@@ -12929,7 +12931,6 @@
       e.mapId = meta["map-id"];
       e.mapVersion = parseInt(meta["map-id-version"], 10) || 0;
       e.mapVersions = meta["map-id-versions"] || "";
-      e.mapIdTrial = meta["map-id-trial"] === "yes";
     }
     if (sbm) {
       e.editBase = emptyBase();

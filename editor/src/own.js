@@ -1024,10 +1024,10 @@ import { ask, tell } from './say.js';
         return Promise.resolve(f ? blobSha(x[1]) : '').then(function (h) { if (!f || f.sha !== h) throw new Error('its latest changes are not on GitHub yet. Try again in a moment'); });
       });
     }
-    // Short IDs on trial (map_ids: trial in _config.yml, the demo; book File names and map IDs, Build: an experiment): the
+    // Short IDs (map_ids: yes in _config.yml, the demo; book File names and map IDs): the
     // first Publish gives the map an ID, five characters of Crockford's base32 (digits and capitals without I, L, O, U),
     // free among every ID this site's list knows; each Publish raises its version. Written into the map's page beside
-    // public: and published: (map-id, map-id-version, map-id-versions: each version with its date, map-id-trial: yes), never
+    // public: and published: (map-id, map-id-version, map-id-versions: each version with its date), never
     // into its file or its name; kept through Unpublish, so an ID is never given to another map
     var idGiven;   // idGiven: map ID -> { id, v, vs } written from this page, before the list reads them back
     function idNow(m) { idGiven = idGiven || {}; return idGiven[m.id] || (m.mapId ? { id: m.mapId, v: m.mapVersion || 0, vs: m.mapVersions || '' } : null); }
@@ -1044,20 +1044,20 @@ import { ask, tell } from './say.js';
       }
     }
     function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-    function idNext(m) {   // the ID lines a Publish writes: { id, v, vs, set } (null off the trial)
+    function idNext(m) {   // the ID lines a Publish writes: { id, v, vs, set } (null where the site gives none)
       if (!V.mapIds) return null;
       var h = idNow(m), id = mapIdFor(m), v = (h ? h.v : 0) + 1, vs = (h && h.vs ? h.vs + ', ' : '') + v + ' ' + today();
-      return { id: id, v: v, vs: vs, set: { 'map-id': JSON.stringify(id), 'map-id-version': String(v), 'map-id-versions': JSON.stringify(vs), 'map-id-trial': 'yes' } };
+      return { id: id, v: v, vs: vs, set: { 'map-id': JSON.stringify(id), 'map-id-version': String(v), 'map-id-versions': JSON.stringify(vs) }, drop: ['map-id-trial'] };   // a page given its ID while IDs were on trial loses that line
     }
     function idBack(m) {   // the ID lines as they were before a Publish: set back, or dropped where there were none
       var h = idNow(m);
-      return h ? { set: { 'map-id': JSON.stringify(h.id), 'map-id-version': String(h.v), 'map-id-versions': JSON.stringify(h.vs), 'map-id-trial': 'yes' }, h: h } : { drop: ['map-id', 'map-id-version', 'map-id-versions', 'map-id-trial'], h: null };
+      return h ? { set: { 'map-id': JSON.stringify(h.id), 'map-id-version': String(h.v), 'map-id-versions': JSON.stringify(h.vs) }, h: h } : { drop: ['map-id', 'map-id-version', 'map-id-versions'], h: null };
     }
     function markU(m, what) {
       var id = m.id, name = pubName0(m) || publicNameFor(m), was = m.publishedAt || '', nx = what === 'unpublish' ? null : idNext(m);
       var address = location.origin + location.pathname + '#' + (nx ? nx.id + '/' + slug(mapName(m)) : name);   // the address visitors use: no ?style= of the page it is published from
-      var q = what === 'publish' ? { title: 'Publish', text: 'This map goes on your website at ' + address + ' in a minute or two' + (nx ? ', with the ID ' + nx.id + '.' + nx.v + ' (on trial)' : '') + '. Anyone can see and download it.', yes: 'Publish' }
-        : what === 'changes' ? { title: 'Publish this version', text: 'The version on your website is replaced by this one in a minute or two. Its address stays' + (nx ? (nx.v > 1 ? '; its ID becomes ' : '; it gets the ID ') + nx.id + '.' + nx.v + (nx.v > 1 ? '' : ' (on trial)') : '') + '.' + (m.publishedAt === 'live' ? ' Later saves stay on GitHub until you publish again or edit it in Website.' : ''), yes: 'Publish' } : null;
+      var q = what === 'publish' ? { title: 'Publish', text: 'This map goes on your website at ' + address + ' in a minute or two. Anyone can see and download it.', yes: 'Publish' }
+        : what === 'changes' ? { title: 'Publish this version', text: 'The version on your website is replaced by this one' + (nx ? ', ' + nx.id + '.' + nx.v + ',' : '') + ' in a minute or two.' + (m.publishedAt === 'live' ? ' Later saves stay on GitHub until you publish again or edit it in Website.' : ''), yes: 'Publish' } : null;
       return (q ? ask(q) : Promise.resolve(true)).then(function (go) { if (go) return markGo(m, what, id, name, was, nx); });   // Unpublish: no question
     }
     // Editing a website map directly (book/website-editing.md): the first save of a map edited as a website row makes its
@@ -1075,7 +1075,11 @@ import { ask, tell } from './say.js';
     }
     function markGo(m, what, id, name, was, nx) {   // the map's state taken when the question is answered; nx: the ID lines this Publish writes (idNext)
       var ib = nx ? idBack(m) : null;
-      var lines = function (at, ids) { return { set: Object.assign({ public: JSON.stringify(name), published: JSON.stringify(at) }, ids && ids.set), drop: ids && ids.drop }; };
+      var lines = function (at, ids) {
+        var set = Object.assign({ public: JSON.stringify(name), published: JSON.stringify(at) }, ids && ids.set);
+        if (ids && ids.vs != null && /^[0-9a-f]{40}$/.test(at || '')) set['map-id-versions'] = JSON.stringify(ids.vs + ' ' + at.slice(0, 7));   // the new version with the commit drawn, so an older state can be drawn later
+        return { set: set, drop: ids && ids.drop };
+      };
       var off = { drop: ['public', 'published'].concat(nx && ib.drop ? ib.drop : []), set: nx && ib.set ? ib.set : undefined }, msg = { publish: 'Map published in the viewer', changes: 'Map published again in the viewer', unpublish: 'Map unpublished in the viewer' }[what];
       var write = function (spec, message) {
         pubGiven = pubGiven || {};
@@ -2923,7 +2927,7 @@ import { ask, tell } from './say.js';
       if (meta.example === 'true') e.example = true;
       e.drawnText = function () { return c.text; };   // the text drawn, sha c.sha (markOnGh)
       if (meta.public && (meta.published === 'live' || /^[0-9a-f]{40}$/.test(meta.published || ''))) { e.publicName = meta.public; e.publishedAt = meta.published; e.tag = 'public'; }   // published (markU): its public name and the commit drawn for visitors
-      if (/^[0-9A-HJKMNP-TV-Z]{5}$/.test(meta['map-id'] || '')) { e.mapId = meta['map-id']; e.mapVersion = parseInt(meta['map-id-version'], 10) || 0; e.mapVersions = meta['map-id-versions'] || ''; e.mapIdTrial = meta['map-id-trial'] === 'yes'; }   // its short ID (idNext), kept through Unpublish
+      if (/^[0-9A-HJKMNP-TV-Z]{5}$/.test(meta['map-id'] || '')) { e.mapId = meta['map-id']; e.mapVersion = parseInt(meta['map-id-version'], 10) || 0; e.mapVersions = meta['map-id-versions'] || ''; }   // its short ID (idNext), kept through Unpublish
       if (sbm) { e.editBase = emptyBase(); e.ownText = function () { return c.text; }; e.editPath = 'maps/' + id + '.sbgn'; }   // edited from the GraphML of its own text, saved into its file (sbgn.js)
       return e;
     }
