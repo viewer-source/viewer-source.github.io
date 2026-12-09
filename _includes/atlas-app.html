@@ -4588,6 +4588,7 @@ page, so its styles keep the base they were made on).
   if (listHold) setTimeout(function () { if (listHold) { listHold = false; if (siteList) buildList(document.getElementById('m2-search').value); } }, 3000);
   function setPrivate(list) { privList = list; privIn = true; listHold = false; if (siteList) refreshMine(); }
   function setMaps(list) {
+    var fresh = list !== siteList;   // the site's index read again, not the list kept (refreshMine)
     // a link (kind "link", url; e.g. the KEGG hover pictures): a list entry that opens another page, kept
     // apart from the maps (siteList included, which the editor reads), so it is never routed, stepped, loaded, counted
     // or edited here
@@ -4598,7 +4599,13 @@ page, so its styles keep the base they were made on).
     // is the map's own ID does not take the map's place below
     var privPub = {}; privList.forEach(function (m) { if (m.publicName) privPub[m.publicName] = 1; });
     var pv = list.filter(function (m) { return !m.priv && m.publicAt && privPub[m.id]; });   // kept apart: Open the site's version (own.js)
-    publicVersions = pv.length ? pv : publicVersions.filter(function (m) { return privPub[m.id]; });   // siteList given back (refreshMine) has them out already: those still published kept
+    var inPv = {}, inList = {};
+    pv.forEach(function (m) { inPv[m.id] = 1; });
+    if (fresh && pv.length) list.forEach(function (m) { inList[m.id] = 1; });
+    // those found now join the ones kept (siteList given back by refreshMine has them out already): a public version
+    // matched late, its map's public name read after the index, never takes the others' place; a fresh index drops those
+    // it no longer lists
+    publicVersions = pv.concat(publicVersions.filter(function (m) { return privPub[m.id] && !inPv[m.id] && !(fresh && pv.length && !inList[m.id]); }));
     list = list.filter(function (m) { return m.priv || !(m.publicAt && privPub[m.id]); });
     var built = {}; list = list.filter(function (m) { if (!m.priv) built[m.id] = 1; return !m.priv; });   // siteList given back (refreshMine) holds the private ones of the last call
     list = list.concat(privList.filter(function (m) { return !built[m.id]; }));   // a map the build drew stays the build's
