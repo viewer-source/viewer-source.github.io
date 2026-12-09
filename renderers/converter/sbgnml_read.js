@@ -10,7 +10,7 @@
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = '2f557b6';   // the converter's commit this copy was taken from
+  var VERSION = '40f2b96';   // the converter's commit this copy was taken from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
@@ -351,6 +351,11 @@
     if (every.length > 1) say('summary', 'map ' + (which + 1) + ' of ' + every.length + ' in the file (' + (get(m, 'id') || 'no id') + ')');
     var defs = new Map();
     below(m, function (e) { return isR(e, 'colorDefinition'); }).forEach(function (c) { defs.set(get(c, 'id'), rget(c, 'value')); });
+    // the map's own drawing choices (the viewer's namespace): its clone markers' colour, kept on each marked node
+    var drw = null;
+    sKids(m, 'extension').some(function (x) { return kids(x).some(function (d) { if (d.localName === 'drawing' && d.namespaceURI === DRAWING) { drw = d; return true; } return false; }); });
+    var cloneColour = drw ? get(drw, 'clone-colour') : null;
+    cloneColour = cloneColour && /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(cloneColour) ? cloneColour.toUpperCase() : null;
     var grads = new Map();   // a linear gradient's id -> its first and last stop, as yEd's two fill colours
     ['linearGradient', 'radialGradient'].forEach(function (k) {
       below(m, function (e) { return isR(e, k); }).forEach(function (gr) {
@@ -453,7 +458,13 @@
         d.way = ['left', 'right', 'up', 'down'].indexOf(get(g, 'orientation')) >= 0 ? get(g, 'orientation') : 'right';
         if (cls === 'terminal') data['SBGN class'] = 'terminal';
       }
-      if (sKid(g, 'clone')) skip('clone marker', i);
+      var cl = sKid(g, 'clone');
+      if (cl && has(CLASS, kind)) {   // a clone marker (2.3.3): kept as node properties, its label with it
+        data['SBGN clone'] = 'yes';
+        var cll = sKid(cl, 'label');
+        if (cll && (get(cll, 'text') || '').trim()) data['SBGN clone label'] = get(cll, 'text').trim();
+        if (cloneColour) data['SBGN clone colour'] = cloneColour;
+      }
       sKids(g, 'glyph').forEach(function (c) { if (get(c, 'class') !== 'state variable' && get(c, 'class') !== 'unit of information') glyph(c, kind === 'Complex' ? i : parent); });
     }
     sKids(m, 'glyph').forEach(function (g) { glyph(g, get(g, 'compartmentRef')); });

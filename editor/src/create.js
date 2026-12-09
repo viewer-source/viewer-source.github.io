@@ -2,7 +2,7 @@ import { shared, V } from './state.js';
 import { G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, src, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO } from './sbgn.js';
-import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
+import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbNotation, sbNotationSet, sbCloneColour, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
 import { sbJs } from './engines.js';
 import { CD_DEF_KEY, CD_GATE, PF_CD, cdClick, cdDeleteItem, cdFill, cdGateMarks, cdGhost, cdInfo, cdItems, cdKind, cdMake, cdNameDown, cdOverMarks, cdPal } from './cdcreate.js';
 import { origAll, origKeep, origGh, origPut } from './own.js';
@@ -231,6 +231,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       sbgn: 'Follows SBGN Activity Flow. The map is saved as an Activity Flow SBGN-ML file.',
       prot: 'Ticked, protein activities show their auxiliary unit. An activity without one is a protein activity by default.',
       sites: "A state variable shows its site (P@S1177). Unticked, the value alone (P), also in a saved SBGN-ML map; the sites stay in the notes.",
+      bind: 'The map draws association and dissociation as their glyphs wherever a process binds or splits a complex, found by the software. Unticked, every process is drawn as a process.',
+      clone: 'A glyph drawn more than once on the map carries a clone marker on every copy. The colour takes #RRGGBB or #RRGGBBAA (the last two digits: opacity); empty, grey.',
       cdc: 'The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed.'
     };
     }
@@ -254,6 +256,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', 'Reduced notation', INFO.strict) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', 'Show sites', INFO.sites) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox"><span>Association and dissociation</span></label>', 'Association and dissociation', INFO.bind) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-pclone" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox"><span>Clone markers</span></label>', 'Clone markers', INFO.clone) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-pccol" hidden><label class="m2-ed-phyb" title="Clone marker colour: #RRGGBB or #RRGGBBAA; empty, grey."><span>Colour</span> <input type="text" size="10" spellcheck="false" placeholder="#BDBDBD"></label></div>' +
       '<div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector('.m2-ed-psigns');
     }
@@ -522,6 +527,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (!pb.hidden) { var pf = protFile(); if (pf != null) protOn = pf; k = palKey(); }
       if (pbc.checked !== protOn) pbc.checked = protOn;
       var ps = pal.querySelector('.m2-ed-psites input'); if (ps.checked !== !!V.sites) ps.checked = !!V.sites;
+      sbNotation(pal);
       var cc = pal.querySelector('.m2-ed-pcdc'), ccb = cc.querySelector('input'); cc.hidden = false;   // hidden on a CellDesigner map (cdFill)
       if (ccb.checked !== compat()) ccb.checked = compat();
       if (shared.palShown === k + compat()) return;
@@ -556,6 +562,10 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       shared.palShown = null; palShow(); paint();
     });
     pal.querySelector('.m2-ed-psites input').addEventListener('change', function (e) { e.target.blur(); if (V.setSites) V.setSites(e.target.checked); });   // Show sites, the viewer's setting (undone with the settings)
+    pal.querySelector('.m2-ed-pbind input').addEventListener('change', function (e) { e.target.blur(); sbNotationSet('association', e.target.checked); palShow(); paint(); });   // blurred: the editor's keys (undo) work at once
+    pal.querySelector('.m2-ed-pclone input').addEventListener('change', function (e) { e.target.blur(); sbNotationSet('clones', e.target.checked); palShow(); paint(); });
+    pal.querySelector('.m2-ed-pccol input').addEventListener('change', function (e) { if (sbCloneColour(e.target.value) === false) e.target.value = ''; e.target.blur(); palShow(); paint(); });
+    window.m2EditAllowed = function () { if (on) { palShow(); paint(); } };   // the Settings ticks (atlas-app.html): the palette's ticks shown or hidden
     pal.querySelector('.m2-ed-pprot input').addEventListener('change', function (e) {   // every protein activity given the box or not, one undo step
       protOn = e.target.checked; e.target.blur();   // the editor's keys (undo) work at once, not the tick box's
       var t2 = palOn() ? sbJs.proteinBoxes(shared.text, protOn) : shared.text;

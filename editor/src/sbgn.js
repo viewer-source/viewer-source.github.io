@@ -127,6 +127,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
       sbK.bad = !(shared.sbLast && shared.sbLast[0] === shared.text && shared.sbLast[2] === shared.sb);
       if (!sbK.bad) { sbK.kind = edOf(s).mapKind(s); sbK.af = edOf(s).isAf(s); }
     }
+    var folMemo;   // [file, GraphML] last followed
     function sbKind(how) {   // how: 'follow' (a change made here), 'back' (undo, redo), none (a paint: reads only)
       if (!shared.sb || !sbJs) return 'empty';
       if (how) sbPlace();   // a change (parse)
@@ -136,6 +137,13 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         else sbK.text = shared.text;
       }
       if (sbK.bad) return sbK.kind;
+      if (how === 'follow') {   // the map's notation choices (sbgn_edit.follow): a process found to bind drawn as association, a glyph drawn twice marked
+        var M, f = src();
+        if (folMemo && folMemo[0] === f && folMemo[1] === shared.text) M = {};   // read once per change: the same file and GraphML follow already
+        else { try { M = sbJs.follow(f, shared.text); } catch (e) { M = {}; } }
+        if (Object.keys(M).length) { setText(sbJs.setPropsAll(shared.text, M)); sbRead(); if (sbK.bad) return sbK.kind; }
+        folMemo = [src(), shared.text];
+      }
       if (sbK.g == null || how === 'back') sbK.g = sbK.af;
       else if (how === 'follow' && sbK.g !== sbK.af) {
         var g, key = shared.text.replace(GEO, '');

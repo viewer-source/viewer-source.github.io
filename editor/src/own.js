@@ -2925,7 +2925,6 @@ import { ask, tell } from './say.js';
       if (c.click) e.annotation = u.click;
       if (meta.deleted) e.deleted = meta.deleted;
       if (meta.example === 'true') e.example = true;
-      if (meta.association === 'specific') e.specific = true;   // opens with SBGN's circles while the browser keeps no choice (generic())
       e.drawnText = function () { return c.text; };   // the text drawn, sha c.sha (markOnGh)
       if (meta.public && (meta.published === 'live' || /^[0-9a-f]{40}$/.test(meta.published || ''))) { e.publicName = meta.public; e.publishedAt = meta.published; e.tag = 'public'; }   // published (markU): its public name and the commit drawn for visitors
       if (/^[0-9a-hjkmnp-tv-z]{6}$/.test(meta['map-id'] || '')) { e.mapId = meta['map-id']; e.mapVersion = parseInt(meta['map-id-version'], 10) || 0; e.mapVersions = meta['map-id-versions'] || ''; }   // its short ID (idNext), kept through Unpublish

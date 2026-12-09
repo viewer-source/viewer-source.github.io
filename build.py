@@ -327,7 +327,8 @@ def drawn(name, nodes, extra=b''):
     w, h = (int(float(v)) for v in re.search(r'<svg[^>]* width="([\d.]+)" height="([\d.]+)"', text).groups())
     v = hashlib.sha1(open(svg, 'rb').read() + open(ann, 'rb').read() + extra).hexdigest()[:10]
     return dict({'image': '/downloads/%s.svg' % name, 'annotation': '/atlas-data/%s.json' % name, 'width': w, 'height': h, 'v': v},
-                **({'shapes': True} if 'class="sbgn-generic"' in text else {}))   # association or dissociation drawn
+                **({'shapes': True} if 'class="sbgn-generic"' in text else {}),   # association or dissociation drawn
+                **({'clones': True} if 'class="sbgn-clone"' in text else {}))   # clone markers drawn
 
 
 def converted(src, name, body, keep=False, reader=None):
@@ -466,7 +467,7 @@ def entry_of(title, group, order, d, **more):
                  'annotation': d['annotation'], 'image_error': '', 'v': d['v'], 'colours': True, 'legend': 'sbgn',
                  'downloads': [{'label': 'SBGN-ML', 'url': d['file']}, {'label': 'SVG', 'url': d['image']},
                                {'label': 'Newt', 'url': 'http://web.newteditor.org/?URL=' + SITE + d['file']}]},
-                **({'shapes': True} if d.get('shapes') else {}), **{k: d[k] for k in ('src', 'edit_path', 'edit_base', 'made_here') if k in d}, **more)
+                **({'shapes': True} if d.get('shapes') else {}), **({'clones': True} if d.get('clones') else {}), **{k: d[k] for k in ('src', 'edit_path', 'edit_base', 'made_here') if k in d}, **more)
 
 
 BINNED = None
@@ -656,8 +657,6 @@ def stage_public(data):
         ids = ''
         if re.match(r'^[0-9a-hjkmnp-tv-z]{6}$', meta.get('map-id', '')) and re.match(r'^[1-9][0-9]*$', meta.get('map-id-version', '')):
             ids = 'map-id: %s\nmap-id-version: %s\nmap-id-versions: %s\n' % (q(meta['map-id']), meta['map-id-version'], q(re.sub(r'[^0-9A-Za-z ,.:-]', '', meta.get('map-id-versions', ''))))
-        if specific(meta):   # SBGN's circles on first view (specific), from the page as it is now, as the short ID
-            ids += 'association: "specific"\n'
         open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)
         open(os.path.join(out, name + '.md'), 'w', encoding='utf-8').write(
             '---\ntitle: %s\ntopic: %s\ngroup: %s\norder: %d\npublished: %s\n%s---\n%s' % (
@@ -665,12 +664,6 @@ def stage_public(data):
         names.add(name)
         n += 1
     print('public versions: %d staged' % n)
-
-
-def specific(meta):
-    # association: specific in a map's page: the map opens with SBGN's association and dissociation circles while the
-    # browser keeps no choice of its own (Settings, Association, dissociation)
-    return {'specific': True} if meta.get('association') == 'specific' else {}
 
 
 def front(text):
@@ -710,7 +703,7 @@ def published(search, taken, folder='published'):
         db.current = mid
         meta, body = entry(mid, folder)
         title = meta.get('title', mid)
-        more = {'topic': meta.get('topic', title), 'published': True, 'tag': 'public', 'written': meta.get('written', ''), **specific(meta)}
+        more = {'topic': meta.get('topic', title), 'published': True, 'tag': 'public', 'written': meta.get('written', '')}
         if own:   # its map's ID stays out of the public index: the owner's list knows it by its public name (this entry's id)
             more['public_at'] = meta.get('published', '')
             if meta.get('map-id'):   # its short ID (stage_public), for the address and the line under its title
@@ -736,7 +729,7 @@ def published(search, taken, folder='published'):
                       'scale': 1, 'annotation': '/atlas-data/%s.json' % mid, 'image_error': '', 'v': d['v'], 'src': blob_sha(f),
                       'colours': True, 'legend': 'sbgn' if ext == '.graphml' else 'celldesigner',
                       'downloads': [{'label': label, 'url': '/downloads/%s%s' % (mid, ext)}, {'label': 'SVG', 'url': '/downloads/%s.svg' % mid}]},
-                     **({'shapes': True} if d.get('shapes') else {}), **({} if own else {'edit_path': 'published/%s%s' % (mid, ext)}), **more)
+                     **({'shapes': True} if d.get('shapes') else {}), **({'clones': True} if d.get('clones') else {}), **({} if own else {'edit_path': 'published/%s%s' % (mid, ext)}), **more)
         search += search_entries(mid, nodes)
         taken.add(mid)
         write_entry(mid, e, body)
@@ -844,7 +837,8 @@ def main():
                             {'label': 'SVG', 'url': '/downloads/%s.svg' % mid}]}
         if d.get('shapes'):
             fm['shapes'] = True
-        fm.update(specific(meta))
+        if d.get('clones'):
+            fm['clones'] = True
         if meta.get('deleted'):
             fm['deleted'] = meta['deleted']
         if meta.get('example') == 'true':
@@ -888,7 +882,7 @@ def main():
             d['made_here'] = True
         search += search_entries(mid, nodes)
         title = meta.get('title', mid)
-        write_entry(mid, entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, topic=meta.get('topic', title), written=meta.get('written', ''), **specific(meta),
+        write_entry(mid, entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, topic=meta.get('topic', title), written=meta.get('written', ''),
                                   **({'deleted': meta['deleted']} if meta.get('deleted') else {}), **({} if data else {'tag': 'public'})), body)
         print('%s: SBGN-ML, %d clickable' % (mid, len(nodes)))
     for f in sorted(glob.glob(os.path.join(ROOT, 'maps', 'sbgn-ml', '*.sbgn'))) if data else []:   # an edited copy whose GraphML map went

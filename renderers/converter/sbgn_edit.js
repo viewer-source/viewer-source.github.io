@@ -577,7 +577,7 @@
   }
 
   // ---------- back into the SBGN-ML text ----------
-  function write(t, gtext, opt) { return binding(t, writeAll(t, gtext, opt), opt); }
+  function write(t, gtext, opt) { return binding(t, choicesOut(writeAll(t, gtext, opt), gtext, opt), opt); }
   function writeAll(t, gtext, opt) { return bendsOut(idsOut(refsOut(countsOut(nest(write0(t, gtext, opt), gtext, opt, t), gtext, opt, t), gtext, opt), gtext, opt), gtext, opt); }
 
   // ---------- association and dissociation in a file's style ----------
@@ -648,18 +648,155 @@
     return k * 2 > n;
   }
   var bindingMemo = [null, null];
-  function binding(t0, t, opt) {   // the processes made in the editor written in the style of the file t0 (as opened)
-    if (!/class\s*=\s*["'](association|dissociation)["']/.test(t0)) return t;   // no glyph in the file: no style
-    if (bindingMemo[0] !== t0) { var s0 = sbgn(t0, opt); bindingMemo = [t0, bindingStyle(s0) ? s0 : null]; }   // the file as opened is the same on every save
-    var S0 = bindingMemo[1];
-    if (!S0) return t;
-    var S = sbgn(t, opt), T = null;
+  function binding(t0, t, opt) {   // while the map's association choice is on: the processes made in the editor, or whose
+    // binding changed since the file t0 was opened, written as the rule decides (both ways); while its clone markers' choice
+    // is on, the same for the copies of an entity: a group of copies changed (one made, renamed, deleted) marked again
+    var ch = choicesQuick(t);
+    if (ch.association === false && ch.clones === false) return t;
+    if (bindingMemo[0] !== t0) bindingMemo = [t0, sbgn(t0, opt)];   // the file as opened is the same on every save
+    var S0 = bindingMemo[1], S = sbgn(t, opt), T = null;
+    // a choice not written in the file (an outside file): only what was made here follows it, the rest as its author left it
+    var ownA = ch.association === null, own = ch.clones === null;
+    if (ch.association === null || ch.clones === null) {   // no choice written: as the file was drawn when opened
+      var c = choicesOf(S0, t0);
+      if (ch.association === null) ch.association = c.association;
+      if (ch.clones === null) ch.clones = c.clones;
+    }
+    if (ch.association) Object.keys(S.glyph).forEach(function (id) {
+      var g = S.glyph[id].el, c = g.getAttribute('class') || '', k;
+      if (!BINDS.test(c)) return;
+      if (ownA && S0.glyph[id]) return;
+      k = bindingOf(S, id);
+      if (S0.glyph[id] && BINDS.test(S0.glyph[id].el.getAttribute('class') || '') && bindingOf(S0, id) === k) return;   // its shape as opened: the file's own glyph kept
+      if (c !== (k || 'process')) { T = T || new Tags(t, S.doc); T.set(g, 'class', k || 'process'); }
+    });
+    if (ch.clones) {
+      var by = cloneGroups(S), by0 = cloneGroups(S0);
+      Object.keys(by).forEach(function (key) {
+        if ((by0[key] || []).slice().sort().join(' ') === by[key].slice().sort().join(' ')) return;   // the same copies as opened
+        by[key].forEach(function (id) {
+          if (own && (by0[key] || []).indexOf(id) >= 0) return;   // a copy that was already one of these
+          T = T || new Tags(t, S.doc); cloneSet(T, S.glyph[id].el, by[key].length > 1, null);
+        });
+      });
+    }
+    return T ? T.text() : t;
+  }
+
+  // ---------- a map's own choices: association and dissociation, clone markers (notes/notation-choices.md) ----------
+  // Kept in the file, in the map's extension: <drawing xmlns="DRW" association="on" clones="on" clone-colour="#BDBDBDFF"/>
+  // (the namespace of rounded bends). A file without them: association on when the file is in association style
+  // (bindingStyle), clones on when a glyph carries <clone>. The editor's GraphML keeps each glyph's state as node
+  // properties (SBGN class, SBGN clone, its label and colour), which the writer follows (choicesOut); a tick decides
+  // them all (choiceProps), a save while on decides what changed (binding), and the editor's GraphML follows the file
+  // written (follow).
+  var DRW = 'https://viewer-source.github.io/ns/drawing', COLOUR_RE = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/;
+  function drawingOf(doc) {
+    var map = kids(doc.documentElement, 'map')[0], d = null;
+    if (map) kids(map, 'extension').some(function (x) { return kids(x, 'drawing').some(function (e) { if (e.namespaceURI === DRW) { d = e; return true; } return false; }); });
+    return d;
+  }
+  function choicesQuick(t) {   // from the text alone: true, false, or null (no choice written: read the file)
+    var m = t.match(/<([\w.-]+:)?drawing\s[^>]*xmlns(:[\w.-]+)?\s*=\s*["']https:\/\/viewer-source\.github\.io\/ns\/drawing["'][^>]*>/), d = m ? m[0] : '';
+    var at = function (k) { var q = d.match(new RegExp('\\s' + k + '\\s*=\\s*["\']([^"\']*)["\']')); return q ? q[1] : null; };
+    var a = at('association'), c = at('clones');
+    return { association: a === 'on' ? true : a === 'off' ? false : /class\s*=\s*["'](association|dissociation)["']/.test(t) ? null : false,
+             clones: c === 'on' ? true : c === 'off' ? false : /<([\w.-]+:)?clone[\s/>]/.test(t) ? null : false };
+  }
+  function choicesOf(S, t) {   // the map's choices: { association, clones, colour }
+    var d = drawingOf(S.doc), a = d && d.getAttribute('association'), c = d && d.getAttribute('clones'), col = d && d.getAttribute('clone-colour');
+    return { association: a === 'on' ? true : a === 'off' ? false : /class\s*=\s*["'](association|dissociation)["']/.test(t) && bindingStyle(S),
+             clones: c === 'on' ? true : c === 'off' ? false : /<([\w.-]+:)?clone[\s/>]/.test(t),
+             colour: col && COLOUR_RE.test(col) ? col.toUpperCase() : null };
+  }
+  function choices(t, opt) { return choicesOf(sbgn(t, opt), t); }
+  function setChoice(t, k, v, opt) {   // k: association or clones ('on', 'off'), clone-colour (a colour; null: none)
+    var S = sbgn(t, opt), d = drawingOf(S.doc), T = new Tags(t, S.doc);
+    if (d) { if (v == null) T.unset(d, k); else T.set(d, k, v); return T.text(); }
+    if (v == null) return t;
+    var map = kids(S.doc.documentElement, 'map')[0], ext = kids(map, 'extension')[0], el = '<drawing xmlns="' + DRW + '" ' + k + '="' + esc(v) + '"/>';
+    if (ext) {
+      var e = T.at.get(ext);
+      if (e[2]) T.ed.push([e[0], e[1], t.slice(e[0], e[1] - 2).replace(/\s+$/, '') + '>' + el + '</' + t.slice(e[0] + 1).match(/^[^\s/>]+/)[0] + '>']);
+      else T.ed.push([e[1], e[1], el]);
+    } else {
+      var notes = kids(map, 'notes')[0], at = notes ? T.end(notes) : T.at.get(map)[1], pre = t.slice(T.at.get(map)[0] + 1).match(/^([\w.-]+:)?/)[0];
+      var first = kids(map)[0], ind = first ? T.indent(first) : T.indent(map) + '  ';
+      T.ed.push([at, at, '\n' + ind + '<' + pre + 'extension>' + el + '</' + pre + 'extension>']);
+    }
+    return T.text();
+  }
+  function bindingAll(S) {   // every process's class by the rule: id -> association, dissociation or null
+    var M = {};
+    Object.keys(S.glyph).forEach(function (id) { if (BINDS.test(S.glyph[id].el.getAttribute('class') || '')) M[id] = bindingOf(S, id); });
+    return M;
+  }
+  // copies of one entity (SBGN PD L1 V2.1, 2.3.3, 3.5.3): the same class, name, state variables, units of information,
+  // members and compartment; glyphs on the map itself (a complex's members go with it), an empty set never
+  function cloneKey(g) {
+    var units = kids(g, 'glyph').filter(function (c) { return c.getAttribute('class') === 'unit of information'; }).map(bindingLabel).sort().join(';');
+    return bindingSelf(g) + '|' + units + '|' + (g.getAttribute('compartmentRef') || '');
+  }
+  function cloneGroups(S) {
+    var by = {};
     Object.keys(S.glyph).forEach(function (id) {
-      var g = S.glyph[id].el, k;
-      if (S0.glyph[id] || g.getAttribute('class') !== 'process' || !(k = bindingOf(S, id))) return;
-      T = T || new Tags(t, S.doc); T.set(g, 'class', k);
+      var g = S.glyph[id].el;
+      if (g.parentNode.localName !== 'map' || !ENT_RE.test(g.getAttribute('class') || '')) return;
+      var k = cloneKey(g); (by[k] = by[k] || []).push(id);
+    });
+    return by;
+  }
+  function cloneSet(T, g, on, label) {   // a glyph's <clone> put in (after its label and state, before its bbox) or taken out
+    var c = kid(g, 'clone');
+    if (!on) { if (c) T.cut(c); return; }
+    if (c) return;
+    var pre = T.t.slice(T.at.get(g)[0] + 1).match(/^([\w.-]+:)?/)[0], el = '<' + pre + 'clone' + (label ? '><' + pre + 'label text="' + esc(label) + '"/></' + pre + 'clone>' : '/>');
+    var after = kid(g, 'state') || kid(g, 'label'), b = kid(g, 'bbox');
+    var line = function (x) { var s = T.at.get(x)[0]; return /\n[ \t]*$/.test(T.t.slice(Math.max(0, s - 200), s)); };   // on a line of its own: the marker on one too
+    if (after) { var e = T.end(after); T.ed.push([e, e, (line(after) ? '\n' + T.indent(after) : '') + el]); }
+    else if (b) { var s = T.at.get(b)[0]; T.ed.push([s, s, el + (line(b) ? '\n' + T.indent(b) : '')]); }
+  }
+  function choiceProps(t, k, on, opt) {   // the editor's GraphML node properties a tick sets: { id: { name: value or null } }
+    var S = sbgn(t, opt), M = {}, col = choicesOf(S, t).colour;
+    if (k === 'association') { var B = bindingAll(S); Object.keys(B).forEach(function (id) { M[id] = { 'SBGN class': on && B[id] ? B[id] : null }; }); }
+    else {
+      var by = cloneGroups(S);
+      Object.keys(by).forEach(function (key) { by[key].forEach(function (id) { var y = on && by[key].length > 1, g = S.glyph[id].el, c = kid(g, 'clone'), l = c && kid(c, 'label');
+        M[id] = { 'SBGN clone': y ? 'yes' : null, 'SBGN clone label': y && l && (l.getAttribute('text') || '').trim() ? l.getAttribute('text').trim() : null, 'SBGN clone colour': y ? col : null }; }); });
+    }
+    return M;
+  }
+  function colourProps(t, gtext, col, opt) {   // every marked glyph's colour: { id: { SBGN clone colour } }
+    var G = gml(gtext, opt), M = {};
+    G.ids.forEach(function (id) { var d = propEl(G, id, 'SBGN clone'); if (d && ownText(d).trim()) M[id] = { 'SBGN clone colour': col }; });
+    return M;
+  }
+  function choicesOut(t, gtext, opt) {   // the file as the editor's GraphML says: a process's class, a glyph's clone marker
+    if (gtext.indexOf('SBGN class') < 0 && gtext.indexOf('SBGN clone') < 0 && !/class\s*=\s*["'](association|dissociation)["']|<([\w.-]+:)?clone[\s/>]/.test(t)) return t;
+    var S = sbgn(t, opt), G = gml(gtext, opt), T = null, prop = function (id, name) { var d = propEl(G, id, name); return d ? ownText(d).trim() : ''; };
+    var cls = !!keyOf(G, 'SBGN class'), cln = !!keyOf(G, 'SBGN clone');   // a GraphML made by a reader without the property says nothing about it: the file kept as it is
+    Object.keys(S.glyph).forEach(function (id) {
+      if (!G.node[id]) return;
+      var g = S.glyph[id].el, c = g.getAttribute('class') || '';
+      if (BINDS.test(c)) {
+        if (!cls) return;
+        var want = /^(association|dissociation)$/.test(prop(id, 'SBGN class')) ? prop(id, 'SBGN class') : 'process';
+        if (want !== c) { T = T || new Tags(t, S.doc); T.set(g, 'class', want); }
+      } else if (cln && ENT_RE.test(c) && !!kid(g, 'clone') !== !!prop(id, 'SBGN clone')) { T = T || new Tags(t, S.doc); cloneSet(T, g, !!prop(id, 'SBGN clone'), prop(id, 'SBGN clone label')); }
     });
     return T ? T.text() : t;
+  }
+  function follow(t, gtext, opt) {   // the GraphML properties that differ from the file written: { id: { name: value or null } }
+    var ch = choicesQuick(t);
+    if (ch.association === false && ch.clones === false) return {};
+    var S = sbgn(t, opt), G = gml(gtext, opt), M = {}, col = choicesOf(S, t).colour, prop = function (id, name) { var d = propEl(G, id, name); return d ? ownText(d).trim() : ''; };
+    Object.keys(S.glyph).forEach(function (id) {
+      if (!G.node[id]) return;
+      var g = S.glyph[id].el, c = g.getAttribute('class') || '';
+      if (BINDS.test(c)) { var w = c === 'process' ? '' : c, p = prop(id, 'SBGN class'); if ((/^(association|dissociation)$/.test(p) ? p : '') !== w) M[id] = { 'SBGN class': w || null }; }
+      else if (ENT_RE.test(c) && !!kid(g, 'clone') !== !!prop(id, 'SBGN clone')) M[id] = kid(g, 'clone') ? { 'SBGN clone': 'yes', 'SBGN clone colour': col } : { 'SBGN clone': null, 'SBGN clone label': null, 'SBGN clone colour': null };
+    });
+    return M;
   }
   function write0(t, gtext, opt) {
     var dropped = {}, was = gone(gtext), t0 = t;   // dropped: glyphs one of whose units of information was deleted; was: ids never given again (the comment stays with the GraphML)
@@ -3567,7 +3704,7 @@
   var api = { flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
-              activity: activity, activities: activities, proteinBoxes: proteinBoxes, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
+              activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,
               countOf: countOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesOut: sitesOut, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.sbgn_edit = api;

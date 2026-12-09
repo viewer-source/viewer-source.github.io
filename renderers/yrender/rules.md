@@ -211,6 +211,16 @@ a node drawn without fill (SBGN-ML has none) takes its role's colour too; a glyp
   editor's plain look never takes such a picture (view mode's) as its own drawing
 the text's role: of the fill under its start, the label's box, the node or the group
 
+## clone_svg
+
+SBGN PD's clone marker (L1 V2.1, 2.3.3 and 3.5.3): a band over the lower 30 % of the glyph, inside its outline (`below0`
+clips each outline polygon to the part under the band's top, Sutherland-Hodgman), filled with the map's clone colour
+(node property SBGN clone colour, else `#BDBDBD`, a grey without transparency; `#RRGGBBAA` gives fill-opacity), then
+the outline stroked again over it so the band never hides the border; a label (SBGN clone label) in black, centred in
+the band. A multimer's copy behind gets its own band, 6 px lower, and only its outline under that band is stroked again (its upper part lies under the front glyph). Everything in `<g class="sbgn-clone">`, so a page can hide the markers by one rule (Settings, Clone markers).
+Not on processes, logic gates or compartments; read from the node properties SBGN clone, SBGN clone label and SBGN
+clone colour (YMap's `clone` table, `cloneOf`).
+
 ## actUnitBox
 
 an activity's unit of information where none is placed: sbgn_edit.afUnitBox copied (its master; a test keeps them alike): at

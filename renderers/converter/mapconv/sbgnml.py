@@ -251,8 +251,14 @@ def write(diagram, newt=False, af=None):
     for a, *_ in arcs:  # an arc's colour and width: a style naming the arc (arcs' styles and glyphs' apart)
         if a.line or a.weight:
             fills.setdefault((None, a.line and a.line.lower(), None, a.weight, True, None, False), []).append(xml_id(a.id))
+    # the map's clone markers' colour (the viewer's drawing namespace), from a marked node that carries one
+    cc = next((d.data['SBGN clone colour'] for d in N.values() if d.data.get('SBGN clone') and d.data.get('SBGN clone colour')), None)
+    ext = None
+    if cc and not newt:
+        ext = etree.SubElement(m, S + 'extension')
+        etree.SubElement(ext, '{%s}drawing' % DRAWING, nsmap={None: DRAWING}, clones='on', **{'clone-colour': cc})
     if fills:
-        ri = etree.SubElement(etree.SubElement(m, S + 'extension'), R + 'renderInformation', nsmap={None: RENDER},
+        ri = etree.SubElement(ext if ext is not None else etree.SubElement(m, S + 'extension'), R + 'renderInformation', nsmap={None: RENDER},
                               id='renderInformation')
         cd = etree.SubElement(ri, R + 'listOfColorDefinitions')
         etree.SubElement(cd, R + 'colorDefinition', id='black', value='#000000')
@@ -348,6 +354,10 @@ def write(diagram, newt=False, af=None):
                 bbox(lab, x + d.label_at[0], y + d.label_at[1], max(len(t) for t in lines) * CHAR, len(lines) * LINE)
         elif d.kind == 'Operator' and cls != 'equivalence':  # the equivalence glyph has no label (the spec, 2.9.4)
             etree.SubElement(g, S + 'label', text=cls.upper())
+        if d.data.get('SBGN clone') and d.kind in CLASS and d.kind not in PROCESSES:  # a clone marker, after the label
+            cl = etree.SubElement(g, S + 'clone')
+            if d.data.get('SBGN clone label'):
+                etree.SubElement(cl, S + 'label', text=d.data['SBGN clone label'])
         bbox(g, x, y, w, h)
         states, units = decorations(d)
         for k, ((txt, _, _), box) in enumerate(zip(d.states, states)):
@@ -653,6 +663,10 @@ def read(path, which=0):
     if len(every) > 1:
         report.say('summary', 'map %d of %d in the file (%s)' % (which + 1, len(every), m.get('id') or 'no id'))
     defs = {c.get('id'): c.get('value') for c in m.iter(R + 'colorDefinition')}
+    # the map's own drawing choices (the viewer's namespace): its clone markers' colour, kept on each marked node
+    drw = next((d for x in m.findall(S + 'extension') for d in x.findall('{%s}drawing' % DRAWING)), None)
+    clone_colour = drw.get('clone-colour') if drw is not None else None
+    clone_colour = clone_colour.upper() if clone_colour and re.fullmatch(r'#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?', clone_colour) else None
     grads = {}  # a linear gradient's id -> its first and last stop, as yEd's two fill colours
     for gr in (x for k in ('linearGradient', 'radialGradient') for x in m.iter(R + k)):  # a gradient: its middle colour,
         cs = [defs.get(s.get('stop-color'), s.get('stop-color')) or '' for s in gr.findall(R + 'stop')]  # halfway from first to last stop
@@ -769,8 +783,14 @@ def read(path, which=0):
             nodes[i].way = g.get('orientation') if g.get('orientation') in ('left', 'right', 'up', 'down') else 'right'
             if cls == 'terminal':
                 data['SBGN class'] = 'terminal'
-        if g.find(S + 'clone') is not None:
-            skipped.setdefault('clone marker', []).append(i)
+        cl = g.find(S + 'clone')
+        if cl is not None and kind in CLASS:  # a clone marker (2.3.3): kept as node properties, its label with it
+            data['SBGN clone'] = 'yes'
+            cll = cl.find(S + 'label')
+            if cll is not None and (cll.get('text') or '').strip():
+                data['SBGN clone label'] = cll.get('text').strip()
+            if clone_colour:
+                data['SBGN clone colour'] = clone_colour
         for c in g.findall(S + 'glyph'):
             if c.get('class') not in ('state variable', 'unit of information'):  # a complex's members; glyphs drawn
                 glyph(c, i if kind == 'Complex' else parent)  # inside any other glyph (a submap used as a frame) beside it

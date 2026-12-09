@@ -349,6 +349,38 @@
     if (stroke) s += '<path d="' + d(cmds) + '" fill="none"' + ink('stroke', stroke[0]) + (stroke[1] !== 1 ? ' stroke-width="' + num(stroke[1]) + '"' : '') + '/>';
     return s;
   }
+  // a clone marker: the lower part of each outline (CLONE_PART of the box's height) filled in the map's clone colour, the
+  // outline drawn again over it, a label in it; in a group of its own (sbgn-clone) the viewer can hide; a multimer's copy behind gets its own band
+  var CLONE_COLOUR = '#BDBDBD', CLONE_PART = 0.3;
+  function below0(poly, y0) {   // the part of a closed polygon at or below y0 (Sutherland-Hodgman against one line)
+    var out = [];
+    for (var i = 0; i < poly.length; i++) {
+      var a = poly[i], b = poly[(i + 1) % poly.length], ia = a[1] >= y0, ib = b[1] >= y0;
+      if (ia) out.push(a);
+      if (ia !== ib) out.push([a[0] + (b[0] - a[0]) * (y0 - a[1]) / (b[1] - a[1]), y0]);
+    }
+    return out;
+  }
+  function cloneSvg(outlines, y0, cm, stroke) {
+    var s = '';
+    outlines.forEach(function (o, k) {
+      var dy = k < outlines.length - 1 ? 6 : 0, p = below0(polygon(o, 16), y0 + dy);   // a multimer's copy behind: its own band
+      if (p.length < 3) return;
+      s += '<path d="M' + p.map(function (q) { return num(q[0]) + ' ' + num(q[1]); }).join(' L') + ' Z"' + paint('fill', cm.colour) + ' stroke="none"/>';
+      if (!stroke) return;
+      var sw = ink('stroke', stroke[0]) + (stroke[1] !== 1 ? ' stroke-width="' + num(stroke[1]) + '"' : '');
+      if (!dy) { s += '<path d="' + d(o) + '" fill="none"' + sw + '/>'; return; }
+      // the copy behind: only its outline under the band's top again (the rest lies under the front glyph), not the cut
+      var cut = y0 + dy, segs = p.map(function (a, i) { return [a, p[(i + 1) % p.length]]; }).filter(function (e) { return !(Math.abs(e[0][1] - cut) < 1e-6 && Math.abs(e[1][1] - cut) < 1e-6); });
+      s += '<path d="' + segs.map(function (e) { return 'M' + num(e[0][0]) + ' ' + num(e[0][1]) + ' L' + num(e[1][0]) + ' ' + num(e[1][1]); }).join(' ') + '" fill="none"' + sw + '/>';
+    });
+    if (cm.label) {
+      var o = outlines[outlines.length - 1], xs = o.filter(function (c) { return c.length > 2; }).map(function (c) { return c[c.length - 2]; }), ys = o.filter(function (c) { return c.length > 2; }).map(function (c) { return c[c.length - 1]; });
+      var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y1 = Math.max.apply(null, ys), fs = Math.max(6, Math.min(10, (y1 - y0) * 0.8));
+      s += '<text x="' + num((x0 + x1) / 2) + '" y="' + num(y1 - (y1 - y0 - fs * 0.72) / 2) + '" font-family="Arial,Dialog,sans-serif" font-size="' + num(fs) + '" text-anchor="middle" fill="#000000">' + esc(cm.label) + '</text>';
+    }
+    return '<g class="sbgn-clone">' + s + '</g>';
+  }
   function inset(lab, a) { var v = get(lab, a + 'Inset'); return pyFloat(v || 2); }
   function textLines(lab, x, y, w, h, where, rl, align, text) {   // text: drawn in place of the label's own
     rl = rl || 'page';
@@ -484,6 +516,8 @@
     kids(this.root, G, 'key').forEach(function (k) { keys[get(k, 'id')] = [get(k, 'for'), get(k, 'attr.name')]; });
     this.url = new Set(Object.keys(keys).filter(function (k) { return keys[k][1] === 'url'; }));
     this.cls = new Set(Object.keys(keys).filter(function (k) { return keys[k][1] === 'SBGN class'; }));
+    this.clone = {};   // the node properties of a clone marker (SBGN clone, its label and colour): key id -> name
+    Object.keys(keys).forEach(function (k) { if (/^SBGN clone( label| colour)?$/.test(keys[k][1] || '')) self.clone[k] = keys[k][1]; });
     this.keys = keys;
     this.nodes = {}; this.order = []; this.boxes = []; this.els = {};   // els: each node's element and parent's role, for live (JavaScript only)
     this.readGraph(kid(this.root, G, 'graph'), 'page');
@@ -604,6 +638,11 @@
     for (var i = 0; i < dds.length; i++) if (this.cls.has(get(dds[i], 'key'))) return pyStrip(leadText(dds[i]));
     return '';
   };
+  YMap.prototype.cloneOf = function (el) {   // a node's clone marker: { label, colour } or null
+    var dds = kids(el, G, 'data'), o = {};
+    for (var i = 0; i < dds.length; i++) if (has(this.clone, get(dds[i], 'key'))) o[this.clone[get(dds[i], 'key')]] = pyStrip(leadText(dds[i]));
+    return o['SBGN clone'] ? { label: o['SBGN clone label'] || '', colour: /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(o['SBGN clone colour'] || '') ? o['SBGN clone colour'] : CLONE_COLOUR } : null;
+  };
   YMap.prototype.prop = function (el, name) {   // a node property's text, '' for none
     var dds = kids(el, G, 'data'), K = this.keys;
     for (var i = 0; i < dds.length; i++) { var k = K[get(dds[i], 'key')]; if (k && k[0] === 'node' && k[1] === name) return pyStrip(leadText(dds[i])); }
@@ -647,6 +686,8 @@
       // the generic square white as every process (Newt fills an association dark grey)
       s = '<g class="sbgn-' + sc + '">' + c + '</g><g class="sbgn-generic" display="none">' + outlines.map(function (o) { return shapeSvg(o, '#FFFFFF', stroke, rl); }).join('') + '</g>';
     }
+    var cm = k !== 'Process' && k !== 'Operator' && k !== 'Compartment' ? this.cloneOf(node) : null;
+    if (cm) s += cloneSvg(outlines, y + h * (1 - CLONE_PART), cm, stroke);   // a clone marker (rules.md, Clone markers)
     var aux = [];   // the outlines of its state variables and units of information (visualEnd)
     kids(r, Y, 'NodeLabel').forEach(function (lab) {
       if (get(lab, 'visible') === 'false') return;

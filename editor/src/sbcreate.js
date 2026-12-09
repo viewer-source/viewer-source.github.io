@@ -511,5 +511,38 @@ import { liveOff, sizeOff } from './live.js';
       var b = r.text, sb = shared.sb;
       return commit(g, { name: 'pasted', write: function () { sb.base = b; shared.sbLast = null; setText(g); }, sel: r.tops, selE: r.arcs, ids: r.tops.concat(r.arcs) });
     }
+    // the map's own notation choices (sbgn_edit.choices): association and dissociation drawn as their glyphs where the
+    // software finds a binding, clone markers on every glyph drawn more than once; each tick shown only where Settings
+    // allows it (V.bindAllowed, V.clonesAllowed), on an SBGN-ML Process Description map
+    var notMemo;   // [file, its choices]
+    function sbNotation(pal) {
+      var b = pal.querySelector('.m2-ed-pbind'), c = pal.querySelector('.m2-ed-pclone'), col = pal.querySelector('.m2-ed-pccol');
+      var pd = !!shared.sb && palKind() !== 'af', ch = {};
+      if (pd) { var s = src(); if (!notMemo || notMemo[0] !== s) notMemo = [s, sbJs.choices(s)]; ch = notMemo[1]; }   // read once per change: palShow runs at every paint
+      b.hidden = !(pd && V.bindAllowed); c.hidden = !(pd && V.clonesAllowed); col.hidden = c.hidden || !ch.clones;
+      var bi = b.querySelector('input'), ci = c.querySelector('input'), cf = col.querySelector('input');
+      if (bi.checked !== !!ch.association) bi.checked = !!ch.association;
+      if (ci.checked !== !!ch.clones) ci.checked = !!ch.clones;
+      if (document.activeElement !== cf && cf.value !== (ch.colour || '')) cf.value = ch.colour || '';
+    }
+    function sbNotationSet(k, on) {   // k: association or clones; the file's choice and every glyph it changes, one undo step
+      var sb = shared.sb, s = src(), b2, t2;
+      try {
+        b2 = sbJs.setChoice(sb.base, k, on ? 'on' : 'off');
+        t2 = sbJs.setPropsAll(shared.text, sbJs.choiceProps(sbJs.setChoice(s, k, on ? 'on' : 'off'), k, on));
+      } catch (err) { warn('Not changed (' + (err && err.message || err) + ').'); return false; }
+      if (b2 === sb.base && t2 === shared.text) return false;   // nothing changed: no undo step
+      return commit(t2, { name: k === 'association' ? 'association and dissociation' : 'clone markers', write: function () { sb.base = b2; shared.sbLast = null; setText(t2); } });
+    }
+    function sbCloneColour(v) {   // #RRGGBB or #RRGGBBAA; empty: the default grey
+      v = (v || '').trim();
+      if (v && !/^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(v)) return false;
+      if (v && v[0] !== '#') v = '#' + v;
+      var sb = shared.sb, b2, t2, col = v || null;
+      try { b2 = sbJs.setChoice(sb.base, 'clone-colour', col); t2 = sbJs.setPropsAll(shared.text, sbJs.colourProps(src(), shared.text, col)); }
+      catch (err) { warn('Not changed (' + (err && err.message || err) + ').'); return false; }
+      if (b2 === sb.base && t2 === shared.text) return false;   // nothing changed: no undo step
+      return commit(t2, { name: 'clone marker colour', write: function () { sb.base = b2; shared.sbLast = null; setText(t2); } });
+    }
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); }   // the part's statements, in their order
-    export { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText };
+    export { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText, sbNotation, sbNotationSet, sbCloneColour };
