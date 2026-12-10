@@ -24283,6 +24283,28 @@
       var q = hidAt(rclick);
       if (!q) return null;
       return [["Remove hidden elements", function() {
+        if (q.stack) {
+          var at2 = {}, deg = {}, all = [nodes2[q.at].id].concat(q.hid), keep2 = all[0];
+          nodes2.forEach(function(n, i) {
+            at2[n.id] = i;
+          });
+          var top = function(i) {
+            while (i != null && all.indexOf(nodes2[i].id) < 0) i = nodes2[i].up;
+            return i == null ? null : nodes2[i].id;
+          };
+          edges2.forEach(function(e) {
+            [e.s, e.t].forEach(function(i) {
+              var id = i == null ? null : top(i);
+              if (id) deg[id] = (deg[id] || 0) + 1;
+            });
+          });
+          all.forEach(function(id) {
+            if ((deg[id] || 0) > (deg[keep2] || 0)) keep2 = id;
+          });
+          q = { hid: all.filter(function(id) {
+            return id !== keep2;
+          }) };
+        }
         hidSelect(q);
         document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }));
       }]];

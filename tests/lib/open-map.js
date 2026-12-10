@@ -47,6 +47,7 @@ var TESTSET = {
   'sv-shared-glycolysis-sbgn': 'test-maps/kept-for-tests/sv-shared-glycolysis-sbgn.sbgn',
   'recon2-v01': 'test-maps/kept-for-tests/recon2-v01.graphml',
   'aspirin-stacked-celldesigner': 'test-maps/kept-for-tests/aspirin-stacked-celldesigner.xml',
+  'hidden-lines-on-back-copy-sbgn': 'test-maps/kept-for-tests/hidden-lines-on-back-copy-sbgn.sbgn',
   'autophagy-quick': 'test-maps/sets/quick/Autophagy.xml',
   'pd2af-n024-glycolysis-alt-af': 'test-maps/sbgn-ml/af/pd2af-engine/static/generated/N024-glycolysis_alt.af.sbgn',
   'external-newt-unstable-atm-mediated-phosphorylation-of-repair-proteins-nwt': 'test-maps/sbgn-ml/pd/newt-unstable/atm_mediated_phosphorylation_of_repair_proteins.nwt',

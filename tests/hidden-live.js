@@ -116,6 +116,19 @@ var base = args[0] || 'https://viewer-source.github.io/';
   await page.evaluate(function () { window.m2EditHidden()[0][1](); }); await page.waitForTimeout(3000);
   ok('Remove hidden elements takes PI3P', !(await places()).some(function (x) { return x.name === 'PI3P'; }), await places());
 
+  console.log('-- 3c. three ATP copies, the lines on the one at the back; Pi under PFKFB2');
+  await edit('hidden-lines-on-back-copy-sbgn');
+  p = await places();
+  ok('ATP three times and Pi under PFKFB2, both shown', p.length === 2 && p.some(function (x) { return x.stack && x.name === 'ATP' && x.count === 3 && x.shown; }) && p.some(function (x) { return !x.stack && x.name === 'Pi' && x.shown; }), p);
+  var lines = function () { return page.evaluate(function () { return document.querySelectorAll('#m2-img [data-e]').length; }); };
+  var l0 = await lines();
+  spot = await screenOf('sa_n20');
+  await page.mouse.click(spot[0], spot[1], { button: 'right' }); await page.waitForTimeout(400); await page.keyboard.press('Escape');
+  await page.evaluate(function () { window.m2EditHidden()[0][1](); }); await page.waitForTimeout(3000);
+  ok('Remove hidden elements keeps the copy with the lines', !!(await screenOf('sa_n20')) && !(await screenOf('sa_n20_copy1')) && !(await screenOf('sa_n20_copy2')), [await screenOf('sa_n20'), await screenOf('sa_n20_copy2')]);
+  ok('no line lost', l0 > 0 && (await lines()) === l0, [l0, await lines()]);
+  ok('ATP no longer marked', !(await places()).some(function (x) { return x.name === 'ATP'; }), await places());
+
   console.log('-- 4. a PD2AF engine Activity Flow map (SBGN-ML)');
   await edit('pd2af-n024-glycolysis-alt-af');
   p = await places();
