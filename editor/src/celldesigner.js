@@ -292,7 +292,7 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
     // a CellDesigner drawing's white canvas left out while editing (an unbounded space, as a
     // GraphML map; white hides the grid): the site's picture shown at the start is the same picture without it (an
     // editor's drawing is in the page, where a rule of the viewer hides it)
-    function cdOpened() {   // the canvas's white taken off; Settings, Editing, Open with SBGN glyphs once the engines are in
+    function cdOpened() {   // the canvas's white taken off; Settings, Editing, Replace CellDesigner-only glyphs once the engines are in
       plainCanvas();
       var m = V.current;
       shared.F.load().then(function () { return V.current === m && untouchedStart(); }).then(function (ok) { if (ok && V.current === m) cdOpenSbgn(); }, function () {});   // a failed load is said by load itself

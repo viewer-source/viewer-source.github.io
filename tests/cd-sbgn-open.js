@@ -1,4 +1,4 @@
-// Settings, Editing, Open with SBGN glyphs (notes/celldesigner-kinds.md, 3): ticked, editing a CellDesigner map that has a
+// Settings, Editing, Replace CellDesigner-only glyphs (notes/celldesigner-kinds.md, 3): ticked, editing a CellDesigner map that has a
 // CellDesigner-only kind starts with Replace with SBGN glyphs as the first change, said in a note, undone by Cmd+Z;
 // unticked (the default), the file's kinds stay. On the live page with this tree's editor (--local) or the page's own,
 // a file added as a reader adds it (Add map from file), no token:
@@ -56,7 +56,7 @@ var kinds = function (t) { return { receptor: /type="RECEPTOR"/.test(t), ion: /<
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' }); await page.waitForTimeout(2500);
   var row = await page.evaluate(function () { var e = document.getElementById('m2-set-cdsbgn'); return e ? { checked: e.checked, label: e.parentNode.textContent.trim() } : null; });
-  ok('1. Settings, Editing has Open with SBGN glyphs, unticked', !!row && !row.checked && row.label === 'Open with SBGN glyphs', JSON.stringify(row));
+  ok('1. Settings, Editing has Replace CellDesigner-only glyphs, unticked', !!row && !row.checked && row.label.indexOf('Replace CellDesigner-only glyphs with generic ones (e.g. receptor \u2192 protein)') === 0, JSON.stringify(row));
   await page.evaluate(function () { var e = document.getElementById('m2-set-cdsbgn'); e.checked = true; e.dispatchEvent(new Event('change')); });
   ok('1. ticked, kept in the browser', await page.evaluate(function () { return localStorage.getItem('atlas-cd-sbgn-open') === 'on'; }));
   var r2 = await add(path.join(dir, 'kinds-open-v01.xml')), k2 = kinds(r2.text);

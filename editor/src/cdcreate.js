@@ -1790,12 +1790,12 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       if (cdMk.cdOnlyKinds(cdNow().t)) items.push(['Replace with SBGN glyphs', cdSbgnKinds]);
       return items;
     }
-    function cdSbgnKinds() {   // the item's action, also run on opening by Settings, Editing, Open with SBGN glyphs
+    function cdSbgnKinds() {   // the item's action, also run on opening by Settings, Editing, Replace CellDesigner-only glyphs
       var key = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent) ? 'Cmd' : 'Ctrl';
       if (cdApply(function (t) { return cdMk.sbgnKinds(t).text; }, [], null, 'Replace with SBGN glyphs') !== false)
         noteSay('Replaced CellDesigner-only glyphs with SBGN glyphs. ' + key + '+Z undoes it.');   // the person's own change: a plain note
     }
-    // Settings, Editing, Open with SBGN glyphs ticked (V.cdSbgnOpen): editing a CellDesigner map that has a CellDesigner-only
+    // Settings, Editing, Replace CellDesigner-only glyphs ticked (V.cdSbgnOpen): editing a CellDesigner map that has a CellDesigner-only
     // kind starts with Replace with SBGN glyphs, as the person's first change (one undo step, saved as any change); only in
     // full editing, where the item is offered
     function cdOpenSbgn() {
