@@ -495,7 +495,7 @@
     else if (cls === 'DEGRADED') {
       var cx = x + w / 2, cy = y + h / 2;
       this.out.push('<circle cx="' + fmt(cx) + '" cy="' + fmt(cy) + '" r="' + fmt(w * 3 / 8) + '" ' + style + '/>');
-      this.out.push('<line x1="' + fmt(cx + w / 5) + '" y1="' + fmt(cy - h / 2) + '" x2="' + fmt(cx - w / 5) + '" y2="' + fmt(cy + h / 2) + '" stroke="#000"/>');
+      this.out.push('<line x1="' + fmt(cx + w / 5) + '" y1="' + fmt(cy - h / 2) + '" x2="' + fmt(cx - w / 5) + '" y2="' + fmt(cy + h / 2) + '" stroke="#000"' + ((dash.match(/ stroke-width="[^"]*"/) || [''])[0]) + '/>');   // the slash at the circle's width
     } else if (cls === 'ION') { var q = ionBox(b); this.out.push('<circle cx="' + fmt(q[0] + q[2] / 2) + '" cy="' + fmt(q[1] + q[3] / 2) + '" r="' + fmt(q[2] / 2) + '" ' + style + '/>'); }
     else if (cls === 'DRUG') {   // its outer capsule, then the inner one 4 inside, unfilled
       var cw = w / 5, ci = Math.max(cw - 4, 0), A2 = function (rx, ry) { return 'A' + fmt(rx) + ' ' + fmt(ry) + ' 0 0 1 '; };
