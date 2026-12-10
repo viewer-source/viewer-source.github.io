@@ -14940,7 +14940,7 @@
   }
   var NAME_WORDS;
   function __run283() {
-    NAME_WORDS = { tl: "Top left", t: "Top middle", tr: "Top right", bl: "Bottom left", b: "Bottom middle", br: "Bottom right" };
+    NAME_WORDS = { tl: "Top left", t: "Top middle", tr: "Top right", l: "Middle left", c: "Centre", r: "Middle right", bl: "Bottom left", b: "Bottom middle", br: "Bottom right" };
     ownMenus.push(function(P) {
       return svOn() && svAt(P);
     });

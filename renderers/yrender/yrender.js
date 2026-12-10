@@ -403,6 +403,40 @@
         FONT_STYLES[get(lab, 'fontStyle')] + paintText + ' stroke="none" xml:space="preserve">' + esc(line) + '</text>';
     }).join('');
   }
+  // A compartment's name (compName in rules.md): at its place, its text half its font size in from the border line's
+  // inner edge on every side, measured to the text itself (its width by Helvetica's widths, Arial's too; its top at the
+  // capitals, its bottom at the last line's baseline). NAME_W: Helvetica's advance widths of characters 32 to 126, in
+  // thousandths of the font size; CAP: its capital height.
+  var NAME_W = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556,
+    556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778,
+    722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278,
+    278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+    556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+  var CAP = 0.716, NAME_PAD = 0.5;
+  function textWidth(s, size) {
+    var t = 0;
+    for (var ch of s) { var c = ch.codePointAt(0); t += c >= 32 && c < 127 ? NAME_W[c - 32] : 556; }
+    return t * size / 1000;
+  }
+  function isCompName(lab) {   // a compartment's own name as yEd places it: internal, no background or frame, text
+    return get(lab, 'modelName') === 'internal' && !kid(lab, Y, 'ModelParameter') && !get(lab, 'iconData') && get(lab, 'hasText') !== 'false' &&
+      !(get(lab, 'hasBackgroundColor') !== 'false' && get(lab, 'backgroundColor')) && !(get(lab, 'hasLineColor') !== 'false' && get(lab, 'lineColor')) && leadText(lab);
+  }
+  // the box textLines draws the name in (the text block centred in it), or null for a label with no text
+  function compName(lab, x, y, w, h, bw) {
+    var lines = itertext(lab).split('\n');
+    while (lines.length > 1 && !pyStrip(lines[lines.length - 1])) lines.pop();
+    if (!lines.join('')) return null;
+    var size = pyFloat(get(lab, 'fontSize')), F = fontOf(lab), lh = F[1] * size, asc = F[0] * size, cap = CAP * size;
+    var W = Math.max.apply(null, lines.map(function (l) { return textWidth(l, size); })), ink = cap + (lines.length - 1) * lh, e = bw / 2 + NAME_PAD * size;
+    var pos = get(lab, 'modelPosition') || 't', hz = 'lr'.indexOf(pos[pos.length - 1]) >= 0 ? pos[pos.length - 1] : 'c', vt = 'tb'.indexOf(pos[0]) >= 0 ? pos[0] : 'c';
+    if (W + 2 * e > w) hz = 'c';   // too wide for a side: centred across, too tall for a row: centred down
+    if (ink + 2 * e > h) vt = 'c';
+    var tx = { l: x + e, r: x + w - e - W, c: x + (w - W) / 2 }[hz], top = { t: y + e, b: y + h - e - ink, c: y + (h - ink) / 2 }[vt];
+    var ti = inset(lab, 'top'), bi = inset(lab, 'bottom'), al = get(lab, 'alignment');   // textLines puts left or right text an inset in from the box
+    if (al === 'left') tx -= inset(lab, 'left'); else if (al === 'right') tx += inset(lab, 'right');
+    return [tx, top + cap - asc - ti, W, lines.length * lh + ti + bi];
+  }
   function labelPlace(lab, x, y, w, h) {
     var mp = kid(lab, Y, 'ModelParameter'), p = mp ? kid(mp, Y, 'SmartNodeLabelModelParameter') : null;
     if (!p) {
@@ -692,7 +726,7 @@
     var aux = [];   // the outlines of its state variables and units of information (visualEnd)
     kids(r, Y, 'NodeLabel').forEach(function (lab) {
       if (get(lab, 'visible') === 'false') return;
-      var box = labelPlace(lab, x, y, w, h);
+      var box = rl === 'compartment' && isCompName(lab) ? compName(lab, x, y, w, h, stroke ? stroke[1] : 0) : labelPlace(lab, x, y, w, h);
       if (!box) { if (get(lab, 'iconData') || pyStrip(itertext(lab))) refuse(where, 'label without a position'); return; }
       var ax = box[0], ay = box[1], lw = box[2], lh = box[3];
       self.boxes.push([ax, ay, lw, lh]);

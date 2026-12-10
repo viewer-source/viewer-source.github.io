@@ -1,7 +1,8 @@
 // An SBGN-ML compartment's name dragged by itself (create.js sbNameDown, sbgn_edit.nameSpots and nameAt), on the live
 // page: the compartment selected, the move sign over its name; the name dragged towards the bottom right lands at the
-// bottom right place, with the least room from the border (half the border's width and 4); Cmd+Z takes it back. On a
-// narrow compartment each place Place name offers is the place the name lands in.
+// bottom right place, its text as far from the right as from the bottom (half its font size past the border's inner
+// half, yrender compName); Cmd+Z takes it back. On a narrow compartment each place Place name offers is the place the
+// name lands in.
 // node tests/sbgn-name-drag.js [base address] [--local]
 require('./lib/side-left.js');
 var path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright');
@@ -48,14 +49,14 @@ var MAP = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/
   var lx = parseFloat((lab.match(/ x="([^"]+)"/) || [])[1]), ly = parseFloat((lab.match(/ y="([^"]+)"/) || [])[1]), lw = parseFloat((lab.match(/ w="([^"]+)"/) || [])[1]), lh = parseFloat((lab.match(/ h="([^"]+)"/) || [])[1]);
   var gapR = 600 - (lx + lw), gapB = 400 - (ly + lh);   // the box: 100, 100, 500 by 300
   ok('dropped at the bottom right', gapR < 50 && gapB < 50, lab);
-  ok('with room from the border (at least 5 at both sides)', gapR >= 5 && gapB >= 5, lab);
+  ok('the same room from the right and the bottom, at least 5', gapR >= 5 && Math.abs(gapR - gapB) < 0.1, lab);
   var box = (t1.match(/id="a"[\s\S]*?<bbox[^>]*>/) || [''])[0], box0 = (t0.match(/id="a"[\s\S]*?<bbox[^>]*>/) || [''])[0];
   ok('nothing else moved', box === box0);
   await page.keyboard.press('ControlOrMeta+z'); await page.waitForTimeout(1500);
   ok('Cmd+Z takes it back', (await text()) === t0);
   // a narrow compartment: each place Place name offers is where the name lands (the room from the border taken into
-  // account), read as the converter reads a name's place (the lower half the bottom, left, middle or right by the third)
-  var W = { tl: 'Top left', t: 'Top middle', tr: 'Top right', bl: 'Bottom left', b: 'Bottom middle', br: 'Bottom right' }, same = [];
+  // account), read as the converter reads a name's place (the third its middle stands in on each axis)
+  var W = { tl: 'Top left', t: 'Top middle', tr: 'Top right', l: 'Middle left', c: 'Centre', r: 'Middle right', bl: 'Bottom left', b: 'Bottom middle', br: 'Bottom right' }, same = [];
   var rn = await rect('#m2-img [data-n="nar"]'), at = [rn[0] + rn[2] / 2, rn[1] + rn[3] / 2];
   var offered = async function () {
     await page.keyboard.press('Escape'); await page.mouse.click(at[0], at[1], { button: 'right' }); await page.waitForTimeout(400);
@@ -68,8 +69,9 @@ var MAP = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/
     if (same.length) await offered();
     var tb = await text(); await page.click('.m2-ci button:has-text("' + W[q] + '")'); await page.waitForTimeout(1200);
     var lb = ((await text()).match(/<label text="abcd"><bbox[^>]*>/) || [''])[0], v = function (k) { return parseFloat((lb.match(new RegExp(' ' + k + '="([^"]+)"')) || [])[1]); };
-    var lx = v('x') - 700, ly = v('y') - 100, low = ly + v('h') / 2 > 60, bd = Math.max(0, low ? 120 - ly - v('h') : ly), mid = (lx + v("w") / 2) / 50, vv = low ? 'b' : 't';
-    same.push(q + '>' + (v('w') + 2 * bd > 50 ? vv : mid < 1 / 3 ? vv + 'l' : mid > 2 / 3 ? vv + 'r' : vv));
+    var lx = v('x') - 700, ly = v('y') - 100, cy = (ly + v('h') / 2) / 120, cx = (lx + v('w') / 2) / 50, vv = cy < 1 / 3 ? 't' : cy > 2 / 3 ? 'b' : '';
+    var bd = vv ? Math.max(0, vv === 'b' ? 120 - ly - v('h') : ly) : Math.max(0, cx < 0.5 ? lx : 50 - lx - v('w'));
+    same.push(q + '>' + ((v('w') + 2 * bd > 50 ? vv : vv + (cx < 1 / 3 ? 'l' : cx > 2 / 3 ? 'r' : '')) || 'c'));
     await page.keyboard.press('ControlOrMeta+z'); await page.waitForTimeout(1200);
     if ((await text()) !== tb) same.push('undo failed');
   }

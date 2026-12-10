@@ -10,7 +10,7 @@
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = '547f2a3';   // the converter's commit this copy was taken from
+  var VERSION = '2f7a98e';   // the converter's commit this copy was taken from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
@@ -452,6 +452,7 @@
         fill: colour(opt2(fill, oid), defs), grad: grads.get(opt2(fill, oid)) || null, line: colour(opt2(line, oid), defs), weight: opt2(weight, oid), states: states, units: units,
         unit_at: unitAt, count: / multimer$/.test(cls) ? (nn.length ? nn[0] : 2) : 1,
         label_at: kind === 'Compartment' && lb ? [num(get(lb, 'x')) - x, num(get(lb, 'y')) - y] : null,
+        label_wh: kind === 'Compartment' && lb && get(lb, 'w') && get(lb, 'h') && num(get(lb, 'w')) > 0 && num(get(lb, 'h')) > 0 ? [num(get(lb, 'w')), num(get(lb, 'h'))] : null,
         data: data, font: opt2(font, oid), text: textColour(opt2(tcolour, oid), defs),
         bold: (opt2(tbold, oid) || '').trim().toLowerCase() === 'bold', small: small, way: null };
       nodes.set(i, d);
@@ -657,11 +658,14 @@
       if (d.kind === 'Compartment') {
         var lx = d.label_at ? d.label_at[0] : pyFloat(l.getAttribute('x')), ly = d.label_at ? d.label_at[1] : 0.0;
         l.setAttribute('x', repr(lx)); l.setAttribute('y', repr(ly));
-        if (d.label_at) {
-          var lw = pyFloat(l.getAttribute('width')), lh = pyFloat(l.getAttribute('height')), low = ly + lh / 2 > h / 2;
-          var bd = Math.max(0.0, low ? h - ly - lh : ly), mid = (lx + lw / 2) / w, v = low ? 'b' : 't';
-          l.setAttribute('modelPosition', lw + 2 * bd > w ? v : mid < 1 / 3 ? v + 'l' : mid > 2 / 3 ? v + 'r' : v);
-          l.setAttribute('borderDistance', repr(bd));
+        if (d.label_at) {   // one of nine places by the third its middle stands in on each axis (graphml.write, D54)
+          var lw = pyFloat(l.getAttribute('width')), lh = pyFloat(l.getAttribute('height'));
+          if (d.label_wh && d.label_wh[0] <= 1.25 * lw && d.label_wh[1] <= 1.25 * lh) { lw = d.label_wh[0]; lh = d.label_wh[1]; }
+          var cy = (ly + lh / 2) / h, cx = (lx + lw / 2) / w, v = cy < 1 / 3 ? 't' : cy > 2 / 3 ? 'b' : '';
+          var bd = v ? Math.max(0.0, v === 'b' ? h - ly - lh : ly) : Math.max(0.0, cx < 0.5 ? lx : w - lx - lw);
+          var hz = lw + 2 * bd > w ? '' : cx < 1 / 3 ? 'l' : cx > 2 / 3 ? 'r' : '';
+          l.setAttribute('modelPosition', v + hz || 'c');
+          l.setAttribute('borderDistance', repr(v + hz ? bd : 0.0));
         }
       }
       kids(n).filter(function (c) { return c.localName === 'data' && c.namespaceURI === GNS; }).forEach(function (dt) {

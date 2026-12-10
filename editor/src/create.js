@@ -1047,7 +1047,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // multimer); [label, action] pairs
     var NAME_WORDS;
     function __run28() {   // run at start, in order (__start)
-    NAME_WORDS = { tl: 'Top left', t: 'Top middle', tr: 'Top right', bl: 'Bottom left', b: 'Bottom middle', br: 'Bottom right' };
+    NAME_WORDS = { tl: 'Top left', t: 'Top middle', tr: 'Top right', l: 'Middle left', c: 'Centre', r: 'Middle right', bl: 'Bottom left', b: 'Bottom middle', br: 'Bottom right' };
     // Select all of this kind, at the end of the right-click menu over a node: every node of the map of its kind selected
     // (SBGN-ML: its class, a multimer with its plain kind; CellDesigner: its species class, or compartment; GraphML: its
     // shape), so Properties sets them together
@@ -1159,7 +1159,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         if (rv && (rv.can || rv.rev)) pit.push([rv.rev ? 'Make irreversible' : 'Make reversible', function () { sbReversible(pid, !rv.rev, false); }]);
         return pit;
       }
-      // a compartment's name in one of its six places (never in the middle): Place name
+      // a compartment's name in one of its nine places: Place name
       // over a named compartment and nothing else, its places in a list beside the menu, its own greyed (sbgn_edit.nameAt). Layout only too:
       // both change only the drawing, as Turn process and bend points do
       var stackOn = on && V.current === map && shared.F.stacks && !!sbJs;   // stacking on GraphML maps too, names on SBGN-ML maps (F.stacks)

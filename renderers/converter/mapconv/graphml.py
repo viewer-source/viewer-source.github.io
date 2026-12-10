@@ -376,18 +376,24 @@ def write(diagram, soft=False):
         if d.kind == 'Compartment':  # its name where the source has it, else centred at the top (the template's place)
             lx, ly = d.label_at or (float(l.get('x')), 0.0)
             l.set('x', repr(float(lx))); l.set('y', repr(float(ly)))
-            if d.label_at:  # yEd and yrender place an internal label by its side and one distance from the border:
-                # the side by the third its middle stands in, the distance its own from the top (its exact
-                # left or right edge is approximate, the label's width being an estimate); centred when it does not fit.
-                # A name whose middle lies in the lower half sits at the bottom, its distance from the bottom
-                # (six places for a compartment's name, top or bottom, left, middle or right)
+            if d.label_at:  # one of nine places, yEd's internal ones (tl, t, tr, l, c, r, bl, b, br), by the third of
+                # the compartment its middle stands in on each axis (the name's own size where the source gives it, else
+                # the label's estimated one: a larger size is a box drawn round more than the name, as CellDesigner's
+                # to the compartment's corner); the distance its own from the nearer border of its place
+                # (from the top or bottom in the top and bottom rows, from a side in the middle row); a name too wide for
+                # a side in the middle
                 lw, lh = float(l.get('width')), float(l.get('height'))
-                low = float(ly) + lh / 2 > h / 2
-                bd = max(0.0, h - float(ly) - lh if low else float(ly))
-                mid = (lx + lw / 2) / w
-                v = 'b' if low else 't'
-                l.set('modelPosition', v if lw + 2 * bd > w else v + 'l' if mid < 1 / 3 else v + 'r' if mid > 2 / 3 else v)
-                l.set('borderDistance', repr(bd))
+                if d.label_wh and d.label_wh[0] <= 1.25 * lw and d.label_wh[1] <= 1.25 * lh:
+                    lw, lh = d.label_wh
+                cy, cx = (float(ly) + lh / 2) / h, (lx + lw / 2) / w
+                v = 't' if cy < 1 / 3 else 'b' if cy > 2 / 3 else ''
+                if v:
+                    bd = max(0.0, h - float(ly) - lh if v == 'b' else float(ly))
+                else:
+                    bd = max(0.0, lx if cx < 0.5 else w - lx - lw)
+                hz = '' if lw + 2 * bd > w else 'l' if cx < 1 / 3 else 'r' if cx > 2 / 3 else ''
+                l.set('modelPosition', v + hz or 'c')
+                l.set('borderDistance', repr(bd if v + hz else 0.0))
         for c in n.findall('g:data/y:ProxyAutoBoundsNode/y:Realizers/*', NS)[1:]:  # folded in yEd: its own name, not the template's
             c.find('y:NodeLabel', NS).text = l.text
             c.find('y:NodeLabel', NS).set('fontSize', l.get('fontSize'))

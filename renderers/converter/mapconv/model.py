@@ -24,6 +24,7 @@ class Node:
     unit_at: list = field(default_factory=list)  # each unit's place where the file gives one, by its index in units: (rx, ry) as a state's, None
     count: int = 1     # multimer: number of units (2 when drawn as a multimer without N:x)
     label_at: tuple = None  # compartment: top left of its name, relative to the box
+    label_wh: tuple = None  # compartment: its name's width and height, where the source gives them (SBGN-ML's label bbox)
     data: dict = field(default_factory=dict)  # yEd node data by name: url, annotation (HGNC symbol, UniProt, ...)
     dashed: bool = False  # dashed border: a hypothetical entity (CellDesigner)
     border: bool = True  # its outline drawn (CellDesigner draws none round an unknown species)

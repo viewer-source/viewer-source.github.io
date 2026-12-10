@@ -69,7 +69,8 @@ def standardise(m):
         ratio[i] = (W / w if w else 1, H / h if h else 1)
         nodes[i] = replace(d, box=(x + w / 2 - W / 2, y + h / 2 - H / 2, W, H),
                            font=FONT_STANDARD if d.kind in ENTITY else None, small=10.0 if d.states or d.units else None,  # the standard fonts too
-                           label_at=tuple(v / s for v in d.label_at) if d.label_at else None)
+                           label_at=tuple(v / s for v in d.label_at) if d.label_at else None,
+                           label_wh=tuple(v / s for v in d.label_wh) if d.label_wh else None)
     # ports keep their place on the node's border; bends move with the map, and the bend next to
     # a port stays in line with it where it was (a straight run into the node stays straight)
     cen = lambda b: (b[0] + b[2] / 2, b[1] + b[3] / 2)

@@ -265,7 +265,7 @@
         if (!l) return;
         var lw = nw != null ? nw : F(l.getAttribute('width'));
         if (!lb) { to(l, 'x', repr((w - lw) / 2)); to(l, 'y', '0.0'); return; }
-        var lx = F(lb.getAttribute('x')) - B[0], ly = F(lb.getAttribute('y')) - B[1], np = namePlace(lx, ly, lw, F(l.getAttribute('height')), w, h);
+        var lx = F(lb.getAttribute('x')) - B[0], ly = F(lb.getAttribute('y')) - B[1], np = namePlace(lx, ly, lw, F(l.getAttribute('height')), w, h, F(lb.getAttribute('w')), F(lb.getAttribute('h')));
         to(l, 'x', repr(lx)); to(l, 'y', repr(ly));
         to(l, 'modelPosition', np[0]); to(l, 'borderDistance', repr(np[1]));
       }
@@ -329,7 +329,7 @@
         var nlb = cls === 'compartment' && kid(g.el, 'label') && kid(kid(g.el, 'label'), 'bbox');
         if (nlb) {   // its name where the file has it (namePlace), as graphml() reads a compartment of the base
           var NG = gml(out, opt), nl = labelsOf(NG, id).main;
-          if (nl) { var np = namePlace(F(nlb.getAttribute('x')) - g.box[0], F(nlb.getAttribute('y')) - g.box[1], F(nl.getAttribute('width')), F(nl.getAttribute('height')), g.box[2], g.box[3]); out = nameAt(out, id, np[0], opt, np[1]); }
+          if (nl) { var np = namePlace(F(nlb.getAttribute('x')) - g.box[0], F(nlb.getAttribute('y')) - g.box[1], F(nl.getAttribute('width')), F(nl.getAttribute('height')), g.box[2], g.box[3], F(nlb.getAttribute('w')), F(nlb.getAttribute('h'))); out = nameAt(out, id, np[0], opt); }
         }
         return;
       }
@@ -885,16 +885,16 @@
         if (!close(rx, q[1]) || !close(ry, q[2])) { svMoved.add(cb); uMovedTo.set(cb, q); }
       });
     });
-    // a compartment's name put in another of its six places in the editor (nameAt), or its compartment resized: its bbox
-    // where yEd and yrender draw it now (nameBox on the new box), so graphml() reads that place back (namePlace); a name
-    // whose place and box are unchanged follows its box below. A label written below with no bbox (a compartment made or
-    // named here) gets one from labelBbox when its place is not the converter's top middle
+    // a compartment's name put in another of its places in the editor (nameAt), or its compartment resized: its bbox
+    // where yrender draws its text now (nameInk on the new box), so graphml() reads that place back (namePlace); a name
+    // whose place is unchanged follows its box below, its file's own distance kept. A label written below with no bbox
+    // (a compartment made or named here) gets one from labelBbox when its place is not the converter's top middle
     var pre = S.doc.documentElement.prefix ? S.doc.documentElement.prefix + ':' : '';
-    var nameWant = function (id) {   // [place, distance, x, y, w, h] of the name in the editor's GraphML, its box absolute
+    var nameWant = function (id) {   // [place, distance, x, y, w, h] of the name in the editor's GraphML, its text's box absolute; then the label's estimated width and height (graphml.write's)
       var n = G.node[id], l = n && cfgOf(n.geo.parentNode) === 'Compartment' ? labelsOf(G, id).main : null;
-      if (!l) return null;
-      var lw = F(l.getAttribute('width')), lh = F(l.getAttribute('height')), pos = l.getAttribute('modelPosition') || 't', bd = F(l.getAttribute('borderDistance')) || 0, at = nameBox(pos, bd, lw, lh, n.box[2], n.box[3]);
-      return [pos, bd, n.box[0] + at[0], n.box[1] + at[1], lw, Math.max(1, lh - 4), lh];   // the file's height without yEd's 4 (sbgnml.write's lines x LINE)
+      if (!l || !ownText(l).trim()) return null;
+      var pos = l.getAttribute('modelPosition') || 't', at = nameInk(n, l, pos, n.box[2], n.box[3]);
+      return [pos, F(l.getAttribute('borderDistance')) || 0, n.box[0] + at[0], n.box[1] + at[1], at[2], at[3], F(l.getAttribute('width')), F(l.getAttribute('height'))];
     };
     var labelBbox = function (id) { var q = nameWant(id); return q && !(q[0] === 't' && q[1] === 0) ? '<' + pre + 'bbox x="' + num(q[2]) + '" y="' + num(q[3]) + '" w="' + num(q[4]) + '" h="' + num(q[5]) + '"/>' : ''; };
     var named = {};
@@ -902,10 +902,10 @@
       var g = S.glyph[id], q = nameWant(id), lab = kid(g.el, 'label');
       if (!q || !lab || g.el.getAttribute('class') !== 'compartment') return;
       var lb = kid(lab, 'bbox'), o = g.box, b = G.node[id].box, sized = !close(o[2], b[2]) || !close(o[3], b[3]);
-      var have = lb ? namePlace(F(lb.getAttribute('x')) - o[0], F(lb.getAttribute('y')) - o[1], q[4], q[6], o[2], o[3]) : ['t', 0];   // no bbox: the converter's top middle
+      var have = lb ? namePlace(F(lb.getAttribute('x')) - o[0], F(lb.getAttribute('y')) - o[1], q[6], q[7], o[2], o[3], F(lb.getAttribute('w')), F(lb.getAttribute('h'))) : ['t', 0];   // no bbox: the converter's top middle
       if (!lb && q[0] === 't' && q[1] === 0) return;
-      if (have[0] === q[0] && Math.abs(have[1] - q[1]) < 1e-6 && !sized) return;
-      named[id] = [q[2], q[3], lb ? F(lb.getAttribute('w')) : q[4], lb ? F(lb.getAttribute('h')) : q[5], lab, lb];
+      if (have[0] === q[0] && !sized) return;   // at its place: the file's box as it is
+      named[id] = [q[2], q[3], q[4], q[5], lab, lb];   // the text's own box, so it reads back at its place
     });
     var map = {};   // glyph id -> function from an old point to the new
     Object.keys(S.glyph).forEach(function (id) {
@@ -932,7 +932,7 @@
     });
     Object.keys(named).forEach(function (id) {
       var q = named[id], lab = q[4], lb = q[5];
-      if (lb) { setXY(lb, [q[0], q[1]]); return; }
+      if (lb) { setXY(lb, [q[0], q[1]]); T.set(lb, 'w', num(q[2])); T.set(lb, 'h', num(q[3])); return; }
       var ls = T.at.get(lab), ind = T.indent(lab), box = '<' + pre + 'bbox x="' + num(q[0]) + '" y="' + num(q[1]) + '" w="' + num(q[2]) + '" h="' + num(q[3]) + '"/>';
       if (ls[2]) T.ed.push([ls[1] - 2, ls[1], '>\n' + ind + '  ' + box + '\n' + ind + '</' + T.t.slice(ls[0] + 1).match(/^[^\s/>]+/)[0] + '>']);   // <label .../> opened
       else { var le = T.t.lastIndexOf('</', T.end(lab) - 1); T.ed.push([le, le, '\n' + ind + '  ' + box + '\n' + ind]); }
@@ -2893,52 +2893,72 @@
     });
   }
 
-  // ---------- a compartment's name (in one of six places: top or bottom, left, middle or
-  // right) ----------
-  // namePlace: yEd's internal place (t, tl, tr, b, bl, br) and border distance of a name whose box is at lx, ly in a
-  // compartment w by h, as the converter reads it (graphml.write, D29): the lower half the bottom, its distance from that
-  // edge; left, middle or right by the third its middle stands in, the middle when it does not fit at a side.
-  // nameBox: where yEd and yrender draw a name of that place (yrender's label_place). nameAt: the editor's choice.
-  var NAME_PLACES = ['tl', 't', 'tr', 'bl', 'b', 'br'];
-  function namePlace(lx, ly, lw, lh, w, h) {
-    var low = ly + lh / 2 > h / 2, bd = Math.max(0, low ? h - ly - lh : ly), mid = (lx + lw / 2) / w, v = low ? 'b' : 't';
-    return [lw + 2 * bd > w ? v : mid < 1 / 3 ? v + 'l' : mid > 2 / 3 ? v + 'r' : v, bd];
+  // ---------- a compartment's name (in one of nine places: top, middle or bottom row; left,
+  // middle or right column) ----------
+  // namePlace: yEd's internal place (tl, t, tr, l, c, r, bl, b, br) and border distance of a name whose box is at lx, ly
+  // in a compartment w by h, as the converter reads it (graphml.write, D54): the third its middle stands in on each axis,
+  // the middle column when it does not fit at a side; its size lw by lh, the file's fw by fh where that is no more than a
+  // quarter larger (a box drawn to the compartment's corner is not the name's).
+  // nameInk: where yrender draws a name of that place (its compName): the text's own box (its width by Helvetica's
+  // widths, its top at the capitals, its bottom at the last baseline), half its font size in from the border line's
+  // inner edge; the box the file is given for it. nameAt: the editor's choice.
+  var NAME_PLACES = ['tl', 't', 'tr', 'l', 'c', 'r', 'bl', 'b', 'br'];
+  function namePlace(lx, ly, lw, lh, w, h, fw, fh) {
+    if (fw > 0 && fh > 0 && fw <= 1.25 * lw && fh <= 1.25 * lh) { lw = fw; lh = fh; }
+    var cy = (ly + lh / 2) / h, cx = (lx + lw / 2) / w, v = cy < 1 / 3 ? 't' : cy > 2 / 3 ? 'b' : '';
+    var bd = v ? Math.max(0, v === 'b' ? h - ly - lh : ly) : Math.max(0, cx < 0.5 ? lx : w - lx - lw);
+    var hz = lw + 2 * bd > w ? '' : cx < 1 / 3 ? 'l' : cx > 2 / 3 ? 'r' : '';
+    return [v + hz || 'c', v + hz ? bd : 0];
   }
-  function nameBox(pos, bd, lw, lh, w, h) {
-    var hz = /[lr]$/.test(pos) ? pos.slice(-1) : 'c';
-    return [hz === 'l' ? bd : hz === 'r' ? w - lw - bd : (w - lw) / 2, pos.charAt(0) === 'b' ? h - lh - bd : bd];
+  // yrender's NAME_W (Helvetica's advance widths of characters 32 to 126, thousandths of the font size), CAP, NAME_PAD
+  // and its fonts' ascent and line height: the two are kept the same (tests/compartment-names.js compares them)
+  var NAME_W = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556,
+    556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778,
+    722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278,
+    278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+    556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+  var NAME_CAP = 0.716, NAME_PAD = 0.5, NAME_LINE = { Dialog: 1.1777, Arial: 1.1172, Monospaced: 1.1641 };
+  function nameWidth(s, size) {
+    var t = 0;
+    for (var ch of s) { var c = ch.codePointAt(0); t += c >= 32 && c < 127 ? NAME_W[c - 32] : 556; }
+    return t * size / 1000;
   }
-  // NAME_ROOM: the least room between a name and its compartment's border line, past the line's inner half; a name
-  // closer than that is put there when it is placed (nameAt), its distance from the border otherwise kept
-  var NAME_ROOM = 4;
-  function nameRoom(n) {
-    var bs = kid(n.geo.parentNode, 'BorderStyle');
-    return (bs ? F(bs.getAttribute('width')) || 0 : 1) / 2 + NAME_ROOM;
+  function nameInk(n, l, pos, w, h) {   // [x, y, w, h] of the name's text at pos, relative to the compartment's box
+    var lines = ownText(l).split('\n');
+    while (lines.length > 1 && !lines[lines.length - 1].trim()) lines.pop();
+    var size = F(l.getAttribute('fontSize')) || 12, lh = (NAME_LINE[l.getAttribute('fontFamily')] || NAME_LINE.Dialog) * size;
+    var bs = kid(n.geo.parentNode, 'BorderStyle'), bw = bs && bs.getAttribute('hasColor') !== 'false' ? F(bs.getAttribute('width')) || 0 : 0;
+    var W = Math.max.apply(null, lines.map(function (x) { return nameWidth(x, size); })), ink = NAME_CAP * size + (lines.length - 1) * lh, e = bw / 2 + NAME_PAD * size;
+    var hz = /[lr]$/.test(pos) ? pos.slice(-1) : 'c', vt = /^[tb]/.test(pos) ? pos.charAt(0) : 'c';
+    if (W + 2 * e > w) hz = 'c';
+    if (ink + 2 * e > h) vt = 'c';
+    return [{ l: e, r: w - e - W, c: (w - W) / 2 }[hz], { t: e, b: h - e - ink, c: (h - ink) / 2 }[vt], W, ink, e];
   }
-  function nameAt(t, id, pos, opt, dist) {   // compartment id's name put at pos, its distance from the border kept (dist: given)
+  function nameAt(t, id, pos, opt) {   // compartment id's name put at pos
     if (NAME_PLACES.indexOf(pos) < 0) throw new Error('no such place ' + pos);
     var G = gml(t, opt), n = G.node[id], l = n && labelsOf(G, id).main;
     if (!l || cfgOf(n.geo.parentNode) !== 'Compartment') return t;
-    var bd = Math.max(dist != null ? dist : F(l.getAttribute('borderDistance')) || 0, nameRoom(n)), lw = F(l.getAttribute('width')), lh = F(l.getAttribute('height')), at = nameBox(pos, bd, lw, lh, n.box[2], n.box[3]), T = new Tags(t, G.doc);
-    pos = namePlace(at[0], at[1], lw, lh, n.box[2], n.box[3])[0];   // where the file will read it (a name too wide for a side is in the middle)
-    T.set(l, 'modelPosition', pos); T.set(l, 'borderDistance', repr(bd)); T.set(l, 'x', repr(at[0])); T.set(l, 'y', repr(at[1]));
+    var at = nameInk(n, l, pos, n.box[2], n.box[3]), T = new Tags(t, G.doc);
+    pos = namePlace(at[0], at[1], at[2], at[3], n.box[2], n.box[3])[0];   // where the file will read it (a name too wide for a side is in the middle)
+    T.set(l, 'modelPosition', pos); T.set(l, 'borderDistance', repr(pos === 'c' ? 0 : at[4])); T.set(l, 'x', repr(at[0])); T.set(l, 'y', repr(at[1]));
     return T.text();
   }
   // nameSpots(t, id): where a named compartment's name stands and would stand at each place it can take, for a drag
-  // (the editor): { now: its place, at: [x, y] of its box on the map, spots: { place: [x, y] } }, else null
+  // (the editor): { now: its place, at: [x, y] of its text on the map, spots: { place: [x, y] } }, else null
   function nameSpots(t, id, opt) {
     var np = namePlaces(t, id, opt);
     if (!np) return null;
-    var G = gml(t, opt), n = G.node[id], l = labelsOf(G, id).main, lw = F(l.getAttribute('width')), lh = F(l.getAttribute('height'));
-    var bd = Math.max(F(l.getAttribute('borderDistance')) || 0, nameRoom(n)), out = { now: np[0], at: [n.box[0] + F(l.getAttribute('x')), n.box[1] + F(l.getAttribute('y'))], spots: {} };
-    [np[0]].concat(np[1]).forEach(function (q) { var b = nameBox(q, bd, lw, lh, n.box[2], n.box[3]); out.spots[q] = [n.box[0] + b[0], n.box[1] + b[1]]; });
+    var G = gml(t, opt), n = G.node[id], l = labelsOf(G, id).main, out = { now: np[0], at: null, spots: {} };
+    [np[0]].concat(np[1]).forEach(function (q) { var b = nameInk(n, l, q, n.box[2], n.box[3]); out.spots[q] = [n.box[0] + b[0], n.box[1] + b[1]]; });
+    out.at = out.spots[np[0]];
     return out;
   }
   function namePlaces(t, id, opt) {   // a named compartment's name: [its place, the other places it can take], else null
     var G = gml(t, opt), n = G.node[id], l = n && labelsOf(G, id).main;
     if (!l || !ownText(l).trim()) return null;
-    var now = l.getAttribute('modelPosition') || 't', bd = Math.max(F(l.getAttribute('borderDistance')) || 0, nameRoom(n)), lw = F(l.getAttribute('width')), lh = F(l.getAttribute('height'));
-    return [now, NAME_PLACES.filter(function (q) { var at = nameBox(q, bd, lw, lh, n.box[2], n.box[3]); return q !== now && namePlace(at[0], at[1], lw, lh, n.box[2], n.box[3])[0] === q; })];
+    var now = l.getAttribute('modelPosition') || 't', w = n.box[2], h = n.box[3];
+    if (NAME_PLACES.indexOf(now) < 0) now = 't';
+    return [now, NAME_PLACES.filter(function (q) { var at = nameInk(n, l, q, w, h); return q !== now && namePlace(at[0], at[1], at[2], at[3], w, h)[0] === q; })];
   }
 
   // ---------- stacking of compartments (under partial overlap nothing

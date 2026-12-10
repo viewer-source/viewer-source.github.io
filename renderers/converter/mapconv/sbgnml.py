@@ -795,6 +795,7 @@ def read(path, which=0):
                         states=states, units=units, unit_at=unit_at,
                         count=(n[0] if n else 2) if cls.endswith(' multimer') else 1,
                         label_at=(num(lb.get('x')) - x, num(lb.get('y')) - y) if kind == 'Compartment' and lb is not None else None,
+                        label_wh=(num(lb.get('w')), num(lb.get('h'))) if kind == 'Compartment' and lb is not None and lb.get('w') and lb.get('h') and num(lb.get('w')) > 0 and num(lb.get('h')) > 0 else None,
                         data=data, font=font.get(oid), text=text_colour(tcolour.get(oid), defs),
                         bold=(tbold.get(oid) or '').strip().lower() == 'bold',
                         small=next((font[c.get('id')] for c in g.findall(S + 'glyph') if c.get('id') in font and

@@ -5,7 +5,7 @@
 //    takes it back
 // 2. CellDesigner: the compartment's drawn name dragged by itself moves it (the text changes), Cmd+Z takes it back
 //   node tests/layout-compartments.js [base address] [--local] --data=<clone of the data repository>
-// --local: the working tree's editor routed in
+// --local: the working tree's editor and renderers routed in
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), path = require('path'), OM = require('./lib/open-map.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -21,6 +21,10 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
     page.on('dialog', function (d) { d.dismiss().catch(function () {}); });
     await page.addInitScript(function (l) { try { localStorage.setItem('atlas-edit-level', l); } catch (e) {} }, process.env.LEVEL || 'layout');
     if (local) await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
+    if (local) await page.route(/\/renderers\/(converter|yrender|layout)\/[^?]+\.(js|py)/, function (r) {   // the working tree's renderers and writers too
+      var m = new URL(r.request().url()).pathname.match(/\/renderers\/(.+)$/), fp = path.join(here, 'renderers', m[1]);
+      if (require('fs').existsSync(fp)) r.fulfill({ contentType: 'application/javascript', body: require('fs').readFileSync(fp, 'utf8') }); else r.continue();
+    });
     return page;
   };
   var text = function (page) { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : ''; }); };
@@ -51,7 +55,7 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
   }
   var place = its.some(function (t) { return /^Place name/.test(t); });
   ok('1. SBGN-ML, Layout only: Place name inside a compartment', place, JSON.stringify(its));
-  ok('1. ... no place listed in the menu itself', !its.some(function (t) { return /^(Name at|Top |Bottom )/.test(t); }), JSON.stringify(its));
+  ok('1. ... no place listed in the menu itself', !its.some(function (t) { return /^(Name at|Top |Bottom |Middle |Centre$)/.test(t); }), JSON.stringify(its));
   if (place) {
     var t0 = await text(page);
     await page.click('.m2-cx button:has-text("Place name")'); await page.waitForTimeout(500);

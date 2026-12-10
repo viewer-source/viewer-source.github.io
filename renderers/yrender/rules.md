@@ -150,6 +150,17 @@ the label's text in its box (x, y, w, h absolute); text: drawn in place of the l
 
 the label's box (absolute). A smart label model places it as yEd does on loading (label point on node point, plus offset), so a GraphML edited by a script draws as in yEd; a label without size is centred on that point, its height from the font. An internal label (t, tr, bl, c ...) sits at its model position inside the node, as yEd puts it on loading, so a node resized by a script keeps its name inside. Other labels: the box yEd saved.
 
+## compName
+
+a compartment's own name (a group that is not a complex; an internal label with no background or frame): at its place
+(tl, t, tr, l, c, r, bl, b, br), its text half its font size in from the inner edge of the border line on every side of
+the place, measured to the text (its width by Helvetica's widths, Arial's too; its top at the capitals, its bottom at
+the last line's baseline); a name too wide for a side centred across, too tall for a row centred down. The label's
+border distance and box are not used: a name read off an image kept the image's distance from the border, the same
+distance was used sideways, and the text was centred in a box of estimated width, so names at the same place stood at
+different distances (Insulin signalling: 67 and 44 from the right). sbgn_edit's nameInk is the same rule for the
+editor (NAME_W kept the same, tests/compartment-names.js).
+
 ## on_outline
 
 p within eps of the outline poly (a port written on the outline, which the flattened outline may leave a hair outside or inside)

@@ -189,7 +189,7 @@ import { liveOff, sizeOff } from './live.js';
     var sbNm, sbXY, sbIconsMemo;
     // an SBGN-ML compartment's name dragged by itself (its drawn text pressed, the compartment selected first; also in
     // Layout only: the drawing alone), as a CellDesigner compartment's (cdcreate.js cdNameDown): it follows the pointer
-    // from one of its six places to the next (sbgn_edit.nameSpots), the nearest to where the name would be, and is
+    // from one of its nine places to the next (sbgn_edit.nameSpots), the nearest to where the name would be, and is
     // written there on release (sbgn_edit.nameAt, one undo step); a press with no move leaves the compartment selected.
     // A compartment's edge, a bend point, a line or a glyph over the name: theirs
     function sbNameUnder(cx, cy, P) {   // the innermost compartment whose drawn name is at the pointer (cx, cy on screen, P on the map), else -1
