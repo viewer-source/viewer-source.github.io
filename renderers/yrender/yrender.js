@@ -502,7 +502,7 @@
     if (k !== 'StateVariable' && k !== 'UnitOfInformation' && !SHAPES.has(k)) { refuse(where, 'label icon ' + k); return ''; }
     var g = kid(gn, Y, 'Geometry'), iw = pyFloat(get(g, 'width')), ih = pyFloat(get(g, 'height'));
     var ix = x + (w - iw) / 2, iy = y + (h - ih) / 2, fs = checkFillBorder(gn, where);
-    if (FROM_SBGN && fs[1]) fs[1] = [fs[1][0], Math.max(fs[1][1], SV(PARENT_W))];   // at least the curve's width for its glyph's border
+    if (FROM_SBGN && fs[1]) fs[1] = [fs[1][0], SV(PARENT_W)];   // from its glyph's border (the converter's reader gives every one 1)
     var labs = kids(gn, Y, 'NodeLabel').filter(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false'; });
     var drawn = function (ix, iw, text, aux) {
       var c = outline(k, ix, iy, iw, ih, new Map());
@@ -932,9 +932,9 @@
   // size to 1.5 times it, the catalysis circle 10 across at 1; a yEd map keeps yEd's fixed heads
   function EASE(w) { var t = Math.min(1, Math.max(0, (w - 1) / 3)); return 1 - Math.pow(1 - t, Math.log(0.5) / Math.log(2 / 3)); }
   function PART(w) { return FROM_SBGN ? 1 + EASE(w) : 1; }
-  // state variables and units on their glyph's border, nearer to it: 1.75 at a border of 2, 2 from 4, along the same
-  // soft rise (three quarters of it at 2)
-  function SV(w) { var t = Math.min(1, Math.max(0, (w - 1) / 3)); return FROM_SBGN ? 2 - Math.pow(1 - t, Math.log(0.25) / Math.log(2 / 3)) : 1; }
+  // state variables and units on their glyph's border: as wide as the border up to 2, then easing to 2.5 from 4,
+  // leaving 2 at the border's own rate (no corner) and never wider than the border
+  function SV(w) { if (!FROM_SBGN) return 1; if (w <= 2) return w; var s = Math.min(1, (w - 2) / 2); return 2 + 0.5 * (1 - Math.pow(1 - s, 4)); }
   function GROW(w) { return FROM_SBGN ? 1 + 0.5 * EASE(w) : 1; }
   function CIRCLE_R() { return FROM_SBGN ? 5 : 4; }
   function arrow(kind, tip, prev, col, width) {
