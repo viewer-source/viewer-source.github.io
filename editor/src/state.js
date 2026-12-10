@@ -124,7 +124,8 @@ export var LIFETIMES = {
     listAhead: list,     // the list's maps read ahead (own.js)
     ghDir: none,         // when the data repository's folder was last listed (core.js, own.js)
     switching: no,       // editing ends because another map was chosen
-    afSbgn: no           // AF's SBGN view: follows the palette's look (create.js palLook); stop() draws the map plainly
+    afSbgn: no,          // AF's SBGN view: follows the palette's look (create.js palLook); stop() draws the map plainly
+    cdBgOn: none         // whether a background image is selected (cdcreate.js), asked by Cmd+Delete (own.js)
   },
   map: {
     text: function () { return ''; },   // the GraphML edited (a CellDesigner or SBGN-ML map's working copy)

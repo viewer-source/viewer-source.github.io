@@ -1662,6 +1662,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     }, true);
     // a background as an object (cdBgDown): selected by a click where nothing else is, moved and resized while selected;
     // on the window, so it comes before the editor's own press and release on the map (core.js)
+    shared.cdBgOn = function () { return !!cdBg; };   // a background image selected: Cmd+Delete is for it, not for the whole map (own.js)
     window.addEventListener('pointerdown', cdBgDown, true);
     window.addEventListener('pointerup', cdBgUp, true);
     window.addEventListener('keydown', function (e) {   // Delete or Backspace removes it (one undo step), before the editor's own keys

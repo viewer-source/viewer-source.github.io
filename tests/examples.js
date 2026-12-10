@@ -5,7 +5,7 @@
 //   2. No token: Restore example maps lets go this browser's moves and Deleted marks of examples.
 //   3. With a token: Restore example maps writes examples/ over maps/ in one commit and drops the examples' edited
 //      SBGN-ML copies, leaving other maps' files alone; an example the build lists as deleted leaves Deleted at once.
-//   4. Not offered while an example is edited.
+//   4. Not offered while an example is edited; Delete map is, on the map edited too.
 //   5. Shown restored at once, before GitHub answers; GitHub refusing the commit puts the list back as it was.
 //   6. A site group renamed (Rename group, a double-click; the group Tests, the site's own groups being out of a visitor's list since setup 2): its maps' pages in one commit, examples among them the
 //      reader's; Restore example maps then keeps them under new ids and brings the examples back beside them.
@@ -158,7 +158,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   var t4 = await items('#m2-list .m2-map >> nth=0');
   ok('4. editing an example: Restore example maps not offered', t4.length > 0 && t4.indexOf('Restore example maps') < 0, t4.join(' | '));
   var t5 = await items('#m2-list .m2-map[data-id="test-acly-graphml"]');
-  ok('4. the map edited offers no Delete map', t5.indexOf('Delete map') < 0, t5.join(' | '));
+  ok('4. the map edited offers Delete map (editing ends first)', t5.indexOf('Delete map') >= 0, t5.join(' | '));
 
   // 5. at once, and back on a refusal
   await page.evaluate(function () { localStorage.setItem('atlas-info-side', 'left'); });

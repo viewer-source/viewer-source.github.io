@@ -1462,8 +1462,10 @@
       // when the data repository's folder was last listed (core.js, own.js)
       switching: no,
       // editing ends because another map was chosen
-      afSbgn: no
+      afSbgn: no,
       // AF's SBGN view: follows the palette's look (create.js palLook); stop() draws the map plainly
+      cdBgOn: none
+      // whether a background image is selected (cdcreate.js), asked by Cmd+Delete (own.js)
     },
     map: {
       text: function() {
@@ -6576,6 +6578,9 @@
       if (i < 0 || !cdPicAble(i)) return;
       cdPicSet([nodes2[i].id], fs[0]);
     }, true);
+    shared.cdBgOn = function() {
+      return !!cdBg;
+    };
     window.addEventListener("pointerdown", cdBgDown, true);
     window.addEventListener("pointerup", cdBgUp, true);
     window.addEventListener("keydown", function(e) {
@@ -8523,7 +8528,7 @@
       var ms = sel.map(function(id) {
         return V.byId[id];
       }).filter(Boolean), mv2 = ms.filter(movable), del = ms.filter(function(x2) {
-        return canDelete(x2, gh2) && !(V.grid.classList.contains("m2-editing") && V.chosen && V.chosen.id === x2.id);
+        return canDelete(x2, gh2);
       });
       if (mv2.length && V.listGroups().length) mapItems.push(["Move " + mv2.length + " maps to...", function() {
         moveMenuMany(mv2, x, y);
@@ -8592,7 +8597,7 @@
     if (dg && (dg.length || onGroup && !inGroup(tg).length)) (items2.last = items2.last || []).push(["Delete group", function() {
       deleteGroupU(tg, dg);
     }, false, DEL_KEY]);
-    if (m && !editing2 && canDelete(m, gh2)) items2.last = [["Delete map", function() {
+    if (m && canDelete(m, gh2)) items2.last = [["Delete map", function() {
       binU([m]);
     }, false, DEL_KEY]];
     return items2;
@@ -12330,7 +12335,8 @@
     DEL_KEY = /mac|iphone|ipad|ipod/i.test(navigator.userAgentData && navigator.userAgentData.platform || navigator.platform || navigator.userAgent) ? "\u2318\u232B" : "Ctrl+Del";
     document.addEventListener("keydown", function(e) {
       if (e.key !== "Delete" && e.key !== "Backspace" || e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey)) return;
-      if (naming || document.querySelector(".m2-cx") || V.grid.classList.contains("m2-editing")) return;
+      if (naming || document.querySelector(".m2-cx")) return;
+      if (V.grid.classList.contains("m2-editing") && (shared.selN.length || shared.selP.length || shared.selE.length || shared.svSel || shared.cdBgOn && shared.cdBgOn())) return;
       if (e.target.closest && e.target.closest("input, select, textarea, [contenteditable]")) return;
       var list2 = document.getElementById("m2-list"), m = V.chosen && V.byId[V.chosen.id], sel = V.picked(), pg = V.pickedGroup();
       if (pg !== null && list2 && list2.offsetParent) {
@@ -12355,7 +12361,6 @@
         return;
       }
       if (!list2 || !list2.offsetParent || !m || m.binned || !canDelete(m, !!(repo() && token()))) return;
-      if (V.mapSelected && V.mapSelected()) return;
       e.preventDefault();
       var items2 = Array.prototype.slice.call(list2.querySelectorAll(".m2-map:not(.m2-binned)")), i = items2.findIndex(function(b) {
         return b.dataset.id === m.id;
@@ -12850,7 +12855,9 @@
     }));
   }
   function binU(ms, many) {
-    var ks = ms.map(listKey), fwd = Promise.resolve(many ? binMany(ms) : bin(ms[0]));
+    var ks = ms.map(listKey);
+    leaveIf(ks);
+    var fwd = Promise.resolve(many ? binMany(ms) : bin(ms[0]));
     listDid(function() {
       return fwd.then(function() {
         return restoreKeys(ks);

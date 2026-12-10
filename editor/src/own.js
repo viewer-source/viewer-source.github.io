@@ -296,14 +296,14 @@ import { ask, tell } from './say.js';
       }
       if (t && t.dataset.bin) { var bh = [], gone = V.maps.filter(function (x) { return x.binned; }); if (gone.length) bh.last = [['Delete all forever', function () { erase(gone); }]]; return bh; }   // an empty Deleted: nothing to delete
       // on a map: Rename map, Make a copy, Move to, at the top; Delete map last of all, under a line of its own, away
-      // from the others (as the map's menu: not while it is edited)
+      // from the others; on the map being edited too, editing ended first (binU)
       var mapItems = [], x = e.clientX, y = e.clientY;
       // on one of several maps selected (the viewer's picked, as in Finder): Move N maps to... and Delete N maps, for
       // those that can be; a right click on a map outside the selection makes it the selection alone
       var sel = V.picked();
       if (m && sel.indexOf(m.id) < 0) V.pickSet([]);   // a map outside the selection: the selection is that map
       else if (m && sel.length > 1) {
-        var ms = sel.map(function (id) { return V.byId[id]; }).filter(Boolean), mv = ms.filter(movable), del = ms.filter(function (x) { return canDelete(x, gh) && !(V.grid.classList.contains('m2-editing') && V.chosen && V.chosen.id === x.id); });
+        var ms = sel.map(function (id) { return V.byId[id]; }).filter(Boolean), mv = ms.filter(movable), del = ms.filter(function (x) { return canDelete(x, gh); });
         if (mv.length && V.listGroups().length) mapItems.push(['Move ' + mv.length + ' maps to...', function () { moveMenuMany(mv, x, y); }]);
         var cds = ms.filter(function (q) { return !q.binned; });
         if (cds.length && cds.every(cdOf)) {   // offered only when every map can go in (packPlan refuses any other format)
@@ -321,7 +321,7 @@ import { ask, tell } from './say.js';
       if (m && canPublish(m) && pubName0(m)) mapItems.push(['Publish this version', function () { markU(m, 'changes'); }]);   // the public version replaced by the map as it is now, whenever the owner chooses: no comparison kept between the two
       if (m && pubName0(m) && siteVersion(m)) mapItems.push(["Open the website's version", function () { window.open(new URL(siteVersion(m).image, location.href).href, '_blank', 'noopener'); }]);   // the drawing visitors see, to look at only
       if (m && canPublish(m) && pubName0(m)) mapItems.push(['Unpublish', function () { markU(m, 'unpublish'); }]);
-      if (m && isPub(m) && !m.publicAt && gh && !editing) mapItems.push(['Unpublish', function () { unpublishU(m); }]);   // a map kept in the site repository's published/ (an example): its files taken off; as Delete map, not while it is edited
+      if (m && isPub(m) && !m.publicAt && gh && !editing) mapItems.push(['Unpublish', function () { unpublishU(m); }]);   // a map kept in the site repository's published/ (an example): its files taken off; not while it is edited
       // the clicked map's or group's own items first, as file lists keep them; the new maps and groups under a line
       if (mapItems.length) items = mapItems.concat([null], items);
       items.mapItems = mapItems.length;   // the viewer puts the map's downloads after them
@@ -333,7 +333,7 @@ import { ask, tell } from './say.js';
       if (onGroup) items.last = [['Remove group', function () { removeU(g); }]];   // a removal: last, as Delete map
       var dg = t && !m && tg && !t.dataset.bin ? groupMaps(tg, gh) : null;   // Delete group: its maps into Deleted, each remembering its group
       if (dg && (dg.length || (onGroup && !inGroup(tg).length))) (items.last = items.last || []).push(['Delete group', function () { deleteGroupU(tg, dg); }, false, DEL_KEY]);
-      if (m && !editing && canDelete(m, gh)) items.last = [['Delete map', function () { binU([m]); }, false, DEL_KEY]];   // one on the site already: with a token, its page there too
+      if (m && canDelete(m, gh)) items.last = [['Delete map', function () { binU([m]); }, false, DEL_KEY]];   // one on the site already: with a token, its page there too
       return items;
     }
     // a reader's own map moved to another group, theirs or the site's ('': no group, at the top of the list): by Move to
@@ -2516,8 +2516,8 @@ import { ask, tell } from './say.js';
       }, function () { fwd = Promise.resolve(ks.length ? binKeys(ks) : null).then(function () { if (empty()) { if (ks.length) groupGo(name); else removeGroup(name); } }); return fwd; });
       return fwd;
     }
-    // Cmd+Delete (Ctrl+Delete elsewhere; Delete or Backspace, the Mac's delete key) on the map shown, outside edit mode, with the
-    // list in sight: Delete map, as the list's menu offers it (on a group selected by its heading Delete group, on maps selected
+    // Cmd+Delete (Ctrl+Delete elsewhere; Delete or Backspace, the Mac's delete key) on the map shown, with the list in
+    // sight, in edit mode too when nothing on the map is selected (editing ends first, binU): Delete map, as the list's menu offers it (on a group selected by its heading Delete group, on maps selected
     // Delete N maps); the next map in the list shown first (the one before at the list's end), as a mailbox goes on to the next
     // message. The key alone does nothing here, as in Finder: in edit mode it removes what is selected, so one key never
     // means both an object and the whole map. Not in a field, a menu, a name being given, or on a map in Deleted
@@ -2526,7 +2526,8 @@ import { ask, tell } from './say.js';
     DEL_KEY = /mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent) ? '\u2318\u232B' : 'Ctrl+Del';
     document.addEventListener('keydown', function (e) {
       if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey)) return;
-      if (naming || document.querySelector('.m2-cx') || V.grid.classList.contains('m2-editing')) return;
+      if (naming || document.querySelector('.m2-cx')) return;
+      if (V.grid.classList.contains('m2-editing') && (shared.selN.length || shared.selP.length || shared.selE.length || shared.svSel || (shared.cdBgOn && shared.cdBgOn()))) return;   // something selected on the map: the key is not for the whole map (Esc first)
       if (e.target.closest && e.target.closest('input, select, textarea, [contenteditable]')) return;
       var list = document.getElementById('m2-list'), m = V.chosen && V.byId[V.chosen.id], sel = V.picked(), pg = V.pickedGroup();
       if (pg !== null && list && list.offsetParent) {   // a group selected by its heading: Delete group, as its menu offers it
@@ -2540,7 +2541,6 @@ import { ask, tell } from './say.js';
         return;
       }
       if (!list || !list.offsetParent || !m || m.binned || !canDelete(m, !!(repo() && token()))) return;
-      if (V.mapSelected && V.mapSelected()) return;   // something selected on the map: the key is not for the whole map (Esc first)
       e.preventDefault();
       var items = Array.prototype.slice.call(list.querySelectorAll('.m2-map:not(.m2-binned)')), i = items.findIndex(function (b) { return b.dataset.id === m.id; });
       var next = i < 0 ? null : items[i + 1] || items[i - 1];
@@ -2806,7 +2806,9 @@ import { ask, tell } from './say.js';
     function binKeys(ks) { leaveIf(ks); var ms = ks.map(function (k) { return listCur(k.id, k.site); }).filter(function (m) { return m && !m.binned; }); return ms.length ? binMany(ms) : null; }
     function restoreKeys(ks) { return Promise.all(ks.map(function (k) { var m = listCur(k.id, k.site); return m && m.binned ? restore(m) : null; })); }
     function binU(ms, many) {
-      var ks = ms.map(listKey), fwd = Promise.resolve(many ? binMany(ms) : bin(ms[0]));
+      var ks = ms.map(listKey);
+      leaveIf(ks);   // the map being edited: editing ends first (its waiting save sent), then it goes into Deleted
+      var fwd = Promise.resolve(many ? binMany(ms) : bin(ms[0]));
       listDid(function () { return fwd.then(function () { return restoreKeys(ks); }); }, function () { return binKeys(ks); });
       return fwd;
     }

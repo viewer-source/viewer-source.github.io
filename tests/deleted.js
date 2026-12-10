@@ -9,8 +9,9 @@
 //   3b. A GraphML map in Deleted with its SBGN-ML twin (no page of its own): Restore on the twin restores the GraphML map.
 //   4. An older version's hidden site map (atlas-hidden-maps) moved into Deleted once with a token.
 //   5. Cmd+Delete (Ctrl+Delete elsewhere; Delete or Backspace) on the map shown: into Deleted, the next map shown; Delete or
-//      Backspace alone: kept, as in Finder; the menu's Delete map shows the key; not while editing, not on a map that cannot
-//      be deleted (a site map without a token).
+//      Backspace alone: kept, as in Finder; the menu's Delete map shows the key; on the map being edited too (menu and
+//      key, nothing selected on it): editing ends, the map in Deleted; not on a map that cannot be deleted (a site map
+//      without a token).
 //   6. A heading opened or closed (Deleted, a group) keeps the list where it is, the map shown far above.
 //   node tests/deleted.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (the page's changes since
@@ -107,7 +108,7 @@ function viewerHunks() {
     await page.click('.m2-cx button:text-is("' + item + '")'); await page.waitForTimeout(2000);
   };
   var openBin = async function () { if (/shut/.test(await head())) { await page.click('#m2-list .m2-bin'); await page.waitForTimeout(300); } };
-  var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
+  var hash = function () { return page.evaluate(function () { var h = decodeURIComponent(location.hash.slice(1)); return h.replace(/^[a-z0-9]+\//, ''); }); };   // a map with an ID is addressed <ID>/<name>: its list id is the name
   var load = async function (h) { await page.goto(base + '#' + (h || 'test-glycolysis-graphml'), { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });   // the same address with its # alone is no reload
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); };
   var title = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-name', function (x) { return x.textContent; }).catch(function () { return null; }); };
@@ -211,9 +212,21 @@ function viewerHunks() {
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-token'); localStorage.removeItem('atlas-bin-pending'); });
   await load(); await list();
   await menu('#m2-list .m2-map >> nth=0', 'New SBGN-ML map'); await page.waitForTimeout(1500);
+  var k0 = await hash(), ed0 = await page.evaluate(function () { return !!document.querySelector('.m2-editing'); });
+  await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800);
+  await page.click('#m2-list .m2-map[data-id="' + k0 + '"]', { button: 'right' }); await page.waitForTimeout(300);
+  var t0 = await page.$$eval('.m2-cx button', function (bs) { return bs.map(function (x) { return x.textContent; }); }).catch(function () { return []; });
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  ok('5. the map being edited offers Delete map', ed0 && t0.indexOf('Delete map') >= 0, ed0 + ' ' + t0.join(' | '));
+  await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(1500);
+  ok('5. ' + mod + '+Delete while editing, nothing selected: editing ended, the map in Deleted', (await ids()).indexOf(k0) < 0 && /Deleted \(\d+\)/.test(await head()) && !(await page.evaluate(function () { return !!document.querySelector('.m2-editing'); })), await head());
+  await menu('#m2-list .m2-map >> nth=0', 'New SBGN-ML map'); await page.waitForTimeout(1500);
+  var kM = await hash();
+  await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800);
+  await menu('#m2-list .m2-map[data-id="' + kM + '"]', 'Delete map'); await page.waitForTimeout(1500);
+  ok('5. Delete map from the menu while editing: editing ended, the map in Deleted', (await ids()).indexOf(kM) < 0 && !(await page.evaluate(function () { return !!document.querySelector('.m2-editing'); })), await hash());
+  await menu('#m2-list .m2-map >> nth=0', 'New SBGN-ML map'); await page.waitForTimeout(1500);
   var k1 = await hash();
-  await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(800);
-  ok('5. ' + mod + '+Delete while editing: the map kept', (await ids()).indexOf(k1) >= 0 || !(await binned()).length);
   await page.keyboard.press('Escape'); await page.click('.m2-ri[data-win="edit"]').catch(function () {}); await page.waitForTimeout(1500);
   await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800);
   var editing = await page.evaluate(function () { return !!document.querySelector('.m2-editing'); });
