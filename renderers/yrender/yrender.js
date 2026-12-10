@@ -502,7 +502,7 @@
     if (k !== 'StateVariable' && k !== 'UnitOfInformation' && !SHAPES.has(k)) { refuse(where, 'label icon ' + k); return ''; }
     var g = kid(gn, Y, 'Geometry'), iw = pyFloat(get(g, 'width')), ih = pyFloat(get(g, 'height'));
     var ix = x + (w - iw) / 2, iy = y + (h - ih) / 2, fs = checkFillBorder(gn, where);
-    if (FROM_SBGN && fs[1]) fs[1] = [fs[1][0], Math.max(fs[1][1], PART(PARENT_W))];   // at least the curve's width for its glyph's border
+    if (FROM_SBGN && fs[1]) fs[1] = [fs[1][0], Math.max(fs[1][1], SV(PARENT_W))];   // at least the curve's width for its glyph's border
     var labs = kids(gn, Y, 'NodeLabel').filter(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false'; });
     var drawn = function (ix, iw, text, aux) {
       var c = outline(k, ix, iy, iw, ih, new Map());
@@ -538,7 +538,7 @@
     aux.push(polygon(c)); boxes.push(B.slice());
     var t = pyStrip(String(txt)).replace(/\s*\n\s*/g, ' '), size = B[3] * 0.72, F = FONTS.Arial;
     var paintText = ROLES ? ' class="t-white"' : ' fill="#000000"' + (CLASSES ? ' class="t-white"' : '');
-    return shapeSvg(c, '#FFFFFF', stroke ? [stroke[0], FROM_SBGN ? PART(stroke[1]) : stroke[1]] : ['#000000', 1], 'white') + (t ? '<text x="' + num(B[0] + B[2] / 2) + '" y="' + num(B[1] + (B[3] - F[1] * size) / 2 + F[0] * size) +
+    return shapeSvg(c, '#FFFFFF', stroke ? [stroke[0], FROM_SBGN ? SV(stroke[1]) : stroke[1]] : ['#000000', 1], 'white') + (t ? '<text x="' + num(B[0] + B[2] / 2) + '" y="' + num(B[1] + (B[3] - F[1] * size) / 2 + F[0] * size) +
       '" text-anchor="middle" font-family="' + F[2] + '" font-size="' + num(size) + '"' + paintText + ' stroke="none" xml:space="preserve">' + esc(t) + '</text>' : '');
   }
 
@@ -928,10 +928,13 @@
   // how far the outer corner of a 1-wide miter outline reaches past a tip of a head len long and 2 * half wide
   function SHARP(len, half) { return Math.sqrt(len * len + half * half) / (2 * half); }
   // an SBGN map's small parts follow its line or border width along one soft curve, rising from a width of 1 and flat
-  // from 4 (half the rise at 2): state variables, units, open heads' outlines and bars from 1 to 2, heads from their
+  // from 4 (half the rise at 2): open heads' outlines and bars from 1 to 2 (state variables and units by SV), heads from their
   // size to 1.5 times it, the catalysis circle 10 across at 1; a yEd map keeps yEd's fixed heads
   function EASE(w) { var t = Math.min(1, Math.max(0, (w - 1) / 3)); return 1 - Math.pow(1 - t, Math.log(0.5) / Math.log(2 / 3)); }
   function PART(w) { return FROM_SBGN ? 1 + EASE(w) : 1; }
+  // state variables and units on their glyph's border, nearer to it: 1.75 at a border of 2, 2 from 4, along the same
+  // soft rise (three quarters of it at 2)
+  function SV(w) { var t = Math.min(1, Math.max(0, (w - 1) / 3)); return FROM_SBGN ? 2 - Math.pow(1 - t, Math.log(0.25) / Math.log(2 / 3)) : 1; }
   function GROW(w) { return FROM_SBGN ? 1 + 0.5 * EASE(w) : 1; }
   function CIRCLE_R() { return FROM_SBGN ? 5 : 4; }
   function arrow(kind, tip, prev, col, width) {
