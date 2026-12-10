@@ -1055,10 +1055,22 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       // cannot be moved itself): it stays midway on its segment, which moves by its anchor (bend) points and its ends; it goes only with
       // a group that holds its whole reaction
       shared.selN.forEach(function (i) { if (shared.F.square(nodes2[i].id) == null) all.add(i); nodes2[i].inside.forEach(function (c) { if (!alone || nodes2[c].sub === i) all.add(c); }); });   // a submap's terminals go with it even alone
-      var ps = new Set(shared.selP);
+      var ps = new Set(twinsOf(shared.selP));
       shared.selE.forEach(function (k) { edges2[k].pts.forEach(function (p) { ps.add(p); }); });
       edges2.forEach(function (e) { if (all.has(e.s) && all.has(e.t)) e.pts.forEach(function (p) { ps.add(p); }); });
       return { n: all, p: ps, dx: 0, dy: 0 };
+    }
+    // a sharp corner on a curved line is kept as two points half a unit apart (sbgn_edit bendKinds, yEd's Quadratic
+    // curve): the two move and go as one bend point
+    function twinsOf(list) {
+      var out = list.slice();
+      list.forEach(function (pi) {
+        var k = edges2.findIndex(function (e) { return e.pts.indexOf(pi) >= 0; }), e = edges2[k], pl = e && e.path && e.path.parentNode;
+        if (!pl || pl.localName !== 'QuadCurveEdge') return;
+        var j = e.pts.indexOf(pi), X = num(points[pi], 'x'), Y = num(points[pi], 'y');
+        [e.pts[j - 1], e.pts[j + 1]].forEach(function (o) { if (o != null && out.indexOf(o) < 0 && Math.hypot(num(points[o], 'x') - X, num(points[o], 'y') - Y) <= 1.01) out.push(o); });
+      });
+      return out;
     }
     function movedIds(sets) { var a = []; sets.n.forEach(function (i) { a.push(nodes2[i].id); }); return a; }
     // what holds what, freely changed, on every format (the member's place and the compartment rules
@@ -2651,8 +2663,23 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       });
       return [outer[0] + dx * best, outer[1] + dy * best];
     }
-    function line(k, B, P, pp) {   // the arc's points in yEd units: its ends at the borders of its nodes, its bends between
-      // (B, P: the boxes and bend points to take, the live ones by default; pp: a port being dragged to another place)
+    // a curved line (yEd's Quadratic curve) as the renderer draws it, short pieces along the curve, for a press on it
+    function curveLine(k, pts) {   // a line drawn otherwise than its points: a yEd quadratic curve, a format's own (F.drawnLine)
+      var own = pts && shared.F && shared.F.drawnLine && shared.F.drawnLine(edges2[k].id);
+      if (own) return own;
+      return pts && curved(k) || pts;
+    }
+    // a yEd quadratic curve as yrender draws it, from its ports (not its ends cut at the shapes: the curve's first and
+    // last pieces are built from the ports); null for any other line. B, P, pp as line()'s, for the live drawing
+    function curved(k, B, P, pp) {
+      var pl = edges2[k].path && edges2[k].path.parentNode;
+      if (!pl || pl.localName !== 'QuadCurveEdge' || !edges2[k].pts.length || !window.yrender || !window.yrender.quadLine) return null;
+      var raw = line(k, B, P, pp, true), s = pl.getAttribute('straightness');
+      return raw && window.yrender.quadLine(raw, s === null ? 0.1 : parseFloat(s) || 0);
+    }
+    function line(k, B, P, pp, raw) {   // the arc's points in yEd units: its ends at the borders of its nodes, its bends between
+      // (B, P: the boxes and bend points to take, the live ones by default; pp: a port being dragged to another place;
+      // raw: its ends at the ports, not cut at the shapes)
       var e = edges2[k];
       if (e.s == null || e.t == null) return null;
       B = B || bx; P = P || pt;
@@ -2666,6 +2693,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       var pts = [[S[0] + S[2] / 2 + so[0], S[1] + S[3] / 2 + so[1]]];
       e.pts.forEach(function (pi) { pts.push(P(pi)); });
       pts.push([T[0] + T[2] / 2 + to[0], T[1] + T[3] / 2 + to[1]]);
+      if (raw) return pts;
       pts[0] = cutShape(mine && !pp.end && pp.n2 != null ? pp.n2 : e.s, pts[0], pts[1], S, B !== bx);
       pts[pts.length - 1] = cutShape(mine && pp.end && pp.n2 != null ? pp.n2 : e.t, pts[pts.length - 1], pts[pts.length - 2], T, B !== bx);
       return pts;
@@ -3260,7 +3288,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       hlE.forEach(function (k) {
         var gs = gE && gE[edges2[k].id];
         if (gs) return blueG(gs[gs.length - 1]);
-        var pts = line(k, null, null, pk0);
+        var pts = curved(k, null, null, pk0) || line(k, null, null, pk0);
         if (pts) out.push('<path class="m2-ed-sel" stroke-width="' + f1(V.z) + '" d="' + livePath(pts, edges2[k].smooth) + '"/>');
       });
       glyphs.forEach(function (i) {
@@ -3391,7 +3419,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (best) return best;
       var E = 5 / V.z, d0 = E;
       edges2.forEach(function (e, k) {
-        var pts = line(k);
+        var pts = curveLine(k, line(k));
         if (!pts) return;
         for (var j = 1; j < pts.length; j++) { var d = near(P, pts[j - 1], pts[j]); if (d <= d0) { d0 = d; best = { e: k }; } }
       });
@@ -3584,7 +3612,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // CellDesigner's right click Remove Anchor Point; yEd: Delete): its y:Point out of the text, one undo step.
     // On a CellDesigner map the glyph then sits midway on the segment it is on, as CellDesigner puts it
     function unbend(list, selE) {   // selE: the lines kept selected after (a bend point picked on a line selected alone)
-      var t = GE.unbend(shared.text, list);
+      var t = GE.unbend(shared.text, twinsOf(list));
       if (t === shared.text) return false;
       keyGuides = null;
       return commit(t, { name: 'bend point removed', sel: [], selE: selE });
@@ -4116,7 +4144,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (!shared.selN.length && !shared.selP.length && !pt0) return;
       if (pt0 && pt0.port) { portKey(pt0.port, d, e.shiftKey); return; }
       if (!pt0 && keyTake.some(function (f) { return f(d, e); })) return;
-      var ks = pt0 ? { n: new Set(), p: new Set([pt0.p]), dx: 0, dy: 0 } : moving();
+      var ks = pt0 ? { n: new Set(), p: new Set(twinsOf([pt0.p])), dx: 0, dy: 0 } : moving();
       var bp = pt0 ? pt0.p : shared.selP.length === 1 && !shared.selN.length && !shared.selE.length ? shared.selP[0] : null;
       if (bp != null) d = keyAlign(bp, d, ks.p);
       var NW = shared.F.nestReady && shared.F.nestReady() ? shared.F.nestWhy : null;   // what the file cannot hold (CellDesigner), its check loaded
@@ -4146,4 +4174,4 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

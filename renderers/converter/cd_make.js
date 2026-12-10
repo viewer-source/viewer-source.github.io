@@ -669,6 +669,21 @@
     if (TWO_WAY.indexOf(R.type) < 0) refuse('A ' + R.type + ' is not reversible: only a reaction with a process is.');
     return attrs(t, R.rs[0], [['reversible', on ? null : 'false']]);
   }
+  // an added reactant's or product's line (line '|r<n>' or '|p<n>' of reaction rid): its type, Curve or Straight
+  // (celldesigner:line type, the only line CellDesigner lets be curved), and whether it has bend points of its own
+  // (CellDesigner draws a Curve with bend points as a straight one); linkLine writes the type
+  function linkOf(t, rid, line) {
+    var m = /^([rp])(\d+)$/.exec(line), R = parts(t, rid), l = m && (m[1] === 'r' ? R.rl : R.pl)[+m[2]];
+    if (!l) fail('No added reactant or product ' + line + ' on ' + rid + '.');
+    var ln = span(t, '<celldesigner:line[\\s/>]', l.sp[0], l.sp[1]), ep = span(t, '<celldesigner:editPoints[\\s>]', l.sp[0], l.sp[1]);
+    return { ln: ln, curve: !!ln && at(head(t, ln), 'type') === 'Curve', bends: !!ep && /\d/.test(t.slice(ep[0], ep[1]).replace(/<celldesigner:editPoints[^>]*>/, '')) };
+  }
+  function linkInfo(t, rid, line) { var L = linkOf(t, rid, line); return { curve: L.curve, bends: L.bends }; }
+  function linkLine(t, rid, line, curve) {
+    var L = linkOf(t, rid, line);
+    if (!L.ln) fail('The line ' + line + ' of ' + rid + ' has no line element to write its type on.');
+    return attrs(t, L.ln[0], [['type', curve ? 'Curve' : 'Straight']]);
+  }
   function modifierType(t, rid, n, type) {
     var R = parts(t, rid), m = R.mods[n];
     if (!m) fail('No modifier ' + n + ' on ' + rid + '.');
@@ -2075,7 +2090,7 @@
   }
 
   var api = { sbgnKinds: sbgnKinds, cdOnlyKinds: cdOnlyKinds, clipOut: clipOut, clipIn: clipIn, refs: refs, setRefs: setRefs, idsOf: idsOf, setIds: setIds, picture: picture, pictureOf: pictureOf, backgrounds: backgrounds, background: background, backgroundSet: backgroundSet, backgroundRemove: backgroundRemove, LOOK: LOOK, COMP: COMP, lineColour: lineColour, recolourLine: recolourLine, lineWidth: lineWidth, rewidthLine: rewidthLine, stoichiometry: stoichiometry, restoich: restoich, participants: participants, PROCESS: PROCESS, REDUCED: REDUCED, stimStyle: stimStyle, MODS: MODS, NEED: NEED, about: about, aliasInfo: aliasInfo, classColour: classColour, compartmentColour: compartmentColour, classColours: classColours, classSize: classSize, empty: empty, species: newSpecies, compartment: compartment, rename: rename, namePlace: namePlace, nameAt: nameAt, nameInfo: nameInfo, retype: retype, remove: remove, reaction: reaction, reduced: reduced,
-    reactant: reactant, product: product, modifier: modifier, reactionType: reactionType, reversible: reversible, modifierType: modifierType, removeLine: removeLine,
+    reactant: reactant, product: product, modifier: modifier, reactionType: reactionType, reversible: reversible, linkInfo: linkInfo, linkLine: linkLine, modifierType: modifierType, removeLine: removeLine,
     gate: gate, gateInput: gateInput, gateInputRemove: gateInputRemove, gateType: gateType, residue: residue, residueState: residueState,
     residueRemove: residueRemove, residueName: residueName, residueMove: residueMove, structuralMove: structuralMove, features: features, STATES: STATES, placesFor: placesFor, ratioAngle: ratioAngle, bounds: bounds, proteinAliases: proteinAliases, joinKin: joinKin, structural: structural, info: info, infoUnit: infoUnit, INFO: INFO, homodimer: homodimer, look: look, restyle: restyle, recolourAll: recolourAll, colours: colours, cdName: cdName, joinable: joinable, join: join, leave: leave };
   Object.keys(api).forEach(function (k) {   // a file in CellDesigner 4.0's layout written back in it (older, bare)

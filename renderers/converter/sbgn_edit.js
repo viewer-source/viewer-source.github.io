@@ -1929,7 +1929,7 @@
   // smoothed, as yrender draws it, on a y:PolyLineEdge only (yEd's other edges have no bend style); in the SBGN-ML file the arc's extension
   // <drawing xmlns=DRAWING rounded="true"/>, as the converter reads and writes Arc.rounded. Sharp, the default, writes none
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';
-  function bendable(e) { return e.getElementsByTagNameNS(YNS, 'PolyLineEdge').length > 0; }
+  function bendable(e) { return e.getElementsByTagNameNS(YNS, 'PolyLineEdge').length > 0 || e.getElementsByTagNameNS(YNS, 'QuadCurveEdge').length > 0; }
   function roundedOf(e) {   // an edge of the editor's GraphML, read as the converter reads it
     var b = e.getElementsByTagNameNS(YNS, 'BendStyle')[0];
     return !!b && b.getAttribute('smoothed') === 'true';
@@ -1948,25 +1948,167 @@
   //   rebend(g, ids, on) -> g with every edge of ids drawn rounded (on) or sharp; one parse for them all
   function rebend(t, ids, on, opt) {
     var G = gml(t, opt), T = new Tags(t, G.doc);
-    ids.forEach(function (id) { if (G.edge[id]) setRounded(T, G.edge[id].el, on); });
+    ids.forEach(function (id) {
+      if (!G.edge[id]) return;
+      if (!realizerEl(G.edge[id].el) || realizerEl(G.edge[id].el).localName !== 'QuadCurveEdge') { setRounded(T, G.edge[id].el, on); return; }
+      var L = lineAt(G, id); L.kinds = L.kinds.map(function () { return on ? 'R' : 'S'; }); reshape(T, G, id, L);   // a curve made a polyline
+    });
     return T.text();
   }
-  //   bends(g) -> { edge id: true when rounded }, every edge that can be switched (a polyline), in one parse
+  //   bends(g) -> { edge id: true when rounded }, every edge that can be switched (a polyline or a curve), in one parse
   function bends(t, opt) { var G = gml(t, opt), o = {}; Object.keys(G.edge).forEach(function (id) { if (bendable(G.edge[id].el)) o[id] = roundedOf(G.edge[id].el); }); return o; }
+  // each bend point Sharp (S), Rounded (R) or Curve (C) (Properties' Bends, a bend point's right-click, Lay along a
+  // circle). A line with a Curve point is yEd's Quadratic curve (y:QuadCurveEdge), where every point curves: each Sharp
+  // point of it is written as two points half a unit either side of it, across the corner, which yEd draws as a corner, and two
+  // points of a curve a unit or less apart are read back as one Sharp point. A line with no Curve point is a
+  // y:PolyLineEdge, its points all Rounded (smoothed) or all Sharp; a Rounded point beside a Curve one is kept Sharp,
+  // as yEd's two edge kinds hold no such mix. A new curve has straightness 0 (on a circle); a file's own is kept
+  var PAIR = 1.01;
+  function realizerEl(e) { return e.getElementsByTagNameNS(YNS, 'PolyLineEdge')[0] || e.getElementsByTagNameNS(YNS, 'QuadCurveEdge')[0] || null; }
+  function portXY(G, id, dx, dy) { var n = G.node[id]; return n ? [n.box[0] + n.box[2] / 2 + dx, n.box[1] + n.box[3] / 2 + dy] : null; }
+  function lineAt(G, id) {   // { pts, kinds, quad, s, from, to }: the bend points as the person placed them, with their kinds
+    var E = G.edge[id], r = E && realizerEl(E.el);
+    if (!r) return null;
+    var raw = kids(E.path, 'Point').map(function (q) { return [F(q.getAttribute('x')), F(q.getAttribute('y')), q.getAttribute('x'), q.getAttribute('y')]; }), quad = r.localName === 'QuadCurveEdge';
+    var out = { pts: [], kinds: [], quad: quad, s: quad ? (r.getAttribute('straightness') === null ? 0.1 : F(r.getAttribute('straightness'))) : 0,
+      from: portXY(G, E.s, E.off[0], E.off[1]), to: portXY(G, E.t, E.off[2], E.off[3]) }, R = !quad && roundedOf(E.el);
+    for (var i = 0; i < raw.length; i++) {
+      if (quad && i + 1 < raw.length && Math.hypot(raw[i + 1][0] - raw[i][0], raw[i + 1][1] - raw[i][1]) <= PAIR) { out.pts.push([(raw[i][0] + raw[i + 1][0]) / 2, (raw[i][1] + raw[i + 1][1]) / 2]); out.kinds.push('S'); i++; continue; }
+      out.pts.push(raw[i]); out.kinds.push(quad ? 'C' : R ? 'R' : 'S');
+    }
+    return out;
+  }
+  function f3(v) { v = Math.round(v * 1000) / 1000; return v % 1 ? String(v) : v.toFixed(1); }   // as yEd writes a number (603.0)
+  function dirOf(a, b) { var L = Math.hypot(b[0] - a[0], b[1] - a[1]); return L > 0 ? [(b[0] - a[0]) / L, (b[1] - a[1]) / L] : null; }
+  function reshape(T, G, id, L) {   // the edge's realizer written again: its kind, straightness, bend style and points
+    var E = G.edge[id], r = realizerEl(E.el), s = T.at.get(r), end = T.end(r), x = T.t.slice(s[0], end), pre = r.prefix ? r.prefix + ':' : '';
+    var quad = L.kinds.indexOf('C') >= 0, name = quad ? 'QuadCurveEdge' : 'PolyLineEdge', raw = [];
+    L.pts.forEach(function (P, i) {
+      if (!quad || L.kinds[i] === 'C') { raw.push(P); return; }
+      var a = i ? L.pts[i - 1] : L.from, b = i + 1 < L.pts.length ? L.pts[i + 1] : L.to, ui = a && dirOf(a, P), uo = b && dirOf(P, b);
+      ui = ui || uo || [1, 0]; uo = uo || ui;
+      var w = dirOf([0, 0], [ui[0] + uo[0], ui[1] + uo[1]]) || ui;   // the pair across the corner, its middle the point itself
+      raw.push([P[0] - w[0] * 0.5, P[1] - w[1] * 0.5], [P[0] + w[0] * 0.5, P[1] + w[1] * 0.5]);
+    });
+    x = x.replace(new RegExp('^<' + pre + '(PolyLineEdge|QuadCurveEdge)\\b[^>]*?(/?)>'), function (m0, k, close) {
+      var at = m0.slice(1 + pre.length + k.length, m0.length - 1 - close.length).replace(/\s+straightness\s*=\s*("[^"]*"|'[^']*')/, '');
+      return '<' + pre + name + (quad ? ' straightness="' + f3(L.quad ? L.s : (L.s0 != null ? L.s0 : 0)) + '"' : '') + at + close + '>';
+    }).replace(new RegExp('</' + pre + '(PolyLineEdge|QuadCurveEdge)>$'), '</' + pre + name + '>');
+    var ind = (T.t.slice(T.t.lastIndexOf('\n', s[0]) + 1, s[0]).match(/^\s*/) || [''])[0], pin = ind + '    ';
+    x = x.replace(new RegExp('<' + pre + 'Path\\b([^>]*?)(/>|>[\\s\\S]*?</' + pre + 'Path>)'), function (m0, at) {
+      at = at.replace(/\s+$/, '');
+      return raw.length ? '<' + pre + 'Path' + at + '>' + raw.map(function (q) { return '\n' + pin + '<' + pre + 'Point x="' + (q[2] != null ? q[2] : f3(q[0])) + '" y="' + (q[3] != null ? q[3] : f3(q[1])) + '"/>'; }).join('') + '\n' + ind + '  </' + pre + 'Path>' : '<' + pre + 'Path' + at + '/>';
+    });
+    var bsRe = new RegExp('\\n?[ \\t]*<' + pre + 'BendStyle\\b[^>]*/>');
+    if (quad) x = x.replace(bsRe, '');
+    else {
+      var on = L.kinds.length > 0 && L.kinds.every(function (k) { return k === 'R'; }) ? 'true' : 'false';
+      if (bsRe.test(x)) x = x.replace(new RegExp('(<' + pre + 'BendStyle\\b[^>]*smoothed\\s*=\\s*")[^"]*'), '$1' + on);
+      else x = x.replace(new RegExp('(\\n?)([ \\t]*)</' + pre + 'PolyLineEdge>$'), '\n' + ind + '  <' + pre + 'BendStyle smoothed="' + on + '"/>$1$2</' + pre + 'PolyLineEdge>');
+    }
+    T.ed.push([s[0], end, x]);
+  }
+  //   bendKinds(g) -> { edge id: 'SCR...' }, each bend point's kind, every polyline or curve, in one parse
+  function bendKinds(t, opt) { var G = gml(t, opt), o = {}; Object.keys(G.edge).forEach(function (id) { var L = bendable(G.edge[id].el) && lineAt(G, id); if (L) o[id] = L.kinds.join(''); }); return o; }
+  //   kindsOf(g, id) -> the bend points' kinds of one edge ('SCR...'), null when it has none to set
+  function kindsOf(t, id, opt) { var G = gml(t, opt), L = G.edge[id] && bendable(G.edge[id].el) && lineAt(G, id); return L ? L.kinds.join('') : null; }
+  //   rekind(g, id, i, k) -> g with bend point i of edge id made S, R or C (a Rounded one beside a Curve one: Sharp)
+  function rekind(t, id, i, k, opt) {
+    var G = gml(t, opt), L = G.edge[id] && bendable(G.edge[id].el) && lineAt(G, id);
+    if (!L || L.kinds[i] == null || L.kinds[i] === k) return t;
+    L.kinds[i] = k;
+    var quad = L.kinds.indexOf('C') >= 0;
+    if (k === 'R' && !quad) L.kinds = L.kinds.map(function () { return 'R'; });   // a polyline's points are rounded all alike
+    L.kinds = L.kinds.map(function (q) { return quad && q === 'R' ? 'S' : q; });
+    if (!quad && k === 'S') L.kinds = L.kinds.map(function () { return 'S'; });
+    var T = new Tags(t, G.doc); reshape(T, G, id, L); return T.text();
+  }
+  //   recurve(g, ids, k) -> g with every bend point of these edges made k (S, R or C), one parse
+  function recurve(t, ids, k, opt) {
+    var G = gml(t, opt), T = null;
+    ids.forEach(function (id) {
+      var L = G.edge[id] && bendable(G.edge[id].el) && lineAt(G, id);
+      if (!L || L.kinds.every(function (q) { return q === k; }) && (L.kinds.length || (k === 'C') === L.quad)) return;
+      L.kinds = L.kinds.map(function () { return k; });
+      if (!L.pts.length && k !== 'C' && !L.quad && roundedOf(G.edge[id].el) === (k === 'R')) return;
+      if (!L.pts.length && k === 'C') return;   // a straight line has nothing to curve
+      reshape(T = T || new Tags(t, G.doc), G, id, L);
+    });
+    return T ? T.text() : t;
+  }
+  //   circle(g, ids) -> g with these edges laid along one circle (Lay along a circle): the circle through their ends (one
+  //   line: through its ends and the middle of its route), each line given Curve points where the circle's tangents
+  //   cross, one for each eighth of the circle or less, straightness 0, so its curve keeps to the circle within 0.31 % of
+  //   the radius; null when no circle fits (the ends on one line)
+  function circleOf(Q) {   // the least squares circle through the points (Kasa's): [cx, cy, R], null when they are on a line
+    var n = Q.length, mx = 0, my = 0;
+    Q.forEach(function (q) { mx += q[0] / n; my += q[1] / n; });
+    var suu = 0, svv = 0, suv = 0, suuu = 0, svvv = 0, suvv = 0, svuu = 0;
+    Q.forEach(function (q) { var u = q[0] - mx, v = q[1] - my; suu += u * u; svv += v * v; suv += u * v; suuu += u * u * u; svvv += v * v * v; suvv += u * v * v; svuu += v * u * u; });
+    var det = suu * svv - suv * suv;
+    if (Math.abs(det) < 1e-9 * Math.max(1, suu * svv)) return null;
+    var a = (suuu + suvv) / 2, b = (svvv + svuu) / 2, uc = (a * svv - b * suv) / det, vc = (b * suu - a * suv) / det;
+    var R = Math.sqrt(uc * uc + vc * vc + (suu + svv) / n);
+    return isFinite(R) && R > 0 ? [uc + mx, vc + my, R] : null;
+  }
+  function routeMiddle(L) {   // the middle of a line's route by length
+    var P = [L.from].concat(L.pts, [L.to]), len = 0, i;
+    for (i = 1; i < P.length; i++) len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+    var half = len / 2;
+    for (i = 1; i < P.length; i++) { var d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (d >= half && d > 0) return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * half / d, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * half / d]; half -= d; }
+    return P[0];
+  }
+  function circle(t, ids, opt) {
+    var G = gml(t, opt), Ls = ids.map(function (id) { var L = G.edge[id] && bendable(G.edge[id].el) && lineAt(G, id); return L && L.from && L.to ? [id, L] : null; }).filter(Boolean);
+    if (!Ls.length) return null;
+    var Q = [];
+    Ls.forEach(function (x) { [x[1].from, x[1].to].forEach(function (p) { if (!Q.some(function (q) { return Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.5; })) Q.push(p); }); });
+    if (Ls.length === 1 || Q.length < 3) Q.push(routeMiddle(Ls[0][1]));
+    var C = circleOf(Q);
+    if (!C) return null;
+    var T = new Tags(t, G.doc), TAU = 2 * Math.PI, ang = function (p) { return Math.atan2(p[1] - C[1], p[0] - C[0]); };
+    Ls.forEach(function (x) {
+      var L = x[1], a = ang(L.from), b = ang(L.to), m = ang(routeMiddle(L)), ccw = ((b - a) % TAU + TAU) % TAU;
+      if (ccw < 1e-9) return;   // both ends at one place on the circle
+      var span = ((m - a) % TAU + TAU) % TAU <= ccw ? ccw : ccw - TAU, n = Math.max(1, Math.ceil(Math.abs(span) / (Math.PI / 4) - 1e-9)), d = span / n, r = C[2] / Math.cos(d / 2);
+      L.pts = []; L.kinds = [];
+      for (var k = 0; k < n; k++) { var th = a + (k + 0.5) * d; L.pts.push([C[0] + r * Math.cos(th), C[1] + r * Math.sin(th)]); L.kinds.push('C'); }
+      L.s = 0; L.quad = true;
+      reshape(T, G, x[0], L);
+    });
+    return T.text();
+  }
   // the GraphML's bends written into the file, arc by arc where they differ: the extension made (after the arc's notes),
   // its drawing set, or taken out with the extension when nothing else is in it
   // Written into every SBGN-ML file, Newt's too: the file edited here is the person's own, and the extension keeps the
   // rounding for this editor between visits; Newt drops it on its next save. The converter leaves it out of its SBGN-ML
   // for Newt, a new file made for Newt alone, which would carry it for no reader.
+  // A curve (yEd's Quadratic curve) the same way: the arc's drawing curve="<straightness>", its next points the bend
+  // points, as the converter reads and writes Arc.curve
+  function curveOfEdge(e) { var q = e.getElementsByTagNameNS(YNS, 'QuadCurveEdge')[0]; return q ? (q.getAttribute('straightness') === null ? 0.1 : F(q.getAttribute('straightness'))) : null; }
+  function fileCurve(a) { var d = drawingsOf(a).filter(function (x) { return x.getAttribute('curve') !== null; })[0]; return d ? F(d.getAttribute('curve')) : null; }
   function bendsOut(t, gtext, opt) {
-    if (gtext.indexOf('smoothed="true"') < 0 && t.indexOf(DRAWING) < 0) return t;   // no rounded line on either side: no parse
+    if (gtext.indexOf('smoothed="true"') < 0 && gtext.indexOf('QuadCurveEdge') < 0 && t.indexOf(DRAWING) < 0) return t;   // no rounded or curved line on either side: no parse
     var S = sbgn(t, opt), G = gml(gtext, opt), T = null;
     Object.keys(S.arc).forEach(function (id) {
       var a = S.arc[id], e = G.edge[id];
-      if (!e || roundedOf(e.el) === fileRounded(a)) return;
+      if (!e) return;
+      var cv = curveOfEdge(e.el), rd = cv === null && roundedOf(e.el);
+      if (rd === fileRounded(a) && cv === fileCurve(a)) return;
       T = T || new Tags(t, S.doc);
       var ds = drawingsOf(a), pre = a.prefix ? a.prefix + ':' : '';
-      if (!roundedOf(e.el)) {
+      if (cv !== null) {   // curved: the drawing's curve set, rounded taken off
+        var cs = String(cv % 1 ? cv : cv.toFixed(1));
+        if (ds.length) { T.set(ds[0], 'curve', cs); T.unset(ds[0], 'rounded'); return; }
+        var xc = kids(a, 'extension')[0], dc = '<drawing xmlns="' + DRAWING + '" curve="' + cs + '"/>', sc;
+        if (xc && (sc = T.at.get(xc))[2]) { T.ed.push([sc[0], sc[1], '<' + pre + 'extension>' + dc + '</' + pre + 'extension>']); return; }
+        if (xc) { var cc = T.t.lastIndexOf('</', T.end(xc) - 1); T.ed.push([cc, cc, '  ' + dc + '\n' + T.indent(xc)]); return; }
+        var fc = kids(a).filter(function (k) { return k.localName !== 'notes'; })[0], ic = T.indent(fc), pc = T.at.get(fc)[0];
+        T.ed.push([pc, pc, '<' + pre + 'extension>\n' + ic + '  ' + dc + '\n' + ic + '</' + pre + 'extension>\n' + ic]);
+        return;
+      }
+      if (ds.length && fileCurve(a) !== null && rd) { T.unset(ds[0], 'curve'); T.set(ds[0], 'rounded', 'true'); return; }   // a curve made rounded
+      if (!rd) {
         var xs = [];   // an extension holding drawings alone goes whole, else only its drawings
         ds.forEach(function (d) { var x = d.parentNode; if (kids(x).every(function (k) { return ds.indexOf(k) >= 0; })) { if (xs.indexOf(x) < 0) { xs.push(x); T.cut(x); } } else T.cut(d); });
         return;
@@ -3724,7 +3866,7 @@
   }
 
   function flat(f) { return f && f.indexOf('>') > 0 ? middle.apply(null, f.split('>')) : f; }   // one colour for a look's fill: a gradient's middle
-  var api = { flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
+  var api = { flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,

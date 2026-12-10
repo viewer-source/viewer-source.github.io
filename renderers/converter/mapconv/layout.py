@@ -349,6 +349,8 @@ def visible(m):
         s = (centre(S)[0] + a.source_at[0], centre(S)[1] + a.source_at[1])
         t = (centre(T)[0] + a.target_at[0], centre(T)[1] + a.target_at[1])
         pts = list(a.points)
+        if a.curve is not None:  # a curve's points all place it (one inside a node still starts its curve), kept as they are
+            continue
         k = 0
         while k < len(pts) and inside(pts[k], S):
             k += 1
@@ -414,8 +416,8 @@ def aligned(m, tol=TOL):
                 p[ax] = v
             i = j + 1
     for a, P in zip(m.arcs, lines):
-        keep = [P[k] for k in range(1, len(P) - 1)
-                if not any(P[k - 1][x] == P[k][x] == P[k + 1][x] for x in (0, 1))]
+        keep = [P[k] for k in range(1, len(P) - 1)  # a curve's point on a level run still places its curve
+                if a.curve is not None or not any(P[k - 1][x] == P[k][x] == P[k + 1][x] for x in (0, 1))]
         a.points = [tuple(p) for p in keep]
     return m
 

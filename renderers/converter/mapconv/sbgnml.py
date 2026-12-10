@@ -457,7 +457,7 @@ def write(diagram, newt=False, af=None):
         # bends that placed the process in CellDesigner, and the 3 px stubs at its ports, are not needed)
         line = [p0] + pts + [p1]
         if not newt:
-            pts = unbent(line, 0.5)[1:-1]
+            pts = unbent(line, 0.5)[1:-1] if a.curve is None else pts  # a curve's point on a straight run still places its curve
         else:
             key = [p0] + bends(line) + [p1]
             if crossed(key, s, t) - crossed(line, s, t):
@@ -470,9 +470,11 @@ def write(diagram, newt=False, af=None):
         e = etree.SubElement(m, S + 'arc', {'class': cls, 'id': xml_id(a.id), 'source': src, 'target': tgt})
         if a.dashed:  # SBGN PD has no unknown arc: kept in its notes
             note(e, [UNKNOWN])
-        if a.rounded and not newt:  # its bends drawn rounded, in the arc's extension (SBGN-ML has bend points, no corner
-            # style; Newt writes no arc extension back)
-            etree.SubElement(etree.SubElement(e, S + 'extension'), '{%s}drawing' % DRAWING, nsmap={None: DRAWING}, rounded='true')
+        if (a.rounded or a.curve is not None) and not newt:  # its bends drawn rounded or curved, in the arc's extension
+            # (SBGN-ML has bend points, no corner style; Newt writes no arc extension back); a curve by its straightness,
+            # its next points the bend points of yEd's Quadratic curve
+            look = {'curve': repr(float(a.curve))} if a.curve is not None else {'rounded': 'true'}
+            etree.SubElement(etree.SubElement(e, S + 'extension'), '{%s}drawing' % DRAWING, look, nsmap={None: DRAWING})
         if a.count and cls in ('consumption', 'production'):  # its cardinality, a glyph of the arc beside it
             drawn = [p0] + pts + [p1]  # the line as written, from the entity: a reader measures the place on it
             x, y, w, h = count_on(drawn[::-1] if N[s].kind in PROCESSES else drawn, a.count, a.count_at)
@@ -847,6 +849,7 @@ def read(path, which=0):
                         count=count_text(card.get('text')) if card is not None and cls in ('consumption', 'production') else None,
                         line=colour(line.get(a.get('id')), defs), weight=weight.get(a.get('id')) if weight.get(a.get('id'), 1) != 1 else None,
                         rounded=any(d.get('rounded') == 'true' for x in a.findall(S + 'extension') for d in x.findall('{%s}drawing' % DRAWING)),
+                        curve=next((float(d.get('curve')) for x in a.findall(S + 'extension') for d in x.findall('{%s}drawing' % DRAWING) if d.get('curve') is not None), None),
                         source_at=at(nodes[s], a.get('source'), ends[0], (pts or ends[1:])[0], at_port.get(a.get('source'))),
                         target_at=at(nodes[t], a.get('target'), ends[1], (pts[-1:] or ends[:1])[0], flux and at_port.get(a.get('target')))))
         if arcs[-1].count and cb is not None:  # its place along the line, from the box the file gives

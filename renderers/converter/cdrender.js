@@ -781,7 +781,8 @@
     });
     if (assoc) this.lines.push('<circle cx="' + fmt(J[0]) + '" cy="' + fmt(J[1]) + '" r="3.5" fill="#000"/>');
     else [5.5, 3].forEach(function (r) { self.lines.push('<circle cx="' + fmt(J[0]) + '" cy="' + fmt(J[1]) + '" r="' + fmt(r) + '" fill="#fff" stroke="#000"/>'); });
-    this.linksAndModifiers(x, P, Q, sq, fl, col, wd, false, typ);
+    this.branchedNow = true;   // its added links drawn straight, Curve or not, as the converter reads them (no main piece of the curve's rule)
+    try { this.linksAndModifiers(x, P, Q, sq, fl, col, wd, false, typ); } finally { this.branchedNow = false; }
   };
   var GATE_HEAD = { CATALYSIS: 'catalysis', INHIBITION: 'inhibition', TRIGGER: 'trigger', MODULATION: 'modulation', PHYSICAL_STIMULATION: 'stimulation' };
   D.gateReaction = function (x, prod, col, wd) {
@@ -827,6 +828,19 @@
     var tli = (get(m, 'targetLineIndex') || '-1,2').split(',')[1], k = I(tli), spot = has(SQUARE, k) ? SQUARE[k] : SQUARE[3];
     return [sq[0] + 5 * (spot[0] * fl[0] - spot[1] * fl[1]), sq[1] + 5 * (spot[0] * fl[1] + spot[1] * fl[0])];
   }
+  // an added reactant's or product's line of type Curve with no bend points of its own, as CellDesigner draws it (its
+  // PDF export): straight from the entity to M, the middle of its centre and C, then a cubic Bezier from M to the join J
+  // with control points M and C, C the start of the main line's piece that holds the process (for a product, its end,
+  // the line then read from the product, so its controls C and J). Returned from M to J, flattened.
+  function curveIn(X, C, J, out) {
+    var M = [(X[0] + C[0]) / 2, (X[1] + C[1]) / 2], n = Math.max(4, Math.min(32, Math.round((Math.hypot(C[0] - M[0], C[1] - M[1]) + Math.hypot(J[0] - C[0], J[1] - C[1])) / 4))), pts = [];
+    for (var j = 0; j <= n; j++) {
+      var t = j / n, b0 = (1 - t) * (1 - t) * (1 - t), b1 = 3 * (1 - t) * (1 - t) * t, b2 = 3 * (1 - t) * t * t, b3 = t * t * t;
+      var a = out ? b0 : b0 + b1, c = out ? b1 : b2, d = out ? b2 + b3 : b3;
+      pts.push([a * M[0] + c * C[0] + d * J[0], a * M[1] + c * C[1] + d * J[1]]);
+    }
+    return pts;
+  }
   D.linksAndModifiers = function (x, P, Q, sq, fl, col, wd, dash, typ, nums) {
     var self = this;
     var joins = [0.375, 0.625].map(function (t) { return [P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]; });
@@ -838,9 +852,10 @@
         self.open(self.cur + '|' + (into ? 'r' : 'p') + n);
         var Oo = self.end(l, i), O = Oo[0], J = joins[into ? 0 : 1];
         var bends = editPoints(get(l, 'editPoints') || findtext(l, 'cd:editPoints', '')).map(function (p) { return into ? fromFrame(O, J, p) : fromFrame(J, O, p); });
-        var seq = [O].concat(into ? bends : bends.slice().reverse(), [J]);
+        var lc = find(l, 'cd:line'), seq = [O].concat(into ? bends : bends.slice().reverse(), [J]);
+        if (!bends.length && !self.branchedNow && lc && get(lc, 'type') === 'Curve') seq = [O].concat(curveIn(self.centre(i), into ? P : Q, J, !into));
         seq[0] = self.clip(i, O, Oo[1], seq[1]);
-        var lc = find(l, 'cd:line'), lcol = lc ? colour(get(lc, 'color'))[0] : col, lwd = lc ? F(get(lc, 'width', wd)) : wd;   // an added reactant or product in its own colour and width, as CellDesigner keeps one for each
+        var lcol = lc ? colour(get(lc, 'color'))[0] : col, lwd = lc ? F(get(lc, 'width', wd)) : wd;   // an added reactant or product in its own colour and width, as CellDesigner keeps one for each
         var nk = (into ? 'r:' : 'p:') + i;
         if (into) {
           self.path(seq, lcol, lwd, dash, true, false);

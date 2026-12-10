@@ -21,7 +21,7 @@
   var ACT_KINDS = new Set(['Macromolecule', 'SimpleChemical', 'NucleicAcidFeature', 'UnspecifiedEntity', 'Complex', 'Phenotype']);
   var ACT_UNIT = { '': 'Macromolecule', macromolecule: 'Macromolecule', 'simple chemical': 'SimpleChemical', 'nucleic acid feature': 'NucleicAcidFeature',
     complex: 'Complex', 'unspecified entity': 'UnspecifiedEntity', perturbation: 'PerturbingAgent' };
-  var ARROWS = new Set(['none', 'delta', 'white_delta', 'white_circle', 'white_delta_bar', 't_shape', 'white_diamond']);
+  var ARROWS = new Set(['none', 'standard', 'delta', 'white_delta', 'white_circle', 'white_delta_bar', 't_shape', 'white_diamond']);
   var AIR = { white_circle: 2, t_shape: 2 }, AIR_MAX = 16;   // px of white each head keeps off the outline: rules.md, Header
   var FONTS = {
     Dialog: [0.9668, 1.1777, "'Dialog', Arial, Helvetica, sans-serif"],
@@ -93,6 +93,40 @@
     return h / scale;
   }
   function dist(a, b) { return hypot(a[0] - b[0], a[1] - b[1]); }
+  // yEd's Quadratic curve (QuadCurveEdge) through P0 (start port), P1 ... Pn-1 (bend points), Pn (end port), straightness
+  // s: around each bend point a quadratic Bezier with that point as its control, from within half of the leg before to
+  // within half of the leg after (the whole leg at a line end), each trimmed by s at both ends; straight between.
+  // Gives [A, P, B] per bend point (the curve A -> B, control P)
+  function quads(P, s) {
+    var n = P.length - 1, out = [], f = 1 - (s > 0 && s < 1 ? s : s >= 1 ? 1 : 0);
+    for (var i = 1; i < n; i++) {
+      var fa = (i === 1 ? 1 : 0.5) * f, fb = (i === n - 1 ? 1 : 0.5) * f, Q = P[i];
+      out.push([[Q[0] + (P[i - 1][0] - Q[0]) * fa, Q[1] + (P[i - 1][1] - Q[1]) * fa], Q, [Q[0] + (P[i + 1][0] - Q[0]) * fb, Q[1] + (P[i + 1][1] - Q[1]) * fb]]);
+    }
+    return out;
+  }
+  // that curve as a line of short straight pieces, about 3 units each (the ends kept), for the cuts at the shapes and
+  // the heads
+  function quadLine(P, s) {
+    var out = [P[0]];
+    quads(P, s).forEach(function (q) {
+      var A = q[0], C = q[1], B = q[2], m = Math.max(2, Math.min(48, Math.ceil((dist(A, C) + dist(C, B)) / 3)));
+      if (dist(out[out.length - 1], A) > 1e-9) out.push(A);
+      for (var k = 1; k <= m; k++) { var u = k / m, v = 1 - u; out.push([v * v * A[0] + 2 * u * v * C[0] + u * u * B[0], v * v * A[1] + 2 * u * v * C[1] + u * u * B[1]]); }
+    });
+    if (dist(out[out.length - 1], P[P.length - 1]) > 1e-9) out.push(P[P.length - 1]);
+    return out;
+  }
+  // the point d along a line of points from its last point (back: from its first), and the line with that much cut off there
+  function along(pts, d, back) {
+    var q = back ? pts : pts.slice().reverse(), left = d;
+    for (var i = 1; i < q.length; i++) {
+      var L = dist(q[i - 1], q[i]);
+      if (L >= left && L > 0) { var r = left / L, p = [q[i - 1][0] + (q[i][0] - q[i - 1][0]) * r, q[i - 1][1] + (q[i][1] - q[i - 1][1]) * r], rest = [p].concat(q.slice(i)); return { at: p, rest: back ? rest : rest.reverse() }; }
+      left -= L;
+    }
+    var e = q[q.length - 1]; return { at: e, rest: back ? [e] : [e] };
+  }
   function pyFloat(s) {   // float(s) of Python for the numbers a GraphML holds
     if (s === null || s === undefined) throw new Error('TypeError: float() argument must be a string or a real number, not NoneType');
     var t = String(s).trim();
@@ -797,6 +831,8 @@
       var P = this.ports[sId];
       pts[0] = at[0] === 'in' ? P[0] : P[2] || dist(P[1], pts[1]) <= dist(P[0], pts[1]) ? P[1] : P[0];
     }
+    var curved = pl.localName === 'QuadCurveEdge' && pts.length > 2;   // drawn as yEd draws a Quadratic curve, as short pieces from here on
+    if (curved) pts = quadLine(pts, get(pl, 'straightness') === null ? 0.1 : pyFloat(get(pl, 'straightness')));
     var b, g;   // behind its own nodes, or along the stick from a port inside the other node (rules.md, Header: an arc goes behind its own nodes)
     if (!at[0]) {
       b = behind(pts, S);
@@ -820,19 +856,32 @@
       if (!ARROWS.has(kind)) { refuse(where, 'unknown arrow ' + kind); return; }
       if (kind === 'none') return;
       var i = end === 'target' ? pts.length - 1 : 0, j = end === 'target' ? pts.length - 2 : 1;
+      if (curved) { var tip0 = pts[i], dir = along(pts, 14 * GROW(width), end !== 'target').at; }   // a head on a curve points along its chord over the head's length
+      if (curved && has(AIR, kind) && !(end === 'target' ? at[1] === 'in' : at[0])) {
+        var N0 = end === 'target' ? T : S, raw0 = end === 'target' ? centre(T, 'tx', 'ty') : centre(S, 'sx', 'sy');
+        if (dist(pts[i], raw0) > 0 || clearance(null, raw0, null, N0.polys.concat(N0.aux), 0) < 1) pts[i] = air(kind, pts[i], dir, N0, width, false);
+      }
+      if (curved) {
+        var a0 = arrow(kind === 'standard' ? 'delta' : kind, pts[i], dir, col, width);
+        heads += a0[0];
+        var cut = along(line, dist(tip0, pts[i]) + a0[1], end !== 'target').rest;
+        line = cut.length > 1 ? cut : line;
+        return;
+      }
       if (has(AIR, kind) && !(end === 'target' ? at[1] === 'in' : at[0])) {   // cut at the outline, or a port on it: moved off
         var N = end === 'target' ? T : S, raw = end === 'target' ? centre(T, 'tx', 'ty') : centre(S, 'sx', 'sy');
         var both = pts.length === 2 && get(ar, end === 'target' ? 'source' : 'target') !== 'none';   // the other head keeps its half
         if (dist(pts[i], raw) > 0 || clearance(null, raw, null, N.polys.concat(N.aux), 0) < 1) pts[i] = air(kind, pts[i], orig[j], N, width, both);
       }
-      var a = arrow(kind, pts[i], pts[j], col, width);
+      var a = arrow(kind === 'standard' ? 'delta' : kind, pts[i], pts[j], col, width);   // yEd's plain arrow drawn as the filled head
       heads += a[0];
       var tx = pts[i][0], ty = pts[i][1], px = pts[j][0], py = pts[j][1], L = dist(pts[i], pts[j]);
       if (L > 0) line[i] = [tx + (px - tx) * Math.min(a[1], L) / L, ty + (py - ty) * Math.min(a[1], L) / L];   // never past the other end
     });
     var bs = kid(pl, Y, 'BendStyle');
-    var smooth = pl.localName === 'QuadCurveEdge' || (bs !== null && get(bs, 'smoothed') === 'true');
+    var smooth = bs !== null && get(bs, 'smoothed') === 'true';
     var dd = 'M' + num(line[0][0]) + ' ' + num(line[0][1]);
+    if (curved) { dd += line.slice(1).map(function (q) { return ' L' + num(q[0]) + ' ' + num(q[1]); }).join(''); line = [line[line.length - 1]]; pts = [pts[0]]; }
     for (var i = 1; i < pts.length - 1; i++) {
       var b = pts[i];
       if (smooth) {
@@ -846,7 +895,7 @@
       }
       dd += ' L' + num(b[0]) + ' ' + num(b[1]);
     }
-    dd += ' L' + num(line[line.length - 1][0]) + ' ' + num(line[line.length - 1][1]);
+    if (!curved) dd += ' L' + num(line[line.length - 1][0]) + ' ' + num(line[line.length - 1][1]);
     var wa = width !== 1 ? ' stroke-width="' + num(width) + '"' : '';
     var s = '<path d="' + dd + '" fill="none"' + ink('stroke', col) + wa + dash + '/>' + heads;
     kids(pl, Y, 'EdgeLabel').forEach(function (lab) {
@@ -1109,7 +1158,7 @@
   }
   function stamp(svg) { return svg.indexOf('<svg data-drawn="') >= 0 ? svg : svg.replace('<svg ', '<svg data-drawn="' + version() + '" '); }
   function drawnBy(svg) { var m = / data-drawn="([^"]*)"/.exec(String(svg || '').slice(0, 400)); return m ? m[1] : null; }
-  var api = { version: version, stamp: stamp, drawnBy: drawnBy, render: render, live: live, elements: elements, one: one, num: num, dist: dist, actUnitBox: actUnitBox,
+  var api = { quads: quads, quadLine: quadLine, version: version, stamp: stamp, drawnBy: drawnBy, render: render, live: live, elements: elements, one: one, num: num, dist: dist, actUnitBox: actUnitBox,
     actUnit: function (unit, b, txt) { return actUnit(unit, null, null, txt || '', b, null, [], []); } };   // the editor's SBGN view of an AF map
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.yrender = api;
 

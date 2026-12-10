@@ -188,6 +188,9 @@ class Drawing:
     spots: object   # (process, main line, its lines) -> by modifier arc id, the point i of the square it ends at
 
 
+CURVE_FIT = 4.0  # how far a curve's two points may be from where CellDesigner's Curve puts them: map units, or 8% of the main line's piece with the square if more
+
+
 def draw(diagram, ents, members, label, advanced, held=False):
     # ents the entity ids, members complex -> members, label entity -> name (for the messages);
     # advanced: the input's bends, anchors and modifier routes (else straight lines); held: also the
@@ -499,7 +502,7 @@ def draw(diagram, ents, members, label, advanced, held=False):
         # reactant, from the join to the species for a product (CellDesigner's frame), yEd's bends kept level or
         # upright (lane); none in the straight layout or for a link straight in the input
         if not advanced:
-            return None, []
+            return None, [], False
         i = e.source if into else e.target
         run = [g['A']] + [from_frame(g['A'], g['B'], q) for q in g['ep']] + [g['B']]
         k = g['k']
@@ -508,6 +511,15 @@ def draw(diagram, ents, members, label, advanced, held=False):
         Q = rim(box[g['q']], N[g['q']].kind in ROUND, Q, P) if k == len(run) - 2 and not g['qa'] else Q
         J = joins(P, Q)[0 if into else 1]
         O = cen(i)
+        if e.curve is not None and len(e.points) == 2:
+            # a curve that CellDesigner's own Curve draws (its sharp corners already one point each): from the species,
+            # a corner at M, the middle of its centre and C, then one round C, the start of the main line's piece with
+            # the square (a product's: its end); written as the link's type Curve, with no edit points
+            C = P if into else Q
+            M, K = yed(e.points if into else e.points[::-1])
+            fit = max(CURVE_FIT, 0.08 * math.dist(P, Q))  # the main line's end may move onto an anchor here (a metabolite's, where its name is not)
+            if math.dist(K, C) <= fit and math.dist(M, ((O[0] + C[0]) / 2, (O[1] + C[1]) / 2)) <= fit:
+                return None, [], True
         pts = route(p, e.points if into else e.points[::-1])  # from the species on
         pts = lane(O, J, layout.bends([O] + pts + [J], LINK)) or []
         at = None
@@ -518,7 +530,7 @@ def draw(diagram, ents, members, label, advanced, held=False):
             O = anchor_point(box[i], at, True)
             q = pts[0]
             pts[0] = (q[0], O[1]) if at in ('ESE', 'WSW') else (O[0], q[1])
-        return at, [to_frame(O, J, q) for q in pts] if into else [to_frame(J, O, q) for q in pts[::-1]]
+        return at, ([to_frame(O, J, q) for q in pts] if into else [to_frame(J, O, q) for q in pts[::-1]]), False
 
     def spots(p, g, fl):
         # by arc id, the point of the square each modifier arc of process p (main line g) ends at: as target gives it,

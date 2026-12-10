@@ -826,7 +826,13 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         return out;
       }
       if (h && h.e != null && h.p == null) {
-        var ln = edges2[h.e], mm = ln.id.match(/^(.*)\|(a|b|m\d+)$/);
+        var ln = edges2[h.e], lk = ln.id.match(/^(.*)\|([rp]\d+)$/);
+        if (lk) {   // an added reactant or product: Curve or Straight (CellDesigner's own line type; a Curve with bend points is drawn straight, so only a line without them is made curved)
+          var li = cdMk.linkInfo(shared.cd.now, lk[1], lk[2]);
+          if (!li.curve && li.bends) return null;
+          return [[li.curve ? 'Make line straight' : 'Make line curved', function () { cdApply(function (t) { return cdMk.linkLine(t, lk[1], lk[2], !li.curve); }, [], [ln.id]); }]];
+        }
+        var mm = ln.id.match(/^(.*)\|(a|b|m\d+)$/);
         if (!mm || (ln.t != null && cdRole(ln.t) === 'gate')) return null;   // a gate's input: nothing to change on it
         if (ln.s != null && cdRole(ln.s) === 'gate') {   // a gate's line out: its other output types (a modifier's on a reaction, reduced notation's between species)
           var gs = ln.s, gref = cdGateRef(gs), ga = cdMk.about(shared.cd.now, cdRid(gs)), gm = nodes2[gs].id.match(/\|g(\d+)$/), gw = gm ? ga.gates[+gm[1]] : ga.gate;

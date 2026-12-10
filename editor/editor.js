@@ -171,7 +171,7 @@
               pts: Array.prototype.slice.call(e.getElementsByTagNameNS(Y2, "Point")).map(function(p) {
                 return pi.get(p);
               }),
-              smooth: e.getElementsByTagNameNS(Y2, "QuadCurveEdge").length > 0 || Array.prototype.some.call(e.getElementsByTagNameNS(Y2, "BendStyle"), function(b) {
+              smooth: Array.prototype.some.call(e.getElementsByTagNameNS(Y2, "BendStyle"), function(b) {
                 return b.getAttribute("smoothed") === "true";
               })
             };
@@ -3359,6 +3359,32 @@
       return [A[0] - C[0], A[1] - C[1], k];
     });
   }
+  var cdCurves;
+  function cdDrawnLine(id) {
+    var m = /^(.*)\|[rp]\d+$/.exec(id);
+    if (!m || !shared.cd || !window.cdrender || !window.cdrender.one) return null;
+    var t = shared.cd.now;
+    if (!cdCurves || cdCurves[0] !== t) cdCurves = [t, t.indexOf('type="Curve"') >= 0 ? {} : null];
+    var C = cdCurves[1];
+    if (!C) return null;
+    if (!Object.prototype.hasOwnProperty.call(C, m[1])) {
+      var got = C[m[1]] = {}, o = null;
+      try {
+        o = window.cdrender.one(t, m[1], { groups: true });
+      } catch (e) {
+        o = null;
+      }
+      var re = /<g data-e="([^"]*)">\s*<polyline points="([^"]*)"/g, q, all = o ? o.lines.join("\n") : "";
+      while (q = re.exec(all)) {
+        var pts = q[2].trim().split(/\s+/).map(function(xy) {
+          var v = xy.split(",");
+          return [parseFloat(v[0]), parseFloat(v[1])];
+        });
+        if (pts.length > 2) got[q[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&")] = pts;
+      }
+    }
+    return C[m[1]][id] || null;
+  }
   function cdpy() {
     if (cdp) return cdp;
     var script = function(f) {
@@ -3985,6 +4011,7 @@
         var m = /^(.*)\|proc$/.exec(id);
         return m ? m[1] : null;
       },
+      drawnLine: cdDrawnLine,
       beside: function() {
         return shared.cd.now;
       },
@@ -5238,7 +5265,17 @@
       return out;
     }
     if (h && h.e != null && h.p == null) {
-      var ln = edges2[h.e], mm = ln.id.match(/^(.*)\|(a|b|m\d+)$/);
+      var ln = edges2[h.e], lk = ln.id.match(/^(.*)\|([rp]\d+)$/);
+      if (lk) {
+        var li = cdMk.linkInfo(shared.cd.now, lk[1], lk[2]);
+        if (!li.curve && li.bends) return null;
+        return [[li.curve ? "Make line straight" : "Make line curved", function() {
+          cdApply(function(t) {
+            return cdMk.linkLine(t, lk[1], lk[2], !li.curve);
+          }, [], [ln.id]);
+        }]];
+      }
+      var mm = ln.id.match(/^(.*)\|(a|b|m\d+)$/);
       if (!mm || ln.t != null && cdRole(ln.t) === "gate") return null;
       if (ln.s != null && cdRole(ln.s) === "gate") {
         var gs = ln.s, gref = cdGateRef(gs), ga = cdMk.about(shared.cd.now, cdRid(gs)), gm = nodes2[gs].id.match(/\|g(\d+)$/), gw2 = gm ? ga.gates[+gm[1]] : ga.gate;
@@ -16907,7 +16944,7 @@
     var keep2 = palSet, rows = {};
     palSet = { lang: o && o.lang || "pd", look: palSet.look, strict: !!(o && o.strict), sbgn: !!(o && o.sbgn) };
     try {
-      var kindOf2 = ntKind, name2 = function(k) {
+      var kindOf3 = ntKind, name2 = function(k) {
         return k.kind + ":" + k.cls;
       }, sets = ntSets();
       edges2.forEach(function(e, k) {
@@ -16916,11 +16953,11 @@
         [0, 1].forEach(function(end) {
           nodes2.forEach(function(n, i) {
             if (i === e.s || i === e.t) return;
-            var s = end ? e.s : i, t = end ? i : e.t, ks = kindOf2(s), kt = kindOf2(t);
+            var s = end ? e.s : i, t = end ? i : e.t, ks = kindOf3(s), kt = kindOf3(t);
             if (!ks || !kt) return;
             var c = moveCls(k, s, t);
-            var was = a !== "none" ? c : import_notation2.default.arcKind("graphml", "none", kindOf2(e.t) ? kindOf2(e.t).kind : "") || "logic arc";
-            var key = [was, end, name2(ks), name2(kt), name2(kindOf2(e.s) || { kind: "?" }), name2(kindOf2(e.t) || { kind: "?" })].join("|");
+            var was = a !== "none" ? c : import_notation2.default.arcKind("graphml", "none", kindOf3(e.t) ? kindOf3(e.t).kind : "") || "logic arc";
+            var key = [was, end, name2(ks), name2(kt), name2(kindOf3(e.s) || { kind: "?" }), name2(kindOf3(e.t) || { kind: "?" })].join("|");
             if (rows[key]) return;
             var want = c === "equivalence arc" && (ks.kind === "tag" || kt.kind === "tag") ? "consumption" : c, h = linkKind(s, t, null, want);
             rows[key] = {
@@ -16929,7 +16966,7 @@
               end: end ? "target" : "source",
               from: name2(ks),
               to: name2(kt),
-              line: name2(kindOf2(e.s) || { kind: "?" }) + " > " + name2(kindOf2(e.t) || { kind: "?" }),
+              line: name2(kindOf3(e.s) || { kind: "?" }) + " > " + name2(kindOf3(e.t) || { kind: "?" }),
               drag: !!takes(k, end, i),
               draw: !h ? "nothing" : h.no ? h.no : h.pair ? "pair" : h.cls,
               tableDrag: import_notation2.default.allowed(c, ks, kt, { sets, check: ntCheck(c, s, t, k), held: ntHeld(k, s) }),
@@ -17153,7 +17190,7 @@
     EROWS = [
       ["ecol", "Line colour", "colour"],
       ["ewid", "Line width", "num", ' min="0.25" max="6"'],
-      ["bend", "Bends", "select", ["Sharp", "Rounded"]],
+      ["bend", "Bends", "select", ["Sharp", "Rounded", "Curved", "Mixed"]],
       ["sx", "Source port X", "num"],
       ["sy", "Source port Y", "num"],
       ["tx", "Target port X", "num"],
@@ -17822,16 +17859,29 @@
     var el = lineEl(k);
     return !!el && sbJs.roundedOf(el);
   }
-  function lineRound(k, v) {
-    return linesRound([edges2[k].id], v);
+  function bendsWord(k) {
+    var pl = edges2[k] && edges2[k].path && edges2[k].path.parentNode;
+    if (!pl || pl.localName !== "QuadCurveEdge") return lineRounded(k) ? "Rounded" : "Sharp";
+    return edges2[k].pts.some(function(pi) {
+      return twinsOf([pi]).length > 1;
+    }) ? "Mixed" : "Curved";
+  }
+  function kindOf2(word) {
+    return { Sharp: "S", Rounded: "R", Curved: "C" }[word] || null;
   }
   function linesRound(ids, v) {
-    var t2 = sbJs.rebend(shared.text, ids, v);
-    if (t2 === shared.text) return false;
+    return linesKind(ids, v ? "R" : "S");
+  }
+  function linesKind(ids, kind) {
+    var t2 = kind === "C" ? sbJs.recurve(shared.text, ids, "C") : sbJs.rebend(shared.text, ids, kind === "R");
+    return keepLines(t2, ids, kind === "C" ? "bends curved" : kind === "R" ? "bends rounded" : "bends sharp");
+  }
+  function keepLines(t2, ids, name2) {
+    if (!t2 || t2 === shared.text) return false;
     var sel = shared.selE.map(function(j) {
       return edges2[j] && edges2[j].id;
     });
-    commit(t2, { name: v ? "bends rounded" : "bends sharp", ids, then: function() {
+    commit(t2, { name: name2, ids, then: function() {
       shared.selE = [];
       edges2.forEach(function(q, j) {
         if (sel.indexOf(q.id) >= 0) shared.selE.push(j);
@@ -17860,7 +17910,9 @@
   function edgeShow(k, all, r2, rxLine) {
     props.querySelector(".m2-ed-pdef").hidden = props.querySelector(".m2-ed-pall").hidden = props.querySelector(".m2-ed-pstd").hidden = true;
     var e = edges2[k], pl = lineFmt().line, card = !rxLine && pl.count ? pl.count(k) : void 0, bends = !rxLine && bendsOn() && lineBendable(k);
-    var now = { ecol: pl.colour ? (pl.colour(k) || "#000000").slice(0, 7).toLowerCase() : "", ewid: pl.width ? r2(pl.width(k)) : "", card: card || "", bend: bends && lineRounded(k) ? "Rounded" : "Sharp" };
+    var now = { ecol: pl.colour ? (pl.colour(k) || "#000000").slice(0, 7).toLowerCase() : "", ewid: pl.width ? r2(pl.width(k)) : "", card: card || "", bend: bends ? bendsWord(k) : "Sharp" };
+    var mixedOpt = field("bend").querySelector('option[value="Mixed"]');
+    if (mixedOpt) mixedOpt.hidden = mixedOpt.disabled = now.bend !== "Mixed";
     props.querySelector(".m2-ed-plall").hidden = !bends;
     ["sx", "sy", "tx", "ty"].forEach(function(a) {
       now[a] = r2(num(e.path, a) || 0);
@@ -17887,7 +17939,7 @@
     var e = edges2[k];
     if (key === "bend") {
       f.blur();
-      if (!bendsOn() || !lineRound(k, f.value === "Rounded")) propsShow(true);
+      if (!bendsOn() || !kindOf2(f.value) || !linesKind([edges2[k].id], kindOf2(f.value))) propsShow(true);
       return;
     }
     if (key === "ecol") {
@@ -17927,15 +17979,56 @@
       })) return null;
       var h = hit(rclick), k = h && h.e != null && !h.glyph ? h.e : -1;
       if (k < 0 || !edges2[k] || !lineBendable(k)) return null;
-      var r = lineRounded(k);
+      var r = bendsWord(k) !== "Sharp";
       return [r ? "Make bends sharp" : "Make bends rounded", function() {
         linesRound([edges2[k].id], !r);
+      }];
+    };
+    window.m2EditBendKind = function() {
+      if (!bendsOn() || !rclick || ownMenus.some(function(f) {
+        return f(rclick);
+      })) return null;
+      var h = hit(rclick);
+      if (!h || h.p == null) return null;
+      var k = edges2.findIndex(function(e2) {
+        return e2.pts.indexOf(h.p) >= 0;
+      }), el = k >= 0 && lineEl(k);
+      if (!el) return null;
+      var e = edges2[k], j = e.pts.indexOf(h.p), i = -1;
+      for (var q = 0; q <= j; q++) {
+        i++;
+        if (q + 1 < e.pts.length && twinsOf([e.pts[q]]).indexOf(e.pts[q + 1]) >= 0) {
+          if (q + 1 === j) break;
+          q++;
+        }
+      }
+      var id = el.getAttribute("id"), ks = sbJs.kindsOf(shared.text, id);
+      if (!ks || ks[i] == null) return null;
+      var curve = ks[i] === "C";
+      return [curve ? "Make bend sharp" : "Make bend curved", function() {
+        keepLines(sbJs.rekind(shared.text, id, i, curve ? "S" : "C"), [id], curve ? "bend sharp" : "bend curved");
+      }];
+    };
+    window.m2EditCircle = function() {
+      if (!bendsOn() || !rclick || ownMenus.some(function(f) {
+        return f(rclick);
+      })) return null;
+      var h = hit(rclick), k = h && h.e != null && !h.glyph ? h.e : -1;
+      if (k < 0 || !lineEl(k)) return null;
+      var ks = shared.selE.indexOf(k) >= 0 ? shared.selE.slice() : [k];
+      var ids = ks.map(function(j) {
+        var el = lineEl(j);
+        return el && el.getAttribute("id");
+      }).filter(Boolean);
+      return ["Lay along a circle", function() {
+        if (!keepLines(sbJs.circle(shared.text, ids), ids, "laid along a circle")) warn("No circle fits these lines.");
       }];
     };
     props.querySelector(".m2-ed-plall").addEventListener("click", function() {
       var k = propEdge(), pl = k >= 0 && lineFmt().line;
       if (!pl) return;
-      var t2 = sbJs.rebend(shared.text, Object.keys(sbJs.bends(shared.text)), lineRounded(k));
+      var w = kindOf2(bendsWord(k)), all = Object.keys(sbJs.bends(shared.text));
+      var t2 = !w ? shared.text : w === "C" ? sbJs.recurve(shared.text, all, "C") : sbJs.rebend(shared.text, all, w === "R");
       if (pl.width && pl.setWidth) t2 = sbJs.rewidth(t2, sbJs.edgeIds(t2), sbJs.widthOf(lineEl(k)));
       if (t2 === shared.text) return;
       var sel = shared.selE.map(function(j) {
@@ -18557,7 +18650,7 @@
         } else dropCopies();
       }
     } else lk.forEach(function(k) {
-      var pts = line(k, null, null, pk0);
+      var pts = curved(k, null, null, pk0) || line(k, null, null, pk0);
       if (pts) out.push('<path class="m2-ed-live" stroke-width="' + f1(V.z) + '" d="' + livePath(pts, edges2[k].smooth) + '"/>');
     });
     return pk0;
@@ -18708,12 +18801,14 @@
         ["Right click on a line", "adds a bend point there, or removes the one clicked", "all"],
         ["Right click on empty space", "Remove all bend points, Snap map to grid, Repack all complexes; Save changes while the changes are in this browser only", "all"],
         ["Right click on empty space, Replace with SBGN glyphs", "turns the CellDesigner-only shapes (receptor, ion channel, truncated protein, ion, drug) into SBGN glyphs, one undo step", "CellDesigner"],
-        ["Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click", "a line\u2019s bends drawn rounded or sharp; Apply to all lines gives every line its bends and width", "SBGN-ML, GraphML"],
+        ["Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click", "a line\u2019s bends drawn sharp, rounded or curved; Apply to all lines gives every line its bends and width", "SBGN-ML, GraphML"],
+        ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
+        ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked) curved along one circle through their ends", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on an entity, a process or a modulation", "Change identity: another kind, its lines kept", "SBGN-ML, CellDesigner"],
         ["Right click on overlapping compartments", "Bring forward, Send backward", "SBGN-ML, GraphML"],
-        ["Right click on an added reactant or product", "Make main reactant, Make main product", "CellDesigner"],
+        ["Right click on an added reactant or product", "Make main reactant, Make main product; Make line curved or straight (CellDesigner\u2019s own curve)", "CellDesigner"],
         ["Add reactant or Add product, onto a reaction\u2019s line", "joins a line to a reaction already there", "CellDesigner"],
         ["A logic gate sign: click its inputs, then the reaction (NOT and ?: or drag from the input to it)", "places the gate by itself", "CellDesigner"],
         ["Image in Properties, or a PNG or SVG dropped on a compartment or species", "an image drawn in the box; Fit box to image on the right click", "CellDesigner"],
@@ -21230,7 +21325,7 @@
         if (!alone || nodes2[c].sub === i) all.add(c);
       });
     });
-    var ps = new Set(shared.selP);
+    var ps = new Set(twinsOf(shared.selP));
     shared.selE.forEach(function(k) {
       edges2[k].pts.forEach(function(p) {
         ps.add(p);
@@ -21242,6 +21337,20 @@
       });
     });
     return { n: all, p: ps, dx: 0, dy: 0 };
+  }
+  function twinsOf(list2) {
+    var out = list2.slice();
+    list2.forEach(function(pi) {
+      var k = edges2.findIndex(function(e2) {
+        return e2.pts.indexOf(pi) >= 0;
+      }), e = edges2[k], pl = e && e.path && e.path.parentNode;
+      if (!pl || pl.localName !== "QuadCurveEdge") return;
+      var j = e.pts.indexOf(pi), X = num(points[pi], "x"), Y2 = num(points[pi], "y");
+      [e.pts[j - 1], e.pts[j + 1]].forEach(function(o) {
+        if (o != null && out.indexOf(o) < 0 && Math.hypot(num(points[o], "x") - X, num(points[o], "y") - Y2) <= 1.01) out.push(o);
+      });
+    });
+    return out;
   }
   function movedIds(sets) {
     var a = [];
@@ -23637,7 +23746,18 @@
     });
     return [outer[0] + dx * best, outer[1] + dy * best];
   }
-  function line(k, B, P, pp) {
+  function curveLine(k, pts) {
+    var own2 = pts && shared.F && shared.F.drawnLine && shared.F.drawnLine(edges2[k].id);
+    if (own2) return own2;
+    return pts && curved(k) || pts;
+  }
+  function curved(k, B, P, pp) {
+    var pl = edges2[k].path && edges2[k].path.parentNode;
+    if (!pl || pl.localName !== "QuadCurveEdge" || !edges2[k].pts.length || !window.yrender || !window.yrender.quadLine) return null;
+    var raw = line(k, B, P, pp, true), s = pl.getAttribute("straightness");
+    return raw && window.yrender.quadLine(raw, s === null ? 0.1 : parseFloat(s) || 0);
+  }
+  function line(k, B, P, pp, raw) {
     var e = edges2[k];
     if (e.s == null || e.t == null) return null;
     B = B || bx;
@@ -23660,6 +23780,7 @@
       pts.push(P(pi));
     });
     pts.push([T[0] + T[2] / 2 + to[0], T[1] + T[3] / 2 + to[1]]);
+    if (raw) return pts;
     pts[0] = cutShape(mine2 && !pp.end && pp.n2 != null ? pp.n2 : e.s, pts[0], pts[1], S, B !== bx);
     pts[pts.length - 1] = cutShape(mine2 && pp.end && pp.n2 != null ? pp.n2 : e.t, pts[pts.length - 1], pts[pts.length - 2], T, B !== bx);
     return pts;
@@ -24452,7 +24573,7 @@
     hlE.forEach(function(k) {
       var gs = gE && gE[edges2[k].id];
       if (gs) return blueG(gs[gs.length - 1]);
-      var pts = line(k, null, null, pk0);
+      var pts = curved(k, null, null, pk0) || line(k, null, null, pk0);
       if (pts) out.push('<path class="m2-ed-sel" stroke-width="' + f1(V.z) + '" d="' + livePath(pts, edges2[k].smooth) + '"/>');
     });
     glyphs.forEach(function(i) {
@@ -24605,7 +24726,7 @@
     if (best) return best;
     var E = 5 / V.z, d0 = E;
     edges2.forEach(function(e, k) {
-      var pts = line(k);
+      var pts = curveLine(k, line(k));
       if (!pts) return;
       for (var j = 1; j < pts.length; j++) {
         var d = near(P, pts[j - 1], pts[j]);
@@ -24845,7 +24966,7 @@
     return { p: edges2[k].pts[at2], at: Q, k: k + 1 };
   }
   function unbend(list2, selE) {
-    var t = import_graphml_edit.default.unbend(shared.text, list2);
+    var t = import_graphml_edit.default.unbend(shared.text, twinsOf(list2));
     if (t === shared.text) return false;
     keyGuides = null;
     return commit(t, { name: "bend point removed", sel: [], selE });
@@ -25691,7 +25812,7 @@
       if (!pt0 && keyTake.some(function(f) {
         return f(d, e);
       })) return;
-      var ks = pt0 ? { n: /* @__PURE__ */ new Set(), p: /* @__PURE__ */ new Set([pt0.p]), dx: 0, dy: 0 } : moving();
+      var ks = pt0 ? { n: /* @__PURE__ */ new Set(), p: new Set(twinsOf([pt0.p])), dx: 0, dy: 0 } : moving();
       var bp = pt0 ? pt0.p : shared.selP.length === 1 && !shared.selN.length && !shared.selE.length ? shared.selP[0] : null;
       if (bp != null) d = keyAlign(bp, d, ks.p);
       var NW = shared.F.nestReady && shared.F.nestReady() ? shared.F.nestWhy : null;

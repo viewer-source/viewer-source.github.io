@@ -52,6 +52,8 @@ class Arc:
     line: str = None  # its colour where not black (#RRGGBB): read from SBGN-ML's render styles only
     weight: float = None  # its width where not 1: read from SBGN-ML's render styles only
     rounded: bool = False  # its bends drawn rounded: yEd's smoothed bend style, the drawing extension of an SBGN-ML arc
+    curve: float = None  # its bends curved, yEd's Quadratic curve (QuadCurveEdge) with this straightness; None: a polyline.
+    # A sharp corner of a curve is two points a unit or less apart (the viewer's editor writes it so, as yEd draws it)
     count: str = None  # its cardinality where one is shown (a consumption's or production's): a number, or '?'
     count_at: tuple = None  # its cardinality's place (r, s): r along its line from the entity (0) to the process (1), s 1 on
     # the left of that way, -1 on the right; None: beside the middle, above it (layout.count_on)

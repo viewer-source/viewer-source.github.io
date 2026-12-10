@@ -31,6 +31,28 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
     // a process glyph not moved itself stays midway on its segment of the main line wherever that goes (cd_edit), so
     // while a drag or the keys move a segment's end it follows at once (not only on
     // release): procs, each glyph with its two main arcs; liveG, the glyphs' shifts until the map is drawn again
+    // an added reactant's or product's line as cdrender draws it, where that is not its points: CellDesigner's Curve
+    // (cdrender curveIn), so a click finds the line along its curve (core.js curveLine); null for any other line. Read
+    // from cdrender's own drawing of the reaction, once per text and reaction, only in a file with a Curve line
+    var cdCurves;   // [text, { reaction: { line id: points } } or null]
+    function cdDrawnLine(id) {
+      var m = /^(.*)\|[rp]\d+$/.exec(id);
+      if (!m || !shared.cd || !window.cdrender || !window.cdrender.one) return null;
+      var t = shared.cd.now;
+      if (!cdCurves || cdCurves[0] !== t) cdCurves = [t, t.indexOf('type="Curve"') >= 0 ? {} : null];
+      var C = cdCurves[1];
+      if (!C) return null;
+      if (!Object.prototype.hasOwnProperty.call(C, m[1])) {
+        var got = C[m[1]] = {}, o = null;
+        try { o = window.cdrender.one(t, m[1], { groups: true }); } catch (e) { o = null; }
+        var re = /<g data-e="([^"]*)">\s*<polyline points="([^"]*)"/g, q, all = o ? o.lines.join('\n') : '';
+        while ((q = re.exec(all))) {
+          var pts = q[2].trim().split(/\s+/).map(function (xy) { var v = xy.split(','); return [parseFloat(v[0]), parseFloat(v[1])]; });
+          if (pts.length > 2) got[q[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')] = pts;
+        }
+      }
+      return C[m[1]][id] || null;
+    }
     function cdpy() {   // the CellDesigner side: cdrender.js, then cd_edit.js (it reads cdrender), quick to load
       if (cdp) return cdp;
       var script = function (f) {
@@ -423,7 +445,7 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
     }
     // CellDesigner's format object (state.js formats): the file is kept beside the GraphML edited, the moves written in
     function cdFormat() {
-      return { name: 'cd', load: cdpy, engineCd: true, now: function () { return shared.cd.now; }, ownFrame: true, live: function () { return liveCd; }, cardDown: cdCardDown, mainLines: true, afView: false, stacks: false, insets: false, magenta: true, opened: cdOpened, drawn: cdSessionSoon, redraw: cdRedraw, lit: cdLit, endTo: cdEndTo, undoKeep: function () { return { g: shared.text, b: shared.cd.base }; }, undoPut: function (t) { shared.cd.base = t.b; return t.g; }, pasteNo: function (c) { return c && c.fmt !== 'cd' ? 'Not pasted. Paste it into a map of the same format (' + c.said + ' to CellDesigner comes later).' : 'Not pasted. Untick Settings, Editing, Layout only to paste (Layout only changes the drawing alone).'; }, leave: cdLeave, nestReady: function () { return !!cdJs && !!cdJs.nestCheck; }, nestWhy: function (moves) { return cdJs && cdJs.nestCheck ? cdJs.nestCheck(shared.cd.now, moves, { doc: cdDoc(shared.cd.now) }) : null; }, modLine: function (id) { return /\|m\d+$/.test(id); }, ownLine: function (id) { return /\|(a|b|r\d+|p\d+)$/.test(id); }, fileType: { description: 'CellDesigner', accept: { 'application/xml': ['.xml'] } }, join: cdJoin(), line: cdLine(), sv: cdSv(), square: function (id) { var m = /^(.*)\|proc$/.exec(id); return m ? m[1] : null; }, beside: function () { return shared.cd.now; },
+      return { name: 'cd', load: cdpy, engineCd: true, now: function () { return shared.cd.now; }, ownFrame: true, live: function () { return liveCd; }, cardDown: cdCardDown, mainLines: true, afView: false, stacks: false, insets: false, magenta: true, opened: cdOpened, drawn: cdSessionSoon, redraw: cdRedraw, lit: cdLit, endTo: cdEndTo, undoKeep: function () { return { g: shared.text, b: shared.cd.base }; }, undoPut: function (t) { shared.cd.base = t.b; return t.g; }, pasteNo: function (c) { return c && c.fmt !== 'cd' ? 'Not pasted. Paste it into a map of the same format (' + c.said + ' to CellDesigner comes later).' : 'Not pasted. Untick Settings, Editing, Layout only to paste (Layout only changes the drawing alone).'; }, leave: cdLeave, nestReady: function () { return !!cdJs && !!cdJs.nestCheck; }, nestWhy: function (moves) { return cdJs && cdJs.nestCheck ? cdJs.nestCheck(shared.cd.now, moves, { doc: cdDoc(shared.cd.now) }) : null; }, modLine: function (id) { return /\|m\d+$/.test(id); }, ownLine: function (id) { return /\|(a|b|r\d+|p\d+)$/.test(id); }, fileType: { description: 'CellDesigner', accept: { 'application/xml': ['.xml'] } }, join: cdJoin(), line: cdLine(), sv: cdSv(), square: function (id) { var m = /^(.*)\|proc$/.exec(id); return m ? m[1] : null; }, drawnLine: cdDrawnLine, beside: function () { return shared.cd.now; },
         // a line's end at one of a node's places only, as a CellDesigner file keeps a species' line: places that follow each
         // node's size and so meet no line grid, its bend points lined up by the guides alone (state.js fixedEnds)
         fixedEnds: true, places: nodePlaces,

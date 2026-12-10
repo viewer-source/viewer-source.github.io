@@ -2002,9 +2002,11 @@ page, so its styles keep the base they were made on).
     [/^Download /, 'Download <its format>'],
     [/^Turn (process|logic gate)$/, 'Turn process or logic gate'],
     [/^Make main (reactant|product)$/, 'Make main reactant or product'],
+    [/^Make line (curved|straight)$/, 'Make line curved or straight'],
     [/^Make (multimer|monomer|macromolecule)$/, 'Make multimer or monomer'],
     [/^Make (reversible|irreversible)$/, 'Make reversible or irreversible'],
-    [/^Make bends (rounded|sharp)$/, 'Make bends rounded or sharp'],   // before Make <another kind>: the first that matches names the item
+    [/^Make bends (rounded|sharp)$/, 'Make bends rounded or sharp'],
+    [/^Make bend (curved|sharp)$/, 'Make bend curved or sharp'],   // before Make <another kind>: the first that matches names the item
     [/^Make a copy$/, ''],
     [/^Make /, 'Make <another kind>'],
     [/^Move (\d+ maps )?to\.\.\.$/, 'Move to...'],
@@ -2023,10 +2025,10 @@ page, so its styles keep the base they were made on).
     { id: 'view-object', head: 'Map, view mode', name: 'Molecule, complex or reaction', items: ['Show annotation', 'Copy name', 'Find in all maps'] },
     { id: 'view-area', head: 'Map, view mode', name: 'Area selected by a drag', items: ['Zoom to area', 'Copy image as PNG'] },
     { id: 'view-empty', head: 'Map, view mode', name: 'Empty map space', items: MENU_PAGE },
-    { id: 'edit-bend', head: 'Map, edit mode', name: 'Bend point', items: ['Save changes', '|', 'Remove bend point', 'Make main reactant or product'] },
-    { id: 'edit-line', head: 'Map, edit mode', name: 'Line', items: ['Save changes', '|', 'Add bend point', 'Make bends rounded or sharp', '|', 'Delete'] },
-    { id: 'edit-cd-line', cd: true, head: 'Map, edit mode', name: 'Reaction line (CellDesigner)', items: ['Save changes', '|', 'Add bend point', 'Make main reactant or product', 'Change identity', 'Make reversible or irreversible', '|', 'Delete'] },
-    { id: 'edit-modulation', head: 'Map, edit mode', name: 'Modulation', items: ['Save changes', '|', 'Add bend point', 'Make bends rounded or sharp', 'Change identity', '|', 'Delete'] },
+    { id: 'edit-bend', head: 'Map, edit mode', name: 'Bend point', items: ['Save changes', '|', 'Remove bend point', 'Make bend curved or sharp', 'Make main reactant or product'] },
+    { id: 'edit-line', head: 'Map, edit mode', name: 'Line', items: ['Save changes', '|', 'Add bend point', 'Make bends rounded or sharp', 'Lay along a circle', '|', 'Delete'] },
+    { id: 'edit-cd-line', cd: true, head: 'Map, edit mode', name: 'Reaction line (CellDesigner)', items: ['Save changes', '|', 'Add bend point', 'Make main reactant or product', 'Make line curved or straight', 'Change identity', 'Make reversible or irreversible', '|', 'Delete'] },
+    { id: 'edit-modulation', head: 'Map, edit mode', name: 'Modulation', items: ['Save changes', '|', 'Add bend point', 'Make bends rounded or sharp', 'Lay along a circle', 'Change identity', '|', 'Delete'] },
     { id: 'edit-process', head: 'Map, edit mode', name: 'Process or reaction', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Turn process or logic gate', 'Change identity', 'Make reversible or irreversible', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-gate', head: 'Map, edit mode', name: 'Logic gate', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Turn process or logic gate', 'Make <another kind>', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-macromolecule', cd: false, head: 'Map, edit mode', name: 'Macromolecule (SBGN-ML)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Add state variable', 'Add unit of information', 'Change identity', 'Make multimer or monomer', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
@@ -5244,6 +5246,8 @@ page, so its styles keep the base they were made on).
       var turn = ed && window.m2EditTurn && window.m2EditTurn();   // a process or logic gate under the pointer: turned a quarter
       var main = ed && window.m2EditMain && window.m2EditMain();   // an added reactant's or product's line of a CellDesigner reaction
       var bendsQ = ed && !unbend && window.m2EditBends && window.m2EditBends();   // a line of a GraphML or SBGN-ML map: Make bends rounded or Make bends sharp
+      var circQ = ed && !unbend && window.m2EditCircle && window.m2EditCircle();   // and Lay along a circle
+      var kindQ = ed && unbend && window.m2EditBendKind && window.m2EditBendKind();   // a bend point of such a map: Make bend curved or Make bend sharp
       var mac = ed && !unbend && window.m2EditNodeItems && window.m2EditNodeItems();   // also under Turn process; a process (its other kinds), a macromolecule (Add state variable, Add unit of information, Make multimer or Make macromolecule) or a nucleic acid feature (Add unit of information, with ct:mRNA, with ct:gene) under the pointer (Full, SBGN-ML)
       var del = ed && !unbend && window.m2EditDelete && window.m2EditDelete();   // a state variable, unit of information, glyph the palette makes or empty compartment under the pointer (Full: SBGN-ML, CellDesigner and GraphML maps)
       // every bend point of the map, on empty map space only (a right click on a bend point means that
@@ -5259,11 +5263,12 @@ page, so its styles keep the base they were made on).
       if (saveQ) { item(box, 'Save changes', saveQ, '<span class="m2-cx-key">' + (/mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent) ? '\u2318S' : 'Ctrl+S') + '</span>'); sep(box); }
       var clipQ = ed && !unbend && window.m2EditClip && window.m2EditClip();
       if (clipQ && clipQ.length) { clipQ.forEach(function (q) { item(box, q[0], q[1], q[2]); }); sep(box); }
-      if (unbend) item(box, 'Remove bend point', unbend);
+      if (unbend) { item(box, 'Remove bend point', unbend); if (kindQ) item(box, kindQ[0], kindQ[1]); }
       else if (bend) item(box, 'Add bend point', bend);
       else if (turn) item(box, turn.label, turn.go);
       if (main) item(box, main.label, main.go);
       if (bendsQ) item(box, bendsQ[0], bendsQ[1]);
+      if (circQ) item(box, circQ[0], circQ[1]);
       // the object's items, the common before the rarely used (late), then Select all of this kind (tail), then a line
       // and Delete last, as file and drawing tools keep it
       if (mac && !mac.late) mac.forEach(function (q) { item(box, q[0], q[1]); });

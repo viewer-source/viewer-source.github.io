@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { boxOf, drag, edges2, f1, full, gE, gN, grown, holds, line, livePath, mv, nodes2, num, outlineD, points, tops, x0, y0 } from './core.js';
+import { boxOf, curved, drag, edges2, f1, full, gE, gN, grown, holds, line, livePath, mv, nodes2, num, outlineD, points, tops, x0, y0 } from './core.js';
 import { svList, svParts } from './create.js';
 
     // ---------- the live drawing of a move (editor/src/live.js) ----------
@@ -257,7 +257,7 @@ import { svList, svParts } from './create.js';
       if (pk0) { liveFmt().glyphs(new Set(), new Set(), null, pk0); (shared.live || []).forEach(function (k) { lk.add(k); }); lk.add(pk0.k); }
       if (gE) { if (!shared.frozen) { if (lk.size) { if (free || !liveFmt().lines(lk, pk0)) fullLines(lk, pk0); } else dropCopies(); } }
       else lk.forEach(function (k) {
-        var pts = line(k, null, null, pk0);
+        var pts = curved(k, null, null, pk0) || line(k, null, null, pk0);
         if (pts) out.push('<path class="m2-ed-live" stroke-width="' + f1(V.z) + '" d="' + livePath(pts, edges2[k].smooth) + '"/>');
       });
       return pk0;

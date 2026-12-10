@@ -97,6 +97,16 @@ NAME = [(' ', '_space_'), ('-', '_minus_'), ('/', '_slash_'), ('+', '_plus_'),
         ('φ', '_phi_'), ('χ', '_chi_'), ('ψ', '_psi_'), ('ω', '_omega_')]
 
 
+def one_corner(pts, near=1.01):  # a curve's points with each sharp corner (two points within near) one at their middle
+    out, i = [], 0
+    while i < len(pts):
+        if i + 1 < len(pts) and math.dist(pts[i], pts[i + 1]) <= near:
+            out.append(((pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2)); i += 2
+        else:
+            out.append(pts[i]); i += 1
+    return out
+
+
 def cd_name(s):  # a line break as CellDesigner's _br_, its lines' spaces made single
     s = '_br_'.join(' '.join(l.split()) for l in s.split('\n') if l.strip())
     for a, b in NAME:
@@ -195,6 +205,9 @@ def write(diagram, ann, layout='straight'):
         report.say('changed', 'equivalence operator written as CellDesigner\'s unknown gate ? (%s)' % ', '.join(eq))
         diagram = replace(diagram, nodes={i: replace(d, labels=['?']) if i in eq else d for i, d in diagram.nodes.items()},
                           arcs=[replace(a, head='stimulation', dashed=True) if a.source in eq else a for a in diagram.arcs])
+    # a curved line's sharp corners (two points a unit or less apart) one bend point each: CellDesigner's lines are
+    # polylines, but for an added reactant's or product's own Curve (cd_layout link)
+    diagram = replace(diagram, arcs=[replace(a, points=one_corner(a.points)) if a.curve is not None else a for a in diagram.arcs])
     N, E = diagram.nodes, diagram.arcs
     ents = {i: d for i, d in N.items() if d.kind in CLASS}
     procs = {i: d for i, d in N.items() if d.kind in ('Process', 'OmittedProcess', 'UncertainProcess')}
@@ -573,11 +586,11 @@ def write(diagram, ann, layout='straight'):
                 l = sub(x, lst)
                 for e in es:
                     k = sub(l, tag, **{attr: spec(getattr(e, end))}, alias='sa_' + sid(getattr(e, end)), targetLineIndex=idx)
-                    at, pts = drawing.link(p, g, e, end == 'source')
+                    at, pts, curve = drawing.link(p, g, e, end == 'source')
                     if at: sub(k, 'linkAnchor', position=at)
                     line(k, len(pts) + 1)
                     if pts: sub(k, 'editPoints', ' '.join('%s,%s' % q for q in pts))
-                    sub(k, 'line', width='1.0', color='ff000000', type='Straight')
+                    sub(k, 'line', width='1.0', color='ff000000', type='Curve' if curve else 'Straight')
         line(x, len(g['ep']) + 1, rectangleIndex=g['k'])
         if g['ep']:
             sub(x, 'editPoints', ' '.join('%s,%s' % q for q in g['ep']))
@@ -1023,13 +1036,13 @@ def read(path):
         stoich = {(sr.findtext('s:annotation/cd:extension/cd:alias', None, ns), lst == 'Reactants'): count_text(sr.get('stoichiometry'))
                   for lst in ('Reactants', 'Products') for sr in xs(rx, 's:listOf%s/s:speciesReference' % lst)}
         stoich = {k: v for k, v in stoich.items() if v not in (None, '1', '?')}  # a reactant's or product's number other than 1
-        def flow(alias, into, pts=(), at=(0.0, 0.0)):  # a consumption arc into the process, or a production arc out of it
+        def flow(alias, into, pts=(), at=(0.0, 0.0), curve=None):  # a consumption arc into the process, or a production arc out of it
             n = stoich.get((alias, into))
             if into and not reversible:
-                arcs.append(Arc(id='%s_%s' % (rid, alias), source=alias, target=rid, points=list(pts), source_at=at, count=n))
+                arcs.append(Arc(id='%s_%s' % (rid, alias), source=alias, target=rid, points=list(pts), source_at=at, count=n, curve=curve))
             else:  # a reversible reaction's reactant drawn out of the process: its bends from the process on
                 arcs.append(Arc(id='%s_%s' % (rid, alias), source=rid, target=alias, head='production',
-                                points=list(pts)[::-1] if into else list(pts), target_at=at, count=n))
+                                points=list(pts)[::-1] if into else list(pts), target_at=at, count=n, curve=curve))
         for alias, into, bends, at in lines:
             flow(alias, into, bends, at)
         for tag, into in (('cd:listOfReactantLinks/cd:reactantLink', True), ('cd:listOfProductLinks/cd:productLink', False)):
@@ -1040,6 +1053,19 @@ def read(path):
                     if q and link_ends is None:
                         report.say('left out', 'reaction %s: edit points of an added link left out (a branched reaction)' % rid); q = []
                     J = link_ends[0 if into else 1] if link_ends else None
+                    ln = f(l, 'cd:line')
+                    if not q and J is not None and ln is not None and ln.get('type') == 'Curve':
+                        # CellDesigner's Curve (no bend points of its own): straight from the species to M, the middle of
+                        # its centre and C (the start of the main line's piece with the square, for a product its end D),
+                        # then round C into the main line. As a Quadratic curve of straightness 0 through M and C: M on
+                        # the straight line from the species to C, so drawn straight, and the curve round C starting
+                        # halfway from M; within 2.8 to 4.5 units of CellDesigner's cubic
+                        C = P if into else Q
+                        X = cen(alias_of(l))
+                        M = ((X[0] + C[0]) / 2, (X[1] + C[1]) / 2)
+                        pts = [M, C]
+                        flow(alias_of(l), into, pts if into else pts[::-1], port(alias_of(l), O), curve=0.0)
+                        continue
                     flow(alias_of(l), into, [from_frame(O, J, p) if into else from_frame(J, O, p) for p in q], port(alias_of(l), O))
         # modifiers: the arc ends at the point of the square targetLineIndex names (a side middle or a
         # corner); in yEd at that point of the 18 px process (corners at 9, 9)

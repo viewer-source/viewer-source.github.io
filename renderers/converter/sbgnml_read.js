@@ -498,6 +498,7 @@
         count: card && (cls === 'consumption' || cls === 'production') ? countText(get(card, 'text')) : null,
         line: colour(opt2(line, aid), defs), weight: wv !== 1 ? opt2(weight, aid) : null,
         rounded: sKids(a, 'extension').some(function (x) { return kids(x).some(function (d) { return d.localName === 'drawing' && d.namespaceURI === DRAWING && get(d, 'rounded') === 'true'; }); }),
+        curve: sKids(a, 'extension').reduce(function (v, x) { return kids(x).reduce(function (w, d) { return w === null && d.localName === 'drawing' && d.namespaceURI === DRAWING && get(d, 'curve') !== null ? num(get(d, 'curve')) : w; }, v); }, null),
         source_at: at(nodes.get(s), get(a, 'source'), ends[0], (pts.length ? pts : ends.slice(1))[0], opt2(atPort, get(a, 'source'))),
         target_at: at(nodes.get(t), get(a, 'target'), ends[1], (pts.length ? pts.slice(-1) : ends.slice(0, 1))[0], isFlux && opt2(atPort, get(a, 'target'))),
         count_at: null };
@@ -727,7 +728,16 @@
         [['x', bx[0] - s0[0]], ['y', bx[1] - s0[1]], ['width', bx[2]], ['height', bx[3]]].forEach(function (q) { lb.setAttribute(q[0], repr(q[1])); });
         insertAt(pl, kids(pl).indexOf(yk(pl, 'BendStyle')) + 1, lc);
       }
-      if (a.rounded) yk(pl, 'BendStyle').setAttribute('smoothed', 'true');   // a line its file draws rounded; else sharp
+      if (a.curve !== null && a.curve !== undefined) {   // a curved line: yEd's Quadratic curve, which has no bend style (as lxml: the element renamed, the bend style out with its tail)
+        var qc = pl.ownerDocument.createElementNS(YNS, 'y:QuadCurveEdge');
+        Array.prototype.slice.call(pl.attributes).forEach(function (at) { qc.setAttribute(at.name, at.value); });
+        qc.setAttribute('straightness', repr(a.curve));
+        while (pl.firstChild) qc.appendChild(pl.firstChild);
+        pl.parentNode.replaceChild(qc, pl);
+        var bs = yk(qc, 'BendStyle');
+        if (bs.nextSibling && bs.nextSibling.nodeType === 3) qc.removeChild(bs.nextSibling);
+        qc.removeChild(bs);
+      } else if (a.rounded) yk(pl, 'BendStyle').setAttribute('smoothed', 'true');   // a line its file draws rounded; else sharp
       append(g, c);
     });
     var rs = sub(sub(rootEl, GNS, 'data', [['key', 'res']]), YNS, 'y:Resources');
