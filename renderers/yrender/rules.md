@@ -26,9 +26,9 @@ Rules read from yEd's own exports of the website maps:
  - arrows: tip on the outline; a white triangle's or diamond's outline meets at its tip in a miter that reaches
    past it, so that head is set back until the miter's corner is on the outline, where a filled head's tip is (sharp);
    the line stops where the arrow head covers it. A catalysis circle or an
-   inhibition bar cut at the outline, or with its port on it, is moved back along its line until 2 px
-   of white part it from the outline, also when it comes in at a slant (a head touching the outline
-   reads badly, and a bar on it almost disappears; 1 px is not enough for the circle);
+   inhibition bar cut at the outline, or with its port on it, is moved back along its line until 2 px (the circle)
+   or 3 px (the bar) of white part it from the outline, also when it comes in at a slant (a head touching the outline
+   reads badly, and a bar on it almost disappears, at 2 px too when zoomed out; 1 px is not enough for the circle);
    a port 1 px or more outside the node's box, as hand-made gaps, as given; a port inside the box but off a rounded or
    cut outline (a box corner) carried on to the outline (corner_end). The file is never changed, only the drawing
  - an arc goes behind its own nodes (a bend or an antenna's tip inside a node would draw the line across
@@ -333,7 +333,7 @@ the arrow head at tip, pointing away from prev; returns (svg, how far the line s
 ## At the module level
 
 - `EQUIV = '\u2261'`: the equivalence operator's label in yEd's SBGN palette
-- `AIR, AIR_MAX = {'white_circle': 2, 't_shape': 2}, 16`: px of white each head keeps off the outline (the header, arrows)
+- `AIR, AIR_MAX = {'white_circle': 2, 't_shape': 3}, 16`: px of white each head keeps off the outline (the header, arrows)
 - `FONTS = {`: ascent and line height / font size as yEd measured them; fallbacks for systems without the font
 - `fontOf`: a label's font, Dialog's measures and drawing for a family with none (any font installed where the map was
   saved): the name stays in the file, the text is drawn and placed as Dialog's, never left out. The exception to the

@@ -658,7 +658,7 @@
       return at(15, 0);
     }
     if (kind === 'catalysis') { var c = at(6, 0); L.push('<circle cx="' + fmt(c[0]) + '" cy="' + fmt(c[1]) + '" r="3" fill="#fff" stroke="#000"/>'); return at(9, 0); }   // 2 px of white before the outline (CellDesigner's 4.5 leaves 0.5 px, 1 px is not enough), as yrender
-    if (kind === 'inhibition') { L.push(line(at(3, 6), at(3, -6))); return at(3, 0); }
+    if (kind === 'inhibition') { L.push(line(at(4, 6), at(4, -6))); return at(4, 0); }   // 3 px of white before the outline, as yrender (2 px merged with the outline zoomed out)
     if (kind === 'modulation') { L.push('<polygon points="' + pts([T, at(5, 4), at(10, 0), at(5, -4)]) + '" fill="#fff" stroke="#000"/>'); return at(10, 0); }
     return T;
   };

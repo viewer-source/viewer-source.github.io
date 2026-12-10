@@ -186,6 +186,7 @@ an arrowhead with its tip at T, the line arriving along u; returns where the lin
 
 - `if kind == 'stimulation-reduced':`: SBGN's open triangle, as yrender's white_delta
 - `c = at(6, 0)`: 2 px of white before the outline (CellDesigner's 4.5 left 0.5 px, 1 px not enough), as yrender
+- `if kind == 'inhibition':` the bar 4 px back: 3 px of white before the outline (2 px merged with it zoomed out), as yrender
 
 ## reactions
 
