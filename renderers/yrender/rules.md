@@ -188,6 +188,8 @@ corner gap closed.
 
 a state variable or unit of information kept as a label icon, centred in the label box; its outline added to aux, part of the node's shape outline
 
+On a map from SBGN-ML its border and its text take its glyph's border colour and the colour of the glyph's name (the SBGN-ML reader keeps no colour of their own); its fill stays white. An activity's unit the same. A CellDesigner map keeps CellDesigner's black residues and units.
+
 ## drawn
 
 the text centred in the icon, as yEd sizes the label to it: a stored box left wider than the text (P@T456 cut to P) cannot push it out

@@ -32,7 +32,7 @@
   var FONT_STYLES = { plain: '', bold: ' font-weight="bold"', italic: ' font-style="italic"', bolditalic: ' font-weight="bold" font-style="italic"' };
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
 
-  var errors = [], ROLES = false, CLASSES = false, FROM_SBGN = false, PARENT_W = 1, ACTS = true;   // FROM_SBGN: the GraphML made from an SBGN-ML file (opt.sbgn, the build and the editor), rules.md, At the module level; ACTS: biological activities drawn as SBGN draws them (opt.activities, on unless false)
+  var errors = [], ROLES = false, CLASSES = false, FROM_SBGN = false, PARENT_W = 1, PARENT_INK = '#000000', PARENT_TEXT = '#000000', ACTS = true;   // FROM_SBGN: the GraphML made from an SBGN-ML file (opt.sbgn, the build and the editor), rules.md, At the module level; ACTS: biological activities drawn as SBGN draws them (opt.activities, on unless false)
 
   // ---- numbers as Python writes them ----
   // '%.4f' % v: the exact value of the double rounded to 4 places, an exact half to even (toFixed rounds it up), then
@@ -382,7 +382,7 @@
     return '<g class="sbgn-clone">' + s + '</g>';
   }
   function inset(lab, a) { var v = get(lab, a + 'Inset'); return pyFloat(v || 2); }
-  function textLines(lab, x, y, w, h, where, rl, align, text) {   // text: drawn in place of the label's own
+  function textLines(lab, x, y, w, h, where, rl, align, text, tcol) {   // text: drawn in place of the label's own; tcol: a colour in place of the label's
     rl = rl || 'page';
     var size = pyFloat(get(lab, 'fontSize'));
     if (!has(FONT_STYLES, get(lab, 'fontStyle'))) { refuse(where, 'font style ' + get(lab, 'fontStyle')); return ''; }
@@ -396,7 +396,7 @@
     var top = inset(lab, 'top'), bottom = inset(lab, 'bottom'), left = inset(lab, 'left'), right = inset(lab, 'right');
     var y0 = y + top + (h - top - bottom - lines.length * lh) / 2;
     var at = { center: [x + w / 2, 'middle'], left: [x + left, 'start'], right: [x + w - right, 'end'] }[align];
-    var c = color(get(lab, 'textColor') || '#000000');
+    var c = color(tcol || get(lab, 'textColor') || '#000000');
     var paintText = ROLES ? ' class="t-' + rl + '"' : ' fill="' + c[0] + '"' + (c[1] < 1 ? ' fill-opacity="' + num(c[1]) + '"' : '') + (CLASSES ? ' class="t-' + rl + '"' : '');
     return lines.map(function (line, i) {
       return '<text x="' + num(at[0]) + '" y="' + num(y0 + asc + i * lh) + '" text-anchor="' + at[1] + '" font-family="' + family + '" font-size="' + num(size) + '"' +
@@ -503,11 +503,12 @@
     var g = kid(gn, Y, 'Geometry'), iw = pyFloat(get(g, 'width')), ih = pyFloat(get(g, 'height'));
     var ix = x + (w - iw) / 2, iy = y + (h - ih) / 2, fs = checkFillBorder(gn, where);
     if (FROM_SBGN && fs[1] && fs[1][1] === 1) fs[1] = [fs[1][0], SV(PARENT_W)];   // from its glyph's border, unless the file gives its own width other than 1 (the converter keeps it on the icon), drawn as given
+    if (FROM_SBGN && fs[1]) fs[1] = [PARENT_INK, fs[1][1]];   // border and text in its glyph's border and name colours (the SBGN-ML reader keeps no colour of their own); the fill stays white
     var labs = kids(gn, Y, 'NodeLabel').filter(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false'; });
     var drawn = function (ix, iw, text, aux) {
       var c = outline(k, ix, iy, iw, ih, new Map());
       if (aux && (k === 'StateVariable' || k === 'UnitOfInformation')) aux.push(polygon(c));
-      return shapeSvg(c, fs[0], fs[1]) + labs.map(function (il) { return textLines(il, ix, iy, iw, ih, where, 'white', 'center', text); }).join('');
+      return shapeSvg(c, fs[0], fs[1]) + labs.map(function (il) { return textLines(il, ix, iy, iw, ih, where, 'white', 'center', text, FROM_SBGN ? PARENT_TEXT : null); }).join('');
     };
     var lines = k === 'StateVariable' && labs.length === 1 && leadText(labs[0]) ? itertext(labs[0]).split('\n') : [''];
     while (lines.length > 1 && !pyStrip(lines[lines.length - 1])) lines.pop();   // as textLines drops them
@@ -537,7 +538,7 @@
     var c = outline(k, B[0], B[1], B[2], B[3], new Map([['radius', r], ['radiusX', r], ['radiusY', r]]));
     aux.push(polygon(c)); boxes.push(B.slice());
     var t = pyStrip(String(txt)).replace(/\s*\n\s*/g, ' '), size = B[3] * 0.72, F = FONTS.Arial;
-    var paintText = ROLES ? ' class="t-white"' : ' fill="#000000"' + (CLASSES ? ' class="t-white"' : '');
+    var paintText = ROLES ? ' class="t-white"' : ' fill="' + (FROM_SBGN ? color(PARENT_TEXT)[0] : '#000000') + '"' + (CLASSES ? ' class="t-white"' : '');
     return shapeSvg(c, '#FFFFFF', stroke ? [stroke[0], FROM_SBGN ? SV(stroke[1]) : stroke[1]] : ['#000000', 1], 'white') + (t ? '<text x="' + num(B[0] + B[2] / 2) + '" y="' + num(B[1] + (B[3] - F[1] * size) / 2 + F[0] * size) +
       '" text-anchor="middle" font-family="' + F[2] + '" font-size="' + num(size) + '"' + paintText + ' stroke="none" xml:space="preserve">' + esc(t) + '</text>' : '');
   }
@@ -726,6 +727,9 @@
     if (cm) s += cloneSvg(outlines, y + h * (1 - CLONE_PART), cm, stroke);   // a clone marker (rules.md, Clone markers)
     var aux = [];   // the outlines of its state variables and units of information (visualEnd)
     PARENT_W = stroke ? stroke[1] : 1;
+    PARENT_INK = stroke ? stroke[0] : '#000000';   // its state variables and units take its border and text colours (iconSvg)
+    var main = kids(r, Y, 'NodeLabel').filter(function (lab) { return !get(lab, 'iconData') && get(lab, 'hasText') !== 'false' && get(lab, 'visible') !== 'false' && pyStrip(itertext(lab)); })[0];
+    PARENT_TEXT = (main && get(main, 'textColor')) || '#000000';
     kids(r, Y, 'NodeLabel').forEach(function (lab) {
       if (get(lab, 'visible') === 'false') return;
       var box = rl === 'compartment' && isCompName(lab) ? compName(lab, x, y, w, h, stroke ? stroke[1] : 0) : labelPlace(lab, x, y, w, h);
