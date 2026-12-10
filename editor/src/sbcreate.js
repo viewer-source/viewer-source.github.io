@@ -31,7 +31,7 @@ import { liveOff, sizeOff } from './live.js';
         var r = realizerOf(nodes2[i].el), o = sbJs.lookOf(r), wf = field('way');
         if (wf) { wf.disabled = nodes2[i].sub != null; wf.title = wf.disabled ? 'Set by the side of the submap the terminal sits on' : ''; }
         var an = hubGroup(i) ? sbAnts()[nodes2[i].id] : null;   // read only for a process or gate (every antenna in one reading of the text)
-        return { label: nameOf(i), font: o.font, fill: o.fill ? o.fill.slice(0, 7).toLowerCase() : '', line: (o.line || '#000000').slice(0, 7).toLowerCase(), width: o.width, multimer: o.multimer, tcol: (o.text || '#000000').slice(0, 7).toLowerCase(), bold: !!o.bold, way: (sbJs.wayOfR && sbJs.wayOfR(r)) || 'right', ant: an == null ? '' : an };
+        return { label: nameOf(i), font: o.font, fill: o.fill ? o.fill.slice(0, 7).toLowerCase() : '', line: (o.line || '#000000').slice(0, 7).toLowerCase(), width: o.width, multimer: o.multimer, tcol: (o.text || '#000000').slice(0, 7).toLowerCase(), bold: !!o.bold, way: (sbJs.wayOfR && sbJs.wayOfR(r)) || 'right', shape: sbJs.ovalOfR && sbJs.ovalOfR(r) ? 'Oval' : 'Rectangle', ant: an == null ? '' : an };
       } };
     }
     // the SBGN-ML palette on: an SBGN-ML map in Full editing (a CellDesigner map's: cdPal, cdcreate.js)
@@ -91,6 +91,7 @@ import { liveOff, sizeOff } from './live.js';
     function sbOff(k, i) {
       var c = sbClasses()[nodes2[i].id] || '';
       if (k === 'way') return !TAGS.test(c);
+      if (k === 'shape') return c !== 'compartment';   // a compartment's outline, Rectangle or Oval
       if (TAGS.test(c)) return !/^(label|font|tcol|bold|w|h|fill|line|width)$/.test(k);   // Font size as every named glyph (NAMED has tag and terminal)
       if (k === 'label' || k === 'font' || k === 'tcol' || k === 'bold') return !sbJs.NAMED.test(c);   // a name's size, colour and bold where there is a name
       if (k === 'multimer') return !hasMulti(c.replace(/ multimer$/, ''));
@@ -117,6 +118,7 @@ import { liveOff, sizeOff } from './live.js';
         else if (k === 'tcol') { var tc = hex(v); if (tc !== null) t2 = sbJs.restyle(t2, id, { text: tc && tc !== '#000000' ? tc : null }); }   // the name's colour, empty or black: black (the default)
         else if (k === 'width') { var x = parseFloat(v); if (isFinite(x)) t2 = sbJs.restyle(t2, id, { width: Math.min(Math.max(x, 0.25), 20) }); }   // outside 0.25 to 20: the nearest, silently
         else if (k === 'font') { var z = parseFloat(v); if (isFinite(z)) t2 = sbJs.restyle(t2, id, { font: Math.min(Math.max(Math.round(z * 2) / 2, 1), 200) }); }   // in halves, 1 to 200: the nearest, silently
+        else if (k === 'shape') t2 = sbJs.shape(t2, id, v === 'Oval');   // Rectangle or Oval (a compartment's; sbgn_edit writes it into the file)
         else if (k === 'way') { var ti = is.filter(function (i) { return nodes2[i].id === id; })[0]; if (ti != null && nodes2[ti].sub == null) t2 = tagTurnT(t2, ti, v); }   // a free tag turned, spinning (a terminal's follows its side)
         else {
           var c = hex(v), o = {};

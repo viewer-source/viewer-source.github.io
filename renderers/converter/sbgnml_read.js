@@ -10,7 +10,7 @@
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = 'a5532a4';   // the converter's commit this copy was taken from
+  var VERSION = '07e7ce7';   // the converter's commit this copy was taken from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
@@ -457,6 +457,7 @@
         data: data, font: opt2(font, oid), text: textColour(opt2(tcolour, oid), defs),
         bold: (opt2(tbold, oid) || '').trim().toLowerCase() === 'bold', small: small, small_weight: smallWeight, way: null };
       nodes.set(i, d);
+      if (kind === 'Compartment') d.oval = kids(g).some(function (c) { return c.localName === 'extension' && kids(c).some(function (x) { return x.localName === 'drawing' && x.namespaceURI === DRAWING && get(x, 'shape') === 'ellipse'; }); });   // an oval: the drawing's shape in the glyph's own extension
       if (kind === 'Tag') {
         d.way = ['left', 'right', 'up', 'down'].indexOf(get(g, 'orientation')) >= 0 ? get(g, 'orientation') : 'right';
         if (cls === 'terminal') data['SBGN class'] = 'terminal';
@@ -658,6 +659,7 @@
       if (d.text) l.setAttribute('textColor', d.text);
       if (d.bold) l.setAttribute('fontStyle', 'bold');
       if (d.kind === 'Operator' && (lt === EQUIV || lt === DELAY)) { l.setAttribute('fontFamily', 'Monospaced'); l.setAttribute('fontSize', '18'); }
+      if (d.kind === 'Compartment' && d.oval && yk(gn, 'Shape')) yk(gn, 'Shape').setAttribute('type', 'ellipse');   // an oval: yEd's ellipse group
       if (d.kind === 'Compartment') {
         var lx = d.label_at ? d.label_at[0] : pyFloat(l.getAttribute('x')), ly = d.label_at ? d.label_at[1] : 0.0;
         l.setAttribute('x', repr(lx)); l.setAttribute('y', repr(ly));

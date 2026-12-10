@@ -2360,7 +2360,7 @@
           wf.title = wf.disabled ? "Set by the side of the submap the terminal sits on" : "";
         }
         var an = hubGroup(i) ? sbAnts()[nodes2[i].id] : null;
-        return { label: nameOf(i), font: o.font, fill: o.fill ? o.fill.slice(0, 7).toLowerCase() : "", line: (o.line || "#000000").slice(0, 7).toLowerCase(), width: o.width, multimer: o.multimer, tcol: (o.text || "#000000").slice(0, 7).toLowerCase(), bold: !!o.bold, way: sbJs.wayOfR && sbJs.wayOfR(r) || "right", ant: an == null ? "" : an };
+        return { label: nameOf(i), font: o.font, fill: o.fill ? o.fill.slice(0, 7).toLowerCase() : "", line: (o.line || "#000000").slice(0, 7).toLowerCase(), width: o.width, multimer: o.multimer, tcol: (o.text || "#000000").slice(0, 7).toLowerCase(), bold: !!o.bold, way: sbJs.wayOfR && sbJs.wayOfR(r) || "right", shape: sbJs.ovalOfR && sbJs.ovalOfR(r) ? "Oval" : "Rectangle", ant: an == null ? "" : an };
       }
     };
   }
@@ -2459,6 +2459,7 @@
   function sbOff(k, i) {
     var c = sbClasses()[nodes2[i].id] || "";
     if (k === "way") return !TAGS.test(c);
+    if (k === "shape") return c !== "compartment";
     if (TAGS.test(c)) return !/^(label|font|tcol|bold|w|h|fill|line|width)$/.test(k);
     if (k === "label" || k === "font" || k === "tcol" || k === "bold") return !sbJs.NAMED.test(c);
     if (k === "multimer") return !hasMulti(c.replace(/ multimer$/, ""));
@@ -2497,7 +2498,8 @@
       } else if (k === "font") {
         var z = parseFloat(v);
         if (isFinite(z)) t2 = sbJs.restyle(t2, id, { font: Math.min(Math.max(Math.round(z * 2) / 2, 1), 200) });
-      } else if (k === "way") {
+      } else if (k === "shape") t2 = sbJs.shape(t2, id, v === "Oval");
+      else if (k === "way") {
         var ti = is.filter(function(i) {
           return nodes2[i].id === id;
         })[0];
@@ -6484,7 +6486,7 @@
       },
       off: function(k, i) {
         if (k === "pic") return !cdPicAble(i);
-        return k === "line" || k === "ant" || k === "way" || k === "tcol" || k === "bold" || k === "ss" && /^(COMPARTMENT|DEGRADED)$/.test(pNow.cls) || /^(mem|outer|inner)$/.test(k) && pNow.cls !== "COMPARTMENT" || /^(label|font|fill|multimer)$/.test(k) && pNow.cls === "DEGRADED" || /^(width|multimer|def|font)$/.test(k) && pNow.cls === "COMPARTMENT" || /^(multimer|def)$/.test(k) && pNow.cls === "COMPLEX" || k === "width" && pNow.cls === "UNKNOWN";
+        return k === "line" || k === "ant" || k === "way" || k === "shape" || k === "tcol" || k === "bold" || k === "ss" && /^(COMPARTMENT|DEGRADED)$/.test(pNow.cls) || /^(mem|outer|inner)$/.test(k) && pNow.cls !== "COMPARTMENT" || /^(label|font|fill|multimer)$/.test(k) && pNow.cls === "DEGRADED" || /^(width|multimer|def|font)$/.test(k) && pNow.cls === "COMPARTMENT" || /^(multimer|def)$/.test(k) && pNow.cls === "COMPLEX" || k === "width" && pNow.cls === "UNKNOWN";
       },
       look: function(i) {
         var id = nodes2[i].id;
@@ -18164,6 +18166,7 @@
   function __run562() {
     propRows([["way", "Orientation", "select", ["right", "left", "up", "down"]]]);
     propRows([["ant", "Antenna", "num", ' min="1" max="200"', "The stick from a process or logic gate to its port, in px from its side"]]);
+    propRows([["shape", "Shape", "select", ["Rectangle", "Oval"]]]);
     props.addEventListener("keydown", function(e) {
       if (e.key === "Enter") {
         e.target.blur();

@@ -3157,6 +3157,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function __run56() {   // run at start, in order (__start)
     propRows([['way', 'Orientation', 'select', ['right', 'left', 'up', 'down']]]);   // a tag's (sbOff)
     propRows([['ant', 'Antenna', 'num', ' min="1" max="200"', 'The stick from a process or logic gate to its port, in px from its side']]);   // a process's or gate's (sbOff)
+    propRows([['shape', 'Shape', 'select', ['Rectangle', 'Oval']]]);   // a compartment's (sbOff): its outline, kept in the file (sbgn_edit.shape)
     props.addEventListener('keydown', function (e) {   // Enter keeps the value, Esc takes it back; the map's keys stay out of the fields
       if (e.key === 'Enter') { e.target.blur(); e.preventDefault(); }
       else if (e.key === 'Escape') { propsShow(true); e.target.blur(); e.preventDefault(); }   // the value put back first, so leaving the field changes nothing

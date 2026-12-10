@@ -2,7 +2,7 @@
 // with members (Label, Width, Height, Fill colour, Border colour, Border width; no Multimer), its fill and border colour
 // written into the file's styles, its width typed narrower than its members stopping round them; a process (Fill
 // colour, Border colour, Border width, with its Width, Height and Antenna; no Label), its border colour written; a compartment made from the palette
-// (Label, Width, Height and the colours), its fill written. Each read back from the SBGN-ML text the editor would save.
+// (Label, Width, Height and the colours), its fill written; its Shape set to Oval, undone, redone and set back to Rectangle. Each read back from the SBGN-ML text the editor would save.
 // Nothing is saved (no token). No script error.
 //   node tests/sbgn-props.js [address] [viewer folder: its editor and renderers served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
@@ -71,9 +71,34 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   if (comp) {
     await select(comp, [0.02, 0.5]);
     var rr = await rows();
-    ok('a compartment: Label, Font size, Text colour, Bold, Width, Height, Fill colour, Border colour, Border width', JSON.stringify(rr) === JSON.stringify(['label', 'font', 'tcol', 'bold', 'w', 'h', 'fill', 'line', 'width']), JSON.stringify(rr));
+    ok('a compartment: Label, Font size, Text colour, Bold, Width, Height, Fill colour, Border colour, Border width, Shape', JSON.stringify(rr) === JSON.stringify(['label', 'font', 'tcol', 'bold', 'w', 'h', 'fill', 'line', 'width', 'shape']), JSON.stringify(rr));
     await type('fill', '#eef4ff');
     ok('its fill written', has(await now(), comp, 'fill', '#EEF4FF'), styled(await now(), comp));
+    // Shape (book/oval-compartments.md): Oval drawn as the ellipse of its box and written as the glyph's drawing shape,
+    // one undo step each way; Rectangle takes the drawing out again
+    var drawn = function () { return page.$eval('#m2-img [data-n="' + comp + '"]', function (g) { return g.innerHTML; }); };
+    var ovalIn = function (t) { var i = t.indexOf('id="' + comp + '"'), e = t.indexOf('</glyph>', i); return /<(?:\w+:)?drawing\b[^>]*shape="ellipse"/.test(t.slice(i, e)); };
+    var tR = await now(), dR = await drawn();
+    ok('a new compartment: Shape Rectangle', await page.$eval('#m2-ed-shape', function (f) { return f.value; }) === 'Rectangle');
+    await page.selectOption('#m2-ed-shape', 'Oval'); await page.waitForTimeout(1500);
+    var tO = await now(), dO = await drawn();
+    ok('Oval: written as the drawing shape ellipse', ovalIn(tO), tO.slice(tO.indexOf('id="' + comp + '"'), tO.indexOf('id="' + comp + '"') + 400));
+    ok('Oval: drawn round (its outline of curves)', dO !== dR && /C/.test(dO), dO.slice(0, 300));
+    ok('Oval: the rest of the file as it was', tO.replace(/<(?:\w+:)?extension>\s*<drawing [^>]*shape="ellipse"\/>\s*<\/(?:\w+:)?extension>\s*/, '') === tR);
+    await select(comp, [0.5, 0.02]);
+    ok('Oval: shown in Properties', await page.$eval('#m2-ed-shape', function (f) { return f.value; }) === 'Oval');
+    await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500);
+    ok('Cmd+Z: a rectangle again, the file as before', (await now()) === tR && !ovalIn(await now()));
+    await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1500);
+    ok('Shift+Cmd+Z: the oval again', (await now()) === tO);
+    await select(comp, [0.5, 0.02]);
+    await page.selectOption('#m2-ed-shape', 'Rectangle'); await page.waitForTimeout(1500);
+    ok('Rectangle: the drawing taken out, the file as before', (await now()) === tR);
+    await page.selectOption('#m2-ed-shape', 'Oval'); await page.waitForTimeout(1500);
+    var b4 = await ids(); await select(comp, [0.5, 0.02]);
+    await page.keyboard.press('Control+c'); await page.mouse.move(700, 500); await page.keyboard.press('Control+v'); await page.waitForTimeout(2000);
+    var pasted = (await ids()).filter(function (i) { return b4.indexOf(i) < 0; })[0], tP = await now();
+    ok('copied and pasted: the copy an oval too', !!pasted && (function () { var i = tP.indexOf('id="' + pasted + '"'), e = tP.indexOf('</glyph>', i); return i >= 0 && /shape="ellipse"/.test(tP.slice(i, e)); })(), pasted);
   }
 
   ok('no script error', !errs.length, errs.join(' | '));

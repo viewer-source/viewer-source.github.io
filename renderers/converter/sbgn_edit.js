@@ -206,7 +206,7 @@
   // the GraphML of sbgnText: baseGraphml with the places sbgnml.read takes from sbgnText (graphml.write's numbers)
   function graphml(t, base, opt) {   // a glyph's references taken from the file last (refsIn); its clone marker and binding class as the file has them (follow)
     var g = refsIn(t, graphml0(t, base, opt), opt), M = follow(t, g, opt);
-    return Object.keys(M).length ? setPropsAll(g, M, opt) : g;
+    return shapesIn(t, Object.keys(M).length ? setPropsAll(g, M, opt) : g, opt);
   }
   function graphml0(t, base, opt) {
     var S = sbgn(t, opt), G = gml(base, opt), T = new Tags(base, G.doc), out = {}, St = styles(S);
@@ -581,7 +581,7 @@
 
   // ---------- back into the SBGN-ML text ----------
   function write(t, gtext, opt) { return binding(t, choicesOut(writeAll(t, gtext, opt), gtext, opt), opt); }
-  function writeAll(t, gtext, opt) { return bendsOut(idsOut(refsOut(countsOut(nest(write0(t, gtext, opt), gtext, opt, t), gtext, opt, t), gtext, opt), gtext, opt), gtext, opt); }
+  function writeAll(t, gtext, opt) { return shapesOut(bendsOut(idsOut(refsOut(countsOut(nest(write0(t, gtext, opt), gtext, opt, t), gtext, opt, t), gtext, opt), gtext, opt), gtext, opt), gtext, opt); }
 
   // ---------- association and dissociation in a file's style ----------
   // A process made in the editor (its id not in the file it was opened from) is written as an association or a
@@ -2125,6 +2125,64 @@
       T.ed.push([p, p, '<' + pre + 'extension>\n' + ind + '  ' + d0 + '\n' + ind + '</' + pre + 'extension>\n' + ind]);
     });
     return T ? T.text() : t;
+  }
+  // A compartment's shape (book/oval-compartments.md): an oval is yEd's ellipse group in the GraphML (every realizer of
+  // the group, open and closed) and, in the file, the glyph's extension <drawing xmlns=DRAWING shape="ellipse"/> (SBGN-ML
+  // gives a compartment no shape; the specification lets it take any), as the converter reads and writes Node.oval. A
+  // rectangle writes none. Written into every SBGN-ML file, as the arcs' drawing above.
+  //   shape(g, id, oval) -> g with the compartment's shape set; ovalOfR(r) -> its realizer drawn as an oval
+  function ovalOfR(r) { var sh = r && kid(r, 'Shape'); return !!sh && sh.getAttribute('type') === 'ellipse'; }
+  function isComp(G, id) { return !!G.node[id] && cfgOf(G.node[id].geo.parentNode) === 'Compartment'; }
+  function setShape(T, n, oval) {   // on each realizer of the group that has a shape
+    Array.prototype.forEach.call(n.getElementsByTagNameNS(YNS, 'Shape'), function (sh) {
+      if ((sh.getAttribute('type') === 'ellipse') !== oval) T.set(sh, 'type', oval ? 'ellipse' : 'roundrectangle');
+    });
+  }
+  function shape(t, id, oval, opt) {
+    var G = gml(t, opt);
+    if (!isComp(G, id) || ovalOfR(G.node[id].geo.parentNode) === !!oval) return t;
+    var T = new Tags(t, G.doc); setShape(T, G.node[id].el, !!oval); return T.text();
+  }
+  function shapeDrawings(g) { var out = []; kids(g, 'extension').forEach(function (x) { kids(x, 'drawing').forEach(function (d) { if (d.namespaceURI === DRAWING && d.getAttribute('shape') !== null) out.push(d); }); }); return out; }
+  function fileOval(g) { return shapeDrawings(g).some(function (d) { return d.getAttribute('shape') === 'ellipse'; }); }
+  function shapesOut(t, gtext, opt) {
+    if (gtext.indexOf('"ellipse"') < 0 && t.indexOf('shape="') < 0) return t;   // no oval on either side: no parse
+    var S = sbgn(t, opt), G = gml(gtext, opt), T = null;
+    Object.keys(S.glyph).forEach(function (id) {
+      var g = S.glyph[id].el;
+      if (g.getAttribute('class') !== 'compartment' || !isComp(G, id)) return;
+      var want = ovalOfR(G.node[id].geo.parentNode);
+      if (want === fileOval(g)) return;
+      T = T || new Tags(t, S.doc);
+      var ds = shapeDrawings(g), pre = g.prefix ? g.prefix + ':' : '';
+      if (!want) {   // a drawing holding the shape alone goes, and an extension holding nothing else with it
+        ds.forEach(function (d) {
+          var own = Array.prototype.filter.call(d.attributes, function (a) { return a.name !== 'shape' && a.name !== 'xmlns' && a.name.indexOf('xmlns:') !== 0; }).length;
+          if (own) { T.unset(d, 'shape'); return; }
+          var x = d.parentNode;
+          if (kids(x).every(function (k) { return k === d; })) T.cut(x); else T.cut(d);
+        });
+        return;
+      }
+      var dw = kids(g, 'extension').map(function (x) { return kids(x, 'drawing').filter(function (d) { return d.namespaceURI === DRAWING; })[0]; }).filter(Boolean)[0];
+      if (dw) { T.set(dw, 'shape', 'ellipse'); return; }
+      var x0 = kids(g, 'extension')[0], d0 = '<drawing xmlns="' + DRAWING + '" shape="ellipse"/>', s0;
+      if (x0 && (s0 = T.at.get(x0))[2]) { T.ed.push([s0[0], s0[1], '<' + pre + 'extension>' + d0 + '</' + pre + 'extension>']); return; }   // <extension/>
+      if (x0) { var c = T.t.lastIndexOf('</', T.end(x0) - 1); T.ed.push([c, c, '  ' + d0 + '\n' + T.indent(x0)]); return; }   // before its end tag
+      var first = kids(g).filter(function (k) { return k.localName !== 'notes'; })[0], ind = T.indent(first), p = T.at.get(first)[0];   // after its notes (libSBGN's order)
+      T.ed.push([p, p, '<' + pre + 'extension>\n' + ind + '  ' + d0 + '\n' + ind + '</' + pre + 'extension>\n' + ind]);
+    });
+    return T ? T.text() : t;
+  }
+  function shapesIn(t, g, opt) {   // the GraphML's compartments shaped as the file says (a file changed elsewhere)
+    if (g.indexOf('"ellipse"') < 0 && t.indexOf('shape="') < 0) return g;
+    var S = sbgn(t, opt), G = gml(g, opt), T = null;
+    Object.keys(S.glyph).forEach(function (id) {
+      var el = S.glyph[id].el;
+      if (el.getAttribute('class') !== 'compartment' || !isComp(G, id) || fileOval(el) === ovalOfR(G.node[id].geo.parentNode)) return;
+      T = T || new Tags(g, G.doc); setShape(T, G.node[id].el, fileOval(el));
+    });
+    return T ? T.text() : g;
   }
   // the looks wanted put into the file's render styles: each glyph out of the styles naming it, into a plain style of its
   // fill, border and font (for a glyph made in the editor, a style with no font as well: the map's own), the one most of
@@ -3870,7 +3928,7 @@
   }
 
   function flat(f) { return f && f.indexOf('>') > 0 ? middle.apply(null, f.split('>')) : f; }   // one colour for a look's fill: a gradient's middle
-  var api = { flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
+  var api = { shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
