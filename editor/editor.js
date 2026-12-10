@@ -3175,11 +3175,14 @@
     b.hidden = !(pd && V.bindAllowed);
     c.hidden = !(pd && V.clonesAllowed);
     col.hidden = c.hidden || !ch.clones;
-    var bi = b.querySelector("input"), ci = c.querySelector('input[type="checkbox"]'), cf = col.querySelector('input[type="text"]'), cp = col.querySelector('input[type="color"]');
+    var bi = b.querySelector("input"), ci = c.querySelector('input[type="checkbox"]'), cf = col.querySelector('input[type="text"]'), cp = col.querySelector('input[type="color"]'), ct = col.querySelector('input[type="number"]');
     if (bi.checked !== !!ch.association) bi.checked = !!ch.association;
     if (ci.checked !== !!ch.clones) ci.checked = !!ch.clones;
-    if (document.activeElement !== cf && cf.value !== (ch.colour || "")) cf.value = ch.colour || "";
-    var sw2 = ("#" + (ch.colour || "#BDBDBD").replace(/^#/, "")).slice(0, 7).toLowerCase();
+    var cc = (ch.colour || "").replace(/^#/, ""), rgb = cc ? "#" + cc.slice(0, 6).toUpperCase() : "";
+    var tr = cc.length === 8 ? String(Math.round((1 - parseInt(cc.slice(6), 16) / 255) * 100)) : "0";
+    if (document.activeElement !== cf && cf.value !== rgb) cf.value = rgb;
+    if (document.activeElement !== ct && ct.value !== tr) ct.value = tr;
+    var sw2 = (rgb || "#BDBDBD").toLowerCase();
     if (document.activeElement !== cp && cp.value !== sw2) cp.value = sw2;
   }
   function sbNotationSet(k, on2) {
@@ -13694,7 +13697,7 @@
       prot: "Ticked, protein activities show their auxiliary unit. An activity without one is a protein activity by default.",
       sites: "A state variable shows its site (P@S1177). Unticked, the value alone (P), also in a saved SBGN-ML map; the sites stay in the notes.",
       bind: "The map draws association and dissociation as their glyphs wherever a process binds or splits a complex, found by the software. Unticked, every process is drawn as a process.",
-      clone: "A glyph drawn more than once on the map carries a clone marker on every copy. The colour takes #RRGGBB or #RRGGBBAA (the last two digits: opacity); empty, grey.",
+      clone: "A glyph drawn more than once on the map carries a clone marker on every copy. Its colour, and its transparency in percent: 0, solid; 100, not seen.",
       cdc: "The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed."
     };
   }
@@ -13704,7 +13707,7 @@
   }
   var palSignsEl;
   function __run66() {
-    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity drawn as its entity"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity drawn as its SBGN activity"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox"><span>Protein auxiliary unit</span></label>', "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', "Reduced notation", INFO.strict) + '</div><div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', "Show sites", INFO.sites) + '</div><div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox"><span>Association and dissociation</span></label>', "Association and dissociation", INFO.bind) + '</div><div class="m2-ed-psec m2-ed-pclone" hidden><div class="m2-ed-psech">Clone markers</div><div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox"><span>Show</span></label>', "Clone markers", INFO.clone) + '</div><table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB or #RRGGBBAA; empty, grey"></span></td></tr></tbody></table></div><div class="m2-ed-psigns"></div>';
+    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity drawn as its entity"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity drawn as its SBGN activity"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox"><span>Protein auxiliary unit</span></label>', "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', "Reduced notation", INFO.strict) + '</div><div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', "Show sites", INFO.sites) + '</div><div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox"><span>Association and dissociation</span></label>', "Association and dissociation", INFO.bind) + '</div><div class="m2-ed-psec m2-ed-pclone" hidden><div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox"><span>Show clone markers</span></label>', "Clone markers", INFO.clone) + '</div><table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB; empty, grey"></span></td></tr><tr><th><label for="m2-ed-pccol-t">Transparency</label></th><td><span class="m2-ed-pc"><input type="number" id="m2-ed-pccol-t" min="0" max="100" step="1" placeholder="0" title="0 %, solid; 100 %, not seen"><span>%</span></span></td></tr></tbody></table></div><div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector(".m2-ed-psigns");
   }
   function palBlocks() {
@@ -14188,20 +14191,36 @@
       palShow();
       paint();
     });
-    var ccText = pal.querySelector('.m2-ed-pccol input[type="text"]'), ccPick = pal.querySelector('.m2-ed-pccol input[type="color"]');
-    ccText.addEventListener("change", function(e) {
-      if (sbCloneColour(e.target.value) === false) e.target.value = "";
+    var ccText = pal.querySelector('.m2-ed-pccol input[type="text"]'), ccPick = pal.querySelector('.m2-ed-pccol input[type="color"]'), ccTr = pal.querySelector('.m2-ed-pccol input[type="number"]');
+    function ccApply(rgb, tr) {
+      if (!rgb && !tr) return sbCloneColour("");
+      var a = tr ? ("0" + Math.round(255 * (1 - tr / 100)).toString(16).toUpperCase()).slice(-2) : "";
+      return sbCloneColour((rgb || "#BDBDBD") + a);
+    }
+    function ccDone(e) {
       e.target.blur();
       palShow();
       paint();
+    }
+    ccText.addEventListener("change", function(e) {
+      var v = e.target.value.trim(), m = /^#?([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/.exec(v);
+      if (v && !m) {
+        e.target.value = "";
+        return ccDone(e);
+      }
+      if (!v) sbCloneColour("");
+      else if (m[2]) sbCloneColour("#" + m[1] + m[2]);
+      else ccApply("#" + m[1].toUpperCase(), +ccTr.value || 0);
+      ccDone(e);
     });
     ccPick.addEventListener("change", function(e) {
-      var a = /^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})$/.exec(ccText.value.trim());
-      ccText.value = e.target.value.toUpperCase() + (a ? a[1] : "");
-      sbCloneColour(ccText.value);
-      e.target.blur();
-      palShow();
-      paint();
+      ccApply(e.target.value.toUpperCase(), +ccTr.value || 0);
+      ccDone(e);
+    });
+    ccTr.addEventListener("change", function(e) {
+      var t = e.target.value.trim() === "" ? 0 : Math.round(+e.target.value);
+      if (isFinite(t)) ccApply(ccText.value.trim() ? ccText.value.trim().toUpperCase() : "", Math.max(0, Math.min(100, t)));
+      ccDone(e);
     });
     window.m2EditAllowed = function() {
       if (on) {

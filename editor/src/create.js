@@ -232,7 +232,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       prot: 'Ticked, protein activities show their auxiliary unit. An activity without one is a protein activity by default.',
       sites: "A state variable shows its site (P@S1177). Unticked, the value alone (P), also in a saved SBGN-ML map; the sites stay in the notes.",
       bind: 'The map draws association and dissociation as their glyphs wherever a process binds or splits a complex, found by the software. Unticked, every process is drawn as a process.',
-      clone: 'A glyph drawn more than once on the map carries a clone marker on every copy. The colour takes #RRGGBB or #RRGGBBAA (the last two digits: opacity); empty, grey.',
+      clone: 'A glyph drawn more than once on the map carries a clone marker on every copy. Its colour, and its transparency in percent: 0, solid; 100, not seen.',
       cdc: 'The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed.'
     };
     }
@@ -257,10 +257,11 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', 'Reduced notation', INFO.strict) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', 'Show sites', INFO.sites) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox"><span>Association and dissociation</span></label>', 'Association and dissociation', INFO.bind) + '</div>' +
-      // clone markers, a section of their own under the notation ticks: the tick, then their colour as Properties shows a colour
-      '<div class="m2-ed-psec m2-ed-pclone" hidden><div class="m2-ed-psech">Clone markers</div>' +
-      '<div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox"><span>Show</span></label>', 'Clone markers', INFO.clone) + '</div>' +
-      '<table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB or #RRGGBBAA; empty, grey"></span></td></tr></tbody></table></div>' +
+      // clone markers, apart from the notation ticks: the tick, then while ticked their colour and its transparency
+      '<div class="m2-ed-psec m2-ed-pclone" hidden>' +
+      '<div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox"><span>Show clone markers</span></label>', 'Clone markers', INFO.clone) + '</div>' +
+      '<table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB; empty, grey"></span></td></tr>' +
+      '<tr><th><label for="m2-ed-pccol-t">Transparency</label></th><td><span class="m2-ed-pc"><input type="number" id="m2-ed-pccol-t" min="0" max="100" step="1" placeholder="0" title="0 %, solid; 100 %, not seen"><span>%</span></span></td></tr></tbody></table></div>' +
       '<div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector('.m2-ed-psigns');
     }
@@ -566,12 +567,24 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     pal.querySelector('.m2-ed-psites input').addEventListener('change', function (e) { e.target.blur(); if (V.setSites) V.setSites(e.target.checked); });   // Show sites, the viewer's setting (undone with the settings)
     pal.querySelector('.m2-ed-pbind input').addEventListener('change', function (e) { e.target.blur(); sbNotationSet('association', e.target.checked); palShow(); paint(); });   // blurred: the editor's keys (undo) work at once
     pal.querySelector('.m2-ed-pclone input[type="checkbox"]').addEventListener('change', function (e) { e.target.blur(); sbNotationSet('clones', e.target.checked); palShow(); paint(); });
-    var ccText = pal.querySelector('.m2-ed-pccol input[type="text"]'), ccPick = pal.querySelector('.m2-ed-pccol input[type="color"]');
-    ccText.addEventListener('change', function (e) { if (sbCloneColour(e.target.value) === false) e.target.value = ''; e.target.blur(); palShow(); paint(); });
-    ccPick.addEventListener('change', function (e) {   // the picker has no opacity: the code's last two digits are kept
-      var a = /^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})$/.exec(ccText.value.trim());
-      ccText.value = e.target.value.toUpperCase() + (a ? a[1] : '');
-      sbCloneColour(ccText.value); e.target.blur(); palShow(); paint();
+    var ccText = pal.querySelector('.m2-ed-pccol input[type="text"]'), ccPick = pal.querySelector('.m2-ed-pccol input[type="color"]'), ccTr = pal.querySelector('.m2-ed-pccol input[type="number"]');
+    function ccApply(rgb, tr) {   // the colour (#RRGGBB, empty: the default grey) and its transparency in percent, written as #RRGGBBAA
+      if (!rgb && !tr) return sbCloneColour('');
+      var a = tr ? ('0' + Math.round(255 * (1 - tr / 100)).toString(16).toUpperCase()).slice(-2) : '';
+      return sbCloneColour((rgb || '#BDBDBD') + a);
+    }
+    function ccDone(e) { e.target.blur(); palShow(); paint(); }
+    ccText.addEventListener('change', function (e) {   // #RRGGBB keeps the transparency; #RRGGBBAA sets both; empty, the default grey, solid
+      var v = e.target.value.trim(), m = /^#?([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/.exec(v);
+      if (v && !m) { e.target.value = ''; return ccDone(e); }   // refilled from the file
+      if (!v) sbCloneColour(''); else if (m[2]) sbCloneColour('#' + m[1] + m[2]); else ccApply('#' + m[1].toUpperCase(), +ccTr.value || 0);
+      ccDone(e);
+    });
+    ccPick.addEventListener('change', function (e) { ccApply(e.target.value.toUpperCase(), +ccTr.value || 0); ccDone(e); });
+    ccTr.addEventListener('change', function (e) {
+      var t = e.target.value.trim() === '' ? 0 : Math.round(+e.target.value);
+      if (isFinite(t)) ccApply(ccText.value.trim() ? ccText.value.trim().toUpperCase() : '', Math.max(0, Math.min(100, t)));
+      ccDone(e);
     });
     window.m2EditAllowed = function () { if (on) { palShow(); paint(); } };   // the Settings ticks (atlas-app.html): the palette's ticks shown or hidden
     pal.querySelector('.m2-ed-pprot input').addEventListener('change', function (e) {   // every protein activity given the box or not, one undo step
