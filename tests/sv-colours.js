@@ -1,6 +1,8 @@
-// State variables and units of information take their glyph's border colour and name colour on an SBGN-ML map
-// (yrender iconSvg, actUnit): a red macromolecule with a blue name, its state variable and unit drawn red with blue
-// text, their fill white; an activity's unit the same.   node tests/sv-colours.js
+// State variables and units of information take their glyph's border colour on an SBGN-ML map, and its name colour
+// for their text, or the border colour where the name would not show on their white fill (yrender iconSvg, actUnit,
+// unitText): a red macromolecule with a blue name, its state variable and unit drawn red with blue text, their fill
+// white; a white name on a dark fill gives black text in a black-bordered unit (CaMKII); an orange border with a black
+// name keeps black text (nAChR); an activity's unit the same.   node tests/sv-colours.js
 var fs = require('fs'), path = require('path'), V = path.join(__dirname, '..') + '/';
 var { DOMParser } = require(V + 'node_modules/@xmldom/xmldom');
 var read = require(V + 'renderers/converter/sbgnml_read.js'), Y = require(V + 'renderers/yrender/yrender.js');
@@ -35,4 +37,18 @@ var af = map('activity flow',
 s = svg(af);
 ok('an activity\'s unit text blue', texts('mt:prot').some(function (x) { return /fill="#0000cc"/i.test(x); }), texts('mt:prot').join(' '));
 ok('an activity\'s unit outline red', (s.match(/stroke="#cc0000"/gi) || []).length >= 2);
+var dark = map('process description',
+  '<glyph id="d" class="macromolecule"><label text="CaMKII"/><bbox x="100" y="100" w="80" h="40"/>' +
+  '<glyph id="dsv" class="state variable"><state value="Q" variable="T287"/><bbox x="90" y="92" w="20" h="16"/></glyph>' +
+  '<glyph id="du" class="unit of information"><label text="mt:x"/><bbox x="150" y="92" w="34" h="14"/></glyph></glyph>' +
+  '<glyph id="o" class="macromolecule"><label text="nAChR"/><bbox x="300" y="100" w="80" h="40"/>' +
+  '<glyph id="osv" class="state variable"><state value="open"/><bbox x="290" y="92" w="30" h="16"/></glyph></glyph>',
+  '<render:style id="s1" idList="d"><render:g fill="#660033" stroke="#000000" stroke-width="2" font-color="#ffffff"/></render:style>' +
+  '<render:style id="s2" idList="o"><render:g fill="#ffeedd" stroke="#eb9664" stroke-width="2" font-color="#000000"/></render:style>');
+s = svg(dark);
+ok('a white name stays white', texts('CaMKII').some(function (x) { return /fill="#ffffff"/i.test(x); }), texts('CaMKII').join(' '));
+ok('under a white name, the state variable text takes the black border, not white on white', /fill="#000000"/i.test((s.match(/<text[^>]*>Q@T287<\/text>|<text[^>]*>Q<\/text>/g) || []).join(' ')), (s.match(/<text[^>]*>Q[^<]*<\/text>/g) || []).join(' '));
+ok('under a white name, the unit text black', texts('mt:x').some(function (x) { return /fill="#000000"/i.test(x); }), texts('mt:x').join(' '));
+ok('an orange border with a black name: the state variable text stays black', texts('open').some(function (x) { return /fill="#000000"/i.test(x); }), texts('open').join(' '));
+ok('an orange border: the state variable outline orange', /stroke="#eb9664"/i.test(s));
 console.log(bad ? bad + ' wrong' : 'all ok'); process.exit(bad ? 1 : 0);

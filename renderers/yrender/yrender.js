@@ -531,6 +531,15 @@
     }
     return clip(port, [g[0] + g[2] / 2, g[1] + g[3] / 2], n.polys, true);   // else towards the centre
   }
+  // the text of a state variable or unit, white inside: its glyph's name colour, or its glyph's border colour where
+  // the name colour would not show on white (contrast below 3 to 1, as a white name on a dark fill)
+  function unitText(name, border) {
+    var lum = function (c) {
+      var h = color(c)[0].slice(1), v = [0, 2, 4].map(function (i) { var x = parseInt(h.slice(i, i + 2), 16) / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+      return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    };
+    return 1.05 / (lum(name) + 0.05) < 3 ? border : name;
+  }
   function iconSvg(res, lab, x, y, w, h, where, aux) {
     var gn = res ? iter(res, Y, ['GenericNode', 'ShapeNode'])[0] || null : null;
     if (!gn) { refuse(where, 'label icon is not a node'); return ''; }
@@ -539,7 +548,7 @@
     var g = kid(gn, Y, 'Geometry'), iw = pyFloat(get(g, 'width')), ih = pyFloat(get(g, 'height'));
     var ix = x + (w - iw) / 2, iy = y + (h - ih) / 2, fs = checkFillBorder(gn, where);
     if (FROM_SBGN && fs[1] && fs[1][1] === 1) fs[1] = [fs[1][0], SV(PARENT_W)];   // from its glyph's border, unless the file gives its own width other than 1 (the converter keeps it on the icon), drawn as given
-    if (FROM_SBGN && fs[1]) fs[1] = [PARENT_INK, fs[1][1]];   // border and text in its glyph's border and name colours (the SBGN-ML reader keeps no colour of their own); the fill stays white
+    if (FROM_SBGN && fs[1]) fs[1] = [PARENT_INK, fs[1][1]];   // its glyph's border colour, the text its glyph's name colour (unitText; the SBGN-ML reader keeps no colour of their own); the fill stays white
     var labs = kids(gn, Y, 'NodeLabel').filter(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false'; });
     var drawn = function (ix, iw, text, aux) {
       var c = outline(k, ix, iy, iw, ih, new Map());
@@ -764,9 +773,9 @@
     if (cm) s += cloneSvg(outlines, y + h * (1 - CLONE_PART), cm, stroke);   // a clone marker (rules.md, Clone markers)
     var aux = [];   // the outlines of its state variables and units of information (visualEnd)
     PARENT_W = stroke ? stroke[1] : 1;
-    PARENT_INK = stroke ? stroke[0] : '#000000';   // its state variables and units take its border and text colours (iconSvg)
+    PARENT_INK = stroke ? stroke[0] : '#000000';   // its state variables and units take its border colour, and its name colour for their text (iconSvg, unitText)
     var main = kids(r, Y, 'NodeLabel').filter(function (lab) { return !get(lab, 'iconData') && get(lab, 'hasText') !== 'false' && get(lab, 'visible') !== 'false' && pyStrip(itertext(lab)); })[0];
-    PARENT_TEXT = (main && get(main, 'textColor')) || '#000000';
+    PARENT_TEXT = unitText((main && get(main, 'textColor')) || '#000000', PARENT_INK);
     kids(r, Y, 'NodeLabel').forEach(function (lab) {
       if (get(lab, 'visible') === 'false') return;
       var box = rl === 'compartment' && isCompName(lab) ? compName(lab, x, y, w, h, stroke ? stroke[1] : 0) : labelPlace(lab, x, y, w, h);
