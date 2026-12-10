@@ -32,7 +32,7 @@
   var FONT_STYLES = { plain: '', bold: ' font-weight="bold"', italic: ' font-style="italic"', bolditalic: ' font-weight="bold" font-style="italic"' };
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
 
-  var errors = [], ROLES = false, CLASSES = false, FROM_SBGN = false, ACTS = true;   // FROM_SBGN: the GraphML made from an SBGN-ML file (opt.sbgn, the build and the editor), rules.md, At the module level; ACTS: biological activities drawn as SBGN draws them (opt.activities, on unless false)
+  var errors = [], ROLES = false, CLASSES = false, FROM_SBGN = false, PARENT_W = 1, ACTS = true;   // FROM_SBGN: the GraphML made from an SBGN-ML file (opt.sbgn, the build and the editor), rules.md, At the module level; ACTS: biological activities drawn as SBGN draws them (opt.activities, on unless false)
 
   // ---- numbers as Python writes them ----
   // '%.4f' % v: the exact value of the double rounded to 4 places, an exact half to even (toFixed rounds it up), then
@@ -502,6 +502,7 @@
     if (k !== 'StateVariable' && k !== 'UnitOfInformation' && !SHAPES.has(k)) { refuse(where, 'label icon ' + k); return ''; }
     var g = kid(gn, Y, 'Geometry'), iw = pyFloat(get(g, 'width')), ih = pyFloat(get(g, 'height'));
     var ix = x + (w - iw) / 2, iy = y + (h - ih) / 2, fs = checkFillBorder(gn, where);
+    if (FROM_SBGN && fs[1]) fs[1] = [fs[1][0], Math.max(fs[1][1], PART(PARENT_W))];   // at least the curve's width for its glyph's border
     var labs = kids(gn, Y, 'NodeLabel').filter(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false'; });
     var drawn = function (ix, iw, text, aux) {
       var c = outline(k, ix, iy, iw, ih, new Map());
@@ -537,7 +538,7 @@
     aux.push(polygon(c)); boxes.push(B.slice());
     var t = pyStrip(String(txt)).replace(/\s*\n\s*/g, ' '), size = B[3] * 0.72, F = FONTS.Arial;
     var paintText = ROLES ? ' class="t-white"' : ' fill="#000000"' + (CLASSES ? ' class="t-white"' : '');
-    return shapeSvg(c, '#FFFFFF', stroke || ['#000000', 1], 'white') + (t ? '<text x="' + num(B[0] + B[2] / 2) + '" y="' + num(B[1] + (B[3] - F[1] * size) / 2 + F[0] * size) +
+    return shapeSvg(c, '#FFFFFF', stroke ? [stroke[0], FROM_SBGN ? PART(stroke[1]) : stroke[1]] : ['#000000', 1], 'white') + (t ? '<text x="' + num(B[0] + B[2] / 2) + '" y="' + num(B[1] + (B[3] - F[1] * size) / 2 + F[0] * size) +
       '" text-anchor="middle" font-family="' + F[2] + '" font-size="' + num(size) + '"' + paintText + ' stroke="none" xml:space="preserve">' + esc(t) + '</text>' : '');
   }
 
@@ -724,6 +725,7 @@
     var cm = k !== 'Process' && k !== 'Operator' && k !== 'Compartment' ? this.cloneOf(node) : null;
     if (cm) s += cloneSvg(outlines, y + h * (1 - CLONE_PART), cm, stroke);   // a clone marker (rules.md, Clone markers)
     var aux = [];   // the outlines of its state variables and units of information (visualEnd)
+    PARENT_W = stroke ? stroke[1] : 1;
     kids(r, Y, 'NodeLabel').forEach(function (lab) {
       if (get(lab, 'visible') === 'false') return;
       var box = rl === 'compartment' && isCompName(lab) ? compName(lab, x, y, w, h, stroke ? stroke[1] : 0) : labelPlace(lab, x, y, w, h);
@@ -895,17 +897,18 @@
     return o(a, b, c) * o(a, b, d) <= 0 && o(c, d, a) * o(c, d, b) <= 0;
   }
   // the least distance from a head at tip (kind null: the point tip itself) to the outline's line; a bar across it 0
-  function clearance(kind, tip, prev, polys, ink) {
+  function clearance(kind, tip, prev, polys, ink, width) {
     var best = Infinity, c, b1, b2;
     if (kind) {
       var L = dist(tip, prev), ux = (tip[0] - prev[0]) / L, uy = (tip[1] - prev[1]) / L;
-      c = [tip[0] - ux * 4, tip[1] - uy * 4]; b1 = [tip[0] - uy * 5, tip[1] + ux * 5]; b2 = [tip[0] + uy * 5, tip[1] - ux * 5];
+      var K = GROW(width || 1), R = CIRCLE_R() * K;
+      c = [tip[0] - ux * R, tip[1] - uy * R]; b1 = [tip[0] - uy * 5 * K, tip[1] + ux * 5 * K]; b2 = [tip[0] + uy * 5 * K, tip[1] - ux * 5 * K];
     }
     polys.forEach(function (poly) {
       for (var i = 0; i < poly.length; i++) {
         var A = poly[(i - 1 + poly.length) % poly.length], B = poly[i], d;
         if (!kind) d = segDist(tip, A, B);
-        else if (kind === 'white_circle') d = segDist(c, A, B) - 4;
+        else if (kind === 'white_circle') d = segDist(c, A, B) - R;
         else d = crosses(b1, b2, A, B) ? 0 : Math.min(segDist(b1, A, B), segDist(b2, A, B), segDist(A, b1, b2), segDist(B, b1, b2));
         best = Math.min(best, d - ink);
       }
@@ -917,30 +920,38 @@
   function air(kind, tip, prev, n, width, both) {
     var L = dist(tip, prev), room = both ? L / 2 - 8 : L - 8;
     if (!(L > 0) || room <= 0) return tip;
-    var ink = (n.stroke ? n.stroke[1] : 1) / 2 + (kind === 'white_circle' ? 0.5 : width / 2);
+    var ink = (n.stroke ? n.stroke[1] : 1) / 2 + (kind === 'white_circle' ? PART(width) / 2 : (FROM_SBGN ? PART(width) : width) / 2);
     var at = function (d) { return [tip[0] + (prev[0] - tip[0]) * d / L, tip[1] + (prev[1] - tip[1]) * d / L]; };
-    for (var d = 1; d < room && d <= AIR_MAX; d += 0.5) if (clearance(kind, at(d), prev, n.polys.concat(n.aux), ink) >= AIR[kind]) return at(d);
+    for (var d = 1; d < room && d <= AIR_MAX; d += 0.5) if (clearance(kind, at(d), prev, n.polys.concat(n.aux), ink, width) >= AIR[kind]) return at(d);
     return at(Math.min(room, AIR_MAX));
   }
   // how far the outer corner of a 1-wide miter outline reaches past a tip of a head len long and 2 * half wide
   function SHARP(len, half) { return Math.sqrt(len * len + half * half) / (2 * half); }
+  // an SBGN map's small parts follow its line or border width along one soft curve, rising from a width of 1 and flat
+  // from 4 (half the rise at 2): state variables, units, open heads' outlines and bars from 1 to 2, heads from their
+  // size to 1.5 times it, the catalysis circle 10 across at 1; a yEd map keeps yEd's fixed heads
+  function EASE(w) { var t = Math.min(1, Math.max(0, (w - 1) / 3)); return 1 - Math.pow(1 - t, Math.log(0.5) / Math.log(2 / 3)); }
+  function PART(w) { return FROM_SBGN ? 1 + EASE(w) : 1; }
+  function GROW(w) { return FROM_SBGN ? 1 + 0.5 * EASE(w) : 1; }
+  function CIRCLE_R() { return FROM_SBGN ? 5 : 4; }
   function arrow(kind, tip, prev, col, width) {
     var L = dist(tip, prev) || 1, ux = (tip[0] - prev[0]) / L, uy = (tip[1] - prev[1]) / L, nx = -uy, ny = ux;
     var sharp = 0;   // a white head's 1-wide outline meets in a miter that reaches past the tip: the head is set back by that much
-    var at = function (back, side) { back += sharp; return [tip[0] - ux * back + nx * side, tip[1] - uy * back + ny * side]; };
-    var stop = function (back) { return back + sharp; };   // where the line stops, set back with the head
+    var K = GROW(width), HO = PART(width), BW = FROM_SBGN ? HO : width, R = CIRCLE_R(), SW = HO !== 1 ? ' stroke-width="' + num(HO) + '"' : '';   // the head's size, its outline's and its bar's width
+    var at = function (back, side) { back = back * K + sharp * HO; side *= K; return [tip[0] - ux * back + nx * side, tip[1] - uy * back + ny * side]; };
+    var stop = function (back) { return back * K + sharp * HO; };   // where the line stops, set back with the head
     var poly = function (pts, fill) {
       var dd = 'M' + pts.map(function (q) { return num(q[0]) + ' ' + num(q[1]); }).join(' L') + ' Z';
-      return fill === 'line' ? '<path d="' + dd + '"' + ink('fill', col) + ' stroke="none"/>' : '<path d="' + dd + '"' + white() + ink('stroke', col) + '/>';
+      return fill === 'line' ? '<path d="' + dd + '"' + ink('fill', col) + ' stroke="none"/>' : '<path d="' + dd + '"' + white() + ink('stroke', col) + SW + '/>';
     };
     var bar = function (back, half) {
       var a = at(back, -half), b = at(back, half);
       return '<path d="M' + num(a[0]) + ' ' + num(a[1]) + ' L' + num(b[0]) + ' ' + num(b[1]) + '" fill="none"' + ink('stroke', col) +
-        (width !== 1 ? ' stroke-width="' + num(width) + '"' : '') + ' stroke-linecap="square"/>';
+        (BW !== 1 ? ' stroke-width="' + num(BW) + '"' : '') + ' stroke-linecap="square"/>';
     };
-    if (kind === 'delta') return [poly([tip, at(12, 6), at(12, -6)], 'line'), 11];
+    if (kind === 'delta') return [poly([tip, at(12, 6), at(12, -6)], 'line'), 11 * K];
     if (kind === 'white_delta') { sharp = SHARP(16, 6); return [poly([at(0, 0), at(16, 6), at(16, -6)], 'white'), stop(15)]; }
-    if (kind === 'white_circle') { var c = at(4, 0); return ['<circle cx="' + num(c[0]) + '" cy="' + num(c[1]) + '" r="4"' + white() + ink('stroke', col) + '/>', 8]; }
+    if (kind === 'white_circle') { var c = at(R, 0); return ['<circle cx="' + num(c[0]) + '" cy="' + num(c[1]) + '" r="' + num(R * K) + '"' + white() + ink('stroke', col) + SW + '/>', 2 * R * K]; }
     if (kind === 'white_diamond') { sharp = SHARP(8, 6); return [poly([at(0, 0), at(8, 6), at(16, 0), at(8, -6)], 'white'), stop(15)]; }
     if (kind === 'white_delta_bar') { sharp = SHARP(16, 6); return [poly([at(0, 0), at(16, 6), at(16, -6)], 'white') + bar(21, 8), stop(15)]; }   // the line runs through the bar to the head's base, as SBGN draws it
     return [bar(0, 5), 0];
