@@ -269,13 +269,36 @@ import { ask, tell } from './say.js';
     // clicked, if it is the reader's or with a token the site's, else at the top), Add group; Delete map, or Remove group and Delete group
     // last of all (items.last). The viewer asks for them (listItems) and shows the menu, its own entries (Open all groups, ...) between
     var addTo;
+    // the group a file goes into from a place in the list, for Add map from file and a file dropped there alike: a map's
+    // row, a heading, a No maps yet or a row being added; the reader's groups, and with a token the site's too; '' the
+    // list's top (no group there, a group of links, Deleted)
+    function fileGroupAt(el) {
+      var t = el && el.closest && el.closest('#m2-list .m2-map, #m2-list .m2-group, #m2-list .m2-empty, #m2-list .m2-wait');
+      if (!t || t.classList.contains('m2-link-group') || t.classList.contains('m2-binned') || t.dataset.bin) return '';
+      var gh = !!(repo() && token()), m = t.classList.contains('m2-map') ? V.byId[t.dataset.id] : null;
+      if (m) return m.mine || gh ? m.group || '' : '';
+      var g = t.dataset.group || '';
+      return g && (ownGroup(g) || gh) ? g : '';
+    }
+    // while a file is dragged over the page, where it would go: the whole group lit (heading and rows), else a line at
+    // the list's top; gone once it is dropped or leaves the page (no dragover for a moment)
+    var fileOff;
+    function fileMark(g) {
+      var box = document.getElementById('m2-list');
+      if (!box) return;
+      Array.prototype.forEach.call(box.querySelectorAll('.m2-file-in, .m2-file-top'), function (x) { x.classList.remove('m2-file-in', 'm2-file-top'); });
+      if (g === null) return;
+      if (!g) { var top = box.querySelector('.m2-group, .m2-item'); if (top) top.classList.add('m2-file-top'); return; }
+      var q = '[data-group="' + CSS.escape(g) + '"]';
+      Array.prototype.forEach.call(box.querySelectorAll('.m2-group:not(.m2-link-group)' + q + ', .m2-map:not(.m2-binned)' + q + ', .m2-empty' + q + ', .m2-wait' + q), function (x) { x.classList.add('m2-file-in'); });
+    }
     function __run8() {   // run at start, in order (__start)
     addTo = '';
     }
     function listItems(e) {
       var t = e.target.closest('.m2-map, .m2-group, .m2-empty'), m = t && t.classList.contains('m2-map') ? V.byId[t.dataset.id] : null;
-      var gh = !!(repo() && token()), tg = t && !t.classList.contains('m2-link-group') && t.dataset.group;   // with a token a site group takes maps too
-      var g = m ? (m.mine || gh ? m.group || '' : '') : tg && (ownGroup(tg) || gh) ? tg : '', onGroup = t && !m && ownGroup(g);
+      var gh = !!(repo() && token()), tg = t && !t.classList.contains('m2-link-group') && t.dataset.group;
+      var g = fileGroupAt(e.target), onGroup = t && !m && ownGroup(g);
       var into = m ? m.group || '' : tg && (ownGroup(tg) || V.siteGroupOf(tg) || t.classList.contains('m2-empty')) ? tg : '';   // a new map: into the group clicked, whoever's it is
       var items = [['New SBGN-ML map', function () { listMade(function () { return newMap(into); }); }], ['New CellDesigner map', function () { listMade(function () { return newMap(into, 'cd'); }); }], ['Add map from file', function () { addTo = g; picker.click(); }]];
       if (!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]')) items.push(['Add group', function () { renameGroup(null); }]);   // not in the Website tab: it draws none of the reader's groups, so the new group would have no heading to name
@@ -1805,12 +1828,21 @@ import { ask, tell } from './say.js';
     picker.type = 'file'; picker.multiple = true; picker.accept = '.graphml,.xml,.sbgn,.nwt,.zip'; picker.hidden = true;
     picker.addEventListener('change', function () { var l = Array.prototype.slice.call(picker.files), to = addTo; listMade(function () { return addFiles(l, to); }); picker.value = ''; });
     document.body.appendChild(picker);
-    document.addEventListener('dragover', function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0) e.preventDefault(); });
-    document.addEventListener('drop', function (e) {   // a file dropped on a group of the reader's goes into it, elsewhere to the top
+    document.addEventListener('dragover', function (e) {
+      if (!e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') < 0) return;
+      e.preventDefault();
+      fileMark(fileGroupAt(e.target));
+      clearTimeout(fileOff); fileOff = setTimeout(function () { fileMark(null); }, 250);
+    });
+    document.addEventListener('dragleave', function (e) {   // out of the window: the marks gone at once (a busy page may hold the timer)
+      if (!e.relatedTarget && (e.clientX <= 0 || e.clientY <= 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight)) { clearTimeout(fileOff); fileMark(null); }
+    });
+    document.addEventListener('drop', function (e) {   // a file dropped on a group goes to its end, as Add map from file there; elsewhere to the top
+      clearTimeout(fileOff); fileMark(null);
       if (!e.dataTransfer || !e.dataTransfer.files.length) return;
       e.preventDefault();
-      var t = e.target.closest && e.target.closest('#m2-list [data-group]'), g = t && t.dataset.group;
-      var l = Array.prototype.slice.call(e.dataTransfer.files); listMade(function () { return addFiles(l, ownGroup(g) ? g : ''); });
+      var g = fileGroupAt(e.target), l = Array.prototype.slice.call(e.dataTransfer.files);
+      listMade(function () { return addFiles(l, g); });
     });
     }
     // With a token GitHub is where the reader's maps are kept: a map made or added goes there at once (toSite), and a

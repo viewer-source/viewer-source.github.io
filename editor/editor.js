@@ -8495,13 +8495,39 @@
     V.refreshMine();
   }
   var addTo;
+  function fileGroupAt(el) {
+    var t = el && el.closest && el.closest("#m2-list .m2-map, #m2-list .m2-group, #m2-list .m2-empty, #m2-list .m2-wait");
+    if (!t || t.classList.contains("m2-link-group") || t.classList.contains("m2-binned") || t.dataset.bin) return "";
+    var gh2 = !!(repo() && token()), m = t.classList.contains("m2-map") ? V.byId[t.dataset.id] : null;
+    if (m) return m.mine || gh2 ? m.group || "" : "";
+    var g = t.dataset.group || "";
+    return g && (ownGroup(g) || gh2) ? g : "";
+  }
+  var fileOff;
+  function fileMark(g) {
+    var box3 = document.getElementById("m2-list");
+    if (!box3) return;
+    Array.prototype.forEach.call(box3.querySelectorAll(".m2-file-in, .m2-file-top"), function(x) {
+      x.classList.remove("m2-file-in", "m2-file-top");
+    });
+    if (g === null) return;
+    if (!g) {
+      var top = box3.querySelector(".m2-group, .m2-item");
+      if (top) top.classList.add("m2-file-top");
+      return;
+    }
+    var q = '[data-group="' + CSS.escape(g) + '"]';
+    Array.prototype.forEach.call(box3.querySelectorAll(".m2-group:not(.m2-link-group)" + q + ", .m2-map:not(.m2-binned)" + q + ", .m2-empty" + q + ", .m2-wait" + q), function(x) {
+      x.classList.add("m2-file-in");
+    });
+  }
   function __run84() {
     addTo = "";
   }
   function listItems(e) {
     var t = e.target.closest(".m2-map, .m2-group, .m2-empty"), m = t && t.classList.contains("m2-map") ? V.byId[t.dataset.id] : null;
     var gh2 = !!(repo() && token()), tg = t && !t.classList.contains("m2-link-group") && t.dataset.group;
-    var g = m ? m.mine || gh2 ? m.group || "" : "" : tg && (ownGroup(tg) || gh2) ? tg : "", onGroup = t && !m && ownGroup(g);
+    var g = fileGroupAt(e.target), onGroup = t && !m && ownGroup(g);
     var into = m ? m.group || "" : tg && (ownGroup(tg) || V.siteGroupOf(tg) || t.classList.contains("m2-empty")) ? tg : "";
     var items2 = [["New SBGN-ML map", function() {
       listMade(function() {
@@ -11147,15 +11173,28 @@
     });
     document.body.appendChild(picker);
     document.addEventListener("dragover", function(e) {
-      if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, "Files") >= 0) e.preventDefault();
+      if (!e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types, "Files") < 0) return;
+      e.preventDefault();
+      fileMark(fileGroupAt(e.target));
+      clearTimeout(fileOff);
+      fileOff = setTimeout(function() {
+        fileMark(null);
+      }, 250);
+    });
+    document.addEventListener("dragleave", function(e) {
+      if (!e.relatedTarget && (e.clientX <= 0 || e.clientY <= 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight)) {
+        clearTimeout(fileOff);
+        fileMark(null);
+      }
     });
     document.addEventListener("drop", function(e) {
+      clearTimeout(fileOff);
+      fileMark(null);
       if (!e.dataTransfer || !e.dataTransfer.files.length) return;
       e.preventDefault();
-      var t = e.target.closest && e.target.closest("#m2-list [data-group]"), g = t && t.dataset.group;
-      var l = Array.prototype.slice.call(e.dataTransfer.files);
+      var g = fileGroupAt(e.target), l = Array.prototype.slice.call(e.dataTransfer.files);
       listMade(function() {
-        return addFiles(l, ownGroup(g) ? g : "");
+        return addFiles(l, g);
       });
     });
   }
