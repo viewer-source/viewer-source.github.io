@@ -1,5 +1,5 @@
 // Delete on a bend point picked on a selected line (core.js, the bend point's Delete before the formats' own): on
-// EGFR signalling (SBGN-ML) and iNOS pathway (CellDesigner), the first drawn line with a bend in view is
+// Regulation of glycolysis, SBGN (SBGN-ML) and iNOS pathway (CellDesigner), the first drawn line with a bend in view is
 // selected, its bend point clicked, Delete pressed: the line stays, with one bend fewer and still selected; Ctrl+Z
 // brings the bend back; Delete on the line selected with no bend point picked still removes the whole line.
 // Nothing is saved (no token). No script error.
@@ -8,7 +8,7 @@ var { chromium } = require('playwright');
 var path = require('path'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var base = args[0] || 'https://viewer-source.github.io/';
-var MAPS = args[1] ? args[1].split(',') : ['egfr-signalling', 'inos-pathway'];
+var MAPS = args[1] ? args[1].split(',') : ['regulation-of-glycolysis-sbgn', 'inos-pathway'];
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
   if (local) { var ed = editorNow(here); await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); }); }
