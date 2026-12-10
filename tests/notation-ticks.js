@@ -1,8 +1,8 @@
 // The map's own notation ticks in the Edit window (editor/src/sbcreate.js sbNotation): Association and dissociation and
 // Clone markers, shown on an SBGN-ML Process Description map where Settings allows them, ticked as the file has them;
 // a tick rewrites the file and the drawing in one undo step; clone markers a section of their own, the colour by its
-// code or the picker, its transparency in percent (kept in the file as #RRGGBBAA); unticked in Settings,
-// the map's tick is not offered.
+// code or the picker, its transparency in percent (kept in the file as #RRGGBBAA); its eye crossed in Settings,
+// Notation, the map's tick is not offered.
 //   node tests/notation-ticks.js <base address> <clone of the site's data repository> [map id] [--local]
 // --local: the editor, the viewer and the converter's scripts of the working tree routed into the live page.
 require('./lib/side-left.js');
@@ -146,13 +146,14 @@ function viewerHunks() {
   await setF(N, '50');
   ok('transparency on the default grey', /clone-colour="#BDBDBD80"/.test(await file()));
   if (process.env.SHOT) await page.locator('#m2-editwin').screenshot({ path: process.env.SHOT });
-  // Settings: unticked, the map's tick not offered
-  await page.evaluate(function () { localStorage.setItem('atlas-hide-binding', 'on'); });
+  // Settings, Notation: its eye crossed, the map's tick not offered (Display's tick draws maps read only)
+  await page.evaluate(function () { localStorage.setItem('atlas-notation', JSON.stringify({ show: { bind: false } })); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }).catch(function () {});
   await page.waitForTimeout(2500);
   var k2 = await page.evaluate(function () { var e = document.querySelector('.m2-ed-pbind'); return e ? e.hidden : null; });
-  ok('forbidden in Settings: no tick', k2 === true || k2 === null, k2);
+  ok('not in the panel (Settings, Notation): no tick', k2 === true || k2 === null, k2);
+  await page.evaluate(function () { localStorage.removeItem('atlas-notation'); });
   ok('no page errors', !errs.length, errs.slice(0, 3));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');

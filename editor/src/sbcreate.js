@@ -512,14 +512,15 @@ import { liveOff, sizeOff } from './live.js';
       return commit(g, { name: 'pasted', write: function () { sb.base = b; shared.sbLast = null; setText(g); }, sel: r.tops, selE: r.arcs, ids: r.tops.concat(r.arcs) });
     }
     // the map's own notation choices (sbgn_edit.choices): association and dissociation drawn as their glyphs where the
-    // software finds a binding, clone markers on every glyph drawn more than once; each tick shown only where Settings
-    // allows it (V.bindAllowed, V.clonesAllowed), on an SBGN-ML Process Description map
+    // software finds a binding, clone markers on every glyph drawn more than once; each tick shown only while its eye is
+    // open in Settings, Notation (V.notation.show), on an SBGN-ML Process Description map
     var notMemo;   // [file, its choices]
     function sbNotation(pal) {
       var b = pal.querySelector('.m2-ed-pbind'), c = pal.querySelector('.m2-ed-pclone'), col = pal.querySelector('.m2-ed-pccol');
       var pd = !!shared.sb && palKind() !== 'af', ch = {};
       if (pd) { var s = src(); if (!notMemo || notMemo[0] !== s) notMemo = [s, sbJs.choices(s)]; ch = notMemo[1]; }   // read once per change: palShow runs at every paint
-      b.hidden = !(pd && V.bindAllowed); c.hidden = !(pd && V.clonesAllowed); col.hidden = c.hidden || !ch.clones;
+      var sh = V.notation ? V.notation.show : { bind: true, clone: true };
+      b.hidden = !(pd && sh.bind); c.hidden = !(pd && sh.clone); col.hidden = c.hidden || !ch.clones;
       var bi = b.querySelector('input'), ci = c.querySelector('input[type="checkbox"]'), cf = col.querySelector('input[type="text"]'), cp = col.querySelector('input[type="color"]'), ct = col.querySelector('input[type="number"]');
       if (bi.checked !== !!ch.association) bi.checked = !!ch.association;
       if (ci.checked !== !!ch.clones) ci.checked = !!ch.clones;

@@ -3172,8 +3172,9 @@
       if (!notMemo || notMemo[0] !== s) notMemo = [s, sbJs.choices(s)];
       ch = notMemo[1];
     }
-    b.hidden = !(pd && V.bindAllowed);
-    c.hidden = !(pd && V.clonesAllowed);
+    var sh = V.notation ? V.notation.show : { bind: true, clone: true };
+    b.hidden = !(pd && sh.bind);
+    c.hidden = !(pd && sh.clone);
     col.hidden = c.hidden || !ch.clones;
     var bi = b.querySelector("input"), ci = c.querySelector('input[type="checkbox"]'), cf = col.querySelector('input[type="text"]'), cp = col.querySelector('input[type="color"]'), ct = col.querySelector('input[type="number"]');
     if (bi.checked !== !!ch.association) bi.checked = !!ch.association;
@@ -4165,9 +4166,10 @@
     return shared.cdStrictMemo[1];
   }
   function cdFill() {
-    [".m2-ed-pnot", ".m2-ed-plook", ".m2-ed-pprot", ".m2-ed-pcdc", ".m2-ed-psbgn"].forEach(function(c) {
+    [".m2-ed-pnot", ".m2-ed-plook", ".m2-ed-pprot", ".m2-ed-pcdc", ".m2-ed-psbgn", ".m2-ed-pfan", ".m2-ed-ppre"].forEach(function(c) {
       pal.querySelector(c).hidden = true;
     });
+    pal.querySelector(".m2-ed-psites").hidden = !!(V.notation && !V.notation.show.sites);
     var ps = pal.querySelector(".m2-ed-psites input");
     if (ps && ps.checked !== !!V.sites) ps.checked = !!V.sites;
     pal.querySelector(".m2-ed-pnot").style.display = "none";
@@ -9521,7 +9523,8 @@
     for (var k = 2; nameTaken(title, group, F); k++) title = "Unnamed map " + k;
     file = title.toLowerCase().replace(/ /g, "-") + ext;
     for (k = 2; files.indexOf(file) >= 0; k++) file = title.toLowerCase().replace(/ /g, "-") + "-" + k + ext;
-    if (fmt2 !== "cd") text = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3">\n  <map id="' + NEW_ID + '" language="process description">\n  </map>\n</sbgn>\n';
+    var nv = V.notation ? V.notation.val : {}, ch = (nv.bind ? ' association="on"' : "") + (nv.clone ? ' clones="on"' : "");
+    if (fmt2 !== "cd") text = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3">\n  <map id="' + NEW_ID + '" language="process description">\n' + (ch ? '    <extension><drawing xmlns="https://viewer-source.github.io/ns/drawing"' + ch + "/></extension>\n" : "") + "  </map>\n</sbgn>\n";
     return mineIn.then(function() {
       return fmt2 === "cd" ? cdpy().then(function() {
         text = cdMk.empty({ id: "untitled" });
@@ -13638,7 +13641,7 @@
     var all = palStore(), id = palId(), k = id && all[id];
     if (k && (k.lang === "pd" || k.lang === "af")) return { lang: k.lang, look: k.look === "sbgn" ? "sbgn" : "rn", strict: k.strict === true, sbgn: k.sbgn === true };
     var af = sbFileAf();
-    return { lang: af ? "af" : "pd", look: af ? "sbgn" : "rn", strict: false, sbgn: false };
+    return { lang: af ? "af" : "pd", look: af ? "sbgn" : "rn", strict: !nt().val.rn, sbgn: nt().val.sbgn };
   }
   function palKeep() {
     var all = palStore(), id = palId();
@@ -13663,10 +13666,20 @@
     }).join("") + "</div>";
   }
   function hybOn() {
-    return palLangNow() === "pd" && palSet.strict !== true && !sbgnStrict();
+    return palLangNow() === "pd" && (nt().show.rn ? palSet.strict !== true : nt().val.rn) && !sbgnStrict();
+  }
+  var NT0;
+  function nt() {
+    return V.notation || NT0 || (NT0 = { show: { cdc: true, sbgn: true, rn: true, sites: true, prot: true, bind: true, clone: true, fan: false }, val: { sbgn: false, rn: true, prot: false, bind: false, clone: false }, preset: "Default" });
+  }
+  function strictWhy() {
+    return nt().show.sbgn ? "Strict SBGN is ticked in the palette" : "Strict SBGN is on in Settings";
+  }
+  function redWhy() {
+    return nt().show.rn ? "Reduced notation is unticked in the palette" : "Reduced notation is off in Settings";
   }
   function sbgnStrict() {
-    return palLangNow() === "pd" && palSet.sbgn === true;
+    return palLangNow() === "pd" && (nt().show.sbgn ? palSet.sbgn === true : nt().val.sbgn);
   }
   function palLangNow() {
     return palSet.lang === "af" ? "af" : "pd";
@@ -13698,7 +13711,8 @@
       sites: "A state variable shows its site (P@S1177). Unticked, the value alone (P), also in a saved SBGN-ML map; the sites stay in the notes.",
       bind: "The map draws association and dissociation as their glyphs wherever a process binds or splits a complex, found by the software. Unticked, every process is drawn as a process.",
       clone: "A glyph drawn more than once on the map carries a clone marker on every copy. Its colour, and its transparency in percent: 0, solid; 100, not seen.",
-      cdc: "The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed."
+      cdc: "The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed.",
+      fan: "Proposed to SBGN, not yet part of it: an AND or OR gate may have several lines out. Not on CellDesigner maps."
     };
   }
   function palTip(line2, name2, t) {
@@ -13707,7 +13721,7 @@
   }
   var palSignsEl;
   function __run66() {
-    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity drawn as its entity"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity drawn as its SBGN activity"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox"><span>Protein auxiliary unit</span></label>', "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', "Reduced notation", INFO.strict) + '</div><div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', "Show sites", INFO.sites) + '</div><div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox"><span>Association and dissociation</span></label>', "Association and dissociation", INFO.bind) + '</div><div class="m2-ed-psec m2-ed-pclone" hidden><div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox"><span>Show clone markers</span></label>', "Clone markers", INFO.clone) + '</div><table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB; empty, grey"></span></td></tr><tr><th><label for="m2-ed-pccol-t">Transparency</label></th><td><span class="m2-ed-pc"><input type="number" id="m2-ed-pccol-t" min="0" max="100" step="1" placeholder="0" title="0 %, solid; 100 %, not seen"><span>%</span></span></td></tr></tbody></table></div><div class="m2-ed-psigns"></div>';
+    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity drawn as its entity"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity drawn as its SBGN activity"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pblk m2-ed-ppre" hidden><span></span><button type="button" class="m2-ed-pset" title="Settings, Notation" aria-label="Settings, Notation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div><div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox"><span>Protein auxiliary unit</span></label>', "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', "Reduced notation", INFO.strict) + '</div><div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', "Show sites", INFO.sites) + '</div><div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox"><span>Association and dissociation</span></label>', "Association and dissociation", INFO.bind) + '</div><div class="m2-ed-pblk m2-ed-pfan" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, an AND or OR gate may have several lines out."><input type="checkbox"><span>Demerge links</span></label>', "Demerge links", INFO.fan) + '</div><div class="m2-ed-psec m2-ed-pclone" hidden><div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox"><span>Show clone markers</span></label>', "Clone markers", INFO.clone) + '</div><table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB; empty, grey"></span></td></tr><tr><th><label for="m2-ed-pccol-t">Transparency</label></th><td><span class="m2-ed-pc"><input type="number" id="m2-ed-pccol-t" min="0" max="100" step="1" placeholder="0" title="0 %, solid; 100 %, not seen"><span>%</span></span></td></tr></tbody></table></div><div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector(".m2-ed-psigns");
   }
   function palBlocks() {
@@ -14088,7 +14102,9 @@
     });
     pal.querySelector(".m2-ed-plook").hidden = !palViews();
     var hy = pal.querySelector(".m2-ed-pstrict"), hyc = hy.querySelector("input"), sg = pal.querySelector(".m2-ed-psbgn"), sgc = sg.querySelector("input");
-    hy.hidden = sg.hidden = lang !== "pd";
+    var N = nt();
+    hy.hidden = lang !== "pd" || !N.show.rn;
+    sg.hidden = lang !== "pd" || !N.show.sbgn;
     cdInfo(hy, false);
     if (sgc.checked !== sbgnStrict()) sgc.checked = sbgnStrict();
     var red = palSet.strict !== true;
@@ -14096,8 +14112,8 @@
     hyc.disabled = sbgnStrict();
     hy.classList.toggle("m2-ed-poff", sbgnStrict());
     var pb = pal.querySelector(".m2-ed-pprot"), pbc = pb.querySelector("input");
-    pb.hidden = !palViews();
-    if (!pb.hidden) {
+    pb.hidden = !palViews() || !N.show.prot;
+    if (palViews()) {
       var pf = protFile();
       if (pf != null) protOn = pf;
       k = palKey();
@@ -14105,9 +14121,16 @@
     if (pbc.checked !== protOn) pbc.checked = protOn;
     var ps = pal.querySelector(".m2-ed-psites input");
     if (ps.checked !== !!V.sites) ps.checked = !!V.sites;
+    pal.querySelector(".m2-ed-psites").hidden = !N.show.sites;
+    var pfn = pal.querySelector(".m2-ed-pfan"), pfc = pfn.querySelector("input");
+    pfn.hidden = !N.show.fan;
+    if (pfc.checked !== !!V.fanout) pfc.checked = !!V.fanout;
+    var pre = pal.querySelector(".m2-ed-ppre");
+    pre.hidden = N.preset === "Default";
+    pre.querySelector("span").textContent = N.preset;
     sbNotation(pal);
     var cc = pal.querySelector(".m2-ed-pcdc"), ccb = cc.querySelector("input");
-    cc.hidden = false;
+    cc.hidden = !N.show.cdc;
     if (ccb.checked !== compat()) ccb.checked = compat();
     if (shared.palShown === k + compat()) return;
     shared.palShown = k + compat();
@@ -14223,11 +14246,22 @@
       ccDone(e);
     });
     window.m2EditAllowed = function() {
-      if (on) {
+      if (on && palMap) {
+        palSet = palFor();
+        shared.cdStrictMemo = [null, false];
+        shared.palShown = null;
         palShow();
         paint();
       }
     };
+    pal.querySelector(".m2-ed-pfan input").addEventListener("change", function(e) {
+      e.target.blur();
+      if (V.setFanout) V.setFanout(e.target.checked);
+    });
+    pal.querySelector(".m2-ed-pset").addEventListener("click", function(e) {
+      e.currentTarget.blur();
+      if (V.openNotation) V.openNotation();
+    });
     pal.querySelector(".m2-ed-pprot input").addEventListener("change", function(e) {
       protOn = e.target.checked;
       e.target.blur();
@@ -14261,7 +14295,8 @@
     if (id !== palMap) {
       palMap = id;
       palSet = palFor();
-      protOn = protFile() === true;
+      var pf = protFile();
+      protOn = pf == null ? nt().val.prot : pf;
       shared.palShown = null;
       palFill();
     }
@@ -16699,12 +16734,12 @@
       }
       if (c === "oneCatalysis" || c === "oneNecessary") return t >= 0 && lines(function(q) {
         return q.t === t && same2(q);
-      }) ? "A process has one " + cls + " in SBGN (Strict SBGN is ticked in the palette)." : null;
+      }) ? "A process has one " + cls + " in SBGN (" + strictWhy() + ")." : null;
       if (c === "emptyOne") {
         var x = cls === "consumption" ? s : t;
         return x >= 0 && lines(function(q) {
           return q.s === x || q.t === x;
-        }) ? "An empty set has one line in SBGN (Strict SBGN is ticked in the palette)." : null;
+        }) ? "An empty set has one line in SBGN (" + strictWhy() + ")." : null;
       }
       return null;
     };
@@ -16771,14 +16806,14 @@
     if (ra === "proc" && rb === "pheno" && !sbgnStrict() && (!want || want === "production")) return has(a, b, "delta") ? { no: "This production is there already." } : { cls: "production" };
     var loose = hybOn(), subA = loose && nodes2[a].shape.kind === "Submap", subB = loose && nodes2[b].shape.kind === "Submap";
     if (subB) rb = "pheno";
-    if (!loose && (nodes2[a].shape.kind === "Submap" || nodes2[b].shape.kind === "Submap")) return { no: "A submap is joined to the map by its tags or terminals (Reduced notation is unticked in the palette)." };
+    if (!loose && (nodes2[a].shape.kind === "Submap" || nodes2[b].shape.kind === "Submap")) return { no: "A submap is joined to the map by its tags or terminals (" + redWhy() + ")." };
     if (loose && (ra === "pheno" || subA)) {
       if (want && !MODK[want] || want === "catalysis") return { no: "A phenotype or a submap starts a stimulation, inhibition, necessary stimulation or modulation." };
       if (rb !== "proc" && rb !== "pheno" && rb !== "epn") return { no: "A line from a phenotype or a submap goes to a process, an entity, a phenotype or a submap." };
       var u = want || usual(b, "stimulation");
       return ok(u === "catalysis" ? "stimulation" : u);
     }
-    if (ra === "pheno") return { no: sbgnStrict() ? "Nothing leaves a phenotype in SBGN (Strict SBGN is ticked in the palette)." : "A line from a phenotype goes into a process (Reduced notation is unticked in the palette)." };
+    if (ra === "pheno") return { no: sbgnStrict() ? "Nothing leaves a phenotype in SBGN (" + strictWhy() + ")." : "A line from a phenotype goes into a process (" + redWhy() + ")." };
     if (ra === "gate" && !fans(a) && outs(a)) return { no: "A logic gate has one line out, and this one has it." };
     var word = function(i) {
       var l = nodes2[i].el.getElementsByTagNameNS(Y, "NodeLabel")[0];
@@ -16796,7 +16831,7 @@
     if (want === "logic arc" && rb !== "gate" && !(eqA && rb === "epn")) return { no: "A logic arc goes into a logic gate." };
     if (want && MODK[want]) {
       if ((ra === "epn" || ra === "gate" && !eqA) && (rb === "proc" || rb === "pheno")) return ok(want);
-      return { no: "A " + want + " goes from an entity or a logic gate to a process or a phenotype" + ((ra === "epn" || ra === "gate") && rb === "epn" && palLangNow() === "pd" && !hybOn() ? " (Reduced notation is unticked in the palette)." : ".") };
+      return { no: "A " + want + " goes from an entity or a logic gate to a process or a phenotype" + ((ra === "epn" || ra === "gate") && rb === "epn" && palLangNow() === "pd" && !hybOn() ? " (" + redWhy() + ")." : ".") };
     }
     if (rb === "gate") {
       if (want === "production") return { no: "A production goes from a process to an entity." };
@@ -16808,7 +16843,7 @@
       if ((want === "logic arc" || want === "consumption") && eqA) return rb === "epn" ? ok("logic arc") : { no: "An equivalence\u2019s line goes to an entity." };
       if (want) return { no: "A " + want + " does not leave a logic gate: its output is a modulation (a stimulation, unless another is picked)." };
       if (eqA) return rb === "epn" ? ok("logic arc") : { no: "An equivalence\u2019s line goes to an entity." };
-      return rb === "epn" ? { no: "A logic gate\u2019s output goes to a process, a phenotype or another gate (Reduced notation is unticked in the palette)." } : ok(usual(b, "stimulation"));
+      return rb === "epn" ? { no: "A logic gate\u2019s output goes to a process, a phenotype or another gate (" + redWhy() + ")." } : ok(usual(b, "stimulation"));
     }
     if (rb === "pheno") {
       if (ra !== "epn" || want) return { no: "A phenotype is modulated by an entity or a logic gate (a stimulation, unless another modulation is picked)." };
@@ -24271,11 +24306,11 @@
     }, true);
   }
   function ports(k, pp) {
-    var e = edges2[k], mine2 = pp && pp.to && pp.k === k, ns = mine2 && !pp.end && pp.n2 != null ? pp.n2 : e.s, nt = mine2 && pp.end && pp.n2 != null ? pp.n2 : e.t, pa = e.path, o = function(a) {
+    var e = edges2[k], mine2 = pp && pp.to && pp.k === k, ns = mine2 && !pp.end && pp.n2 != null ? pp.n2 : e.s, nt2 = mine2 && pp.end && pp.n2 != null ? pp.n2 : e.t, pa = e.path, o = function(a) {
       if (mine2 && (pp.end ? "t" : "s") === a[0]) return pp.to[a[1] === "x" ? 0 : 1];
       return pa ? parseFloat(pa.getAttribute(a)) || 0 : 0;
     };
-    var S = bx(ns), T = bx(nt), so = posePort(ns, [o("sx"), o("sy")], k), to = posePort(nt, [o("tx"), o("ty")], k);
+    var S = bx(ns), T = bx(nt2), so = posePort(ns, [o("sx"), o("sy")], k), to = posePort(nt2, [o("tx"), o("ty")], k);
     return [[S[0] + S[2] / 2 + so[0], S[1] + S[3] / 2 + so[1]]].concat(e.pts.map(pt), [[T[0] + T[2] / 2 + to[0], T[1] + T[3] / 2 + to[1]]]);
   }
   function snap(d) {
