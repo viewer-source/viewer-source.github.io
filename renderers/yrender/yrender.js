@@ -928,10 +928,11 @@
   // how far the outer corner of a 1-wide miter outline reaches past a tip of a head len long and 2 * half wide
   function SHARP(len, half) { return Math.sqrt(len * len + half * half) / (2 * half); }
   // an SBGN map's small parts follow its line or border width along one soft curve, rising from a width of 1 and flat
-  // from 4 (half the rise at 2): open heads' outlines and bars from 1 to 2 (state variables and units by SV), heads from their
+  // from 4 (half the rise at 2): heads from their
   // size to 1.5 times it, the catalysis circle 10 across at 1; a yEd map keeps yEd's fixed heads
   function EASE(w) { var t = Math.min(1, Math.max(0, (w - 1) / 3)); return 1 - Math.pow(1 - t, Math.log(0.5) / Math.log(2 / 3)); }
-  function PART(w) { return FROM_SBGN ? 1 + EASE(w) : 1; }
+  // open heads' outlines and bars as wide as their line up to 2, then the curve of state variables and units (SV)
+  function PART(w) { return FROM_SBGN ? SV(w) : 1; }
   // state variables and units on their glyph's border: as wide as the border up to 2, then easing to 2.5 from 4,
   // leaving 2 at the border's own rate (no corner) and never wider than the border
   function SV(w) { if (!FROM_SBGN) return 1; if (w <= 2) return w; var s = Math.min(1, (w - 2) / 2); return 2 + 0.5 * (1 - Math.pow(1 - s, 4)); }
