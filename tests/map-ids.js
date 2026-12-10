@@ -8,12 +8,12 @@
 //   4. Unpublish keeps the ID lines; Publish again: the same ID, version 3.
 //   5. The first Publish of another map undone: its ID lines gone with public: and published:; a new ID, not the first's.
 //   6. A visitor (the build's public version in the index with its ID): #<ID>, #<ID> in capitals and #<ID>/any words
-//      open it, the address rewritten to #<ID>/<name words>; the public name still opens it; #<ID>.1 says version 1 is
+//      open it, the address rewritten to #<ID>/<name words>; the public name still opens it, the address rewritten the same way; #<ID>.1 says version 1 is
 //      not kept and which is shown; #<ID>.9 that there is none; an ID no map has said so.
 //   7. Settings' Address: ID alone gives #<ID>, Name the public name; kept after a reload.
 //   8. The same addresses in the site's Default style (Website and GitHub), the one a visitor opens.
 //   No script error.
-//   node tests/map-ids.js [base address] [viewer folder: its editor served in place of the site's]
+//   [PAGE=<a built page with the working tree's atlas-app.html>] node tests/map-ids.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
 var msgs = require('./lib/messages.js');
 var Q = '?style=default-edit';   // Default Edit: hidden in the picker, the sites' own list
@@ -35,6 +35,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   var mk = async function (tok) {
     var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
+    if (process.env.PAGE) await page.route(function (u) { return u.origin + u.pathname === base.replace(/\/$/, '') + '/'; }, function (r) { r.fulfill({ status: 200, contentType: 'text/html', body: fs.readFileSync(process.env.PAGE, 'utf8') }); });   // PAGE: a built page with the working tree's atlas-app.html
     if (local) await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'editor/editor.js'), 'utf8') }); });
     page.on('dialog', function (d) { dialogs.push((sayWin ? 'browser: ' : '') + d.message()); d.accept().catch(function () {}); });
     if (sayWin) {   // the viewer's window: its text read, then answered by its own buttons (sayNo: Cancel once)
@@ -170,6 +171,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   ok('6. capitals and other words open it too', (await on(page)) === pn && (await hash(page)) === '#' + MID + '/publish-test-map', (await on(page)) + ' ' + (await hash(page)));
   await load(page, pn);
   ok('6. the public name still opens it', (await on(page)) === pn);
+  ok('6. opened by its public name, the address rewritten to the ID with the name\'s words', (await hash(page)) === '#' + MID + '/publish-test-map', await hash(page));
   await load(page, MID + '.1');
   ok('6. an older version: said not kept, the one shown named', (await on(page)) === pn && (await under(page)).indexOf('Version 1 is not kept. Showing version 3.') >= 0, await under(page));
   await load(page, MID + '.9');
@@ -194,6 +196,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   ok('8. Default style: #<ID> opens it, the address the ID with the name\'s words', (await on(page)) === pn && (await hash(page)) === '#' + MID + '/publish-test-map', (await on(page)) + ' ' + (await hash(page)));
   await load(page, pn);
   ok('8. Default style: the public name opens it', (await on(page)) === pn, await on(page));
+  ok('8. Default style: opened by its public name, the address the ID with the name\'s words', (await hash(page)) === '#' + MID + '/publish-test-map', await hash(page));
   await page.evaluate(function () { var s = document.getElementById('m2-set-addr'); s.value = 'id'; s.dispatchEvent(new Event('change')); });
   await page.waitForTimeout(300);
   ok('8. Default style: Address: ID alone', (await hash(page)) === '#' + MID, await hash(page));

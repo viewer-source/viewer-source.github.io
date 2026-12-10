@@ -4670,6 +4670,7 @@ page, so its styles keep the base they were made on).
     }
     idAsked = ia && (byIdA === m || !byIdA && /^[0-9A-Za-z]{6}$/.test(ia.typed) && !byId[h0]) ? Object.assign({ found: byIdA === m, at: m.id }, ia) : null;   // said under the title: a version not kept, an ID no map has
     if (byIdA === m && addr(m.id) !== h0 && !ia.v) location.replace('#' + addr(m.id));   // the address in the form Settings' Address says (a version asked for stays as typed)
+    else if (h0 && !byIdA && m.mapId && MAP_IDS && addr(m.id) !== h0 && m === ((spacesFlow() && siteVers[h0]) || byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]])) location.replace('#' + addr(m.id));   // a map with an ID opened by its name: the same form
     if (e && e.type === 'hashchange' && m === chosen) { if (current === m) idLine(m); return; } // already routed by go() or an arrow key (the line under the title for the address now)
     if (!pending) lastHit = null; // chosen from the map list, not a search result
     if (closed[m.group]) { closed[m.group] = false; saveClosed(); } // the chosen map's group is always open
