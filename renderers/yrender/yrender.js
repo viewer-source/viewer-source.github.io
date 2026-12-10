@@ -952,11 +952,11 @@
       return '<path d="M' + num(a[0]) + ' ' + num(a[1]) + ' L' + num(b[0]) + ' ' + num(b[1]) + '" fill="none"' + ink('stroke', col) +
         (BW !== 1 ? ' stroke-width="' + num(BW) + '"' : '') + ' stroke-linecap="square"/>';
     };
-    if (kind === 'delta') return [poly([tip, at(12, 6), at(12, -6)], 'line'), 11 * K];
-    if (kind === 'white_delta') { sharp = SHARP(16, 6); return [poly([at(0, 0), at(16, 6), at(16, -6)], 'white'), stop(15)]; }
+    if (kind === 'delta') return [poly([tip, at(14, 6), at(14, -6)], 'line'), 13 * K];   // one triangle for the filled and the white heads, 14 long and 12 wide
+    if (kind === 'white_delta') { sharp = SHARP(14, 6); return [poly([at(0, 0), at(14, 6), at(14, -6)], 'white'), stop(13)]; }
     if (kind === 'white_circle') { var c = at(R, 0); return ['<circle cx="' + num(c[0]) + '" cy="' + num(c[1]) + '" r="' + num(R * K) + '"' + white() + ink('stroke', col) + SW + '/>', 2 * R * K]; }
     if (kind === 'white_diamond') { sharp = SHARP(8, 6); return [poly([at(0, 0), at(8, 6), at(16, 0), at(8, -6)], 'white'), stop(15)]; }
-    if (kind === 'white_delta_bar') { sharp = SHARP(16, 6); return [poly([at(0, 0), at(16, 6), at(16, -6)], 'white') + bar(21, 8), stop(15)]; }   // the line runs through the bar to the head's base, as SBGN draws it
+    if (kind === 'white_delta_bar') { sharp = SHARP(14, 6); return [poly([at(0, 0), at(14, 6), at(14, -6)], 'white') + bar(19, 8), stop(13)]; }   // the line runs through the bar to the head's base, as SBGN draws it
     return [bar(0, 5), 0];
   }
 

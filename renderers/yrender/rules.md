@@ -323,7 +323,9 @@ the arrow head at tip, pointing away from prev; returns (svg, how far the line s
 
 ## bar
 
-- `return poly([tip, at(16, 6), at(16, -6)], 'white') + bar(21, 8), 15`: the line runs through the bar to the head's base, as SBGN draws it
+- delta, white_delta and white_delta_bar: one triangle, 14 long and 12 wide (the owner, 10 December 2026: one shape for the
+  filled and the white heads, halfway between yEd's 12 and 16); the bar 5 behind the white triangle's base; the line runs
+  through the bar to the head's base, as SBGN draws it
 - `return bar(0, 5), 0`: t_shape
 
 ## At the module level
