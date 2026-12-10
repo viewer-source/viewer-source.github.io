@@ -727,6 +727,20 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         });
       }).catch(function () {});   // the site's text not read: tried again at the next scan
     }
+    // a grouped picture drawn by the renderer as it is now (its stamp, data-drawn, put by the build and drawOwn): true or
+    // false; null while the format's renderer is not loaded (unknown). A picture of other renderer code (an earlier
+    // release, a drawing kept in this browser) is drawn again, never adopted: parts drawn after a change would differ
+    // from the rest (arrowheads of another size beside the old ones)
+    function ofRendererNow(F, svg) {
+      var r = F && F.renderer && F.renderer();
+      return r && r.drawnBy ? r.drawnBy(svg) === r.version() : null;
+    }
+    // the same for a text and its kept drawing, once the format's renderer is loaded: a promise of true when it is stale
+    function drawnStale(t, svg) {
+      var F = formatOfText(t);
+      if (!F || !F.renderer) return Promise.resolve(false);
+      return Promise.resolve(F.load()).then(function () { return ofRendererNow(F, svg) === false; }, function () { return false; });
+    }
     // a reader's own map drawn for the list of own maps: as the build draws, with the role classes
     function drawText(t, g0, keep) {   // a reader's map, GraphML, CellDesigner or SBGN-ML, drawn its format's way (drawOwn); g0: a site SBGN-ML map's build GraphML; keep: 'adding' when the map is shown next
       var F = formatOfText(t), made = F && F.drawOwn(t, g0, keep);   // grouped: the editor's own drawing, taken as it is on entering edit (adopt)
@@ -1676,12 +1690,14 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         // past the left edge) holds that shift, while the file opened again is already in the shifted places, so adopting it
         // put every click and handle the shift's width off the picture (a compartment not selectable after a reload)
         var held = F.ownFrame && /<g transform="translate\(([-\d.]+),([-\d.]+)\)">/.exec(same.svg || ''), grouped = same.svg && same.svg.indexOf(' data-n="') >= 0 && same.svg.indexOf(' data-act="') < 0 && !(held && (+held[1] || +held[2]));
+        if (grouped && ofRendererNow(F, same.svg) === false) grouped = false;   // drawn by other renderer code: drawn again
+        var unsure = grouped && ofRendererNow(F, same.svg) === null;   // the renderer not loaded yet: adopted, then checked once it is
         // drawn again on a format drawn in the file's own places (CellDesigner): the picture on screen shows the file's places,
         // which the editor's drawing shows too, whatever shift it carries inside (a map moved out of negative places is edited
         // in its places of before, drawn with the shift), so its first drawing takes its frame from itself and nothing moves
         // (taking the picture's frame moved the map by the shift at every return to edit)
         frameTake = !!F.ownFrame && !grouped;
-        shared.F.load().then(function () { if (on && V.current === map && !edits && !gN && !grouped) render(); });   // the renderer loaded quietly for the first change
+        shared.F.load().then(function () { if (on && V.current === map && !edits && !gN && (!grouped || (unsure && ofRendererNow(F, same.svg) === false))) render(); });   // the renderer loaded quietly for the first change
         quiet();   // before adopt, which says what the opening changed in the file (takenIn)
         if (grouped) adopt(same.svg);
         paint(); sayOpen(); shownWhole(); return;
@@ -2000,9 +2016,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         // drawn again, editing takes it as it is (adopt); only its page elements made ahead, and only on a map small
         // enough for one idle moment (a larger one is put in when editing starts)
         var fr = x[0];
-        if (fr && fr.svg && fr.svg.indexOf(' data-n="') >= 0 && fr.svg.indexOf(' data-act="') < 0 && p.t === x[1]) { dm = { cd: null, text: null, pic: null, own: fr.svg }; p.memo = dm; return waitFor(m); }
+        if (fr && fr.svg && fr.svg.indexOf(' data-n="') >= 0 && fr.svg.indexOf(' data-act="') < 0 && p.t === x[1] && ofRendererNow(F, fr.svg) !== false) { dm = { cd: null, text: null, pic: null, own: fr.svg }; p.memo = dm; return waitFor(m); }
         if (F.ahead.draw) dm = F.ahead.draw(p.t, g);   // CellDesigner: its own renderer, { cd: true, base, text, q }
-        else { var y = window.yrender.render(d2, { classes: true, groups: true, sbgn: !!F.ahead.sbgn, activities: false }); dm = { cd: false, text: g2, r: [y.svg, y.errors] }; }   // the renderer only reads the document
+        else { var y = window.yrender.render(d2, { classes: true, groups: true, sbgn: !!F.ahead.sbgn, activities: false }); dm = { cd: false, text: g2, r: [window.yrender.stamp(y.svg), y.errors] }; }   // the renderer only reads the document
         p.memo = dm;
         return waitFor(m);
       }).then(function () {
@@ -3970,4 +3986,4 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); }   // the part's statements, in their order
-    export { untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

@@ -1664,7 +1664,7 @@
     var r = window.yrender.render(A || (t === docText && doc ? doc : t), { classes: true, groups: true, sbgn: !!shared.F.sbgnLook, activities: !!A });
     if (!A) shared.hpMemo = [t, r.ports];
     if (!A && on) yAhead(t);
-    return [r.svg, r.errors];
+    return [window.yrender.stamp(r.svg), r.errors];
   }
   var AF_KINDS;
   function __run2() {
@@ -2280,11 +2280,15 @@
           if (!g0) t = sbIn(t);
           return g0 ? null : sbReader(t);
         }).then(function() {
-          return window.yrender.render(sbGraphml(t, g0 || sbOwn(t)), { classes: true, groups: true, sbgn: true }).svg;
+          return window.yrender.stamp(window.yrender.render(sbGraphml(t, g0 || sbOwn(t)), { classes: true, groups: true, sbgn: true }).svg);
         }).catch(function(e) {
           throw new Error(sbWhy(e));
         });
       },
+      renderer: function() {
+        return window.yrender || null;
+      },
+      // the renderer its drawings are made by, once loaded
       asGraphml: function(t) {
         return shared.sb ? sbGraphml(t, shared.sb.g0) : t;
       },
@@ -3457,9 +3461,11 @@
     cdMemo = [];
   }
   function cdDraw(t, g, fit) {
-    return cdJs.draw(t, g, { fit: fit == null ? undo.length > 0 : fit, block: gridBlock(), glyph: cdGlyph, parsed: on ? function(c, d) {
+    var q = cdJs.draw(t, g, { fit: fit == null ? undo.length > 0 : fit, block: gridBlock(), glyph: cdGlyph, parsed: on ? function(c, d) {
       cdDocKeep(c, d, shownId());
     } : null });
+    q[0] = window.cdrender.stamp(q[0]);
+    return q;
   }
   var cdDocNow;
   function shownId() {
@@ -4001,11 +4007,15 @@
         return cdpy().then(function() {
           return cdPicsFor(t);
         }).then(function() {
-          return window.cdrender.render(cdDoc(t, keep2 || false), { classes: true, groups: true, glyph: cdGlyph });
+          return window.cdrender.stamp(window.cdrender.render(cdDoc(t, keep2 || false), { classes: true, groups: true, glyph: cdGlyph }));
         }).catch(function(e) {
           throw new Error(cdWhy(t, e));
         });
       },
+      renderer: function() {
+        return window.cdrender || null;
+      },
+      // the renderer its drawings are made by, once loaded
       asGraphml: function(t) {
         return cdJs ? cdGraphml(t) : t;
       },
@@ -7170,10 +7180,14 @@
         var no2 = noLayout(t);
         if (no2) return Promise.reject(new Error(no2));
         return yr().then(function() {
-          return window.yrender.render(t, { classes: true, groups: true, sbgn: false }).svg;
+          return window.yrender.stamp(window.yrender.render(t, { classes: true, groups: true, sbgn: false }).svg);
         });
       },
       // a reader's own map drawn for the list (core.js drawText), as the build draws
+      renderer: function() {
+        return window.yrender || null;
+      },
+      // the renderer its drawings are made by, once loaded
       ahead: { load: yr },
       // the read-ahead: the renderer; the file is edited as it is
       reads: function(t) {
@@ -13178,7 +13192,21 @@
           }
         });
       }));
-      return check.then(function() {
+      var redraw = function() {
+        return Promise.all(maps.map(function(f) {
+          var c = got[f.path];
+          if (!c || !c.text || !c.svg) return null;
+          return drawnStale(c.text, c.svg).then(function(old) {
+            if (!old) return;
+            return drawText(c.text).then(function(d) {
+              got[f.path] = Object.assign({}, got[f.path], { svg: d.svg, width: d.width, height: d.height });
+              news = true;
+            }, function() {
+            });
+          });
+        }));
+      };
+      return check.then(redraw).then(function() {
         return Promise.all([lane(), lane(), lane(), lane()]);
       }).then(function() {
         maps.forEach(function(f) {
@@ -20540,6 +20568,19 @@
     }).catch(function() {
     });
   }
+  function ofRendererNow(F, svg) {
+    var r = F && F.renderer && F.renderer();
+    return r && r.drawnBy ? r.drawnBy(svg) === r.version() : null;
+  }
+  function drawnStale(t, svg) {
+    var F = formatOfText(t);
+    if (!F || !F.renderer) return Promise.resolve(false);
+    return Promise.resolve(F.load()).then(function() {
+      return ofRendererNow(F, svg) === false;
+    }, function() {
+      return false;
+    });
+  }
   function drawText(t, g0, keep2) {
     var F = formatOfText(t), made2 = F && F.drawOwn(t, g0, keep2);
     if (!made2) return Promise.reject(new Error("not a GraphML, CellDesigner or SBGN-ML file"));
@@ -22008,9 +22049,11 @@
     mv = null;
     if (same2 && same2.text === (F.asRead ? t0 : t)) {
       var held2 = F.ownFrame && /<g transform="translate\(([-\d.]+),([-\d.]+)\)">/.exec(same2.svg || ""), grouped = same2.svg && same2.svg.indexOf(' data-n="') >= 0 && same2.svg.indexOf(' data-act="') < 0 && !(held2 && (+held2[1] || +held2[2]));
+      if (grouped && ofRendererNow(F, same2.svg) === false) grouped = false;
+      var unsure = grouped && ofRendererNow(F, same2.svg) === null;
       frameTake = !!F.ownFrame && !grouped;
       shared.F.load().then(function() {
-        if (on && V.current === map && !edits && !gN && !grouped) render();
+        if (on && V.current === map && !edits && !gN && (!grouped || unsure && ofRendererNow(F, same2.svg) === false)) render();
       });
       quiet();
       if (grouped) adopt(same2.svg);
@@ -22436,7 +22479,7 @@
     }).then(function(x) {
       if (!still()) throw 0;
       var fr = x[0];
-      if (fr && fr.svg && fr.svg.indexOf(' data-n="') >= 0 && fr.svg.indexOf(' data-act="') < 0 && p.t === x[1]) {
+      if (fr && fr.svg && fr.svg.indexOf(' data-n="') >= 0 && fr.svg.indexOf(' data-act="') < 0 && p.t === x[1] && ofRendererNow(F, fr.svg) !== false) {
         dm = { cd: null, text: null, pic: null, own: fr.svg };
         p.memo = dm;
         return waitFor(m);
@@ -22444,7 +22487,7 @@
       if (F.ahead.draw) dm = F.ahead.draw(p.t, g);
       else {
         var y = window.yrender.render(d2, { classes: true, groups: true, sbgn: !!F.ahead.sbgn, activities: false });
-        dm = { cd: false, text: g2, r: [y.svg, y.errors] };
+        dm = { cd: false, text: g2, r: [window.yrender.stamp(y.svg), y.errors] };
       }
       p.memo = dm;
       return waitFor(m);

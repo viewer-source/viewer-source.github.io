@@ -4,7 +4,8 @@
 //   {"kind":"cd","src":path}   -> {"svg":...,"hits":{...}}     (cdrender.js, classes on, with the click data)
 //   either with "groups":true  -> the same, each node and line in a group of its own (data-n, data-e): the published
 //                                 picture is this drawing, which the editor takes as its own on entering edit (no redraw),
-//                                 and the build reads the lines a click lights from it
+//                                 and the build reads the lines a click lights from it; stamped with the renderer's
+//                                 version (data-drawn), which the editor checks before taking the picture as its own
 //   {"kind":"sbgnml","src":path} -> {"graphml":...}                  (converter/sbgnml_read.js: an SBGN-ML file read into
 //                                 the GraphML the editor edits it as and yrender draws; the converter's reading, copied)
 //   {"kind":"names"}           -> {"names":[[text, written], ...], "sub", "sup"}  (cdrender.js NAME, SUB, SUP: CellDesigner's written names)
@@ -35,8 +36,8 @@ readline.createInterface({ input: process.stdin }).on('line', function (line) {
     if (job.kind === 'names') { process.stdout.write(JSON.stringify({ names: cd.NAME, sub: cd.SUB, sup: cd.SUP }) + '\n'); return; }
     var text = fs.readFileSync(job.src, 'utf8'), g = !!job.groups;
     if (job.kind === 'sbgnml') out = { graphml: sr.graphml(text, { DOMParser: DP }).text };
-    else if (job.kind === 'yed') { var r = yr.render(text, { classes: true, groups: g, sbgn: !!job.sbgn, DOMParser: DP }); out = { svg: r.svg, errors: r.errors }; }
-    else { var h = cd.renderHits(text, { classes: true, groups: g, DOMParser: DP, log: log, glyph: glyphs(job.src) }); out = { svg: h[0], hits: h[1] }; }
+    else if (job.kind === 'yed') { var r = yr.render(text, { classes: true, groups: g, sbgn: !!job.sbgn, DOMParser: DP }); out = { svg: g ? yr.stamp(r.svg) : r.svg, errors: r.errors }; }
+    else { var h = cd.renderHits(text, { classes: true, groups: g, DOMParser: DP, log: log, glyph: glyphs(job.src) }); out = { svg: g ? cd.stamp(h[0]) : h[0], hits: h[1] }; }
   } catch (e) { out = { error: String(e && e.message || e) }; }
   process.stdout.write(JSON.stringify(out) + '\n');
 });

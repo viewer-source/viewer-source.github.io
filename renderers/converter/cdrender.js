@@ -8,7 +8,7 @@
 //            cdrender.elements(text, opt).one(id), cdrender.one(text, id, opt) -> { out, halo, lines }: one
 //            species, compartment or reaction drawn alone
 //   node:    node renderers/converter/cdrender.js map.xml out.svg   (needs @xmldom/xmldom)
-(function (root) {
+(function cdrenderCode(root) {
   'use strict';
   // ---- Python's numbers where JavaScript's differ ----
   var buf = new DataView(new ArrayBuffer(8));
@@ -983,7 +983,17 @@
     var reactions = {}; d.hitReactions.forEach(function (v, k) { reactions[k] = v; });
     return [svg, { aliases: aliases, reactions: reactions }];
   }
-  var api = { render: render, renderHits: renderHits, elements: elements, one: one, Drawing: Drawing, py: py, xml: xml, SQUARE: SQUARE, ANCHOR: ANCHOR, fromFrame: fromFrame, toFrame: toFrame,
+  // the code that draws, named by a hash of its own text: a picture made by other code (an earlier release, a drawing
+  // kept in the browser) is told apart by its stamp (data-drawn on the svg, put by stamp) and drawn again, never
+  // shown beside parts drawn by this code
+  var VERSION = null;
+  function version() {
+    if (VERSION === null) { var t = cdrenderCode.toString(), h = 0x811c9dc5, g = 0x01000193; for (var i = 0; i < t.length; i++) { h = Math.imul(h ^ t.charCodeAt(i), 0x01000193) >>> 0; g = Math.imul(g ^ t.charCodeAt(t.length - 1 - i), 0x811c9dc5) >>> 0; } VERSION = ('0000000' + h.toString(16)).slice(-8) + ('0000000' + g.toString(16)).slice(-8); }
+    return VERSION;
+  }
+  function stamp(svg) { return svg.indexOf('<svg data-drawn="') >= 0 ? svg : svg.replace('<svg ', '<svg data-drawn="' + version() + '" '); }
+  function drawnBy(svg) { var m = / data-drawn="([^"]*)"/.exec(String(svg || '').slice(0, 400)); return m ? m[1] : null; }
+  var api = { version: version, stamp: stamp, drawnBy: drawnBy, render: render, renderHits: renderHits, elements: elements, one: one, Drawing: Drawing, py: py, xml: xml, SQUARE: SQUARE, ANCHOR: ANCHOR, fromFrame: fromFrame, toFrame: toFrame,
     editPoints: editPoints, unit: unit, onBorder: onBorder, width: width, target: target, plainName: plainName, NAME: NAME, SUB: SUB, SUP: SUP, GATE: GATE, SYMBOL: SYMBOL, ROLE: ROLE, anchorAt: anchorAt, portClass: portClass, kindOf: kindOf, ionBox: ionBox, PROTEIN_TYPES: PROTEIN_TYPES, frontBox: frontBox, compartmentShape: compartmentShape, nameLeft: nameLeft, NAME_PLACES: NAME_PLACES, namePoint: namePoint, namePlaceOf: namePlaceOf };   // GATE: the editor's palette checks its signs against it   // NAME: cd_make.js writes names
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.cdrender = api;
 

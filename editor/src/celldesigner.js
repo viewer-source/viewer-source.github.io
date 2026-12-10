@@ -92,7 +92,9 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
     // bottom, and every version keeps its places; a shift moves the frame with it (render, cdRebuild). Unchanged, the file draws as itself: opening it, or every change undone, saves nothing and
     // leaves the picture's frame as the site's. fit given: the read-ahead, before editing
     function cdDraw(t, g, fit) {   // [svg, file, GraphML]; the new file's document kept for the session while editing
-      return cdJs.draw(t, g, { fit: fit == null ? undo.length > 0 : fit, block: gridBlock(), glyph: cdGlyph, parsed: on ? function (c, d) { cdDocKeep(c, d, shownId()); } : null });
+      var q = cdJs.draw(t, g, { fit: fit == null ? undo.length > 0 : fit, block: gridBlock(), glyph: cdGlyph, parsed: on ? function (c, d) { cdDocKeep(c, d, shownId()); } : null });
+      q[0] = window.cdrender.stamp(q[0]);   // the renderer's version on the drawing (core.js ofRendererNow)
+      return q;
     }
     // a CellDesigner file's XML parsed once for every reader of that text (cdrender's drawing on adding, cd_edit's GraphML
     // at the read-ahead or the opening, its live session after entry, the drawing and GraphML after a change): one
@@ -435,7 +437,8 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
         },
         // a reader's own map drawn for the list (core.js drawText) by cdrender; keep: 'adding' when the map is shown next
         // (its document kept for it, cdDoc)
-        drawOwn: function (t, g0, keep) { return cdpy().then(function () { return cdPicsFor(t); }).then(function () { return window.cdrender.render(cdDoc(t, keep || false), { classes: true, groups: true, glyph: cdGlyph }); }).catch(function (e) { throw new Error(cdWhy(t, e)); }); },
+        drawOwn: function (t, g0, keep) { return cdpy().then(function () { return cdPicsFor(t); }).then(function () { return window.cdrender.stamp(window.cdrender.render(cdDoc(t, keep || false), { classes: true, groups: true, glyph: cdGlyph })); }).catch(function (e) { throw new Error(cdWhy(t, e)); }); },
+        renderer: function () { return window.cdrender || null; },   // the renderer its drawings are made by, once loaded
         asGraphml: function (t) { return cdJs ? cdGraphml(t) : t; },   // the site's file as the editor's GraphML (the reference of the site's drawing)
         // the read-ahead: the GraphML of its file (its document kept for the map shown), drawn by cdrender; that GraphML
         // handed to the opening (took); the drawing kept on leaving, with the file it was made from (keeper)

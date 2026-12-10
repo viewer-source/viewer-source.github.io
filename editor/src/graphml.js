@@ -23,7 +23,8 @@ import { sbJs, sbpy } from './engines.js';
           };
           return sbJs ? fix() : sbpy().then(function () { return still && !still() ? null : fix(); }, function () { return still && !still() ? null : { g: t, t: t }; });
         },
-        drawOwn: function (t) { var no = noLayout(t); if (no) return Promise.reject(new Error(no)); return yr().then(function () { return window.yrender.render(t, { classes: true, groups: true, sbgn: false }).svg; }); },   // a reader's own map drawn for the list (core.js drawText), as the build draws
+        drawOwn: function (t) { var no = noLayout(t); if (no) return Promise.reject(new Error(no)); return yr().then(function () { return window.yrender.stamp(window.yrender.render(t, { classes: true, groups: true, sbgn: false }).svg); }); },   // a reader's own map drawn for the list (core.js drawText), as the build draws
+        renderer: function () { return window.yrender || null; },   // the renderer its drawings are made by, once loaded
         ahead: { load: yr },   // the read-ahead: the renderer; the file is edited as it is
         reads: function (t) { return /<graphml[\s>]/.test(t.slice(0, 3000)); },
         entry: function (m) { var d = m && m.downloads && m.downloads[0]; return !!(d && d.label === 'GraphML'); },

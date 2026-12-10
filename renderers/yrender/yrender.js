@@ -7,7 +7,7 @@
 //            yrender.elements(text or document, opt).one(id), yrender.one(text, id, opt) -> the svg of one node or
 //            arc drawn alone, as in the whole
 //   node:    node renderers/yrender/yrender.js map.graphml map.svg [--roles] [--classes]   (needs @xmldom/xmldom)
-(function (root) {
+(function yrenderCode(root) {
   'use strict';
   var G = 'http://graphml.graphdrawing.org/xmlns', Y = 'http://www.yworks.com/xml/graphml';
   var MARGIN = 15, SBGN = 'com.yworks.sbgn.', TERMINATOR = 'com.yworks.flowchart.terminator';   // yEd's flowchart terminator, a box with round ends
@@ -1095,7 +1095,17 @@
     } };
   }
   function one(src, id, opt) { var E = elements(src, opt); return E && E.one(id); }
-  var api = { render: render, live: live, elements: elements, one: one, num: num, dist: dist, actUnitBox: actUnitBox,
+  // the code that draws, named by a hash of its own text: a picture made by other code (an earlier release, a drawing
+  // kept in the browser) is told apart by its stamp (data-drawn on the svg, put by stamp) and drawn again, never
+  // shown beside parts drawn by this code
+  var VERSION = null;
+  function version() {
+    if (VERSION === null) { var t = yrenderCode.toString(), h = 0x811c9dc5, g = 0x01000193; for (var i = 0; i < t.length; i++) { h = Math.imul(h ^ t.charCodeAt(i), 0x01000193) >>> 0; g = Math.imul(g ^ t.charCodeAt(t.length - 1 - i), 0x811c9dc5) >>> 0; } VERSION = ('0000000' + h.toString(16)).slice(-8) + ('0000000' + g.toString(16)).slice(-8); }
+    return VERSION;
+  }
+  function stamp(svg) { return svg.indexOf('<svg data-drawn="') >= 0 ? svg : svg.replace('<svg ', '<svg data-drawn="' + version() + '" '); }
+  function drawnBy(svg) { var m = / data-drawn="([^"]*)"/.exec(String(svg || '').slice(0, 400)); return m ? m[1] : null; }
+  var api = { version: version, stamp: stamp, drawnBy: drawnBy, render: render, live: live, elements: elements, one: one, num: num, dist: dist, actUnitBox: actUnitBox,
     actUnit: function (unit, b, txt) { return actUnit(unit, null, null, txt || '', b, null, [], []); } };   // the editor's SBGN view of an AF map
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.yrender = api;
 

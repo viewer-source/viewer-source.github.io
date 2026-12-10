@@ -1,5 +1,5 @@
 import { formatOfMap, shared, V } from './state.js';
-import { ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
+import { drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMap, cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, emptyBase, isSb, sbMap } from './sbgn.js';
@@ -2979,7 +2979,19 @@ import { ask, tell } from './say.js';
           var c = got[f.path];
           return blobSha(c.text).then(function (s) { if (s === c.sha) { got[f.path] = Object.assign({}, c, { checked: true }); news = true; } else { delete got[f.path]; todo.push(f); } });
         }));
-        return check.then(function () { return Promise.all([lane(), lane(), lane(), lane()]); }).then(function () {
+        // a kept drawing made by other renderer code (an earlier release of the viewer) drawn again from its kept text, so
+        // the list and edit mode show the renderer as it is now (no reading from GitHub)
+        var redraw = function () {
+          return Promise.all(maps.map(function (f) {
+            var c = got[f.path];
+            if (!c || !c.text || !c.svg) return null;
+            return drawnStale(c.text, c.svg).then(function (old) {
+              if (!old) return;
+              return drawText(c.text).then(function (d) { got[f.path] = Object.assign({}, got[f.path], { svg: d.svg, width: d.width, height: d.height }); news = true; }, function () {});
+            });
+          }));
+        };
+        return check.then(redraw).then(function () { return Promise.all([lane(), lane(), lane(), lane()]); }).then(function () {
           maps.forEach(function (f) { if (got[f.path]) now[f.id] = got[f.path]; });
           return Promise.all(Object.keys(now).map(click));
         }).then(function () {

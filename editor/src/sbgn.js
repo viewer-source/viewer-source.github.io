@@ -241,9 +241,10 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         drawOwn: function (t, g0) {
           if (!isSb(t)) return null;
           return sbpy().then(function () { if (!g0) t = sbIn(t); return g0 ? null : sbReader(t); }).then(function () {
-            return window.yrender.render(sbGraphml(t, g0 || sbOwn(t)), { classes: true, groups: true, sbgn: true }).svg;
+            return window.yrender.stamp(window.yrender.render(sbGraphml(t, g0 || sbOwn(t)), { classes: true, groups: true, sbgn: true }).svg);
           }).catch(function (e) { throw new Error(sbWhy(e)); });
         },
+        renderer: function () { return window.yrender || null; },   // the renderer its drawings are made by, once loaded
         asGraphml: function (t) { return shared.sb ? sbGraphml(t, shared.sb.g0) : t; },   // the site's file as the editor's GraphML, from the open map's base
         // the read-ahead: its edited copy (maps/sbgn-ml/...), the converter's GraphML it is edited from, drawn as SBGN; on
         // leaving, the text kept with its GraphML, so it is reopened on the very GraphML it was left with (keeper)

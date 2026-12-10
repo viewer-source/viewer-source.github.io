@@ -32,7 +32,7 @@ import { sbJs } from './engines.js';
       var r = window.yrender.render(A || (t === docText && doc ? doc : t), { classes: true, groups: true, sbgn: !!shared.F.sbgnLook, activities: !!A });   // an SBGN-ML map's glyphs with no fill drawn white (state.js F.sbgnLook); the file's activities drawn as their entities outside the SBGN AF view (the plain look, as yEd draws them)
       if (!A) shared.hpMemo = [t, r.ports];   // the processes' ports as drawn, for Turn process and modifier ends (hubPorts); not from the SBGN AF view's changed lines
       if (!A && on) yAhead(t);
-      return [r.svg, r.errors];
+      return [window.yrender.stamp(r.svg), r.errors];   // the renderer's version on the drawing (core.js ofRendererNow)
     }
     // the SBGN view of an Activity Flow map (the palette's AF tab, SBGN view; only on a map with no
     // process, create.js palLookNow): each entity drawn as a biological activity, as yrender draws one (a sharp-cornered
