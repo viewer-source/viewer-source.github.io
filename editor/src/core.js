@@ -8,6 +8,7 @@ import { sbpy } from './engines.js';
 import { cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
 import { help, helpBox } from './help.js';
 import { merge3 } from './merge.js';
+import { findHidden, hiddenWords } from './hidden.js';
 import { ask } from './say.js';
 import { markOff, markOn, msgNow, msgSetup, noteSay, say, sayFolder, sayWait, settle as msgSettle, windowSay } from './msgs.js';
 import { outboxAll, outboxDone, outboxFresh, outboxGet, outboxKeep, outboxLoad } from './outbox.js';
@@ -1604,9 +1605,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           if (old.indexOf('blob:') === 0) URL.revokeObjectURL(old);
           gN = {}; gE = {}; resetDrawing();
           pic.querySelectorAll('[data-n]').forEach(function (g) { gN[g.getAttribute('data-n')] = g; });
+          hidDrawn = nodes2;   // the element list this drawing shows (hidCheck waits for it)
           pic.querySelectorAll('[data-e]').forEach(function (g) { var k = g.getAttribute('data-e'); (gE[k] = gE[k] || []).push(g); });
           if (shared.F.drawn) shared.F.drawn();   // what the format readies once its drawing is in (CellDesigner: the live session)
           if (first) V.fit(); else V.draw();
+          hidOpen();   // hidden elements said once at the opening
           // what opening changed in the file (the format's own, o.said): said once as a plain note, no fault; the shift
           // out of negative places is the design and is not said
           if (!r[1].length && !saveTimer && !saving && !shared.dirty) {
@@ -1654,6 +1657,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function begin(g, t, n, h, s, same, t0, F, own) {   // same: { width, height, x0, y0, scale } of the picture on screen, drawn from this very file; t0: the file as read, where the opening changed it; F: the map's format object; own: its fields of the map's lifetime (CellDesigner { cd }, SBGN-ML { sb, sbLast })
       var was = takeMap();   // the map before, put back if this one cannot be read
       resetMap();   // every field of the map, gesture, drawing and cache lifetimes as at the start (state.js), then the new map's own
+      hidKnown = null; hidPend = []; hidFresh = true; hidMemo = null; hidInfo = null; hidDrawn = null;   // hidden elements: what the opening finds is said in its window, not as new
       shared.F = F;
       if (own) putMap(own);
       layout();   // its extent() measures what the holders grow round (extOf), at the first move
@@ -3066,6 +3070,161 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       setText(GE.ends(shared.text, by, re));
       parse(); shared.dirty = true; render(); paint(); changed();
     }
+    // ---------- hidden elements (hidden.js): copies lying on one another, an element wholly under another ----------
+    // Checked on the map as read and drawn, while editing only: at the opening a window once per map in this visit, after
+    // a change a note once a new hidden place is let go (never while a paste or a drag is still selected), and marks on
+    // the map all the while (paint: hidMarks), drawn over the map, never in the file or a downloaded picture
+    var hidMemo, hidSaid, hidKnown, hidPend, hidLast, hidFresh, hidTip, hidDrawn;
+    function __run48() {   // run at start, in order (__start)
+    hidMemo = null; hidSaid = {}; hidKnown = null; hidPend = []; hidLast = {}; hidFresh = false; hidTip = null;
+    V.view.addEventListener('pointermove', hidHover);
+    V.view.addEventListener('pointerleave', function () { if (hidTip) hidTip.hidden = true; });
+    // the right-click menu's item over a marked place (atlas-app.html, first in the editor's items): its hidden elements
+    // selected, so the keys, a drag or Delete deal with them; nothing offered anywhere else
+    window.m2EditHidden = function () {
+      if (!on || V.current !== map || !rclick) return null;
+      var q = hidAt(rclick);
+      if (!q) return null;
+      var n = q.hid.length, label = q.stack ? 'Select the ' + (n === 1 ? 'hidden copy' : n + ' hidden copies') : 'Select ' + (q.name || 'the hidden element');
+      return [[label, function () { hidSelect(q); }]];
+    };
+    window.m2EditHiddenNow = function () {   // read by the tests (tests/hidden-live.js): the places marked now
+      var r = hidNow();
+      return r ? r.places.map(function (q) { return { stack: q.stack, name: q.name, under: q.under || '', count: q.hid.length + (q.stack ? 1 : 0), ids: q.hid.slice() }; }) : [];
+    };
+    }
+    function hidKey() { return (site && site.id) || name || (map && map.id); }   // a map from a file or a folder: its name (map.id is 'edit' for all)
+    function hidNow() {
+      try { return hidCheck(); } catch (e) { return null; }   // the check never stops editing
+    }
+    var hidInfo;   // by node id, for the drawing on screen (gN): its kind, words and name, and the drawing's order
+    function hidCheck() {
+      if (!on || !shared.text || !nodes2 || !map) return null;
+      var last = hidMemo && hidMemo.nodes === nodes2 ? hidMemo.r : null;   // a check of another element list has indexes of its own: never reused
+      if (last && hidMemo.text === shared.text && hidMemo.gN === gN) return last;
+      if (drag || keyRun) return last;   // during a drag or a run of keys the last check stands, the next once it settles
+      if (!gN || hidDrawn !== nodes2) return last;   // the drawing of this change not in yet (render is async): checked when it is
+      if (!hidInfo || hidInfo.gN !== gN) {
+        var zs = {}, k = 0;
+        if (V.img && V.img.querySelectorAll) V.img.querySelectorAll('[data-n]').forEach(function (g) { var id = g.getAttribute('data-n'); if (zs[id] == null) zs[id] = k++; });
+        hidInfo = { gN: gN, z: zs, by: hidInfo ? hidInfo.by : {} };   // the words kept by id across drawings, taken again where an element's text changed
+      }
+      var z = hidInfo.z, by = hidInfo.by;
+      var sq = function (n) { return shared.F.square(n.id) != null; };
+      var drawn = nodes2.every(function (n) { return sq(n) || z[n.id] != null; });   // the drawing's order where every element is in it, else the file's
+      var items = nodes2.map(function (n, i) {
+        var g = gN[n.id], fp = n.el.textContent, o = by[n.id];   // its text in the file: what its words and drawing come from
+        if (!o || o.fp !== fp) {
+          // its words: the file's labels, and what its drawing writes (a CellDesigner name, a state, a unit); its name as read
+          var r = realizerOf(n.el), labs = r ? Array.prototype.filter.call(r.getElementsByTagNameNS(Y, 'NodeLabel'), function (l) { return l.getAttribute('visible') !== 'false'; }).map(function (l) { return l.textContent.trim(); }) : [];
+          var drawnText = g ? Array.prototype.map.call(g.querySelectorAll(':scope > text, :scope > g > text'), function (t) { return t.textContent.trim(); }).filter(Boolean) : [];
+          var own = '';
+          if (shared.F.ownName && !sq(n)) try { own = String(shared.F.ownName(n.id, true) || '').replace(/[\r\n]+/g, ' ').trim(); } catch (e) { own = ''; }   // a gate or another element the format names none
+          o = by[n.id] = { kind: n.shape.kind + '|' + (r ? r.getAttribute('configuration') || r.localName : ''), sig: labs.concat(drawnText, [own]).join('\u0001'), name: own || labs.filter(Boolean)[0] || drawnText[0] || '', fp: fp };
+        }
+        return { kind: o.kind, sig: o.sig, name: o.name, box: boxOf(i), up: n.up, z: drawn ? z[n.id] : i, skip: sq(n) };
+      });
+      var f = findHidden(items), places = [];
+      f.stacks.forEach(function (g) { var front = g[g.length - 1]; places.push({ stack: true, at: front, hid: g.slice(0, -1).map(function (i) { return nodes2[i].id; }), name: items[front].name, key: 's' + g.map(function (i) { return nodes2[i].id; }).sort().join('|') }); });
+      f.covered.forEach(function (p) { places.push({ stack: false, at: p[0], hid: [nodes2[p[0]].id], cov: nodes2[p[1]].id, name: items[p[0]].name, under: items[p[1]].name, key: 'c' + nodes2[p[0]].id + '|' + nodes2[p[1]].id }); });
+      var words = hiddenWords(f, function (i) { return items[i].name; });
+      var r = { places: places, words: words };
+      hidMemo = { text: shared.text, gN: gN, nodes: nodes2, r: r };
+      hidLast[hidKey()] = words;
+      // a place not there before this change: said once it is let go (paint)
+      // (a place seen before on this map in this visit, brought back by an undo, is not new)
+      var keys = {}, pend = {};
+      hidPend.forEach(function (q) { pend[q.key] = 1; });
+      var seen = function (q) {   // known before, or what is left of a known stack (copies taken off it are no new place)
+        if (hidKnown[q.key]) return true;
+        if (!q.stack) return false;
+        var ids = q.key.slice(1).split('|');
+        return Object.keys(hidKnown).some(function (k) { if (k[0] !== 's') return false; var o = {}; k.slice(1).split('|').forEach(function (x) { o[x] = 1; }); return ids.every(function (x) { return o[x]; }); });
+      };
+      places.forEach(function (q) { keys[q.key] = 1; if (hidKnown && !seen(q)) pend[q.key] = 1; });
+      hidPend = places.filter(function (q) { return pend[q.key]; });   // this check's places, so their indexes are current; one gone is not said
+      hidKnown = Object.assign(hidKnown || {}, keys);
+      return r;
+    }
+    function hidBox(q) { var b = boxOf(q.at); return b; }
+    function hidAt(P) {   // the marked place under a point of the map, the smallest first
+      var r = hidNow(), best = null;
+      if (!r) return null;
+      r.places.forEach(function (q) {
+        var b = hidBox(q), pad = 4 / V.z;
+        if (P[0] >= b[0] - pad && P[0] <= b[0] + b[2] + pad && P[1] >= b[1] - pad && P[1] <= b[1] + b[3] + pad && (!best || b[2] * b[3] < hidBox(best)[2] * hidBox(best)[3])) best = q;
+      });
+      return best;
+    }
+    function hidSelect(q) {
+      var ids = {};
+      q.hid.forEach(function (id) { ids[id] = 1; });
+      shared.selN = []; nodes2.forEach(function (n, i) { if (ids[n.id]) shared.selN.push(i); });
+      shared.selE = []; shared.selP = []; shared.part = null;
+      paint();
+    }
+    function hidShow(q) {   // the first place brought to the middle of the map window, its hidden elements selected
+      var b = hidBox(q), W = V.view.clientWidth, H = V.view.clientHeight;
+      V.tx = W / 2 - (b[0] + b[2] / 2 - x0) * V.z; V.ty = H / 2 - (b[1] + b[3] / 2 - y0) * V.z; V.moved = true;
+      V.draw(); hidSelect(q);
+    }
+    function hidOpen() {   // the opening's window, once per map in this visit
+      if (!hidFresh) return;
+      var r = hidNow(), key = hidKey();
+      if (!r) return;   // not editing yet: said at the next drawing
+      hidFresh = false;
+      if (!r.words || hidSaid[key]) return;
+      hidSaid[key] = 1;
+      windowSay(r.words.text, [{ word: 'Show them', key: 'show' }], r.words.title).then(function (a) { if (a === 'show' && on && hidKey() === key) { var r2 = hidNow(); if (r2 && r2.places.length) hidShow(r2.places[0]); } });
+    }
+    function hidCmd() { return /mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent) ? 'Cmd+Z' : 'Ctrl+Z'; }
+    function hidMarks(over) {   // the marks, and the note for new places let go
+      try { hidMarksOn(over); } catch (e) { /* the marks never stop a change being kept */ }
+    }
+    function hidMarksOn(over) {
+      var r = hidNow();
+      if (!r) return;
+      if (hidPend.length && !drag) {
+        var sel = {};   // the selection with everything inside it: a pasted complex holds its members
+        var take = function (i) { if (nodes2[i] && !sel[nodes2[i].id]) { sel[nodes2[i].id] = 1; nodes2[i].kids.forEach(take); } };
+        shared.selN.forEach(take);
+        var say = [];
+        hidPend = hidPend.filter(function (q) {
+          var front = nodes2[q.at] && nodes2[q.at].id;
+          if (sel[front] || sel[q.cov] || q.hid.some(function (id) { return sel[id]; })) return true;   // still in hand: said when let go
+          say.push(q);
+          return false;
+        });
+        if (say.length === 1) {
+          var q = say[0];
+          warn(q.stack ? (q.hid.length + 1) + ' copies of ' + (q.name || 'an element') + ' now lie on top of each other. Drag one off, or ' + hidCmd() + '.'
+            : (q.name || 'An element') + ' is now wholly under ' + (q.under || 'another element') + '. Drag it out, or ' + hidCmd() + '.');
+        } else if (say.length > 1) {   // one note for all: a second note would replace the first
+          var names = say.map(function (q) { return q.name || 'an element'; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+          warn(say.length + ' new places where elements lie hidden under others: ' + names.slice(0, 4).join(', ') + (names.length > 4 ? ' and more' : '') + '. Each is marked in orange; drag them apart, or ' + hidCmd() + '.');
+        }
+      }
+      r.places.forEach(function (q) {
+        var b = hidBox(q), x = sx(b[0]) - 4, y = sy(b[1]) - 4, w = b[2] * V.z + 8, h = b[3] * V.z + 8;
+        var round = /Chemical|ellipse|circle/i.test(nodes2[q.at].shape.kind) && Math.abs(b[2] - b[3]) < 2;
+        over.push('<rect class="m2-hid-ring' + (q.stack ? '' : ' m2-hid-cover') + '" x="' + f1(x) + '" y="' + f1(y) + '" width="' + f1(w) + '" height="' + f1(h) + '" rx="' + f1(round ? w / 2 : 6) + '"/>');
+        var t = q.stack ? '\u00d7' + (q.hid.length + 1) : 'hidden', tw = 12 + 6.4 * t.length;
+        over.push('<g class="m2-hid-tag"><rect x="' + f1(x + w - tw + 6) + '" y="' + f1(y - 10) + '" width="' + f1(tw) + '" height="16" rx="8"/><text x="' + f1(x + w - tw / 2 + 6) + '" y="' + f1(y + 2) + '">' + t + '</text></g>');
+      });
+    }
+    function hidHover(e) {   // the tip over a marked place: what it is and where to act
+      var q = on && V.current === map && !drag && editing(e) ? hidAt(at(e)) : null;
+      if (!q) { if (hidTip) hidTip.hidden = true; return; }
+      if (!hidTip || !hidTip.isConnected) { hidTip = document.createElement('div'); hidTip.className = 'm2-hid-tip'; hidTip.setAttribute('role', 'tooltip'); document.body.appendChild(hidTip); }
+      var n = q.hid.length + 1;
+      hidTip.textContent = q.stack ? n + ' copies of ' + (q.name || 'this element') + ' on this place: ' + (n - 1) + ' hidden under the one you see. Right-click to select them.'
+        : (q.name || 'An element') + ' lies wholly under ' + (q.under || 'another element') + ', drawn in front of it. Right-click to select it.';
+      hidTip.hidden = false;
+      var zz = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+      hidTip.style.left = (e.clientX + 14) / zz + 'px'; hidTip.style.top = (e.clientY + 16) / zz + 'px';
+    }
+    // a map published while it has hidden places: the words of its last check in this visit (own.js markU)
+    function hidPublish(id) { return hidLast[id] || null; }
     function paint() {
       palShow();
       if (V.img && V.img.querySelectorAll) {
@@ -3185,6 +3344,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       // the square marks magenta on a CellDesigner map, as in CellDesigner, so a CellDesigner map is
       // recognised while editing; black on a GraphML map, as in yEd
       overlay.classList.toggle('m2-ed-cd', !!shared.F.magenta);   // F.magenta: CellDesigner's square marks
+      hidMarks(over);   // hidden elements marked (hidden.js)
       svMarks(over);   // a state variable selected (create.js)
       linkPaint(out);   // an arc being drawn (create.js)
       overlay.innerHTML = out.concat(over).join('');
@@ -3985,5 +4145,5 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }, true);
     }
 
-    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); }   // the part's statements, in their order
-    export { drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
+    export { hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

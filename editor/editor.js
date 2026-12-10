@@ -9691,8 +9691,13 @@
     var id = m.id, name2 = pubName0(m) || publicNameFor(m), was = m.publishedAt || "", nx = what === "unpublish" ? null : idNext(m);
     var address = location.origin + location.pathname + "#" + (nx ? nx.id + "/" + slug(mapName(m)) : name2);
     var q = what === "publish" ? { title: "Publish", text: "This map goes on your website at " + address + " in a minute or two. Anyone can see and download it.", yes: "Publish" } : what === "changes" ? { title: "Publish this version", text: "The version on your website is replaced by this one" + (nx ? ", " + nx.id + "." + nx.v + "," : "") + " in a minute or two." + (m.publishedAt === "live" ? " Later saves stay on GitHub until you publish again or edit it in Website." : ""), yes: "Publish" } : null;
-    return (q ? ask(q) : Promise.resolve(true)).then(function(go) {
-      if (go) return markGo(m, what, id, name2, was, nx);
+    var hw = what !== "unpublish" ? hidPublish(id) : null;
+    var hq = hw ? ask({ title: q ? q.title : "Publish", text: "This map has " + hw.short + ". Readers will not see " + (hw.places === 1 ? "it" : "them") + ", but " + (hw.places === 1 ? "it is" : "they are") + " in the file and in what the map says.", yes: "Publish anyway", no: "Cancel" }) : Promise.resolve(true);
+    return hq.then(function(ok) {
+      if (!ok) return;
+      return (q ? ask(q) : Promise.resolve(true)).then(function(go) {
+        if (go) return markGo(m, what, id, name2, was, nx);
+      });
     });
   }
   var liveNow;
@@ -11614,7 +11619,7 @@
         return q.then(function() {
           var r = mine[k];
           if (!r || !r.from) return;
-          var fr = r.from, t = r.text, join2 = null, keep2 = function() {
+          var fr = r.from, t = r.text, join3 = null, keep2 = function() {
             return minePut(r);
           };
           if (r.hidden) return siteBin(fr.site, true).then(function() {
@@ -11633,7 +11638,7 @@
             return (t === fr.saved ? Promise.resolve(fr.sha) : putOn(fr.path, t, fr.sha).then(function(sha) {
               return sha === null ? joinBack(fr, t).then(function(x) {
                 t = x.text;
-                join2 = x.j ? { k, j: x.j, other: x.other } : null;
+                join3 = x.j ? { k, j: x.j, other: x.other } : null;
                 if (x.d) {
                   r.text = t;
                   r.svg = x.d.svg;
@@ -11674,7 +11679,7 @@
                 var n = Object.assign({}, r, { site: fr.site, path: fr.path, sha: fr.sha || null, saved: t, siteTitle: fr.title });
                 delete n.from;
                 back2++;
-                if (join2) joins.push(join2);
+                if (join3) joins.push(join3);
                 return minePut(n);
               });
             });
@@ -14737,7 +14742,7 @@
   function __run263() {
     moveFix.push(function(set, alone) {
       if (!sbJs || !sbJs.terminal) return;
-      var ids = /* @__PURE__ */ new Set(), keep2 = /* @__PURE__ */ new Set(), out = [], join2 = [];
+      var ids = /* @__PURE__ */ new Set(), keep2 = /* @__PURE__ */ new Set(), out = [], join3 = [];
       set.forEach(function(i) {
         ids.add(nodes2[i].id);
       });
@@ -14757,19 +14762,19 @@
         }
         if (alone) return;
         var j = subIn(boxOf(i), set);
-        if (j >= 0) join2.push([i, j]);
+        if (j >= 0) join3.push([i, j]);
       });
       var nb = {};
-      join2.forEach(function(q) {
+      join3.forEach(function(q) {
         nb[q[0]] = onBorder(boxOf(q[0]), boxOf(q[1]))[0];
         keep2.add(nodes2[q[0]].id);
       });
-      if (join2.length) setBoxes(nb);
+      if (join3.length) setBoxes(nb);
       var t2 = shared.text;
       out.forEach(function(id) {
         t2 = sbJs.terminal(t2, id, false);
       });
-      join2.forEach(function(q) {
+      join3.forEach(function(q) {
         t2 = sbJs.terminal(t2, nodes2[q[0]].id, true);
       });
       if (t2 !== shared.text) {
@@ -19160,6 +19165,144 @@
     });
   }
 
+  // editor/src/hidden.js
+  function findHidden(items2) {
+    var TOL = 0.5;
+    var CELL = 200;
+    var same2 = function(a, b) {
+      return Math.abs(a[0] - b[0]) <= TOL && Math.abs(a[1] - b[1]) <= TOL && Math.abs(a[2] - b[2]) <= TOL && Math.abs(a[3] - b[3]) <= TOL;
+    };
+    var inside2 = function(a, b) {
+      return a[0] >= b[0] - TOL && a[1] >= b[1] - TOL && a[0] + a[2] <= b[0] + b[2] + TOL && a[1] + a[3] <= b[1] + b[3] + TOL;
+    };
+    var live = [];
+    items2.forEach(function(n, i) {
+      if (!n.skip && n.box && n.box[2] > 0 && n.box[3] > 0) live.push(i);
+    });
+    var byZ = function(a, b) {
+      return items2[a].z - items2[b].z;
+    };
+    var bucket = /* @__PURE__ */ new Map();
+    live.forEach(function(i) {
+      var k = items2[i].kind + "\0" + items2[i].sig;
+      if (!bucket.has(k)) bucket.set(k, []);
+      bucket.get(k).push(i);
+    });
+    var stacks = [], stacked = /* @__PURE__ */ new Set();
+    bucket.forEach(function(idx) {
+      if (idx.length < 2) return;
+      idx.sort(function(p, q) {
+        return items2[p].box[0] - items2[q].box[0];
+      });
+      var root = /* @__PURE__ */ new Map(), find = function(i) {
+        while (root.get(i) !== i) {
+          root.set(i, root.get(root.get(i)));
+          i = root.get(i);
+        }
+        return i;
+      };
+      idx.forEach(function(i) {
+        root.set(i, i);
+      });
+      for (var a = 0; a < idx.length; a++)
+        for (var c = a + 1; c < idx.length && items2[idx[c]].box[0] - items2[idx[a]].box[0] <= TOL; c++)
+          if (same2(items2[idx[a]].box, items2[idx[c]].box) && same2(items2[find(idx[a])].box, items2[idx[c]].box)) root.set(find(idx[c]), find(idx[a]));
+      var groups = /* @__PURE__ */ new Map();
+      idx.forEach(function(i) {
+        var r = find(i);
+        if (!groups.has(r)) groups.set(r, []);
+        groups.get(r).push(i);
+      });
+      groups.forEach(function(g) {
+        if (g.length > 1) {
+          g.sort(byZ);
+          stacks.push(g);
+          g.forEach(function(i) {
+            stacked.add(i);
+          });
+        }
+      });
+    });
+    var holds2 = function(a, b) {
+      for (var u = items2[b].up, guard = 0; u != null && guard < 1e3; u = items2[u].up, guard++) if (u === a) return true;
+      return false;
+    };
+    var grid = /* @__PURE__ */ new Map();
+    live.forEach(function(j) {
+      var b = items2[j].box;
+      for (var gx = Math.floor(b[0] / CELL); gx <= Math.floor((b[0] + b[2]) / CELL); gx++)
+        for (var gy = Math.floor(b[1] / CELL); gy <= Math.floor((b[1] + b[3]) / CELL); gy++) {
+          var k = gx + "," + gy;
+          if (!grid.has(k)) grid.set(k, []);
+          grid.get(k).push(j);
+        }
+    });
+    var covered = [];
+    live.forEach(function(i) {
+      if (stacked.has(i)) return;
+      var a = items2[i], here2 = /* @__PURE__ */ new Set(), by = null;
+      [a.box[0], a.box[0] + TOL].forEach(function(x) {
+        [a.box[1], a.box[1] + TOL].forEach(function(y) {
+          (grid.get(Math.floor(x / CELL) + "," + Math.floor(y / CELL)) || []).forEach(function(j) {
+            here2.add(j);
+          });
+        });
+      });
+      here2.forEach(function(j) {
+        if (j === i || items2[j].z <= a.z || !inside2(a.box, items2[j].box)) return;
+        if (holds2(j, i) || holds2(i, j)) return;
+        if (by == null || items2[j].z > items2[by].z) by = j;
+      });
+      if (by != null) covered.push([i, by]);
+    });
+    stacks.sort(function(p, q) {
+      return items2[p[0]].box[1] - items2[q[0]].box[1] || items2[p[0]].box[0] - items2[q[0]].box[0];
+    });
+    covered.sort(function(p, q) {
+      return items2[p[0]].box[1] - items2[q[0]].box[1] || items2[p[0]].box[0] - items2[q[0]].box[0];
+    });
+    return { stacks, covered };
+  }
+  function hiddenWords(found, name2) {
+    var nS = found.stacks.length, nC = found.covered.length;
+    if (!nS && !nC) return null;
+    var copies = found.stacks.reduce(function(s, g) {
+      return s + g.length - 1;
+    }, 0);
+    var parts = [];
+    if (nS) {
+      var byName = /* @__PURE__ */ new Map();
+      found.stacks.forEach(function(g) {
+        var t = name2(g[g.length - 1]) || "unnamed";
+        if (!byName.has(t)) byName.set(t, []);
+        byName.get(t).push(g.length);
+      });
+      var list2 = [];
+      byName.forEach(function(ns, t) {
+        list2.push(t + (ns.length > 1 ? " (" + ns.length + " places)" : ""));
+      });
+      var all = found.stacks.map(function(g) {
+        return g.length;
+      }), one = all.every(function(k) {
+        return k === all[0];
+      });
+      parts.push(copies + (copies === 1 ? " element lies" : " elements lie") + " exactly under others of the same name, kind and size, so nobody sees " + (copies === 1 ? "it" : "them") + ": " + join2(list2) + (one ? ", " + all[0] + " copies " + (nS === 1 ? "" : "each") : "").replace(/ $/, "") + ".");
+    }
+    if (nC) {
+      var cl = found.covered.slice(0, 4).map(function(p) {
+        return (name2(p[0]) || "an unnamed element") + " under " + (name2(p[1]) || "an unnamed element");
+      });
+      parts.push((nC === 1 ? "One element lies" : nC + " elements lie") + " wholly under another drawn in front of it, so nobody sees " + (nC === 1 ? "it" : "them") + ": " + join2(cl) + (nC > 4 ? ", and " + (nC - 4) + " more" : "") + ".");
+    }
+    var title = nC && !nS ? "Hidden elements on this map" : nS && !nC ? "Hidden copies on this map" : "Hidden elements on this map";
+    var text = parts.join("\n\n") + "\n\n" + (nC + copies === 1 ? "It is" : "They are") + " still in the file and in what the map says. " + (nS ? "Each place is marked in orange: drag the copies off one by one, or right-click a mark to select what is hidden and delete it." : "Each place is marked in orange: right-click a mark to select what is hidden, then drag it out.");
+    var short = (nS ? nS + (nS === 1 ? " place" : " places") + " with hidden copies (" + copies + (copies === 1 ? " element" : " elements") + ")" : "") + (nS && nC ? ", " : "") + (nC ? nC + (nC === 1 ? " element" : " elements") + " covered" : "");
+    return { title, text, short, places: nS + nC };
+  }
+  function join2(a) {
+    return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+  }
+
   // editor/src/msgs.js
   function places() {
     return [
@@ -19333,6 +19476,11 @@
         if (ctx.editing()) note2(waitNow, true);
       }
     }
+  }
+  function windowSay(t, extra, title) {
+    ready();
+    keep(t, "window");
+    return choose({ title, text: t, extra });
   }
   function noteSay(t) {
     ready();
@@ -21915,6 +22063,7 @@
       pic.querySelectorAll("[data-n]").forEach(function(g) {
         gN[g.getAttribute("data-n")] = g;
       });
+      hidDrawn = nodes2;
       pic.querySelectorAll("[data-e]").forEach(function(g) {
         var k = g.getAttribute("data-e");
         (gE[k] = gE[k] || []).push(g);
@@ -21922,6 +22071,7 @@
       if (shared.F.drawn) shared.F.drawn();
       if (first) V.fit();
       else V.draw();
+      hidOpen();
       if (!r[1].length && !saveTimer && !saving && !shared.dirty) {
         if (takenIn) {
           noteSay(takenIn);
@@ -21968,6 +22118,12 @@
   function begin(g, t, n, h, s, same2, t0, F, own2) {
     var was = takeMap();
     resetMap();
+    hidKnown = null;
+    hidPend = [];
+    hidFresh = true;
+    hidMemo = null;
+    hidInfo = null;
+    hidDrawn = null;
     shared.F = F;
     if (own2) putMap(own2);
     layout();
@@ -23996,6 +24152,263 @@
     paint();
     changed();
   }
+  var hidMemo;
+  var hidSaid;
+  var hidKnown;
+  var hidPend;
+  var hidLast;
+  var hidFresh;
+  var hidTip;
+  var hidDrawn;
+  function __run482() {
+    hidMemo = null;
+    hidSaid = {};
+    hidKnown = null;
+    hidPend = [];
+    hidLast = {};
+    hidFresh = false;
+    hidTip = null;
+    V.view.addEventListener("pointermove", hidHover);
+    V.view.addEventListener("pointerleave", function() {
+      if (hidTip) hidTip.hidden = true;
+    });
+    window.m2EditHidden = function() {
+      if (!on || V.current !== map || !rclick) return null;
+      var q = hidAt(rclick);
+      if (!q) return null;
+      var n = q.hid.length, label = q.stack ? "Select the " + (n === 1 ? "hidden copy" : n + " hidden copies") : "Select " + (q.name || "the hidden element");
+      return [[label, function() {
+        hidSelect(q);
+      }]];
+    };
+    window.m2EditHiddenNow = function() {
+      var r = hidNow();
+      return r ? r.places.map(function(q) {
+        return { stack: q.stack, name: q.name, under: q.under || "", count: q.hid.length + (q.stack ? 1 : 0), ids: q.hid.slice() };
+      }) : [];
+    };
+  }
+  function hidKey() {
+    return site && site.id || name || map && map.id;
+  }
+  function hidNow() {
+    try {
+      return hidCheck();
+    } catch (e) {
+      return null;
+    }
+  }
+  var hidInfo;
+  function hidCheck() {
+    if (!on || !shared.text || !nodes2 || !map) return null;
+    var last = hidMemo && hidMemo.nodes === nodes2 ? hidMemo.r : null;
+    if (last && hidMemo.text === shared.text && hidMemo.gN === gN) return last;
+    if (drag || keyRun) return last;
+    if (!gN || hidDrawn !== nodes2) return last;
+    if (!hidInfo || hidInfo.gN !== gN) {
+      var zs = {}, k = 0;
+      if (V.img && V.img.querySelectorAll) V.img.querySelectorAll("[data-n]").forEach(function(g) {
+        var id = g.getAttribute("data-n");
+        if (zs[id] == null) zs[id] = k++;
+      });
+      hidInfo = { gN, z: zs, by: hidInfo ? hidInfo.by : {} };
+    }
+    var z = hidInfo.z, by = hidInfo.by;
+    var sq2 = function(n) {
+      return shared.F.square(n.id) != null;
+    };
+    var drawn = nodes2.every(function(n) {
+      return sq2(n) || z[n.id] != null;
+    });
+    var items2 = nodes2.map(function(n, i) {
+      var g = gN[n.id], fp = n.el.textContent, o = by[n.id];
+      if (!o || o.fp !== fp) {
+        var r2 = realizerOf(n.el), labs = r2 ? Array.prototype.filter.call(r2.getElementsByTagNameNS(Y, "NodeLabel"), function(l) {
+          return l.getAttribute("visible") !== "false";
+        }).map(function(l) {
+          return l.textContent.trim();
+        }) : [];
+        var drawnText = g ? Array.prototype.map.call(g.querySelectorAll(":scope > text, :scope > g > text"), function(t) {
+          return t.textContent.trim();
+        }).filter(Boolean) : [];
+        var own2 = "";
+        if (shared.F.ownName && !sq2(n)) try {
+          own2 = String(shared.F.ownName(n.id, true) || "").replace(/[\r\n]+/g, " ").trim();
+        } catch (e) {
+          own2 = "";
+        }
+        o = by[n.id] = { kind: n.shape.kind + "|" + (r2 ? r2.getAttribute("configuration") || r2.localName : ""), sig: labs.concat(drawnText, [own2]).join(""), name: own2 || labs.filter(Boolean)[0] || drawnText[0] || "", fp };
+      }
+      return { kind: o.kind, sig: o.sig, name: o.name, box: boxOf(i), up: n.up, z: drawn ? z[n.id] : i, skip: sq2(n) };
+    });
+    var f = findHidden(items2), places3 = [];
+    f.stacks.forEach(function(g) {
+      var front = g[g.length - 1];
+      places3.push({ stack: true, at: front, hid: g.slice(0, -1).map(function(i) {
+        return nodes2[i].id;
+      }), name: items2[front].name, key: "s" + g.map(function(i) {
+        return nodes2[i].id;
+      }).sort().join("|") });
+    });
+    f.covered.forEach(function(p) {
+      places3.push({ stack: false, at: p[0], hid: [nodes2[p[0]].id], cov: nodes2[p[1]].id, name: items2[p[0]].name, under: items2[p[1]].name, key: "c" + nodes2[p[0]].id + "|" + nodes2[p[1]].id });
+    });
+    var words = hiddenWords(f, function(i) {
+      return items2[i].name;
+    });
+    var r = { places: places3, words };
+    hidMemo = { text: shared.text, gN, nodes: nodes2, r };
+    hidLast[hidKey()] = words;
+    var keys = {}, pend = {};
+    hidPend.forEach(function(q) {
+      pend[q.key] = 1;
+    });
+    var seen2 = function(q) {
+      if (hidKnown[q.key]) return true;
+      if (!q.stack) return false;
+      var ids = q.key.slice(1).split("|");
+      return Object.keys(hidKnown).some(function(k2) {
+        if (k2[0] !== "s") return false;
+        var o = {};
+        k2.slice(1).split("|").forEach(function(x) {
+          o[x] = 1;
+        });
+        return ids.every(function(x) {
+          return o[x];
+        });
+      });
+    };
+    places3.forEach(function(q) {
+      keys[q.key] = 1;
+      if (hidKnown && !seen2(q)) pend[q.key] = 1;
+    });
+    hidPend = places3.filter(function(q) {
+      return pend[q.key];
+    });
+    hidKnown = Object.assign(hidKnown || {}, keys);
+    return r;
+  }
+  function hidBox(q) {
+    var b = boxOf(q.at);
+    return b;
+  }
+  function hidAt(P) {
+    var r = hidNow(), best = null;
+    if (!r) return null;
+    r.places.forEach(function(q) {
+      var b = hidBox(q), pad = 4 / V.z;
+      if (P[0] >= b[0] - pad && P[0] <= b[0] + b[2] + pad && P[1] >= b[1] - pad && P[1] <= b[1] + b[3] + pad && (!best || b[2] * b[3] < hidBox(best)[2] * hidBox(best)[3])) best = q;
+    });
+    return best;
+  }
+  function hidSelect(q) {
+    var ids = {};
+    q.hid.forEach(function(id) {
+      ids[id] = 1;
+    });
+    shared.selN = [];
+    nodes2.forEach(function(n, i) {
+      if (ids[n.id]) shared.selN.push(i);
+    });
+    shared.selE = [];
+    shared.selP = [];
+    shared.part = null;
+    paint();
+  }
+  function hidShow(q) {
+    var b = hidBox(q), W = V.view.clientWidth, H2 = V.view.clientHeight;
+    V.tx = W / 2 - (b[0] + b[2] / 2 - x0) * V.z;
+    V.ty = H2 / 2 - (b[1] + b[3] / 2 - y0) * V.z;
+    V.moved = true;
+    V.draw();
+    hidSelect(q);
+  }
+  function hidOpen() {
+    if (!hidFresh) return;
+    var r = hidNow(), key = hidKey();
+    if (!r) return;
+    hidFresh = false;
+    if (!r.words || hidSaid[key]) return;
+    hidSaid[key] = 1;
+    windowSay(r.words.text, [{ word: "Show them", key: "show" }], r.words.title).then(function(a) {
+      if (a === "show" && on && hidKey() === key) {
+        var r2 = hidNow();
+        if (r2 && r2.places.length) hidShow(r2.places[0]);
+      }
+    });
+  }
+  function hidCmd() {
+    return /mac|iphone|ipad|ipod/i.test(navigator.userAgentData && navigator.userAgentData.platform || navigator.platform || navigator.userAgent) ? "Cmd+Z" : "Ctrl+Z";
+  }
+  function hidMarks(over) {
+    try {
+      hidMarksOn(over);
+    } catch (e) {
+    }
+  }
+  function hidMarksOn(over) {
+    var r = hidNow();
+    if (!r) return;
+    if (hidPend.length && !drag) {
+      var sel = {};
+      var take2 = function(i) {
+        if (nodes2[i] && !sel[nodes2[i].id]) {
+          sel[nodes2[i].id] = 1;
+          nodes2[i].kids.forEach(take2);
+        }
+      };
+      shared.selN.forEach(take2);
+      var say2 = [];
+      hidPend = hidPend.filter(function(q2) {
+        var front = nodes2[q2.at] && nodes2[q2.at].id;
+        if (sel[front] || sel[q2.cov] || q2.hid.some(function(id) {
+          return sel[id];
+        })) return true;
+        say2.push(q2);
+        return false;
+      });
+      if (say2.length === 1) {
+        var q = say2[0];
+        warn(q.stack ? q.hid.length + 1 + " copies of " + (q.name || "an element") + " now lie on top of each other. Drag one off, or " + hidCmd() + "." : (q.name || "An element") + " is now wholly under " + (q.under || "another element") + ". Drag it out, or " + hidCmd() + ".");
+      } else if (say2.length > 1) {
+        var names = say2.map(function(q2) {
+          return q2.name || "an element";
+        }).filter(function(x, i, a) {
+          return a.indexOf(x) === i;
+        });
+        warn(say2.length + " new places where elements lie hidden under others: " + names.slice(0, 4).join(", ") + (names.length > 4 ? " and more" : "") + ". Each is marked in orange; drag them apart, or " + hidCmd() + ".");
+      }
+    }
+    r.places.forEach(function(q2) {
+      var b = hidBox(q2), x = sx(b[0]) - 4, y = sy(b[1]) - 4, w = b[2] * V.z + 8, h = b[3] * V.z + 8;
+      var round = /Chemical|ellipse|circle/i.test(nodes2[q2.at].shape.kind) && Math.abs(b[2] - b[3]) < 2;
+      over.push('<rect class="m2-hid-ring' + (q2.stack ? "" : " m2-hid-cover") + '" x="' + f1(x) + '" y="' + f1(y) + '" width="' + f1(w) + '" height="' + f1(h) + '" rx="' + f1(round ? w / 2 : 6) + '"/>');
+      var t = q2.stack ? "\xD7" + (q2.hid.length + 1) : "hidden", tw = 12 + 6.4 * t.length;
+      over.push('<g class="m2-hid-tag"><rect x="' + f1(x + w - tw + 6) + '" y="' + f1(y - 10) + '" width="' + f1(tw) + '" height="16" rx="8"/><text x="' + f1(x + w - tw / 2 + 6) + '" y="' + f1(y + 2) + '">' + t + "</text></g>");
+    });
+  }
+  function hidHover(e) {
+    var q = on && V.current === map && !drag && editing(e) ? hidAt(at(e)) : null;
+    if (!q) {
+      if (hidTip) hidTip.hidden = true;
+      return;
+    }
+    if (!hidTip || !hidTip.isConnected) {
+      hidTip = document.createElement("div");
+      hidTip.className = "m2-hid-tip";
+      hidTip.setAttribute("role", "tooltip");
+      document.body.appendChild(hidTip);
+    }
+    var n = q.hid.length + 1;
+    hidTip.textContent = q.stack ? n + " copies of " + (q.name || "this element") + " on this place: " + (n - 1) + " hidden under the one you see. Right-click to select them." : (q.name || "An element") + " lies wholly under " + (q.under || "another element") + ", drawn in front of it. Right-click to select it.";
+    hidTip.hidden = false;
+    var zz = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    hidTip.style.left = (e.clientX + 14) / zz + "px";
+    hidTip.style.top = (e.clientY + 16) / zz + "px";
+  }
+  function hidPublish(id) {
+    return hidLast[id] || null;
+  }
   function paint() {
     palShow();
     if (V.img && V.img.querySelectorAll) {
@@ -24131,6 +24544,7 @@
       over.push('<rect class="m2-ed-band" x="' + sx(a[0]) + '" y="' + sy(a[1]) + '" width="' + (c[0] - a[0]) * V.z + '" height="' + (c[1] - a[1]) * V.z + '"/>');
     }
     overlay.classList.toggle("m2-ed-cd", !!shared.F.magenta);
+    hidMarks(over);
     svMarks(over);
     linkPaint(out);
     overlay.innerHTML = out.concat(over).join("");
@@ -25387,6 +25801,7 @@
     __run452();
     __run46();
     __run472();
+    __run482();
   }
 
   // editor/src/tools.js

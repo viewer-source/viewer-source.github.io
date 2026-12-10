@@ -520,6 +520,13 @@ page, so its styles keep the base they were made on).
   /* the selection: a node's black handles; an arc with black squares on its bends and its two ports */
   #m2-edit-layer .m2-ed-handle { fill: #000; stroke: none; }
   #m2-edit-layer .m2-ed-bend { fill: #000; stroke: #fff; stroke-width: 0.5; }
+  /* hidden elements (core.js hidMarks): an orange outline round the place and a tag at its top right; dashed where an element lies under another */
+  #m2-edit-layer .m2-hid-ring { fill: none; stroke: #E37400; stroke-width: 2; }
+  #m2-edit-layer .m2-hid-ring.m2-hid-cover { stroke-dasharray: 5 3; }
+  #m2-edit-layer .m2-hid-tag rect { fill: #E37400; stroke: #fff; stroke-width: 2; }
+  #m2-edit-layer .m2-hid-tag text { fill: #fff; font: 600 11px "Helvetica Neue", Helvetica, Arial, sans-serif; text-anchor: middle; }
+  .m2-hid-tip { position: fixed; z-index: 1001; max-width: 280px; padding: 5px 8px; font-size: 12px; line-height: 1.4; color: #fff; background: #202124; border-radius: 4px; pointer-events: none; }
+  .m2-hid-tip[hidden] { display: none; }
   #m2-edit-layer.m2-ed-cd .m2-ed-handle, #m2-edit-layer.m2-ed-cd .m2-ed-bend { fill: #ff00ff; }   /* CellDesigner's magenta marks */
   #m2-edit-layer .m2-ed-pick { fill: none; stroke: #ff00ff; }   /* while a CellDesigner line is made (cdcreate.js): what is picked, magenta */
   #m2-edit-layer .m2-ed-pickh { fill: #ff00ff; stroke: none; }
@@ -5244,6 +5251,9 @@ page, so its styles keep the base they were made on).
       // the clipboard group first, a line under it (hub web/context-menus.md, group 2; nothing of group 1 in the editor's menus): Cut and
       // Copy over a glyph, Paste on empty space while a copy can go in (create.js m2EditClip)
       // Save changes first, a line under it, while the map's changes are kept in this browser only (core.js m2EditSave)
+      // over a place marked as hidden (core.js hidMarks): its hidden elements selected, first of all, a line under it
+      var hidQ = ed && window.m2EditHidden && window.m2EditHidden();
+      if (hidQ && hidQ.length) { hidQ.forEach(function (q) { item(box, q[0], q[1]); }); sep(box); }
       var saveQ = ed && window.m2EditSave && window.m2EditSave();
       if (saveQ) { item(box, 'Save changes', saveQ, '<span class="m2-cx-key">' + (/mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent) ? '\u2318S' : 'Ctrl+S') + '</span>'); sep(box); }
       var clipQ = ed && !unbend && window.m2EditClip && window.m2EditClip();

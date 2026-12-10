@@ -1,5 +1,5 @@
 import { formatOfMap, shared, V } from './state.js';
-import { drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
+import { hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMap, cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, emptyBase, isSb, sbMap } from './sbgn.js';
@@ -1059,7 +1059,10 @@ import { ask, tell } from './say.js';
       var address = location.origin + location.pathname + '#' + (nx ? nx.id + '/' + slug(mapName(m)) : name);   // the address visitors use: no ?style= of the page it is published from
       var q = what === 'publish' ? { title: 'Publish', text: 'This map goes on your website at ' + address + ' in a minute or two. Anyone can see and download it.', yes: 'Publish' }
         : what === 'changes' ? { title: 'Publish this version', text: 'The version on your website is replaced by this one' + (nx ? ', ' + nx.id + '.' + nx.v + ',' : '') + ' in a minute or two.' + (m.publishedAt === 'live' ? ' Later saves stay on GitHub until you publish again or edit it in Website.' : ''), yes: 'Publish' } : null;
-      return (q ? ask(q) : Promise.resolve(true)).then(function (go) { if (go) return markGo(m, what, id, name, was, nx); });   // Unpublish: no question
+      // hidden elements found when the map was last edited in this visit (core.js hidPublish): asked first
+      var hw = what !== 'unpublish' ? hidPublish(id) : null;
+      var hq = hw ? ask({ title: q ? q.title : 'Publish', text: 'This map has ' + hw.short + '. Readers will not see ' + (hw.places === 1 ? 'it' : 'them') + ', but ' + (hw.places === 1 ? 'it is' : 'they are') + ' in the file and in what the map says.', yes: 'Publish anyway', no: 'Cancel' }) : Promise.resolve(true);
+      return hq.then(function (ok) { if (!ok) return; return (q ? ask(q) : Promise.resolve(true)).then(function (go) { if (go) return markGo(m, what, id, name, was, nx); }); });   // Unpublish: no question
     }
     // Editing a website map directly (book/website-editing.md): the first save of a map edited as a website row makes its
     // public version follow the map as saved (published: live), so each save is on the website after its build; written
