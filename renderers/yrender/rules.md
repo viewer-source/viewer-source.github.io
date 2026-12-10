@@ -23,7 +23,9 @@ Rules read from yEd's own exports of the website maps:
  - edges: from port to port through the bends, cut at the node's shape outline (its shape with its state
    variables and units of information: visual_end); soft bends are
    quadratic curves cutting 10 px (at most half a segment) on each side of the bend
- - arrows: tip on the outline; the line stops where the arrow head covers it. A catalysis circle or an
+ - arrows: tip on the outline; a white triangle's or diamond's outline meets at its tip in a miter that reaches
+   past it, so that head is set back until the miter's corner is on the outline, where a filled head's tip is (sharp);
+   the line stops where the arrow head covers it. A catalysis circle or an
    inhibition bar cut at the outline, or with its port on it, is moved back along its line until 2 px
    of white part it from the outline, also when it comes in at a slant (a head touching the outline
    reads badly, and a bar on it almost disappears; 1 px is not enough for the circle);
@@ -315,6 +317,9 @@ upside down: turned half round its centre
 ## arrow
 
 the arrow head at tip, pointing away from prev; returns (svg, how far the line stops short)
+
+- `var sharp = 0;`: a white head set back by its outline's miter (SHARP: half the outline width over the sine of half
+  the tip's angle; 1.42 for a white triangle, 0.83 for a diamond), and the line's stop with it (stop)
 
 ## bar
 

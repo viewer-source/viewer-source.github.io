@@ -922,9 +922,13 @@
     for (var d = 1; d < room && d <= AIR_MAX; d += 0.5) if (clearance(kind, at(d), prev, n.polys.concat(n.aux), ink) >= AIR[kind]) return at(d);
     return at(Math.min(room, AIR_MAX));
   }
+  // how far the outer corner of a 1-wide miter outline reaches past a tip of a head len long and 2 * half wide
+  function SHARP(len, half) { return Math.sqrt(len * len + half * half) / (2 * half); }
   function arrow(kind, tip, prev, col, width) {
     var L = dist(tip, prev) || 1, ux = (tip[0] - prev[0]) / L, uy = (tip[1] - prev[1]) / L, nx = -uy, ny = ux;
-    var at = function (back, side) { return [tip[0] - ux * back + nx * side, tip[1] - uy * back + ny * side]; };
+    var sharp = 0;   // a white head's 1-wide outline meets in a miter that reaches past the tip: the head is set back by that much
+    var at = function (back, side) { back += sharp; return [tip[0] - ux * back + nx * side, tip[1] - uy * back + ny * side]; };
+    var stop = function (back) { return back + sharp; };   // where the line stops, set back with the head
     var poly = function (pts, fill) {
       var dd = 'M' + pts.map(function (q) { return num(q[0]) + ' ' + num(q[1]); }).join(' L') + ' Z';
       return fill === 'line' ? '<path d="' + dd + '"' + ink('fill', col) + ' stroke="none"/>' : '<path d="' + dd + '"' + white() + ink('stroke', col) + '/>';
@@ -935,10 +939,10 @@
         (width !== 1 ? ' stroke-width="' + num(width) + '"' : '') + ' stroke-linecap="square"/>';
     };
     if (kind === 'delta') return [poly([tip, at(12, 6), at(12, -6)], 'line'), 11];
-    if (kind === 'white_delta') return [poly([tip, at(16, 6), at(16, -6)], 'white'), 15];
+    if (kind === 'white_delta') { sharp = SHARP(16, 6); return [poly([at(0, 0), at(16, 6), at(16, -6)], 'white'), stop(15)]; }
     if (kind === 'white_circle') { var c = at(4, 0); return ['<circle cx="' + num(c[0]) + '" cy="' + num(c[1]) + '" r="4"' + white() + ink('stroke', col) + '/>', 8]; }
-    if (kind === 'white_diamond') return [poly([tip, at(8, 6), at(16, 0), at(8, -6)], 'white'), 15];
-    if (kind === 'white_delta_bar') return [poly([tip, at(16, 6), at(16, -6)], 'white') + bar(21, 8), 15];   // the line runs through the bar to the head's base, as SBGN draws it
+    if (kind === 'white_diamond') { sharp = SHARP(8, 6); return [poly([at(0, 0), at(8, 6), at(16, 0), at(8, -6)], 'white'), stop(15)]; }
+    if (kind === 'white_delta_bar') { sharp = SHARP(16, 6); return [poly([at(0, 0), at(16, 6), at(16, -6)], 'white') + bar(21, 8), stop(15)]; }   // the line runs through the bar to the head's base, as SBGN draws it
     return [bar(0, 5), 0];
   }
 
