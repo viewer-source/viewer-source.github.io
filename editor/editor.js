@@ -12886,11 +12886,17 @@
   function listKey(m) {
     return { id: m.id, site: mine[m.id] ? mine[m.id].site || null : null };
   }
-  function leaveIf(ks) {
-    if (!V.grid.classList.contains("m2-editing") || !V.chosen || !ks.some(function(k) {
+  function edited(ks) {
+    if (!V.grid.classList.contains("m2-editing") || !V.chosen) return null;
+    var w = siteWork(V.chosen), ids = [V.chosen.id].concat(w ? [w.id] : []), hit2 = null;
+    ks.forEach(function(k) {
       var c = listCur(k.id, k.site);
-      return c && c.id === V.chosen.id;
-    })) return;
+      if (c && ids.indexOf(c.id) >= 0) hit2 = c.id;
+    });
+    return hit2;
+  }
+  function leaveIf(ks) {
+    if (!edited(ks)) return;
     V.win = "list";
     V.railMark();
     if (V.chosen) V.put(V.chosen);
@@ -12912,9 +12918,11 @@
     }));
   }
   function binU(ms, many) {
-    var ks = ms.map(listKey);
+    var ks = ms.map(listKey), ed = edited(ks);
     leaveIf(ks);
-    var fwd = Promise.resolve(many ? binMany(ms) : bin(ms[0]));
+    var fwd = (ed ? keptFlush(ed) : Promise.resolve()).then(function() {
+      return many ? binMany(ms) : bin(ms[0]);
+    });
     listDid(function() {
       return fwd.then(function() {
         return restoreKeys(ks);
@@ -20494,7 +20502,7 @@
       if (V.keepTick) V.keepTick();
       if (s.mine) {
         if (!mine[s.id]) return;
-        toFolder(s.id, nm, t);
+        if (!mine[s.id].hidden) toFolder(s.id, nm, t);
         return pic().then(function(d) {
           if (mine[s.id]) return minePut(Object.assign({}, mine[s.id], { text: t, svg: d.svg, width: d.width, height: d.height, at: Date.now() })).then(function() {
             s.known = t;
@@ -20535,6 +20543,8 @@
   function keptFlush(id) {
     if (localFor && localFor.id === id && site === localFor) local(true);
     return lq.then(function() {
+      return fq;
+    }).then(function() {
     }, function() {
     });
   }

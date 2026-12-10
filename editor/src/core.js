@@ -500,7 +500,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (V.keepTick) V.keepTick();   // a change kept: the bar's ten minutes
       if (s.mine) {   // a reader's own map: the map itself changed, in this browser and its folder (no draft), and on GitHub with a token
         if (!mine[s.id]) return;   // gone from this browser meanwhile: nothing to keep
-        toFolder(s.id, nm, t);
+        if (!mine[s.id].hidden) toFolder(s.id, nm, t);   // deleted meanwhile (its file moved into Deleted/): no new file at the folder's top
         return pic().then(function (d) { if (mine[s.id]) return minePut(Object.assign({}, mine[s.id], { text: t, svg: d.svg, width: d.width, height: d.height, at: Date.now() })).then(function () { s.known = t; }); })
           .then(function () {
             if (s.pending && site === s && src() === t) shared.dirty = false;   // saved on GitHub: dirty is the save's to clear
@@ -532,7 +532,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // reads the draft next): resolves once every write before it is done
     function keptFlush(id) {
       if (localFor && localFor.id === id && site === localFor) local(true);
-      return lq.then(function () {}, function () {});
+      return lq.then(function () { return fq; }).then(function () {}, function () {});   // its folder file's write too (toFolder's queue)
     }
     function unkeep(id) {   // the reader's changes let go (Back to the site's map, a token connected): a write waiting dropped too
       if (localFor && localFor.id === id) { clearTimeout(localTimer); localTimer = null; localFor = null; }

@@ -2831,16 +2831,23 @@ import { ask, tell } from './say.js';
     }
     function listCur(id, site) { return V.byId[id] || (site && V.byId[site]) || null; }   // a reader's map once the site's build took its place
     function listKey(m) { return { id: m.id, site: mine[m.id] ? mine[m.id].site || null : null }; }
+    function edited(ks) {   // the map being edited among ks: its id (the working map behind a Website row edited, siteWork), else null
+      if (!V.grid.classList.contains('m2-editing') || !V.chosen) return null;
+      var w = siteWork(V.chosen), ids = [V.chosen.id].concat(w ? [w.id] : []), hit = null;
+      ks.forEach(function (k) { var c = listCur(k.id, k.site); if (c && ids.indexOf(c.id) >= 0) hit = c.id; });
+      return hit;
+    }
     function leaveIf(ks) {   // the map being edited is not deleted: editing ends first (the Maps tab)
-      if (!V.grid.classList.contains('m2-editing') || !V.chosen || !ks.some(function (k) { var c = listCur(k.id, k.site); return c && c.id === V.chosen.id; })) return;
+      if (!edited(ks)) return;
       V.win = 'list'; V.railMark(); if (V.chosen) V.put(V.chosen); else stop();   // as the Edit window's stop, also with the Edit panel on the right
     }
     function binKeys(ks) { leaveIf(ks); var ms = ks.map(function (k) { return listCur(k.id, k.site); }).filter(function (m) { return m && !m.binned; }); return ms.length ? binMany(ms) : null; }
     function restoreKeys(ks) { return Promise.all(ks.map(function (k) { var m = listCur(k.id, k.site); return m && m.binned ? restore(m) : null; })); }
     function binU(ms, many) {
-      var ks = ms.map(listKey);
+      var ks = ms.map(listKey), ed = edited(ks);
       leaveIf(ks);   // the map being edited: editing ends first (its waiting save sent), then it goes into Deleted
-      var fwd = Promise.resolve(many ? binMany(ms) : bin(ms[0]));
+      // its last move kept in this browser and its folder first, so that write never lands after the move into Deleted
+      var fwd = (ed ? keptFlush(ed) : Promise.resolve()).then(function () { return many ? binMany(ms) : bin(ms[0]); });
       listDid(function () { return fwd.then(function () { return restoreKeys(ks); }); }, function () { return binKeys(ks); });
       return fwd;
     }
