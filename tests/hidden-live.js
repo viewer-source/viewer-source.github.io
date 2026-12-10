@@ -1,11 +1,12 @@
 // Hidden elements while editing (editor/src/hidden.js, core.js hid*; book page Hidden elements), on files as they were
 // written, added by Add map from file as a person adds them:
 //   1. the Aspirin CellDesigner map of 4 December (32 copies each of COX-1 at two places, aspirin and salicylate): four
-//      places marked, the opening's window said once and kept in the messages list; the right-click item selects the
-//      31 hidden copies of a place; Delete takes them and the mark goes; Cmd+Z brings both back
-//   2. a copy put exactly on its twin (a paste moved back onto the original): no note while it is still selected, the
-//      note once it is let go (Escape)
-//   3. Autophagy (CellDesigner): PI3P marked as lying wholly under MAP1LC3B (fragment 2-120)
+//      places marked with red selection squares, the opening's window said once and kept in the messages list; the
+//      right-click item Remove hidden elements takes a place's hidden copies and its mark; Cmd+Z brings both back
+//   2. a copy put exactly on its twin (a paste moved back onto the original): not marked while it is still selected,
+//      marked once it is let go (Escape), no note
+//   3. a complex pasted over its original's members (the test set's glycolysis SBGN-ML): found, never marked or said
+//   3b. Autophagy (CellDesigner): PI3P marked as lying wholly under MAP1LC3B (fragment 2-120); the item removes it
 //   4. an Activity Flow map from the 2018 PD2AF engine (SBGN-ML): its two stacked AND gates marked
 //   5. a map with nothing hidden (the test set's glycolysis SBGN-ML): no mark, no window
 // Nothing is saved (no token). No script error.
@@ -31,7 +32,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); });
   var places = function () { return page.evaluate(function () { return window.m2EditHiddenNow ? window.m2EditHiddenNow() : null; }); };
-  var marks = function () { return page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-hid-ring').length; }); };
+  var marks = function () { return page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-hid-sq').length / 8; }); };
   var sel = function () { return page.evaluate(function () { return window.m2EditSel(); }); };
   var said = async function (re) { return (await MSG.list(page)).filter(function (e) { return re.test(e.text); }); };
   var edit = async function (ref) {
@@ -48,45 +49,31 @@ var base = args[0] || 'https://viewer-source.github.io/';
   console.log('-- 1. the Aspirin map of 4 December');
   await edit('aspirin-stacked-celldesigner');
   var p = await places();
-  ok('four places of 32 copies', p && p.length === 4 && p.every(function (q) { return q.stack && q.count === 32; }), p && p.map(function (q) { return q.name + ' ' + q.count; }));
+  ok('four places of 32 copies, all shown', p && p.length === 4 && p.every(function (q) { return q.stack && q.count === 32 && q.shown; }), p && p.map(function (q) { return q.name + ' ' + q.count; }));
   ok('their names: COX-1 twice, aspirin, salicylate', p && p.map(function (q) { return q.name; }).sort().join() === 'COX-1,COX-1,aspirin,salicylate', p && p.map(function (q) { return q.name; }));
-  ok('four marks drawn', (await marks()) === 4, await marks());
-  var w = await said(/^124 elements lie exactly under others/);
-  ok('the window said once, kept in the list', w.length === 1 && w[0].where === 'window', w);
-  // the right-click item on a place, then Delete
+  ok('four sets of eight red squares', (await marks()) === 4, await marks());
+  var w = await said(/^Some elements lie under others, so nobody sees them: /);
+  ok('the window said once, kept in the list, no counts', w.length === 1 && w[0].where === 'window' && !/\d+ (copies|elements|places)/.test(w[0].text), w);
   var q = p[0];
   var spot = await screenOf(q.ids[0]);
   await page.mouse.click(spot[0], spot[1], { button: 'right' }); await page.waitForTimeout(400);
   var item = await page.evaluate(function () { var r = window.m2EditHidden(); return r ? r.map(function (x) { return x[0]; }) : null; });
-  ok('right-click on the place offers one item: Select the 31 hidden copies', item && item.length === 1 && item[0] === 'Select the 31 hidden copies', item);
+  ok('right-click on the place offers one item: Remove hidden elements', item && item.length === 1 && item[0] === 'Remove hidden elements', item);
   await page.keyboard.press('Escape');
-  await page.evaluate(function () { window.m2EditHidden()[0][1](); }); await page.waitForTimeout(300);
-  var s = await sel();
-  ok('it selects the 31 hidden copies, not the one seen', s.length === 31 && s.every(function (id) { return q.ids.indexOf(id) >= 0; }), s.length);
-  // the hidden copies moved off as one block: the place they leave is gone and their new one is what is left of it, no note
-  var noteN = (await said(/now lie on top|new places where elements lie hidden/)).length;
-  for (var k = 0; k < 6; k++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(60); }
-  await page.waitForTimeout(800); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
-  var pm = await places();
-  ok('the 31 moved off as a block: still four places, one of 31', pm.length === 4 && pm.some(function (x) { return x.count === 31; }), pm.map(function (x) { return x.count; }));
-  ok('and no note: what is left of a known place is not new', (await said(/now lie on top|new places where elements lie hidden/)).length === noteN, await said(/on top|new places/));
-  await page.keyboard.press('Control+z'); await page.waitForTimeout(3000);
-  if ((await places()).length !== 4 || (await places()).some(function (x) { return x.count === 31; })) { await page.keyboard.press('Meta+z'); await page.waitForTimeout(3000); }
-  await page.mouse.click(spot[0], spot[1], { button: 'right' }); await page.waitForTimeout(400); await page.keyboard.press('Escape');
-  await page.evaluate(function () { window.m2EditHidden()[0][1](); }); await page.waitForTimeout(300);
-  await page.keyboard.press('Delete'); await page.waitForTimeout(3000);
+  await page.evaluate(function () { window.m2EditHidden()[0][1](); }); await page.waitForTimeout(3000);
   p = await places();
-  ok('Delete takes them: three places left', p.length === 3, p.length);
+  ok('the item takes them: three places left', p.length === 3, p.length);
   ok('three marks', (await marks()) === 3, await marks());
+  ok('the element seen stays', await page.evaluate(function (n) { return Array.from(document.querySelectorAll('#m2-img [data-n]')).filter(function (g) { return g.textContent.indexOf(n) >= 0; }).length >= 1; }, q.name));
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Control+z'); await page.waitForTimeout(3000);
   if ((await places()).length !== 4) { await page.keyboard.press('Meta+z'); await page.waitForTimeout(3000); }
   ok('undo brings the place and its mark back', (await places()).length === 4 && (await marks()) === 4);
 
-  console.log('-- 2. a copy put on its twin: the note once let go');
+  console.log('-- 2. a copy put on its twin: marked once let go, no note');
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
-  var before = (await said(/copies of PGG2 now lie on top/)).length;
-  ok('undo bringing copies back said no note', (await said(/copies of COX-1 now lie on top/)).length === 0, await said(/on top/));
-  // the copy: one element of a place not stacked (PGG2), copied and pasted one grid step off, then moved back by the keys
+  var notes = function () { return said(/on top of each other|wholly under|new places where/); };
+  var before = (await notes()).filter(function (e) { return e.where !== 'window'; }).length;
   var pgg = await page.evaluate(function () { var g = Array.from(document.querySelectorAll('#m2-img [data-n]')).find(function (x) { return /PGG2/.test(x.textContent); }); return g ? g.getAttribute('data-n') : null; });
   var at2 = await screenOf(pgg);
   await page.mouse.click(at2[0], at2[1]); await page.waitForTimeout(300);
@@ -96,25 +83,43 @@ var base = args[0] || 'https://viewer-source.github.io/';
   var step = await page.evaluate(function () { var s = document.querySelector('#m2-editwin select[id*="grid"], #m2-ed-grid-size'); return s ? +s.value : 8; });
   for (var k = 0; k < step; k++) { await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowUp'); }
   await page.waitForTimeout(2000);
-  var p2 = await places(), five = p2.filter(function (x) { return x.name === 'PGG2'; });
-  ok('the copy put back on its twin is marked (×2)', five.length === 1 && five[0].count === 2, p2.map(function (x) { return x.name + ' ' + x.count; }));
-  ok('no note while it is still selected', (await said(/copies of PGG2 now lie on top/)).length === before);
+  var five = (await places()).filter(function (x) { return x.name === 'PGG2'; });
+  ok('the copy on its twin is found (2 copies), not marked while in hand', five.length === 1 && five[0].count === 2 && !five[0].shown, five);
   await page.keyboard.press('Escape'); await page.waitForTimeout(800);
-  var n2 = await said(/^2 copies of PGG2 now lie on top of each other\. Drag one off, or (Cmd|Ctrl)\+Z\.$/);
-  ok('the note once let go', n2.length === before + 1, await said(/on top/));
+  five = (await places()).filter(function (x) { return x.name === 'PGG2'; });
+  ok('marked once let go', five.length === 1 && five[0].shown, five);
+  ok('and no note', (await notes()).filter(function (e) { return e.where !== 'window'; }).length === before, await notes());
 
-  console.log('-- 3. Autophagy: an element under another');
+  console.log('-- 3. a complex pasted over its original');
+  await edit('testing-glycolysis-sbgn');
+  var cx = await page.evaluate(function () { var g = document.querySelector('#m2-img [data-n="sa_n3"]').getBoundingClientRect(); return [g.x + 3, g.y + 3]; });
+  await page.mouse.click(cx[0], cx[1]); await page.waitForTimeout(300);
+  await page.keyboard.press(mod + '+c'); await page.waitForTimeout(300);
+  await page.keyboard.press(mod + '+v'); await page.waitForTimeout(2500);
+  p = await places();
+  ok('the original\'s members found as covered', p.filter(function (x) { return !x.stack; }).length >= 2, p);
+  ok('not marked while in hand', (await marks()) === 0, await marks());
+  await page.keyboard.press('Escape'); await page.waitForTimeout(1500);
+  ok('nor once let go, and nothing said', (await marks()) === 0 && !(await said(/wholly under|new places where/)).length, await said(/under/));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(3000);
+  if ((await places()).length) { await page.keyboard.press('Meta+z'); await page.waitForTimeout(3000); }
+  ok('undo takes the pasted copy back', !(await places()).length, await places());
+
+  console.log('-- 3b. Autophagy: an element under another');
   await edit('autophagy-quick');
   p = await places();
   var pi = p.filter(function (x) { return !x.stack && x.name === 'PI3P'; });
-  ok('PI3P marked as lying under MAP1LC3B (fragment 2-120)', pi.length === 1 && /^MAP1LC3B/.test(pi[0].under), p);
-  ok('a dashed mark', await page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-hid-ring.m2-hid-cover').length >= 1; }));
-  ok('its window said', (await said(/wholly under another drawn in front of it/)).length >= 1);
+  ok('PI3P marked as lying under MAP1LC3B (fragment 2-120)', pi.length === 1 && pi[0].shown && /^MAP1LC3B/.test(pi[0].under), p);
+  ok('its window said', (await said(/^(An element lies under another|Some elements lie under others).*PI3P/)).length >= 1);
+  spot = await screenOf(pi[0].ids[0]);
+  await page.mouse.click(spot[0], spot[1], { button: 'right' }); await page.waitForTimeout(400); await page.keyboard.press('Escape');
+  await page.evaluate(function () { window.m2EditHidden()[0][1](); }); await page.waitForTimeout(3000);
+  ok('Remove hidden elements takes PI3P', !(await places()).some(function (x) { return x.name === 'PI3P'; }), await places());
 
   console.log('-- 4. a PD2AF engine Activity Flow map (SBGN-ML)');
   await edit('pd2af-n024-glycolysis-alt-af');
   p = await places();
-  ok('its stacked AND gates marked', p.some(function (x) { return x.stack && x.count === 2; }), p);
+  ok('its stacked AND gates marked', p.some(function (x) { return x.stack && x.count === 2 && x.shown; }), p);
 
   console.log('-- 5. a map with nothing hidden');
   var hidSaid = function () { return MSG.list(page).then(function (l) { return l.filter(function (e) { return /exactly under others|wholly under another/.test(e.text); }).length; }); };

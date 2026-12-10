@@ -39,8 +39,8 @@ var path = require('path');
   r = H.findHidden(items);
   ok('four places of 32', r.stacks.length === 4 && r.stacks.every(function (g) { return g.length === 32; }), r.stacks.map(function (g) { return g.length; }));
   var w = H.hiddenWords(r, function (i) { return items[i].sig; });
-  ok('words: 124 elements, COX-1 at two places, 32 copies each', /^124 elements lie exactly under others/.test(w.text) && /COX-1 \(2 places\), aspirin and salicylate, 32 copies each\./.test(w.text), w.text);
-  ok('short words for the list and Publish', w.short === '4 places with hidden copies (124 elements)', w.short);
+  ok('words: the names once each, no counts', /^Some elements lie under others, so nobody sees them: COX-1, (aspirin and salicylate|salicylate and aspirin)\./.test(w.text) && !/\d+ (copies|elements|places)/.test(w.text) && /right-click it and choose Remove hidden elements\.$/.test(w.text), w.text);
+  ok('short words for Publish', /^elements hidden under others \(COX-1, /.test(w.short) && w.places === 4, w);
   ok('nothing hidden: no words', H.hiddenWords({ stacks: [], covered: [] }, function () { return ''; }) === null);
   // 8. time on a large map: 30,000 elements on a grid
   var big = [];

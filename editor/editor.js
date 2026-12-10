@@ -19366,40 +19366,21 @@
     return { stacks, covered };
   }
   function hiddenWords(found, name2) {
-    var nS = found.stacks.length, nC = found.covered.length;
-    if (!nS && !nC) return null;
-    var copies = found.stacks.reduce(function(s, g) {
-      return s + g.length - 1;
-    }, 0);
-    var parts = [];
-    if (nS) {
-      var byName = /* @__PURE__ */ new Map();
-      found.stacks.forEach(function(g) {
-        var t = name2(g[g.length - 1]) || "unnamed";
-        if (!byName.has(t)) byName.set(t, []);
-        byName.get(t).push(g.length);
-      });
-      var list2 = [];
-      byName.forEach(function(ns, t) {
-        list2.push(t + (ns.length > 1 ? " (" + ns.length + " places)" : ""));
-      });
-      var all = found.stacks.map(function(g) {
-        return g.length;
-      }), one = all.every(function(k) {
-        return k === all[0];
-      });
-      parts.push(copies + (copies === 1 ? " element lies" : " elements lie") + " exactly under others of the same name, kind and size, so nobody sees " + (copies === 1 ? "it" : "them") + ": " + join2(list2) + (one ? ", " + all[0] + " copies " + (nS === 1 ? "" : "each") : "").replace(/ $/, "") + ".");
-    }
-    if (nC) {
-      var cl = found.covered.slice(0, 4).map(function(p) {
-        return (name2(p[0]) || "an unnamed element") + " under " + (name2(p[1]) || "an unnamed element");
-      });
-      parts.push((nC === 1 ? "One element lies" : nC + " elements lie") + " wholly under another drawn in front of it, so nobody sees " + (nC === 1 ? "it" : "them") + ": " + join2(cl) + (nC > 4 ? ", and " + (nC - 4) + " more" : "") + ".");
-    }
-    var title = nC && !nS ? "Hidden elements on this map" : nS && !nC ? "Hidden copies on this map" : "Hidden elements on this map";
-    var text = parts.join("\n\n") + "\n\n" + (nC + copies === 1 ? "It is" : "They are") + " still in the file and in what the map says. " + (nS ? "Each place is marked in orange: drag the copies off one by one, or right-click a mark to select what is hidden and delete it." : "Each place is marked in orange: right-click a mark to select what is hidden, then drag it out.");
-    var short = (nS ? nS + (nS === 1 ? " place" : " places") + " with hidden copies (" + copies + (copies === 1 ? " element" : " elements") + ")" : "") + (nS && nC ? ", " : "") + (nC ? nC + (nC === 1 ? " element" : " elements") + " covered" : "");
-    return { title, text, short, places: nS + nC };
+    var nS = found.stacks.length, nC = found.covered.length, n = nS + nC;
+    if (!n) return null;
+    var names = [];
+    found.stacks.forEach(function(g) {
+      names.push(name2(g[g.length - 1]) || "unnamed");
+    });
+    found.covered.forEach(function(p) {
+      names.push(name2(p[0]) || "unnamed");
+    });
+    names = names.filter(function(x, i, a) {
+      return a.indexOf(x) === i;
+    });
+    var list2 = names.length > 4 ? names.slice(0, 4).join(", ") + " and more" : join2(names), one = n === 1;
+    var text = (one ? "An element lies under another, so nobody sees it: " : "Some elements lie under others, so nobody sees them: ") + list2 + ".\n\n" + (one ? "It is" : "They are") + " still in the file and in what the map says. " + (one ? "The place is" : "Each place is") + " marked with red squares: right-click it and choose Remove hidden elements.";
+    return { title: "Hidden elements on this map", text, short: "elements hidden under others (" + list2 + ")", places: n };
   }
   function join2(a) {
     return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
@@ -22234,8 +22215,7 @@
   function begin(g, t, n, h, s, same2, t0, F, own2) {
     var was = takeMap();
     resetMap();
-    hidKnown = null;
-    hidPend = [];
+    hidBase = null;
     hidFresh = true;
     hidMemo = null;
     hidInfo = null;
@@ -24282,8 +24262,7 @@
   }
   var hidMemo;
   var hidSaid;
-  var hidKnown;
-  var hidPend;
+  var hidBase;
   var hidLast;
   var hidFresh;
   var hidTip;
@@ -24291,8 +24270,7 @@
   function __run482() {
     hidMemo = null;
     hidSaid = {};
-    hidKnown = null;
-    hidPend = [];
+    hidBase = null;
     hidLast = {};
     hidFresh = false;
     hidTip = null;
@@ -24304,15 +24282,16 @@
       if (!on || V.current !== map || !rclick) return null;
       var q = hidAt(rclick);
       if (!q) return null;
-      var n = q.hid.length, label = q.stack ? "Select the " + (n === 1 ? "hidden copy" : n + " hidden copies") : "Select " + (q.name || "the hidden element");
-      return [[label, function() {
+      return [["Remove hidden elements", function() {
         hidSelect(q);
+        document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }));
       }]];
     };
     window.m2EditHiddenNow = function() {
       var r = hidNow();
+      var sh = r ? hidShown(r) : [];
       return r ? r.places.map(function(q) {
-        return { stack: q.stack, name: q.name, under: q.under || "", count: q.hid.length + (q.stack ? 1 : 0), ids: q.hid.slice() };
+        return { shown: sh.indexOf(q) >= 0, stack: q.stack, name: q.name, under: q.under || "", count: q.hid.length + (q.stack ? 1 : 0), ids: q.hid.slice() };
       }) : [];
     };
   }
@@ -24387,33 +24366,12 @@
     var r = { places: places3, words };
     hidMemo = { text: shared.text, gN, nodes: nodes2, r };
     hidLast[hidKey()] = words;
-    var keys = {}, pend = {};
-    hidPend.forEach(function(q) {
-      pend[q.key] = 1;
-    });
-    var seen2 = function(q) {
-      if (hidKnown[q.key]) return true;
-      if (!q.stack) return false;
-      var ids = q.key.slice(1).split("|");
-      return Object.keys(hidKnown).some(function(k2) {
-        if (k2[0] !== "s") return false;
-        var o = {};
-        k2.slice(1).split("|").forEach(function(x) {
-          o[x] = 1;
-        });
-        return ids.every(function(x) {
-          return o[x];
-        });
+    if (!hidBase) {
+      hidBase = {};
+      places3.forEach(function(q) {
+        hidBase[q.key] = 1;
       });
-    };
-    places3.forEach(function(q) {
-      keys[q.key] = 1;
-      if (hidKnown && !seen2(q)) pend[q.key] = 1;
-    });
-    hidPend = places3.filter(function(q) {
-      return pend[q.key];
-    });
-    hidKnown = Object.assign(hidKnown || {}, keys);
+    }
     return r;
   }
   function hidBox(q) {
@@ -24423,8 +24381,8 @@
   function hidAt(P) {
     var r = hidNow(), best = null;
     if (!r) return null;
-    r.places.forEach(function(q) {
-      var b = hidBox(q), pad = 4 / V.z;
+    hidShown(r).forEach(function(q) {
+      var b = hidBox(q), pad = Math.max(3.3 + HANDLE / 2, 4 / V.z);
       if (P[0] >= b[0] - pad && P[0] <= b[0] + b[2] + pad && P[1] >= b[1] - pad && P[1] <= b[1] + b[3] + pad && (!best || b[2] * b[3] < hidBox(best)[2] * hidBox(best)[3])) best = q;
     });
     return best;
@@ -24465,9 +24423,6 @@
       }
     });
   }
-  function hidCmd() {
-    return /mac|iphone|ipad|ipod/i.test(navigator.userAgentData && navigator.userAgentData.platform || navigator.platform || navigator.userAgent) ? "Cmd+Z" : "Ctrl+Z";
-  }
   function hidMarks(over) {
     try {
       hidMarksOn(over);
@@ -24477,42 +24432,41 @@
   function hidMarksOn(over) {
     var r = hidNow();
     if (!r) return;
-    if (hidPend.length && !drag) {
-      var sel = {};
-      var take2 = function(i) {
-        if (nodes2[i] && !sel[nodes2[i].id]) {
-          sel[nodes2[i].id] = 1;
-          nodes2[i].kids.forEach(take2);
-        }
-      };
-      shared.selN.forEach(take2);
-      var say2 = [];
-      hidPend = hidPend.filter(function(q2) {
-        var front = nodes2[q2.at] && nodes2[q2.at].id;
-        if (sel[front] || sel[q2.cov] || q2.hid.some(function(id) {
-          return sel[id];
-        })) return true;
-        say2.push(q2);
-        return false;
+    hidShown(r).forEach(function(q) {
+      over.push(handleMarks(hidBox(q), "m2-hid-sq"));
+    });
+  }
+  function hidInBase(q) {
+    if (!hidBase) return false;
+    if (hidBase[q.key]) return true;
+    if (!q.stack) return false;
+    var ids = q.key.slice(1).split("|");
+    return Object.keys(hidBase).some(function(k) {
+      if (k[0] !== "s") return false;
+      var o = {};
+      k.slice(1).split("|").forEach(function(x) {
+        o[x] = 1;
       });
-      if (say2.length === 1) {
-        var q = say2[0];
-        warn(q.stack ? q.hid.length + 1 + " copies of " + (q.name || "an element") + " now lie on top of each other. Drag one off, or " + hidCmd() + "." : (q.name || "An element") + " is now wholly under " + (q.under || "another element") + ". Drag it out, or " + hidCmd() + ".");
-      } else if (say2.length > 1) {
-        var names = say2.map(function(q2) {
-          return q2.name || "an element";
-        }).filter(function(x, i, a) {
-          return a.indexOf(x) === i;
-        });
-        warn(say2.length + " new places where elements lie hidden under others: " + names.slice(0, 4).join(", ") + (names.length > 4 ? " and more" : "") + ". Each is marked in orange; drag them apart, or " + hidCmd() + ".");
+      return ids.every(function(x) {
+        return o[x];
+      });
+    });
+  }
+  function hidShown(r) {
+    var sel = {};
+    var take2 = function(i) {
+      if (nodes2[i] && !sel[nodes2[i].id]) {
+        sel[nodes2[i].id] = 1;
+        nodes2[i].kids.forEach(take2);
       }
-    }
-    r.places.forEach(function(q2) {
-      var b = hidBox(q2), x = sx(b[0]) - 4, y = sy(b[1]) - 4, w = b[2] * V.z + 8, h = b[3] * V.z + 8;
-      var round = /Chemical|ellipse|circle/i.test(nodes2[q2.at].shape.kind) && Math.abs(b[2] - b[3]) < 2;
-      over.push('<rect class="m2-hid-ring' + (q2.stack ? "" : " m2-hid-cover") + '" x="' + f1(x) + '" y="' + f1(y) + '" width="' + f1(w) + '" height="' + f1(h) + '" rx="' + f1(round ? w / 2 : 6) + '"/>');
-      var t = q2.stack ? "\xD7" + (q2.hid.length + 1) : "hidden", tw = 12 + 6.4 * t.length;
-      over.push('<g class="m2-hid-tag"><rect x="' + f1(x + w - tw + 6) + '" y="' + f1(y - 10) + '" width="' + f1(tw) + '" height="16" rx="8"/><text x="' + f1(x + w - tw / 2 + 6) + '" y="' + f1(y + 2) + '">' + t + "</text></g>");
+    };
+    shared.selN.forEach(take2);
+    return r.places.filter(function(q) {
+      if (hidInBase(q)) return true;
+      var front = nodes2[q.at] && nodes2[q.at].id;
+      return q.stack && !drag && !sel[front] && !q.hid.some(function(id) {
+        return sel[id];
+      });
     });
   }
   function hidHover(e) {
@@ -24527,8 +24481,7 @@
       hidTip.setAttribute("role", "tooltip");
       document.body.appendChild(hidTip);
     }
-    var n = q.hid.length + 1;
-    hidTip.textContent = q.stack ? n + " copies of " + (q.name || "this element") + " on this place: " + (n - 1) + " hidden under the one you see. Right-click to select them." : (q.name || "An element") + " lies wholly under " + (q.under || "another element") + ", drawn in front of it. Right-click to select it.";
+    hidTip.textContent = q.stack ? "Copies of " + (q.name || "this element") + " lie hidden under it. Right-click to remove them." : (q.name || "An element") + " lies wholly under " + (q.under || "another element") + ". Right-click to remove it.";
     hidTip.hidden = false;
     var zz = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
     hidTip.style.left = (e.clientX + 14) / zz + "px";

@@ -66,25 +66,15 @@ export function findHidden(items) {
 
 // the words said about what was found: name(i) gives an element's name as read on the map
 export function hiddenWords(found, name) {
-  var nS = found.stacks.length, nC = found.covered.length;
-  if (!nS && !nC) return null;
-  var copies = found.stacks.reduce(function (s, g) { return s + g.length - 1; }, 0);
-  var parts = [];
-  if (nS) {
-    var byName = new Map();
-    found.stacks.forEach(function (g) { var t = name(g[g.length - 1]) || 'unnamed'; if (!byName.has(t)) byName.set(t, []); byName.get(t).push(g.length); });
-    var list = [];
-    byName.forEach(function (ns, t) { list.push(t + (ns.length > 1 ? ' (' + ns.length + ' places)' : '')); });
-    var all = found.stacks.map(function (g) { return g.length; }), one = all.every(function (k) { return k === all[0]; });
-    parts.push(copies + (copies === 1 ? ' element lies' : ' elements lie') + ' exactly under others of the same name, kind and size, so nobody sees ' + (copies === 1 ? 'it' : 'them') + ': ' + join(list) + (one ? ', ' + all[0] + ' copies ' + (nS === 1 ? '' : 'each') : '').replace(/ $/, '') + '.');
-  }
-  if (nC) {
-    var cl = found.covered.slice(0, 4).map(function (p) { return (name(p[0]) || 'an unnamed element') + ' under ' + (name(p[1]) || 'an unnamed element'); });
-    parts.push((nC === 1 ? 'One element lies' : nC + ' elements lie') + ' wholly under another drawn in front of it, so nobody sees ' + (nC === 1 ? 'it' : 'them') + ': ' + join(cl) + (nC > 4 ? ', and ' + (nC - 4) + ' more' : '') + '.');
-  }
-  var title = nC && !nS ? 'Hidden elements on this map' : nS && !nC ? 'Hidden copies on this map' : 'Hidden elements on this map';
-  var text = parts.join('\n\n') + '\n\n' + (nC + copies === 1 ? 'It is' : 'They are') + ' still in the file and in what the map says. ' + (nS ? 'Each place is marked in orange: drag the copies off one by one, or right-click a mark to select what is hidden and delete it.' : 'Each place is marked in orange: right-click a mark to select what is hidden, then drag it out.');
-  var short = (nS ? nS + (nS === 1 ? ' place' : ' places') + ' with hidden copies (' + copies + (copies === 1 ? ' element' : ' elements') + ')' : '') + (nS && nC ? ', ' : '') + (nC ? nC + (nC === 1 ? ' element' : ' elements') + ' covered' : '');
-  return { title: title, text: text, short: short, places: nS + nC };
+  var nS = found.stacks.length, nC = found.covered.length, n = nS + nC;
+  if (!n) return null;
+  var names = [];
+  found.stacks.forEach(function (g) { names.push(name(g[g.length - 1]) || 'unnamed'); });
+  found.covered.forEach(function (p) { names.push(name(p[0]) || 'unnamed'); });
+  names = names.filter(function (x, i, a) { return a.indexOf(x) === i; });
+  var list = names.length > 4 ? names.slice(0, 4).join(', ') + ' and more' : join(names), one = n === 1;
+  var text = (one ? 'An element lies under another, so nobody sees it: ' : 'Some elements lie under others, so nobody sees them: ') + list + '.\n\n' +
+    (one ? 'It is' : 'They are') + ' still in the file and in what the map says. ' + (one ? 'The place is' : 'Each place is') + ' marked with red squares: right-click it and choose Remove hidden elements.';
+  return { title: 'Hidden elements on this map', text: text, short: 'elements hidden under others (' + list + ')', places: n };
 }
 function join(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }

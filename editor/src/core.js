@@ -1669,7 +1669,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function begin(g, t, n, h, s, same, t0, F, own) {   // same: { width, height, x0, y0, scale } of the picture on screen, drawn from this very file; t0: the file as read, where the opening changed it; F: the map's format object; own: its fields of the map's lifetime (CellDesigner { cd }, SBGN-ML { sb, sbLast })
       var was = takeMap();   // the map before, put back if this one cannot be read
       resetMap();   // every field of the map, gesture, drawing and cache lifetimes as at the start (state.js), then the new map's own
-      hidKnown = null; hidPend = []; hidFresh = true; hidMemo = null; hidInfo = null; hidDrawn = null;   // hidden elements: what the opening finds is said in its window, not as new
+      hidBase = null; hidFresh = true; hidMemo = null; hidInfo = null; hidDrawn = null;   // hidden elements: what the opening finds is said in its window, not as new
       shared.F = F;
       if (own) putMap(own);
       layout();   // its extent() measures what the holders grow round (extOf), at the first move
@@ -3102,9 +3102,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // Checked on the map as read and drawn, while editing only: at the opening a window once per map in this visit, after
     // a change a note once a new hidden place is let go (never while a paste or a drag is still selected), and marks on
     // the map all the while (paint: hidMarks), drawn over the map, never in the file or a downloaded picture
-    var hidMemo, hidSaid, hidKnown, hidPend, hidLast, hidFresh, hidTip, hidDrawn;
+    var hidMemo, hidSaid, hidBase, hidLast, hidFresh, hidTip, hidDrawn;
     function __run48() {   // run at start, in order (__start)
-    hidMemo = null; hidSaid = {}; hidKnown = null; hidPend = []; hidLast = {}; hidFresh = false; hidTip = null;
+    hidMemo = null; hidSaid = {}; hidBase = null; hidLast = {}; hidFresh = false; hidTip = null;
     V.view.addEventListener('pointermove', hidHover);
     V.view.addEventListener('pointerleave', function () { if (hidTip) hidTip.hidden = true; });
     // the right-click menu's item over a marked place (atlas-app.html, first in the editor's items): its hidden elements
@@ -3113,12 +3113,15 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (!on || V.current !== map || !rclick) return null;
       var q = hidAt(rclick);
       if (!q) return null;
-      var n = q.hid.length, label = q.stack ? 'Select the ' + (n === 1 ? 'hidden copy' : n + ' hidden copies') : 'Select ' + (q.name || 'the hidden element');
-      return [[label, function () { hidSelect(q); }]];
+      return [['Remove hidden elements', function () {   // what Delete does on them, the format's own deleting: one undo step
+        hidSelect(q);
+        document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }));
+      }]];
     };
     window.m2EditHiddenNow = function () {   // read by the tests (tests/hidden-live.js): the places marked now
       var r = hidNow();
-      return r ? r.places.map(function (q) { return { stack: q.stack, name: q.name, under: q.under || '', count: q.hid.length + (q.stack ? 1 : 0), ids: q.hid.slice() }; }) : [];
+      var sh = r ? hidShown(r) : [];
+      return r ? r.places.map(function (q) { return { shown: sh.indexOf(q) >= 0, stack: q.stack, name: q.name, under: q.under || '', count: q.hid.length + (q.stack ? 1 : 0), ids: q.hid.slice() }; }) : [];
     };
     }
     function hidKey() { return (site && site.id) || name || (map && map.id); }   // a map from a file or a folder: its name (map.id is 'edit' for all)
@@ -3159,27 +3162,18 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       var r = { places: places, words: words };
       hidMemo = { text: shared.text, gN: gN, nodes: nodes2, r: r };
       hidLast[hidKey()] = words;
-      // a place not there before this change: said once it is let go (paint)
-      // (a place seen before on this map in this visit, brought back by an undo, is not new)
-      var keys = {}, pend = {};
-      hidPend.forEach(function (q) { pend[q.key] = 1; });
-      var seen = function (q) {   // known before, or what is left of a known stack (copies taken off it are no new place)
-        if (hidKnown[q.key]) return true;
-        if (!q.stack) return false;
-        var ids = q.key.slice(1).split('|');
-        return Object.keys(hidKnown).some(function (k) { if (k[0] !== 's') return false; var o = {}; k.slice(1).split('|').forEach(function (x) { o[x] = 1; }); return ids.every(function (x) { return o[x]; }); });
-      };
-      places.forEach(function (q) { keys[q.key] = 1; if (hidKnown && !seen(q)) pend[q.key] = 1; });
-      hidPend = places.filter(function (q) { return pend[q.key]; });   // this check's places, so their indexes are current; one gone is not said
-      hidKnown = Object.assign(hidKnown || {}, keys);
+      // the places the opening found: marked while they last; a place made since by an edit is marked only when it is
+      // stacked copies let go (nobody sees those, not even who made them); one covered by an edit waits for the next
+      // opening and Publish's question (the person saw the cover land)
+      if (!hidBase) { hidBase = {}; places.forEach(function (q) { hidBase[q.key] = 1; }); }
       return r;
     }
     function hidBox(q) { var b = boxOf(q.at); return b; }
     function hidAt(P) {   // the marked place under a point of the map, the smallest first
       var r = hidNow(), best = null;
       if (!r) return null;
-      r.places.forEach(function (q) {
-        var b = hidBox(q), pad = 4 / V.z;
+      hidShown(r).forEach(function (q) {
+        var b = hidBox(q), pad = Math.max(3.3 + HANDLE / 2, 4 / V.z);   // the squares too (handleMarks)
         if (P[0] >= b[0] - pad && P[0] <= b[0] + b[2] + pad && P[1] >= b[1] - pad && P[1] <= b[1] + b[3] + pad && (!best || b[2] * b[3] < hidBox(best)[2] * hidBox(best)[3])) best = q;
       });
       return best;
@@ -3205,48 +3199,37 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       hidSaid[key] = 1;
       windowSay(r.words.text, [{ word: 'Show them', key: 'show' }], r.words.title, true).then(function (a) { if (a === 'show' && on && hidKey() === key) { var r2 = hidNow(); if (r2 && r2.places.length) hidShow(r2.places[0]); } });
     }
-    function hidCmd() { return /mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent) ? 'Cmd+Z' : 'Ctrl+Z'; }
     function hidMarks(over) {   // the marks, and the note for new places let go
       try { hidMarksOn(over); } catch (e) { /* the marks never stop a change being kept */ }
     }
-    function hidMarksOn(over) {
+    function hidMarksOn(over) {   // red selection squares round each place shown
       var r = hidNow();
       if (!r) return;
-      if (hidPend.length && !drag) {
-        var sel = {};   // the selection with everything inside it: a pasted complex holds its members
-        var take = function (i) { if (nodes2[i] && !sel[nodes2[i].id]) { sel[nodes2[i].id] = 1; nodes2[i].kids.forEach(take); } };
-        shared.selN.forEach(take);
-        var say = [];
-        hidPend = hidPend.filter(function (q) {
-          var front = nodes2[q.at] && nodes2[q.at].id;
-          if (sel[front] || sel[q.cov] || q.hid.some(function (id) { return sel[id]; })) return true;   // still in hand: said when let go
-          say.push(q);
-          return false;
-        });
-        if (say.length === 1) {
-          var q = say[0];
-          warn(q.stack ? (q.hid.length + 1) + ' copies of ' + (q.name || 'an element') + ' now lie on top of each other. Drag one off, or ' + hidCmd() + '.'
-            : (q.name || 'An element') + ' is now wholly under ' + (q.under || 'another element') + '. Drag it out, or ' + hidCmd() + '.');
-        } else if (say.length > 1) {   // one note for all: a second note would replace the first
-          var names = say.map(function (q) { return q.name || 'an element'; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
-          warn(say.length + ' new places where elements lie hidden under others: ' + names.slice(0, 4).join(', ') + (names.length > 4 ? ' and more' : '') + '. Each is marked in orange; drag them apart, or ' + hidCmd() + '.');
-        }
-      }
-      r.places.forEach(function (q) {
-        var b = hidBox(q), x = sx(b[0]) - 4, y = sy(b[1]) - 4, w = b[2] * V.z + 8, h = b[3] * V.z + 8;
-        var round = /Chemical|ellipse|circle/i.test(nodes2[q.at].shape.kind) && Math.abs(b[2] - b[3]) < 2;
-        over.push('<rect class="m2-hid-ring' + (q.stack ? '' : ' m2-hid-cover') + '" x="' + f1(x) + '" y="' + f1(y) + '" width="' + f1(w) + '" height="' + f1(h) + '" rx="' + f1(round ? w / 2 : 6) + '"/>');
-        var t = q.stack ? '\u00d7' + (q.hid.length + 1) : 'hidden', tw = 12 + 6.4 * t.length;
-        over.push('<g class="m2-hid-tag"><rect x="' + f1(x + w - tw + 6) + '" y="' + f1(y - 10) + '" width="' + f1(tw) + '" height="16" rx="8"/><text x="' + f1(x + w - tw / 2 + 6) + '" y="' + f1(y + 2) + '">' + t + '</text></g>');
+      hidShown(r).forEach(function (q) { over.push(handleMarks(hidBox(q), 'm2-hid-sq')); });
+    }
+    function hidInBase(q) {   // found at the opening, or what is left of a stack found then (copies taken off it)
+      if (!hidBase) return false;
+      if (hidBase[q.key]) return true;
+      if (!q.stack) return false;
+      var ids = q.key.slice(1).split('|');
+      return Object.keys(hidBase).some(function (k) { if (k[0] !== 's') return false; var o = {}; k.slice(1).split('|').forEach(function (x) { o[x] = 1; }); return ids.every(function (x) { return o[x]; }); });
+    }
+    function hidShown(r) {
+      var sel = {};   // the selection with everything inside it: a pasted complex holds its members
+      var take = function (i) { if (nodes2[i] && !sel[nodes2[i].id]) { sel[nodes2[i].id] = 1; nodes2[i].kids.forEach(take); } };
+      shared.selN.forEach(take);
+      return r.places.filter(function (q) {
+        if (hidInBase(q)) return true;
+        var front = nodes2[q.at] && nodes2[q.at].id;
+        return q.stack && !drag && !sel[front] && !q.hid.some(function (id) { return sel[id]; });
       });
     }
     function hidHover(e) {   // the tip over a marked place: what it is and where to act
       var q = on && V.current === map && !drag && editing(e) ? hidAt(at(e)) : null;
       if (!q) { if (hidTip) hidTip.hidden = true; return; }
       if (!hidTip || !hidTip.isConnected) { hidTip = document.createElement('div'); hidTip.className = 'm2-hid-tip'; hidTip.setAttribute('role', 'tooltip'); document.body.appendChild(hidTip); }
-      var n = q.hid.length + 1;
-      hidTip.textContent = q.stack ? n + ' copies of ' + (q.name || 'this element') + ' on this place: ' + (n - 1) + ' hidden under the one you see. Right-click to select them.'
-        : (q.name || 'An element') + ' lies wholly under ' + (q.under || 'another element') + ', drawn in front of it. Right-click to select it.';
+      hidTip.textContent = q.stack ? 'Copies of ' + (q.name || 'this element') + ' lie hidden under it. Right-click to remove them.'
+        : (q.name || 'An element') + ' lies wholly under ' + (q.under || 'another element') + '. Right-click to remove it.';
       hidTip.hidden = false;
       var zz = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
       hidTip.style.left = (e.clientX + 14) / zz + 'px'; hidTip.style.top = (e.clientY + 16) / zz + 'px';
