@@ -244,9 +244,9 @@ def write(diagram, newt=False, af=None):
         if d.fill or d.line or d.font or d.weight or d.text or d.bold:
             fills.setdefault((d.fill.lower() if d.fill else None, d.line and d.line.lower(), d.font, d.weight, False,
                               d.text and d.text.lower(), d.bold), []).append(ids[i])
-        if d.small:
+        if d.small or d.small_weight:
             n = len(decorations(d)[1])
-            fills.setdefault((None, None, d.small, None, False, None, False), []).extend(['%s_sv%d' % (ids[i], k) for k in range(len(d.states))] +
+            fills.setdefault((None, None, d.small, d.small_weight, False, None, False), []).extend(['%s_sv%d' % (ids[i], k) for k in range(len(d.states))] +
                                                          ['%s_ui%d' % (ids[i], k) for k in range(n)])
     for a, *_ in arcs:  # an arc's colour and width: a style naming the arc (arcs' styles and glyphs' apart)
         if a.line or a.weight:
@@ -799,7 +799,9 @@ def read(path, which=0):
                         data=data, font=font.get(oid), text=text_colour(tcolour.get(oid), defs),
                         bold=(tbold.get(oid) or '').strip().lower() == 'bold',
                         small=next((font[c.get('id')] for c in g.findall(S + 'glyph') if c.get('id') in font and
-                                    c.get('class') in ('state variable', 'unit of information')), None))
+                                    c.get('class') in ('state variable', 'unit of information')), None),
+                        small_weight=next((weight[c.get('id')] for c in g.findall(S + 'glyph') if c.get('id') in weight and
+                                           c.get('class') in ('state variable', 'unit of information') and weight[c.get('id')] != 1), None))
         if kind == 'Tag':  # SBGN-ML's orientation, horizontal (its default) pointing right
             nodes[i].way = g.get('orientation') if g.get('orientation') in ('left', 'right', 'up', 'down') else 'right'
             if cls == 'terminal':

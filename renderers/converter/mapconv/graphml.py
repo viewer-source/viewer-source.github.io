@@ -151,6 +151,10 @@ def read(path):
                 return q.get('fontSize')
             return next((x.get('fontSize') for x in (res[q.get('iconData')].iter(Y + 'NodeLabel') if q.get('iconData') in res else ())
                          if (x.text or '').strip()), None)
+        def small_weight(q):  # a state variable's or unit's border width, its icon's where not 1 (yEd's default)
+            b = res[q.get('iconData')].find('.//y:BorderStyle', NS) if q.get('iconData') in res else None
+            w = float(b.get('width')) if b is not None and b.get('width') else 1.0
+            return w if w != 1 else None
         if kind == 'Process' and l is not None:
             kind = PROCESS_LABEL.get(l.text.strip(), kind)
         submap = kind == 'Submap'   # yEd's own glyph: the phenotype with its SBGN class, as for PerturbingAgent; with terminals a submap (below)
@@ -179,7 +183,8 @@ def read(path):
             font=float(l.get('fontSize')) if l is not None and l.get('fontSize') else None,  # kept on conversion
             text=text_colour(l),
             bold=l is not None and 'bold' in (l.get('fontStyle') or ''),
-            small=next((float(f) for f in map(small, labs[1:]) if f), None))
+            small=next((float(f) for f in map(small, labs[1:]) if f), None),
+            small_weight=next((w for w in map(small_weight, labs[1:]) if w), None))
         if kind == 'Tag':  # yEd's two ways (plain right, inverse left), the orientation property for up and down
             sp = {q.get('name').replace('com.yworks.sbgn.style.', ''): q.get('value') for q in gn.findall('y:StyleProperties/y:Property', NS)}
             nodes[n.get('id')].way = sp.get('orientation') or ('left' if sp.get('inverse') == 'true' else 'right')
@@ -308,9 +313,10 @@ def write(diagram, soft=False):
         etree.SubElement(root, G + 'key', {'for': f, 'id': kid, 'yfiles.type': y})
     resources, rid, size = [], {}, {}
 
-    def resource(kind, text, small=None):  # one icon per kind, text and font size, shared as yEd shares them
-        if (kind, text, small) not in rid:
-            r = copy.deepcopy(res_tpl[kind]); rid[kind, text, small] = str(len(rid) + 1); r.set('id', rid[kind, text, small])
+    def resource(kind, text, small=None, weight=None):  # one icon per kind, text, font size and border width, shared as yEd shares them
+        key = (kind, text, small, weight)
+        if key not in rid:
+            r = copy.deepcopy(res_tpl[kind]); rid[key] = str(len(rid) + 1); r.set('id', rid[key])
             gn = r.find('.//y:GenericNode', NS)
             # as in the atlas maps: a state variable of up to two letters an 18 x 18 circle,
             # a longer one a capsule 18 high, a unit of information 16 high; text 10, centred. Another
@@ -323,10 +329,12 @@ def write(diagram, soft=False):
             gn.find('y:Geometry', NS).set('width', repr(w)); gn.find('y:Geometry', NS).set('height', repr(h))
             if small:
                 gn.find('y:NodeLabel', NS).set('fontSize', '%g' % small)
+            if weight:
+                gn.find('y:BorderStyle', NS).set('width', repr(float(weight)))
             _label(gn.find('y:NodeLabel', NS), text, w, h, k * 10 / 14)
-            size[rid[kind, text, small]] = w, h
+            size[rid[key]] = w, h
             resources.append(r)
-        return rid[kind, text, small]
+        return rid[key]
 
     kids = {}
     for i, d in N.items():
@@ -411,7 +419,7 @@ def write(diagram, soft=False):
         icons = [('StateVariable', txt, rx, ry) for txt, rx, ry in d.states]
         icons += [('UnitOfInformation', u, rx, ry) for u, rx, ry in unit_places(d)]
         for kind, txt, rx, ry in icons:
-            il = copy.deepcopy(icon); il.set('iconData', resource(kind, txt, d.small))
+            il = copy.deepcopy(icon); il.set('iconData', resource(kind, txt, d.small, d.small_weight))
             p = il.find('.//y:SmartNodeLabelModelParameter', NS)
             p.set('nodeRatioX', repr(float(rx))); p.set('nodeRatioY', repr(float(ry)))
             iw, ih = size[il.get('iconData')]  # the label is the icon, centred on its point of the border

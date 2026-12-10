@@ -32,6 +32,7 @@ class Node:
     species: str = None  # the entity the file says the glyph draws (CellDesigner species), if it says one
     font: float = None  # its label's font size, where the file gives one (yEd, CellDesigner, Newt), kept on conversion
     small: float = None  # its state variables' and units' font size, where the file gives one (yEd, Newt)
+    small_weight: float = None  # its state variables' and units' border width, where the file gives one other than 1 (Newt)
     text: str = None  # its label's colour where not black (yEd's textColor, SBGN-ML's font-color), kept on conversion
     bold: bool = False  # its label in bold (yEd's fontStyle, SBGN-ML's font-weight), kept on conversion
     way: str = None  # a tag's or terminal's point: left, right, up or down (SBGN-ML's orientation; yEd's Tag right, inverse left)

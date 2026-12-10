@@ -10,7 +10,7 @@
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = '2f7a98e';   // the converter's commit this copy was taken from
+  var VERSION = 'a5532a4';   // the converter's commit this copy was taken from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
@@ -446,15 +446,16 @@
         if (ub0 && w && h) data['SBGN unit at'] = repr((num(get(ub0, 'x')) + num(get(ub0, 'w')) / 2 - x - w / 2) / w) + ' ' + repr((num(get(ub0, 'y')) + num(get(ub0, 'h')) / 2 - y - h / 2) / h) + ' ' + repr(num(get(ub0, 'w')) / w) + ' ' + repr(num(get(ub0, 'h')) / h);   // a unit with no text (not kept as a unit): its centre on the box, as unit_at, then its size as ratios of the box's
       }
       if (shared.has(oid)) { if (!same.has(oid)) same.set(oid, []); same.get(oid).push(i); }
-      var small = null;
+      var small = null, smallWeight = null;
       sKids(g, 'glyph').some(function (c) { if (font.has(get(c, 'id')) && (get(c, 'class') === 'state variable' || get(c, 'class') === 'unit of information')) { small = font.get(get(c, 'id')); return true; } return false; });
+      sKids(g, 'glyph').some(function (c) { if (weight.has(get(c, 'id')) && (get(c, 'class') === 'state variable' || get(c, 'class') === 'unit of information') && weight.get(get(c, 'id')) !== 1) { smallWeight = weight.get(get(c, 'id')); return true; } return false; });   // its border width where not 1 (Newt writes them)
       var d = { id: i, kind: kind, box: [x, y, w, h], parent: parent, labels: kind === 'Operator' ? [OPERATORS[cls]] : [label(g)],
         fill: colour(opt2(fill, oid), defs), grad: grads.get(opt2(fill, oid)) || null, line: colour(opt2(line, oid), defs), weight: opt2(weight, oid), states: states, units: units,
         unit_at: unitAt, count: / multimer$/.test(cls) ? (nn.length ? nn[0] : 2) : 1,
         label_at: kind === 'Compartment' && lb ? [num(get(lb, 'x')) - x, num(get(lb, 'y')) - y] : null,
         label_wh: kind === 'Compartment' && lb && get(lb, 'w') && get(lb, 'h') && num(get(lb, 'w')) > 0 && num(get(lb, 'h')) > 0 ? [num(get(lb, 'w')), num(get(lb, 'h'))] : null,
         data: data, font: opt2(font, oid), text: textColour(opt2(tcolour, oid), defs),
-        bold: (opt2(tbold, oid) || '').trim().toLowerCase() === 'bold', small: small, way: null };
+        bold: (opt2(tbold, oid) || '').trim().toLowerCase() === 'bold', small: small, small_weight: smallWeight, way: null };
       nodes.set(i, d);
       if (kind === 'Tag') {
         d.way = ['left', 'right', 'up', 'down'].indexOf(get(g, 'orientation')) >= 0 ? get(g, 'orientation') : 'right';
@@ -606,8 +607,8 @@
     names.forEach(function (name, k) { sub(rootEl, GNS, 'key', [['attr.name', name], ['attr.type', 'string'], ['for', 'node'], ['id', 'd' + k]]); });
     [['ng', 'node', 'nodegraphics'], ['res', 'graphml', 'resources'], ['eg', 'edge', 'edgegraphics']].forEach(function (x) { sub(rootEl, GNS, 'key', [['for', x[1]], ['id', x[0]], ['yfiles.type', x[2]]]); });
     var resources = [], rid = new Map(), size = {};
-    function resource(kind, text, small) {
-      var key = kind + '\u0000' + text + '\u0000' + small;
+    function resource(kind, text, small, weight) {
+      var key = kind + '\u0000' + text + '\u0000' + small + '\u0000' + weight;
       if (!rid.has(key)) {
         var c = copy(t.res[kind]), r = c.el; rid.set(key, String(rid.size + 1)); r.setAttribute('id', rid.get(key));
         var gn = ydown(r, 'GenericNode'), k = (small || 10) / 10, w, h;
@@ -615,6 +616,7 @@
         else { w = Math.ceil(Math.max(plen(text), 3) * ICON_CHAR * k + 8 * k); h = 16.0 * k; }
         yk(gn, 'Geometry').setAttribute('width', repr(w)); yk(gn, 'Geometry').setAttribute('height', repr(h));
         if (small) yk(gn, 'NodeLabel').setAttribute('fontSize', pctg(small));
+        if (weight) yk(gn, 'BorderStyle').setAttribute('width', repr(weight));
         label(yk(gn, 'NodeLabel'), text, w, h, k * 10 / 14);
         size[rid.get(key)] = [w, h];
         resources.push(c);
@@ -684,7 +686,7 @@
       var icons = d.states.map(function (s) { return ['StateVariable', s[0], s[1], s[2]]; }).concat(unitPlaces(d).map(function (u) { return ['UnitOfInformation', u[0], u[1], u[2]]; }));
       icons.forEach(function (ic) {
         var c = copy(t.icon), il = c.el;
-        il.setAttribute('iconData', resource(ic[0], ic[1], d.small));
+        il.setAttribute('iconData', resource(ic[0], ic[1], d.small, d.small_weight));
         var p = ydown(il, 'SmartNodeLabelModelParameter');
         p.setAttribute('nodeRatioX', repr(ic[2])); p.setAttribute('nodeRatioY', repr(ic[3]));
         var sz = size[il.getAttribute('iconData')], iw = sz[0], ih = sz[1];
