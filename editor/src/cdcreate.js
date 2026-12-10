@@ -98,12 +98,10 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     }
     function cdFill() {
       ['.m2-ed-pnot', '.m2-ed-plook', '.m2-ed-pprot', '.m2-ed-pcdc', '.m2-ed-psbgn', '.m2-ed-pfan', '.m2-ed-ppre'].forEach(function (c) { pal.querySelector(c).hidden = true; });   // no PD and AF on a CellDesigner map, nor Demerge links
-      pal.querySelector('.m2-ed-psites').hidden = !!(V.notation && !V.notation.show.sites);   // Settings, Notation: Show sites in the panel or not
-      var ps = pal.querySelector('.m2-ed-psites input'); if (ps && ps.checked !== !!V.sites) ps.checked = !!V.sites;   // Show sites (residue names) on a CellDesigner map too
       pal.querySelector('.m2-ed-pnot').style.display = 'none';   // a row: its display wins over hidden
       var hy = pal.querySelector('.m2-ed-pstrict'), hyc = hy.querySelector('input'), strict = cdStrict();
       hy.hidden = false;
-      if (hyc.checked !== !strict) hyc.checked = !strict;
+      if (hyc.checked !== strict) hyc.checked = strict;   // Process Description only
       cdInfo(hy, true);
       styleRow(); cdColsRow(); cdBgRows();   // the map's choices, then its background images (Background)
       var k = 'cd' + (strict ? 'S' : '');
@@ -115,13 +113,13 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     // hybrid maps and SBGN-ML files); palFill puts the SBGN ones back
     var CD_INFO;
     function __run5() {   // run at start, in order (__start)
-    CD_INFO = 'Modifier signs and logic gates may join two species directly (reduced notation). Unticked, reactions and their modifiers only.';
+    CD_INFO = 'Ticked, reactions and their modifiers only. Unticked (the default), modifier signs and logic gates may also join two species directly (reduced notation, CellDesigner\'s Reduced Notation).';
     }
     function cdInfo(hy, on_) {
       var lab = hy.querySelector('label'), ti = hy.querySelector('.m2-ed-ptip');
       if (!lab.dataset.sbgn) { lab.dataset.sbgn = lab.title; ti.dataset.sbgn = ti.dataset.info; }
       var v = on_ ? CD_INFO : ti.dataset.sbgn;
-      if (ti.dataset.info !== v) { lab.title = on_ ? 'Ticked (the default), reduced notation signs offered.' : lab.dataset.sbgn; ti.dataset.info = v; }
+      if (ti.dataset.info !== v) { lab.title = on_ ? 'Ticked, no reduced notation signs. Unticked (the default), they are offered.' : lab.dataset.sbgn; ti.dataset.info = v; }
     }
     function cdCheck() {   // the palette's kinds against cd_make's and cdrender's, once loaded: a drift said in the console
       var g = window.cdrender && window.cdrender.GATE, miss = CD_SP.filter(function (q) { return !cdComp(q[0]) && !cdMk.LOOK[q[0]]; }).map(function (q) { return q[0]; })
@@ -135,8 +133,8 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       if (!cdPal()) return;
       palDid([PAL_KEY], function () {
         var all = palStore(), id = palId();
-        shared.cdStrictMemo = [id, !e.target.checked];
-        if (id) { all[id] = { lang: 'pd', look: 'rn', strict: !e.target.checked }; try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (er) {} }
+        shared.cdStrictMemo = [id, e.target.checked];
+        if (id) { all[id] = { lang: 'pd', look: 'rn', strict: e.target.checked }; try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (er) {} }
       });
       shared.palShown = null; palShow();
     });

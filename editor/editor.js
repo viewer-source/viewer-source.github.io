@@ -2000,7 +2000,6 @@
   function __run32() {
     sbMemo = [];
     ownMemo = null;
-    outMemo = null;
   }
   function sbGraphml(t, base) {
     for (var i = 0; i < sbMemo.length; i++) if (sbMemo[i][0] === t && sbMemo[i][1] === base) return sbMemo[i][2];
@@ -2018,30 +2017,10 @@
         shared.sbLast = [shared.text, edOf(shared.sb.base).write(shared.sb.base, shared.text), shared.sb];
       } catch (e) {
         warn("Not written to the SBGN-ML file (" + (e && e.message || e) + "). The last saved version is kept.");
-        return sbOut(shared.sbLast && shared.sbLast[2] === shared.sb ? shared.sbLast[1] : shared.sb.base);
+        return shared.sbLast && shared.sbLast[2] === shared.sb ? shared.sbLast[1] : shared.sb.base;
       }
     }
-    return sbOut(shared.sbLast[1]);
-  }
-  var outMemo;
-  function sbOut(w) {
-    if (V.sites || !sbJs || !sbJs.sitesOut || !isSb(w)) return w;
-    if (!outMemo || outMemo[0] !== w) {
-      var o = w;
-      try {
-        o = sbJs.sitesOut(w);
-      } catch (e) {
-      }
-      outMemo = [w, o];
-    }
-    return outMemo[1];
-  }
-  function sbIn(t) {
-    try {
-      return sbJs && sbJs.sitesIn && isSb(t) ? sbJs.sitesIn(t) : t;
-    } catch (e) {
-      return t;
-    }
+    return shared.sbLast[1];
   }
   var sbPlaced;
   function __run5() {
@@ -2196,9 +2175,6 @@
       sbgnLook: true,
       stacks: true,
       insets: true,
-      sitesOut: function() {
-        return !!shared.sbLast && !!sbJs && !!sbJs.sitesOut && isSb(shared.sbLast[1]);
-      },
       fileType: { description: "SBGN-ML", accept: { "application/xml": [".sbgn", ".nwt"] } },
       stackComp: function(t, id) {
         return sbJs && sbJs.stack ? sbJs.stack(t, id) : t;
@@ -2240,8 +2216,9 @@
       asRead: true,
       // the history and the picture on screen are of the file as read, before the opening put its sites back
       // opening: the GraphML of its text, from the build's (g0) where the text matches it, else the reader's (sbOwn); its
-      // sites kept in the notes put back on their circles (sbIn, written as Show sites says, sbOut); the moves written back
-      // at once, so a file whose moves cannot be is said now, not at the first save
+      // sites are left where the file keeps them (a state variable's site, or a line in the notes written by an
+      // earlier version): the map is drawn as its file says; the moves written back at once, so a file whose moves
+      // cannot be is said now, not at the first save
       open: function(t, g0, still) {
         var t0 = t, members = [];
         return sbpy().then(function() {
@@ -2251,14 +2228,8 @@
           } catch (e) {
           }
           members = mo.said;
-          var tin = sbIn(mo.text), sited = function(x) {
-            return (x.match(/<([\w.-]+:)?state [^>]*variable="[^"]/g) || []).length;
-          };
+          var tin = mo.text;
           if (tin === t) return g0;
-          if (g0 && !members.length && sited(tin) === sited(t)) {
-            t = tin;
-            return g0;
-          }
           t = tin;
           return sbReader(t).then(function() {
             return sbOwn(t);
@@ -2269,8 +2240,7 @@
           var ed0 = edOf(t);
           if (ed0.unique) t = ed0.unique(t, g1);
           var g = sbGraphml(t, g1), sb1 = { base: t, g0: g1 };
-          var n = !V.sites && sbJs && sbJs.sitesOut && isSb(t0) ? (t0.match(/<([\w.-]+:)?state [^>]*variable="[^"]/g) || []).length : 0;
-          var said = [members.length ? sbJs.membersSaid(members) : "", n ? n + (n > 1 ? " sites" : " site") + " shown as values only (Show sites is off). The file keeps them." : ""].filter(Boolean).join(" ") || null;
+          var said = members.length ? sbJs.membersSaid(members) : null;
           return { g, t, t0, said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };
         });
       },
@@ -2279,7 +2249,6 @@
       drawOwn: function(t, g0) {
         if (!isSb(t)) return null;
         return sbpy().then(function() {
-          if (!g0) t = sbIn(t);
           return g0 ? null : sbReader(t);
         }).then(function() {
           return window.yrender.stamp(window.yrender.render(sbGraphml(t, g0 || sbOwn(t)), { classes: true, groups: true, sbgn: true }).svg);
@@ -3193,20 +3162,35 @@
     if (document.activeElement !== cp && cp.value !== sw2) cp.value = sw2;
   }
   function sbNotationSet(k, on2) {
-    var sb = shared.sb, s = src(), b2, t2;
+    var sb = shared.sb, s = src(), b2, t2, lim = k === "strict-sbgn" || k === "pd-only";
     try {
       b2 = sbJs.setChoice(sb.base, k, on2 ? "on" : "off");
-      t2 = sbJs.setPropsAll(shared.text, sbJs.choiceProps(sbJs.setChoice(s, k, on2 ? "on" : "off"), k, on2));
+      t2 = lim ? shared.text : sbJs.setPropsAll(shared.text, sbJs.choiceProps(sbJs.setChoice(s, k, on2 ? "on" : "off"), k, on2));
     } catch (err) {
       warn("Not changed (" + (err && err.message || err) + ").");
       return false;
     }
     if (b2 === sb.base && t2 === shared.text) return false;
-    return commit(t2, { name: k === "association" ? "association and dissociation" : "clone markers", write: function() {
+    var name2 = { association: "association and dissociation", clones: "clone markers", "strict-sbgn": "Strict SBGN", "pd-only": "Process Description only" }[k];
+    return commit(t2, { name: name2, write: function() {
       sb.base = b2;
       shared.sbLast = null;
       setText(t2);
     } });
+  }
+  var limMemo;
+  function sbLimits() {
+    if (!shared.sb || !sbJs || !sbJs.choices) return null;
+    var s = src();
+    if (!limMemo || limMemo[0] !== s) {
+      var c = {};
+      try {
+        c = sbJs.choices(s);
+      } catch (e) {
+      }
+      limMemo = [s, { strict: c.strict == null ? null : c.strict, pdOnly: c.pdOnly == null ? null : c.pdOnly }];
+    }
+    return limMemo[1];
   }
   function sbCloneColour(v) {
     v = (v || "").trim();
@@ -4208,13 +4192,10 @@
     [".m2-ed-pnot", ".m2-ed-plook", ".m2-ed-pprot", ".m2-ed-pcdc", ".m2-ed-psbgn", ".m2-ed-pfan", ".m2-ed-ppre"].forEach(function(c) {
       pal.querySelector(c).hidden = true;
     });
-    pal.querySelector(".m2-ed-psites").hidden = !!(V.notation && !V.notation.show.sites);
-    var ps = pal.querySelector(".m2-ed-psites input");
-    if (ps && ps.checked !== !!V.sites) ps.checked = !!V.sites;
     pal.querySelector(".m2-ed-pnot").style.display = "none";
     var hy = pal.querySelector(".m2-ed-pstrict"), hyc = hy.querySelector("input"), strict = cdStrict();
     hy.hidden = false;
-    if (hyc.checked !== !strict) hyc.checked = !strict;
+    if (hyc.checked !== strict) hyc.checked = strict;
     cdInfo(hy, true);
     styleRow();
     cdColsRow();
@@ -4227,7 +4208,7 @@
   }
   var CD_INFO;
   function __run54() {
-    CD_INFO = "Modifier signs and logic gates may join two species directly (reduced notation). Unticked, reactions and their modifiers only.";
+    CD_INFO = "Ticked, reactions and their modifiers only. Unticked (the default), modifier signs and logic gates may also join two species directly (reduced notation, CellDesigner's Reduced Notation).";
   }
   function cdInfo(hy, on_) {
     var lab = hy.querySelector("label"), ti = hy.querySelector(".m2-ed-ptip");
@@ -4237,7 +4218,7 @@
     }
     var v = on_ ? CD_INFO : ti.dataset.sbgn;
     if (ti.dataset.info !== v) {
-      lab.title = on_ ? "Ticked (the default), reduced notation signs offered." : lab.dataset.sbgn;
+      lab.title = on_ ? "Ticked, no reduced notation signs. Unticked (the default), they are offered." : lab.dataset.sbgn;
       ti.dataset.info = v;
     }
   }
@@ -4279,9 +4260,9 @@
       if (!cdPal()) return;
       palDid([PAL_KEY], function() {
         var all = palStore(), id = palId();
-        shared.cdStrictMemo = [id, !e.target.checked];
+        shared.cdStrictMemo = [id, e.target.checked];
         if (id) {
-          all[id] = { lang: "pd", look: "rn", strict: !e.target.checked };
+          all[id] = { lang: "pd", look: "rn", strict: e.target.checked };
           try {
             localStorage.setItem(PAL_KEY, JSON.stringify(all));
           } catch (er) {
@@ -13782,20 +13763,28 @@
     }).join("") + "</div>";
   }
   function hybOn() {
-    return palLangNow() === "pd" && (nt().show.rn ? palSet.strict !== true : nt().val.rn) && !sbgnStrict();
+    return palLangNow() === "pd" && (nt().show.rn ? !mapPdo() : nt().val.rn) && !sbgnStrict();
+  }
+  function mapPdo() {
+    var L = sbLimits();
+    return L && L.pdOnly != null ? L.pdOnly : palSet.strict === true;
+  }
+  function mapStrict() {
+    var L = sbLimits();
+    return L && L.strict != null ? L.strict : palSet.sbgn === true;
   }
   var NT0;
   function nt() {
-    return V.notation || NT0 || (NT0 = { show: { cdc: true, sbgn: true, rn: true, sites: true, prot: true, bind: true, clone: true, fan: false }, val: { sbgn: false, rn: true, prot: false, bind: false, clone: false }, preset: "Default" });
+    return V.notation || NT0 || (NT0 = { show: { cdc: true, sbgn: true, rn: true, prot: true, bind: true, clone: true, fan: true }, val: { sbgn: false, rn: true, prot: false, bind: false, clone: false }, preset: "All allowed" });
   }
   function strictWhy() {
     return nt().show.sbgn ? "Strict SBGN is ticked in the palette" : "Strict SBGN is on in Settings";
   }
   function redWhy() {
-    return nt().show.rn ? "Reduced notation is unticked in the palette" : "Reduced notation is off in Settings";
+    return nt().show.rn ? "Process Description only is ticked in the panel" : "Process Description only is on in Settings";
   }
   function sbgnStrict() {
-    return palLangNow() === "pd" && (nt().show.sbgn ? palSet.sbgn === true : nt().val.sbgn);
+    return palLangNow() === "pd" && (nt().show.sbgn ? mapStrict() : nt().val.sbgn);
   }
   function palLangNow() {
     return palSet.lang === "af" ? "af" : "pd";
@@ -13819,12 +13808,11 @@
   var INFO;
   function __run56() {
     INFO = {
-      strict: "Corresponds to CellDesigner's Reduced Notation. Stimulation, inhibition, necessary stimulation and modulation may also link entities, phenotypes and submaps (reduced notation). Other tools may not read such maps. Unticked, the SBGN Process Description rules alone. Off while Strict SBGN is ticked.",
+      strict: "Ticked, the SBGN Process Description rules alone: stimulation, inhibition, necessary stimulation and modulation end on a process. Unticked (the default), they may also link entities, phenotypes and submaps (reduced notation, CellDesigner's Reduced Notation); other tools may not read such maps. In force while Strict SBGN is ticked.",
       sbgnPd: "New drawing keeps to SBGN Process Description alone. Unticked (the default), also extensions such as a phenotype as a reactant or modifier.",
       rn: "Reduced notation: compatible with Activity Flow.",
       sbgn: "Follows SBGN Activity Flow. The map is saved as an Activity Flow SBGN-ML file.",
       prot: "Ticked, protein activities show their auxiliary unit. An activity without one is a protein activity by default.",
-      sites: "A state variable shows its site (P@S1177). Unticked, the value alone (P), also in a saved SBGN-ML map; the sites stay in the notes.",
       bind: "The map draws association and dissociation as their glyphs wherever a process binds or splits a complex, found by the software. Unticked, every process is drawn as a process.",
       clone: "A glyph drawn more than once on the map carries a clone marker on every copy. Its colour, and its transparency in percent: 0, solid; 100, not seen.",
       cdc: "The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed.",
@@ -13837,7 +13825,7 @@
   }
   var palSignsEl;
   function __run66() {
-    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity drawn as its entity"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity drawn as its SBGN activity"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pblk m2-ed-ppre" hidden><span></span><button type="button" class="m2-ed-pset" title="Settings, Notation" aria-label="Settings, Notation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div><div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox"><span>Protein auxiliary unit</span></label>', "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', "Reduced notation", INFO.strict) + '</div><div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', "Show sites", INFO.sites) + '</div><div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox"><span>Association and dissociation</span></label>', "Association and dissociation", INFO.bind) + '</div><div class="m2-ed-pblk m2-ed-pfan" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, an AND or OR gate may have several lines out."><input type="checkbox"><span>Demerge links</span></label>', "Demerge links", INFO.fan) + '</div><div class="m2-ed-psec m2-ed-pclone" hidden><div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox"><span>Show clone markers</span></label>', "Clone markers", INFO.clone) + '</div><table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB; empty, grey"></span></td></tr><tr><th><label for="m2-ed-pccol-t">Transparency</label></th><td><span class="m2-ed-pc"><input type="number" id="m2-ed-pccol-t" min="0" max="100" step="1" placeholder="0" title="0 %, solid; 100 %, not seen"><span>%</span></span></td></tr></tbody></table></div><div class="m2-ed-psigns"></div>';
+    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity drawn as its entity"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity drawn as its SBGN activity"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pfold"><button type="button" class="m2-ed-pfoldb" aria-expanded="false" title="The map\u2019s choices and the limits"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg><span>Notation</span><span class="m2-ed-pfoldv"></span></button></div><div class="m2-ed-pfoldin" hidden><div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox"><span>Protein auxiliary unit</span></label>', "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox"><span>Association and dissociation</span></label>', "Association and dissociation", INFO.bind) + '</div><div class="m2-ed-psec m2-ed-pclone" hidden><div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox"><span>Show clone markers</span></label>', "Clone markers", INFO.clone) + '</div><table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB; empty, grey"></span></td></tr><tr><th><label for="m2-ed-pccol-t">Transparency</label></th><td><span class="m2-ed-pc"><input type="number" id="m2-ed-pccol-t" min="0" max="100" step="1" placeholder="0" title="0 %, solid; 100 %, not seen"><span>%</span></span></td></tr></tbody></table></div><div class="m2-ed-pfsep"></div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked, a modulation or a logic gate\u2019s output ends on a process only. Unticked (the default), it may also end on an entity (reduced notation)."><input type="checkbox"><span>Process Description only</span></label>', "Process Description only", INFO.strict) + '</div><div class="m2-ed-pblk m2-ed-pfan" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, an AND or OR gate may have several lines out."><input type="checkbox"><span>Demerge links</span></label>', "Demerge links", INFO.fan) + '</div><div class="m2-ed-pblk m2-ed-ppre"><span>Notation in Settings</span><button type="button" class="m2-ed-pset" title="Settings, Notation" aria-label="Settings, Notation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div></div><div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector(".m2-ed-psigns");
   }
   function palBlocks() {
@@ -14223,8 +14211,8 @@
     sg.hidden = lang !== "pd" || !N.show.sbgn;
     cdInfo(hy, false);
     if (sgc.checked !== sbgnStrict()) sgc.checked = sbgnStrict();
-    var red = palSet.strict !== true;
-    if (hyc.checked !== red) hyc.checked = red;
+    var pdo = mapPdo();
+    if (hyc.checked !== pdo) hyc.checked = pdo;
     hyc.disabled = sbgnStrict();
     hy.classList.toggle("m2-ed-poff", sbgnStrict());
     var pb = pal.querySelector(".m2-ed-pprot"), pbc = pb.querySelector("input");
@@ -14235,15 +14223,10 @@
       k = palKey();
     }
     if (pbc.checked !== protOn) pbc.checked = protOn;
-    var ps = pal.querySelector(".m2-ed-psites input");
-    if (ps.checked !== !!V.sites) ps.checked = !!V.sites;
-    pal.querySelector(".m2-ed-psites").hidden = !N.show.sites;
     var pfn = pal.querySelector(".m2-ed-pfan"), pfc = pfn.querySelector("input");
     pfn.hidden = !N.show.fan;
     if (pfc.checked !== !!V.fanout) pfc.checked = !!V.fanout;
-    var pre = pal.querySelector(".m2-ed-ppre");
-    pre.hidden = N.preset === "Default";
-    pre.querySelector("span").textContent = N.preset;
+    pal.querySelector(".m2-ed-pfoldv").textContent = N.preset;
     sbNotation(pal);
     var cc = pal.querySelector(".m2-ed-pcdc"), ccb = cc.querySelector("input");
     cc.hidden = !N.show.cdc;
@@ -14267,6 +14250,22 @@
     palFill();
     palShow();
   }
+  function palFoldKept() {
+    try {
+      return localStorage.getItem("atlas-ed-notation-open") === "on";
+    } catch (e) {
+      return false;
+    }
+  }
+  function palFold(open) {
+    pal.querySelector(".m2-ed-pfoldin").hidden = !open;
+    pal.querySelector(".m2-ed-pfoldb").setAttribute("aria-expanded", String(open));
+    try {
+      if (open) localStorage.setItem("atlas-ed-notation-open", "on");
+      else localStorage.removeItem("atlas-ed-notation-open");
+    } catch (e) {
+    }
+  }
   function palOk(kind) {
     return palSet0(PALS[palKey()]).some(function(s) {
       return s[1].some(function(q) {
@@ -14285,14 +14284,30 @@
     pal.querySelector(".m2-ed-pstrict input").addEventListener("change", function(e) {
       e.target.blur();
       if (cdPal()) return;
+      if (sbLimits()) {
+        sbNotationSet("pd-only", e.target.checked);
+        palShow();
+        return;
+      }
       palDid([PAL_KEY], function() {
-        palSet.strict = !e.target.checked;
+        palSet.strict = e.target.checked;
         palKeep();
       });
     });
+    pal.querySelector(".m2-ed-pfoldb").addEventListener("click", function(e) {
+      var b = e.currentTarget;
+      b.blur();
+      palFold(b.getAttribute("aria-expanded") !== "true");
+    });
+    palFold(palFoldKept());
     pal.querySelector(".m2-ed-psbgn input").addEventListener("change", function(e) {
       e.target.blur();
       if (cdPal()) return;
+      if (sbLimits()) {
+        sbNotationSet("strict-sbgn", e.target.checked);
+        palShow();
+        return;
+      }
       palDid([PAL_KEY], function() {
         palSet.sbgn = e.target.checked;
         palKeep();
@@ -14313,10 +14328,6 @@
       shared.palShown = null;
       palShow();
       paint();
-    });
-    pal.querySelector(".m2-ed-psites input").addEventListener("change", function(e) {
-      e.target.blur();
-      if (V.setSites) V.setSites(e.target.checked);
     });
     pal.querySelector(".m2-ed-pbind input").addEventListener("change", function(e) {
       e.target.blur();
@@ -25004,13 +25015,6 @@
     return nowSvg() || (lastFor && !lastFor[3] && site && lastFor[2] === site.id ? lastSvg : null);
   }
   function __run382() {
-    window.m2EditSites = function() {
-      if (on) paint();
-      if (!on || !site || !shared.F.sitesOut || !shared.F.sitesOut()) return;
-      if (src() === (site.saved || site.base)) return;
-      shared.dirty = true;
-      changed();
-    };
     window.m2EditNow = function() {
       return on && site && site.id && shared.text ? { id: site.id, text: src(), svg: shownSvg(), file: name } : null;
     };

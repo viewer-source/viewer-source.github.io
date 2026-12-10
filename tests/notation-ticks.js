@@ -7,6 +7,7 @@
 // --local: the editor, the viewer and the converter's scripts of the working tree routed into the live page.
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
+require('./lib/notation-open.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var args = process.argv.slice(2).filter(function (a) { return a !== '--local'; }), local = process.argv.indexOf('--local') > 0;
 var base = args[0] || 'https://viewer-source.github.io/', data = args[1], id = args[2] || 'mapk-cascade', here = path.join(__dirname, '..');

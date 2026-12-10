@@ -2,7 +2,7 @@ import { shared, V } from './state.js';
 import { twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, src, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO } from './sbgn.js';
-import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbNotation, sbNotationSet, sbCloneColour, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
+import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbNotation, sbNotationSet, sbCloneColour, sbLimits, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
 import { sbJs } from './engines.js';
 import { CD_DEF_KEY, CD_GATE, PF_CD, cdClick, cdDeleteItem, cdFill, cdGateMarks, cdGhost, cdInfo, cdItems, cdKind, cdMake, cdNameDown, cdOverMarks, cdPal } from './cdcreate.js';
 import { origAll, origKeep, origGh, origPut } from './own.js';
@@ -204,19 +204,22 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // by default, as in CellDesigner, unticked on purpose for the restriction, e.g. for teaching): under PD a modulation may end on an
     // entity, and a gate's output go to one, as CellDesigner's reduced notation, while ticked; per map in this browser
     // (`strict`, true when unticked)
-    function hybOn() { return palLangNow() === 'pd' && (nt().show.rn ? palSet.strict !== true : nt().val.rn) && !sbgnStrict(); }
+    function hybOn() { return palLangNow() === 'pd' && (nt().show.rn ? !mapPdo() : nt().val.rn) && !sbgnStrict(); }
+    // the map's own limits: an SBGN-ML map's file (sbLimits, written by the panel's ticks), else this browser's per map (palSet)
+    function mapPdo() { var L = sbLimits(); return L && L.pdOnly != null ? L.pdOnly : palSet.strict === true; }
+    function mapStrict() { var L = sbLimits(); return L && L.strict != null ? L.strict : palSet.sbgn === true; }
     // Settings, Notation (atlas-app.html, V.notation): each choice's value and whether the panel shows it; hidden, its value
     // holds on every map. A page without it (an older page with this editor): every choice shown, as before Notation
     var NT0;
-    function nt() { return V.notation || NT0 || (NT0 = { show: { cdc: true, sbgn: true, rn: true, sites: true, prot: true, bind: true, clone: true, fan: false }, val: { sbgn: false, rn: true, prot: false, bind: false, clone: false }, preset: 'Default' }); }
+    function nt() { return V.notation || NT0 || (NT0 = { show: { cdc: true, sbgn: true, rn: true, prot: true, bind: true, clone: true, fan: true }, val: { sbgn: false, rn: true, prot: false, bind: false, clone: false }, preset: 'All allowed' }); }
     function strictWhy() { return nt().show.sbgn ? 'Strict SBGN is ticked in the palette' : 'Strict SBGN is on in Settings'; }
-    function redWhy() { return nt().show.rn ? 'Reduced notation is unticked in the palette' : 'Reduced notation is off in Settings'; }
+    function redWhy() { return nt().show.rn ? 'Process Description only is ticked in the panel' : 'Process Description only is on in Settings'; }
     // Strict SBGN, unticked by default (per map in this browser, `sbgn`): ticked, what is drawn from then on keeps to the
     // SBGN PD specification alone (notation.js, the set strict): no reduced notation (its tick box shown pale, its own tick
     // kept), no proposed demerging links, a process's one catalysis and one necessary stimulation, an empty set's one line,
     // nothing from a phenotype; unticked, the specification and what CellDesigner allows beyond it (a phenotype a
     // reaction's reactant or modifier). What the map holds is never changed by it
-    function sbgnStrict() { return palLangNow() === 'pd' && (nt().show.sbgn ? palSet.sbgn === true : nt().val.sbgn); }
+    function sbgnStrict() { return palLangNow() === 'pd' && (nt().show.sbgn ? mapStrict() : nt().val.sbgn); }
     function palLangNow() { return palSet.lang === 'af' ? 'af' : 'pd'; }
     // the views (SBGN or CellDesigner) only where the map is pure Activity Flow or still empty (the AF SBGN view has no
     // process); elsewhere the reduced notation view, no switch shown
@@ -231,12 +234,11 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     var INFO;
     function __run5() {   // run at start, in order (__start)
     INFO = {
-      strict: 'Corresponds to CellDesigner\'s Reduced Notation. Stimulation, inhibition, necessary stimulation and modulation may also link entities, phenotypes and submaps (reduced notation). Other tools may not read such maps. Unticked, the SBGN Process Description rules alone. Off while Strict SBGN is ticked.',
+      strict: 'Ticked, the SBGN Process Description rules alone: stimulation, inhibition, necessary stimulation and modulation end on a process. Unticked (the default), they may also link entities, phenotypes and submaps (reduced notation, CellDesigner\'s Reduced Notation); other tools may not read such maps. In force while Strict SBGN is ticked.',
       sbgnPd: 'New drawing keeps to SBGN Process Description alone. Unticked (the default), also extensions such as a phenotype as a reactant or modifier.',
       rn: 'Reduced notation: compatible with Activity Flow.',
       sbgn: 'Follows SBGN Activity Flow. The map is saved as an Activity Flow SBGN-ML file.',
       prot: 'Ticked, protein activities show their auxiliary unit. An activity without one is a protein activity by default.',
-      sites: "A state variable shows its site (P@S1177). Unticked, the value alone (P), also in a saved SBGN-ML map; the sites stay in the notes.",
       bind: 'The map draws association and dissociation as their glyphs wherever a process binds or splits a complex, found by the software. Unticked, every process is drawn as a process.',
       clone: 'A glyph drawn more than once on the map carries a clone marker on every copy. Its colour, and its transparency in percent: 0, solid; 100, not seen.',
       cdc: 'The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed.',
@@ -258,19 +260,23 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       '<div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' +
       palTip(palView('rn', 'Reduced notation view', 'Reduced notation view: each activity drawn as its entity'), 'Reduced notation view', INFO.rn) +
       palTip(palView('sbgn', 'SBGN AF view', 'SBGN Activity Flow view: each entity drawn as its SBGN activity'), 'SBGN Activity Flow view', INFO.sbgn) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-ppre" hidden><span></span><button type="button" class="m2-ed-pset" title="Settings, Notation" aria-label="Settings, Notation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>' +
+      // Notation, folded so the panel stays one row as choices are added, its button naming Settings' preset;
+      // open, the map's own choices, then under a line the limits shown in the panel, then Notation in Settings
+      '<div class="m2-ed-pfold"><button type="button" class="m2-ed-pfoldb" aria-expanded="false" title="The map\u2019s choices and the limits"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg><span>Notation</span><span class="m2-ed-pfoldv"></span></button></div>' +
+      '<div class="m2-ed-pfoldin" hidden>' +
       '<div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox"><span>Protein auxiliary unit</span></label>', 'Protein auxiliary unit', INFO.prot) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', 'CellDesigner compatible', INFO.cdc) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked (the default), a modulation or a logic gate\u2019s output may also end on an entity (reduced notation). Unticked, Process Description only."><input type="checkbox"><span>Reduced notation</span></label>', 'Reduced notation', INFO.strict) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-psites">' + palTip('<label class="m2-ed-phyb" title="Ticked, state variables show their sites. Unticked, the value alone (sites kept in the notes)."><input type="checkbox"><span>Show sites</span></label>', 'Show sites', INFO.sites) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox"><span>Association and dissociation</span></label>', 'Association and dissociation', INFO.bind) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-pfan" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, an AND or OR gate may have several lines out."><input type="checkbox"><span>Demerge links</span></label>', 'Demerge links', INFO.fan) + '</div>' +
       // clone markers, apart from the notation ticks: the tick, then while ticked their colour and its transparency
       '<div class="m2-ed-psec m2-ed-pclone" hidden>' +
       '<div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox"><span>Show clone markers</span></label>', 'Clone markers', INFO.clone) + '</div>' +
       '<table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB; empty, grey"></span></td></tr>' +
       '<tr><th><label for="m2-ed-pccol-t">Transparency</label></th><td><span class="m2-ed-pc"><input type="number" id="m2-ed-pccol-t" min="0" max="100" step="1" placeholder="0" title="0 %, solid; 100 %, not seen"><span>%</span></span></td></tr></tbody></table></div>' +
+      '<div class="m2-ed-pfsep"></div>' +
+      '<div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', 'CellDesigner compatible', INFO.cdc) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked, a modulation or a logic gate\u2019s output ends on a process only. Unticked (the default), it may also end on an entity (reduced notation)."><input type="checkbox"><span>Process Description only</span></label>', 'Process Description only', INFO.strict) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-pfan" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, an AND or OR gate may have several lines out."><input type="checkbox"><span>Demerge links</span></label>', 'Demerge links', INFO.fan) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-ppre"><span>Notation in Settings</span><button type="button" class="m2-ed-pset" title="Settings, Notation" aria-label="Settings, Notation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>' + '</div>' +
       '<div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector('.m2-ed-psigns');
     }
@@ -532,17 +538,15 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       hy.hidden = lang !== 'pd' || !N.show.rn; sg.hidden = lang !== 'pd' || !N.show.sbgn;
       cdInfo(hy, false);   // its SBGN texts back after a CellDesigner map
       if (sgc.checked !== sbgnStrict()) sgc.checked = sbgnStrict();
-      var red = palSet.strict !== true;   // its own tick, kept while Strict SBGN takes it out of use
-      if (hyc.checked !== red) hyc.checked = red;
+      var pdo = mapPdo();   // Process Description only: its own tick, kept while Strict SBGN puts it in force
+      if (hyc.checked !== pdo) hyc.checked = pdo;
       hyc.disabled = sbgnStrict(); hy.classList.toggle('m2-ed-poff', sbgnStrict());
       var pb = pal.querySelector('.m2-ed-pprot'), pbc = pb.querySelector('input');
       pb.hidden = !palViews() || !N.show.prot;   // only on an Activity Flow map or an empty one (proteinBoxes leaves a map turned PD as it is)
       if (palViews()) { var pf = protFile(); if (pf != null) protOn = pf; k = palKey(); }
       if (pbc.checked !== protOn) pbc.checked = protOn;
-      var ps = pal.querySelector('.m2-ed-psites input'); if (ps.checked !== !!V.sites) ps.checked = !!V.sites;
-      pal.querySelector('.m2-ed-psites').hidden = !N.show.sites;
       var pfn = pal.querySelector('.m2-ed-pfan'), pfc = pfn.querySelector('input'); pfn.hidden = !N.show.fan; if (pfc.checked !== !!V.fanout) pfc.checked = !!V.fanout;
-      var pre = pal.querySelector('.m2-ed-ppre'); pre.hidden = N.preset === 'Default'; pre.querySelector('span').textContent = N.preset;
+      pal.querySelector('.m2-ed-pfoldv').textContent = N.preset;   // the fold's button: Settings' preset
       sbNotation(pal);
       var cc = pal.querySelector('.m2-ed-pcdc'), ccb = cc.querySelector('input'); cc.hidden = !N.show.cdc;   // hidden on a CellDesigner map (cdFill)
       if (ccb.checked !== compat()) ccb.checked = compat();
@@ -562,6 +566,12 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (tool && !palOk(tool.kind)) tool = null;
       palKeep(); palFill(); palShow();   // palShow sets the look
     }
+    // the fold open or closed, kept in this browser (closed by default)
+    function palFoldKept() { try { return localStorage.getItem('atlas-ed-notation-open') === 'on'; } catch (e) { return false; } }
+    function palFold(open) {
+      pal.querySelector('.m2-ed-pfoldin').hidden = !open; pal.querySelector('.m2-ed-pfoldb').setAttribute('aria-expanded', String(open));
+      try { if (open) localStorage.setItem('atlas-ed-notation-open', 'on'); else localStorage.removeItem('atlas-ed-notation-open'); } catch (e) {}
+    }
     function palOk(kind) { return palSet0(PALS[palKey()]).some(function (s) { return s[1].some(function (q) { return q[0] === kind; }); }); }
     var palMap;
     function __run20() {   // run at start, in order (__start)
@@ -569,15 +579,16 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var b = e.target.closest('button[data-lang], button[data-look]');
       if (b && !b.disabled) palDid([PAL_KEY], function () { palPick(b.dataset.lang, b.dataset.look); });
     });
-    pal.querySelector('.m2-ed-pstrict input').addEventListener('change', function (e) { e.target.blur(); if (cdPal()) return; palDid([PAL_KEY], function () { palSet.strict = !e.target.checked; palKeep(); }); });   // a CellDesigner map's own: cdcreate.js   // blurred: the editor's keys (undo) work at once
-    pal.querySelector('.m2-ed-psbgn input').addEventListener('change', function (e) { e.target.blur(); if (cdPal()) return; palDid([PAL_KEY], function () { palSet.sbgn = e.target.checked; palKeep(); palFill(); }); });   // blurred: the editor's keys (undo) work at once
+    pal.querySelector('.m2-ed-pstrict input').addEventListener('change', function (e) { e.target.blur(); if (cdPal()) return; if (sbLimits()) { sbNotationSet('pd-only', e.target.checked); palShow(); return; } palDid([PAL_KEY], function () { palSet.strict = e.target.checked; palKeep(); }); });   // an SBGN-ML map: in its file, one undo step of the map   // a CellDesigner map's own: cdcreate.js   // blurred: the editor's keys (undo) work at once
+    pal.querySelector('.m2-ed-pfoldb').addEventListener('click', function (e) { var b = e.currentTarget; b.blur(); palFold(b.getAttribute('aria-expanded') !== 'true'); });
+    palFold(palFoldKept());
+    pal.querySelector('.m2-ed-psbgn input').addEventListener('change', function (e) { e.target.blur(); if (cdPal()) return; if (sbLimits()) { sbNotationSet('strict-sbgn', e.target.checked); palShow(); return; } palDid([PAL_KEY], function () { palSet.sbgn = e.target.checked; palKeep(); palFill(); }); });   // an SBGN-ML map: in its file   // blurred: the editor's keys (undo) work at once
     pal.querySelector('.m2-ed-pcdc input').addEventListener('change', function (e) {
       var v = e.target.checked; e.target.blur();   // the editor's keys (undo) work at once
       palDid([CDC_KEY], function () { try { if (v) localStorage.setItem(CDC_KEY, 'on'); else localStorage.removeItem(CDC_KEY); } catch (er) {} });
       if (tool && !palOk(tool.kind)) tool = null;   // a tag in hand
       shared.palShown = null; palShow(); paint();
     });
-    pal.querySelector('.m2-ed-psites input').addEventListener('change', function (e) { e.target.blur(); if (V.setSites) V.setSites(e.target.checked); });   // Show sites, the viewer's setting (undone with the settings)
     pal.querySelector('.m2-ed-pbind input').addEventListener('change', function (e) { e.target.blur(); sbNotationSet('association', e.target.checked); palShow(); paint(); });   // blurred: the editor's keys (undo) work at once
     pal.querySelector('.m2-ed-pclone input[type="checkbox"]').addEventListener('change', function (e) { e.target.blur(); sbNotationSet('clones', e.target.checked); palShow(); paint(); });
     var ccText = pal.querySelector('.m2-ed-pccol input[type="text"]'), ccPick = pal.querySelector('.m2-ed-pccol input[type="color"]'), ccTr = pal.querySelector('.m2-ed-pccol input[type="number"]');

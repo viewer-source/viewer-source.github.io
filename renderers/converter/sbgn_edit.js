@@ -706,14 +706,18 @@
     return { association: a === 'on' ? true : a === 'off' ? false : /class\s*=\s*["'](association|dissociation)["']/.test(t) ? null : false,
              clones: c === 'on' ? true : c === 'off' ? false : /<([\w.-]+:)?clone[\s/>]/.test(t) ? null : false };
   }
-  function choicesOf(S, t) {   // the map's choices: { association, clones, colour }
+  // The map's limits on new drawing (book/settings-and-maps.md): strict-sbgn="on" (Strict SBGN) and
+  // pd-only="on" (Process Description only: no reduced notation), 'off' when unticked; none written: the editor's own
+  // value for this map in this browser, as before. They change nothing drawn.
+  function choicesOf(S, t) {   // the map's choices: { association, clones, colour, strict, pdOnly }
     var d = drawingOf(S.doc), a = d && d.getAttribute('association'), c = d && d.getAttribute('clones'), col = d && d.getAttribute('clone-colour');
+    var on3 = function (k) { var v = d && d.getAttribute(k); return v === 'on' ? true : v === 'off' ? false : null; };
     return { association: a === 'on' ? true : a === 'off' ? false : /class\s*=\s*["'](association|dissociation)["']/.test(t) && bindingStyle(S),
              clones: c === 'on' ? true : c === 'off' ? false : /<([\w.-]+:)?clone[\s/>]/.test(t),
-             colour: col && COLOUR_RE.test(col) ? col.toUpperCase() : null };
+             colour: col && COLOUR_RE.test(col) ? col.toUpperCase() : null, strict: on3('strict-sbgn'), pdOnly: on3('pd-only') };
   }
   function choices(t, opt) { return choicesOf(sbgn(t, opt), t); }
-  function setChoice(t, k, v, opt) {   // k: association or clones ('on', 'off'), clone-colour (a colour; null: none)
+  function setChoice(t, k, v, opt) {   // k: association, clones, strict-sbgn or pd-only ('on', 'off'), clone-colour (a colour; null: none)
     var S = sbgn(t, opt), d = drawingOf(S.doc), T = new Tags(t, S.doc);
     if (d) { if (v == null) T.unset(d, k); else T.set(d, k, v); return T.text(); }
     if (v == null) return t;

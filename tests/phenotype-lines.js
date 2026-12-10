@@ -6,6 +6,7 @@
 // from the SBGN-ML text the editor would save. Nothing is saved (no token). No script error.
 //   node tests/phenotype-lines.js [address] [viewer folder: its editor and renderers served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
+require('./lib/notation-open.js');
 var { chromium } = require('playwright');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', local = process.argv[3], fs = require('fs'), path = require('path');
 (async function () {
@@ -57,7 +58,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   for (var k = 0; k < 6; k++) { await page.keyboard.press('Control+z'); await page.waitForTimeout(900); }
   ok('six undos take the six lines of the submap and phenotype away', (await arcs()).filter(function (x) { return x.indexOf('"' + sm + '"') >= 0 || x.indexOf('"' + ph + '"') >= 0; }).length === 0);
   await page.click('.m2-ed-pstrict input'); await page.waitForTimeout(800);
-  ok('Reduced notation unticked', !(await page.isChecked('.m2-ed-pstrict input')));
+  ok('Process Description only ticked', await page.isChecked('.m2-ed-pstrict input'));
   want = [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]; await cases();
   await page.keyboard.press('Control+z'); await page.waitForTimeout(900);
   ok('no script error', !errs.length, errs.join(' / '));

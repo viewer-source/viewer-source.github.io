@@ -345,8 +345,9 @@ the arrow head at tip, pointing away from prev; returns (svg, how far the line s
 - `ACTS = True`: off by the caller (render(activities=False), the editor's plain look): activities drawn as their entities
 - Outlines: lists of ('M'|'L', x, y), ('Q', cx, cy, x, y), ('C', c1x, c1y, c2x, c2y, x, y), ('Z',)
 - ---- reading the GraphML ----
-- a state variable with its site (value@site): drawn twice, the site hidden (sv-site, shown by the viewer's Show sites)
-- and the value alone in a circle sized for it (the editor's svSize), centred where the whole one is
+- a state variable with its site (value@site): drawn twice, the whole text shown as the file has it (sv-site, the line
+- ends stopping at it) and the value alone in a circle sized for it (sv-value, hidden; shown by the viewer's Hide sites),
+- centred where the whole one is
 - two sticks, not one line under the glyph: a glyph without fill (SBGN-ML's) would show it through;
 - one path when both are alike
 - inside the node's own group when a caller puts each node in one (the editor's way), so it moves with it

@@ -67,7 +67,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     }
     var sbMemo;
     function __run3() {   // run at start, in order (__start)
-    sbMemo = []; ownMemo = null; outMemo = null;
+    sbMemo = []; ownMemo = null;
     }   // [SBGN-ML text, the GraphML it was made from, its GraphML], the last few: one text gives another GraphML from another base (else the empty base's would be served for the build's)
     function sbGraphml(t, base) {
       for (var i = 0; i < sbMemo.length; i++) if (sbMemo[i][0] === t && sbMemo[i][1] === base) return sbMemo[i][2];
@@ -79,21 +79,10 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     function sbNow() {   // a write that fails is said, and the last text written stands (never the file without its moves silently)
       if (!shared.sbLast || shared.sbLast[0] !== shared.text || shared.sbLast[2] !== shared.sb) {
         try { shared.sbLast = [shared.text, edOf(shared.sb.base).write(shared.sb.base, shared.text), shared.sb]; }
-        catch (e) { warn('Not written to the SBGN-ML file (' + (e && e.message || e) + '). The last saved version is kept.'); return sbOut(shared.sbLast && shared.sbLast[2] === shared.sb ? shared.sbLast[1] : shared.sb.base); }
+        catch (e) { warn('Not written to the SBGN-ML file (' + (e && e.message || e) + '). The last saved version is kept.'); return shared.sbLast && shared.sbLast[2] === shared.sb ? shared.sbLast[1] : shared.sb.base; }
       }
-      return sbOut(shared.sbLast[1]);
+      return shared.sbLast[1];
     }
-    // the file as it is seen (Settings, Display, Show sites): unticked, every site written as a link on its glyph and
-    // the circle shows the value alone (sbgn_edit.sitesOut); ticked, as written, every site on its state variable (the
-    // file was opened with sitesIn, start in core.js). SBGN-ML only, the last one kept
-    var outMemo;
-    function sbOut(w) {
-      if (V.sites || !sbJs || !sbJs.sitesOut || !isSb(w)) return w;
-      if (!outMemo || outMemo[0] !== w) { var o = w; try { o = sbJs.sitesOut(w); } catch (e) {} outMemo = [w, o]; }   // a text it cannot edit written as it is
-      return outMemo[1];
-    }
-    // a file opened: every site kept in its notes back on its circle, so it can be shown and is written as seen (sbOut)
-    function sbIn(t) { try { return sbJs && sbJs.sitesIn && isSb(t) ? sbJs.sitesIn(t) : t; } catch (e) { return t; } }
     // what the map is (sbgn_edit.mapKind), read once per change of the editor's GraphML: a change of
     // places only (a move, a resize) keeps the kind read before, so a drag or a paint writes nothing (a key
     // made on every paint cost 10 ms a call on a 2 MB map, three calls a paint). Two languages are kept apart:
@@ -200,7 +189,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
       return m;
     }
     function sbFormat() {
-      return { name: 'sb', load: yr, engineCd: false, now: sbNow, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, sbgnLook: true, stacks: true, insets: true, sitesOut: function () { return !!shared.sbLast && !!sbJs && !!sbJs.sitesOut && isSb(shared.sbLast[1]); }, fileType: { description: 'SBGN-ML', accept: { 'application/xml': ['.sbgn', '.nwt'] } }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
+      return { name: 'sb', load: yr, engineCd: false, now: sbNow, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, sbgnLook: true, stacks: true, insets: true, fileType: { description: 'SBGN-ML', accept: { 'application/xml': ['.sbgn', '.nwt'] } }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
         bends: function () { return !!shared.sb && isSb(shared.sb.base || ''); },   // a line's bends, kept in the arc's extension (sbgn_edit bendsOut); not an SBML layout's
         reads: viaGraphml, entry: sbMap,   // an SBML file with a layout too, edited the same way
         base: { keep: function () { return shared.sb ? shared.sb.base : null; }, put: function (b) { if (shared.sb) shared.sb.base = b; } },   // the SBGN-ML file the GraphML was read from (sbKind may read it again)
@@ -210,17 +199,17 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         pasteNo: function (c) { return shared.sb && !isSb(shared.sb.base) ? 'Not pasted (an SBML map takes layout changes only).' : c && c.fmt !== 'sbgn' ? 'Not pasted. Paste it into a map of the same format (' + c.said + ' to SBGN-ML comes later).' : 'Not pasted. Untick Settings, Editing, Layout only to paste (Layout only changes the drawing alone).'; },   // why no paste (create.js clipWhy); the paste itself: sbcreate.js
         asRead: true,   // the history and the picture on screen are of the file as read, before the opening put its sites back
         // opening: the GraphML of its text, from the build's (g0) where the text matches it, else the reader's (sbOwn); its
-        // sites kept in the notes put back on their circles (sbIn, written as Show sites says, sbOut); the moves written back
-        // at once, so a file whose moves cannot be is said now, not at the first save
+        // sites are left where the file keeps them (a state variable's site, or a line in the notes written by an
+        // earlier version): the map is drawn as its file says; the moves written back at once, so a file whose moves
+        // cannot be is said now, not at the first save
         open: function (t, g0, still) {
           var t0 = t, members = [];
           return sbpy().then(function () {
             var mo = { text: t, said: [] };   // lines at complex members put right (membersOut); a file it cannot read as it is
             try { if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t); } catch (e) {}
             members = mo.said;
-            var tin = sbIn(mo.text), sited = function (x) { return (x.match(/<([\w.-]+:)?state [^>]*variable="[^"]/g) || []).length; };
+            var tin = mo.text;
             if (tin === t) return g0;
-            if (g0 && !members.length && sited(tin) === sited(t)) { t = tin; return g0; }   // boxes widened only: the GraphML the site drew kept (it takes the places from the text)
             t = tin;
             return sbReader(t).then(function () { return sbOwn(t); });
           }).then(function (g1) {
@@ -229,10 +218,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
             var ed0 = edOf(t);
             if (ed0.unique) t = ed0.unique(t, g1);   // two glyphs of one id: the later renamed as the build's GraphML has it, written at the next save
             var g = sbGraphml(t, g1), sb1 = { base: t, g0: g1 };
-            // the sites the file draws on its state variables, written as their glyphs' links while Show sites is off
-            // (sbOut): said once the map is drawn, as the file changes on entry
-            var n = !V.sites && sbJs && sbJs.sitesOut && isSb(t0) ? (t0.match(/<([\w.-]+:)?state [^>]*variable="[^"]/g) || []).length : 0;
-            var said = [members.length ? sbJs.membersSaid(members) : '', n ? n + (n > 1 ? ' sites' : ' site') + ' shown as values only (Show sites is off). The file keeps them.' : ''].filter(Boolean).join(' ') || null;
+            var said = members.length ? sbJs.membersSaid(members) : null;
             return { g: g, t: t, t0: t0, said: said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };   // sbLast kept for src()
           });
         },
@@ -240,7 +226,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         // else read by sbgnml_read; g0: a site map's build GraphML
         drawOwn: function (t, g0) {
           if (!isSb(t)) return null;
-          return sbpy().then(function () { if (!g0) t = sbIn(t); return g0 ? null : sbReader(t); }).then(function () {
+          return sbpy().then(function () { return g0 ? null : sbReader(t); }).then(function () {
             return window.yrender.stamp(window.yrender.render(sbGraphml(t, g0 || sbOwn(t)), { classes: true, groups: true, sbgn: true }).svg);
           }).catch(function (e) { throw new Error(sbWhy(e)); });
         },

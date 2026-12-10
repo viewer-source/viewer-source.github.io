@@ -14,7 +14,7 @@ var gml = function (t) { return se.graphml(t, rd.graphml(t, opt).text, opt); };
 
 // a new map
 var empty = file('');
-check(JSON.stringify(se.choices(empty, opt)) === JSON.stringify({ association: false, clones: false, colour: null }), 'a new map: neither choice', se.choices(empty, opt));
+check(JSON.stringify(se.choices(empty, opt)) === JSON.stringify({ association: false, clones: false, colour: null, strict: null, pdOnly: null }), 'a new map: neither choice', se.choices(empty, opt));
 // kept and read back
 var t1 = se.setChoice(empty, 'clones', 'on', opt);
 check(/<extension><drawing xmlns="https:\/\/viewer-source\.github\.io\/ns\/drawing" clones="on"\/><\/extension>/.test(t1), 'the choice kept in the map\'s extension', t1);

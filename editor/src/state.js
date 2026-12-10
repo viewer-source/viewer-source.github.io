@@ -49,8 +49,6 @@ export var shared = {};
 //              'follow'; SBGN-ML: sbKind, a change that turned the file, the GraphML made again from it); none for the others
 //   g0()       the GraphML the open map's file was first read as (SBGN-ML: shared.sb.g0, a site map's the build's), so a
 //              site map kept in the browser is drawn as the site draws it (core.js local); none for the others
-//   sitesOut() the file writes sites as Show sites shows them, its writer loaded (SBGN-ML: sbgn_edit.sitesOut, the file
-//              written an SBGN-ML one, not SBML); none for the others
 //   nestWhy(moves)  why the file cannot hold these moves of what holds what ([[id, new holder id or null], ...]), or null
 //              (CellDesigner: cd_edit.nestCheck on the file's kept document, read only); none for the others
 //   nestReady()  nestWhy's check loaded (the arrow keys work out the new holders only then)

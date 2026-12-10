@@ -1,11 +1,12 @@
 // The palette's Strict SBGN tick box (plan 3 step 6), on Testing Glycolysis SBGN-ML. Unticked (the default): a phenotype
 // is consumed, produced and catalyses (CellDesigner's phenotype is a species), (CellDesigner 4.4.2 holds each, checked on a
 // file opened there), an RNA catalyses (ribozymes), a gene never
-// does and an empty set never modulates, two entities take a stimulation (Reduced notation,
-// ticked by default), a process takes a second catalysis, an empty set a second consumption. Ticked: each of these refused, the lines the map holds kept, Reduced notation pale and out of use with its tick kept; Cmd+Z
+// does and an empty set never modulates, two entities take a stimulation (Process Description only
+// unticked by default), a process takes a second catalysis, an empty set a second consumption. Ticked: each of these refused, the lines the map holds kept, Process Description only pale and in force with its tick kept; Cmd+Z
 // unticks it again. Nothing is saved (no token).
 //   node tests/strict-sbgn.js [address] [viewer folder: its editor and renderers served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
+require('./lib/notation-open.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn', local = process.argv[3];
 (async function () {
@@ -39,7 +40,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   ok('the map\u2019s lines and glyphs taken away (its compartments may stay)', (await arcs()) === 0, String(await arcs()) + ' arcs');
   var s0 = await box('.m2-ed-psbgn'), r0 = await box('.m2-ed-pstrict');
   ok('Strict SBGN shown on the PD tab, unticked', s0.shown && !s0.on && !s0.off);
-  ok('Reduced notation ticked and in use', r0.on && !r0.off && !r0.pale);
+  ok('Process Description only unticked and in use', !r0.on && !r0.off && !r0.pale);
   var ph = await make('phenotype', 860, 380), m1 = await make('macromolecule', 860, 520), m2 = await make('macromolecule', 860, 660), m3 = await make('macromolecule', 700, 660);
   var gn = await make('nucleic acid feature ct:gene', 700, 520), rn = await make('nucleic acid feature ct:mRNA', 560, 520), es = await make('source and sink', 700, 380), p1 = await make('process', 1100, 380), p2 = await make('process', 1100, 520), p3 = await make('process', 1100, 660), p4 = await make('process', 1100, 780);
   ok('unticked: a phenotype consumed by a process (CellDesigner)', (await line('consumption', ph, p1)) === 1);
@@ -58,7 +59,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   await page.click('#m2-editwin .m2-ed-psbgn input'); await page.waitForTimeout(600);
   var s1 = await box('.m2-ed-psbgn'), r1 = await box('.m2-ed-pstrict');
   ok('Strict SBGN ticked', s1.on);
-  ok('Reduced notation pale and out of use, its tick kept', r1.on && r1.off && r1.pale);
+  ok('Process Description only pale (in force under Strict SBGN), its own tick kept', !r1.on && r1.off && r1.pale);
   ok('ticked: the lines the map holds kept', (await arcs()) === held);
   ok('ticked: a phenotype not consumed', (await line('consumption', ph, p4)) === 0);
   ok('ticked: a phenotype not produced', (await line('production', p4, ph)) === 0);
@@ -78,7 +79,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   for (var i = 0; i < 6 && !undone; i++) { await page.keyboard.press('Meta+z'); await page.waitForTimeout(400); undone = !(await box('.m2-ed-psbgn')).on; }
   var r2 = await box('.m2-ed-pstrict');
   ok('Cmd+Z unticks Strict SBGN', undone);
-  ok('Reduced notation back in use, still ticked', r2.on && !r2.off && !r2.pale);
+  ok('Process Description only back in use, still unticked', !r2.on && !r2.off && !r2.pale);
   ok('no script error', !errs.length, errs.join(' / '));
   console.log(bad ? bad + ' wrong' : 'all ok');
   await b.close();

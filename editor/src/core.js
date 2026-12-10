@@ -1681,7 +1681,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (site) { site.known = site.mine ? (mine[site.id] ? mine[site.id].text : null) : V.drafts[site.id] ? V.drafts[site.id].text : null; site.clashed = false; }   // what this browser kept of the map when it was opened (local: the save clash)
       if (site && site.pending && canFolder && V.folderName()) folderCheck();
       stuck = false; undo = []; frameTake = false; shared.recheckP = null;
-      histTake(F.asRead ? t0 : t, g);   // SBGN-ML: the file as read (its sites put back on opening, sbIn), as it was left
+      histTake(F.asRead ? t0 : t, g);   // SBGN-ML: the file as read, as it was left
       edits = 0;
       if (reSel && V.chosen && reSel.map === V.chosen.id) {   // reloaded while editing this map: its selection back
         nodes2.forEach(function (n, i) { if (reSel.n.indexOf(n.id) >= 0) shared.selN.push(i); });
@@ -3627,12 +3627,6 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // the map being edited as it is now, for the viewer's menu (the download is what is on the screen;
     // else Download CellDesigner XML gives the site's file without the moves just made)
     function __run38() {   // run at start, in order (__start)
-    window.m2EditSites = function () {   // Show sites changed while a map is edited: the selection's marks as now drawn; an SBGN-ML map's file written as now seen (sbOut), saved
-      if (on) paint();
-      if (!on || !site || !shared.F.sitesOut || !shared.F.sitesOut()) return;   // a format that writes sites as seen (SBGN-ML), its writer loaded
-      if (src() === (site.saved || site.base)) return;   // as it is saved already
-      shared.dirty = true; changed();
-    };
     window.m2EditNow = function () { return on && site && site.id && shared.text ? { id: site.id, text: src(), svg: shownSvg(), file: name } : null; };
     window.m2EditSel = function () { return shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }).sort(); };   // the nodes selected, by id, read by the tests (tests/clip-select.js)
     window.m2EditTurn = function () {   // the right-click menu's Turn process over a process or logic gate

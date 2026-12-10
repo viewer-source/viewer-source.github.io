@@ -5,6 +5,7 @@
 // GitHub as tabs, and the Website tab offers no Add group.
 //   node tests/undo-settings.js [base address] [--local] --data=<clone of the data repository>
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/edit-reload.js).
+require('./lib/notation-open.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var pos = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
@@ -94,14 +95,14 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   await key(true); await page.waitForTimeout(1200); ok('Cmd+Shift+Z: the move again first', (await now()) === t1 && (await gsize()) !== g2);
   await key(true); ok('Cmd+Shift+Z: then the grid size', (await gsize()) === g2);
 
-  console.log('-- the palette\'s Reduced notation tick box');
+  console.log('-- the panel\'s Process Description only tick box');
   var pin = '.m2-ed-pstrict input';
   if (await page.$(pin) && await page.$eval(pin, function (x) { return !!x.offsetParent; })) {
     var c0 = await page.$eval(pin, function (x) { return x.checked; });
     await page.click(pin); await page.waitForTimeout(300);
     ok('ticked or unticked', (await page.$eval(pin, function (x) { return x.checked; })) !== c0);
     await key(); ok('Cmd+Z: as it was', (await page.$eval(pin, function (x) { return x.checked; })) === c0);
-  } else ok('the palette\'s Reduced notation shown', false);
+  } else ok('the panel\'s Process Description only shown', false);
 
   console.log('-- Settings, while editing');
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);

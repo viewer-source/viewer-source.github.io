@@ -531,14 +531,22 @@ import { liveOff, sizeOff } from './live.js';
       var sw = (rgb || '#BDBDBD').toLowerCase();   // the swatch: the default grey when empty
       if (document.activeElement !== cp && cp.value !== sw) cp.value = sw;
     }
-    function sbNotationSet(k, on) {   // k: association or clones; the file's choice and every glyph it changes, one undo step
-      var sb = shared.sb, s = src(), b2, t2;
+    function sbNotationSet(k, on) {   // k: association, clones, strict-sbgn or pd-only; the file's choice and every glyph it changes, one undo step
+      var sb = shared.sb, s = src(), b2, t2, lim = k === 'strict-sbgn' || k === 'pd-only';   // a limit changes no glyph
       try {
         b2 = sbJs.setChoice(sb.base, k, on ? 'on' : 'off');
-        t2 = sbJs.setPropsAll(shared.text, sbJs.choiceProps(sbJs.setChoice(s, k, on ? 'on' : 'off'), k, on));
+        t2 = lim ? shared.text : sbJs.setPropsAll(shared.text, sbJs.choiceProps(sbJs.setChoice(s, k, on ? 'on' : 'off'), k, on));
       } catch (err) { warn('Not changed (' + (err && err.message || err) + ').'); return false; }
       if (b2 === sb.base && t2 === shared.text) return false;   // nothing changed: no undo step
-      return commit(t2, { name: k === 'association' ? 'association and dissociation' : 'clone markers', write: function () { sb.base = b2; shared.sbLast = null; setText(t2); } });
+      var name = { association: 'association and dissociation', clones: 'clone markers', 'strict-sbgn': 'Strict SBGN', 'pd-only': 'Process Description only' }[k];
+      return commit(t2, { name: name, write: function () { sb.base = b2; shared.sbLast = null; setText(t2); } });
+    }
+    // the limits an SBGN-ML map's file holds: { strict, pdOnly }, each true, false or null (none written); null on other maps
+    var limMemo;
+    function sbLimits() {
+      if (!shared.sb || !sbJs || !sbJs.choices) return null;
+      var s = src(); if (!limMemo || limMemo[0] !== s) { var c = {}; try { c = sbJs.choices(s); } catch (e) {} limMemo = [s, { strict: c.strict == null ? null : c.strict, pdOnly: c.pdOnly == null ? null : c.pdOnly }]; }
+      return limMemo[1];
     }
     function sbCloneColour(v) {   // #RRGGBB or #RRGGBBAA; empty: the default grey
       v = (v || '').trim();
@@ -551,4 +559,4 @@ import { liveOff, sizeOff } from './live.js';
       return commit(t2, { name: 'clone marker colour', write: function () { sb.base = b2; shared.sbLast = null; setText(t2); } });
     }
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); }   // the part's statements, in their order
-    export { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText, sbNotation, sbNotationSet, sbCloneColour };
+    export { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText, sbNotation, sbNotationSet, sbCloneColour, sbLimits };

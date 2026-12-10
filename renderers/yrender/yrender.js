@@ -549,11 +549,12 @@
     var lines = k === 'StateVariable' && labs.length === 1 && leadText(labs[0]) ? itertext(labs[0]).split('\n') : [''];
     while (lines.length > 1 && !pyStrip(lines[lines.length - 1])) lines.pop();   // as textLines drops them
     if (lines.length > 1 || lines[0].indexOf('@') < 0) return drawn(ix, iw, null, aux);
-    // a state variable with its site (value@site): drawn twice, the site hidden (sv-site, shown by the viewer's Show sites)
-    // and the value alone in a circle sized for it (the editor's svSize), centred where the whole one is (icon_svg in rules.md)
+    // a state variable with its site (value@site): drawn twice, the whole text shown as the file has it (sv-site) and the
+    // value alone in a circle sized for it (sv-value, hidden; shown by the viewer's Hide sites), centred where the whole
+    // one is (icon_svg in rules.md); the line ends stop at the whole one
     var val = lines[0].split('@')[0], n = val.length, kk = ih / 18;
     var sw = Math.min(iw, n <= 2 ? 18 * kk : Math.ceil(n * 5.4 * kk + 12 * kk));
-    return '<g class="sv-site" display="none">' + drawn(ix, iw) + '</g><g class="sv-value">' + drawn(ix + (iw - sw) / 2, sw, val, aux) + '</g>';
+    return '<g class="sv-site">' + drawn(ix, iw, null, aux) + '</g><g class="sv-value" display="none">' + drawn(ix + (iw - sw) / 2, sw, val) + '</g>';
   }
 
   // an activity's unit of information: its box as the editor gives it (sbgn_edit.js afUnitBox, the master: 0.3 of the
