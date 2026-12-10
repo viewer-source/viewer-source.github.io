@@ -95,12 +95,14 @@
   function dist(a, b) { return hypot(a[0] - b[0], a[1] - b[1]); }
   // yEd's Quadratic curve (QuadCurveEdge) through P0 (start port), P1 ... Pn-1 (bend points), Pn (end port), straightness
   // s: around each bend point a quadratic Bezier with that point as its control, from within half of the leg before to
-  // within half of the leg after (the whole leg at a line end), each trimmed by s at both ends; straight between.
+  // within half of the leg after, each trimmed by s at both ends; straight between. A line end's leg is taken whole
+  // only at straightness 0, else halved as the others (yEd's SVG export of notes/check-files/curved-bends-rule-v01:
+  // at 0.1 the curve leaves each end leg at 0.45 of it from the bend point, at 0.5 at 0.25, at 0 at the line's end).
   // Gives [A, P, B] per bend point (the curve A -> B, control P)
   function quads(P, s) {
-    var n = P.length - 1, out = [], f = 1 - (s > 0 && s < 1 ? s : s >= 1 ? 1 : 0);
+    var n = P.length - 1, out = [], f = 1 - (s > 0 && s < 1 ? s : s >= 1 ? 1 : 0), e = f === 1 ? 1 : 0.5;
     for (var i = 1; i < n; i++) {
-      var fa = (i === 1 ? 1 : 0.5) * f, fb = (i === n - 1 ? 1 : 0.5) * f, Q = P[i];
+      var fa = (i === 1 ? e : 0.5) * f, fb = (i === n - 1 ? e : 0.5) * f, Q = P[i];
       out.push([[Q[0] + (P[i - 1][0] - Q[0]) * fa, Q[1] + (P[i - 1][1] - Q[1]) * fa], Q, [Q[0] + (P[i + 1][0] - Q[0]) * fb, Q[1] + (P[i + 1][1] - Q[1]) * fb]]);
     }
     return out;
