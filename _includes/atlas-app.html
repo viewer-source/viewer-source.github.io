@@ -892,7 +892,8 @@ page, so its styles keep the base they were made on).
   #m2-setwin .m2-set-row.m2-set-one { grid-template-columns: 1fr; }
   .m2-me-veil { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: center; }
   /* a question that guards a change of setup (Switch where maps are saved; core.js askOff): Cancel first and focused */
-  .m2-me-veil:has(> .m2-ask) { background: none; }   /* a message or question: the page behind not darkened */
+  .m2-me-veil:has(> .m2-ask) { background: none; }
+  .m2-me-veil.m2-say-low { align-items: flex-end; padding-bottom: 3vh; }   /* a window about places on the map: low, the map's middle left in view */   /* a message or question: the page behind not darkened */
   .m2-say p { overflow-wrap: anywhere; }   /* a long address breaks */
   /* the editor's messages (editor/src/msgs.js): the dot on the Edit button while a trouble lasts, the note by the pointer, the list */
   .m2-ri[data-win="edit"] { position: relative; }

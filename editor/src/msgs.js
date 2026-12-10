@@ -116,7 +116,7 @@ export function sayWait(t) {
 }
 // a window that is no fault (the first edit kept in this browser only), kept in the list: extra [{ word, key }]; resolves
 // the key pressed
-export function windowSay(t, extra, title) { ready(); keep(t, 'window'); return choose({ title: title, text: t, extra: extra }); }
+export function windowSay(t, extra, title, low) { ready(); keep(t, 'window'); return choose({ title: title, text: t, extra: extra, low: low }); }
 // a line that tells what was done (no fault): a note, kept in the list
 export function noteSay(t) { ready(); if (fresh(t)) { keep(t, 'note'); note(t, true); } }
 

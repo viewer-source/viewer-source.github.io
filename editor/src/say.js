@@ -11,7 +11,7 @@ function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&
 function win(o) {
   return new Promise(function (done) {
     var veil = document.createElement('div'), w = document.createElement('div'), was = document.activeElement, h = 'm2-say-h' + document.querySelectorAll('.m2-say').length;
-    veil.className = 'm2-me-veil'; w.className = 'm2-ask m2-say';
+    veil.className = 'm2-me-veil' + (o.low ? ' m2-say-low' : ''); w.className = 'm2-ask m2-say';   // low: at the foot of the page, so what it speaks of stays in view
     w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-modal', 'true');
     if (o.title) w.setAttribute('aria-labelledby', h);
     w.innerHTML = (o.title ? '<h3 id="' + h + '">' + esc(o.title) + '</h3>' : '') +
@@ -58,5 +58,5 @@ export function ask(o) {
 // OK; a browser driven by a test gets none (resolved OK at once): its tests read the message in the list (msgs.js)
 export function choose(o) {
   if (native()) return Promise.resolve(true);
-  return win({ title: o.title, text: o.text, extra: o.extra, yes: o.yes });
+  return win({ title: o.title, text: o.text, extra: o.extra, yes: o.yes, low: o.low });
 }

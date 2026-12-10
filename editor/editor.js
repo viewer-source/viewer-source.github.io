@@ -7916,7 +7916,7 @@
   function win(o) {
     return new Promise(function(done) {
       var veil = document.createElement("div"), w = document.createElement("div"), was = document.activeElement, h = "m2-say-h" + document.querySelectorAll(".m2-say").length;
-      veil.className = "m2-me-veil";
+      veil.className = "m2-me-veil" + (o.low ? " m2-say-low" : "");
       w.className = "m2-ask m2-say";
       w.setAttribute("role", "alertdialog");
       w.setAttribute("aria-modal", "true");
@@ -7988,7 +7988,7 @@
   }
   function choose(o) {
     if (native()) return Promise.resolve(true);
-    return win({ title: o.title, text: o.text, extra: o.extra, yes: o.yes });
+    return win({ title: o.title, text: o.text, extra: o.extra, yes: o.yes, low: o.low });
   }
 
   // editor/src/own.js
@@ -19477,10 +19477,10 @@
       }
     }
   }
-  function windowSay(t, extra, title) {
+  function windowSay(t, extra, title, low) {
     ready();
     keep(t, "window");
-    return choose({ title, text: t, extra });
+    return choose({ title, text: t, extra, low });
   }
   function noteSay(t) {
     ready();
@@ -24330,7 +24330,7 @@
     hidFresh = false;
     if (!r.words || hidSaid[key]) return;
     hidSaid[key] = 1;
-    windowSay(r.words.text, [{ word: "Show them", key: "show" }], r.words.title).then(function(a) {
+    windowSay(r.words.text, [{ word: "Show them", key: "show" }], r.words.title, true).then(function(a) {
       if (a === "show" && on && hidKey() === key) {
         var r2 = hidNow();
         if (r2 && r2.places.length) hidShow(r2.places[0]);

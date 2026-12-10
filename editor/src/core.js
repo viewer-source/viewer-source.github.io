@@ -3175,7 +3175,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       hidFresh = false;
       if (!r.words || hidSaid[key]) return;
       hidSaid[key] = 1;
-      windowSay(r.words.text, [{ word: 'Show them', key: 'show' }], r.words.title).then(function (a) { if (a === 'show' && on && hidKey() === key) { var r2 = hidNow(); if (r2 && r2.places.length) hidShow(r2.places[0]); } });
+      windowSay(r.words.text, [{ word: 'Show them', key: 'show' }], r.words.title, true).then(function (a) { if (a === 'show' && on && hidKey() === key) { var r2 = hidNow(); if (r2 && r2.places.length) hidShow(r2.places[0]); } });
     }
     function hidCmd() { return /mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent) ? 'Cmd+Z' : 'Ctrl+Z'; }
     function hidMarks(over) {   // the marks, and the note for new places let go
