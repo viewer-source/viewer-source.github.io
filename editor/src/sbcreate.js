@@ -520,10 +520,12 @@ import { liveOff, sizeOff } from './live.js';
       var pd = !!shared.sb && palKind() !== 'af', ch = {};
       if (pd) { var s = src(); if (!notMemo || notMemo[0] !== s) notMemo = [s, sbJs.choices(s)]; ch = notMemo[1]; }   // read once per change: palShow runs at every paint
       b.hidden = !(pd && V.bindAllowed); c.hidden = !(pd && V.clonesAllowed); col.hidden = c.hidden || !ch.clones;
-      var bi = b.querySelector('input'), ci = c.querySelector('input'), cf = col.querySelector('input');
+      var bi = b.querySelector('input'), ci = c.querySelector('input[type="checkbox"]'), cf = col.querySelector('input[type="text"]'), cp = col.querySelector('input[type="color"]');
       if (bi.checked !== !!ch.association) bi.checked = !!ch.association;
       if (ci.checked !== !!ch.clones) ci.checked = !!ch.clones;
       if (document.activeElement !== cf && cf.value !== (ch.colour || '')) cf.value = ch.colour || '';
+      var sw = ('#' + (ch.colour || '#BDBDBD').replace(/^#/, '')).slice(0, 7).toLowerCase();   // the swatch: the colour without its opacity, the default grey when empty
+      if (document.activeElement !== cp && cp.value !== sw) cp.value = sw;
     }
     function sbNotationSet(k, on) {   // k: association or clones; the file's choice and every glyph it changes, one undo step
       var sb = shared.sb, s = src(), b2, t2;

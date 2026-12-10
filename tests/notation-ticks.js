@@ -1,6 +1,7 @@
 // The map's own notation ticks in the Edit window (editor/src/sbcreate.js sbNotation): Association and dissociation and
 // Clone markers, shown on an SBGN-ML Process Description map where Settings allows them, ticked as the file has them;
-// a tick rewrites the file and the drawing in one undo step; the clone colour takes #RRGGBBAA; unticked in Settings,
+// a tick rewrites the file and the drawing in one undo step; clone markers a section of their own, the colour by its
+// code (#RRGGBBAA) or the picker, which keeps the opacity; unticked in Settings,
 // the map's tick is not offered.
 //   node tests/notation-ticks.js <base address> <clone of the site's data repository> [map id] [--local]
 // --local: the editor, the viewer and the converter's scripts of the working tree routed into the live page.
@@ -63,7 +64,7 @@ function viewerHunks() {
   var file = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.text : ''; }); };
   var ticks = function () { return page.evaluate(function () {
     var q = function (s) { return document.querySelector(s); };
-    return { bind: !q('.m2-ed-pbind').hidden, bindOn: q('.m2-ed-pbind input').checked, clone: !q('.m2-ed-pclone').hidden, cloneOn: q('.m2-ed-pclone input').checked, colour: !q('.m2-ed-pccol').hidden };
+    return { bind: !q('.m2-ed-pbind').hidden, bindOn: q('.m2-ed-pbind input').checked, clone: !q('.m2-ed-pclone').hidden, cloneOn: q('.m2-ed-pclone input[type="checkbox"]').checked, colour: !q('.m2-ed-pccol').hidden, head: (q('.m2-ed-pclone .m2-ed-psech') || {}).textContent, swatch: q('.m2-ed-pccol input[type="color"]').value };
   }); };
   var count = function (t, re) { var m = t.match(/<([\w.-]+:)?map[\s>][\s\S]*?<\/([\w.-]+:)?map>/); return ((m ? m[0] : t).match(re) || []).length; };   // the first map: the one the viewer shows
   var svg = function () { return page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? n.svg || '' : ''; }); };
@@ -75,6 +76,7 @@ function viewerHunks() {
   await page.waitForFunction(function () { return !!(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(2000);
   var t0 = await file(), c0 = count(t0, /<clone[\s/>]/g), a0 = count(t0, /class="(association|dissociation)"/g), k = await ticks();
   ok('both ticks offered', k.bind && k.clone, k);
+  ok('clone markers: a section of its own', k.head === 'Clone markers', k.head);
   ok('ticked as the file has them', k.cloneOn === c0 > 0 && k.bindOn === a0 > 0, { clones: c0, bindings: a0, ticks: k });
   // Association and dissociation: on, then undone
   if (!k.bindOn) {
@@ -103,24 +105,34 @@ function viewerHunks() {
   }
   // Clone markers: off and on
   if (k.cloneOn) {
-    await page.click('.m2-ed-pclone input'); await page.waitForTimeout(1500);
+    await page.click('.m2-ed-pclone input[type="checkbox"]'); await page.waitForTimeout(1500);
     var t2 = await file();
     ok('unticked: markers out of the file', count(t2, /<clone[\s/>]/g) === 0 && /<drawing [^>]*clones="off"/.test(t2));
     ok('and out of the drawing', !/sbgn-clone/.test(await svg()));
     ok('the colour field hidden', !(await ticks()).colour);
-    await page.click('.m2-ed-pclone input'); await page.waitForTimeout(1500);
+    await page.click('.m2-ed-pclone input[type="checkbox"]'); await page.waitForTimeout(1500);
     var t3 = await file();
     ok('ticked: markers back', count(t3, /<clone[\s/>]/g) > 0 && /sbgn-clone/.test(await svg()), count(t3, /<clone[\s/>]/g));
   } else {
-    await page.click('.m2-ed-pclone input'); await page.waitForTimeout(1500);
+    await page.click('.m2-ed-pclone input[type="checkbox"]'); await page.waitForTimeout(1500);
     ok('ticked: markers written', count(await file(), /<clone[\s/>]/g) > 0);
   }
   ok('the colour field shown', (await ticks()).colour);
-  await page.fill('.m2-ed-pccol input', '#3366CC80'); await page.press('.m2-ed-pccol input', 'Enter'); await page.waitForTimeout(1500);
+  await page.fill('.m2-ed-pccol input[type="text"]', '#3366CC80'); await page.press('.m2-ed-pccol input[type="text"]', 'Enter'); await page.waitForTimeout(1500);
   ok('the colour kept in the file', /clone-colour="#3366CC80"/.test(await file()));
   ok('and drawn', /fill="#3366CC" fill-opacity="0\.5/i.test(await svg()));
-  await page.fill('.m2-ed-pccol input', 'nonsense'); await page.press('.m2-ed-pccol input', 'Enter'); await page.waitForTimeout(800);
+  await page.fill('.m2-ed-pccol input[type="text"]', 'nonsense'); await page.press('.m2-ed-pccol input[type="text"]', 'Enter'); await page.waitForTimeout(800);
   ok('a wrong colour changes nothing', /clone-colour="#3366CC80"/.test(await file()));
+  ok('the swatch shows the colour', (await ticks()).swatch === '#3366cc', (await ticks()).swatch);
+  await page.evaluate(function () { var p = document.querySelector('.m2-ed-pccol input[type="color"]'); p.value = '#cc0000'; p.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForTimeout(1500);
+  ok('the picker: its colour, the opacity kept', /clone-colour="#CC000080"/.test(await file()));
+  ok('and in the code field', (await page.inputValue('.m2-ed-pccol input[type="text"]')) === '#CC000080');
+  await page.keyboard.press('Meta+z'); await page.waitForTimeout(1500);
+  ok('Cmd+Z: the colour before', /clone-colour="#3366CC80"/.test(await file()));
+  await page.fill('.m2-ed-pccol input[type="text"]', ''); await page.press('.m2-ed-pccol input[type="text"]', 'Enter'); await page.waitForTimeout(1500);
+  ok('emptied: the grey swatch', (await ticks()).swatch === '#bdbdbd', (await ticks()).swatch);
+  if (process.env.SHOT) { await page.fill('.m2-ed-pccol input[type="text"]', '#3366CC80'); await page.press('.m2-ed-pccol input[type="text"]', 'Enter'); await page.waitForTimeout(1200); await page.locator('#m2-editwin').screenshot({ path: process.env.SHOT }); }
   // Settings: unticked, the map's tick not offered
   await page.evaluate(function () { localStorage.setItem('atlas-hide-binding', 'on'); });
   await page.reload({ waitUntil: 'load' });
