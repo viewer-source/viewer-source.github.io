@@ -502,7 +502,7 @@
     if (k !== 'StateVariable' && k !== 'UnitOfInformation' && !SHAPES.has(k)) { refuse(where, 'label icon ' + k); return ''; }
     var g = kid(gn, Y, 'Geometry'), iw = pyFloat(get(g, 'width')), ih = pyFloat(get(g, 'height'));
     var ix = x + (w - iw) / 2, iy = y + (h - ih) / 2, fs = checkFillBorder(gn, where);
-    if (FROM_SBGN && fs[1]) fs[1] = [fs[1][0], SV(PARENT_W)];   // from its glyph's border (the converter's reader gives every one 1)
+    if (FROM_SBGN && fs[1] && fs[1][1] === 1) fs[1] = [fs[1][0], SV(PARENT_W)];   // from its glyph's border, unless the file gives its own width other than 1 (the converter keeps it on the icon), drawn as given
     var labs = kids(gn, Y, 'NodeLabel').filter(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false'; });
     var drawn = function (ix, iw, text, aux) {
       var c = outline(k, ix, iy, iw, ih, new Map());
