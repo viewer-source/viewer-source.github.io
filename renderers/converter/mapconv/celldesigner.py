@@ -306,8 +306,9 @@ def write(diagram, ann, layout='straight'):
     for i in sorted(comps, key=lambda i: (depth(i), box[i][1], box[i][0])):  # outer ones first
         d = comps[i]; x, y, w, h = box[i]
         a = sub(lco, 'compartmentAlias', id='ca_' + sid(i), compartment='c_' + sid(i))
-        # an oval: a plain yEd ellipse read as a compartment (a cell, AsthMap)
-        sub(a, 'class', 'OVAL' if d.outline == 'ShapeNode ellipse' else 'SQUARE'); sub(a, 'bounds', x=x, y=y, w=w, h=h)
+        # an oval: the source's oval, or a plain yEd ellipse read as a compartment (a cell, AsthMap)
+        oval = d.oval or d.outline == 'ShapeNode ellipse'
+        sub(a, 'class', 'OVAL' if oval else 'SQUARE'); sub(a, 'bounds', x=x, y=y, w=w, h=h)
         # the name where yEd has its label (top left of the label box)
         # CellDesigner's name point is the text baseline: 12.5 below the label top (its save of estrogen v01)
         lx, ly = d.label_at or (6, 0)
@@ -815,6 +816,7 @@ def read(path):
         np_, c = f(a, 'cd:namePoint'), paint(f(a, 'cd:paint').get('color'))
         nodes[a.get('id')] = Node(id=a.get('id'), kind='Compartment', box=box, labels=[name(cname.get(a.get('compartment')))],
                                   parent=calias.get(comps[a.get('compartment')].get('outside')), fill=band(c), line=c,
+                                  oval=f(a, 'cd:class') is not None and f(a, 'cd:class').text == 'OVAL',
                                   label_at=(float(np_.get('x')) - box[0], float(np_.get('y')) - box[1] - 12.5) if np_ is not None else None)
     # species: one node per alias; included species (complex members) as top-level ones
     species = {s.get('id'): (s, f(s, 's:annotation/cd:extension/cd:speciesIdentity'), f(s, 's:annotation'))

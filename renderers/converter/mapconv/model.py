@@ -36,6 +36,7 @@ class Node:
     text: str = None  # its label's colour where not black (yEd's textColor, SBGN-ML's font-color), kept on conversion
     bold: bool = False  # its label in bold (yEd's fontStyle, SBGN-ML's font-weight), kept on conversion
     way: str = None  # a tag's or terminal's point: left, right, up or down (SBGN-ML's orientation; yEd's Tag right, inverse left)
+    oval: bool = False  # a compartment drawn as the ellipse of its box (CellDesigner's OVAL, yEd's ellipse group, SBGN-ML's drawing shape)
 
 
 @dataclass

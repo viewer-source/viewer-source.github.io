@@ -346,6 +346,10 @@ def write(diagram, newt=False, af=None):
         # a site in the circle's text is drawn (written as its variable); one from PTM is not (a site link)
         hidden = [('%s_sv%d' % (ids[i], k), txt + '@' + site[k]) for k, (txt, _, _) in enumerate(d.states) if site[k] and '@' not in txt]
         annotate(g, i, d, undrawn, hidden)
+        if d.kind == 'Compartment' and d.oval and not newt:  # an oval, in the glyph's extension (SBGN-ML has no shape for a
+            # compartment, which the spec lets take any shape; Newt draws every compartment its own way)
+            x_ = g.find(S + 'extension')
+            etree.SubElement(x_ if x_ is not None else etree.SubElement(g, S + 'extension'), '{%s}drawing' % DRAWING, {'shape': 'ellipse'}, nsmap={None: DRAWING})
         name = '' if d.kind in PROCESSES or not d.labels else d.labels[0]  # a second label is a unit (N:2)
         if d.kind != 'Operator' and name:
             lab = etree.SubElement(g, S + 'label', text=name)
@@ -804,6 +808,8 @@ def read(path, which=0):
                                     c.get('class') in ('state variable', 'unit of information')), None),
                         small_weight=next((weight[c.get('id')] for c in g.findall(S + 'glyph') if c.get('id') in weight and
                                            c.get('class') in ('state variable', 'unit of information') and weight[c.get('id')] != 1), None))
+        if kind == 'Compartment':  # an oval: the drawing's shape in the glyph's own extension
+            nodes[i].oval = any(x.get('shape') == 'ellipse' for c in own if etree.QName(c).localname == 'extension' for x in c.findall('{%s}drawing' % DRAWING))
         if kind == 'Tag':  # SBGN-ML's orientation, horizontal (its default) pointing right
             nodes[i].way = g.get('orientation') if g.get('orientation') in ('left', 'right', 'up', 'down') else 'right'
             if cls == 'terminal':

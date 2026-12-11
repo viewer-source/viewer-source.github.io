@@ -95,7 +95,7 @@ def ovals(nodes):
     flat = [d for d in nodes.values() if d.parent is None]
     for o in [d for d in flat if d.outline == 'ShapeNode ellipse' and d.kind == 'UnspecifiedEntity']:
         if any(d is not o and d.box[2] * d.box[3] < o.box[2] * o.box[3] and holds(o, d) for d in flat):
-            o.kind = 'Compartment'
+            o.kind, o.oval = 'Compartment', True
     cells = [d for d in flat if d.kind == 'Compartment' and d.outline]
     for d in flat:
         around = [o for o in cells if o is not d and o.box[2] * o.box[3] > d.box[2] * d.box[3] and holds(o, d)]
@@ -184,7 +184,8 @@ def read(path):
             text=text_colour(l),
             bold=l is not None and 'bold' in (l.get('fontStyle') or ''),
             small=next((float(f) for f in map(small, labs[1:]) if f), None),
-            small_weight=next((w for w in map(small_weight, labs[1:]) if w), None))
+            small_weight=next((w for w in map(small_weight, labs[1:]) if w), None),
+            oval=kind == 'Compartment' and getattr(gn.find('y:Shape', NS), 'get', lambda k: None)('type') == 'ellipse')
         if kind == 'Tag':  # yEd's two ways (plain right, inverse left), the orientation property for up and down
             sp = {q.get('name').replace('com.yworks.sbgn.style.', ''): q.get('value') for q in gn.findall('y:StyleProperties/y:Property', NS)}
             nodes[n.get('id')].way = sp.get('orientation') or ('left' if sp.get('inverse') == 'true' else 'right')
@@ -382,6 +383,9 @@ def write(diagram, soft=False):
             l.set('fontStyle', 'bold')
         if d.kind == 'Operator' and l.text in (EQUIV, DELAY):  # as yEd's palette draws the equivalence
             l.set('fontFamily', 'Monospaced'); l.set('fontSize', '18')
+        if d.kind == 'Compartment' and d.oval:  # an oval: yEd's ellipse group, open and closed
+            for sh in n.findall('g:data/y:ProxyAutoBoundsNode/y:Realizers/*/y:Shape', NS):
+                sh.set('type', 'ellipse')
         if d.kind == 'Compartment':  # its name where the source has it, else centred at the top (the template's place)
             lx, ly = d.label_at or (float(l.get('x')), 0.0)
             l.set('x', repr(float(lx))); l.set('y', repr(float(ly)))

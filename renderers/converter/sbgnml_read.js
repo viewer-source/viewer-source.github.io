@@ -10,7 +10,7 @@
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = '07e7ce7';   // the converter's commit this copy was taken from
+  var VERSION = '3d00408';   // the converter's commit this copy was taken from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
@@ -659,7 +659,10 @@
       if (d.text) l.setAttribute('textColor', d.text);
       if (d.bold) l.setAttribute('fontStyle', 'bold');
       if (d.kind === 'Operator' && (lt === EQUIV || lt === DELAY)) { l.setAttribute('fontFamily', 'Monospaced'); l.setAttribute('fontSize', '18'); }
-      if (d.kind === 'Compartment' && d.oval && yk(gn, 'Shape')) yk(gn, 'Shape').setAttribute('type', 'ellipse');   // an oval: yEd's ellipse group
+      if (d.kind === 'Compartment' && d.oval) kids(n).forEach(function (dt) {   // an oval: yEd's ellipse group, open and closed
+        var pa = dt.localName === 'data' && dt.namespaceURI === GNS && yk(dt, 'ProxyAutoBoundsNode'), rz = pa && yk(pa, 'Realizers');
+        if (rz) kids(rz).forEach(function (r) { var sh = yk(r, 'Shape'); if (sh) sh.setAttribute('type', 'ellipse'); });
+      });
       if (d.kind === 'Compartment') {
         var lx = d.label_at ? d.label_at[0] : pyFloat(l.getAttribute('x')), ly = d.label_at ? d.label_at[1] : 0.0;
         l.setAttribute('x', repr(lx)); l.setAttribute('y', repr(ly));

@@ -2133,9 +2133,19 @@
   //   shape(g, id, oval) -> g with the compartment's shape set; ovalOfR(r) -> its realizer drawn as an oval
   function ovalOfR(r) { var sh = r && kid(r, 'Shape'); return !!sh && sh.getAttribute('type') === 'ellipse'; }
   function isComp(G, id) { return !!G.node[id] && cfgOf(G.node[id].geo.parentNode) === 'Compartment'; }
-  function setShape(T, n, oval) {   // on each realizer of the group that has a shape
-    Array.prototype.forEach.call(n.getElementsByTagNameNS(YNS, 'Shape'), function (sh) {
-      if ((sh.getAttribute('type') === 'ellipse') !== oval) T.set(sh, 'type', oval ? 'ellipse' : 'roundrectangle');
+  function ownRealizers(n) {   // the node's own realizers (a group's open and closed ones), never those of the nodes inside it
+    var out = [];
+    kids(n, 'data').forEach(function (d) { kids(d).forEach(function (r) {
+      if (r.namespaceURI !== YNS) return;
+      if (r.localName !== 'ProxyAutoBoundsNode') { out.push(r); return; }
+      kids(r, 'Realizers').forEach(function (rs) { out.push.apply(out, kids(rs)); });
+    }); });
+    return out;
+  }
+  function setShape(T, n, oval) {   // on each of its own realizers that has a shape
+    ownRealizers(n).forEach(function (r) {
+      var sh = kid(r, 'Shape');
+      if (sh && (sh.getAttribute('type') === 'ellipse') !== oval) T.set(sh, 'type', oval ? 'ellipse' : 'roundrectangle');
     });
   }
   function shape(t, id, oval, opt) {
@@ -2146,7 +2156,7 @@
   function shapeDrawings(g) { var out = []; kids(g, 'extension').forEach(function (x) { kids(x, 'drawing').forEach(function (d) { if (d.namespaceURI === DRAWING && d.getAttribute('shape') !== null) out.push(d); }); }); return out; }
   function fileOval(g) { return shapeDrawings(g).some(function (d) { return d.getAttribute('shape') === 'ellipse'; }); }
   function shapesOut(t, gtext, opt) {
-    if (gtext.indexOf('"ellipse"') < 0 && t.indexOf('shape="') < 0) return t;   // no oval on either side: no parse
+    if (gtext.indexOf('"ellipse"') < 0 && !/\sshape\s*=/.test(t)) return t;   // no oval on either side: no parse
     var S = sbgn(t, opt), G = gml(gtext, opt), T = null;
     Object.keys(S.glyph).forEach(function (id) {
       var g = S.glyph[id].el;
@@ -2175,7 +2185,7 @@
     return T ? T.text() : t;
   }
   function shapesIn(t, g, opt) {   // the GraphML's compartments shaped as the file says (a file changed elsewhere)
-    if (g.indexOf('"ellipse"') < 0 && t.indexOf('shape="') < 0) return g;
+    if (g.indexOf('"ellipse"') < 0 && !/\sshape\s*=/.test(t)) return g;
     var S = sbgn(t, opt), G = gml(g, opt), T = null;
     Object.keys(S.glyph).forEach(function (id) {
       var el = S.glyph[id].el;
