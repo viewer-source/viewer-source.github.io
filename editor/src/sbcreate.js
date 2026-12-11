@@ -24,7 +24,8 @@ import { liveOff, sizeOff } from './live.js';
       refs: { of: sbRefsOf, set: sbRefsSet },   // a process's references (Properties, References)
       ids: { of: sbIdsOf, set: sbIdsSet },   // an entity's or a compartment's identifiers (Properties, Identifiers)
       line: { colour: sbLineColour, set: sbLineSet, width: function (k) { return sbJs.widthOf(sbEdgeEl(k)); }, setWidth: sbLineWidth, ports: true,   // a line's colour, width and its ports' rows (edgeShow, edgeSet)
-        count: sbCount, setCount: function (k, v) { return sbLineTo(k, sbJs.recount(shared.text, edges2[k].id, v)); } },   // a consumption's or production's cardinality
+        count: sbCount, setCount: function (k, v) { return sbLineTo(k, sbJs.recount(shared.text, edges2[k].id, v)); },   // a consumption's or production's cardinality
+        many: sbLinesSet },   // several lines' colour, width or cardinality (linesSet)
       off: sbOff,
       clip: { fmt: 'sbgn', name: 'SBGN-ML', out: sbClipOut, put: sbClipIn, why: sbClipWhy },   // copy and paste (create.js, notes/copy-paste.md)
       look: function (i) {
@@ -283,6 +284,11 @@ import { liveOff, sizeOff } from './live.js';
     function sbLineColour(k) { return sbJs.lineOf(sbEdgeEl(k)) || '#000000'; }
     function sbLineSet(k, c) { return sbLineTo(k, sbJs.recolour(shared.text, edges2[k].id, c)); }   // c '#rrggbb', null for black (yEd's default, no colour written); false when nothing changed
     function sbLineWidth(k, w) { return sbLineTo(k, sbJs.rewidth(shared.text, edges2[k].id, w)); }   // w 1 the default
+    function sbLinesSet(ks, key, v) {   // one undo step, the lines selected again
+      var ids = ks.map(function (k) { return edges2[k].id; }), t2 = key === 'ewid' ? sbJs.rewidth(shared.text, ids, v) : shared.text;
+      if (key !== 'ewid') ids.forEach(function (id) { t2 = key === 'ecol' ? sbJs.recolour(t2, id, v) : sbJs.recount(t2, id, v); });
+      return commit(t2, { name: 'line look', ids: ids, then: function () { shared.selE = []; edges2.forEach(function (q, j) { if (ids.indexOf(q.id) >= 0) shared.selE.push(j); }); } });
+    }
     function sbLineTo(k, t2) {   // the line's text changed: one undo step, the line selected again
       var id = edges2[k].id;
       return commit(t2, { name: 'line look', ids: [id], then: function () { shared.selE = []; edges2.forEach(function (q, j) { if (q.id === id) shared.selE = [j]; }); } });

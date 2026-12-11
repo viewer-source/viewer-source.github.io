@@ -2646,6 +2646,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         if (rk >= 0) { props.querySelector('.m2-ed-pedge').hidden = false; edgeShow(rk, all, r2, true); }
         return;
       }
+      var ks = propEdges();
+      if (ks.length) return linesShow(ks, all);
       Array.prototype.forEach.call(props.querySelectorAll('.m2-mixed'), function (tr) { tr.classList.remove('m2-mixed'); });
       props.querySelector('#m2-ed-multimer').indeterminate = props.querySelector('#m2-ed-bold').indeterminate = false;
       ROWS.forEach(function (r) { if (r[2] !== 'check') field(r[0]).placeholder = r[0] === 'fill' ? 'none' : ''; });
@@ -2752,13 +2754,13 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // Properties' Reversible tick box for one SBGN-ML process selected alone, under its own rows (withNode): { rid, on },
     // or null where it can be neither (no production, an association, a gate); read once per process and text, as
     // Properties runs with every paint
-    var eFor;
+    var eFor, eForAll;   // eForAll: the lines a field of several was typed for (linesSet), else null
     function __run50() {   // run at start, in order (__start)
     // a line's Properties, one line selected on a map whose format's part has a line's answers (PF_SB.line): Line colour
     // and its ports as yEd gives them, offsets from its glyph's centre (sx, sy at the source, tx, ty at the target), set
     // as a dragged end sets them (setPorts). An end at a process's or gate's port goes with it: shown, not typed.
     // A field applies to the line it was typed for (eFor), also when another line was clicked before it was left
-    eFor = null;
+    eFor = null; eForAll = null;
     }
     function propRx() { var f = propFmt(); return f && f.rx ? f.rx.of() : null; }   // the reaction Properties is for ({ rid, on }), else null
     // a reaction's Cardinality, one row per reactant and product by its name (a whole reaction selected: its main line
@@ -3036,6 +3038,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var now = { ecol: pl.colour ? (pl.colour(k) || '#000000').slice(0, 7).toLowerCase() : '', ewid: pl.width ? r2(pl.width(k)) : '', card: card || '', bend: bends ? bendsWord(k) : 'Sharp' };
       var mixedOpt = field('bend').querySelector('option[value="Mixed"]');
       if (mixedOpt) mixedOpt.hidden = mixedOpt.disabled = now.bend !== 'Mixed';   // shown only for a line that has it
+      bendBlank().hidden = true;
+      Array.prototype.forEach.call(props.querySelectorAll('.m2-ed-pedge tr.m2-mixed'), function (tr) { tr.classList.remove('m2-mixed'); });   // left by several lines (linesShow)
       var bendRow = bends && hasBends(k), plall = props.querySelector('.m2-ed-plall');
       plall.hidden = !(bendRow || (bends && pl.width && pl.setWidth));   // a straight line gives its width alone
       plall.title = bendRow ? 'Every line on the map takes this line\u2019s bends and width' : 'Every line on the map takes this line\u2019s width';
@@ -3051,7 +3055,89 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         if (r[2] === 'colour' && document.activeElement !== pk && pk.value !== now.ecol) pk.value = now.ecol;
       });
     }
+    // Several lines selected together, nothing else: the rows they share, as several glyphs' (propsMany). A value they all
+    // have is shown; one that differs leaves its field empty on the grey of a mixed row, and a value typed there goes to
+    // every line selected in one undo step, an empty field leaving each as it was. The ports' offsets are each line's own
+    // place: shown greyed, not editable. Bends: the lines with bend points among them, as the right-click's Make bends.
+    var linesMemo;   // [selection and file, the lines' values]: read once per both, as Properties runs with every paint (linesVals)
+    function hundredths(v) { return String(Math.round(v * 100) / 100); }
+    function linesVals(ks) {   // each row's values over the lines ks (null: a row they do not all have); null when one has no Properties
+      var pl = lineFmt().line, key = ks.map(function (k) { return edges2[k] && edges2[k].id; }).join('\u0000') + '\u0001' + (shared.F.beside() || shared.text) + '\u0001' + bendsOn();
+      if (linesMemo && linesMemo[0] === key) return linesMemo[1];
+      var ok = ks.every(function (k) { return edges2[k] && edges2[k].path && (!pl.colour || pl.colour(k) != null); }), vals = null;
+      if (ok) {
+        var bent = bendsOn() && ks.every(lineBendable) ? ks.filter(hasBends) : [], cards = pl.count ? ks.map(function (k) { return pl.count(k); }) : null;
+        var port = function (a) { return pl.ports ? ks.map(function (k) { return hundredths(num(edges2[k].path, a) || 0); }) : null; };
+        vals = {
+          ecol: pl.colour ? ks.map(function (k) { return (pl.colour(k) || '#000000').slice(0, 7).toLowerCase(); }) : null,
+          ewid: pl.width ? ks.map(function (k) { return hundredths(pl.width(k)); }) : null,
+          bend: bent.length ? bent.map(bendsWord) : null,
+          card: cards && cards.every(function (c) { return c !== undefined; }) ? cards.map(function (c) { return c || ''; }) : null,
+          sx: port('sx'), sy: port('sy'), tx: port('tx'), ty: port('ty')
+        };
+        if (!EROWS.some(function (r) { return vals[r[0]]; })) vals = null;   // nothing to show (straight GraphML lines): no panel
+      }
+      linesMemo = [key, vals];
+      return vals;
+    }
+    function allSame(vs) { return vs.every(function (v) { return v === vs[0]; }); }
+    function propEdges() {   // the lines selected together that Properties shows (linesShow), else []; a whole reaction's are its own (propRx)
+      var f = lineFmt();
+      if (!f || !f.line || shared.selE.length < 2 || shared.selN.length || shared.selP.length || shared.svSel || propRx()) return [];
+      return linesVals(shared.selE) ? shared.selE.slice() : [];
+    }
+    function bendBlank() {   // Bends' empty choice, shown while the lines' bends differ
+      var s = field('bend'), o = s.querySelector('option[value=""]');
+      if (!o) { o = document.createElement('option'); o.value = ''; o.disabled = true; s.insertBefore(o, s.firstChild); }
+      return o;
+    }
+    function linesShow(ks, all) {
+      var vals = linesVals(ks);
+      props.hidden = false;
+      ['.m2-ed-pnode', '.m2-ed-pdef', '.m2-ed-pall', '.m2-ed-pstd', '.m2-ed-plall'].forEach(function (c) { props.querySelector(c).hidden = true; });
+      props.querySelector('.m2-ed-pedge').hidden = false;
+      EROWS.forEach(function (r) {
+        var f = field(r[0]), tr = f.closest('tr'), vs = vals[r[0]];
+        tr.hidden = !vs;
+        if (!vs) return;
+        var one = allSame(vs), v = one ? vs[0] : '';
+        tr.classList.toggle('m2-mixed', !one);
+        if (/^[st][xy]$/.test(r[0])) { f.disabled = true; tr.title = ''; }
+        if (r[0] === 'bend') {
+          var mo = f.querySelector('option[value="Mixed"]');
+          mo.hidden = mo.disabled = v !== 'Mixed';
+          bendBlank().hidden = one;
+        }
+        if (!all && document.activeElement === f) return;
+        if (f.value !== v) f.value = v;
+        var pk = f.previousElementSibling;
+        if (r[2] === 'colour' && one && document.activeElement !== pk) pk.value = v;
+      });
+    }
+    // a value typed in Line colour, Line width or Cardinality as it is written: { v }, or null when it is not one
+    // (colour: null for black; width: 0.25 to 6 in hundredths, the nearest silently; cardinality: '' for none)
+    function lineValue(key, f) {
+      if (key === 'ecol') { var c = hex(f.value); return c === null ? null : { v: c === '' || c === '#000000' ? null : c }; }
+      if (key === 'ewid') { var w = parseFloat(f.value); return isFinite(w) ? { v: Math.round(Math.min(Math.max(w, 0.25), 6) * 100) / 100 } : null; }
+      var n = cardOf(f);
+      return n === null ? null : { v: n };
+    }
+    function linesSet(key, ids) {   // a field of several lines (linesShow): to every one of them, one undo step
+      var f = field(key), pf = lineFmt(), ks = ids.map(function (id) { return edges2.findIndex(function (q) { return q.id === id; }); }).filter(function (k) { return k >= 0; });
+      if (!pf || !pf.line || ks.length < 2) { propsShow(true); return; }
+      if (key === 'bend') {
+        f.blur();
+        var bent = ks.filter(hasBends).map(function (k) { return edges2[k].id; });
+        if (!bendsOn() || !kindOf(f.value) || !linesKind(bent, kindOf(f.value))) propsShow(true);
+        return;
+      }
+      var vals = linesVals(ks), x = f.value.trim() === '' && vals && vals[key] && !allSame(vals[key]) ? null : lineValue(key, f);   // left empty where they differ: each keeps its own
+      if (!x || !pf.line.many || !pf.line.many(ks, key, x.v)) propsShow(true);
+    }
     function edgeSet(key) {   // one undo step; a field left unchanged or not a number puts the value back
+      var live = propEdges().map(function (j) { return edges2[j].id; }), many = key === 'bend' ? live : eForAll && eForAll.join('\u0000') === live.join('\u0000') ? eForAll : null;   // a choice applies at once; a typed value only to the lines still selected
+      if (many && many.length) { linesSet(key, many); return; }
+      if (key !== 'bend' && eForAll) { propsShow(true); return; }   // typed for several lines no longer selected: nothing written
       var f = field(key), k = key === 'bend' ? propEdge() : edges2.findIndex(function (q) { return q.id === eFor; }), pf = lineFmt();   // a choice applies at once, to the line selected
       if (k < 0 || !pf || !pf.line) return;
       var e = edges2[k];
@@ -3061,19 +3147,18 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         return;
       }
       if (key === 'ecol') {
-        var c = hex(f.value);
-        if (c === null) { propsShow(true); return; }
-        if (!pf.line.set(k, c === '' || c === '#000000' ? null : c)) propsShow(true);
+        var c = lineValue(key, f);
+        if (!c || !pf.line.set(k, c.v)) propsShow(true);
         return;
       }
       if (key === 'card') {   // empty or 1: none; not a number above 0: the field shows the file again
-        var v = cardOf(f);
-        if (v === null || !pf.line.setCount || !pf.line.setCount(k, v)) propsShow(true);
+        var n = lineValue(key, f);
+        if (!n || !pf.line.setCount || !pf.line.setCount(k, n.v)) propsShow(true);
         return;
       }
       if (key === 'ewid') {   // outside 0.25 to 6: the nearest, silently (Border width keeps 20)
-        var w = parseFloat(f.value);
-        if (!isFinite(w) || !pf.line.setWidth(k, Math.round(Math.min(Math.max(w, 0.25), 6) * 100) / 100)) propsShow(true);   // in hundredths, as shown and written
+        var w = lineValue(key, f);
+        if (!w || !pf.line.setWidth(k, w.v)) propsShow(true);   // in hundredths, as shown and written
         return;
       }
       var end = key.charAt(0) === 't', v = parseFloat(f.value), a = end ? ['tx', 'ty'] : ['sx', 'sy'];
@@ -3132,7 +3217,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     });
     EROWS.forEach(function (r) {
       var f = field(r[0]);
-      [f, f.previousElementSibling].filter(Boolean).forEach(function (x) { x.addEventListener('focus', function () { var k = propEdge(); if (k < 0) k = lineOfRx(); eFor = k < 0 ? null : edges2[k].id; }); });
+      [f, f.previousElementSibling].filter(Boolean).forEach(function (x) { x.addEventListener('focus', function () { var ks = propEdges(), k = propEdge(); if (k < 0) k = lineOfRx(); eFor = k < 0 ? null : edges2[k].id; eForAll = ks.length ? ks.map(function (j) { return edges2[j].id; }) : null; }); });
       f.addEventListener('change', function () { edgeSet(r[0]); });
       if (r[2] === 'colour') f.previousElementSibling.addEventListener('change', function (e) { f.value = e.target.value; edgeSet(r[0]); });
     });

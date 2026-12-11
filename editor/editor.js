@@ -2353,9 +2353,11 @@
         count: sbCount,
         setCount: function(k, v) {
           return sbLineTo(k, sbJs.recount(shared.text, edges2[k].id, v));
-        }
+        },
+        // a consumption's or production's cardinality
+        many: sbLinesSet
       },
-      // a consumption's or production's cardinality
+      // several lines' colour, width or cardinality (linesSet)
       off: sbOff,
       clip: { fmt: "sbgn", name: "SBGN-ML", out: sbClipOut, put: sbClipIn, why: sbClipWhy },
       // copy and paste (create.js, notes/copy-paste.md)
@@ -2767,6 +2769,20 @@
   }
   function sbLineWidth(k, w) {
     return sbLineTo(k, sbJs.rewidth(shared.text, edges2[k].id, w));
+  }
+  function sbLinesSet(ks, key, v) {
+    var ids = ks.map(function(k) {
+      return edges2[k].id;
+    }), t2 = key === "ewid" ? sbJs.rewidth(shared.text, ids, v) : shared.text;
+    if (key !== "ewid") ids.forEach(function(id) {
+      t2 = key === "ecol" ? sbJs.recolour(t2, id, v) : sbJs.recount(t2, id, v);
+    });
+    return commit(t2, { name: "line look", ids, then: function() {
+      shared.selE = [];
+      edges2.forEach(function(q, j) {
+        if (ids.indexOf(q.id) >= 0) shared.selE.push(j);
+      });
+    } });
   }
   function sbLineTo(k, t2) {
     var id = edges2[k].id;
@@ -6406,6 +6422,21 @@
   function cdProp(i) {
     return cdSpecies(i) || cdMember(i) || nodes2[i].comp || cdRole(i) === "epn" && nodes2[i].shape.kind === "Complex";
   }
+  function cdLinesSet(ks, key, v) {
+    var ids = ks.map(function(k) {
+      return edges2[k].id;
+    }), keep2 = [];
+    ids.forEach(function(id) {
+      var r = /\|[mrp]\d+$/.test(id) ? id : id.replace(/\|[^|]*$/, "");
+      if (keep2.indexOf(r) < 0) keep2.push(r);
+    });
+    return cdApply(function(t) {
+      ids.forEach(function(id) {
+        t = key === "ecol" ? cdMk.recolourLine(t, id, v || "#000000") : key === "ewid" ? cdMk.rewidthLine(t, id, v) : cdMk.restoich(t, id, v);
+      });
+      return t;
+    }, [], keep2);
+  }
   function cdLineTo(k, f) {
     var id = edges2[k].id, keep2 = /\|[mrp]\d+$/.test(id) ? id : id.replace(/\|[^|]*$/, "");
     return cdApply(function(t) {
@@ -6536,8 +6567,10 @@
           return cdLineTo(k, function(t, id) {
             return cdMk.restoich(t, id, v);
           });
-        }
+        },
+        many: cdLinesSet
       },
+      // several lines' colour, width or cardinality (linesSet)
       node: function(i) {
         return cdProp(i) ? i : -1;
       },
@@ -17920,6 +17953,8 @@
       }
       return;
     }
+    var ks = propEdges();
+    if (ks.length) return linesShow(ks, all);
     Array.prototype.forEach.call(props.querySelectorAll(".m2-mixed"), function(tr) {
       tr.classList.remove("m2-mixed");
     });
@@ -18111,8 +18146,10 @@
     return r;
   }
   var eFor;
+  var eForAll;
   function __run50() {
     eFor = null;
+    eForAll = null;
   }
   function propRx() {
     var f = propFmt();
@@ -18570,6 +18607,10 @@
     var now = { ecol: pl.colour ? (pl.colour(k) || "#000000").slice(0, 7).toLowerCase() : "", ewid: pl.width ? r2(pl.width(k)) : "", card: card || "", bend: bends ? bendsWord(k) : "Sharp" };
     var mixedOpt = field("bend").querySelector('option[value="Mixed"]');
     if (mixedOpt) mixedOpt.hidden = mixedOpt.disabled = now.bend !== "Mixed";
+    bendBlank().hidden = true;
+    Array.prototype.forEach.call(props.querySelectorAll(".m2-ed-pedge tr.m2-mixed"), function(tr) {
+      tr.classList.remove("m2-mixed");
+    });
     var bendRow = bends && hasBends(k), plall = props.querySelector(".m2-ed-plall");
     plall.hidden = !(bendRow || bends && pl.width && pl.setWidth);
     plall.title = bendRow ? "Every line on the map takes this line\u2019s bends and width" : "Every line on the map takes this line\u2019s width";
@@ -18590,7 +18631,147 @@
       if (r[2] === "colour" && document.activeElement !== pk && pk.value !== now.ecol) pk.value = now.ecol;
     });
   }
+  var linesMemo;
+  function hundredths(v) {
+    return String(Math.round(v * 100) / 100);
+  }
+  function linesVals(ks) {
+    var pl = lineFmt().line, key = ks.map(function(k) {
+      return edges2[k] && edges2[k].id;
+    }).join("\0") + "" + (shared.F.beside() || shared.text) + "" + bendsOn();
+    if (linesMemo && linesMemo[0] === key) return linesMemo[1];
+    var ok = ks.every(function(k) {
+      return edges2[k] && edges2[k].path && (!pl.colour || pl.colour(k) != null);
+    }), vals = null;
+    if (ok) {
+      var bent = bendsOn() && ks.every(lineBendable) ? ks.filter(hasBends) : [], cards = pl.count ? ks.map(function(k) {
+        return pl.count(k);
+      }) : null;
+      var port = function(a) {
+        return pl.ports ? ks.map(function(k) {
+          return hundredths(num(edges2[k].path, a) || 0);
+        }) : null;
+      };
+      vals = {
+        ecol: pl.colour ? ks.map(function(k) {
+          return (pl.colour(k) || "#000000").slice(0, 7).toLowerCase();
+        }) : null,
+        ewid: pl.width ? ks.map(function(k) {
+          return hundredths(pl.width(k));
+        }) : null,
+        bend: bent.length ? bent.map(bendsWord) : null,
+        card: cards && cards.every(function(c) {
+          return c !== void 0;
+        }) ? cards.map(function(c) {
+          return c || "";
+        }) : null,
+        sx: port("sx"),
+        sy: port("sy"),
+        tx: port("tx"),
+        ty: port("ty")
+      };
+      if (!EROWS.some(function(r) {
+        return vals[r[0]];
+      })) vals = null;
+    }
+    linesMemo = [key, vals];
+    return vals;
+  }
+  function allSame(vs) {
+    return vs.every(function(v) {
+      return v === vs[0];
+    });
+  }
+  function propEdges() {
+    var f = lineFmt();
+    if (!f || !f.line || shared.selE.length < 2 || shared.selN.length || shared.selP.length || shared.svSel || propRx()) return [];
+    return linesVals(shared.selE) ? shared.selE.slice() : [];
+  }
+  function bendBlank() {
+    var s = field("bend"), o = s.querySelector('option[value=""]');
+    if (!o) {
+      o = document.createElement("option");
+      o.value = "";
+      o.disabled = true;
+      s.insertBefore(o, s.firstChild);
+    }
+    return o;
+  }
+  function linesShow(ks, all) {
+    var vals = linesVals(ks);
+    props.hidden = false;
+    [".m2-ed-pnode", ".m2-ed-pdef", ".m2-ed-pall", ".m2-ed-pstd", ".m2-ed-plall"].forEach(function(c) {
+      props.querySelector(c).hidden = true;
+    });
+    props.querySelector(".m2-ed-pedge").hidden = false;
+    EROWS.forEach(function(r) {
+      var f = field(r[0]), tr = f.closest("tr"), vs = vals[r[0]];
+      tr.hidden = !vs;
+      if (!vs) return;
+      var one = allSame(vs), v = one ? vs[0] : "";
+      tr.classList.toggle("m2-mixed", !one);
+      if (/^[st][xy]$/.test(r[0])) {
+        f.disabled = true;
+        tr.title = "";
+      }
+      if (r[0] === "bend") {
+        var mo = f.querySelector('option[value="Mixed"]');
+        mo.hidden = mo.disabled = v !== "Mixed";
+        bendBlank().hidden = one;
+      }
+      if (!all && document.activeElement === f) return;
+      if (f.value !== v) f.value = v;
+      var pk = f.previousElementSibling;
+      if (r[2] === "colour" && one && document.activeElement !== pk) pk.value = v;
+    });
+  }
+  function lineValue(key, f) {
+    if (key === "ecol") {
+      var c = hex(f.value);
+      return c === null ? null : { v: c === "" || c === "#000000" ? null : c };
+    }
+    if (key === "ewid") {
+      var w = parseFloat(f.value);
+      return isFinite(w) ? { v: Math.round(Math.min(Math.max(w, 0.25), 6) * 100) / 100 } : null;
+    }
+    var n = cardOf(f);
+    return n === null ? null : { v: n };
+  }
+  function linesSet(key, ids) {
+    var f = field(key), pf = lineFmt(), ks = ids.map(function(id) {
+      return edges2.findIndex(function(q) {
+        return q.id === id;
+      });
+    }).filter(function(k) {
+      return k >= 0;
+    });
+    if (!pf || !pf.line || ks.length < 2) {
+      propsShow(true);
+      return;
+    }
+    if (key === "bend") {
+      f.blur();
+      var bent = ks.filter(hasBends).map(function(k) {
+        return edges2[k].id;
+      });
+      if (!bendsOn() || !kindOf2(f.value) || !linesKind(bent, kindOf2(f.value))) propsShow(true);
+      return;
+    }
+    var vals = linesVals(ks), x = f.value.trim() === "" && vals && vals[key] && !allSame(vals[key]) ? null : lineValue(key, f);
+    if (!x || !pf.line.many || !pf.line.many(ks, key, x.v)) propsShow(true);
+  }
   function edgeSet(key) {
+    var live = propEdges().map(function(j) {
+      return edges2[j].id;
+    }), many = key === "bend" ? live : eForAll && eForAll.join("\0") === live.join("\0") ? eForAll : null;
+    if (many && many.length) {
+      linesSet(key, many);
+      return;
+    }
+    if (key !== "bend" && eForAll) {
+      propsShow(true);
+      return;
+    }
     var f = field(key), k = key === "bend" ? propEdge() : edges2.findIndex(function(q) {
       return q.id === eFor;
     }), pf = lineFmt();
@@ -18602,22 +18783,18 @@
       return;
     }
     if (key === "ecol") {
-      var c = hex(f.value);
-      if (c === null) {
-        propsShow(true);
-        return;
-      }
-      if (!pf.line.set(k, c === "" || c === "#000000" ? null : c)) propsShow(true);
+      var c = lineValue(key, f);
+      if (!c || !pf.line.set(k, c.v)) propsShow(true);
       return;
     }
     if (key === "card") {
-      var v = cardOf(f);
-      if (v === null || !pf.line.setCount || !pf.line.setCount(k, v)) propsShow(true);
+      var n = lineValue(key, f);
+      if (!n || !pf.line.setCount || !pf.line.setCount(k, n.v)) propsShow(true);
       return;
     }
     if (key === "ewid") {
-      var w = parseFloat(f.value);
-      if (!isFinite(w) || !pf.line.setWidth(k, Math.round(Math.min(Math.max(w, 0.25), 6) * 100) / 100)) propsShow(true);
+      var w = lineValue(key, f);
+      if (!w || !pf.line.setWidth(k, w.v)) propsShow(true);
       return;
     }
     var end = key.charAt(0) === "t", v = parseFloat(f.value), a = end ? ["tx", "ty"] : ["sx", "sy"];
@@ -18711,9 +18888,12 @@
       var f = field(r[0]);
       [f, f.previousElementSibling].filter(Boolean).forEach(function(x) {
         x.addEventListener("focus", function() {
-          var k = propEdge();
+          var ks = propEdges(), k = propEdge();
           if (k < 0) k = lineOfRx();
           eFor = k < 0 ? null : edges2[k].id;
+          eForAll = ks.length ? ks.map(function(j) {
+            return edges2[j].id;
+          }) : null;
         });
       });
       f.addEventListener("change", function() {
@@ -19591,6 +19771,7 @@
         ["Image in Properties, or a PNG or SVG dropped on a compartment or species", "an image drawn in the box; Fit box to image on the right click", "CellDesigner"],
         ["Right click on empty map space, Add background image, or a PNG or SVG dropped there", "an image under the whole map: click to select, drag to move, handles to resize (Shift keeps proportions), Delete to remove", "CellDesigner"],
         ["Text in the palette, then a click on the map and typing (Enter a new line, Esc to end)", "words anywhere, attached to nothing: drag to move, handles to resize, double click to type again, arrows to nudge, Delete to remove; Font size, Text colour and Fit box to text in the left panel", "CellDesigner"],
+        ["Properties with several glyphs or several lines selected", "the rows they share; a value that differs left empty, a value typed set for all of them in one undo step", "SBGN-ML, CellDesigner"],
         ["Set as default, in Properties", "the next ones of that kind made this size and look", "SBGN-ML, CellDesigner"],
         ["Colours, Original", "puts back the map\u2019s own colours after another choice", "SBGN-ML, CellDesigner"]
       ]]

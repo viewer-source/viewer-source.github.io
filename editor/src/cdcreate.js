@@ -1545,6 +1545,14 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     }
     function cdMember(i) { var n = nodes2[i]; return n.up != null && nodes2[n.up].shape.kind === 'Complex'; }   // a complex's member (a complex inside one too)
     function cdProp(i) { return cdSpecies(i) || cdMember(i) || nodes2[i].comp || (cdRole(i) === 'epn' && nodes2[i].shape.kind === 'Complex'); }   // what Properties and resizing are for: a species, a member (its complex growing round it), a complex, a compartment
+    function cdLinesSet(ks, key, v) {   // one undo step, as cdLineTo for each line
+      var ids = ks.map(function (k) { return edges2[k].id; }), keep = [];
+      ids.forEach(function (id) { var r = /\|[mrp]\d+$/.test(id) ? id : id.replace(/\|[^|]*$/, ''); if (keep.indexOf(r) < 0) keep.push(r); });
+      return cdApply(function (t) {
+        ids.forEach(function (id) { t = key === 'ecol' ? cdMk.recolourLine(t, id, v || '#000000') : key === 'ewid' ? cdMk.rewidthLine(t, id, v) : cdMk.restoich(t, id, v); });
+        return t;
+      }, [], keep);
+    }
     function cdLineTo(k, f) {   // the line, or its whole reaction, changed by f and selected again
       var id = edges2[k].id, keep = /\|[mrp]\d+$/.test(id) ? id : id.replace(/\|[^|]*$/, '');
       return cdApply(function (t) { return f(t, id); }, [], [keep]);
@@ -1608,7 +1616,8 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       line: { colour: cdLineColour, set: function (k, c) { return cdLineTo(k, function (t, id) { return cdMk.recolourLine(t, id, c || '#000000'); }); },
         width: function (k) { return cdLineRead(k)[3]; }, setWidth: function (k, w) { return cdLineTo(k, function (t, id) { return cdMk.rewidthLine(t, id, w); }); }, ports: false,
         count: function (k) { return /\|[rp]\d+$/.test(edges2[k].id) ? cdCount(edges2[k].id) : undefined; },   // an added reactant's or product's own number (the main ones are the reaction's rows)
-        setCount: function (k, v) { return cdLineTo(k, function (t, id) { return cdMk.restoich(t, id, v); }); } },
+        setCount: function (k, v) { return cdLineTo(k, function (t, id) { return cdMk.restoich(t, id, v); }); },
+        many: cdLinesSet },   // several lines' colour, width or cardinality (linesSet)
       node: function (i) { return cdProp(i) ? i : -1; },
       off: function (k, i) {   // pNow: look's, read just before; no Text colour or Bold (CellDesigner keeps only a name's size); Picture on a compartment or a species not a member (cdPicAble); no SBGN-ML row (a line's colour, an antenna, a tag's Orientation, a compartment's Shape); a compartment no border width, multimer or font size (CellDesigner keeps none for its name), a complex no multimer, an Unknown no border width
         if (k === 'pic') return !cdPicAble(i);

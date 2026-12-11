@@ -55,6 +55,7 @@ import { box, on } from './core.js';
           ['Image in Properties, or a PNG or SVG dropped on a compartment or species', 'an image drawn in the box; Fit box to image on the right click', 'CellDesigner'],
           ['Right click on empty map space, Add background image, or a PNG or SVG dropped there', 'an image under the whole map: click to select, drag to move, handles to resize (Shift keeps proportions), Delete to remove', 'CellDesigner'],
           ['Text in the palette, then a click on the map and typing (Enter a new line, Esc to end)', 'words anywhere, attached to nothing: drag to move, handles to resize, double click to type again, arrows to nudge, Delete to remove; Font size, Text colour and Fit box to text in the left panel', 'CellDesigner'],
+          ['Properties with several glyphs or several lines selected', 'the rows they share; a value that differs left empty, a value typed set for all of them in one undo step', 'SBGN-ML, CellDesigner'],
           ['Set as default, in Properties', 'the next ones of that kind made this size and look', 'SBGN-ML, CellDesigner'],
           ['Colours, Original', 'puts back the map\u2019s own colours after another choice', 'SBGN-ML, CellDesigner']]]
       ];
