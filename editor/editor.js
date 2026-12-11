@@ -8736,18 +8736,22 @@
       }];
     })));
   }
-  function moveMenu(m, x, y) {
+  function moveMenu(m, x, y, then) {
     var site2 = (V.siteList || []).map(function(s) {
       return s.group;
     });
     var gs = V.listGroups().filter(function(n) {
       return n && (ownGroup(n) || site2.indexOf(n) >= 0);
     });
+    var go = function(n) {
+      var p = moveU([m.id], n, true);
+      if (then) Promise.resolve(p).then(then);
+    };
     V.listMenu(x, y, [["No group", function() {
-      moveU([m.id], "", true);
+      go("");
     }, !m.group], null].concat(gs.map(function(n) {
       return [n, function() {
-        moveU([m.id], n, true);
+        go(n);
       }, n === m.group];
     })));
   }
@@ -10024,6 +10028,70 @@
     if (w) return !!gh2 && !V.webRo && !w.binned && canRename(w, gh2);
     if (isPub(m)) return !m.publicAt && !!gh2 && !!siteRepo() && !m.binned;
     return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2 && !/^maps\/sbgn-ml\//.test(m.editPath || ""));
+  }
+  function webOk(m) {
+    var w = siteWork(m);
+    return w && !w.binned && !V.webRo && !!(repo() && token() && siteRepo()) && !V.oneRepo ? w : null;
+  }
+  function webItems(m, x, y) {
+    var w = webOk(m), top = [], last = [];
+    if (!w) return { top, last };
+    if (canRename(m, true)) top.push(["Rename map", function() {
+      renameMap(m.id);
+    }]);
+    if (canCopy(w)) top.push(["Make a copy", function() {
+      webCopy(m);
+    }]);
+    if (movable(w) && V.listGroups().length) top.push(["Move to...", function() {
+      moveMenu(w, x, y, function() {
+        return goLive(w);
+      });
+    }]);
+    if (canDelete(w, true)) last.push(["Delete map", function() {
+      webDelete(m);
+    }, false, DEL_KEY]);
+    return { top, last };
+  }
+  function webCopy(m) {
+    var w = webOk(m);
+    if (!w || !canCopy(w)) return;
+    if (naming) naming(true);
+    var seen2 = isLive(w) ? function() {
+      return textNow(w);
+    } : function() {
+      return textNow(m);
+    };
+    return listMade(function() {
+      return copyOf(w, seen2, "Copy of " + mapName(m), false).then(function(r) {
+        var sid = r.site;
+        if (!sid) return;
+        var name2 = publicNameFor({ id: sid, topic: r.title, title: r.title });
+        pubGiven = pubGiven || {};
+        pubGiven[sid] = name2;
+        liveNow[sid] = 1;
+        return siteFront(sid, { set: { public: JSON.stringify(name2), published: JSON.stringify("live") } }, "Map copied on the website in the viewer").then(function() {
+          privSoon();
+          if (!privRun) privRead();
+        }).catch(function(e) {
+          if (e === WAIT) return;
+          delete pubGiven[sid];
+          delete liveNow[sid];
+          tell(pubSay(e, "The copy is not on the website", true));
+        });
+      });
+    }).catch(function(e) {
+      tell("No copy made (" + (e && e.message ? e.message : e) + ").");
+    });
+  }
+  function webDelete(m) {
+    var w = webOk(m);
+    if (!w || !canDelete(w, true)) return;
+    var rows = Array.prototype.slice.call(document.querySelectorAll("#m2-list .m2-map:not(.m2-binned)")), i = rows.findIndex(function(b) {
+      return b.dataset.id === m.id;
+    });
+    var next = i < 0 ? null : rows[i + 1] || rows[i - 1];
+    if (next && V.chosen && (V.chosen.id === m.id || V.chosen.id === w.id)) V.go(next.dataset.id);
+    return binU([w]);
   }
   function siteNamed(list2) {
     return list2.map(function(m) {
@@ -12419,6 +12487,14 @@
         }
         return;
       }
+      var wm = m && !m.binned && webOk(m);
+      if (wm && list2 && list2.offsetParent) {
+        if (canDelete(wm, true)) {
+          e.preventDefault();
+          webDelete(m);
+        }
+        return;
+      }
       if (!list2 || !list2.offsetParent || !m || m.binned || !canDelete(m, !!(repo() && token()))) return;
       e.preventDefault();
       var items2 = Array.prototype.slice.call(list2.querySelectorAll(".m2-map:not(.m2-binned)")), i = items2.findIndex(function(b) {
@@ -13469,6 +13545,7 @@
       canRenameGroup,
       renameMap,
       canRename,
+      webItems,
       newMap: function(g, f) {
         return listMade(function() {
           return newMap(g, f);

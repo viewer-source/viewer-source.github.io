@@ -2416,9 +2416,9 @@ page, so its styles keep the base they were made on).
     var row = e.target.closest('.m2-map'), dm = row && !inBin && byId[row.dataset.id];
     if (isSite(dm)) {   // Website and GitHub: a published map in Website is acted on in GitHub, its name too here
       var ow = ownerOf(dm);
-      items = ow ? [['Open in GitHub', function () { setHeld(null); setSpace('mine'); go(ow.id); }]] : [];
-      if (ow && own && own.canRename(dm, editor.hasToken())) items.unshift(['Rename map', function () { own.renameMap(dm.id); }]);   // its name, as an edit made in Website (own.js renameMap)
-      items.mapItems = items.length; last = [];
+      var wi = ow && own && own.webItems ? own.webItems(dm, e.clientX, e.clientY) : { top: [], last: [] };   // Rename map, Make a copy, Move to... and Delete map, as edits made in Website (own.js webItems)
+      items = wi.top.concat(ow ? [['Open in GitHub', function () { setHeld(null); setSpace('mine'); go(ow.id); }]] : []);
+      items.mapItems = items.length; last = wi.last;
     }
     var one = dm && !(picked.length > 1 && picked.indexOf(dm.id) >= 0), grp = !row && !inBin && e.target.closest('.m2-group:not(.m2-link-group)');
     // Keep for offline: on one map after its downloads (both take the map to this device); on a group or the list a group of its own
@@ -4775,12 +4775,22 @@ page, so its styles keep the base they were made on).
     // that ID); in the other ways they stay out of the list
     siteVers = {}; siteVerList = []; pnOf = {}; ownerByPn = {};
     if (spacesFlow()) {
-      maps.forEach(function (m) { if (m.priv && !m.binned && m.publicName) ownerByPn[m.publicName] = m; });
+      var gonePn = {}, follows = function (ow) { return !!(ow && own && own.isLive && own.isLive(ow)); };
+      maps.forEach(function (m) { if (m.priv && m.publicName) { if (!m.binned) ownerByPn[m.publicName] = m; else if (follows(m)) gonePn[m.publicName] = 1; } });
+      var put = function (s, pn) { byId[s.id] = siteVers[s.id] = s; pnOf[s.id] = pn; siteVerList.push(s); if (s.mapId) idOf[s.mapId] = s.id; };   // Website and GitHub: the ID is the website's, so it opens the website row
       publicVersions.forEach(function (m) {
+        if (gonePn[m.id] && !ownerByPn[m.id]) return;   // its map deleted in Website (own.js webDelete): off the website once built, out of the list now
         var s = asSource(byId[m.id] ? Object.assign({}, m, { id: m.id + '@site' }) : m), ow = ownerByPn[m.id];
-        if (ow && own && own.isLive && own.isLive(ow) && ow.topic && ow.topic !== s.topic) s = Object.assign({}, s, { topic: ow.topic, title: s.title === s.topic ? ow.topic : s.title });   // following its map (own.js goLive): the map's name, the build's to come
-        byId[s.id] = siteVers[s.id] = s; pnOf[s.id] = m.id; siteVerList.push(s);
-        if (s.mapId) idOf[s.mapId] = s.id;   // Website and GitHub: the ID is the website's, so it opens the website row
+        if (follows(ow)) s = Object.assign({}, s, { group: ow.group || '', order: ow.order || 0 }, ow.topic && ow.topic !== s.topic ? { topic: ow.topic, title: s.title === s.topic ? ow.topic : s.title } : {});   // following its map (own.js goLive): the map's name, group and place, the build's to come
+        put(s, m.id);
+      });
+      // a map following its map with no public version yet (a copy made in Website, own.js webCopy): its row now, drawn
+      // from the map itself, the build's version to come
+      var built = {}; publicVersions.forEach(function (m) { built[m.id] = 1; });
+      Object.keys(ownerByPn).forEach(function (pn) {
+        var ow = ownerByPn[pn];
+        if (built[pn] || !follows(ow)) return;
+        put(Object.assign({}, ow, { id: byId[pn] ? pn + '@site' : pn, priv: false, mine: false, publicName: undefined, publishedAt: undefined, tag: 'public', mapId: undefined }), pn);
       });
     }
     listRow();

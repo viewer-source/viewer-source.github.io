@@ -6,7 +6,7 @@
 //   3. GitHub holds the two private maps, not the public version, and Deleted.
 //   4. The address: the working version's ID opens it in GitHub, the public name the site's state in Website.
 //   5. The working version changed since published: no mark on either row (no comparison kept between the two).
-//   6. Right-click on the public version in Website: Rename map and Open in GitHub, no Move, Delete or Publish.
+//   6. Right-click on the public version in Website: Rename map, Make a copy, Move to..., Open in GitHub, Delete map; no Publish.
 //   7. E on the public version in Website: editing in Website, never another space, the map's row chosen, the address its
 //      public name.
 //   8. A reload keeps the space (the map's address kept), the map as edited; the list is never drawn without the switch first.
@@ -25,6 +25,8 @@
 //      map's page takes the name, its public version follows the map from then on (published: live), the row shows the
 //      new name at once and keeps its address; Cmd+Z gives the name back; a visitor, and Website maps not editable,
 //      get no rename. Run before 16.
+//  18. A Website row's Make a copy, Move to... and Delete map (book/website-editing.md): each done on its working map,
+//      its public version following the map, the row at once; each undone by Cmd+Z.
 //  16. The GitHub tab emptied by deleting its last map: the tabs stay, GitHub chosen, Deleted in sight; Cmd+Z brings it back
 //      there.
 //   No script error.
@@ -40,7 +42,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var text = await (await fetch(base + 'downloads/test-glycolysis-celldesigner.xml')).text();
   if (!/<sbml/.test(text)) { console.log('WRONG the test map was not read from the site'); process.exit(1); }
-  var D = { files: {}, commits: [], at: {} }, S = { writes: 0 }, puts = [], refuse = false, extra = [];
+  var G = { blobs: {}, trees: {}, commits: {} }, D = { files: {}, commits: [], at: {} }, S = { writes: 0 }, puts = [], refuse = false, extra = [];
   var commit = function (msg) { var sha = crypto.createHash('sha1').update('c' + D.commits.length + msg).digest('hex'); D.commits.push(sha); D.at[sha] = Object.assign({}, D.files); return sha; };
   D.files['maps/' + ID + '.xml'] = text; D.files['maps/' + ID2 + '.xml'] = text; D.files['maps/' + ID2 + '.md'] = page0('Space test second');
   D.files['maps/' + ID + '.md'] = page0('Space test map'); var c0 = commit('start');
@@ -70,6 +72,18 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
       if (site) { if (meth !== 'GET') S.writes++; return json(404, { message: 'Not Found' }); }
       if (refuse && meth !== 'GET') return json(403, { message: 'Resource not accessible by personal access token' });
       if (rest === '/git/ref/heads/main') return json(200, { object: { sha: head() } });
+      // the Git data calls a new map (Make a copy) is written by: blobs, a tree on the commit's, a commit, the ref moved
+      var gb = function () { return JSON.parse(r.postData() || '{}'); };
+      if (rest === '/git/blobs' && meth === 'POST') { var bt = gb().content; G.blobs[gitSha(bt)] = bt; return json(201, { sha: gitSha(bt) }); }
+      var gc = rest.match(/^\/git\/commits\/([0-9a-f]+)$/);
+      if (gc) return json(200, { sha: gc[1], tree: { sha: 'tree-' + gc[1] } });
+      if (rest === '/git/trees' && meth === 'POST') {
+        var tb = gb(), base = Object.assign({}, (G.trees[tb.base_tree] || D.at[tb.base_tree.replace(/^tree-/, '')] || D.files));
+        tb.tree.forEach(function (x) { if (x.sha === null) delete base[x.path]; else base[x.path] = x.content != null ? x.content : G.blobs[x.sha]; });
+        var ts = 'tree-' + crypto.createHash('sha1').update(JSON.stringify(base)).digest('hex'); G.trees[ts] = base; return json(201, { sha: ts });
+      }
+      if (rest === '/git/commits' && meth === 'POST') { var cb = gb(), cs = crypto.createHash('sha1').update(cb.tree + cb.message + D.commits.length).digest('hex'); G.commits[cs] = G.trees[cb.tree]; return json(201, { sha: cs }); }
+      if (rest === '/git/refs/heads/main' && meth === 'PATCH') { var rs = gb().sha; D.files = Object.assign({}, G.commits[rs]); D.commits.push(rs); D.at[rs] = Object.assign({}, D.files); return json(200, { object: { sha: rs } }); }
       var F = ref === 'main' ? D.files : D.at[ref];
       if (!F) return json(404, { message: 'No commit found for the ref ' + ref });
       if (rest === '/contents/maps') return json(200, Object.keys(F).filter(function (p) { return /^maps\/[^/]+$/.test(p); }).map(function (p) { return { name: p.split('/')[1], path: p, type: 'file', sha: gitSha(F[p]) }; }));
@@ -165,7 +179,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   // 6. right-click in Site
   await load(page, PN);
   var M = await menuOf(page, PN);
-  ok('6. Rename map first, then Open in GitHub, nothing else of the working version', M[0] === 'Rename map' && M[1] === 'Open in GitHub' && !M.some(function (x) { return /^(Move to\.\.\.|Delete map|Publish|Publish this version|Unpublish)$/.test(x); }), M.join(' / '));
+  ok('6. Rename map, Make a copy, Move to..., Open in GitHub, Delete map last; no Publish', M.slice(0, 4).join() === 'Rename map,Make a copy,Move to...,Open in GitHub' && M[M.length - 1] === 'Delete map' && !M.some(function (x) { return /^(Publish|Publish this version|Unpublish)$/.test(x); }), M.join(' / '));
 
   // 7. E on the public version
   await load(page, PN);
@@ -198,7 +212,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await load(page, ID3 + '@site');
   ok('10. the site\'s state at <ID>@site, in Site', (await on(page)) === ID3 + '@site' && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await sw(page)));
   M = await menuOf(page, ID3 + '@site');
-  ok('10. its menu: Rename map and Open in GitHub of the map\'s items', M[0] === 'Rename map' && M[1] === 'Open in GitHub' && M.indexOf('Delete map') < 0, M.join(' / '));
+  ok('10. its menu: the Website row\'s items', M.slice(0, 4).join() === 'Rename map,Make a copy,Move to...,Open in GitHub' && M[M.length - 1] === 'Delete map', M.join(' / '));
 
   // 11. leaving edit after E on the public version: back in Site on it
   await load(page, PN);
@@ -285,7 +299,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var tip17 = await page.$eval('#m2-list .m2-map[data-id="' + ID3 + '@site"]', function (x) { return x.title; });
   await page.dblclick('#m2-list .m2-map[data-id="' + ID3 + '@site"]'); await page.waitForTimeout(500);
   var noField = !(await page.$('#m2-list input.m2-map-edit'));
-  ok('17. Website maps not editable: no Rename map, no double-click rename', M.indexOf('Rename map') < 0 && !/Double-click to rename/.test(tip17) && noField, M.join(' / ') + ' | ' + tip17 + ' | field ' + !noField);
+  ok('17. Website maps not editable: no Rename map, Make a copy, Move to... or Delete map, no double-click rename', !M.some(function (x) { return /^(Rename map|Make a copy|Move to\.\.\.|Delete map)$/.test(x); }) && !/Double-click to rename/.test(tip17) && noField, M.join(' / ') + ' | ' + tip17 + ' | field ' + !noField);
   await page.evaluate(function () { localStorage.removeItem('atlas-website-ro'); });
   // 17. a Website row renamed: ID3 (published at a commit, under its own ID) by a double-click
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control', NEW3 = 'Space test same renamed', front3 = function () { return D.files['maps/' + ID3 + '.md']; };
@@ -323,8 +337,52 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('17. its working map renamed, the row too', /topic: "Space test map renamed"/.test(D.files['maps/' + ID + '.md']) && (await name(PN)) === 'Space test map renamed', D.files['maps/' + ID + '.md'] + ' | ' + (await name(PN)));
   await page.click('#m2-list .m2-spaces button:has-text("GitHub")'); await page.waitForTimeout(3000);
   ok('17. the GitHub tab: the working map under the new name', (await name(ID)) === 'Space test map renamed', await name(ID));
+  // 18. the Website row's folder actions (book/website-editing.md), on PN: each on its working map, its row at once
+  var pick = async function (page, id, item) {
+    var x = await row(page, id); if (!x) return false; await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300);
+    var b = await page.$('.m2-cx[role="menu"] > button:text-is("' + item + '")'); if (b) { await b.click(); return true; }
+    await page.keyboard.press('Escape'); return false;
+  };
+  var front1 = function () { return D.files['maps/' + ID + '.md']; }, NAME1 = 'Space test map renamed';
+  var rowOf = function (n) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, n) { var r = l.filter(function (x) { var t = x.querySelector('.m2-name'); return t && t.textContent === n; })[0]; return r ? { id: r.dataset.id, group: r.getAttribute('data-group') || '' } : null; }, n); };
+  await load(page, PN);
+  ok('18. Make a copy', await pick(page, PN, 'Make a copy'));
+  await page.waitForTimeout(8000);
+  var cmd = Object.keys(D.files).filter(function (f) { return /^maps\/copy-of-[^/]*\.md$/.test(f); })[0] || '', cfront = function () { return D.files[cmd] || ''; };
+  var crow = await rowOf('Copy of ' + NAME1);
+  ok('18. the copy: a map of the data repository, public at once and following its map', !!cmd && /public: "[a-z0-9-]+"/.test(cfront()) && /published: "live"/.test(cfront()) && /group: "Space test"/.test(cfront()), cmd + ' | ' + cfront());
+  ok('18. its Website row at once, in the group, still in Website', !!crow && crow.group === 'Space test' && (await sw(page)) === 'Website* GitHub', JSON.stringify(crow) + ' ' + (await sw(page)));
+  await page.mouse.click(700, 450); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(6000);
+  ok('18. Cmd+Z: the copy in Deleted (off the website), its row gone', /deleted: /.test(cfront()) && !(await rowOf('Copy of ' + NAME1)), cfront() + ' | ' + JSON.stringify(await rowOf('Copy of ' + NAME1)));
+  // Move to...
+  await load(page, PN);
+  var mr = await row(page, PN); await mr.click({ button: 'right' }); await page.waitForTimeout(300);
+  var mvb = await page.$('.m2-cx[role="menu"] > button:text-is("Move to...")'); if (mvb) await mvb.click(); await page.waitForTimeout(300);
+  var tg = await page.$('.m2-cx[role="menu"] > button:text-is("SBGN samples")'); if (tg) await tg.click();
+  ok('18. Move to... offers the Website groups', !!mvb && !!tg);
+  await page.waitForTimeout(6000);
+  var g18 = await page.$eval('#m2-list .m2-map[data-id="' + PN + '"]', function (x) { return x.getAttribute('data-group'); }).catch(function () { return '(no row)'; });
+  ok('18. moved: its page in the new group, following its map, the row there at once', /group: "SBGN samples"/.test(front1()) && /published: "live"/.test(front1()) && g18 === 'SBGN samples', front1() + ' | ' + g18);
+  await page.mouse.click(700, 450); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(6000);
+  g18 = await page.$eval('#m2-list .m2-map[data-id="' + PN + '"]', function (x) { return x.getAttribute('data-group'); }).catch(function () { return '(no row)'; });
+  ok('18. Cmd+Z: back in its group, page and row', /group: "Space test"/.test(front1()) && g18 === 'Space test', front1() + ' | ' + g18);
+  // Delete map
+  await load(page, PN);
+  ok('18. Delete map', await pick(page, PN, 'Delete map'));
+  await page.waitForTimeout(6000);
+  ok('18. deleted: its working map in Deleted (off the website once built), its Website row gone, still in Website', /deleted: /.test(front1()) && !(await page.$('#m2-list .m2-map:not(.m2-binned)[data-id="' + PN + '"]')) && (await sw(page)) === 'Website* GitHub', front1() + ' | ' + (await sw(page)));
+  await page.mouse.click(700, 450); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(6000);
+  ok('18. Cmd+Z: the map back, its row too', !/deleted: /.test(front1()) && !!(await page.$('#m2-list .m2-map:not(.m2-binned)[data-id="' + PN + '"]')), front1());
+  // Cmd+Delete on the Website row shown, as its Delete map
+  await load(page, PN); await list(page);
+  await page.mouse.click(700, 450); await page.keyboard.press(mod + '+Backspace'); await page.waitForTimeout(6000);
+  ok('18. ' + (mod === 'Meta' ? 'Cmd' : 'Ctrl') + '+Delete on the Website row shown: its map in Deleted, the row gone', /deleted: /.test(front1()) && !(await page.$('#m2-list .m2-map:not(.m2-binned)[data-id="' + PN + '"]')), front1());
+  await page.keyboard.press(mod + '+z'); await page.waitForTimeout(6000);
+  ok('18. Cmd+Z: back again', !/deleted: /.test(front1()) && !!(await page.$('#m2-list .m2-map:not(.m2-binned)[data-id="' + PN + '"]')), front1());
+  ok('18. nothing written to the site repository', !S.writes, S.writes);
+
   // 16. the GitHub tab emptied: the tabs stay, GitHub chosen with Deleted in sight; Cmd+Z brings the map back there
-  ['maps/' + ID + '.xml', 'maps/' + ID + '.md', 'maps/' + ID3 + '.xml', 'maps/' + ID3 + '.md', 'maps/' + ID4 + '.sbgn', 'maps/' + ID4 + '.md'].forEach(function (f) { delete D.files[f]; });
+  ['maps/' + ID + '.xml', 'maps/' + ID + '.md', 'maps/' + ID3 + '.xml', 'maps/' + ID3 + '.md', 'maps/' + ID4 + '.sbgn', 'maps/' + ID4 + '.md'].concat(Object.keys(D.files).filter(function (f) { return /^maps\/copy-of-/.test(f); })).forEach(function (f) { delete D.files[f]; });   // the copy of 18 too
   commit('only the second'); extra = [];
   var mod16 = process.platform === 'darwin' ? 'Meta' : 'Control', p16 = await mk(true); await load(p16, ID2); await list(p16);
   var bin16 = function () { return p16.$eval('#m2-list .m2-bin', function (h) { return h.textContent; }).catch(function () { return ''; }); };

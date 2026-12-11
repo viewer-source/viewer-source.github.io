@@ -428,11 +428,12 @@ import { ask, tell } from './say.js';
         return [n, function () { V.pickSet([]); moveU(ids, n, true); }];
       })));
     }
-    function moveMenu(m, x, y) {   // the groups the map can go to, in the list's order; its own greyed
+    function moveMenu(m, x, y, then) {   // the groups the map can go to, in the list's order; its own greyed. then: after the move is made (webItems: its public version following it)
       var site = (V.siteList || []).map(function (s) { return s.group; });
       var gs = V.listGroups().filter(function (n) { return n && (ownGroup(n) || site.indexOf(n) >= 0); });
-      V.listMenu(x, y, [['No group', function () { moveU([m.id], '', true); }, !m.group], null].concat(gs.map(function (n) {
-        return [n, function () { moveU([m.id], n, true); }, n === m.group];
+      var go = function (n) { var p = moveU([m.id], n, true); if (then) Promise.resolve(p).then(then); };
+      V.listMenu(x, y, [['No group', function () { go(''); }, !m.group], null].concat(gs.map(function (n) {
+        return [n, function () { go(n); }, n === m.group];
       })));
     }
     // Make a copy, in the list's menu: a new map named Copy of <name> (as in Google Docs), in the same group right under
@@ -1235,6 +1236,47 @@ import { ask, tell } from './say.js';
     // in Website (book/website-editing.md), so not with Website maps not editable
     function siteWork(m) { return m && V.workOf ? V.workOf(m) : null; }
     function canRename(m, gh) { var w = siteWork(m); if (w) return !!gh && !V.webRo && !w.binned && canRename(w, gh); if (isPub(m)) return !m.publicAt && !!gh && !!siteRepo() && !m.binned; return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh && !/^maps\/sbgn-ml\//.test(m.editPath || '')); }   // one on its way to the site: in its page there too
+    // A Website row's own items (book/website-editing.md, the folder's actions): each done on its working map as an edit
+    // made in Website, its public version following the map from then on (goLive), so visitors see it after the build,
+    // the row at once (the viewer's siteVers). Not for visitors, nor with Website maps not editable
+    function webOk(m) { var w = siteWork(m); return w && !w.binned && !V.webRo && !!(repo() && token() && siteRepo()) && !V.oneRepo ? w : null; }
+    function webItems(m, x, y) {
+      var w = webOk(m), top = [], last = [];
+      if (!w) return { top: top, last: last };
+      if (canRename(m, true)) top.push(['Rename map', function () { renameMap(m.id); }]);
+      if (canCopy(w)) top.push(['Make a copy', function () { webCopy(m); }]);
+      if (movable(w) && V.listGroups().length) top.push(['Move to...', function () { moveMenu(w, x, y, function () { return goLive(w); }); }]);
+      if (canDelete(w, true)) last.push(['Delete map', function () { webDelete(m); }, false, DEL_KEY]);
+      return { top: top, last: last };
+    }
+    // Make a copy in Website: Copy of <name> right under it, a map of the data repository as Make a copy makes one in
+    // GitHub, public at once and following its map (published: live) under a public name of its own; of the version
+    // visitors see (the working map's when it follows the map, else the public version's file). Its row shows at once;
+    // undone into Deleted, which takes it off the website again
+    function webCopy(m) {
+      var w = webOk(m); if (!w || !canCopy(w)) return;
+      if (naming) naming(true);
+      var seen = isLive(w) ? function () { return textNow(w); } : function () { return textNow(m); };
+      return listMade(function () {
+        return copyOf(w, seen, 'Copy of ' + mapName(m), false).then(function (r) {
+          var sid = r.site; if (!sid) return;
+          var name = publicNameFor({ id: sid, topic: r.title, title: r.title });
+          pubGiven = pubGiven || {}; pubGiven[sid] = name; liveNow[sid] = 1;
+          return siteFront(sid, { set: { public: JSON.stringify(name), published: JSON.stringify('live') } }, 'Map copied on the website in the viewer')
+            .then(function () { privSoon(); if (!privRun) privRead(); })
+            .catch(function (e) { if (e === WAIT) return; delete pubGiven[sid]; delete liveNow[sid]; tell(pubSay(e, 'The copy is not on the website', true)); });
+        });
+      }).catch(function (e) { tell('No copy made (' + (e && e.message ? e.message : e) + ').'); });
+    }
+    // Delete map in Website: its working map into Deleted (a map in Deleted is never on the website: build.py
+    // stage_public), its row gone at once, the next row shown; Cmd+Z brings both back
+    function webDelete(m) {
+      var w = webOk(m); if (!w || !canDelete(w, true)) return;
+      var rows = Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)')), i = rows.findIndex(function (b) { return b.dataset.id === m.id; });
+      var next = i < 0 ? null : rows[i + 1] || rows[i - 1];
+      if (next && V.chosen && (V.chosen.id === m.id || V.chosen.id === w.id)) V.go(next.dataset.id);
+      return binU([w]);
+    }
     function siteNamed(list) {   // the names given here over the site's list (copies: the site's own entries untouched)
       return list.map(function (m) {
         var n = renamed[m.id];
@@ -2572,6 +2614,8 @@ import { ask, tell } from './say.js';
         if (ms.length) { e.preventDefault(); binU(ms, true); }
         return;
       }
+      var wm = m && !m.binned && webOk(m);
+      if (wm && list && list.offsetParent) { if (canDelete(wm, true)) { e.preventDefault(); webDelete(m); } return; }   // a Website row: Delete map as its menu offers it
       if (!list || !list.offsetParent || !m || m.binned || !canDelete(m, !!(repo() && token()))) return;
       e.preventDefault();
       var items = Array.prototype.slice.call(list.querySelectorAll('.m2-map:not(.m2-binned)')), i = items.findIndex(function (b) { return b.dataset.id === m.id; });
@@ -3130,7 +3174,7 @@ import { ask, tell } from './say.js';
     own = {
       read: function () { return mineIn; },
       here: function () { return (groupsHere = mineGroupsHere()); }, groups: function () { return groupsHere; }, order: mineGroups,   // order: every group the reader made, on the site or not, in their order
-      withMine: withMine, addPaint: addPaint, isGroup: ownGroup, movable: movable, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
+      withMine: withMine, addPaint: addPaint, isGroup: ownGroup, movable: movable, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, webItems: webItems, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
       rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, goLive: goLive, isLive: isLive, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
       tool: { kind: function (id) { return fmtOf(V.byId[id] || {}); }, name: function (id) { var m = V.byId[id]; return m ? mapName(m) : ''; }, text: function (id) { var m = V.byId[id]; return m ? textNow(m) : Promise.reject(new Error('the map is no longer in the list')); }, add: fromTool }   // what a tool's run is handed (tools.js)
     };
