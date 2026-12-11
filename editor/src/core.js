@@ -2626,7 +2626,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         return 'M' + x + ' ' + (y + h / 2) + 'A' + w / 2 + ' ' + h / 2 + ' 0 1 1 ' + (x + w) + ' ' + (y + h / 2) + 'A' + w / 2 + ' ' + h / 2 + ' 0 1 1 ' + x + ' ' + (y + h / 2) + 'Z';
       if (k === 'Phenotype') return poly([[x + i, y], [x + w - i, y], [x + w, y + h / 2], [x + w - i, y + h], [x + i, y + h], [x, y + h / 2]]);
       if (k === 'PerturbingAgent') return poly([[x, y], [x + w, y], [x + w - i, y + h / 2], [x + w, y + h], [x, y + h], [x + i, y + h / 2]]);
-      if (k === 'roundrectangle') return rr(x, y, w, h, 4, false);
+      if (k === 'roundrectangle') return rr(x, y, w, h, sh.group && shared.F.sbgnLook ? window.yrender.COMPARTMENT_R : 4, false);   // an SBGN-ML compartment's corner as yrender draws it
       if (k === 'com.yworks.flowchart.terminator') return rr(x, y, w, h, Math.min(w, h) / 2, false);   // yEd's flowchart terminator, as yrender draws it
       if (k === 'Tag') {   // yrender's tagShape: the point 3/8 as deep as the box across it, its way by inverse or orientation
         var o = pr.orientation, way = /^(left|right|up|down)$/.test(o || '') ? o : pr.inverse === 'true' ? 'left' : 'right', a = Math.min(h * 3 / 8, w), b2 = Math.min(w * 3 / 8, h);

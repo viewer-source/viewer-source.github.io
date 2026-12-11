@@ -2150,7 +2150,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         // drawn as the renderer draws the glyph (a CSS box with a 1 px border looks thin, its corners
         // round where yrender's are quadratic): its outline in map units (outlineD, core.js; radius 10, as sbgn_edit
         // writes), its border; a compartment unfilled, so the map shows through it
-        var w = D.w, h = D.h, cmp = palDrag.kind === 'compartment', au = ACT_UNIT[baseKind(palDrag.kind)], act = shared.afSbgn && au != null, sh = act ? { kind: 'Macromolecule', props: { radius: '0' } } : { kind: GHOST[palDrag.kind] || sbJs.MAKE[au != null ? sbJs.unitClass(au) : baseKind(palDrag.kind)], props: { radius: '10', radiusX: '12', radiusY: '12' } };   // in the SBGN AF view an activity's rectangle, else its entity
+        var w = D.w, h = D.h, cmp = palDrag.kind === 'compartment', au = ACT_UNIT[baseKind(palDrag.kind)], act = shared.afSbgn && au != null, sh = act ? { kind: 'Macromolecule', props: { radius: '0' } } : { kind: GHOST[palDrag.kind] || sbJs.MAKE[au != null ? sbJs.unitClass(au) : baseKind(palDrag.kind)], props: { radius: '10', radiusX: '12', radiusY: '12' }, group: cmp };   // in the SBGN AF view an activity's rectangle, else its entity
         var ink = '" fill="' + (D.fill ? String(D.fill).split('>')[0] : cmp ? 'none' : '#fff') + '" stroke="' + (D.line || '#000') + '" stroke-width="' + (D.width || (cmp ? 2 : 1)) + '"/>';
         palDrag.img.innerHTML = '<svg width="100%" height="100%" viewBox="0 0 ' + w + ' ' + h + '" overflow="visible"><path d="' + outlineD(sh, 0, 0, w, h) + ink +
           (palDrag.kind === 'source and sink' ? '<path d="M0 ' + h + 'L' + w + ' 0' + ink : '') +

@@ -14,6 +14,7 @@
   var NODE_STYLES = new Set(['Macromolecule', 'SimpleChemical', 'Complex', 'Process', 'EmptySet', 'Operator', 'Phenotype', 'Submap',
     'NucleicAcidFeature', 'StateVariable', 'UnitOfInformation', 'UnspecifiedEntity', 'PerturbingAgent', 'Tag', TERMINATOR]);
   var SHAPES = new Set(['rectangle', 'roundrectangle', 'ellipse']);
+  var COMPARTMENT_R = 16, SBGN_COMPARTMENT = 'sbgnCompartment';   // an SBGN-ML compartment's corner (a yEd group node read from SBGN-ML); a yEd file's own round rectangle keeps yEd's 4 (rules.md, outline)
   var HUBS = new Set(['Process', 'Operator']), ANTENNA = 0.5, ANTENNA_MIN = 9, EQUIV = '\u2261';   // ports: rules.md, Header
   var STYLE_PROPS = new Set(['radius', 'radiusX', 'radiusY', 'mcount', 'inverse', 'orientation']);
   // an Activity Flow activity (node property SBGN class biological activity) on one of these: a rectangle, its entity the
@@ -308,6 +309,7 @@
     if (kind === 'PerturbingAgent') return hexagon(x, y, w, h, true);
     if (kind === 'Tag') return tagShape(x, y, w, h, tagWay(props));
     if (kind === 'roundrectangle') return roundRect(x, y, w, h, 4, false);
+    if (kind === SBGN_COMPARTMENT) return roundRect(x, y, w, h, COMPARTMENT_R, false);
     if (kind === 'ellipse') return oval(x, y, w, h);   // yEd's plain ellipse: the oval of its box, as the editor's outline has it
     if (kind === TERMINATOR) return roundRect(x, y, w, h, Math.min(w, h) / 2, false);
     return rect(x, y, w, h);
@@ -757,7 +759,7 @@
     var rl = role(r.localName, k, fill);
     if (!fill && (ROLES || (FROM_SBGN && r.localName === 'GenericNode' && k !== 'Compartment'))) fill = '#FFFFFF';   // a glyph of an SBGN-ML file with no fill white, a compartment transparent; a yEd GraphML node as yEd draws it
     var sc = this.sbgnClass(node), act = ACTS && sc === 'biological activity' && ACT_KINDS.has(k) ? { unit: this.prop(node, 'SBGN unit'), at: this.prop(node, 'SBGN unit at') } : null;
-    var ok = act ? 'rectangle' : k;   // the outline drawn
+    var ok = act ? 'rectangle' : FROM_SBGN && r.localName === 'GroupNode' && k === 'roundrectangle' ? SBGN_COMPARTMENT : k;   // the outline drawn: an SBGN-ML compartment's rounder corner
     var outlines = [outline(ok, x, y, w, h, props)];
     // an activity: one rectangle, a multimer's too
     if (props.get('mcount') === '2' && !act) { outlines.unshift(outline(ok, x + 6, y + 6, w, h, props)); this.boxes.push([x + 6, y + 6, w, h]); }
@@ -1177,7 +1179,7 @@
   }
   function stamp(svg) { return svg.indexOf('<svg data-drawn="') >= 0 ? svg : svg.replace('<svg ', '<svg data-drawn="' + version() + '" '); }
   function drawnBy(svg) { var m = / data-drawn="([^"]*)"/.exec(String(svg || '').slice(0, 400)); return m ? m[1] : null; }
-  var api = { quads: quads, quadLine: quadLine, version: version, stamp: stamp, drawnBy: drawnBy, render: render, live: live, elements: elements, one: one, num: num, dist: dist, actUnitBox: actUnitBox,
+  var api = { COMPARTMENT_R: COMPARTMENT_R, quads: quads, quadLine: quadLine, version: version, stamp: stamp, drawnBy: drawnBy, render: render, live: live, elements: elements, one: one, num: num, dist: dist, actUnitBox: actUnitBox,
     actUnit: function (unit, b, txt) { return actUnit(unit, null, null, txt || '', b, null, [], []); } };   // the editor's SBGN view of an AF map
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.yrender = api;
 

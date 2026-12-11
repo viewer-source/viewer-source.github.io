@@ -50,7 +50,7 @@
     });
     if (/^Generic/.test(r.localName)) kind = (r.getAttribute('configuration') || '').replace('com.yworks.sbgn.', '');
     else { var sh = r.getElementsByTagNameNS(Y, 'Shape')[0]; kind = sh ? sh.getAttribute('type') : 'rectangle'; }
-    return { kind: kind, props: props };
+    return { kind: kind, props: props, group: r.localName === 'GroupNode' };   // group: a yEd group node (a compartment)
   }
   function read(t, opt) {
     opt = opt || {};

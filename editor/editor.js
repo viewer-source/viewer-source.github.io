@@ -72,7 +72,7 @@
             var sh = r.getElementsByTagNameNS(Y2, "Shape")[0];
             kind = sh ? sh.getAttribute("type") : "rectangle";
           }
-          return { kind, props: props2 };
+          return { kind, props: props2, group: r.localName === "GroupNode" };
         }
         function read2(t, opt) {
           opt = opt || {};
@@ -16737,7 +16737,7 @@
         palDrag.img = document.createElement("div");
         palDrag.img.className = "m2-ed-palghost";
         palDrag.img.style.cssText = "width:" + D.w * V.z + "px;height:" + D.h * V.z + "px";
-        var w = D.w, h = D.h, cmp = palDrag.kind === "compartment", au = ACT_UNIT[baseKind(palDrag.kind)], act = shared.afSbgn && au != null, sh = act ? { kind: "Macromolecule", props: { radius: "0" } } : { kind: GHOST[palDrag.kind] || sbJs.MAKE[au != null ? sbJs.unitClass(au) : baseKind(palDrag.kind)], props: { radius: "10", radiusX: "12", radiusY: "12" } };
+        var w = D.w, h = D.h, cmp = palDrag.kind === "compartment", au = ACT_UNIT[baseKind(palDrag.kind)], act = shared.afSbgn && au != null, sh = act ? { kind: "Macromolecule", props: { radius: "0" } } : { kind: GHOST[palDrag.kind] || sbJs.MAKE[au != null ? sbJs.unitClass(au) : baseKind(palDrag.kind)], props: { radius: "10", radiusX: "12", radiusY: "12" }, group: cmp };
         var ink = '" fill="' + (D.fill ? String(D.fill).split(">")[0] : cmp ? "none" : "#fff") + '" stroke="' + (D.line || "#000") + '" stroke-width="' + (D.width || (cmp ? 2 : 1)) + '"/>';
         palDrag.img.innerHTML = '<svg width="100%" height="100%" viewBox="0 0 ' + w + " " + h + '" overflow="visible"><path d="' + outlineD(sh, 0, 0, w, h) + ink + (palDrag.kind === "source and sink" ? '<path d="M0 ' + h + "L" + w + " 0" + ink : "") + (sbJs.SIGN[palDrag.kind] ? '<text x="' + w / 2 + '" y="' + h * 0.75 + '" text-anchor="middle" font-family="Dialog, Arial, sans-serif" font-size="' + h * 0.75 + '">' + sbJs.SIGN[palDrag.kind] + "</text>" : "") + (sbJs.GATE[palDrag.kind] ? '<text x="' + w / 2 + '" y="' + (h / 2 + 4.5) + '" text-anchor="middle" font-family="Dialog, Arial, sans-serif" font-size="12">' + sbJs.GATE[palDrag.kind] + "</text>" : "") + "</svg>";
         V.view.appendChild(palDrag.img);
@@ -23753,7 +23753,7 @@
       return "M" + x + " " + (y + h / 2) + "A" + w / 2 + " " + h / 2 + " 0 1 1 " + (x + w) + " " + (y + h / 2) + "A" + w / 2 + " " + h / 2 + " 0 1 1 " + x + " " + (y + h / 2) + "Z";
     if (k === "Phenotype") return poly([[x + i, y], [x + w - i, y], [x + w, y + h / 2], [x + w - i, y + h], [x + i, y + h], [x, y + h / 2]]);
     if (k === "PerturbingAgent") return poly([[x, y], [x + w, y], [x + w - i, y + h / 2], [x + w, y + h], [x, y + h], [x + i, y + h / 2]]);
-    if (k === "roundrectangle") return rr(x, y, w, h, 4, false);
+    if (k === "roundrectangle") return rr(x, y, w, h, sh.group && shared.F.sbgnLook ? window.yrender.COMPARTMENT_R : 4, false);
     if (k === "com.yworks.flowchart.terminator") return rr(x, y, w, h, Math.min(w, h) / 2, false);
     if (k === "Tag") {
       var o = pr.orientation, way = /^(left|right|up|down)$/.test(o || "") ? o : pr.inverse === "true" ? "left" : "right", a = Math.min(h * 3 / 8, w), b2 = Math.min(w * 3 / 8, h);

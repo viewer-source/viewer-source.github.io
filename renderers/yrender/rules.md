@@ -14,7 +14,8 @@ The vocabulary is closed: a node type, style, shape, arrow or option not listed 
 the script with a list of what it cannot draw, and nothing is written.
 Rules read from yEd's own exports of the website maps:
  - shapes: Macromolecule corner radius 12 (style 'radius'), Complex corner cut 15 ('radiusX',
-   'radiusY'), NucleicAcidFeature bottom radius 12, Phenotype indent h/4, round rectangle 4,
+   'radiusY'), NucleicAcidFeature bottom radius 12, Phenotype indent h/4, round rectangle 4
+   (a compartment read from SBGN-ML: 16, COMPARTMENT_R, the viewer's one standard),
    multimer (mcount 2): a second outline 6 px down and right, behind the node
  - labels: the GraphML keeps each label's box; the text block (ascent and line height as yEd
    measured them, Dialog being Lucida Grande on a Mac) is centred in it inside the insets
@@ -136,6 +137,8 @@ an arc goes behind the node it starts at (a bend or an antenna's tip inside the 
 
 ## outline
 
+- a compartment of a map read from SBGN-ML (render(sbgn=True), a group node of shape roundrectangle): corner radius
+  COMPARTMENT_R, 16, the viewer's one standard; a yEd file's own round rectangle, group or not, keeps yEd's 4
 - `return rect(x, y, w, h)`: Process, Submap, UnitOfInformation, rectangle; yEd's plain ellipse (a ShapeNode of type ellipse) the oval of its box, its flowchart terminator (GenericNode com.yworks.flowchart.terminator) a box with ends rounded by half its smaller side, as yEd draws them in another tool's GraphML
 
 ## paint_layer
