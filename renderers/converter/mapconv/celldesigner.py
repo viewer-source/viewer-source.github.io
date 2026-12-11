@@ -642,14 +642,18 @@ def write(diagram, ann, layout='straight'):
     # arcs between two entities (no process: reduced notation, e.g. a stimulation of a phenotype)
     for e in E:
         if e.source in ents and e.target in ents and e.head in REDUCED:
-            # straight from source to target, no process
+            # from source to target, no process: the input's bends as edit points (cd_layout reduced), none in the
+            # straight layout
+            sa, ta, pts = drawing.reduced(e)
             rx = etree.SubElement(lr, 'reaction', metaid='re_' + sid(e.id), id='re_' + sid(e.id), reversible='false')
             x = sub(etree.SubElement(rx, 'annotation'), 'extension')
             sub(x, 'reactionType', typed(e, REDUCED[e.head]))
-            # both ends at the centre: no linkAnchor (CellDesigner's save of the SREBP and ACLY files)
-            sub(sub(x, 'baseReactants'), 'baseReactant', species=spec(e.source), alias='sa_' + sid(e.source))
-            sub(sub(x, 'baseProducts'), 'baseProduct', species=spec(e.target), alias='sa_' + sid(e.target))
-            line(x)
+            # an end at the centre has no linkAnchor (CellDesigner's save of the SREBP and ACLY files)
+            br = sub(sub(x, 'baseReactants'), 'baseReactant', species=spec(e.source), alias='sa_' + sid(e.source)); sa and sub(br, 'linkAnchor', position=sa)
+            bp = sub(sub(x, 'baseProducts'), 'baseProduct', species=spec(e.target), alias='sa_' + sid(e.target)); ta and sub(bp, 'linkAnchor', position=ta)
+            line(x, len(pts) + 1)
+            if pts:
+                sub(x, 'editPoints', ' '.join('%s,%s' % q for q in pts))
             sub(x, 'line', width='1.0', color='ff000000')
             ref(etree.SubElement(rx, 'listOfReactants'), 'speciesReference', e.source)
             ref(etree.SubElement(rx, 'listOfProducts'), 'speciesReference', e.target)

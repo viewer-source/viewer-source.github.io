@@ -186,6 +186,7 @@ class Drawing:
     anchored: object  # (entity, its input port, the line's next point) -> the place a main line's end takes, or None
     link: object    # (process, main line, arc, into) -> an added reactant's or product's place and edit points (CellDesigner's frame)
     spots: object   # (process, main line, its lines) -> by modifier arc id, the point i of the square it ends at
+    reduced: object  # (arc between two entities) -> its places on the source and the target, its edit points (CellDesigner's frame)
 
 
 CURVE_FIT = 4.0  # how far a curve's two points may be from where CellDesigner's Curve puts them: map units, or 8% of the main line's piece with the square if more
@@ -545,7 +546,67 @@ def draw(diagram, ents, members, label, advanced, held=False):
                 at[two[0].id], at[two[1].id] = corners
         return at
 
-    return Drawing(box, front, size, cen, lines, geometry, modifier, side, attach, yed, placed, anchored, link, spots)
+    def reduced(e):
+        # an arc between two entities (reduced notation, as every line of an Activity Flow map): its places on the
+        # source and the target (None: the centre) and its edit points in CellDesigner's frame from the one to the
+        # other, which CellDesigner holds and draws (374 of 790 such lines in the COVID-19 and Estrogen maps bend).
+        # The input's bends, but those on a straight run. A lane leaving a node level or upright keeps its way: moved
+        # with its node where the advanced layout's tidy moved it; put on the centre line when 3 px or less off it, else
+        # from a CellDesigner place that lies on it (within 1.5 px), else from a point EDGE px outside the node's
+        # outline on the lane, read back as the port (layout.visible). Snapping to the nearest place, as modifiers do,
+        # moved lanes up to 12 px and joined lanes 6 px apart (EGFR signalling's side lines). None in the straight
+        # layout, for a line straight in the input, or for a line whose two ends meet (a loop on one node from its
+        # centre: CellDesigner's frame needs two points)
+        if not advanced or not e.points:
+            return None, None, []
+        pts = [tuple(q) for q in yed(e.points)]
+        ends, extra = [], []
+        pt = lambda i, a: anchor_point(front[i], a, N[i].kind in ROUND, N[i].kind == 'Phenotype')
+
+        def inline(k, ax, v):  # the lane's points from end k on (those within 1 px across it) set to v across it
+            j, step, u = k % len(pts), 1 if k == 0 else -1, pts[k][ax]
+            while 0 <= j < len(pts) and abs(pts[j][ax] - u) <= 1:
+                pts[j] = (v, pts[j][1]) if ax == 0 else (pts[j][0], v)
+                j += step
+
+        def reach(i, w, o):  # half the node's outline along axis w, o px off its centre across: ellipse, hexagon, box
+            h, c = box[i][w + 2] / 2, box[i][3 - w] / 2
+            if N[i].kind in ROUND:
+                return h * math.sqrt(max(0.0, 1 - (o / c) ** 2)) if c else h
+            if N[i].kind == 'Phenotype':  # tips at the middle of the left and right sides, corners h/2 in
+                return box[i][2] / 2 - abs(o) if w == 0 else min(h, c - abs(o))
+            return h
+        for i, at, k in ((e.source, e.source_at, 0), (e.target, e.target_at, -1)):
+            Y0 = yed([(N[i].box[0] + N[i].box[2] / 2 + at[0], N[i].box[1] + N[i].box[3] / 2 + at[1])])[0]
+            ax = 1 if abs(Y0[1] - pts[k][1]) < 3 else 0 if abs(Y0[0] - pts[k][0]) < 3 else None  # across: y if level
+            Y, C = port(i, at), cen(i)
+            if ax is not None and abs(Y[ax] - Y0[ax]) > 0.01:  # the node moved (tidy): its lane with it
+                inline(k, ax, pts[k][ax] + Y[ax] - Y0[ax])
+            q = pts[k]
+            a, E = None, None
+            if ax is not None and abs(Y[ax] - C[ax]) <= 3:  # a lane 3 px or less off the centre line: onto it
+                inline(k, ax, C[ax])
+            elif ax is not None:
+                fits = [a_ for a_ in ANCHOR if math.dist(pt(i, a_), Y) <= 1.5]
+                if fits:
+                    a = min(fits, key=lambda a_: math.dist(pt(i, a_), Y))
+                    inline(k, ax, pt(i, a)[ax])
+                else:
+                    w = 1 - ax  # along the lane
+                    d = 1 if q[w] > C[w] else -1
+                    edge = C[w] + d * (reach(i, w, Y[ax] - C[ax]) + EDGE)
+                    E = (edge, Y[ax]) if w == 0 else (Y[ax], edge)
+                    inline(k, ax, Y[ax])
+            ends.append((a, pt(i, a) if a else C))
+            extra.append(E)
+        (sa, S), (ta, T) = ends
+        if math.dist(S, T) < 1:
+            return None, None, []
+        run = [S] + ([extra[0]] if extra[0] else []) + pts + ([extra[1]] if extra[1] else []) + [T]
+        run = layout.unbent(run)
+        return sa, ta, [to_frame(S, T, q) for q in run[1:-1]]
+
+    return Drawing(box, front, size, cen, lines, geometry, modifier, side, attach, yed, placed, anchored, link, spots, reduced)
 
 
 def say_places(drawing, label):
