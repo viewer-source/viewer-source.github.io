@@ -23286,13 +23286,13 @@
   }
   var bank;
   var preTimer;
-  var sweepT;
   var openTitle;
   var drawMemo;
   var preDoc;
   var editPre;
+  var aheadFor;
   function __run216() {
-    bank = {}, preTimer = null, sweepT = 0, openTitle = null, drawMemo = null, preDoc = [], editPre = null;
+    bank = {}, preTimer = null, openTitle = null, drawMemo = null, preDoc = [], editPre = null, aheadFor = null;
   }
   function preKey(m) {
     return m.id + "|" + V.ver(m) + "|" + (repo() && token() ? "gh" : "");
@@ -23541,53 +23541,26 @@
     p.docs = null;
   }
   function sweep() {
-    var cur = V.current, t = ++sweepT, here2 = cur ? V.maps.indexOf(V.byId[cur.id]) : -1;
-    if (here2 < 0) return;
-    var list2 = V.maps.filter(function(m) {
-      return graphmlOf(m);
-    }).map(function(m, i2) {
-      return [m, Math.abs(V.maps.indexOf(m) - here2), i2];
-    }).sort(function(a, b) {
-      return a[1] - b[1] || a[2] - b[2];
-    }).map(function(x) {
-      return x[0];
-    });
-    var near2 = list2.slice(0, 3);
+    var cur = V.current, m = cur && V.byId[cur.id];
+    if (!m || !graphmlOf(m)) return;
     Object.keys(bank).forEach(function(id) {
       if (!V.byId[id]) delete bank[id];
-      else if (!near2.some(function(m) {
-        return m.id === id;
-      })) dropDrawing(bank[id]);
+      else if (id !== m.id && !bank[id].kept) dropDrawing(bank[id]);
     });
-    var i = 0;
-    var next = function() {
-      if (t !== sweepT || on || i >= list2.length) return;
-      var m = list2[i], bg = m.id !== cur.id;
-      if (bg && V.netIdle && !V.netIdle()) {
-        setTimeout(next, 500);
-        return;
-      }
-      var go = function() {
-        if (t !== sweepT || on) return;
-        var p = ahead(m, bg);
-        i++;
-        (near2.indexOf(m) >= 0 ? drawAhead(p, m) : readyOf(p, m)).then(idle, idle).then(next);
-      };
-      if (bg) calm().then(go);
-      else go();
-    };
-    next();
+    var p = ahead(m, true);
+    if (p) drawAhead(p, m).catch(function() {
+    });
   }
-  function aheadSoon() {
+  function aheadSoon(now) {
     clearTimeout(preTimer);
-    sweepT++;
+    aheadFor = V.current ? V.current.id : null;
     preTimer = setTimeout(function() {
-      idle().then(function() {
+      (now ? idle() : calm()).then(function() {
         var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
-        if (on || !eb || !eb.offsetParent) return;
+        if (on || !eb || !eb.offsetParent || !V.current || V.current.id !== aheadFor) return;
         sweep();
       });
-    }, 300);
+    }, now ? 0 : 2e3);
   }
   function editShown() {
     return editMap(V.current);
@@ -23595,6 +23568,7 @@
   function editMap(m, sure) {
     var url = graphmlOf(m);
     if (!url) return;
+    clearTimeout(preTimer);
     if (!V.draftsDone()) {
       V.draftsIn.then(function() {
         setTimeout(shown, 0);
@@ -24307,6 +24281,9 @@
   function __run294() {
     document.querySelectorAll('#m2-rail .m2-ri[data-win="edit"]').forEach(function(b) {
       b.addEventListener("click", shown);
+      b.addEventListener("pointerenter", function() {
+        if (!on && !(bank[aheadFor] && bank[aheadFor].drawn)) aheadSoon(true);
+      });
     });
     box2.querySelector("#m2-ed-save").addEventListener("click", save);
     box2.querySelector("#m2-ed-undo").addEventListener("click", function() {
@@ -25295,6 +25272,7 @@
   }
   function paint() {
     palShow();
+    if (!on && V.current && V.current.id !== aheadFor) aheadSoon();
     if (V.img && V.img.querySelectorAll) {
       V.img.querySelectorAll(".m2-ed-blue").forEach(function(x) {
         x.classList.remove("m2-ed-blue");

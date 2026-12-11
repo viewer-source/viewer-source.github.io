@@ -1867,13 +1867,13 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // token the repository's version and its sha, the renderer and, on a CellDesigner map, the GraphML the editor edits.
     // The switch then waits for nothing. Dropped after a save (unless kept on leaving: keepAhead), after a refused save
     // and when the site's version changes.
-    // Every map, not only the one shown (each brought quietly to the state after background reading,
-    // nearest the map shown first, lowest priority): the files and a CellDesigner map's GraphML for every map that
-    // can be edited, one map at a time once the viewer's pictures are in; the editor's drawing (the heavy part, in
-    // memory) only for the map shown and its two nearest, dropped for maps further away. One entry per map in bank.
-    var bank, preTimer, sweepT, openTitle, drawMemo, preDoc, editPre;
+    // Only the map shown, once the reader has stayed on it 2 s without moving (or the pointer is on the Edit tab): other
+    // maps' files are never read ahead and no other map is drawn, so a visit that never edits reads no map file and the
+    // page's thread is left to what the reader does. A map opened that was not read ahead is read at the switch
+    // (editMap, own.js). One entry per map in bank; the drawing kept for the map shown only.
+    var bank, preTimer, openTitle, drawMemo, preDoc, editPre, aheadFor;
     function __run21() {   // run at start, in order (__start)
-    bank = {}, preTimer = null, sweepT = 0, openTitle = null, drawMemo = null, preDoc = [], editPre = null;
+    bank = {}, preTimer = null, openTitle = null, drawMemo = null, preDoc = [], editPre = null, aheadFor = null;
     }   // drawMemo, preDoc: the drawing and documents of the map being opened
     function preKey(m) { return m.id + '|' + V.ver(m) + '|' + (repo() && token() ? 'gh' : ''); }
     function forget(id) { if (id && bank[id]) delete bank[id]; }
@@ -2048,40 +2048,32 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       return mine.p;
     }
     function dropDrawing(p) { p.drawn = null; p.memo = null; p.docs = null; }
-    // the sweep: the map shown first, then the others nearest it in the list, one at a time; maps beyond the two nearest
-    // only once the viewer's own pictures are in (V.netIdle), so nothing here competes with what the reader looks at
+    // the sweep: the map shown made ready to edit (its files, its GraphML, its drawing, each step in an idle moment)
     function sweep() {
-      var cur = V.current, t = ++sweepT, here = cur ? V.maps.indexOf(V.byId[cur.id]) : -1;   // by id: a map just edited is shown as a copy of its entry
-      if (here < 0) return;
-      var list = V.maps.filter(function (m) { return graphmlOf(m); }).map(function (m, i) { return [m, Math.abs(V.maps.indexOf(m) - here), i]; })
-        .sort(function (a, b) { return a[1] - b[1] || a[2] - b[2]; }).map(function (x) { return x[0]; });
-      var near = list.slice(0, 3);
-      Object.keys(bank).forEach(function (id) { if (!V.byId[id]) delete bank[id]; else if (!near.some(function (m) { return m.id === id; })) dropDrawing(bank[id]); });   // the drawings of maps further away let go
-      var i = 0;
-      var next = function () {
-        if (t !== sweepT || on || i >= list.length) return;
-        var m = list[i], bg = m.id !== cur.id;
-        if (bg && V.netIdle && !V.netIdle()) { setTimeout(next, 500); return; }   // the viewer's pictures first
-        var go = function () { if (t !== sweepT || on) return; var p = ahead(m, bg); i++; (near.indexOf(m) >= 0 ? drawAhead(p, m) : readyOf(p, m)).then(idle, idle).then(next); };
-        if (bg) calm().then(go); else go();   // a map's file asked for only while the reader is not moving either
-      };
-      next();
+      var cur = V.current, m = cur && V.byId[cur.id];   // by id: a map just edited is shown as a copy of its entry
+      if (!m || !graphmlOf(m)) return;
+      Object.keys(bank).forEach(function (id) { if (!V.byId[id]) delete bank[id]; else if (id !== m.id && !bank[id].kept) dropDrawing(bank[id]); });   // other maps' drawings let go, but the map just edited (keepAhead: back to it at once)
+      var p = ahead(m, true);   // low: a map whose reading failed is left 5 minutes, not asked again at every sign
+      if (p) drawAhead(p, m).catch(function () {});
     }
-    function aheadSoon() {   // after the map has shown, when the browser is idle, only where the Edit tab is
+    // after the map has shown and the reader has stayed on it 2 s without moving, only where the Edit tab is;
+    // now: the pointer on the Edit tab, at once
+    function aheadSoon(now) {
       clearTimeout(preTimer);
-      sweepT++;   // a sweep under way stops
+      aheadFor = V.current ? V.current.id : null;
       preTimer = setTimeout(function () {
-        idle().then(function () {
+        (now ? idle() : calm()).then(function () {
           var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
-          if (on || !eb || !eb.offsetParent) return;
+          if (on || !eb || !eb.offsetParent || !V.current || V.current.id !== aheadFor) return;
           sweep();
         });
-      }, 300);
+      }, now ? 0 : 2000);
     }
     function editShown() { return editMap(V.current); }   // the map on screen, if it is drawn from its own GraphML or CellDesigner file
     function editMap(m, sure) {   // sure: the question below answered yes
       var url = graphmlOf(m);
       if (!url) return;
+      clearTimeout(preTimer);   // the opening reads what it needs itself
       if (!V.draftsDone()) { V.draftsIn.then(function () { setTimeout(shown, 0); }); return; }   // a draft of this map read first
       if (shared.dirty && !site && !sure) {
         var was = name;
@@ -2517,7 +2509,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
 
     }
     function __run29() {   // run at start, in order (__start)
-    document.querySelectorAll('#m2-rail .m2-ri[data-win="edit"]').forEach(function (b) { b.addEventListener('click', shown); });
+    document.querySelectorAll('#m2-rail .m2-ri[data-win="edit"]').forEach(function (b) {
+      b.addEventListener('click', shown);
+      b.addEventListener('pointerenter', function () { if (!on && !(bank[aheadFor] && bank[aheadFor].drawn)) aheadSoon(true); });   // a sign of editing: the map shown made ready now
+    });
     box.querySelector('#m2-ed-save').addEventListener('click', save);
     box.querySelector('#m2-ed-undo').addEventListener('click', function () { if (on && !listGo(true)) back(undo, shared.redo); });   // as the keys: the list's or the map's by the last press, a newer setting first
     box.querySelector('#m2-ed-redo').addEventListener('click', function () { if (on && !listGo(false)) back(shared.redo, undo); });
@@ -3247,6 +3242,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function hidPublish(id) { return hidLast[id] || null; }
     function paint() {
       palShow();
+      if (!on && V.current && V.current.id !== aheadFor) aheadSoon();   // another map shown: made ready after its own 2 s
       if (V.img && V.img.querySelectorAll) {
         V.img.querySelectorAll('.m2-ed-blue').forEach(function (x) { x.classList.remove('m2-ed-blue'); });
       }

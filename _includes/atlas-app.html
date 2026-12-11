@@ -3073,7 +3073,7 @@ page, so its styles keep the base they were made on).
     g.classList.toggle('m2-win-info', on && w === 'info');
     g.classList.toggle('m2-win-set', on && w === 'set');
     g.classList.toggle('m2-edit-on', on && setting('edit'));
-    if (on && setting('edit')) { if (!editor) g.classList.add('m2-edit-off'); editorLoad(); }   // the Edit tab shown once the editor says the map can be edited
+    if (on && setting('edit')) { if (!editor) g.classList.add('m2-edit-off'); editorSoon(); }   // the Edit tab shown once the editor says the map can be edited
     if (on && w === 'set') editRow();
     g.classList.toggle('m2-win-edit', on && edOn);
     if (typeof ed !== 'undefined' && ed && (!edOn || (!right && !open))) ed.away();   // editing only while its window shows
@@ -4651,11 +4651,12 @@ page, so its styles keep the base they were made on).
     offNote(false);
     (kp ? keptPic(kp) : get(m.image + ver(m))).then(function (pic) {
       if (current !== m) return;
-      if (!pic) { offNote(offline() && !m.mine); ed.pictured(true); return; }   // no picture: the Edit window waiting for it goes on (the editor draws its own); offline, the note
+      if (!pic) { offNote(offline() && !m.mine); editorIn(); ed.pictured(true); return; }   // no picture: the Edit window waiting for it goes on (the editor draws its own); offline, the note
       if (pic !== img) { img.removeAttribute('id'); pic.id = 'm2-img'; pic.alt = m.title; img.replaceWith(pic); img = pic; }
       img.style.visibility = '';
       draw();
       if (!reloaded()) m2Shown();   // the first map in: the page shown whole (reloaded in edit mode: once editing has started, core.js begin, or at the limit)
+      editorIn();
       ed.pictured();   // the Edit window waiting for this picture (a reload in edit mode): editing starts on it
     });
     var rv = reloaded();
@@ -4707,11 +4708,12 @@ page, so its styles keep the base they were made on).
     // stays closed
     var h0 = location.hash.slice(1), ia = idAddr(h0), byIdA = ia && !byId[h0] && !byId[akaOf[h0]] ? byId[idOf[ia.id]] : null;   // an address with a short ID
     var m = (spacesFlow() && siteVers[h0]) || byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]] || byIdA || (DEV && maps.filter(function (x) { return !closed[x.group]; })[0]) || maps[0];
-    if (!m) return m2Shown();   // no map to wait for
+    if (!m) { editorIn(); return m2Shown(); }   // no map to wait for
     // a reader's own map named in the address after a reload (own.js's ids start mine-): their maps are read first, never
     // the first map shown for a moment meanwhile; the editor may start only once the style is in, after
     // the list, so the address decides; at most 3 s (no editor on this page, or it failed), then the first map
     if (/^mine-/.test(h0) && !byId[h0] && !byId[arrived[h0]] && !ownIn) {
+      if (editorAfter === 'wait') editorLoad(true);   // the reader's maps come through the editor: no first view to wait for
       if (!ownWait) ownWait = setTimeout(function () { ownIn = true; if (!chosen) route(); }, 3000);
       return buildList(document.getElementById('m2-search').value);
     }
@@ -5793,15 +5795,32 @@ page, so its styles keep the base they were made on).
     drafts: { get: function () { return drafts; } },
     folderName: { get: function () { return folderName; } },
     inSight: { get: function () { return inSight; } },   // a map of the list's tab in sight (a group heading's actions)
-    maps: { get: function () { return maps; } },   // the list in its order (the editor reads ahead nearest the map shown first)
-    netIdle: { get: function () { return function () { return !busy && !queue.length; }; } }   // the pictures all in
+    maps: { get: function () { return maps; } }   // the list in its order
   });
-  var editor = null, editorAsked, ownIn, ownWait, editorWait = [];   // the editor once loaded; no initial value: editorLoad can run before this line; ownIn: the reader's maps read (or the editor failed, or 3 s passed); ownWait: that timer
-  function editorLoad() {
+  var editor = null, editorAsked, editorAfter, ownIn, ownWait, editorWait = [];   // the editor once loaded; no initial value: editorLoad can run before this line; ownIn: the reader's maps read (or the editor failed, or 3 s passed); ownWait: that timer
+  // the editor's code asked for once the first map is in (put, its picture or its failure), so it never shares the
+  // network with the first view of a first visit; at once when editing is already asked for (the Edit window open: a
+  // reload in edit mode), when this browser keeps work of the reader's (drafts, own maps, a place chosen for saving:
+  // shown through the editor from the first view), or for an address naming one of the reader's own maps
+  function editorSoon() {
+    if (editorAsked || CLOSED) return;
+    if (win === 'edit' || eRight.open || editorAfter === 'in' || keepsWork() || /^mine-/.test(location.hash.slice(1))) return editorLoad(true);
+    editorAfter = 'wait';
+  }
+  function keepsWork() {
+    try { return !!(localStorage.getItem('atlas-mine') || localStorage.getItem('atlas-where-asked') || JSON.parse(localStorage.getItem('atlas-edit-drafts') || '[]').length); } catch (e) { return false; }
+  }
+  function editorIn() {   // the first map is in (or there is none): the editor's code may come now
+    if (editorAfter === 'in') return;
+    var w8 = editorAfter === 'wait'; editorAfter = 'in';
+    if (w8) (window.requestIdleCallback || setTimeout)(function () { editorLoad(); }, { timeout: 2000 });
+  }
+  function editorLoad(now) {
     if (editorAsked || CLOSED) return;   // a closed page's maps are read only
     editorAsked = true;
     setTimeout(function () {   // after the viewer's script has run to its end
       var s = document.createElement('script');
+      if (!now) s.fetchPriority = 'low';   // behind the next maps' pictures
       s.src = EDITOR + 'editor.js' + BUILD;
       s.onload = function () { offCode(); editor = window.m2Editor(V); own = editor.own; zipOne = own.zipOne || null; if (zipOne && current) dlRow(current); draftsShown(); var mine = function () { ownIn = true; refreshMine(); }; own.read().then(mine, mine); editorWait.splice(0).forEach(function (f) { f(); }); };
       s.onerror = function () { editorAsked = false; ownIn = true; if (win === 'edit' || eRight.open) { win = win === 'edit' ? 'list' : win; eRight.open = false; railMark(); } if (!chosen && siteList) route(); };
