@@ -23,8 +23,9 @@ Rules read from yEd's own exports of the website maps:
  - edges: from port to port through the bends, cut at the node's shape outline (its shape with its state
    variables and units of information: visual_end); soft bends are
    quadratic curves cutting 10 px (at most half a segment) on each side of the bend
- - arrows: tip on the outline; a white triangle's or diamond's outline meets at its tip in a miter that reaches
-   past it, so that head is set back until the miter's corner is on the outline, where a filled head's tip is (sharp);
+ - arrows: tip on the outline; a white triangle's outline lies inside the triangle, so its outer tip is on the
+   outline as a filled head's; a diamond's outline meets at its tip in a miter that reaches past it, so the diamond is
+   set back until the miter's corner is on the outline (sharp);
    the line stops where the arrow head covers it. A catalysis circle or an
    inhibition bar cut at the outline, or with its port on it, is moved back along its line until 2 px (the circle)
    or 3 px (the bar) of white part it from the outline, also when it comes in at a slant (a head touching the outline
@@ -320,14 +321,17 @@ upside down: turned half round its centre
 
 the arrow head at tip, pointing away from prev; returns (svg, how far the line stops short)
 
-- `var sharp = 0;`: a white head set back by its outline's miter (SHARP: half the outline width over the sine of half
-  the tip's angle; 1.42 for a white triangle, 0.83 for a diamond), and the line's stop with it (stop)
+- `var sharp = 0;`: the white diamond set back by its outline's miter (SHARP: half the outline width over the sine of half
+  the tip's angle, 0.83), and the line's stop with it (stop); the white triangles need none, their outline lies inside
+- `INSET`: a triangle moved in by d on every side, scaled toward its incentre: a white triangle's outline laid inside
+  its outer size
 
 ## bar
 
-- delta, white_delta and white_delta_bar: one triangle, 14 long and 12 wide (the owner, 10 December 2026: one shape for the
-  filled and the white heads, halfway between yEd's 12 and 16); the bar 5 behind the white triangle's base; the line runs
-  through the bar to the head's base, as SBGN draws it
+- delta, white_delta and white_delta_bar: one triangle, 12 long and 12 wide (the owner, 10 December 2026: one shape for the
+  filled and the white heads; 11 December: 12 long, as Newt and SBGN-ED draw it as long as wide); the white triangle's
+  outline drawn inside it (INSET by half its width), so its outer size is the filled head's at every line width; the bar
+  5 behind the white triangle's base; the line runs through the bar to the head's base, as SBGN draws it
 - `return bar(0, 5), 0`: t_shape
 
 ## At the module level

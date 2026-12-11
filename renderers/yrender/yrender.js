@@ -869,7 +869,7 @@
       if (!ARROWS.has(kind)) { refuse(where, 'unknown arrow ' + kind); return; }
       if (kind === 'none') return;
       var i = end === 'target' ? pts.length - 1 : 0, j = end === 'target' ? pts.length - 2 : 1;
-      if (curved) { var tip0 = pts[i], dir = along(pts, 14 * GROW(width), end !== 'target').at; }   // a head on a curve points along its chord over the head's length
+      if (curved) { var tip0 = pts[i], dir = along(pts, 12 * GROW(width), end !== 'target').at; }   // a head on a curve points along its chord over the head's length
       if (curved && has(AIR, kind) && !(end === 'target' ? at[1] === 'in' : at[0])) {
         var N0 = end === 'target' ? T : S, raw0 = end === 'target' ? centre(T, 'tx', 'ty') : centre(S, 'sx', 'sy');
         if (dist(pts[i], raw0) > 0 || clearance(null, raw0, null, N0.polys.concat(N0.aux), 0) < 1) pts[i] = air(kind, pts[i], dir, N0, width, false);
@@ -992,6 +992,13 @@
     return at(Math.min(room, AIR_MAX));
   }
   // how far the outer corner of a 1-wide miter outline reaches past a tip of a head len long and 2 * half wide
+  // a triangle moved in by d on every side (scaled toward its incentre): a white head's outline laid inside its outer size
+  function INSET(P, d) {
+    var a = dist(P[1], P[2]), b = dist(P[0], P[2]), c = dist(P[0], P[1]), s = a + b + c;
+    var I = [(a * P[0][0] + b * P[1][0] + c * P[2][0]) / s, (a * P[0][1] + b * P[1][1] + c * P[2][1]) / s];
+    var r = Math.abs((P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (P[1][1] - P[0][1])) / s, f = (r - d) / r;
+    return P.map(function (q) { return [I[0] + (q[0] - I[0]) * f, I[1] + (q[1] - I[1]) * f]; });
+  }
   function SHARP(len, half) { return Math.sqrt(len * len + half * half) / (2 * half); }
   // an SBGN map's small parts follow its line or border width along one soft curve, rising from a width of 1 and flat
   // from 4 (half the rise at 2): heads from their
@@ -1019,11 +1026,11 @@
       return '<path d="M' + num(a[0]) + ' ' + num(a[1]) + ' L' + num(b[0]) + ' ' + num(b[1]) + '" fill="none"' + ink('stroke', col) +
         (BW !== 1 ? ' stroke-width="' + num(BW) + '"' : '') + ' stroke-linecap="square"/>';
     };
-    if (kind === 'delta') return [poly([tip, at(14, 6), at(14, -6)], 'line'), 13 * K];   // one triangle for the filled and the white heads, 14 long and 12 wide
-    if (kind === 'white_delta') { sharp = SHARP(14, 6); return [poly([at(0, 0), at(14, 6), at(14, -6)], 'white'), stop(13)]; }
+    if (kind === 'delta') return [poly([tip, at(12, 6), at(12, -6)], 'line'), 11 * K];   // one triangle for the filled and the white heads, 12 long and 12 wide
+    if (kind === 'white_delta') return [poly(INSET([at(0, 0), at(12, 6), at(12, -6)], HO / 2), 'white'), stop(11)];   // its outline inside: the filled head's outer size at every width
     if (kind === 'white_circle') { var c = at(R, 0); return ['<circle cx="' + num(c[0]) + '" cy="' + num(c[1]) + '" r="' + num(R * K) + '"' + white() + ink('stroke', col) + SW + '/>', 2 * R * K]; }
     if (kind === 'white_diamond') { sharp = SHARP(8, 6); return [poly([at(0, 0), at(8, 6), at(16, 0), at(8, -6)], 'white'), stop(15)]; }
-    if (kind === 'white_delta_bar') { sharp = SHARP(14, 6); return [poly([at(0, 0), at(14, 6), at(14, -6)], 'white') + bar(19, 8), stop(13)]; }   // the line runs through the bar to the head's base, as SBGN draws it
+    if (kind === 'white_delta_bar') return [poly(INSET([at(0, 0), at(12, 6), at(12, -6)], HO / 2), 'white') + bar(17, 8), stop(11)];   // the line runs through the bar to the head's base, as SBGN draws it
     return [bar(0, 5), 0];
   }
 
