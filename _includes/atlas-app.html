@@ -184,6 +184,7 @@ page, so its styles keep the base they were made on).
   #m2-search::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 12px; height: 12px; cursor: pointer;
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 2l10 10M12 2L2 12' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / 12px; }
   #m2-list { display: flex; flex-direction: column; gap: 2px; }
+  .m2-list-pad { flex: none; }
   /* --m2-icons: 1 (after MINERVA's icon column, narrower): a column of small icons at the page's left
      edge, each opening its own window in the list's place: the list of maps, the search (its field over the list),
      the downloads. A click on
@@ -2431,7 +2432,7 @@ page, so its styles keep the base they were made on).
     }
     if (names.length && !inBin && !document.getElementById('m2-search').value) {   // while searching every group shows open
       var shut = names.filter(function (n) { return closed[n]; }).length, all = function (c) {
-        return function () { names.forEach(function (n) { closed[n] = c; }); saveClosed(); buildList(document.getElementById('m2-search').value, true); };
+        return function () { names.forEach(function (n) { closed[n] = c; }); saveClosed(); if (grp) holdHead(grp); buildList(document.getElementById('m2-search').value, true); };
       };
       view.push(['Open all groups', all(false), shut === 0], ['Close all groups', all(true), shut === names.length]);
     }
@@ -4263,6 +4264,18 @@ page, so its styles keep the base they were made on).
     })();
     return true;
   }
+  // a heading opened or closed stays under the pointer: its place in the box is noted before the list is built again and
+  // given back after; where the list has become too short for that (a group closed near its end), a blank at the end
+  // (listPad) holds the rest, cut down as the reader scrolls up past it so nothing on screen moves
+  var listPad = 0, headAt = null;
+  function listY(box, h) { var br = box.getBoundingClientRect(), z = br.height ? box.offsetHeight / br.height : 1; return (h.getBoundingClientRect().top - br.top) * z; }
+  function holdHead(h) { var box = document.getElementById('m2-list'); headAt = { at: Array.prototype.indexOf.call(box.querySelectorAll('.m2-group'), h), y: listY(box, h) }; }
+  document.getElementById('m2-list').addEventListener('scroll', function () {
+    var box = this, pad = box.querySelector(':scope > .m2-list-pad');
+    if (!pad || !listPad) return;
+    var seen = box.scrollTop + box.clientHeight - pad.offsetTop;   // how much of the blank is in sight
+    if (seen < listPad) { listPad = Math.max(0, Math.ceil(seen)); pad.style.height = listPad + 'px'; if (!listPad) pad.remove(); }
+  }, { passive: true });
   function buildList(filter, still) {   // still: a heading opened or closed, the list kept where it is (no scroll to the chosen map)
     if (own && own.naming()) return;   // a name being typed in the list (own.js inPlace): built again when it is kept or left
     if (listHold) { document.getElementById('m2-list').innerHTML = ''; return; }   // the owner's private maps on their way (setPrivate)
@@ -4330,6 +4343,7 @@ page, so its styles keep the base they were made on).
         var dbl = rn && twice('g:' + name);
         closed[name] = !closed[name];
         saveClosed();
+        holdHead(g);
         buildList(document.getElementById('m2-search').value, true);
         if (dbl) own.rename(name);
       });
@@ -4419,7 +4433,7 @@ page, so its styles keep the base they were made on).
       box.appendChild(el('div', 'm2-bin-line'));
       var bh = el('button', 'm2-group m2-bin' + (binOpen ? '' : ' m2-shut') + (binNew ? ' m2-bin-new' : ''), 'Deleted (' + bin.length + ')');
       bh.type = 'button'; bh.setAttribute('data-bin', '1');
-      bh.addEventListener('click', function () { binOpen = !binOpen; buildList(document.getElementById('m2-search').value, true); });
+      bh.addEventListener('click', function () { binOpen = !binOpen; holdHead(bh); buildList(document.getElementById('m2-search').value, true); });
       box.appendChild(bh);
       if (binOpen) bin.forEach(function (m) {
         var when = new Date(m.binned).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
@@ -4441,7 +4455,7 @@ page, so its styles keep the base they were made on).
       if (name) {   // a heading that folds and nothing else (no dragging, no renaming: a link group is not a map group)
         var g = el('button', 'm2-group m2-link-group' + (!q && closed[name] ? ' m2-shut' : ''), name);   // m2-link-group: the list's menu adds no map to it
         g.type = 'button'; g.setAttribute('data-group', name);
-        g.addEventListener('click', function () { closed[name] = !closed[name]; saveClosed(); buildList(document.getElementById('m2-search').value, true); });
+        g.addEventListener('click', function () { closed[name] = !closed[name]; saveClosed(); holdHead(g); buildList(document.getElementById('m2-search').value, true); });
         box.appendChild(g);
         if (!q && closed[name]) return;
       }
@@ -4473,7 +4487,22 @@ page, so its styles keep the base they were made on).
     if (!shown.length && !mols.length && !hitLinks.length) box.appendChild(el('div', 'm2-none', index && index.length || !q ? 'No match' : 'Searching…'));
     // keep the chosen map visible when the list scrolls, with about one and a half items in sight above and below it,
     // so moving up or down the list shows where it goes next
+    if (q) listPad = 0;
+    if (listPad) { var lp = el('div', 'm2-list-pad'); lp.style.height = listPad + 'px'; box.appendChild(lp); }
     box.scrollTop = keep;
+    var hold = headAt; headAt = null;
+    var hh = hold && hold.at >= 0 && box.querySelectorAll('.m2-group')[hold.at];
+    if (hh) {
+      var want = box.scrollTop + listY(box, hh) - hold.y, most = box.scrollHeight - box.clientHeight;
+      if (want > most + 0.5) {
+        listPad += Math.ceil(want - most);
+        var pd = box.querySelector(':scope > .m2-list-pad') || box.appendChild(el('div', 'm2-list-pad'));
+        pd.style.height = listPad + 'px';
+      }
+      box.scrollTop = Math.max(0, want);
+      listTop = null;
+      return;
+    }
     if (listTop && (!listTop.map || (chosen || current || {}).id === listTop.map) && !q) { box.scrollTop = listTop.top; return; }
     if (listTop && (chosen || current)) listTop = null;   // another map shown: the list follows it again
     var on = box.querySelector('.m2-on');
