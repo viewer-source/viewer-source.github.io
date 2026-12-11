@@ -87,7 +87,7 @@ function viewerHunks() {
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(3500);
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(600);
   var s0 = await set(), p0 = await shown();
-  ok('1. Settings, Notation: preset All allowed, six ticks, seven eyes, three headings', s0.preset === 'All allowed' && Object.keys(s0.rows).length === 6 && Object.keys(s0.eyes).length === 7 && s0.heads === 'Limits|Proposed extensions|New maps start with', s0);
+  ok('1. Settings, Notation: preset All allowed, six ticks, seven eyes, four headings', s0.preset === 'All allowed' && Object.keys(s0.rows).length === 6 && Object.keys(s0.eyes).length === 7 && s0.heads === 'Limits|New maps start with|Proposed extensions|On CellDesigner maps', s0);
   ok('1. All allowed: every eye open, no limit ticked, Demerge links ticked, Process Description only named so', Object.keys(s0.eyes).every(function (k) { return s0.eyes[k]; }) && !s0.rows.cdc && !s0.rows.sbgn && !s0.rows.rn && s0.fan && s0.pdo === 'Process Description only', s0);
   ok('2. the panel: every notation tick, Demerge links, no Show sites; the fold names All allowed', p0.pcdc && p0.psbgn && p0.pstrict && p0.pbind && p0.pclone && p0.pfan && !p0.psites && p0.fold === 'All allowed', p0);
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(300);
