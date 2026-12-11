@@ -986,20 +986,20 @@
   function air(kind, tip, prev, n, width, both) {
     var L = dist(tip, prev), room = both ? L / 2 - 8 : L - 8;
     if (!(L > 0) || room <= 0) return tip;
-    var ink = (n.stroke ? n.stroke[1] : 1) / 2 + (kind === 'white_circle' ? PART(width) / 2 : (FROM_SBGN ? PART(width) : width) / 2);
+    var ink = (n.stroke ? n.stroke[1] : 1) / 2 + (kind === 'white_circle' ? 0 : (FROM_SBGN ? PART(width) : width) / 2);
     var at = function (d) { return [tip[0] + (prev[0] - tip[0]) * d / L, tip[1] + (prev[1] - tip[1]) * d / L]; };
     for (var d = 1; d < room && d <= AIR_MAX; d += 0.5) if (clearance(kind, at(d), prev, n.polys.concat(n.aux), ink, width) >= AIR[kind]) return at(d);
     return at(Math.min(room, AIR_MAX));
   }
-  // how far the outer corner of a 1-wide miter outline reaches past a tip of a head len long and 2 * half wide
-  // a triangle moved in by d on every side (scaled toward its incentre): a white head's outline laid inside its outer size
+  // a triangle moved in by d on every side (scaled toward its incentre): a white head's outline laid inside its outer size,
+  // so every white head is the size of its shape, as the filled head is
   function INSET(P, d) {
     var a = dist(P[1], P[2]), b = dist(P[0], P[2]), c = dist(P[0], P[1]), s = a + b + c;
     var I = [(a * P[0][0] + b * P[1][0] + c * P[2][0]) / s, (a * P[0][1] + b * P[1][1] + c * P[2][1]) / s];
-    var r = Math.abs((P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (P[1][1] - P[0][1])) / s, f = (r - d) / r;
-    return P.map(function (q) { return [I[0] + (q[0] - I[0]) * f, I[1] + (q[1] - I[1]) * f]; });
+    var r = Math.abs((P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (P[1][1] - P[0][1])) / s;
+    return TOWARD(P, I, (r - d) / r);
   }
-  function SHARP(len, half) { return Math.sqrt(len * len + half * half) / (2 * half); }
+  function TOWARD(P, I, f) { return P.map(function (q) { return [I[0] + (q[0] - I[0]) * f, I[1] + (q[1] - I[1]) * f]; }); }
   // an SBGN map's small parts follow its line or border width along one soft curve, rising from a width of 1 and flat
   // from 4 (half the rise at 2): heads from their
   // size to 1.5 times it, the catalysis circle 10 across at 1; a yEd map keeps yEd's fixed heads
@@ -1013,10 +1013,9 @@
   function CIRCLE_R() { return FROM_SBGN ? 5 : 4; }
   function arrow(kind, tip, prev, col, width) {
     var L = dist(tip, prev) || 1, ux = (tip[0] - prev[0]) / L, uy = (tip[1] - prev[1]) / L, nx = -uy, ny = ux;
-    var sharp = 0;   // a white head's 1-wide outline meets in a miter that reaches past the tip: the head is set back by that much
     var K = GROW(width), HO = PART(width), BW = FROM_SBGN ? HO : width, R = CIRCLE_R(), SW = HO !== 1 ? ' stroke-width="' + num(HO) + '"' : '';   // the head's size, its outline's and its bar's width
-    var at = function (back, side) { back = back * K + sharp * HO; side *= K; return [tip[0] - ux * back + nx * side, tip[1] - uy * back + ny * side]; };
-    var stop = function (back) { return back * K + sharp * HO; };   // where the line stops, set back with the head
+    var at = function (back, side) { back = back * K; side *= K; return [tip[0] - ux * back + nx * side, tip[1] - uy * back + ny * side]; };
+    var stop = function (back) { return back * K; };   // where the line stops
     var poly = function (pts, fill) {
       var dd = 'M' + pts.map(function (q) { return num(q[0]) + ' ' + num(q[1]); }).join(' L') + ' Z';
       return fill === 'line' ? '<path d="' + dd + '"' + ink('fill', col) + ' stroke="none"/>' : '<path d="' + dd + '"' + white() + ink('stroke', col) + SW + '/>';
@@ -1028,8 +1027,8 @@
     };
     if (kind === 'delta') return [poly([tip, at(12, 6), at(12, -6)], 'line'), 11 * K];   // one triangle for the filled and the white heads, 12 long and 12 wide
     if (kind === 'white_delta') return [poly(INSET([at(0, 0), at(12, 6), at(12, -6)], HO / 2), 'white'), stop(11)];   // its outline inside: the filled head's outer size at every width
-    if (kind === 'white_circle') { var c = at(R, 0); return ['<circle cx="' + num(c[0]) + '" cy="' + num(c[1]) + '" r="' + num(R * K) + '"' + white() + ink('stroke', col) + SW + '/>', 2 * R * K]; }
-    if (kind === 'white_diamond') { sharp = SHARP(8, 6); return [poly([at(0, 0), at(8, 6), at(16, 0), at(8, -6)], 'white'), stop(15)]; }
+    if (kind === 'white_circle') { var c = at(R, 0); return ['<circle cx="' + num(c[0]) + '" cy="' + num(c[1]) + '" r="' + num(R * K - HO / 2) + '"' + white() + ink('stroke', col) + SW + '/>', 2 * R * K]; }
+    if (kind === 'white_diamond') { var q = 6 * K * 8 / 10; return [poly(TOWARD([at(0, 0), at(8, 6), at(16, 0), at(8, -6)], at(8, 0), (q - HO / 2) / q), 'white'), stop(15)]; }   // its inradius 4.8 K: the outline inside
     if (kind === 'white_delta_bar') return [poly(INSET([at(0, 0), at(12, 6), at(12, -6)], HO / 2), 'white') + bar(17, 8), stop(11)];   // the line runs through the bar to the head's base, as SBGN draws it
     return [bar(0, 5), 0];
   }
