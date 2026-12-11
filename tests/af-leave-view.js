@@ -1,7 +1,7 @@
 // An Activity Flow map left after editing shows the picture view mode draws: each biological activity a sharp rectangle
 // with its unit of information in its entity's shape (yrender actUnit, its group marked data-act), never the editor's
-// plain look (activities as their entities). Both AF views of the palette are left: Reduced notation view and SBGN AF
-// view. A node moved first, so the editor's picture is kept for view mode until the site's build catches up. Full
+// plain look (activities as their entities). Both AF views of the palette are left: SBGN AF view keeps the activities;
+// Reduced notation view turns the file to Process Description, so view mode then draws the entities, as the editor did. A node moved first, so the editor's picture is kept for view mode until the site's build catches up. Full
 // editing, no token (the move kept as a draft in this browser).
 //   node tests/af-leave-view.js [base address] [--local] [map id]   (--local: the working tree's editor and renderers routed in)
 var path = require('path'), fs = require('fs'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), OM = require('./lib/open-map.js');
@@ -44,7 +44,8 @@ var base = args[0] || 'https://viewer-source.github.io/', id = args[1] || 'egfr-
     await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function () { return !(window.m2EditNow && window.m2EditNow()); }, null, { timeout: 30000 }); await page.waitForTimeout(2500);
     var after = await acts();
-    ok(look + ': view mode after leaving draws the activities in SBGN\'s look, as before editing', after === before, after + ' marked, ' + before + ' before');
+    if (look === 'sbgn') ok('sbgn: view mode after leaving draws the activities in SBGN\'s look, as before editing', after === before, after + ' marked, ' + before + ' before');
+    else ok('rn: view mode after leaving draws the entities, as the Reduced notation view drew them (the file turned)', after === 0, after + ' marked, ' + before + ' before');
     await page.screenshot({ path: path.join(require('os').tmpdir(), 'af-leave-' + look + '.png') });
     await ctx.close();
   }

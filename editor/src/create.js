@@ -2,7 +2,7 @@ import { shared, V } from './state.js';
 import { twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, src, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO } from './sbgn.js';
-import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbNotation, sbNotationSet, sbCloneColour, sbLimits, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
+import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbNotation, sbNotationSet, sbCloneColour, sbLimits, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
 import { sbJs } from './engines.js';
 import { CD_DEF_KEY, CD_GATE, PF_CD, cdClick, cdDeleteItem, cdFill, cdGateMarks, cdGhost, cdInfo, cdItems, cdKind, cdMake, cdNameDown, cdOverMarks, cdPal } from './cdcreate.js';
 import { origAll, origKeep, origGh, origPut } from './own.js';
@@ -169,15 +169,15 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     pal.className = 'm2-ed-palette'; pal.hidden = true; pal.setAttribute('role', 'toolbar'); pal.setAttribute('aria-label', 'Palette');
     // which set the palette shows: PD or AF, and AF's look, per map in this browser; a map not chosen yet
     // starts on what its file is (an Activity Flow file AF in the SBGN view, else PD)
-    PAL_KEY = 'atlas-edit-palette', palSet = { lang: 'pd', look: 'rn' };
+    PAL_KEY = 'atlas-edit-palette', palSet = { lang: 'pd' };
     }
     function palStore() { try { return JSON.parse(localStorage.getItem(PAL_KEY)) || {}; } catch (e) { return {}; } }
     function palId() { return site && (site.id || site.path) || name || null; }   // the map edited (V.current is the editor's own entry then)
     function palFor() {   // the map's choice, else from its file
       var all = palStore(), id = palId(), k = id && all[id];
-      if (k && (k.lang === 'pd' || k.lang === 'af')) return { lang: k.lang, look: k.look === 'sbgn' ? 'sbgn' : 'rn', strict: k.strict === true, sbgn: k.sbgn === true };
+      if (k && (k.lang === 'pd' || k.lang === 'af')) return { lang: k.lang, strict: k.strict === true, sbgn: k.sbgn === true };
       var af = sbFileAf();
-      return { lang: af ? 'af' : 'pd', look: af ? 'sbgn' : 'rn', strict: !nt().val.rn, sbgn: nt().val.sbgn };   // a map with no choice of its own: Settings, Notation
+      return { lang: af ? 'af' : 'pd', strict: !nt().val.rn, sbgn: nt().val.sbgn };   // a map with no choice of its own: Settings, Notation
     }
     function palKeep() { var all = palStore(), id = palId(); if (!id) return; all[id] = palSet; try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (e) {} }
     function palSign(q) {
@@ -197,7 +197,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // so nothing in the Edit window draws the eye): PD and AF as letters at
     // about 13 px, as large as text buttons, the look as the glyph it draws, SBGN's
     // activity (a rectangle with the entity's shape on its top edge) or the entity itself (Reduced notation), the names in
-    // the titles
+    // the titles; the look is the file's form: a click turns the file (sbLookSet), so the view mode draws what the editor drew
     // PD and AF only choose the palette, Activity Flow or Process Description, on every map, nothing else;
     // what the map is follows what is drawn (palKind, write)
     // Reduced notation, ticked by default (as CellDesigner's View, Change Toolbar Visible, Reduced Notation; the free way
@@ -224,10 +224,15 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // the views (SBGN or CellDesigner) only where the map is pure Activity Flow or still empty (the AF SBGN view has no
     // process); elsewhere the reduced notation view, no switch shown
     function palViews() { var k = palKind(); return palLangNow() === 'af' && (k === 'af' || k === 'empty'); }
+    // the two views shown under the AF tab on every SBGN-ML map: on one with what only Process Description has the reduced
+    // notation view, SBGN AF view refused with the reason (sbLookSet)
+    function palLooks() { return palLangNow() === 'af' && palOn() && sbFormOk(); }
     // Activity Flow has no state variables, and an activity one unit of information: its shape the entity's kind, its text
     // free, set from the activity's right-click menu, never by a click on the unit
     function afMap() { return palOn() && palLangNow() === 'af'; }
-    function palLookNow() { return palViews() && palSet.look === 'sbgn' ? 'sbgn' : 'rn'; }
+    // the view is the file's form (sbcreate.js sbFormAf): SBGN AF view on a file written as Activity Flow, the reduced
+    // notation view on one written as Process Description (entities linked directly); a click turns the file (sbLookSet)
+    function palLookNow() { return palViews() && sbFormAf() ? 'sbgn' : 'rn'; }
     function palBtn(attr, title, sign) { return '<button type="button" ' + attr + ' title="' + title + '" aria-label="' + title + '" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + sign + '</svg></button>'; }
     function palView(look, name, title) { return '<button type="button" role="radio" data-look="' + look + '" title="' + title + '" aria-label="' + title + '" aria-checked="false"><span class="m2-ed-radio" aria-hidden="true"></span>' + name + '</button>'; }
     // the circled i beside the views and the tick boxes: its text in data-info, shown in the page's info window (.m2-itip, atlas-app.html)
@@ -236,8 +241,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     INFO = {
       strict: 'Ticked, the SBGN Process Description rules alone: stimulation, inhibition, necessary stimulation and modulation end on a process. Unticked (the default), they may also link entities, phenotypes and submaps (reduced notation, CellDesigner\'s Reduced Notation); other tools may not read such maps. In force while Strict SBGN is ticked.',
       sbgnPd: 'New drawing keeps to SBGN Process Description alone. Unticked (the default), also extensions such as a phenotype as a reactant or modifier.',
-      rn: 'Reduced notation: compatible with Activity Flow.',
-      sbgn: 'Follows SBGN Activity Flow. The map is saved as an Activity Flow SBGN-ML file.',
+      rn: 'Each activity saved as its entity, joined by direct links, as in CellDesigner\'s reduced notation. The map is saved as a Process Description SBGN-ML file; other tools may read such links as errors.',
+      sbgn: 'Follows SBGN Activity Flow. The map is saved as an Activity Flow SBGN-ML file. Refused while the map holds what only Process Description has (a process, a state variable, members), named when refused.',
       prot: 'Ticked, protein activities show their auxiliary unit. An activity without one is a protein activity by default.',
       bind: 'The map draws association and dissociation as their glyphs wherever a process binds or splits a complex, found by the software. Unticked, every process is drawn as a process.',
       clone: 'A glyph drawn more than once on the map carries a clone marker on every copy. Its colour, and its transparency in percent: 0, solid; 100, not seen.',
@@ -258,8 +263,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       // AF's two views as named round choices under the tabs (icons there would read as
       // glyphs to drag onto the map), shown only where the views apply (palViews)
       '<div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' +
-      palTip(palView('rn', 'Reduced notation view', 'Reduced notation view: each activity drawn as its entity'), 'Reduced notation view', INFO.rn) +
-      palTip(palView('sbgn', 'SBGN AF view', 'SBGN Activity Flow view: each entity drawn as its SBGN activity'), 'SBGN Activity Flow view', INFO.sbgn) + '</div>' +
+      palTip(palView('rn', 'Reduced notation view', 'Reduced notation view: each activity saved as its entity, the file Process Description'), 'Reduced notation view', INFO.rn) +
+      palTip(palView('sbgn', 'SBGN AF view', 'SBGN Activity Flow view: each entity saved as its SBGN activity, the file Activity Flow'), 'SBGN Activity Flow view', INFO.sbgn) + '</div>' +
       // Notation, folded so the panel stays one row as choices are added, its button naming Settings' preset;
       // open, the map's own choices, then under a line the limits shown in the panel, then Notation in Settings
       '<div class="m2-ed-pfold"><button type="button" class="m2-ed-pfoldb" aria-expanded="false" title="The map\u2019s choices and the limits"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg><span>Notation</span><span class="m2-ed-pfoldv"></span></button></div>' +
@@ -532,7 +537,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       Array.prototype.forEach.call(pmap.querySelectorAll('tr.m2-ed-pbg'), function (r) { r.remove(); });   // a CellDesigner map's Background rows (cdBgRows)
       Array.prototype.forEach.call(pal.querySelectorAll('[data-lang]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
       Array.prototype.forEach.call(pal.querySelectorAll('[data-look]'), function (b) { b.setAttribute('aria-checked', String(b.dataset.look === look)); });
-      pal.querySelector('.m2-ed-plook').hidden = !palViews();
+      pal.querySelector('.m2-ed-plook').hidden = !palLooks();
       var hy = pal.querySelector('.m2-ed-pstrict'), hyc = hy.querySelector('input'), sg = pal.querySelector('.m2-ed-psbgn'), sgc = sg.querySelector('input');
       var N = nt();
       hy.hidden = lang !== 'pd' || !N.show.rn; sg.hidden = lang !== 'pd' || !N.show.sbgn;
@@ -561,8 +566,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       shared.afSbgn = want;
       if (on && V.current === map && shared.F.afView) render();
     }
-    function palPick(lang, look) {
-      palSet = { lang: lang || palSet.lang, look: look || palSet.look, strict: palSet.strict, sbgn: palSet.sbgn };
+    function palPick(lang) {
+      palSet = { lang: lang || palSet.lang, strict: palSet.strict, sbgn: palSet.sbgn };
       if (tool && !palOk(tool.kind)) tool = null;
       palKeep(); palFill(); palShow();   // palShow sets the look
     }
@@ -576,8 +581,10 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     var palMap;
     function __run20() {   // run at start, in order (__start)
     pal.addEventListener('click', function (e) {
-      var b = e.target.closest('button[data-lang], button[data-look]');
-      if (b && !b.disabled) palDid([PAL_KEY], function () { palPick(b.dataset.lang, b.dataset.look); });
+      var v = e.target.closest('button[data-look]');
+      if (v && !v.disabled) { v.blur(); if (sbLookSet(v.dataset.look)) { shared.palShown = null; palShow(); paint(); } return; }   // the map turned, one undo step of the map
+      var b = e.target.closest('button[data-lang]');
+      if (b && !b.disabled) palDid([PAL_KEY], function () { palPick(b.dataset.lang); });
     });
     pal.querySelector('.m2-ed-pstrict input').addEventListener('change', function (e) { e.target.blur(); if (cdPal()) return; if (sbLimits()) { sbNotationSet('pd-only', e.target.checked); palShow(); return; } palDid([PAL_KEY], function () { palSet.strict = e.target.checked; palKeep(); }); });   // an SBGN-ML map: in its file, one undo step of the map   // a CellDesigner map's own: cdcreate.js   // blurred: the editor's keys (undo) work at once
     pal.querySelector('.m2-ed-pfoldb').addEventListener('click', function (e) { var b = e.currentTarget; b.blur(); palFold(b.getAttribute('aria-expanded') !== 'true'); });
@@ -2400,7 +2407,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function askAll(o) {
       if (!palOn()) return null;   // an SBGN or GraphML map in full editing
       var keep = palSet, rows = {};
-      palSet = { lang: o && o.lang || 'pd', look: palSet.look, strict: !!(o && o.strict), sbgn: !!(o && o.sbgn) };
+      palSet = { lang: o && o.lang || 'pd', strict: !!(o && o.strict), sbgn: !!(o && o.sbgn) };
       try {
         var kindOf = ntKind, name = function (k) { return k.kind + ':' + k.cls; }, sets = ntSets();
         edges2.forEach(function (e, k) {

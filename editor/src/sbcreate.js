@@ -543,6 +543,28 @@ import { liveOff, sizeOff } from './live.js';
       var name = { association: 'association and dissociation', clones: 'clone markers', 'strict-sbgn': 'Strict SBGN', 'pd-only': 'Process Description only' }[k];
       return commit(t2, { name: name, write: function () { sb.base = b2; shared.sbLast = null; setText(t2); } });
     }
+    // the map's form, the Activity Flow views (create.js palLookNow): written as Activity Flow (its language, or its
+    // activities), else as reduced notation, entities linked directly in a Process Description file; read once per text
+    var formMemo;
+    function sbFormOk() { return !!shared.sb && !!sbJs && !!sbJs.turn && isSb(shared.sb.base || ''); }
+    function sbFormAf() {
+      if (!sbFormOk()) return false;
+      var s = src(); if (!formMemo || formMemo[0] !== s) formMemo = [s, sbJs.isAf(s) || /\sclass\s*=\s*["']biological activity["']/.test(s)];
+      return formMemo[1];
+    }
+    // a view chosen: the map turned to its form (sbgn_edit.turn: every activity the entity its unit names and the
+    // influences under Process Description's names, or back), the file and its GraphML made again, one undo step.
+    // Back to Activity Flow refused, said, where the map holds what only Process Description has
+    function sbLookSet(look) {
+      var sb = shared.sb, af = look === 'sbgn', s, f2, t2;
+      if (!sbFormOk() || sbFormAf() === af) return false;
+      s = src();
+      try { f2 = sbJs.turn(s, af); }
+      catch (err) { warn('Not switched to the SBGN AF view: ' + (err && err.message || err)); return false; }
+      try { t2 = sbJs.graphml(f2, shared.text); }
+      catch (err) { warn('Not switched (' + (err && err.message || err) + ').'); return false; }
+      return commit(t2, { name: af ? 'SBGN AF view' : 'Reduced notation view', write: function () { sb.base = f2; shared.sbLast = null; setText(t2); } });
+    }
     // the limits an SBGN-ML map's file holds: { strict, pdOnly }, each true, false or null (none written); null on other maps
     var limMemo;
     function sbLimits() {
@@ -561,4 +583,4 @@ import { liveOff, sizeOff } from './live.js';
       return commit(t2, { name: 'clone marker colour', write: function () { sb.base = b2; shared.sbLast = null; setText(t2); } });
     }
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); }   // the part's statements, in their order
-    export { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText, sbNotation, sbNotationSet, sbCloneColour, sbLimits };
+    export { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText, sbNotation, sbNotationSet, sbCloneColour, sbLimits };

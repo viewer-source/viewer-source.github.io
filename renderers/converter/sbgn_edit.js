@@ -818,11 +818,14 @@
     // what the map is now, the file and the editor's drawing together: where
     // that differs from what the file alone is, the file is turned to it first, its own glyphs and arcs included (toAf,
     // toPd); a file whose kind the edits leave as it was is written as before (write(s, conv(s)) is s)
-    // A PD file whose links alone read as AF (entities and direct links, nothing only PD has) is reduced notation: SBGN-ML
-    // has no field for the display, so it keeps its PD classes when edited, what is made in it written in PD's form
-    // (an activity as the entity its unit names, a link under PD's name); only a map that becomes AF by its edits turns
+    // A PD file whose links alone read as AF (entities and direct links, nothing only PD has) is reduced notation: it
+    // keeps its PD classes when edited, what is made in it written in PD's form (an activity as the entity its unit
+    // names, a link under PD's name)
     var K = { own: own, now: kinds(t, S, G) }, af;
-    var turnAf = K.now === 'af' && K.own !== 'af';
+    // a file's form changes by the editor's Activity Flow views (turn), or to Process Description by what only it has:
+    // a Process Description file whose edits read as Activity Flow stays reduced notation (an empty one, entities alone,
+    // the last process deleted); one written as Activity Flow turns back once what only PD has is gone
+    var turnAf = K.now === 'af' && K.own !== 'af' && isAf(t);
     if (turnAf) { t = toAf(t, S, was); S = sbgn(t, opt); af = true; }
     else if (K.now !== K.own && (K.now === 'pd' || K.now === 'hybrid') && afForm(t, S)) { t = toPd(t, S); S = sbgn(t, opt); af = false; }
     else af = K.now === 'af' && afForm(t, S);
@@ -3069,10 +3072,10 @@
       var g = S.glyph[id], c = g.el.getAttribute('class') || '';
       if (!KPLAIN.test(c)) return;
       if (c === 'perturbing agent') { T.set(g.el, 'class', 'perturbation'); return; }
-      var u = unitFor(c);
+      var u = unitFor(c), txt = '';
       T.set(g.el, 'class', 'biological activity');
-      kids(g.el, 'glyph').forEach(function (k) { if (k.getAttribute('class') === 'unit of information') T.cut(k); });   // an empty one (one with text keeps the map PD)
-      if (u) { var e = T.end(g.bbox); T.ed.push([e, e, actUnitTag(S, was || [], pre, id, u, g.box, T.indent(g.bbox))]); }
+      kids(g.el, 'glyph').forEach(function (k) { if (k.getAttribute('class') === 'unit of information') { txt = txt || unitText(k); T.cut(k); } });   // an empty one; one with text only where the editor's view switch turns the map (turn: its text the activity's unit's)
+      if (u || txt) { var e = T.end(g.bbox); T.ed.push([e, e, actUnitTag(S, was || [], pre, id, u || 'macromolecule', g.box, T.indent(g.bbox), null, txt)]); }
     });
     Object.keys(S.arc).forEach(function (id) { var a = S.arc[id], c = a.getAttribute('class'); if (AF_ARC[c]) T.set(a, 'class', AF_ARC[c]); });
     return language(T.text(), true);
@@ -3098,6 +3101,37 @@
     });
     Object.keys(S.arc).forEach(function (id) { var a = S.arc[id], c = a.getAttribute('class'); if (PD_ARC[c]) T.set(a, 'class', PD_ARC[c]); });
     return language(T.text(), false);
+  }
+  // the map's form chosen in the editor (its two Activity Flow views): af, the file written as SBGN Activity Flow (toAf);
+  // else reduced notation, every activity the entity its unit names, linked directly, a Process Description file (toPd).
+  // Returns the file; to Activity Flow throws with pdOnly's reason when the map holds what only Process Description has
+  function turn(t, af, opt) {
+    var S = sbgn(t, opt);
+    if (!af) return afForm(t, S) ? toPd(t, S) : t;
+    var why = pdOnly(t, opt);
+    if (why) throw new Error(why);
+    return afForm(t, S) ? t : toAf(t, S, []);
+  }
+  // what keeps a map from SBGN Activity Flow (kindOf's what only Process Description has, but for one unit of
+  // information with text, which becomes the activity's unit, as reduced notation keeps an activity's), said by the
+  // first glyph or line that has it: its name where it has one; with the count of the others. Null when nothing does
+  function pdOnly(t, opt) {
+    var S = sbgn(t, opt), out = [];
+    var named = function (el) { var l = kid(el, 'label'), n = l ? (l.getAttribute('text') || '').trim() : ''; return n || 'a glyph'; };
+    Object.keys(S.glyph).forEach(function (id) {
+      var el = S.glyph[id].el, c = el.getAttribute('class') || '';
+      if (KPDONLY.test(c)) { out.push(c === 'source and sink' ? 'the map has an empty set' : 'the map has a process'); return; }
+      if (!KPLAIN.test(c) && c !== 'biological activity') return;
+      if (/ multimer$/.test(c)) { out.push(named(el) + ' is a multimer'); return; }
+      var ks = kids(el, 'glyph');
+      if (ks.some(function (k) { return k.getAttribute('class') === 'state variable'; })) out.push(named(el) + ' has a state variable');
+      else if (c !== 'biological activity' && ks.filter(function (k) { return k.getAttribute('class') === 'unit of information' && !!unitText(k); }).length > 1) out.push(named(el) + ' has more than one unit of information');   // one becomes the activity's unit (toAf)
+      else if (c !== 'biological activity' && ks.some(function (k) { return k.getAttribute('class') !== 'unit of information'; })) out.push(named(el) + ' has members');
+    });
+    Object.keys(S.arc).forEach(function (id) { var c = S.arc[id].getAttribute('class') || ''; if (KPDARC.test(c)) out.push('the map has a ' + c + ' line'); });
+    if (!out.length) return null;
+    var first = out[0], rest = out.length - 1;
+    return first + (rest ? ', and ' + rest + ' more ' + (rest === 1 ? 'thing' : 'things') + ' only Process Description has' : '') + '.';
   }
   function language(t, af) {   // the map marked Activity Flow (af) or Process Description: its language, and an SBGN-ML 0.3 version naming the other
     var L = af ? 'activity flow' : 'process description';
@@ -3941,7 +3975,7 @@
   var api = { shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
-              activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
+              activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,
               countOf: countOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesOut: sitesOut, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.sbgn_edit = api;

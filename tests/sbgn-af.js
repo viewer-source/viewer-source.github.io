@@ -30,10 +30,13 @@ var files = [];
   if (st.isDirectory()) { if (!/(^|\/)(\.git|node_modules|validation)$/.test(p)) fs.readdirSync(p).sort().forEach(function (f) { walk(path.join(p, f)); }); }
   else if (/\.(sbgn|nwt)$/.test(p)) files.push(p);
 });
+files = files.filter(function (f) { var t = fs.readFileSync(f, 'utf8'); var k = se.mapKind(t); return se.isAf(t) || (k !== 'empty' && k !== 'pd'); });   // a Process Description map of entities alone (or none) stays reduced notation as it is drawn (9.); the new map's case is EMPTY_AF
 var tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sbgn-af-'));
 var EMPTY = path.join(tmp, 'empty.sbgn');   // a new map of the reader's (own.js)
 fs.writeFileSync(EMPTY, '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3">\n  <map id="map" language="process description">\n  </map>\n</sbgn>\n');
-files.push(EMPTY);
+var EMPTY_AF = path.join(tmp, 'empty-af.sbgn');   // a new map in the SBGN AF view (sbgn_edit.turn writes its language)
+fs.writeFileSync(EMPTY_AF, fs.readFileSync(EMPTY, 'utf8').replace('process description', 'activity flow'));
+files.push(EMPTY_AF);
 var DRIVER = [
   'import sys, json, contextlib, io',
   'sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']',
@@ -96,7 +99,7 @@ files.forEach(function (f, i) {
 });
 var after = conv(made.map(function (m) { return m.p2; }));
 made.forEach(function (m, i) {
-  var name = m.f === EMPTY ? 'an empty map' : path.relative(here, m.f), c2 = after[i], why = [];
+  var name = m.f === EMPTY_AF ? 'an empty map' : path.relative(here, m.f), c2 = after[i], why = [];
   if (!c2) why.push('the converter cannot read the file written');
   else {
     var want = d3(draw(c2));
@@ -106,7 +109,7 @@ made.forEach(function (m, i) {
     if (se.write(m.s2, c2, opt) !== m.s2) why.push('write(s2, conv(s2)) is not s2');
   }
   var R = read(m.s2);
-  if (!se.isAf(m.s2) || (m.f === EMPTY && R.lang !== 'activity flow')) why.push('not Activity Flow: language ' + R.lang);   // a file may say so by its version (SBGN-ML 0.3)
+  if (!se.isAf(m.s2) || (m.f === EMPTY_AF && R.lang !== 'activity flow')) why.push('not Activity Flow: language ' + R.lang);   // a file may say so by its version (SBGN-ML 0.3)
   KINDS.forEach(function (q) {
     var gl = R.g[q[0]];
     if (!gl || gl.cls !== 'biological activity' || gl.unit !== (q[1] || null) || gl.ulabel) why.push(q[0] + ' written as ' + JSON.stringify(gl));
@@ -165,8 +168,12 @@ var two = se.add(se.add(se.add(g0, { id: 'p1', cls: 'macromolecule', label: 'RAF
 var SCH = /'default': '([^']+)'/.exec(fs.readFileSync(path.join(here, '_includes/atlas-app.html'), 'utf8'))[1].split(' ');
 if (DM.fill !== '#' + SCH[2] || DC.fill !== '#' + SCH[3] || !DM.fallback || se.fillFor('compartment') !== '#' + SCH[0]) { bad++; console.log('DIFFERENT the Default colours: a New map\'s protein ' + DM.fill + ', metabolite ' + DC.fill + ', the viewer\'s ' + SCH.join(' ')); }
 var linked = se.connect(two, 'i1', 'p1', 'p2', 'stimulation', { DOMParser: DP, sbgn: E0 });
-var W1 = steps([['two proteins and a metabolite on an empty map', E0, g0, two], ['an influence drawn on the empty map', E0, g0, linked]]);
-var pdFile = W1[0][0], afNew = W1[1][0], kc = 0;
+var E0a = fs.readFileSync(EMPTY_AF, 'utf8'), g0a = conv([EMPTY_AF])[0];
+var twoA = se.add(se.add(se.add(g0a, { id: 'p1', cls: 'macromolecule', label: 'RAF', box: [0, 0, DM.w, DM.h], font: DM.font }, opt),
+  { id: 'p2', cls: 'macromolecule', label: 'MEK', box: [0, 200, DM.w, DM.h], font: DM.font }, opt), { id: 'p3', cls: 'simple chemical', label: 'ATP', box: [300, 0, DC.w, DC.h], font: DC.font }, opt);
+var W1 = steps([['two proteins and a metabolite on an empty map', E0, g0, two], ['an influence drawn on the empty map', E0, g0, linked],
+  ['an influence drawn on the empty map in the SBGN AF view', E0a, g0a, se.connect(twoA, 'i1', 'p1', 'p2', 'stimulation', { DOMParser: DP, sbgn: E0a })]]);
+var pdFile = W1[0][0], afNew = W1[2][0], kc = 0;
 var expect = function (name, s, lang, cls, arcs, kind) {
   var R = read(s), why = [];
   if (R.lang !== lang) why.push('language ' + R.lang);
@@ -178,8 +185,11 @@ var expect = function (name, s, lang, cls, arcs, kind) {
 };
 expect('entities alone', pdFile, 'process description', { p1: ['macromolecule', null], p2: ['macromolecule', null], p3: ['simple chemical', null] }, {}, 'pd');
 var ACTS = { p1: ['biological activity', null], p2: ['biological activity', null], p3: ['biological activity', 'simple chemical'] };
-expect('an influence on the empty map', afNew, 'activity flow', ACTS, { i1: 'positive influence' }, 'af');
-var gPd = W1[0][1], gAf = W1[1][1];
+// a Process Description file stays reduced notation as it is drawn (entities linked directly): only the view switch turns it
+var RN = { p1: ['macromolecule', null], p2: ['macromolecule', null], p3: ['simple chemical', null] };
+expect('an influence on the empty map (reduced notation)', W1[1][0], 'process description', RN, { i1: 'stimulation' }, 'af');
+expect('an influence on the empty map in the SBGN AF view', afNew, 'activity flow', ACTS, { i1: 'positive influence' }, 'af');
+var gPd = W1[0][1], gAf = W1[2][1];
 var fromPd = se.connect(gPd, 'i1', 'p1', 'p2', 'stimulation', { DOMParser: DP, sbgn: pdFile });
 var withSv = se.connect(se.state(gPd, 'p1', 'P', 0.5, -0.5, opt), 'i1', 'p1', 'p2', 'stimulation', { DOMParser: DP, sbgn: pdFile });
 var withUnit = se.connect(se.unit(gPd, 'p1', 'mt:prot', opt), 'i1', 'p1', 'p2', 'stimulation', { DOMParser: DP, sbgn: pdFile });
@@ -189,7 +199,7 @@ var W2 = steps([['an influence drawn on the saved PD file', pdFile, gPd, fromPd]
   ['a text unit and an influence', pdFile, gPd, withUnit], ['a process added to the AF file', afNew, gAf, proc], ['a state variable on an activity', afNew, gAf, se.state(gAf, 'p1', 'P', 0.5, -0.5, opt)],
   ['an activity\'s text, then a process', afNew, gAf, se.connect(se.connect(se.add(se.unit(gAf, 'p1', 'ct:gene', opt), { id: 'pr', cls: 'process', label: '', box: [300, 200, DP0.w, DP0.h] }, opt), 'c1', 'p3', 'pr', 'consumption', so2), 'c2', 'pr', 'p2', 'production', so2)]]);
 expect('an activity\'s text (AF)', se.write(afNew, se.unit(gAf, 'p1', 'ct:gene', opt), opt), 'activity flow', { p1: ['biological activity', 'macromolecule', 1] }, { i1: 'positive influence' }, 'af');
-expect('an influence on the saved PD file', W2[0][0], 'activity flow', ACTS, { i1: 'positive influence' }, 'af');
+expect('an influence on the saved PD file (reduced notation)', W2[0][0], 'process description', RN, { i1: 'stimulation' }, 'af');
 expect('a state variable kept', W2[1][0], 'process description', { p1: ['macromolecule', null], p2: ['macromolecule', null] }, { i1: 'stimulation' }, 'hybrid');
 expect('a text unit kept', W2[2][0], 'process description', { p1: ['macromolecule', null, 1], p2: ['macromolecule', null] }, { i1: 'stimulation' }, 'hybrid');
 expect('a state variable on an activity', W2[4][0], 'process description', { p1: ['macromolecule', null], p2: ['macromolecule', null], p3: ['simple chemical', null] }, { i1: 'stimulation' }, 'hybrid');
@@ -203,13 +213,13 @@ expect('a process added to the AF file', W2[3][0], 'process description', { p1: 
 // (4) a reopened draft's perturbing agent turned a perturbation carries the file's class
 var gProc = W2[3][1], back = steps([['the process deleted again (a draft reopened)', W2[3][0], gProc, se.remove(se.graphml(W2[3][0], gProc, opt), ['pr'], opt)],
   ['the process deleted again (the same editing)', afNew, gAf, se.remove(se.graphml(W2[3][0], proc, opt), ['pr'], opt), W2[3][0]]]);
-expect('the process deleted again (a draft reopened)', back[0][0], 'activity flow', ACTS, { i1: 'positive influence' }, 'af');
+expect('the process deleted again (a draft reopened: a Process Description file, reduced notation)', back[0][0], 'process description', RN, { i1: 'stimulation' }, 'af');
 expect('the process deleted again (the same editing)', back[1][0], 'activity flow', ACTS, { i1: 'positive influence' }, 'af');
 if (Object.keys(se.activities(se.graphml(W2[3][0], proc, opt), opt)).length) { bad++; console.log('DIFFERENT a process added: activities still marked in the editor\'s GraphML'); }
 var turned = 0;
 made.forEach(function (m, i) {
   var acts = Object.keys(se.activities(m.g, opt)).filter(function (id) { return new RegExp('<node id="' + id + '"').test(m.g); });
-  if (m.f === EMPTY || acts.length < 2) return;
+  if (m.f === EMPTY_AF || acts.length < 2) return;
   var o = { DOMParser: DP, sbgn: m.s }, Dp = se.defaults(m.s, opt, 'process');
   var gp = se.add(m.g, { id: 'rv_pr', cls: 'process', label: '', box: [5000, 5000, Dp.w, Dp.h] }, opt);
   gp = se.connect(se.connect(gp, 'rv_c', acts[0], 'rv_pr', 'consumption', o), 'rv_p', 'rv_pr', acts[1], 'production', o);
@@ -341,6 +351,36 @@ var E = '<glyph id="a" class="macromolecule"/><glyph id="b" class="simple chemic
   if (!marked || plain) { bad++; console.log('DIFFERENT the activity\'s group ' + (marked ? 'marked in the plain look' : 'not marked data-act (the editor would take view mode\'s picture)')); }
   if (!r || +r[3] - x !== 60 || +r[4] - y !== 40 || !u) { bad++; console.log('DIFFERENT a file\'s metabolite activity drawn ' + (r ? 'its unit not at the file\'s place' : 'not as a sharp rectangle')); }
 })();
+// 9. the editor's two Activity Flow views as the file's form (sbgn_edit.turn): every AF file turned to reduced notation
+// (a Process Description file, every activity the entity its unit names, linked directly) and back, the same glyphs and
+// arcs under the same classes (a perturbation's activity aside: a phenotype in reduced notation, kept so); each form
+// written back the same through the editor's GraphML of it; back to AF refused, with its reason, where only PD's is held
+var views = 0, back9 = 0;
+var sig9 = function (t) { var d = new DP().parseFromString(t, 'application/xml'), o = {}; Array.prototype.forEach.call(d.getElementsByTagName('glyph'), function (g) { if (g.getAttribute('class') !== 'unit of information') o[g.getAttribute('id')] = g.getAttribute('class'); }); Array.prototype.forEach.call(d.getElementsByTagName('arc'), function (a) { o[a.getAttribute('id')] = a.getAttribute('class'); }); return o; };
+files.forEach(function (f) {
+  var t = fs.readFileSync(f, 'utf8'); if (!se.isAf(t) || se.mapKind(t) !== 'af') return;
+  var ids = (t.match(/<(?:[\w.-]+:)?glyph\b[^>]*?\sid\s*=\s*["'][^"']*/g) || []).map(function (x) { return x.replace(/^.*["']/, ''); });
+  if (new Set(ids).size !== ids.length || (t.match(/<(\w+:)?map\b/g) || []).length > 1) return;   // ids given twice: made unique when the editor opens the file (sbgn_edit.unique); several maps in one file: the editor edits the first
+  var name = path.relative(here, f), why = [], p, a;
+  try { p = se.turn(t, false, opt); a = se.turn(p, true, opt); } catch (e) { bad++; console.log('DIFFERENT ' + name + ': not turned (' + e.message + ')'); return; }
+  views++;
+  if (se.isAf(p) || /class="biological activity"/.test(p)) why.push('reduced notation still Activity Flow');
+  var A = sig9(t), B = sig9(a), P = sig9(p);
+  Object.keys(A).forEach(function (id) { if (A[id] !== B[id] && !(B[id] === 'phenotype' && P[id] === 'phenotype')) why.push(id + ' ' + A[id] + ' came back ' + B[id]); });
+  if (se.turn(p, false, opt) !== p || se.turn(a, true, opt) !== a) why.push('turned again changes it');
+  [p, a].forEach(function (x, k) { var g = conv([writeTmp(x)])[0]; if (g && se.write(x, g, opt) !== x) why.push((k ? 'AF' : 'reduced notation') + ' form not written back the same'); });
+  if (why.length) { bad++; console.log('DIFFERENT ' + name + ' (views): ' + why.join('; ')); } else back9++;
+});
+function writeTmp(x) { var f = path.join(tmp, 'view-' + (++views) + '.sbgn'); fs.writeFileSync(f, x); return f; }
+var refuse = [[pdFile.replace(/(<glyph[^>]*id="p1"[^>]*>)/, '$1<state value="P" variable=""/>'), null],
+  [W2[1][0], /has a state variable/], [W2[3][0], /^the map has a process/]];
+refuse.forEach(function (r, k) {
+  if (!r[1]) return;
+  var why = se.pdOnly(r[0], opt), thrown = null; try { se.turn(r[0], true, opt); } catch (e) { thrown = e.message; }
+  if (!why || !r[1].test(why) || thrown !== why) { bad++; console.log('DIFFERENT a map holding what only PD has, case ' + k + ': ' + why + ' / ' + thrown); }
+});
+if (se.pdOnly(W1[1][0], opt) !== null || !se.isAf(se.turn(W1[1][0], true, opt))) { bad++; console.log('DIFFERENT the reduced notation map not turned to Activity Flow'); }
+console.log(back9 + ' AF files turned to reduced notation and back the same');
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(made.length + ' maps, activities of every kind and influences made, ' + made.filter(function (m) { return m.changed; }).length + ' file activities given another unit, ' +
   made.filter(function (m) { return m.removed; }).length + ' units taken off, ' + made.filter(function (m) { return m.finf; }).length + ' file influences switched, ' +
