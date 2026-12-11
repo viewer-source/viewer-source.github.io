@@ -3212,7 +3212,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // antenna of new arcs); hubGroup and sbAnts, the kind of a node and every antenna of the map, are in sbcreate.js
     var HUB_KINDS;
     function __run58() {   // run at start, in order (__start)
-    HUB_KINDS = { process: ['process', 'omitted process', 'uncertain process'], gate: ['and', 'or', 'not', 'equivalence', 'delay'] };
+    HUB_KINDS = { process: ['process', 'omitted process', 'uncertain process', 'association', 'dissociation'], gate: ['and', 'or', 'not', 'equivalence', 'delay'] };
     }
     // the antenna new arcs give a process or gate with no port yet (sbgn_edit.connect's opt.ant), by Style: Standard
     // sizes the standard (sbgn_edit.ANT), Custom the one kept by Set as default, From map (and Custom with none) the one

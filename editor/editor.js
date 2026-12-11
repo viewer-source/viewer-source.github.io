@@ -18259,7 +18259,7 @@
   }
   var HUB_KINDS;
   function __run58() {
-    HUB_KINDS = { process: ["process", "omitted process", "uncertain process"], gate: ["and", "or", "not", "equivalence", "delay"] };
+    HUB_KINDS = { process: ["process", "omitted process", "uncertain process", "association", "dissociation"], gate: ["and", "or", "not", "equivalence", "delay"] };
   }
   function antNow() {
     var st = palStyle(), kept = defsKept(), A = sbAnts(), out = {};
