@@ -3859,7 +3859,7 @@ page, so its styles keep the base they were made on).
   function pickRows() { return Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map')); }
   function binnedRow(id) { var b = document.querySelector('#m2-list .m2-map[data-id="' + CSS.escape(id) + '"]'); return !!b && b.classList.contains('m2-binned'); }
   function pickShown() { var c = chosen || current; return c ? c.id : null; }
-  function inPick(id) { return picked.length ? picked.indexOf(id) >= 0 : id === pickShown(); }
+  function inPick(id) { var c = chosen || current; return picked.length ? picked.indexOf(id) >= 0 : id === pickShown() || (isHeld(c) && id === held.site); }   // the map shown, or its Website row while it is edited there (as buildList lights it)
   function pickSet(ids) {   // in the list's order; the rows lit at once, no list made again
     var order = pickRows().map(function (b) { return b.dataset.id; });
     picked = order.filter(function (id) { return ids.indexOf(id) >= 0; });

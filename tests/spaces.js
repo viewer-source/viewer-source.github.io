@@ -172,6 +172,10 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
   ok('7. E: editing in Website, the map\'s row chosen, its address kept', (await on(page)) === PN && (await sw(page)) === 'Website* GitHub' && page.url().endsWith('#' + PN) && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), (await on(page)) + ' ' + (await sw(page)) + ' ' + page.url());
 
+  var x7 = await row(page, PN); await x7.click({ button: 'right' }); await page.waitForTimeout(300);
+  ok('7. right-click on the edited Website row keeps it lit', (await on(page)) === PN, await on(page));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+
   // 8. a reload keeps the space; the list's first drawing already the owner's (never the site's maps alone first, then
   // the switch once the private maps are read)
   await page.addInitScript(function () { window.__noSw = 0; new MutationObserver(function () { var l = document.getElementById('m2-list'); if (l && l.querySelector('.m2-map') && !l.querySelector('.m2-space-sw')) window.__noSw++; }).observe(document, { childList: true, subtree: true }); });
