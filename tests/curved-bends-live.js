@@ -7,7 +7,9 @@
 //   2. the right-click on one of its bend points offers Make bend sharp: the point kept as a pair half a unit apart,
 //      Bends shows Mixed, the selected line one square for the pair; the pair dragged moves as one point, the line drawn as its curve while dragged, where the drop draws it; the right-click then offers Make bend curved;
 //   3. the right-click on the line offers Lay along a circle and Make bends sharp; Lay along a circle changes the line,
-//      one undo step; undone to the start, the file as it was.
+//      one undo step; undone to the start, the file as it was;
+//   4. on an Activity Flow map in the SBGN AF view, a curved line's ends dragged on their nodes: the line and its head
+//      while dragged where the drop draws them.
 // Nothing is saved (no token). No script error.
 //   node tests/curved-bends-live.js --data=<clone of the data repository> [base address] [viewer folder: its editor and renderers served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -144,6 +146,73 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     }
     for (var u = 0; u < 6 && (await now()) !== t0; u++) await undo();
     ok(F + 'undone to the start: the file as it was', (await now()) === t0);
+  }
+  // 4. on an Activity Flow map in the SBGN AF view (its lines drawn as copies that follow the drag, live.js followCurve):
+  // a curved line's end dragged from its node's centre to near its side, the line and its head while dragged where the
+  // drop draws them (was: the line stopping short of the node, the head turned on the control polygon's last segment).
+  // Within 5 units of the drawing, not 1.5: the curve while dragged is the one at rest stretched to its new cuts, so a
+  // piece that changes its shape much can sit a few units off the drop's
+  await open('pd2af-n024-glycolysis-alt-af');
+  await page.click('button[role=radio][data-look="sbgn"]'); await page.waitForTimeout(2500);
+  var A0 = await now(), LA = await bendy('sbgn');
+  if (!LA) {   // none has bend points: the longest line on screen given one, grabbed at its middle and dragged aside
+    var lg = await page.evaluate(function () { var best = null, d = new DOMParser().parseFromString(window.m2EditNow().text, 'text/xml'), ends = {};
+      Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'arc'), function (a) { ends[a.getAttribute('id')] = [a.getAttribute('source'), a.getAttribute('target')]; });
+      document.querySelectorAll('#m2-img [data-e]').forEach(function (g) { var p = g.querySelector('path'), E = ends[g.getAttribute('data-e')];   // between two nodes drawn on their own (no gate, no port)
+        if (!p || !E || E.some(function (n) { return !document.querySelector('#m2-img [data-n="' + n + '"]'); })) return; var r = p.getBoundingClientRect(), L = p.getTotalLength();
+        if (r.left > 380 && r.right < 1300 && r.top > 80 && r.bottom < 820 && (!best || L > best[1])) { var q = p.getPointAtLength(L / 2), m = p.getScreenCTM(); best = [g.getAttribute('data-e'), L, m.a * q.x + m.c * q.y + m.e, m.b * q.x + m.d * q.y + m.f]; } });
+      return best; });
+    if (lg) {
+      await page.keyboard.press('Escape'); await page.mouse.click(10, 880);
+      await page.mouse.click(lg[2], lg[3]); await page.waitForTimeout(500);
+      await page.mouse.move(lg[2], lg[3]); await page.mouse.down(); await page.mouse.move(lg[2] + 25, lg[3] - 25, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(1500);
+      var Eg = await edgeOf(lg[0]); if (Eg && Eg.pts.length) LA = lg[0];
+    }
+  }
+  ok('AF: a line with bend points found on screen', !!LA);
+  if (LA) {
+    await page.keyboard.press('Escape'); await page.mouse.click(10, 880);
+    await page.mouse.click.apply(page.mouse, await onCurve(LA)); await page.waitForTimeout(600);
+    await page.selectOption('#m2-ed-bend', 'Curved'); await page.waitForTimeout(1800);
+    var pointsOf = function (sel) { return page.evaluate(function (sel) {   // every point of the line's path and heads
+      var q = [];
+      document.querySelectorAll(sel).forEach(function (p) { var v = (p.getAttribute('d') || p.getAttribute('points') || '').match(/-?[\d.]+(?:e-?\d+)?/g) || [];
+        for (var i = 0; i + 1 < v.length; i += 2) q.push([+v[i], +v[i + 1]]); });
+      return q; }, sel); };
+    for (var end of ['source', 'target']) {
+      var nid = await page.evaluate(function (a) { var d = new DOMParser().parseFromString(window.m2EditNow().text, 'text/xml'), r = null;
+        Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'arc'), function (x) { if (x.getAttribute('id') === a[0]) r = x.getAttribute(a[1]); }); return r; }, [LA, end]);
+      var nb = await page.evaluate(function (id) { var g = document.querySelector('#m2-img [data-n="' + id + '"]'); if (!g) return null; var r = g.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }, nid);
+      if (!nb) { ok('AF: the ' + end + ' node drawn', false, nid); continue; }
+      if (nb[2] < 80) {   // zoomed in on the node, as a person does to place an end
+        await page.mouse.move(nb[0] + nb[2] / 2, nb[1] + nb[3] / 2); await page.keyboard.down('Control');
+        for (var zi = 0; zi < 6; zi++) { await page.mouse.wheel(0, -100); await page.waitForTimeout(150); }
+        await page.keyboard.up('Control'); await page.waitForTimeout(1500);
+        nb = await page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }, nid);
+      }
+      await page.keyboard.press('Escape'); await page.mouse.click(10, 880);
+      await page.mouse.click.apply(page.mouse, await onCurve(LA)); await page.waitForTimeout(600);
+      // the end's square: the small mark nearest the drawn line's end (the line is cut at the outline, before a head)
+      var c0 = await page.evaluate(function (a) {
+        var p = document.querySelector('#m2-img [data-e="' + a[0] + '"] path'), m = p.getScreenCTM(), L = p.getTotalLength(), q = p.getPointAtLength(a[1] === 'source' ? 0 : L), x = m.a * q.x + m.c * q.y + m.e, y = m.b * q.x + m.d * q.y + m.f, best = null;
+        document.querySelectorAll('rect').forEach(function (r) { var b = r.getBoundingClientRect(), d = Math.hypot(b.left + b.width / 2 - x, b.top + b.height / 2 - y);
+          if (b.width > 0 && b.width < 14 && d < 45 && (!best || d < best[2])) best = [b.left + b.width / 2, b.top + b.height / 2, d]; });
+        return best; }, [LA, end]);
+      if (!c0) { ok('AF: the ' + end + ' end\'s square found', false); continue; }
+      var t0a = await now();
+      await page.mouse.move(c0[0], c0[1]); await page.mouse.down();
+      var cy = Math.max(nb[1] + 4, Math.min(nb[1] + nb[3] - 4, c0[1]));   // along the node, to near its left side, inside it
+      await page.mouse.move((c0[0] + nb[0] + 6) / 2, cy, { steps: 4 }); await page.mouse.move(nb[0] + 6, cy, { steps: 4 }); await page.waitForTimeout(300);
+      var duringA = await pointsOf('.m2-ed-copy path, .m2-ed-copy polygon');
+      await page.mouse.up(); await page.waitForTimeout(1500);
+      var afterA = await pointsOf('#m2-img [data-e="' + LA + '"] path, #m2-img [data-e="' + LA + '"] polygon');
+      var near = function (P, Q) { var m = 0; P.forEach(function (p) { var b = Infinity; Q.forEach(function (q) { b = Math.min(b, Math.hypot(p[0] - q[0], p[1] - q[1])); }); m = Math.max(m, b); }); return m; };
+      var moved = (await now()) !== t0a;
+      ok('AF: the ' + end + ' end dragged on its node, drawn while dragged where the drop draws it (within 5 units of the drawing; before this, 18 to 100 off)', moved && duringA.length > 10 && afterA.length > 10 && near(duringA, afterA) < 5 && near(afterA, duringA) < 5,
+        'moved ' + moved + ', ' + duringA.length + ' / ' + afterA.length + ' points' + (duringA.length && afterA.length ? ', ' + near(duringA, afterA).toFixed(2) + ' and ' + near(afterA, duringA).toFixed(2) : ''));
+    }
+    for (var ua = 0; ua < 6 && (await now()) !== A0; ua++) { await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); }
+    ok('AF: undone to the start: the file as it was', (await now()) === A0);
   }
   ok('no script error', !errs.length, errs.join(' / '));
   await b.close();

@@ -18547,7 +18547,7 @@
   }
   function followCurve(k, pp) {
     var pl = edges2[k].path && edges2[k].path.parentNode, Y2 = window.yrender;
-    if (!pl || pl.localName !== "QuadCurveEdge" || !edges2[k].pts.length || !Y2 || !Y2.quads) return null;
+    if (!pl || pl.localName !== "QuadCurveEdge" || !edges2[k].pts.length || !Y2 || !Y2.quads || !Y2.quadLine) return null;
     var s0 = pl.getAttribute("straightness"), s = s0 === null ? 0.1 : parseFloat(s0) || 0;
     var ro = line(k, restBox, restPt, null, true), rn = line(k, null, null, pp, true);
     if (!ro || !rn || ro.length !== rn.length) return null;
@@ -18558,7 +18558,76 @@
       return [v * v * q[0][0] + 2 * u * v * q[1][0] + u * u * q[2][0], v * v * q[0][1] + 2 * u * v * q[1][1] + u * u * q[2][1]];
     };
     var ends = follow([ro[0], qo[0][0], qo[qo.length - 1][2], ro[ro.length - 1]], [rn[0], qn[0][0], qn[qn.length - 1][2], rn[rn.length - 1]]);
-    return function(p) {
+    var e = edges2[k], mine2 = pp && pp.to && pp.k === k, last = qo.length - 1;
+    var sN = mine2 && !pp.end && pp.n2 != null ? pp.n2 : e.s, tN = mine2 && pp.end && pp.n2 != null ? pp.n2 : e.t;
+    var leave = function(q, n, b, still, end) {
+      var R;
+      try {
+        R = rimOf(n, b, still);
+      } catch (x) {
+        return null;
+      }
+      var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, inn = function(u) {
+        var c = at2(q, u);
+        return inRim(R, [c[0] - cx, c[1] - cy]);
+      };
+      var a = end ? 1 : 0, z = 1 - a;
+      if (!inn(a)) return a;
+      if (inn(z)) return null;
+      for (var r = 0; r < 24; r++) {
+        var m = (a + z) / 2;
+        if (inn(m)) a = m;
+        else z = m;
+      }
+      return (a + z) / 2;
+    };
+    var cut3 = function(qs, bs, bt, still) {
+      var s1 = leave(qs[0], still ? e.s : sN, bs, still, false), t1 = leave(qs[last], still ? e.t : tN, bt, still, true);
+      return [s1 === null ? 0 : s1, t1 === null ? 1 : t1];
+    };
+    var co = cut3(qo, restBox(e.s), restBox(e.t), true), cn = cut3(qn, bx(sN), bx(tN), false);
+    var span = function(i, c) {
+      return [i === 0 ? c[0] : 0, i === last ? c[1] : 1];
+    };
+    var re = function(i, u) {
+      var o = span(i, co), m = span(i, cn);
+      return o[1] - o[0] > 1e-6 ? m[0] + (u - o[0]) * (m[1] - m[0]) / (o[1] - o[0]) : u;
+    };
+    var tipOf = function(P, n, b, still, end) {
+      var Q = end ? P.slice().reverse() : P, R = null, j = 0, tip = Q[0];
+      try {
+        R = rimOf(n, b, still);
+      } catch (x) {
+      }
+      var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, inn = function(c) {
+        return !!R && inRim(R, [c[0] - cx, c[1] - cy]);
+      };
+      if (inn(Q[0])) {
+        for (j = 1; j < Q.length && inn(Q[j]); j++) ;
+        if (j === Q.length) return null;
+        var a = Q[j - 1], z = Q[j];
+        for (var r = 0; r < 24; r++) {
+          var m = [(a[0] + z[0]) / 2, (a[1] + z[1]) / 2];
+          if (inn(m)) a = m;
+          else z = m;
+        }
+        tip = [(a[0] + z[0]) / 2, (a[1] + z[1]) / 2];
+      }
+      var left = 12, prev = tip;
+      for (var i = j; i < Q.length; i++) {
+        var L = Math.hypot(Q[i][0] - prev[0], Q[i][1] - prev[1]);
+        if (L >= left && L > 0) return [tip, [prev[0] + (Q[i][0] - prev[0]) * left / L, prev[1] + (Q[i][1] - prev[1]) * left / L]];
+        left -= L;
+        prev = Q[i];
+      }
+      return [tip, Q[Q.length - 1]];
+    };
+    var heads = function(P, bs, bt, still) {
+      var a = tipOf(P, still ? e.s : sN, bs, still, false), z = tipOf(P, still ? e.t : tN, bt, still, true);
+      return a && z ? [a[0], a[1], z[1], z[0]] : null;
+    };
+    var ho = heads(Y2.quadLine(ro, s), restBox(e.s), restBox(e.t), true), hn = heads(Y2.quadLine(rn, s), bx(sN), bx(tN), false);
+    var F = function(p) {
       var best = null, bd = Infinity;
       qo.forEach(function(q, i2) {
         for (var j = 0; j <= N; j++) {
@@ -18577,9 +18646,14 @@
       }
       var u = (lo + hi) / 2, c = at2(qo[i], u);
       if (i === 0 && u < 1e-3 || i === qo.length - 1 && u > 1 - 1e-3) return ends(p);
-      var d1 = Math.hypot(c[0] - p[0], c[1] - p[1]), c1 = at2(qn[i], u);
+      var d1 = Math.hypot(c[0] - p[0], c[1] - p[1]), c1 = at2(qn[i], re(i, u));
       return d1 > 1 ? ends(p) : [c1[0] + p[0] - c[0], c1[1] + p[1] - c[1]];
     };
+    if (ho && hn) {
+      F.o = ho;
+      F.n = hn;
+    }
+    return F;
   }
   function follow(o, n) {
     var seg = [];
@@ -18684,14 +18758,14 @@
       if (!gs) return;
       var o = line(k, restBox, restPt), n = line(k, null, null, pp);
       if (!o || !n) return;
-      var Fq = followCurve(k, pp), F0 = Fq || follow(o, n), pair = function(str, closed) {
+      var Fq = followCurve(k, pp), F0 = Fq || follow(o, n), oE = Fq && Fq.o || o, nE = Fq && Fq.n || n, pair = function(str, closed) {
         if (!closed && !Fq) str = withBends(str, o.slice(1, -1));
         var v = str.match(/-?[\d.]+(?:e-?\d+)?/g) || [], k2 = 0, P = [];
         for (var i = 0; i + 1 < v.length; i += 2) P.push([+v[i], +v[i + 1]]);
         var c = P.reduce(function(s, q) {
           return [s[0] + q[0] / P.length, s[1] + q[1] / P.length];
         }, [0, 0]);
-        var F2 = P.length && endShape(o, n, c, closed ? null : P) || F0;
+        var F2 = P.length && endShape(oE, nE, c, closed ? null : P) || F0;
         return str.replace(/-?[\d.]+(?:e-?\d+)?/g, function(m) {
           var j = k2++;
           if (j % 2) return f1(F2([+v[j - 1], +v[j]])[1]);
@@ -18723,7 +18797,7 @@
             } catch (x) {
               return;
             }
-            var m = [b.x + b.width / 2, b.y + b.height / 2], q = (nm !== "text" && endShape(o, n, m) || F)(m);
+            var m = [b.x + b.width / 2, b.y + b.height / 2], q = (nm !== "text" && endShape(oE, nE, m) || F)(m);
             el.setAttribute("transform", "translate(" + f1(q[0] - m[0]) + " " + f1(q[1] - m[1]) + ")" + (el.getAttribute("transform") ? " " + el.getAttribute("transform") : ""));
           }
         });
