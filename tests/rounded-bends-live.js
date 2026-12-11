@@ -5,6 +5,8 @@
 //   2. the right-click on a line offers Make bends rounded, then Make bends sharp, each one undo step;
 //   3. Apply to all lines: every line takes the selected line's bends, one undo step;
 //   4. a new line drawn on a map with sharp lines is sharp; on a map whose lines are all rounded, rounded.
+//   5. a straight line (no bend points): its right-click offers neither Make bends rounded nor Lay along a circle,
+//      Properties hides Bends, and Apply to all lines from it gives its width alone (the rounded lines stay rounded).
 // Nothing is saved (no token). No script error.
 //   node tests/rounded-bends-live.js --data=<clone of the data repository> [base address] [viewer folder: its editor and renderers served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -26,8 +28,8 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     var q = all.filter(function (x) { return x.getTotalLength; }).sort(function (u, v) { return v.getTotalLength() - u.getTotalLength(); })[0], pt = q.getPointAtLength(q.getTotalLength() / 3), m = q.getScreenCTM();
     return [m.a * pt.x + m.c * pt.y + m.e, m.b * pt.x + m.d * pt.y + m.f]; }, id); };
   var curved = function (id) { return page.$$eval('#m2-img [data-e="' + id + '"] path', function (l) { return l.some(function (x) { return /[QC]/.test(x.getAttribute('d') || ''); }); }); };
-  var pick = async function (id) { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.mouse.click.apply(page.mouse, await lineAt(id)); await page.waitForTimeout(600); };
-  var undo = async function () { await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); };
+  var pick = async function (id) { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.mouse.click.apply(page.mouse, await lineAt(id)); await page.waitForTimeout(600); };
+  var undo = async function () { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1200); };
   var menu = async function (id) { var p = await lineAt(id); await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(400);
     return page.$$eval('.m2-cx button, .m2-cx .m2-cx-item', function (l) { return l.map(function (x) { return x.textContent.replace(/[⌘].*$|Ctrl\+.*$/, '').trim(); }); }); };
   var click = async function (label) { await page.click('.m2-cx >> text="' + label + '"'); await page.waitForTimeout(1200); };
@@ -45,11 +47,21 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
       if (n && document.querySelector('#m2-img [data-e="' + id + '"] path') && (!best || n > best[1])) best = [id, n];
     });
     return best && best[0]; }, fmt); };
+  var straight = function (fmt) { return page.evaluate(function (fmt) {   // a drawn line with no bend points
+    var d = new DOMParser().parseFromString(window.m2EditNow().text, 'text/xml'), out = null;
+    var els = fmt === 'sbgn' ? d.getElementsByTagNameNS('*', 'arc') : d.getElementsByTagNameNS('*', 'edge');
+    Array.prototype.some.call(els, function (a) {
+      var n = fmt === 'sbgn' ? a.getElementsByTagNameNS('*', 'next').length : a.getElementsByTagNameNS('*', 'Point').length, id = a.getAttribute('id');
+      var g = document.querySelector('#m2-img [data-e="' + id + '"] path'), r = g && g.getBoundingClientRect();
+      if (!n && r && Math.max(r.width, r.height) > 40 && r.left > 470 && r.right < 1380 && r.top > 40 && r.bottom < 860) out = id;
+      return !!out;
+    });
+    return out; }, fmt); };
   var arcRounded = function (t, id) { var m = t.match(new RegExp('<(?:\\w+:)?arc [^>]*id="' + id + '"[\\s\\S]*?</(?:\\w+:)?arc>')); return !!m && /<drawing [^>]*rounded="true"/.test(m[0]); };
   var edgeRounded = function (t, id) { var m = t.match(new RegExp('<edge [^>]*id="' + id + '"[\\s\\S]*?</edge>')); return !!m && /smoothed="true"/.test(m[0]); };
 
   var draw = async function (t) {   // a production from one macromolecule to another far from it; the new arcs' ids, the text as .t
-    await page.keyboard.press('Escape'); await page.mouse.click(10, 880);
+    await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
     var two = await page.evaluate(function () {
       var d = new DOMParser().parseFromString(window.m2EditNow().text, 'text/xml'), c = [];
       Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) {
@@ -106,6 +118,21 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
       var made = await draw(t3);
       ok(F + 'a new line on a map whose lines are all rounded: rounded', made.length === 2 && made.every(function (id) { return isR(made.t, id); }), JSON.stringify(made));
       await undo();
+    }
+    var S = await straight(fmt);   // 5. a straight line, every other line rounded
+    ok(F + 'a straight line found', !!S);
+    if (S) {
+      var m5 = await menu(S);
+      ok(F + 'straight line right-click: no Make bends, no Lay along a circle', m5.length > 0 && !m5.some(function (x) { return /^Make bends|^Lay along a circle/.test(x); }), JSON.stringify(m5));
+      await page.keyboard.press('Escape');
+      await pick(S);
+      ok(F + 'straight line: Bends hidden', (await erows()).indexOf('bend') < 0, JSON.stringify(await erows()));
+      if (await page.isVisible('.m2-ed-plall')) {
+        await page.click('.m2-ed-plall'); await page.waitForTimeout(2500);
+        var t5 = await now();
+        ok(F + 'Apply to all lines from a straight line: the rounded lines stay rounded', isR(t5, L), '');
+        if (t5 !== t3) await undo();
+      }
     }
     await undo();
     var t4 = await now();

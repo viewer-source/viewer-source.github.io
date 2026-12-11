@@ -47,7 +47,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   var menuAt = async function (p) { await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(400);
     return page.$$eval('.m2-cx button, .m2-cx .m2-cx-item', function (l) { return l.map(function (x) { return x.textContent.replace(/[⌘].*$|Ctrl\+.*$/, '').trim(); }); }); };
   var click = async function (label) { await page.click('.m2-cx >> text="' + label + '"'); await page.waitForTimeout(1500); };
-  var undo = async function () { await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
+  var undo = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
   var open = async function (ref) {
     var id = await OM.resolve(page, base, ref); await OM.byAddress(page, base, id);
     await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
@@ -80,7 +80,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     var t0 = await now(), L = await bendy(fmt);
     ok(F + 'a line with bend points found on screen', !!L);
     if (!L) continue;
-    await page.keyboard.press('Escape'); await page.mouse.click(10, 880);
+    await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
     await page.mouse.click.apply(page.mouse, await onCurve(L)); await page.waitForTimeout(600);
     var opts = await page.$$eval('#m2-ed-bend option', function (l) { return l.filter(function (o) { return !o.hidden; }).map(function (o) { return o.value; }); });
     ok(F + 'Bends offers Curved', opts.indexOf('Curved') >= 0 && opts.indexOf('Mixed') < 0, JSON.stringify(opts));
@@ -90,7 +90,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     var d1 = await pathOf(L);
     ok(F + 'drawn along the curve', !/Q/.test(d1) && (d1.match(/L/g) || []).length > 10, d1.slice(0, 80));
     ok(F + 'Bends shows Curved', (await page.inputValue('#m2-ed-bend')) === 'Curved');
-    await page.keyboard.press('Escape'); await page.mouse.click(10, 880);
+    await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
     await page.mouse.click.apply(page.mouse, await onCurve(L)); await page.waitForTimeout(600);
     ok(F + 'a click on the curve selects the line', (await page.evaluate(function () { return document.querySelectorAll('#m2-ed-bend').length && !document.querySelector('#m2-ed-bend').closest('tr').hidden; })));
     var sq0 = await page.$$eval('rect.m2-ed-bend', function (l) { return l.length; });
@@ -163,7 +163,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
         if (r.left > 380 && r.right < 1300 && r.top > 80 && r.bottom < 820 && (!best || L > best[1])) { var q = p.getPointAtLength(L / 2), m = p.getScreenCTM(); best = [g.getAttribute('data-e'), L, m.a * q.x + m.c * q.y + m.e, m.b * q.x + m.d * q.y + m.f]; } });
       return best; });
     if (lg) {
-      await page.keyboard.press('Escape'); await page.mouse.click(10, 880);
+      await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
       await page.mouse.click(lg[2], lg[3]); await page.waitForTimeout(500);
       await page.mouse.move(lg[2], lg[3]); await page.mouse.down(); await page.mouse.move(lg[2] + 25, lg[3] - 25, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(1500);
       var Eg = await edgeOf(lg[0]); if (Eg && Eg.pts.length) LA = lg[0];
@@ -171,7 +171,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   }
   ok('AF: a line with bend points found on screen', !!LA);
   if (LA) {
-    await page.keyboard.press('Escape'); await page.mouse.click(10, 880);
+    await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
     await page.mouse.click.apply(page.mouse, await onCurve(LA)); await page.waitForTimeout(600);
     await page.selectOption('#m2-ed-bend', 'Curved'); await page.waitForTimeout(1800);
     var pointsOf = function (sel) { return page.evaluate(function (sel) {   // every point of the line's path and heads
@@ -190,7 +190,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
         await page.keyboard.up('Control'); await page.waitForTimeout(1500);
         nb = await page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }, nid);
       }
-      await page.keyboard.press('Escape'); await page.mouse.click(10, 880);
+      await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
       await page.mouse.click.apply(page.mouse, await onCurve(LA)); await page.waitForTimeout(600);
       // the end's square: the small mark nearest the drawn line's end (the line is cut at the outline, before a head)
       var c0 = await page.evaluate(function (a) {

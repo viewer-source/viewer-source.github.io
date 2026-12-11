@@ -18510,6 +18510,12 @@
     var el = lineEl(k);
     return !!el && sbJs.roundedOf(el);
   }
+  function hasBends(k) {
+    return !!edges2[k] && edges2[k].pts.length > 0;
+  }
+  function linesHere(k) {
+    return shared.selE.indexOf(k) >= 0 ? shared.selE.slice() : [k];
+  }
   function bendsWord(k) {
     var pl = edges2[k] && edges2[k].path && edges2[k].path.parentNode;
     if (!pl || pl.localName !== "QuadCurveEdge") return lineRounded(k) ? "Rounded" : "Sharp";
@@ -18564,14 +18570,16 @@
     var now = { ecol: pl.colour ? (pl.colour(k) || "#000000").slice(0, 7).toLowerCase() : "", ewid: pl.width ? r2(pl.width(k)) : "", card: card || "", bend: bends ? bendsWord(k) : "Sharp" };
     var mixedOpt = field("bend").querySelector('option[value="Mixed"]');
     if (mixedOpt) mixedOpt.hidden = mixedOpt.disabled = now.bend !== "Mixed";
-    props.querySelector(".m2-ed-plall").hidden = !bends;
+    var bendRow = bends && hasBends(k), plall = props.querySelector(".m2-ed-plall");
+    plall.hidden = !(bendRow || bends && pl.width && pl.setWidth);
+    plall.title = bendRow ? "Every line on the map takes this line\u2019s bends and width" : "Every line on the map takes this line\u2019s width";
     ["sx", "sy", "tx", "ty"].forEach(function(a) {
       now[a] = r2(num(e.path, a) || 0);
     });
     EROWS.forEach(function(r) {
       var f = field(r[0]);
       var port = /^[st][xy]$/.test(r[0]);
-      f.closest("tr").hidden = port && !pl.ports || r[0] === "card" && card === void 0 || r[0] === "bend" && !bends || r[0] === "ecol" && !pl.colour || r[0] === "ewid" && !pl.width;
+      f.closest("tr").hidden = port && !pl.ports || r[0] === "card" && card === void 0 || r[0] === "bend" && !(bends && hasBends(k)) || r[0] === "ecol" && !pl.colour || r[0] === "ewid" && !pl.width;
       if (port) {
         f.disabled = atHub(k, r[0].charAt(0) === "t");
         f.closest("tr").title = f.disabled && hubEnd(k, r[0].charAt(0) === "t") ? "Fixed on the antenna. Drag the process or gate, or use Turn in its right-click menu." : "";
@@ -18630,9 +18638,15 @@
       })) return null;
       var h = hit(rclick), k = h && h.e != null && !h.glyph ? h.e : -1;
       if (k < 0 || !edges2[k] || !lineBendable(k)) return null;
-      var r = bendsWord(k) !== "Sharp";
+      var ks = linesHere(k).filter(function(j) {
+        return edges2[j] && lineBendable(j);
+      }), bent = ks.filter(hasBends);
+      if (!bent.length) return null;
+      var r = bendsWord(hasBends(k) ? k : bent[0]) !== "Sharp";
       return [r ? "Make bends sharp" : "Make bends rounded", function() {
-        linesRound([edges2[k].id], !r);
+        linesRound(ks.map(function(j) {
+          return edges2[j].id;
+        }), !r);
       }];
     };
     window.m2EditBendKind = function() {
@@ -18666,7 +18680,8 @@
       })) return null;
       var h = hit(rclick), k = h && h.e != null && !h.glyph ? h.e : -1;
       if (k < 0 || !lineEl(k)) return null;
-      var ks = shared.selE.indexOf(k) >= 0 ? shared.selE.slice() : [k];
+      var ks = linesHere(k);
+      if (ks.length < 2 && !hasBends(k)) return null;
       var ids = ks.map(function(j) {
         var el = lineEl(j);
         return el && el.getAttribute("id");
@@ -18678,7 +18693,7 @@
     props.querySelector(".m2-ed-plall").addEventListener("click", function() {
       var k = propEdge(), pl = k >= 0 && lineFmt().line;
       if (!pl) return;
-      var w = kindOf2(bendsWord(k)), all = Object.keys(sbJs.bends(shared.text));
+      var w = hasBends(k) ? kindOf2(bendsWord(k)) : null, all = Object.keys(sbJs.bends(shared.text));
       var t2 = !w ? shared.text : w === "C" ? sbJs.recurve(shared.text, all, "C") : sbJs.rebend(shared.text, all, w === "R");
       if (pl.width && pl.setWidth) t2 = sbJs.rewidth(t2, sbJs.edgeIds(t2), sbJs.widthOf(lineEl(k)));
       if (t2 === shared.text) return;
@@ -19563,9 +19578,9 @@
         ["Right click on a line", "adds a bend point there, or removes the one clicked", "all"],
         ["Right click on empty space", "Remove all bend points, Snap map to grid, Repack all complexes; Save changes while the changes are in this browser only", "all"],
         ["Right click on empty space, Replace with SBGN glyphs", "turns the CellDesigner-only shapes (receptor, ion channel, truncated protein, ion, drug) into SBGN glyphs, one undo step", "CellDesigner"],
-        ["Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click", "a line\u2019s bends drawn sharp, rounded or curved; Apply to all lines gives every line its bends and width", "SBGN-ML, GraphML"],
+        ["Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click", "a line\u2019s bends drawn sharp, rounded or curved, offered once it has bend points; the right click acts on the lines selected with it; Apply to all lines gives every line its bends and width (a straight line its width)", "SBGN-ML, GraphML"],
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
-        ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked) curved along one circle through their ends", "SBGN-ML, GraphML"],
+        ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on an entity, a process or a modulation", "Change identity: another kind, its lines kept", "SBGN-ML, CellDesigner"],

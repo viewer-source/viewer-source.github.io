@@ -2998,6 +2998,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function lineEl(k) { var el = edges2[k] && edges2[k].path; while (el && el.localName !== 'edge') el = el.parentNode; return el; }
     function lineBendable(k) { var el = lineEl(k); return !!el && sbJs.bendable(el); }   // yEd's curved edges have no bend style
     function lineRounded(k) { var el = lineEl(k); return !!el && sbJs.roundedOf(el); }
+    function hasBends(k) { return !!edges2[k] && edges2[k].pts.length > 0; }   // a straight line has no bends to draw sharp, rounded or curved
+    function linesHere(k) { return shared.selE.indexOf(k) >= 0 ? shared.selE.slice() : [k]; }   // a line's right-click acts on the lines selected with it, else on it alone
     // a line's bends in one word, read from the map as it is: Sharp, Rounded, Curved (yEd's Quadratic curve) or Mixed (a
     // curve with sharp corners kept as point pairs, sbgn_edit bendKinds)
     function bendsWord(k) {
@@ -3034,12 +3036,14 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var now = { ecol: pl.colour ? (pl.colour(k) || '#000000').slice(0, 7).toLowerCase() : '', ewid: pl.width ? r2(pl.width(k)) : '', card: card || '', bend: bends ? bendsWord(k) : 'Sharp' };
       var mixedOpt = field('bend').querySelector('option[value="Mixed"]');
       if (mixedOpt) mixedOpt.hidden = mixedOpt.disabled = now.bend !== 'Mixed';   // shown only for a line that has it
-      props.querySelector('.m2-ed-plall').hidden = !bends;
+      var bendRow = bends && hasBends(k), plall = props.querySelector('.m2-ed-plall');
+      plall.hidden = !(bendRow || (bends && pl.width && pl.setWidth));   // a straight line gives its width alone
+      plall.title = bendRow ? 'Every line on the map takes this line\u2019s bends and width' : 'Every line on the map takes this line\u2019s width';
       ['sx', 'sy', 'tx', 'ty'].forEach(function (a) { now[a] = r2(num(e.path, a) || 0); });
       EROWS.forEach(function (r) {
         var f = field(r[0]);
         var port = /^[st][xy]$/.test(r[0]);
-        f.closest('tr').hidden = (port && !pl.ports) || (r[0] === 'card' && card === undefined) || (r[0] === 'bend' && !bends) || (r[0] === 'ecol' && !pl.colour) || (r[0] === 'ewid' && !pl.width);   // the ports as offsets: yEd's, not every format's; a number only on a consumption or production
+        f.closest('tr').hidden = (port && !pl.ports) || (r[0] === 'card' && card === undefined) || (r[0] === 'bend' && !(bends && hasBends(k))) || (r[0] === 'ecol' && !pl.colour) || (r[0] === 'ewid' && !pl.width);   // the ports as offsets: yEd's, not every format's; a number only on a consumption or production
         if (port) { f.disabled = atHub(k, r[0].charAt(0) === 't'); f.closest('tr').title = f.disabled && hubEnd(k, r[0].charAt(0) === 't') ? 'Fixed on the antenna. Drag the process or gate, or use Turn in its right-click menu.' : ''; }
         if (!all && document.activeElement === f) return;
         if (f.value !== now[r[0]]) f.value = now[r[0]];
@@ -3084,8 +3088,10 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (!bendsOn() || !rclick || ownMenus.some(function (f) { return f(rclick); })) return null;
       var h = hit(rclick), k = h && h.e != null && !h.glyph ? h.e : -1;
       if (k < 0 || !edges2[k] || !lineBendable(k)) return null;
-      var r = bendsWord(k) !== 'Sharp';
-      return [r ? 'Make bends sharp' : 'Make bends rounded', function () { linesRound([edges2[k].id], !r); }];
+      var ks = linesHere(k).filter(function (j) { return edges2[j] && lineBendable(j); }), bent = ks.filter(hasBends);
+      if (!bent.length) return null;   // only straight lines: nothing would change on the map
+      var r = bendsWord(hasBends(k) ? k : bent[0]) !== 'Sharp';
+      return [r ? 'Make bends sharp' : 'Make bends rounded', function () { linesRound(ks.map(function (j) { return edges2[j].id; }), !r); }];
     };
     // a bend point's right-click: Make bend curved (yEd's Quadratic curve round it) or Make bend sharp, one undo step;
     // a rounded line's other points turn sharp, as a curve holds no rounded corner (sbgn_edit rekind)
@@ -3109,14 +3115,15 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (!bendsOn() || !rclick || ownMenus.some(function (f) { return f(rclick); })) return null;
       var h = hit(rclick), k = h && h.e != null && !h.glyph ? h.e : -1;
       if (k < 0 || !lineEl(k)) return null;
-      var ks = shared.selE.indexOf(k) >= 0 ? shared.selE.slice() : [k];
+      var ks = linesHere(k);
+      if (ks.length < 2 && !hasBends(k)) return null;   // one straight line: no circle through its ends and its middle
       var ids = ks.map(function (j) { var el = lineEl(j); return el && el.getAttribute('id'); }).filter(Boolean);
       return ['Lay along a circle', function () { if (!keepLines(sbJs.circle(shared.text, ids), ids, 'laid along a circle')) warn('No circle fits these lines.'); }];
     };
     props.querySelector('.m2-ed-plall').addEventListener('click', function () {   // every line on the map takes this one's bends and, where Properties shows it, its width; one undo step
       var k = propEdge(), pl = k >= 0 && lineFmt().line;
       if (!pl) return;
-      var w = kindOf(bendsWord(k)), all = Object.keys(sbJs.bends(shared.text));   // a mixed line gives no one kind to all
+      var w = hasBends(k) ? kindOf(bendsWord(k)) : null, all = Object.keys(sbJs.bends(shared.text));   // a mixed line gives no one kind to all, a straight line none
       var t2 = !w ? shared.text : w === 'C' ? sbJs.recurve(shared.text, all, 'C') : sbJs.rebend(shared.text, all, w === 'R');
       if (pl.width && pl.setWidth) t2 = sbJs.rewidth(t2, sbJs.edgeIds(t2), sbJs.widthOf(lineEl(k)));
       if (t2 === shared.text) return;
