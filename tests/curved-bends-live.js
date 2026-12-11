@@ -5,7 +5,7 @@
 //      arc's drawing curve="0.0"), the line drawn along the curve (no rounded corners), Bends shows Curved; a click on
 //      the curve away from its bend points' frame selects it;
 //   2. the right-click on one of its bend points offers Make bend sharp: the point kept as a pair half a unit apart,
-//      Bends shows Mixed; the pair dragged moves as one point, the line drawn as its curve while dragged; the right-click then offers Make bend curved;
+//      Bends shows Mixed, the selected line one square for the pair; the pair dragged moves as one point, the line drawn as its curve while dragged, where the drop draws it; the right-click then offers Make bend curved;
 //   3. the right-click on the line offers Lay along a circle and Make bends sharp; Lay along a circle changes the line,
 //      one undo step; undone to the start, the file as it was.
 // Nothing is saved (no token). No script error.
@@ -91,6 +91,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     await page.keyboard.press('Escape'); await page.mouse.click(10, 880);
     await page.mouse.click.apply(page.mouse, await onCurve(L)); await page.waitForTimeout(600);
     ok(F + 'a click on the curve selects the line', (await page.evaluate(function () { return document.querySelectorAll('#m2-ed-bend').length && !document.querySelector('#m2-ed-bend').closest('tr').hidden; })));
+    var sq0 = await page.$$eval('rect.m2-ed-bend', function (l) { return l.length; });
     // 2. a bend point made sharp
     var P1 = E1.pts[0], sp = await toScreen(L, P1), m1 = await menuAt(sp);
     ok(F + 'bend point right-click: Make bend sharp', m1.indexOf('Make bend sharp') >= 0, JSON.stringify(m1));
@@ -109,8 +110,21 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
       var lv = await page.evaluate(function (id) {   // the outline the editor draws, or the line redrawn by the renderer
         return Array.prototype.map.call(document.querySelectorAll('path.m2-ed-live, #m2-img [data-e="' + id + '"] path'), function (p) { return p.getAttribute('d'); }); }, L);
       ok(F + 'while dragged, the line drawn as its curve', lv.some(function (d) { return !/Q/.test(d) && (d.match(/L/g) || []).length > 10; }), JSON.stringify(lv.map(function (d) { return d.slice(0, 60); })));
+      // the longest line of the drawing (the copy that follows the drag, or the line drawn after the drop), as points
+      var longest = function (sel) { return page.evaluate(function (sel) {
+        var best = [];
+        document.querySelectorAll(sel).forEach(function (p) { var v = (p.getAttribute('d') || '').match(/-?[\d.]+(?:e-?\d+)?/g) || [], q = [];
+          for (var i = 0; i + 1 < v.length; i += 2) q.push([+v[i], +v[i + 1]]); if (q.length > best.length) best = q; });
+        return best; }, sel); };
+      var during = await longest('.m2-ed-copy path');
       await page.mouse.up(); await page.waitForTimeout(1500);
+      var after = await longest('#m2-img [data-e="' + L + '"] path');
+      var off = function (P, Q) { var m = 0; P.forEach(function (p) { var b = Infinity; for (var i = 1; i < Q.length; i++) { var a = Q[i - 1], c = Q[i], dx = c[0] - a[0], dy = c[1] - a[1], l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0; b = Math.min(b, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)); } m = Math.max(m, b); }); return m; };
+      ok(F + 'the line while dragged lies where the drop draws it (within 1.5 units)', during.length > 10 && after.length > 10 && off(during, after) < 1.5 && off(after, during) < 1.5, during.length + ' / ' + after.length + ' points, ' + (during.length && after.length ? off(during, after).toFixed(2) + ' and ' + off(after, during).toFixed(2) : ''));
       var E3 = await edgeOf(L), dA = [E3.pts[0][0] - E2.pts[0][0], E3.pts[0][1] - E2.pts[0][1]], dB = [E3.pts[1][0] - E2.pts[1][0], E3.pts[1][1] - E2.pts[1][1]];
+      var sq1 = await page.$$eval('rect.m2-ed-bend', function (l) { return l.length; });
+      // the pair, the part the keys move after the drag: its four small squares, the other points one square each
+      ok(F + 'the pair marked once, as one bend point', sq0 > 0 && sq1 === sq0 - 1 + 4, sq0 + ' squares before, ' + sq1 + ' after');
       ok(F + 'the pair dragged moves as one point', Math.hypot(dA[0], dA[1]) > 3 && Math.abs(dA[0] - dB[0]) < 0.01 && Math.abs(dA[1] - dB[1]) < 0.01, JSON.stringify([dA, dB]));
       await page.keyboard.press('Escape');
       var m2 = await menuAt(await toScreen(L, [(E3.pts[0][0] + E3.pts[1][0]) / 2, (E3.pts[0][1] + E3.pts[1][1]) / 2]));

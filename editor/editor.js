@@ -18545,6 +18545,42 @@
     });
     shared.copies = [];
   }
+  function followCurve(k, pp) {
+    var pl = edges2[k].path && edges2[k].path.parentNode, Y2 = window.yrender;
+    if (!pl || pl.localName !== "QuadCurveEdge" || !edges2[k].pts.length || !Y2 || !Y2.quads) return null;
+    var s0 = pl.getAttribute("straightness"), s = s0 === null ? 0.1 : parseFloat(s0) || 0;
+    var ro = line(k, restBox, restPt, null, true), rn = line(k, null, null, pp, true);
+    if (!ro || !rn || ro.length !== rn.length) return null;
+    var qo = Y2.quads(ro, s), qn = Y2.quads(rn, s), N = 32;
+    if (!qo.length || qo.length !== qn.length) return null;
+    var at2 = function(q, u) {
+      var v = 1 - u;
+      return [v * v * q[0][0] + 2 * u * v * q[1][0] + u * u * q[2][0], v * v * q[0][1] + 2 * u * v * q[1][1] + u * u * q[2][1]];
+    };
+    var ends = follow([ro[0], qo[0][0], qo[qo.length - 1][2], ro[ro.length - 1]], [rn[0], qn[0][0], qn[qn.length - 1][2], rn[rn.length - 1]]);
+    return function(p) {
+      var best = null, bd = Infinity;
+      qo.forEach(function(q, i2) {
+        for (var j = 0; j <= N; j++) {
+          var c2 = at2(q, j / N), d = Math.hypot(c2[0] - p[0], c2[1] - p[1]);
+          if (d < bd) {
+            bd = d;
+            best = [i2, j / N];
+          }
+        }
+      });
+      var i = best[0], lo = Math.max(0, best[1] - 1 / N), hi = Math.min(1, best[1] + 1 / N);
+      for (var r = 0; r < 20; r++) {
+        var a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3, pa = at2(qo[i], a), pb = at2(qo[i], b);
+        if (Math.hypot(pa[0] - p[0], pa[1] - p[1]) < Math.hypot(pb[0] - p[0], pb[1] - p[1])) hi = b;
+        else lo = a;
+      }
+      var u = (lo + hi) / 2, c = at2(qo[i], u);
+      if (i === 0 && u < 1e-3 || i === qo.length - 1 && u > 1 - 1e-3) return ends(p);
+      var d1 = Math.hypot(c[0] - p[0], c[1] - p[1]), c1 = at2(qn[i], u);
+      return d1 > 1 ? ends(p) : [c1[0] + p[0] - c[0], c1[1] + p[1] - c[1]];
+    };
+  }
   function follow(o, n) {
     var seg = [];
     for (var i = 1; i < o.length; i++) {
@@ -18648,8 +18684,8 @@
       if (!gs) return;
       var o = line(k, restBox, restPt), n = line(k, null, null, pp);
       if (!o || !n) return;
-      var F0 = follow(o, n), pair = function(str, closed) {
-        if (!closed) str = withBends(str, o.slice(1, -1));
+      var Fq = followCurve(k, pp), F0 = Fq || follow(o, n), pair = function(str, closed) {
+        if (!closed && !Fq) str = withBends(str, o.slice(1, -1));
         var v = str.match(/-?[\d.]+(?:e-?\d+)?/g) || [], k2 = 0, P = [];
         for (var i = 0; i + 1 < v.length; i += 2) P.push([+v[i], +v[i + 1]]);
         var c = P.reduce(function(s, q) {
@@ -24593,7 +24629,15 @@
       if (shared.selE.some(function(k) {
         return edges2[k].pts.indexOf(pi) >= 0;
       })) return;
-      var q = pt(pi), a2 = markSize(), g = markReach() - a2, X = sx(q[0]), Y3 = sy(q[1]);
+      var tw = twinsOf([pi]).slice(1), q = pt(pi);
+      if (tw.some(function(o) {
+        return o < pi && shared.selP.indexOf(o) >= 0;
+      })) return;
+      if (tw.length) {
+        var q2 = pt(tw[0]);
+        q = [(q[0] + q2[0]) / 2, (q[1] + q2[1]) / 2];
+      }
+      var a2 = markSize(), g = markReach() - a2, X = sx(q[0]), Y3 = sy(q[1]);
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function(c2) {
         over.push('<rect class="m2-ed-bend"' + sw(0.5) + ' x="' + f1(c2[0] < 0 ? X - g - a2 : X + g) + '" y="' + f1(c2[1] < 0 ? Y3 - g - a2 : Y3 + g) + '" width="' + f1(a2) + '" height="' + f1(a2) + '"/>');
       });
@@ -24632,6 +24676,9 @@
         if (grouped && (j === 0 && sqAt(e.s) || j === all.length - 1 && sqAt(e.t))) return;
         if (j === pj) return;
         if (drag && drag.port && (drag.port.to || drag.port.home) && drag.port.k === k && j === (drag.port.end ? all.length - 1 : 0)) return;
+        var bi = j - 1, inner = bi >= 0 && bi < e.pts.length;
+        if (inner && bi > 0 && twinsOf([e.pts[bi - 1]]).indexOf(e.pts[bi]) >= 0) return;
+        if (inner && bi + 1 < e.pts.length && twinsOf([e.pts[bi]]).indexOf(e.pts[bi + 1]) >= 0) q = [(q[0] + all[j + 1][0]) / 2, (q[1] + all[j + 1][1]) / 2];
         over.push('<rect class="m2-ed-bend"' + sw(0.5) + ' x="' + f1(sx(q[0]) - sq() / 2) + '" y="' + f1(sy(q[1]) - sq() / 2) + '" width="' + f1(sq()) + '" height="' + f1(sq()) + '"/>');
       });
     });

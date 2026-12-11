@@ -3258,7 +3258,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       // the point, the lines through it seen in the gap between them (measured on yEd: squares 4 units, gap 2 units)
       shared.selP.forEach(function (pi) {
         if (shared.selE.some(function (k) { return edges2[k].pts.indexOf(pi) >= 0; })) return;
-        var q = pt(pi), a = markSize(), g = markReach() - a, X = sx(q[0]), Y3 = sy(q[1]);
+        var tw = twinsOf([pi]).slice(1), q = pt(pi);   // a sharp pair on a curved line: one mark, at its middle
+        if (tw.some(function (o) { return o < pi && shared.selP.indexOf(o) >= 0; })) return;
+        if (tw.length) { var q2 = pt(tw[0]); q = [(q[0] + q2[0]) / 2, (q[1] + q2[1]) / 2]; }
+        var a = markSize(), g = markReach() - a, X = sx(q[0]), Y3 = sy(q[1]);
         [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
           over.push('<rect class="m2-ed-bend"' + sw(0.5) + ' x="' + f1(c[0] < 0 ? X - g - a : X + g) + '" y="' + f1(c[1] < 0 ? Y3 - g - a : Y3 + g) + '" width="' + f1(a) + '" height="' + f1(a) + '"/>');
         });
@@ -3298,6 +3301,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           if (grouped && ((j === 0 && sqAt(e.s)) || (j === all.length - 1 && sqAt(e.t)))) return;
           if (j === pj) return;   // the part the keys move: its four squares alone (below)
           if (drag && drag.port && (drag.port.to || drag.port.home) && drag.port.k === k && j === (drag.port.end ? all.length - 1 : 0)) return;   // the end dragged: its landing marks alone (below)
+          // a sharp corner on a curved line is two points (twinsOf), one bend point to the person: one square, at their middle
+          var bi = j - 1, inner = bi >= 0 && bi < e.pts.length;
+          if (inner && bi > 0 && twinsOf([e.pts[bi - 1]]).indexOf(e.pts[bi]) >= 0) return;
+          if (inner && bi + 1 < e.pts.length && twinsOf([e.pts[bi]]).indexOf(e.pts[bi + 1]) >= 0) q = [(q[0] + all[j + 1][0]) / 2, (q[1] + all[j + 1][1]) / 2];
           over.push('<rect class="m2-ed-bend"' + sw(0.5) + ' x="' + f1(sx(q[0]) - sq() / 2) + '" y="' + f1(sy(q[1]) - sq() / 2) + '" width="' + f1(sq()) + '" height="' + f1(sq()) + '"/>');
         });
       });

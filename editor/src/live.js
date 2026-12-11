@@ -133,6 +133,35 @@ import { svList, svParts } from './create.js';
     // a point of the old drawing of an arc taken to the new one: it goes with the segment it lies nearest to, at the
     // same side distance; along it, within 15 units of a segment's end it keeps its distance from that end (arrowheads,
     // rounded bends, a line's cut end), else its share of the segment (a mark midway, a line drawn in two pieces)
+    // a curved line (a QuadCurveEdge, drawn by yrender quadLine): a point of the drawing is found on the curve at rest,
+    // by its piece and its place u along it, and put at the same piece and u of the curve as it is now; the control
+    // points' polygon (follow) would bend the drawn curve at the old bend points. Null for a line that is not curved
+    function followCurve(k, pp) {
+      var pl = edges2[k].path && edges2[k].path.parentNode, Y = window.yrender;
+      if (!pl || pl.localName !== 'QuadCurveEdge' || !edges2[k].pts.length || !Y || !Y.quads) return null;
+      var s0 = pl.getAttribute('straightness'), s = s0 === null ? 0.1 : parseFloat(s0) || 0;
+      var ro = line(k, restBox, restPt, null, true), rn = line(k, null, null, pp, true);
+      if (!ro || !rn || ro.length !== rn.length) return null;
+      var qo = Y.quads(ro, s), qn = Y.quads(rn, s), N = 32;
+      if (!qo.length || qo.length !== qn.length) return null;
+      var at = function (q, u) { var v = 1 - u; return [v * v * q[0][0] + 2 * u * v * q[1][0] + u * u * q[2][0], v * v * q[0][1] + 2 * u * v * q[1][1] + u * u * q[2][1]]; };
+      // the straight first and last pieces (port to the first piece's start, the last's end to the port; none when
+      // straightness is 0), followed as straight segments
+      var ends = follow([ro[0], qo[0][0], qo[qo.length - 1][2], ro[ro.length - 1]], [rn[0], qn[0][0], qn[qn.length - 1][2], rn[rn.length - 1]]);
+      return function (p) {
+        var best = null, bd = Infinity;
+        qo.forEach(function (q, i) { for (var j = 0; j <= N; j++) { var c = at(q, j / N), d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < bd) { bd = d; best = [i, j / N]; } } });
+        var i = best[0], lo = Math.max(0, best[1] - 1 / N), hi = Math.min(1, best[1] + 1 / N);
+        for (var r = 0; r < 20; r++) {   // closer, by thirds
+          var a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3, pa = at(qo[i], a), pb = at(qo[i], b);
+          if (Math.hypot(pa[0] - p[0], pa[1] - p[1]) < Math.hypot(pb[0] - p[0], pb[1] - p[1])) hi = b; else lo = a;
+        }
+        var u = (lo + hi) / 2, c = at(qo[i], u);
+        if ((i === 0 && u < 1e-3) || (i === qo.length - 1 && u > 1 - 1e-3)) return ends(p);   // on a straight end piece
+        var d1 = Math.hypot(c[0] - p[0], c[1] - p[1]), c1 = at(qn[i], u);
+        return d1 > 1 ? ends(p) : [c1[0] + p[0] - c[0], c1[1] + p[1] - c[1]];
+      };
+    }
     function follow(o, n) {
       var seg = [];
       for (var i = 1; i < o.length; i++) {
@@ -216,8 +245,8 @@ import { svList, svParts } from './create.js';
         if (!gs) return;
         var o = line(k, restBox, restPt), n = line(k, null, null, pp);
         if (!o || !n) return;
-        var F0 = follow(o, n), pair = function (str, closed) {   // every x y of an attribute taken along, an end's shape whole
-          if (!closed) str = withBends(str, o.slice(1, -1));
+        var Fq = followCurve(k, pp), F0 = Fq || follow(o, n), pair = function (str, closed) {   // every x y of an attribute taken along, an end's shape whole
+          if (!closed && !Fq) str = withBends(str, o.slice(1, -1));
           var v = str.match(/-?[\d.]+(?:e-?\d+)?/g) || [], k2 = 0, P = [];
           for (var i = 0; i + 1 < v.length; i += 2) P.push([+v[i], +v[i + 1]]);
           var c = P.reduce(function (s, q) { return [s[0] + q[0] / P.length, s[1] + q[1] / P.length]; }, [0, 0]);
