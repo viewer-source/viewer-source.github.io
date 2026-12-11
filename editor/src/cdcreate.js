@@ -40,7 +40,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     // gates: the circle with its sign, the input lines above (one for NOT, which takes one input) and the output line
     // below; the signs centred in the circle
     // (the bar and ! drawn, not letters, so they sit in its middle); the fourth item is cdrender's GATE sign, for cdCheck
-    var CD_Q, CD_GATES, CD_LINE, CD_HEAD, CD_RX, CD_DOTS, CD_ADD, CD_MOD, CD_RED, RED_OF, CD_NAME, cdK;
+    var CD_TEXT, CD_Q, CD_GATES, CD_LINE, CD_HEAD, CD_RX, CD_DOTS, CD_ADD, CD_MOD, CD_RED, RED_OF, CD_NAME, cdK;
     function __run2() {   // run at start, in order (__start)
     CD_Q = '<path d="M9.8 10.2a2.2 2.2 0 1 1 3.2 2c-.7.4-1 .8-1 1.6" class="in"/><circle class="dot" cx="12" cy="16.4" r=".8"/>';
     CD_GATES = [['AND', 'AND gate', '<text x="12" y="16.2" text-anchor="middle" font-size="9">&amp;</text>', '&amp;'], ['OR', 'OR gate', '<path d="M12 9.5v7" class="in"/>', '|'],
@@ -78,9 +78,10 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     CD_NAME.POSITIVE_INFLUENCE = CD_NAME.PHYSICAL_STIMULATION;
     CD_GATES.forEach(function (q) { CD_NAME['G_' + q[0]] = q[1]; });
     cdK = function (q) { return ['cd:' + q[0], q[1], q[2]]; };
+    CD_TEXT = '<path d="M5 5.5h14M12 5.5v13" class="in"/>';   // the palette's Text: a T
     }   // the tool kinds, apart from the SBGN palette's
     function palCd() {   // the set: nodes, the gates, the lines last (as the SBGN palette); three blocks in the one list: species, gates, lines
-      return [['Species', CD_SP.map(cdK)], ['Logic gates', CD_GATES.map(function (q) { return ['cd:G_' + q[0], q[1], q[2]]; }), true], ['Reactions', CD_RX.concat(CD_ADD).map(cdK), true], ['Modifiers', CD_MOD.map(cdK)]];
+      return [['Species', CD_SP.map(cdK)], ['Logic gates', CD_GATES.map(function (q) { return ['cd:G_' + q[0], q[1], q[2]]; }), true], ['Reactions', CD_RX.concat(CD_ADD).map(cdK), true], ['Modifiers', CD_MOD.map(cdK)], ['Text', [['cd:TEXT', 'Text (words anywhere on the map, attached to nothing)', CD_TEXT]], true]];
     }
     var CD_GATE;
     function __run3() {   // run at start, in order (__start)
@@ -103,7 +104,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       hy.hidden = false;
       if (hyc.checked !== strict) hyc.checked = strict;   // Process Description only
       cdInfo(hy, true);
-      styleRow(); cdColsRow(); cdBgRows();   // the map's choices, then its background images (Background)
+      styleRow(); cdColsRow(); cdBgRows(); cdFtRows();   // the map's choices, then its background images (Background); a free text selected: its rows first
       var k = 'cd' + (strict ? 'S' : '');
       if (shared.palShown === k) return;
       shared.palShown = k;
@@ -323,6 +324,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       return t;
     }
     function cdMake(P, kind) {
+      if (kind === 'cd:TEXT') { cdFtNew(P); return; }   // the palette's Text dropped: typed where it lands
       var cls = cdKind(kind);
       if (!cls || CD_GATE[kind]) return;
       // in the file's places, those of the drawing cdApply hands over (the editor's plus that drawing's shift, sh: out of
@@ -455,6 +457,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     }
     function cdOverMarks(out) {
       cdBgMarks(out);   // the background selected
+      cdFtMarks(out);   // the free text selected
       var i = cdOver && cdPal() && !link && cdAdd() === 'p' ? nodes2.findIndex(function (n) { return n.id === cdOver; }) : -1;
       if (i < 0) { cdOver = null; return; }
       cdMainLine(out, i);
@@ -512,7 +515,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       return [S, P];
     }
     // the map clicked with a CellDesigner sign in hand (palUp, create.js)
-    function cdClick(P) { if (CD_GATE[tool.kind]) cdGateClick(P); else cdMake(P, tool.kind); }
+    function cdClick(P) { if (CD_GATE[tool.kind]) cdGateClick(P); else if (tool.kind === 'cd:TEXT') cdFtNew(P); else cdMake(P, tool.kind); }
 
     // a line drawn by a drag from a node with a line's sign picked (create.js linkDown, linkHow, linkMake). A reaction
     // sign: species to species that reaction. Add reactant: a species onto a reaction an added reactant, onto a gate a new
@@ -785,6 +788,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     function cdDeleteItem() {   // the right-click menu's Delete over a state variable, a unit of information, a node, a line or the background selected
       if (!rclick) return null;
       if (cdBgOwn(rclick)) return function () { cdBgDelete(); };
+      if (cdFtOwn(rclick)) return function () { cdFtDelete(); };
       var sq = svAt(rclick);
       if (sq) return function () { shared.svSel = { id: nodes2[sq[0]].id, j: sq[1] }; svDelete(); };
       var h = hit(rclick);
@@ -797,6 +801,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     function cdItems() {
       if (!rclick) return null;
       if (cdBgOwn(rclick)) return cdBgOwnItems();   // the background selected, where nothing else is: its own items
+      if (cdFtOwn(rclick)) return cdFtOwnItems();   // the free text selected, where nothing else is: its own items
       var sq = svAt(rclick);
       if (sq) return cdSvOwnItems(sq);   // a state variable or unit of information: its own menu
       var h = hit(rclick), out = [];
@@ -1006,6 +1011,8 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       var named = function (n, k) { return cdRole(k) === 'epn' || n.comp || (n.up != null && nodes2[n.up].shape.kind === 'Complex'); };
       var P = at(e), sq = svAt(P);
       if (sq) { e.stopImmediatePropagation(); cdSvOpen(nodes2[sq[0]].id, sq[1]); return; }   // a residue's, the structural state's or the unit's window
+      var ft = cdFtAt(P);
+      if (ft && cdFtFree(P)) { e.stopImmediatePropagation(); cdFtType(ft); return; }   // a free text: its words typed again
       var i = nameAt(P, named);   // create.js: a species, a member, else a group's drawn name or the group round P; a line, a process or a gate nothing
       if (i < 0) return;
       var A = cdMk.aliasInfo(shared.cd.now, nodes2[i].id);
@@ -1770,7 +1777,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     }
     function cdBgP(P) { var sh = cdBgSh(); return P && [P[0] + sh[0], P[1] + sh[1]]; }
     function cdBgIn(b, P) { return !!b && P[0] >= b[0] && P[0] <= b[0] + b[2] && P[1] >= b[1] && P[1] <= b[1] + b[3]; }
-    function cdBgFree(P) { return !hit(P) && !edgeAt(P, true) && !svAt(P); }   // nothing of the network there
+    function cdBgFree(P) { return !hit(P) && !edgeAt(P, true) && !svAt(P) && !cdFtAt(P); }   // nothing of the network there, nor a free text
     function cdBgAt(P) {   // the topmost background under P (drawn in the file's order, the last on top), as a ref, or null
       var F = cdBgP(P), bs = cdBgs().filter(function (g) { return cdBgIn(g.box, F); }), g = bs[bs.length - 1];
       return g ? { name: g.name, box: g.box.slice(), n: g.n } : null;
@@ -1952,6 +1959,209 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       a.dataset.k = 'bgadd'; a.title = 'A PNG or SVG under the whole map';
       a.querySelector('button').addEventListener('click', function (e) { e.currentTarget.blur(); cdPicChoose(cdBgAdd); });
     }
+    // ---------- free texts (book/free-text.md, The build) ----------
+    // A free text: a layer text with no picture (cd_make freeTexts), attached to nothing, drawn as its words alone in
+    // its paint colour from its box's top left (cdrender D.texts, as MINERVA draws one whose notes clear its fill and
+    // border). Made by the palette's Text (a click places it, typing gives its words, Enter a new line, Esc or a click
+    // outside ends; nothing typed, nothing made), written on the layer Free text with MINERVA's two clear lines. An
+    // object of its own, as a background: a press on its box where nothing of the network is (a compartment's inside
+    // counts as nothing) selects it and a drag moves it; its handles resize it; a double click types its words again
+    // (emptied, it goes); the arrows move it by 1 (Shift 10); Delete removes it; Esc lets it go; the right click gives
+    // Edit text, Fit box to text and Delete. Properties in the left panel while it is selected: Text, Font size (8 to
+    // 30, CellDesigner's list; a larger size from a file shown and kept until changed), Text colour, Width and Height
+    // (greyed while Fit box to text is ticked) and Fit box to text (cd_make freeTextFit: the box CellDesigner needs to
+    // keep every word whole). Each change one undo step. Over a background, a text comes first
+    var cdFt, cdFtMemo, cdFtTab, cdFtTabKey;
+    function cdFts() { if (!cdFtMemo || cdFtMemo[0] !== shared.cd.now) { var fs; try { fs = cdMk.freeTexts(shared.cd.now).filter(function (g) { return g.shown && g.box; }); } catch (e) { fs = []; } cdFtMemo = [shared.cd.now, fs]; } return cdFtMemo[1]; }
+    function cdFtFind(ref) {   // the text of that box and those words, else of that number and those words, else of that box; null when gone
+      var fs = cdFts(), same = function (b) { return b.every(function (v, k) { return Math.abs(v - ref.box[k]) < 0.005; }); };
+      return fs.filter(function (g) { return g.words === ref.words && same(g.box); })[0] || fs.filter(function (g) { return g.n === ref.n && g.words === ref.words; })[0] || fs.filter(function (g) { return same(g.box); })[0] || null;
+    }
+    function cdFtRef(g) { return { n: g.n, box: g.box.slice(), words: g.words }; }
+    function cdFtFree(P) { if (edgeAt(P, true) || svAt(P)) return false; var h = hit(P); return !h || (h.n != null && h.p == null && !!nodes2[h.n].comp); }   // nothing of the network there but a compartment's inside
+    function cdFtAt(P) {   // the topmost text under P (the last in the file is drawn last), as a ref, or null
+      if (!cdPal() || !on || V.current !== map || !P) return null;
+      var F = cdBgP(P), fs = cdFts().filter(function (g) { return cdBgIn(g.box, F); }), g = fs[fs.length - 1];
+      return g ? cdFtRef(g) : null;
+    }
+    function cdFtSelect(ref) { shared.selN = []; shared.selE = []; shared.selP = []; shared.part = null; shared.svSel = null; cdBg = null; cdFt = ref ? { ref: ref, box: ref.box.slice(), at: shared.cd && shared.cd.now, free: !!(cdFt && cdFt.free && cdFt.ref.n === ref.n) } : null; paint(); }   // at: the text it was selected on (a change's own text may come after); free (Fit box to text unticked) kept while the same text stays selected
+    function cdFtDo(ref, f, then) {   // one undo step on that text, if it is still there; then(t, n) gives the ref selected after it
+      var after = null;
+      var r = cdApply(function (t) { var g = cdFtFind(ref); if (!g) return t; var t2 = f(t, g.n, g); if (then && t2 !== t) after = then(t2, g.n); return t2; }, []);
+      if (after) cdFtSelect(after); else paint();
+      return r;
+    }
+    function cdFtAfter(t, n) { var g = cdMk.freeTexts(t).filter(function (x) { return x.n === n; })[0]; return g ? cdFtRef(g) : null; }
+    function cdFtFitted(g) { var f = cdMk.freeTextFit(g.words, g.size); return Math.abs(g.box[2] - f[0]) < 0.005 && Math.abs(g.box[3] - f[1]) < 0.005; }
+    // a change of words or size: a box fitted before is fitted again, its top left kept
+    function cdFtSet(ref, o) {
+      return cdFtDo(ref, function (t, n, g) {
+        var fit = !(cdFt && cdFt.free) && cdFtFitted(g), w = o.words != null ? o.words : g.words, z = o.size != null ? o.size : g.size, o2 = Object.assign({}, o);
+        if (fit && (o.words != null || o.size != null) && !o.box) { var f = cdMk.freeTextFit(w, z); o2.box = [g.box[0], g.box[1], f[0], f[1]]; }
+        return cdMk.freeTextSet(t, n, o2);
+      }, cdFtAfter);
+    }
+    function cdFtDelete() { var ref = cdFt && cdFt.ref; cdFt = null; if (ref) cdFtDo(ref, cdMk.freeTextRemove); else paint(); }
+    function cdFtOwn(P) { return !!(cdFt && cdPal() && on && V.current === map && P && cdBgIn(cdFt.box, cdBgP(P)) && cdFtFree(P)); }   // a right click on the selected one, off the network
+    function cdFtOwnItems() {
+      var ref = cdFt.ref;
+      return [['Edit text', function () { cdFtType(ref); }], ['Fit box to text', function () { if (cdFt) cdFt.free = false; cdFtFit(ref); }]];   // Delete after them (cdDeleteItem)
+    }
+    function cdFtFit(ref) { cdFtDo(ref, function (t, n, g) { var f = cdMk.freeTextFit(g.words, g.size); return cdMk.freeTextSet(t, n, { box: [g.box[0], g.box[1], f[0], f[1]] }); }, cdFtAfter); }
+    // its frame and eight handles while selected; let go when it is no longer on the map (an undo of its making, a delete)
+    function cdFtMarks(out) {
+      if (!cdFt) return;
+      if (shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || cdBg) { cdFt = null; return; }
+      if (!cdFt.drag) {
+        var live = cdPal() && on && V.current === map, g = live ? cdFtFind(cdFt.ref) : null;
+        if (!g && live && cdFt.at === (shared.cd && shared.cd.now)) g = cdFt.ref;   // just changed: the text naming it not read yet
+        else if (g) cdFt.at = null;   // read: from now on followed by the text alone (an undo of its making lets it go)
+        if (!g) { cdFt = null; return; }
+        if (g !== cdFt.ref) cdFt.ref = cdFtRef(g); cdFt.box = g.box.slice();
+      }
+      var sh = cdBgSh(), b = [cdFt.box[0] - sh[0], cdFt.box[1] - sh[1], cdFt.box[2], cdFt.box[3]];
+      out.push('<rect class="m2-ed-ghost" x="' + sx(b[0]) + '" y="' + sy(b[1]) + '" width="' + b[2] * V.z + '" height="' + b[3] * V.z + '"/>' + handleMarks(b, 'm2-ed-handle'));
+    }
+    function cdFtHandle(Pf) {
+      var b = cdFt.box, tol = Math.max(5, 8 / V.z), o = 3.3, hx = -1, hy = -1;
+      [b[0] - o, b[0] + b[2] / 2, b[0] + b[2] + o].forEach(function (x, k) { if (Math.abs(Pf[0] - x) <= tol) hx = k; });
+      [b[1] - o, b[1] + b[3] / 2, b[1] + b[3] + o].forEach(function (y, k) { if (Math.abs(Pf[1] - y) <= tol) hy = k; });
+      return hx >= 0 && hy >= 0 && !(hx === 1 && hy === 1) ? [hx, hy] : null;
+    }
+    function cdFtCursor(P, free) {
+      if (!cdPal() || !on || V.current !== map || tool || link || (cdFt && cdFt.drag)) return null;
+      if (cdFt) { var hd = cdFtHandle(cdBgP(P)); if (hd) return hd[0] === 1 ? 'ns-resize' : hd[1] === 1 ? 'ew-resize' : (hd[0] === hd[1]) ? 'nwse-resize' : 'nesw-resize'; }
+      return cdFtAt(P) && cdFtFree(P) ? 'move' : null;
+    }
+    // a press: on the selected one's handle a resize, on a text where nothing of the network is a selection and a move
+    // (written on release when it moved, one undo step); a right press there selects it for its menu
+    function cdFtDown(e) {
+      if (!cdPal() || !V.view.contains(e.target) || !editing(e) || tool || link || shared.typing) return;
+      var P = at(e), Pf = cdBgP(P), hd = e.button === 0 && cdFt ? cdFtHandle(Pf) : null, ref = hd ? null : cdFtAt(P);
+      if (!hd && !(ref && cdFtFree(P))) { if (cdFt && e.button === 0) { cdFt = null; paint(); } return; }
+      if (e.button === 2) { if (!cdFt || cdFt.ref.n !== ref.n) cdFtSelect(ref); return; }
+      if (e.button !== 0 || e.shiftKey) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!hd && (!cdFt || cdFt.ref.n !== ref.n)) cdFtSelect(ref);
+      var b0 = cdFt.box.slice(), r0 = cdFt.ref, el = V.view, hx = hd ? hd[0] : -1, hy = hd ? hd[1] : -1;
+      var g = document.querySelector('#m2-img g[data-ft="' + r0.n + '"]');
+      cdFt.drag = true;
+      try { el.setPointerCapture(e.pointerId); } catch (er) {}
+      var move = function (ev) {
+        var Q = at(ev), dx = Q[0] - P[0], dy = Q[1] - P[1], nb = b0.slice();
+        if (!hd) { nb[0] += dx; nb[1] += dy; if (g) g.setAttribute('transform', 'translate(' + dx + ' ' + dy + ')'); }
+        else {
+          if (hx === 0) { nb[0] = Math.min(b0[0] + dx, b0[0] + b0[2] - 4); nb[2] = b0[0] + b0[2] - nb[0]; } else if (hx === 2) nb[2] = Math.max(4, b0[2] + dx);
+          if (hy === 0) { nb[1] = Math.min(b0[1] + dy, b0[1] + b0[3] - 4); nb[3] = b0[1] + b0[3] - nb[1]; } else if (hy === 2) nb[3] = Math.max(4, b0[3] + dy);
+          if (g) g.setAttribute('transform', 'translate(' + (nb[0] - b0[0]) + ' ' + (nb[1] - b0[1]) + ')');
+        }
+        if (cdFt) { cdFt.box = nb; paint(); }
+      };
+      var up = function () {
+        el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+        if (g) g.removeAttribute('transform');
+        if (!cdFt) return;   // let go mid-drag (Esc): nothing written
+        cdFt.drag = false;
+        var nb = cdFt.box.map(function (v) { return Math.round(v * 100) / 100; });
+        if (nb.some(function (v, k) { return Math.abs(v - b0[k]) >= 0.005; })) { if (hd) cdFt.free = true; cdFtDo(r0, function (t, n) { return cdMk.freeTextSet(t, n, { box: nb }); }, cdFtAfter); }
+        else paint();
+      };
+      el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    }
+    // its words typed in place: a field over its box in its size and colour, growing with the words as its box would; for a
+    // new text (P, the editor's places) the field starts empty there
+    function cdFtType(ref, P) {
+      if (shared.typing) shared.typing.done(true);
+      var g = ref ? cdFtFind(ref) : null, m0 = map, sh = cdBgSh();
+      if (ref && !g) return;
+      var size = g ? g.size : 12, col = g ? '#' + g.paint.slice(2) : '#000000', top = g ? [g.box[0] - sh[0], g.box[1] - sh[1]] : P.slice(), before = g ? g.words : '';
+      var drawn = g && document.querySelector('#m2-img g[data-ft="' + g.n + '"]');
+      if (drawn) drawn.style.visibility = 'hidden';
+      cdFt = g ? { ref: cdFtRef(g), box: g.box.slice() } : null; paint();
+      var inp = document.createElement('textarea');
+      inp.className = 'm2-ed-type m2-ed-ftype'; inp.value = before; inp.spellcheck = false; inp.wrap = 'off';
+      var place = function () {
+        var f = cdMk.freeTextFit(inp.value || 'M', size), w = Math.max(f[0], g ? g.box[2] : 0), h = Math.max(f[1], g ? g.box[3] : 0), st = inp.style;
+        st.left = sx(top[0]) + 'px'; st.top = sy(top[1]) + 'px'; st.width = w * V.z + 'px'; st.height = h * V.z + 'px';
+        st.fontSize = size * V.z + 'px'; st.lineHeight = 1.15 * size * V.z + 'px'; st.paddingLeft = (2 + size / 20) * V.z + 'px'; st.paddingTop = 0.25 * size * V.z + 'px'; st.color = col;
+      };
+      inp.addEventListener('input', place);
+      place();
+      V.view.appendChild(inp);
+      shared.typing = { inp: inp, place: place, done: function (keep) {
+        if (!shared.typing || shared.typing.inp !== inp) return;
+        shared.typing = null; inp.remove(); if (drawn) drawn.style.visibility = '';
+        var v = inp.value.replace(/\r\n?/g, '\n').replace(/^\n+|\n+$/g, '');
+        if (!keep || !on || map !== m0 || v === before) { paint(); return; }
+        if (g) { if (!v.trim()) { cdFt = null; cdFtDo(cdFtRef(g), cdMk.freeTextRemove); } else cdFtSet(cdFtRef(g), { words: v }); return; }
+        if (!v.trim()) { paint(); return; }
+        var made = null;
+        cdApply(function (t, sh2) { var f = cdMk.freeTextFit(v, size), r = cdMk.freeText(t, { words: v, size: size, box: [top[0] + sh2[0], top[1] + sh2[1], f[0], f[1]].map(function (q) { return Math.round(q * 100) / 100; }) }); made = cdFtAfter(r.text, r.n); return r.text; }, [], null, 'Text');
+        if (made) cdFtSelect(made);
+      } };
+      inp.addEventListener('keydown', function (e) {   // Enter a new line; Esc or a click outside ends, keeping what is typed
+        e.stopPropagation();
+        if (e.key === 'Escape') { e.preventDefault(); shared.typing && shared.typing.done(true); V.view.focus({ preventScroll: true }); }
+      });
+      inp.addEventListener('blur', function () { if (shared.typing && shared.typing.inp === inp) shared.typing.done(true); });
+      inp.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      setTimeout(function () { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }, 0);
+    }
+    function cdFtNew(P) { cdFtType(null, P); }
+    // its rows in the left panel (first, over the map's own) while it is selected; made once, filled when the text or
+    // the one selected changes (cdFill runs with every paint)
+    function cdFtRows() {
+      var g = cdFt ? cdFtFind(cdFt.ref) : null;
+      if (!cdFtTab) {
+        var d = document.createElement('div');
+        d.innerHTML = '<table class="m2-ed-ptab m2-ed-pft" hidden>' +
+          '<tr data-k="fttext" title="The words; a new line by Enter"><th><label for="m2-ed-fttext">Text</label></th><td><textarea id="m2-ed-fttext" rows="2" spellcheck="false"></textarea></td></tr>' +
+          '<tr data-k="ftsize" title="8 to 30, as CellDesigner offers"><th><label for="m2-ed-ftsize">Font size</label></th><td><input type="number" id="m2-ed-ftsize" step="1" min="8" max="30"></td></tr>' +
+          '<tr data-k="ftcol" title="The words’ colour, #RRGGBB or #RRGGBBAA"><th><label for="m2-ed-ftcol">Text colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Text colour, picker"><input type="text" id="m2-ed-ftcol" spellcheck="false" autocomplete="off"></span></td></tr>' +
+          '<tr data-k="ftw"><th><label for="m2-ed-ftw">Width</label></th><td><input type="number" id="m2-ed-ftw" step="any" min="4" max="5000"></td></tr>' +
+          '<tr data-k="fth"><th><label for="m2-ed-fth">Height</label></th><td><input type="number" id="m2-ed-fth" step="any" min="4" max="5000"></td></tr>' +
+          '<tr data-k="ftfit" title="The box as small as CellDesigner needs to show every word"><th><label for="m2-ed-ftfit">Fit box to text</label></th><td><input type="checkbox" id="m2-ed-ftfit"></td></tr></table>';
+        cdFtTab = d.firstChild; pmap.insertBefore(cdFtTab, pmap.firstChild);
+        var q = function (k) { return cdFtTab.querySelector('#m2-ed-' + k); }, cur = function () { return cdFt && cdFt.ref; };
+        cdFtTab.addEventListener('keydown', function (e) {   // the map's keys stay out of the fields; Enter keeps a number, Esc takes it back
+          e.stopPropagation();
+          if (e.key === 'Escape') { cdFtTabKey = null; cdFtRows(); e.target.blur(); e.preventDefault(); }
+          else if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') { e.target.blur(); e.preventDefault(); }
+        });
+        q('fttext').addEventListener('change', function (e) { var r = cur(), v = e.target.value.replace(/\r\n?/g, '\n').replace(/^\n+|\n+$/g, ''); if (r && v.trim()) cdFtSet(r, { words: v }); else cdFtRows(); });
+        q('ftsize').addEventListener('change', function (e) { var r = cur(), z = Math.round(parseFloat(e.target.value)); if (r && isFinite(z)) cdFtSet(r, { size: Math.min(Math.max(z, 8), 30) }); else { cdFtTabKey = null; cdFtRows(); } });   // outside 8 to 30: the nearest, silently
+        var colSet = function (v) { var r = cur(), m = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(String(v).trim()); if (r && m) cdFtSet(r, { paint: ((m[2] || 'ff') + m[1]).toLowerCase() }); else { cdFtTabKey = null; cdFtRows(); } };
+        q('ftcol').addEventListener('change', function (e) { colSet(e.target.value); });
+        cdFtTab.querySelector('input[type="color"]').addEventListener('change', function (e) { var a = /^#[0-9a-f]{6}([0-9a-f]{2})$/i.exec(q('ftcol').value); colSet(e.target.value + (a ? a[1] : '')); });   // the code's opacity kept
+        var dim = function (k) { return function (e) { var r = cur(), x = parseFloat(e.target.value), g2 = r && cdFtFind(r); if (!g2 || !isFinite(x)) { cdFtTabKey = null; cdFtRows(); return; } var b = g2.box.slice(); b[k] = Math.round(Math.min(Math.max(x, 4), 5000) * 100) / 100; cdFt.free = true; cdFtDo(r, function (t, n) { return cdMk.freeTextSet(t, n, { box: b }); }, cdFtAfter); }; };
+        q('ftw').addEventListener('change', dim(2)); q('fth').addEventListener('change', dim(3));
+        q('ftfit').addEventListener('change', function (e) { var r = cur(); if (!r) return; cdFt.free = !e.target.checked; if (e.target.checked) cdFtFit(r); else { cdFtTabKey = null; cdFtRows(); } });
+      }
+      cdFtTab.hidden = !g;
+      if (!g) { cdFtTabKey = null; return; }
+      var fit = !cdFt.free && cdFtFitted(g), key = [shared.cd.now, g.n, fit].join('|');
+      if (cdFtTabKey === key) return;
+      cdFtTabKey = key;
+      var Q = function (k) { return cdFtTab.querySelector('#m2-ed-' + k); }, code = '#' + g.paint.slice(2) + (g.paint.slice(0, 2) === 'ff' ? '' : g.paint.slice(0, 2));
+      Q('fttext').value = g.words; Q('ftsize').value = g.size; Q('ftcol').value = code.toUpperCase(); cdFtTab.querySelector('input[type="color"]').value = '#' + g.paint.slice(2);
+      Q('ftw').value = g.box[2]; Q('fth').value = g.box[3]; Q('ftw').disabled = Q('fth').disabled = fit; Q('ftfit').checked = fit;
+    }
+    function __run65() {   // run at start, in order (__start)
+    window.addEventListener('pointerdown', cdFtDown, true);
+    window.addEventListener('keydown', function (e) {   // Delete or Backspace removes it, the arrows move it (Shift: 10), each one undo step
+      if (!cdFt || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector('.m2-cx')) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); cdFtDelete(); return; }
+      var d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+      if (!d || e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      var s = e.shiftKey ? 10 : 1, b = cdFt.box.slice(); b[0] += d[0] * s; b[1] += d[1] * s;
+      cdFtDo(cdFt.ref, function (t, n) { return cdMk.freeTextSet(t, n, { box: b }); }, cdFtAfter);
+    }, true);
+    var escFor;   // a menu, the help box, a palette tool or a line in hand when Esc came: that Esc is theirs
+    window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var hb = document.getElementById('m2-ed-help-box'); escFor = !!document.querySelector('.m2-cx') || !!(hb && !hb.hidden) || !!tool || !!link; } }, true);
+    document.addEventListener('keydown', function (e) { if (cdFt && e.key === 'Escape' && !e.defaultPrevented && !escFor) { cdFt = null; paint(); } });   // Esc lets it go, once a menu or list open has taken its own
+    ownMenus.push(cdFtOwn); ownCursors.push(cdFtCursor);
+    }
     function cdDouble(k, x, ids) {
       if (!isFinite(x)) return false;
       var clamp = function (v, a, b) { return Math.min(Math.max(v, a), b); };
@@ -1975,6 +2185,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       return window.cdrender.compartmentShape(0, 0, w, h, C.thickness, C.outer, C.inner, '#' + (cdColour(shared.cd && shared.cd.now, 'COMPARTMENT') || C.colour).slice(2), oval);
     }
     function cdGhost(kind) {
+      if (kind === 'cd:TEXT') return { w: 40, h: 20, svg: '<svg width="100%" height="100%" viewBox="0 0 40 20" overflow="visible"><text x="2.6" y="12" font-family="Dialog, Arial, sans-serif" font-size="12">Text</text></svg>' };   // the palette's Text dragged: the word, at a new text's size
       var cls = cdKind(kind), s = cdSize(cls), n = cdComp(cls) ? 1 : cdCopies(cls), e = 6 * (n - 1), w = s[0] - e, h = s[1] - e, k = cdCols() === 'custom' && cdKept()[cls],   // a kept multimer: its front one, the copies behind (as dropped)
         col = cdComp(cls) ? 'none' : '#' + (cdColour(shared.cd && shared.cd.now, cls) || cdMk.LOOK[cls][2]).slice(2), ink = ' fill="' + col + '" stroke="#000" stroke-width="' + (k && k.width > 0 && cls !== 'DEGRADED' ? k.width : 1) + '"';
       var shape = {
@@ -1990,5 +2201,5 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       return { w: s[0], h: s[1], svg: '<svg width="100%" height="100%" viewBox="0 0 ' + s[0] + ' ' + s[1] + '" overflow="visible">' + (back || '') + shape + '</svg>' };
     }
 
-    export function __start() { __run1(); __run2(); __run3(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); __run63(); __run64(); __run33(); }   // the part's statements, in their order
+    export function __start() { __run1(); __run2(); __run3(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); __run63(); __run64(); __run33(); __run65(); }   // the part's statements, in their order
     export { CD_DEF_KEY, CD_GATE, cdBgItems, cdCardDown, cdCheck, cdClick, cdClsOf, cdDeleteItem, cdDragGate, cdFeat, cdFill, cdFront, cdGateMarks, cdGateOf, cdGhost, cdHow, cdInfo, cdItems, cdKind, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMake, cdMoveSays, cdNameDown, cdNameOf, cdOnLine, cdOpenSbgn, cdOverMarks, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen, PF_CD };

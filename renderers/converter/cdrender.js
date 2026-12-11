@@ -920,25 +920,38 @@
     if (this.cur) { this.hit(this.cur).at = [round(sq[0], 1), round(sq[1], 1)]; this.hit(this.cur).ang = round(ang, 1); }
     squares.forEach(function (s) { self.lines.push(s); });
   };
+  // MINERVA's lines in a layer text's notes, not drawn (cd_make reads the words with it too)
+  var FT_KEY = /^[ \t]*(?:BackgroundColor|BorderColor|Z-Index|Glyph|SemanticZoomLevelTransparency)[ \t]*[:=]/i;
+  function freeWords(notes) {   // a layer text's lines to draw (cd_make ftLines: blank lines at either end left out)
+    var ls = String(notes || '').replace(/\r\n?/g, '\n').split('\n').filter(function (l) { return !FT_KEY.test(l); });
+    while (ls.length && !ls[0].trim()) ls.shift();
+    while (ls.length && !ls[ls.length - 1].trim()) ls.pop();
+    return ls;
+  }
   // a layer's free texts; one whose notes name a picture is that picture in its box, its words not drawn, also on a
   // layer marked not visible: under everything, over everything only with a positive 'Z-Index:', never picked by the
-  // pointer. Stacked as MINERVA stacks them: by Z-Index (none lowest), of one Z-Index the one first in the file on top
+  // pointer. Stacked as MINERVA stacks them: by Z-Index (none lowest), of one Z-Index the one first in the file on top.
+  // A free text (a layer text with no picture) as words alone, as MINERVA draws one whose notes clear its fill and
+  // border: in its paint colour and opacity, from the box's top left (2 + a twentieth of the size in, the first baseline
+  // the size down, 1.15 times the size a line, CellDesigner's spacing), every line of its notes but MINERVA's own
+  // (BackgroundColor, BorderColor, Z-Index, Glyph, SemanticZoomLevelTransparency); data-ft its number among the layer
+  // texts (cd_make freeTexts' n), for the editor
   D.texts = function () {
-    var self = this, pics = [];
+    var self = this, pics = [], nText = 0;
     findall(this.ext, 'cd:listOfLayers/cd:layer').forEach(function (layer) {
       findall(layer, 'cd:listOfTexts/cd:layerSpeciesAlias').forEach(function (t) {
-        var ln = find(t, 'cd:layerNotes'), notes = ln ? text(ln) || '' : '', pic = self.pic(notes), b = find(t, 'cd:bounds');
+        var ln = find(t, 'cd:layerNotes'), notes = ln ? text(ln) || '' : '', pic = self.pic(notes), b = find(t, 'cd:bounds'), k = nText++;
         if (pic && b) {
           var zi = /Z-Index:[ \t]*(-?\d+)/i.exec(notes);
           pics.push({ z: zi ? +zi[1] : -Infinity, k: pics.length, svg: image(pic, F(get(b, 'x')), F(get(b, 'y')), F(get(b, 'w')), F(get(b, 'h')), ' pointer-events="none"') });
           return;
         }
-        if (get(layer, 'visible') === 'false') return;
-        var fe = find(t, 'cd:font'), x = F(get(b, 'x')), y = F(get(b, 'y')), h = F(get(b, 'h'));
-        var z = fe && get(fe, 'size') ? F(get(fe, 'size')) : 11.0;
-        var lines = (text(ln) || '').trim().split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l && l.indexOf('=') < 0; });
-        var top = y + h / 2 - z * 7 / 12 * (lines.length - 1) + z / 3;
-        lines.forEach(function (line, k) { self.text(line, x, top + z * 7 / 6 * k, z, 'start'); });
+        if (get(layer, 'visible') === 'false' || !b) return;
+        var fe = find(t, 'cd:font'), x = F(get(b, 'x')), y = F(get(b, 'y')), pe = find(t, 'cd:paint'), c = colour(pe && get(pe, 'color'));
+        var z = fe && get(fe, 'size') ? F(get(fe, 'size')) : 11.0, lines = freeWords(notes);
+        if (self.GROUPS) self.out.push('<g data-ft="' + k + '">');
+        lines.forEach(function (line, j) { if (line.trim()) self.text(line, x + 2 + z / 20, y + z + z * 1.15 * j, z, 'start', null, ' xml:space="preserve"' + (c[0] !== '#000000' ? ' fill="' + c[0] + '"' : '') + (c[1] < 1 ? ' fill-opacity="' + fmt(c[1]) + '"' : '')); });
+        if (self.GROUPS) self.out.push('</g>');
       });
     });
     pics.sort(function (p, q) { return p.z - q.z || q.k - p.k; }).forEach(function (p) { (p.z > 0 ? self.over : self.under).push(p.svg); });
@@ -1008,7 +1021,7 @@
   }
   function stamp(svg) { return svg.indexOf('<svg data-drawn="') >= 0 ? svg : svg.replace('<svg ', '<svg data-drawn="' + version() + '" '); }
   function drawnBy(svg) { var m = / data-drawn="([^"]*)"/.exec(String(svg || '').slice(0, 400)); return m ? m[1] : null; }
-  var api = { version: version, stamp: stamp, drawnBy: drawnBy, render: render, renderHits: renderHits, elements: elements, one: one, Drawing: Drawing, py: py, xml: xml, SQUARE: SQUARE, ANCHOR: ANCHOR, fromFrame: fromFrame, toFrame: toFrame,
+  var api = { version: version, stamp: stamp, drawnBy: drawnBy, render: render, renderHits: renderHits, elements: elements, one: one, Drawing: Drawing, py: py, xml: xml, FT_KEY: FT_KEY, SQUARE: SQUARE, ANCHOR: ANCHOR, fromFrame: fromFrame, toFrame: toFrame,
     editPoints: editPoints, unit: unit, onBorder: onBorder, width: width, target: target, plainName: plainName, NAME: NAME, SUB: SUB, SUP: SUP, GATE: GATE, SYMBOL: SYMBOL, ROLE: ROLE, anchorAt: anchorAt, portClass: portClass, kindOf: kindOf, ionBox: ionBox, PROTEIN_TYPES: PROTEIN_TYPES, frontBox: frontBox, compartmentShape: compartmentShape, nameLeft: nameLeft, NAME_PLACES: NAME_PLACES, namePoint: namePoint, namePlaceOf: namePlaceOf };   // GATE: the editor's palette checks its signs against it   // NAME: cd_make.js writes names
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.cdrender = api;
 

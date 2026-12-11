@@ -4136,6 +4136,7 @@
   function cdComp(cls) {
     return cls === "COMPARTMENT" || cls === "OVAL";
   }
+  var CD_TEXT;
   var CD_Q;
   var CD_GATES;
   var CD_LINE;
@@ -4198,11 +4199,12 @@
     cdK = function(q) {
       return ["cd:" + q[0], q[1], q[2]];
     };
+    CD_TEXT = '<path d="M5 5.5h14M12 5.5v13" class="in"/>';
   }
   function palCd() {
     return [["Species", CD_SP.map(cdK)], ["Logic gates", CD_GATES.map(function(q) {
       return ["cd:G_" + q[0], q[1], q[2]];
-    }), true], ["Reactions", CD_RX.concat(CD_ADD).map(cdK), true], ["Modifiers", CD_MOD.map(cdK)]];
+    }), true], ["Reactions", CD_RX.concat(CD_ADD).map(cdK), true], ["Modifiers", CD_MOD.map(cdK)], ["Text", [["cd:TEXT", "Text (words anywhere on the map, attached to nothing)", CD_TEXT]], true]];
   }
   var CD_GATE;
   function __run35() {
@@ -4240,6 +4242,7 @@
     styleRow();
     cdColsRow();
     cdBgRows();
+    cdFtRows();
     var k = "cd" + (strict ? "S" : "");
     if (shared.palShown === k) return;
     shared.palShown = k;
@@ -4594,6 +4597,10 @@
     return t;
   }
   function cdMake(P, kind) {
+    if (kind === "cd:TEXT") {
+      cdFtNew(P);
+      return;
+    }
     var cls = cdKind(kind);
     if (!cls || CD_GATE[kind]) return;
     var s = cdSize(cls), e = cdComp(cls) ? 0 : 6 * (cdCopies(cls) - 1);
@@ -4763,6 +4770,7 @@
   }
   function cdOverMarks(out) {
     cdBgMarks(out);
+    cdFtMarks(out);
     var i = cdOver && cdPal() && !link && cdAdd() === "p" ? nodes2.findIndex(function(n) {
       return n.id === cdOver;
     }) : -1;
@@ -4845,6 +4853,7 @@
   }
   function cdClick(P) {
     if (CD_GATE[tool.kind]) cdGateClick(P);
+    else if (tool.kind === "cd:TEXT") cdFtNew(P);
     else cdMake(P, tool.kind);
   }
   function cdHow(a, b, P) {
@@ -5218,6 +5227,9 @@
     if (cdBgOwn(rclick)) return function() {
       cdBgDelete();
     };
+    if (cdFtOwn(rclick)) return function() {
+      cdFtDelete();
+    };
     var sq2 = svAt(rclick);
     if (sq2) return function() {
       shared.svSel = { id: nodes2[sq2[0]].id, j: sq2[1] };
@@ -5243,6 +5255,7 @@
   function cdItems() {
     if (!rclick) return null;
     if (cdBgOwn(rclick)) return cdBgOwnItems();
+    if (cdFtOwn(rclick)) return cdFtOwnItems();
     var sq2 = svAt(rclick);
     if (sq2) return cdSvOwnItems(sq2);
     var h = hit(rclick), out = [];
@@ -5582,6 +5595,12 @@
       if (sq2) {
         e.stopImmediatePropagation();
         cdSvOpen(nodes2[sq2[0]].id, sq2[1]);
+        return;
+      }
+      var ft = cdFtAt(P);
+      if (ft && cdFtFree(P)) {
+        e.stopImmediatePropagation();
+        cdFtType(ft);
         return;
       }
       var i = nameAt(P, named);
@@ -6817,7 +6836,7 @@
     return !!b && P[0] >= b[0] && P[0] <= b[0] + b[2] && P[1] >= b[1] && P[1] <= b[1] + b[3];
   }
   function cdBgFree(P) {
-    return !hit(P) && !edgeAt(P, true) && !svAt(P);
+    return !hit(P) && !edgeAt(P, true) && !svAt(P) && !cdFtAt(P);
   }
   function cdBgAt(P) {
     var F = cdBgP(P), bs = cdBgs().filter(function(g2) {
@@ -7110,6 +7129,448 @@
       cdPicChoose(cdBgAdd);
     });
   }
+  var cdFt;
+  var cdFtMemo;
+  var cdFtTab;
+  var cdFtTabKey;
+  function cdFts() {
+    if (!cdFtMemo || cdFtMemo[0] !== shared.cd.now) {
+      var fs;
+      try {
+        fs = cdMk.freeTexts(shared.cd.now).filter(function(g) {
+          return g.shown && g.box;
+        });
+      } catch (e) {
+        fs = [];
+      }
+      cdFtMemo = [shared.cd.now, fs];
+    }
+    return cdFtMemo[1];
+  }
+  function cdFtFind(ref) {
+    var fs = cdFts(), same2 = function(b) {
+      return b.every(function(v, k) {
+        return Math.abs(v - ref.box[k]) < 5e-3;
+      });
+    };
+    return fs.filter(function(g) {
+      return g.words === ref.words && same2(g.box);
+    })[0] || fs.filter(function(g) {
+      return g.n === ref.n && g.words === ref.words;
+    })[0] || fs.filter(function(g) {
+      return same2(g.box);
+    })[0] || null;
+  }
+  function cdFtRef(g) {
+    return { n: g.n, box: g.box.slice(), words: g.words };
+  }
+  function cdFtFree(P) {
+    if (edgeAt(P, true) || svAt(P)) return false;
+    var h = hit(P);
+    return !h || h.n != null && h.p == null && !!nodes2[h.n].comp;
+  }
+  function cdFtAt(P) {
+    if (!cdPal() || !on || V.current !== map || !P) return null;
+    var F = cdBgP(P), fs = cdFts().filter(function(g2) {
+      return cdBgIn(g2.box, F);
+    }), g = fs[fs.length - 1];
+    return g ? cdFtRef(g) : null;
+  }
+  function cdFtSelect(ref) {
+    shared.selN = [];
+    shared.selE = [];
+    shared.selP = [];
+    shared.part = null;
+    shared.svSel = null;
+    cdBg = null;
+    cdFt = ref ? { ref, box: ref.box.slice(), at: shared.cd && shared.cd.now, free: !!(cdFt && cdFt.free && cdFt.ref.n === ref.n) } : null;
+    paint();
+  }
+  function cdFtDo(ref, f, then) {
+    var after2 = null;
+    var r = cdApply(function(t) {
+      var g = cdFtFind(ref);
+      if (!g) return t;
+      var t2 = f(t, g.n, g);
+      if (then && t2 !== t) after2 = then(t2, g.n);
+      return t2;
+    }, []);
+    if (after2) cdFtSelect(after2);
+    else paint();
+    return r;
+  }
+  function cdFtAfter(t, n) {
+    var g = cdMk.freeTexts(t).filter(function(x) {
+      return x.n === n;
+    })[0];
+    return g ? cdFtRef(g) : null;
+  }
+  function cdFtFitted(g) {
+    var f = cdMk.freeTextFit(g.words, g.size);
+    return Math.abs(g.box[2] - f[0]) < 5e-3 && Math.abs(g.box[3] - f[1]) < 5e-3;
+  }
+  function cdFtSet(ref, o) {
+    return cdFtDo(ref, function(t, n, g) {
+      var fit = !(cdFt && cdFt.free) && cdFtFitted(g), w = o.words != null ? o.words : g.words, z = o.size != null ? o.size : g.size, o2 = Object.assign({}, o);
+      if (fit && (o.words != null || o.size != null) && !o.box) {
+        var f = cdMk.freeTextFit(w, z);
+        o2.box = [g.box[0], g.box[1], f[0], f[1]];
+      }
+      return cdMk.freeTextSet(t, n, o2);
+    }, cdFtAfter);
+  }
+  function cdFtDelete() {
+    var ref = cdFt && cdFt.ref;
+    cdFt = null;
+    if (ref) cdFtDo(ref, cdMk.freeTextRemove);
+    else paint();
+  }
+  function cdFtOwn(P) {
+    return !!(cdFt && cdPal() && on && V.current === map && P && cdBgIn(cdFt.box, cdBgP(P)) && cdFtFree(P));
+  }
+  function cdFtOwnItems() {
+    var ref = cdFt.ref;
+    return [["Edit text", function() {
+      cdFtType(ref);
+    }], ["Fit box to text", function() {
+      if (cdFt) cdFt.free = false;
+      cdFtFit(ref);
+    }]];
+  }
+  function cdFtFit(ref) {
+    cdFtDo(ref, function(t, n, g) {
+      var f = cdMk.freeTextFit(g.words, g.size);
+      return cdMk.freeTextSet(t, n, { box: [g.box[0], g.box[1], f[0], f[1]] });
+    }, cdFtAfter);
+  }
+  function cdFtMarks(out) {
+    if (!cdFt) return;
+    if (shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || cdBg) {
+      cdFt = null;
+      return;
+    }
+    if (!cdFt.drag) {
+      var live = cdPal() && on && V.current === map, g = live ? cdFtFind(cdFt.ref) : null;
+      if (!g && live && cdFt.at === (shared.cd && shared.cd.now)) g = cdFt.ref;
+      else if (g) cdFt.at = null;
+      if (!g) {
+        cdFt = null;
+        return;
+      }
+      if (g !== cdFt.ref) cdFt.ref = cdFtRef(g);
+      cdFt.box = g.box.slice();
+    }
+    var sh = cdBgSh(), b = [cdFt.box[0] - sh[0], cdFt.box[1] - sh[1], cdFt.box[2], cdFt.box[3]];
+    out.push('<rect class="m2-ed-ghost" x="' + sx(b[0]) + '" y="' + sy(b[1]) + '" width="' + b[2] * V.z + '" height="' + b[3] * V.z + '"/>' + handleMarks(b, "m2-ed-handle"));
+  }
+  function cdFtHandle(Pf) {
+    var b = cdFt.box, tol = Math.max(5, 8 / V.z), o = 3.3, hx = -1, hy = -1;
+    [b[0] - o, b[0] + b[2] / 2, b[0] + b[2] + o].forEach(function(x, k) {
+      if (Math.abs(Pf[0] - x) <= tol) hx = k;
+    });
+    [b[1] - o, b[1] + b[3] / 2, b[1] + b[3] + o].forEach(function(y, k) {
+      if (Math.abs(Pf[1] - y) <= tol) hy = k;
+    });
+    return hx >= 0 && hy >= 0 && !(hx === 1 && hy === 1) ? [hx, hy] : null;
+  }
+  function cdFtCursor(P, free) {
+    if (!cdPal() || !on || V.current !== map || tool || link || cdFt && cdFt.drag) return null;
+    if (cdFt) {
+      var hd = cdFtHandle(cdBgP(P));
+      if (hd) return hd[0] === 1 ? "ns-resize" : hd[1] === 1 ? "ew-resize" : hd[0] === hd[1] ? "nwse-resize" : "nesw-resize";
+    }
+    return cdFtAt(P) && cdFtFree(P) ? "move" : null;
+  }
+  function cdFtDown(e) {
+    if (!cdPal() || !V.view.contains(e.target) || !editing(e) || tool || link || shared.typing) return;
+    var P = at(e), Pf = cdBgP(P), hd = e.button === 0 && cdFt ? cdFtHandle(Pf) : null, ref = hd ? null : cdFtAt(P);
+    if (!hd && !(ref && cdFtFree(P))) {
+      if (cdFt && e.button === 0) {
+        cdFt = null;
+        paint();
+      }
+      return;
+    }
+    if (e.button === 2) {
+      if (!cdFt || cdFt.ref.n !== ref.n) cdFtSelect(ref);
+      return;
+    }
+    if (e.button !== 0 || e.shiftKey) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!hd && (!cdFt || cdFt.ref.n !== ref.n)) cdFtSelect(ref);
+    var b0 = cdFt.box.slice(), r0 = cdFt.ref, el = V.view, hx = hd ? hd[0] : -1, hy = hd ? hd[1] : -1;
+    var g = document.querySelector('#m2-img g[data-ft="' + r0.n + '"]');
+    cdFt.drag = true;
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch (er) {
+    }
+    var move2 = function(ev) {
+      var Q = at(ev), dx = Q[0] - P[0], dy = Q[1] - P[1], nb = b0.slice();
+      if (!hd) {
+        nb[0] += dx;
+        nb[1] += dy;
+        if (g) g.setAttribute("transform", "translate(" + dx + " " + dy + ")");
+      } else {
+        if (hx === 0) {
+          nb[0] = Math.min(b0[0] + dx, b0[0] + b0[2] - 4);
+          nb[2] = b0[0] + b0[2] - nb[0];
+        } else if (hx === 2) nb[2] = Math.max(4, b0[2] + dx);
+        if (hy === 0) {
+          nb[1] = Math.min(b0[1] + dy, b0[1] + b0[3] - 4);
+          nb[3] = b0[1] + b0[3] - nb[1];
+        } else if (hy === 2) nb[3] = Math.max(4, b0[3] + dy);
+        if (g) g.setAttribute("transform", "translate(" + (nb[0] - b0[0]) + " " + (nb[1] - b0[1]) + ")");
+      }
+      if (cdFt) {
+        cdFt.box = nb;
+        paint();
+      }
+    };
+    var up = function() {
+      el.removeEventListener("pointermove", move2);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      if (g) g.removeAttribute("transform");
+      if (!cdFt) return;
+      cdFt.drag = false;
+      var nb = cdFt.box.map(function(v) {
+        return Math.round(v * 100) / 100;
+      });
+      if (nb.some(function(v, k) {
+        return Math.abs(v - b0[k]) >= 5e-3;
+      })) {
+        if (hd) cdFt.free = true;
+        cdFtDo(r0, function(t, n) {
+          return cdMk.freeTextSet(t, n, { box: nb });
+        }, cdFtAfter);
+      } else paint();
+    };
+    el.addEventListener("pointermove", move2);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  }
+  function cdFtType(ref, P) {
+    if (shared.typing) shared.typing.done(true);
+    var g = ref ? cdFtFind(ref) : null, m0 = map, sh = cdBgSh();
+    if (ref && !g) return;
+    var size = g ? g.size : 12, col = g ? "#" + g.paint.slice(2) : "#000000", top = g ? [g.box[0] - sh[0], g.box[1] - sh[1]] : P.slice(), before = g ? g.words : "";
+    var drawn = g && document.querySelector('#m2-img g[data-ft="' + g.n + '"]');
+    if (drawn) drawn.style.visibility = "hidden";
+    cdFt = g ? { ref: cdFtRef(g), box: g.box.slice() } : null;
+    paint();
+    var inp = document.createElement("textarea");
+    inp.className = "m2-ed-type m2-ed-ftype";
+    inp.value = before;
+    inp.spellcheck = false;
+    inp.wrap = "off";
+    var place2 = function() {
+      var f = cdMk.freeTextFit(inp.value || "M", size), w = Math.max(f[0], g ? g.box[2] : 0), h = Math.max(f[1], g ? g.box[3] : 0), st = inp.style;
+      st.left = sx(top[0]) + "px";
+      st.top = sy(top[1]) + "px";
+      st.width = w * V.z + "px";
+      st.height = h * V.z + "px";
+      st.fontSize = size * V.z + "px";
+      st.lineHeight = 1.15 * size * V.z + "px";
+      st.paddingLeft = (2 + size / 20) * V.z + "px";
+      st.paddingTop = 0.25 * size * V.z + "px";
+      st.color = col;
+    };
+    inp.addEventListener("input", place2);
+    place2();
+    V.view.appendChild(inp);
+    shared.typing = { inp, place: place2, done: function(keep2) {
+      if (!shared.typing || shared.typing.inp !== inp) return;
+      shared.typing = null;
+      inp.remove();
+      if (drawn) drawn.style.visibility = "";
+      var v = inp.value.replace(/\r\n?/g, "\n").replace(/^\n+|\n+$/g, "");
+      if (!keep2 || !on || map !== m0 || v === before) {
+        paint();
+        return;
+      }
+      if (g) {
+        if (!v.trim()) {
+          cdFt = null;
+          cdFtDo(cdFtRef(g), cdMk.freeTextRemove);
+        } else cdFtSet(cdFtRef(g), { words: v });
+        return;
+      }
+      if (!v.trim()) {
+        paint();
+        return;
+      }
+      var made2 = null;
+      cdApply(function(t, sh2) {
+        var f = cdMk.freeTextFit(v, size), r = cdMk.freeText(t, { words: v, size, box: [top[0] + sh2[0], top[1] + sh2[1], f[0], f[1]].map(function(q) {
+          return Math.round(q * 100) / 100;
+        }) });
+        made2 = cdFtAfter(r.text, r.n);
+        return r.text;
+      }, [], null, "Text");
+      if (made2) cdFtSelect(made2);
+    } };
+    inp.addEventListener("keydown", function(e) {
+      e.stopPropagation();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        shared.typing && shared.typing.done(true);
+        V.view.focus({ preventScroll: true });
+      }
+    });
+    inp.addEventListener("blur", function() {
+      if (shared.typing && shared.typing.inp === inp) shared.typing.done(true);
+    });
+    inp.addEventListener("pointerdown", function(e) {
+      e.stopPropagation();
+    });
+    setTimeout(function() {
+      inp.focus();
+      inp.setSelectionRange(inp.value.length, inp.value.length);
+    }, 0);
+  }
+  function cdFtNew(P) {
+    cdFtType(null, P);
+  }
+  function cdFtRows() {
+    var g = cdFt ? cdFtFind(cdFt.ref) : null;
+    if (!cdFtTab) {
+      var d = document.createElement("div");
+      d.innerHTML = '<table class="m2-ed-ptab m2-ed-pft" hidden><tr data-k="fttext" title="The words; a new line by Enter"><th><label for="m2-ed-fttext">Text</label></th><td><textarea id="m2-ed-fttext" rows="2" spellcheck="false"></textarea></td></tr><tr data-k="ftsize" title="8 to 30, as CellDesigner offers"><th><label for="m2-ed-ftsize">Font size</label></th><td><input type="number" id="m2-ed-ftsize" step="1" min="8" max="30"></td></tr><tr data-k="ftcol" title="The words\u2019 colour, #RRGGBB or #RRGGBBAA"><th><label for="m2-ed-ftcol">Text colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Text colour, picker"><input type="text" id="m2-ed-ftcol" spellcheck="false" autocomplete="off"></span></td></tr><tr data-k="ftw"><th><label for="m2-ed-ftw">Width</label></th><td><input type="number" id="m2-ed-ftw" step="any" min="4" max="5000"></td></tr><tr data-k="fth"><th><label for="m2-ed-fth">Height</label></th><td><input type="number" id="m2-ed-fth" step="any" min="4" max="5000"></td></tr><tr data-k="ftfit" title="The box as small as CellDesigner needs to show every word"><th><label for="m2-ed-ftfit">Fit box to text</label></th><td><input type="checkbox" id="m2-ed-ftfit"></td></tr></table>';
+      cdFtTab = d.firstChild;
+      pmap.insertBefore(cdFtTab, pmap.firstChild);
+      var q = function(k) {
+        return cdFtTab.querySelector("#m2-ed-" + k);
+      }, cur = function() {
+        return cdFt && cdFt.ref;
+      };
+      cdFtTab.addEventListener("keydown", function(e) {
+        e.stopPropagation();
+        if (e.key === "Escape") {
+          cdFtTabKey = null;
+          cdFtRows();
+          e.target.blur();
+          e.preventDefault();
+        } else if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") {
+          e.target.blur();
+          e.preventDefault();
+        }
+      });
+      q("fttext").addEventListener("change", function(e) {
+        var r = cur(), v = e.target.value.replace(/\r\n?/g, "\n").replace(/^\n+|\n+$/g, "");
+        if (r && v.trim()) cdFtSet(r, { words: v });
+        else cdFtRows();
+      });
+      q("ftsize").addEventListener("change", function(e) {
+        var r = cur(), z = Math.round(parseFloat(e.target.value));
+        if (r && isFinite(z)) cdFtSet(r, { size: Math.min(Math.max(z, 8), 30) });
+        else {
+          cdFtTabKey = null;
+          cdFtRows();
+        }
+      });
+      var colSet = function(v) {
+        var r = cur(), m = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(String(v).trim());
+        if (r && m) cdFtSet(r, { paint: ((m[2] || "ff") + m[1]).toLowerCase() });
+        else {
+          cdFtTabKey = null;
+          cdFtRows();
+        }
+      };
+      q("ftcol").addEventListener("change", function(e) {
+        colSet(e.target.value);
+      });
+      cdFtTab.querySelector('input[type="color"]').addEventListener("change", function(e) {
+        var a = /^#[0-9a-f]{6}([0-9a-f]{2})$/i.exec(q("ftcol").value);
+        colSet(e.target.value + (a ? a[1] : ""));
+      });
+      var dim = function(k) {
+        return function(e) {
+          var r = cur(), x = parseFloat(e.target.value), g2 = r && cdFtFind(r);
+          if (!g2 || !isFinite(x)) {
+            cdFtTabKey = null;
+            cdFtRows();
+            return;
+          }
+          var b = g2.box.slice();
+          b[k] = Math.round(Math.min(Math.max(x, 4), 5e3) * 100) / 100;
+          cdFt.free = true;
+          cdFtDo(r, function(t, n) {
+            return cdMk.freeTextSet(t, n, { box: b });
+          }, cdFtAfter);
+        };
+      };
+      q("ftw").addEventListener("change", dim(2));
+      q("fth").addEventListener("change", dim(3));
+      q("ftfit").addEventListener("change", function(e) {
+        var r = cur();
+        if (!r) return;
+        cdFt.free = !e.target.checked;
+        if (e.target.checked) cdFtFit(r);
+        else {
+          cdFtTabKey = null;
+          cdFtRows();
+        }
+      });
+    }
+    cdFtTab.hidden = !g;
+    if (!g) {
+      cdFtTabKey = null;
+      return;
+    }
+    var fit = !cdFt.free && cdFtFitted(g), key = [shared.cd.now, g.n, fit].join("|");
+    if (cdFtTabKey === key) return;
+    cdFtTabKey = key;
+    var Q = function(k) {
+      return cdFtTab.querySelector("#m2-ed-" + k);
+    }, code = "#" + g.paint.slice(2) + (g.paint.slice(0, 2) === "ff" ? "" : g.paint.slice(0, 2));
+    Q("fttext").value = g.words;
+    Q("ftsize").value = g.size;
+    Q("ftcol").value = code.toUpperCase();
+    cdFtTab.querySelector('input[type="color"]').value = "#" + g.paint.slice(2);
+    Q("ftw").value = g.box[2];
+    Q("fth").value = g.box[3];
+    Q("ftw").disabled = Q("fth").disabled = fit;
+    Q("ftfit").checked = fit;
+  }
+  function __run65() {
+    window.addEventListener("pointerdown", cdFtDown, true);
+    window.addEventListener("keydown", function(e) {
+      if (!cdFt || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector(".m2-cx")) return;
+      if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        cdFtDelete();
+        return;
+      }
+      var d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+      if (!d || e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      var s = e.shiftKey ? 10 : 1, b = cdFt.box.slice();
+      b[0] += d[0] * s;
+      b[1] += d[1] * s;
+      cdFtDo(cdFt.ref, function(t, n) {
+        return cdMk.freeTextSet(t, n, { box: b });
+      }, cdFtAfter);
+    }, true);
+    var escFor;
+    window.addEventListener("keydown", function(e) {
+      if (e.key === "Escape") {
+        var hb = document.getElementById("m2-ed-help-box");
+        escFor = !!document.querySelector(".m2-cx") || !!(hb && !hb.hidden) || !!tool || !!link;
+      }
+    }, true);
+    document.addEventListener("keydown", function(e) {
+      if (cdFt && e.key === "Escape" && !e.defaultPrevented && !escFor) {
+        cdFt = null;
+        paint();
+      }
+    });
+    ownMenus.push(cdFtOwn);
+    ownCursors.push(cdFtCursor);
+  }
   function cdDouble(k, x, ids) {
     if (!isFinite(x)) return false;
     var clamp = function(v, a, b) {
@@ -7132,6 +7593,7 @@
     return window.cdrender.compartmentShape(0, 0, w, h, C.thickness, C.outer, C.inner, "#" + (cdColour(shared.cd && shared.cd.now, "COMPARTMENT") || C.colour).slice(2), oval);
   }
   function cdGhost(kind) {
+    if (kind === "cd:TEXT") return { w: 40, h: 20, svg: '<svg width="100%" height="100%" viewBox="0 0 40 20" overflow="visible"><text x="2.6" y="12" font-family="Dialog, Arial, sans-serif" font-size="12">Text</text></svg>' };
     var cls = cdKind(kind), s = cdSize(cls), n = cdComp(cls) ? 1 : cdCopies(cls), e = 6 * (n - 1), w = s[0] - e, h = s[1] - e, k = cdCols() === "custom" && cdKept2()[cls], col = cdComp(cls) ? "none" : "#" + (cdColour(shared.cd && shared.cd.now, cls) || cdMk.LOOK[cls][2]).slice(2), ink = ' fill="' + col + '" stroke="#000" stroke-width="' + (k && k.width > 0 && cls !== "DEGRADED" ? k.width : 1) + '"';
     var shape = {
       PROTEIN: '<rect width="' + w + '" height="' + h + '" rx="5"' + ink + "/>",
@@ -7182,6 +7644,7 @@
     __run632();
     __run642();
     __run332();
+    __run65();
   }
 
   // editor/src/graphml.js
@@ -8243,7 +8706,7 @@
     return v === was || !groupTaken(v, was);
   }
   var naming;
-  function __run65() {
+  function __run66() {
     naming = null;
   }
   function inPlace(at2, o) {
@@ -13627,7 +14090,7 @@
     __run36();
     __run43();
     __run55();
-    __run65();
+    __run66();
     __run75();
     __run84();
     __run92();
@@ -13952,7 +14415,7 @@
     return '<div class="m2-ed-pline">' + line2 + '<button type="button" class="m2-ed-pinfo m2-ed-ptip m2-itip" aria-label="About ' + name2 + '" title="About ' + name2 + '" data-info="' + t + '" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="7.2" stroke-width="1.1"/><path d="M8 7.3v4.2" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="4.6" r="1.2" fill="currentColor" stroke="none"/></svg></button></div>';
   }
   var palSignsEl;
-  function __run66() {
+  function __run67() {
     pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity saved as its entity, the file Process Description"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity saved as its SBGN activity, the file Activity Flow"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pfold"><button type="button" class="m2-ed-pfoldb" aria-expanded="false" title="The map\u2019s choices and the limits"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg><span>Notation</span><span class="m2-ed-pfoldv"></span></button></div><div class="m2-ed-pfoldin" hidden><div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox"><span>Protein auxiliary unit</span></label>', "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox"><span>Association and dissociation</span></label>', "Association and dissociation", INFO.bind) + '</div><div class="m2-ed-psec m2-ed-pclone" hidden><div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox"><span>Show clone markers</span></label>', "Clone markers", INFO.clone) + '</div><table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB; empty, grey"></span></td></tr><tr><th><label for="m2-ed-pccol-t">Transparency</label></th><td><span class="m2-ed-pc"><input type="number" id="m2-ed-pccol-t" min="0" max="100" step="1" placeholder="0" title="0 %, solid; 100 %, not seen"><span>%</span></span></td></tr></tbody></table></div><div class="m2-ed-pfsep"></div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked, a modulation or a logic gate\u2019s output ends on a process only. Unticked (the default), it may also end on an entity (reduced notation)."><input type="checkbox"><span>Process Description only</span></label>', "Process Description only", INFO.strict) + '</div><div class="m2-ed-pblk m2-ed-pfan" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, an AND or OR gate may have several lines out."><input type="checkbox"><span>Demerge links</span></label>', "Demerge links", INFO.fan) + '</div><div class="m2-ed-pblk m2-ed-ppre"><span>Notation in Settings</span><button type="button" class="m2-ed-pset" title="Settings, Notation" aria-label="Settings, Notation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div></div><div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector(".m2-ed-psigns");
   }
@@ -18425,7 +18888,7 @@
     __run37();
     __run44();
     __run56();
-    __run66();
+    __run67();
     __run76();
     __run85();
     __run93();
@@ -19112,6 +19575,7 @@
         ["A logic gate sign: click its inputs, then the reaction (NOT and ?: or drag from the input to it)", "places the gate by itself", "CellDesigner"],
         ["Image in Properties, or a PNG or SVG dropped on a compartment or species", "an image drawn in the box; Fit box to image on the right click", "CellDesigner"],
         ["Right click on empty map space, Add background image, or a PNG or SVG dropped there", "an image under the whole map: click to select, drag to move, handles to resize (Shift keeps proportions), Delete to remove", "CellDesigner"],
+        ["Text in the palette, then a click on the map and typing (Enter a new line, Esc to end)", "words anywhere, attached to nothing: drag to move, handles to resize, double click to type again, arrows to nudge, Delete to remove; Font size, Text colour and Fit box to text in the left panel", "CellDesigner"],
         ["Set as default, in Properties", "the next ones of that kind made this size and look", "SBGN-ML, CellDesigner"],
         ["Colours, Original", "puts back the map\u2019s own colours after another choice", "SBGN-ML, CellDesigner"]
       ]]
@@ -20281,7 +20745,7 @@
   function buildNote() {
     return "Saved, but the website is not updated: the token cannot start its build (" + buildRefused + ").";
   }
-  function __run67() {
+  function __run68() {
     addEventListener("pagehide", function() {
       if (buildTimer) {
         clearTimeout(buildTimer);
@@ -26173,7 +26637,7 @@
     __run311();
     __run45();
     __run59();
-    __run67();
+    __run68();
     __run77();
     __run86();
     __run94();

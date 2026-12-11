@@ -1597,20 +1597,26 @@
     if (!/^glyphs\/[^/]+\.png$/.test(name || '')) fail('A picture is named glyphs/<name>.png.');
     var B = box.map(num), item = '<celldesigner:layerSpeciesAlias x="' + B[0] + '" y="' + B[1] + '">\n<celldesigner:layerNotes>\nGlyph: ' + py.escape(name) + '\nZ-Index: -1\n</celldesigner:layerNotes>\n' +
       '<celldesigner:bounds x="' + B[0] + '" y="' + B[1] + '" w="' + B[2] + '" h="' + B[3] + '"/>\n<celldesigner:paint color="ff000000"/>\n<celldesigner:font size="11"/>\n</celldesigner:layerSpeciesAlias>';
-    var L = span(t, '<celldesigner:layer(?=\\s)[^>]*\\sname="' + BG_NAME + '"'), n = layerTexts(t).length;
+    return layerAdd(t, BG_LAYER, BG_NAME, item, true);
+  }
+  // a layer text put on the layer named by nameRe (made as name, visible, when the map has none): first in its list
+  // (drawn over the others of its Z-Index, as MINERVA stacks them) or last. { text, n }, n its number among all layer texts
+  function layerAdd(t, name, nameRe, item, first) {
+    var L = span(t, '<celldesigner:layer(?=\\s)[^>]*\\sname="' + nameRe + '"'), n = layerTexts(t).length;
     if (L) {
       var h = t.indexOf('>', L[0]) + 1, lt = span(t, '<' + CD + 'listOfTexts[\\s>/]', L[0], L[1]);
-      if (lt && t[lt[0] + t.slice(lt[0]).indexOf('>') - 1] !== '/') {   // first in the layer, so drawn over the others: of one Z-Index the first in the file is on top, in MINERVA too
-        var at = eol(t, lt[0] + t.slice(lt[0]).indexOf('>') + 1);
+      if (lt && t[lt[0] + t.slice(lt[0]).indexOf('>') - 1] !== '/') {
+        var at = first ? eol(t, lt[0] + t.slice(lt[0]).indexOf('>') + 1) : t.lastIndexOf('</celldesigner:listOfTexts>', lt[1]);
+        if (!first) { var ls = t.lastIndexOf('\n', at - 1) + 1; if (/^[ \t]*$/.test(t.slice(ls, at))) at = ls; }   // before the closing tag's indent, so a cut gives the text back
         n = layerTexts(t).filter(function (x) { return x.sp[0] < at; }).length;
-        return { text: put(t, at, at, (t[at - 1] === '\n' ? '' : '\n') + item + '\n'), n: n };
+        return { text: put(t, at, at, item + '\n'), n: n };
       }
       n = layerTexts(t).filter(function (x) { return x.sp[0] < L[1]; }).length;
       if (t[h - 2] === '/') return { text: put(t, L[0], L[1], head(t, L).slice(0, -2) + '>\n<celldesigner:listOfTexts>\n' + item + '\n</celldesigner:listOfTexts>\n</celldesigner:layer>'), n: n };   // <layer .../>
       return { text: add(t, CD + 'listOfTexts', item, L[0], L[1], eol(t, h)), n: n };
     }
     var ids_ = ids(t, '<celldesigner:layer(?=\\s)').map(Number).filter(isFinite), lid = (ids_.length ? Math.max.apply(null, ids_) : 0) + 1;
-    var layer = '<celldesigner:layer id="' + lid + '" name="' + BG_LAYER + '" locked="false" visible="true">\n<celldesigner:listOfTexts>\n' + item + '\n</celldesigner:listOfTexts>\n</celldesigner:layer>';
+    var layer = '<celldesigner:layer id="' + lid + '" name="' + name + '" locked="false" visible="true">\n<celldesigner:listOfTexts>\n' + item + '\n</celldesigner:listOfTexts>\n</celldesigner:layer>';
     var bd = t.indexOf('<celldesigner:listOfBlockDiagrams'), e = extEnd(t);
     return { text: add(t, CD + 'listOfLayers', layer, 0, t.length, bd >= 0 ? bd : e), n: n };
   }
@@ -1631,14 +1637,105 @@
   }
   // a background taken off; the layer Background images left with no text goes too, and the list of layers then as the file
   // writes it empty, so a background added and removed gives the text back
-  function backgroundRemove(t, n) {
-    var x = bgText(t, n), L0 = span(t, '<celldesigner:layer(?=\\s)[^>]*\\sname="' + BG_NAME + '"');
+  function backgroundRemove(t, n) { return layerCut(t, bgText(t, n), BG_NAME); }
+  // a layer text taken out; the layer named by nameRe left with no text goes too, and the list of layers then as the file
+  // writes it empty
+  function layerCut(t, x, nameRe) {
+    var L0 = span(t, '<celldesigner:layer(?=\\s)[^>]*\\sname="' + nameRe + '"');
     t = cut(t, x.sp);
     if (L0 && L0[0] < x.sp[0] && L0[1] > x.sp[1]) {
-      var L = span(t, '<celldesigner:layer(?=\\s)[^>]*\\sname="' + BG_NAME + '"'), inner = t.slice(t.indexOf('>', L[0]) + 1, L[1] - '</celldesigner:layer>'.length);
+      var L = span(t, '<celldesigner:layer(?=\\s)[^>]*\\sname="' + nameRe + '"'), inner = t.slice(t.indexOf('>', L[0]) + 1, L[1] - '</celldesigner:layer>'.length);
       if (/^\s*<celldesigner:listOfTexts>\s*<\/celldesigner:listOfTexts>\s*$/.test(inner)) { var c0 = cut(t, L); t = /<celldesigner:listOfLayers><\/celldesigner:listOfLayers>/.test(c0) ? c0 : drop(t, L, [CD + 'listOfLayers']); }   // a list written open with nothing in it stays so
     }
     return t;
+  }
+  // ---- free texts (book/free-text.md) ----
+  // A free text is a layer text whose notes name no picture: its words the notes' lines except MINERVA's own
+  // (BackgroundColor, BorderColor, Z-Index, Glyph, SemanticZoomLevelTransparency, with : or =), its box, its paint (the
+  // words' colour, AARRGGBB) and its font size. CellDesigner draws the words from the box's top left, wrapped to its
+  // width, the lines that do not fit its height hidden, and a thin black outline it cannot leave out; MINERVA reads its
+  // two colour lines, so a new text is written with both clear and shows as words alone there, as in the editor.
+  // New texts go last on the layer Free text (made visible with the first, as backgrounds' layer)
+  var FT_LAYER = 'Free text', FT_KEY = cdr.FT_KEY;
+  var FT_CLEAR = ['BackgroundColor:#ffffff00', 'BorderColor:#ffffff00'];
+  function ftLines(body) {   // a layerNotes' text -> { words, keys }: the words' lines (the blank ones at either end left out), MINERVA's lines
+    var ls = unesc(body).replace(/\r\n?/g, '\n').split('\n'), words = [], keys = [];
+    ls.forEach(function (l) { (FT_KEY.test(l) ? keys : words).push(l); });
+    while (words.length && !words[0].trim()) words.shift();
+    while (words.length && !words[words.length - 1].trim()) words.pop();
+    var first = ls.filter(function (l) { return l.trim(); })[0];
+    return { words: words, keys: keys.map(function (l) { return l.trim(); }), keysFirst: !!first && FT_KEY.test(first) };
+  }
+  // [{ n, words, keys, box, size, paint, shown }] in the file's order; n counts every layer text, as backgrounds' n;
+  // words the lines joined by '\n'; shown false on a layer marked not visible
+  function freeTexts(t) {
+    var layers = all(t, '<celldesigner:layer(?=\\s)', [0, t.length]);
+    return layerTexts(t).map(function (x, k) {
+      var seg = t.slice(x.sp[0], x.sp[1]), ln = /<celldesigner:layerNotes>([\s\S]*?)<\/celldesigner:layerNotes>/.exec(seg);
+      if (ln && GLYPH.exec(ln[1])) return null;
+      var b = /<celldesigner:bounds [^>]*>/.exec(seg), fo = /<celldesigner:font [^>]*>/.exec(seg), pa = /<celldesigner:paint [^>]*>/.exec(seg), L = ftLines(ln ? ln[1] : '');
+      var ly = layers.filter(function (y) { return y.sp[0] < x.sp[0] && y.sp[1] > x.sp[1]; })[0];
+      return { n: k, words: L.words.join('\n'), keys: L.keys, box: b ? ['x', 'y', 'w', 'h'].map(function (v) { return F(at(b[0], v)); }) : null,
+        size: fo && at(fo[0], 'size') ? F(at(fo[0], 'size')) : 11, paint: pa && /^[0-9a-fA-F]{8}$/.test(at(pa[0], 'color') || '') ? at(pa[0], 'color').toLowerCase() : 'ff000000',
+        shown: !(ly && at(ly.tag, 'visible') === 'false') };
+    }).filter(Boolean);
+  }
+  function ftText(t, n) { var x = layerTexts(t)[n]; if (!x || !freeTexts(t).some(function (g) { return g.n === n; })) fail('No free text ' + n + ' on the map.'); return x; }
+  // the notes written: the words, MINERVA's lines after them, or before them where the file had them first
+  function ftNotes(words, keys, keysFirst) {
+    var w = py.escape(words.replace(/\r\n?/g, '\n')) + '\n', k = keys.length ? keys.join('\n') + '\n' : '';
+    return '\n' + (keysFirst ? k + w : w + k);
+  }
+  // a text added: o.words, o.box [x, y, w, h], o.size, o.paint (AARRGGBB, black when none). { text, n }
+  function ftPaint(p) { if (p && !/^[0-9a-fA-F]{8}$/.test(p)) fail('A colour is written AARRGGBB.'); return p && p.toLowerCase(); }
+  function freeText(t, o) {
+    if (!String(o.words || '').trim()) fail('A free text needs words.');
+    var paint = ftPaint(o.paint), B = o.box.map(num), item = '<celldesigner:layerSpeciesAlias x="' + B[0] + '" y="' + B[1] + '">\n<celldesigner:layerNotes>' + ftNotes(o.words, FT_CLEAR) + '</celldesigner:layerNotes>\n' +
+      '<celldesigner:bounds x="' + B[0] + '" y="' + B[1] + '" w="' + B[2] + '" h="' + B[3] + '"/>\n<celldesigner:paint color="' + (paint || 'ff000000') + '"/>\n<celldesigner:font size="' + num(o.size || 11) + '"/>\n</celldesigner:layerSpeciesAlias>';
+    return layerAdd(t, FT_LAYER, FT_LAYER, item, false);
+  }
+  // a text changed: o.words (MINERVA's lines kept, before or after them as the file had them), o.box (the layer text's x and y with it), o.size, o.paint
+  function freeTextSet(t, n, o) {
+    var x = ftText(t, n), seg = t.slice(x.sp[0], x.sp[1]);
+    if (o.words != null) {
+      if (!String(o.words).trim()) fail('A free text needs words.');
+      var ln = /(<celldesigner:layerNotes>)([\s\S]*?)<\/celldesigner:layerNotes>/.exec(seg);
+      if (!ln) {   // no notes, or written empty as <celldesigner:layerNotes/>: written whole after the opening tag
+        var e0 = /<celldesigner:layerNotes\s*\/>/.exec(seg), w0 = '<celldesigner:layerNotes>' + ftNotes(o.words, []) + '</celldesigner:layerNotes>';
+        if (e0) t = put(t, x.sp[0] + e0.index, x.sp[0] + e0.index + e0[0].length, w0);
+        else { var h0 = eol(t, x.sp[0] + seg.indexOf('>') + 1); t = put(t, h0, h0, w0 + '\n'); }
+      } else {
+        var L = ftLines(ln[2]);
+        if (L.words.join('\n') !== o.words) { var a = x.sp[0] + ln.index + ln[1].length; t = put(t, a, a + ln[2].length, ftNotes(o.words, L.keys, L.keysFirst)); }
+      }
+      x = layerTexts(t)[n]; seg = t.slice(x.sp[0], x.sp[1]);
+    }
+    if (o.box) {
+      var B = o.box.map(num), bm = /<celldesigner:bounds [^>]*>/.exec(seg);
+      if (bm) t = attrs(t, x.sp[0] + bm.index, [['x', B[0]], ['y', B[1]], ['w', B[2]], ['h', B[3]]]);
+      t = attrs(t, x.sp[0], [['x', B[0]], ['y', B[1]]]);
+      x = layerTexts(t)[n]; seg = t.slice(x.sp[0], x.sp[1]);
+    }
+    if (o.size != null) { var fm = /<celldesigner:font [^>]*>/.exec(seg); if (fm) { t = attrs(t, x.sp[0] + fm.index, [['size', num(o.size)]]); x = layerTexts(t)[n]; seg = t.slice(x.sp[0], x.sp[1]); } }
+    if (o.paint) { var pm = /<celldesigner:paint [^>]*>/.exec(seg); if (pm) t = attrs(t, x.sp[0] + pm.index, [['color', ftPaint(o.paint)]]); }
+    return t;
+  }
+  function freeTextRemove(t, n) { return layerCut(t, ftText(t, n), FT_LAYER); }
+  // the box that holds the words in CellDesigner (4.4.2 on a Mac, its PDF exports of free-text-check-v08 and earlier):
+  // each character's advance a whole unit at the size, CellDesigner's font's widths (FT_EM, thousandths of the size,
+  // the characters those exports measured so far; others Helvetica's 1.15 times), the widest line plus room so CellDesigner keeps it on one line (it wraps at about
+  // the box's width less 2 to 3) and its outline sits about evenly round the words; the height one line short of
+  // showing MINERVA's lines in CellDesigner. [w, h]
+  var FT_EM = { ' ': 295, '0': 628, '1': 630, '2': 626, '3': 625, '5': 626, F: 517, G: 717, M: 826, P: 542, S: 458, T: 676, W: 826,
+    a: 551, b: 675, c: 484, d: 625, e: 558, f: 326, g: 604, h: 657, i: 318, l: 272, n: 607, o: 608, p: 575, r: 394, s: 475, t: 355, u: 605, w: 675, y: 522, z: 558 };
+  function ftEm(ch) { if (FT_EM[ch] != null) return FT_EM[ch]; var c = ch.codePointAt(0); return (c >= 32 && c < 127 ? FT_HELV[c - 32] : 556) * 1.15; }
+  var FT_HELV = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+    1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+    333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+  function ftWidth(line, size) { var w = 0; line.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S]/g, function (ch) { w += Math.round(ftEm(ch) * size / 1000); }); return w; }
+  function freeTextFit(words, size) {
+    var ls = String(words).replace(/\r\n?/g, '\n').split('\n'), w = Math.max.apply(null, ls.map(function (l) { return ftWidth(l, size); }));
+    return [Math.ceil(w + 5 + 0.15 * size), Math.ceil(ls.length * 1.15 * size + 0.35 * size + 2)];
   }
   // ---- an item's own links, in its RDF as CellDesigner writes it: a reaction's references (PubMed, DOI), the
   // identifiers of a species, a complex's member or a compartment (UniProt, HGNC, ChEBI, GO, MeSH) ----
@@ -2089,7 +2186,7 @@
     return { text: t, ids: amap, tops: topIds, reactions: rnewIds, joined: joined, differ: differ };
   }
 
-  var api = { sbgnKinds: sbgnKinds, cdOnlyKinds: cdOnlyKinds, clipOut: clipOut, clipIn: clipIn, refs: refs, setRefs: setRefs, idsOf: idsOf, setIds: setIds, picture: picture, pictureOf: pictureOf, backgrounds: backgrounds, background: background, backgroundSet: backgroundSet, backgroundRemove: backgroundRemove, LOOK: LOOK, COMP: COMP, lineColour: lineColour, recolourLine: recolourLine, lineWidth: lineWidth, rewidthLine: rewidthLine, stoichiometry: stoichiometry, restoich: restoich, participants: participants, PROCESS: PROCESS, REDUCED: REDUCED, stimStyle: stimStyle, MODS: MODS, NEED: NEED, about: about, aliasInfo: aliasInfo, classColour: classColour, compartmentColour: compartmentColour, classColours: classColours, classSize: classSize, empty: empty, species: newSpecies, compartment: compartment, rename: rename, namePlace: namePlace, nameAt: nameAt, nameInfo: nameInfo, retype: retype, remove: remove, reaction: reaction, reduced: reduced,
+  var api = { sbgnKinds: sbgnKinds, cdOnlyKinds: cdOnlyKinds, clipOut: clipOut, clipIn: clipIn, refs: refs, setRefs: setRefs, idsOf: idsOf, setIds: setIds, picture: picture, pictureOf: pictureOf, backgrounds: backgrounds, background: background, backgroundSet: backgroundSet, backgroundRemove: backgroundRemove, freeTexts: freeTexts, freeText: freeText, freeTextSet: freeTextSet, freeTextRemove: freeTextRemove, freeTextFit: freeTextFit, LOOK: LOOK, COMP: COMP, lineColour: lineColour, recolourLine: recolourLine, lineWidth: lineWidth, rewidthLine: rewidthLine, stoichiometry: stoichiometry, restoich: restoich, participants: participants, PROCESS: PROCESS, REDUCED: REDUCED, stimStyle: stimStyle, MODS: MODS, NEED: NEED, about: about, aliasInfo: aliasInfo, classColour: classColour, compartmentColour: compartmentColour, classColours: classColours, classSize: classSize, empty: empty, species: newSpecies, compartment: compartment, rename: rename, namePlace: namePlace, nameAt: nameAt, nameInfo: nameInfo, retype: retype, remove: remove, reaction: reaction, reduced: reduced,
     reactant: reactant, product: product, modifier: modifier, reactionType: reactionType, reversible: reversible, linkInfo: linkInfo, linkLine: linkLine, modifierType: modifierType, removeLine: removeLine,
     gate: gate, gateInput: gateInput, gateInputRemove: gateInputRemove, gateType: gateType, residue: residue, residueState: residueState,
     residueRemove: residueRemove, residueName: residueName, residueMove: residueMove, structuralMove: structuralMove, features: features, STATES: STATES, placesFor: placesFor, ratioAngle: ratioAngle, bounds: bounds, proteinAliases: proteinAliases, joinKin: joinKin, structural: structural, info: info, infoUnit: infoUnit, INFO: INFO, homodimer: homodimer, look: look, restyle: restyle, recolourAll: recolourAll, colours: colours, cdName: cdName, joinable: joinable, join: join, leave: leave };
