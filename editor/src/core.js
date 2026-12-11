@@ -3328,6 +3328,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (!drag && keyGuides) keyGuides.forEach(function (g) {
         out.push('<path class="m2-ed-guide"' + gw() + ' d="M' + f1(sx(g[0][0])) + ' ' + f1(sy(g[0][1])) + 'L' + f1(sx(g[1][0])) + ' ' + f1(sy(g[1][1])) + '"/>');
       });
+      if (drag && drag.circles) drag.circles.forEach(function (c) {   // round curves: the whole circle, light grey
+        out.push('<circle class="m2-ed-guide"' + gw() + ' cx="' + f1(sx(c[0][0])) + '" cy="' + f1(sy(c[0][1])) + '" r="' + f1(c[1] * V.z) + '"/>');
+      });
+      if (drag && drag.ghost) out.push('<path class="m2-ed-ghost" d="M' + drag.ghost.map(function (q) { return f1(sx(q[0])) + ' ' + f1(sy(q[1])); }).join('L') + '"/>');
       if (drag && drag.guides) drag.guides.forEach(function (g) {
         out.push('<path class="m2-ed-guide"' + gw() + ' d="M' + f1(sx(g[0][0])) + ' ' + f1(sy(g[0][1])) + 'L' + f1(sx(g[1][0])) + ' ' + f1(sy(g[1][1])) + '"/>');
       });
@@ -3585,8 +3589,79 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (cy != null) d.dy += cy;
       d.gx = cx != null; d.gy = cy != null;
       var C = [B[0] + (cx || 0), B[1] + (cy || 0)];
+      var R = d.free ? null : roundSnap(d, k, j, all, B, C);
+      if (R) { d.dx = Math.round((d.dx + R[0] - C[0]) * 100) / 100; d.dy = Math.round((d.dy + R[1] - C[1]) * 100) / 100; C = R; d.gx = d.gy = true; }
       nb.forEach(function (q) { if (Math.abs(q[0] - C[0]) < 0.01 || Math.abs(q[1] - C[1]) < 0.01) d.guides.push([C, q]); });
       d.guides = d.guides.concat(joinGuides(d.p, C));
+    }
+    // round curves (book: Round curves, what you would see, version 2): a bend point alone on a curved line (yEd's
+    // Quadratic curve) snaps where its own corner has equal legs and where that corner is square (the curve then a quarter
+    // of a circle), and where the corner of a bend point next to it has equal legs (the leg each side counted as the curve
+    // counts it: yrender quads). Shown in light grey only: the whole circle of a round corner, the circle a point slides
+    // on, and, close to a snap not yet held, a dashed copy of the line where it would land. B: the point as the pointer
+    // puts it; C: after the level and upright snaps. Returns the place it snaps to, else null (d.ghost may be set)
+    function roundSnap(d, k, j, all, B, C) {
+      d.circles = []; d.ghost = null;
+      var pl = edges2[k].path && edges2[k].path.parentNode, Yr = window.yrender;
+      if (!pl || pl.localName !== 'QuadCurveEdge' || !Yr || !Yr.quads || mv.n.size || mv.p.size !== 1) return null;
+      var s0 = pl.getAttribute('straightness'), st = s0 === null ? 0.1 : parseFloat(s0) || 0, n = all.length - 1;
+      // the share of a leg the curve counts at bend point i, on the side of i-1 (side 0) or i+1 (side 1)
+      var f = st > 0 && st < 1 ? 1 - st : st >= 1 ? 0 : 1;
+      var share = function (i, side) { var end = side ? i + 1 === n : i - 1 === 0; return end ? (st === 0 ? 1 : 0.5 * f) : 0.5 * f; };
+      var dd = function (a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+      var T = 6 / V.z, TC = 10 / V.z, NEAR = 30 / V.z, cands = [];
+      var P1 = all[j - 1], P2 = all[j + 1], w1 = share(j, 0), w2 = share(j, 1);
+      if (w1 > 0 && w2 > 0) {
+        // the square corner with equal legs: two places, one each side of the line from P1 to P2
+        var m = w2 / w1, dv = [P1[0] - P2[0], P1[1] - P2[1]], sl = Math.hypot(dv[0], dv[1]) / Math.hypot(1, m);
+        [1, -1].forEach(function (sg) { var th = Math.atan2(dv[1], dv[0]) - Math.atan2(sg * m, -1); cands.push({ q: [P2[0] - Math.cos(th) * sl, P2[1] - Math.sin(th) * sl], t: TC, kind: 'square' }); });
+        // equal legs: the line midway (equal shares) or the circle of Apollonius, nearest the pointer
+        if (Math.abs(w1 - w2) < 1e-9) {
+          var M = [(P1[0] + P2[0]) / 2, (P1[1] + P2[1]) / 2], u = [P1[1] - P2[1], P2[0] - P1[0]], L = Math.hypot(u[0], u[1]) || 1; u = [u[0] / L, u[1] / L];
+          var tt = (B[0] - M[0]) * u[0] + (B[1] - M[1]) * u[1]; cands.push({ q: [M[0] + u[0] * tt, M[1] + u[1] * tt], t: T, kind: 'equal' });
+        } else {
+          var kk = w1 / w2, I = [P2[0] + (P1[0] - P2[0]) * kk / (1 + kk), P2[1] + (P1[1] - P2[1]) * kk / (1 + kk)], E = [P2[0] + (P2[0] - P1[0]) * kk / (1 - kk), P2[1] + (P2[1] - P1[1]) * kk / (1 - kk)];
+          var Cc = [(I[0] + E[0]) / 2, (I[1] + E[1]) / 2], r = dd(I, E) / 2, v = [B[0] - Cc[0], B[1] - Cc[1]], Lv = Math.hypot(v[0], v[1]) || 1;
+          cands.push({ q: [Cc[0] + v[0] * r / Lv, Cc[1] + v[1] * r / Lv], t: T, kind: 'equal', ring: [Cc, r] });
+        }
+      }
+      // the corner of a bend point next to it: equal legs there when this point is on the circle round it whose radius
+      // makes this point's leg, as counted there, the other leg's; kept on a level or upright line the snaps above hold
+      [[j - 1, j - 2, 1], [j + 1, j + 2, 0]].forEach(function (c) {
+        var N = c[0], O = c[1];
+        if (N < 1 || N > n - 1) return;
+        var wk = share(N, c[2]), wo = share(N, 1 - c[2]);
+        if (!(wk > 0 && wo > 0) || dd(all[N], all[O]) < 2) return;
+        var Q = all[N], r = wo * dd(Q, all[O]) / wk, q = null;
+        if (d.gx && !d.gy) { var h = r * r - (C[0] - Q[0]) * (C[0] - Q[0]); if (h >= 0) { h = Math.sqrt(h); q = [C[0], Q[1] + (B[1] >= Q[1] ? h : -h)]; } }
+        else if (d.gy && !d.gx) { var h2 = r * r - (C[1] - Q[1]) * (C[1] - Q[1]); if (h2 >= 0) { h2 = Math.sqrt(h2); q = [Q[0] + (B[0] >= Q[0] ? h2 : -h2), C[1]]; } }
+        if (!q) { var v2 = [B[0] - Q[0], B[1] - Q[1]], L2 = Math.hypot(v2[0], v2[1]) || 1; q = [Q[0] + v2[0] * r / L2, Q[1] + v2[1] * r / L2]; }
+        cands.push({ q: q, t: T, kind: 'next', N: N, ring: [Q, r] });
+      });
+      if (!cands.length) return null;
+      cands.forEach(function (c) { c.d = dd(B, c.q); });
+      cands.sort(function (a, b) { return a.d - b.d; });
+      var hit = cands.find(function (c) { return c.d <= c.t; });
+      var pts = function (q) { var P = all.slice(); P[j] = q; return Yr.quadLine(P, st); };
+      var roundAt = function (P, i) {   // the circle of bend point i's corner when it is round (equal legs, square): [centre, r]
+        var q = Yr.quads(P, st)[i - 1]; if (!q) return null;
+        var a = [q[0][0] - q[1][0], q[0][1] - q[1][1]], b = [q[2][0] - q[1][0], q[2][1] - q[1][1]], la = Math.hypot(a[0], a[1]), lb = Math.hypot(b[0], b[1]);
+        if (la < 1 || Math.abs(la - lb) > 0.5 || Math.abs(a[0] * b[0] + a[1] * b[1]) / (la * lb) > 0.01) return null;
+        return [[q[0][0] + q[2][0] - q[1][0], q[0][1] + q[2][1] - q[1][1]], la];
+      };
+      var rounds = function (q) { var P0 = all.slice(); P0[j] = q; return [j - 1, j, j + 1].some(function (i) { return i >= 1 && i <= n - 1 && !!roundAt(P0, i); }); };
+      if (!hit) {   // the dashed copy only for a place that makes a corner round: the places of equal legs alone run far
+        var nr = cands.find(function (c) { return c.d <= NEAR && rounds(c.q); });
+        if (nr) d.ghost = pts(nr.q);
+        return null;
+      }
+      var P = all.slice(); P[j] = hit.q;
+      [j - 1, j, j + 1].forEach(function (i) { if (i >= 1 && i <= n - 1) { var rc = roundAt(P, i); if (rc) d.circles.push(rc); } });
+      if (!d.circles.length) {
+        if (hit.ring) d.circles.push(hit.ring);   // the circle it slides on
+        if (hit.kind === 'equal') { var sq = cands.filter(function (c) { return c.kind === 'square'; }).sort(function (a, b) { return dd(hit.q, a.q) - dd(hit.q, b.q); })[0]; if (sq) d.ghost = pts(sq.q); }
+      }
+      return hit.q;
     }
     // a new bend point (as yEd: a line grabbed at any point and dragged): put on the arc's
     // segment nearest the press, written into the text as yEd writes a y:Point (a y:Path closed in itself opened), the
@@ -3914,6 +3989,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           drag.dx = Math.round(P[0] - drag.x); drag.dy = Math.round(P[1] - drag.y);
           drag.gx = drag.gy = false;
           drag.guides = []; drag.lines = []; drag.marks = []; drag.ext = []; drag.crosses = [];
+          drag.free = e.altKey || e.ctrlKey; drag.circles = null; drag.ghost = null;
           if (drag.p != null) snap(drag);
           else if (drag.n != null && !e.altKey && !e.ctrlKey) snapNode(drag);
           if (gridSet.snap && !e.altKey && !e.ctrlKey) onGrid(drag);

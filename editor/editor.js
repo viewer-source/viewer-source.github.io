@@ -24852,6 +24852,12 @@
     if (!drag && keyGuides) keyGuides.forEach(function(g) {
       out.push('<path class="m2-ed-guide"' + gw() + ' d="M' + f1(sx(g[0][0])) + " " + f1(sy(g[0][1])) + "L" + f1(sx(g[1][0])) + " " + f1(sy(g[1][1])) + '"/>');
     });
+    if (drag && drag.circles) drag.circles.forEach(function(c2) {
+      out.push('<circle class="m2-ed-guide"' + gw() + ' cx="' + f1(sx(c2[0][0])) + '" cy="' + f1(sy(c2[0][1])) + '" r="' + f1(c2[1] * V.z) + '"/>');
+    });
+    if (drag && drag.ghost) out.push('<path class="m2-ed-ghost" d="M' + drag.ghost.map(function(q) {
+      return f1(sx(q[0])) + " " + f1(sy(q[1]));
+    }).join("L") + '"/>');
     if (drag && drag.guides) drag.guides.forEach(function(g) {
       out.push('<path class="m2-ed-guide"' + gw() + ' d="M' + f1(sx(g[0][0])) + " " + f1(sy(g[0][1])) + "L" + f1(sx(g[1][0])) + " " + f1(sy(g[1][1])) + '"/>');
     });
@@ -25172,10 +25178,132 @@
     d.gx = cx != null;
     d.gy = cy != null;
     var C = [B[0] + (cx || 0), B[1] + (cy || 0)];
+    var R = d.free ? null : roundSnap(d, k, j, all, B, C);
+    if (R) {
+      d.dx = Math.round((d.dx + R[0] - C[0]) * 100) / 100;
+      d.dy = Math.round((d.dy + R[1] - C[1]) * 100) / 100;
+      C = R;
+      d.gx = d.gy = true;
+    }
     nb.forEach(function(q) {
       if (Math.abs(q[0] - C[0]) < 0.01 || Math.abs(q[1] - C[1]) < 0.01) d.guides.push([C, q]);
     });
     d.guides = d.guides.concat(joinGuides(d.p, C));
+  }
+  function roundSnap(d, k, j, all, B, C) {
+    d.circles = [];
+    d.ghost = null;
+    var pl = edges2[k].path && edges2[k].path.parentNode, Yr = window.yrender;
+    if (!pl || pl.localName !== "QuadCurveEdge" || !Yr || !Yr.quads || mv.n.size || mv.p.size !== 1) return null;
+    var s0 = pl.getAttribute("straightness"), st = s0 === null ? 0.1 : parseFloat(s0) || 0, n = all.length - 1;
+    var f = st > 0 && st < 1 ? 1 - st : st >= 1 ? 0 : 1;
+    var share = function(i, side) {
+      var end = side ? i + 1 === n : i - 1 === 0;
+      return end ? st === 0 ? 1 : 0.5 * f : 0.5 * f;
+    };
+    var dd = function(a, b) {
+      return Math.hypot(a[0] - b[0], a[1] - b[1]);
+    };
+    var T = 6 / V.z, TC = 10 / V.z, NEAR = 30 / V.z, cands = [];
+    var P1 = all[j - 1], P2 = all[j + 1], w1 = share(j, 0), w2 = share(j, 1);
+    if (w1 > 0 && w2 > 0) {
+      var m = w2 / w1, dv = [P1[0] - P2[0], P1[1] - P2[1]], sl = Math.hypot(dv[0], dv[1]) / Math.hypot(1, m);
+      [1, -1].forEach(function(sg) {
+        var th = Math.atan2(dv[1], dv[0]) - Math.atan2(sg * m, -1);
+        cands.push({ q: [P2[0] - Math.cos(th) * sl, P2[1] - Math.sin(th) * sl], t: TC, kind: "square" });
+      });
+      if (Math.abs(w1 - w2) < 1e-9) {
+        var M = [(P1[0] + P2[0]) / 2, (P1[1] + P2[1]) / 2], u = [P1[1] - P2[1], P2[0] - P1[0]], L = Math.hypot(u[0], u[1]) || 1;
+        u = [u[0] / L, u[1] / L];
+        var tt = (B[0] - M[0]) * u[0] + (B[1] - M[1]) * u[1];
+        cands.push({ q: [M[0] + u[0] * tt, M[1] + u[1] * tt], t: T, kind: "equal" });
+      } else {
+        var kk = w1 / w2, I = [P2[0] + (P1[0] - P2[0]) * kk / (1 + kk), P2[1] + (P1[1] - P2[1]) * kk / (1 + kk)], E = [P2[0] + (P2[0] - P1[0]) * kk / (1 - kk), P2[1] + (P2[1] - P1[1]) * kk / (1 - kk)];
+        var Cc = [(I[0] + E[0]) / 2, (I[1] + E[1]) / 2], r = dd(I, E) / 2, v = [B[0] - Cc[0], B[1] - Cc[1]], Lv = Math.hypot(v[0], v[1]) || 1;
+        cands.push({ q: [Cc[0] + v[0] * r / Lv, Cc[1] + v[1] * r / Lv], t: T, kind: "equal", ring: [Cc, r] });
+      }
+    }
+    [[j - 1, j - 2, 1], [j + 1, j + 2, 0]].forEach(function(c) {
+      var N = c[0], O = c[1];
+      if (N < 1 || N > n - 1) return;
+      var wk = share(N, c[2]), wo = share(N, 1 - c[2]);
+      if (!(wk > 0 && wo > 0) || dd(all[N], all[O]) < 2) return;
+      var Q = all[N], r2 = wo * dd(Q, all[O]) / wk, q = null;
+      if (d.gx && !d.gy) {
+        var h = r2 * r2 - (C[0] - Q[0]) * (C[0] - Q[0]);
+        if (h >= 0) {
+          h = Math.sqrt(h);
+          q = [C[0], Q[1] + (B[1] >= Q[1] ? h : -h)];
+        }
+      } else if (d.gy && !d.gx) {
+        var h2 = r2 * r2 - (C[1] - Q[1]) * (C[1] - Q[1]);
+        if (h2 >= 0) {
+          h2 = Math.sqrt(h2);
+          q = [Q[0] + (B[0] >= Q[0] ? h2 : -h2), C[1]];
+        }
+      }
+      if (!q) {
+        var v2 = [B[0] - Q[0], B[1] - Q[1]], L2 = Math.hypot(v2[0], v2[1]) || 1;
+        q = [Q[0] + v2[0] * r2 / L2, Q[1] + v2[1] * r2 / L2];
+      }
+      cands.push({ q, t: T, kind: "next", N, ring: [Q, r2] });
+    });
+    if (!cands.length) return null;
+    cands.forEach(function(c) {
+      c.d = dd(B, c.q);
+    });
+    cands.sort(function(a, b) {
+      return a.d - b.d;
+    });
+    var hit2 = cands.find(function(c) {
+      return c.d <= c.t;
+    });
+    var pts = function(q) {
+      var P3 = all.slice();
+      P3[j] = q;
+      return Yr.quadLine(P3, st);
+    };
+    var roundAt = function(P3, i) {
+      var q = Yr.quads(P3, st)[i - 1];
+      if (!q) return null;
+      var a = [q[0][0] - q[1][0], q[0][1] - q[1][1]], b = [q[2][0] - q[1][0], q[2][1] - q[1][1]], la = Math.hypot(a[0], a[1]), lb = Math.hypot(b[0], b[1]);
+      if (la < 1 || Math.abs(la - lb) > 0.5 || Math.abs(a[0] * b[0] + a[1] * b[1]) / (la * lb) > 0.01) return null;
+      return [[q[0][0] + q[2][0] - q[1][0], q[0][1] + q[2][1] - q[1][1]], la];
+    };
+    var rounds = function(q) {
+      var P0 = all.slice();
+      P0[j] = q;
+      return [j - 1, j, j + 1].some(function(i) {
+        return i >= 1 && i <= n - 1 && !!roundAt(P0, i);
+      });
+    };
+    if (!hit2) {
+      var nr = cands.find(function(c) {
+        return c.d <= NEAR && rounds(c.q);
+      });
+      if (nr) d.ghost = pts(nr.q);
+      return null;
+    }
+    var P = all.slice();
+    P[j] = hit2.q;
+    [j - 1, j, j + 1].forEach(function(i) {
+      if (i >= 1 && i <= n - 1) {
+        var rc = roundAt(P, i);
+        if (rc) d.circles.push(rc);
+      }
+    });
+    if (!d.circles.length) {
+      if (hit2.ring) d.circles.push(hit2.ring);
+      if (hit2.kind === "equal") {
+        var sq2 = cands.filter(function(c) {
+          return c.kind === "square";
+        }).sort(function(a, b) {
+          return dd(hit2.q, a.q) - dd(hit2.q, b.q);
+        })[0];
+        if (sq2) d.ghost = pts(sq2.q);
+      }
+    }
+    return hit2.q;
   }
   function bend(k, P) {
     var e = edges2[k], pts = line(k);
@@ -25625,6 +25753,9 @@
           drag.marks = [];
           drag.ext = [];
           drag.crosses = [];
+          drag.free = e.altKey || e.ctrlKey;
+          drag.circles = null;
+          drag.ghost = null;
           if (drag.p != null) snap(drag);
           else if (drag.n != null && !e.altKey && !e.ctrlKey) snapNode(drag);
           if (gridSet.snap && !e.altKey && !e.ctrlKey) onGrid(drag);
