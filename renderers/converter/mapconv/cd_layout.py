@@ -546,64 +546,120 @@ def draw(diagram, ents, members, label, advanced, held=False):
                 at[two[0].id], at[two[1].id] = corners
         return at
 
+    taken = {}  # entity -> the places lines between entities end at so far (reduced)
+    tops = [j for j in ents if N[j].parent not in ents]  # glyphs a reduced lane may run through
+
     def reduced(e):
         # an arc between two entities (reduced notation, as every line of an Activity Flow map): its places on the
         # source and the target (None: the centre) and its edit points in CellDesigner's frame from the one to the
-        # other, which CellDesigner holds and draws (374 of 790 such lines in the COVID-19 and Estrogen maps bend).
-        # The input's bends, but those on a straight run. A lane leaving a node level or upright keeps its way: moved
-        # with its node where the advanced layout's tidy moved it; put on the centre line when 3 px or less off it, else
-        # from a CellDesigner place that lies on it (within 1.5 px), else from a point EDGE px outside the node's
-        # outline on the lane, read back as the port (layout.visible). Snapping to the nearest place, as modifiers do,
-        # moved lanes up to 12 px and joined lanes 6 px apart (EGFR signalling's side lines). None in the straight
-        # layout, for a line straight in the input, or for a line whose two ends meet (a loop on one node from its
-        # centre: CellDesigner's frame needs two points)
+        # other, as CellDesigner's own maps draw them: 368 of 375 bent such lines in its files end on one of its places
+        # (W 81, E 79, N 78, then the quarters). The input's bends, but those on a straight run. A lane, a leg leaving a
+        # node level or upright, moves with its node where the advanced layout's tidy moved it, then sideways onto the
+        # nearest place on the side it leaves (on a multimer's front copy), so it stays level or upright and an
+        # arrowhead lies square on the border; a place another such line took goes to the next, and one whose moved
+        # lane would run through a glyph the input's route did not; with none left, the lane goes onto the centre. A
+        # lane from end to end takes a place each end at one height (else runs straight from place to place). A
+        # metabolite's E and W stay free, its name across them (meet). Places taken count these lines only: a process
+        # line's place on the same node may be shared, as CellDesigner allows. None in the straight layout, for a line
+        # straight in the input, or for a line whose two ends meet (CellDesigner's frame needs two points)
         if not advanced or not e.points:
             return None, None, []
         pts = [tuple(q) for q in yed(e.points)]
-        ends, extra = [], []
+        orig, ends = list(pts), []
         pt = lambda i, a: anchor_point(front[i], a, N[i].kind in ROUND, N[i].kind == 'Phenotype')
 
-        def inline(k, ax, v):  # the lane's points from end k on (those within 1 px across it) set to v across it
+        def inline(k, ax, v, pts=pts):  # the lane's points from end k on (within 1 px across it) set to v across it
             j, step, u = k % len(pts), 1 if k == 0 else -1, pts[k][ax]
             while 0 <= j < len(pts) and abs(pts[j][ax] - u) <= 1:
                 pts[j] = (v, pts[j][1]) if ax == 0 else (pts[j][0], v)
                 j += step
 
-        def reach(i, w, o):  # half the node's outline along axis w, o px off its centre across: ellipse, hexagon, box
-            h, c = box[i][w + 2] / 2, box[i][3 - w] / 2
+        ups = set()  # the ends and what holds them: not glyphs in the way
+        for j in (e.source, e.target):
+            while j in ents and j not in ups:
+                ups.add(j); j = N[j].parent
+        others = [j for j in tops if j not in ups]
+        inner = lambda j: (box[j][0] + 1, box[j][1] + 1, box[j][2] - 2, box[j][3] - 2)
+
+        def hits(run):  # the glyphs a run goes through (boxes first: a segment outside one cannot)
+            xs, ys = [q[0] for q in run], [q[1] for q in run]
+            x0_, x1_, y0_, y1_ = min(xs), max(xs), min(ys), max(ys)
+            return {j for j in others if box[j][0] <= x1_ and box[j][0] + box[j][2] >= x0_ and box[j][1] <= y1_
+                    and box[j][1] + box[j][3] >= y0_ and any(crosses(u, v, inner(j)) for u, v in zip(run, run[1:]))}
+
+        def clear(i, k, ax, a, before):  # the lane moved onto place a runs through no glyph the input's did not
+            moved = list(pts); inline(k, ax, pt(i, a)[ax], moved)
+            P = pt(i, a)
+            return not hits([P] + moved if k == 0 else moved + [P]) - before
+
+        def reach(i, w, o):  # half the node's outline along axis w, o off its centre across: ellipse, hexagon, box
+            b = front[i]
+            h, c = b[w + 2] / 2, b[3 - w] / 2
+            o = min(abs(o), c)
             if N[i].kind in ROUND:
                 return h * math.sqrt(max(0.0, 1 - (o / c) ** 2)) if c else h
-            if N[i].kind == 'Phenotype':  # tips at the middle of the left and right sides, corners h/2 in
-                return box[i][2] / 2 - abs(o) if w == 0 else min(h, c - abs(o))
+            if N[i].kind == 'Phenotype':  # corners i_ in from the tips (anchor_point)
+                i_ = min(b[3] / 2, b[2] / 2)
+                if w == 0:
+                    return h - i_ * o / c if c else h
+                return h if o <= c - i_ else h * (c - o) / i_ if i_ else h
             return h
+
+        def faces(i, a, w, d):  # place a of node i lies where a leg along axis w, coming from side d, meets the outline
+            b = front[i]  # a multimer's front shape, as its places
+            P, C = pt(i, a), (b[0] + b[2] / 2, b[1] + b[3] / 2)
+            return (P[w] - C[w]) * d > 0 and abs(P[w] - (C[w] + d * reach(i, w, P[1 - w] - C[1 - w]))) < 1
+
+        opts = []  # the source's places a lane may take, best first
+        one = None  # a lane from end to end (a level line with bends): both its places on one line across
         for i, at, k in ((e.source, e.source_at, 0), (e.target, e.target_at, -1)):
             Y0 = yed([(N[i].box[0] + N[i].box[2] / 2 + at[0], N[i].box[1] + N[i].box[3] / 2 + at[1])])[0]
-            ax = 1 if abs(Y0[1] - pts[k][1]) < 3 else 0 if abs(Y0[0] - pts[k][0]) < 3 else None  # across: y if level
+            ax = 1 if abs(Y0[1] - orig[k][1]) < 3 else 0 if abs(Y0[0] - orig[k][0]) < 3 else None  # across: y if level
             Y, C = port(i, at), cen(i)
-            if ax is not None and abs(Y[ax] - Y0[ax]) > 0.01:  # the node moved (tidy): its lane with it
-                inline(k, ax, pts[k][ax] + Y[ax] - Y0[ax])
-            q = pts[k]
-            a, E = None, None
-            if ax is not None and abs(Y[ax] - C[ax]) <= 3:  # a lane 3 px or less off the centre line: onto it
-                inline(k, ax, C[ax])
-            elif ax is not None:
-                fits = [a_ for a_ in ANCHOR if math.dist(pt(i, a_), Y) <= 1.5]
-                if fits:
-                    a = min(fits, key=lambda a_: math.dist(pt(i, a_), Y))
-                    inline(k, ax, pt(i, a)[ax])
+            a = None
+            if ax is not None:
+                if abs(Y[ax] - Y0[ax]) > 0.01:  # the node moved (tidy): its lane with it
+                    inline(k, ax, pts[k][ax] + Y[ax] - Y0[ax])
+                w = 1 - ax  # along the lane
+                d = 1 if pts[k][w] > C[w] else -1
+                if k == 0:
+                    one = ax if all(abs(q[ax] - orig[0][ax]) <= 1 for q in orig) else None
+                shared = k == -1 and one == ax  # the source set the lane already
+                free = sorted((a_ for a_ in ANCHOR if a_ not in taken.get(i, ()) and faces(i, a_, w, d)
+                               and not (N[i].kind == 'SimpleChemical' and a_ in ('E', 'W'))),
+                              key=lambda a_: (abs(pt(i, a_)[ax] - Y[ax]), a_))
+                before = hits([Y] + pts if k == 0 else pts + [Y]) if free else set()
+                fits = [a_ for a_ in free if clear(i, k, ax, a_, before)] + [None]  # None: the centre
+                at_ = lambda j, a_: pt(j, a_)[ax] if a_ else cen(j)[ax]
+                if shared:  # the pair of places, one each end, on one line across, nearest the lane
+                    a0 = ends[0][0]
+                    pairs = [(s_, t_) for s_ in opts for t_ in fits if abs(at_(e.source, s_) - at_(i, t_)) < 0.5]
+                    if pairs:
+                        s_, a = min(pairs, key=lambda q: (q[0] != a0, abs(at_(i, q[1]) - Y[ax])))
+                        if s_ != a0:
+                            a0 and taken[e.source].discard(a0)
+                            s_ and taken.setdefault(e.source, set()).add(s_)
+                            ends[0] = (s_, pt(e.source, s_) if s_ else cen(e.source))
+                    else:  # none: straight from place to place, its few pixels' slant across the whole line
+                        a = fits[0]
+                        pts[:] = []
                 else:
-                    w = 1 - ax  # along the lane
-                    d = 1 if q[w] > C[w] else -1
-                    edge = C[w] + d * (reach(i, w, Y[ax] - C[ax]) + EDGE)
-                    E = (edge, Y[ax]) if w == 0 else (Y[ax], edge)
-                    inline(k, ax, Y[ax])
+                    a = fits[0]
+                if k == 0:
+                    opts = fits
+                a and taken.setdefault(i, set()).add(a)
+                if pts:  # the lane onto the place, or the centre: level or upright
+                    inline(k, ax, at_(i, a))
             ends.append((a, pt(i, a) if a else C))
-            extra.append(E)
         (sa, S), (ta, T) = ends
         if math.dist(S, T) < 1:
             return None, None, []
-        run = [S] + ([extra[0]] if extra[0] else []) + pts + ([extra[1]] if extra[1] else []) + [T]
-        run = layout.unbent(run)
+        run = layout.unbent([S] + pts + [T])
+        if len(run) == 2 and all(layout.off(P, cen(e.source), cen(e.target)) < 1 for P in (S, T)):
+            # no bend left, on the line between the centres: as a straight line (CellDesigner's save of ACLY)
+            for i, a in ((e.source, sa), (e.target, ta)):
+                a and taken[i].discard(a)
+            return None, None, []
         return sa, ta, [to_frame(S, T, q) for q in run[1:-1]]
 
     return Drawing(box, front, size, cen, lines, geometry, modifier, side, attach, yed, placed, anchored, link, spots, reduced)
