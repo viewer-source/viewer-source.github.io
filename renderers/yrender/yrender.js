@@ -848,6 +848,11 @@
     }
     var curved = pl.localName === 'QuadCurveEdge' && pts.length > 2;   // drawn as yEd draws a Quadratic curve, as short pieces from here on
     if (curved) pts = quadLine(pts, get(pl, 'straightness') === null ? 0.1 : pyFloat(get(pl, 'straightness')));
+    if (curved) {   // a curve's short pieces: those inside the end's node or its state variables and units dropped, so the cut below finds where the curve first meets them
+      var inN = function (p, N) { return N.polys.concat(N.aux).some(function (poly) { return inside(p, poly); }); };
+      if (!at[0]) while (pts.length > 2 && inN(pts[1], S)) pts.splice(1, 1);
+      if (at[1] !== 'in') while (pts.length > 2 && inN(pts[pts.length - 2], T)) pts.splice(pts.length - 2, 1);
+    }
     var b, g;   // behind its own nodes, or along the stick from a port inside the other node (rules.md, Header: an arc goes behind its own nodes)
     if (!at[0]) {
       b = behind(pts, S);

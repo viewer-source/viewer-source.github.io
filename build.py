@@ -659,6 +659,16 @@ def stage_public(data):
         if re.match(r'^[0-9a-hjkmnp-tv-z]{6}$', meta.get('map-id', '')) and re.match(r'^[1-9][0-9]*$', meta.get('map-id-version', '')):
             ids = 'map-id: %s\nmap-id-version: %s\nmap-id-versions: %s\n' % (q(meta['map-id']), meta['map-id-version'], q(re.sub(r'[^0-9A-Za-z ,.:-]', '', meta.get('map-id-versions', ''))))
         open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)
+        # the pictures a CellDesigner map names in its notes ('Glyph: glyphs/x.png', render.js glyphs()), each with the SVG
+        # kept beside it, from the same commit, so the public version is drawn with them
+        for pic in sorted(set(re.findall(rb'Glyph: (glyphs/[A-Za-z0-9._-]+)\.png', text))):
+            for ext in ('.png', '.svg'):
+                rel = 'maps/' + pic.decode() + ext
+                data_ = open(os.path.join(data, rel), 'rb').read() if at == 'live' and os.path.exists(os.path.join(data, rel)) else \
+                    (lambda r: r.stdout if not r.returncode else None)(git('show', '%s:%s' % (at, rel))) if at != 'live' else None
+                if data_:
+                    os.makedirs(os.path.join(out, 'glyphs'), exist_ok=True)
+                    open(os.path.join(out, pic.decode() + ext), 'wb').write(data_)
         open(os.path.join(out, name + '.md'), 'w', encoding='utf-8').write(
             '---\ntitle: %s\ntopic: %s\ngroup: %s\norder: %d\npublished: %s\n%s---\n%s' % (
                 q(title), q(then.get('topic', title)), q(meta.get('group', then.get('group', ''))), number(then.get('order')), q(at), ids, body.strip() + '\n'))
