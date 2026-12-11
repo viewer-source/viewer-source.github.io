@@ -358,11 +358,11 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await load(page, PN);
   var mr = await row(page, PN); await mr.click({ button: 'right' }); await page.waitForTimeout(300);
   var mvb = await page.$('.m2-cx[role="menu"] > button:text-is("Move to...")'); if (mvb) await mvb.click(); await page.waitForTimeout(300);
-  var tg = await page.$('.m2-cx[role="menu"] > button:text-is("SBGN samples")'); if (tg) await tg.click();
+  var tg = await page.$('.m2-cx[role="menu"] > button:text-is("SBGN samples - website examples")'); if (tg) await tg.click();
   ok('18. Move to... offers the Website groups', !!mvb && !!tg);
   await page.waitForTimeout(6000);
   var g18 = await page.$eval('#m2-list .m2-map[data-id="' + PN + '"]', function (x) { return x.getAttribute('data-group'); }).catch(function () { return '(no row)'; });
-  ok('18. moved: its page in the new group, following its map, the row there at once', /group: "SBGN samples"/.test(front1()) && /published: "live"/.test(front1()) && g18 === 'SBGN samples', front1() + ' | ' + g18);
+  ok('18. moved: its page in the new group, following its map, the row there at once', /group: "SBGN samples - website examples"/.test(front1()) && /published: "live"/.test(front1()) && g18 === 'SBGN samples - website examples', front1() + ' | ' + g18);
   await page.mouse.click(700, 450); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(6000);
   g18 = await page.$eval('#m2-list .m2-map[data-id="' + PN + '"]', function (x) { return x.getAttribute('data-group'); }).catch(function () { return '(no row)'; });
   ok('18. Cmd+Z: back in its group, page and row', /group: "Space test"/.test(front1()) && g18 === 'Space test', front1() + ' | ' + g18);

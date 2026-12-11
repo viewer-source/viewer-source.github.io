@@ -611,7 +611,8 @@ def stage_public(data):
     # python3 build.py --stage-public DATA (the book's Publishing, one public version per map): DATA a clone of the data
     # repository. A map whose page (maps/<id>.md) says public: <name> and published: <commit>, and is not deleted, is
     # public as it was at that commit: its file and page there are written into public-maps/<name><ext> and
-    # public-maps/<name>.md (title, topic, group, order and text of the page at the commit), drawn by published() as the site repository's published/ is. A
+    # public-maps/<name>.md (title, topic, order and text of the page at the commit; its group as the page says now, a
+    # place in the list and not a version of the map), drawn by published() as the site repository's published/ is. A
     # commit not in the clone is fetched alone (the clone is shallow); one not found leaves the map off the site, said
     # as a warning. published: live (the map edited on the website directly) is public as it is now, from the clone.
     # Says only counts and public names: the run's log is public
@@ -660,7 +661,7 @@ def stage_public(data):
         open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)
         open(os.path.join(out, name + '.md'), 'w', encoding='utf-8').write(
             '---\ntitle: %s\ntopic: %s\ngroup: %s\norder: %d\npublished: %s\n%s---\n%s' % (
-                q(title), q(then.get('topic', title)), q(then.get('group', '')), number(then.get('order')), q(at), ids, body.strip() + '\n'))
+                q(title), q(then.get('topic', title)), q(meta.get('group', then.get('group', ''))), number(then.get('order')), q(at), ids, body.strip() + '\n'))
         names.add(name)
         n += 1
     print('public versions: %d staged' % n)
