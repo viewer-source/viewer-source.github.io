@@ -2,7 +2,7 @@
 // for their text, or the border colour where the name would not show on their white fill (yrender iconSvg, actUnit,
 // unitText): a red macromolecule with a blue name, its state variable and unit drawn red with blue text, their fill
 // white; a white name on a dark fill gives black text in a black-bordered unit (CaMKII); an orange border with a black
-// name keeps black text (nAChR); an activity's unit the same.   node tests/sv-colours.js
+// name keeps black text (nAChR); a white name in a pale yellow border, black text; an activity's unit the same.   node tests/sv-colours.js
 var fs = require('fs'), path = require('path'), V = path.join(__dirname, '..') + '/';
 var { DOMParser } = require(V + 'node_modules/@xmldom/xmldom');
 var read = require(V + 'renderers/converter/sbgnml_read.js'), Y = require(V + 'renderers/yrender/yrender.js');
@@ -51,4 +51,10 @@ ok('under a white name, the state variable text takes the black border, not whit
 ok('under a white name, the unit text black', texts('mt:x').some(function (x) { return /fill="#000000"/i.test(x); }), texts('mt:x').join(' '));
 ok('an orange border with a black name: the state variable text stays black', texts('open').some(function (x) { return /fill="#000000"/i.test(x); }), texts('open').join(' '));
 ok('an orange border: the state variable outline orange', /stroke="#eb9664"/i.test(s));
+var pale = map('process description',
+  '<glyph id="y" class="macromolecule"><label text="PALE"/><bbox x="100" y="100" w="80" h="40"/>' +
+  '<glyph id="ysv" class="state variable"><state value="Z"/><bbox x="90" y="92" w="20" h="16"/></glyph></glyph>',
+  '<render:style id="s1" idList="y"><render:g fill="#336699" stroke="#ffff99" stroke-width="2" font-color="#ffffff"/></render:style>');
+s = svg(pale);
+ok('white name and pale yellow border, neither reads on white: the state variable text black', texts('Z').some(function (x) { return /fill="#000000"/i.test(x); }), texts('Z').join(' '));
 console.log(bad ? bad + ' wrong' : 'all ok'); process.exit(bad ? 1 : 0);
