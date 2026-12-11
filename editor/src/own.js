@@ -1272,10 +1272,7 @@ import { ask, tell } from './say.js';
     // stage_public), its row gone at once, the next row shown; Cmd+Z brings both back
     function webDelete(m) {
       var w = webOk(m); if (!w || !canDelete(w, true)) return;
-      var rows = Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)')), i = rows.findIndex(function (b) { return b.dataset.id === m.id; });
-      var next = i < 0 ? null : rows[i + 1] || rows[i - 1];
-      if (next && V.chosen && (V.chosen.id === m.id || V.chosen.id === w.id)) V.go(next.dataset.id);
-      return binU([w]);
+      return binU([w], false, [m.id, w.id]);   // the row, and its working map where that is shown (editing it)
     }
     function siteNamed(list) {   // the names given here over the site's list (copies: the site's own entries untouched)
       return list.map(function (m) {
@@ -2618,9 +2615,6 @@ import { ask, tell } from './say.js';
       if (wm && list && list.offsetParent) { if (canDelete(wm, true)) { e.preventDefault(); webDelete(m); } return; }   // a Website row: Delete map as its menu offers it
       if (!list || !list.offsetParent || !m || m.binned || !canDelete(m, !!(repo() && token()))) return;
       e.preventDefault();
-      var items = Array.prototype.slice.call(list.querySelectorAll('.m2-map:not(.m2-binned)')), i = items.findIndex(function (b) { return b.dataset.id === m.id; });
-      var next = i < 0 ? null : items[i + 1] || items[i - 1];
-      if (next) V.go(next.dataset.id);
       binU([m]);
     });
     }
@@ -2635,11 +2629,8 @@ import { ask, tell } from './say.js';
       if (!quiet) V.refreshMine();
       return Promise.resolve(sent);
     }
-    function binMany(ms) {   // several maps into Deleted, all shown there at once; with a token their commits follow one at a time (siteFront's queue); the map after them shown
-      var ids = ms.map(function (m) { return m.id; }), rows = Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)')).map(function (b) { return b.dataset.id; });
-      var lastAt = Math.max.apply(null, ids.map(function (id) { return rows.indexOf(id); })), next = rows.slice(lastAt + 1).concat(rows.slice(0, lastAt).reverse()).filter(function (id) { return ids.indexOf(id) < 0; })[0];
+    function binMany(ms) {   // several maps into Deleted, all shown there at once; with a token their commits follow one at a time (siteFront's queue)
       V.pickSet([]);
-      if (next && V.chosen && ids.indexOf(V.chosen.id) >= 0) V.go(next);
       ms = ms.filter(function (m) { var b = twinBase(m); return !b || !ms.some(function (x) { return x.id === b + '-graphml' || x.id === b; }); });   // a twin goes with its GraphML map
       var all = Promise.all(ms.map(function (m) { return bin(m, true); }));   // the build's own maps (pageless) in one write
       V.refreshMine();
@@ -2885,11 +2876,28 @@ import { ask, tell } from './say.js';
       if (!edited(ks)) return;
       V.win = 'list'; V.railMark(); if (V.chosen) V.put(V.chosen); else stop();   // as the Edit window's stop, also with the Edit panel on the right
     }
-    function binKeys(ks) { leaveIf(ks); var ms = ks.map(function (k) { return listCur(k.id, k.site); }).filter(function (m) { return m && !m.binned; }); return ms.length ? binMany(ms) : null; }
+    // the map shown among the rows going into Deleted: the next row in the list (the one before at the list's end), as a
+    // mailbox goes on to the next message; null when the map shown stays. Asked before editing ends (leaveIf, which shows
+    // the edited map again by its working map), opened after it. The rows as drawn, so the next is the one under it on
+    // screen (a closed group's maps are not drawn)
+    function nextRow(rowIds) {
+      var c = V.chosen, w = siteWork(c);
+      if (!c || (rowIds.indexOf(c.id) < 0 && !(w && rowIds.indexOf(w.id) >= 0))) return null;
+      var bs = Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)')), rows = bs.map(function (b) { return b.dataset.id; });
+      var lit = bs.filter(function (b) { return b.classList.contains('m2-on'); }), here = rows.indexOf(c.id) >= 0 ? c.id : lit.length === 1 ? lit[0].dataset.id : null;   // a Website row edited: its working map shown, the row lit
+      var skip = rowIds.concat(here ? [here] : []), at = Math.max.apply(null, skip.map(function (id) { return rows.indexOf(id); }));
+      return at < 0 ? null : rows.slice(at + 1).concat(rows.slice(0, at).reverse()).filter(function (id) { return skip.indexOf(id) < 0; })[0] || null;
+    }
+    function binKeys(ks) {
+      var ms = ks.map(function (k) { return listCur(k.id, k.site); }).filter(function (m) { return m && !m.binned; }), next = nextRow(ms.map(function (m) { return m.id; }));
+      leaveIf(ks); if (next) V.go(next);
+      return ms.length ? binMany(ms) : null;
+    }
     function restoreKeys(ks) { return Promise.all(ks.map(function (k) { var m = listCur(k.id, k.site); return m && m.binned ? restore(m) : null; })); }
-    function binU(ms, many) {
-      var ks = ms.map(listKey), ed = edited(ks);
+    function binU(ms, many, rowIds) {   // rowIds: the rows deleted from, where not the maps' own (a Website row: webDelete)
+      var ks = ms.map(listKey), ed = edited(ks), next = nextRow(rowIds || ms.map(function (m) { return m.id; }));
       leaveIf(ks);   // the map being edited: editing ends first (its waiting save sent), then it goes into Deleted
+      if (next) V.go(next);
       // its last move kept in this browser and its folder first, so that write never lands after the move into Deleted
       var fwd = (ed ? keptFlush(ed) : Promise.resolve()).then(function () { return many ? binMany(ms) : bin(ms[0]); });
       listDid(function () { return fwd.then(function () { return restoreKeys(ks); }); }, function () { return binKeys(ks); });

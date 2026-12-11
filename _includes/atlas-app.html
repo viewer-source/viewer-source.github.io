@@ -4296,7 +4296,12 @@ page, so its styles keep the base they were made on).
     var inSite = two && space === 'site';
     if (two) {
       live = live.filter(function (m) { return inSite !== inMine(m); });
-      if (inSite) live = live.concat(siteVerList.filter(function (m) { return !hiddenHere(m); })).map(function (m, i) { return [m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
+      if (inSite) {   // the public versions among the site's maps, each in its group, the groups kept together in the order the site lists them
+        var gAt = {};
+        live = live.concat(siteVerList.filter(function (m) { return !hiddenHere(m); }));
+        live.forEach(function (m, i) { var g = m.group || ''; if (!(g in gAt)) gAt[g] = i; });
+        live = live.map(function (m, i) { return [gAt[m.group || ''], m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; }).map(function (r) { return r[3]; });
+      }
       if (!q) {
         var sw = el('div', 'm2-spaces m2-space-sw');   // the two spaces as tabs on a line
         sw.setAttribute('role', 'tablist');

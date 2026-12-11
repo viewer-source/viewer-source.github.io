@@ -10620,12 +10620,7 @@
   function webDelete(m) {
     var w = webOk(m);
     if (!w || !canDelete(w, true)) return;
-    var rows = Array.prototype.slice.call(document.querySelectorAll("#m2-list .m2-map:not(.m2-binned)")), i = rows.findIndex(function(b) {
-      return b.dataset.id === m.id;
-    });
-    var next = i < 0 ? null : rows[i + 1] || rows[i - 1];
-    if (next && V.chosen && (V.chosen.id === m.id || V.chosen.id === w.id)) V.go(next.dataset.id);
-    return binU([w]);
+    return binU([w], false, [m.id, w.id]);
   }
   function siteNamed(list2) {
     return list2.map(function(m) {
@@ -13031,11 +13026,6 @@
       }
       if (!list2 || !list2.offsetParent || !m || m.binned || !canDelete(m, !!(repo() && token()))) return;
       e.preventDefault();
-      var items2 = Array.prototype.slice.call(list2.querySelectorAll(".m2-map:not(.m2-binned)")), i = items2.findIndex(function(b) {
-        return b.dataset.id === m.id;
-      });
-      var next = i < 0 ? null : items2[i + 1] || items2[i - 1];
-      if (next) V.go(next.dataset.id);
       binU([m]);
     });
   }
@@ -13057,18 +13047,7 @@
     return Promise.resolve(sent);
   }
   function binMany(ms) {
-    var ids = ms.map(function(m) {
-      return m.id;
-    }), rows = Array.prototype.slice.call(document.querySelectorAll("#m2-list .m2-map:not(.m2-binned)")).map(function(b) {
-      return b.dataset.id;
-    });
-    var lastAt = Math.max.apply(null, ids.map(function(id) {
-      return rows.indexOf(id);
-    })), next = rows.slice(lastAt + 1).concat(rows.slice(0, lastAt).reverse()).filter(function(id) {
-      return ids.indexOf(id) < 0;
-    })[0];
     V.pickSet([]);
-    if (next && V.chosen && ids.indexOf(V.chosen.id) >= 0) V.go(next);
     ms = ms.filter(function(m) {
       var b = twinBase(m);
       return !b || !ms.some(function(x) {
@@ -13514,13 +13493,32 @@
     if (V.chosen) V.put(V.chosen);
     else stop();
   }
+  function nextRow(rowIds) {
+    var c = V.chosen, w = siteWork(c);
+    if (!c || rowIds.indexOf(c.id) < 0 && !(w && rowIds.indexOf(w.id) >= 0)) return null;
+    var bs = Array.prototype.slice.call(document.querySelectorAll("#m2-list .m2-map:not(.m2-binned)")), rows = bs.map(function(b) {
+      return b.dataset.id;
+    });
+    var lit2 = bs.filter(function(b) {
+      return b.classList.contains("m2-on");
+    }), here2 = rows.indexOf(c.id) >= 0 ? c.id : lit2.length === 1 ? lit2[0].dataset.id : null;
+    var skip = rowIds.concat(here2 ? [here2] : []), at2 = Math.max.apply(null, skip.map(function(id) {
+      return rows.indexOf(id);
+    }));
+    return at2 < 0 ? null : rows.slice(at2 + 1).concat(rows.slice(0, at2).reverse()).filter(function(id) {
+      return skip.indexOf(id) < 0;
+    })[0] || null;
+  }
   function binKeys(ks) {
-    leaveIf(ks);
     var ms = ks.map(function(k) {
       return listCur(k.id, k.site);
     }).filter(function(m) {
       return m && !m.binned;
-    });
+    }), next = nextRow(ms.map(function(m) {
+      return m.id;
+    }));
+    leaveIf(ks);
+    if (next) V.go(next);
     return ms.length ? binMany(ms) : null;
   }
   function restoreKeys(ks) {
@@ -13529,9 +13527,12 @@
       return m && m.binned ? restore(m) : null;
     }));
   }
-  function binU(ms, many) {
-    var ks = ms.map(listKey), ed = edited(ks);
+  function binU(ms, many, rowIds) {
+    var ks = ms.map(listKey), ed = edited(ks), next = nextRow(rowIds || ms.map(function(m) {
+      return m.id;
+    }));
     leaveIf(ks);
+    if (next) V.go(next);
     var fwd = (ed ? keptFlush(ed) : Promise.resolve()).then(function() {
       return many ? binMany(ms) : bin(ms[0]);
     });

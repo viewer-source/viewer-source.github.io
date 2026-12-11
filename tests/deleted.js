@@ -242,10 +242,11 @@ function viewerHunks() {
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.keyboard.press(mod + '+Backspace'); await page.waitForTimeout(1500);
   ok('5. ' + mod + '+Backspace on the map shown: in Deleted, out of the list', (await ids()).indexOf(k1) < 0 && /Deleted \(\d+\)/.test(await head()), await head());
-  ok('5. the next map shown', (await hash()) === before[at + 1] || (await hash()) === before[at - 1], await hash());
-  var k2 = await hash();
+  var lit = function () { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c ? c.dataset.id : ''; }); };   // the row shown (an address can name a map otherwise than its row: a public name)
+  ok('5. the next map shown', (await lit()) === before[at + 1] || (await lit()) === before[at - 1], await lit());
+  var k2 = await lit();
   await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(1500);
-  ok('5. ' + mod + '+Delete on a site map without a token: kept', (await ids()).indexOf(k2) >= 0 && (await hash()) === k2);
+  ok('5. ' + mod + '+Delete on a site map without a token: kept', !!k2 && (await ids()).indexOf(k2) >= 0 && (await lit()) === k2, k2 + ' ' + (await lit()));
   // 6. the list kept where it is
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await page.waitForTimeout(1500);
   // the group Tests (started closed on this site) opened, so the list is taller than its panel
