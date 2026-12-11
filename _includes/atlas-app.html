@@ -4776,10 +4776,10 @@ page, so its styles keep the base they were made on).
     siteVers = {}; siteVerList = []; pnOf = {}; ownerByPn = {};
     if (spacesFlow()) {
       var gonePn = {}, follows = function (ow) { return !!(ow && own && own.isLive && own.isLive(ow)); };
-      maps.forEach(function (m) { if (m.priv && m.publicName) { if (!m.binned) ownerByPn[m.publicName] = m; else if (follows(m)) gonePn[m.publicName] = 1; } });
+      maps.forEach(function (m) { if (m.priv && m.publicName) { if (!m.binned) ownerByPn[m.publicName] = m; else gonePn[m.publicName] = 1; } });
       var put = function (s, pn) { byId[s.id] = siteVers[s.id] = s; pnOf[s.id] = pn; siteVerList.push(s); if (s.mapId) idOf[s.mapId] = s.id; };   // Website and GitHub: the ID is the website's, so it opens the website row
       publicVersions.forEach(function (m) {
-        if (gonePn[m.id] && !ownerByPn[m.id]) return;   // its map deleted in Website (own.js webDelete): off the website once built, out of the list now
+        if (gonePn[m.id] && !ownerByPn[m.id]) return;   // its map in Deleted: off the website once built (build.py stage_public), out of the list now
         var s = asSource(byId[m.id] ? Object.assign({}, m, { id: m.id + '@site' }) : m), ow = ownerByPn[m.id];
         if (follows(ow)) s = Object.assign({}, s, { group: ow.group || '', order: ow.order || 0 }, ow.topic && ow.topic !== s.topic ? { topic: ow.topic, title: s.title === s.topic ? ow.topic : s.title } : {});   // following its map (own.js goLive): the map's name, group and place, the build's to come
         put(s, m.id);
