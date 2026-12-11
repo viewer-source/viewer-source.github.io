@@ -34,6 +34,15 @@ import { sbJs } from './engines.js';
       if (!A && on) yAhead(t);
       return [window.yrender.stamp(r.svg), r.errors];   // the renderer's version on the drawing (core.js ofRendererNow)
     }
+    // the drawing view mode shows of the editor's GraphML, for every picture handed to view mode (the picture kept on
+    // leaving, a private map's list picture): biological activities in SBGN's look (yrender actUnit), as the site's build
+    // draws the saved file; the editor's plain look draws them as their entities. Null where the two drawings are the same
+    var viewMemo;
+    function viewGraphml(t) {
+      if (!shared.F.afView || t.indexOf('biological activity') < 0) return null;
+      if (!viewMemo || viewMemo[0] !== t) viewMemo = [t, window.yrender.stamp(window.yrender.render(t === docText && doc ? doc : t, { classes: true, groups: true, sbgn: !!shared.F.sbgnLook }).svg)];
+      return viewMemo[1];
+    }
     // the SBGN view of an Activity Flow map (the palette's AF tab, SBGN view; only on a map with no
     // process, create.js palLookNow): each entity drawn as a biological activity, as yrender draws one (a sharp-cornered
     // rectangle, its unit of information in its entity's shape: yrender actUnit), marked so in the drawing's copy (the
@@ -200,4 +209,4 @@ import { sbJs } from './engines.js';
     }
 
     export function __start() { __run1(); __run2(); __run3(); }   // the part's statements, in their order
-    export { AF_KINDS, drawGraphml, liveY, noNegative, shiftedAhead, yr };
+    export { AF_KINDS, drawGraphml, liveY, noNegative, shiftedAhead, viewGraphml, yr };

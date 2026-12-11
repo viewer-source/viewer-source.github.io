@@ -1668,6 +1668,12 @@
     if (!A && on) yAhead(t);
     return [window.yrender.stamp(r.svg), r.errors];
   }
+  var viewMemo;
+  function viewGraphml(t) {
+    if (!shared.F.afView || t.indexOf("biological activity") < 0) return null;
+    if (!viewMemo || viewMemo[0] !== t) viewMemo = [t, window.yrender.stamp(window.yrender.render(t === docText && doc ? doc : t, { classes: true, groups: true, sbgn: !!shared.F.sbgnLook }).svg)];
+    return viewMemo[1];
+  }
   var AF_KINDS;
   function __run2() {
     AF_KINDS = /^(Macromolecule|SimpleChemical|NucleicAcidFeature|UnspecifiedEntity|Complex)$/;
@@ -22369,8 +22375,8 @@
     lastFor = [shared.text, shared.F.beside(), site && site.id, shared.afSbgn];
     if (!on && site && V.kept && V.kept.id === site.id && V.kept.text != null) {
       V.kept.text = src();
-      V.kept.svg = svg;
-      V.kept.pic = document.importNode(new DOMParser().parseFromString(V.recolour(svg), "image/svg+xml").documentElement, true);
+      V.kept.svg = viewSvg(svg, shared.text);
+      V.kept.pic = document.importNode(new DOMParser().parseFromString(V.recolour(V.kept.svg), "image/svg+xml").documentElement, true);
       if (V.chosen && V.chosen.id === site.id && !V.grid.classList.contains("m2-editing")) V.put(V.chosen, true);
     }
     if (!on && site && unsaved[site.id] && unsaved[site.id].site === site) unsaved[site.id].text = src();
@@ -22588,19 +22594,20 @@
       var pl = drawGraphml(shared.text);
       lastSvg = pl[0];
       lastFor = [shared.text, null, site && site.id, false];
-      kpic = new Promise(function(res) {
-        var im = new Image();
-        im.onload = function() {
-          res(im);
-        };
-        im.onerror = function() {
-          res(V.img);
-        };
-        im.src = URL.createObjectURL(new Blob([V.recolour(pl[0])], { type: "image/svg+xml" }));
-      });
     }
+    var vw = site && site.id && moved && !site.clashed ? viewGraphml(shared.text) : null;
+    if (vw) kpic = new Promise(function(res) {
+      var im = new Image();
+      im.onload = function() {
+        res(im);
+      };
+      im.onerror = function() {
+        res(V.img);
+      };
+      im.src = URL.createObjectURL(new Blob([V.recolour(vw)], { type: "image/svg+xml" }));
+    });
     if (site && site.id && moved && !site.clashed)
-      V.kept = { sites: V.sites, id: site.id, v: V.byId[site.id] ? V.ver(V.byId[site.id]) : site.v, sha: saving || saveTimer || drawing ? null : site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: nowSvg(), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
+      V.kept = { sites: V.sites, id: site.id, v: V.byId[site.id] ? V.ver(V.byId[site.id]) : site.v, sha: saving || saveTimer || drawing ? null : site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: viewSvg(nowSvg(), shared.text), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
     if (helpBox) help(false);
     on = false;
     drag = null;
@@ -25216,8 +25223,11 @@
     return w ? { svg: k.svg, width: parseFloat(w[1]), height: parseFloat(w[2]) } : null;
   }
   function drawnNow() {
-    var s = nowSvg(), w = s && s.match(/ width="([\d.]+)" height="([\d.]+)"/);
+    var s = viewSvg(nowSvg(), shared.text), w = s && s.match(/ width="([\d.]+)" height="([\d.]+)"/);
     return w ? { svg: s, width: parseFloat(w[1]), height: parseFloat(w[2]) } : null;
+  }
+  function viewSvg(svg, t) {
+    return svg && viewGraphml(t) || svg;
   }
   function nowSvg() {
     return lastFor && !lastFor[3] && lastFor[0] === shared.text && lastFor[1] === shared.F.beside() ? lastSvg : null;

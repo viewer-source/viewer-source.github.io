@@ -2,7 +2,7 @@ import { formatOfMap, formatOfText, formats, putMap, resetDrawing, resetMap, sha
 import GE from '../../renderers/converter/graphml_edit.js';   // the GraphML engine: the map's GraphML read and written as text
 import H from '../../renderers/layout/holding.js';   // what holds what: regrouping, growing a holder, the holder a box lies in
 import { bx, keyShift, liveFit, liveLines, liveOff, posePort, poseSize, shift, sizeLive, sizeOff, unshift } from './live.js';
-import { AF_KINDS, drawGraphml, noNegative, shiftedAhead } from './drawing.js';
+import { AF_KINDS, drawGraphml, noNegative, shiftedAhead, viewGraphml } from './drawing.js';
 import { beyond, glyphArcs, glyphPort, joinAt, joinGuides, joinSolve, nodeCentre } from './geometry.js';
 import { sbpy } from './engines.js';
 import { cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
@@ -1594,8 +1594,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         if (r[1].length) warn('Drawn with warnings: ' + r[1].join('; '));
         var svg = r[0]; lastSvg = svg; lastFor = [shared.text, shared.F.beside(), site && site.id, shared.afSbgn];   // [3]: drawn in the SBGN AF view, never kept, saved or downloaded (drawing.js)
         if (!on && site && V.kept && V.kept.id === site.id && V.kept.text != null) {   // left before this redraw ended: the kept file and drawing as drawn, and on screen
-          V.kept.text = src(); V.kept.svg = svg;
-          V.kept.pic = document.importNode(new DOMParser().parseFromString(V.recolour(svg), 'image/svg+xml').documentElement, true);
+          V.kept.text = src(); V.kept.svg = viewSvg(svg, shared.text);
+          V.kept.pic = document.importNode(new DOMParser().parseFromString(V.recolour(V.kept.svg), 'image/svg+xml').documentElement, true);
           if (V.chosen && V.chosen.id === site.id && !V.grid.classList.contains('m2-editing')) V.put(V.chosen, true);   // the picture of before this change replaced where it is
         }
         if (!on && site && unsaved[site.id] && unsaved[site.id].site === site) unsaved[site.id].text = src();   // the same for moves not saved
@@ -1738,17 +1738,18 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       var moved = undo.length > 0 || edits > 0;   // every move undone counts too: the kept picture follows the text left
       histKeep();   // its undo and redo kept for when it is opened again
       var kpic = V.img;
-      if (shared.afSbgn && shared.F.afView) {   // the SBGN AF view stays in the editor: the map left drawn plainly, for the viewer and what is kept
+      if (shared.afSbgn && shared.F.afView) {   // the SBGN AF view stays in the editor: the map left drawn plainly for what is kept
         shared.afSbgn = false;
         var pl = drawGraphml(shared.text); lastSvg = pl[0]; lastFor = [shared.text, null, site && site.id, false];
-        kpic = new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(V.img); }; im.src = URL.createObjectURL(new Blob([V.recolour(pl[0])], { type: 'image/svg+xml' })); });
       }
+      var vw = site && site.id && moved && !site.clashed ? viewGraphml(shared.text) : null;   // view mode's picture drawn as view mode draws the file (activities in SBGN's look)
+      if (vw) kpic = new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(V.img); }; im.src = URL.createObjectURL(new Blob([V.recolour(vw)], { type: 'image/svg+xml' })); });
       // v: the list's version of the map as it is on leaving (a save of an earlier editing may have updated it while this
       // one ran): the kept drawing gives way only to a newer one, never to the picture of a version before its own
       if (site && site.id && moved && !site.clashed)   // not atSite(): a CellDesigner map's text follows a move only once drawn; a clash's version is kept beside it
         // sha: GitHub's version once this save is in; while it is still waiting or under way none (else the site's build of
         // the version before it counts as caught up, and the edited drawing gives way to the site's older picture)
-        V.kept = { sites: V.sites, id: site.id, v: V.byId[site.id] ? V.ver(V.byId[site.id]) : site.v, sha: saving || saveTimer || drawing ? null : site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: nowSvg(), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
+        V.kept = { sites: V.sites, id: site.id, v: V.byId[site.id] ? V.ver(V.byId[site.id]) : site.v, sha: saving || saveTimer || drawing ? null : site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: viewSvg(nowSvg(), shared.text), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
       if (helpBox) help(false);
       on = false; drag = null; band = null; V.grid.classList.remove('m2-editing'); paint(); buttons();
       if (site && site.mine && !localTimer) V.refreshMine();   // its last version saved already: the list takes it (else local() does)
@@ -3625,9 +3626,10 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     // the file came in at the place of the drawing before, the map moved by the canvas fit's shift)
     function keptDrawn(id, text) { var k = V.kept, w = k && k.id === id && k.text === text && k.svg && k.svg.match(/ width="([\d.]+)" height="([\d.]+)"/); return w ? { svg: k.svg, width: parseFloat(w[1]), height: parseFloat(w[2]) } : null; }   // the size from the drawing itself (a redraw after leaving updates the svg alone)
     function drawnNow() {   // the editor's drawing of the map as it is now, as drawText gives one (the list's picture of a private map after a save), else null
-      var s = nowSvg(), w = s && s.match(/ width="([\d.]+)" height="([\d.]+)"/);
+      var s = viewSvg(nowSvg(), shared.text), w = s && s.match(/ width="([\d.]+)" height="([\d.]+)"/);
       return w ? { svg: s, width: parseFloat(w[1]), height: parseFloat(w[2]) } : null;
     }
+    function viewSvg(svg, t) { return svg && viewGraphml(t) || svg; }   // a drawing of the editor's as view mode draws it (drawing.js viewGraphml)
     function nowSvg() { return lastFor && !lastFor[3] && lastFor[0] === shared.text && lastFor[1] === shared.F.beside() ? lastSvg : null; }
     // while a redraw runs, the last drawing of this map (one move behind for a moment) in place of the site's picture
     function shownSvg() { return nowSvg() || (lastFor && !lastFor[3] && site && lastFor[2] === site.id ? lastSvg : null); }
