@@ -5,7 +5,7 @@
 // layer Free text with MINERVA's two clear lines, its words escaped; a background added beside it keeps its own layer;
 // cdrender draws it as words alone, in its colour, from the box's top left, MINERVA's lines left out; the fit's box no
 // narrower than CellDesigner 4.4.2 needed for Glycolysis at 30 and 12 (free-text-edges-v07) and every text of
-// free-text-check-v08 that CellDesigner showed whole.
+// free-text-check-v08 that CellDesigner showed whole, and v09's line at every size 8 to 30.
 //   node tests/cd-free-text.js   (the data's maps/ and test-maps/ in viewer/, as for tests/cd-make.js)
 var fs = require('fs'), path = require('path'), here = path.join(__dirname, '..');
 var mk = require(here + '/renderers/converter/cd_make.js'), cd = require(here + '/renderers/converter/cdrender.js'), DP = require('@xmldom/xmldom').DOMParser;
@@ -76,6 +76,12 @@ ok('fit: Glycolysis at 12 at least 59 wide (v07)', mk.freeTextFit('Glycolysis', 
 [['Glycolysis', 30, 143.5], ['Regulation by PKA', 24, 214.5], ['adenylyl cyclase', 10, 78.5], ['Pentose phosphate\npathway', 20, 181.5], ['WWW MMM 0000', 20, 166], ['TCA', 8, 18], ['Signalling', 18, 84]].forEach(function (q) {
   var f = mk.freeTextFit(q[0], q[1]);
   ok('fit: ' + q[0].replace('\n', ' ') + ' at ' + q[1] + ' 3 past its ink in v08', f[0] >= q[2] + 3, f[0] + ' < ' + (q[2] + 3));
+});
+// the right end of the ink of one line at every size 8 to 30 in CellDesigner's PDF of free-text-widths-v09: the fit 3 past it
+[[8, 209.5], [9, 247.1], [10, 257.7], [11, 285.3], [12, 314.8], [13, 337.4], [14, 367.0], [15, 386.5], [16, 418.1], [17, 443.6], [18, 465.2], [19, 498.8],
+  [20, 518.3], [21, 549.9], [22, 575.5], [23, 600.0], [24, 626.6], [25, 655.2], [26, 670.8], [27, 710.3], [28, 729.9], [29, 750.5], [30, 781.0]].forEach(function (q) {
+  var f = mk.freeTextFit('Pack my box with five dozen liquor jugs 0123456789', q[0]);
+  ok('fit: the v09 line at ' + q[0] + ' 3 past its ink', f[0] >= q[1] + 3, f[0] + ' < ' + (q[1] + 3));
 });
 // cut in v08 (CellDesigner wrapped their last letters out of the box): the fit now wider than those boxes
 [['also: PFK-1, phosphofructokinase', 12], ['illicit lipid fill', 20], ['α-D-glucose 6-phosphate', 16], ['Fatty acid oxidation', 30], ['Mitochondrion\ninner membrane\nmatrix side', 14]].forEach(function (q) {

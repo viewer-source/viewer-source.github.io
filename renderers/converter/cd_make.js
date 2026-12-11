@@ -1723,11 +1723,25 @@
   function freeTextRemove(t, n) { return layerCut(t, ftText(t, n), FT_LAYER); }
   // the box that holds the words in CellDesigner (4.4.2 on a Mac, its PDF exports of free-text-check-v08 and earlier):
   // each character's advance a whole unit at the size, CellDesigner's font's widths (FT_EM, thousandths of the size,
-  // the characters those exports measured so far; others Helvetica's 1.15 times), the widest line plus room so CellDesigner keeps it on one line (it wraps at about
-  // the box's width less 2 to 3) and its outline sits about evenly round the words; the height one line short of
+  // from free-text-widths-v09's PDF, each character six times at size 60; others, $ % J j among them, Helvetica's
+  // 1.15 times), the widest line plus room so CellDesigner keeps it on one line (it wraps at about
+  // the box's width less 2 to 3, and a size's own rounding moves a line by up to 5 units either way) and its outline
+  // sits about evenly round the words; the height one line short of
   // showing MINERVA's lines in CellDesigner. [w, h]
-  var FT_EM = { ' ': 295, '0': 628, '1': 630, '2': 626, '3': 625, '5': 626, F: 517, G: 717, M: 826, P: 542, S: 458, T: 676, W: 826,
-    a: 551, b: 675, c: 484, d: 625, e: 558, f: 326, g: 604, h: 657, i: 318, l: 272, n: 607, o: 608, p: 575, r: 394, s: 475, t: 355, u: 605, w: 675, y: 522, z: 558 };
+  var FT_EM = { ' ': 316, '!': 317, '"': 367, '#': 633, "'": 233, '(': 333, ')': 333, '*': 483, '+': 800, ',': 317,
+    '-': 583, '.': 317, '/': 517, '0': 633, '1': 633, '2': 633, '3': 633, '4': 633, '5': 633, '6': 633, '7': 633,
+    '8': 633, '9': 633, ':': 317, ';': 317, '=': 800, '?': 417, '@': 867, A: 683, B: 583, C: 700, D: 750, E: 550,
+    F: 533, G: 717, H: 733, I: 283, K: 650, L: 533, M: 867, N: 733, O: 783, P: 550, Q: 783, R: 633, S: 533, T: 633,
+    U: 700, V: 650, W: 850, X: 633, Y: 617, Z: 600, '[': 333, '\\': 517, ']': 333, '^': 633, _: 500, '`': 617,
+    a: 550, b: 633, c: 517, d: 633, e: 550, f: 367, g: 617, h: 617, i: 283, k: 583, l: 283, m: 933, n: 617, o: 617,
+    p: 633, q: 633, r: 417, s: 517, t: 367, u: 617, v: 517, w: 767, x: 617, y: 517, z: 567, '{': 333, '|': 367,
+    '}': 333, '~': 633, '°': 433, '±': 800, '²': 417, '³': 417, 'µ': 633, '·': 317, '¹': 417, '×': 800, 'ß': 600,
+    'à': 550, 'ä': 550, 'å': 550, 'æ': 850, 'ç': 517, 'è': 550, 'é': 550, 'ñ': 617, 'ö': 617, '÷': 800, 'ø': 617,
+    'ü': 617, 'Γ': 517, 'Δ': 700, 'Θ': 783, 'Λ': 650, 'Ξ': 617, 'Π': 733, 'Σ': 600, 'Φ': 700, 'Ψ': 717, 'Ω': 800,
+    'α': 700, 'β': 600, 'γ': 567, 'δ': 583, 'ε': 467, 'ζ': 633, 'η': 617, 'θ': 617, 'ι': 367, 'κ': 550, 'λ': 583,
+    'μ': 633, 'ν': 550, 'ξ': 583, 'ο': 617, 'π': 783, 'ρ': 617, 'σ': 683, 'τ': 533, 'υ': 600, 'φ': 817, 'χ': 550,
+    'ψ': 783, 'ω': 900, '–': 500, '—': 1000, '‘': 317, '’': 317, '“': 400, '”': 400, '•': 567, '…': 1000, '⁺': 417,
+    '⁻': 417, '₂': 417, '₃': 417, '₄': 417, '←': 1000, '↑': 650, '→': 1000, '↓': 650, '↔': 917 };
   function ftEm(ch) { if (FT_EM[ch] != null) return FT_EM[ch]; var c = ch.codePointAt(0); return (c >= 32 && c < 127 ? FT_HELV[c - 32] : 556) * 1.15; }
   var FT_HELV = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
     1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
@@ -1735,7 +1749,7 @@
   function ftWidth(line, size) { var w = 0; line.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S]/g, function (ch) { w += Math.round(ftEm(ch) * size / 1000); }); return w; }
   function freeTextFit(words, size) {
     var ls = String(words).replace(/\r\n?/g, '\n').split('\n'), w = Math.max.apply(null, ls.map(function (l) { return ftWidth(l, size); }));
-    return [Math.ceil(w + 5 + 0.15 * size), Math.ceil(ls.length * 1.15 * size + 0.35 * size + 2)];
+    return [Math.ceil(w + 7 + 0.15 * size), Math.ceil(ls.length * 1.15 * size + 0.35 * size + 2)];
   }
   // ---- an item's own links, in its RDF as CellDesigner writes it: a reaction's references (PubMed, DOI), the
   // identifiers of a species, a complex's member or a compartment (UniProt, HGNC, ChEBI, GO, MeSH) ----
