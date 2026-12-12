@@ -17,8 +17,9 @@ CellDesigner opens it as it was, with the moves.
   10 by 10 (id <reaction>|proc), and its lines are arcs: |a reactant to glyph, |b glyph to product (|a alone, reactant
   to product, for a reaction drawn without a glyph), |m<i> modifier i to the glyph, |r<i> and |p<i> added reactants
   and products. Ports are where the lines are attached to the nodes (linkAnchor), bend points the edit points, absolute.
-  Bend points stay where they are when a node moves (yEd's way, not CellDesigner's, where they
-  live in the frame of the line's ends and stretch): they are written again in the frame of the new ends.
+  Bend points stay where they are when a node moves (yEd's way, and CellDesigner's: the file keeps them in the frame
+  of the line's ends, and CellDesigner 4.4.2 writes them again in the new frame when a node is dragged): they are
+  written again in the frame of the new ends.
   CellDesigner's own model of a reaction: one link, its main
   line the two ends and the bend points put or removed in the editor; the square midway on segment rectangleIndex (|a holds
   the bend points before that segment, |b the rest); added reactants and products joined at 3/8 and 5/8 of that
