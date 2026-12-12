@@ -259,7 +259,7 @@ function viewerHunks() {
   };
   var s6 = await still('#m2-list .m2-bin');
   ok('6. Deleted opened or closed at the list\'s end: the list not moved', s6[0] > 200 && Math.abs(s6[1] - s6[0]) < 2, s6.join(' -> '));
-  var s7 = await still('#m2-list .m2-group:not(.m2-bin) >> nth=-1');
+  var s7 = await still('#m2-list .m2-group:not(.m2-bin) .m2-gx >> nth=-1');
   ok('6. the last group opened or closed: the list not moved (or only as far as a shorter list must)', s7[0] > 200 && (Math.abs(s7[1] - s7[0]) < 2 || await page.$eval('#m2-list', function (b) { return Math.abs(b.scrollTop - (b.scrollHeight - b.clientHeight)) < 2; })), s7.join(' -> '));
   await openBin();
   await menu('#m2-list .m2-binned[data-id="' + k1 + '"]', 'Delete forever');

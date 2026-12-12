@@ -4571,9 +4571,9 @@ page, so its styles keep the base they were made on).
       foldArrow(g, function () { closed[name] = !closed[name]; saveClosed(); });
       g.addEventListener('click', function (e) {   // on the name: the group selected (its maps lit), never opened or closed
         if (e.target.closest('.m2-gx')) return;
+        if (rn && twice('g:' + name)) return own.rename(name);   // a double-click renames in place (twice, as a map's: the two clicks may land on rows lit again in between)
         if (own) pickGroup(name);
       });
-      if (rn) g.addEventListener('dblclick', function (e) { if (!e.target.closest('.m2-gx')) own.rename(name); });   // renamed in place
       box.appendChild(g);
     }
     function mapRow(m) {
