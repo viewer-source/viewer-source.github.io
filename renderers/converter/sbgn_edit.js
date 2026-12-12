@@ -2322,30 +2322,125 @@
   function circlesCheck(t, tol, opt) {
     var L = circlesOf(t, opt);
     if (!L.length) return t;
+    var S = sbgn(t, opt), glyphOf = function (ref) { return S.portOf[ref] || ref; };
+    var cls = function (id) { return S.glyph[id].el.getAttribute('class') || ''; }, proc = function (id) { return HUB.test(cls(id)) && !GATES.test(cls(id)); };
+    var lines = Object.keys(S.arc).map(function (aid) {
+      var a = S.arc[aid], s = glyphOf(a.getAttribute('source')), g = glyphOf(a.getAttribute('target'));
+      return { s: s, g: g, mod: (proc(s) || proc(g)) && !/^(consumption|production)$/.test(a.getAttribute('class')), pts: function () { return drawnPts(a); } };
+    });
+    return keepFitting(L, tol, function (id) { return !!S.glyph[id]; }, cls, function (id) { return S.glyph[id].box; }, lines, function (keep) { return setCircles(t, keep, opt); }, t);
+  }
+  // rule 4 for both formats: each circle kept while every member present sits on it within tol (1 by default) and every
+  // line between neighbouring members (no member between them the shorter way round; a modifier at a process never
+  // counts) follows it; a member gone is left out of its list. write(keep) gives the text with the circles kept
+  // refind(C, tol): the ids sitting on circle C, for a file whose tool renumbered its elements (yEd numbers nodes n0, n1, ...
+  // on save): used when members are gone and as many are found on the circle; a circle whose members are all gone dropped
+  function keepFitting(L, tol, has, cls, box, lines, write, t, refind) {
     tol = tol == null ? 1 : tol;
-    var S = sbgn(t, opt), TAU = 2 * Math.PI, keep = [], ch = false;
-    var glyphOf = function (ref) { return S.portOf[ref] || ref; };
+    var TAU = 2 * Math.PI, keep = [], ch = false;
     L.forEach(function (c) {
-      var C = [c.x, c.y, c.r], ms = c.m.filter(function (id) { return !!S.glyph[id]; }), off = function (p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]); };
-      if (ms.length !== c.m.length) { c.m = ms; ch = true; }
-      var cls = function (id) { return S.glyph[id].el.getAttribute('class') || ''; }, proc = function (id) { return HUB.test(cls(id)) && !GATES.test(cls(id)); };
-      var fits = ms.every(function (id) { return onPtsOf(C, cls(id), S.glyph[id].box).every(function (p) { return off(p) <= tol; }); });
-      if (fits) {   // the lines between neighbouring members (no member between them the shorter way round): a process's consumption and production, a line between molecules
+      var C = [c.x, c.y, c.r], ms = c.m.filter(has), off = function (p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]); };
+      if (ms.length < c.m.length && refind) { var r = refind(C, tol); if (r.length === c.m.length) ms = r; }
+      if (c.m.length && !ms.length) { ch = true; return; }
+      if (ms.length !== c.m.length || ms.some(function (id, k) { return id !== c.m[k]; })) { c.m = ms; ch = true; }
+      var fits = ms.every(function (id) { return onPtsOf(C, cls(id), box(id)).every(function (p) { return off(p) <= tol; }); });
+      if (fits) {
         var A = {};
-        ms.forEach(function (id) { var b = S.glyph[id].box; A[id] = Math.atan2(b[1] + b[3] / 2 - C[1], b[0] + b[2] / 2 - C[0]); });
-        fits = Object.keys(S.arc).every(function (aid) {
-          var a = S.arc[aid], s = glyphOf(a.getAttribute('source')), g = glyphOf(a.getAttribute('target')), k = a.getAttribute('class');
-          if (A[s] == null || A[g] == null || s === g) return true;
-          if ((proc(s) || proc(g)) && !/^(consumption|production)$/.test(k)) return true;
+        ms.forEach(function (id) { var b = box(id); A[id] = Math.atan2(b[1] + b[3] / 2 - C[1], b[0] + b[2] / 2 - C[0]); });
+        fits = lines.every(function (l) {
+          var s = l.s, g = l.g;
+          if (A[s] == null || A[g] == null || s === g || l.mod) return true;
           var a0 = A[s], d = ((A[g] - a0) % TAU + TAU) % TAU, cw = d <= Math.PI, span = cw ? d : TAU - d;
           var between = ms.some(function (j) { if (j === s || j === g) return false; var q = ((A[j] - a0) % TAU + TAU) % TAU; return cw ? q > 1e-6 && q < span - 1e-6 : q > TAU - span + 1e-6 && q < TAU - 1e-6; });
-          return between || drawnPts(a).every(function (p) { return off(p) <= tol; });
+          var P = between ? null : l.pts();
+          return between || !P || P.every(function (p) { return off(p) <= tol; });
         });
       }
       if (fits) keep.push(c); else ch = true;
     });
-    return ch ? setCircles(t, keep, opt) : t;
+    return ch ? write(keep) : t;
   }
+
+  // The same circles on a GraphML map (book/make-a-circle-3.html, GraphML): the graph's own data, a custom property of
+  // the graph as yEd keeps one (key attr.name Circles, for graph), one circle after another, its id, cx, cy, r
+  // and member ids separated by spaces, the circles by "; ". Checked on opening as on an SBGN-ML map (graphmlCirclesCheck): a member's points on the circle, and
+  // the lines between neighbouring members (a process's consumption and production, a line between molecules) along it
+  var GCIRCLES = 'Circles';
+  function gCircleKey(G) { return kids(G.doc.documentElement, 'key').filter(function (k) { return k.getAttribute('attr.name') === GCIRCLES && k.getAttribute('for') === 'graph'; })[0] || null; }
+  function gCircleData(G, k) { var g = kids(G.doc.documentElement, 'graph')[0]; return g && k ? kids(g, 'data').filter(function (d) { return d.getAttribute('key') === k.getAttribute('id'); })[0] || null : null; }
+  function graphmlCircles(t, opt) {
+    if (t.indexOf('"' + GCIRCLES + '"') < 0) return [];
+    var G = gml(t, opt), d = gCircleData(G, gCircleKey(G));
+    return d ? ownText(d).split(';').map(function (s) {
+      var w = s.trim().split(/\s+/);
+      return w.length >= 4 ? { id: w[0], x: F(w[1]), y: F(w[2]), r: F(w[3]), m: w.slice(4) } : null;
+    }).filter(function (c) { return c && c.id && isFinite(c.x) && isFinite(c.y) && c.r > 0; }) : [];
+  }
+  function setGraphmlCircles(t, L, opt) {
+    var G = gml(t, opt), T = new Tags(t, G.doc), k = gCircleKey(G), d = gCircleData(G, k), g = kids(G.doc.documentElement, 'graph')[0];
+    if (!g) return t;
+    var v = L.map(function (c) { return [c.id, num(c.x), num(c.y), num(c.r)].concat(c.m).join(' '); }).join('; ');
+    if (!L.length) {   // none left: the data out, the key too when nothing else names it
+      if (!d) return t;
+      T.cut(d);
+      if (Array.prototype.filter.call(G.doc.getElementsByTagNameNS(GNS, 'data'), function (x) { return x.getAttribute('key') === k.getAttribute('id'); }).length === 1) T.cut(k);
+      return T.text();
+    }
+    if (d) {   // its content alone written again (yEd's xml:space and any other attribute kept)
+      if (ownText(d) === v) return t;
+      var s = T.at.get(d), e = T.end(d);
+      T.ed.push(s[2] ? [s[0], e, t.slice(s[0], s[1]).replace(/\s*\/>$/, '>') + esc(v) + '</' + t.slice(s[0] + 1).match(/^[^\s/>]+/)[0] + '>'] : [s[1], t.lastIndexOf('<', e - 1), esc(v)]);
+      return T.text();
+    }
+    var id = k && k.getAttribute('id');
+    if (!k) {   // the key declared before the first key, as yEd lists a graph's property first
+      var keys = kids(G.doc.documentElement, 'key'), taken = keys.map(function (q) { return q.getAttribute('id'); });
+      for (var j = 0; taken.indexOf('d' + j) >= 0; j++);
+      id = 'd' + j;
+      var at0 = keys.length ? T.at.get(keys[0])[0] : T.at.get(g)[0];
+      T.ed.push([at0, at0, '<key attr.name="' + GCIRCLES + '" attr.type="string" for="graph" id="' + id + '"/>\n' + (keys.length ? T.indent(keys[0]) : '  ')]);
+    }
+    var gs = T.at.get(g), dat = '<data key="' + id + '">' + esc(v) + '</data>';
+    if (gs[2]) {   // an empty map's <graph .../>: opened to hold it
+      var name = t.slice(gs[0] + 1).match(/^[^\s/>]+/)[0], ind = T.indent(g);
+      T.ed.push([gs[0], gs[1], t.slice(gs[0], gs[1]).replace(/\s*\/>$/, '>') + '\n' + ind + '  ' + dat + '\n' + ind + '</' + name + '>']);
+    } else T.ed.push([gs[1], gs[1], t.slice(gs[1]).match(/^\s*/)[0] + dat]);   // on a line of its own where the graph's first child is
+    return T.text();
+  }
+  // the points other tools draw a line through: a yEd curve of straightness 0 its ends and the middles of its Curve
+  // points with a quadratic piece between, else its straight pieces
+  function gDrawnPts(G, id) {
+    var L = lineAt(G, id);
+    if (!L || !L.from || !L.to) return null;
+    var out = [L.from];
+    if (L.quad && L.s === 0 && L.pts.length) {
+      var on = [L.from];
+      for (var i = 0; i + 1 < L.pts.length; i++) on.push([(L.pts[i][0] + L.pts[i + 1][0]) / 2, (L.pts[i][1] + L.pts[i + 1][1]) / 2]);
+      on.push(L.to);
+      L.pts.forEach(function (q, k) { [0.25, 0.5, 0.75, 1].forEach(function (s) { out.push(bez(on[k], [q], on[k + 1], s)); }); });
+      return out;
+    }
+    var p0 = L.from;
+    L.pts.concat([L.to]).forEach(function (p) { out.push([(p0[0] + p[0]) / 2, (p0[1] + p[1]) / 2], p); p0 = p; });
+    return out;
+  }
+  //   graphmlCirclesCheck(t, tol) -> t with every circle that no longer fits taken out, as circlesCheck
+  function graphmlCirclesCheck(t, tol, opt) {
+    var L = graphmlCircles(t, opt);
+    if (!L.length) return t;
+    var G = gml(t, opt), cls = function (id) { return classOfCfg(cfgOf(G.node[id].geo.parentNode)) || ''; }, hub = function (id) { return HUB.test(cls(id)) && !GATES.test(cls(id)); };
+    var lines = Object.keys(G.edge).filter(function (eid) { return G.node[G.edge[eid].s] && G.node[G.edge[eid].t]; }).map(function (eid) {
+      var e = G.edge[eid];
+      return { s: e.s, g: e.t, mod: hub(e.t) && !hub(e.s) && headOf(e) !== 'none', pts: function () { return gDrawnPts(G, eid); } };
+    });
+    var refind = function (C, tl) {   // the nodes on the circle (not compartments), in order round it
+      var on = G.ids.filter(function (id) { var k = cls(id); return k && k !== 'compartment' && onPtsOf(C, k, G.node[id].box).every(function (p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]) <= tl; }); });
+      var ang = function (id) { var b = G.node[id].box; return Math.atan2(b[1] + b[3] / 2 - C[1], b[0] + b[2] / 2 - C[0]); };
+      return on.sort(function (a, b) { return ang(a) - ang(b); });
+    };
+    return keepFitting(L, tol, function (id) { return !!G.node[id]; }, cls, function (id) { return G.node[id].box; }, lines, function (keep) { return setGraphmlCircles(t, keep, opt); }, t, refind);
+  }
+
 
   // A compartment's shape (book/oval-compartments.md): an oval is yEd's ellipse group in the GraphML (every realizer of
   // the group, open and closed) and, in the file, the glyph's extension <drawing xmlns=DRAWING shape="ellipse"/> (SBGN-ML
@@ -4426,7 +4521,7 @@
   var api = { outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
-              activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
+              activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, graphmlCirclesCheck: graphmlCirclesCheck, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,
               countOf: countOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesOut: sitesOut, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
   // the changes that add, change or take away state variables, and a draft read over an older GraphML, then every

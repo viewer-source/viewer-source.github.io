@@ -218,7 +218,17 @@
     if (sy) tag = tag.replace(/(\sy=")([^"]*)"/, function (a, k, v) { return k + fmt(parseFloat(v) + sy) + '"'; });
     return tag;
   }
-  function shift(t, sx, sy) { return !sx && !sy ? t : t.replace(/<y:(?:Geometry|Point)\s[^>]*>/g, function (tag) { return shiftTag(tag, sx, sy); }); }
+  function shift(t, sx, sy) {
+    if (!sx && !sy) return t;
+    t = t.replace(/<y:(?:Geometry|Point)\s[^>]*>/g, function (tag) { return shiftTag(tag, sx, sy); });
+    // Make a circle's circles (the graph's property Circles, sbgn_edit setGraphmlCircles): each centre moved with the map
+    var k = t.match(/<key\s(?=[^>]*attr\.name="Circles")(?=[^>]*for="graph")[^>]*\sid="([^"]+)"/);
+    return k ? t.replace(new RegExp('(<data\\s[^>]*key="' + k[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"[^>]*>)([^<]*)(</data>)'), function (m, a, v, z) {
+      return a + v.split(';').map(function (c) {
+        return c.replace(/^(\s*\S+\s+)(\S+)(\s+)(\S+)/, function (m2, p, x, w, y) { var n = function (q) { return String(Math.round(q * 10000) / 10000); }; return p + n(parseFloat(x) + sx) + w + n(parseFloat(y) + sy); });
+      }).join(';') + z;
+    }) : t;
+  }
   function shiftOf(bs, ps, block) {   // bs: the boxes drawn ([x, y, ...]), ps: the bend points ([x, y]); [sx, sy], or null when nothing moves
     var mx = Infinity, my = Infinity;
     bs.concat(ps).forEach(function (b) { mx = Math.min(mx, b[0]); my = Math.min(my, b[1]); });

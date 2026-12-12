@@ -10,17 +10,35 @@ import { sbJs, sbpy } from './engines.js';
     function noLayout(t) {
       return /<graphml[\s>]/.test(t.slice(0, 3000)) && !/yworks\.com/.test(t.slice(0, 5000)) ? 'a GraphML file with no layout' : null;
     }
+    var circMemo;   // [text, its circles as JSON]
     // GraphML's format object (state.js formats): the GraphML edited is the file itself
     function graphmlFormat() {
       return { name: 'graphml', pasteNo: function (c) { return c && c.fmt !== 'graphml' ? 'Not pasted. Paste it into a map of the same format (' + c.said + ' to GraphML comes later).' : 'Not pasted. Untick Settings, Editing, Layout only to paste (Layout only changes the drawing alone).'; }, textClip: true, load: yr, engineCd: false, now: function () { return shared.text; }, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, stacks: true, insets: true, fileType: { description: 'yEd GraphML', accept: { 'application/xml': ['.graphml'] } }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
         beads: function () { return 'outline'; },   // a process put on its line (Experimental, core.js m2EditTurn), a style property of the node, its two lines ending on its level box's outline
         bends: function () { return true; },   // a line's bends sharp or rounded (yEd's smoothed), line by line
+        // Make a circle's circles, kept in the file as a property of the graph (sbgn_edit graphmlCircles, setGraphmlCircles), so
+        // an undo step carries them and yEd keeps them; read once per file text
+        circles: { read: function () {
+          var t = shared.text;
+          if (!t || !sbJs || !sbJs.graphmlCircles) return [];
+          var key = t.indexOf('attr.name="Circles"') < 0 ? null : t.match(/<key\s(?=[^>]*attr\.name="Circles")(?=[^>]*for="graph")[^>]*\sid="([^"]+)"/);
+          var at = key ? t.indexOf('key="' + key[1] + '"', t.indexOf('<graph')) : -1, k = at < 0 ? '' : t.slice(at, t.indexOf('</data>', at));   // the property's text alone: a change elsewhere reads nothing again
+          if (!k) return [];
+          if (!circMemo || circMemo[0] !== k) { try { circMemo = [k, JSON.stringify(sbJs.graphmlCircles(t))]; } catch (e) { circMemo = [k, '[]']; } }
+          return JSON.parse(circMemo[1]);
+        }, write: function (L, setText) {   // setText: the editor's writer of the map's text (core.js); a file the engine cannot write into kept as it is
+          if (!shared.text || !sbJs || !sbJs.setGraphmlCircles) return;
+          try { var t = sbJs.setGraphmlCircles(shared.text, L.map(function (c) { return { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m }; })); } catch (e) { return; }
+          setText(t);
+        } },
         // edited as it is, but for lines at complex members put right (sbgn_edit.membersOut), said once the map is drawn and
         // written at the next save; at once when the engine is loaded, else once it is
         open: function (t, g0, still) {
           var fix = function () {   // a file the engine cannot read, or an engine without it: edited as it is, as before
             try { var mo = sbJs && sbJs.membersOut ? sbJs.membersOut(t) : null; } catch (e) { mo = null; }
-            return mo && mo.said.length ? { g: mo.text, t: mo.text, t0: t, said: sbJs.membersSaid(mo.said), redraw: true } : { g: t, t: t };
+            var t1 = mo && mo.said.length ? mo.text : t;
+            try { if (sbJs && sbJs.graphmlCirclesCheck) t1 = sbJs.graphmlCirclesCheck(t1); } catch (e) {}   // a circle of Make a circle that no longer fits (another tool moved a member or a line): dropped, written at the next save
+            return mo && mo.said.length ? { g: t1, t: t1, t0: t, said: sbJs.membersSaid(mo.said), redraw: true } : t1 !== t ? { g: t1, t: t1, t0: t } : { g: t, t: t };
           };
           return sbJs ? fix() : sbpy().then(function () { return still && !still() ? null : fix(); }, function () { return still && !still() ? null : { g: t, t: t }; });
         },
