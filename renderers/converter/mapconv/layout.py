@@ -397,6 +397,27 @@ def visible(m):
     return m
 
 
+def along_curve(p0, ctrl, p1, step=15.0):
+    # the points of a curve of straightness 0 (yEd's Quadratic curve: from p0 through the middles of its control
+    # points ctrl to p1), as a polyline for a format with no curves: each quadratic piece cut where its direction has
+    # turned by step degrees or less, the joints between pieces kept; p0 and p1 left out
+    if not ctrl:
+        return []
+    mids = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(ctrl, ctrl[1:])]
+    starts, ends = [p0] + mids, mids + [p1]
+    out = []
+    for a, c, b in zip(starts, ctrl, ends):
+        u, v = (c[0] - a[0], c[1] - a[1]), (b[0] - c[0], b[1] - c[1])
+        nu, nv = math.hypot(*u), math.hypot(*v)
+        turn = math.degrees(math.acos(max(-1.0, min(1.0, (u[0] * v[0] + u[1] * v[1]) / (nu * nv))))) if nu and nv else 0.0
+        n = max(1, math.ceil(turn / step - 1e-9))
+        for i in range(1, n + 1):
+            t = i / n
+            out.append(((1 - t) ** 2 * a[0] + 2 * t * (1 - t) * c[0] + t * t * b[0],
+                        (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * c[1] + t * t * b[1]))
+    return out[:-1]
+
+
 def bends(route, eps=EPS):
     # the bends that shape a route (advanced layout), its ends left out
     return _simplify(route, eps)[1:-1]

@@ -10,7 +10,7 @@
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = 'e664fe5';   // the converter's commit this copy was taken from
+  var VERSION = 'acda1da';   // the converter's commit this copy was taken from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
@@ -115,6 +115,28 @@
   function sKid(el, name) { return sKids(el, name)[0] || null; }
   function below(el, test) { var out = []; (function walk(e) { for (var c = e.firstChild; c; c = c.nextSibling) if (c.nodeType === 1) { if (test(c)) out.push(c); walk(c); } })(el); return out; }
   function get(el, k) { return el.hasAttribute(k) ? el.getAttribute(k) : null; }
+  // an arc whose every piece (to each next and to the end) is a Bezier curve, SBGN-ML's own (one control point:
+  // quadratic, two: cubic), as the points of a curve of straightness 0: one point a piece, where the piece's tangents at
+  // its two ends cross. null when a piece has no control point
+  function beziers(a) {
+    var steps = sKids(a, 'next').concat(sKids(a, 'end')), st = sKid(a, 'start');
+    if (!st || !steps.length || steps.some(function (q) { return !sKids(q, 'point').length; })) return null;
+    var xy = function (e) { return [num(get(e, 'x')), num(get(e, 'y'))]; }, out = [], p0 = xy(st);
+    steps.forEach(function (q) {
+      var c = sKids(q, 'point').slice(0, 2).map(xy), p1 = xy(q);
+      if (c.length === 1) out.push(c[0]);
+      else {   // where the tangents at the two ends cross; parallel tangents: the middle of the two control points
+        var d1 = [c[0][0] - p0[0], c[0][1] - p0[1]], d2 = [p1[0] - c[1][0], p1[1] - c[1][1]], den = d1[0] * d2[1] - d1[1] * d2[0];
+        if (Math.abs(den) < 1e-9) out.push([(c[0][0] + c[1][0]) / 2, (c[0][1] + c[1][1]) / 2]);
+        else {
+          var k = ((p1[0] - p0[0]) * d2[1] - (p1[1] - p0[1]) * d2[0]) / den;
+          out.push([p0[0] + k * d1[0], p0[1] + k * d1[1]]);
+        }
+      }
+      p0 = p1;
+    });
+    return out;
+  }
   function rget(el, k) {   // a render attribute, also when written with the namespace's prefix
     var as = el.attributes, v = null;
     for (var i = 0; i < as.length; i++) { var a = as[i], ns = a.namespaceURI || ''; if (a.localName === k && (ns === RENDER || ns.indexOf(OLD_RENDER) === 0)) v = a.value; }
@@ -504,6 +526,8 @@
       }
       if (!has(head, cls) || !nodes.has(s) || !nodes.has(t)) { skip(!has(head, cls) ? cls + ' arc' : 'arc to a glyph left out', get(a, 'id')); return; }
       var pts = sKids(a, 'next').map(function (p) { return [num(get(p, 'x')), num(get(p, 'y'))]; });
+      var bez = beziers(a);   // SBGN-ML's own curve (control points in every next and the end): a curve of straightness 0
+      if (bez !== null) pts = bez;
       var isFlux = cls === 'consumption' || cls === 'logic arc';
       var ends = [e0, e1].map(function (e) { return e ? [num(get(e, 'x')), num(get(e, 'y'))] : null; });
       var cg = sKids(a, 'glyph').filter(function (g) { return get(g, 'class') === 'cardinality'; })[0];
@@ -513,7 +537,7 @@
         count: card && (cls === 'consumption' || cls === 'production') ? countText(get(card, 'text')) : null,
         line: colour(opt2(line, aid), defs), weight: wv !== 1 ? opt2(weight, aid) : null,
         rounded: sKids(a, 'extension').some(function (x) { return kids(x).some(function (d) { return d.localName === 'drawing' && d.namespaceURI === DRAWING && get(d, 'rounded') === 'true'; }); }),
-        curve: sKids(a, 'extension').reduce(function (v, x) { return kids(x).reduce(function (w, d) { return w === null && d.localName === 'drawing' && d.namespaceURI === DRAWING && get(d, 'curve') !== null ? num(get(d, 'curve')) : w; }, v); }, null),
+        curve: bez !== null ? 0.0 : sKids(a, 'extension').reduce(function (v, x) { return kids(x).reduce(function (w, d) { return w === null && d.localName === 'drawing' && d.namespaceURI === DRAWING && get(d, 'curve') !== null ? num(get(d, 'curve')) : w; }, v); }, null),
         source_at: at(nodes.get(s), get(a, 'source'), ends[0], (pts.length ? pts : ends.slice(1))[0], opt2(atPort, get(a, 'source'))),
         target_at: at(nodes.get(t), get(a, 'target'), ends[1], (pts.length ? pts.slice(-1) : ends.slice(0, 1))[0], isFlux && opt2(atPort, get(a, 'target'))),
         count_at: null };

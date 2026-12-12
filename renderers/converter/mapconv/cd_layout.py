@@ -13,6 +13,7 @@ NAME_ROOM = 14.0  # below the members' outline in a complex, for its name (as th
 SHIFT = 3.0  # the process glyph placed by edit points only when yEd has it further from midway (px)
 LINK = 5.0  # an added link keeps a bend of the input only when leaving it out moves the line more (px; short Ls)
 HOLD = 10.0  # straight & bends, advanced: the process glyph held where the input has it, when something meets it and midway is further (px)
+CURVE_EPS = 0.5  # a curve's points (layout.along_curve) left out only when on the line between their neighbours (px)
 EDGE = 3.0  # an added edit point stays this far outside a node, as CellDesigner draws lines over nodes (px)
 ROUND = ('SimpleChemical', 'UnspecifiedEntity')  # drawn by CellDesigner as an ellipse: lines end on it
 CHEMICAL = 40.0  # metabolites are drawn as circles of this diameter, centred on the yEd node
@@ -280,6 +281,15 @@ def draw(diagram, ents, members, label, advanced, held=False):
                 t0, t1 = max(t0, ta), min(t1, tb)
         return t0 if t0 <= t1 else math.inf
 
+    def line_of(e):  # an arc's points in yEd's frame; a curve as the polyline along it (CellDesigner has no curves)
+        if e.curve is None:
+            return e.points
+        mid = lambda i: (N[i].box[0] + N[i].box[2] / 2, N[i].box[1] + N[i].box[3] / 2)
+        end = lambda i, d: (mid(i)[0] + d[0], mid(i)[1] + d[1])
+        return layout.along_curve(end(e.source, e.source_at), e.points, end(e.target, e.target_at))
+
+    curved = lambda e: CURVE_EPS if e.curve is not None else layout.EPS  # a curve's every point kept, nearly
+
     def geometry(p, fl, place=True):
         # the main line of process p: its ends, anchors, bend, the square and the flow direction;
         # place (not held): the square where yEd has it, where a modifier needs it (else midway)
@@ -288,8 +298,8 @@ def draw(diagram, ents, members, label, advanced, held=False):
         ra = qa = None  # line ends at the centres
         # advanced: the significant bends of the yEd route (a Z, a detour round other nodes; PD02
         # eicosanoids)
-        rb = layout.bends([cen(r_)] + route(p, ins[0].points) + [c]) if advanced else []
-        qb = layout.bends([c] + route(p, outs[0].points) + [cen(q_)]) if advanced else []
+        rb = layout.bends([cen(r_)] + route(p, line_of(ins[0])) + [c], curved(ins[0])) if advanced else []
+        qb = layout.bends([c] + route(p, line_of(outs[0])) + [cen(q_)], curved(outs[0])) if advanced else []
         if not rb + qb and p in twins:
             # two processes on the same two species, drawn straight (a hand edit of mevalonate,
             # HMGCR): each a straight line between quarter points on the facing sides, on the side

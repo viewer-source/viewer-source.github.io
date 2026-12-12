@@ -669,6 +669,33 @@ def num(v):
     return float(v)
 
 
+def beziers(a):
+    # an arc whose every piece (to each next and to the end) is a Bezier curve, SBGN-ML's own (one control point:
+    # quadratic, two: cubic), as the points of a curve of straightness 0 (yEd's Quadratic curve): one point a piece, the
+    # crossing of the piece's tangents at its two ends, so a run of equal pieces of a circle comes back as that circle.
+    # None when a piece has no control point (a line with some straight pieces keeps its points as bend points)
+    steps = a.findall(S + 'next') + a.findall(S + 'end')
+    st = a.find(S + 'start')
+    if st is None or not steps or any(not q.findall(S + 'point') for q in steps):
+        return None
+    xy = lambda e: (num(e.get('x')), num(e.get('y')))
+    out, p0 = [], xy(st)
+    for q in steps:
+        c, p1 = [xy(c) for c in q.findall(S + 'point')][:2], xy(q)
+        if len(c) == 1:
+            out.append(c[0])
+        else:  # where the tangents at the two ends cross; parallel tangents: the middle of the two control points
+            d1, d2 = (c[0][0] - p0[0], c[0][1] - p0[1]), (p1[0] - c[1][0], p1[1] - c[1][1])
+            den = d1[0] * d2[1] - d1[1] * d2[0]
+            if abs(den) < 1e-9:
+                out.append(((c[0][0] + c[1][0]) / 2, (c[0][1] + c[1][1]) / 2))
+            else:
+                k = ((p1[0] - p0[0]) * d2[1] - (p1[1] - p0[1]) * d2[0]) / den
+                out.append((p0[0] + k * d1[0], p0[1] + k * d1[1]))
+        p0 = p1
+    return out
+
+
 def read(path, which=0):
     # the file's map number which (0: the first); a file of several maps names them each in the messages
     root = etree.parse(path, etree.XMLParser(remove_comments=True, remove_pis=True)).getroot()  # a comment among a glyph's children is no element
@@ -847,6 +874,9 @@ def read(path, which=0):
         if cls not in head or s not in nodes or t not in nodes:
             skipped.setdefault(cls + ' arc' if cls not in head else 'arc to a glyph left out', []).append(a.get('id')); continue
         pts = [(num(p.get('x')), num(p.get('y'))) for p in a.findall(S + 'next')]
+        bez = beziers(a)  # SBGN-ML's own curve (control points in every next and the end): as a curve of straightness 0
+        if bez is not None:
+            pts = bez
         flux = cls in ('consumption', 'logic arc')  # a port where an arc starts (a product, a gate's output) is kept, where
         # it ends only for these: a modifier aimed at a port ends on the glyph
         ends = [(num(e.get('x')), num(e.get('y'))) if e is not None else None for e in (a.find(S + 'start'), a.find(S + 'end'))]
@@ -856,7 +886,7 @@ def read(path, which=0):
                         count=count_text(card.get('text')) if card is not None and cls in ('consumption', 'production') else None,
                         line=colour(line.get(a.get('id')), defs), weight=weight.get(a.get('id')) if weight.get(a.get('id'), 1) != 1 else None,
                         rounded=any(d.get('rounded') == 'true' for x in a.findall(S + 'extension') for d in x.findall('{%s}drawing' % DRAWING)),
-                        curve=next((float(d.get('curve')) for x in a.findall(S + 'extension') for d in x.findall('{%s}drawing' % DRAWING) if d.get('curve') is not None), None),
+                        curve=0.0 if bez is not None else next((float(d.get('curve')) for x in a.findall(S + 'extension') for d in x.findall('{%s}drawing' % DRAWING) if d.get('curve') is not None), None),
                         source_at=at(nodes[s], a.get('source'), ends[0], (pts or ends[1:])[0], at_port.get(a.get('source'))),
                         target_at=at(nodes[t], a.get('target'), ends[1], (pts[-1:] or ends[:1])[0], flux and at_port.get(a.get('target')))))
         if arcs[-1].count and cb is not None:  # its place along the line, from the box the file gives
