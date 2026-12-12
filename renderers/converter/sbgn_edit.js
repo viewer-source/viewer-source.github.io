@@ -1721,6 +1721,32 @@
     var w = G.node[id] && labelsOf(G, id).icons.map(function (q) { var m = /<y:BorderStyle[^>]*\swidth="([^"]*)"/.exec(q[1].look || ''); return m ? m[1] : null; }).filter(function (x) { return x && F(x) !== 1; })[0];
     return w ? ICON_LOOK.replace('width="1.0"', 'width="' + w + '"') : null;
   }
+  // every state variable icon at its map's width (stateWidth over the state variables the nodes show), its label box and
+  // the node labels that show it with it, centres kept: what the converter gives the file saved, so the editor draws it
+  // as it will read back (a state variable added, changed or taken away can change every one's width)
+  function svFit(t, opt) {
+    var G = gml(t, opt), R = G.R = resources(G), texts = [], users = {};
+    G.ids.forEach(function (id) {
+      labelsOf(G, id).icons.forEach(function (q) {
+        if (q[1].kind !== 'StateVariable') return;
+        texts.push(q[1].text || ''); var r = q[0].getAttribute('iconData'); (users[r] = users[r] || []).push([q[0], G.node[id].box]);
+      });
+    });
+    var T = null;
+    Object.keys(users).forEach(function (r) {
+      var q = R[r], k = (F(q.font) || 10) / 10, w = stateWidth(texts, q.text || '') * k, h = q.size[1];
+      if (Math.abs(w - q.size[0]) < 1e-9) return;
+      T = T || new Tags(t, G.doc);
+      var gn = q.el.getElementsByTagNameNS(YNS, 'GenericNode')[0], l = kid(gn, 'NodeLabel'), b = labelBox(q.text || '', w, h, k * 10 / 14);
+      T.set(kid(gn, 'Geometry'), 'width', repr(w));
+      [['width', b[0]], ['height', b[1]], ['x', b[2]], ['y', b[3]]].forEach(function (x) { T.set(l, x[0], repr(x[1])); });
+      users[r].forEach(function (u) {
+        var p = u[0].getElementsByTagNameNS(YNS, 'SmartNodeLabelModelParameter')[0], rx = F(p.getAttribute('nodeRatioX'));
+        T.set(u[0], 'width', repr(w)); T.set(u[0], 'x', repr((0.5 + rx) * u[1][2] - w / 2));
+      });
+    });
+    return T ? T.text() : t;
+  }
   function state(t, id, value, rx, ry, opt, kind) {   // a state variable added after the node's last one (a unit of information after its last icon)
     kind = kind || 'StateVariable';
     var G0 = gml(t, opt), n0 = G0.node[id];
@@ -4006,5 +4032,14 @@
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,
               countOf: countOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesOut: sitesOut, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
+  // the changes that add, change or take away state variables, and a draft read over an older GraphML, then every
+  // state variable at the map's width (svFit)
+  ['graphml', 'add', 'state', 'stateValue', 'stateDelete', 'remove', 'kind'].forEach(function (n) {
+    var f = api[n];
+    api[n] = function (t) {
+      var out = f.apply(null, arguments), opt = Array.prototype.filter.call(arguments, function (a) { return a && typeof a === 'object' && a.DOMParser; })[0];
+      return typeof out === 'string' && out !== t ? svFit(out, opt) : out;
+    };
+  });
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.sbgn_edit = api;
 })(typeof self !== 'undefined' ? self : this);
