@@ -4068,7 +4068,6 @@ page, so its styles keep the base they were made on).
   function movable(b, what) {
     if (!ARRANGE || document.getElementById('m2-search').value.trim()) return;
     b.classList.add('m2-grab');
-    if (what.group && !what.map) b.title = 'Click to select, drag to move the group';
     b.addEventListener('pointerdown', function (e) {
       // where the Edit tab is, as in Finder: a map pressed on its name (or selected) or a group's heading is dragged as it
       // is, with a mouse; a press beside the names starts the selection box; Shift with a drag as before
@@ -4533,7 +4532,7 @@ page, so its styles keep the base they were made on).
       var rn = !!own && own.canRenameGroup && own.canRenameGroup(name);   // any group, the site's too, where the Edit tab is
       if (mg) g.classList.add('m2-mine');   // the reader's group
       movable(g, { group: name });
-      if (rn) g.title = 'Double-click to rename';
+      g.title = gLeaf(name);   // the name alone, as on a map's row: the gestures (double-click to rename, drag to move) are learnt, not told
       if (pickedGroup === name) g.classList.add('m2-on');
       foldArrow(g, function () { closed[name] = !closed[name]; saveClosed(); });
       g.addEventListener('click', function (e) {   // on the name: the group selected (its maps lit), never opened or closed
@@ -4566,8 +4565,7 @@ page, so its styles keep the base they were made on).
       if (namesOnly && FORMATS_OFF && formatOf(m)) tips.push({ '.xml': 'CellDesigner', '.sbgn': 'SBGN-ML', '.graphml': 'GraphML', '.sbml': 'SBML' }[formatOf(m)]);
       if (m.imageError) { b.insertAdjacentHTML('beforeend', ERROR_ICON); tips.push('Images not made from the current GraphML'); }
       if (offKept && !m.mine && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js)
-      var named = !!own && own.canRename(m, ghNow);   // a map whose name can be changed here (own.js; a Website row by its working map): a double-click on it
-      if (named) tips.push('Double-click to rename');
+      var named = !!own && own.canRename(m, ghNow);   // a map whose name can be changed here (own.js; a Website row by its working map): a double-click on it, not said in the hover
       b.title = tips.join(', ');
       b.addEventListener('click', function (e) {
         if (own && (e.metaKey || e.ctrlKey || e.shiftKey) && !isSite(m)) return pickClick(m.id, e);   // several maps selected, as in Finder (a public version in Website: not, it is acted on in GitHub)

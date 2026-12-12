@@ -306,7 +306,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var name = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-name', function (x) { return x.textContent; }).catch(function () { return '(no row)'; }); };
   await load(page, ID3 + '@site');
   tip17 = await page.$eval('#m2-list .m2-map[data-id="' + ID3 + '@site"]', function (x) { return x.title; });
-  ok('17. the Website row says Double-click to rename', /Double-click to rename/.test(tip17), tip17);
+  ok('17. the Website row\'s hover holds its name, no gesture told', tip17.indexOf(await name(ID3 + '@site')) === 0 && !/click/i.test(tip17), tip17);
   var w0 = puts.length;
   await page.dblclick('#m2-list .m2-map[data-id="' + ID3 + '@site"]'); await page.waitForTimeout(500);
   var field = await page.$eval('#m2-list input.m2-map-edit', function (f) { return f.value; }).catch(function () { return null; });
