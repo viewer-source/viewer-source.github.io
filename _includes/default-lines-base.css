@@ -60,6 +60,7 @@ html #main { padding-top: 0; }
 html .m2 { width: calc(100vw / var(--zoom, 1)); column-gap: 0; grid-template-columns: var(--m2-list-w, 240px) minmax(600px, 1fr) auto; }
 html .m2.m2-info-shut { grid-template-columns: var(--m2-list-w, 240px) minmax(600px, 1fr) 0; }
 html .m2-nav { padding: 12px 12px 0; border-right: 1px solid var(--m2-frame); box-sizing: border-box; }
+@media (min-width: 941px) { html .m2-nav > #m2-list { margin-right: -12px; } }   /* the list runs to its line: the scrollbar against the line, the rows' own 10 px kept for it */
 html .m2-main, html .m2-list-shut .m2-main { margin-left: 0; }
 html #m2-view { border: 0; border-radius: 0; }
 html #m2-downloads, html #m2-title, html #m2-text { padding-left: 12px; padding-right: 12px; }
