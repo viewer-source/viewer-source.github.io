@@ -148,7 +148,8 @@ page, so its styles keep the base they were made on).
     :is(#m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav, #m2-ed-help-box, #m2-tips, #m2-legend .m2-leg-body) { scrollbar-width: auto; }
     :is(#m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav, #m2-ed-help-box, #m2-tips, #m2-legend .m2-leg-body)::-webkit-scrollbar { width: 6px; height: 6px; }
     :is(#m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav, #m2-ed-help-box, #m2-tips, #m2-legend .m2-leg-body)::-webkit-scrollbar-track { background: transparent; }
-    :is(#m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav, #m2-ed-help-box, #m2-tips, #m2-legend .m2-leg-body)::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, .28); border-radius: 3px; }
+    :is(#m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav, #m2-ed-help-box, #m2-tips, #m2-legend .m2-leg-body)::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; }
+    :is(#m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav, #m2-ed-help-box, #m2-tips, #m2-legend .m2-leg-body):is(.m2-scrolling, :active)::-webkit-scrollbar-thumb, :is(#m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav, #m2-ed-help-box, #m2-tips, #m2-legend .m2-leg-body)::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, .28); }   /* shown while scrolling and for a second after, under the pointer and while dragged, as the system's overlay scrollbar (a styled scrollbar would otherwise stay on) */
   }
   #m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav { padding-right: 10px; box-sizing: border-box; }   /* text ends before the scrollbar: an overlay scrollbar takes no room of its own and would cover the row's end */
   :root { --m2-pane-pr: 10px; }   /* the list's room kept before its scrollbar; the line under the icons ends where the tabs' line ends by it */
@@ -3279,6 +3280,7 @@ page, so its styles keep the base they were made on).
   })();
   railMark();
   window.addEventListener('resize', listHeight);
+  document.addEventListener('scroll', function (e) { var t = e.target; if (!t || !t.classList) return; t.classList.add('m2-scrolling'); clearTimeout(t.m2ScrollT); t.m2ScrollT = setTimeout(function () { t.classList.remove('m2-scrolling'); }, 1000); }, { capture: true, passive: true });   // a panel's scrollbar thumb shown while it scrolls and a second after
   window.addEventListener('scroll', function () { if (getComputedStyle(listBox).position === 'sticky' || document.getElementById('m2-epanel').offsetParent) listHeight(); }, { passive: true });
   if (window.ResizeObserver) {
     new ResizeObserver(listHeight).observe(view);
