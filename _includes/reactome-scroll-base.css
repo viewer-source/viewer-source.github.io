@@ -19,6 +19,7 @@
   --m2-bg: #fff;
   --m2-control-bg: #fffffff0;
   --m2-radius: 4px;
+  --m2-row-radius: var(--m2-radius);
   --m2-radius-button: 4px;
   --m2-split: 8px;         /* the separator between the list and the map: the 8 px gap */
   --m2-split-h: 8px;       /* and the one under the map window, down to the download buttons */

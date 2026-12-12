@@ -62,7 +62,8 @@ page, so its styles keep the base they were made on).
     --m2-soft: #f1f3f4;          /* the light square of a sign button under the pointer or on, in a panel */
     --m2-control-bg: #fffffff0;  /* the zoom buttons over the map */
     --m2-error: #c62828;         /* image error */
-    --m2-radius: 4px;            /* corners of the list items, map window, search, panel */
+    --m2-radius: 4px;            /* corners of the map window, search, panel */
+    --m2-row-radius: 6px;        /* corners of the list's rows: a selected or lit row */
     --m2-radius-button: 5px;     /* corners of the download buttons and menu */
     --m2-hover: transparent;     /* a map in the list under the pointer: no highlight (as on phones) */
     --m2-grip: transparent;      /* the three dots on the separator beside the list: none in the viewer's own look */
@@ -659,7 +660,7 @@ page, so its styles keep the base they were made on).
     border: 1px solid var(--m2-accent); border-radius: var(--m2-radius); background: var(--m2-bg); }   /* a reader's group being renamed in place */
   #m2-setwin .m2-set-ticks i { width: 1px; height: 4px; background: var(--m2-muted); }
   #m2-setwin .m2-set-source { margin-bottom: 14px; }
-  .m2-item { display: block; width: 100%; text-align: left; font-size: 14px; line-height: 18px; padding: 4px 4px; border: 1px solid transparent; border-radius: var(--m2-radius); background: none; cursor: pointer; color: var(--m2-text); }
+  .m2-item { display: block; width: 100%; text-align: left; font-size: 14px; line-height: 18px; padding: 4px 4px; border: 1px solid transparent; border-radius: var(--m2-row-radius); background: none; cursor: pointer; color: var(--m2-text); }
   /* the chosen map: a filled box in the site's link blue, white text */
   /* under the pointer: --m2-hover (none by default) */
   .m2-item:hover { background: var(--m2-hover); }
@@ -670,7 +671,7 @@ page, so its styles keep the base they were made on).
   /* groups as a list with sublists: the group name at the size of the
      items, normal weight, and its maps indented under it */
   /* a group name opens or closes its maps; all groups start open, then as the reader left them */
-  .m2-group { display: block; width: 100%; text-align: left; font: inherit; font-size: 14px; font-weight: 400; color: var(--m2-text); background: none; border: 0; padding: 4px 5px 4px 0; margin-top: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }   /* one row, as a map's: a long name cut with an ellipsis; flex: none, as the list is a flex column and a box that hides its overflow may otherwise shrink to nothing */
+  .m2-group { display: block; width: 100%; text-align: left; font: inherit; font-size: 14px; font-weight: 400; color: var(--m2-text); background: none; border: 0; border-radius: var(--m2-row-radius); padding: 4px 5px 4px 0; margin-top: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }   /* one row, as a map's: a long name cut with an ellipsis; flex: none, as the list is a flex column and a box that hides its overflow may otherwise shrink to nothing */
   .m2-group:first-child { margin-top: 0; }
   .m2-group.m2-on { background: var(--m2-accent); color: var(--m2-on-accent); }   /* a group selected by Shift or Cmd with a click (pickGroup) */
   /* a group or a map dragged into another place : faint while it moves, a line
