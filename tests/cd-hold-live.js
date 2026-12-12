@@ -1,7 +1,7 @@
-// The bead on CellDesigner maps (Settings, Experimental; notes/process-on-line/cd-hold.md; cdcreate.js cdSlideDown,
+// The bead on CellDesigner maps (Settings, Proposed extensions, Process on its line; notes/process-on-line/cd-hold.md; cdcreate.js cdSlideDown,
 // celldesigner.js cdHo, cd_edit's holds), on the AsthmaMap mast cell CellDesigner map of the test set, reaction re105
 // (its square held off the middle of its straight run by one edit point):
-//   1. Experimental unticked: the hold's point is a bend point of the GraphML; the square pressed and dragged after its
+//   1. Process on its line unticked: the hold's point is a bend point of the GraphML; the square pressed and dragged after its
 //      reaction is selected leaves the file as it was (a drag on the square moves the map);
 //   2. ticked: the hold's point is not in the GraphML (no handle); the square dragged to 0.7 of its run: the file holds
 //      it there (within 0.03 of the run) by one edit point; one undo step brings the file back;
@@ -30,15 +30,15 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
         var o = [], n = [];
         h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
         return [o.join('\n'), n.join('\n')]; });
-      var tick = (fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8').match(/<label[^<]*<input type="checkbox" id="m2-set-exp">Experimental<\/label>/) || [''])[0];
+      var tick = (fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8').match(/<div class="m2-set-nrow"><label[^>]*><input type="checkbox" id="m2-set-bead">.*?<\/div><div class="m2-set-nrow"><label[^>]*><input type="checkbox" id="m2-set-ring">.*?<\/div>(?=<p class="m2-set-padk")/) || [''])[0];   // Proposed extensions' two rows
       await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
         var res = await r.fetch(), t = await res.text();
         hunks.forEach(function (h) { if (t.indexOf(h[0]) >= 0) t = t.replace(h[0], function () { return h[1]; }); });
-        if (t.indexOf('id="m2-set-exp"') < 0 && tick) t = t.replace('Website maps not editable</label>', function (m) { return m + tick; });   // the Settings line as Jekyll gave it, which no hunk of the source matches
+        if (t.indexOf('id="m2-set-bead"') < 0 && tick) t = t.replace('<p class="m2-set-padk" title="When editing starts on a CellDesigner map">', function (m) { return tick + m; });   // the Settings line as Jekyll gave it, which no hunk of the source matches
         r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
     }
     await page.goto(base, { waitUntil: 'load' });
-    await page.evaluate(function (exp) { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); if (exp) localStorage.setItem('atlas-experimental', 'on'); }, exp);
+    await page.evaluate(function (exp) { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); if (exp) localStorage.setItem('atlas-proposed-bead', 'on'); }, exp);
     await page.reload({ waitUntil: 'load' });   // the settings as the page reads them on opening
   };
   var open = async function (ref) {
@@ -93,11 +93,11 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   await start(false); await open(ref);
   var t0 = await now(), r0 = R(t0), g0 = await G();
   ok('the test reaction held off the middle by one point', r0.held === 1 && Math.abs(r0.f - 0.5) * Math.hypot(r0.B[0] - r0.A[0], r0.B[1] - r0.A[1]) > 5, JSON.stringify(r0));
-  ok('Experimental unticked: the hold\'s point a bend point of the GraphML', pts(g0, RID + '|a') + pts(g0, RID + '|b') === r0.n, pts(g0, RID + '|a') + ' ' + pts(g0, RID + '|b'));
+  ok('Process on its line unticked: the hold\'s point a bend point of the GraphML', pts(g0, RID + '|a') + pts(g0, RID + '|b') === r0.n, pts(g0, RID + '|a') + ' ' + pts(g0, RID + '|b'));
   await page.evaluate(function () { var v = document.getElementById('m2-img'); if (v) v.scrollIntoView(); });
   var s0 = await toScreen(r0.sq);
   await slide(s0, await toScreen(at(r0, 0.7)));
-  ok('Experimental unticked: a drag on the square leaves the file as it was', (await now()) === t0);
+  ok('Process on its line unticked: a drag on the square leaves the file as it was', (await now()) === t0);
   await page.close();
 
   await start(true); await open(ref);

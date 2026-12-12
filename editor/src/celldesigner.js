@@ -17,12 +17,12 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
     function __run1() {   // run at start, in order (__start)
     cdp = null, cdJs = null, cdMk = null, cdHoNow = null, cdAhead = null;
     }
-    // a CellDesigner map read with its holds (Settings, Editing, Experimental, as it was when the map was opened for
+    // a CellDesigner map read with its holds (Settings, Proposed extensions, Process on its line, as it was when the map was opened for
     // editing): the edit points on the straight run round a reaction's square left out of the GraphML, written again by
     // cd_edit with the fewest that keep the square where it is, the square slid along its run (cdcreate.js cdSlideDown)
     var cdAhead;   // the GraphML last made ahead and the holds it was made with
     var cdHoNow;   // the flag the open map's GraphML was made with; null before an opening
-    function cdHo() { return cdHoNow != null ? cdHoNow : !!V.experimental; }   // the CellDesigner side loading, once loaded (cd_edit, cd_make), the file edited ({ base, now })
+    function cdHo() { return cdHoNow != null ? cdHoNow : !!V.beads; }   // the CellDesigner side loading, once loaded (cd_edit, cd_make), the file edited ({ base, now })
     function isCd(t) { return /<sbml[\s>]/.test(t.slice(0, 3000)) && t.indexOf('celldesigner') >= 0; }
     // the places a line's end takes on node n where the format fixes them, as offsets from its centre with the place's
     // name third: on a CellDesigner species its 16 (cdrender anchorAt, on a multimer's front copy as the line is drawn),
@@ -467,7 +467,7 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
         open: function (t, g0, still) {
           return cdpy().then(function () { return cdPicsFor(t); }).then(function () {
             if (!still()) return null;
-            cdHoNow = !!V.experimental;   // read with its holds or not, for as long as it is open
+            cdHoNow = !!V.beads;   // read with its holds or not, for as long as it is open
             return { g: cdGraphml(t), t: t, own: { cd: { base: t, now: t } } };
           });
         },
@@ -478,7 +478,7 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
         asGraphml: function (t) { return cdJs ? cdGraphml(t) : t; },   // the site's file as the editor's GraphML (the reference of the site's drawing)
         // the read-ahead: the GraphML of its file (its document kept for the map shown), drawn by cdrender; that GraphML
         // handed to the opening (took); the drawing kept on leaving, with the file it was made from (keeper)
-        ahead: { load: cdpy, graphml: function (t, b, keep) { var ho = !!V.experimental, g = cdKnown(t, ho) || cdJs.graphml(t, null, { doc: cdDoc(t, keep), holds: ho }); cdAhead = [g, ho]; return g; },   // read ahead with the holds the opening will read (open: cdHoNow from the tick)
+        ahead: { load: cdpy, graphml: function (t, b, keep) { var ho = !!V.beads, g = cdKnown(t, ho) || cdJs.graphml(t, null, { doc: cdDoc(t, keep), holds: ho }); cdAhead = [g, ho]; return g; },   // read ahead with the holds the opening will read (open: cdHoNow from the tick)
           took: function (t, g) { if (cdAhead && cdAhead[0] === g) cdRemember(t, g, cdAhead[1]); },   // filed under the holds it was made with
           draw: function (t, g) { cdPicMiss = false; var q = cdDraw(t, g, false); return { cd: true, base: t, text: g, q: q, block: gridBlock(), miss: cdPicMiss }; },   // miss: drawn before its pictures were read
           keeper: function () { return function (t, g, svg) { cdRemember(t, g); return { cd: true, base: t, text: g, q: [svg, t, g] }; }; } },

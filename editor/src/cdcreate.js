@@ -2155,7 +2155,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       Q('fttext').value = g.words; Q('ftsize').value = g.size; Q('ftcol').value = code.toUpperCase(); cdFtTab.querySelector('input[type="color"]').value = '#' + g.paint.slice(2);
       Q('ftw').value = g.box[2]; Q('fth').value = g.box[3]; Q('ftw').disabled = Q('fth').disabled = fit; Q('ftfit').checked = fit;
     }
-    // a CellDesigner reaction's square slid along its straight run (Settings, Editing, Experimental: the map read with its
+    // a CellDesigner reaction's square slid along its straight run (Settings, Proposed extensions, Process on its line: the map read with its
     // holds, celldesigner.js cdHo): a press on the square of the reaction selected alone, then a drag. The square stays 15
     // from the run's ends and takes the middle within 4; its lines drawn live by the drop's own code (cdLines with
     // shared.cdSlide, its lines marked live); one undo step, the square's node marked slid so cd_edit writes the fewest points that hold it there.

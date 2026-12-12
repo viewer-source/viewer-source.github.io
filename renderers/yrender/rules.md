@@ -265,7 +265,7 @@ the two ports of every process and gate (the header's ports), their sticks put b
 
 ## turn
 
-Processes on their line (the editor's Experimental Put on line, book page viewer/process-on-line-2). A process whose
+Processes on their line (the editor's Put on line, Settings, Proposed extensions, Process on its line, book page viewer/process-on-line-2). A process whose
 style property `com.yworks.sbgn.style.bead` is set, with both ports given (offsets outside its box), has its square
 turned along port one to port two round its centre, its outline with it, so lines and antennas stop at the turned
 edges. A text inside it (the uncertain process's question mark) stays level. Read only from the property, never from

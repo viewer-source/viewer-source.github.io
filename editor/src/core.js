@@ -1269,9 +1269,9 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
       var hs = Math.max(HANDLE / 2, 4 / V.z), best = null;
       shared.selN.forEach(function (i) {
         if (!(only ? sizable(i) : nodes2[i].comp || sizable(i)) || best) return;
-        var b = bx(i), off = 3.3, L = b[0] - off, Tp = b[1] - off, R = b[0] + b[2] + off, B = b[1] + b[3] + off;
+        var b = bx(i), off = 3.3, L = b[0] - off, Tp = b[1] - off, R = b[0] + b[2] + off, B = b[1] + b[3] + off, u = beadDir(i), Q = u ? unturn(P, b, u) : P;
         [[L, Tp, 'lt'], [(L + R) / 2, Tp, 't'], [R, Tp, 'rt'], [L, (Tp + B) / 2, 'l'], [R, (Tp + B) / 2, 'r'], [L, B, 'lb'], [(L + R) / 2, B, 'b'], [R, B, 'rb']].forEach(function (q) {
-          if (!best && Math.abs(P[0] - q[0]) <= hs && Math.abs(P[1] - q[1]) <= hs) best = { c: i, s: q[2] };
+          if (!best && Math.abs(Q[0] - q[0]) <= hs && Math.abs(Q[1] - q[1]) <= hs) best = { c: i, s: q[2], u: u };
         });
       });
       return best;
@@ -1288,7 +1288,12 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
       });
       return best;
     }
-    function resizeCursor(s) { return s === 'l' || s === 'r' ? 'ew-resize' : s === 't' || s === 'b' ? 'ns-resize' : s === 'lt' || s === 'rb' ? 'nwse-resize' : 'nesw-resize'; }
+    function resizeCursor(s, u) {
+      if (u) {   // a turned square's handle: the cursor of the way it points on screen
+        var x = /l/.test(s) ? -1 : /r/.test(s) ? 1 : 0, y = /t/.test(s) ? -1 : /b/.test(s) ? 1 : 0, g = ((Math.atan2(x * u[1] + y * u[0], x * u[0] - y * u[1]) * 180 / Math.PI) % 180 + 180) % 180;
+        return g < 22.5 || g >= 157.5 ? 'ew-resize' : g < 67.5 ? 'nwse-resize' : g < 112.5 ? 'ns-resize' : 'nesw-resize';
+      }
+      return s === 'l' || s === 'r' ? 'ew-resize' : s === 't' || s === 'b' ? 'ns-resize' : s === 'lt' || s === 'rb' ? 'nwse-resize' : 'nesw-resize'; }
     function resized(d, P, snapOn) {   // the box of the compartment resized, its sides moved by the drag
       var b = d.rs.b0, s = d.rs.s, x0 = b[0], y0 = b[1], x1 = b[0] + b[2], y1 = b[1] + b[3], dx = P[0] - d.x, dy = P[1] - d.y;
       var g = function (v) { return snapOn ? Math.round(v / gridSet.step) * gridSet.step : Math.round(v); };
@@ -1303,8 +1308,13 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
     }
     function sized(d, P, free) {   // the box of a node resized by its handles (not a compartment): the sides dragged move, the
       // others stay; its width and height in multiples of Grid size (free: Alt or Ctrl held, any size), one step at least
-      var b = d.rs.b0, s = d.rs.s, st = gridSet.step, dx = P[0] - d.x, dy = P[1] - d.y;
+      var b = d.rs.b0, s = d.rs.s, st = gridSet.step, dx = P[0] - d.x, dy = P[1] - d.y, u = d.rs.u;
       var size = function (v) { return free ? Math.max(4, Math.round(v * 100) / 100) : Math.max(st, Math.round(v / st) * st); };
+      if (u) {   // a process on its line: the drag read along its turned sides, the square grown round its centre, which its line holds
+        var ax = dx * u[0] + dy * u[1], ay = -dx * u[1] + dy * u[0];
+        var w2 = /[lr]/.test(s) ? size(b[2] + 2 * (/l/.test(s) ? -ax : ax)) : b[2], h2 = /[tb]/.test(s) ? size(b[3] + 2 * (/t/.test(s) ? -ay : ay)) : b[3];
+        return [b[0] + (b[2] - w2) / 2, b[1] + (b[3] - h2) / 2, w2, h2];
+      }
       var w = /[lr]/.test(s) ? size(b[2] + (/l/.test(s) ? -dx : dx)) : b[2], h = /[tb]/.test(s) ? size(b[3] + (/t/.test(s) ? -dy : dy)) : b[3];
       // circle: a node that is one measure (a CellDesigner ion), kept square, the side dragged setting both, a side
       // handle growing it about the other axis's middle
@@ -1597,7 +1607,7 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
           // frame of the drawing, the shift would make the map jump right and down, out of sight on some maps)
           // a step of its own, named 'shift' (the tests read it), inside the undo step of the change that caused it: undone
           // alone, the map would be back in negative places and shifted again by the next drawing
-          // a process on its line (Experimental): put back on it after every change, slid where it was dragged to, its
+          // a process on its line (Settings, Process on its line): put back on it after every change, slid where it was dragged to, its
           // fraction kept when its line's ends moved (sbgn_edit.beadsFit, against the text drawn before); in the change's undo step
           if (!drag && beadIds().length) { var tb = shared.text; try { tb = window.sbgn_edit.beadsFit(shared.text, lastFor && lastFor[2] === (site && site.id) ? lastFor[0] : null, beadOpt()); } catch (e) { warn('Processes on their line not fitted (' + (e && e.message || e) + ').'); } if (tb !== shared.text) { setText(tb); parse(); } }   // a fault there leaves the map drawn
           var sh = !drag && shared.text !== keptFrame && noNegative();
@@ -2589,14 +2599,15 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
     // guides as yEd's: 1 map unit wide, as yEd's grow with the zoom, but never under 2 screen pixels,
     // so a guide zoomed out stays apart from the 1 px grid lines
     function gw() { var k = (window.devicePixelRatio || 1) * V.pz(); return ' style="stroke-width:' + Math.max(V.z, 2 / k).toFixed(2) + 'px"'; }
-    function handleMarks(b, cls) {   // eight handles round box b in the map's units, so they grow and shrink with the zoom as
+    function handleMarks(b, cls, u) {   // eight handles round box b in the map's units, so they grow and shrink with the zoom as
       // yEd's: 5 units wide, their centres 3.3 units outside the box (as measured on yEd)
       var hs = Math.max(2, HANDLE * V.z), off = 3.3 * V.z, o = '';
       var L = sx(b[0]) - off, T = sy(b[1]) - off, R = sx(b[0] + b[2]) + off, B = sy(b[1] + b[3]) + off;
       [[L, T], [(L + R) / 2, T], [R, T], [L, (T + B) / 2], [R, (T + B) / 2], [L, B], [(L + R) / 2, B], [R, B]].forEach(function (q) {
         o += '<rect class="' + cls + '" x="' + f1(q[0] - hs / 2) + '" y="' + f1(q[1] - hs / 2) + '" width="' + f1(hs) + '" height="' + f1(hs) + '"/>';
       });
-      return o;
+      // u: a process on its line, the handles turned with its square round its centre
+      return u ? '<g transform="rotate(' + f1(Math.atan2(u[1], u[0]) * 180 / Math.PI) + ' ' + f1((L + R) / 2) + ' ' + f1((T + B) / 2) + ')">' + o + '</g>' : o;
     }
     function landMarks(Ps, Q, cls) {   // where a line's end may land (points in the map's units), as CellDesigner shows them: each place
       // a small grey square (3 units), the one it would take (Q) blue at 4 (cls: another class), on every format
@@ -2834,7 +2845,7 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
       if (!shared.hpMemo || shared.hpMemo[0] !== shared.text) shared.hpMemo = [shared.text, window.yrender.render(docText === shared.text ? doc : shared.text, {}).ports];   // the editor's own drawing sets it (drawGraphml): this only before it
       return shared.hpMemo[1];
     }
-    // the processes put on their line (Experimental: Put on line, m2EditTurn), by id, for the map as it is now; none where
+    // the processes put on their line (Settings, Process on its line: Put on line, m2EditTurn), by id, for the map as it is now; none where
     // the format keeps none (F.beads: SBGN-ML and GraphML, not CellDesigner)
     function beadIds() {
       if (!shared.F.beads || !shared.F.beads() || !window.sbgn_edit || !window.sbgn_edit.beadIds || shared.text.indexOf('style.bead') < 0) return [];
@@ -2843,6 +2854,15 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
     }
     // where a bead's two lines end in the file: on the level box's outline for a GraphML map (F.beads 'outline': yEd draws no
     // antennas), else at the turned antennas' tips
+    // a process on its line: the unit vector its square is turned to (port one to port two, as yrender turns it), else null
+    function beadDir(i) {
+      var n = nodes2[i];
+      if (!n || !n.hub || !window.yrender || beadIds().indexOf(n.id) < 0) return null;
+      var P = hubPorts()[n.id], L = P ? Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) : 0;
+      return L > 0.5 ? [(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L] : null;
+    }
+    // point P in the frame of node i's box turned by u, so a turned square's handles are found as a level one's
+    function unturn(P, b, u) { var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, dx = P[0] - cx, dy = P[1] - cy; return [cx + dx * u[0] + dy * u[1], cy - dx * u[1] + dy * u[0]]; }
     function beadOpt() { return shared.F.beads && shared.F.beads() === 'outline' ? { beadEnds: 'outline' } : undefined; }
     // a process on its line dragged alone slides along it, its centre held where its line is seen on both sides of it,
     // the middle a soft stop (within 4 units); no guide or grid takes it. With anything else moved it moves as any node
@@ -3391,7 +3411,7 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
       });
       // nodes selected: the eight handles round the box, in the map's units, so they grow and shrink with the zoom as
       // yEd's: 5 units wide, their centres 3.3 units outside the box (as measured on yEd); no fill over the node
-      shared.selN.forEach(function (i) { over.push(handleMarks(bx(i), 'm2-ed-handle')); });
+      shared.selN.forEach(function (i) { over.push(handleMarks(bx(i), 'm2-ed-handle', beadDir(i))); });
       // while a drag runs: a thin grey outline of where it goes (or the area being selected), gone on release
       if (drag && (drag.dx || drag.dy) && !gN) {   // no drawing to move yet: where it goes, as an outline
         var dx = drag.dx, dy = drag.dy, moving = new Set(), ps = new Set(shared.selP);
@@ -3530,7 +3550,7 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
         e.stopImmediatePropagation(); e.preventDefault();
         V.view.setPointerCapture(e.pointerId); V.view.focus({ preventScroll: true });
         shared.selN = [rz.c]; shared.selP = []; shared.selE = [];
-        drag = { x: P[0], y: P[1], dx: 0, dy: 0, rs: { c: rz.c, s: rz.s, b0: boxOf(rz.c), cx: e.clientX, cy: e.clientY } };
+        drag = { x: P[0], y: P[1], dx: 0, dy: 0, rs: { c: rz.c, s: rz.s, b0: boxOf(rz.c), u: rz.u || null, cx: e.clientX, cy: e.clientY } };
         mv = null; paint(); return;
       }
       // Shift on a node selected: a drag moves the selection by itself, out of what holds it and without what it holds
@@ -3686,11 +3706,11 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
       var h = hit(rclick);
       if (!h || h.n == null || !nodes2[h.n].hub) return null;
       var i = h.n, gate = nodes2[i].shape.kind === 'Operator', id = nodes2[i].id, SE = window.sbgn_edit;
-      // a process on its line: Take off line in place of Turn process, offered with Experimental unticked too, so it can be undone
+      // a process on its line: Take off line in place of Turn process, offered with Process on its line unticked too, so it can be undone
       if (!gate && beadIds().indexOf(id) >= 0) return { label: 'Take off line', go: function () { commit(SE.beadOff(shared.text, id, beadOpt()), { name: 'take off line', sel: [id] }); } };
       var r = { label: gate ? 'Turn logic gate' : 'Turn process', go: function () { turn(i); } };
-      // Put on line (Settings, Experimental): a process with one line in and one out, else one of each among the lines selected
-      if (!gate && V.experimental && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {
+      // Put on line (Settings, Process on its line): a process with one line in and one out, else one of each among the lines selected
+      if (!gate && V.beads && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {
         var es = shared.selE.map(function (k) { return edges2[k].id; }), pr = SE.beadPair(shared.text, id, es, beadOpt());
         if (!pr && !SE.beadCan(shared.text, id, beadOpt())) return r;   // no line in and out to put it on: not offered (an association, a dissociation, a process with one side only)
         r.bead = { label: 'Put on line', why: pr ? '' : 'Select one line in and one out', go: function () { if (pr) commit(SE.beadOn(shared.text, id, pr.kin, pr.kout, beadOpt()), { name: 'put on line', sel: [id], selE: es }); } };
@@ -3991,7 +4011,7 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
         // sign before anything, the move sign where nothing of the network is
         var oc = null; ownCursors.some(function (f) { return (oc = f(PP, !hh && !ez)); });
         if (oc) { V.view.style.cursor = oc; return; }
-        if (ez) { V.view.style.cursor = resizeCursor(ez.s); return; }
+        if (ez) { V.view.style.cursor = resizeCursor(ez.s, ez.u); return; }
         var sel = hh && ((hh.p != null ? shared.selP.indexOf(hh.p) : hh.e != null ? shared.selE.indexOf(hh.e) : shared.selN.indexOf(hh.n)) >= 0 ||
           (hh.p != null && shared.selE.some(function (q) { return edges2[q].pts.indexOf(hh.p) >= 0; })) || !!groupPress(hh));
         V.view.style.cursor = !hh ? '' : sel ? 'move' : 'pointer';

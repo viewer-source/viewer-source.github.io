@@ -1,11 +1,12 @@
-// A process on its line (Settings, Experimental; core.js m2EditTurn, beadSlide, beadIds; sbgn_edit beadOn, beadOff,
+// A process on its line (Settings, Proposed extensions, Process on its line; core.js m2EditTurn, beadSlide, beadIds; sbgn_edit beadOn, beadOff,
 // beadsFit, beadsOut; yrender turn), on Testing Glycolysis SBGN-ML and the AsthmaMap mast cell GraphML of the test set:
-//   1. Experimental unticked: the right-click on a process with one line in and one out offers Turn process, no Put on line;
-//   2. ticked (Settings, Editing): Put on line offered; chosen, the process stands on the straight line between its two
+//   1. Process on its line unticked: the right-click on a process with one line in and one out offers Turn process, no Put on line;
+//   2. ticked (Settings, Proposed extensions): Put on line offered; chosen, the process stands on the straight line between its two
 //      neighbours, turned with it (SBGN-ML: its glyph's drawing bead="..."; GraphML: the style property, its two lines
 //      ending on its level box's outline), one undo step;
 //   3. the process dragged across its line: it stays on the line, between its ends;
 //   4. the node at its line's start moved: the process keeps its place along the line, still on it;
+//   3b. selected, its eight handles turned with its square;
 //   5. the right-click on it offers Take off line, no Turn process; chosen, the bead is gone;
 //   6. undone to the start: the file as it was.
 // Nothing is saved (no token). No script error.
@@ -30,15 +31,15 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
         var o = [], n = [];
         h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
         return [o.join('\n'), n.join('\n')]; });
-      var tick = (fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8').match(/<label[^<]*<input type="checkbox" id="m2-set-exp">Experimental<\/label>/) || [''])[0];
+      var tick = (fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8').match(/<div class="m2-set-nrow"><label[^>]*><input type="checkbox" id="m2-set-bead">.*?<\/div><div class="m2-set-nrow"><label[^>]*><input type="checkbox" id="m2-set-ring">.*?<\/div>(?=<p class="m2-set-padk")/) || [''])[0];   // Proposed extensions' two rows
       await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
         var res = await r.fetch(), t = await res.text();
         hunks.forEach(function (h) { if (t.indexOf(h[0]) >= 0) t = t.replace(h[0], function () { return h[1]; }); });
-        if (t.indexOf('id="m2-set-exp"') < 0 && tick) t = t.replace('Website maps not editable</label>', function (m) { return m + tick; });   // the Settings line as Jekyll gave it, which no hunk of the source matches
+        if (t.indexOf('id="m2-set-bead"') < 0 && tick) t = t.replace('<p class="m2-set-padk" title="When editing starts on a CellDesigner map">', function (m) { return tick + m; });   // the Settings line as Jekyll gave it, which no hunk of the source matches
         r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
     }
     await page.goto(base, { waitUntil: 'load' });
-    await page.evaluate(function (exp) { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); if (exp) localStorage.setItem('atlas-experimental', 'on'); }, exp);
+    await page.evaluate(function (exp) { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); if (exp) localStorage.setItem('atlas-proposed-bead', 'on'); }, exp);
     await page.reload({ waitUntil: 'load' });   // the settings as the page reads them on opening
   };
   var open = async function (ref) {
@@ -102,11 +103,11 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     ok(F + 'a process with one line in and one out found on screen', !!P);
     if (!P) { await page.close(); continue; }
     var g0 = await G(), c0 = await centre(g0, P[0]), m = await menuAt(await drawn(P[0]));
-    ok(F + 'Experimental unticked: Turn process offered, no Put on line', has(m, 'Turn process') && !m.some(function (q) { return q[0] === 'Put on line'; }), JSON.stringify(m));
+    ok(F + 'Process on its line unticked: Turn process offered, no Put on line', has(m, 'Turn process') && !m.some(function (q) { return q[0] === 'Put on line'; }), JSON.stringify(m));
     await page.close();
 
     await start(true); await open(ref);
-    ok(F + 'Settings: Experimental ticked', await page.evaluate(function () { var c = document.getElementById('m2-set-exp'); return !!(c && c.checked); }));
+    ok(F + 'Settings: Process on its line ticked', await page.evaluate(function () { var c = document.getElementById('m2-set-bead'); return !!(c && c.checked); }));
     var t0 = await now(); g0 = await G(); c0 = await centre(g0, P[0]);
     m = await menuAt(await drawn(P[0]));
     ok(F + 'Put on line offered', has(m, 'Put on line'), JSON.stringify(m));
@@ -128,6 +129,10 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     var g2 = await G(), c2 = await centre(g2, P[0]), r2 = await rail(g2, P[0]);
     ok(F + 'dragged across its line: still on it, between its ends', !!r2 && off(r2, c2) < 0.6 && along(r2, c2) > -0.01 && along(r2, c2) < 1.01, r2 && off(r2, c2) + ' ' + along(r2, c2));
     ok(F + 'still a bead after the drag', /style\.bead/.test(g2));
+    // selected, its eight handles turned with its square (the rail's angle, a half turn aside)
+    var hz = await page.evaluate(function () { var h = document.querySelectorAll('.m2-ed-handle'), g = h.length && h[0].parentNode, m = g && /rotate\(([-\d.]+)/.exec(g.getAttribute('transform') || ''); return [h.length, m ? +m[1] : 0]; });
+    var ra = r2 ? Math.atan2(r2.b[1] - r2.a[1], r2.b[0] - r2.a[0]) * 180 / Math.PI : 0, dA = Math.abs(((hz[1] - ra) % 180 + 270) % 180 - 90);
+    ok(F + 'selected: eight handles, turned with it', hz[0] === 8 && dA < 1, JSON.stringify(hz) + ' rail ' + ra.toFixed(1));
 
     // the node at its line's start moved: still on the line, at the same place along it
     var f2 = r2 ? along(r2, c2) : 0, src = await page.evaluate(function (a) {   // the far node of the line in

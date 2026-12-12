@@ -14,7 +14,7 @@ import { sbJs, sbpy } from './engines.js';
     // GraphML's format object (state.js formats): the GraphML edited is the file itself
     function graphmlFormat() {
       return { name: 'graphml', pasteNo: function (c) { return c && c.fmt !== 'graphml' ? 'Not pasted. Paste it into a map of the same format (' + c.said + ' to GraphML comes later).' : 'Not pasted. Untick Settings, Editing, Layout only to paste (Layout only changes the drawing alone).'; }, textClip: true, load: yr, engineCd: false, now: function () { return shared.text; }, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, stacks: true, insets: true, fileType: { description: 'yEd GraphML', accept: { 'application/xml': ['.graphml'] } }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
-        beads: function () { return 'outline'; },   // a process put on its line (Experimental, core.js m2EditTurn), a style property of the node, its two lines ending on its level box's outline
+        beads: function () { return 'outline'; },   // a process put on its line (Settings, Process on its line; core.js m2EditTurn), a style property of the node, its two lines ending on its level box's outline
         bends: function () { return true; },   // a line's bends sharp or rounded (yEd's smoothed), line by line
         // Make a circle's circles, kept in the file as a property of the graph (sbgn_edit graphmlCircles, setGraphmlCircles), so
         // an undo step carries them and yEd keeps them; read once per file text

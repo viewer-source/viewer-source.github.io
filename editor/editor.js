@@ -1551,7 +1551,7 @@
       hpMemo: none,
       // the ports of the GraphML drawing, by its text
       bdMemo: none,
-      // the processes on their line (Experimental), by the text (core.js beadIds)
+      // the processes on their line (Settings, Process on its line), by the text (core.js beadIds)
       cdStrictMemo: function() {
         return [null, false];
       }
@@ -2212,7 +2212,7 @@
       beads: function() {
         return !!shared.sb && isSb(shared.sb.base || "");
       },
-      // a process put on its line (Experimental, core.js m2EditTurn), kept in its glyph's extension (sbgn_edit beadsOut); not an SBML layout's
+      // a process put on its line (Settings, Process on its line; core.js m2EditTurn), kept in its glyph's extension (sbgn_edit beadsOut); not an SBML layout's
       bends: function() {
         return !!shared.sb && isSb(shared.sb.base || "");
       },
@@ -3436,7 +3436,7 @@
   var cdAhead;
   var cdHoNow;
   function cdHo() {
-    return cdHoNow != null ? cdHoNow : !!V.experimental;
+    return cdHoNow != null ? cdHoNow : !!V.beads;
   }
   function isCd(t) {
     return /<sbml[\s>]/.test(t.slice(0, 3e3)) && t.indexOf("celldesigner") >= 0;
@@ -4126,7 +4126,7 @@
           return cdPicsFor(t);
         }).then(function() {
           if (!still()) return null;
-          cdHoNow = !!V.experimental;
+          cdHoNow = !!V.beads;
           return { g: cdGraphml(t), t, own: { cd: { base: t, now: t } } };
         });
       },
@@ -4154,7 +4154,7 @@
       ahead: {
         load: cdpy,
         graphml: function(t, b, keep2) {
-          var ho = !!V.experimental, g = cdKnown(t, ho) || cdJs.graphml(t, null, { doc: cdDoc(t, keep2), holds: ho });
+          var ho = !!V.beads, g = cdKnown(t, ho) || cdJs.graphml(t, null, { doc: cdDoc(t, keep2), holds: ho });
           cdAhead = [g, ho];
           return g;
         },
@@ -7867,7 +7867,7 @@
       beads: function() {
         return "outline";
       },
-      // a process put on its line (Experimental, core.js m2EditTurn), a style property of the node, its two lines ending on its level box's outline
+      // a process put on its line (Settings, Process on its line; core.js m2EditTurn), a style property of the node, its two lines ending on its level box's outline
       bends: function() {
         return true;
       },
@@ -20084,11 +20084,11 @@
         ["Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click", "a line\u2019s bends drawn sharp, rounded or curved, offered once it has bend points; the right click acts on the lines selected with it; Apply to all lines gives every line its bends and width (a straight line its width)", "SBGN-ML, GraphML"],
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
-        ["Right click on a node of a selection: Make a circle", "the selected nodes joined in one loop put on a circle: molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes", "SBGN-ML, GraphML"],
-        ["Right click on empty space: Add circle", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it, a drag further takes it off; a click inside selects the circle, its corners resize it (never smaller than its members need), a drag inside moves it with them, Delete removes it", "SBGN-ML, GraphML"],
+        ["Right click on a node of a selection: Make a circle (Settings, Circles)", "the selected nodes joined in one loop put on a circle: molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes", "SBGN-ML, GraphML"],
+        ["Right click on empty space: Add circle (Settings, Circles)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it, a drag further takes it off; a click inside selects the circle, its corners resize it (never smaller than its members need), a drag inside moves it with them, Delete removes it", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
-        ["Right click on a process: Put on line (Settings, Experimental)", "the process on the straight line between its two neighbours, turned with it; dragged, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
+        ["Right click on a process: Put on line (Settings, Process on its line)", "the process on the straight line between its two neighbours, turned with it; dragged, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
         ["Right click on an entity, a process or a modulation", "Change identity: another kind, its lines kept", "SBGN-ML, CellDesigner"],
         ["Right click on overlapping compartments", "Bring forward, Send backward", "SBGN-ML, GraphML"],
         ["Right click on an added reactant or product", "Make main reactant, Make main product; Make line curved or straight (CellDesigner\u2019s own curve)", "CellDesigner"],
@@ -22934,9 +22934,9 @@
     var hs = Math.max(HANDLE / 2, 4 / V.z), best = null;
     shared.selN.forEach(function(i) {
       if (!(only ? sizable(i) : nodes2[i].comp || sizable(i)) || best) return;
-      var b = bx(i), off2 = 3.3, L = b[0] - off2, Tp = b[1] - off2, R = b[0] + b[2] + off2, B = b[1] + b[3] + off2;
+      var b = bx(i), off2 = 3.3, L = b[0] - off2, Tp = b[1] - off2, R = b[0] + b[2] + off2, B = b[1] + b[3] + off2, u = beadDir(i), Q = u ? unturn(P, b, u) : P;
       [[L, Tp, "lt"], [(L + R) / 2, Tp, "t"], [R, Tp, "rt"], [L, (Tp + B) / 2, "l"], [R, (Tp + B) / 2, "r"], [L, B, "lb"], [(L + R) / 2, B, "b"], [R, B, "rb"]].forEach(function(q) {
-        if (!best && Math.abs(P[0] - q[0]) <= hs && Math.abs(P[1] - q[1]) <= hs) best = { c: i, s: q[2] };
+        if (!best && Math.abs(Q[0] - q[0]) <= hs && Math.abs(Q[1] - q[1]) <= hs) best = { c: i, s: q[2], u };
       });
     });
     return best;
@@ -22953,7 +22953,11 @@
     });
     return best;
   }
-  function resizeCursor(s) {
+  function resizeCursor(s, u) {
+    if (u) {
+      var x = /l/.test(s) ? -1 : /r/.test(s) ? 1 : 0, y = /t/.test(s) ? -1 : /b/.test(s) ? 1 : 0, g = (Math.atan2(x * u[1] + y * u[0], x * u[0] - y * u[1]) * 180 / Math.PI % 180 + 180) % 180;
+      return g < 22.5 || g >= 157.5 ? "ew-resize" : g < 67.5 ? "nwse-resize" : g < 112.5 ? "ns-resize" : "nesw-resize";
+    }
     return s === "l" || s === "r" ? "ew-resize" : s === "t" || s === "b" ? "ns-resize" : s === "lt" || s === "rb" ? "nwse-resize" : "nesw-resize";
   }
   function resized(d, P, snapOn) {
@@ -22983,10 +22987,15 @@
     return [x02, y02, x1 - x02, y1 - y02];
   }
   function sized(d, P, free2) {
-    var b = d.rs.b0, s = d.rs.s, st = gridSet.step, dx = P[0] - d.x, dy = P[1] - d.y;
+    var b = d.rs.b0, s = d.rs.s, st = gridSet.step, dx = P[0] - d.x, dy = P[1] - d.y, u = d.rs.u;
     var size = function(v) {
       return free2 ? Math.max(4, Math.round(v * 100) / 100) : Math.max(st, Math.round(v / st) * st);
     };
+    if (u) {
+      var ax = dx * u[0] + dy * u[1], ay = -dx * u[1] + dy * u[0];
+      var w2 = /[lr]/.test(s) ? size(b[2] + 2 * (/l/.test(s) ? -ax : ax)) : b[2], h2 = /[tb]/.test(s) ? size(b[3] + 2 * (/t/.test(s) ? -ay : ay)) : b[3];
+      return [b[0] + (b[2] - w2) / 2, b[1] + (b[3] - h2) / 2, w2, h2];
+    }
     var w = /[lr]/.test(s) ? size(b[2] + (/l/.test(s) ? -dx : dx)) : b[2], h = /[tb]/.test(s) ? size(b[3] + (/t/.test(s) ? -dy : dy)) : b[3];
     var round = nodes2[d.rs.c] && nodes2[d.rs.c].shape.props.circle === "1";
     if (round) {
@@ -24933,13 +24942,13 @@
     var k = (window.devicePixelRatio || 1) * V.pz();
     return ' style="stroke-width:' + Math.max(V.z, 2 / k).toFixed(2) + 'px"';
   }
-  function handleMarks(b, cls) {
+  function handleMarks(b, cls, u) {
     var hs = Math.max(2, HANDLE * V.z), off2 = 3.3 * V.z, o = "";
     var L = sx(b[0]) - off2, T = sy(b[1]) - off2, R = sx(b[0] + b[2]) + off2, B = sy(b[1] + b[3]) + off2;
     [[L, T], [(L + R) / 2, T], [R, T], [L, (T + B) / 2], [R, (T + B) / 2], [L, B], [(L + R) / 2, B], [R, B]].forEach(function(q) {
       o += '<rect class="' + cls + '" x="' + f1(q[0] - hs / 2) + '" y="' + f1(q[1] - hs / 2) + '" width="' + f1(hs) + '" height="' + f1(hs) + '"/>';
     });
-    return o;
+    return u ? '<g transform="rotate(' + f1(Math.atan2(u[1], u[0]) * 180 / Math.PI) + " " + f1((L + R) / 2) + " " + f1((T + B) / 2) + ')">' + o + "</g>" : o;
   }
   function landMarks(Ps, Q, cls) {
     var sqr = function(q, cls2, u) {
@@ -25189,6 +25198,16 @@
     if (!shared.F.beads || !shared.F.beads() || !window.sbgn_edit || !window.sbgn_edit.beadIds || shared.text.indexOf("style.bead") < 0) return [];
     if (!shared.bdMemo || shared.bdMemo[0] !== shared.text) shared.bdMemo = [shared.text, window.sbgn_edit.beadIds(shared.text)];
     return shared.bdMemo[1];
+  }
+  function beadDir(i) {
+    var n = nodes2[i];
+    if (!n || !n.hub || !window.yrender || beadIds().indexOf(n.id) < 0) return null;
+    var P = hubPorts()[n.id], L = P ? Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) : 0;
+    return L > 0.5 ? [(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L] : null;
+  }
+  function unturn(P, b, u) {
+    var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, dx = P[0] - cx, dy = P[1] - cy;
+    return [cx + dx * u[0] + dy * u[1], cy - dx * u[1] + dy * u[0]];
   }
   function beadOpt() {
     return shared.F.beads && shared.F.beads() === "outline" ? { beadEnds: "outline" } : void 0;
@@ -25970,7 +25989,7 @@
       out.push('<path class="m2-ed-mark"' + gw() + ' d="' + seg(g) + head(X0, Y0, 1) + head(X12, Y12, -1) + '"/>');
     });
     shared.selN.forEach(function(i) {
-      over.push(handleMarks(bx(i), "m2-ed-handle"));
+      over.push(handleMarks(bx(i), "m2-ed-handle", beadDir(i)));
     });
     if (drag && (drag.dx || drag.dy) && !gN) {
       var dx = drag.dx, dy = drag.dy, moving2 = /* @__PURE__ */ new Set(), ps = new Set(shared.selP);
@@ -26135,7 +26154,7 @@
         shared.selN = [rz.c];
         shared.selP = [];
         shared.selE = [];
-        drag = { x: P[0], y: P[1], dx: 0, dy: 0, rs: { c: rz.c, s: rz.s, b0: boxOf(rz.c), cx: e.clientX, cy: e.clientY } };
+        drag = { x: P[0], y: P[1], dx: 0, dy: 0, rs: { c: rz.c, s: rz.s, b0: boxOf(rz.c), u: rz.u || null, cx: e.clientX, cy: e.clientY } };
         mv = null;
         paint();
         return;
@@ -26342,7 +26361,7 @@
       var r = { label: gate ? "Turn logic gate" : "Turn process", go: function() {
         turn(i);
       } };
-      if (!gate && V.experimental && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {
+      if (!gate && V.beads && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {
         var es = shared.selE.map(function(k) {
           return edges2[k].id;
         }), pr = SE.beadPair(shared.text, id, es, beadOpt());
@@ -26771,7 +26790,7 @@
           return;
         }
         if (ez) {
-          V.view.style.cursor = resizeCursor(ez.s);
+          V.view.style.cursor = resizeCursor(ez.s, ez.u);
           return;
         }
         var sel2 = hh && ((hh.p != null ? shared.selP.indexOf(hh.p) : hh.e != null ? shared.selE.indexOf(hh.e) : shared.selN.indexOf(hh.n)) >= 0 || hh.p != null && shared.selE.some(function(q) {
@@ -28073,7 +28092,7 @@
       if (!active() || !rclick) return null;
       if (ownAt(rclick)) return { del: remove };
       var h = hit(rclick);
-      if (!V.experimental) return null;
+      if (!V.circles) return null;
       if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2) return { make };
       if (emptyClick() && !edgeAt(rclick)) {
         var P = rclick.slice();
