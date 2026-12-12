@@ -67,11 +67,11 @@ html #sp-chip:hover, html #sp.sp-open #sp-chip { background: var(--m2-accent); b
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px); mask-image: linear-gradient(to bottom, transparent 0, #000 10px); }
 }
 
-/* Default List: the list flat, groups in bold as headings, maps flush under them (no indent);
+/* Default List: the list flat, groups in bold as headings, maps flush under them (no indent but the level of a group inside a group);
    the group's text starts where the maps' text does (a map box's 1 px border and 4 px padding) */
 html .m2-group { font-weight: 700; padding-left: 5px; }
-html .m2-item.m2-sub { margin-left: 0; width: 100%; }
-html .m2-empty { margin-left: 0; }
+html .m2-item.m2-sub { margin-left: calc(var(--m2-lv, 0) * 12px); width: calc(100% - var(--m2-lv, 0) * 12px); }
+html .m2-empty { margin-left: calc(var(--m2-lv, 0) * 12px); }
 
 /* each group's name under a thin light grey line across the list, at 15 px (maps 14), half bold, with more room above,
    so the groups read as blocks (a flat list runs together; bold at 14 px looks smaller than the maps and too heavy).
@@ -80,9 +80,9 @@ html .m2-empty { margin-left: 0; }
    The name's text still where the maps' text starts (5 px), the arrow on the name's line.
    Spacing: under the name the same as between two maps (3 px as a map's 1 px edge and 2 px
    padding, then the list's 2 px gap); above the line 6 px, under it 6 px, in place of 14 and 10 */
-html .m2-group { font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif; font-size: 15px; font-weight: 600; border-top: 1px solid #e2e2e2; padding: 6px 6px 3px 5px; margin: 6px 0 0; }
+html .m2-group { font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif; font-size: 15px; font-weight: 600; border-top: 1px solid #e2e2e2; padding: 6px 6px 3px 5px; margin: 6px 0 0 calc(var(--m2-lv, 0) * 12px); }
 html .m2-group:first-child { margin-top: 0; border-top: 0; padding-top: 3px; }
-html .m2-group::before { margin-top: 4px; }
+html .m2-group .m2-gx { margin-top: 2px; }
 
 /* the list's bottom edge fades too, over 10 px as under the search, with 6 px of room under the last item so it shows
    whole once the list is scrolled to its end */

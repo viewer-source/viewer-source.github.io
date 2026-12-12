@@ -1,6 +1,6 @@
 // Downloads in the list's right-click menu, as the map's own menu has them (no token).
 //   1. A site map not shown, right-clicked in the list: Download <its format>, Download PNG, Download SVG after Rename
-//      map, Make a copy, Move to..., under a line, and for a CellDesigner map Download as MINERVA zip after them (the
+//      map, Make a copy, Move to, under a line, and for a CellDesigner map Download as MINERVA zip after them (the
 //      menus' table) 2. Each gives a file: the map's own, its PNG, its SVG (its zip). 3. The map's menu on
 //      empty space has the same three. 4. Several maps selected: none of one map's downloads (only Download N maps as
 //      MINERVA zip). 5. The Downloads window and the row under the
@@ -42,7 +42,7 @@ function viewerHunks() {
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
-  var menu = function () { return page.$$eval('.m2-cx > button, .m2-cx > a, .m2-cx > .m2-sep', function (l) { return l.map(function (x) { return x.classList.contains('m2-sep') ? '|' : x.textContent; }); }); };
+  var menu = function () { return page.$$eval('.m2-cx > button, .m2-cx > a, .m2-cx > .m2-sep, .m2-cx > .m2-cx-sub > button', function (l) { return l.map(function (x) { return x.classList.contains('m2-sep') ? '|' : x.textContent; }); }); };
   // a map not shown: a CellDesigner one
   var row = '#m2-list .m2-map[data-id$="-celldesigner"]:not(.m2-on):not(.m2-binned) >> nth=0';
   if (!(await page.$(row))) row = '#m2-list .m2-map:not(.m2-on):not(.m2-binned) >> nth=0';
@@ -50,7 +50,7 @@ function viewerHunks() {
   await page.click(row, { button: 'right' }); await page.waitForTimeout(300);
   var m1 = await menu(), dl = m1.filter(function (t) { return /^Download /.test(t); }), zip = /^Download CellDesigner XML$/.test(dl[0]) ? 1 : 0;   // a CellDesigner map: its MINERVA zip after the three
   ok('1. ' + id + ': three downloads' + (zip ? ', then Download as MINERVA zip' : ''), dl.length === 3 + zip && /^Download (CellDesigner XML|GraphML|SBGN-ML)$/.test(dl[0]) && dl[1] === 'Download PNG' && dl[2] === 'Download SVG' && (!zip || dl[3] === 'Download as MINERVA zip'), m1.join(' / '));
-  ok('1. after the map\'s own items, a group of their own between lines', m1.indexOf(dl[0]) > m1.indexOf('Move to...') && m1[m1.indexOf(dl[0]) - 1] === '|' && m1[m1.indexOf(dl[dl.length - 1]) + 1] === '|' && m1.indexOf(dl[dl.length - 1]) - m1.indexOf(dl[0]) === dl.length - 1, m1.join(' / '));
+  ok('1. after the map\'s own items, a group of their own between lines', m1.indexOf(dl[0]) > m1.indexOf('Move to\u25B6') && m1[m1.indexOf(dl[0]) - 1] === '|' && m1[m1.indexOf(dl[dl.length - 1]) + 1] === '|' && m1.indexOf(dl[dl.length - 1]) - m1.indexOf(dl[0]) === dl.length - 1, m1.join(' / '));
   var got = [];
   for (var i = 0; i < dl.length; i++) {
     if (i) { await page.click(row, { button: 'right' }); await page.waitForTimeout(300); }

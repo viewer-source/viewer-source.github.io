@@ -1,7 +1,7 @@
 // Several maps selected in the list, as in Finder (no token: the reader's maps in this browser).
 //   1. Cmd with a click adds a map, the map shown no longer lit alone; again takes it out.
 //   2. Shift with a click: every map from the last one clicked. 3. A drag beside the names: the box takes the maps.
-//   4. Right click on the selection: Move N maps to..., Delete N maps; Delete N maps puts them in Deleted.
+//   4. Right click on the selection: Move N maps to, Delete N maps; Delete N maps puts them in Deleted.
 //   5. Esc ends a selection. 6. A selected map dragged, no Shift: moved, the drop line straight.
 //   7. A map not selected pressed on its name is dragged, as in Finder (no box), and moved; Cmd with Z puts it back.
 //   10. A site map not selected (not a published copy: those move only with a token), dragged by its name onto another
@@ -69,7 +69,7 @@ function viewerHunks() {
   ok('3. the box takes the maps it crosses', (await lit()) === 'sel-b,sel-c,sel-d', await lit());
   await page.click(row('sel-c'), { button: 'right' }); await page.waitForTimeout(300);
   var menu = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); });
-  ok('4. the menu acts on the selection', menu.indexOf('Move 3 maps to...') >= 0 && menu.indexOf('Delete 3 maps') >= 0, menu.join(' | '));
+  ok('4. the menu acts on the selection', menu.indexOf('Move 3 maps to\u25B6') >= 0 && menu.indexOf('Delete 3 maps') >= 0, menu.join(' | '));
   await page.click('.m2-cx button:text-is("Delete 3 maps")'); await page.waitForTimeout(1500);
   var bin = await page.$eval('#m2-list .m2-bin', function (h) { return h.textContent; }).catch(function () { return ''; });
   ok('4. Delete 3 maps: in Deleted', /Deleted \(3\)/.test(bin) && !(await page.$(row('sel-b'))), bin);

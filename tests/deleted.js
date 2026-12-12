@@ -250,7 +250,7 @@ function viewerHunks() {
   // 6. the list kept where it is
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await page.waitForTimeout(1500);
   // the group Tests (started closed on this site) opened, so the list is taller than its panel
-  var tests6 = await page.$('#m2-list .m2-group.m2-shut[data-group="Tests"]'); if (tests6) { await tests6.click(); await page.waitForTimeout(800); }
+  var tests6 = await page.$('#m2-list .m2-group.m2-shut[data-group="Tests"] .m2-gx'); if (tests6) { await tests6.click(); await page.waitForTimeout(800); }
   var still = async function (sel) {
     var top = await page.$eval('#m2-list', function (b) { b.scrollTop = b.scrollHeight; return b.scrollTop; });
     await page.waitForTimeout(300);

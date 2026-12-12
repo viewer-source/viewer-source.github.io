@@ -87,7 +87,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var load = async function (page, h) { await page.goto(base + '#' + h, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); await list(page); };
   var menuOf = async function (page, id) {
     await list(page); var row = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await page.waitForTimeout(300);
-    var l = await page.$$eval('.m2-cx[role="menu"] > *', function (l) { return l.map(function (x) { return x.tagName === 'BUTTON' ? x.textContent.trim() : '|'; }); });
+    var l = await page.$$eval('.m2-cx[role="menu"] > *', function (l) { return l.map(function (x) { return x.tagName === 'BUTTON' ? x.textContent.trim() : x.classList.contains('m2-cx-sub') ? x.firstChild.textContent.trim() : '|'; }); });
     await page.keyboard.press('Escape'); await page.waitForTimeout(200); return l;
   };
   var pick = async function (page, id, item) { await list(page); var row = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); await row.scrollIntoViewIfNeeded(); await row.click({ button: 'right' }); await page.waitForTimeout(300); await page.click('.m2-cx button:text-is("' + item + '")'); await page.waitForTimeout(3000); };

@@ -137,8 +137,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       var r = await T.menu('#m2-list .m2-group:has-text("GraphML") >> nth=0', 'Rename group'); if (r) return r;
       await page.waitForTimeout(300); await page.keyboard.press('Control+A'); await page.keyboard.type('GraphML X'); await page.keyboard.press('Enter');
     });
-    await T.rec('Move to... (site map Glycogen muscle to another group)', async function () {
-      var r = await T.menu('#m2-list .m2-map[data-id="test-glycogen-muscle-graphml"]', 'Move to...'); if (r) return r;
+    await T.rec('Move to (site map Glycogen muscle to another group)', async function () {
+      var r = await T.menu('#m2-list .m2-map[data-id="test-glycogen-muscle-graphml"]', 'Move to'); if (r) return r;
       await page.waitForTimeout(300); var opts = await page.$$('.m2-cx button'); if (opts.length < 2) return 'no groups offered';
       var t = await opts[opts.length - 1].textContent(); await opts[opts.length - 1].click(); return 'to ' + t;
     });

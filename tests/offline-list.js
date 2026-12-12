@@ -121,7 +121,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   console.log('# A: three changes with GitHub cut off');
   S.net = 'down'; S.dialogs.length = 0;
   await menu(listSel(GLY), 'Rename map'); await typeIn('Glycolysis X');
-  await menu(listSel(MUS), 'Move to...'); var opts = await page.$$('.m2-cx button:not([disabled])'), to = (await opts[opts.length - 1].textContent()).trim(); await opts[opts.length - 1].click(); await page.waitForTimeout(1500);
+  await menu(listSel(MUS), 'Move to'); var opts = await page.$$('.m2-cx button:not([disabled])'), to = (await opts[opts.length - 1].textContent()).trim(); await opts[opts.length - 1].click(); await page.waitForTimeout(1500);
   await menu(listSel(LIV), 'Delete map'); await page.waitForTimeout(2500);
   ok('A no pop-up', !S.dialogs.length, S.dialogs.join(' || '));
   ok('A no red line', !(await red()), await red());

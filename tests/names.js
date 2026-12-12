@@ -91,7 +91,7 @@ function viewerHunks() {
   await menu('#m2-list .m2-group[data-group="AsthmaMap"]', 'New SBGN-ML map'); var g1 = await hash(); await toList();
   ok('4. a new map in AsthmaMap: Unnamed map (free there)', ((await row(g1)) || [])[0] === 'Unnamed map' && ((await row(g1)) || [])[2] === 'AsthmaMap', JSON.stringify(await row(g1)));
   await page.click('#m2-list .m2-map[data-id="' + a + '"]', { button: 'right' }); await page.waitForTimeout(300);
-  await page.click('.m2-cx button:text-is("Move to...")'); await page.waitForTimeout(400);
+  await page.click('.m2-cx button:text-is("Move to")'); await page.waitForTimeout(400);
   await page.click('.m2-cx button:text-is("AsthmaMap")'); await page.waitForTimeout(1500);
   ok('4. moved into AsthmaMap, where its name was taken: Unnamed map (1)', JSON.stringify(await row(a)) === JSON.stringify(['Unnamed map (1)', '.sbgn', 'AsthmaMap']), JSON.stringify(await row(a)));
 
@@ -112,13 +112,13 @@ function viewerHunks() {
   await menu('#m2-list .m2-map[data-id="test-acly-graphml"]', 'Make a copy'); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
   var cp6 = await page.evaluate(function () { var b = Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map')).filter(function (x) { return /^Copy of Acetyl-CoA synthesis/.test(x.querySelector('.m2-name').textContent); })[0]; return b && b.dataset.id; });
   await page.click('#m2-list .m2-map[data-id="' + cp6 + '"]', { button: 'right' }); await page.waitForTimeout(300);
-  await page.click('.m2-cx button:text-is("Move to...")'); await page.waitForTimeout(400);
+  await page.click('.m2-cx button:text-is("Move to")'); await page.waitForTimeout(400);
   await page.click('.m2-cx button:text-is("AsthmaMap")'); await page.waitForTimeout(1500);
   await menu('#m2-list .m2-map[data-id="' + cp6 + '"]', 'Rename map');
   await page.fill('#m2-list input.m2-map-edit', 'Acetyl-CoA synthesis'); await page.keyboard.press('Enter'); await page.waitForTimeout(800);
   ok('6. a map of the reader\'s named Acetyl-CoA synthesis (GraphML) in AsthmaMap', JSON.stringify(await row(cp6)) === JSON.stringify(['Acetyl-CoA synthesis', '.graphml', 'AsthmaMap']), JSON.stringify(await row(cp6)));
   await page.click('#m2-list .m2-map[data-id="test-acly-graphml"]', { button: 'right' }); await page.waitForTimeout(300);
-  await page.click('.m2-cx button:text-is("Move to...")'); await page.waitForTimeout(400);
+  await page.click('.m2-cx button:text-is("Move to")'); await page.waitForTimeout(400);
   await page.click('.m2-cx button:text-is("AsthmaMap")'); await page.waitForTimeout(1500);
   ok('6. the site map moved there without a token: Acetyl-CoA synthesis (1)', JSON.stringify(await row('test-acly-graphml')) === JSON.stringify(['Acetyl-CoA synthesis (1)', '.graphml', 'AsthmaMap']), JSON.stringify(await row('test-acly-graphml')));
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(4000); await list();

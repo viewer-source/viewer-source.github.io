@@ -3,11 +3,11 @@
 // earlier build, also one that agrees (a restore gives the page as it was before the delete). GitHub and the builds are played by this script.
 //   1. Delete map (into Deleted, under the GitHub tab), then Cmd+Z (Restore); an old build (before the delete) served, then the delete's build: the map stays
 //      out of Deleted; the restore's build settles it (atlas-page-sent emptied); every write stamps written:.
-//   2. Move to... another group, then to a third: an older build agreeing, then the first move's build: the map stays
+//   2. Move to another group, then to a third: an older build agreeing, then the first move's build: the map stays
 //      where it was put; the last move's build settles it.
-//   3. Move to... puts the map first in the group, in the list and in its page's order.
+//   3. Move to puts the map first in the group, in the list and in its page's order.
 //   4. Make a copy: the copy shown, no name field open.
-//   5. Move to..., Cmd+Z: its page back with its order; the move's build arriving after the undo changes nothing.
+//   5. Move to, Cmd+Z: its page back with its order; the move's build arriving after the undo changes nothing.
 //   node tests/build-lag.js [base address] [--local]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
@@ -105,7 +105,7 @@ function viewerHunks() {
   var sent = function () { return page.evaluate(function () { return localStorage.getItem('atlas-page-sent:' + location.pathname); }); };
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var menu = async function (sel, item) { await list(); await page.click(sel, { button: 'right' }); await page.waitForTimeout(300); await page.click('.m2-cx button:text-is("' + item + '")'); await page.waitForTimeout(2000); };
-  var moveTo = async function (g) { await menu('#m2-list .m2-map[data-id="' + SID + '"]', 'Move to...'); await page.click('.m2-cx button:text-is("' + g + '")'); await page.waitForTimeout(2500); };
+  var moveTo = async function (g) { await menu('#m2-list .m2-map[data-id="' + SID + '"]', 'Move to'); await page.click('.m2-cx button:text-is("' + g + '")'); await page.waitForTimeout(2500); };
   var load = async function () { await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000); await list(); };
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -130,7 +130,7 @@ function viewerHunks() {
   await moveTo('Tests');
   var b3 = snap();
   var gl = await page.$$eval('#m2-list .m2-map[data-group="Tests"]', function (l) { return l.map(function (x) { return x.dataset.id; }); });
-  ok('3. Move to...: first in the group', gl[0] === SID, gl.slice(0, 3).join());
+  ok('3. Move to: first in the group', gl[0] === SID, gl.slice(0, 3).join());
   var o3 = +files['maps/' + SID + '.md'].match(/^order: (-?\d+)$/m)[1];
   var min3 = Math.min.apply(null, served.filter(function (m) { return m.group === 'Tests' && m.id !== SID; }).map(function (m) { return m.order || 0; }));
   ok('3. its page\'s order before the group\'s first', b3.group === 'Tests' && o3 < min3, 'order ' + o3 + ', the group\'s first ' + min3);
@@ -142,7 +142,7 @@ function viewerHunks() {
   ok('2. then the first move\'s build: still in CellDesigner', (await groupOf(SID)) === 'CellDesigner', await groupOf(SID));
   built = b4; await load();
   ok('2. the last move\'s build: in CellDesigner, nothing held', (await groupOf(SID)) === 'CellDesigner' && !(await sent()), await sent());
-  // 5. Move to..., then Cmd+Z: back with its order; the move's build after it changes nothing
+  // 5. Move to, then Cmd+Z: back with its order; the move's build after it changes nothing
   var o4 = files['maps/' + SID + '.md'].match(/^order: (-?\d+)$/m)[1];
   await moveTo('Tests');
   var b5 = snap();

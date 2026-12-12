@@ -6,7 +6,7 @@
 //   3. GitHub holds the two private maps, not the public version, and Deleted.
 //   4. The address: the working version's ID opens it in GitHub, the public name the site's state in Website.
 //   5. The working version changed since published: no mark on either row (no comparison kept between the two).
-//   6. Right-click on the public version in Website: Rename map, Make a copy, Move to..., Open in GitHub, Delete map; no Publish.
+//   6. Right-click on the public version in Website: Rename map, Make a copy, Move to, Open in GitHub, Delete map; no Publish.
 //   7. E on the public version in Website: editing in Website, never another space, the map's row chosen, the address its
 //      public name.
 //   8. A reload keeps the space (the map's address kept), the map as edited; the list is never drawn without the switch first.
@@ -25,7 +25,7 @@
 //      map's page takes the name, its public version follows the map from then on (published: live), the row shows the
 //      new name at once and keeps its address; Cmd+Z gives the name back; a visitor, and Website maps not editable,
 //      get no rename. Run before 16.
-//  18. A Website row's Make a copy, Move to... and Delete map (book/website-editing.md): each done on its working map,
+//  18. A Website row's Make a copy, Move to and Delete map (book/website-editing.md): each done on its working map,
 //      its public version following the map, the row at once; each undone by Cmd+Z.
 //  16. The GitHub tab emptied by deleting its last map: the tabs stay, GitHub chosen, Deleted in sight; Cmd+Z brings it back
 //      there.
@@ -111,7 +111,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var menuOf = async function (page, id) {
     var x = await row(page, id); if (!x) return ['(no row)'];
     await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300);
-    var l = await page.$$eval('.m2-cx[role="menu"] > *', function (l) { return l.map(function (x) { return x.tagName === 'BUTTON' ? x.textContent.trim() : '|'; }); });
+    var l = await page.$$eval('.m2-cx[role="menu"] > *', function (l) { return l.map(function (x) { return x.tagName === 'BUTTON' ? x.textContent.trim() : x.classList.contains('m2-cx-sub') ? x.firstChild.textContent.trim() : '|'; }); });
     await page.keyboard.press('Escape'); await page.waitForTimeout(200); return l;
   };
   var pick = async function (page, id, item) {
@@ -179,7 +179,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   // 6. right-click in Site
   await load(page, PN);
   var M = await menuOf(page, PN);
-  ok('6. Rename map, Make a copy, Move to..., Open in GitHub, Delete map last; no Publish', M.slice(0, 4).join() === 'Rename map,Make a copy,Move to...,Open in GitHub' && M[M.length - 1] === 'Delete map' && !M.some(function (x) { return /^(Publish|Publish this version|Unpublish)$/.test(x); }), M.join(' / '));
+  ok('6. Rename map, Make a copy, Move to, Open in GitHub, Delete map last; no Publish', M.slice(0, 4).join() === 'Rename map,Make a copy,Move to\u25B6,Open in GitHub' && M[M.length - 1] === 'Delete map' && !M.some(function (x) { return /^(Publish|Publish this version|Unpublish)$/.test(x); }), M.join(' / '));
 
   // 7. E on the public version
   await load(page, PN);
@@ -212,7 +212,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await load(page, ID3 + '@site');
   ok('10. the site\'s state at <ID>@site, in Site', (await on(page)) === ID3 + '@site' && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await sw(page)));
   M = await menuOf(page, ID3 + '@site');
-  ok('10. its menu: the Website row\'s items', M.slice(0, 4).join() === 'Rename map,Make a copy,Move to...,Open in GitHub' && M[M.length - 1] === 'Delete map', M.join(' / '));
+  ok('10. its menu: the Website row\'s items', M.slice(0, 4).join() === 'Rename map,Make a copy,Move to\u25B6,Open in GitHub' && M[M.length - 1] === 'Delete map', M.join(' / '));
 
   // 11. leaving edit after E on the public version: back in Site on it
   await load(page, PN);
@@ -299,7 +299,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var tip17 = await page.$eval('#m2-list .m2-map[data-id="' + ID3 + '@site"]', function (x) { return x.title; });
   await page.dblclick('#m2-list .m2-map[data-id="' + ID3 + '@site"]'); await page.waitForTimeout(500);
   var noField = !(await page.$('#m2-list input.m2-map-edit'));
-  ok('17. Website maps not editable: no Rename map, Make a copy, Move to... or Delete map, no double-click rename', !M.some(function (x) { return /^(Rename map|Make a copy|Move to\.\.\.|Delete map)$/.test(x); }) && !/Double-click to rename/.test(tip17) && noField, M.join(' / ') + ' | ' + tip17 + ' | field ' + !noField);
+  ok('17. Website maps not editable: no Rename map, Make a copy, Move to or Delete map, no double-click rename', !M.some(function (x) { return /^(Rename map|Make a copy|Move to\u25B6|Delete map)$/.test(x); }) && !/Double-click to rename/.test(tip17) && noField, M.join(' / ') + ' | ' + tip17 + ' | field ' + !noField);
   await page.evaluate(function () { localStorage.removeItem('atlas-website-ro'); });
   // 17. a Website row renamed: ID3 (published at a commit, under its own ID) by a double-click
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control', NEW3 = 'Space test same renamed', front3 = function () { return D.files['maps/' + ID3 + '.md']; };
@@ -354,12 +354,12 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('18. its Website row at once, in the group, still in Website', !!crow && crow.group === 'Space test' && (await sw(page)) === 'Website* GitHub', JSON.stringify(crow) + ' ' + (await sw(page)));
   await page.mouse.click(700, 450); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(6000);
   ok('18. Cmd+Z: the copy in Deleted (off the website), its row gone', /deleted: /.test(cfront()) && !(await rowOf('Copy of ' + NAME1)), cfront() + ' | ' + JSON.stringify(await rowOf('Copy of ' + NAME1)));
-  // Move to...
+  // Move to
   await load(page, PN);
   var mr = await row(page, PN); await mr.click({ button: 'right' }); await page.waitForTimeout(300);
-  var mvb = await page.$('.m2-cx[role="menu"] > button:text-is("Move to...")'); if (mvb) await mvb.click(); await page.waitForTimeout(300);
+  var mvb = await page.$('.m2-cx[role="menu"] > .m2-cx-sub > button:text-is("Move to")'); if (mvb) await mvb.click(); await page.waitForTimeout(300);
   var tg = await page.$('.m2-cx[role="menu"] > button:text-is("SBGN samples - website examples")'); if (tg) await tg.click();
-  ok('18. Move to... offers the Website groups', !!mvb && !!tg);
+  ok('18. Move to offers the Website groups', !!mvb && !!tg);
   await page.waitForTimeout(6000);
   var g18 = await page.$eval('#m2-list .m2-map[data-id="' + PN + '"]', function (x) { return x.getAttribute('data-group'); }).catch(function () { return '(no row)'; });
   ok('18. moved: its page in the new group, following its map, the row there at once', /group: "SBGN samples - website examples"/.test(front1()) && /published: "live"/.test(front1()) && g18 === 'SBGN samples - website examples', front1() + ' | ' + g18);

@@ -1,0 +1,94 @@
+// A MINERVA project with groups a reader made inside it (own.js isTop, topU, packZip), zips made here, no token:
+//   1. A zip of a top level and two submaps opens as one flat group named after the zip: the top level first with its
+//      mark, the submaps after; no group inside it.
+//   2. A group made inside the project and a submap moved into it: the project's Download as MINERVA zip still puts
+//      the top level at the zip's root and every other map, the one in the inner group too, in submaps/; the inner
+//      group's first map gets no top level mark.
+//   3. Set as top level on the map in the inner group: it goes first in the project's group with the mark, the former
+//      top level first in the inner group; Cmd+Z puts both back in one step.
+//   node tests/minerva-nested.js [base address] [--local]
+require('./lib/side-left.js');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), zlib = require('zlib');
+var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
+var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mznest-'));
+var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
+function zipOf(entries) {   // a stored zip made here: [[name, text]]
+  var parts = [], cd = [], off = 0;
+  entries.forEach(function (e) {
+    var name = Buffer.from(e[0]), data = Buffer.from(e[1]), h = Buffer.alloc(30), c = Buffer.alloc(46);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt32LE(zlib.crc32(data), 14); h.writeUInt32LE(data.length, 18); h.writeUInt32LE(data.length, 22); h.writeUInt16LE(name.length, 26);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt32LE(zlib.crc32(data), 16); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(name.length, 28); c.writeUInt32LE(off, 42);
+    parts.push(h, name, data); cd.push(c, name); off += 30 + name.length + data.length;
+  });
+  var cdb = Buffer.concat(cd), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10); end.writeUInt32LE(cdb.length, 12); end.writeUInt32LE(off, 16);
+  return Buffer.concat(parts.concat([cdb, end]));
+}
+function names(file) { return cp.spawnSync('python3', ['-I', '-c', 'import sys,zipfile; print("|".join(zipfile.ZipFile(sys.argv[1]).namelist()))', file], { encoding: 'utf8' }).stdout.trim().split('|'); }
+var CD = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gate-one-input-v01.xml'), 'utf8');
+var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xml', CD]]);
+(async function () {
+  var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true }), page = await ctx.newPage(), errs = [], said = [];
+  page.on('pageerror', function (e) { errs.push(e.message); });
+  page.on('dialog', function (d) { said.push(d.message()); d.accept().catch(function () {}); });
+  if (local) { var ed = require('./editor-now.js')(here); await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); }); }
+  var wait = function (t) { return page.waitForTimeout(t || 800); };
+  var ready = async function () {
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await wait(3000);
+    if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
+    await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
+  };
+  var groupMaps = function (g) { return page.evaluate(function (g) { return Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)'), function (x) { return x.dataset.group === g; }).map(function (x) { return x.querySelector('.m2-name').textContent + (x.querySelector('.m2-top') ? ' [top level]' : ''); }); }, g); };
+  var groups = function () { return page.$$eval('#m2-list .m2-group.m2-mine', function (l) { return l.map(function (x) { return x.dataset.group; }); }); };
+  var settle = async function (until, ms) { var s = Date.now(); while (Date.now() - s < (ms || 120000)) { if (await until()) return true; await wait(1000); } return false; };
+  var row = function (g, name) { return '#m2-list .m2-map[data-group="' + g + '"]:has(.m2-name:text-is("' + name + '"))'; };
+  var download = async function (sel) {   // right-click sel, Download as MINERVA zip: the names in the zip
+    await page.click(sel, { button: 'right' }); await wait(400);
+    var dl = page.waitForEvent('download', { timeout: 60000 }).catch(function () { return null; });
+    await page.click('.m2-cx button:text-is("Download as MINERVA zip")');
+    var d = await dl; if (!d) return [];
+    var f = path.join(tmp, d.suggestedFilename()); await d.saveAs(f); return names(f);
+  };
+  await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
+  await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
+  await page.reload({ waitUntil: 'load' }); await ready();
+
+  // 1
+  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await wait(300);
+  var ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
+  await (await ch).setFiles([{ name: 'Proj.zip', mimeType: 'application/zip', buffer: PROJ }]);
+  await settle(async function () { var l = await groupMaps('Proj'); return l.length === 3 && l[0] === 'Proj [top level]'; }, 120000);
+  var p1 = await groupMaps('Proj'), gs = await groups();
+  ok('1. one flat group: the top level first with its mark, the submaps after', p1.join() === 'Proj [top level],Alpha,Beta' && gs.filter(function (g) { return g.indexOf('Proj/') === 0; }).length === 0, JSON.stringify([p1, gs]));
+
+  // 2
+  await page.click('#m2-list .m2-group[data-group="Proj"]', { button: 'right' }); await wait(300);
+  await page.click('.m2-cx button:text-is("New group inside")'); await wait(500);
+  await page.keyboard.press('Control+a'); await page.keyboard.type('Extra'); await page.keyboard.press('Enter'); await wait(1000);
+  await page.click(row('Proj', 'Beta'), { button: 'right' }); await wait(300);
+  await page.click('.m2-cx button:text-is("Move to")'); await wait(400);
+  var arrow = await page.$('.m2-cx button:has-text("Proj") .m2-cx-arrow');
+  if (arrow) { await arrow.click(); await wait(400); }
+  await page.click('.m2-cx button:text-is("Extra")'); await wait(1500);
+  var e2 = await groupMaps('Proj/Extra');
+  ok('2. Beta moved into Proj/Extra, no top level mark there', e2.join() === 'Beta', JSON.stringify(e2));
+  said = [];
+  var n2 = await download('#m2-list .m2-group[data-group="Proj"]');
+  ok('2. packed: the top level at the root, Alpha and Beta (from the inner group) in submaps/', n2[0] === 'Proj.xml' && n2.indexOf('submaps/Alpha.xml') >= 0 && n2.indexOf('submaps/Beta.xml') >= 0 && n2.length === 3, n2.join(' | ') + ' / ' + said.join(' | '));
+
+  // 3
+  await page.click(row('Proj/Extra', 'Beta'), { button: 'right' }); await wait(300);
+  var has = !!(await page.$('.m2-cx button:text-is("Set as top level")'));
+  if (has) await page.click('.m2-cx button:text-is("Set as top level")'); else await page.keyboard.press('Escape');
+  await wait(2000);
+  var t3 = await groupMaps('Proj'), x3 = await groupMaps('Proj/Extra');
+  ok('3. Set as top level from the inner group: first in Proj with the mark, the former top level in Extra', has && t3[0] === 'Beta [top level]' && t3.indexOf('Alpha') > 0 && x3.join() === 'Proj', JSON.stringify([has, t3, x3]));
+  await page.click(row('Proj', 'Alpha')); await wait(800);   // a press in the list: the keys go to the list's undo
+  await page.keyboard.press('Control+KeyZ'); await wait(2000);
+  var t4 = await groupMaps('Proj'), x4 = await groupMaps('Proj/Extra');
+  ok('3. Cmd+Z: both back in one step', t4.join() === 'Proj [top level],Alpha' && x4.join() === 'Beta', JSON.stringify([t4, x4]));
+
+  ok('no script errors', !errs.length, errs.join(' | '));
+  await b.close();
+  console.log(bad ? bad + ' WRONG' : 'all ok'); process.exit(bad ? 1 : 0);
+})();

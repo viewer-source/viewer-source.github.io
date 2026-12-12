@@ -12,7 +12,7 @@ import { findHidden, hiddenWords } from './hidden.js';
 import { ask } from './say.js';
 import { markOff, markOn, msgNow, msgSetup, noteSay, say, sayFolder, sayWait, settle as msgSettle, windowSay } from './msgs.js';
 import { outboxAll, outboxDone, outboxFresh, outboxGet, outboxKeep, outboxLoad } from './outbox.js';
-import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead, privSaved, privSoon } from './own.js';
+import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead, privSaved, privSoon } from './own.js';
 
     // ---------- the editor's shared core (editor/src/core.js) ----------
     // Moves only: nodes and bend points of a map, nudged in the map window. A CellDesigner map is edited as the GraphML
@@ -562,29 +562,31 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       var nm = file.replace(/(\.[^.]+)?$/, '-' + n + '$1');
       return dir.getFileHandle(nm).then(function () { return freeName(dir, file, n + 1); }, function () { return nm; });
     }
+    // a folder inside the reader's folder by its path ('a/b'), made where make is set; '' the folder itself
+    function subDir(dir, path, make) { return (path ? path.split('/') : []).reduce(function (q, x) { return q.then(function (d) { return d.getDirectoryHandle(x, { create: !!make }); }); }, Promise.resolve(dir)); }
     function toFolder(id, file, t, ours) {   // one at a time, in the order asked; the last argument: write only into a file this page wrote before
       if (!canFolder || !V.folderName() || !file || (repo() && token())) return fq;   // connected: GitHub is the only place saved to
       fq = fq.then(function () {
         return folder().then(function (f) {
           if (!f) return;
           var w = f.files[id];
-          if (w && w.name.indexOf('/') >= 0) w = null;   // its file in Deleted/ (own.js folderMove): written anew beside the others
+          if (w && w.name.indexOf('Deleted/') === 0) w = null;   // its file in Deleted/ (own.js folderMove): written anew beside the others
           if (ours && !w) return;
           return f.dir.queryPermission({ mode: 'readwrite' }).then(function (p) {
             folderOk = p === 'granted';
             if (!folderOk) { localBox(); return; }
-            var nm = w ? w.name : file;
-            return f.dir.getFileHandle(nm).then(function (h) { return h.getFile(); }, function () { return null; }).then(function (old) {
+            var path = w ? w.name : file, k = path.lastIndexOf('/'), sub = k < 0 ? '' : path.slice(0, k), nm = path.slice(k + 1), dir;   // a file read from a folder inside (its group): written there
+            return subDir(f.dir, sub).then(function (d) { dir = d; return d.getFileHandle(nm); }).then(function (h) { return h.getFile(); }, function () { return null; }).then(function (old) {
               // not written here (there before, or changed since by another program): beside it
-              return old && !(w && old.lastModified === w.mod && old.size === w.size) ? freeName(f.dir, file, 2) : nm;
+              return old && !(w && old.lastModified === w.mod && old.size === w.size) ? freeName(dir, nm, 2) : nm;
             }).then(function (nm2) {
               var h;
-              return f.dir.getFileHandle(nm2, { create: true }).then(function (x) { h = x; return h.createWritable(); })
+              return dir.getFileHandle(nm2, { create: true }).then(function (x) { h = x; return h.createWritable(); })
                 .then(function (wr) { return wr.write(t).then(function () { return wr.close(); }); })
                 .then(function () { return h.getFile(); })
-                .then(function (fl) { return folderFile(id, { name: nm2, mod: fl.lastModified, size: fl.size }); })
-                .then(function () {   // a new file: no record left under its name, and the map's own one (taken before) beside it
-                  if (w && w.name === nm2) return;
+                .then(function (fl) { return folderFile(id, { name: (sub ? sub + '/' : '') + nm2, mod: fl.lastModified, size: fl.size }); })
+                .then(function () {   // a new file: no record left under its name, and the map's own one (taken before) beside it; Original's records are kept for the folder's own files only
+                  if ((w && w.name === (sub ? sub + '/' : '') + nm2) || sub) return;
                   return origFolderDrop(f, nm2).then(function () { var r = origAll()[id]; if (r && (r.fill || r.node)) return origWrite(f, nm2, r); });
                 });
             });
@@ -660,6 +662,19 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
         var it = dir.values(), out = [];
         return (function next() { return it.next().then(function (x) { if (x.done) return out; out.push(x.value); return next(); }); })();
       };
+      // the files of the folders inside it too, each folder a group (its path a group inside a group), each file's path
+      // kept as its name (h.path); not Deleted/ (the maps deleted) nor a folder whose name starts with a dot (.viewer)
+      var deep = function (dir, path) {
+        return all(dir).then(function (hs) {
+          return hs.reduce(function (q, h) {
+            return q.then(function (out) {
+              if (h.kind !== 'directory') { h.path = path ? path + '/' + h.name : h.name; return out.concat([h]); }
+              if (h.name.charAt(0) === '.' || (!path && h.name === 'Deleted')) return out;
+              return deep(h, path ? path + '/' + h.name : h.name).then(function (more) { return out.concat(more); }, function () { return out; });
+            });
+          }, Promise.resolve([]));
+        });
+      };
       return mineIn.then(folder).then(function (f) {   // the reader's maps read first, else one would be added twice
         if (!f) return;
         return f.dir.queryPermission({ mode: 'readwrite' }).then(function (p) {
@@ -667,8 +682,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           var ours = {}, siteFiles = {}, twice = {};
           Object.keys(f.files).forEach(function (id) { ours[f.files[id].name] = id; });
           V.maps.forEach(function (m) { var n = (graphmlOf(m.site || m) || '').split('?')[0].split('/').pop(); if (!m.mine && n) { if (siteFiles[n] && siteFiles[n] !== (m.site || m)) twice[n] = 1; else siteFiles[n] = m.site || m; } });   // the site's maps' files (a draft kept here); a name two maps share, never read as either
-          return all(f.dir).then(function (hs) {
-            var zips = hs.filter(function (h) { return h.kind === 'file' && /\.zip$/i.test(h.name) && !f.files['zip:' + h.name]; });
+          return deep(f.dir, '').then(function (hs) {
+            var zips = hs.filter(function (h) { return h.kind === 'file' && h.path === h.name && /\.zip$/i.test(h.name) && !f.files['zip:' + h.name]; });
             return zips.reduce(function (q, h) {
               return q.then(function () { return h.getFile(); }).then(function (fl) {
                 return folderFile('zip:' + h.name, { name: h.name, mod: fl.lastModified, size: fl.size }).then(function () { return openZipFolder(fl); });
@@ -677,9 +692,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           }).then(function (hs) {
             return hs.filter(function (h) { return h.kind === 'file' && /\.(graphml|xml|sbgn|nwt)$/i.test(h.name); }).reduce(function (q, h) {
               return q.then(function () {
-                var id = ours[h.name];
-                if ((!id || id === 'seen:' + h.name) && siteFiles[h.name] && !twice[h.name]) return siteEdited(f, h, siteFiles[h.name]);
-                if (id ? !mine[id] : siteFiles[h.name.replace(/-\d+(\.[^.]+)$/, '$1')]) return;   // a site's map kept here
+                var id = ours[h.path], top = h.path === h.name;   // top: a file of the folder itself, else of a folder inside it (its group)
+                if (top && (!id || id === 'seen:' + h.name) && siteFiles[h.name] && !twice[h.name]) return siteEdited(f, h, siteFiles[h.name]);
+                if (id ? !mine[id] : top && siteFiles[h.name.replace(/-\d+(\.[^.]+)$/, '$1')]) return;   // a site's map kept here
                 var r = id ? mine[id] : null, w = r && f.files[r.id];
                 if (r && r.hidden) return;
                 return h.getFile().then(function (fl) {
@@ -689,9 +704,11 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
                     // content), so their original beside the copy written here, or a map taken off the
                     // list, is left as it is
                     if (!id && mineMatch(h.name, t)) return;
-                    return drawText(t).then(function (d) { return mineAdd(h.name, t, d, id || null); }).then(function (n) {
+                    var g = !id && !top ? h.path.slice(0, -h.name.length - 1) : undefined;   // a new file of a folder inside: in that group
+                    if (g !== undefined) groupMade(g);
+                    return drawText(t).then(function (d) { return mineAdd(h.name, t, d, id || null, g); }).then(function (n) {
                       news = true;
-                      return folderFile(n.id, { name: h.name, mod: fl.lastModified, size: fl.size });
+                      return folderFile(n.id, { name: h.path, mod: fl.lastModified, size: fl.size });
                     });
                   });
                 }).catch(function () {});   // not a map this viewer can draw: left out
@@ -4206,4 +4223,4 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { paintFix, snapFix, commitFix, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { subDir, paintFix, snapFix, commitFix, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

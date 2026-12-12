@@ -1,4 +1,4 @@
-// A group heading opened or closed stays under the pointer: scrolled to the list's end, a heading near the bottom is
+// A group heading opened or closed stays under the pointer: scrolled to the list's end, a heading near the bottom has its arrow
 // clicked six times (closed, opened, ...) and must keep its place on screen each time; the same for one at the top
 // and one in the middle; then the list is scrolled up and back, and the heading still opens and closes in place.
 //   node tests/list-fold-still.js [base address] [--page]
@@ -26,7 +26,7 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
   // every group open at the start
   await page.evaluate(function () { try { Object.keys(localStorage).forEach(function (k) { if (/closed/i.test(k)) localStorage.removeItem(k); }); } catch (e) {} });
   await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#m2-list .m2-group'); await page.waitForTimeout(3000);
-  var info = function (i) { return page.evaluate(function (i) { var box = document.getElementById('m2-list'), h = box.querySelectorAll('.m2-group')[i], r = h.getBoundingClientRect(); return { y: Math.round(r.top), x: Math.round(r.left + 40), cy: Math.round(r.top + r.height / 2), shut: h.classList.contains('m2-shut'), n: box.querySelectorAll('.m2-group').length, top: box.scrollTop, name: h.textContent }; }, i); };
+  var info = function (i) { return page.evaluate(function (i) { var box = document.getElementById('m2-list'), h = box.querySelectorAll('.m2-group')[i], r = h.getBoundingClientRect(); return { y: Math.round(r.top), x: Math.round(h.querySelector('.m2-gx') ? h.querySelector('.m2-gx').getBoundingClientRect().left + 8 : r.left + 40), cy: Math.round(r.top + r.height / 2), shut: h.classList.contains('m2-shut'), n: box.querySelectorAll('.m2-group').length, top: box.scrollTop, name: h.textContent }; }, i); };
   var n = (await info(0)).n;
   ok('the list scrolls', await page.evaluate(function () { var b = document.getElementById('m2-list'); return b.scrollHeight > b.clientHeight + 50; }));
   var trial = async function (what, i, scroll) {

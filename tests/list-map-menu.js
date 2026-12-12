@@ -1,6 +1,6 @@
 // The list's right-click menu on a map (own.js listItems) and maps moved between groups, on the root page.
 //   No token (GitHub answers 404; the reader's maps in this browser):
-//   1. On a reader's own map: Rename map, Make a copy, Move to... first, in that order; Delete map the menu's last line,
+//   1. On a reader's own map: Rename map, Make a copy, Move to first, in that order; Delete map the menu's last line,
 //      under a line of its own.
 //   2. Make a copy of it: Copy of <name>, the row right under the original, the copy opened (the address its id), no
 //      name field open.
@@ -9,9 +9,9 @@
 //   5. A site map (not a published copy; 5b a published copy, kept in this browser without a token) dragged by its name onto a map of another
 //      group: in that group; after a reload too (kept in this browser).
 //   With a token (GitHub played by this script: a repository in memory, blob shas as git makes them):
-//   6. On a site map with a page: Rename map, Make a copy, Move to... first; Delete map last, under a line.
+//   6. On a site map with a page: Rename map, Make a copy, Move to first; Delete map last, under a line.
 //   7. A site map dragged into another group: its maps/<id>.md written with that group (the move on the site).
-//   8. Move to... another group: its page's group written too, the map first in that group in the list.
+//   8. Move to another group: its page's group written too, the map first in that group in the list.
 //   No script error, no dialog.
 //   node tests/list-map-menu.js [base address] [--local]   (--local: the working tree's editor routed in)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
@@ -39,7 +39,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     };
     o.menuOf = async function (sel) {   // the menu's lines: names, '|' for a line
       await o.list(); await page.click(sel, { button: 'right' }); await page.waitForTimeout(300);
-      var l = await page.$$eval('.m2-cx[role="menu"] > *', function (l) { return l.map(function (x) { return x.tagName === 'BUTTON' ? x.textContent.trim() : '|'; }); });
+      var l = await page.$$eval('.m2-cx[role="menu"] > *', function (l) { return l.map(function (x) { return x.tagName === 'BUTTON' ? x.textContent.trim() : x.classList.contains('m2-cx-sub') ? x.firstChild.textContent.trim() : '|'; }); });
       await page.keyboard.press('Escape'); await page.waitForTimeout(200);
       return l;
     };
@@ -67,7 +67,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await o.load('test-acly-graphml');
   await o.menu('#m2-list .m2-map >> nth=0', 'New SBGN-ML map'); var a = await o.hash(); await o.toList();
   var M = await o.menuOf('#m2-list .m2-map[data-id="' + a + '"]');
-  ok('1. own map: Rename map, Make a copy, Move to... first', M.slice(0, 3).join() === 'Rename map,Make a copy,Move to...', M.join(' / '));
+  ok('1. own map: Rename map, Make a copy, Move to first', M.slice(0, 3).join() === 'Rename map,Make a copy,Move to\u25B6', M.join(' / '));
   ok('1. Delete map the last line, under a line of its own', M[M.length - 1] === 'Delete map' && M[M.length - 2] === '|' && M.indexOf('Delete map') === M.length - 1, M.join(' / '));
   var n0 = (await o.row(a))[0];
   await o.menu('#m2-list .m2-map[data-id="' + a + '"]', 'Make a copy');
@@ -141,7 +141,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   [p1, p2].forEach(function (x) { files['maps/' + x[0] + '.md'] = '---\ntitle: "' + x[2] + '"\ntopic: "' + x[2] + '"\ngroup: "' + x[1] + '"\norder: 5\n---\nIts text.\n'; });
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(4000); await o.list();
   M = await o.menuOf('#m2-list .m2-map[data-id="' + p1[0] + '"]');
-  ok('6. site map with a token: Rename map, Make a copy, Move to... first', M.slice(0, 3).join() === 'Rename map,Make a copy,Move to...', M.join(' / '));
+  ok('6. site map with a token: Rename map, Make a copy, Move to first', M.slice(0, 3).join() === 'Rename map,Make a copy,Move to\u25B6', M.join(' / '));
   ok('6. Delete map the last line, under a line of its own', M[M.length - 1] === 'Delete map' && M[M.length - 2] === '|', M.join(' / '));
   puts = [];
   await o.drag(p1[0], p2[0]); await page.waitForTimeout(2000);
@@ -149,10 +149,10 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('7. dragged into ' + p2[1] + ': in that group in the list', ((await o.row(p1[0])) || [])[1] === p2[1], JSON.stringify(await o.row(p1[0])));
   ok('7. and its page written with that group', puts.indexOf('maps/' + p1[0] + '.md') >= 0 && g7 === p2[1], puts.join() + ' group ' + g7);
   puts = [];
-  await o.menu('#m2-list .m2-map[data-id="' + p1[0] + '"]', 'Move to...'); await page.click('.m2-cx button:text-is("' + p1[1] + '")'); await page.waitForTimeout(3000);
+  await o.menu('#m2-list .m2-map[data-id="' + p1[0] + '"]', 'Move to'); await page.click('.m2-cx button:text-is("' + p1[1] + '")'); await page.waitForTimeout(3000);
   var g8 = (files['maps/' + p1[0] + '.md'].match(/^group: "(.*)"$/m) || [])[1];
   var first8 = await page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (x) { return (x.dataset.group || '') === g; }).map(function (x) { return x.dataset.id; })[0]; }, p1[1]);
-  ok('8. Move to... back to ' + p1[1] + ': its page written with that group', puts.indexOf('maps/' + p1[0] + '.md') >= 0 && g8 === p1[1], puts.join() + ' group ' + g8);
+  ok('8. Move to back to ' + p1[1] + ': its page written with that group', puts.indexOf('maps/' + p1[0] + '.md') >= 0 && g8 === p1[1], puts.join() + ' group ' + g8);
   ok('8. first in that group in the list', first8 === p1[0], first8);
   ok('no dialog', !dialogs.length, dialogs.join(' | '));
   ok('no script error', !errs.length, errs.join(' | '));

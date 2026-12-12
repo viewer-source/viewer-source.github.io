@@ -8902,10 +8902,12 @@
   }
   function mineGroupsHere() {
     var site2 = (V.siteList || []).map(function(m) {
-      return m.group;
+      return m.group || "";
     });
     return mineGroups().filter(function(g) {
-      return site2.indexOf(g) < 0;
+      return !site2.some(function(s) {
+        return gIn(s, g);
+      });
     });
   }
   function ownGroup(name2) {
@@ -8914,11 +8916,33 @@
   function sameName(a, b) {
     return String(a).toLowerCase() === String(b).toLowerCase();
   }
+  function gUp(p) {
+    var k = p.lastIndexOf("/");
+    return k < 0 ? "" : p.slice(0, k);
+  }
+  function gLeaf(p) {
+    return p.slice(p.lastIndexOf("/") + 1);
+  }
+  function gIn(p, a) {
+    return !!a && (p === a || p.indexOf(a + "/") === 0);
+  }
+  function gJoin(up2, leaf) {
+    return up2 ? up2 + "/" + leaf : leaf;
+  }
+  function gAll() {
+    var ns = (V.siteList || []).map(function(m) {
+      var g = V.movedOf(m.id);
+      return g === null ? m.group || "" : g;
+    }).concat(mineGroups(), V.listGroups());
+    return ns.reduce(function(a, n) {
+      for (var k = n.indexOf("/"); k >= 0; k = n.indexOf("/", k + 1)) a.push(n.slice(0, k));
+      if (n) a.push(n);
+      return a;
+    }, []);
+  }
   function groupTaken(v, was) {
-    return !sameName(v, was || "") && (V.siteList || []).map(function(m) {
-      return m.group || "";
-    }).concat(mineGroups(), V.listGroups()).some(function(g) {
-      return g && sameName(g, v);
+    return !sameName(v, was || "") && gAll().some(function(g) {
+      return sameName(g, v);
     });
   }
   function mineValid(v, was) {
@@ -8937,6 +8961,8 @@
     f.value = o.value;
     f.placeholder = o.label;
     f.setAttribute("aria-label", o.label);
+    var lv = at2.style.getPropertyValue("--m2-lv");
+    if (lv) f.style.setProperty("--m2-lv", lv);
     at2.replaceWith(f);
     f.scrollIntoView({ block: "nearest" });
     f.focus();
@@ -8978,77 +9004,99 @@
   function canRenameGroup(name2) {
     return !!name2 && (ownGroup(name2) || V.listGroups().indexOf(name2) >= 0);
   }
-  function renameSiteGroup(was) {
-    if (naming) naming(true);
-    var at2 = document.getElementById("m2-list").querySelector('.m2-group:not(.m2-mine):not(.m2-bin)[data-group="' + CSS.escape(was) + '"]');
-    if (!at2) return;
-    var clean = function(v) {
-      return (v || "").replace(/["\\]/g, "").trim();
-    };
-    var taken = function(v) {
-      return v !== was && groupTaken(v, was);
-    };
-    inPlace(at2, {
-      cls: "m2-group-edit",
-      max: 60,
-      value: was,
-      label: "Name of the group",
-      bad: function(v) {
-        v = clean(v);
-        return v && taken(v) ? "Group name taken." : "";
-      },
-      end: function(v) {
-        v = clean(v);
-        if (!v || v === was || taken(v)) return;
-        var ex = (V.siteList || []).filter(function(m) {
-          return m.example;
-        }).map(function(m) {
-          return m.id;
-        });
-        var fwd = siteGroupRename(was, v);
-        listDid(function() {
-          return fwd.then(function() {
-            return siteGroupRename(v, was, ex);
-          });
-        }, function() {
-          return siteGroupRename(was, v);
-        });
+  function cleanName(v) {
+    return (v || "").replace(/["\\]/g, "").trim();
+  }
+  function remap(fn, home) {
+    var gh2 = !!(repo() && token()), log2 = { gs: mineGroups(), recs: {}, moved: {}, pages: {}, pubs: {}, ex: [], order: V.orderNow(), closed: Object.assign({}, V.closed) }, sent = [], pubs = {};
+    mineGroupsSet(log2.gs.map(function(g) {
+      var n = fn(g);
+      return n === null ? g : n !== g && gIn(g, n) ? "" : n;
+    }).filter(function(g, i, a) {
+      return g && a.indexOf(g) === i;
+    }));
+    Object.keys(mine).forEach(function(id) {
+      var r = mine[id], n = fn(r.group || "");
+      if (n === null) return;
+      log2.recs[id] = r.group;
+      r.group = n;
+      minePut(r).catch(function() {
+      });
+    });
+    (V.siteList || []).forEach(function(m) {
+      var mv2 = V.movedOf(m.id), g = mv2 === null ? m.group || "" : mv2, n = fn(g);
+      if (n === null) return;
+      var page = gh2 && g === (m.group || "") && canRename(m, true);
+      log2.moved[m.id] = mv2;
+      V.setMoved(m.id, home && !n && !page && mv2 !== null ? null : n);
+      if (page) {
+        log2.pages[m.id] = g;
+        sent.push([m.id, n]);
+        if (m.example) log2.ex.push(m.id);
+      }
+      if (gh2 && m.published && !m.publicAt) {
+        log2.pubs[m.id] = g;
+        (pubs[n] = pubs[n] || []).push(m.id);
       }
     });
+    V.groupsRemap(fn);
+    pubsTo(pubs);
+    log2.sent = pagesTo(sent, null);
+    V.refreshMine();
+    return log2;
   }
-  function siteGroupRename(was, v, ex) {
-    var gh2 = !!(repo() && token()), pages = [], pubs = [];
-    (V.siteList || []).forEach(function(m) {
-      var g = V.movedOf(m.id);
-      if (g === null) g = m.group || "";
-      if (g !== was) return;
-      V.setMoved(m.id, v);
-      if (gh2 && canRename(m, true)) pages.push(m.id);
-      if (gh2 && m.published && !m.publicAt) pubs.push(m.id);
-    });
-    if (pubs.length) pubGroupTo(pubs, v).catch(function(e) {
-      tell(pubSay(e, "Published maps not moved to " + v + " on the website"));
-    });
-    Object.keys(mine).forEach(function(k) {
-      var r = mine[k];
-      if (r.group === was) {
-        r.group = v;
+  function unmap(log2) {
+    mineGroupsSet(log2.gs);
+    Object.keys(log2.recs).forEach(function(id) {
+      var r = mine[id];
+      if (r) {
+        r.group = log2.recs[id];
         minePut(r).catch(function() {
         });
       }
     });
-    V.regroupRename(was, v);
-    if (V.closed[was]) {
-      V.closed[v] = true;
-      delete V.closed[was];
-      V.saveClosed();
-    }
+    var back2 = [], pubs = {};
+    Object.keys(log2.moved).forEach(function(id) {
+      if (id in log2.pages) {
+        V.setMoved(id, log2.pages[id]);
+        back2.push([id, log2.pages[id]]);
+      } else V.setMoved(id, log2.moved[id]);
+    });
+    Object.keys(log2.pubs).forEach(function(id) {
+      var g = log2.pubs[id];
+      (pubs[g] = pubs[g] || []).push(id);
+    });
+    Object.keys(V.closed).forEach(function(k) {
+      delete V.closed[k];
+    });
+    Object.assign(V.closed, log2.closed);
+    V.saveClosed();
+    V.orderPut(log2.order);
+    pubsTo(pubs);
+    var p = pagesTo(back2, log2.ex);
     V.refreshMine();
-    return pages.length ? opSend("group", { ids: pages, g: v, ex: ex || null }, pages).catch(function(e) {
-      tell(was + " renamed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
-    }) : Promise.resolve();
+    return p;
   }
-  function siteGroupTo(ids, g, ex) {
+  function pubsTo(pubs) {
+    Object.keys(pubs).forEach(function(g) {
+      pubGroupTo(pubs[g], g).catch(function(e) {
+        tell(pubSay(e, "Published maps not moved to " + (g || "the top") + " on the website"));
+      });
+    });
+  }
+  function pagesTo(list3, ex) {
+    if (!list3.length) return Promise.resolve();
+    var ids = list3.map(function(x) {
+      return x[0];
+    }), gs = {};
+    list3.forEach(function(x) {
+      gs[x[0]] = x[1];
+    });
+    return opSend("group", { ids, g: list3[0][1], gs, ex: ex || null }, ids).catch(function(e) {
+      tell("Groups changed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
+    });
+  }
+  function siteGroupTo(ids, g, ex, gs) {
     var tries = 0, post = ghPost;
     var go = function() {
       return api("/git/ref/heads/main").then(ghJson).then(function(ref) {
@@ -9058,10 +9106,11 @@
           }).then(function(d) {
             if (!d) return null;
             var md = textOf(d.content), fm = /^---(\r?\n)([\s\S]*?)\r?\n---/.exec(md);
+            var gOf = gs && gs[id] != null ? gs[id] : g;
             if (!fm) return null;
-            var head = fm[2].replace(/^group:[^\r\n]*/m, "group: " + JSON.stringify(g)).replace(/^example:.*(\r?\n|$)/m, "").replace(/\r?\n$/, "");
+            var head = fm[2].replace(/^group:[^\r\n]*/m, "group: " + JSON.stringify(gOf)).replace(/^example:.*(\r?\n|$)/m, "").replace(/\r?\n$/, "");
             if ((ex || []).indexOf(id) >= 0) head += fm[1] + "example: true";
-            if (!/^group:/m.test(head)) head += fm[1] + "group: " + JSON.stringify(g);
+            if (!/^group:/m.test(head)) head += fm[1] + "group: " + JSON.stringify(gOf);
             return { path: "maps/" + id + ".md", mode: "100644", type: "blob", content: "---" + fm[1] + head + md.slice(3 + fm[1].length + fm[2].length) };
           });
         })).then(function(tree) {
@@ -9082,18 +9131,103 @@
     };
     return go();
   }
-  function renameGroup(was) {
-    if (was && !ownGroup(was)) return renameSiteGroup(was);
+  function remapU(fn, also, home) {
+    var log2 = null, run = function() {
+      log2 = fn ? remap(fn, home) : { gs: mineGroups(), recs: {}, moved: {}, pages: {}, pubs: {}, ex: [], order: V.orderNow(), closed: Object.assign({}, V.closed), sent: Promise.resolve() };
+      if (also) {
+        also();
+        V.refreshMine();
+      }
+      return log2.sent;
+    };
+    var fwd = run();
+    listDid(function() {
+      var l = log2;
+      return fwd.then(function() {
+        return unmap(l);
+      });
+    }, function() {
+      fwd = run();
+      return fwd;
+    });
+    return fwd;
+  }
+  function moveFn(was, to) {
+    return function(g) {
+      return g === was ? to : g.indexOf(was + "/") === 0 ? to + g.slice(was.length) : null;
+    };
+  }
+  function groupCan(g, into) {
+    var to = gJoin(into, gLeaf(g));
+    return !gIn(into, g) && (to === g || !groupTaken(to, g));
+  }
+  function groupMove(g, into, before) {
+    if (!groupCan(g, into)) return Promise.resolve(false);
+    var to = gJoin(into, gLeaf(g));
+    return remapU(to === g ? null : moveFn(g, to), function() {
+      if (V.closed[into]) {
+        delete V.closed[into];
+        V.saveClosed();
+      }
+      groupPlace(to, before);
+    }).then(function() {
+      return true;
+    });
+  }
+  function groupPlace(g, before) {
+    var d = V.groupOrder(), sub = d.filter(function(p) {
+      return gIn(p, g);
+    }), rest = d.filter(function(p) {
+      return !gIn(p, g);
+    }), up2 = gUp(g);
+    var at2 = before ? rest.indexOf(before) : -1;
+    if (at2 < 0) {
+      at2 = rest.length;
+      var k = up2 ? rest.indexOf(up2) : -1;
+      if (k >= 0) {
+        at2 = k + 1;
+        while (at2 < rest.length && gIn(rest[at2], up2)) at2++;
+      }
+    }
+    var to = rest.slice(0, at2).concat(sub.length ? sub : [g], rest.slice(at2));
+    V.groupsOrder(to);
+    var gs = mineGroups(), rank = function(x) {
+      var i = to.indexOf(x);
+      return i < 0 ? 1e6 + gs.indexOf(x) : i;
+    };
+    mineGroupsSet(gs.slice().sort(function(a, b) {
+      return rank(a) - rank(b);
+    }));
+  }
+  function besideAfter(g) {
+    var d = V.groupOrder(), up2 = gUp(g), k = d.indexOf(g);
+    for (var i = k + 1; k >= 0 && i < d.length; i++) {
+      if (gIn(d[i], g)) continue;
+      if (up2 && !gIn(d[i], up2)) return null;
+      if (gUp(d[i]) === up2) return d[i];
+    }
+    return null;
+  }
+  function firstInside(g) {
+    var d = V.groupOrder();
+    for (var i = 0; i < d.length; i++) if (gUp(d[i]) === g) return d[i];
+    return null;
+  }
+  function renameGroup(was, inside3) {
     if (naming) naming(true);
     var box3 = document.getElementById("m2-list"), at2 = null, fresh2 = null;
     if (!was) {
-      fresh2 = was = "New group";
-      for (var k = 2; !mineValid(was); k++) was = fresh2 + " " + k;
+      if (inside3 && V.closed[inside3]) {
+        delete V.closed[inside3];
+        V.saveClosed();
+      }
+      fresh2 = was = gJoin(inside3 || "", "New group");
+      for (var k = 2; groupTaken(was); k++) was = fresh2 + " " + k;
       fresh2 = was;
       mineGroupsSet([was].concat(mineGroups()));
       V.refreshMine();
     }
-    if (!(at2 = box3.querySelector('.m2-group.m2-mine[data-group="' + CSS.escape(was) + '"]'))) {
+    if (!(at2 = box3.querySelector('.m2-group:not(.m2-bin):not(.m2-link-group)[data-group="' + CSS.escape(was) + '"]'))) {
       if (fresh2) {
         mineGroupsSet(mineGroups().filter(function(g) {
           return g !== fresh2;
@@ -9102,61 +9236,43 @@
       }
       return;
     }
+    var up2 = gUp(was), path = function(v) {
+      return gJoin(up2, cleanName(v));
+    };
+    var why = function(v) {
+      v = cleanName(v);
+      return !v ? "" : v.indexOf("/") >= 0 ? "A group name cannot hold /." : groupTaken(path(v), was) ? "Group name taken." : "";
+    };
     inPlace(at2, {
       cls: "m2-group-edit",
       max: 60,
-      value: was || "",
+      value: gLeaf(was),
       label: "Name of the group",
-      bad: function(v) {
-        return v && !mineValid(v, was) ? "Group name taken." : "";
-      },
+      bad: why,
       end: function(v) {
-        if (fresh2 && (!v || !mineValid(v, was))) return mineGroupsSet(mineGroups().filter(function(g) {
+        var to = v && !why(v) ? path(v) : null;
+        if (fresh2 && !to) return mineGroupsSet(mineGroups().filter(function(g) {
           return g !== fresh2;
         }));
-        if (!v || v === was || !mineValid(v, was)) {
-          if (fresh2) listDid(function() {
-            removeGroup(fresh2);
+        if (fresh2) {
+          if (to !== fresh2) mineGroupsSet(mineGroups().map(function(g) {
+            return g === fresh2 ? to : g;
+          }));
+          listDid(function() {
+            removeGroup(to);
           }, function() {
-            groupBack(fresh2, 0);
+            groupBack(to, 0);
           });
           return;
         }
-        ownGroupTo(was, v);
-        if (fresh2) listDid(function() {
-          removeGroup(v);
-        }, function() {
-          groupBack(v, 0);
-        });
-        else listDid(function() {
-          ownGroupTo(v, was);
-          V.refreshMine();
-        }, function() {
-          ownGroupTo(was, v);
-          V.refreshMine();
-        });
+        if (to && to !== was) remapU(moveFn(was, to));
       }
     });
   }
-  function ownGroupTo(was, v) {
-    var gs = mineGroups(), k = gs.indexOf(was);
-    if (k < 0) return;
-    gs[k] = v;
-    Object.keys(mine).forEach(function(id) {
-      var r = mine[id];
-      if (r.group === was) {
-        r.group = v;
-        minePut(r).catch(function() {
-        });
-      }
-    });
-    V.regroupRename(was, v);
-    if (V.closed[was]) {
-      V.closed[v] = true;
-      delete V.closed[was];
-      V.saveClosed();
-    }
-    mineGroupsSet(gs);
+  function groupMade(g) {
+    if (g && !mineGroups().some(function(x) {
+      return sameName(x, g);
+    })) mineGroupsSet(mineGroups().concat([g]));
   }
   function groupBack(name2, at2) {
     var gs = mineGroups().filter(function(g) {
@@ -9196,6 +9312,12 @@
       V.saveClosed();
     }
     V.refreshMine();
+  }
+  function removeU(name2) {
+    var up2 = gUp(name2);
+    return remapU(function(g) {
+      return g === name2 ? up2 : g.indexOf(name2 + "/") === 0 ? gJoin(up2, g.slice(name2.length + 1)) : null;
+    }, null, true);
   }
   var addTo;
   function fileGroupAt(el) {
@@ -9296,9 +9418,15 @@
       }).filter(Boolean), mv2 = ms.filter(movable), del = ms.filter(function(x2) {
         return canDelete(x2, gh2);
       });
-      if (mv2.length && V.listGroups().length) mapItems.push(["Move " + mv2.length + " maps to...", function() {
-        moveMenuMany(mv2, x, y);
-      }]);
+      var mvIds = mv2.map(function(q) {
+        return q.id;
+      });
+      if (mv2.length && V.listGroups().length) mapItems.push(["Move " + mv2.length + " maps to", null, false, null, groupsMenu(function(n) {
+        V.pickSet([]);
+        moveU(mvIds, n, true);
+      }, function() {
+        return false;
+      })]);
       var cds = ms.filter(function(q) {
         return !q.binned;
       });
@@ -9322,11 +9450,9 @@
         return copyMap(m.id);
       });
     }]);
-    if (m && movable(m) && V.listGroups().length) mapItems.push(["Move to...", function() {
-      moveMenu(m, x, y);
-    }]);
+    if (m && movable(m) && V.listGroups().length) mapItems.push(moveItem(m));
     if (m && canTop(m)) mapItems.push(["Set as top level", function() {
-      moveU([m.id], m.group, true);
+      topU(m);
     }]);
     if (m && backable().indexOf(m) >= 0) mapItems.push(["Back to the website's version", function() {
       backToSite([m]);
@@ -9349,18 +9475,32 @@
     if (mapItems.length) items2 = mapItems.concat([null], items2);
     items2.mapItems = mapItems.length;
     var siteG = t && !m && tg && !ownGroup(tg) && !t.dataset.bin && canRenameGroup(tg) ? tg : null;
-    var packG = t && !m && tg && !t.dataset.bin && inSightGroup(tg).length && inSightGroup(tg).every(cdOf) ? tg : null;
+    var packG = t && !m && tg && !t.dataset.bin && inSightGroup(tg, true).length && inSightGroup(tg, true).every(cdOf) ? tg : null;
     if (packG) items2 = [packItem("Download as MINERVA zip", function() {
-      packZip(inSightGroup(packG), true, packG);
+      packZip(inSightGroup(packG, true), true, packG);
     }), null].concat(items2);
-    if (onGroup || siteG) items2 = [["Rename group", function() {
-      renameGroup(siteG || g);
-    }], null].concat(items2);
+    if (onGroup || siteG) {
+      var hg = siteG || g, gi = [["Rename group", function() {
+        renameGroup(hg);
+      }]];
+      if (!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]')) gi.push(["New group inside", function() {
+        renameGroup(null, hg);
+      }]);
+      gi.push(["Move to", null, false, null, groupsMenu(function(n) {
+        groupMove(hg, n, firstInside(n));
+      }, function(n) {
+        return n === gUp(hg) || !groupCan(hg, n);
+      }, hg)]);
+      if (gUp(hg)) gi.push(["Move out of this group", function() {
+        groupMove(hg, gUp(gUp(hg)), besideAfter(gUp(hg)));
+      }, !groupCan(hg, gUp(gUp(hg)))]);
+      items2 = gi.concat([null], items2);
+    }
     if (onGroup) items2.last = [["Remove group", function() {
       removeU(g);
     }]];
     var dg = t && !m && tg && !t.dataset.bin ? groupMaps(tg, gh2) : null;
-    if (dg && (dg.length || onGroup && !inGroup(tg).length)) (items2.last = items2.last || []).push(["Delete group", function() {
+    if (dg && (dg.length || onGroup && !inGroup(tg, true).length)) (items2.last = items2.last || []).push(["Delete group", function() {
       deleteGroupU(tg, dg);
     }, false, DEL_KEY]);
     if (m && canDelete(m, gh2)) items2.last = [["Delete map", function() {
@@ -9437,43 +9577,41 @@
     V.placeMap(id, g, before);
     V.refreshMine();
   }
-  function moveMenuMany(ms, x, y) {
-    var site2 = (V.siteList || []).map(function(s) {
-      return s.group;
-    }), ids = ms.map(function(m) {
-      return m.id;
+  function groupsMenu(pick, here2, skip) {
+    var site2 = (V.siteList || []).map(function(q) {
+      return q.group || "";
     });
-    var gs = V.listGroups().filter(function(n) {
-      return n && (ownGroup(n) || site2.indexOf(n) >= 0);
-    });
-    V.listMenu(x, y, [["No group", function() {
-      V.pickSet([]);
-      moveU(ids, "", true);
-    }], null].concat(gs.map(function(n) {
-      return [n, function() {
-        V.pickSet([]);
-        moveU(ids, n, true);
-      }];
-    })));
+    var known2 = function(n) {
+      return groupsHere.some(function(g) {
+        return gIn(g, n);
+      }) || site2.some(function(g) {
+        return gIn(g, n);
+      });
+    };
+    var gs = V.gTree(V.listGroups().filter(function(n) {
+      return n && known2(n) && !(skip && gIn(n, skip));
+    }));
+    var kids = function(up2) {
+      return gs.filter(function(n) {
+        return gUp(n) === up2;
+      }).map(function(n) {
+        var sub = kids(n);
+        return [gLeaf(n), function() {
+          pick(n);
+        }, here2(n), null, sub.length ? sub : null];
+      });
+    };
+    return [["Top level", function() {
+      pick("");
+    }, here2("")], null].concat(kids(""));
   }
-  function moveMenu(m, x, y, then) {
-    var site2 = (V.siteList || []).map(function(s) {
-      return s.group;
-    });
-    var gs = V.listGroups().filter(function(n) {
-      return n && (ownGroup(n) || site2.indexOf(n) >= 0);
-    });
-    var go = function(n) {
+  function moveItem(m, then) {
+    return ["Move to", null, false, null, groupsMenu(function(n) {
       var p = moveU([m.id], n, true);
       if (then) Promise.resolve(p).then(then);
-    };
-    V.listMenu(x, y, [["No group", function() {
-      go("");
-    }, !m.group], null].concat(gs.map(function(n) {
-      return [n, function() {
-        go(n);
-      }, n === m.group];
-    })));
+    }, function(n) {
+      return n === (m.group || "");
+    })];
   }
   function canCopy(m) {
     return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m) && (!sbMap(m) || /^(maps|published)\/[^/]+\.sbgn$/.test(m.editPath || "")));
@@ -9903,7 +10041,9 @@
     var e = {
       id: r.id,
       title: r.title,
-      group: r.group && (groupsHere.indexOf(r.group) >= 0 || V.siteGroupOf(r.group)) ? r.group : "",
+      group: r.group && (groupsHere.some(function(g) {
+        return gIn(g, r.group);
+      }) || V.siteGroupOf(r.group)) ? r.group : "",
       topic: r.id,
       mine: true,
       file: r.file,
@@ -10762,11 +10902,9 @@
     if (canCopy(w)) top.push(["Make a copy", function() {
       webCopy(m);
     }]);
-    if (movable(w) && V.listGroups().length) top.push(["Move to...", function() {
-      moveMenu(w, x, y, function() {
-        return goLive(w);
-      });
-    }]);
+    if (movable(w) && V.listGroups().length) top.push(moveItem(w, function() {
+      return goLive(w);
+    }));
     if (canDelete(w, true)) last.push(["Delete map", function() {
       webDelete(m);
     }, false, DEL_KEY]);
@@ -11695,11 +11833,36 @@
     if (!(g in mgMemo.first)) mgMemo.first[g] = inGroup(g)[0] || null;
     return mgMemo.first[g];
   }
+  function projectOf(g) {
+    var p = null;
+    for (var u = g; u; u = gUp(u)) if (minervaGroup(u)) p = u;
+    return p;
+  }
   function isTop(m) {
-    return !!m && !m.binned && !!m.group && !!recIds && firstOf(m.group) === m && minervaGroup(m.group);
+    return !!m && !m.binned && !!m.group && !!recIds && firstOf(m.group) === m && projectOf(m.group) === m.group;
   }
   function canTop(m) {
-    return !!m && !m.binned && !!m.group && !!recIds && firstOf(m.group) !== m && minervaGroup(m.group) && movable(m);
+    var p = !!m && !m.binned && !!m.group && !!recIds && projectOf(m.group);
+    return !!p && firstOf(p) !== m && movable(m);
+  }
+  function topU(m) {
+    var p = projectOf(m.group), old = firstOf(p), from = m.group, n = listPast.length;
+    if (from === p || !old || !movable(old)) return moveU([m.id], p, true);
+    return moveU([m.id], p, true).then(function() {
+      return moveU([old.id], from, true);
+    }).then(function() {
+      if (listPast.length !== n + 2) return;
+      var b = listPast.pop(), a = listPast.pop();
+      listDid(function() {
+        return Promise.resolve(b.undo()).then(function() {
+          return a.undo();
+        });
+      }, function() {
+        return Promise.resolve(a.redo()).then(function() {
+          return b.redo();
+        });
+      });
+    });
   }
   function zipPath(m, rec, top) {
     var at2 = rec && rec.maps.filter(function(x) {
@@ -11907,8 +12070,8 @@
         URL.revokeObjectURL(u);
       }, 1e4);
       packing = false;
-      if (g && packedGroups.indexOf(g) < 0 && whole) {
-        packedGroups.push(g);
+      if (whole && name2 && packedGroups.indexOf(name2) < 0) {
+        packedGroups.push(name2);
         packedSaved();
         mgMemo = null;
         V.refreshMine();
@@ -12707,7 +12870,7 @@
         return frontWrite(a.id, frontEdit(a.id, a.spec), a.message, 0);
       },
       group: function(a) {
-        return siteGroupTo(a.ids, a.g, a.ex);
+        return siteGroupTo(a.ids, a.g, a.ex, a.gs);
       },
       bin: function(a) {
         var at2 = (/* @__PURE__ */ new Date()).toISOString();
@@ -13099,9 +13262,14 @@
   }
   function goneBack(name2) {
     var o = goneRead();
-    if (!name2 || !(name2 in o)) return;
-    goneSet(name2, null);
-    if (mineGroups().indexOf(name2) < 0) groupBack(name2, o[name2]);
+    if (!name2) return;
+    name2.split("/").map(function(x, i, a) {
+      return a.slice(0, i + 1).join("/");
+    }).forEach(function(g) {
+      if (!(g in o)) return;
+      goneSet(g, null);
+      if (mineGroups().indexOf(g) < 0) groupBack(g, o[g]);
+    });
   }
   function groupGo(name2) {
     var at2 = mineGroups().indexOf(name2);
@@ -13116,13 +13284,13 @@
     }
     V.refreshMine();
   }
-  function inGroup(name2) {
+  function inGroup(name2, all) {
     return V.maps.filter(function(m) {
-      return !m.binned && (m.group || "") === name2;
+      return !m.binned && (all ? gIn(m.group || "", name2) : (m.group || "") === name2);
     });
   }
-  function inSightGroup(name2) {
-    return inGroup(name2).filter(function(m) {
+  function inSightGroup(name2, all) {
+    return inGroup(name2, all).filter(function(m) {
       return !V.inSight || V.inSight(m);
     });
   }
@@ -13131,42 +13299,41 @@
     var seen2 = q ? Array.prototype.map.call(document.querySelectorAll("#m2-list .m2-map:not(.m2-binned)"), function(b) {
       return b.dataset.id;
     }) : null;
-    return inSightGroup(name2).filter(function(m) {
+    return inSightGroup(name2, true).filter(function(m) {
       return canDelete(m, gh2) && !(editing2 && V.chosen.id === m.id) && (!seen2 || seen2.indexOf(m.id) >= 0);
     });
   }
   function deleteGroupU(name2, ms) {
-    var own2 = ownGroup(name2), at2 = mineGroups().indexOf(name2), shut = !!V.closed[name2], ks = ms.map(listKey);
-    var empty = function() {
-      return own2 && !inGroup(name2).length;
-    };
-    var go = function() {
-      return Promise.resolve(ms.length ? binMany(ms) : null).then(function() {
-        if (empty()) {
-          if (ms.length) groupGo(name2);
-          else removeGroup(name2);
+    var gs = mineGroups(), shut = Object.assign({}, V.closed), ks = ms.map(listKey);
+    var empty = function(any) {
+      groupsHere.filter(function(g) {
+        return gIn(g, name2);
+      }).reverse().forEach(function(g) {
+        if (!inGroup(g, true).length) {
+          if (any) groupGo(g);
+          else removeGroup(g);
         }
       });
     };
-    var fwd = go();
+    var fwd = Promise.resolve(ms.length ? binMany(ms) : null).then(function() {
+      empty(ms.length);
+    });
     listDid(function() {
       return fwd.then(function() {
-        if (own2 && mineGroups().indexOf(name2) < 0) {
-          goneSet(name2, null);
-          groupBack(name2, at2);
-          if (shut) {
-            V.closed[name2] = true;
-            V.saveClosed();
-          }
-        }
+        gs.forEach(function(g) {
+          if (gIn(g, name2) && mineGroups().indexOf(g) < 0) goneSet(g, null);
+        });
+        mineGroupsSet(gs);
+        Object.keys(shut).forEach(function(k) {
+          if (gIn(k, name2)) V.closed[k] = shut[k];
+        });
+        V.saveClosed();
+        V.refreshMine();
         return restoreKeys(ks);
       });
     }, function() {
       fwd = Promise.resolve(ks.length ? binKeys(ks) : null).then(function() {
-        if (empty()) {
-          if (ks.length) groupGo(name2);
-          else removeGroup(name2);
-        }
+        empty(ks.length);
       });
       return fwd;
     });
@@ -13184,7 +13351,7 @@
       if (pg !== null && list3 && list3.offsetParent) {
         var gm = groupMaps(pg, !!(repo() && token()));
         V.pickSet([]);
-        if (gm.length || ownGroup(pg) && !inGroup(pg).length) {
+        if (gm.length || ownGroup(pg) && !inGroup(pg, true).length) {
           e.preventDefault();
           deleteGroupU(pg, gm);
           return;
@@ -13463,12 +13630,12 @@
     if (repo() && token()) return Promise.resolve();
     return folder().then(function(f) {
       if (!f || !f.files[id]) return;
-      var w = f.files[id], inBin = w.name.indexOf(BIN_DIR + "/") === 0, nm = inBin ? w.name.slice(BIN_DIR.length + 1) : w.name;
+      var w = f.files[id], inBin = w.name.indexOf(BIN_DIR + "/") === 0, k = w.name.lastIndexOf("/"), nm = w.name.slice(k + 1), sub = !inBin && k > 0 ? w.name.slice(0, k) : "";
       if (inBin === toBin) return;
       return f.dir.queryPermission({ mode: "readwrite" }).then(function(p) {
         if (p !== "granted") return;
-        return f.dir.getDirectoryHandle(BIN_DIR, { create: true }).then(function(bd) {
-          var from = toBin ? f.dir : bd, to = toBin ? bd : f.dir, h2;
+        return Promise.all([f.dir.getDirectoryHandle(BIN_DIR, { create: true }), subDir(f.dir, sub)]).then(function(ds) {
+          var bd = ds[0], from = toBin ? ds[1] : bd, to = toBin ? bd : f.dir, h2;
           return from.getFileHandle(nm).then(function(h) {
             return h.getFile();
           }).then(function(fl) {
@@ -13491,7 +13658,7 @@
                   return folderFile(id, { name: (toBin ? BIN_DIR + "/" : "") + nm2, mod: nf.lastModified, size: nf.size });
                 });
               }).then(function() {
-                if (toBin || nm2 === nm) return;
+                if (toBin || nm2 === nm || sub) return;
                 return origRead(f, nm).then(function(r) {
                   return origFolderDrop(f, nm2).then(function() {
                     return r && origWrite(f, nm2, r).then(function() {
@@ -13511,15 +13678,15 @@
   function folderErase(id) {
     return folder().then(function(f) {
       if (!f || !f.files[id]) return;
-      var nm = f.files[id].name, inBin = nm.indexOf(BIN_DIR + "/") === 0;
+      var nm = f.files[id].name, k = nm.lastIndexOf("/"), base = nm.slice(k + 1);
       return f.dir.queryPermission({ mode: "readwrite" }).then(function(p) {
         if (p !== "granted") return;
-        return (inBin ? f.dir.getDirectoryHandle(BIN_DIR) : Promise.resolve(f.dir)).then(function(d) {
-          return d.removeEntry(inBin ? nm.slice(BIN_DIR.length + 1) : nm);
+        return subDir(f.dir, k > 0 ? nm.slice(0, k) : "").then(function(d) {
+          return d.removeEntry(base);
         }).catch(function(e) {
           if (!e || e.name !== "NotFoundError") throw e;
         }).then(function() {
-          return origFolderDrop(f, inBin ? nm.slice(BIN_DIR.length + 1) : nm);
+          if (k < 0 || nm.indexOf(BIN_DIR + "/") === 0) return origFolderDrop(f, base);
         }).then(function() {
           return V.draftDo("readwrite", function(st) {
             var q = st.get("files");
@@ -13848,39 +14015,6 @@
       });
     });
     return fwd;
-  }
-  function removeU(name2) {
-    var gs = mineGroups().slice(), at2 = gs.indexOf(name2), o = V.orderNow(), shut = !!V.closed[name2];
-    var recs = Object.keys(mine).filter(function(id) {
-      return mine[id].group === name2;
-    });
-    var moved = (V.siteList || []).filter(function(m) {
-      return V.movedOf(m.id) === name2;
-    }).map(function(m) {
-      return m.id;
-    });
-    removeGroup(name2);
-    listDid(function() {
-      recs.forEach(function(id) {
-        var r = mine[id];
-        if (r) {
-          r.group = name2;
-          minePut(r).catch(function() {
-          });
-        }
-      });
-      moved.forEach(function(id) {
-        V.setMoved(id, name2);
-      });
-      if (shut) {
-        V.closed[name2] = true;
-        V.saveClosed();
-      }
-      groupBack(name2, at2);
-      V.orderPut(o);
-    }, function() {
-      removeGroup(name2);
-    });
   }
   var PRIV_KEY;
   var privRun;
@@ -14261,6 +14395,8 @@
         return moveU([id], g, before);
       },
       moveMany: moveU,
+      groupMove,
+      groupCan,
       did: listDid,
       rename: renameGroup,
       canRenameGroup,
@@ -21684,13 +21820,20 @@
       return nm;
     });
   }
+  function subDir(dir, path, make2) {
+    return (path ? path.split("/") : []).reduce(function(q, x) {
+      return q.then(function(d) {
+        return d.getDirectoryHandle(x, { create: !!make2 });
+      });
+    }, Promise.resolve(dir));
+  }
   function toFolder(id, file, t, ours) {
     if (!canFolder || !V.folderName() || !file || repo() && token()) return fq;
     fq = fq.then(function() {
       return folder().then(function(f) {
         if (!f) return;
         var w = f.files[id];
-        if (w && w.name.indexOf("/") >= 0) w = null;
+        if (w && w.name.indexOf("Deleted/") === 0) w = null;
         if (ours && !w) return;
         return f.dir.queryPermission({ mode: "readwrite" }).then(function(p) {
           folderOk = p === "granted";
@@ -21698,16 +21841,19 @@
             localBox();
             return;
           }
-          var nm = w ? w.name : file;
-          return f.dir.getFileHandle(nm).then(function(h) {
+          var path = w ? w.name : file, k = path.lastIndexOf("/"), sub = k < 0 ? "" : path.slice(0, k), nm = path.slice(k + 1), dir;
+          return subDir(f.dir, sub).then(function(d) {
+            dir = d;
+            return d.getFileHandle(nm);
+          }).then(function(h) {
             return h.getFile();
           }, function() {
             return null;
           }).then(function(old) {
-            return old && !(w && old.lastModified === w.mod && old.size === w.size) ? freeName(f.dir, file, 2) : nm;
+            return old && !(w && old.lastModified === w.mod && old.size === w.size) ? freeName(dir, nm, 2) : nm;
           }).then(function(nm2) {
             var h;
-            return f.dir.getFileHandle(nm2, { create: true }).then(function(x) {
+            return dir.getFileHandle(nm2, { create: true }).then(function(x) {
               h = x;
               return h.createWritable();
             }).then(function(wr) {
@@ -21717,9 +21863,9 @@
             }).then(function() {
               return h.getFile();
             }).then(function(fl) {
-              return folderFile(id, { name: nm2, mod: fl.lastModified, size: fl.size });
+              return folderFile(id, { name: (sub ? sub + "/" : "") + nm2, mod: fl.lastModified, size: fl.size });
             }).then(function() {
-              if (w && w.name === nm2) return;
+              if (w && w.name === (sub ? sub + "/" : "") + nm2 || sub) return;
               return origFolderDrop(f, nm2).then(function() {
                 var r = origAll()[id];
                 if (r && (r.fill || r.node)) return origWrite(f, nm2, r);
@@ -21849,6 +21995,24 @@
         });
       }();
     };
+    var deep = function(dir, path) {
+      return all(dir).then(function(hs) {
+        return hs.reduce(function(q, h) {
+          return q.then(function(out) {
+            if (h.kind !== "directory") {
+              h.path = path ? path + "/" + h.name : h.name;
+              return out.concat([h]);
+            }
+            if (h.name.charAt(0) === "." || !path && h.name === "Deleted") return out;
+            return deep(h, path ? path + "/" + h.name : h.name).then(function(more) {
+              return out.concat(more);
+            }, function() {
+              return out;
+            });
+          });
+        }, Promise.resolve([]));
+      });
+    };
     return mineIn.then(folder).then(function(f) {
       if (!f) return;
       return f.dir.queryPermission({ mode: "readwrite" }).then(function(p) {
@@ -21864,9 +22028,9 @@
             else siteFiles[n] = m.site || m;
           }
         });
-        return all(f.dir).then(function(hs) {
+        return deep(f.dir, "").then(function(hs) {
           var zips = hs.filter(function(h) {
-            return h.kind === "file" && /\.zip$/i.test(h.name) && !f.files["zip:" + h.name];
+            return h.kind === "file" && h.path === h.name && /\.zip$/i.test(h.name) && !f.files["zip:" + h.name];
           });
           return zips.reduce(function(q, h) {
             return q.then(function() {
@@ -21885,20 +22049,22 @@
             return h.kind === "file" && /\.(graphml|xml|sbgn|nwt)$/i.test(h.name);
           }).reduce(function(q, h) {
             return q.then(function() {
-              var id = ours[h.name];
-              if ((!id || id === "seen:" + h.name) && siteFiles[h.name] && !twice[h.name]) return siteEdited(f, h, siteFiles[h.name]);
-              if (id ? !mine[id] : siteFiles[h.name.replace(/-\d+(\.[^.]+)$/, "$1")]) return;
+              var id = ours[h.path], top = h.path === h.name;
+              if (top && (!id || id === "seen:" + h.name) && siteFiles[h.name] && !twice[h.name]) return siteEdited(f, h, siteFiles[h.name]);
+              if (id ? !mine[id] : top && siteFiles[h.name.replace(/-\d+(\.[^.]+)$/, "$1")]) return;
               var r = id ? mine[id] : null, w = r && f.files[r.id];
               if (r && r.hidden) return;
               return h.getFile().then(function(fl) {
                 if (r && w && fl.lastModified === w.mod && fl.size === w.size) return;
                 return fl.text().then(function(t) {
                   if (!id && mineMatch(h.name, t)) return;
+                  var g = !id && !top ? h.path.slice(0, -h.name.length - 1) : void 0;
+                  if (g !== void 0) groupMade(g);
                   return drawText(t).then(function(d) {
-                    return mineAdd(h.name, t, d, id || null);
+                    return mineAdd(h.name, t, d, id || null, g);
                   }).then(function(n) {
                     news = true;
-                    return folderFile(n.id, { name: h.name, mod: fl.lastModified, size: fl.size });
+                    return folderFile(n.id, { name: h.path, mod: fl.lastModified, size: fl.size });
                   });
                 });
               }).catch(function() {
