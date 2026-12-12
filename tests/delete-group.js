@@ -10,7 +10,7 @@
 //      it; Cmd+Z after Delete group brings both back.
 //   5. Delete group on a group of the build's own maps: one write to maps/deleted.json, one for its undo.
 //   6. A GraphML map and its twin selected and deleted together: the twin goes with it, no line of its own.
-//   7. Shift-click on a group's heading selects it; Esc lets it go; the Delete key deletes it, all shown in Deleted at once; Cmd+Z.
+//   7. Shift-click on a group's heading selects it, its heading lit alone, the arrow in its middle; Esc lets it go; the Delete key deletes it, all shown in Deleted at once; Cmd+Z.
 //   node tests/delete-group.js [base address] [--local]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), SL = require('./lib/site-list.js');
@@ -219,6 +219,10 @@ function viewerHunks() {
   var was7 = await lit();
   await page.click(AH, { modifiers: ['Shift'] }); await page.waitForTimeout(200);
   ok('7. Shift-click on the heading: the group selected, not opened or closed', (await lit()) === 'true ' + was7.split(' ')[1], was7 + ' -> ' + await lit());
+  var rowsLit = await page.$$eval('#m2-list .m2-map.m2-on', function (l) { return l.length; });
+  ok('7. the heading lit alone, no map row with it', rowsLit === 0, rowsLit + ' rows lit');
+  var arrowCentred = await page.$eval(AH, function (h) { var r = h.getBoundingClientRect(), g = h.querySelector('.m2-gx').getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - (g.top + g.bottom) / 2); });
+  ok('7. the arrow in the heading\'s middle', arrowCentred < 0.5, arrowCentred.toFixed(2) + 'px off');
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   ok('7. Esc: the group no longer selected', /^false/.test(await lit()), await lit());
   await page.click(AH, { modifiers: ['Shift'] }); await page.waitForTimeout(200);

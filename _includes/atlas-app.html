@@ -675,7 +675,7 @@ page, so its styles keep the base they were made on).
      items, normal weight, and its maps indented under it */
   /* a group name opens or closes its maps; all groups start open, then as the reader left them */
   /* groups inside groups: 12 px a level (--m2-lv, the level under the top), headings and maps alike */
-  .m2-group { display: block; width: calc(100% - var(--m2-lv, 0) * 12px); margin-left: calc(var(--m2-lv, 0) * 12px); text-align: left; font: inherit; font-size: 14px; font-weight: 400; color: var(--m2-text); background: none; border: 0; border-radius: var(--m2-row-radius); padding: 4px 5px 4px 0; margin-top: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }   /* one row, as a map's: a long name cut with an ellipsis; flex: none, as the list is a flex column and a box that hides its overflow may otherwise shrink to nothing */
+  .m2-group { display: block; width: calc(100% - var(--m2-lv, 0) * 12px); margin-left: calc(var(--m2-lv, 0) * 12px); text-align: left; font: inherit; font-size: 14px; font-weight: 400; color: var(--m2-text); background: none; border: 0; border-radius: var(--m2-row-radius); padding: 4px 5px; margin-top: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }   /* one row, as a map's: a long name cut with an ellipsis; flex: none, as the list is a flex column and a box that hides its overflow may otherwise shrink to nothing */
   .m2-group:first-child { margin-top: 0; }
   .m2-group.m2-on { background: var(--m2-accent); color: var(--m2-on-accent); }   /* a group selected by Shift or Cmd with a click (pickGroup) */
   /* a group or a map dragged into another place : faint while it moves, a line
@@ -716,7 +716,7 @@ page, so its styles keep the base they were made on).
   /* open / closed sign at the right end of a group name: chevrons. For filled
      triangles use instead: open url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 12 12%22%3E%3Cpath d=%22M1.5 3.5h9L6 9z%22 fill=%22%23888%22/%3E%3C/svg%3E'),
      closed url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 12 12%22%3E%3Cpath d=%22M3.5 1.5v9L9 6z%22 fill=%22%23888%22/%3E%3C/svg%3E') */
-  .m2-group .m2-gx { float: right; width: 16px; height: 16px; margin: 1px 0 0 4px; border-radius: 3px; cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 12px; }
+  .m2-group .m2-gx { position: relative; float: right; width: 20px; height: 20px; margin: 0 -2px 0 4px; margin-top: calc((1lh - 20px) / 2); border-radius: 4px; cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 12px; }
   .m2-bin-line { border-top: 1px solid var(--m2-line); margin: 10px 0 0; }
   .m2-bin-new { animation: m2-bin-new 1.6s ease-out; }   /* a map just deleted: the heading lit once */
   @keyframes m2-bin-new { from { background: rgba(255, 200, 0, .28); } to { background: transparent; } }
@@ -724,6 +724,11 @@ page, so its styles keep the base they were made on).
   .m2-group.m2-shut .m2-gx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4 2l4 4-4 4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   /* the arrow: the only place a heading opens or closes (a click on the name selects the group), a light square under the pointer */
   .m2-group .m2-gx:hover, .m2-group .m2-gx:focus-visible { background-color: var(--m2-soft); outline: none; }
+  .m2-group .m2-gx::after { content: ''; position: absolute; inset: -4px -6px; }   /* the place a click takes the arrow: about 30 by 28 px around its 20 px square */
+  /* on a selected heading the arrow in the heading's text colour (white on the accent), its square a light veil */
+  .m2-group.m2-on .m2-gx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .m2-group.m2-on.m2-shut .m2-gx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4 2l4 4-4 4' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .m2-group.m2-on .m2-gx:hover, .m2-group.m2-on .m2-gx:focus-visible { background-color: rgba(255, 255, 255, .22); }
   .m2-drug { width: 16px; height: 16px; margin-left: 5px; vertical-align: -3px; }
 {% include atlas-tags.css %}
   .m2-item.m2-sub { margin-left: calc(14px + var(--m2-lv, 0) * 12px); width: calc(100% - 14px - var(--m2-lv, 0) * 12px); }
@@ -3998,15 +4003,17 @@ page, so its styles keep the base they were made on).
   // selection). picked is the selection while it holds any map but the map shown alone, in the list's order; empty,
   // the map shown is the selection. A plain click, a map opened (go) or Esc ends it. The editor's list menu and Cmd+Delete
   // act on it (own.js); a selected map dragged takes the others with it (drop)
-  // Shift or Cmd (Ctrl) with a click on a group's heading selects the group, its heading lit with its maps (pickGroup); the
-  // Cmd+Delete then deletes the group, as the list's Delete group (own.js). Any other selection ends it
+  // A click on a group's heading selects the group, its heading lit alone, no map row with it (pickGroup); Cmd+A after
+  // it selects the group's maps. Cmd+Delete then deletes the group, as the list's Delete group (own.js). Any other
+  // selection ends it
   var picked = [], pickFrom = null, pickedGroup = null;
-  function pickGroup(name) {
-    pickSet(maps.filter(function (m) { return !m.binned && gIn(m.group || '', name) && inSight(m); }).map(function (m) { return m.id; }));   // the groups inside it too
-    pickedGroup = name; groupLit();
-  }
+  function groupMapIds(name) { return maps.filter(function (m) { return !m.binned && gIn(m.group || '', name) && inSight(m); }).map(function (m) { return m.id; }); }   // the groups inside it too
+  function pickGroup(name) { pickSet([]); pickedGroup = name; groupLit(); }
   function groupOff() { if (pickedGroup !== null) { pickedGroup = null; groupLit(); } }   // any other selection ends the group's
-  function groupLit() { Array.prototype.forEach.call(document.querySelectorAll('#m2-list .m2-group'), function (h) { h.classList.toggle('m2-on', pickedGroup !== null && h.getAttribute('data-group') === pickedGroup && !h.classList.contains('m2-bin')); }); }
+  function groupLit() {
+    Array.prototype.forEach.call(document.querySelectorAll('#m2-list .m2-group'), function (h) { h.classList.toggle('m2-on', pickedGroup !== null && h.getAttribute('data-group') === pickedGroup && !h.classList.contains('m2-bin')); });
+    pickRows().forEach(function (b) { b.classList.toggle('m2-on', pickedGroup === null && inPick(b.dataset.id)); });   // a group selected: its heading the only row lit
+  }
   // Deleted's maps are selected as any group's (Cmd+A, Cmd or Shift with a click), never together with a group's: a
   // selection is in Deleted or out of it, as Finder's is in one folder's window
   function pickRows() { return Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map')); }
@@ -4061,7 +4068,7 @@ page, so its styles keep the base they were made on).
     e.preventDefault(); e.stopPropagation();
     if (!at) return;
     if (at.classList.contains('m2-bin') || at.classList.contains('m2-binned')) return pickSet(pickRows().filter(function (b) { return b.classList.contains('m2-binned'); }).map(function (b) { return b.dataset.id; }));
-    if (at.classList.contains('m2-group')) { if (!at.classList.contains('m2-link-group') && at.hasAttribute('data-group')) pickGroup(at.getAttribute('data-group')); return; }
+    if (at.classList.contains('m2-group')) { if (!at.classList.contains('m2-link-group') && at.hasAttribute('data-group')) pickSet(groupMapIds(at.getAttribute('data-group'))); return; }
     var g = at.getAttribute('data-group') || '', mineToo = at.classList.contains('m2-mine');
     pickSet(pickRows().filter(function (b) { return !b.classList.contains('m2-binned') && (b.getAttribute('data-group') || '') === g && (g || b.classList.contains('m2-mine') === mineToo); }).map(function (b) { return b.dataset.id; }));
   }, true);
@@ -4617,7 +4624,7 @@ page, so its styles keep the base they were made on).
       box.appendChild(g);
     }
     function mapRow(m) {
-      var b = el('button', 'm2-item m2-map' + (m.mine ? ' m2-mine' : '') + (m.group ? ' m2-sub' : '') + (m.tag === 'draft-ext' ? ' m2-ext' : '') + (m.source ? ' m2-src-' + m.source : '') + (picked.length ? (picked.indexOf(m.id) >= 0 ? ' m2-on' : '') : m === (chosen || current) || (isHeld(chosen || current) && m.id === held.site) ? ' m2-on' : ''));
+      var b = el('button', 'm2-item m2-map' + (m.mine ? ' m2-mine' : '') + (m.group ? ' m2-sub' : '') + (m.tag === 'draft-ext' ? ' m2-ext' : '') + (m.source ? ' m2-src-' + m.source : '') + (pickedGroup !== null ? '' : picked.length ? (picked.indexOf(m.id) >= 0 ? ' m2-on' : '') : m === (chosen || current) || (isHeld(chosen || current) && m.id === held.site) ? ' m2-on' : ''));
       if (m.group) b.style.setProperty('--m2-lv', gDepth(m.group) - 1);
       b.appendChild(el('span', 'm2-name', label(m)));
       var namesOnly = spacesFlow();   // Website and GitHub: no public tag on a row (Website is what is public); the extension as Settings has it
