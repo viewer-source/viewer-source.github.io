@@ -664,8 +664,8 @@ page, so its styles keep the base they were made on).
   /* the chosen map: a filled box in the site's link blue, white text */
   /* under the pointer: --m2-hover (none by default) */
   .m2-item:hover { background: var(--m2-hover); }
-  /* the list's own hover (listTip): a light card, rounded, the page's own colours (a dark theme gets a dark card) */
-  #m2-tip { position: fixed; z-index: 10000; max-width: 260px; box-sizing: border-box; padding: 6px 10px; background: var(--m2-bg); color: var(--m2-text-soft); border: 1px solid var(--m2-frame); border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); font: 13px/18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; white-space: normal; overflow-wrap: anywhere; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .08s; }
+  /* the list's own hover (listTip): pale grey and flat, rounded, the page's own colours (a dark theme gets a dark one) */
+  #m2-tip { position: fixed; z-index: 10000; max-width: 260px; box-sizing: border-box; padding: 6px 10px; background: var(--m2-soft); color: var(--m2-text-soft); border: 1px solid var(--m2-frame); border-radius: 6px; font: 13px/18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; white-space: normal; overflow-wrap: anywhere; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .08s; }
   #m2-tip.m2-on { opacity: 1; visibility: visible; }
   a.m2-link { text-decoration: none; }   /* a link entry (another page), drawn as a map's entry */
   .m2-item.m2-on { background: var(--m2-accent); color: var(--m2-on-accent); }
