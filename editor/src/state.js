@@ -158,6 +158,7 @@ export var LIFETIMES = {
   },
   cache: {
     hpMemo: none,        // the ports of the GraphML drawing, by its text
+    bdMemo: none,        // the processes on their line (Experimental), by the text (core.js beadIds)
     cdStrictMemo: function () { return [null, false]; }   // the CellDesigner set's tick box, read from this browser once per map, not on every paint
   }
 };

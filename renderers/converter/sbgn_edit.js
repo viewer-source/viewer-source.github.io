@@ -219,7 +219,7 @@
   // the GraphML of sbgnText: baseGraphml with the places sbgnml.read takes from sbgnText (graphml.write's numbers)
   function graphml(t, base, opt) {   // a glyph's references taken from the file last (refsIn); its clone marker and binding class as the file has them (follow)
     var g = refsIn(t, graphml0(t, base, opt), opt), M = follow(t, g, opt);
-    return shapesIn(t, Object.keys(M).length ? setPropsAll(g, M, opt) : g, opt);
+    return beadsIn(t, shapesIn(t, Object.keys(M).length ? setPropsAll(g, M, opt) : g, opt), opt);
   }
   function graphml0(t, base, opt) {
     var S = sbgn(t, opt), G = gml(base, opt), T = new Tags(base, G.doc), out = {}, St = styles(S);
@@ -594,7 +594,7 @@
 
   // ---------- back into the SBGN-ML text ----------
   function write(t, gtext, opt) { return binding(t, choicesOut(writeAll(t, gtext, opt), gtext, opt), opt); }
-  function writeAll(t, gtext, opt) { return shapesOut(bendsOut(idsOut(refsOut(countsOut(nest(write0(t, gtext, opt), gtext, opt, t), gtext, opt, t), gtext, opt), gtext, opt), gtext, opt), gtext, opt); }
+  function writeAll(t, gtext, opt) { return beadsOut(shapesOut(bendsOut(idsOut(refsOut(countsOut(nest(write0(t, gtext, opt), gtext, opt, t), gtext, opt, t), gtext, opt), gtext, opt), gtext, opt), gtext, opt), gtext, opt); }
 
   // ---------- association and dissociation in a file's style ----------
   // A process made in the editor (its id not in the file it was opened from) is written as an association or a
@@ -4025,8 +4025,232 @@
     return { text: T.text(), ids: ids, tops: tops, arcs: arcsNew };
   }
 
+  // ---------- a process on its line (a bead): book/process-on-line-2.html ----------
+  // The process slides along the straight piece between the point before it on its main consumption (that line's last
+  // bend point, else its node's end) and the point after it on its main production, turned with the piece; the two lines
+  // are one straight line through it, every other consumption and production joins at an antenna's tip, a modulation keeps
+  // its place on the square, turned with it. Kept in the GraphML as the process realizer's style property bead:
+  // "<main consumption id> <main production id> <place along its range, 0 to 1>"; in the SBGN-ML file as the glyph's
+  // extension <drawing xmlns=DRAWING bead="..."/>, its ports at the turned antenna tips. The range leaves SEEN of line
+  // between an antenna's tip and the node or bend point at each end, and an arrowhead's HEAD more at a product's node.
+  //   beadOf(g, pid) -> { kin, kout, f } or null; beadPair(g, pid, edgeIds) -> { kin, kout } or null (the one consumption
+  //   and production, else the two among edgeIds); beadOn(g, pid, kin, kout) / beadOff(g, pid) -> g;
+  //   beadsFit(g, prev) -> g with every bead on its line again (a slide read from prev: the process moved, its line not)
+  var BEAD = 'com.yworks.sbgn.style.bead', BEAD_SEEN = 10, BEAD_HEAD = 10;
+  function beadProp(r) { var sp = r && kid(r, 'StyleProperties'); return sp ? kids(sp, 'Property').filter(function (q) { return q.getAttribute('name') === BEAD; })[0] || null : null; }
+  function beadOfR(r) {
+    var p = beadProp(r), v = p ? (p.getAttribute('value') || '').trim().split(/\s+/) : [];
+    if (v.length < 2) return null;
+    var f = v.length > 2 ? F(v[2]) : 0.5;
+    return { kin: v[0], kout: v[1], f: isFinite(f) ? Math.max(0, Math.min(1, f)) : 0.5 };
+  }
+  function beadValue(b) { return b.kin + ' ' + b.kout + ' ' + num(b.f); }
+  function setBead(T, r, b) {   // b null: taken out, with its style properties when they held nothing else
+    var p = beadProp(r), v = b ? beadValue(b) : null;
+    if (p) {
+      if (!b) { var sp0 = p.parentNode; if (kids(sp0).length === 1) T.cut(sp0); else T.cut(p); }
+      else if (p.getAttribute('value') !== v) T.set(p, 'value', v);
+      return;
+    }
+    if (!b) return;
+    var y = r.prefix ? r.prefix + ':' : '', prop = '<' + y + 'Property class="java.lang.String" name="' + BEAD + '" value="' + esc(v) + '"/>', sp = kid(r, 'StyleProperties');
+    if (sp && !T.at.get(sp)[2]) { var e1 = T.t.lastIndexOf('</', T.end(sp) - 1); T.ed.push([e1, e1, '  ' + prop + '\n' + T.indent(sp)]); return; }
+    if (sp) { var s = T.at.get(sp); T.ed.push([s[0], s[1], '<' + y + 'StyleProperties>' + prop + '</' + y + 'StyleProperties>']); return; }
+    var e2 = T.t.lastIndexOf('</', T.end(r) - 1), ind = T.indent(r);
+    T.ed.push([e2, e2, '  <' + y + 'StyleProperties>\n' + ind + '    ' + prop + '\n' + ind + '  </' + y + 'StyleProperties>\n' + ind]);
+  }
+  function beadable(G, pid) {   // a process, an omitted or uncertain one (not an association or dissociation, nor a gate)
+    var n = G.node[pid];
+    if (!n || cfgOf(n.geo.parentNode) !== 'Process' || !PROC.test(classOfR(n.geo.parentNode) || '')) return false;
+    return !kids(n.el, 'data').some(function (d) { return /^(association|dissociation)$/.test(ownText(d).trim()); });
+  }
+  function arcRole(G, e, pid, atEnd) {   // 'in', 'out' or 'mod': how arc e meets process pid (the editor's hubEnd)
+    if (atEnd) return headOf(e) === 'none' ? 'in' : 'mod';
+    var a = e.el.getElementsByTagNameNS(YNS, 'Arrows')[0], src = a ? a.getAttribute('source') || 'none' : 'none';
+    return !isHub(G, e.t) && src === 'none' && headOf(e) === 'none' ? 'in' : 'out';
+  }
+  function arcsAt(G, pid) {   // [{ id, e, atEnd, role }] every end at pid (a line from pid to pid twice)
+    var out = [];
+    Object.keys(G.edge).forEach(function (id) {
+      var e = G.edge[id];
+      if (e.s === pid) out.push({ id: id, e: e, atEnd: false, role: arcRole(G, e, pid, false) });
+      if (e.t === pid) out.push({ id: id, e: e, atEnd: true, role: arcRole(G, e, pid, true) });
+    });
+    return out;
+  }
+  function inBox(b, P) { return P[0] > b[0] + 0.01 && P[0] < b[0] + b[2] - 0.01 && P[1] > b[1] + 0.01 && P[1] < b[1] + b[3] - 0.01; }
+  function boxExit(b, P, Q) {   // where P to Q leaves box b, for P inside it; else P
+    if (!inBox(b, P)) return P;
+    var d = [Q[0] - P[0], Q[1] - P[1]], best = Infinity;
+    [[0, b[0]], [0, b[0] + b[2]], [1, b[1]], [1, b[1] + b[3]]].forEach(function (s) { if (d[s[0]]) { var u = (s[1] - P[s[0]]) / d[s[0]]; if (u > 0 && u < best) best = u; } });
+    return best <= 1 ? [P[0] + d[0] * best, P[1] + d[1] * best] : P;
+  }
+  function beadTrack(G, pid, b) {   // { S, E, u, L, node }: the straight piece, its start and end as drawn, or null
+    var ei = G.edge[b.kin], eo = G.edge[b.kout];
+    if (!ei || !eo || b.kin === b.kout || !beadable(G, pid)) return null;
+    var inEnd = ei.t === pid, outEnd = eo.t === pid;
+    if ((!inEnd && ei.s !== pid) || (!outEnd && eo.s !== pid) || arcRole(G, ei, pid, inEnd) !== 'in' || arcRole(G, eo, pid, outEnd) !== 'out') return null;
+    var far = function (e, atEnd) {   // the point beyond the process on arc e, and the node when it is that node's end
+      if (e.pts.length) return { P: atEnd ? e.pts[e.pts.length - 1] : e.pts[0], n: null };
+      var n = G.node[atEnd ? e.s : e.t];
+      if (!n || (atEnd ? e.s : e.t) === pid) return { P: null };
+      var o = atEnd ? [e.off[0], e.off[1]] : [e.off[2], e.off[3]];
+      return { P: [n.box[0] + n.box[2] / 2 + o[0], n.box[1] + n.box[3] / 2 + o[1]], n: n };
+    };
+    var A = far(ei, inEnd), B = far(eo, outEnd);
+    if (!A.P || !B.P) return null;
+    var S = A.n ? boxExit(A.n.box, A.P, B.P) : A.P, E = B.n ? boxExit(B.n.box, B.P, A.P) : B.P, L = Math.hypot(E[0] - S[0], E[1] - S[1]);
+    if (L < 1) return null;
+    return { S: S, E: E, u: [(E[0] - S[0]) / L, (E[1] - S[1]) / L], L: L, head: !!B.n };
+  }
+  function offAt(e, atEnd) { return atEnd ? [e.off[2], e.off[3]] : [e.off[0], e.off[1]]; }
+  function beadReach(G, pid, opt) {   // centre to antenna tip: half the side and the antenna its ports have (else the editor's)
+    var n = G.node[pid], h = n.box[2] / 2, best = 0;
+    arcsAt(G, pid).forEach(function (a) { if (a.role !== 'mod') { var o = offAt(a.e, a.atEnd), d = Math.hypot(o[0], o[1]); if (d > h + 0.5 && d > best) best = d; } });
+    return best || h + antFor(opt, false);
+  }
+  function beadRange(tr, R) { var lo = R + BEAD_SEEN, hi = tr.L - R - BEAD_SEEN - (tr.head ? BEAD_HEAD : 0); return [lo, hi]; }
+  function beadPlace(G, pid, tr, opt) {   // the place along the range of the process where it stands, 0 to 1
+    var n = G.node[pid], c = [n.box[0] + n.box[2] / 2, n.box[1] + n.box[3] / 2], rg = beadRange(tr, beadReach(G, pid, opt));
+    if (rg[1] <= rg[0]) return 0.5;
+    var s = (c[0] - tr.S[0]) * tr.u[0] + (c[1] - tr.S[1]) * tr.u[1];
+    return Math.max(0, Math.min(1, (s - rg[0]) / (rg[1] - rg[0])));
+  }
+  function setOff(T, e, atEnd, o) {
+    var a = atEnd ? ['tx', 'ty'] : ['sx', 'sy'], now = offAt(e, atEnd);
+    if (Math.abs(now[0] - o[0]) > 0.005 || Math.abs(now[1] - o[1]) > 0.005) { T.set(e.path, a[0], num(o[0])); T.set(e.path, a[1], num(o[1])); }
+  }
+  function axisOf(e, atEnd, role) {   // the direction in to out an end gives, or null at the centre
+    var o = offAt(e, atEnd), d = Math.hypot(o[0], o[1]);
+    return d > 0.5 ? (role === 'in' ? [-o[0] / d, -o[1] / d] : [o[0] / d, o[1] / d]) : null;
+  }
+  // the process put along u at centre c (null: where it is): its box, every consumption and production at the tips, a
+  // modulation's end turned round the centre by as much as the process turned
+  function beadSet(T, G, pid, u, c, opt) {
+    var n = G.node[pid], w = n.box[2], h = n.box[3], R = beadReach(G, pid, opt), ends = arcsAt(G, pid), u0 = null;
+    ends.some(function (a) { return a.role !== 'mod' && (u0 = axisOf(a.e, a.atEnd, a.role)); });
+    var dth = u0 ? Math.atan2(u[1], u[0]) - Math.atan2(u0[1], u0[0]) : 0, cs = Math.cos(dth), sn = Math.sin(dth);
+    if (c && (Math.abs(c[0] - w / 2 - n.box[0]) > 0.005 || Math.abs(c[1] - h / 2 - n.box[1]) > 0.005)) { T.set(n.geo, 'x', num(c[0] - w / 2)); T.set(n.geo, 'y', num(c[1] - h / 2)); }
+    ends.forEach(function (a) {
+      if (a.role === 'in') setOff(T, a.e, a.atEnd, [-R * u[0], -R * u[1]]);
+      else if (a.role === 'out') setOff(T, a.e, a.atEnd, [R * u[0], R * u[1]]);
+      else if (Math.abs(dth) > 1e-6) { var o = offAt(a.e, a.atEnd); setOff(T, a.e, a.atEnd, [o[0] * cs - o[1] * sn, o[0] * sn + o[1] * cs]); }
+    });
+  }
+  function beadFitOne(T, G, pid, b, tr, f, opt) {
+    var rg = beadRange(tr, beadReach(G, pid, opt)), s = rg[1] > rg[0] ? rg[0] + (rg[1] - rg[0]) * f : tr.L / 2;
+    beadSet(T, G, pid, tr.u, [tr.S[0] + tr.u[0] * s, tr.S[1] + tr.u[1] * s], opt);
+  }
+  function beadOf(t, pid, opt) { if (t.indexOf(BEAD) < 0) return null; var G = gml(t, opt); return G.node[pid] ? beadOfR(G.node[pid].geo.parentNode) : null; }
+  function beadPair(t, pid, ids, opt) {
+    var G = gml(t, opt);
+    if (!beadable(G, pid)) return null;
+    var A = arcsAt(G, pid), ins = A.filter(function (a) { return a.role === 'in'; }), outs = A.filter(function (a) { return a.role === 'out'; });
+    var pick = function (L) { if (L.length === 1) return L[0].id; var s = L.filter(function (a) { return (ids || []).indexOf(a.id) >= 0; }); return s.length === 1 ? s[0].id : null; };
+    var b = { kin: pick(ins), kout: pick(outs), f: 0.5 };
+    return b.kin && b.kout && beadTrack(G, pid, b) ? { kin: b.kin, kout: b.kout } : null;
+  }
+  // whether Put on line can apply to process pid once lines are chosen: a process (not an association or dissociation)
+  // with a line in and a line out that make a track
+  function beadCan(t, pid, opt) {
+    var G = gml(t, opt);
+    if (!beadable(G, pid)) return false;
+    var A = arcsAt(G, pid);
+    return A.some(function (i) { return i.role === 'in' && A.some(function (o) { return o.role === 'out' && !!beadTrack(G, pid, { kin: i.id, kout: o.id, f: 0.5 }); }); });
+  }
+  function beadOn(t, pid, kin, kout, opt) {
+    var G = gml(t, opt), b = { kin: kin, kout: kout, f: 0.5 }, tr = beadTrack(G, pid, b);
+    if (!tr) return t;
+    var T = new Tags(t, G.doc);
+    b.f = F(num(beadPlace(G, pid, tr, opt)));   // as the file will hold it, so the next fit finds it in place
+    beadFitOne(T, G, pid, b, tr, b.f, opt);
+    setBead(T, G.node[pid].geo.parentNode, b);
+    return T.text();
+  }
+  function beadOff(t, pid, opt) {   // a free process again where it is, level or upright, the nearer to its line
+    var G = gml(t, opt), n = G.node[pid], b = n && beadOfR(n.geo.parentNode);
+    if (!b) return t;
+    var T = new Tags(t, G.doc), u0 = null;
+    arcsAt(G, pid).some(function (a) { return a.role !== 'mod' && (u0 = axisOf(a.e, a.atEnd, a.role)); });
+    setBead(T, n.geo.parentNode, null);
+    if (u0) beadSet(T, G, pid, Math.abs(u0[0]) >= Math.abs(u0[1]) ? [u0[0] >= 0 ? 1 : -1, 0] : [0, u0[1] >= 0 ? 1 : -1], null, opt);
+    return T.text();
+  }
+  function beadsFit(t, prev, opt) {
+    if (t.indexOf(BEAD) < 0) return t;
+    var G = gml(t, opt), P = prev && prev.indexOf(BEAD) >= 0 ? gml(prev, opt) : null, T = null;
+    var near = function (p, q) { return Math.abs(p[0] - q[0]) < 0.05 && Math.abs(p[1] - q[1]) < 0.05; };
+    G.ids.forEach(function (pid) {
+      var r = G.node[pid].geo.parentNode, b = beadOfR(r);
+      if (!b) return;
+      T = T || new Tags(t, G.doc);
+      var tr = beadTrack(G, pid, b);
+      if (!tr) { setBead(T, r, null); return; }   // its line gone or turned round: a free process where it is
+      var f = b.f, was = P && P.node[pid] ? beadTrack(P, pid, b) : null;
+      if (was) {   // moved while its line did not move with it: slid, its place read from where it was put
+        var b0 = P.node[pid].box, b1 = G.node[pid].box, d = [b1[0] - b0[0], b1[1] - b0[1]];
+        if (Math.hypot(d[0], d[1]) > 0.01 && !(near([tr.S[0] - was.S[0], tr.S[1] - was.S[1]], d) && near([tr.E[0] - was.E[0], tr.E[1] - was.E[1]], d))) f = beadPlace(G, pid, tr, opt);
+      }
+      beadFitOne(T, G, pid, b, tr, f, opt);
+      if (Math.abs(f - b.f) > 1e-4) setBead(T, r, { kin: b.kin, kout: b.kout, f: f });
+    });
+    return T ? T.text() : t;
+  }
+  function beadIds(t, opt) { if (t.indexOf(BEAD) < 0) return []; var G = gml(t, opt); return G.ids.filter(function (id) { return !!beadOfR(G.node[id].geo.parentNode); }); }
+  // the stretch the centre of process pid may take on its line, ends a and b (for a drag that slides it), or null
+  function beadRail(t, pid, opt) {
+    if (t.indexOf(BEAD) < 0) return null;
+    var G = gml(t, opt), n = G.node[pid], b = n && beadOfR(n.geo.parentNode), tr = b && beadTrack(G, pid, b);
+    if (!tr) return null;
+    var rg = beadRange(tr, beadReach(G, pid, opt));
+    if (rg[1] <= rg[0]) rg = [tr.L / 2, tr.L / 2];
+    return { a: [tr.S[0] + tr.u[0] * rg[0], tr.S[1] + tr.u[1] * rg[0]], b: [tr.S[0] + tr.u[0] * rg[1], tr.S[1] + tr.u[1] * rg[1]], u: tr.u };
+  }
+  function beadDrawings(g) { var out = []; kids(g, 'extension').forEach(function (x) { kids(x, 'drawing').forEach(function (d) { if (d.namespaceURI === DRAWING && d.getAttribute('bead') !== null) out.push(d); }); }); return out; }
+  function fileBead(g) { var d = beadDrawings(g)[0]; return d ? d.getAttribute('bead') : null; }
+  function beadsIn(t, g, opt) {   // the GraphML's beads as the file has them
+    if (t.indexOf('bead=') < 0 && g.indexOf(BEAD) < 0) return g;
+    var S = sbgn(t, opt), G = gml(g, opt), T = null;
+    Object.keys(G.node).forEach(function (id) {
+      var r = G.node[id].geo.parentNode, have = beadOfR(r), want = S.glyph[id] ? fileBead(S.glyph[id].el) : null;
+      var wb = want ? parseBead(want) : null;
+      if ((have ? beadValue(have) : null) === (wb ? beadValue(wb) : null)) return;
+      T = T || new Tags(g, G.doc);
+      setBead(T, r, wb);
+    });
+    return T ? T.text() : g;
+  }
+  function parseBead(v) { var q = String(v).trim().split(/\s+/), f = q.length > 2 ? F(q[2]) : 0.5; return q.length >= 2 ? { kin: q[0], kout: q[1], f: isFinite(f) ? Math.max(0, Math.min(1, f)) : 0.5 } : null; }
+  function beadsOut(t, gtext, opt) {
+    if (gtext.indexOf(BEAD) < 0 && t.indexOf('bead=') < 0) return t;
+    var S = sbgn(t, opt), G = gml(gtext, opt), T = null;
+    Object.keys(S.glyph).forEach(function (id) {
+      var g = S.glyph[id].el, b = G.node[id] ? beadOfR(G.node[id].geo.parentNode) : null, want = b ? beadValue(b) : null, have = fileBead(g);
+      if (want === have) return;
+      T = T || new Tags(t, S.doc);
+      var ds = beadDrawings(g), pre = g.prefix ? g.prefix + ':' : '';
+      if (!want) {   // a drawing holding the bead alone goes, and an extension holding nothing else with it
+        ds.forEach(function (d) {
+          var own = Array.prototype.filter.call(d.attributes, function (a) { return a.name !== 'bead' && a.name !== 'xmlns' && a.name.indexOf('xmlns:') !== 0; }).length;
+          if (own) { T.unset(d, 'bead'); return; }
+          var x = d.parentNode;
+          if (kids(x).every(function (k) { return k === d; })) T.cut(x); else T.cut(d);
+        });
+        return;
+      }
+      var dw = kids(g, 'extension').map(function (x) { return kids(x, 'drawing').filter(function (d) { return d.namespaceURI === DRAWING; })[0]; }).filter(Boolean)[0];
+      if (dw) { T.set(dw, 'bead', want); return; }
+      var x0 = kids(g, 'extension')[0], d0 = '<drawing xmlns="' + DRAWING + '" bead="' + esc(want) + '"/>', s0;
+      if (x0 && (s0 = T.at.get(x0))[2]) { T.ed.push([s0[0], s0[1], '<' + pre + 'extension>' + d0 + '</' + pre + 'extension>']); return; }
+      if (x0) { var c = T.t.lastIndexOf('</', T.end(x0) - 1); T.ed.push([c, c, '  ' + d0 + '\n' + T.indent(x0)]); return; }
+      var first = kids(g).filter(function (k) { return k.localName !== 'notes'; })[0], ind = T.indent(first), p = T.at.get(first)[0];
+      T.ed.push([p, p, '<' + pre + 'extension>\n' + ind + '  ' + d0 + '\n' + ind + '</' + pre + 'extension>\n' + ind]);
+    });
+    return T ? T.text() : t;
+  }
+
   function flat(f) { return f && f.indexOf('>') > 0 ? middle.apply(null, f.split('>')) : f; }   // one colour for a look's fill: a gradient's middle
-  var api = { shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
+  var api = { beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,

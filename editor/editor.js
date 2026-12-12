@@ -1536,6 +1536,8 @@
     cache: {
       hpMemo: none,
       // the ports of the GraphML drawing, by its text
+      bdMemo: none,
+      // the processes on their line (Experimental), by the text (core.js beadIds)
       cdStrictMemo: function() {
         return [null, false];
       }
@@ -2191,6 +2193,10 @@
       beside: function() {
         return null;
       },
+      beads: function() {
+        return !!shared.sb && isSb(shared.sb.base || "");
+      },
+      // a process put on its line (Experimental, core.js m2EditTurn), kept in its glyph's extension (sbgn_edit beadsOut); not an SBML layout's
       bends: function() {
         return !!shared.sb && isSb(shared.sb.base || "");
       },
@@ -7714,6 +7720,10 @@
       beside: function() {
         return null;
       },
+      beads: function() {
+        return true;
+      },
+      // a process put on its line (Experimental, core.js m2EditTurn), a style property of the node
       bends: function() {
         return true;
       },
@@ -19766,6 +19776,7 @@
         ["Right click on empty space: Add circle", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it, a drag further takes it off; a click inside selects the circle, its corners resize it (never smaller than its members need), a drag inside moves it with them, Delete removes it", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
+        ["Right click on a process: Put on line (Settings, Experimental)", "the process on the straight line between its two neighbours, turned with it; dragged, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
         ["Right click on an entity, a process or a modulation", "Change identity: another kind, its lines kept", "SBGN-ML, CellDesigner"],
         ["Right click on overlapping compartments", "Bring forward, Send backward", "SBGN-ML, GraphML"],
         ["Right click on an added reactant or product", "Make main reactant, Make main product; Make line curved or straight (CellDesigner\u2019s own curve)", "CellDesigner"],
@@ -23063,6 +23074,18 @@
       var r;
       if (shared.F.redraw) r = shared.F.redraw(drawMemo);
       else {
+        if (!drag && beadIds().length) {
+          var tb = shared.text;
+          try {
+            tb = window.sbgn_edit.beadsFit(shared.text, lastFor && lastFor[2] === (site && site.id) ? lastFor[0] : null);
+          } catch (e) {
+            warn("Processes on their line not fitted (" + (e && e.message || e) + ").");
+          }
+          if (tb !== shared.text) {
+            setText(tb);
+            parse();
+          }
+        }
         var sh = !drag && shared.text !== keptFrame && noNegative();
         if (sh) {
           parse();
@@ -24820,11 +24843,35 @@
     if (!shared.hpMemo || shared.hpMemo[0] !== shared.text) shared.hpMemo = [shared.text, window.yrender.render(docText === shared.text ? doc : shared.text, {}).ports];
     return shared.hpMemo[1];
   }
+  function beadIds() {
+    if (!shared.F.beads || !shared.F.beads() || !window.sbgn_edit || !window.sbgn_edit.beadIds || shared.text.indexOf("style.bead") < 0) return [];
+    if (!shared.bdMemo || shared.bdMemo[0] !== shared.text) shared.bdMemo = [shared.text, window.sbgn_edit.beadIds(shared.text)];
+    return shared.bdMemo[1];
+  }
+  function beadSlide(d) {
+    if (d.n == null || !mv || mv.n.size !== 1 || !mv.n.has(d.n) || mv.p.size) return;
+    if (d.rail === void 0) d.rail = beadIds().indexOf(nodes2[d.n].id) >= 0 ? window.sbgn_edit.beadRail(shared.text, nodes2[d.n].id) : null;
+    var r = d.rail;
+    if (!r) return;
+    var b = boxOf(d.n), c0 = [b[0] + b[2] / 2, b[1] + b[3] / 2], c = [c0[0] + d.dx, c0[1] + d.dy], ab = [r.b[0] - r.a[0], r.b[1] - r.a[1]], L = Math.hypot(ab[0], ab[1]);
+    var s = L ? Math.max(0, Math.min(1, ((c[0] - r.a[0]) * ab[0] + (c[1] - r.a[1]) * ab[1]) / (L * L))) : 0.5;
+    if (L && Math.abs(s - 0.5) * L < 4) s = 0.5;
+    d.dx = r.a[0] + ab[0] * s - c0[0];
+    d.dy = r.a[1] + ab[1] * s - c0[1];
+    d.gx = d.gy = false;
+    d.guides = [];
+    d.lines = [];
+    d.marks = [];
+    d.ext = [];
+    d.crosses = [];
+  }
   function hubSides(pp) {
     var n = nodes2[pp.n];
     if (!n.hub || hubEnd(pp.k, pp.end) || !window.yrender) return null;
     var P = hubPorts()[n.id], b = bx(pp.n);
     if (!P) return null;
+    var L = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
+    if (L > 0.5 && beadIds().indexOf(n.id) >= 0) return sixPlaces([(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L], b[2] / 2, b[3] / 2);
     var hz = Math.abs(P[1][0] - P[0][0]) >= Math.abs(P[1][1] - P[0][1]);
     return sixPlaces(hz ? [Math.sign(P[1][0] - P[0][0]) || 1, 0] : [0, Math.sign(P[1][1] - P[0][1]) || 1], b[2] / 2, b[3] / 2);
   }
@@ -25943,10 +25990,23 @@
       if (!on || V.current !== map || !rclick || !window.yrender || onOwnMenu()) return null;
       var h = hit(rclick);
       if (!h || h.n == null || !nodes2[h.n].hub) return null;
-      var i = h.n, gate = nodes2[i].shape.kind === "Operator";
-      return { label: gate ? "Turn logic gate" : "Turn process", go: function() {
+      var i = h.n, gate = nodes2[i].shape.kind === "Operator", id = nodes2[i].id, SE = window.sbgn_edit;
+      if (!gate && beadIds().indexOf(id) >= 0) return { label: "Take off line", go: function() {
+        commit(SE.beadOff(shared.text, id), { name: "take off line", sel: [id] });
+      } };
+      var r = { label: gate ? "Turn logic gate" : "Turn process", go: function() {
         turn(i);
       } };
+      if (!gate && V.experimental && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {
+        var es = shared.selE.map(function(k) {
+          return edges2[k].id;
+        }), pr = SE.beadPair(shared.text, id, es);
+        if (!pr && !SE.beadCan(shared.text, id)) return r;
+        r.bead = { label: "Put on line", why: pr ? "" : "Select one line in and one out", go: function() {
+          if (pr) commit(SE.beadOn(shared.text, id, pr.kin, pr.kout), { name: "put on line", sel: [id], selE: es });
+        } };
+      }
+      return r;
     };
     window.m2EditMain = function() {
       if (!on || V.current !== map || !rclick || !shared.F.mainLines || !window.cd_edit || onOwnMenu()) return null;
@@ -26336,6 +26396,7 @@
           if (drag.n != null) snapFix.forEach(function(f) {
             f(drag, e);
           });
+          beadSlide(drag);
           if (drag.alone && !full()) tether(drag);
           mv.dx = drag.dx;
           mv.dy = drag.dy;

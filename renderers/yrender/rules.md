@@ -263,6 +263,16 @@ the two ports of every process and gate (the header's ports), their sticks put b
 - `ins, outs, given, near, lead = {}, {}, {}, {}, {}`: near: (hub, 'in' or 'out') -> the nodes whose arcs use that port
 - `def mean(q):`: added in order (not sum(), which compensates since Python 3.12): as yrender.js adds
 
+## turn
+
+Processes on their line (the editor's Experimental Put on line, book page viewer/process-on-line-2). A process whose
+style property `com.yworks.sbgn.style.bead` is set, with both ports given (offsets outside its box), has its square
+turned along port one to port two round its centre, its outline with it, so lines and antennas stop at the turned
+edges. A text inside it (the uncertain process's question mark) stays level. Read only from the property, never from
+slanted ports alone: 193 processes of the data repository's maps have a slanted given port and keep their level
+square. Not in the Python copy (the workbench's yrender.py) while the feature is experimental: no map outside the
+editor's trials has the property, so the two renderers still draw every map the same.
+
 ## lead
 
 - `lead.setdefault(s, []).append(bends + [self.mid(t)])`: its points, for the stick it leaves from

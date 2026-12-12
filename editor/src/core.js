@@ -1580,6 +1580,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           // frame of the drawing, the shift would make the map jump right and down, out of sight on some maps)
           // a step of its own, named 'shift' (the tests read it), inside the undo step of the change that caused it: undone
           // alone, the map would be back in negative places and shifted again by the next drawing
+          // a process on its line (Experimental): put back on it after every change, slid where it was dragged to, its
+          // fraction kept when its line's ends moved (sbgn_edit.beadsFit, against the text drawn before); in the change's undo step
+          if (!drag && beadIds().length) { var tb = shared.text; try { tb = window.sbgn_edit.beadsFit(shared.text, lastFor && lastFor[2] === (site && site.id) ? lastFor[0] : null); } catch (e) { warn('Processes on their line not fitted (' + (e && e.message || e) + ').'); } if (tb !== shared.text) { setText(tb); parse(); } }   // a fault there leaves the map drawn
           var sh = !drag && shared.text !== keptFrame && noNegative();
           if (sh) { parse(); rebase(sh[0], sh[1]); var lc = shared.lastChange; shared.lastChange = { name: 'shift', ids: lc ? lc.ids : [], shift: sh, after: lc ? lc.name : null }; }
           r = drawMemo && drawMemo.r && drawMemo.text === shared.text && !shared.afSbgn ? drawMemo.r : drawGraphml(shared.text);   // the read-ahead drawing is never in the SBGN AF view
@@ -2814,6 +2817,26 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (!shared.hpMemo || shared.hpMemo[0] !== shared.text) shared.hpMemo = [shared.text, window.yrender.render(docText === shared.text ? doc : shared.text, {}).ports];   // the editor's own drawing sets it (drawGraphml): this only before it
       return shared.hpMemo[1];
     }
+    // the processes put on their line (Experimental: Put on line, m2EditTurn), by id, for the map as it is now; none where
+    // the format keeps none (F.beads: SBGN-ML and GraphML, not CellDesigner)
+    function beadIds() {
+      if (!shared.F.beads || !shared.F.beads() || !window.sbgn_edit || !window.sbgn_edit.beadIds || shared.text.indexOf('style.bead') < 0) return [];
+      if (!shared.bdMemo || shared.bdMemo[0] !== shared.text) shared.bdMemo = [shared.text, window.sbgn_edit.beadIds(shared.text)];
+      return shared.bdMemo[1];
+    }
+    // a process on its line dragged alone slides along it, its centre held where its line is seen on both sides of it,
+    // the middle a soft stop (within 4 units); no guide or grid takes it. With anything else moved it moves as any node
+    function beadSlide(d) {
+      if (d.n == null || !mv || mv.n.size !== 1 || !mv.n.has(d.n) || mv.p.size) return;
+      if (d.rail === undefined) d.rail = beadIds().indexOf(nodes2[d.n].id) >= 0 ? window.sbgn_edit.beadRail(shared.text, nodes2[d.n].id) : null;
+      var r = d.rail;
+      if (!r) return;
+      var b = boxOf(d.n), c0 = [b[0] + b[2] / 2, b[1] + b[3] / 2], c = [c0[0] + d.dx, c0[1] + d.dy], ab = [r.b[0] - r.a[0], r.b[1] - r.a[1]], L = Math.hypot(ab[0], ab[1]);
+      var s = L ? Math.max(0, Math.min(1, ((c[0] - r.a[0]) * ab[0] + (c[1] - r.a[1]) * ab[1]) / (L * L))) : 0.5;
+      if (L && Math.abs(s - 0.5) * L < 4) s = 0.5;
+      d.dx = r.a[0] + ab[0] * s - c0[0]; d.dy = r.a[1] + ab[1] * s - c0[1];
+      d.gx = d.gy = false; d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = [];
+    }
     function hubSides(pp) {   // a modifier's places at a process or gate: six, as on a CellDesigner reaction square (sixPlaces), the axis from its antennas
       var n = nodes2[pp.n];
       if (!n.hub || hubEnd(pp.k, pp.end) || !window.yrender) return null;
@@ -2821,6 +2844,8 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (!P) return null;
       // the antennas' direction to the nearer quarter (they run level or upright), port one to port two; the corners those
       // of the box, where lines end at every process (an association's or dissociation's circle is drawn over its square)
+      var L = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
+      if (L > 0.5 && beadIds().indexOf(n.id) >= 0) return sixPlaces([(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L], b[2] / 2, b[3] / 2);   // on its line: turned with it
       var hz = Math.abs(P[1][0] - P[0][0]) >= Math.abs(P[1][1] - P[0][1]);
       return sixPlaces(hz ? [Math.sign(P[1][0] - P[0][0]) || 1, 0] : [0, Math.sign(P[1][1] - P[0][1]) || 1], b[2] / 2, b[3] / 2);
     }
@@ -3640,8 +3665,17 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (!on || V.current !== map || !rclick || !window.yrender || onOwnMenu()) return null;
       var h = hit(rclick);
       if (!h || h.n == null || !nodes2[h.n].hub) return null;
-      var i = h.n, gate = nodes2[i].shape.kind === 'Operator';
-      return { label: gate ? 'Turn logic gate' : 'Turn process', go: function () { turn(i); } };
+      var i = h.n, gate = nodes2[i].shape.kind === 'Operator', id = nodes2[i].id, SE = window.sbgn_edit;
+      // a process on its line: Take off line in place of Turn process, offered with Experimental unticked too, so it can be undone
+      if (!gate && beadIds().indexOf(id) >= 0) return { label: 'Take off line', go: function () { commit(SE.beadOff(shared.text, id), { name: 'take off line', sel: [id] }); } };
+      var r = { label: gate ? 'Turn logic gate' : 'Turn process', go: function () { turn(i); } };
+      // Put on line (Settings, Experimental): a process with one line in and one out, else one of each among the lines selected
+      if (!gate && V.experimental && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {
+        var es = shared.selE.map(function (k) { return edges2[k].id; }), pr = SE.beadPair(shared.text, id, es);
+        if (!pr && !SE.beadCan(shared.text, id)) return r;   // no line in and out to put it on: not offered (an association, a dissociation, a process with one side only)
+        r.bead = { label: 'Put on line', why: pr ? '' : 'Select one line in and one out', go: function () { if (pr) commit(SE.beadOn(shared.text, id, pr.kin, pr.kout), { name: 'put on line', sel: [id], selE: es }); } };
+      }
+      return r;
     };
     // Make main (CellDesigner's main reactant or product is often an accident of the conversion): the
     // right-click menu on an added reactant's or product's line of a CellDesigner reaction (or a bend point of it) swaps
@@ -3918,6 +3952,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           else if (drag.n != null && !e.altKey && !e.ctrlKey) snapNode(drag);
           if (gridSet.snap && !e.altKey && !e.ctrlKey) onGrid(drag);
           if (drag.n != null) snapFix.forEach(function (f) { f(drag, e); });   // a part's own snapping, last (circles.js: onto a circle)
+          beadSlide(drag);
           if (drag.alone && !full()) tether(drag);
           mv.dx = drag.dx; mv.dy = drag.dy; shift();
           var aw = drag.away; if (aw) aw.x0 = Math.min(aw.x0, drag.dx), aw.x1 = Math.max(aw.x1, drag.dx), aw.y0 = Math.min(aw.y0, drag.dy), aw.y1 = Math.max(aw.y1, drag.dy);

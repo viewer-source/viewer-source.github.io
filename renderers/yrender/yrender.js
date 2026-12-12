@@ -16,7 +16,7 @@
   var SHAPES = new Set(['rectangle', 'roundrectangle', 'ellipse']);
   var COMPARTMENT_R = 16, SBGN_COMPARTMENT = 'sbgnCompartment';   // an SBGN-ML compartment's corner (a yEd group node read from SBGN-ML); a yEd file's own round rectangle keeps yEd's 4 (rules.md, outline)
   var HUBS = new Set(['Process', 'Operator']), ANTENNA = 0.5, ANTENNA_MIN = 9, EQUIV = '\u2261';   // ports: rules.md, Header
-  var STYLE_PROPS = new Set(['radius', 'radiusX', 'radiusY', 'mcount', 'inverse', 'orientation']);
+  var STYLE_PROPS = new Set(['radius', 'radiusX', 'radiusY', 'mcount', 'inverse', 'orientation', 'bead']);
   // an Activity Flow activity (node property SBGN class biological activity) on one of these: a rectangle, its entity the
   // shape of its unit of information (SBGN AF 1.3, Biological activity); the unit's entity (SBGN unit) -> that shape
   var ACT_KINDS = new Set(['Macromolecule', 'SimpleChemical', 'NucleicAcidFeature', 'UnspecifiedEntity', 'Complex', 'Phenotype']);
@@ -679,6 +679,8 @@
         var r = side / 2 + Math.max(ANTENNA * side, ANTENNA_MIN);
         one = hz ? [cx - k * r, cy] : [cx, cy - k * r]; two = hz ? [cx + k * r, cy] : [cx, cy + k * r];
       }
+      if (n.polys0) n.polys = n.polys0;   // level again before any turn (a node kept from the drawing before may have been turned)
+      if (n.bead && gin && gout) turn(n, one, two, cx, cy);   // a process on its line: turned with it (rules.md, Processes on their line)
       self.ports[nid] = [one, two, nid in ins];
       if (!I.length && !O.length) return;   // no arcs: a bare glyph, its antennas grown by its first arc, in the direction it needs
       var st = n.stroke, col = st ? st[0] : '#000000', bw = st ? st[1] : 1;
@@ -702,6 +704,19 @@
       if (use2) self.boxes.push([two[0], two[1], 0, 0]);
     });
   };
+  // a process on its line (its style property bead) with both ports given: its square turned along port one to port two
+  // round its centre, its outline with it (where lines and antennas stop); a text in it (the uncertain process's
+  // question mark) stays level
+  function turn(n, one, two, cx, cy) {
+    var a = Math.atan2(two[1] - one[1], two[0] - one[0]);
+    if (Math.abs(a) < 1e-6) return;
+    var cs = Math.cos(a), sn = Math.sin(a), rot = function (q) { var dx = q[0] - cx, dy = q[1] - cy; return [cx + dx * cs - dy * sn, cy + dx * sn + dy * cs]; };
+    n.polys0 = n.polys0 || n.polys;
+    n.polys = n.polys0.map(function (poly) { return poly.map(rot); });
+    var m = /^(<g data-n="[^"]*"[^>]*>)([\s\S]*)(<\/g>)$/.exec(n.svg), head = m ? m[1] : '', body = m ? m[2] : n.svg, tail = m ? m[3] : '', texts = [];
+    body = body.replace(/<text[\s\S]*?<\/text>/g, function (x) { texts.push(x); return ''; });
+    n.svg = head + '<g transform="rotate(' + num(a * 180 / Math.PI) + ' ' + num(cx) + ' ' + num(cy) + ')">' + body + '</g>' + texts.join('') + tail;
+  }
   YMap.prototype.stickEnd = function (nid, base, tip, near) {   // stick_end in rules.md
     var c = this.mid(nid), end = tip, self = this;
     near.forEach(function (m) {
@@ -825,7 +840,7 @@
     if (this.groups) s = '<g data-n="' + esc(nid) + '"' + (act ? ' data-act=""' : '') + '>' + s + '</g>';   // data-act: drawn in SBGN's look, so the editor's plain look does not take the picture as its own
     var eq = k === 'Operator' && kids(r, Y, 'NodeLabel').some(function (lb) { return pyStrip(itertext(lb)) === EQUIV; });
     this.els[nid] = [node, parent];
-    this.nodes[nid] = { geo: [x, y, w, h], polys: outlines.map(function (c) { return polygon(c); }), aux: aux, svg: s, kind: k, stroke: stroke, eq: eq };
+    this.nodes[nid] = { geo: [x, y, w, h], polys: outlines.map(function (c) { return polygon(c); }), aux: aux, svg: s, kind: k, stroke: stroke, eq: eq, bead: k === 'Process' && !!pget(props, 'bead', '') };
     this.boxes.push([x, y, w, h]);
     this.order.push(['n', nid]);
     var sub = !alone && kid(node, G, 'graph');

@@ -17,7 +17,7 @@
 var fs = require('fs'), path = require('path'), readline = require('readline');
 var DP = require('@xmldom/xmldom').DOMParser;
 var yr = require(path.join(__dirname, 'yrender', 'yrender.js')), cd = require(path.join(__dirname, 'converter', 'cdrender.js'));
-var sr = require(path.join(__dirname, 'converter', 'sbgnml_read.js'));
+var sr = require(path.join(__dirname, 'converter', 'sbgnml_read.js')), se = require(path.join(__dirname, 'converter', 'sbgn_edit.js'));
 var log = function (s) { process.stderr.write(s + '\n'); };
 function glyphs(src) {
   var file = function (f) { return fs.existsSync(f) && fs.statSync(f).isFile(); };
@@ -35,7 +35,7 @@ readline.createInterface({ input: process.stdin }).on('line', function (line) {
     var job = JSON.parse(line);
     if (job.kind === 'names') { process.stdout.write(JSON.stringify({ names: cd.NAME, sub: cd.SUB, sup: cd.SUP }) + '\n'); return; }
     var text = fs.readFileSync(job.src, 'utf8'), g = !!job.groups;
-    if (job.kind === 'sbgnml') out = { graphml: sr.graphml(text, { DOMParser: DP }).text };
+    if (job.kind === 'sbgnml') out = { graphml: se.beadsIn(text, sr.graphml(text, { DOMParser: DP }).text, { DOMParser: DP }) };   // a process on its line as the file keeps it (sbgn_edit beadsIn)
     else if (job.kind === 'yed') { var r = yr.render(text, { classes: true, groups: g, sbgn: !!job.sbgn, DOMParser: DP }); out = { svg: g ? yr.stamp(r.svg) : r.svg, errors: r.errors }; }
     else { var h = cd.renderHits(text, { classes: true, groups: g, DOMParser: DP, log: log, glyph: glyphs(job.src) }); out = { svg: g ? cd.stamp(h[0]) : h[0], hits: h[1] }; }
   } catch (e) { out = { error: String(e && e.message || e) }; }

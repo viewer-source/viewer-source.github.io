@@ -49,6 +49,7 @@ import { box, on } from './core.js';
           ['Right click on empty space: Add circle', 'a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it, a drag further takes it off; a click inside selects the circle, its corners resize it (never smaller than its members need), a drag inside moves it with them, Delete removes it', 'SBGN-ML, GraphML'],
           ['Right click on a complex', 'Name by members (A:B), Repack complex', 'all'],
           ['Right click on a process or logic gate', 'Turn process or Turn logic gate, a quarter clockwise', 'SBGN-ML, GraphML'],
+          ['Right click on a process: Put on line (Settings, Experimental)', 'the process on the straight line between its two neighbours, turned with it; dragged, it slides along it; Take off line sets it free', 'SBGN-ML, GraphML'],
           ['Right click on an entity, a process or a modulation', 'Change identity: another kind, its lines kept', 'SBGN-ML, CellDesigner'],
           ['Right click on overlapping compartments', 'Bring forward, Send backward', 'SBGN-ML, GraphML'],
           ['Right click on an added reactant or product', 'Make main reactant, Make main product; Make line curved or straight (CellDesigner\u2019s own curve)', 'CellDesigner'],
