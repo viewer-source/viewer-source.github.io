@@ -15,7 +15,7 @@
     'NucleicAcidFeature', 'StateVariable', 'UnitOfInformation', 'UnspecifiedEntity', 'PerturbingAgent', 'Tag', TERMINATOR]);
   var SHAPES = new Set(['rectangle', 'roundrectangle', 'ellipse']);
   var COMPARTMENT_R = 16, SBGN_COMPARTMENT = 'sbgnCompartment';   // an SBGN-ML compartment's corner (a yEd group node read from SBGN-ML); a yEd file's own round rectangle keeps yEd's 4 (rules.md, outline)
-  var HUBS = new Set(['Process', 'Operator']), ANTENNA = 0.5, ANTENNA_MIN = 9, EQUIV = '\u2261';   // ports: rules.md, Header
+  var HUBS = new Set(['Process', 'Operator']), ANTENNA = 0.5, ANTENNA_MIN = 9, BEAD_ANT = 10 /* the editor's antenna, sbgn_edit ANT */, EQUIV = '\u2261';   // ports: rules.md, Header
   var STYLE_PROPS = new Set(['radius', 'radiusX', 'radiusY', 'mcount', 'inverse', 'orientation', 'bead']);
   // an Activity Flow activity (node property SBGN class biological activity) on one of these: a rectangle, its entity the
   // shape of its unit of information (SBGN AF 1.3, Biological activity); the unit's entity (SBGN unit) -> that shape
@@ -670,6 +670,11 @@
       else { vx = 1; vy = 0; }
       var gin = given[nid + '\u0000in'], gout = given[nid + '\u0000out'], one, two;
       if (gin && gout && dist(gin, gout) < 2) gin = gout = undefined;   // both in one place: computed instead
+      if (n.bead && !FROM_SBGN && !(gin && gout)) {   // one end of a bead on its outline alone (a line reconnected in yEd): neither taken, its antennas level as any process's
+        var onOut = function (q) { var L = dist(q, [cx, cy]); return L <= outlineAt(w, h, [(q[0] - cx) / L, (q[1] - cy) / L]) + 0.5; };   // given ends are more than 0.5 from the centre
+        if (gin && onOut(gin)) gin = undefined;
+        if (gout && onOut(gout)) gout = undefined;
+      }
       if (gin || gout) {   // the file's own ports, a missing one mirrored
         one = gin || [2 * cx - gout[0], 2 * cy - gout[1]];
         two = gout || [2 * cx - gin[0], 2 * cy - gin[1]];
@@ -678,6 +683,11 @@
         var k = (hz ? vx : vy) >= 0 ? 1 : -1, side = hz ? w : h;
         var r = side / 2 + Math.max(ANTENNA * side, ANTENNA_MIN);
         one = hz ? [cx - k * r, cy] : [cx, cy - k * r]; two = hz ? [cx + k * r, cy] : [cx, cy + k * r];
+      }
+      if (n.bead && !FROM_SBGN && gin && gout) {   // a process on its line whose file ends its lines on the level box's outline (a GraphML map's own file): its antennas' tips along the line
+        var bl = dist(gin, gout), bu = [(gout[0] - gin[0]) / bl, (gout[1] - gin[1]) / bl], bo = outlineAt(w, h, bu) + 0.5, br = w / 2 + BEAD_ANT;
+        if (dist(one, [cx, cy]) <= bo) one = [cx - br * bu[0], cy - br * bu[1]];
+        if (dist(two, [cx, cy]) <= bo) two = [cx + br * bu[0], cy + br * bu[1]];
       }
       if (n.polys0) n.polys = n.polys0;   // level again before any turn (a node kept from the drawing before may have been turned)
       if (n.bead && gin && gout) turn(n, one, two, cx, cy);   // a process on its line: turned with it (rules.md, Processes on their line)
@@ -707,6 +717,7 @@
   // a process on its line (its style property bead) with both ports given: its square turned along port one to port two
   // round its centre, its outline with it (where lines and antennas stop); a text in it (the uncertain process's
   // question mark) stays level
+  function outlineAt(w, h, u) { var ax = Math.abs(u[0]) > 1e-9 ? w / 2 / Math.abs(u[0]) : Infinity, ay = Math.abs(u[1]) > 1e-9 ? h / 2 / Math.abs(u[1]) : Infinity; return Math.min(ax, ay); }   // centre to where u leaves the box
   function turn(n, one, two, cx, cy) {
     var a = Math.atan2(two[1] - one[1], two[0] - one[0]);
     if (Math.abs(a) < 1e-6) return;
@@ -729,8 +740,8 @@
     return end;
   };
   YMap.prototype.given = function (given, nid, side, path, ax, ay) {   // given in rules.md
-    var g = this.nodes[nid].geo, ox = pyFloat(get(path, ax)), oy = pyFloat(get(path, ay));
-    if (!(nid + '\u0000' + side in given) && (Math.abs(ox) > g[2] / 2 + 0.5 || Math.abs(oy) > g[3] / 2 + 0.5)) given[nid + '\u0000' + side] = [g[0] + g[2] / 2 + ox, g[1] + g[3] / 2 + oy];
+    var g = this.nodes[nid].geo, ox = pyFloat(get(path, ax)), oy = pyFloat(get(path, ay)), bead = this.nodes[nid].bead && Math.hypot(ox, oy) > 0.5;   // a bead's end is given wherever it lies: a short antenna's tip on a slant stays inside the box's sides, and a GraphML map's own file puts it on the outline
+    if (!(nid + '\u0000' + side in given) && (bead || Math.abs(ox) > g[2] / 2 + 0.5 || Math.abs(oy) > g[3] / 2 + 0.5)) given[nid + '\u0000' + side] = [g[0] + g[2] / 2 + ox, g[1] + g[3] / 2 + oy];
   };
   YMap.prototype.onStick = function (nid, p) {   // on_stick in rules.md
     var c = this.mid(nid), P = this.ports[nid];

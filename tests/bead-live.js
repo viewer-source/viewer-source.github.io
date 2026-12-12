@@ -2,7 +2,8 @@
 // beadsFit, beadsOut; yrender turn), on Testing Glycolysis SBGN-ML and the AsthmaMap mast cell GraphML of the test set:
 //   1. Experimental unticked: the right-click on a process with one line in and one out offers Turn process, no Put on line;
 //   2. ticked (Settings, Editing): Put on line offered; chosen, the process stands on the straight line between its two
-//      neighbours, turned with it (SBGN-ML: its glyph's drawing bead="..."; GraphML: the style property), one undo step;
+//      neighbours, turned with it (SBGN-ML: its glyph's drawing bead="..."; GraphML: the style property, its two lines
+//      ending on its level box's outline), one undo step;
 //   3. the process dragged across its line: it stays on the line, between its ends;
 //   4. the node at its line's start moved: the process keeps its place along the line, still on it;
 //   5. the right-click on it offers Take off line, no Turn process; chosen, the bead is gone;
@@ -79,6 +80,19 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   var drawn = function (id) { return page.evaluate(function (id) { var e = document.querySelector('#m2-img [data-n="' + id + '"]'); if (!e) return null; var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };   // a node's middle as drawn on screen
   var rail = function (g, id) { return page.evaluate(function (a) { return window.sbgn_edit.beadRail(a[0], a[1]); }, [g, id]); };
   var off = function (r, c) { var ab = [r.b[0] - r.a[0], r.b[1] - r.a[1]], L = Math.hypot(ab[0], ab[1]); return Math.abs((c[0] - r.a[0]) * ab[1] - (c[1] - r.a[1]) * ab[0]) / L; };
+  // a GraphML bead's two lines end where they meet its level box's outline (book/process-on-line-3.html, GraphML): the
+  // ends' distances from its centre against the outline along their direction (why: the ends and the outline instead)
+  var onOutline = function (g, id, kin, kout, why) {
+    var X = require('@xmldom/xmldom'), d = new X.DOMParser().parseFromString(g, 'text/xml'), B = null, E = [];
+    Array.prototype.forEach.call(d.getElementsByTagName('node'), function (n) { if (n.getAttribute('id') === id) { var q = n.getElementsByTagNameNS('*', 'Geometry')[0]; B = [+q.getAttribute('width'), +q.getAttribute('height')]; } });
+    Array.prototype.forEach.call(d.getElementsByTagName('edge'), function (e) {
+      if (e.getAttribute('id') !== kin && e.getAttribute('id') !== kout) return;
+      var p = e.getElementsByTagNameNS('*', 'Path')[0], o = e.getAttribute('target') === id ? [+p.getAttribute('tx'), +p.getAttribute('ty')] : [+p.getAttribute('sx'), +p.getAttribute('sy')], L = Math.hypot(o[0], o[1]);
+      var R = L ? Math.min(Math.abs(o[0]) > 1e-9 ? B[0] / 2 * L / Math.abs(o[0]) : Infinity, Math.abs(o[1]) > 1e-9 ? B[1] / 2 * L / Math.abs(o[1]) : Infinity) : 0;
+      E.push([L, R]);
+    });
+    return why ? E : E.length === 2 && E.every(function (q) { return q[0] > 0.5 && Math.abs(q[0] - q[1]) < 0.05; });
+  };
   var along = function (r, c) { var ab = [r.b[0] - r.a[0], r.b[1] - r.a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1]; return ((c[0] - r.a[0]) * ab[0] + (c[1] - r.a[1]) * ab[1]) / L2; };
 
   for (var fmt of ['sbgn', 'graphml']) {
@@ -101,6 +115,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     var dc = await drawn(P[0]);   // the bead as drawn, for a look (not checked)
     if (dc) await page.screenshot({ path: path.join(require('os').tmpdir(), 'bead-on-' + fmt + '.png'), clip: { x: dc[0] - 90, y: dc[1] - 60, width: 180, height: 120 } });
     ok(F + 'the bead is in the file', fmt === 'sbgn' ? /bead="[^"]+"/.test(t1) : /style\.bead/.test(t1));
+    if (fmt === 'graphml') ok(F + 'its two lines end on its level box\'s outline (yEd draws no antennas)', onOutline(g1, P[0], P[1], P[2]), JSON.stringify([P, onOutline(g1, P[0], P[1], P[2], true)]));
     ok(F + 'the process on its straight line, between its ends', !!r1 && off(r1, c1) < 0.6 && along(r1, c1) > -0.01 && along(r1, c1) < 1.01, r1 && off(r1, c1) + ' ' + along(r1, c1));
 
     // dragged across its line: stays on it
@@ -129,6 +144,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
       await page.mouse.up(); await page.waitForTimeout(1800);
       var g3 = await G(), c3 = await centre(g3, P[0]), r3 = await rail(g3, P[0]);
       ok(F + 'its line\'s start moved: the process still on the line', !!r3 && off(r3, c3) < 0.6, r3 && off(r3, c3));
+      if (fmt === 'graphml') ok(F + 'after its line\'s start moved: its lines still end on the outline', onOutline(g3, P[0], P[1], P[2]));
       ok(F + 'and at the same place along it', !!r3 && Math.abs(along(r3, c3) - f2) < 0.02, r3 && along(r3, c3) + ' was ' + f2);
     } else ok(F + 'the node at the line\'s start found', false);
 

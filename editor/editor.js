@@ -7747,9 +7747,9 @@
         return null;
       },
       beads: function() {
-        return true;
+        return "outline";
       },
-      // a process put on its line (Experimental, core.js m2EditTurn), a style property of the node
+      // a process put on its line (Experimental, core.js m2EditTurn), a style property of the node, its two lines ending on its level box's outline
       bends: function() {
         return true;
       },
@@ -23103,7 +23103,7 @@
         if (!drag && beadIds().length) {
           var tb = shared.text;
           try {
-            tb = window.sbgn_edit.beadsFit(shared.text, lastFor && lastFor[2] === (site && site.id) ? lastFor[0] : null);
+            tb = window.sbgn_edit.beadsFit(shared.text, lastFor && lastFor[2] === (site && site.id) ? lastFor[0] : null, beadOpt());
           } catch (e) {
             warn("Processes on their line not fitted (" + (e && e.message || e) + ").");
           }
@@ -24874,9 +24874,12 @@
     if (!shared.bdMemo || shared.bdMemo[0] !== shared.text) shared.bdMemo = [shared.text, window.sbgn_edit.beadIds(shared.text)];
     return shared.bdMemo[1];
   }
+  function beadOpt() {
+    return shared.F.beads && shared.F.beads() === "outline" ? { beadEnds: "outline" } : void 0;
+  }
   function beadSlide(d) {
     if (d.n == null || !mv || mv.n.size !== 1 || !mv.n.has(d.n) || mv.p.size) return;
-    if (d.rail === void 0) d.rail = beadIds().indexOf(nodes2[d.n].id) >= 0 ? window.sbgn_edit.beadRail(shared.text, nodes2[d.n].id) : null;
+    if (d.rail === void 0) d.rail = beadIds().indexOf(nodes2[d.n].id) >= 0 ? window.sbgn_edit.beadRail(shared.text, nodes2[d.n].id, beadOpt()) : null;
     var r = d.rail;
     if (!r) return;
     var b = boxOf(d.n), c0 = [b[0] + b[2] / 2, b[1] + b[3] / 2], c = [c0[0] + d.dx, c0[1] + d.dy], ab = [r.b[0] - r.a[0], r.b[1] - r.a[1]], L = Math.hypot(ab[0], ab[1]);
@@ -26018,7 +26021,7 @@
       if (!h || h.n == null || !nodes2[h.n].hub) return null;
       var i = h.n, gate = nodes2[i].shape.kind === "Operator", id = nodes2[i].id, SE = window.sbgn_edit;
       if (!gate && beadIds().indexOf(id) >= 0) return { label: "Take off line", go: function() {
-        commit(SE.beadOff(shared.text, id), { name: "take off line", sel: [id] });
+        commit(SE.beadOff(shared.text, id, beadOpt()), { name: "take off line", sel: [id] });
       } };
       var r = { label: gate ? "Turn logic gate" : "Turn process", go: function() {
         turn(i);
@@ -26026,10 +26029,10 @@
       if (!gate && V.experimental && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {
         var es = shared.selE.map(function(k) {
           return edges2[k].id;
-        }), pr = SE.beadPair(shared.text, id, es);
-        if (!pr && !SE.beadCan(shared.text, id)) return r;
+        }), pr = SE.beadPair(shared.text, id, es, beadOpt());
+        if (!pr && !SE.beadCan(shared.text, id, beadOpt())) return r;
         r.bead = { label: "Put on line", why: pr ? "" : "Select one line in and one out", go: function() {
-          if (pr) commit(SE.beadOn(shared.text, id, pr.kin, pr.kout), { name: "put on line", sel: [id], selE: es });
+          if (pr) commit(SE.beadOn(shared.text, id, pr.kin, pr.kout, beadOpt()), { name: "put on line", sel: [id], selE: es });
         } };
       }
       return r;

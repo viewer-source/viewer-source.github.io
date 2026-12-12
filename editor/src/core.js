@@ -1582,7 +1582,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           // alone, the map would be back in negative places and shifted again by the next drawing
           // a process on its line (Experimental): put back on it after every change, slid where it was dragged to, its
           // fraction kept when its line's ends moved (sbgn_edit.beadsFit, against the text drawn before); in the change's undo step
-          if (!drag && beadIds().length) { var tb = shared.text; try { tb = window.sbgn_edit.beadsFit(shared.text, lastFor && lastFor[2] === (site && site.id) ? lastFor[0] : null); } catch (e) { warn('Processes on their line not fitted (' + (e && e.message || e) + ').'); } if (tb !== shared.text) { setText(tb); parse(); } }   // a fault there leaves the map drawn
+          if (!drag && beadIds().length) { var tb = shared.text; try { tb = window.sbgn_edit.beadsFit(shared.text, lastFor && lastFor[2] === (site && site.id) ? lastFor[0] : null, beadOpt()); } catch (e) { warn('Processes on their line not fitted (' + (e && e.message || e) + ').'); } if (tb !== shared.text) { setText(tb); parse(); } }   // a fault there leaves the map drawn
           var sh = !drag && shared.text !== keptFrame && noNegative();
           if (sh) { parse(); rebase(sh[0], sh[1]); var lc = shared.lastChange; shared.lastChange = { name: 'shift', ids: lc ? lc.ids : [], shift: sh, after: lc ? lc.name : null }; }
           r = drawMemo && drawMemo.r && drawMemo.text === shared.text && !shared.afSbgn ? drawMemo.r : drawGraphml(shared.text);   // the read-ahead drawing is never in the SBGN AF view
@@ -2824,11 +2824,14 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (!shared.bdMemo || shared.bdMemo[0] !== shared.text) shared.bdMemo = [shared.text, window.sbgn_edit.beadIds(shared.text)];
       return shared.bdMemo[1];
     }
+    // where a bead's two lines end in the file: on the level box's outline for a GraphML map (F.beads 'outline': yEd draws no
+    // antennas), else at the turned antennas' tips
+    function beadOpt() { return shared.F.beads && shared.F.beads() === 'outline' ? { beadEnds: 'outline' } : undefined; }
     // a process on its line dragged alone slides along it, its centre held where its line is seen on both sides of it,
     // the middle a soft stop (within 4 units); no guide or grid takes it. With anything else moved it moves as any node
     function beadSlide(d) {
       if (d.n == null || !mv || mv.n.size !== 1 || !mv.n.has(d.n) || mv.p.size) return;
-      if (d.rail === undefined) d.rail = beadIds().indexOf(nodes2[d.n].id) >= 0 ? window.sbgn_edit.beadRail(shared.text, nodes2[d.n].id) : null;
+      if (d.rail === undefined) d.rail = beadIds().indexOf(nodes2[d.n].id) >= 0 ? window.sbgn_edit.beadRail(shared.text, nodes2[d.n].id, beadOpt()) : null;
       var r = d.rail;
       if (!r) return;
       var b = boxOf(d.n), c0 = [b[0] + b[2] / 2, b[1] + b[3] / 2], c = [c0[0] + d.dx, c0[1] + d.dy], ab = [r.b[0] - r.a[0], r.b[1] - r.a[1]], L = Math.hypot(ab[0], ab[1]);
@@ -3667,13 +3670,13 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (!h || h.n == null || !nodes2[h.n].hub) return null;
       var i = h.n, gate = nodes2[i].shape.kind === 'Operator', id = nodes2[i].id, SE = window.sbgn_edit;
       // a process on its line: Take off line in place of Turn process, offered with Experimental unticked too, so it can be undone
-      if (!gate && beadIds().indexOf(id) >= 0) return { label: 'Take off line', go: function () { commit(SE.beadOff(shared.text, id), { name: 'take off line', sel: [id] }); } };
+      if (!gate && beadIds().indexOf(id) >= 0) return { label: 'Take off line', go: function () { commit(SE.beadOff(shared.text, id, beadOpt()), { name: 'take off line', sel: [id] }); } };
       var r = { label: gate ? 'Turn logic gate' : 'Turn process', go: function () { turn(i); } };
       // Put on line (Settings, Experimental): a process with one line in and one out, else one of each among the lines selected
       if (!gate && V.experimental && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {
-        var es = shared.selE.map(function (k) { return edges2[k].id; }), pr = SE.beadPair(shared.text, id, es);
-        if (!pr && !SE.beadCan(shared.text, id)) return r;   // no line in and out to put it on: not offered (an association, a dissociation, a process with one side only)
-        r.bead = { label: 'Put on line', why: pr ? '' : 'Select one line in and one out', go: function () { if (pr) commit(SE.beadOn(shared.text, id, pr.kin, pr.kout), { name: 'put on line', sel: [id], selE: es }); } };
+        var es = shared.selE.map(function (k) { return edges2[k].id; }), pr = SE.beadPair(shared.text, id, es, beadOpt());
+        if (!pr && !SE.beadCan(shared.text, id, beadOpt())) return r;   // no line in and out to put it on: not offered (an association, a dissociation, a process with one side only)
+        r.bead = { label: 'Put on line', why: pr ? '' : 'Select one line in and one out', go: function () { if (pr) commit(SE.beadOn(shared.text, id, pr.kin, pr.kout, beadOpt()), { name: 'put on line', sel: [id], selE: es }); } };
       }
       return r;
     };

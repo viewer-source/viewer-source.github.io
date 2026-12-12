@@ -270,8 +270,13 @@ style property `com.yworks.sbgn.style.bead` is set, with both ports given (offse
 turned along port one to port two round its centre, its outline with it, so lines and antennas stop at the turned
 edges. A text inside it (the uncertain process's question mark) stays level. Read only from the property, never from
 slanted ports alone: 193 processes of the data repository's maps have a slanted given port and keep their level
-square. Not in the Python copy (the workbench's yrender.py) while the feature is experimental: no map outside the
-editor's trials has the property, so the two renderers still draw every map the same.
+square. A GraphML map's own file ends its two lines where they meet the level box's outline (yEd draws no antennas,
+so its lines touch the square there). A bead's end is given wherever it lies (a short antenna's tip on a slant stays
+inside the box's sides). On a map not made from SBGN-ML (opt.sbgn false), an end on or inside the level outline is
+read as such and its port put at the antenna's tip along the line, half the width and 10 (the editor's antenna) from
+the centre; one such end alone (the other line reconnected in yEd) is not taken, the antennas level as any process's.
+On a map made from SBGN-ML the ends are the tips, taken as they are. The workbench's frozen Python copy
+takes the property too and turns the square (its lines run to the turned outline, it draws no antennas).
 
 ## lead
 

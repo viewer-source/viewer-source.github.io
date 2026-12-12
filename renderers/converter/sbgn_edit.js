@@ -4192,10 +4192,13 @@
   // ---------- a process on its line (a bead): book/process-on-line-2.html ----------
   // The process slides along the straight piece between the point before it on its main consumption (that line's last
   // bend point, else its node's end) and the point after it on its main production, turned with the piece; the two lines
-  // are one straight line through it, every other consumption and production joins at an antenna's tip, a modulation keeps
+  // are one straight line through it, every other consumption and production joins at an antenna's tip (on the outline in a
+  // GraphML map's own file, below), a modulation keeps
   // its place on the square, turned with it. Kept in the GraphML as the process realizer's style property bead:
   // "<main consumption id> <main production id> <place along its range, 0 to 1>"; in the SBGN-ML file as the glyph's
-  // extension <drawing xmlns=DRAWING bead="..."/>, its ports at the turned antenna tips. The range leaves SEEN of line
+  // extension <drawing xmlns=DRAWING bead="..."/>, its ports at the turned antenna tips. A GraphML map's own file
+  // (opt.beadEnds 'outline') ends the two lines where they meet the level box's outline instead, as yEd draws no
+  // antennas; the antennas are then the editor's (antFor). The range leaves SEEN of line
   // between an antenna's tip and the node or bend point at each end, and an arrowhead's HEAD more at a product's node.
   //   beadOf(g, pid) -> { kin, kout, f } or null; beadPair(g, pid, edgeIds) -> { kin, kout } or null (the one consumption
   //   and production, else the two among edgeIds); beadOn(g, pid, kin, kout) / beadOff(g, pid) -> g;
@@ -4268,9 +4271,12 @@
     return { S: S, E: E, u: [(E[0] - S[0]) / L, (E[1] - S[1]) / L], L: L, head: !!B.n };
   }
   function offAt(e, atEnd) { return atEnd ? [e.off[2], e.off[3]] : [e.off[0], e.off[1]]; }
-  function beadReach(G, pid, opt) {   // centre to antenna tip: half the side and the antenna its ports have (else the editor's)
+  // centre to where a line along unit u leaves box b (w, h) round its centre
+  function outlineAt(w, h, u) { var ax = Math.abs(u[0]) > 1e-9 ? w / 2 / Math.abs(u[0]) : Infinity, ay = Math.abs(u[1]) > 1e-9 ? h / 2 / Math.abs(u[1]) : Infinity; return Math.min(ax, ay); }
+  function beadReach(G, pid, opt) {   // centre to antenna tip: half the side and the antenna its ports have (else the editor's); an end on the outline is no tip
     var n = G.node[pid], h = n.box[2] / 2, best = 0;
-    arcsAt(G, pid).forEach(function (a) { if (a.role !== 'mod') { var o = offAt(a.e, a.atEnd), d = Math.hypot(o[0], o[1]); if (d > h + 0.5 && d > best) best = d; } });
+    var ol = opt && opt.beadEnds === 'outline';   // only a GraphML map's own file ends a bead's lines on its outline: elsewhere a short antenna's tip on a slant may lie that close
+    arcsAt(G, pid).forEach(function (a) { if (a.role !== 'mod') { var o = offAt(a.e, a.atEnd), d = Math.hypot(o[0], o[1]); if (d > h + 0.5 && d > best && !(ol && d <= outlineAt(n.box[2], n.box[3], [o[0] / d, o[1] / d]) + 0.5)) best = d; } });
     return best || h + antFor(opt, false);
   }
   function beadRange(tr, R) { var lo = R + BEAD_SEEN, hi = tr.L - R - BEAD_SEEN - (tr.head ? BEAD_HEAD : 0); return [lo, hi]; }
@@ -4288,10 +4294,12 @@
     var o = offAt(e, atEnd), d = Math.hypot(o[0], o[1]);
     return d > 0.5 ? (role === 'in' ? [-o[0] / d, -o[1] / d] : [o[0] / d, o[1] / d]) : null;
   }
-  // the process put along u at centre c (null: where it is): its box, every consumption and production at the tips, a
+  // the process put along u at centre c (null: where it is): its box, every consumption and production at the tips (on the
+  // level box's outline with opt.beadEnds 'outline'), a
   // modulation's end turned round the centre by as much as the process turned
   function beadSet(T, G, pid, u, c, opt) {
-    var n = G.node[pid], w = n.box[2], h = n.box[3], R = beadReach(G, pid, opt), ends = arcsAt(G, pid), u0 = null;
+    var n = G.node[pid], w = n.box[2], h = n.box[3], ends = arcsAt(G, pid), u0 = null;
+    var R = opt && opt.beadEnds === 'outline' ? outlineAt(w, h, u) : beadReach(G, pid, opt);   // the ends at the tips, or on the level box's outline
     ends.some(function (a) { return a.role !== 'mod' && (u0 = axisOf(a.e, a.atEnd, a.role)); });
     var dth = u0 ? Math.atan2(u[1], u[0]) - Math.atan2(u0[1], u0[0]) : 0, cs = Math.cos(dth), sn = Math.sin(dth);
     if (c && (Math.abs(c[0] - w / 2 - n.box[0]) > 0.005 || Math.abs(c[1] - h / 2 - n.box[1]) > 0.005)) { T.set(n.geo, 'x', num(c[0] - w / 2)); T.set(n.geo, 'y', num(c[1] - h / 2)); }
@@ -4337,7 +4345,8 @@
     var T = new Tags(t, G.doc), u0 = null;
     arcsAt(G, pid).some(function (a) { return a.role !== 'mod' && (u0 = axisOf(a.e, a.atEnd, a.role)); });
     setBead(T, n.geo.parentNode, null);
-    if (u0) beadSet(T, G, pid, Math.abs(u0[0]) >= Math.abs(u0[1]) ? [u0[0] >= 0 ? 1 : -1, 0] : [0, u0[1] >= 0 ? 1 : -1], null, opt);
+    var free = opt && opt.beadEnds ? Object.assign({}, opt, { beadEnds: null }) : opt;   // a free process's ends at its tips again
+    if (u0) beadSet(T, G, pid, Math.abs(u0[0]) >= Math.abs(u0[1]) ? [u0[0] >= 0 ? 1 : -1, 0] : [0, u0[1] >= 0 ? 1 : -1], null, free);
     return T.text();
   }
   function beadsFit(t, prev, opt) {
@@ -4414,7 +4423,7 @@
   }
 
   function flat(f) { return f && f.indexOf('>') > 0 ? middle.apply(null, f.split('>')) : f; }   // one colour for a look's fill: a gradient's middle
-  var api = { beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
+  var api = { outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
