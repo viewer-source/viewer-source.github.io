@@ -30,7 +30,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1], here 
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
-  var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
+  var now = function () { return page.evaluate(function () { var n = window.m2EditNow(); return n ? n.text : null; }); };
   var L = 're_c1|r0', t0 = await now();
   var drawn = function () { return page.evaluate(function (id) {   // the points of the line's drawn polyline
     var q = document.querySelector('#m2-img [data-e="' + id + '"] polyline'); return q ? q.getAttribute('points').trim().split(/\s+/).length : 0; }, L); };
@@ -54,8 +54,10 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1], here 
     if (m2.indexOf('Make line curved') >= 0) { await click('Make line curved'); var t3 = await now();
       var size = function (t) { return t.replace(/<celldesigner:modelDisplay [^>]*>/, ''); };   // the map's size fitted on every edit
       ok('the file as it was, but for the map size', size(t3) === size(t0)); }
-    await page.keyboard.press('Escape'); await page.mouse.click(10, 880);
-    for (var u = 0; u < 3 && (await now()) !== t0; u++) { await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); }
+    // the keys to the map's own undo (the last press there, from the menu): no click elsewhere, which on the map list
+    // would give them to the list (undo by place) and undo the map's adding
+    await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
+    for (var u = 0; u < 2 && (await now()) !== t0; u++) { await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); }
     ok('undone to the file as opened', (await now()) === t0);
   }
   ok('no script error', !errs.length, errs.join(' / '));

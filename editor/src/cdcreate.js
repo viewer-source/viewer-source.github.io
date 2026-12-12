@@ -1,7 +1,7 @@
 import { shared, V } from './state.js';
 import { noteSay, holds, roomy, asSpace, at, boxOf, pt, setText, ownMenus, ownCursors, changed, commit, cutShape, edgeAt, edges2, editing, f1, fmt, gridSet, grown, handleMarks, hit, keyFlush, lastFor, lastSvg, kindWindow, landMarks, lateItem, line, map, near, nodes2, on, paint, parse, ports, procPlaces, quiet, rclick, setBoxes, shapeD, subItem, sx, sy, toGrid, warn, x0, y0 } from './core.js';
-import { bx, liveOff, sizeOff } from './live.js';
-import { cdHo, cdJs, cdMk, cdNow, cdPicKeep, cdPicUrl, cdRebuild, liveCd, nodePlaces } from './celldesigner.js';
+import { bx, liveOff, sizeOff, unshift } from './live.js';
+import { cdHo, cdJs, cdMk, cdNow, cdPicKeep, cdPicUrl, cdRebuild, nodePlaces } from './celldesigner.js';
 import { glyphMid, nodeCentre } from './geometry.js';
 import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table, as on the SBGN maps (create.js ruleSays)
 import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
@@ -2158,7 +2158,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     // a CellDesigner reaction's square slid along its straight run (Settings, Editing, Experimental: the map read with its
     // holds, celldesigner.js cdHo): a press on the square of the reaction selected alone, then a drag. The square stays 15
     // from the run's ends and takes the middle within 4; its lines drawn live by the drop's own code (cdLines with
-    // shared.cdSlide); one undo step, the square's node marked slid so cd_edit writes the fewest points that hold it there.
+    // shared.cdSlide, its lines marked live); one undo step, the square's node marked slid so cd_edit writes the fewest points that hold it there.
     // A press on the square of a reaction not selected moves the map and a click selects it, as before
     var SLIDE_END, SLIDE_MID;
     function cdSlideDown(e) {
@@ -2182,13 +2182,14 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         if (Math.abs(s - L / 2) < SLIDE_MID) s = L / 2;
         c = [A[0] + s * u[0], A[1] + s * u[1]];
         shared.cdSlide = { i: gi, b: [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]] };
-        liveCd.lines(ks, null);
+        shared.live = shared.live || new Set(); ks.forEach(function (k) { shared.live.add(k); });   // drawn by paint's liveLines (cdLines), which drops copies of lines not live
         paint();
       };
       var up = function () {
         el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
         shared.cdSlide = null;
-        if (Math.hypot(c[0] - c0[0], c[1] - c0[1]) < 0.5) { liveOff(); paint(); return; }
+        if (Math.hypot(c[0] - c0[0], c[1] - c0[1]) < 0.5) { unshift(); paint(); return; }
+        shared.frozen = true;   // the copies stay until the map is drawn again, as after a drop (no flash of the old place)
         var nb = {}; nb[gi] = [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]];
         var tag = '<node id="' + (rid + '|proc').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') + '"';
         commit(null, { name: 'process slid', keepSel: true, write: function () {   // the slid file made the base (cdRebuild), as the GraphML read again from it no longer says where the square is: undo puts back the base with it

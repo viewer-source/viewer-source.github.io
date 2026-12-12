@@ -7682,7 +7682,10 @@
       if (Math.abs(s - L / 2) < SLIDE_MID) s = L / 2;
       c = [A[0] + s * u[0], A[1] + s * u[1]];
       shared.cdSlide = { i: gi, b: [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]] };
-      liveCd.lines(ks, null);
+      shared.live = shared.live || /* @__PURE__ */ new Set();
+      ks.forEach(function(k) {
+        shared.live.add(k);
+      });
       paint();
     };
     var up2 = function() {
@@ -7691,10 +7694,11 @@
       el.removeEventListener("pointercancel", up2);
       shared.cdSlide = null;
       if (Math.hypot(c[0] - c0[0], c[1] - c0[1]) < 0.5) {
-        liveOff();
+        unshift();
         paint();
         return;
       }
+      shared.frozen = true;
       var nb = {};
       nb[gi] = [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]];
       var tag = '<node id="' + (rid + "|proc").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;") + '"';

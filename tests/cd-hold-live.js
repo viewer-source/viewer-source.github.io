@@ -6,7 +6,8 @@
 //   2. ticked: the hold's point is not in the GraphML (no handle); the square dragged to 0.7 of its run: the file holds
 //      it there (within 0.03 of the run) by one edit point; one undo step brings the file back;
 //   3. selected by its line after the square, dragged to the middle: no edit point on the run;
-//   4. no right-click Add bend point on the run.
+//   4. no right-click Add bend point on the run;
+//   5. during each slide the square, lit, is drawn under the pointer (its lines drawn live), not only after the drop.
 // Nothing is saved (no token). No script error.
 //   node tests/cd-hold-live.js [base address] [viewer folder: its editor, renderers and page served in place of the site's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -76,9 +77,16 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     await page.keyboard.press('Escape');
     by = by || from; await page.mouse.click(by[0], by[1]); await page.waitForTimeout(400);
     await page.mouse.move(from[0], from[1]); await page.mouse.down();
-    for (var k = 1; k <= 8; k++) await page.mouse.move(from[0] + (to[0] - from[0]) * k / 8, from[1] + (to[1] - from[1]) * k / 8);
+    var mid = null;
+    for (var k = 1; k <= 8; k++) {
+      await page.mouse.move(from[0] + (to[0] - from[0]) * k / 8, from[1] + (to[1] - from[1]) * k / 8);
+      if (k === 6) { await page.waitForTimeout(200); mid = await page.evaluate(function () {   // the lit square drawn during the drag
+        var r = document.querySelector('#m2-img .m2-ed-copy.m2-ed-blue rect'); if (!r) return null; var b = r.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); }
+    }
     await page.mouse.up(); await page.waitForTimeout(2500);
+    return { mid: mid, want: [from[0] + (to[0] - from[0]) * 6 / 8, from[1] + (to[1] - from[1]) * 6 / 8] };
   };
+  var follows = function (m) { return !!m.mid && Math.hypot(m.mid[0] - m.want[0], m.mid[1] - m.want[1]) < 4; };
   var undo = async function () { await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
   var RID = 're105', ref = 'asthmamap-mast-cell-celldesigner';
 
@@ -96,13 +104,15 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   t0 = await now(); r0 = R(t0); g0 = await G();
   ok('ticked: the hold\'s point left out of the GraphML', pts(g0, RID + '|a') + pts(g0, RID + '|b') === r0.n - r0.held, pts(g0, RID + '|a') + ' ' + pts(g0, RID + '|b'));
   s0 = await toScreen(r0.sq);
-  await slide(s0, await toScreen(at(r0, 0.7)));
+  var m1 = await slide(s0, await toScreen(at(r0, 0.7)));
+  ok('during the slide the lit square follows the pointer', follows(m1), JSON.stringify(m1));
   var t1 = await now(), r1 = R(t1);
   ok('slid to 0.7: the file holds the square there', Math.abs(r1.f - 0.7) < 0.03, r1.f);
   ok('slid to 0.7: one edit point holds it', r1.held === 1, JSON.stringify(r1));
   var gl = await G();
   ok('the hold still out of the GraphML after the slide', pts(gl, RID + '|a') + pts(gl, RID + '|b') === r1.n - r1.held);
-  await slide(await toScreen(r1.sq), await toScreen(at(r1, 0.5)), await toScreen(at(r1, 0.9)));   // selected by its line after the square
+  var m2 = await slide(await toScreen(r1.sq), await toScreen(at(r1, 0.5)), await toScreen(at(r1, 0.9)));   // selected by its line after the square
+  ok('selected by its line: the lit square follows too', follows(m2), JSON.stringify(m2));
   var t2 = await now(), r2 = R(t2);
   ok('slid to the middle: no edit point on the run', r2.held === 0 && Math.abs(r2.f - 0.5) < 0.01, JSON.stringify(r2));
   await page.keyboard.press('Escape');
