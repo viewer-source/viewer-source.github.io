@@ -142,7 +142,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await load(page);
   ok('1. a visitor: no switch', (await sw(page)) === '', await sw(page));
   ok('1. a visitor: the public version listed', (await count(page, PN)) === 1);
-  var tip1 = await page.$eval('#m2-list .m2-map[data-id="' + PN + '"]', function (x) { return x.title; }).catch(function () { return ''; });
+  var tip1 = await page.$eval('#m2-list .m2-map[data-id="' + PN + '"]', function (x) { return x.getAttribute('data-tip') || ''; }).catch(function () { return ''; });
   ok('1. a visitor: no rename on it', !/Double-click to rename/.test(tip1), tip1);
   await page.context().close();
 
@@ -296,7 +296,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   // 17 (with the setting still on): no rename in Website
   await load(page, ID3 + '@site');
   M = await menuOf(page, ID3 + '@site');
-  var tip17 = await page.$eval('#m2-list .m2-map[data-id="' + ID3 + '@site"]', function (x) { return x.title; });
+  var tip17 = await page.$eval('#m2-list .m2-map[data-id="' + ID3 + '@site"]', function (x) { return x.getAttribute('data-tip') || ''; });
   await page.dblclick('#m2-list .m2-map[data-id="' + ID3 + '@site"]'); await page.waitForTimeout(500);
   var noField = !(await page.$('#m2-list input.m2-map-edit'));
   ok('17. Website maps not editable: no Rename map, Make a copy, Move to or Delete map, no double-click rename', !M.some(function (x) { return /^(Rename map|Make a copy|Move to\u25B6|Delete map)$/.test(x); }) && !/Double-click to rename/.test(tip17) && noField, M.join(' / ') + ' | ' + tip17 + ' | field ' + !noField);
@@ -305,8 +305,8 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control', NEW3 = 'Space test same renamed', front3 = function () { return D.files['maps/' + ID3 + '.md']; };
   var name = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-name', function (x) { return x.textContent; }).catch(function () { return '(no row)'; }); };
   await load(page, ID3 + '@site');
-  tip17 = await page.$eval('#m2-list .m2-map[data-id="' + ID3 + '@site"]', function (x) { return x.title; });
-  ok('17. the Website row\'s hover holds its name, no gesture told', tip17.indexOf(await name(ID3 + '@site')) === 0 && !/click/i.test(tip17), tip17);
+  tip17 = await page.$eval('#m2-list .m2-map[data-id="' + ID3 + '@site"]', function (x) { return x.getAttribute('data-tip') || ''; });
+  ok('17. the Website row\'s hover tells no gesture', !/click/i.test(tip17), tip17);
   var w0 = puts.length;
   await page.dblclick('#m2-list .m2-map[data-id="' + ID3 + '@site"]'); await page.waitForTimeout(500);
   var field = await page.$eval('#m2-list input.m2-map-edit', function (f) { return f.value; }).catch(function () { return null; });

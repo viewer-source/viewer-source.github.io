@@ -664,6 +664,9 @@ page, so its styles keep the base they were made on).
   /* the chosen map: a filled box in the site's link blue, white text */
   /* under the pointer: --m2-hover (none by default) */
   .m2-item:hover { background: var(--m2-hover); }
+  /* the list's own hover (listTip): rounded, a step softer than the browser's tooltip */
+  #m2-tip { position: fixed; z-index: 10000; max-width: 260px; box-sizing: border-box; padding: 6px 10px; background: #555; color: #f3f3f3; border: 1px solid #606060; border-radius: 8px; font: 13px/18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; white-space: normal; overflow-wrap: anywhere; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .08s; }
+  #m2-tip.m2-on { opacity: 1; visibility: visible; }
   a.m2-link { text-decoration: none; }   /* a link entry (another page), drawn as a map's entry */
   .m2-item.m2-on { background: var(--m2-accent); color: var(--m2-on-accent); }
   .m2-item:focus { outline: none; }
@@ -4489,12 +4492,48 @@ page, so its styles keep the base they were made on).
     var seen = box.scrollTop + box.clientHeight - pad.offsetTop;   // how much of the blank is in sight
     if (seen < listPad) { listPad = Math.max(0, Math.ceil(seen)); pad.style.height = listPad + 'px'; if (!listPad) pad.remove(); }
   }, { passive: true });
+  // The list's own hover: a name shown only when the row cuts it, with
+  // what the row's marks mean (data-tip), beside the list and level with the row, after 0.5 s of the pointer at rest; while
+  // one shows, the next row's comes at once. Mouse only; gone at a press, a scroll or the list rebuilt.
+  var listTip = (function () {
+    var tip = null, timer = 0, at = null, last = 0;
+    function textOf(t) {
+      if (t.classList.contains('m2-gx')) return t.getAttribute('data-tip');
+      var n = t.querySelector('.m2-name') || t, cut = n.scrollWidth > n.clientWidth + 1;
+      return [cut ? (n.textContent || '').trim() : '', t.getAttribute('data-tip') || ''].filter(Boolean).join('. ');
+    }
+    function hide() { clearTimeout(timer); if (tip && tip.classList.contains('m2-on')) { tip.classList.remove('m2-on'); last = Date.now(); } at = null; }
+    function show(t) {
+      var x = textOf(t), list = document.getElementById('m2-list');
+      if (!x || !list || !t.isConnected) return hide();
+      if (!tip) { tip = document.createElement('div'); tip.id = 'm2-tip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
+      tip.textContent = x; tip.style.left = '0px'; tip.style.top = '0px'; tip.classList.add('m2-on');
+      var z = tip.getBoundingClientRect().width / (tip.offsetWidth || 1) || 1;   // the page's zoom: client pixels against the tip's own
+      var lr = list.getBoundingClientRect(), rr = t.getBoundingClientRect(), tr = tip.getBoundingClientRect();
+      var left = lr.right + 6, top = rr.top + rr.height / 2 - tr.height / 2;
+      if (left + tr.width > window.innerWidth - 4) left = Math.max(4, window.innerWidth - 4 - tr.width);   // the list at the window's right edge
+      top = Math.min(Math.max(4, top), window.innerHeight - 4 - tr.height);
+      tip.style.left = left / z + 'px'; tip.style.top = top / z + 'px';
+    }
+    document.addEventListener('pointerover', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      var t = e.target.closest && e.target.closest('#m2-list [data-tip]');
+      if (t === at) return;
+      var warm = tip && (tip.classList.contains('m2-on') || Date.now() - last < 400);
+      hide(); if (!t) return;
+      at = t; timer = setTimeout(function () { if (at === t) show(t); }, warm ? 0 : 500);
+    });
+    document.addEventListener('pointerdown', hide, true);
+    document.addEventListener('scroll', hide, true);
+    window.addEventListener('blur', hide);
+    return { hide: hide };
+  })();
   // a heading's arrow, its own small button: a click (Enter or Space on it, or the right and left arrow keys on the
   // heading) opens or closes the group, the list kept where it is; the heading's name is for selecting, renaming and dragging
   function foldArrow(g, flip) {
     var a = el('span', 'm2-gx'), shut = g.classList.contains('m2-shut');
     a.setAttribute('role', 'button'); a.tabIndex = 0; a.setAttribute('aria-label', shut ? 'Open' : 'Close'); a.setAttribute('aria-expanded', String(!shut));
-    a.title = shut ? 'Open' : 'Close';
+    a.setAttribute('data-tip', shut ? 'Open' : 'Close');   // the list's own hover (listTip), never the browser's
     var go = function () { flip(); var f = document.activeElement === a; holdHead(g); buildList(document.getElementById('m2-search').value, true); if (f) { var h = document.querySelectorAll('#m2-list .m2-group')[headAtWas]; if (h && h.querySelector('.m2-gx')) h.querySelector('.m2-gx').focus(); } };
     a.addEventListener('click', function (e) { e.stopPropagation(); go(); });
     a.addEventListener('pointerdown', function (e) { e.stopPropagation(); });   // never the start of a drag or a selection box
@@ -4505,6 +4544,7 @@ page, so its styles keep the base they were made on).
     g.insertBefore(a, g.firstChild);
   }
   function buildList(filter, still) {   // still: a heading opened or closed, the list kept where it is (no scroll to the chosen map)
+    if (listTip) listTip.hide();   // its row is about to go
     if (own && own.naming()) return;   // a name being typed in the list (own.js inPlace): built again when it is kept or left
     if (listHold) { document.getElementById('m2-list').innerHTML = ''; return; }   // the owner's private maps on their way (setPrivate)
     var ghNow = !!editor && editor.hasToken();   // with a token the site's maps are renamed too (own.canRename)
@@ -4566,7 +4606,7 @@ page, so its styles keep the base they were made on).
       var rn = !!own && own.canRenameGroup && own.canRenameGroup(name);   // any group, the site's too, where the Edit tab is
       if (mg) g.classList.add('m2-mine');   // the reader's group
       movable(g, { group: name });
-      g.title = gLeaf(name);   // the name alone, as on a map's row: the gestures (double-click to rename, drag to move) are learnt, not told
+      g.setAttribute('data-tip', '');   // the list's own hover (listTip): the name, only when cut; the gestures (double-click to rename, drag to move) are learnt, not told
       if (pickedGroup === name) g.classList.add('m2-on');
       foldArrow(g, function () { closed[name] = !closed[name]; saveClosed(); });
       g.addEventListener('click', function (e) {   // on the name: the group selected (its maps lit), never opened or closed
@@ -4591,7 +4631,7 @@ page, so its styles keep the base they were made on).
       b.setAttribute('data-id', m.id);
       b.setAttribute('data-group', m.group || '');
       movable(b, { map: m.id, group: m.group || '', any: !isSite(m) && !!own && !!own.movable && own.movable(m) });
-      var tips = [label(m)];
+      var tips = [];   // what the row's marks mean; its name is added by listTip only when cut
       if (m.kind === 'drug') { b.insertAdjacentHTML('beforeend', DRUG_ICON); tips.push('Drug action mechanism map'); }
       var tag = (!/^public/.test(m.tag || '') || (owner && !namesOnly)) && TAG_ICONS[m.tag];
       if (tag) { b.insertAdjacentHTML('beforeend', tag[0]); tips.push(tag[1]); }
@@ -4600,7 +4640,7 @@ page, so its styles keep the base they were made on).
       if (m.imageError) { b.insertAdjacentHTML('beforeend', ERROR_ICON); tips.push('Images not made from the current GraphML'); }
       if (offKept && !m.mine && !(drafts && drafts[m.id]) && !offKept[pathOf(asSource(m).image)]) { b.classList.add('m2-off'); tips.push('Not available offline'); }   // offline, its picture not kept (sw.js)
       var named = !!own && own.canRename(m, ghNow);   // a map whose name can be changed here (own.js; a Website row by its working map): a double-click on it, not said in the hover
-      b.title = tips.join(', ');
+      b.setAttribute('data-tip', tips.join(', '));
       b.addEventListener('click', function (e) {
         if (own && (e.metaKey || e.ctrlKey || e.shiftKey) && !isSite(m)) return pickClick(m.id, e);   // several maps selected, as in Finder (a public version in Website: not, it is acted on in GitHub)
         // as a group's double-click (heading): the list is built again after the first click, so the second lands on a new button

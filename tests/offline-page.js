@@ -24,7 +24,7 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
       return caches.open('offline-1:' + scope).then(function (c) { return c.keys(); }).then(function (ks) { return ks.map(function (k) { return new URL(k.url).pathname; }); });
     }, scope);
   };
-  var rows = function () { return page.$$eval('#m2-list .m2-map', function (bs) { return bs.map(function (x) { return { id: x.dataset.id, off: x.classList.contains('m2-off'), tip: x.title }; }); }); };
+  var rows = function () { return page.$$eval('#m2-list .m2-map', function (bs) { return bs.map(function (x) { return { id: x.dataset.id, off: x.classList.contains('m2-off'), tip: x.getAttribute('data-tip') || '' }; }); }); };
   var shown = function () { return page.evaluate(function () { var i = document.getElementById('m2-img'); return !!i && i.style.visibility !== 'hidden' && (i.naturalWidth > 0 || i.tagName.toLowerCase() === 'svg'); }); };
 
   // A: the first visit
