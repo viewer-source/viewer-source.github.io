@@ -453,12 +453,13 @@ import { link, tool } from './create.js';
       escFor = false;
     });
     // the right-click menu (atlas-app.html): on the selected circle its own menu, Delete alone (as a background image's);
-    // Make a circle over a node of two or more selected, last of the node's changing items; Add circle on empty map space,
+    // with Settings, Editing, Experimental ticked: Make a circle over a node of two or more selected, last of the node's changing items; Add circle on empty map space,
     // beside Paste (both put something where the click was)
     window.m2EditRing = function () {
       if (!active() || !rclick) return null;
       if (ownAt(rclick)) return { del: remove };
       var h = hit(rclick);
+      if (!V.experimental) return null;   // Make a circle and Add circle are on trial (Settings, Editing, Experimental); a circle on the map stays selectable and deletable
       if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2) return { make: make };
       if (emptyClick() && !edgeAt(rclick)) { var P = rclick.slice(); return { add: function () { add(P); } }; }
       return null;

@@ -27812,6 +27812,7 @@
       if (!active() || !rclick) return null;
       if (ownAt(rclick)) return { del: remove };
       var h = hit(rclick);
+      if (!V.experimental) return null;
       if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2) return { make };
       if (emptyClick() && !edgeAt(rclick)) {
         var P = rclick.slice();

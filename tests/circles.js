@@ -1,5 +1,6 @@
 // Circles in the editor (circles.js; sbgn_edit circle with a given circle), on a small SBGN-ML map written here: ERK and
 // ERK-P joined by two processes (phosphorylation by MEK, dephosphorylation by DUSP6), opened by Add map from file:
+//   0. Settings, Editing, Experimental unticked: no Make a circle on the right-click; then ticked for the rest
 //   1. all selected, the right-click on ERK offers Make a circle; chosen: one circle kept, its four members ERK, the two
 //      processes and ERK-P (the enzymes left out), the molecules' centres and the processes' side middles on it, its
 //      radius at least the smallest (50), the processes level, the four lines on the circle's side drawn as curves; drawn
@@ -101,9 +102,17 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
   var t0 = await now();
 
-  // 1. Make a circle
+  // 0. Make a circle is on trial: offered only with Settings, Editing, Experimental ticked
   await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
   var items = await menuAt(await nodeAt('erk'));
+  ok('0. Experimental unticked: no Make a circle', items.indexOf('Make a circle') < 0, JSON.stringify(items));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await page.evaluate(function () { var b = document.getElementById('m2-set-exp'); if (!b.checked) b.click(); });
+  await page.waitForTimeout(300);
+
+  // 1. Make a circle
+  await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
+  items = await menuAt(await nodeAt('erk'));
   ok('the right-click on a node of the selection offers Make a circle', items.indexOf('Make a circle') >= 0, JSON.stringify(items));
   if (items.indexOf('Make a circle') >= 0) await click('Make a circle'); else await page.keyboard.press('Escape');
   var C = await circles(), c = C && C[0], B = await boxes();
