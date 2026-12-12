@@ -5,6 +5,7 @@
    a grey round search field in the top bar; Manrope. The maps stay on white. */
 @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;600&display=swap');
 :root {
+  --m2-row-pad: 4px;   /* the list's rows as this style had them */
   --m2-accent: #106ad7;
   --m2-on-accent: #fff;
   --m2-link: #0048ff;

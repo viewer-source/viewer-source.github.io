@@ -64,6 +64,7 @@ page, so its styles keep the base they were made on).
     --m2-error: #c62828;         /* image error */
     --m2-radius: 4px;            /* corners of the map window, search, panel */
     --m2-row-radius: 6px;        /* corners of the list's rows: a selected or lit row */
+    --m2-row-pad: 9px;           /* a row's side padding: with its 1 px border the name sits 10 px in from the lit edge, as in the hover */
     --m2-radius-button: 5px;     /* corners of the download buttons and menu */
     --m2-hover: transparent;     /* a map in the list under the pointer: no highlight (as on phones) */
     --m2-grip: transparent;      /* the three dots on the separator beside the list: none in the viewer's own look */
@@ -663,11 +664,11 @@ page, so its styles keep the base they were made on).
   .m2-group-edit.m2-bad { border-color: #c5221f; }
   .m2-group-edit.m2-map-edit { margin-top: 0; }   /* a map's name in place, where its line was (own.js renameMap) */
   .m2-map-edit.m2-sub { margin-left: calc(14px + var(--m2-lv, 0) * 12px); width: calc(100% - 14px - var(--m2-lv, 0) * 12px); }
-  .m2-group-edit { display: block; width: calc(100% - var(--m2-lv, 0) * 12px); margin-left: calc(var(--m2-lv, 0) * 12px); box-sizing: border-box; font: inherit; font-size: 14px; color: var(--m2-text); padding: 1px 4px; margin-top: 6px;
+  .m2-group-edit { display: block; width: calc(100% - var(--m2-lv, 0) * 12px); margin-left: calc(var(--m2-lv, 0) * 12px); box-sizing: border-box; font: inherit; font-size: 14px; color: var(--m2-text); padding: 1px var(--m2-row-pad); margin-top: 6px;
     border: 1px solid var(--m2-accent); border-radius: var(--m2-radius); background: var(--m2-bg); }   /* a reader's group being renamed in place */
   #m2-setwin .m2-set-ticks i { width: 1px; height: 4px; background: var(--m2-muted); }
   #m2-setwin .m2-set-source { margin-bottom: 14px; }
-  .m2-item { display: block; width: 100%; text-align: left; font-size: 14px; line-height: 18px; padding: 4px 4px; border: 1px solid transparent; border-radius: var(--m2-row-radius); background: none; cursor: pointer; color: var(--m2-text); }
+  .m2-item { display: block; width: 100%; text-align: left; font-size: 14px; line-height: 18px; padding: 4px var(--m2-row-pad); border: 1px solid transparent; border-radius: var(--m2-row-radius); background: none; cursor: pointer; color: var(--m2-text); }
   /* the chosen map: a filled box in the site's link blue, white text */
   /* under the pointer: --m2-hover (none by default) */
   .m2-item:hover { background: var(--m2-hover); }
@@ -682,7 +683,7 @@ page, so its styles keep the base they were made on).
      items, normal weight, and its maps indented under it */
   /* a group name opens or closes its maps; all groups start open, then as the reader left them */
   /* groups inside groups: 12 px a level (--m2-lv, the level under the top), headings and maps alike */
-  .m2-group { display: block; width: calc(100% - var(--m2-lv, 0) * 12px); margin-left: calc(var(--m2-lv, 0) * 12px); text-align: left; font: inherit; font-size: 14px; font-weight: 400; color: var(--m2-text); background: none; border: 0; border-radius: var(--m2-row-radius); position: relative; padding: 4px 30px 4px 5px; margin-top: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }   /* one row, as a map's: a long name cut with an ellipsis; flex: none, as the list is a flex column and a box that hides its overflow may otherwise shrink to nothing */   /* position and the right padding: the arrow centred on the row, as far from its end as from its top and bottom, the name cut before it */
+  .m2-group { display: block; width: calc(100% - var(--m2-lv, 0) * 12px); margin-left: calc(var(--m2-lv, 0) * 12px); text-align: left; font: inherit; font-size: 14px; font-weight: 400; color: var(--m2-text); background: none; border: 0; border-radius: var(--m2-row-radius); position: relative; padding: 4px 30px 4px calc(var(--m2-row-pad) + 1px); margin-top: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }   /* one row, as a map's: a long name cut with an ellipsis; flex: none, as the list is a flex column and a box that hides its overflow may otherwise shrink to nothing */   /* position and the right padding: the arrow centred on the row, as far from its end as from its top and bottom, the name cut before it */
   .m2-group:first-child { margin-top: 0; }
   .m2-group.m2-on { background: var(--m2-accent); color: var(--m2-on-accent); }   /* a group selected by Shift or Cmd with a click (pickGroup) */
   /* a group or a map dragged into another place : faint while it moves, a line
@@ -738,7 +739,7 @@ page, so its styles keep the base they were made on).
   .m2-group.m2-on .m2-gx:hover, .m2-group.m2-on .m2-gx:focus-visible { background-color: rgba(255, 255, 255, .22); }
   .m2-drug { width: 16px; height: 16px; margin-left: 5px; vertical-align: -3px; }
 {% include atlas-tags.css %}
-  .m2-item.m2-sub { margin-left: calc(14px + var(--m2-lv, 0) * 12px); width: calc(100% - 14px - var(--m2-lv, 0) * 12px); }
+  .m2-item.m2-sub { margin-left: calc(18px - var(--m2-row-pad) + var(--m2-lv, 0) * 12px); width: calc(100% - 18px + var(--m2-row-pad) - var(--m2-lv, 0) * 12px); }   /* a map's name stays 19 px in, whatever the padding: the lit row grows outwards */
   /* a map item stays on one line: a name too long to fit beside its tags ends in the
      browser's ellipsis (the full name is in the tooltip); the tags keep their size */
   .m2-item.m2-map { display: flex; align-items: center; }

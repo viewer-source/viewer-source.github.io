@@ -9,6 +9,7 @@
    on any separator (the separator above the map still works: drag up to hide the header, click to bring it back): the
    pointer turning into resize arrows over them shows where they are. */
 :root {
+  --m2-row-pad: 4px;   /* the list's rows as this style had them */
   --m2-grip: transparent;   /* no dots on the separators beside the list and the panel */
   --m2-grip-h: transparent; /* nor under the map window */
   --m2-separator-below: 1; /* that separator on: dragged up the map gets smaller, dragged down past the buttons the map goes to the bottom edge */
