@@ -3097,7 +3097,26 @@ page, so its styles keep the base they were made on).
   // the open window or its cross closes it (the list's width 0, as its separator does), another icon opens its window
   // railMark runs from setListWidth before this point is reached at load, so its names live inside it (a var here is
   // still undefined then, and the page stops with a TypeError)
-  var win = reloaded() ? 'edit' : 'list';
+  var win = reloaded() ? 'edit' : (leftWin() || 'list');
+  // the left panel's window (Settings, Info, Downloads, Open in, Search) kept over a reload of this tab, as the map and the
+  // list's scroll are; Edit has its own record (atlas-reload). A function, as railMark runs before the vars here are set
+  function leftWin() {
+    if (leftWin.w !== undefined) return leftWin.w;
+    var r = null;
+    try {
+      var nav = performance.getEntriesByType('navigation')[0];
+      if (nav && nav.type === 'reload') r = JSON.parse(sessionStorage.getItem('atlas-left-win') || 'null');
+      sessionStorage.removeItem('atlas-left-win');
+    } catch (e) { r = null; }
+    leftWin.w = r && r.path === location.pathname && ['set', 'info', 'dl', 'ext', 'search'].indexOf(r.win) >= 0 ? r.win : null;
+    return leftWin.w;
+  }
+  addEventListener('pagehide', function () {
+    try {
+      if (win && win !== 'list' && win !== 'edit') sessionStorage.setItem('atlas-left-win', JSON.stringify({ path: location.pathname, win: win }));
+      else sessionStorage.removeItem('atlas-left-win');
+    } catch (e) {}
+  });
   // Edit mode kept over a reload of this tab: the open Edit window, the map, its place and zoom,
   // written as the page goes while the Edit window is open, read back only when the page is reloaded (a new tab, a link
   // or the way back opens as before); sessionStorage, this tab's own. The editor keeps its own part (core.js: the moves
@@ -3129,11 +3148,11 @@ page, so its styles keep the base they were made on).
   function railMark() {
     var WIN_NAMES = { list: 'Maps', search: 'Search', info: 'Info', dl: 'Downloads', ext: 'Open in', set: 'Settings', edit: 'Edit' };
     var g = document.querySelector('.m2'), on = setting('icons'), open = !g.classList.contains('m2-list-shut');
-    var w = win || (reloaded() ? 'edit' : 'list');
+    var w = win || (reloaded() ? 'edit' : (leftWin() || 'list'));
     // Edit panel on the right: editing is its own switch (eRight.open), the left panel keeps its window; the Edit
     // window moves to that column and back
     var right = eRight(), ew = document.getElementById('m2-editwin'), ep = document.getElementById('m2-epanel-in');
-    if (right && w === 'edit') { eRight.open = true; w = win = 'list'; }   // reloaded in edit mode, or the editor asked for it
+    if (right && w === 'edit') { eRight.open = true; w = win = leftWin() || 'list'; }   // reloaded in edit mode, or the editor asked for it; the left panel keeps its window
     if (!right) eRight.open = false;   // Left chosen, or the window narrowed: editing on the right ends
     g.classList.toggle('m2-edit-right', right);
     if (ew && ep) { if (right && ew.parentNode !== ep) ep.appendChild(ew); else if (!right && ew.parentNode === ep) g.querySelector('.m2-nav').insertBefore(ew, document.getElementById('m2-setwin')); }
