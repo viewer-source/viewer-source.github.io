@@ -151,6 +151,7 @@ page, so its styles keep the base they were made on).
     :is(#m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav, #m2-ed-help-box, #m2-tips, #m2-legend .m2-leg-body)::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, .28); border-radius: 3px; }
   }
   #m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav { padding-right: 10px; box-sizing: border-box; }   /* text ends before the scrollbar: an overlay scrollbar takes no room of its own and would cover the row's end */
+  @supports selector(::-webkit-scrollbar) { #m2-list, #m2-infowin, #m2-setwin, #m2-editwin { padding-right: 1px; } }   /* Chrome and Safari: the 6 px scrollbar above takes its own room, so the list's rows and the left windows' content run to 1 px before it; Firefox's overlay keeps the 10 px */
   /* Edit panel on the right (Settings, the Annotations row, which places both): the Edit window in a column of its own after the map, so the list stays
      on the left while editing; the column takes the annotations' place (no annotations open while editing). Its
      separator on its left edge sets its width (--m2-edit-w), kept in the browser */
@@ -317,7 +318,7 @@ page, so its styles keep the base they were made on).
   /* nothing in the Edit window stretches or moves when the panel is dragged wider (the boxes end
      within the default panel size): every block keeps the width it has in the panel at its
      usual 240 px, so the tools, the palette and the fields stay where they are; tests/panel-width.js */
-  #m2-editwin > *, #m2-setwin > .m2-set-tools { max-width: 204px; }   /* as wide as the icon row above at the usual 240 px (12 to 216) */
+  #m2-editwin > *, #m2-setwin > .m2-set-tools { max-width: 320px; }   /* the window's whole width at the usual 240 px, up to the scrollbar; capped when the panel is dragged wider */
   #m2-editwin .m2-ed-tools, #m2-setwin .m2-set-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2.3px; margin: 0 0 10px; padding: 0 0 8px; border-bottom: 1px solid var(--m2-frame); }
   #m2-editwin .m2-ed-tools button, #m2-setwin .m2-set-tools button { display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; margin: 0;
     border: 0; border-radius: 6px; background: none; color: #80868b; }
@@ -627,7 +628,7 @@ page, so its styles keep the base they were made on).
   /* the paddings (Editing): Padding, then each kind's name and its short list on the right, the rows the Settings
      column's 204 px, each list as wide as its value */
   #m2-setwin .m2-set-padk { margin: 4px 0 6px; color: var(--m2-ed-value); }
-  #m2-setwin .m2-set-pad { display: flex; align-items: center; justify-content: space-between; max-width: 204px; margin: 0 0 8px; color: var(--m2-ed-name); white-space: nowrap; }
+  #m2-setwin .m2-set-pad { display: flex; align-items: center; justify-content: space-between; max-width: 320px; margin: 0 0 8px; color: var(--m2-ed-name); white-space: nowrap; }
   /* a tick box with (recommended) in its name and a circled i after it, the size of the text: the reason in the info window */
   #m2-setwin .m2-set-tick-rec { align-items: flex-start; }   /* a name on two lines: the box level with its first */
   #m2-setwin .m2-set-tick-rec input { margin-top: calc((1lh - 12px) / 2); }
@@ -637,8 +638,8 @@ page, so its styles keep the base they were made on).
     font: inherit; padding: 1px 2px; border: 1px solid var(--m2-button, #ccc); border-radius: var(--m2-radius-button, 3px); background: var(--m2-bg); color: var(--m2-ed-value); }
   #m2-setwin .m2-set-pad select:focus { outline: none; }   /* no focus ring: a choice is made and the list closes, nothing stays marked */
   #m2-setwin .m2-set-not .m2-set-pad select { width: 9.6em; }   /* the presets' names */
-  #m2-setwin .m2-set-nhead { display: flex; justify-content: flex-end; max-width: 204px; margin: 0 0 4px; font-size: 11px; color: var(--m2-muted); }
-  #m2-setwin .m2-set-nrow { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; max-width: 204px; margin: 0 0 8px; }
+  #m2-setwin .m2-set-nhead { display: flex; justify-content: flex-end; max-width: 320px; margin: 0 0 4px; font-size: 11px; color: var(--m2-muted); }
+  #m2-setwin .m2-set-nrow { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; max-width: 320px; margin: 0 0 8px; }
   #m2-setwin .m2-set-nrow .m2-set-tick { margin: 0; flex: 1; align-items: flex-start; }
   #m2-setwin .m2-set-nrow .m2-set-tick input { margin-top: 2px; }
   #m2-setwin .m2-set-nrow.m2-set-npale .m2-set-tick { opacity: .45; cursor: default; }   /* Reduced notation under Strict SBGN, as in the panel */
@@ -649,12 +650,12 @@ page, so its styles keep the base they were made on).
   #m2-setwin .m2-set-eye:hover { background: var(--m2-soft); }
   /* the two-choice rows (Association, Source, Annotations, Icons) as equal buttons, the same width in every row (a
      unified look, as segmented controls keep their segments equal: Apple HIG, Primer) */
-  #m2-setwin .m2-set-row { display: grid; grid-template-columns: repeat(2, 1fr); max-width: 204px; }
+  #m2-setwin .m2-set-row { display: grid; grid-template-columns: repeat(2, 1fr); max-width: 320px; }
   #m2-setwin .m2-set-row button { min-width: 0; text-align: center; white-space: nowrap; }
   /* everything in Settings keeps the button rows' width when the panel is dragged wider (a sufficient
-     width, kept): the slider, its value and the colour choices no longer stretch. 204 px from the panel's edge, as the
-     Edit window and the icon row above at the usual 240 px (12 to 216) */
-  #m2-setwin > *, #m2-setwin > div > * { max-width: 204px; }
+     width, kept): the slider, its value and the colour choices no longer stretch past 320 px. At the usual 240 px the
+     whole width up to the scrollbar is used, as the map list's rows */
+  #m2-setwin > *, #m2-setwin > div > * { max-width: 320px; }
   /* Map size as a slider (buttons are visually noisy), 5% steps from 75 to 150%,
      ticks at 75, 100, 125 and 150 only; the value beside the name */
   #m2-set-size-v { float: right; color: var(--m2-ed-value); }
