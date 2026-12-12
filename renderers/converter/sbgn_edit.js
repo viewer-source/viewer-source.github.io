@@ -69,7 +69,7 @@
     v = esc(v);
     var s = this.at.get(el), tag = this.t.slice(s[0], s[1]), re = new RegExp('(\\s' + k.replace(/[.:]/g, '\\$&') + '\\s*=\\s*)("[^"]*"|\'[^\']*\')'), m = tag.match(re);
     if (m) { var from = s[0] + m.index + m[1].length; this.ed.push([from, from + m[2].length, '"' + v + '"']); }
-    else { var end = s[1] - (s[2] ? 2 : 1); this.ed.push([end, end, ' ' + k + '="' + v + '"']); }
+    else { var end = s[1] - (s[2] ? 2 : 1); while (/\s/.test(this.t[end - 1])) end--; this.ed.push([end, end, ' ' + k + '="' + v + '"']); }   // before the space ahead of /> or >, so unset gives the tag back as it was
   };
   Tags.prototype.unset = function (el, k) {   // the attribute taken out, where the tag has it
     var s = this.at.get(el), tag = this.t.slice(s[0], s[1]), m = tag.match(new RegExp('\\s+' + k.replace(/[.:]/g, '\\$&') + '\\s*=\\s*("[^"]*"|\'[^\']*\')'));
@@ -1579,15 +1579,20 @@
     Array.prototype.forEach.call(G.doc.getElementsByTagNameNS(YNS, 'Resource'), function (r) {
       var gn = r.getElementsByTagNameNS(YNS, 'GenericNode')[0], l = gn && kid(gn, 'NodeLabel'), geo = gn && kid(gn, 'Geometry');
       if (!gn || !l || !geo) return;
-      out[r.getAttribute('id')] = { el: r, kind: (gn.getAttribute('configuration') || '').replace('com.yworks.sbgn.', ''), text: ownText(l), font: l.getAttribute('fontSize'), size: [F(geo.getAttribute('width')), F(geo.getAttribute('height'))] };
+      out[r.getAttribute('id')] = { el: r, kind: (gn.getAttribute('configuration') || '').replace('com.yworks.sbgn.', ''), text: ownText(l), font: l.getAttribute('fontSize'), size: [F(geo.getAttribute('width')), F(geo.getAttribute('height'))], look: iconLook(gn) };
     });
     return out;
   }
+  var ICON_LOOK = '<y:Fill color="#FFFFFF" transparent="false"/>\n            <y:BorderStyle color="#000000" type="line" width="1.0"/>';   // a new icon's fill and border
+  function iconLook(gn) {   // an icon's fill and border as written in a new one, from its realizer's own
+    var f = kid(gn, 'Fill'), b = kid(gn, 'BorderStyle'), a = function (el, ks) { return ks.filter(function (k) { return el.hasAttribute(k); }).map(function (k) { return ' ' + k + '="' + esc(el.getAttribute(k)) + '"'; }).join(''); };
+    return (f ? '<y:Fill' + a(f, ['color', 'color2', 'transparent']) + '/>' : '') + (f && b ? '\n            ' : '') + (b ? '<y:BorderStyle' + a(b, ['color', 'type', 'width']) + '/>' : '');
+  }
   // a state variable's icon of that text (shared, as yEd shares them): its id, the text with the icon added when new
-  function svIcon(t, text, opt, small, kind) {   // small: the node's icons' own font size (a Newt map's), else 10; kind: UnitOfInformation, else a state variable
-    kind = kind || 'StateVariable';
+  function svIcon(t, text, opt, small, kind, look) {   // small: the node's icons' own font size (a Newt map's), else 10; kind: UnitOfInformation, else a state variable; look: the fill and border of the icon it replaces (iconLook), else a new one's
+    kind = kind || 'StateVariable'; look = look || ICON_LOOK;
     var G = gml(t, opt), R = resources(G), id = null, max = 0, fs = small ? String(small) : '10', k = (small || 10) / 10;
-    Object.keys(R).forEach(function (q) { max = Math.max(max, parseInt(q, 10) || 0); if (R[q].kind === kind && R[q].text === text && R[q].font === fs) id = id || q; });
+    Object.keys(R).forEach(function (q) { max = Math.max(max, parseInt(q, 10) || 0); if (R[q].kind === kind && R[q].text === text && R[q].font === fs && (look === ICON_LOOK || R[q].look === look)) id = id || q; });
     if (id) return [id, t, R[id].size];
     var sz = kind === 'UnitOfInformation' ? [Math.ceil(Math.max(text.length, 3) * ICON_CHAR * k + 8 * k), 16 * k] : svSize(text, k, Object.keys(R).filter(function (q) { return R[q].kind === 'StateVariable'; }).map(function (q) { return R[q].text || ''; })), b = labelBox(text, sz[0], sz[1], k * 10 / 14);
     // the next number no icon has: an icon with no label or box of its own (glycogen maps) is not in R, and its number
@@ -1595,7 +1600,7 @@
     var taken = {}; Array.prototype.forEach.call(G.doc.getElementsByTagNameNS(YNS, 'Resource'), function (q) { taken[q.getAttribute('id')] = 1; });
     var nx = max + 1; while (taken[String(nx)]) nx++; id = String(nx);
     var res = '<y:Resource id="' + id + '">\n        <yed:NodeRealizerIcon>\n          <y:GenericNode configuration="com.yworks.sbgn.' + kind + '">\n' +
-      '            <y:Geometry height="' + repr(sz[1]) + '" width="' + repr(sz[0]) + '" x="0.0" y="0.0"/>\n            <y:Fill color="#FFFFFF" transparent="false"/>\n            <y:BorderStyle color="#000000" type="line" width="1.0"/>\n' +
+      '            <y:Geometry height="' + repr(sz[1]) + '" width="' + repr(sz[0]) + '" x="0.0" y="0.0"/>\n            ' + look + '\n' +
       '            <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="' + fs + '" fontStyle="plain" hasBackgroundColor="false" hasLineColor="false" height="' + repr(b[1]) +
       '" horizontalTextPosition="center" iconTextGap="4" modelName="custom" textColor="#000000" verticalTextPosition="center" visible="true" width="' + repr(b[0]) + '" x="' + repr(b[2]) +
       '" xml:space="preserve" y="' + repr(b[3]) + '" hasText="' + (text ? 'true' : 'false') + '">' + esc(text) + LM +
@@ -1712,12 +1717,16 @@
     var L = G.node[id] && labelsOf(G, id), f = L && L.icons.map(function (q) { return q[1].font; }).filter(function (x) { return x && x !== '10'; })[0];
     return f ? F(f) : null;
   }
+  function smallWidth(G, id) {   // a new icon's look on the node: the border width its icons have where it is not 1 (a Newt map's, as the converter gives every icon of a glyph one width), else none
+    var w = G.node[id] && labelsOf(G, id).icons.map(function (q) { var m = /<y:BorderStyle[^>]*\swidth="([^"]*)"/.exec(q[1].look || ''); return m ? m[1] : null; }).filter(function (x) { return x && F(x) !== 1; })[0];
+    return w ? ICON_LOOK.replace('width="1.0"', 'width="' + w + '"') : null;
+  }
   function state(t, id, value, rx, ry, opt, kind) {   // a state variable added after the node's last one (a unit of information after its last icon)
     kind = kind || 'StateVariable';
     var G0 = gml(t, opt), n0 = G0.node[id];
     var cf = n0 ? cfgOf(n0.geo.parentNode) : '';
     if (cf !== 'Macromolecule' && cf !== 'Complex' && !(kind === 'UnitOfInformation' && (cf === 'NucleicAcidFeature' || actOf(G0, id) != null))) return t;   // the glyph set the editor offers: state variables on macromolecules and complexes, units of information on them, on nucleic acid features and on any activity (its unit's text, AF; none on a simple chemical)
-    var r = svIcon(t, value, opt, smallOf(t, id, opt, G0), kind); t = r[1];
+    var r = svIcon(t, value, opt, smallOf(t, id, opt, G0), kind, smallWidth(G0, id)); t = r[1];
     var G = gml(t, opt), n = G.node[id], L = n && labelsOf(G, id);
     if (!L || !L.main) return t;
     var svs = L.icons.filter(function (q) { return kind === 'UnitOfInformation' || q[1].kind === 'StateVariable'; }), after = svs.length ? svs[svs.length - 1][0] : L.main;
@@ -1725,9 +1734,10 @@
     T.ed.push([e, e, iconLabel(r[0], r[2], n.box[2], n.box[3], rx, ry)]);
     return T.text();
   }
-  function stateValue(t, id, j, value, opt, kind) {
+  function stateValue(t, id, j, value, opt, kind) {   // the icon's fill and border kept (a Newt map's from its style)
     kind = kind || 'StateVariable';
-    var r = svIcon(t, value, opt, smallOf(t, id, opt), kind); t = r[1];
+    var G0 = gml(t, opt), q0 = G0.node[id] && labelsOf(G0, id).icons.filter(function (x) { return x[1].kind === kind; })[j];
+    var r = svIcon(t, value, opt, smallOf(t, id, opt, G0), kind, q0 && q0[1].look); t = r[1];
     var G = gml(t, opt), n = G.node[id], L = n && labelsOf(G, id), q = L && L.icons.filter(function (x) { return x[1].kind === kind; })[j];
     if (!q) return t;
     var T = new Tags(t, G.doc), p = q[0].getElementsByTagNameNS(YNS, 'SmartNodeLabelModelParameter')[0];

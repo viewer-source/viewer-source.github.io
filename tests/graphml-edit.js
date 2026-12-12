@@ -18,10 +18,10 @@ var args = process.argv.slice(2), files = [];
 });
 function rnd(seed) { return function () { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }; }
 function pick(r, n, k) { var a = [], out = []; for (var i = 0; i < n; i++) a.push(i); while (a.length && out.length < k) out.push(a.splice(Math.floor(r() * a.length), 1)[0]); return out; }
-function plain(R) {   // what read gives, without the elements themselves
+function plain(R) {   // what read gives, without the elements themselves; a shape's group mark (added since the old code) checked in compartment-corners.js
   var pathIx = new Map(); Array.prototype.forEach.call(R.doc ? R.doc.getElementsByTagNameNS(GE.Y, 'Path') : [], function (p, i) { pathIx.set(p, i); });
   return JSON.stringify({ g: R.geos.length, p: R.points.length, procs: R.procs,
-    n: R.nodes.map(function (n) { return [n.id, n.geo, n.inside, n.kids, n.ag, n.shape, n.hub, n.eq, n.up, n.comp, n.ins, n.lab, n.labPos || null]; }),
+    n: R.nodes.map(function (n) { return [n.id, n.geo, n.inside, n.kids, n.ag, n.shape && { kind: n.shape.kind, props: n.shape.props }, n.hub, n.eq, n.up, n.comp, n.ins, n.lab, n.labPos || null]; }),
     e: R.edges.map(function (e) { return [e.id, e.s, e.t, e.path ? pathIx.get(e.path) : null, e.arr, e.pts, e.smooth]; }) });
 }
 var bad = 0, cases = 0, maps = 0;
