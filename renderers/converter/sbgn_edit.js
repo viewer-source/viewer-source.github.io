@@ -20,6 +20,19 @@
 (function (root) {
   'use strict';
   var YNS = 'http://www.yworks.com/xml/graphml', GNS = 'http://graphml.graphdrawing.org/xmlns';
+  // a state variable's width at 18 high, text 10: a copy of sbgnml_read's stateWidth (master: the converter's
+  // layout.state_width), so this module stands alone
+  var HELV = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556,
+    556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778,
+    722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278,
+    278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+    556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584], SV_SHORT = 7;
+  function stateWidth(texts, text) {
+    var len = function (t) { return Array.from(t).length; };
+    var need = function (t) { var w = 0; Array.from(t).forEach(function (ch) { var c = ch.codePointAt(0); w += c >= 32 && c < 127 ? HELV[c - 32] : 556; }); return Math.max(18, Math.ceil(w / 100 + 0.7 * 18)); };
+    var w = Math.max.apply(null, texts.filter(function (t) { return len(t) <= SV_SHORT; }).map(need).concat([18]));
+    return text == null || len(text) <= SV_SHORT ? w : Math.max(w, need(text));
+  }
   function DP(opt) { return (opt && opt.DOMParser) || root.DOMParser; }
   function kids(el, name) { var out = []; for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 1 && (!name || c.localName === name)) out.push(c); return out; }
   function kid(el, name) { return kids(el, name)[0] || null; }
@@ -945,7 +958,12 @@
       else { var le = T.t.lastIndexOf('</', T.end(lab) - 1); T.ed.push([le, le, '\n' + ind + '  ' + box + '\n' + ind]); }
     });
     // names and state variables set in the editor, and glyphs it made
-    var svBox = function (txt, b, rx, ry) { var sw = txt.length <= 2 ? 15 : 45; return [b[0] + b[2] / 2 + rx * b[2] - sw / 2, b[1] + b[3] / 2 + ry * b[3] - 7.5, sw, 15]; };   // layout.decorations
+    var svTexts = null;   // the map's state variables, whose shared width a new or moved one takes (layout.decorations)
+    var svBox = function (txt, b, rx, ry) {
+      if (!svTexts) { svTexts = []; Object.keys(G.node).forEach(function (id) { iconsOf(id).forEach(function (q) { svTexts.push(q[0]); }); }); }
+      var sw = Math.round(stateWidth(svTexts, txt) * 15 / 18 * 100) / 100;
+      return [b[0] + b[2] / 2 + rx * b[2] - sw / 2, b[1] + b[3] / 2 + ry * b[3] - 7.5, sw, 15];
+    };
     var bboxXml = function (b) { return '<' + pre + 'bbox x="' + num(b[0]) + '" y="' + num(b[1]) + '" w="' + num(b[2]) + '" h="' + num(b[3]) + '"/>'; };
     var svXml = function (gid, k, q, b, ind) {
       var v = q[0].split('@'), val = v.shift(), vr = v.join('@'), sid = gid + '_sv' + k, j = 0;
@@ -1547,7 +1565,7 @@
       '" xml:space="preserve" y="' + repr(b[3]) + '" hasText="' + (text ? 'true' : 'false') + '">' + esc(text) + LM +
       '<y:ModelParameter><y:SmartNodeLabelModelParameter labelRatioX="0.0" labelRatioY="0.0" nodeRatioX="0.0" nodeRatioY="0.0" offsetX="0.0" offsetY="0.0" upX="0.0" upY="-1.0"/></y:ModelParameter></y:NodeLabel>';
   }
-  function svSize(text, k) { return text.length <= 2 ? [18 * k, 18 * k] : [Math.ceil(text.length * ICON_CHAR * k + 12 * k), 18 * k]; }   // graphml.write's resource (k: its font against 10)
+  function svSize(text, k, texts) { return [stateWidth(texts.concat([text]), text) * k, 18 * k]; }   // graphml.write's resource (k: its font against 10; texts: the map's state variables)
   function iconLabel(rid, size, w, h, rx, ry) {
     return '<y:NodeLabel alignment="center" autoSizePolicy="content" borderDistance="0.0" bottomInset="0" fontFamily="Dialog" fontSize="12" fontStyle="plain" hasBackgroundColor="false" hasLineColor="false" hasText="false" height="' + repr(size[1]) +
       '" horizontalTextPosition="center" iconData="' + rid + '" iconTextGap="0" leftInset="0" modelName="custom" rightInset="0" textColor="#000000" topInset="0" verticalTextPosition="center" visible="true" width="' + repr(size[0]) +
@@ -1571,7 +1589,7 @@
     var G = gml(t, opt), R = resources(G), id = null, max = 0, fs = small ? String(small) : '10', k = (small || 10) / 10;
     Object.keys(R).forEach(function (q) { max = Math.max(max, parseInt(q, 10) || 0); if (R[q].kind === kind && R[q].text === text && R[q].font === fs) id = id || q; });
     if (id) return [id, t, R[id].size];
-    var sz = kind === 'UnitOfInformation' ? [Math.ceil(Math.max(text.length, 3) * ICON_CHAR * k + 8 * k), 16 * k] : svSize(text, k), b = labelBox(text, sz[0], sz[1], k * 10 / 14);
+    var sz = kind === 'UnitOfInformation' ? [Math.ceil(Math.max(text.length, 3) * ICON_CHAR * k + 8 * k), 16 * k] : svSize(text, k, Object.keys(R).filter(function (q) { return R[q].kind === 'StateVariable'; }).map(function (q) { return R[q].text || ''; })), b = labelBox(text, sz[0], sz[1], k * 10 / 14);
     // the next number no icon has: an icon with no label or box of its own (glycogen maps) is not in R, and its number
     // taken again made its labels show the new text
     var taken = {}; Array.prototype.forEach.call(G.doc.getElementsByTagNameNS(YNS, 'Resource'), function (q) { taken[q.getAttribute('id')] = 1; });

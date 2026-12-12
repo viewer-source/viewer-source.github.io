@@ -193,6 +193,8 @@ a state variable or unit of information kept as a label icon, centred in the lab
 
 On a map from SBGN-ML its border and its text take its glyph's border colour and the colour of the glyph's name (the SBGN-ML reader keeps no colour of their own); its fill stays white. An activity's unit the same. A CellDesigner map keeps CellDesigner's black residues and units.
 
+A state variable with its site (P@Y) is drawn twice: as the file writes it, and its value alone (shown by Hide sites). The value alone is sized by valueWidth, the converter's rule for a state variable (graphml.py state_width): the values of a map's sites, up to 7 characters, share the widest one's width (its text with 0.35 of the height on each side, at least a circle), so P and an empty value are one shape on one map; a longer value as wide as it needs. The converter's rule replaced the count of characters (two or fewer a circle, else 5.4 a character plus 12), which switched shape between P and P@Y on one glyph and left the text of a site touching the outline (@ alone is 10.15 wide at 10, not 5.4).
+
 ## drawn
 
 the text centred in the icon, as yEd sizes the label to it: a stored box left wider than the text (P@T456 cut to P) cannot push it out

@@ -543,6 +543,22 @@
     var reads = function (c) { return 1.05 / (lum(c) + 0.05) >= 3; };
     return reads(name) ? name : reads(border) ? border : '#000000';
   }
+  // a site's value alone (Hide sites), as the converter sizes a state variable (graphml.py state_width, at 18 high and
+  // text 10): the values of a map's sites, up to SV_SHORT characters, share the widest one's width, its text with 0.35
+  // of the height on each side, at least a circle; a longer value as wide as it needs. Measured once a drawing (reset with errors)
+  var SV_SHORT = 7, svValueW = null;
+  function valueWidth(doc, val) {
+    var need = function (t) { return Math.max(18, Math.ceil(textWidth(t, 10) + 0.7 * 18)); }, short = function (t) { return Array.from(t).length <= SV_SHORT; };
+    if (svValueW === null) {
+      var w = 18;
+      iter(doc.documentElement, Y, ['GenericNode']).forEach(function (gn) {
+        if (get(gn, 'configuration') !== 'com.yworks.sbgn.StateVariable') return;
+        kids(gn, Y, 'NodeLabel').forEach(function (il) { var t = leadText(il) ? itertext(il).split('\n')[0] : ''; if (t.indexOf('@') >= 0 && short(t.split('@')[0])) w = Math.max(w, need(t.split('@')[0])); });
+      });
+      svValueW = w;
+    }
+    return short(val) ? svValueW : Math.max(svValueW, need(val));
+  }
   function iconSvg(res, lab, x, y, w, h, where, aux) {
     var gn = res ? iter(res, Y, ['GenericNode', 'ShapeNode'])[0] || null : null;
     if (!gn) { refuse(where, 'label icon is not a node'); return ''; }
@@ -564,8 +580,8 @@
     // a state variable with its site (value@site): drawn twice, the whole text shown as the file has it (sv-site) and the
     // value alone in a circle sized for it (sv-value, hidden; shown by the viewer's Hide sites), centred where the whole
     // one is (icon_svg in rules.md); the line ends stop at the whole one
-    var val = lines[0].split('@')[0], n = val.length, kk = ih / 18;
-    var sw = Math.min(iw, n <= 2 ? 18 * kk : Math.ceil(n * 5.4 * kk + 12 * kk));
+    var val = lines[0].split('@')[0], kk = ih / 18;
+    var sw = Math.min(iw, valueWidth(res.ownerDocument, val) * kk);
     return '<g class="sv-site">' + drawn(ix, iw, null, aux) + '</g><g class="sv-value" display="none">' + drawn(ix + (iw - sw) / 2, sw, val) + '</g>';
   }
 
@@ -1043,7 +1059,7 @@
   // the drawing of a GraphML (its text, or a parsed document): { svg, errors, ports }; nothing thrown for what it cannot draw
   function render(src, opt) {
     opt = opt || {};
-    errors = []; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false;
+    errors = []; svValueW = null; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false;
     var doc = typeof src === 'string' ? new (root.DOMParser || opt.DOMParser)().parseFromString(src, 'application/xml') : src;
     var m = new YMap(doc, opt), svg = m.svg();
     return { svg: svg, errors: errors.slice(), ports: m.ports };   // ports: each process's and gate's two, for the editor (JavaScript only)
@@ -1057,7 +1073,7 @@
   // (its nodes and bend points by the same step) is left out: its group, shifted as a whole, is already right
   function live(src, opt) {
     opt = opt || {};
-    var setG = function () { errors = []; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false; };
+    var setG = function () { errors = []; svValueW = null; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false; };
     setG();
     var doc = typeof src === 'string' ? new (root.DOMParser || opt.DOMParser)().parseFromString(src, 'application/xml') : src.cloneNode(true);
     var m = new YMap(doc, { groups: true });
@@ -1162,7 +1178,7 @@
   // map cannot be drawn. one(src, id, opt): the same for a single element
   function elements(src, opt) {
     opt = Object.assign({}, opt || {}, { groups: true });
-    errors = []; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false;
+    errors = []; svValueW = null; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false;
     var doc = typeof src === 'string' ? new (root.DOMParser || opt.DOMParser)().parseFromString(src, 'application/xml') : src;
     var m = new YMap(doc, opt), byE = {};
     if (errors.length) return null;

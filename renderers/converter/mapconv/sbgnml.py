@@ -161,6 +161,7 @@ def write(diagram, newt=False, af=None):
     if newt:
         diagram = newt_layout.adjust(diagram)
     N = diagram.nodes
+    sv_texts = [t for d in N.values() for t, _, _ in d.states]
     ids = {i: xml_id(i) for i in N}
     ann = from_graphml(diagram)
     comps = {i for i, d in N.items() if d.kind == 'Compartment'}
@@ -363,7 +364,7 @@ def write(diagram, newt=False, af=None):
             if d.data.get('SBGN clone label'):
                 etree.SubElement(cl, S + 'label', text=d.data['SBGN clone label'])
         bbox(g, x, y, w, h)
-        states, units = decorations(d)
+        states, units = decorations(d, sv_texts)
         for k, ((txt, _, _), box) in enumerate(zip(d.states, states)):
             sv = etree.SubElement(g, S + 'glyph', {'class': 'state variable', 'id': '%s_sv%d' % (ids[i], k)})
             st = etree.SubElement(sv, S + 'state', value=txt.partition('@')[0])

@@ -79,6 +79,7 @@ def for_newt(diagram):
     free = [i for i, d in N.items() if d.kind != 'Compartment' and d.parent is None and compartment_of(N, i) is None]
     covered = {}
     inside = lambda b, q: max(0, min(b[0] + b[2], q[2]) - max(b[0], q[0])) * max(0, min(b[1] + b[3], q[3]) - max(b[1], q[1]))
+    texts = [t for d in N.values() for t, _, _ in d.states]
     for _ in range(50):
         ext = {c: [math.inf, math.inf, -math.inf, -math.inf] for c in comps}
         for i, d in N.items():
@@ -88,7 +89,7 @@ def for_newt(diagram):
             # a process or gate with its ports; an inner compartment only inside the outer one
             e = -NEWT_PAD if d.kind == 'Compartment' else \
                 PORTS if d.kind in ('Operator',) + PROCESSES else 0
-            states, units = decorations(d)
+            states, units = decorations(d, texts)
             for (x, y, w, h), e in [(d.box, e)] + [(b, 0) for b in states + [b for _, b in units]]:
                 for k, v in enumerate((x - e, y - e, x + w + e, y + h + e)):
                     ext[c][k] = min(ext[c][k], v) if k < 2 else max(ext[c][k], v)

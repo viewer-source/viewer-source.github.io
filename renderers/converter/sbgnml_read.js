@@ -10,7 +10,7 @@
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = '3d00408';   // the converter's commit this copy was taken from
+  var VERSION = 'e664fe5';   // the converter's commit this copy was taken from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
@@ -38,6 +38,20 @@
   var ARROW = { catalysis: 'white_circle', inhibition: 't_shape', modulation: 'white_diamond', stimulation: 'white_delta', trigger: 'white_delta_bar', production: 'delta' };
   var PROCESS_SIGN = { OmittedProcess: '\\\\', UncertainProcess: '?' };
   var LINE = 16.5, CHAR = 9.5, ICON_CHAR = 5.4, COUNT_H = 11.0, PROTEIN_H = 40.0, NOTICED = 1.2;
+  // graphml.py's state_width: Helvetica's advance widths of characters 32 to 126, in thousandths of the font size (any
+  // other character 556); the values and sites of a map (up to SHORT characters) share the widest one's width, a longer
+  // text as wide as it needs, each its text with 0.35 of the height on each side, at least a circle
+  var HELV = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556,
+    556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778,
+    722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278,
+    278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+    556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584], SHORT = 7;
+  function textWidth(s, size) { var t = 0; Array.from(s).forEach(function (ch) { var c = ch.codePointAt(0); t += c >= 32 && c < 127 ? HELV[c - 32] : 556; }); return t * size / 1000; }
+  function stateWidth(texts, text) {
+    var need = function (t) { return Math.max(18, Math.ceil(textWidth(t, 10) + 0.7 * 18)); };
+    var w = Math.max.apply(null, texts.filter(function (t) { return plen(t) <= SHORT; }).map(need).concat([18]));
+    return text == null || plen(text) <= SHORT ? w : Math.max(w, need(text));
+  }
   var CARD = /^\s*(\d+(\.\d+)?|\?)\s*$/;
 
   // ---------- Python's ways with numbers and text
@@ -608,13 +622,14 @@
     N.forEach(function (d) { Object.keys(d.data).forEach(function (k) { if (names.indexOf(k) < 0) names.push(k); }); });
     names.forEach(function (name, k) { sub(rootEl, GNS, 'key', [['attr.name', name], ['attr.type', 'string'], ['for', 'node'], ['id', 'd' + k]]); });
     [['ng', 'node', 'nodegraphics'], ['res', 'graphml', 'resources'], ['eg', 'edge', 'edgegraphics']].forEach(function (x) { sub(rootEl, GNS, 'key', [['for', x[1]], ['id', x[0]], ['yfiles.type', x[2]]]); });
-    var resources = [], rid = new Map(), size = {};
+    var resources = [], rid = new Map(), size = {}, svTexts = [];
+    N.forEach(function (d) { d.states.forEach(function (s) { svTexts.push(s[0]); }); });
     function resource(kind, text, small, weight) {
       var key = kind + '\u0000' + text + '\u0000' + small + '\u0000' + weight;
       if (!rid.has(key)) {
         var c = copy(t.res[kind]), r = c.el; rid.set(key, String(rid.size + 1)); r.setAttribute('id', rid.get(key));
         var gn = ydown(r, 'GenericNode'), k = (small || 10) / 10, w, h;
-        if (kind === 'StateVariable') { if (plen(text) <= 2) { w = 18.0 * k; h = 18.0 * k; } else { w = Math.ceil(plen(text) * ICON_CHAR * k + 12 * k); h = 18.0 * k; } }
+        if (kind === 'StateVariable') { w = stateWidth(svTexts, text) * k; h = 18.0 * k; }
         else { w = Math.ceil(Math.max(plen(text), 3) * ICON_CHAR * k + 8 * k); h = 16.0 * k; }
         yk(gn, 'Geometry').setAttribute('width', repr(w)); yk(gn, 'Geometry').setAttribute('height', repr(h));
         if (small) yk(gn, 'NodeLabel').setAttribute('fontSize', pctg(small));

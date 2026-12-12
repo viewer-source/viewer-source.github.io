@@ -50,7 +50,7 @@ function read(text, DP) {   // what elements answers, read from the text
   return out;
 }
 function diff(before, after, touched, opt) {
-  var may = typeof touched === 'function' ? touched : (function (s) { return function (id) { return s.indexOf(id.replace(/#\d+$/, '')) >= 0; }; })(touched || []);
+  var may = (function (t) { return function (id) { id = id.replace(/#\d+$/, ''); return typeof t === 'function' ? t(id) : t.indexOf(id) >= 0; }; })(touched || []);   // a second element of one id (a render colour and a glyph both c1) by its id
   var A = elements(before, opt), B = elements(after, opt), out = [];
   var mine = function (t) { return t.replace(/\s*<!--#([^]*?)-->/g, function (all, id) { return may(id) ? '' : all; }); };   // a touched element added, taken out or moved in it, with the indent before it
   var pro = function (t) { var m = /<[^?!]/.exec(String(t).replace(/^\ufeff/, '')); return m ? String(t).replace(/^\ufeff/, '').slice(0, m.index) : ''; };   // the declaration and what stands before the root, as written

@@ -139,14 +139,38 @@ def compartment_of(N, i):
     return q
 
 
-def decorations(d):
-    # a node's state variables (their boxes) and units of information (label, box), as written
+# Helvetica's advance widths of characters 32 to 126, in thousandths of the font size (any other character 556)
+HELV = (278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556,
+        556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778,
+        722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278,
+        278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+        556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584)
+
+
+SHORT = 7
+
+
+def text_width(s, size):
+    return sum(HELV[ord(c) - 32] if 32 <= ord(c) < 127 else 556 for c in s) * size / 1000
+
+
+def state_width(texts, text=None):
+    # a state variable's width (height 18, text 10): its text with 0.35 of the height on each side, at least the height (a
+    # circle). The values and sites of a map (texts of up to SHORT characters: P, P@Y, Ac@K120) share the widest one's
+    # width, so none switches between circle and capsule by its text; a longer text (a word) is as wide as it needs
+    need = lambda t: max(18, math.ceil(text_width(t, 10) + 0.7 * 18))
+    w = max([need(t) for t in texts if len(t) <= SHORT] or [18])
+    return float(w if text is None or len(text) <= SHORT else max(w, need(text)))
+
+
+def decorations(d, texts=None):
+    # a node's state variables (their boxes) and units of information (label, box), as written; texts: the map's state
+    # variables, whose shared width (state_width) theirs takes, at this height
     x, y, w, h = d.box
     cx, cy = x + w / 2, y + h / 2
     states = []
     for txt, rx, ry in d.states:
-        # as yEd's icons on the atlas maps; a longer text (a drawn site, Ac@K1234) as wide as it needs at this height
-        sw = 15.0 if len(txt) <= 2 else max(45.0, round((len(txt) * 5.4 + 12) * 15 / 18, 2))
+        sw = round(state_width([t for t, _, _ in d.states] if texts is None else texts, txt) * 15 / 18, 2)
         states.append((cx + rx * w - sw / 2, cy + ry * h - 7.5, sw, 15.0))
     units = []
     for u, rx, ry in unit_places(d):

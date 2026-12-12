@@ -5,7 +5,7 @@ from lxml import etree
 from . import report
 from .model import Map, Node, Arc
 from .style import scale_of
-from .layout import CARD, PROCESSES, border, centre, count_box, count_text, flux, own_places, unit_places
+from .layout import CARD, PROCESSES, border, state_width, centre, count_box, count_text, flux, own_places, unit_places
 
 NS = {'g': 'http://graphml.graphdrawing.org/xmlns', 'y': 'http://www.yworks.com/xml/graphml'}
 Y = '{%s}' % NS['y']
@@ -263,9 +263,7 @@ def without_tags(m, form):
 
 
 LINE, CHAR = 16.5, 9.5  # a label line's height and a character's width at font size 14 (the atlas maps)
-ICON_CHAR = 5.4  # a character's width in a state variable or unit of information (Dialog 10)
-
-
+ICON_CHAR = 5.4  # a character's width in a unit of information (Dialog 10)
 def _label(l, text, w, h, k=1.0):
     # the label's text, its box estimated and centred (yEd measures it again when the text is edited);
     # k: the font size against the standard 14
@@ -314,18 +312,18 @@ def write(diagram, soft=False):
     for kid, f, y in (('ng', 'node', 'nodegraphics'), ('res', 'graphml', 'resources'), ('eg', 'edge', 'edgegraphics')):
         etree.SubElement(root, G + 'key', {'for': f, 'id': kid, 'yfiles.type': y})
     resources, rid, size = [], {}, {}
+    sv_texts = [txt for d in N.values() for txt, _, _ in d.states]
 
     def resource(kind, text, small=None, weight=None):  # one icon per kind, text, font size and border width, shared as yEd shares them
         key = (kind, text, small, weight)
         if key not in rid:
             r = copy.deepcopy(res_tpl[kind]); rid[key] = str(len(rid) + 1); r.set('id', rid[key])
             gn = r.find('.//y:GenericNode', NS)
-            # as in the atlas maps: a state variable of up to two letters an 18 x 18 circle,
-            # a longer one a capsule 18 high, a unit of information 16 high; text 10, centred. Another
-            # size from the source kept, the icon grown or shrunk with it
+            # a state variable as state_width gives it, 18 high; a unit of information 16 high; text 10,
+            # centred. Another size from the source kept, the icon grown or shrunk with it
             k = (small or 10) / 10
             if kind == 'StateVariable':
-                w, h = (18.0 * k, 18.0 * k) if len(text) <= 2 else (float(math.ceil(len(text) * ICON_CHAR * k + 12 * k)), 18.0 * k)
+                w, h = state_width(sv_texts, text) * k, 18.0 * k
             else:
                 w, h = float(math.ceil(max(len(text), 3) * ICON_CHAR * k + 8 * k)), 16.0 * k  # at least N:2's box (25 x 16), so an empty unit is one to type into
             gn.find('y:Geometry', NS).set('width', repr(w)); gn.find('y:Geometry', NS).set('height', repr(h))
