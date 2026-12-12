@@ -185,7 +185,7 @@
   function flux(a) { return /^(consumption|logic arc)$/.test(a.getAttribute('class')); }   // sbgnml.read's flux
   function ends(S, a) {   // [glyph of the source, of the target, the file's start, end, next points]
     var s = a.getAttribute('source'), t = a.getAttribute('target');
-    return [S.portOf[s] || s, S.portOf[t] || t, xy(kid(a, 'start')), xy(kid(a, 'end')), kids(a, 'next').map(xy)];
+    return [S.portOf[s] || s, S.portOf[t] || t, xy(kid(a, 'start')), xy(kid(a, 'end')), filePts(a)];
   }
 
   // ---------- the GraphML side ----------
@@ -1154,8 +1154,8 @@
         if (cls !== a.getAttribute('class')) T.set(a, 'class', cls);
       }
       if (E[0] !== e.s || E[1] !== e.t || !G.node[E[0]] || !G.node[E[1]] || !S.glyph[E[0]] || !S.glyph[E[1]]) return;
-      var nx = kids(a, 'next');
-      if (nx.length !== e.pts.length || nx.some(function (q, j) { var p = xy(q); return !close(p[0], e.pts[j][0]) || !close(p[1], e.pts[j][1]); })) {
+      var nx = kids(a, 'next'), np = filePts(a), near = hasPoints(a) ? function (u, v) { return Math.abs(u - v) <= 0.05; } : close;   // the bend points as read (SBGN-ML's own curve: where its tangents cross, from two decimals; written by bendsOut)
+      if (np.length !== e.pts.length || np.some(function (p, j) { return !near(p[0], e.pts[j][0]) || !near(p[1], e.pts[j][1]); })) {
         var pre = a.prefix ? a.prefix + ':' : '';
         var yx = nx.length && /\sy\s*=[^>]*\sx\s*=/.test(T.t.slice(T.at.get(nx[0])[0], T.at.get(nx[0])[1]));   // the file's own order of x and y kept (the SBGN website's files write y first)
         var out = e.pts.map(function (p, j) { var x = 'x="' + e.ptEl[j].getAttribute('x') + '"', y = 'y="' + e.ptEl[j].getAttribute('y') + '"'; return '<' + pre + 'next ' + (yx ? y + ' ' + x : x + ' ' + y) + '/>'; });
@@ -1183,8 +1183,8 @@
       // nothing about the arc changed (its glyphs, bends and ends as the converter reads them from the file): its ends kept
       var fileOff = at(S, E[0], a.getAttribute('source'), E[2], (E[4].length ? E[4] : [E[3]])[0])
         .concat(at(S, E[1], a.getAttribute('target'), E[3], (E[4].length ? E[4][E[4].length - 1] : E[2]), flux(a)));
-      var still = !moved[0] && !moved[1] && !map[E[0]] && !map[E[1]] && nx.length === e.pts.length && fileOff.every(function (v, j) { return close(v, e.off[j]); }) &&
-        e.pts.every(function (p, j) { var q = xy(nx[j]); return close(p[0], q[0]) && close(p[1], q[1]); });
+      var still = !moved[0] && !moved[1] && !map[E[0]] && !map[E[1]] && np.length === e.pts.length && fileOff.every(function (v, j) { return close(v, e.off[j]); }) &&
+        e.pts.every(function (p, j) { var q = np[j]; return near(p[0], q[0]) && near(p[1], q[1]); });
       if (still) return;
       var keep = function (s, aim) { return !!s.old && onLine(s.c, s.old, aim); };   // the file's own end carried with its glyph while on the line
       var onLine = function (c, p, aim) {
@@ -2099,8 +2099,9 @@
   }
   //   circle(g, ids) -> g with these edges laid along one circle (Lay along a circle): the circle through their ends (one
   //   line: through its ends and the middle of its route), each line given Curve points where the circle's tangents
-  //   cross, one for each eighth of the circle or less, straightness 0, so its curve keeps to the circle within 0.31 % of
-  //   the radius; null when no circle fits (the ends on one line)
+  //   cross, one for each 15 degrees or less, straightness 0, so its curve keeps to the circle within 0.004 % of the
+  //   radius and its SBGN-ML points, one on the circle every 15 degrees, read as a circle in tools that draw straight
+  //   pieces (bendsOut, pathOut); null when no circle fits (the ends on one line)
   function circleOf(Q) {   // the least squares circle through the points (Kasa's): [cx, cy, R], null when they are on a line
     var n = Q.length, mx = 0, my = 0;
     Q.forEach(function (q) { mx += q[0] / n; my += q[1] / n; });
@@ -2131,7 +2132,7 @@
     Ls.forEach(function (x) {
       var L = x[1], a = ang(L.from), b = ang(L.to), m = ang(routeMiddle(L)), ccw = ((b - a) % TAU + TAU) % TAU;
       if (ccw < 1e-9) return;   // both ends at one place on the circle
-      var span = opt && opt.C ? (ccw <= Math.PI + 0.01 ? ccw : ccw - TAU) : ((m - a) % TAU + TAU) % TAU <= ccw ? ccw : ccw - TAU, n = Math.max(1, Math.ceil(Math.abs(span) / (Math.PI / 4) - 1e-9)), d = span / n, r = C[2] / Math.cos(d / 2);
+      var span = opt && opt.C ? (ccw <= Math.PI + 0.01 ? ccw : ccw - TAU) : ((m - a) % TAU + TAU) % TAU <= ccw ? ccw : ccw - TAU, n = Math.max(1, Math.ceil(Math.abs(span) / (Math.PI / 12) - 1e-9)), d = span / n, r = C[2] / Math.cos(d / 2);
       L.pts = []; L.kinds = [];
       for (var k = 0; k < n; k++) { var th = a + (k + 0.5) * d; L.pts.push([C[0] + r * Math.cos(th), C[1] + r * Math.sin(th)]); L.kinds.push('C'); }
       L.s = 0; L.quad = true;
@@ -2149,12 +2150,19 @@
   function curveOfEdge(e) { var q = e.getElementsByTagNameNS(YNS, 'QuadCurveEdge')[0]; return q ? (q.getAttribute('straightness') === null ? 0.1 : F(q.getAttribute('straightness'))) : null; }
   function fileCurve(a) { var d = drawingsOf(a).filter(function (x) { return x.getAttribute('curve') !== null; })[0]; return d ? F(d.getAttribute('curve')) : null; }
   function bendsOut(t, gtext, opt) {
-    if (gtext.indexOf('smoothed="true"') < 0 && gtext.indexOf('QuadCurveEdge') < 0 && t.indexOf(DRAWING) < 0) return t;   // no rounded or curved line on either side: no parse
+    if (gtext.indexOf('smoothed="true"') < 0 && gtext.indexOf('QuadCurveEdge') < 0 && t.indexOf(DRAWING) < 0 && !POINT_RE.test(t)) return t;   // no rounded or curved line on either side: no parse
     var S = sbgn(t, opt), G = gml(gtext, opt), T = null;
     Object.keys(S.arc).forEach(function (id) {
       var a = S.arc[id], e = G.edge[id];
       if (!e) return;
-      var cv = curveOfEdge(e.el), rd = cv === null && roundedOf(e.el);
+      var cv = curveOfEdge(e.el), rd = cv === null && roundedOf(e.el), own = hasPoints(a);
+      if (own || cv === 0) {   // SBGN-ML's own curve (control points): the file's kept while it is the line drawn; a line along a circle written so
+        var L = cv === 0 && lineAt(G, id), allC = L && L.pts.length && L.kinds.every(function (k) { return k === 'C'; });
+        if (allC && beziersOf(a) && samePts(filePts(a), e.pts)) { T = T || new Tags(t, S.doc); dropMarks(T, a); return; }
+        var Q = allC && onCircle(xy(kid(a, 'start')), e.pts, xy(kid(a, 'end')));
+        if (Q) { T = T || new Tags(t, S.doc); pathOut(T, a, Q); dropMarks(T, a); return; }
+        if (own) { T = T || new Tags(t, S.doc); pathOut(T, a, null, e); }   // no longer SBGN-ML's curve: plain bend points, the curve's mark below
+      }
       if (rd === fileRounded(a) && cv === fileCurve(a)) return;
       T = T || new Tags(t, S.doc);
       var ds = drawingsOf(a), pre = a.prefix ? a.prefix + ':' : '';
@@ -2183,6 +2191,162 @@
     });
     return T ? T.text() : t;
   }
+  // A line along a circle in SBGN-ML (book/make-a-circle-3.html, rule 3; book/circle-in-sbgnml.html, L3): points on the
+  // circle every 15 degrees (sbgn_edit circle), each piece SBGN-ML's own cubic Bezier with its two control points and no
+  // curve mark, so a tool reading the points alone draws a circle of short pieces, one reading control points the curve.
+  // The editor's GraphML keeps the line as a curve of straightness 0 (y:QuadCurveEdge, a point where the tangents cross
+  // for each piece); each quadratic piece written as the cubic it is (control points two thirds of the way to it), and
+  // read back (sbgnml_read beziers) where the tangents cross, so the curve comes back the same. A line is taken as along
+  // a circle when each piece's two tangents are as long as each other and its points on the curve lie on one circle
+  var POINT_RE = /<([\w.-]+:)?point\s/, TURN = 15.5 * Math.PI / 180;
+  function hasPoints(a) { return kids(a, 'next').concat(kids(a, 'end')).some(function (q) { return kids(q, 'point').length > 0; }); }
+  function beziersOf(a) {   // the arc's pieces as written: [{ p: the point it goes to, c: its control points }], null when a piece has none
+    var steps = kids(a, 'next').concat(kids(a, 'end'));
+    if (!kid(a, 'start') || !steps.length || steps.some(function (q) { return !kids(q, 'point').length; })) return null;
+    return steps.map(function (q) { return { p: xy(q), c: kids(q, 'point').slice(0, 2).map(xy) }; });
+  }
+  function filePts(a) {   // the bend points as the converter reads them: a curve of SBGN-ML's own as the points where its pieces' tangents cross (sbgnml.read)
+    var bz = beziersOf(a);
+    if (!bz) return kids(a, 'next').map(xy);
+    var p0 = xy(kid(a, 'start'));
+    return bz.map(function (s) {
+      var c = s.c, p1 = s.p, out;
+      if (c.length === 1) out = c[0];
+      else {
+        var d1 = [c[0][0] - p0[0], c[0][1] - p0[1]], d2 = [p1[0] - c[1][0], p1[1] - c[1][1]], den = d1[0] * d2[1] - d1[1] * d2[0];
+        if (Math.abs(den) < 1e-9) out = [(c[0][0] + c[1][0]) / 2, (c[0][1] + c[1][1]) / 2];
+        else { var k = ((p1[0] - p0[0]) * d2[1] - (p1[1] - p0[1]) * d2[0]) / den; out = [p0[0] + k * d1[0], p0[1] + k * d1[1]]; }
+      }
+      p0 = p1;
+      return out;
+    });
+  }
+  function samePts(P, Q) { return P.length === Q.length && P.every(function (p, j) { return Math.abs(p[0] - Q[j][0]) <= 0.05 && Math.abs(p[1] - Q[j][1]) <= 0.05; }); }   // two decimals read back through a crossing
+  function onCircle(A, Q, B) {   // the points on the curve [A, the middles of the crossings, B] when it runs along a circle, else null
+    if (!A || !B || !Q.length) return null;
+    var on = [A];
+    for (var i = 0; i + 1 < Q.length; i++) on.push([(Q[i][0] + Q[i + 1][0]) / 2, (Q[i][1] + Q[i + 1][1]) / 2]);
+    on.push(B);
+    var ok = Q.every(function (q, k) {   // each piece turns 15 degrees or less (a tool drawing its chord stays near the curve), its two tangents alike
+      var d1 = [q[0] - on[k][0], q[1] - on[k][1]], d2 = [on[k + 1][0] - q[0], on[k + 1][1] - q[1]], u = Math.hypot(d1[0], d1[1]), v = Math.hypot(d2[0], d2[1]);
+      if (u <= 0.01 || v <= 0.01) return false;
+      var turn = Math.acos(Math.max(-1, Math.min(1, (d1[0] * d2[0] + d1[1] * d2[1]) / (u * v))));
+      return turn <= TURN && Math.abs(u - v) <= Math.max(0.5, 0.01 * Math.max(u, v));
+    });
+    if (!ok) return null;
+    if (on.length >= 3) {
+      var C = circleOf(on);
+      if (!C || on.some(function (p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]) > 0.5; })) return null;
+    }
+    return { on: on, Q: Q };
+  }
+  // the arc's bend points written again, from its first next to its end: along a circle (K: onCircle's), each piece with
+  // its control points; else (e: the GraphML's edge) plain bend points as write0 writes them, the end's control points gone
+  function pathOut(T, a, K, e) {
+    var pre = a.prefix ? a.prefix + ':' : '', nx = kids(a, 'next'), en = kid(a, 'end'), ind = T.indent(en), from = T.at.get(nx[0] || en)[0];
+    var tag = function (el) { var s = T.at.get(el), x = T.t.slice(s[0], s[1]); return x.replace(/\s*\/?>$/, ''); };   // its start tag without its end: its own attributes kept
+    var pt = function (p) { return '<' + pre + 'point x="' + num(p[0]) + '" y="' + num(p[1]) + '"/>'; };   // four decimals: read back where the tangents cross, which two decimals would move
+    var out = [];
+    if (K) {
+      K.Q.forEach(function (q, k) {
+        var P = K.on[k], P2 = K.on[k + 1], c1 = [P[0] + 2 / 3 * (q[0] - P[0]), P[1] + 2 / 3 * (q[1] - P[1])], c2 = [P2[0] + 2 / 3 * (q[0] - P2[0]), P2[1] + 2 / 3 * (q[1] - P2[1])];
+        var open = k + 1 < K.Q.length ? '<' + pre + 'next x="' + num(P2[0]) + '" y="' + num(P2[1]) + '"' : tag(en), name = k + 1 < K.Q.length ? 'next' : 'end';
+        out.push(open + '>\n' + ind + '  ' + pt(c1) + '\n' + ind + '  ' + pt(c2) + '\n' + ind + '</' + pre + name + '>');
+      });
+    } else {
+      e.pts.forEach(function (p, j) { out.push('<' + pre + 'next x="' + e.ptEl[j].getAttribute('x') + '" y="' + e.ptEl[j].getAttribute('y') + '"/>'); });
+      out.push(tag(en) + '/>');
+    }
+    T.ed.push([from, T.end(en), out.join('\n' + ind)]);
+  }
+  function dropMarks(T, a) {   // the arc's curve and rounding marks taken out (SBGN-ML's own curve needs none); an extension left empty goes
+    var ds = drawingsOf(a).filter(function (d) { return d.getAttribute('curve') !== null || d.getAttribute('rounded') !== null; }), xs = [];
+    ds.forEach(function (d) { var x = d.parentNode; if (kids(x).every(function (k) { return ds.indexOf(k) >= 0; })) { if (xs.indexOf(x) < 0) { xs.push(x); T.cut(x); } } else T.cut(d); });
+  }
+
+  // The circles of Make a circle (book/make-a-circle-3.html, rule 2; editor circles.js): once, in the map's drawing
+  // extension, <circle id cx cy r members=(the glyph ids round it)/>. The drawing is the truth, the circle a hint: on opening
+  // a circle stays only while every member sits on it within a unit (a molecule's centre, a process's two side middles
+  // along it) and every line between neighbouring members follows it (circlesCheck, rule 4)
+  //   circlesOf(t) -> [{ id, x, y, r, m: [glyph ids] }]; setCircles(t, L) -> t with these circles (none: the element's
+  //   circles out, the drawing element too when nothing else is in it)
+  var CIRCLE_RE = /<([\w.-]+:)?circle\s/;
+  function circlesOf(t, opt) {
+    if (!CIRCLE_RE.test(t)) return [];
+    var d = drawingOf(sbgn(t, opt).doc);
+    return d ? kids(d, 'circle').filter(function (c) { return c.namespaceURI === DRW; }).map(function (c) {
+      return { id: c.getAttribute('id') || '', x: F(c.getAttribute('cx')), y: F(c.getAttribute('cy')), r: F(c.getAttribute('r')), m: (c.getAttribute('members') || '').split(/\s+/).filter(Boolean) };
+    }).filter(function (c) { return isFinite(c.x) && isFinite(c.y) && c.r > 0; }) : [];
+  }
+  function circleXml(c, pre) { return '<' + pre + 'circle id="' + esc(c.id) + '" cx="' + num(c.x) + '" cy="' + num(c.y) + '" r="' + num(c.r) + '" members="' + esc(c.m.join(' ')) + '"/>'; }
+  function setCircles(t, L, opt) {
+    var S = sbgn(t, opt), d = drawingOf(S.doc);
+    if (!d && !L.length) return t;
+    if (!d) { t = setChoice(t, 'circles', 'x', opt); S = sbgn(t, opt); d = drawingOf(S.doc); }   // the drawing element made as for a choice, its placeholder taken out below
+    var T = new Tags(t, S.doc), s = T.at.get(d), pre = d.prefix ? d.prefix + ':' : '', ind = T.indent(d);
+    var open = t.slice(s[0], s[1]).replace(/\s+circles\s*=\s*"x"/, '').replace(/\s*\/?>$/, ''), name = t.slice(s[0] + 1).match(/^[^\s/>]+/)[0];
+    var keep = kids(d).filter(function (k) { return !(k.localName === 'circle' && k.namespaceURI === DRW); });
+    var hasAttr = Array.prototype.some.call(d.attributes, function (x) { return x.name !== 'circles' && !/^xmlns(:|$)/.test(x.name); });
+    var line = /\n[ \t]*$/.test(t.slice(Math.max(0, s[0] - 200), s[0]));
+    if (!L.length && !keep.length && !hasAttr) {   // nothing left in it: the drawing element out, its extension too when it held nothing else
+      var x = d.parentNode;
+      if (kids(x).length === 1) T.cut(x); else T.cut(d);
+      return T.text();
+    }
+    var inner = keep.map(function (k) { return t.slice(T.at.get(k)[0], T.end(k)); }).concat(L.map(function (c) { return circleXml(c, pre); }));
+    var sep = line ? '\n' + ind + '  ' : '';
+    T.ed.push([s[0], T.end(d), inner.length ? open + '>' + sep + inner.join(sep) + (line ? '\n' + ind : '') + '</' + name + '>' : open + '/>']);
+    return T.text();
+  }
+  // a member's points that lie on its circle: a process's two side middles along it (level or upright by where it
+  // sits), else its centre
+  function onPtsOf(C, cls, b) {
+    var c = [b[0] + b[2] / 2, b[1] + b[3] / 2];
+    if (!(HUB.test(cls) && !GATES.test(cls))) return [c];
+    var lev = Math.abs(c[1] - C[1]) >= Math.abs(c[0] - C[0]);
+    return lev ? [[b[0], c[1]], [b[0] + b[2], c[1]]] : [[c[0], b[1]], [c[0], b[1] + b[3]]];
+  }
+  function bez(p0, c, p1, s) {   // a point of a quadratic (one control point) or cubic piece at s
+    if (c.length === 1) { var u = 1 - s; return [u * u * p0[0] + 2 * u * s * c[0][0] + s * s * p1[0], u * u * p0[1] + 2 * u * s * c[0][1] + s * s * p1[1]]; }
+    var v = 1 - s;
+    return [v * v * v * p0[0] + 3 * v * v * s * c[0][0] + 3 * v * s * s * c[1][0] + s * s * s * p1[0], v * v * v * p0[1] + 3 * v * v * s * c[0][1] + 3 * v * s * s * c[1][1] + s * s * s * p1[1]];
+  }
+  function drawnPts(a) {   // points along the arc as other tools draw it: its pieces of SBGN-ML's own curve, else its straight pieces
+    var p0 = xy(kid(a, 'start')), bz = beziersOf(a), out = [p0];
+    if (bz) bz.forEach(function (q) { [0.25, 0.5, 0.75, 1].forEach(function (s) { out.push(bez(p0, q.c, q.p, s)); }); p0 = q.p; });
+    else kids(a, 'next').concat(kids(a, 'end')).map(xy).forEach(function (p) { out.push([(p0[0] + p[0]) / 2, (p0[1] + p[1]) / 2], p); p0 = p; });
+    return out;
+  }
+  //   circlesCheck(t, tol) -> t with every circle that no longer fits taken out (its members off it, or a line between
+  //   neighbouring members off it, by more than tol, 1 by default), a member no longer in the file dropped from its list
+  function circlesCheck(t, tol, opt) {
+    var L = circlesOf(t, opt);
+    if (!L.length) return t;
+    tol = tol == null ? 1 : tol;
+    var S = sbgn(t, opt), TAU = 2 * Math.PI, keep = [], ch = false;
+    var glyphOf = function (ref) { return S.portOf[ref] || ref; };
+    L.forEach(function (c) {
+      var C = [c.x, c.y, c.r], ms = c.m.filter(function (id) { return !!S.glyph[id]; }), off = function (p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]); };
+      if (ms.length !== c.m.length) { c.m = ms; ch = true; }
+      var cls = function (id) { return S.glyph[id].el.getAttribute('class') || ''; }, proc = function (id) { return HUB.test(cls(id)) && !GATES.test(cls(id)); };
+      var fits = ms.every(function (id) { return onPtsOf(C, cls(id), S.glyph[id].box).every(function (p) { return off(p) <= tol; }); });
+      if (fits) {   // the lines between neighbouring members (no member between them the shorter way round): a process's consumption and production, a line between molecules
+        var A = {};
+        ms.forEach(function (id) { var b = S.glyph[id].box; A[id] = Math.atan2(b[1] + b[3] / 2 - C[1], b[0] + b[2] / 2 - C[0]); });
+        fits = Object.keys(S.arc).every(function (aid) {
+          var a = S.arc[aid], s = glyphOf(a.getAttribute('source')), g = glyphOf(a.getAttribute('target')), k = a.getAttribute('class');
+          if (A[s] == null || A[g] == null || s === g) return true;
+          if ((proc(s) || proc(g)) && !/^(consumption|production)$/.test(k)) return true;
+          var a0 = A[s], d = ((A[g] - a0) % TAU + TAU) % TAU, cw = d <= Math.PI, span = cw ? d : TAU - d;
+          var between = ms.some(function (j) { if (j === s || j === g) return false; var q = ((A[j] - a0) % TAU + TAU) % TAU; return cw ? q > 1e-6 && q < span - 1e-6 : q > TAU - span + 1e-6 && q < TAU - 1e-6; });
+          return between || drawnPts(a).every(function (p) { return off(p) <= tol; });
+        });
+      }
+      if (fits) keep.push(c); else ch = true;
+    });
+    return ch ? setCircles(t, keep, opt) : t;
+  }
+
   // A compartment's shape (book/oval-compartments.md): an oval is yEd's ellipse group in the GraphML (every realizer of
   // the group, open and closed) and, in the file, the glyph's extension <drawing xmlns=DRAWING shape="ellipse"/> (SBGN-ML
   // gives a compartment no shape; the specification lets it take any), as the converter reads and writes Node.oval. A
@@ -4253,7 +4417,7 @@
   var api = { beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
-              activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
+              activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,
               countOf: countOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesOut: sitesOut, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
   // the changes that add, change or take away state variables, and a draft read over an older GraphML, then every

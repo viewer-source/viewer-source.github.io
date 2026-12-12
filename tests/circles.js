@@ -8,12 +8,16 @@
 //   3. a click on free space inside the circle selects it (a band and handles); its corner handle dragged out: the circle
 //      larger, every member on it; dragged far in: the circle never under its smallest radius; one undo step each;
 //   4. the selected circle dragged by its inside: moved with its members, one undo step;
-//   5. Delete removes the circle, the file unchanged;
+//   5. Delete removes the circle, from the file too, nothing else changed; undone, back;
 //   6. Add circle on empty map space: a circle of radius 50, selected; MEK dragged near its rim lands on it and joins it;
 //      undone, MEK off it; redone, a member; the circle of one member moved and undone, back and drawn;
 //   7. ERK made wider in Properties while on a circle: the circle grown in the same step, ERK on it;
 //   8. an Activity Flow map of two activities joined both ways: Make a circle takes them, a line on each side, the
-//      lines' ends on the circle at the boxes' borders.
+//      lines' ends on the circle at the boxes' borders;
+//   9. the circle in the SBGN-ML file (book/make-a-circle-3.html, rules 2 to 4): after Make a circle the file holds one
+//      <circle> in the map's drawing extension with the four members, and the four lines as points on the circle every
+//      15 degrees or less, each with two control points, no curve mark; the file opened again as another map: the circle
+//      there; opened with ERK moved 5 off: no circle, the drawing as the file has it.
 // Nothing is saved (no token). No script error.
 //   node tests/circles.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 //   (REV=<commit>: the page's own changes since that commit applied to the page served; default HEAD)
@@ -118,10 +122,14 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
       return w; }); }, c);
   ok('the four lines laid along the circle, their ends on it', curved, JSON.stringify(B.a));
   ok('and drawn along it', drawn.every(function (w) { return w < 3; }), JSON.stringify(drawn));
+  var tc = await now(), arcs1 = tc.match(/<arc id="a[1-4]"[\s\S]*?<\/arc>/g) || [];
+  ok('9. the file holds the circle once, in the map\'s drawing extension', (tc.match(/<circle /g) || []).length === 1 && new RegExp('<drawing xmlns="https://viewer-source.github.io/ns/drawing"[^>]*>\\s*<circle id="circle1" cx="[\\d.]+" cy="[\\d.]+" r="[\\d.]+" members="' + c.m.join(' ') + '"/>').test(tc), tc.slice(0, 600));
+  ok('9. the four lines as SBGN-ML\'s own curve: each piece two control points, no curve mark', arcs1.length === 4 && arcs1.every(function (a) { return !/curve=/.test(a) && /<end [^>]*>\s*<point [^>]*\/>\s*<point /.test(a) && (a.match(/<point /g) || []).length === 2 * ((a.match(/<next /g) || []).length + 1); }), arcs1.join('\n'));
+  ok('9. their points on the circle, at most 15 degrees apart', ['a1', 'a2', 'a3', 'a4'].every(function (a) { var P = B.a[a]; return P.every(function (p, i) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r) < 0.6 && (!i || Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) <= 2 * c.r * Math.sin(Math.PI / 24) + 0.6); }); }), JSON.stringify(B.a));
   var R = await ring();
   ok('the ring drawn while editing', !!R);
   ok('the ring not in the map drawing', !(await page.$('#m2-img circle.m2-ed-ring')));
-  var t1 = await now();
+  var t1 = await now(), c1m = c.m.join();
 
   // 2. undo and redo
   await key('Control+z');
@@ -174,8 +182,12 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   var td = await now();
   await key('Delete');
   ok('Delete removes the circle', (await circles()).length === 0);
-  ok('the file unchanged', (await now()) === td);
+  var tdd = await now();
+  ok('from the file too, nothing else changed', !/<circle /.test(tdd) && tdd.replace(/\s*<extension>[\s\S]*?<\/extension>/, '') === td.replace(/\s*<extension>[\s\S]*?<\/extension>/, ''), tdd.slice(0, 400));
   ok('no ring drawn', !(await ring()));
+  await key('Control+z');
+  ok('undone: the circle back, the file as before', (await circles()).length === 1 && (await now()) === td);
+  await key('Control+Shift+z');
 
   // 6. Add circle, a node snapped onto it
   var mek = await nodeAt('mek'), spot = [mek[0] + 260, mek[1] + 40];
@@ -240,6 +252,21 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
     var side = ['x1', 'x2'].map(function (a) { var P = B.a[a], m = P[Math.floor(P.length / 2)]; return Math.sign(m[1] - c.y); });
     ok('one line on each side', side[0] * side[1] < 0, JSON.stringify(B.a));
   }
+
+  // 9. opened again
+  var reopen = async function (name, text) {
+    var f = path.join(dir, name); fs.writeFileSync(f, text);
+    var i3 = (await OM.byFile(page, base, f)).id;
+    await OM.byAddress(page, base, i3);
+    if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
+    await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('DUSP6') >= 0; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+    return circles();
+  };
+  var C9 = await reopen('erk-loop-again.sbgn', tc);
+  ok('9. the file opened again: its circle there, every member', C9.length === 1 && C9[0].m.join() === c1m, JSON.stringify(C9));
+  var off5 = tc.replace(/(<glyph id="erk"[\s\S]*?<bbox x=")([-\d.]+)/, function (m0, a, x) { return a + (parseFloat(x) + 5); });
+  C9 = await reopen('erk-loop-moved.sbgn', off5);
+  ok('9. opened with ERK moved 5 off: no circle', off5 !== tc && C9.length === 0, JSON.stringify(C9));
 
   ok('no script error', errs.length === 0, errs.join(' | '));
   await b.close();

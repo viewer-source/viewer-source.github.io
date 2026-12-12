@@ -153,9 +153,9 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     }
 
     // every glyph's class in the SBGN-ML file as written now, read once per change of the editor's text (src() writes the file)
-    var sbClsMemo;
+    var sbClsMemo, circMemo;
     function __run7() {   // run at start, in order (__start)
-    sbClsMemo = [null, {}];
+    sbClsMemo = [null, {}]; circMemo = null;
     }
     function sbClasses() {
       if (sbClsMemo[0] !== shared.text) {
@@ -218,6 +218,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
             if (!g1) throw 'part of it did not load. Reload the page.';
             var ed0 = edOf(t);
             if (ed0.unique) t = ed0.unique(t, g1);   // two glyphs of one id: the later renamed as the build's GraphML has it, written at the next save
+            if (ed0.circlesCheck) t = ed0.circlesCheck(t);   // a circle of Make a circle that no longer fits (another tool moved a member or a line): dropped, written at the next save
             var g = sbGraphml(t, g1), sb1 = { base: t, g0: g1 };
             var said = members.length ? sbJs.membersSaid(members) : null;
             return { g: g, t: t, t0: t0, said: said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };   // sbLast kept for src()
@@ -240,6 +241,18 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         kind: function (n) { var c = sbClasses()[n.id]; return c ? c.replace(/ multimer$/, '') : null; },   // a glyph's class, a multimer with its plain kind
         nameable: function (id) { var t = src(); return !!sbJs && edOf(t).nameable(t, id); },   // a glyph whose class takes a name
         join: sbJoin(),
+        // Make a circle's circles, kept in the file's drawing extension (circles.js; sbgn_edit circlesOf, setCircles): read
+        // once per file text, written into the file the GraphML is written over, so an undo step carries them
+        circles: { read: function () {
+          var b = shared.sb && shared.sb.base;
+          if (!b || !sbJs || !sbJs.circlesOf) return [];
+          if (!circMemo || circMemo[0] !== b) { try { circMemo = [b, JSON.stringify(sbJs.circlesOf(b))]; } catch (e) { circMemo = [b, '[]']; } }
+          return JSON.parse(circMemo[1]);
+        }, write: function (L) {
+          if (!shared.sb || !sbJs || !sbJs.setCircles) return;
+          var b = sbJs.setCircles(shared.sb.base, L.map(function (c) { return { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m }; }));
+          if (b !== shared.sb.base) { shared.sb.base = b; shared.sbLast = null; }
+        } },
         moved: sbFollow,   // after a move: a file the move turned followed
         parsing: function (how) { sbKind(how); },   // before the GraphML is read: a change that turned the file followed
         g0: function () { return shared.sb ? shared.sb.g0 : null; } };   // the GraphML the map was opened on (a site map's: the build's)

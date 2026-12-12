@@ -4,9 +4,11 @@ import { sbJs } from './engines.js';
 import { link, tool } from './create.js';
 
     // ---------- circles (book/make-a-circle-2.html; notes/make-a-circle/design.md) ----------
-    // A circle is a centre, a radius and its members (node ids), kept beside the map in this browser, never in the file:
-    // what it makes (places, ports, Curve points) is in the file as any move. GraphML and SBGN-ML maps (lines that can be
-    // curved). A member's place: a molecule's centre on the circle; a process at one of the four places where the circle
+    // A circle is a centre, a radius and its members (node ids). On an SBGN-ML map it is kept in the file, in the map's
+    // drawing extension (the format's circles: sbgn_edit circlesOf, setCircles; book/make-a-circle-3.html, rule 2), so
+    // undo and redo carry it with the file and a circle that no longer fits is dropped on opening (circlesCheck, rule 4);
+    // on a GraphML map beside the map in this browser, with every state it has been in. What it makes (places, ports,
+    // Curve points) is in the file as any move. GraphML and SBGN-ML maps (lines that can be curved). A member's place: a molecule's centre on the circle; a process at one of the four places where the circle
     // runs level or upright, the middles of its two sides on the circle, its consumption and production ports one unit
     // past them, so its lines run along the circle from its sides. Lines between neighbouring members laid along the
     // circle (sbgn_edit circle). Drawn while editing only: a thin dashed ring, selected a pale band with eight handles.
@@ -16,8 +18,11 @@ import { link, tool } from './create.js';
     function active() { return on && V.current === map && !!shared.text && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends(); }
     function store() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }
     function mapKey() { return (site && site.id) || name || (map && map.id); }   // as core.js hidKey: map.id is 'edit' for every map
-    function list() { var k = mapKey(); return k ? (store()[k] || []) : []; }
+    function inFile() { return !!shared.F && !!shared.F.circles; }
+    function list() { if (inFile()) return shared.F.circles.read(); var k = mapKey(); return k ? (store()[k] || []) : []; }
     function save(L) {
+      L.forEach(function (c) { if (!c.id) c.id = freeId(L); });
+      if (inFile()) { shared.F.circles.write(L); return; }
       var o = store(), id = mapKey();
       if (!id) return;
       L.forEach(function (c) {   // every state a circle has been in (place, size, members), so an undo or redo finds it again (follow)
@@ -27,8 +32,15 @@ import { link, tool } from './create.js';
       if (L.length) o[id] = L; else delete o[id];
       try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
     }
+    function freeId(L) { for (var n = 1; ; n++) if (!L.some(function (c) { return c.id === 'circle' + n; })) return 'circle' + n; }
     function putList(L) { save(L); sel = -1; paint(); }   // an undo or redo of Add circle or of a circle deleted (V.setDid)
-    function did(was) { V.setDid(putList, was, list()); }
+    // a change of the circles alone (added, deleted, moved with no member): on an SBGN-ML map a step of the file's own, else
+    // kept in this browser with its own undo
+    function change(L, name) {
+      if (inFile()) { commit(null, { name: name, parsed: true, keepSel: true, write: function () { save(L); } }); return; }
+      var was = store()[mapKey()] || [];
+      save(L); V.setDid(putList, JSON.parse(JSON.stringify(was)), list());
+    }
     function centre(i) { var b = boxOf(i); return [b[0] + b[2] / 2, b[1] + b[3] / 2]; }
     function idx() { var o = {}; nodes2.forEach(function (n, i) { o[n.id] = i; }); return o; }
     function isProc(i) { var n = nodes2[i]; return !!n.hub && n.shape.kind !== 'Operator'; }
@@ -211,7 +223,7 @@ import { link, tool } from './create.js';
       cs.forEach(function (p) { cx += p[0] / cs.length; cy += p[1] / cs.length; });
       var mean = 0; cs.forEach(function (p) { mean += Math.hypot(p[0] - cx, p[1] - cy) / cs.length; });
       var C = [Math.round(cx), Math.round(cy), Math.max(rmin(order, A), Math.round(mean))];
-      var c = { x: C[0], y: C[1], r: C[2], m: order.map(function (i) { return nodes2[i].id; }) }, ids = c.m.slice();
+      var c = { id: '', x: C[0], y: C[1], r: C[2], m: order.map(function (i) { return nodes2[i].id; }) }, ids = c.m.slice();
       commit(null, { name: 'made a circle', sel: ids, parsed: true, write: function () {
         var nb = {};
         busy++;
@@ -229,7 +241,12 @@ import { link, tool } from './create.js';
     // go; a circle whose members are all elsewhere kept aside (off) for a redo
     function follow() {
       if (busy || !active()) return;
-      var L = list(), ix = idx(), ch = false;
+      var L = list(), ix = idx(), ch = false, file = inFile();
+      if (file && !L.length && mapKey() && store()[mapKey()]) {   // circles this browser kept for the map before they went into the file: taken in once
+        var o = store(); L = o[mapKey()].filter(function (c) { return !c.off; }).map(function (c) { return { id: '', x: c.x, y: c.y, r: c.r, m: c.m }; }); delete o[mapKey()];
+        try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
+        ch = L.length > 0;
+      }
       var onC = function (C, id) { return onPts(C, ix[id]).every(function (p) { return off(C, p) <= TOL; }); };
       L.forEach(function (c) {
         var best = null, bn = -1;   // a state with no members counts (a circle added, then a node joined: its undo)
@@ -252,8 +269,9 @@ import { link, tool } from './create.js';
         }
         var keep = ms.filter(function (id) { return onC(circleOf(c), id); });
         if (keep.length) { if (keep.length !== ms.length || c.off) { c.m = keep; c.off = false; ch = true; } }
-        else if (!c.off) { c.off = true; ch = true; }
+        else if (!c.off) { c.off = true; ch = true; }   // kept aside for a redo; in the file dropped (the file's undo brings it back)
       });
+      if (file && L.some(function (c) { return c.off; })) L = L.filter(function (c) { return !c.off; });
       if (ch) save(L);
     }
     // a member made larger: its circle grown to the new smallest radius, in the same step (commit)
@@ -381,7 +399,7 @@ import { link, tool } from './create.js';
           el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
           var C = drag.C; drag = null;
           if (Math.abs(C[0] - c.x) + Math.abs(C[1] - c.y) + Math.abs(C[2] - c.r) < 0.5) { paint(); return; }
-          if (!ms.length) { var was = list(); L[k].x = C[0]; L[k].y = C[1]; L[k].r = C[2]; save(L); did(was); sel = k; paint(); return; }
+          if (!ms.length) { L[k].x = C[0]; L[k].y = C[1]; L[k].r = C[2]; change(L, hd ? 'circle resized' : 'circle moved'); sel = k; paint(); return; }
           var cc = L[k], O = circleOf(cc);
           commit(null, { name: hd ? 'circle resized' : 'circle moved', parsed: true, keepSel: true, write: function () { settle(cc, C, O); save(L); } });   // kept before the step's follow-ups read it (grow)
           sel = k; paint();
@@ -398,13 +416,13 @@ import { link, tool } from './create.js';
       if (k >= 0) setTimeout(function () { if (!shared.selN.length && !shared.selE.length && !shared.selP.length && active()) { sel = k; paint(); } }, 0);
     }
     function remove() {
-      var L = list(), was = JSON.parse(JSON.stringify(L));
+      var L = list();
       if (sel < 0 || !L[sel]) return;
-      L.splice(sel, 1); save(L); did(was); sel = -1; paint();
+      L.splice(sel, 1); change(L, 'circle deleted'); sel = -1; paint();
     }
     function add(P) {
-      var L = list(), was = JSON.parse(JSON.stringify(L));
-      L.push({ x: Math.round(P[0]), y: Math.round(P[1]), r: ADD_R, m: [] }); save(L); did(was);
+      var L = list();
+      L.push({ id: '', x: Math.round(P[0]), y: Math.round(P[1]), r: ADD_R, m: [] }); change(L, 'circle added');
       shared.selN = []; shared.selE = []; shared.selP = []; sel = L.length - 1; paint();
     }
     function cursor(P, nothing) {

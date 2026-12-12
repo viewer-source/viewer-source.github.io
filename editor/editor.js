@@ -982,32 +982,32 @@
           M2.nodes = nodes;
           return M2;
         }
-        function settle4(M, change) {
+        function settle4(M, change2) {
           var at2 = {};
           M.nodes.forEach(function(n, k) {
             at2[n.id] = k;
           });
-          var set = new Set(change.ids.map(function(id) {
+          var set = new Set(change2.ids.map(function(id) {
             return at2[id];
           }).filter(function(k) {
             return k != null;
           }));
           var B0 = function(k) {
-            return change.before && change.before[M.nodes[k].id] || M.box(k);
+            return change2.before && change2.before[M.nodes[k].id] || M.box(k);
           };
-          var box3 = change.how === "box", regroups = !change.layout && (!box3 || Array.from(set).every(function(k) {
+          var box3 = change2.how === "box", regroups = !change2.layout && (!box3 || Array.from(set).every(function(k) {
             return M.nodes[k].comp;
           }));
-          var H2 = make2(M), out = regroups ? H2.regroup(change.how, set, M.box, B0) : /* @__PURE__ */ new Map(), mv2 = [];
+          var H2 = make2(M), out = regroups ? H2.regroup(change2.how, set, M.box, B0) : /* @__PURE__ */ new Map(), mv2 = [];
           out.forEach(function(t, i) {
             mv2.push([i, t]);
           });
           var M2 = moved(M, mv2), H22 = make2(M2), boxes = {};
           var nb = box3 ? regroups ? {} : H22.grown(Array.from(set), M.box, B0, function() {
             return false;
-          }) : H22.grown(H22.tops(set, change.how === "alone"), M.box, B0, function(k) {
+          }) : H22.grown(H22.tops(set, change2.how === "alone"), M.box, B0, function(k) {
             return set.has(k);
-          }, change.away);
+          }, change2.away);
           Object.keys(nb).forEach(function(k) {
             boxes[M.nodes[+k].id] = nb[k];
           });
@@ -2118,8 +2118,10 @@
     paint();
   }
   var sbClsMemo;
+  var circMemo;
   function __run7() {
     sbClsMemo = [null, {}];
+    circMemo = null;
   }
   function sbClasses() {
     if (sbClsMemo[0] !== shared.text) {
@@ -2251,6 +2253,7 @@
           if (!g1) throw "part of it did not load. Reload the page.";
           var ed0 = edOf(t);
           if (ed0.unique) t = ed0.unique(t, g1);
+          if (ed0.circlesCheck) t = ed0.circlesCheck(t);
           var g = sbGraphml(t, g1), sb1 = { base: t, g0: g1 };
           var said = members.length ? sbJs.membersSaid(members) : null;
           return { g, t, t0, said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };
@@ -2305,6 +2308,29 @@
       },
       // a glyph whose class takes a name
       join: sbJoin(),
+      // Make a circle's circles, kept in the file's drawing extension (circles.js; sbgn_edit circlesOf, setCircles): read
+      // once per file text, written into the file the GraphML is written over, so an undo step carries them
+      circles: { read: function() {
+        var b = shared.sb && shared.sb.base;
+        if (!b || !sbJs || !sbJs.circlesOf) return [];
+        if (!circMemo || circMemo[0] !== b) {
+          try {
+            circMemo = [b, JSON.stringify(sbJs.circlesOf(b))];
+          } catch (e) {
+            circMemo = [b, "[]"];
+          }
+        }
+        return JSON.parse(circMemo[1]);
+      }, write: function(L) {
+        if (!shared.sb || !sbJs || !sbJs.setCircles) return;
+        var b = sbJs.setCircles(shared.sb.base, L.map(function(c) {
+          return { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m };
+        }));
+        if (b !== shared.sb.base) {
+          shared.sb.base = b;
+          shared.sbLast = null;
+        }
+      } },
       moved: sbFollow,
       // after a move: a file the move turned followed
       parsing: function(how) {
@@ -26956,11 +26982,22 @@
   function mapKey() {
     return site && site.id || name || map && map.id;
   }
+  function inFile() {
+    return !!shared.F && !!shared.F.circles;
+  }
   function list2() {
+    if (inFile()) return shared.F.circles.read();
     var k = mapKey();
     return k ? store()[k] || [] : [];
   }
   function save2(L) {
+    L.forEach(function(c) {
+      if (!c.id) c.id = freeId2(L);
+    });
+    if (inFile()) {
+      shared.F.circles.write(L);
+      return;
+    }
     var o = store(), id = mapKey();
     if (!id) return;
     L.forEach(function(c) {
@@ -26979,13 +27016,26 @@
     } catch (e) {
     }
   }
+  function freeId2(L) {
+    for (var n = 1; ; n++) if (!L.some(function(c) {
+      return c.id === "circle" + n;
+    })) return "circle" + n;
+  }
   function putList(L) {
     save2(L);
     sel = -1;
     paint();
   }
-  function did(was) {
-    V.setDid(putList, was, list2());
+  function change(L, name2) {
+    if (inFile()) {
+      commit(null, { name: name2, parsed: true, keepSel: true, write: function() {
+        save2(L);
+      } });
+      return;
+    }
+    var was = store()[mapKey()] || [];
+    save2(L);
+    V.setDid(putList, JSON.parse(JSON.stringify(was)), list2());
   }
   function centre(i) {
     var b = boxOf(i);
@@ -27331,7 +27381,7 @@
       mean += Math.hypot(p[0] - cx, p[1] - cy) / cs.length;
     });
     var C = [Math.round(cx), Math.round(cy), Math.max(rmin(order, A), Math.round(mean))];
-    var c = { x: C[0], y: C[1], r: C[2], m: order.map(function(i) {
+    var c = { id: "", x: C[0], y: C[1], r: C[2], m: order.map(function(i) {
       return nodes2[i].id;
     }) }, ids = c.m.slice();
     commit(null, { name: "made a circle", sel: ids, parsed: true, write: function() {
@@ -27363,7 +27413,21 @@
   }
   function follow2() {
     if (busy || !active()) return;
-    var L = list2(), ix = idx(), ch = false;
+    var L = list2(), ix = idx(), ch = false, file = inFile();
+    if (file && !L.length && mapKey() && store()[mapKey()]) {
+      var o = store();
+      L = o[mapKey()].filter(function(c) {
+        return !c.off;
+      }).map(function(c) {
+        return { id: "", x: c.x, y: c.y, r: c.r, m: c.m };
+      });
+      delete o[mapKey()];
+      try {
+        localStorage.setItem(KEY, JSON.stringify(o));
+      } catch (e) {
+      }
+      ch = L.length > 0;
+    }
     var onC = function(C, id) {
       return onPts(C, ix[id]).every(function(p) {
         return off(C, p) <= TOL;
@@ -27429,6 +27493,11 @@
         c.off = true;
         ch = true;
       }
+    });
+    if (file && L.some(function(c) {
+      return c.off;
+    })) L = L.filter(function(c) {
+      return !c.off;
     });
     if (ch) save2(L);
   }
@@ -27634,12 +27703,10 @@
           return;
         }
         if (!ms.length) {
-          var was = list2();
           L[k].x = C[0];
           L[k].y = C[1];
           L[k].r = C[2];
-          save2(L);
-          did(was);
+          change(L, hd ? "circle resized" : "circle moved");
           sel = k;
           paint();
           return;
@@ -27672,19 +27739,17 @@
     }, 0);
   }
   function remove() {
-    var L = list2(), was = JSON.parse(JSON.stringify(L));
+    var L = list2();
     if (sel < 0 || !L[sel]) return;
     L.splice(sel, 1);
-    save2(L);
-    did(was);
+    change(L, "circle deleted");
     sel = -1;
     paint();
   }
   function add(P) {
-    var L = list2(), was = JSON.parse(JSON.stringify(L));
-    L.push({ x: Math.round(P[0]), y: Math.round(P[1]), r: ADD_R, m: [] });
-    save2(L);
-    did(was);
+    var L = list2();
+    L.push({ id: "", x: Math.round(P[0]), y: Math.round(P[1]), r: ADD_R, m: [] });
+    change(L, "circle added");
     shared.selN = [];
     shared.selE = [];
     shared.selP = [];

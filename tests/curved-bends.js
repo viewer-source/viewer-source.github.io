@@ -61,7 +61,7 @@ for (var i = 0; i < 6; i++) { var a = i * Math.PI / 3; ring += '<node id="n' + i
 for (i = 0; i < 6; i++) { ids.push('c' + i); ring += '<edge id="c' + i + '" source="n' + i + '" target="n' + (i + 1) % 6 + '"><data key="d10"><y:PolyLineEdge><y:Path sx="0.0" sy="0.0" tx="0.0" ty="0.0"/><y:LineStyle color="#000000" type="line" width="1.0"/><y:Arrows source="none" target="none"/><y:BendStyle smoothed="false"/></y:PolyLineEdge></data></edge>\n'; }
 var cyc = '<?xml version="1.0" encoding="UTF-8"?>\n<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:y="http://www.yworks.com/xml/graphml"><key for="node" id="d6" yfiles.type="nodegraphics"/><key for="edge" id="d10" yfiles.type="edgegraphics"/><graph edgedefault="directed" id="G">\n' + ring + '</graph></graphml>\n';
 var lay = se.circle(cyc, ids, opt);
-ok(lay && se.bendKinds(lay, opt).c0 === 'CC', '3. each line given two Curve points (60 degrees each, one for each eighth of the circle or less)');
+ok(lay && se.bendKinds(lay, opt).c0 === 'CCCC', '3. each line given four Curve points (60 degrees each, one for each 15 degrees or less)');
 var worst = 0, rr = yr.render(lay, { DOMParser: DP });
 (rr.svg.match(/<path d="M[^"C]*" fill="none"/g) || []).forEach(function (p) { p.match(/-?[\d.]+ -?[\d.]+/g).map(function (s) { return s.split(' ').map(Number); }).forEach(function (q) { worst = Math.max(worst, Math.abs(Math.hypot(q[0] - C[0], q[1] - C[1]) - R) / R); }); });
 ok(!rr.errors.length && worst < 0.001 && worst > 0, '3. drawn on the circle, at most ' + (worst * 100).toFixed(3) + ' % of the radius off (30-degree pieces: 0.06 %)');
