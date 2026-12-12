@@ -4,7 +4,7 @@
 // --local: the viewer of the working tree routed into the live page (the page's changes since REV, default HEAD;
 // build the editor first)
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
-var url = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/#test-glycogen-muscle-graphml';
+var url = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 function viewerHunks() {
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];
