@@ -664,8 +664,8 @@ page, so its styles keep the base they were made on).
   /* the chosen map: a filled box in the site's link blue, white text */
   /* under the pointer: --m2-hover (none by default) */
   .m2-item:hover { background: var(--m2-hover); }
-  /* the list's own hover (listTip): pale grey and flat, rounded, the page's own colours (a dark theme gets a dark one) */
-  #m2-tip { position: fixed; z-index: 10000; max-width: 260px; box-sizing: border-box; padding: 6px 10px; background: var(--m2-soft); color: var(--m2-text-soft); border: 1px solid var(--m2-frame); border-radius: 6px; font: 13px/18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; white-space: normal; overflow-wrap: anywhere; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .08s; }
+  /* the page's own hover (listTip), for every title: rounded, a step softer than the browser's tooltip */
+  #m2-tip { position: fixed; z-index: 10000; max-width: 260px; box-sizing: border-box; padding: 6px 10px; background: #555; color: #f3f3f3; border: 1px solid #606060; border-radius: 8px; font: 13px/18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; white-space: normal; overflow-wrap: anywhere; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .08s; }
   #m2-tip.m2-on { opacity: 1; visibility: visible; }
   a.m2-link { text-decoration: none; }   /* a link entry (another page), drawn as a map's entry */
   .m2-item.m2-on { background: var(--m2-accent); color: var(--m2-on-accent); }
@@ -4499,40 +4499,50 @@ page, so its styles keep the base they were made on).
     var seen = box.scrollTop + box.clientHeight - pad.offsetTop;   // how much of the blank is in sight
     if (seen < listPad) { listPad = Math.max(0, Math.ceil(seen)); pad.style.height = listPad + 'px'; if (!listPad) pad.remove(); }
   }, { passive: true });
-  // The list's own hover: a name shown only when the row cuts it, with
-  // what the row's marks mean (data-tip), beside the list and level with the row, after 0.5 s of the pointer at rest; while
-  // one shows, the next row's comes at once. Mouse only; gone at a press, a scroll or the list rebuilt.
+  // The page's own hover, in place of the browser's tooltip on every element with a title (moved to data-t while the
+  // pointer is on it, so the browser shows none, and put back after), and on the map list's data-tip: one look (#m2-tip),
+  // after 0.5 s of the pointer at rest; while one shows, the next comes at once. Placed beside a side panel for its rows
+  // (the left panel's to its right, the edit panel's to its left), under a button in a toolbar or anywhere else. In the
+  // map list a name is shown only when the row cuts it, with what the row's marks mean. Mouse only; gone at a press, a
+  // scroll or the list rebuilt.
   var listTip = (function () {
-    var tip = null, timer = 0, at = null, last = 0;
+    var tip = null, timer = 0, at = null, last = 0, BAR = '[role=toolbar], .m2-ri, .m2-set-tools, .m2-ed-tools, .m2-ed-prow, .m2-ed-plook';
     function textOf(t) {
+      if (t.hasAttribute('data-t')) return t.getAttribute('data-t');
       if (t.classList.contains('m2-gx')) return t.getAttribute('data-tip');
       var n = t.querySelector('.m2-name') || t, cut = n.scrollWidth > n.clientWidth + 1;
       return [cut ? (n.textContent || '').trim() : '', t.getAttribute('data-tip') || ''].filter(Boolean).join('. ');
     }
-    function hide() { clearTimeout(timer); if (tip && tip.classList.contains('m2-on')) { tip.classList.remove('m2-on'); last = Date.now(); } at = null; }
+    function untitle(t) { var v = t.getAttribute('title'); if (v) { t.setAttribute('data-t', v); t.removeAttribute('title'); } }
+    function retitle(t) { if (t && t.hasAttribute('data-t')) { if (!t.hasAttribute('title')) t.setAttribute('title', t.getAttribute('data-t')); t.removeAttribute('data-t'); } }
+    function hide() { clearTimeout(timer); if (tip && tip.classList.contains('m2-on')) { tip.classList.remove('m2-on'); last = Date.now(); } retitle(at); at = null; }
     function show(t) {
-      var x = textOf(t), list = document.getElementById('m2-list');
-      if (!x || !list || !t.isConnected) return hide();
+      var x = textOf(t);
+      if (!x || !t.isConnected) { tip && tip.classList.remove('m2-on'); return; }
       if (!tip) { tip = document.createElement('div'); tip.id = 'm2-tip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
       tip.textContent = x; tip.style.left = '0px'; tip.style.top = '0px'; tip.classList.add('m2-on');
       var z = tip.getBoundingClientRect().width / (tip.offsetWidth || 1) || 1;   // the page's zoom: client pixels against the tip's own
-      var lr = list.getBoundingClientRect(), rr = t.getBoundingClientRect(), tr = tip.getBoundingClientRect();
-      var left = lr.right + 6, top = rr.top + rr.height / 2 - tr.height / 2;
-      if (left + tr.width > window.innerWidth - 4) left = Math.max(4, window.innerWidth - 4 - tr.width);   // the list at the window's right edge
-      top = Math.min(Math.max(4, top), window.innerHeight - 4 - tr.height);
+      var rr = t.getBoundingClientRect(), tr = tip.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, left, top;
+      var side = !t.closest(BAR) && t.closest('#m2-list, .m2-nav, #m2-epanel'), sr = side && side.getBoundingClientRect();
+      if (side && side.id === 'm2-epanel') { left = sr.left - 6 - tr.width; top = rr.top + rr.height / 2 - tr.height / 2; }
+      else if (side) { left = sr.right + 6; top = rr.top + rr.height / 2 - tr.height / 2; }
+      else { left = rr.left + rr.width / 2 - tr.width / 2; top = rr.bottom + 6; if (top + tr.height > H - 4) top = rr.top - 6 - tr.height; }
+      left = Math.min(Math.max(4, left), W - 4 - tr.width); top = Math.min(Math.max(4, top), H - 4 - tr.height);
       tip.style.left = left / z + 'px'; tip.style.top = top / z + 'px';
     }
     document.addEventListener('pointerover', function (e) {
-      if (e.pointerType !== 'mouse') return;
-      var t = e.target.closest && e.target.closest('#m2-list [data-tip]');
+      if (e.pointerType !== 'mouse' || !e.target.closest) return;
+      var t = e.target.closest('#m2-list [data-tip], [title], [data-t]');
+      if (t && t.closest('#m2-tip')) t = null;
       if (t === at) return;
       var warm = tip && (tip.classList.contains('m2-on') || Date.now() - last < 400);
       hide(); if (!t) return;
-      at = t; timer = setTimeout(function () { if (at === t) show(t); }, warm ? 0 : 500);
+      untitle(t); at = t; timer = setTimeout(function () { if (at === t) show(t); }, warm ? 0 : 500);
     });
     document.addEventListener('pointerdown', hide, true);
     document.addEventListener('scroll', hide, true);
     window.addEventListener('blur', hide);
+    document.addEventListener('mouseleave', hide);
     return { hide: hide };
   })();
   // a heading's arrow, its own small button: a click (Enter or Space on it, or the right and left arrow keys on the
