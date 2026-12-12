@@ -150,7 +150,8 @@ made.forEach(function (m, i) {
   if (!c2) why.push('the converter cannot read the file written');
   else {
     var want = d3(draw(c2));
-    if (d3(draw(m.g2)) !== want) why.push('the editor\'s drawing differs from the converter\'s of the file written');
+    var gf = se.isAf(m.s2) !== se.isAf(m.s) ? se.graphml(m.s2, m.g2, opt) : m.g2;   // a change turned the file's language (an Activity Flow map given a process): the editor makes its GraphML again from it (sbgn.js sbKind)
+    if (d3(draw(gf)) !== want) why.push('the editor\'s drawing differs from the converter\'s of the file written');
     if (d3(draw(se.graphml(m.s2, m.g, opt))) !== want) why.push('graphml(s2, base) is drawn differently');
     if (se.write(m.s2, c2, opt) !== m.s2) why.push('write(s2, conv(s2)) is not s2');
   }

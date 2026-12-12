@@ -148,6 +148,7 @@ made.forEach(function (m, i) {
   else {
     var want = d3(draw(c2));
     var M = se.follow(m.s2, m.g2, opt), gf = Object.keys(M).length ? se.setPropsAll(m.g2, M, opt) : m.g2;   // as the editor follows the file written (sbgn.js sbKind)
+    if (se.isAf(m.s2) !== se.isAf(m.s)) gf = se.graphml(m.s2, gf, opt);   // a change turned the file's language (an Activity Flow map given a state variable): the editor makes its GraphML again from it (sbKind)
     if (d3(draw(gf)) !== want) why.push('the editor\'s drawing differs from the converter\'s of the file written');
     var re = se.graphml(m.s2, m.g, opt);
     if (d3(draw(re)) !== want) why.push('graphml(s2, base) is drawn differently');
