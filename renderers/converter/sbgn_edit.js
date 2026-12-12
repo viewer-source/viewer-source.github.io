@@ -2298,13 +2298,19 @@
     T.ed.push([s[0], T.end(d), inner.length ? open + '>' + sep + inner.join(sep) + (line ? '\n' + ind : '') + '</' + name + '>' : open + '/>']);
     return T.text();
   }
-  // a member's points that lie on its circle: a process's two side middles along it (level or upright by where it
-  // sits), else its centre
-  function onPtsOf(C, cls, b) {
+  // a member's points that lie on its circle: a process's two side middles along it, or its antenna tips (level or upright by where it
+  // sits), else its centre; a, how far past the sides: 0 the side middles (the older form),
+  // ANT the antenna tips (notes/make-a-circle/rail.md, rule 2)
+  function onPtsOf(C, cls, b, a) {
     var c = [b[0] + b[2] / 2, b[1] + b[3] / 2];
     if (!(HUB.test(cls) && !GATES.test(cls))) return [c];
     var lev = Math.abs(c[1] - C[1]) >= Math.abs(c[0] - C[0]);
-    return lev ? [[b[0], c[1]], [b[0] + b[2], c[1]]] : [[c[0], b[1]], [c[0], b[1] + b[3]]];
+    a = a || 0;
+    return lev ? [[b[0] - a, c[1]], [b[0] + b[2] + a, c[1]]] : [[c[0], b[1] - a], [c[0], b[1] + b[3] + a]];
+  }
+  function onCircleOf(C, cls, b, tol) {   // a member on its circle: its antenna tips on it, or its side middles (the older form)
+    var ok = function (a) { return onPtsOf(C, cls, b, a).every(function (p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]) <= tol; }); };
+    return ok(ANT) || ok(0);
   }
   function bez(p0, c, p1, s) {   // a point of a quadratic (one control point) or cubic piece at s
     if (c.length === 1) { var u = 1 - s; return [u * u * p0[0] + 2 * u * s * c[0][0] + s * s * p1[0], u * u * p0[1] + 2 * u * s * c[0][1] + s * s * p1[1]]; }
@@ -2343,7 +2349,7 @@
       if (ms.length < c.m.length && refind) { var r = refind(C, tol); if (r.length === c.m.length) ms = r; }
       if (c.m.length && !ms.length) { ch = true; return; }
       if (ms.length !== c.m.length || ms.some(function (id, k) { return id !== c.m[k]; })) { c.m = ms; ch = true; }
-      var fits = ms.every(function (id) { return onPtsOf(C, cls(id), box(id)).every(function (p) { return off(p) <= tol; }); });
+      var fits = ms.every(function (id) { return onCircleOf(C, cls(id), box(id), tol); });
       if (fits) {
         var A = {};
         ms.forEach(function (id) { var b = box(id); A[id] = Math.atan2(b[1] + b[3] / 2 - C[1], b[0] + b[2] / 2 - C[0]); });
@@ -2434,7 +2440,7 @@
       return { s: e.s, g: e.t, mod: hub(e.t) && !hub(e.s) && headOf(e) !== 'none', pts: function () { return gDrawnPts(G, eid); } };
     });
     var refind = function (C, tl) {   // the nodes on the circle (not compartments), in order round it
-      var on = G.ids.filter(function (id) { var k = cls(id); return k && k !== 'compartment' && onPtsOf(C, k, G.node[id].box).every(function (p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]) <= tl; }); });
+      var on = G.ids.filter(function (id) { var k = cls(id); return k && k !== 'compartment' && onCircleOf(C, k, G.node[id].box, tl); });
       var ang = function (id) { var b = G.node[id].box; return Math.atan2(b[1] + b[3] / 2 - C[1], b[0] + b[2] / 2 - C[0]); };
       return on.sort(function (a, b) { return ang(a) - ang(b); });
     };

@@ -91,10 +91,11 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
     return page.$$eval('.m2-cx button, .m2-cx .m2-cx-item', function (l) { return l.map(function (x) { return x.textContent.trim(); }); }); };
   var click = async function (label) { await page.click('.m2-cx >> text="' + label + '"'); await page.waitForTimeout(1500); };
   var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
-  // every member on circle c: a molecule's centre, a process's two side middles (level: left and right), within tol
+  // every member on circle c: a molecule's centre, a process's two antenna tips, 10 past its sides (level: left and
+  // right; notes/make-a-circle/rail.md, rule 2), within tol
   var onIt = function (B, c, tol) {
     return c.m.every(function (id) {
-      var q = B.g[id], x = q[0] + q[2] / 2, y = q[1] + q[3] / 2, P = /^p/.test(id) ? [[q[0], y], [q[0] + q[2], y]] : [[x, y]];
+      var q = B.g[id], x = q[0] + q[2] / 2, y = q[1] + q[3] / 2, P = /^p/.test(id) ? [[q[0] - 10, y], [q[0] + q[2] + 10, y]] : [[x, y]];
       return P.every(function (p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r) <= tol; });
     });
   };
@@ -124,8 +125,12 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   if (!c) { console.log(errs); await b.close(); process.exit(1); }
   ok('its members: ERK, the processes, ERK-P', c.m.slice().sort().join() === 'erk,erkp,p1,p2', c.m.join());
   ok('its radius at least 50', c.r >= 50 - 0.01, c.r);
+  ok('and at least 96, a process of 20 with antennas of 10 met at 12 degrees or less', c.r >= 96 - 0.01, c.r);
+  var tP = await now();
+  ok('the processes\' ports at their antenna tips, 10 past the sides', ['p1', 'p2'].every(function (p) {
+    var q = B.g[p]; return ['1', '2'].every(function (k) { var m = tP.match(new RegExp('<port id="' + p + '.' + k + '" x="([\\d.-]+)" y="([\\d.-]+)"')); return m && Math.abs(Math.abs(+m[1] - (q[0] + q[2] / 2)) - (q[2] / 2 + 10)) < 0.6 && Math.abs(+m[2] - (q[1] + q[3] / 2)) < 0.6; }); }));
   ok('the members on it', onIt(B, c, 1), JSON.stringify(B.g));
-  var lev = ['p1', 'p2'].every(function (p) { var q = B.g[p], y = q[1] + q[3] / 2; return Math.abs(Math.abs(y - c.y) - Math.sqrt(c.r * c.r - q[2] * q[2] / 4)) < 1 && Math.abs(q[0] + q[2] / 2 - c.x) < 1; });
+  var lev = ['p1', 'p2'].every(function (p) { var q = B.g[p], y = q[1] + q[3] / 2; return Math.abs(Math.abs(y - c.y) - Math.sqrt(c.r * c.r - Math.pow(q[2] / 2 + 10, 2))) < 1 && Math.abs(q[0] + q[2] / 2 - c.x) < 1; });
   ok('the processes at the top and bottom places', lev, JSON.stringify([B.g.p1, B.g.p2, c]));
   var curved = ['a1', 'a2', 'a3', 'a4'].every(function (a) { var P = B.a[a]; return P.length >= 3 && [P[0], P[P.length - 1]].every(function (p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r) < 0.6; }); });
   var drawn = await page.evaluate(function (c) {   // the drawn lines sampled: every point within 3 of the circle
@@ -142,6 +147,22 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   var R = await ring();
   ok('the ring drawn while editing', !!R);
   ok('the ring not in the map drawing', !(await page.$('#m2-img circle.m2-ed-ring')));
+  ok('the ring grey and dashed (rail.md, rule 4)', await page.evaluate(function () { var s = getComputedStyle(document.querySelector('#m2-edit-layer .m2-ed-ring')); return s.stroke === 'rgb(180, 180, 180)' && s.strokeDasharray !== 'none'; }), await page.evaluate(function () { var s = getComputedStyle(document.querySelector('#m2-edit-layer .m2-ed-ring')); return s.stroke + ' / ' + s.strokeDasharray; }));
+  // rule 1: the circle's own lines. a1 selected: its ends' squares alone, no bend point's; a press on a bend point takes the line,
+  // a drag of the line laid back along the circle (one undo step, or no change)
+  var tA = await now(), mid = await page.evaluate(function () {
+    var q = document.querySelector('#m2-img [data-e="a1"] path'), p = q.getPointAtLength(q.getTotalLength() / 2), m = q.getScreenCTM();
+    return [m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f]; });
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);   // Make a circle left its members selected: a press on their line would take the selection
+  await page.mouse.click(mid[0], mid[1]); await page.waitForTimeout(800);
+  var sq = await page.evaluate(function () { return [document.querySelectorAll('#m2-edit-layer .m2-ed-bend').length, JSON.stringify((function () { var s = window.m2EditState(), f = function (k) { for (var g in s) if (s[g] && k in s[g]) return s[g][k]; }; return { e: f('selE'), n: f('selN'), p: f('selP') }; })())]; }); sq = sq[0] + ' ' + sq[1];
+  ok('1. a line on the circle selected: no bend point squares, its two ends only', /^2 /.test(sq), sq);
+  await page.mouse.move(mid[0], mid[1]); await page.mouse.down(); await page.mouse.move(mid[0] + 20, mid[1] - 30, { steps: 6 }); await page.mouse.move(mid[0] + 40, mid[1] - 60, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(1500);
+  var BA = await boxes(), tB = await now();
+  ok('1. dragged: still along the circle', ['a1', 'a2', 'a3', 'a4'].every(function (a) { var P = BA.a[a]; return P.every(function (p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r) < 0.6; }); }), JSON.stringify(BA.a.a1));
+  ok('1. the members where they were', onIt(BA, c, 1));
+  if (tB !== tA) { await key('Control+z'); ok('1. one undo step back', (await now()) === tA); }
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   var t1 = await now(), c1m = c.m.join();
 
   // 2. undo and redo

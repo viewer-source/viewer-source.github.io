@@ -973,10 +973,10 @@
             return [];
           });
           M.nodes.forEach(function(n, k) {
-            var keep2 = n.kids.filter(function(c) {
+            var keep3 = n.kids.filter(function(c) {
               return up2[c] === k;
             });
-            kids[k] = keep2;
+            kids[k] = keep3;
           });
           moves.forEach(function(m) {
             if (m[1] != null && kids[m[1]].indexOf(m[0]) < 0) kids[m[1]].push(m[0]);
@@ -2779,12 +2779,12 @@
       }).map(function(x) {
         return x.key;
       });
-      var keep2 = mine2.filter(function(k) {
+      var keep3 = mine2.filter(function(k) {
         return del.indexOf(k) < 0;
       }), more = l === hv ? add2.filter(function(k) {
-        return keep2.indexOf(k) < 0;
+        return keep3.indexOf(k) < 0;
       }) : [];
-      if (keep2.length !== mine2.length || more.length) t2 = sbJs.setIds(t2, id, keep2.concat(more), void 0, l);
+      if (keep3.length !== mine2.length || more.length) t2 = sbJs.setIds(t2, id, keep3.concat(more), void 0, l);
     });
     if (name2) t2 = sbJs.label(t2, id, name2);
     return commit(t2, { name: "identifiers changed", ids: [id], sel: [id], selE: [] });
@@ -3519,10 +3519,10 @@
     cdPicMiss = false;
     cdPicKeeper = null;
   }
-  function cdPicSource(read2, names, keep2) {
+  function cdPicSource(read2, names, keep3) {
     cdPicRead = read2;
     cdPicNames = names;
-    cdPicKeeper = keep2;
+    cdPicKeeper = keep3;
   }
   function cdPicKeep(f) {
     if (!cdPicKeeper) return Promise.reject(new Error("images cannot be kept on this page"));
@@ -4132,11 +4132,11 @@
       },
       // a reader's own map drawn for the list (core.js drawText) by cdrender; keep: 'adding' when the map is shown next
       // (its document kept for it, cdDoc)
-      drawOwn: function(t, g0, keep2) {
+      drawOwn: function(t, g0, keep3) {
         return cdpy().then(function() {
           return cdPicsFor(t);
         }).then(function() {
-          return window.cdrender.stamp(window.cdrender.render(cdDoc(t, keep2 || false), { classes: true, groups: true, glyph: cdGlyph }));
+          return window.cdrender.stamp(window.cdrender.render(cdDoc(t, keep3 || false), { classes: true, groups: true, glyph: cdGlyph }));
         }).catch(function(e) {
           throw new Error(cdWhy(t, e));
         });
@@ -4153,8 +4153,8 @@
       // handed to the opening (took); the drawing kept on leaving, with the file it was made from (keeper)
       ahead: {
         load: cdpy,
-        graphml: function(t, b, keep2) {
-          var ho = !!V.beads, g = cdKnown(t, ho) || cdJs.graphml(t, null, { doc: cdDoc(t, keep2), holds: ho });
+        graphml: function(t, b, keep3) {
+          var ho = !!V.beads, g = cdKnown(t, ho) || cdJs.graphml(t, null, { doc: cdDoc(t, keep3), holds: ho });
           cdAhead = [g, ho];
           return g;
         },
@@ -5917,9 +5917,9 @@
     t = cdGrow(t, id, r.box, sk);
     return cdFitOthers(t, cdMk.residueMove(t, id, k, r.angle), id);
   }
-  function cdSsFirst(txt, keep2) {
+  function cdSsFirst(txt, keep3) {
     return function(F) {
-      if (keep2 != null) return [keep2];
+      if (keep3 != null) return [keep3];
       var rx2 = cdRx(txt), H2 = Math.PI / 2, c = [cdTop];
       [37 + rx2, -(37 + rx2)].forEach(function(dx) {
         if (Math.abs(dx) + rx2 <= F[2] / 2) c.push(H2 - dx / F[2] * H2);
@@ -5932,11 +5932,11 @@
       return q.k === SS;
     }).angle;
   }
-  function cdSsSet(t, id, v, keep2) {
+  function cdSsSet(t, id, v, keep3) {
     var was = {};
     cdCopiesOf(t, id).forEach(function(a) {
       var s = cdMk.features(t, a).structural;
-      was[a] = a === id && keep2 != null ? keep2 : s ? s.angle : null;
+      was[a] = a === id && keep3 != null ? keep3 : s ? s.angle : null;
     });
     t = cdMk.structural(t, id, v, true);
     Object.keys(was).forEach(function(a) {
@@ -6058,8 +6058,8 @@
     if (!q) return;
     cdSvWin(id, q[3], q[4]);
   }
-  function cdSsTyped(id, v, keep2) {
-    if (!keep2) {
+  function cdSsTyped(id, v, keep3) {
+    if (!keep3) {
       if (shared.cdPend) {
         shared.cdPend = null;
         paint();
@@ -6222,9 +6222,9 @@
     var outside = function(e) {
       if (!box3.contains(e.target)) T.done(true);
     };
-    T = shared.typing = { inp, place: place2, done: function(keep2) {
+    T = shared.typing = { inp, place: place2, done: function(keep3) {
       if (shared.typing !== T) return;
-      if (keep2) typed();
+      if (keep3) typed();
       shared.typing = null;
       box3.remove();
       document.removeEventListener("pointerdown", outside, true);
@@ -6503,23 +6503,23 @@
   function cdLinesSet(ks, key, v) {
     var ids = ks.map(function(k) {
       return edges2[k].id;
-    }), keep2 = [];
+    }), keep3 = [];
     ids.forEach(function(id) {
       var r = /\|[mrp]\d+$/.test(id) ? id : id.replace(/\|[^|]*$/, "");
-      if (keep2.indexOf(r) < 0) keep2.push(r);
+      if (keep3.indexOf(r) < 0) keep3.push(r);
     });
     return cdApply(function(t) {
       ids.forEach(function(id) {
         t = key === "ecol" ? cdMk.recolourLine(t, id, v || "#000000") : key === "ewid" ? cdMk.rewidthLine(t, id, v) : cdMk.restoich(t, id, v);
       });
       return t;
-    }, [], keep2);
+    }, [], keep3);
   }
   function cdLineTo(k, f) {
-    var id = edges2[k].id, keep2 = /\|[mrp]\d+$/.test(id) ? id : id.replace(/\|[^|]*$/, "");
+    var id = edges2[k].id, keep3 = /\|[mrp]\d+$/.test(id) ? id : id.replace(/\|[^|]*$/, "");
     return cdApply(function(t) {
       return f(t, id);
-    }, [], [keep2]);
+    }, [], [keep3]);
   }
   var cdRefsMemo;
   function __run632() {
@@ -6560,10 +6560,10 @@
     }) };
   }
   function cdRefsSet(rid, add2, del) {
-    var keep2 = shared.selE.length === 1 && !shared.selN.length && /\|[mrp]\d+$/.test(edges2[shared.selE[0]].id) ? edges2[shared.selE[0]].id : rid;
+    var keep3 = shared.selE.length === 1 && !shared.selN.length && /\|[mrp]\d+$/.test(edges2[shared.selE[0]].id) ? edges2[shared.selE[0]].id : rid;
     return cdApply(function(t) {
       return cdMk.setRefs(t, rid, add2, del);
-    }, [], [keep2]);
+    }, [], [keep3]);
   }
   var cdIdsMemo;
   var CD_ID_KIND;
@@ -7491,13 +7491,13 @@
     inp.addEventListener("input", place2);
     place2();
     V.view.appendChild(inp);
-    shared.typing = { inp, place: place2, done: function(keep2) {
+    shared.typing = { inp, place: place2, done: function(keep3) {
       if (!shared.typing || shared.typing.inp !== inp) return;
       shared.typing = null;
       inp.remove();
       if (drawn) drawn.style.visibility = "";
       var v = inp.value.replace(/\r\n?/g, "\n").replace(/^\n+|\n+$/g, "");
-      if (!keep2 || !on || map !== m0 || v === before) {
+      if (!keep3 || !on || map !== m0 || v === before) {
         paint();
         return;
       }
@@ -8521,13 +8521,13 @@
       try {
         var cfg = JSON.parse(new TextDecoder().decode(data)), touched = false;
         (cfg.maps || []).forEach(function(mp) {
-          var keep2 = (mp.custom_elements || []).filter(function(e) {
+          var keep3 = (mp.custom_elements || []).filter(function(e) {
             var out = miss.indexOf(e.submap) >= 0;
             if (out && gone.indexOf(e.submap) < 0) gone.push(e.submap);
             return !out;
           });
-          if (mp.custom_elements && keep2.length !== mp.custom_elements.length) {
-            mp.custom_elements = keep2;
+          if (mp.custom_elements && keep3.length !== mp.custom_elements.length) {
+            mp.custom_elements = keep3;
             touched = true;
           }
         });
@@ -8990,11 +8990,11 @@
     f.scrollIntoView({ block: "nearest" });
     f.focus();
     f.select();
-    var end = naming = function(keep2) {
+    var end = naming = function(keep3) {
       if (done) return;
       done = true;
       naming = null;
-      o.end(keep2 ? f.value.trim() : null);
+      o.end(keep3 ? f.value.trim() : null);
       V.refreshMine();
     };
     f.addEventListener("input", function() {
@@ -9594,9 +9594,9 @@
     } else return Promise.resolve();
     put(id, g, before);
     var moved = !!m && g !== (m.group || ""), n = m && mapName(m);
-    var keep2 = moved && nameTaken(n, g, fmtOf(m), id, m.tab), local2 = r ? !!(r.pub && ownGroup(g)) : !(canRename(m, !!(repo() && token())) && !ownGroup(g));
+    var keep3 = moved && nameTaken(n, g, fmtOf(m), id, m.tab), local2 = r ? !!(r.pub && ownGroup(g)) : !(canRename(m, !!(repo() && token())) && !ownGroup(g));
     return Promise.resolve(sent).then(function(ok) {
-      if (keep2) {
+      if (keep3) {
         var done = nameTo(V.byId[id] || m, freeTitle(n, g, fmtOf(m), null, id, m.tab), local2 || ok === false);
         V.refreshMine();
         return done;
@@ -12695,7 +12695,7 @@
         return q.then(function() {
           var r = mine[k];
           if (!r || !r.from) return;
-          var fr = r.from, t = r.text, join3 = null, keep2 = function() {
+          var fr = r.from, t = r.text, join3 = null, keep3 = function() {
             return minePut(r);
           };
           if (r.hidden) return siteBin(fr.site, true).then(function() {
@@ -12727,28 +12727,28 @@
               fr.saved = t;
               fr.sha = sha;
               r.at = Date.now();
-              return keep2().then(function() {
+              return keep3().then(function() {
                 if (colsSame) return;
                 return putOn("maps/colours/" + fr.site + ".json", JSON.stringify(c, null, 1) + "\n", fr.colSha).then(function(cs) {
                   if (cs) {
                     fr.cols = cols;
                     fr.colSha = cs;
                   } else said.push(r.title + ": its colours were changed on GitHub too. GitHub\u2019s are kept.");
-                  return keep2();
+                  return keep3();
                 });
               }).then(function() {
                 if (/^maps\/sbgn-ml\//.test(fr.path)) return;
                 if (!named) renamed[fr.site] = { was: fr.title, to: r.title };
                 return (named ? Promise.resolve() : toSiteName(fr.site, fr.title, r.title).then(function() {
                   fr.title = r.title;
-                  return keep2();
+                  return keep3();
                 }, function(e) {
                   delete renamed[fr.site];
                   throw e;
                 })).then(function() {
                   return grouped ? null : toSiteGroup(fr.site, r.group || "", 0).then(function() {
                     fr.group = r.group || "";
-                    return keep2();
+                    return keep3();
                   });
                 });
               }).then(function() {
@@ -16136,7 +16136,7 @@
   function __run263() {
     moveFix.push(function(set, alone) {
       if (!sbJs || !sbJs.terminal) return;
-      var ids = /* @__PURE__ */ new Set(), keep2 = /* @__PURE__ */ new Set(), out = [], join3 = [];
+      var ids = /* @__PURE__ */ new Set(), keep3 = /* @__PURE__ */ new Set(), out = [], join3 = [];
       set.forEach(function(i) {
         ids.add(nodes2[i].id);
       });
@@ -16151,7 +16151,7 @@
               return;
             }
           }
-          keep2.add(n.id);
+          keep3.add(n.id);
           return;
         }
         if (alone) return;
@@ -16161,7 +16161,7 @@
       var nb = {};
       join3.forEach(function(q) {
         nb[q[0]] = onBorder(boxOf(q[0]), boxOf(q[1]))[0];
-        keep2.add(nodes2[q[0]].id);
+        keep3.add(nodes2[q[0]].id);
       });
       if (join3.length) setBoxes(nb);
       var t2 = shared.text;
@@ -16177,7 +16177,7 @@
         shared.dirty = true;
       }
       termsFix(nodes2.map(function(m, k) {
-        return keep2.has(m.id) ? k : -1;
+        return keep3.has(m.id) ? k : -1;
       }).filter(function(k) {
         return k >= 0;
       }));
@@ -17091,7 +17091,7 @@
     place2();
     V.view.appendChild(inp);
     shared.typing = {
-      done: function(keep2) {
+      done: function(keep3) {
         if (!shared.typing || shared.typing.inp !== inp) return;
         shared.typing = null;
         inp.remove();
@@ -17100,12 +17100,12 @@
         });
         var v = inp.value.replace(/[\r\n]+/g, " ");
         if (shared.F.sv && sv) {
-          shared.F.sv.typed(id, v, keep2 && on && map === m0);
+          shared.F.sv.typed(id, v, keep3 && on && map === m0);
           return;
         }
         if (sv && !unit) v = v.replace(/@+$/, "");
         if (unit) v = v.trim();
-        if (fresh2 && (!keep2 || !v) && on && map === m0) {
+        if (fresh2 && (!keep3 || !v) && on && map === m0) {
           var t0 = undo.length ? unpush() : shared.text;
           if (t0 !== shared.text) {
             setText(t0);
@@ -17118,7 +17118,7 @@
           }
           return;
         }
-        if (!keep2 || v === before.replace(/[\r\n]+/g, " ") || !on || map !== m0) return;
+        if (!keep3 || v === before.replace(/[\r\n]+/g, " ") || !on || map !== m0) return;
         if (!sv) {
           setName(id, v);
           return;
@@ -17874,10 +17874,10 @@
   function clipCopy(sel2) {
     var f = clipPart();
     if (!f || !sel2.length) return false;
-    var keep2 = shared.selN;
+    var keep3 = shared.selN;
     shared.selN = sel2;
     var ids = movedIds(moving());
-    shared.selN = keep2;
+    shared.selN = keep3;
     var c = ids.length ? f.out(ids) : null;
     if (!c) return false;
     clip = { c, from: clipMapId(), last: {}, sum: {} };
@@ -18291,7 +18291,7 @@
   }
   function askAll(o) {
     if (!palOn()) return null;
-    var keep2 = palSet, rows = {};
+    var keep3 = palSet, rows = {};
     palSet = { lang: o && o.lang || "pd", strict: !!(o && o.strict), sbgn: !!(o && o.sbgn) };
     try {
       var kindOf3 = ntKind, name2 = function(k) {
@@ -18326,7 +18326,7 @@
         });
       });
     } finally {
-      palSet = keep2;
+      palSet = keep3;
     }
     return Object.keys(rows).map(function(k) {
       return rows[k];
@@ -21590,9 +21590,9 @@
   function __run59() {
     buildTimer = null, buildRefused = 0;
   }
-  function dispatchBuild(keep2) {
+  function dispatchBuild(keep3) {
     var o = owner();
-    return gh(o + "/" + o + ".github.io/actions/workflows/build.yml/dispatches", { method: "POST", keepalive: !!keep2, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: "main" }) }).then(function(q) {
+    return gh(o + "/" + o + ".github.io/actions/workflows/build.yml/dispatches", { method: "POST", keepalive: !!keep3, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: "main" }) }).then(function(q) {
       buildRefused = q.ok ? 0 : q.status;
       if (!q.ok) warn(buildNote());
       else markOff("build");
@@ -21703,9 +21703,9 @@
             var all = V.stored();
             var one = {};
             one[target.id] = all[target.id] = { v: target.v, sha: target.sha, svg: ks, text: body, file: name, width: map.width, height: map.height, x0: picX0(), y0: picY0(), at: Date.now(), ref: siteRef, cur: nowRef() };
-            var bare2 = function(o, keep2) {
+            var bare2 = function(o, keep3) {
               Object.keys(o).forEach(function(k) {
-                if (k !== keep2) delete o[k].text;
+                if (k !== keep3) delete o[k].text;
               });
               return o;
             };
@@ -22516,8 +22516,8 @@
       return false;
     });
   }
-  function drawText(t, g0, keep2) {
-    var F = formatOfText(t), made2 = F && F.drawOwn(t, g0, keep2);
+  function drawText(t, g0, keep3) {
+    var F = formatOfText(t), made2 = F && F.drawOwn(t, g0, keep3);
     if (!made2) return Promise.reject(new Error("not a GraphML, CellDesigner or SBGN-ML file"));
     return made2.then(function(svg) {
       var w = svg.match(/ width="([\d.]+)" height="([\d.]+)"/);
@@ -22969,8 +22969,9 @@
   var paintFix;
   var snapFix;
   var commitFix;
+  var bendLocks;
   function __run155() {
-    moveFix = [], parseFix = [], paintFix = [], snapFix = [], commitFix = [];
+    moveFix = [], parseFix = [], paintFix = [], snapFix = [], commitFix = [], bendLocks = [];
     keyTake = [];
   }
   function fixMoved(set, alone) {
@@ -23176,7 +23177,7 @@
       if (i != null && nodes2[i].comp) t2 = S(t2, id);
     });
     if (t2 === shared.text) return;
-    var keep2 = shared.selN.map(function(i) {
+    var keep3 = shared.selN.map(function(i) {
       return nodes2[i].id;
     });
     setText(t2);
@@ -23184,7 +23185,7 @@
     shared.dirty = true;
     shared.selN = [];
     nodes2.forEach(function(n, i) {
-      if (keep2.indexOf(n.id) >= 0) shared.selN.push(i);
+      if (keep3.indexOf(n.id) >= 0) shared.selN.push(i);
     });
   }
   function settle(out, arg, done, refused) {
@@ -24746,7 +24747,7 @@
       }
       var moved = shared.dirty || !!(site && site.pending && src() !== site.pub);
       if (on && site) {
-        var keep2 = shared.text;
+        var keep3 = shared.text;
         var s0 = site, copy = !!shared.F.ahead.path;
         Promise.resolve(saving).catch(function() {
         }).then(function() {
@@ -24763,7 +24764,7 @@
             s0.pending = false;
             buttons();
             if (f[1] !== (s0.saved != null ? s0.saved : s0.base)) {
-              if (moved) return conflict(s0, keep2);
+              if (moved) return conflict(s0, keep3);
               s0.sha = f[0].sha || null;
               stuck = true;
               warn("The map changed on GitHub since you opened it. Stop editing and open it again; nothing is lost.");
@@ -24775,7 +24776,7 @@
             }, function() {
             });
             if (moved) {
-              setText(keep2);
+              setText(keep3);
               shared.dirty = true;
               push();
             } else quiet();
@@ -26030,7 +26031,7 @@
       if (!q) return null;
       return [["Remove hidden elements", function() {
         if (q.stack) {
-          var at2 = {}, deg = {}, all = [nodes2[q.at].id].concat(q.hid), keep2 = all[0];
+          var at2 = {}, deg = {}, all = [nodes2[q.at].id].concat(q.hid), keep3 = all[0];
           nodes2.forEach(function(n, i) {
             at2[n.id] = i;
           });
@@ -26045,10 +26046,10 @@
             });
           });
           all.forEach(function(id) {
-            if ((deg[id] || 0) > (deg[keep2] || 0)) keep2 = id;
+            if ((deg[id] || 0) > (deg[keep3] || 0)) keep3 = id;
           });
           q = { hid: all.filter(function(id) {
-            return id !== keep2;
+            return id !== keep3;
           }) };
         }
         hidSelect(q);
@@ -26325,6 +26326,7 @@
         if (j === pj) return;
         if (drag && drag.port && (drag.port.to || drag.port.home) && drag.port.k === k && j === (drag.port.end ? all.length - 1 : 0)) return;
         var bi = j - 1, inner = bi >= 0 && bi < e.pts.length;
+        if (inner && bendLocked(e.id)) return;
         if (inner && bi > 0 && twinsOf([e.pts[bi - 1]]).indexOf(e.pts[bi]) >= 0) return;
         if (inner && bi + 1 < e.pts.length && twinsOf([e.pts[bi]]).indexOf(e.pts[bi + 1]) >= 0) q = [(q[0] + all[j + 1][0]) / 2, (q[1] + all[j + 1][1]) / 2];
         over.push('<rect class="m2-ed-bend"' + sw(0.5) + ' x="' + f1(sx(q[0]) - sq() / 2) + '" y="' + f1(sy(q[1]) - sq() / 2) + '" width="' + f1(sq()) + '" height="' + f1(sq()) + '"/>');
@@ -26424,15 +26426,30 @@
   function inComplex(i) {
     return hm().inComplex(i);
   }
+  function bendLocked(id) {
+    return bendLocks.some(function(f) {
+      return f(id);
+    });
+  }
+  function lockedPts() {
+    var s = /* @__PURE__ */ new Set();
+    if (bendLocks.length) edges2.forEach(function(e) {
+      if (bendLocked(e.id)) e.pts.forEach(function(q) {
+        s.add(q);
+      });
+    });
+    return s;
+  }
   function hit(P) {
     var R = 6 / V.z, best = null, group = null;
-    var dB = Infinity, ofArc = /* @__PURE__ */ new Set();
+    var dB = Infinity, ofArc = /* @__PURE__ */ new Set(), held2 = lockedPts();
     shared.selE.forEach(function(k) {
       edges2[k].pts.forEach(function(q) {
         ofArc.add(q);
       });
     });
     points.forEach(function(p, i) {
+      if (held2.has(i)) return;
       var dx = Math.abs(num(p, "x") - P[0]), dy = Math.abs(num(p, "y") - P[1]);
       if (dx > R || dy > R) return;
       var d = Math.hypot(dx, dy) - (shared.selP.indexOf(i) >= 0 ? 4 * R : ofArc.has(i) ? 2 * R : 0);
@@ -26602,6 +26619,7 @@
         }
       }
       if (!there) return tapped();
+      if (h.e != null && !h.grp && bendLocked(edges2[h.e].id)) return tapped();
       e.stopImmediatePropagation();
       e.preventDefault();
       V.view.setPointerCapture(e.pointerId);
@@ -27687,6 +27705,7 @@
   var THETA;
   var TOL;
   var ADD_R;
+  var ANT;
   var PLACES3;
   var escFor;
   var sel;
@@ -27765,22 +27784,34 @@
     var b = boxOf(i);
     return Math.abs(Math.sin(phi)) > 0.5 ? b[2] : b[3];
   }
+  function chord(i, phi) {
+    return along2(i, phi) / 2 + ANT;
+  }
   function spot2(C, i, phi) {
     var d = C[2];
     if (isProc(i)) {
-      var s = along2(i, phi);
-      d = Math.sqrt(Math.max(0, C[2] * C[2] - s * s / 4));
+      var a = chord(i, phi);
+      d = Math.sqrt(Math.max(0, C[2] * C[2] - a * a));
     }
     return [C[0] + d * Math.cos(phi), C[1] + d * Math.sin(phi)];
   }
-  function onPts(C, i) {
+  function onPts(C, i, a) {
     var c = centre(i);
     if (!isProc(i)) return [c];
     var b = boxOf(i), lev = Math.abs(c[1] - C[1]) >= Math.abs(c[0] - C[0]);
-    return lev ? [[c[0] - b[2] / 2, c[1]], [c[0] + b[2] / 2, c[1]]] : [[c[0], c[1] - b[3] / 2], [c[0], c[1] + b[3] / 2]];
+    a = a == null ? ANT : a;
+    return lev ? [[c[0] - b[2] / 2 - a, c[1]], [c[0] + b[2] / 2 + a, c[1]]] : [[c[0], c[1] - b[3] / 2 - a], [c[0], c[1] + b[3] / 2 + a]];
   }
   function off(C, p) {
     return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]);
+  }
+  function onIt(C, i) {
+    var ok = function(a) {
+      return onPts(C, i, a).every(function(p) {
+        return off(C, p) <= TOL;
+      });
+    };
+    return ok(ANT) || ok(0);
   }
   function fit(P) {
     var n = P.length;
@@ -27812,7 +27843,7 @@
     ms.forEach(function(i, j) {
       var b = boxOf(i), c = Math.abs(Math.cos(A[j])), s = Math.abs(Math.sin(A[j]));
       r = Math.max(r, b[2] / 2 * c + b[3] / 2 * s + 10);
-      if (isProc(i)) r = Math.max(r, along2(i, A[j]) / (2 * Math.sin(THETA)));
+      if (isProc(i)) r = Math.max(r, chord(i, A[j]) / Math.sin(THETA));
       round += b[2] * s + b[3] * c + 21;
     });
     return Math.ceil(Math.max(r, round / (2 * Math.PI)));
@@ -27881,7 +27912,7 @@
   }
   function procEnds(i, phi) {
     var b = boxOf(i), p = centre(i), T = [-Math.sin(phi), Math.cos(phi)], N = [Math.cos(phi), Math.sin(phi)];
-    var s = along2(i, phi), o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, out = [];
+    var a = chord(i, phi), o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, out = [];
     var other = function(e, end) {
       var q = centre(end ? e.s : e.t);
       return [q[0] - p[0], q[1] - p[1]];
@@ -27900,7 +27931,7 @@
         if ((end ? e.t : e.s) !== i) return;
         var role = hubEnd(k, end), to;
         if (role === "in" || role === "out") {
-          var g = (role === "in" ? sIn : -sIn) * (s / 2 + 1);
+          var g = (role === "in" ? sIn : -sIn) * a;
           to = [g * T[0], g * T[1]];
         } else {
           var q = (end ? e.s : e.t) == null ? [N[0], N[1]] : other(e, end), m = q[0] * N[0] + q[1] * N[1] >= 0 ? 1 : -1;
@@ -28105,9 +28136,7 @@
     if (busy || !active()) return;
     var L = list2(), ix = idx(), ch = false;
     var onC = function(C, id) {
-      return onPts(C, ix[id]).every(function(p) {
-        return off(C, p) <= TOL;
-      });
+      return onIt(C, ix[id]);
     }, gone = [];
     L.forEach(function(c) {
       var ms = c.m.filter(function(id) {
@@ -28125,8 +28154,8 @@
         P = P.concat(onPts(circleOf(c), ix[id]));
       });
       var F = fit(P);
-      if (F && P.every(function(p) {
-        return off(F, p) <= TOL;
+      if (F && ms.every(function(id) {
+        return onIt(F, ix[id]);
       })) {
         c.x = +F[0].toFixed(2);
         c.y = +F[1].toFixed(2);
@@ -28134,12 +28163,12 @@
         ch = true;
         return;
       }
-      var keep2 = ms.filter(function(id) {
+      var keep3 = ms.filter(function(id) {
         return onC(circleOf(c), id);
       });
-      if (keep2.length) {
-        if (keep2.length !== ms.length) {
-          c.m = keep2;
+      if (keep3.length) {
+        if (keep3.length !== ms.length) {
+          c.m = keep3;
           ch = true;
         }
       } else {
@@ -28187,6 +28216,52 @@
       if (need > c.r + 0.01) {
         settle3(c, [c.x, c.y, need], circleOf(c));
         ch = true;
+      }
+    });
+    if (ch) save2(L);
+  }
+  var ownKey;
+  var ownSet;
+  function owned() {
+    if (!active()) return ownSet = /* @__PURE__ */ new Set();
+    if (ownKey === shared.text) return ownSet;
+    ownKey = shared.text;
+    ownSet = /* @__PURE__ */ new Set();
+    var ix = idx();
+    list2().forEach(function(c) {
+      var C = circleOf(c), ms = c.m.map(function(id) {
+        return ix[id];
+      }).filter(function(i) {
+        return i != null;
+      });
+      if (!ms.length || !ms.every(function(i) {
+        return onIt(C, i);
+      })) return;
+      lines(ms, C).forEach(function(id) {
+        ownSet.add(id);
+      });
+    });
+    return ownSet;
+  }
+  function keep2() {
+    if (!active() || busy) return;
+    var L = list2(), ix = idx(), ch = false;
+    L.forEach(function(c) {
+      var C = circleOf(c), ms = c.m.map(function(id) {
+        return ix[id];
+      }).filter(function(i) {
+        return i != null;
+      });
+      if (!ms.length || !ms.every(function(i) {
+        return onIt(C, i);
+      })) return;
+      var ids = lines(ms, C);
+      if (!ids.length) return;
+      var t2 = sbJs.circle(shared.text, ids, { C });
+      if (t2 && t2 !== shared.text) {
+        settle3(c, C, C);
+        ch = true;
+        ix = idx();
       }
     });
     if (ch) save2(L);
@@ -28258,9 +28333,7 @@
     if (!active() || set.size !== 1) return;
     var i = set.values().next().value, id = nodes2[i].id, L = list2(), ch = false;
     L.forEach(function(c) {
-      var on2 = onPts(circleOf(c), i).every(function(p) {
-        return off(circleOf(c), p) <= TOL;
-      }), was = c.m.indexOf(id) >= 0;
+      var on2 = onIt(circleOf(c), i), was = c.m.indexOf(id) >= 0;
       if (on2 && placeable(i)) {
         if (!was) c.m.push(id);
         var ix = idx(), ms = c.m.map(function(o) {
@@ -28440,6 +28513,7 @@
     THETA = 12 * Math.PI / 180;
     TOL = 2;
     ADD_R = 50;
+    ANT = 10;
     PLACES3 = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
     escFor = false;
     sel = -1;
@@ -28447,11 +28521,17 @@
     drag2 = null;
     snapAt = -1;
     busy = 0;
+    ownKey = null;
+    ownSet = /* @__PURE__ */ new Set();
     paintFix.push(marks);
     snapFix.push(snap2);
     moveFix.push(dropped);
     parseFix.push(follow2);
     commitFix.push(grow);
+    commitFix.push(keep2);
+    bendLocks.push(function(id) {
+      return owned().has(id);
+    });
     ownMenus.push(ownAt);
     ownCursors.push(cursor);
     window.addEventListener("pointerdown", down, true);

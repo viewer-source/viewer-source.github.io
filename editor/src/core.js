@@ -1067,9 +1067,9 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     function realizerOf(el) { return GE.realizerOf(el); }   // the node's own yEd realizer (of a group: the one shown)
     // after a move of nodes (a drag, the keys): each function given the nodes moved (their indices) puts what it keeps in
     // place (a terminal back onto its submap's border, create.js), in the same undo step
-    var moveFix, parseFix, keyTake, paintFix, snapFix, commitFix;
+    var moveFix, parseFix, keyTake, paintFix, snapFix, commitFix, bendLocks;
     function __run15() {   // run at start, in order (__start)
-    moveFix = [], parseFix = [], paintFix = [], snapFix = [], commitFix = [];   // parseFix: after the nodes are read, a format's part adds what moves with what (create.js terminals)
+    moveFix = [], parseFix = [], paintFix = [], snapFix = [], commitFix = [], bendLocks = [];   // bendLocks: a part's lines whose bend points are its own (circles.js), neither drawn nor taken by a press   // parseFix: after the nodes are read, a format's part adds what moves with what (create.js terminals)
     keyTake = [];
     }   // an arrow key on the selection taken by a part of its own (create.js: a terminal round its submap): f(d, the key's event) true when taken
     function fixMoved(set, alone) {   // alone: moved with Shift. A fix may reorder the nodes (a tag joining a submap): the
@@ -3392,6 +3392,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
           if (drag && drag.port && (drag.port.to || drag.port.home) && drag.port.k === k && j === (drag.port.end ? all.length - 1 : 0)) return;   // the end dragged: its landing marks alone (below)
           // a sharp corner on a curved line is two points (twinsOf), one bend point to the person: one square, at their middle
           var bi = j - 1, inner = bi >= 0 && bi < e.pts.length;
+          if (inner && bendLocked(e.id)) return;   // a line held by a part (a circle's): its bend points not its own to drag
           if (inner && bi > 0 && twinsOf([e.pts[bi - 1]]).indexOf(e.pts[bi]) >= 0) return;
           if (inner && bi + 1 < e.pts.length && twinsOf([e.pts[bi]]).indexOf(e.pts[bi + 1]) >= 0) q = [(q[0] + all[j + 1][0]) / 2, (q[1] + all[j + 1][1]) / 2];
           over.push('<rect class="m2-ed-bend"' + sw(0.5) + ' x="' + f1(sx(q[0]) - sq() / 2) + '" y="' + f1(sy(q[1]) - sq() / 2) + '" width="' + f1(sq()) + '" height="' + f1(sq()) + '"/>');
@@ -3477,14 +3478,17 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       return Math.hypot(P[0] - a[0] - dx * t, P[1] - a[1] - dy * t);
     }
     function inComplex(i) { return hm().inComplex(i); }
+    function bendLocked(id) { return bendLocks.some(function (f) { return f(id); }); }
+    function lockedPts() { var s = new Set(); if (bendLocks.length) edges2.forEach(function (e) { if (bendLocked(e.id)) e.pts.forEach(function (q) { s.add(q); }); }); return s; }
     function hit(P) {   // a bend point first, then a node, then an arc, then a group (its contents and arcs come first)
       var R = 6 / V.z, best = null, group = null;
       // among bend points close together the one selected wins, then one of the arc selected (select
       // the arc, see its bends, then click the bend wanted: the arc is the hint), else the nearest (else a nearby bend is
       // taken and the wrong arc dragged)
-      var dB = Infinity, ofArc = new Set();
+      var dB = Infinity, ofArc = new Set(), held = lockedPts();
       shared.selE.forEach(function (k) { edges2[k].pts.forEach(function (q) { ofArc.add(q); }); });
       points.forEach(function (p, i) {
+        if (held.has(i)) return;
         var dx = Math.abs(num(p, 'x') - P[0]), dy = Math.abs(num(p, 'y') - P[1]);
         if (dx > R || dy > R) return;
         var d = Math.hypot(dx, dy) - (shared.selP.indexOf(i) >= 0 ? 4 * R : ofArc.has(i) ? 2 * R : 0);
@@ -3624,6 +3628,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       // the first click selects, a drag moves only what is selected already (as yEd: the first click
       // selects an item, the second drags it)
       if (!there) return tapped();
+      if (h.e != null && !h.grp && bendLocked(edges2[h.e].id)) return tapped();   // a line held by a part (a circle's): no bend made or moved by a drag, a click only
       e.stopImmediatePropagation(); e.preventDefault();
       V.view.setPointerCapture(e.pointerId); V.view.focus({ preventScroll: true });
       drag = { x: P[0], y: P[1], dx: 0, dy: 0, p: h.p != null && shared.selP.indexOf(h.p) >= 0 ? h.p : null, guides: [],
@@ -4269,4 +4274,4 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, bendLocks, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
