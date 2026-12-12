@@ -142,6 +142,13 @@ page, so its styles keep the base they were made on).
     background: radial-gradient(circle, var(--m2-grip) 1.5px, transparent 2px) center / 4px 8px repeat-y; }
   #m2-list { max-height: calc(100vh / var(--zoom, 1) - 180px); overflow-y: auto; overscroll-behavior: contain; }   /* the wheel at the list's end never moves the page (Space with the wheel does) */
   #m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav, #m2-ed-help-box, #m2-tips, #m2-legend .m2-leg-body { scrollbar-width: thin; }
+  /* Chrome and Safari: a 6 px thumb that stays the same under the pointer (the system's thin scrollbar widens on hover); Firefox keeps thin */
+  @supports selector(::-webkit-scrollbar) {
+    :is(#m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav, #m2-ed-help-box, #m2-tips, #m2-legend .m2-leg-body) { scrollbar-width: auto; }
+    :is(#m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav, #m2-ed-help-box, #m2-tips, #m2-legend .m2-leg-body)::-webkit-scrollbar { width: 6px; height: 6px; }
+    :is(#m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav, #m2-ed-help-box, #m2-tips, #m2-legend .m2-leg-body)::-webkit-scrollbar-track { background: transparent; }
+    :is(#m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav, #m2-ed-help-box, #m2-tips, #m2-legend .m2-leg-body)::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, .28); border-radius: 3px; }
+  }
   #m2-list, #m2-epanel-in, #m2-infowin, #m2-editwin, #m2-setwin, .m2-info, .m2-say, .m2-me-nav { padding-right: 10px; box-sizing: border-box; }   /* text ends before the scrollbar: an overlay scrollbar takes no room of its own and would cover the row's end */
   /* Edit panel on the right (Settings, the Annotations row, which places both): the Edit window in a column of its own after the map, so the list stays
      on the left while editing; the column takes the annotations' place (no annotations open while editing). Its
