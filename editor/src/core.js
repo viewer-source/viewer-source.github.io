@@ -12,7 +12,7 @@ import { findHidden, hiddenWords } from './hidden.js';
 import { ask } from './say.js';
 import { markOff, markOn, msgNow, msgSetup, noteSay, say, sayFolder, sayWait, settle as msgSettle, windowSay } from './msgs.js';
 import { outboxAll, outboxDone, outboxFresh, outboxGet, outboxKeep, outboxLoad } from './outbox.js';
-import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead, privSaved, privSoon } from './own.js';
+import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, moveOut, opsDrain, opsIds, toMove, openZipFolder, savedMine, toGh, upAll, upRun, privOff, privRead, privSaved, privSoon } from './own.js';
 
     // ---------- the editor's shared core (editor/src/core.js) ----------
     // Moves only: nodes and bend points of a map, nudged in the map window. A CellDesigner map is edited as the GraphML
@@ -564,6 +564,20 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
     }
     // a folder inside the reader's folder by its path ('a/b'), made where make is set; '' the folder itself
     function subDir(dir, path, make) { return (path ? path.split('/') : []).reduce(function (q, x) { return q.then(function (d) { return d.getDirectoryHandle(x, { create: !!make }); }); }, Promise.resolve(dir)); }
+    // a folder inside by its path, each part not there made and noted in the folder's record (dir:<path>), so that one
+    // left empty by a later move may go (own.js dirTidy): a folder the reader made is never removed
+    function dirMake(f, path) {
+      var at = '';
+      return (path ? path.split('/') : []).reduce(function (q, x) {
+        return q.then(function (d) {
+          var p = at = at ? at + '/' + x : x;
+          return d.getDirectoryHandle(x).catch(function () {
+            return d.getDirectoryHandle(x, { create: true }).then(function (n) { return folderFile('dir:' + p, { name: p, made: true }).then(function () { return n; }); });
+          });
+        });
+      }, Promise.resolve(f.dir));
+    }
+    function folderQueue(fn) { var p = fq.then(fn); fq = p.catch(function () {}); return p; }   // a change of the folder in turn with the saves (toFolder), so none writes where a file has just moved from
     function toFolder(id, file, t, ours) {   // one at a time, in the order asked; the last argument: write only into a file this page wrote before
       if (!canFolder || !V.folderName() || !file || (repo() && token())) return fq;   // connected: GitHub is the only place saved to
       fq = fq.then(function () {
@@ -575,8 +589,9 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
           return f.dir.queryPermission({ mode: 'readwrite' }).then(function (p) {
             folderOk = p === 'granted';
             if (!folderOk) { localBox(); return; }
-            var path = w ? w.name : file, k = path.lastIndexOf('/'), sub = k < 0 ? '' : path.slice(0, k), nm = path.slice(k + 1), dir;   // a file read from a folder inside (its group): written there
-            return subDir(f.dir, sub).catch(function () { sub = ''; return f.dir; })   // its folder inside renamed or removed meanwhile: written in the folder itself, as a file gone is written anew
+            var r = !w && mine[id] && !mine[id].site ? mine[id] : null, g = r ? diskDir(r.group) || '' : '';   // a reader's map's first file: into the folder inside of its group (own.js diskSync)
+            var path = w ? w.name : (g ? g + '/' : '') + file, k = path.lastIndexOf('/'), sub = k < 0 ? '' : path.slice(0, k), nm = path.slice(k + 1), dir;   // a file read from a folder inside (its group): written there
+            return (w ? subDir(f.dir, sub) : dirMake(f, sub)).catch(function () { sub = ''; return f.dir; })   // its folder inside renamed or removed meanwhile: written in the folder itself, as a file gone is written anew
               .then(function (d) { dir = d; return d.getFileHandle(nm); }).then(function (h) { return h.getFile(); }, function () { return null; }).then(function (old) {
               // not written here (there before, or changed since by another program): beside it
               return old && !(w && old.lastModified === w.mod && old.size === w.size) ? freeName(dir, nm, 2) : nm;
@@ -726,7 +741,8 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
             }, Promise.resolve());
           });
         });
-      }).then(function () { if (news) V.refreshMine(); }, function () {});
+      }).then(function () { if (news) V.refreshMine(); }, function () {})
+        .then(function () { return diskSync(null, true); });   // a map moved while the folder was not allowed (or before the folder followed the list): its file into its group's folder
     }
     // a file in the folder named as a site's map that this browser holds no change of and did not write (another
     // browser, a profile, site data cleared): read as that map edited when it differs from the site's own text; the
@@ -4253,4 +4269,4 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { subDir, paintFix, snapFix, commitFix, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

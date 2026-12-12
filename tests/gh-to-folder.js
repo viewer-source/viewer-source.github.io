@@ -6,6 +6,7 @@
 // refusing a file) leaves the token and the list as they were. GitHub is played by this script (the site's published
 // files as the data repository), the folder by the browser's private file system. Four maps of the demo: CellDesigner,
 // GraphML, SBGN-ML.
+// Each copy is written into its group's folder inside the folder (own.js diskSync).
 //   node tests/gh-to-folder.js [base address] [viewer folder: its editor served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -39,7 +40,9 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   var titles = function () { return rows(function (l) { return l.map(function (x) { return x.textContent.trim(); }); }); };
   var twice = function (a) { return [].concat.apply([], (a.parts || [a]).map(function (p) { return p.filter(function (x, i) { return p.indexOf(x) !== i; }); })); };   // listed twice within one tab
   var recs = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { try { var g = q.result.transaction('mine').objectStore('mine').getAll(); g.onsuccess = function () { res(g.result); }; } catch (e) { res([]); } }; q.onerror = function () { res([]); }; }); }); };
-  var inFolder = function () { return page.evaluate(async function () { var d = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps', { create: true }), o = []; for await (var h of d.values()) if (h.kind === 'file') o.push(h.name); return o.sort(); }); };
+  // the folder's files by name, in the folder itself and the folders inside it (each map's in its group's), not Deleted/
+  var inFolder = function () { return page.evaluate(async function () { var o = [], walk = async function (d, top) { for await (var h of d.values()) { if (h.kind === 'file') o.push(h.name); else if (!(top && h.name === 'Deleted') && h.name.charAt(0) !== '.') await walk(h, false); } }; await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle('maps', { create: true }), true); return o.sort(); }); };
+  var FIND = 'async function find(d, n, top) { try { return await d.getFileHandle(n); } catch (e) {} for await (var h of d.values()) if (h.kind === "directory" && !(top && h.name === "Deleted") && h.name.charAt(0) !== ".") { var x = await find(h, n, false); if (x) return x; } return null; }';
   var token = function () { return page.evaluate(function () { return localStorage.getItem('atlas-edit-token'); }); };
   var open = async function () { await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(3000); };
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(500); };
@@ -86,6 +89,8 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   await page.waitForTimeout(2500);
   var rs = (await recs()).filter(function (r) { return r.from; }), fl = await inFolder();
   ok('2. copied: four copies, their files in the folder (the one stopped before reused, not doubled)', rs.length === 4 && fl.filter(function (n) { return /\.(xml|graphml|sbgn)$/.test(n); }).length === 4, fl.join(' '));
+  var paths = await page.evaluate(async function () { var o = [], walk = async function (d, p) { for await (var h of d.values()) { var q = p ? p + '/' + h.name : h.name; if (h.kind === 'file') o.push(q); else if (h.name !== 'glyphs' && h.name.charAt(0) !== '.') await walk(h, q); } }; await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle('maps'), ''); return o; });
+  ok('2. each copy in its group\'s folder (Tests/)', paths.filter(function (n) { return /^Tests\/[^/]+\.(xml|graphml|sbgn)$/.test(n); }).length === 4, paths.join(' '));
   ok('2. each copy\'s file as GitHub has it', rs.every(function (r) { return r.text === files[r.from.path] && r.from.sha === gitSha(files[r.from.path]); }), JSON.stringify(rs.map(function (r) { return [r.from.path, r.text === files[r.from.path], r.from.sha === gitSha(files[r.from.path] || ''), (r.text || '').length, (files[r.from.path] || '').length]; })));
   ok('2. token removed only after, GitHub unchanged', (await token()) === null && S.puts.length === 0, String(S.puts));
   await list();
@@ -99,10 +104,11 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   after = await ids();
   ok('3. after a reload: still each map once', after.length === 4 && after.every(function (x) { return /^mine-/.test(x); }), after.join(' '));
   var changed = rs.filter(function (r) { return r.from.site === 'test-colour-test'; })[0];
-  await page.evaluate(async function (name) {
-    var d = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps'), h = await d.getFileHandle(name), t = await (await h.getFile()).text();
+  await page.evaluate(async function (a) {
+    var find = eval('(' + a[1] + ')'), name = a[0];
+    var d = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps'), h = await find(d, name, true), t = await (await h.getFile()).text();
     var w = await h.createWritable(); await w.write(t.replace('</sbml>', '<!-- changed in the folder -->\n</sbml>')); await w.close();
-  }, changed.file);
+  }, [changed.file, FIND]);
   await open(); await list();
   var c2 = (await recs()).filter(function (r) { return r.id === changed.id; })[0];
   ok('3. the file changed in the folder read again into its copy', c2 && /changed in the folder/.test(c2.text));
@@ -139,9 +145,9 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   ok('6. copied again', !!bothC && !!failC, JSON.stringify(rs2.map(function (r) { return r.from.site; })));
   if (bothC && failC) {
     await page.evaluate(async function (a) {
-      var d = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps');
-      for (var name of a) { var h = await d.getFileHandle(name), t = await (await h.getFile()).text(), w = await h.createWritable(); await w.write(t + '\n<!-- changed in the folder again -->\n'); await w.close(); }
-    }, [bothC.file, failC.file]);
+      var find = eval('(' + a.pop() + ')'), d = await (await navigator.storage.getDirectory()).getDirectoryHandle('maps');
+      for (var name of a) { var h = await find(d, name, true), t = await (await h.getFile()).text(), w = await h.createWritable(); await w.write(t + '\n<!-- changed in the folder again -->\n'); await w.close(); }
+    }, [bothC.file, failC.file, FIND]);
     await open();
     files[bothC.from.path] = files[bothC.from.path] + '\n<!-- changed on GitHub meanwhile -->\n';
     S.refusePut = failC.from.path;

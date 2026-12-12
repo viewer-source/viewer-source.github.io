@@ -1,5 +1,5 @@
 import { formatOfMap, shared, V } from './state.js';
-import { subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
+import { dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMap, cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, emptyBase, isSb, sbMap } from './sbgn.js';
@@ -259,14 +259,14 @@ import { ask, tell } from './say.js';
       };
       return go();
     }
-    function remapU(fn, also) {   // one step of the list's undo: the paths changed (fn), then also() (a place in the order)
+    function remapU(fn, also, disk) {   // one step of the list's undo: the paths changed (fn), then also() (a place in the order); disk: [from, to], the group's folder moved with it
       var log = null, run = function () {
         log = fn ? remap(fn) : { gs: mineGroups(), recs: {}, moved: {}, pages: {}, pubs: {}, ex: [], order: V.orderNow(), closed: Object.assign({}, V.closed), sent: Promise.resolve() };
         if (also) { also(); V.refreshMine(); }
-        return log.sent;
+        return disk ? Promise.all([log.sent, diskGroup(disk[0], disk[1])]) : log.sent;
       };
       var fwd = run();
-      listDid(function () { var l = log; return fwd.then(function () { return unmap(l); }); }, function () { fwd = run(); return fwd; });
+      listDid(function () { var l = log; return fwd.then(function () { return Promise.all([unmap(l), disk && diskGroup(disk[1], disk[0])]); }); }, function () { fwd = run(); return fwd; });
       return fwd;
     }
     function moveFn(was, to) { return function (g) { return g === was ? to : g.indexOf(was + '/') === 0 ? to + g.slice(was.length) : null; }; }   // a group and all it holds to another path
@@ -277,10 +277,12 @@ import { ask, tell } from './say.js';
     function groupMove(g, into, before) {
       if (!groupCan(g, into)) return Promise.resolve(false);
       var to = gJoin(into, gLeaf(g));
-      return remapU(to === g ? null : moveFn(g, to), function () {
-        if (V.closed[into]) { delete V.closed[into]; V.saveClosed(); }   // the group it went into opened, so it stays in sight
-        groupPlace(to, before);
-      }).then(function () { return true; });
+      return diskGate(function () { return to === g ? Promise.resolve('') : groupNo(g, to); }, function () {
+        return remapU(to === g ? null : moveFn(g, to), function () {
+          if (V.closed[into]) { delete V.closed[into]; V.saveClosed(); }   // the group it went into opened, so it stays in sight
+          groupPlace(to, before);
+        }, to === g ? null : [g, to]).then(function () { return true; });
+      });
     }
     function groupPlace(g, before) {   // g and all it holds before `before`, else after the last group beside it
       var d = V.groupOrder(), sub = d.filter(function (p) { return gIn(p, g); }), rest = d.filter(function (p) { return !gIn(p, g); }), up = gUp(g);
@@ -327,7 +329,7 @@ import { ask, tell } from './say.js';
             listDid(function () { removeGroup(to); }, function () { groupBack(to, 0); });
             return;
           }
-          if (to && to !== was) remapU(moveFn(was, to));
+          if (to && to !== was) diskGate(function () { return groupNo(was, to); }, function () { return remapU(moveFn(was, to), null, [was, to]); });
         } });
     }
     function groupMade(g) { if (g && !mineGroups().some(function (x) { return sameName(x, g); })) mineGroupsSet(mineGroups().concat([g])); }   // a folder inside the reader's folder: a group of theirs, after the others
@@ -340,7 +342,8 @@ import { ask, tell } from './say.js';
     }
     function removeGroup(name) {   // the group goes, its maps at the top of the list (a group made and undone, or emptied by Delete group)
       mineGroupsSet(mineGroups().filter(function (g) { return g !== name; }));
-      Object.keys(mine).forEach(function (k) { var r = mine[k]; if (r.group === name) { r.group = ''; minePut(r).catch(function () {}); } });
+      var out = Object.keys(mine).filter(function (k) { var r = mine[k]; if (r.group !== name) return false; r.group = ''; minePut(r).catch(function () {}); return true; });
+      if (out.length) diskSync(out);   // their files to the folder itself
       V.regroupOut(name);   // site maps moved into it back to their own groups
       if (V.closed[name]) { delete V.closed[name]; V.saveClosed(); }
       V.refreshMine();
@@ -463,8 +466,10 @@ import { ask, tell } from './say.js';
     function moveTo(id, g, before, k, many) {   // k: its place among `many` maps moved together (their order on the site); before true: first in the group (Move to)
       g = g || '';
       var m = V.byId[id], r = mine[id], sent = null;
+      var disk = null;
       if (r) {
         r.group = g; minePut(r).catch(function () {});
+        disk = diskSync([id]);   // its file into the group's folder
         if (r.pub && r.site && g !== (m ? m.group || '' : '')) {
           if (ownGroup(g)) V.setMoved(r.site, g);   // the build's entry of it, when it comes, stays in this group
           else sent = pubMove(r.site, g, k, before === true ? many || 1 : 0);
@@ -494,7 +499,7 @@ import { ask, tell } from './say.js';
       var keep = moved && nameTaken(n, g, fmtOf(m), id, m.tab), local = r ? !!(r.pub && ownGroup(g)) : !(canRename(m, !!(repo() && token())) && !ownGroup(g));   // a published map's record in a group of the reader's own: its name kept here, as its group
       return Promise.resolve(sent).then(function (ok) {
         if (keep) { var done = nameTo(V.byId[id] || m, freeTitle(n, g, fmtOf(m), null, id, m.tab), local || ok === false); V.refreshMine(); return done; }
-      });
+      }).then(function (v) { return Promise.resolve(disk).then(function () { return v; }); });
     }
     function moveMany(ids, g, before) {   // several maps selected, one after another (each a commit with a token), in their order
       var top = before === true, run = top ? ids.slice().reverse() : ids;   // first in the group: the last put first, so they keep their order
@@ -2229,9 +2234,11 @@ import { ask, tell } from './say.js';
               return g || fetch(url, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(title + ' not read (' + r.status + ')'); return r.text(); }).then(function (t) { return { text: t, sha: null }; });
             })).then(function (g) {
               var dr = !w0 && V.drafts[m.id], t = w0 ? m.text : dr && dr.text ? dr.text : g.text;   // moves kept in this browser: in the copy, a change to send back
-              return (dir ? writeBack(dir, file, t) : Promise.resolve({ name: file })).then(function (w) {
+              var sub = dir ? diskDir(group) || '' : '';   // its group's folder inside (diskSync), made with the first map
+              return (dir ? dirMake({ dir: dir }, sub).then(function (gd) { return writeBack(gd, file, t); }) : Promise.resolve({ name: file })).then(function (w) {
+                var nm = w.name; w.name = gJoin(sub, nm);
                 return drawText(t).then(function (d) {
-                  var r = { id: newId(), title: title, file: w.name, text: t, svg: d.svg, width: d.width, height: d.height, at: Date.now(), src: textHash(t), hidden: false, group: group,
+                  var r = { id: newId(), title: title, file: nm, text: t, svg: d.svg, width: d.width, height: d.height, at: Date.now(), src: textHash(t), hidden: false, group: group,
                     from: { site: sid, path: path, sha: g.sha, saved: g.text, title: w0 ? m.siteTitle || title : title, group: group } };
                   return minePut(r).then(function () { made.push(r.id); ids[sid] = r.id; if (w0) ids[m.id] = r.id; return dir && folderFile(r.id, w); }).then(function () {
                     if (!cols[sid + '.json']) return;
@@ -2876,28 +2883,157 @@ import { ask, tell } from './say.js';
     }
     function folderMove(id, toBin) {
       if (repo() && token()) return Promise.resolve();
-      return folder().then(function (f) {
+      return folderQueue(function () { return folder().then(moveIn); }).catch(function (e) { warn('Not moved in the folder (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').'); });   // in turn with the saves and the list's moves
+      function moveIn(f) {
         if (!f || !f.files[id]) return;
-        var w = f.files[id], inBin = w.name.indexOf(BIN_DIR + '/') === 0, k = w.name.lastIndexOf('/'), nm = w.name.slice(k + 1), sub = !inBin && k > 0 ? w.name.slice(0, k) : '';   // sub: a folder inside, the map's group (back from Deleted/ it comes to the folder itself)
+        var w = f.files[id], inBin = w.name.indexOf(BIN_DIR + '/') === 0, k = w.name.lastIndexOf('/'), nm = w.name.slice(k + 1), sub = !inBin && k > 0 ? w.name.slice(0, k) : '';   // sub: a folder inside, the map's group
+        var home = !toBin && mine[id] && !mine[id].site ? diskDir(mine[id].group) || '' : '';   // back from Deleted/: into its group's folder (diskSync), a site map's file to the folder itself
         if (inBin === toBin) return;
         return f.dir.queryPermission({ mode: 'readwrite' }).then(function (p) {
           if (p !== 'granted') return;
-          return Promise.all([f.dir.getDirectoryHandle(BIN_DIR, { create: true }), subDir(f.dir, sub)]).then(function (ds) {
-            var bd = ds[0], from = toBin ? ds[1] : bd, to = toBin ? bd : f.dir, h2;
+          return Promise.all([f.dir.getDirectoryHandle(BIN_DIR, { create: true }), subDir(f.dir, sub), toBin ? null : dirMake(f, home)]).then(function (ds) {
+            var bd = ds[0], from = toBin ? ds[1] : bd, to = toBin ? bd : ds[2], h2;
             return from.getFileHandle(nm).then(function (h) { return h.getFile(); }).then(function (fl) {
               return to.getFileHandle(nm).then(function () { return freeName(to, nm, 2); }, function () { return nm; }).then(function (nm2) {
                 return to.getFileHandle(nm2, { create: true }).then(function (x) { h2 = x; return x.createWritable(); })
                   .then(function (wr) { return wr.write(fl).then(function () { return wr.close(); }); })
                   .then(function () { return h2.getFile(); })
-                  .then(function (nf) { return from.removeEntry(nm).then(function () { return folderFile(id, { name: (toBin ? BIN_DIR + '/' : '') + nm2, mod: nf.lastModified, size: nf.size }); }); })
-                  .then(function () {   // Original's record follows (core.js origRead): from a folder inside into Deleted/ (by its file name there, unless a record has that name), back from Deleted/ under another name (one under the new name taken out)
+                  .then(function (nf) { return from.removeEntry(nm).then(function () { return folderFile(id, { name: toBin ? BIN_DIR + '/' + nm2 : gJoin(home, nm2), mod: nf.lastModified, size: nf.size }); }); })
+                  .then(function () {   // Original's record follows (core.js origRead): from a folder inside into Deleted/ (by its file name there, unless a record has that name), back from Deleted/ into its group's folder or under another name (one under the new path taken out)
                     if (toBin) return sub && origRead(f, sub + '/' + nm).then(function (r) { return r && origRead(f, nm2).then(function (o) { return o || origWrite(f, nm2, r); }).then(function () { return origFolderDrop(f, sub + '/' + nm); }); });
-                    if (nm2 === nm) return;
-                    return origRead(f, nm).then(function (r) { return origFolderDrop(f, nm2).then(function () { return r && origWrite(f, nm2, r).then(function () { return origFolderDrop(f, nm); }); }); });
-                  });
+                    var p2 = gJoin(home, nm2);
+                    if (p2 === nm) return;
+                    return origRead(f, nm).then(function (r) { return origFolderDrop(f, p2).then(function () { return r && origWrite(f, p2, r).then(function () { return origFolderDrop(f, nm); }); }); });
+                  })
+                  .then(function () { if (toBin) return dirTidy(f, sub); });   // a folder the list made, left empty: taken out
               });
             });
           });
+        });
+      }
+    }
+    // The folder and the list kept one, as in Finder (a reader without a token whose maps are in a folder): a map of
+    // theirs has its file in the folder inside named by its group's path ('' the folder itself). A map moved to another
+    // group moves its file there, a group renamed or moved moves its folder with all it holds (files that are no map
+    // too), each undone and redone with the list; a file's name never changes, so a move into a group whose folder
+    // already has a file (or a folder) of that name is refused before the list changes. A folder is made when the first
+    // file goes into it (dirMake: a group with no map has none yet); one left empty goes only where the list made it.
+    // Each change in turn with the saves (folderQueue), so none writes where a file has just moved from
+    function diskDir(g) { return (g || '').split('/').some(function (x, i) { return x.charAt(0) === '.' || (!i && x.toLowerCase() === BIN_DIR.toLowerCase()); }) ? null : g || ''; }   // a group's folder: none for a group named as Deleted/ at the top or as a hidden folder (the scan reads neither), its maps' files left where they are
+    function diskUsed() { return !!V.folderName() && !(repo() && token()); }
+    function diskOn() {   // the folder, where the list may change it (allowed): else null
+      return folder().then(function (f) { return f && f.dir.queryPermission({ mode: 'readwrite' }).then(function (p) { return p === 'granted' ? f : null; }); }).catch(function () { return null; });
+    }
+    function diskAt(f, id) { var r = mine[id], w = f.files[id]; return r && !r.site && w && w.name && w.name.indexOf(BIN_DIR + '/') !== 0 ? w.name : null; }   // a reader's map's file (not one in Deleted/)
+    function hasFile(f, p) { return subDir(f.dir, gUp(p)).then(function (d) { return d.getFileHandle(gLeaf(p)); }).then(function () { return true; }, function () { return false; }); }
+    function hasDir(f, p) { return subDir(f.dir, p).then(function () { return true; }, function () { return false; }); }
+    function diskNo(name, g) { return name + ' not moved: ' + (g ? 'the folder ' + g : 'the folder') + ' already has ' + (/\.[^.]+$/.test(name) ? 'a file' : 'a folder') + ' of that name.'; }
+    function diskGate(no, go) { if (!diskUsed()) return go(); return no().then(function (x) { if (x) { tell(x); return false; } return go(); }); }   // a move the folder refuses: said, and the list left as it is
+    function mapsNo(ids, g) {   // the maps' files into group g's folder: the refusal of the first that cannot go, else ''
+      return diskOn().then(function (f) {
+        if (!f) return '';
+        var seen = {};
+        return ids.reduce(function (q, id) {
+          return q.then(function (no) {
+            var at = no || diskDir(g) === null ? null : diskAt(f, id), to = at && gJoin(g || '', gLeaf(at));
+            if (!at || to === at) return no;
+            var twice = seen[to.toLowerCase()]; seen[to.toLowerCase()] = true;   // two of the maps moved: one name
+            return (twice ? Promise.resolve(true) : hasFile(f, to)).then(function (x) { return x ? diskNo(gLeaf(at), g) : ''; });
+          });
+        }, Promise.resolve(''));
+      });
+    }
+    function groupNo(from, to) {   // a group's folder to path `to`: refused where a file or folder has that path (not the group's own, a change of case)
+      return diskOn().then(function (f) {
+        if (!f || from.toLowerCase() === to.toLowerCase() || diskDir(to) === null) return '';
+        return Promise.all([hasDir(f, from), hasDir(f, to), hasFile(f, to)]).then(function (h) { return h[0] && (h[1] || h[2]) ? diskNo(gLeaf(to), gUp(to)) : ''; });
+      });
+    }
+    function filesEdit(fn) { return V.draftDo('readwrite', function (st) { var q = st.get('files'); q.onsuccess = function () { var r = q.result || {}; fn(r); st.put(r, 'files'); }; return q; }, 'folder'); }   // the folder's record changed in one step
+    function fileMove(f, id, at, to) {   // one file to another folder inside, under its name, with Original's record (core.js origRead)
+      return hasFile(f, to).then(function (x) {
+        if (x) throw new Error(diskNo(gLeaf(at), gUp(to)));
+        return Promise.all([subDir(f.dir, gUp(at)), dirMake(f, gUp(to))]).then(function (ds) {
+          var nm = gLeaf(at), h2;
+          return ds[0].getFileHandle(nm).then(function (h) { return h.getFile(); }).then(function (fl) {
+            return ds[1].getFileHandle(nm, { create: true }).then(function (h) { h2 = h; return h.createWritable(); })
+              .then(function (wr) { return wr.write(fl).then(function () { return wr.close(); }); })
+              .then(function () { return h2.getFile(); })
+              .then(function (nf) { return ds[0].removeEntry(nm).then(function () { var w = { name: to, mod: nf.lastModified, size: nf.size }; f.files[id] = w; return folderFile(id, w); }); });
+          });
+        }).then(function () { return origRead(f, at).then(function (r) { return r && origWrite(f, to, r).then(function () { return origFolderDrop(f, at); }); }); })
+          .then(function () { return dirTidy(f, gUp(at)); });
+      });
+    }
+    function dirTidy(f, p) {   // a folder the list made (dirMake), now empty: taken out, then the one holding it likewise; a folder the reader made stays
+      if (!p) return Promise.resolve();
+      return folder().then(function (now) {
+        if (!now || !now.files['dir:' + p]) return;
+        return subDir(f.dir, p).then(function (d) { return d.values().next(); }).then(function (x) {
+          if (!x.done) return;
+          return subDir(f.dir, gUp(p)).then(function (d) { return d.removeEntry(gLeaf(p)); })
+            .then(function () { return filesEdit(function (r) { delete r['dir:' + p]; }); })
+            .then(function () { return dirTidy(f, gUp(p)); });
+        });
+      }).catch(function () {});
+    }
+    function moveInto(src, dst) {   // all a folder holds into another, each file copied then taken out; a folder inside likewise, taken out once empty
+      var all = [], it = src.values();
+      return (function next() { return it.next().then(function (x) { if (x.done) return all; all.push(x.value); return next(); }); })().then(function (hs) {
+        return hs.reduce(function (q, h) {
+          return q.then(function () {
+            if (h.kind === 'directory') return dst.getDirectoryHandle(h.name, { create: true }).then(function (d) { return moveInto(h, d); }).then(function () { return src.removeEntry(h.name); });
+            return h.getFile().then(function (fl) {
+              return dst.getFileHandle(h.name, { create: true }).then(function (x) { return x.createWritable(); })
+                .then(function (wr) { return wr.write(fl).then(function () { return wr.close(); }); })
+                .then(function () { return src.removeEntry(h.name); });
+            });
+          });
+        }, Promise.resolve());
+      });
+    }
+    function dirMove(f, from, to) {   // a group's folder to another path, its record's entries (and Original's records) with it
+      return Promise.all([hasDir(f, from), hasDir(f, to)]).then(function (h) {
+        if (!h[0] || h[1]) return;   // no folder yet, or one there (a change of case goes through another name first)
+        return dirMake(f, gUp(to)).then(function (into) { return Promise.all([subDir(f.dir, from), into.getDirectoryHandle(gLeaf(to), { create: true })]); })
+          .then(function (ds) { return moveInto(ds[0], ds[1]); })
+          .then(function () { return subDir(f.dir, gUp(from)).then(function (d) { return d.removeEntry(gLeaf(from)); }); })   // empty now: a folder holding anything is never removed (no recursive)
+          .then(function () {
+            var moved = [], into = function (n) { return n === from || n.indexOf(from + '/') === 0 ? to + n.slice(from.length) : null; };
+            return filesEdit(function (r) {
+              Object.keys(r).forEach(function (k) {
+                var w = r[k], n = w && typeof w.name === 'string' ? into(w.name) : null, c = k.indexOf(':');
+                if (n === null) return;
+                if (!/^(dir|skip|seen|zip):/.test(k)) moved.push([w.name, n]);   // a map's file: its record of Original follows
+                w.name = n;
+                if (c > 0 && /^(dir|skip):/.test(k)) { delete r[k]; r[k.slice(0, c + 1) + n] = w; }
+              });
+            }).then(function () { return moved.reduce(function (q, x) { return q.then(function () { return origRead(f, x[0]).then(function (r) { return r && origWrite(f, x[1], r).then(function () { return origFolderDrop(f, x[0]); }); }); }); }, Promise.resolve()); });
+          })
+          .then(function () { return dirTidy(f, gUp(from)); });
+      });
+    }
+    function diskSync(ids, quiet) {   // each map's file into its group's folder where it is not there yet (null: every map of the reader's; quiet: one that cannot go left unsaid)
+      if (!diskUsed()) return Promise.resolve();
+      return folderQueue(function () { return diskOn().then(function (f) { return f && syncIn(f, ids || Object.keys(mine), quiet); }); }).catch(function () {});
+    }
+    function syncIn(f, ids, quiet) {
+      return ids.reduce(function (q, id) {
+        return q.then(function () {
+          var g = diskDir((mine[id] || {}).group), at = g !== null && diskAt(f, id), to = at && gJoin(g, gLeaf(at));
+          if (!at || to === at) return;
+          return fileMove(f, id, at, to).catch(function (e) { if (!quiet) warn(String(e && e.message ? e.message : e).replace(/\.$/, '') + '.'); });
+        });
+      }, Promise.resolve());
+    }
+    function diskGroup(from, to) {   // a group renamed or moved: its folder, then any map of it whose file is elsewhere
+      if (!diskUsed() || from === to || diskDir(from) === null || diskDir(to) === null) return Promise.resolve();
+      return folderQueue(function () {
+        return diskOn().then(function (f) {
+          if (!f) return;
+          var twice = from.toLowerCase() === to.toLowerCase(), mid = to + ' (moving)';   // a change of case alone: through another name, so the folder is not taken for its own target
+          return (twice ? dirMove(f, from, mid).then(function () { return dirMove(f, mid, to); }) : dirMove(f, from, to))
+            .then(folder).then(function (g) { return g && syncIn(g, Object.keys(mine).filter(function (id) { return gIn(mine[id].group || '', to); })); });
         });
       }).catch(function (e) { warn('Not moved in the folder (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').'); });
     }
@@ -3051,7 +3187,7 @@ import { ask, tell } from './say.js';
       listDid(e.undo, e.redo, e);   // in the steps at once, so an undo meanwhile waits for it
       return fwd;
     }
-    function moveU(ids, g, before) { var s = moveStep(ids, g, before); listDid(s.undo, s.redo); return s.fwd; }   // one step of the list's undo
+    function moveU(ids, g, before) { return diskGate(function () { return mapsNo(ids, g); }, function () { var s = moveStep(ids, g, before); listDid(s.undo, s.redo); return s.fwd; }); }   // one step of the list's undo (none where the folder refuses it)
     function moveStep(ids, g, before) {   // a move by Move to or by dragging, and its undo: each map back to its group, its page as it was, its name, the order
       var o = V.orderNow(), o2 = null, gh = !!(repo() && token());
       var was = ids.map(function (id) {
@@ -3304,4 +3440,4 @@ import { ask, tell } from './say.js';
     }   // connected: the reader's maps kept in this browser go to GitHub
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); }   // the part's statements, in their order
-    export { groupMade, origAll, origKeep, privOff, privRead, privSaved, privSoon, opsDrain, opsIds, moveOut, toMove, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, openZipFolder, origGh, origPut, own, savedMine, toGh, upAll, upRun };
+    export { diskDir, diskSync, groupMade, origAll, origKeep, privOff, privRead, privSaved, privSoon, opsDrain, opsIds, moveOut, toMove, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, openZipFolder, origGh, origPut, own, savedMine, toGh, upAll, upRun };

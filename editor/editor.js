@@ -9175,20 +9175,20 @@
     };
     return go();
   }
-  function remapU(fn, also) {
+  function remapU(fn, also, disk) {
     var log2 = null, run = function() {
       log2 = fn ? remap(fn) : { gs: mineGroups(), recs: {}, moved: {}, pages: {}, pubs: {}, ex: [], order: V.orderNow(), closed: Object.assign({}, V.closed), sent: Promise.resolve() };
       if (also) {
         also();
         V.refreshMine();
       }
-      return log2.sent;
+      return disk ? Promise.all([log2.sent, diskGroup(disk[0], disk[1])]) : log2.sent;
     };
     var fwd = run();
     listDid(function() {
       var l = log2;
       return fwd.then(function() {
-        return unmap(l);
+        return Promise.all([unmap(l), disk && diskGroup(disk[1], disk[0])]);
       });
     }, function() {
       fwd = run();
@@ -9208,14 +9208,18 @@
   function groupMove(g, into, before) {
     if (!groupCan(g, into)) return Promise.resolve(false);
     var to = gJoin(into, gLeaf(g));
-    return remapU(to === g ? null : moveFn(g, to), function() {
-      if (V.closed[into]) {
-        delete V.closed[into];
-        V.saveClosed();
-      }
-      groupPlace(to, before);
-    }).then(function() {
-      return true;
+    return diskGate(function() {
+      return to === g ? Promise.resolve("") : groupNo(g, to);
+    }, function() {
+      return remapU(to === g ? null : moveFn(g, to), function() {
+        if (V.closed[into]) {
+          delete V.closed[into];
+          V.saveClosed();
+        }
+        groupPlace(to, before);
+      }, to === g ? null : [g, to]).then(function() {
+        return true;
+      });
     });
   }
   function groupPlace(g, before) {
@@ -9309,7 +9313,11 @@
           });
           return;
         }
-        if (to && to !== was) remapU(moveFn(was, to));
+        if (to && to !== was) diskGate(function() {
+          return groupNo(was, to);
+        }, function() {
+          return remapU(moveFn(was, to), null, [was, to]);
+        });
       }
     });
   }
@@ -9342,14 +9350,15 @@
     mineGroupsSet(mineGroups().filter(function(g) {
       return g !== name2;
     }));
-    Object.keys(mine).forEach(function(k) {
+    var out = Object.keys(mine).filter(function(k) {
       var r = mine[k];
-      if (r.group === name2) {
-        r.group = "";
-        minePut(r).catch(function() {
-        });
-      }
+      if (r.group !== name2) return false;
+      r.group = "";
+      minePut(r).catch(function() {
+      });
+      return true;
     });
+    if (out.length) diskSync(out);
     V.regroupOut(name2);
     if (V.closed[name2]) {
       delete V.closed[name2];
@@ -9556,10 +9565,12 @@
   function moveTo(id, g, before, k, many) {
     g = g || "";
     var m = V.byId[id], r = mine[id], sent = null;
+    var disk = null;
     if (r) {
       r.group = g;
       minePut(r).catch(function() {
       });
+      disk = diskSync([id]);
       if (r.pub && r.site && g !== (m ? m.group || "" : "")) {
         if (ownGroup(g)) V.setMoved(r.site, g);
         else sent = pubMove(r.site, g, k, before === true ? many || 1 : 0);
@@ -9590,6 +9601,10 @@
         V.refreshMine();
         return done;
       }
+    }).then(function(v) {
+      return Promise.resolve(disk).then(function() {
+        return v;
+      });
     });
   }
   function moveMany(ids, g, before) {
@@ -12546,12 +12561,17 @@
             });
           })).then(function(g) {
             var dr = !w0 && V.drafts[m.id], t = w0 ? m.text : dr && dr.text ? dr.text : g.text;
-            return (dir ? writeBack(dir, file, t) : Promise.resolve({ name: file })).then(function(w) {
+            var sub = dir ? diskDir(group) || "" : "";
+            return (dir ? dirMake({ dir }, sub).then(function(gd) {
+              return writeBack(gd, file, t);
+            }) : Promise.resolve({ name: file })).then(function(w) {
+              var nm = w.name;
+              w.name = gJoin(sub, nm);
               return drawText(t).then(function(d) {
                 var r = {
                   id: newId(),
                   title,
-                  file: w.name,
+                  file: nm,
                   text: t,
                   svg: d.svg,
                   width: d.width,
@@ -13677,14 +13697,20 @@
   }
   function folderMove(id, toBin) {
     if (repo() && token()) return Promise.resolve();
-    return folder().then(function(f) {
+    return folderQueue(function() {
+      return folder().then(moveIn);
+    }).catch(function(e) {
+      warn("Not moved in the folder (" + String(e && e.message ? e.message : e).replace(/\.$/, "") + ").");
+    });
+    function moveIn(f) {
       if (!f || !f.files[id]) return;
       var w = f.files[id], inBin = w.name.indexOf(BIN_DIR + "/") === 0, k = w.name.lastIndexOf("/"), nm = w.name.slice(k + 1), sub = !inBin && k > 0 ? w.name.slice(0, k) : "";
+      var home = !toBin && mine[id] && !mine[id].site ? diskDir(mine[id].group) || "" : "";
       if (inBin === toBin) return;
       return f.dir.queryPermission({ mode: "readwrite" }).then(function(p) {
         if (p !== "granted") return;
-        return Promise.all([f.dir.getDirectoryHandle(BIN_DIR, { create: true }), subDir(f.dir, sub)]).then(function(ds) {
-          var bd = ds[0], from = toBin ? ds[1] : bd, to = toBin ? bd : f.dir, h2;
+        return Promise.all([f.dir.getDirectoryHandle(BIN_DIR, { create: true }), subDir(f.dir, sub), toBin ? null : dirMake(f, home)]).then(function(ds) {
+          var bd = ds[0], from = toBin ? ds[1] : bd, to = toBin ? bd : ds[2], h2;
           return from.getFileHandle(nm).then(function(h) {
             return h.getFile();
           }).then(function(fl) {
@@ -13704,7 +13730,7 @@
                 return h2.getFile();
               }).then(function(nf) {
                 return from.removeEntry(nm).then(function() {
-                  return folderFile(id, { name: (toBin ? BIN_DIR + "/" : "") + nm2, mod: nf.lastModified, size: nf.size });
+                  return folderFile(id, { name: toBin ? BIN_DIR + "/" + nm2 : gJoin(home, nm2), mod: nf.lastModified, size: nf.size });
                 });
               }).then(function() {
                 if (toBin) return sub && origRead(f, sub + "/" + nm).then(function(r) {
@@ -13714,17 +13740,272 @@
                     return origFolderDrop(f, sub + "/" + nm);
                   });
                 });
-                if (nm2 === nm) return;
+                var p2 = gJoin(home, nm2);
+                if (p2 === nm) return;
                 return origRead(f, nm).then(function(r) {
-                  return origFolderDrop(f, nm2).then(function() {
-                    return r && origWrite(f, nm2, r).then(function() {
+                  return origFolderDrop(f, p2).then(function() {
+                    return r && origWrite(f, p2, r).then(function() {
                       return origFolderDrop(f, nm);
                     });
                   });
                 });
+              }).then(function() {
+                if (toBin) return dirTidy(f, sub);
               });
             });
           });
+        });
+      });
+    }
+  }
+  function diskDir(g) {
+    return (g || "").split("/").some(function(x, i) {
+      return x.charAt(0) === "." || !i && x.toLowerCase() === BIN_DIR.toLowerCase();
+    }) ? null : g || "";
+  }
+  function diskUsed() {
+    return !!V.folderName() && !(repo() && token());
+  }
+  function diskOn() {
+    return folder().then(function(f) {
+      return f && f.dir.queryPermission({ mode: "readwrite" }).then(function(p) {
+        return p === "granted" ? f : null;
+      });
+    }).catch(function() {
+      return null;
+    });
+  }
+  function diskAt(f, id) {
+    var r = mine[id], w = f.files[id];
+    return r && !r.site && w && w.name && w.name.indexOf(BIN_DIR + "/") !== 0 ? w.name : null;
+  }
+  function hasFile(f, p) {
+    return subDir(f.dir, gUp(p)).then(function(d) {
+      return d.getFileHandle(gLeaf(p));
+    }).then(function() {
+      return true;
+    }, function() {
+      return false;
+    });
+  }
+  function hasDir(f, p) {
+    return subDir(f.dir, p).then(function() {
+      return true;
+    }, function() {
+      return false;
+    });
+  }
+  function diskNo(name2, g) {
+    return name2 + " not moved: " + (g ? "the folder " + g : "the folder") + " already has " + (/\.[^.]+$/.test(name2) ? "a file" : "a folder") + " of that name.";
+  }
+  function diskGate(no2, go) {
+    if (!diskUsed()) return go();
+    return no2().then(function(x) {
+      if (x) {
+        tell(x);
+        return false;
+      }
+      return go();
+    });
+  }
+  function mapsNo(ids, g) {
+    return diskOn().then(function(f) {
+      if (!f) return "";
+      var seen2 = {};
+      return ids.reduce(function(q, id) {
+        return q.then(function(no2) {
+          var at2 = no2 || diskDir(g) === null ? null : diskAt(f, id), to = at2 && gJoin(g || "", gLeaf(at2));
+          if (!at2 || to === at2) return no2;
+          var twice = seen2[to.toLowerCase()];
+          seen2[to.toLowerCase()] = true;
+          return (twice ? Promise.resolve(true) : hasFile(f, to)).then(function(x) {
+            return x ? diskNo(gLeaf(at2), g) : "";
+          });
+        });
+      }, Promise.resolve(""));
+    });
+  }
+  function groupNo(from, to) {
+    return diskOn().then(function(f) {
+      if (!f || from.toLowerCase() === to.toLowerCase() || diskDir(to) === null) return "";
+      return Promise.all([hasDir(f, from), hasDir(f, to), hasFile(f, to)]).then(function(h) {
+        return h[0] && (h[1] || h[2]) ? diskNo(gLeaf(to), gUp(to)) : "";
+      });
+    });
+  }
+  function filesEdit(fn) {
+    return V.draftDo("readwrite", function(st) {
+      var q = st.get("files");
+      q.onsuccess = function() {
+        var r = q.result || {};
+        fn(r);
+        st.put(r, "files");
+      };
+      return q;
+    }, "folder");
+  }
+  function fileMove(f, id, at2, to) {
+    return hasFile(f, to).then(function(x) {
+      if (x) throw new Error(diskNo(gLeaf(at2), gUp(to)));
+      return Promise.all([subDir(f.dir, gUp(at2)), dirMake(f, gUp(to))]).then(function(ds) {
+        var nm = gLeaf(at2), h2;
+        return ds[0].getFileHandle(nm).then(function(h) {
+          return h.getFile();
+        }).then(function(fl) {
+          return ds[1].getFileHandle(nm, { create: true }).then(function(h) {
+            h2 = h;
+            return h.createWritable();
+          }).then(function(wr) {
+            return wr.write(fl).then(function() {
+              return wr.close();
+            });
+          }).then(function() {
+            return h2.getFile();
+          }).then(function(nf) {
+            return ds[0].removeEntry(nm).then(function() {
+              var w = { name: to, mod: nf.lastModified, size: nf.size };
+              f.files[id] = w;
+              return folderFile(id, w);
+            });
+          });
+        });
+      }).then(function() {
+        return origRead(f, at2).then(function(r) {
+          return r && origWrite(f, to, r).then(function() {
+            return origFolderDrop(f, at2);
+          });
+        });
+      }).then(function() {
+        return dirTidy(f, gUp(at2));
+      });
+    });
+  }
+  function dirTidy(f, p) {
+    if (!p) return Promise.resolve();
+    return folder().then(function(now) {
+      if (!now || !now.files["dir:" + p]) return;
+      return subDir(f.dir, p).then(function(d) {
+        return d.values().next();
+      }).then(function(x) {
+        if (!x.done) return;
+        return subDir(f.dir, gUp(p)).then(function(d) {
+          return d.removeEntry(gLeaf(p));
+        }).then(function() {
+          return filesEdit(function(r) {
+            delete r["dir:" + p];
+          });
+        }).then(function() {
+          return dirTidy(f, gUp(p));
+        });
+      });
+    }).catch(function() {
+    });
+  }
+  function moveInto(src2, dst) {
+    var all = [], it = src2.values();
+    return function next() {
+      return it.next().then(function(x) {
+        if (x.done) return all;
+        all.push(x.value);
+        return next();
+      });
+    }().then(function(hs) {
+      return hs.reduce(function(q, h) {
+        return q.then(function() {
+          if (h.kind === "directory") return dst.getDirectoryHandle(h.name, { create: true }).then(function(d) {
+            return moveInto(h, d);
+          }).then(function() {
+            return src2.removeEntry(h.name);
+          });
+          return h.getFile().then(function(fl) {
+            return dst.getFileHandle(h.name, { create: true }).then(function(x) {
+              return x.createWritable();
+            }).then(function(wr) {
+              return wr.write(fl).then(function() {
+                return wr.close();
+              });
+            }).then(function() {
+              return src2.removeEntry(h.name);
+            });
+          });
+        });
+      }, Promise.resolve());
+    });
+  }
+  function dirMove(f, from, to) {
+    return Promise.all([hasDir(f, from), hasDir(f, to)]).then(function(h) {
+      if (!h[0] || h[1]) return;
+      return dirMake(f, gUp(to)).then(function(into) {
+        return Promise.all([subDir(f.dir, from), into.getDirectoryHandle(gLeaf(to), { create: true })]);
+      }).then(function(ds) {
+        return moveInto(ds[0], ds[1]);
+      }).then(function() {
+        return subDir(f.dir, gUp(from)).then(function(d) {
+          return d.removeEntry(gLeaf(from));
+        });
+      }).then(function() {
+        var moved = [], into = function(n) {
+          return n === from || n.indexOf(from + "/") === 0 ? to + n.slice(from.length) : null;
+        };
+        return filesEdit(function(r) {
+          Object.keys(r).forEach(function(k) {
+            var w = r[k], n = w && typeof w.name === "string" ? into(w.name) : null, c = k.indexOf(":");
+            if (n === null) return;
+            if (!/^(dir|skip|seen|zip):/.test(k)) moved.push([w.name, n]);
+            w.name = n;
+            if (c > 0 && /^(dir|skip):/.test(k)) {
+              delete r[k];
+              r[k.slice(0, c + 1) + n] = w;
+            }
+          });
+        }).then(function() {
+          return moved.reduce(function(q, x) {
+            return q.then(function() {
+              return origRead(f, x[0]).then(function(r) {
+                return r && origWrite(f, x[1], r).then(function() {
+                  return origFolderDrop(f, x[0]);
+                });
+              });
+            });
+          }, Promise.resolve());
+        });
+      }).then(function() {
+        return dirTidy(f, gUp(from));
+      });
+    });
+  }
+  function diskSync(ids, quiet2) {
+    if (!diskUsed()) return Promise.resolve();
+    return folderQueue(function() {
+      return diskOn().then(function(f) {
+        return f && syncIn(f, ids || Object.keys(mine), quiet2);
+      });
+    }).catch(function() {
+    });
+  }
+  function syncIn(f, ids, quiet2) {
+    return ids.reduce(function(q, id) {
+      return q.then(function() {
+        var g = diskDir((mine[id] || {}).group), at2 = g !== null && diskAt(f, id), to = at2 && gJoin(g, gLeaf(at2));
+        if (!at2 || to === at2) return;
+        return fileMove(f, id, at2, to).catch(function(e) {
+          if (!quiet2) warn(String(e && e.message ? e.message : e).replace(/\.$/, "") + ".");
+        });
+      });
+    }, Promise.resolve());
+  }
+  function diskGroup(from, to) {
+    if (!diskUsed() || from === to || diskDir(from) === null || diskDir(to) === null) return Promise.resolve();
+    return folderQueue(function() {
+      return diskOn().then(function(f) {
+        if (!f) return;
+        var twice = from.toLowerCase() === to.toLowerCase(), mid = to + " (moving)";
+        return (twice ? dirMove(f, from, mid).then(function() {
+          return dirMove(f, mid, to);
+        }) : dirMove(f, from, to)).then(folder).then(function(g) {
+          return g && syncIn(g, Object.keys(mine).filter(function(id) {
+            return gIn(mine[id].group || "", to);
+          }));
         });
       });
     }).catch(function(e) {
@@ -14022,9 +14303,13 @@
     return fwd;
   }
   function moveU(ids, g, before) {
-    var s = moveStep(ids, g, before);
-    listDid(s.undo, s.redo);
-    return s.fwd;
+    return diskGate(function() {
+      return mapsNo(ids, g);
+    }, function() {
+      var s = moveStep(ids, g, before);
+      listDid(s.undo, s.redo);
+      return s.fwd;
+    });
   }
   function moveStep(ids, g, before) {
     var o = V.orderNow(), o2 = null, gh2 = !!(repo() && token());
@@ -21885,6 +22170,27 @@
       });
     }, Promise.resolve(dir));
   }
+  function dirMake(f, path) {
+    var at2 = "";
+    return (path ? path.split("/") : []).reduce(function(q, x) {
+      return q.then(function(d) {
+        var p = at2 = at2 ? at2 + "/" + x : x;
+        return d.getDirectoryHandle(x).catch(function() {
+          return d.getDirectoryHandle(x, { create: true }).then(function(n) {
+            return folderFile("dir:" + p, { name: p, made: true }).then(function() {
+              return n;
+            });
+          });
+        });
+      });
+    }, Promise.resolve(f.dir));
+  }
+  function folderQueue(fn) {
+    var p = fq.then(fn);
+    fq = p.catch(function() {
+    });
+    return p;
+  }
   function toFolder(id, file, t, ours) {
     if (!canFolder || !V.folderName() || !file || repo() && token()) return fq;
     fq = fq.then(function() {
@@ -21899,8 +22205,9 @@
             localBox();
             return;
           }
-          var path = w ? w.name : file, k = path.lastIndexOf("/"), sub = k < 0 ? "" : path.slice(0, k), nm = path.slice(k + 1), dir;
-          return subDir(f.dir, sub).catch(function() {
+          var r = !w && mine[id] && !mine[id].site ? mine[id] : null, g = r ? diskDir(r.group) || "" : "";
+          var path = w ? w.name : (g ? g + "/" : "") + file, k = path.lastIndexOf("/"), sub = k < 0 ? "" : path.slice(0, k), nm = path.slice(k + 1), dir;
+          return (w ? subDir(f.dir, sub) : dirMake(f, sub)).catch(function() {
             sub = "";
             return f.dir;
           }).then(function(d) {
@@ -21929,8 +22236,8 @@
               var p2 = (sub ? sub + "/" : "") + nm2;
               if (w && w.name === p2) return;
               return origFolderDrop(f, p2).then(function() {
-                var r = origAll()[id];
-                if (r && (r.fill || r.node)) return origWrite(f, p2, r);
+                var r2 = origAll()[id];
+                if (r2 && (r2.fill || r2.node)) return origWrite(f, p2, r2);
               });
             });
           });
@@ -22154,6 +22461,8 @@
     }).then(function() {
       if (news) V.refreshMine();
     }, function() {
+    }).then(function() {
+      return diskSync(null, true);
     });
   }
   function siteEdited(f, h, m) {
