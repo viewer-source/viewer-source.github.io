@@ -2814,7 +2814,7 @@
     else if (O.length > 1) v = [spread(O, 0), spread(O, 1)];
     else if (O.length) v = [O[0][0] - c[0], O[0][1] - c[1]];
     else return null;
-    var hz = Math.abs(v[0]) >= Math.abs(v[1]), k = (hz ? v[0] : v[1]) >= 0 ? 1 : -1, r = (hz ? b[2] : b[3]) / 2 + (L != null ? L : Math.max(0.5 * (hz ? b[2] : b[3]), 9));   // yrender's ANTENNA, ANTENNA_MIN
+    var hz = Math.abs(v[0]) >= Math.abs(v[1]), k = (hz ? v[0] : v[1]) >= 0 ? 1 : -1, r = (hz ? b[2] : b[3]) / 2 + (L != null ? L : ANT);   // yrender's ANTENNA
     return [hz ? [-k * r, 0] : [0, -k * r], hz ? [k * r, 0] : [0, k * r]];
   }
   // the antenna of every process and gate of the map, { id: length }: the longest of its ports beyond its box, read from

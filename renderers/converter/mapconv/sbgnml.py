@@ -230,7 +230,7 @@ def write(diagram, newt=False, af=None):
         horizontal = abs(vx) >= abs(vy)
         k = (1 if (vx if horizontal else vy) >= 0 else -1)
         side = w if horizontal else h
-        r = side / 2 + max(0.5 * side, 9)  # the renderer's antenna: half the side, at least 9 px
+        r = side / 2 + 10  # the renderer's antenna: 10 px from the side
         one = (cx - k * r, cy) if horizontal else (cx, cy - k * r)
         two = (cx + k * r, cy) if horizontal else (cx, cy + k * r)
         ports[p] = ('horizontal' if horizontal else 'vertical', one, two)

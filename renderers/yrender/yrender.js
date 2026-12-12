@@ -15,7 +15,7 @@
     'NucleicAcidFeature', 'StateVariable', 'UnitOfInformation', 'UnspecifiedEntity', 'PerturbingAgent', 'Tag', TERMINATOR]);
   var SHAPES = new Set(['rectangle', 'roundrectangle', 'ellipse']);
   var COMPARTMENT_R = 16, SBGN_COMPARTMENT = 'sbgnCompartment';   // an SBGN-ML compartment's corner (a yEd group node read from SBGN-ML); a yEd file's own round rectangle keeps yEd's 4 (rules.md, outline)
-  var HUBS = new Set(['Process', 'Operator']), ANTENNA = 0.5, ANTENNA_MIN = 9, BEAD_ANT = 10 /* the editor's antenna, sbgn_edit ANT */, EQUIV = '\u2261';   // ports: rules.md, Header
+  var HUBS = new Set(['Process', 'Operator']), ANTENNA = 10, BEAD_ANT = 10 /* the editor's antenna, sbgn_edit ANT */, EQUIV = '\u2261';   // ports: rules.md, Header
   var STYLE_PROPS = new Set(['radius', 'radiusX', 'radiusY', 'mcount', 'inverse', 'orientation', 'bead']);
   // an Activity Flow activity (node property SBGN class biological activity) on one of these: a rectangle, its entity the
   // shape of its unit of information (SBGN AF 1.3, Biological activity); the unit's entity (SBGN unit) -> that shape
@@ -681,7 +681,7 @@
       } else {
         var hz = Math.abs(vx) >= Math.abs(vy);
         var k = (hz ? vx : vy) >= 0 ? 1 : -1, side = hz ? w : h;
-        var r = side / 2 + Math.max(ANTENNA * side, ANTENNA_MIN);
+        var r = side / 2 + ANTENNA;
         one = hz ? [cx - k * r, cy] : [cx, cy - k * r]; two = hz ? [cx + k * r, cy] : [cx, cy + k * r];
       }
       if (n.bead && !FROM_SBGN && gin && gout) {   // a process on its line whose file ends its lines on the level box's outline (a GraphML map's own file): its antennas' tips along the line

@@ -44,8 +44,8 @@ Rules read from yEd's own exports of the website maps:
    kept beside it in a g of class sbgn-generic (display none), the circles in a g of class sbgn-association or
    sbgn-dissociation, so a page can show either; the arcs end at the square's outline as before
  - ports (SBGN ports, not bend points): a Process (any SBGN class) or an Operator (logic
-   gate) gets a stick on each side that has an arc at it (the second grows only with a link), ANTENNA (0.5; 0.75 is too long) of its side long, never shorter
-   than ANTENNA_MIN (0.5 of the atlas maps' standard 18 px process: small squares need room), drawn beside the glyph. Port one:
+   gate) gets a stick on each side that has an arc at it (the second grows only with a link), ANTENNA (10 px from its side, whatever its size: the
+   editor's antenna), drawn beside the glyph. Port one:
    where a consumption or a gate's input ends (an arc without arrows between a hub and an entity, whichever way it
    was drawn). Port two: where every other arc leaving the hub starts (a product, a gate's output; with nothing
    coming in, each takes the nearer port: reversible). The axis runs from the mean of the arcs' near points coming
