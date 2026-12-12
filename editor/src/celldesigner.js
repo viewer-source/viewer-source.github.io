@@ -15,8 +15,14 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
     // by it and the map drawn by cdrender, each part in a group of its own; text is that GraphML, cd.now the file
     var cdp, cdJs, cdMk;
     function __run1() {   // run at start, in order (__start)
-    cdp = null, cdJs = null, cdMk = null;
-    }   // the CellDesigner side loading, once loaded (cd_edit, cd_make), the file edited ({ base, now })
+    cdp = null, cdJs = null, cdMk = null, cdHoNow = null, cdAhead = null;
+    }
+    // a CellDesigner map read with its holds (Settings, Editing, Experimental, as it was when the map was opened for
+    // editing): the edit points on the straight run round a reaction's square left out of the GraphML, written again by
+    // cd_edit with the fewest that keep the square where it is, the square slid along its run (cdcreate.js cdSlideDown)
+    var cdAhead;   // the GraphML last made ahead and the holds it was made with
+    var cdHoNow;   // the flag the open map's GraphML was made with; null before an opening
+    function cdHo() { return cdHoNow != null ? cdHoNow : !!V.experimental; }   // the CellDesigner side loading, once loaded (cd_edit, cd_make), the file edited ({ base, now })
     function isCd(t) { return /<sbml[\s>]/.test(t.slice(0, 3000)) && t.indexOf('celldesigner') >= 0; }
     // the places a line's end takes on node n where the format fixes them, as offsets from its centre with the place's
     // name third: on a CellDesigner species its 16 (cdrender anchorAt, on a multimer's front copy as the line is drawn),
@@ -114,7 +120,7 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
     // bottom, and every version keeps its places; a shift moves the frame with it (render, cdRebuild). Unchanged, the file draws as itself: opening it, or every change undone, saves nothing and
     // leaves the picture's frame as the site's. fit given: the read-ahead, before editing
     function cdDraw(t, g, fit) {   // [svg, file, GraphML]; the new file's document kept for the session while editing
-      var q = cdJs.draw(t, g, { fit: fit == null ? undo.length > 0 : fit, block: gridBlock(), glyph: cdGlyph, parsed: on ? function (c, d) { cdDocKeep(c, d, shownId()); } : null });
+      var q = cdJs.draw(t, g, { fit: fit == null ? undo.length > 0 : fit, block: gridBlock(), glyph: cdGlyph, holds: cdHo(), parsed: on ? function (c, d) { cdDocKeep(c, d, shownId()); } : null });
       q[0] = window.cdrender.stamp(q[0]);   // the renderer's version on the drawing (core.js ofRendererNow)
       return q;
     }
@@ -153,12 +159,12 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
     function cdGraphml(t) {
       var g = cdKnown(t);
       if (g) return g;
-      g = cdJs.graphml(t, null, { doc: cdDoc(t) });
+      g = cdJs.graphml(t, null, { doc: cdDoc(t), holds: cdHo() });
       cdRemember(t, g);
       return g;
     }
-    function cdKnown(t) { for (var i = 0; i < cdMemo.length; i++) if (cdMemo[i][0] === t) return cdMemo[i][1]; return null; }   // without adding to the memo
-    function cdRemember(t, g) { cdMemo.unshift([t, g]); cdMemo.length = Math.min(cdMemo.length, 3); }   // also the editor's own text on leaving (keepAhead)
+    function cdKnown(t, ho) { if (ho == null) ho = cdHo(); for (var i = 0; i < cdMemo.length; i++) if (cdMemo[i][0] === t && cdMemo[i][2] === ho) return cdMemo[i][1]; return null; }   // without adding to the memo; ho: read with holds or not
+    function cdRemember(t, g, ho) { cdMemo.unshift([t, g, ho == null ? cdHo() : ho]); cdMemo.length = Math.min(cdMemo.length, 3); }   // also the editor's own text on leaving (keepAhead)
     // the glyphs whose segment moves: shifted by how far their middle moved (the same reckoning before and now, so a
     // glyph does not jump at the start), their lines drawn live. ns, ps: the nodes and bend points moving; back: how far
     // the keys moved them already in the file (null in a drag, where the file has them still where they were)
@@ -203,7 +209,7 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
     function cdSession() {
       if (!shared.cd || !cdJs || !cdJs.live || !shared.cdBase) return null;
       if (cdLive && cdLive.base === shared.cdBase) return cdLive.s;
-      try { cdLive = { base: shared.cdBase, s: cdJs.live(shared.cdBase.now, shared.cdBase.text, { doc: cdDoc(shared.cdBase.now), glyph: cdGlyph }) }; } catch (e) { cdLive = null; }
+      try { cdLive = { base: shared.cdBase, s: cdJs.live(shared.cdBase.now, shared.cdBase.text, { doc: cdDoc(shared.cdBase.now), glyph: cdGlyph, holds: cdHo() }) }; } catch (e) { cdLive = null; }
       return cdLive ? cdLive.s : null;
     }
     function cdSessionSoon() {
@@ -275,7 +281,11 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
       edges2.forEach(function (e) {
         var m = e.id.match(RXE);
         if (!m || !rids.has(m[1])) return;
-        [e.s, e.t].forEach(function (i) { if (i != null && !/\|proc$/.test(nodes2[i].id)) boxes.set(nodes2[i].id, toPic(bx(i))); });
+        [e.s, e.t].forEach(function (i) {
+          if (i == null) return;
+          if (!/\|proc$/.test(nodes2[i].id)) boxes.set(nodes2[i].id, toPic(bx(i)));
+          else if (shared.cdSlide && shared.cdSlide.i === i) boxes.set(nodes2[i].id, toPic(shared.cdSlide.b));   // a square being slid (cdcreate.js cdSlideDown)
+        });
       });
       // an end over another node: the reaction written with it there, as the drop writes it (cd_edit rewire)
       var ends = null;
@@ -449,11 +459,15 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
         // a line's end at one of a node's places only, as a CellDesigner file keeps a species' line: places that follow each
         // node's size and so meet no line grid, its bend points lined up by the guides alone (state.js fixedEnds)
         fixedEnds: true, places: nodePlaces,
+        // read with its holds, no bend point is offered on a square's straight run: one put there lies on the line, which
+        // the file keeps as part of the hold (a drag on the line makes a bend point off it)
+        bendOn: function (k, P) { return !cdHo() || !cdOnRun(k, P); },
         reads: isCd, entry: cdMap,
         // opening: the file as it is (a positive influence drawn as the open triangle by cdrender, kept in the file)
         open: function (t, g0, still) {
           return cdpy().then(function () { return cdPicsFor(t); }).then(function () {
             if (!still()) return null;
+            cdHoNow = !!V.experimental;   // read with its holds or not, for as long as it is open
             return { g: cdGraphml(t), t: t, own: { cd: { base: t, now: t } } };
           });
         },
@@ -464,7 +478,8 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
         asGraphml: function (t) { return cdJs ? cdGraphml(t) : t; },   // the site's file as the editor's GraphML (the reference of the site's drawing)
         // the read-ahead: the GraphML of its file (its document kept for the map shown), drawn by cdrender; that GraphML
         // handed to the opening (took); the drawing kept on leaving, with the file it was made from (keeper)
-        ahead: { load: cdpy, graphml: function (t, b, keep) { return cdKnown(t) || cdJs.graphml(t, null, { doc: cdDoc(t, keep) }); }, took: cdRemember,
+        ahead: { load: cdpy, graphml: function (t, b, keep) { var ho = !!V.experimental, g = cdKnown(t, ho) || cdJs.graphml(t, null, { doc: cdDoc(t, keep), holds: ho }); cdAhead = [g, ho]; return g; },   // read ahead with the holds the opening will read (open: cdHoNow from the tick)
+          took: function (t, g) { if (cdAhead && cdAhead[0] === g) cdRemember(t, g, cdAhead[1]); },   // filed under the holds it was made with
           draw: function (t, g) { cdPicMiss = false; var q = cdDraw(t, g, false); return { cd: true, base: t, text: g, q: q, block: gridBlock(), miss: cdPicMiss }; },   // miss: drawn before its pictures were read
           keeper: function () { return function (t, g, svg) { cdRemember(t, g); return { cd: true, base: t, text: g, q: [svg, t, g] }; }; } },
         kind: function (n) {   // its species class, a logic gate's kind, or compartment
@@ -473,4 +488,13 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
         ownName: cdNameOf, rename: cdRename, nameable: function () { return !!cdMk; },   // names read from and written into its file
         mapItems: cdBgItems };   // empty map space's items of its own (core.js m2EditMapItems): MINERVA's background pictures
     }
-    export { cdFormat, cdKept, cdPicKeep, cdPicSource, cdPicUrl, cdPicsFor, cdJs, cdMap, cdMk, cdNow, cdRebuild, cdSessionSoon, cdShown, cdpy, isCd, liveCd, nodePlaces, plainCanvas, warmUp };
+    // whether P lies on the straight run of a reaction's square, line k being one of its main lines (|a or |b)
+    function cdOnRun(k, P) {
+      var e = edges2[k], m = e && /^(.*)\|[ab]$/.exec(e.id);
+      if (!m) return false;
+      var gi = nodes2.findIndex(function (n) { return n.id === m[1] + '|proc'; }), q = shared.procs.find(function (r) { return r.g === gi; });
+      if (!q) return false;
+      var g = glyphMid(q, bx, pt), u = [Math.cos(g[2]), Math.sin(g[2])], d = [P[0] - g[0], P[1] - g[1]], s = d[0] * u[0] + d[1] * u[1];
+      return Math.abs(s) <= g[3] / 2 && Math.abs(d[0] * u[1] - d[1] * u[0]) <= 5 / V.z;
+    }
+    export { cdHo, cdFormat, cdKept, cdPicKeep, cdPicSource, cdPicUrl, cdPicsFor, cdJs, cdMap, cdMk, cdNow, cdRebuild, cdSessionSoon, cdShown, cdpy, isCd, liveCd, nodePlaces, plainCanvas, warmUp };

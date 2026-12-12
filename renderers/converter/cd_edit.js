@@ -112,7 +112,7 @@
     var line = cut(d, r, bends), cs = find(x, 'cd:connectScheme');
     var k = Math.min(cs ? I(get(cs, 'rectangleIndex', 0)) : 0, line.length - 2), P = line[k], Q = line[k + 1];
     var sq = [(P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2], fl = unit(Q[0] - P[0], Q[1] - P[1]);
-    r.k = k; r.sq = sq; r.fl = fl; r.P = P; r.Q = Q;
+    r.k = k; r.sq = sq; r.fl = fl; r.P = P; r.Q = Q; r.line = line; r.run = run(line, k);
     var own = {}, ins = new Set(), shared = false;   // a gate's input: its own entry, the first of its alias and the gate's modificationType (cdrender's); others of the pair not drawn
     mods.forEach(function (m, n) {
       if (!isGate(m)) return;
@@ -146,6 +146,21 @@
       });
     });
     return r;
+  }
+  // the straight run a reaction's square sits on: from the point before its segment to the one after it, taking in the
+  // edit points next to it that lie within HOLD_TOL of that segment's line (CellDesigner keeps a square off its run's
+  // middle by such points, the hold). [s, e], indices into the line (its ends cut at the shapes); no hold: [k, k + 1]
+  var HOLD_TOL = 1.0;
+  function run(line, k) {
+    var P = line[k], Q = line[k + 1], L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
+    if (L < 1e-6) return [k, k + 1];
+    var u = [(Q[0] - P[0]) / L, (Q[1] - P[1]) / L];
+    var off = function (p) { return Math.abs((p[0] - P[0]) * u[1] - (p[1] - P[1]) * u[0]); };
+    var along = function (p) { return (p[0] - P[0]) * u[0] + (p[1] - P[1]) * u[1]; };
+    var s = k, e = k + 1;
+    while (s > 0 && off(line[s - 1]) <= HOLD_TOL && along(line[s - 1]) < along(line[s])) s--;
+    while (e < line.length - 1 && off(line[e + 1]) <= HOLD_TOL && along(line[e + 1]) > along(line[e])) e++;
+    return [s, e];
   }
   function cut(d, r, bends) {
     var line = [r.A].concat(bends, [r.B]), L = line.length;
@@ -259,9 +274,9 @@
       }
       var pa = r.ancA ? port(A, r.ra) : O;
       if (!r.glyph) { edge(rid + '|a', r.ra, r.pa, pa, pb, r.bends); return; }
-      var g = rid + '|proc', k = r.k, sq = r.sq;
-      edge(rid + '|a', r.ra, g, pa, O, r.bends.slice(0, k));
-      edge(rid + '|b', g, r.pa, O, pb, r.bends.slice(k));
+      var g = rid + '|proc', k = r.k, sq = r.sq, hs = opt && opt.holds ? r.run : [k, k + 1];   // holds: the hold's points left out (place() writes them)
+      edge(rid + '|a', r.ra, g, pa, O, r.bends.slice(0, hs[0]));
+      edge(rid + '|b', g, r.pa, O, pb, r.bends.slice(hs[1] - 1));
       r.gates.forEach(function (q) { edge(rid + '|m' + q.n, rid + '|g' + q.n, g, O, [q.T[0] - sq[0], q.T[1] - sq[1]], q.bends, ' spot="' + q.spot + '"'); });
       r.mods.forEach(function (m) {
         var mp = m.anc ? port(m.M, m.alias) : O;
@@ -288,9 +303,10 @@
   }
   function iter(el, ns, name, out) { out = out || []; if (el.namespaceURI === ns && el.localName === name) out.push(el); for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 1) iter(c, ns, name, out); return out; }
   function read(gtext, opt) {
-    var r = new (DP(opt))().parseFromString(gtext, 'application/xml').documentElement, boxes = new Map(), ups = new Map(), bends = new Map(), paths = new Map(), ends = new Map();
+    var r = new (DP(opt))().parseFromString(gtext, 'application/xml').documentElement, boxes = new Map(), ups = new Map(), bends = new Map(), paths = new Map(), ends = new Map(), slid = new Set();
     iter(r, GNS, 'node').forEach(function (n) {
       var g = descendant(n, YNS, 'Geometry'), p = n.parentNode;
+      if (get(n, 'slid')) slid.add(get(n, 'id'));   // a square the editor slid along its run (holds): its place written
       boxes.set(get(n, 'id'), ['x', 'y', 'width', 'height'].map(function (k) { return F(get(g, k)); }));
       while (p && p.nodeType === 1 && !(p.namespaceURI === GNS && p.localName === 'node')) p = p.parentNode;
       ups.set(get(n, 'id'), p && p.nodeType === 1 ? get(p, 'id') : null);   // the node that holds it
@@ -301,7 +317,7 @@
       var pa = descendant(e, YNS, 'Path');
       if (pa) { var q = ['sx', 'sy', 'tx', 'ty'].map(function (k) { return F(get(pa, k, 0)); }), sp = get(pa, 'spot'); if (sp) q.push(I(sp)); paths.set(get(e, 'id'), q); }
     });
-    return [boxes, ups, bends, paths, ends];
+    return [boxes, ups, bends, paths, ends, slid];
   }
   var ANCHORS = ['N', 'S', 'W', 'E', 'NE', 'NW', 'SE', 'SW', 'NNE', 'ENE', 'ESE', 'SSE', 'SSW', 'WSW', 'WNW', 'NNW'];
   var SIDES = [['', [0.0, 0.0]], ['N', [0.0, -0.5]], ['S', [0.0, 0.5]], ['W', [-0.5, 0.0]], ['E', [0.5, 0.0]]];
@@ -633,6 +649,7 @@
     if (o.gate) { gateBack(d, T, s, o, bends, nw); return; }
     var r = lines(d, rx), A = r.A, B = r.B;
     var ba = bends.get(rid + '|a') || [], bb = bends.get(rid + '|b') || [], main = ba.concat(bb), k = ba.length;
+    if (o.holds && o.glyph) { var hp = holdPts(d, r, o, ba, bb); main = hp[0]; k = hp[1]; }
     var frameSame = near(A, o.A, 1e-6) && near(B, o.B, 1e-6);
     var seg = T.t.slice(s[0], s[1]), subs = [], re = /<celldesigner:(listOfReactantLinks|listOfProductLinks|listOfModification)>/g, m;
     while ((m = re.exec(seg))) subs.push(T.span('<celldesigner:' + m[1] + '>', s[0] + m.index, s[1]));
@@ -701,6 +718,42 @@
       var c3 = T.span('<celldesigner:connectScheme', ls[0], ls[1]);
       if (c3) directions(T, c3, nb.length + 1);
     });
+  }
+  // the main line's edit points of a reaction read with its hold (graphml's holds): ba and bb the points before and after
+  // the run (the GraphML's |a and |b), its square at o.at (its node's centre, null when not given) in a frame shifted by
+  // o.sh from the file read (o). [the edit points, the square's segment]. Unchanged run and square: the hold as the
+  // file has it. Else the square at its new place (moved), at its place on the old run (the run cut by a new bend point
+  // or an end moved in along it), else at its fraction of the run, 15 from the run's ends; written with the fewest points:
+  // none within HOLD_MID of the middle, two either side (HOLD_FAR, 3 from the run's ends) when an added reactant or product
+  // joins the square's segment (at 3/8 and 5/8 of it), else one
+  var HOLD_MID = 3.0, HOLD_END = 15.0, HOLD_FAR = 80.0;
+  function holdPts(d, r, o, ba, bb) {
+    var sh = o.sh || [0, 0], un = function (p) { return [p[0] - sh[0], p[1] - sh[1]]; };
+    var o0 = o.line[o.run[0]], o1 = o.line[o.run[1]], moved = !!o.at && !near(un(o.at), o.sq, 1e-3);
+    var kept = ba.concat(o.bends.slice(o.run[0], o.run[1] - 1), bb), kl = cut(d, r, kept), n = o.run[1] - o.run[0];
+    if (!moved && near(un(kl[ba.length]), o0, 1e-6) && near(un(kl[ba.length + n]), o1, 1e-6)) return [kept, ba.length + o.k - o.run[0]];   // the hold as it was
+    var line = cut(d, r, ba.concat(bb)), R0 = line[ba.length], R1 = line[ba.length + 1];
+    var D = [R1[0] - R0[0], R1[1] - R0[1]], L = Math.hypot(D[0], D[1]);
+    if (L < 1e-6) return [ba.concat(bb), ba.length];
+    var on = function (A, B, p) {   // [fraction along A to B, distance off it]
+      var E = [B[0] - A[0], B[1] - A[1]], M = Math.hypot(E[0], E[1]) || 1;
+      return [((p[0] - A[0]) * E[0] + (p[1] - A[1]) * E[1]) / (M * M), Math.abs((p[0] - A[0]) * E[1] - (p[1] - A[1]) * E[0]) / M];
+    };
+    var f;
+    if (moved) f = on(R0, R1, o.at)[0];
+    else {
+      var inOld = function (p) { var q = on(o0, o1, un(p)); return q[1] <= HOLD_TOL && q[0] >= -1e-6 && q[0] <= 1 + 1e-6; }, sq = [o.sq[0] + sh[0], o.sq[1] + sh[1]];
+      f = inOld(R0) && inOld(R1) && on(R0, R1, sq)[1] <= HOLD_TOL ? on(R0, R1, sq)[0] : on(o0, o1, o.sq)[0];
+    }
+    var m = Math.min(HOLD_END / L, 0.5);
+    f = Math.max(m, Math.min(1 - m, f));
+    if (Math.abs(f - 0.5) * L < HOLD_MID) return [ba.concat(bb), ba.length];
+    var at = function (t) { return [R0[0] + t * D[0], R0[1] + t * D[1]]; };
+    if (o.links.length) {
+      var dd = Math.min(HOLD_FAR, Math.min(f, 1 - f) * L - 3);
+      if (dd >= 3) return [ba.concat([at(f - dd / L), at(f + dd / L)], bb), ba.length + 1];
+    }
+    return f < 0.5 ? [ba.concat([at(2 * f)], bb), ba.length] : [ba.concat([at(2 * f - 1)], bb), ba.length + 1];
   }
   function place(t, gtext, opt) {
     var own = { DOMParser: DP(opt) }, d = drawing(t, own), rd = read(gtext, opt), rxsAll = findall(d.model, 's:listOfReactions/s:reaction'), olds = {};   // own: a document of its own, written into
@@ -840,6 +893,7 @@
       var o = olds[rxid(rx)];
       if (!o) return;
       o.old = old;
+      if (opt && opt.holds) { var gb = rd[5].has(o.id + '|proc') && boxes.get(o.id + '|proc'); o.holds = true; o.sh = sh; o.at = gb ? [gb[0] + gb[2] / 2, gb[1] + gb[3] / 2] : null; }
       reaction(d, T, T.span(rxOpen(o.id), T.at('reaction', o.id)), rx, o, bends, paths, nw);
     });
     if (shifted) {
@@ -917,7 +971,7 @@
       svg = svg.slice(0, svg.lastIndexOf('</svg>')) + '</g>\n</svg>\n';
     }
     if (opt && opt.parsed) opt.parsed(c, doc);
-    return [svg, c, graphml(c, sh, { DOMParser: DP(opt), doc: doc })];
+    return [svg, c, graphml(c, sh, { DOMParser: DP(opt), doc: doc, holds: opt && opt.holds })];
   }
 
   // the editor's live drawing of a move (during a drag the reactions follow the nodes, not only after the
@@ -971,8 +1025,9 @@
             if (mine.size) { var o1 = {}; o1[rid] = olds[rid]; sl = rewire(d, sl, mine, o1); }
             // the reaction read afresh each frame (ports() writes a moved line end into the elements it reads), as at rest
             put(old);
-            var rx0 = first(sl), o = lines(d, rx0), T = new Text(sl);
+            var rx0 = first(sl), o = lines(d, rx0), T = new Text(sl), gb = opt && opt.holds ? boxes.get(rid + '|proc') : null;
             o.old = old;
+            if (opt && opt.holds) { o.holds = true; o.at = gb ? [gb[0] + gb[2] / 2, gb[1] + gb[3] / 2] : null; }
             put(nw);
             reaction(d, T, [0, sl.length], rx0, o, B, P, nw);
             var rx = first(T.done());

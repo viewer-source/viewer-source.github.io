@@ -3763,6 +3763,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       var h = hit(rclick), P = rclick;
       if (!h || h.e == null || h.glyph) return null;
       var k = h.e;
+      if (shared.F.bendOn && !shared.F.bendOn(k, P)) return null;   // the format's own rule (CellDesigner read with its holds)
       return function () {
         var nb = bend(k, P);
         if (!nb) return;

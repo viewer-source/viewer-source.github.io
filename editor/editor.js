@@ -1526,6 +1526,8 @@
       // a CellDesigner structural state or unit of information shown before it is in the file, written once it has a value: { id, kind, angle } (cdcreate.js)
     },
     drawing: {
+      cdSlide: none,
+      // a CellDesigner square being slid along its run: { i: its node, b: its box } (cdcreate.js cdSlideDown)
       live: none,
       liveC: none,
       liveOrig: none,
@@ -3429,7 +3431,12 @@
   var cdJs;
   var cdMk;
   function __run15() {
-    cdp = null, cdJs = null, cdMk = null;
+    cdp = null, cdJs = null, cdMk = null, cdHoNow = null, cdAhead = null;
+  }
+  var cdAhead;
+  var cdHoNow;
+  function cdHo() {
+    return cdHoNow != null ? cdHoNow : !!V.experimental;
   }
   function isCd(t) {
     return /<sbml[\s>]/.test(t.slice(0, 3e3)) && t.indexOf("celldesigner") >= 0;
@@ -3573,7 +3580,7 @@
     cdMemo = [];
   }
   function cdDraw(t, g, fit2) {
-    var q = cdJs.draw(t, g, { fit: fit2 == null ? undo.length > 0 : fit2, block: gridBlock(), glyph: cdGlyph, parsed: on ? function(c, d) {
+    var q = cdJs.draw(t, g, { fit: fit2 == null ? undo.length > 0 : fit2, block: gridBlock(), glyph: cdGlyph, holds: cdHo(), parsed: on ? function(c, d) {
       cdDocKeep(c, d, shownId());
     } : null });
     q[0] = window.cdrender.stamp(q[0]);
@@ -3620,16 +3627,17 @@
   function cdGraphml(t) {
     var g = cdKnown(t);
     if (g) return g;
-    g = cdJs.graphml(t, null, { doc: cdDoc(t) });
+    g = cdJs.graphml(t, null, { doc: cdDoc(t), holds: cdHo() });
     cdRemember(t, g);
     return g;
   }
-  function cdKnown(t) {
-    for (var i = 0; i < cdMemo.length; i++) if (cdMemo[i][0] === t) return cdMemo[i][1];
+  function cdKnown(t, ho) {
+    if (ho == null) ho = cdHo();
+    for (var i = 0; i < cdMemo.length; i++) if (cdMemo[i][0] === t && cdMemo[i][2] === ho) return cdMemo[i][1];
     return null;
   }
-  function cdRemember(t, g) {
-    cdMemo.unshift([t, g]);
+  function cdRemember(t, g, ho) {
+    cdMemo.unshift([t, g, ho == null ? cdHo() : ho]);
     cdMemo.length = Math.min(cdMemo.length, 3);
   }
   function glyphFollow(ns, ps, back2, pp) {
@@ -3686,7 +3694,7 @@
     if (!shared.cd || !cdJs || !cdJs.live || !shared.cdBase) return null;
     if (cdLive && cdLive.base === shared.cdBase) return cdLive.s;
     try {
-      cdLive = { base: shared.cdBase, s: cdJs.live(shared.cdBase.now, shared.cdBase.text, { doc: cdDoc(shared.cdBase.now), glyph: cdGlyph }) };
+      cdLive = { base: shared.cdBase, s: cdJs.live(shared.cdBase.now, shared.cdBase.text, { doc: cdDoc(shared.cdBase.now), glyph: cdGlyph, holds: cdHo() }) };
     } catch (e) {
       cdLive = null;
     }
@@ -3798,7 +3806,9 @@
       var m = e.id.match(RXE);
       if (!m || !rids.has(m[1])) return;
       [e.s, e.t].forEach(function(i) {
-        if (i != null && !/\|proc$/.test(nodes2[i].id)) boxes.set(nodes2[i].id, toPic(bx(i)));
+        if (i == null) return;
+        if (!/\|proc$/.test(nodes2[i].id)) boxes.set(nodes2[i].id, toPic(bx(i)));
+        else if (shared.cdSlide && shared.cdSlide.i === i) boxes.set(nodes2[i].id, toPic(shared.cdSlide.b));
       });
     });
     var ends = null;
@@ -4103,6 +4113,11 @@
       // node's size and so meet no line grid, its bend points lined up by the guides alone (state.js fixedEnds)
       fixedEnds: true,
       places: nodePlaces,
+      // read with its holds, no bend point is offered on a square's straight run: one put there lies on the line, which
+      // the file keeps as part of the hold (a drag on the line makes a bend point off it)
+      bendOn: function(k, P) {
+        return !cdHo() || !cdOnRun(k, P);
+      },
       reads: isCd,
       entry: cdMap,
       // opening: the file as it is (a positive influence drawn as the open triangle by cdrender, kept in the file)
@@ -4111,6 +4126,7 @@
           return cdPicsFor(t);
         }).then(function() {
           if (!still()) return null;
+          cdHoNow = !!V.experimental;
           return { g: cdGraphml(t), t, own: { cd: { base: t, now: t } } };
         });
       },
@@ -4138,9 +4154,15 @@
       ahead: {
         load: cdpy,
         graphml: function(t, b, keep2) {
-          return cdKnown(t) || cdJs.graphml(t, null, { doc: cdDoc(t, keep2) });
+          var ho = !!V.experimental, g = cdKnown(t, ho) || cdJs.graphml(t, null, { doc: cdDoc(t, keep2), holds: ho });
+          cdAhead = [g, ho];
+          return g;
         },
-        took: cdRemember,
+        // read ahead with the holds the opening will read (open: cdHoNow from the tick)
+        took: function(t, g) {
+          if (cdAhead && cdAhead[0] === g) cdRemember(t, g, cdAhead[1]);
+        },
+        // filed under the holds it was made with
         draw: function(t, g) {
           cdPicMiss = false;
           var q = cdDraw(t, g, false);
@@ -4170,6 +4192,18 @@
       // names read from and written into its file
       mapItems: cdBgItems
     };
+  }
+  function cdOnRun(k, P) {
+    var e = edges2[k], m = e && /^(.*)\|[ab]$/.exec(e.id);
+    if (!m) return false;
+    var gi = nodes2.findIndex(function(n) {
+      return n.id === m[1] + "|proc";
+    }), q = shared.procs.find(function(r) {
+      return r.g === gi;
+    });
+    if (!q) return false;
+    var g = glyphMid(q, bx, pt), u = [Math.cos(g[2]), Math.sin(g[2])], d = [P[0] - g[0], P[1] - g[1]], s = d[0] * u[0] + d[1] * u[1];
+    return Math.abs(s) <= g[3] / 2 && Math.abs(d[0] * u[1] - d[1] * u[0]) <= 5 / V.z;
   }
 
   // editor/src/cdcreate.js
@@ -7611,7 +7645,74 @@
     Q("ftw").disabled = Q("fth").disabled = fit2;
     Q("ftfit").checked = fit2;
   }
+  var SLIDE_END;
+  var SLIDE_MID;
+  function cdSlideDown(e) {
+    if (e.button !== 0 || e.shiftKey || !shared.cd || !cdHo() || tool || link || !V.view.contains(e.target) || !editing(e)) return;
+    var P = at(e), h = hit(P);
+    if (!h || !h.glyph || h.e == null || shared.selN.length || shared.selP.length) return;
+    var rid = edges2[h.e].id.replace(/\|a$/, "");
+    if (!shared.selE.some(function(k) {
+      return edges2[k].id === rid + "|a" || edges2[k].id === rid + "|b";
+    })) return;
+    var gi = nodes2.findIndex(function(n) {
+      return n.id === rid + "|proc";
+    });
+    var q = shared.procs.find(function(r) {
+      return r.g === gi;
+    });
+    if (!q) return;
+    var g = glyphMid(q, bx, pt), u = [Math.cos(g[2]), Math.sin(g[2])], L = g[3];
+    if (L < 2 * SLIDE_END) return;
+    var A = [g[0] - u[0] * L / 2, g[1] - u[1] * L / 2], b0 = boxOf(gi), c0 = [b0[0] + b0[2] / 2, b0[1] + b0[3] / 2], c = c0;
+    var ks = [];
+    edges2.forEach(function(ed, k) {
+      if (ed.id.indexOf(rid + "|") === 0) ks.push(k);
+    });
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var el = V.view;
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch (er) {
+    }
+    var move2 = function(ev) {
+      var Q = at(ev), s = (Q[0] - A[0]) * u[0] + (Q[1] - A[1]) * u[1];
+      s = Math.max(SLIDE_END, Math.min(L - SLIDE_END, s));
+      if (Math.abs(s - L / 2) < SLIDE_MID) s = L / 2;
+      c = [A[0] + s * u[0], A[1] + s * u[1]];
+      shared.cdSlide = { i: gi, b: [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]] };
+      liveCd.lines(ks, null);
+      paint();
+    };
+    var up2 = function() {
+      el.removeEventListener("pointermove", move2);
+      el.removeEventListener("pointerup", up2);
+      el.removeEventListener("pointercancel", up2);
+      shared.cdSlide = null;
+      if (Math.hypot(c[0] - c0[0], c[1] - c0[1]) < 0.5) {
+        liveOff();
+        paint();
+        return;
+      }
+      var nb = {};
+      nb[gi] = [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]];
+      var tag = '<node id="' + (rid + "|proc").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;") + '"';
+      commit(null, { name: "process slid", keepSel: true, write: function() {
+        setBoxes(nb);
+        setText(shared.text.replace(tag, tag.replace("<node ", '<node slid="1" ')));
+        var N = cdNow();
+        cdRebuild(N.t, N.sh);
+      } });
+    };
+    el.addEventListener("pointermove", move2);
+    el.addEventListener("pointerup", up2);
+    el.addEventListener("pointercancel", up2);
+  }
   function __run65() {
+    SLIDE_END = 15;
+    SLIDE_MID = 4;
+    window.addEventListener("pointerdown", cdSlideDown, true);
     window.addEventListener("pointerdown", cdFtDown, true);
     window.addEventListener("keydown", function(e) {
       if (!cdFt || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector(".m2-cx")) return;
@@ -26179,6 +26280,7 @@
       var h = hit(rclick), P = rclick;
       if (!h || h.e == null || h.glyph) return null;
       var k = h.e;
+      if (shared.F.bendOn && !shared.F.bendOn(k, P)) return null;
       return function() {
         var nb = bend(k, P);
         if (!nb) return;

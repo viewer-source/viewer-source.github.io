@@ -23,6 +23,8 @@ export var shared = {};
 //              information is not moved (its angle's convention not known); on() its icons are
 //              edited now (its palette on); far(P, k) node k too far from P for any of its icons;
 //              typed(id, v, keep) an icon's text typed in place, kept or not (a new structural state) }; none: create.js's, the GraphML's icons written by sbgn_edit
+//   bendOn(k, P)  whether a bend point may be put at P on line k (core.js m2EditAddBend; CellDesigner read with its
+//              holds: not on a square's straight run); none: anywhere
 //   square(id) the reaction a node is the square of (CellDesigner's process glyph, id <reaction>|proc: no item of its own,
 //              never selected or moved alone), else null
 //   insets     the GraphML edited keeps yEd's group insets (refit); not CellDesigner, whose GraphML is made again from its file
@@ -148,6 +150,7 @@ export var LIFETIMES = {
     cdPend: none         // a CellDesigner structural state or unit of information shown before it is in the file, written once it has a value: { id, kind, angle } (cdcreate.js)
   },
   drawing: {
+    cdSlide: none,       // a CellDesigner square being slid along its run: { i: its node, b: its box } (cdcreate.js cdSlideDown)
     live: none, liveC: none, liveOrig: none, liveG: none,   // a move drawn live: arcs hidden, boxes, holders' groups, glyphs' shifts
     sizeRec: none,       // the node drawn live while it is resized: its parts and how they were
     keyed: none,         // what the arrow keys moved since the map was last drawn

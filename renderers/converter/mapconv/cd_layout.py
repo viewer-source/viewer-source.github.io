@@ -378,6 +378,20 @@ def draw(diagram, ents, members, label, advanced, held=False):
         # phosphoinositides, a point inside GRB2:GAB1 drew the line through the complex), else it stays midway
         room = min(reach(at, (w * f[0], w * f[1]), box[i]) for w in (-1, 1) for i in (r_, q_))
         def hold(d, along=False):  # along: on a straight line, the points as their fraction of it
+            # one point where it is enough: on the far side, as far from the process as the near end is, so the process is
+            # midway on the shorter segment; CellDesigner joins an added reactant or product at 3/8 and 5/8 of the
+            # process's segment, so with one they would join far from it: then two, d px either side. Each point on the
+            # line is one more for a hand in CellDesigner to remove when the line is moved
+            # (the near end where CellDesigner takes it as it is: a bend point, or a node's end at an anchor; one at a
+            # centre is taken from the node's outline, whose shape is not drawn here, so two there)
+            near = u if u < 0.5 else 1 - u
+            w = 1 if u < 0.5 else -1  # towards the far end
+            sure = (k > 0 or ra) if u < 0.5 else (k + 1 < len(run) - 1 or qa)
+            if sure and len(ins) == 1 and len(outs) == 1 and \
+                    near * L <= min(reach(at, (w * f[0], w * f[1]), box[i]) for i in (r_, q_)):
+                X = 2 * u if u < 0.5 else 2 * u - 1
+                one = [(X, 0.0)] if along and not pts else [to_frame(A, B, (P[0] + X * L * f[0], P[1] + X * L * f[1]))]
+                return at, ep[:k] + one + ep[k:], k if u < 0.5 else k + 1
             split = [(u - d / L, 0.0), (u + d / L, 0.0)] if along and not pts else \
                 [to_frame(A, B, (at[0] + t * f[0], at[1] + t * f[1])) for t in (-d, d)]
             return at, ep[:k] + split + ep[k:], k + 1

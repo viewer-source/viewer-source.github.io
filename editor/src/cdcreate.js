@@ -1,8 +1,8 @@
 import { shared, V } from './state.js';
-import { noteSay, holds, roomy, asSpace, at, boxOf, ownMenus, ownCursors, changed, commit, cutShape, edgeAt, edges2, editing, f1, fmt, gridSet, grown, handleMarks, hit, keyFlush, lastFor, lastSvg, kindWindow, landMarks, lateItem, line, map, near, nodes2, on, paint, parse, ports, procPlaces, quiet, rclick, setBoxes, shapeD, subItem, sx, sy, toGrid, warn, x0, y0 } from './core.js';
+import { noteSay, holds, roomy, asSpace, at, boxOf, pt, setText, ownMenus, ownCursors, changed, commit, cutShape, edgeAt, edges2, editing, f1, fmt, gridSet, grown, handleMarks, hit, keyFlush, lastFor, lastSvg, kindWindow, landMarks, lateItem, line, map, near, nodes2, on, paint, parse, ports, procPlaces, quiet, rclick, setBoxes, shapeD, subItem, sx, sy, toGrid, warn, x0, y0 } from './core.js';
 import { bx, liveOff, sizeOff } from './live.js';
-import { cdJs, cdMk, cdNow, cdPicKeep, cdPicUrl, cdRebuild, nodePlaces } from './celldesigner.js';
-import { nodeCentre } from './geometry.js';
+import { cdHo, cdJs, cdMk, cdNow, cdPicKeep, cdPicUrl, cdRebuild, liveCd, nodePlaces } from './celldesigner.js';
+import { glyphMid, nodeCentre } from './geometry.js';
 import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table, as on the SBGN maps (create.js ruleSays)
 import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
 
@@ -2155,7 +2155,51 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       Q('fttext').value = g.words; Q('ftsize').value = g.size; Q('ftcol').value = code.toUpperCase(); cdFtTab.querySelector('input[type="color"]').value = '#' + g.paint.slice(2);
       Q('ftw').value = g.box[2]; Q('fth').value = g.box[3]; Q('ftw').disabled = Q('fth').disabled = fit; Q('ftfit').checked = fit;
     }
+    // a CellDesigner reaction's square slid along its straight run (Settings, Editing, Experimental: the map read with its
+    // holds, celldesigner.js cdHo): a press on the square of the reaction selected alone, then a drag. The square stays 15
+    // from the run's ends and takes the middle within 4; its lines drawn live by the drop's own code (cdLines with
+    // shared.cdSlide); one undo step, the square's node marked slid so cd_edit writes the fewest points that hold it there.
+    // A press on the square of a reaction not selected moves the map and a click selects it, as before
+    var SLIDE_END, SLIDE_MID;
+    function cdSlideDown(e) {
+      if (e.button !== 0 || e.shiftKey || !shared.cd || !cdHo() || tool || link || !V.view.contains(e.target) || !editing(e)) return;
+      var P = at(e), h = hit(P);
+      if (!h || !h.glyph || h.e == null || shared.selN.length || shared.selP.length) return;
+      var rid = edges2[h.e].id.replace(/\|a$/, '');
+      if (!shared.selE.some(function (k) { return edges2[k].id === rid + '|a' || edges2[k].id === rid + '|b'; })) return;   // the reaction selected by either main line (the whole reaction lit)
+      var gi = nodes2.findIndex(function (n) { return n.id === rid + '|proc'; });
+      var q = shared.procs.find(function (r) { return r.g === gi; });
+      if (!q) return;
+      var g = glyphMid(q, bx, pt), u = [Math.cos(g[2]), Math.sin(g[2])], L = g[3];
+      if (L < 2 * SLIDE_END) return;   // no room to slide
+      var A = [g[0] - u[0] * L / 2, g[1] - u[1] * L / 2], b0 = boxOf(gi), c0 = [b0[0] + b0[2] / 2, b0[1] + b0[3] / 2], c = c0;
+      var ks = []; edges2.forEach(function (ed, k) { if (ed.id.indexOf(rid + '|') === 0) ks.push(k); });
+      e.preventDefault(); e.stopImmediatePropagation();
+      var el = V.view; try { el.setPointerCapture(e.pointerId); } catch (er) {}
+      var move = function (ev) {
+        var Q = at(ev), s = (Q[0] - A[0]) * u[0] + (Q[1] - A[1]) * u[1];
+        s = Math.max(SLIDE_END, Math.min(L - SLIDE_END, s));
+        if (Math.abs(s - L / 2) < SLIDE_MID) s = L / 2;
+        c = [A[0] + s * u[0], A[1] + s * u[1]];
+        shared.cdSlide = { i: gi, b: [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]] };
+        liveCd.lines(ks, null);
+        paint();
+      };
+      var up = function () {
+        el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+        shared.cdSlide = null;
+        if (Math.hypot(c[0] - c0[0], c[1] - c0[1]) < 0.5) { liveOff(); paint(); return; }
+        var nb = {}; nb[gi] = [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]];
+        var tag = '<node id="' + (rid + '|proc').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') + '"';
+        commit(null, { name: 'process slid', keepSel: true, write: function () {   // the slid file made the base (cdRebuild), as the GraphML read again from it no longer says where the square is: undo puts back the base with it
+          setBoxes(nb); setText(shared.text.replace(tag, tag.replace('<node ', '<node slid="1" ')));
+          var N = cdNow(); cdRebuild(N.t, N.sh); } });
+      };
+      el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    }
     function __run65() {   // run at start, in order (__start)
+    SLIDE_END = 15; SLIDE_MID = 4;
+    window.addEventListener('pointerdown', cdSlideDown, true);
     window.addEventListener('pointerdown', cdFtDown, true);
     window.addEventListener('keydown', function (e) {   // Delete or Backspace removes it, the arrows move it (Shift: 10), each one undo step
       if (!cdFt || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector('.m2-cx')) return;

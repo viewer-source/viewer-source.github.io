@@ -26,7 +26,8 @@ CellDesigner opens it as it was, with the moves.
   segment (the antennas' ends), modifiers at the square's spots; all of it worked out again from those numbers.
   The glyph sits midway on the segment of the main line it is on (rectangleIndex), wherever that goes. It is never
   moved by itself (as in CellDesigner, where a process cannot be moved on its own; the editor does not
-  let it), and no bend point is ever added to make up for a move: the line changes only by the anchor (bend) points
+  let it, except with holds: `graphml`, `place` and `live` given `{ holds: true }` leave the edit points on the
+  square's straight run out of the GraphML and write a square the editor marked slid with the fewest points, holdPts), and no bend point is ever added to make up for a move: the line changes only by the anchor (bend) points
   put and moved in the editor.
   Left as they are, drawn but not editable: logic gates, associations and dissociations (their geometry stays in
   CellDesigner's frames, so it stretches with the nodes).
