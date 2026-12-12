@@ -1024,9 +1024,9 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     function realizerOf(el) { return GE.realizerOf(el); }   // the node's own yEd realizer (of a group: the one shown)
     // after a move of nodes (a drag, the keys): each function given the nodes moved (their indices) puts what it keeps in
     // place (a terminal back onto its submap's border, create.js), in the same undo step
-    var moveFix, parseFix, keyTake;
+    var moveFix, parseFix, keyTake, paintFix, snapFix, commitFix;
     function __run15() {   // run at start, in order (__start)
-    moveFix = [], parseFix = [];   // parseFix: after the nodes are read, a format's part adds what moves with what (create.js terminals)
+    moveFix = [], parseFix = [], paintFix = [], snapFix = [], commitFix = [];   // parseFix: after the nodes are read, a format's part adds what moves with what (create.js terminals)
     keyTake = [];
     }   // an arrow key on the selection taken by a part of its own (create.js: a terminal round its submap): f(d, the key's event) true when taken
     function fixMoved(set, alone) {   // alone: moved with Shift. A fix may reorder the nodes (a tag joining a submap): the
@@ -1493,6 +1493,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       if (!o.parsed) parse();
       if (o.then) o.then();
       if (o.reparse) parse();
+      commitFix.forEach(function (f) { f(o); });   // a part's own follow-up in the same step (circles.js: a circle grown for a member made larger)
       if (o.sel || o.selE) {
         var n = o.sel || [], e = o.selE || [];
         shared.selN = []; shared.selP = []; shared.selE = []; shared.part = null;
@@ -3370,6 +3371,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
       hidMarks(over);   // hidden elements marked (hidden.js)
       svMarks(over);   // a state variable selected (create.js)
       linkPaint(out);   // an arc being drawn (create.js)
+      paintFix.forEach(function (f) { f(out, over); });   // a part's own marks (circles.js)
       overlay.innerHTML = out.concat(over).join('');
     }
 
@@ -3915,6 +3917,7 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
           if (drag.p != null) snap(drag);
           else if (drag.n != null && !e.altKey && !e.ctrlKey) snapNode(drag);
           if (gridSet.snap && !e.altKey && !e.ctrlKey) onGrid(drag);
+          if (drag.n != null) snapFix.forEach(function (f) { f(drag, e); });   // a part's own snapping, last (circles.js: onto a circle)
           if (drag.alone && !full()) tether(drag);
           mv.dx = drag.dx; mv.dy = drag.dy; shift();
           var aw = drag.away; if (aw) aw.x0 = Math.min(aw.x0, drag.dx), aw.x1 = Math.max(aw.x1, drag.dx), aw.y0 = Math.min(aw.y0, drag.dy), aw.y1 = Math.max(aw.y1, drag.dy);
@@ -4164,4 +4167,4 @@ import { draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepB
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { paintFix, snapFix, commitFix, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

@@ -2124,14 +2124,14 @@
     if (!Ls.length) return null;
     var Q = [];
     Ls.forEach(function (x) { [x[1].from, x[1].to].forEach(function (p) { if (!Q.some(function (q) { return Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.5; })) Q.push(p); }); });
-    if (Ls.length === 1 || Q.length < 3) Q.push(routeMiddle(Ls[0][1]));
-    var C = circleOf(Q);
+    if (!opt || !opt.C) { if (Ls.length === 1 || Q.length < 3) Q.push(routeMiddle(Ls[0][1])); }
+    var C = opt && opt.C ? opt.C : circleOf(Q);   // opt.C [cx, cy, r]: that circle (a circle of the editor's, circles.js), each line the shorter way round (half way round: forward, so two lines of a loop of two go one each side)
     if (!C) return null;
     var T = new Tags(t, G.doc), TAU = 2 * Math.PI, ang = function (p) { return Math.atan2(p[1] - C[1], p[0] - C[0]); };
     Ls.forEach(function (x) {
       var L = x[1], a = ang(L.from), b = ang(L.to), m = ang(routeMiddle(L)), ccw = ((b - a) % TAU + TAU) % TAU;
       if (ccw < 1e-9) return;   // both ends at one place on the circle
-      var span = ((m - a) % TAU + TAU) % TAU <= ccw ? ccw : ccw - TAU, n = Math.max(1, Math.ceil(Math.abs(span) / (Math.PI / 4) - 1e-9)), d = span / n, r = C[2] / Math.cos(d / 2);
+      var span = opt && opt.C ? (ccw <= Math.PI + 0.01 ? ccw : ccw - TAU) : ((m - a) % TAU + TAU) % TAU <= ccw ? ccw : ccw - TAU, n = Math.max(1, Math.ceil(Math.abs(span) / (Math.PI / 4) - 1e-9)), d = span / n, r = C[2] / Math.cos(d / 2);
       L.pts = []; L.kinds = [];
       for (var k = 0; k < n; k++) { var th = a + (k + 0.5) * d; L.pts.push([C[0] + r * Math.cos(th), C[1] + r * Math.sin(th)]); L.kinds.push('C'); }
       L.s = 0; L.quad = true;

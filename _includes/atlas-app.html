@@ -558,6 +558,8 @@ page, so its styles keep the base they were made on).
   #m2-edit-layer .m2-ed-snapline { fill: none; stroke: #c0c0c0; stroke-width: 1; }
   #m2-edit-layer .m2-ed-mark { fill: none; stroke: #c0c0c0; stroke-width: 1; }
   #m2-edit-layer .m2-ed-ghost { fill: none; stroke: #9aa0a6; stroke-width: 1; stroke-dasharray: 3 2; }
+  #m2-edit-layer .m2-ed-ring { fill: none; stroke: #2F80ED; stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }   /* a circle while editing (circles.js), never in an image */
+  #m2-edit-layer .m2-ed-ringsel { fill: none; stroke: #2F80ED; stroke-opacity: .28; pointer-events: none; }
   #m2-edit-layer .m2-ed-band { fill: none; stroke: #9aa0a6; stroke-width: 1.5; }   /* the area being selected: a solid grey outline, no fill */
   .m2-editing #m2-view { cursor: default; }
   /* while editing, a node moved past the picture's edge stays in sight until the map is drawn again (else
@@ -2042,19 +2044,20 @@ page, so its styles keep the base they were made on).
     { id: 'edit-line', head: 'Map, edit mode', name: 'Line', items: ['Save changes', '|', 'Add bend point', 'Make bends rounded or sharp', 'Lay along a circle', '|', 'Delete'] },
     { id: 'edit-cd-line', cd: true, head: 'Map, edit mode', name: 'Reaction line (CellDesigner)', items: ['Save changes', '|', 'Add bend point', 'Make main reactant or product', 'Make line curved or straight', 'Change identity', 'Make reversible or irreversible', '|', 'Delete'] },
     { id: 'edit-modulation', head: 'Map, edit mode', name: 'Modulation', items: ['Save changes', '|', 'Add bend point', 'Make bends rounded or sharp', 'Lay along a circle', 'Change identity', '|', 'Delete'] },
-    { id: 'edit-process', head: 'Map, edit mode', name: 'Process or reaction', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Turn process or logic gate', 'Change identity', 'Make reversible or irreversible', '|', 'Select all of this kind', '|', 'Delete'] },
+    { id: 'edit-process', head: 'Map, edit mode', name: 'Process or reaction', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Turn process or logic gate', 'Change identity', 'Make reversible or irreversible', 'Make a circle', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-gate', head: 'Map, edit mode', name: 'Logic gate', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Turn process or logic gate', 'Make <another kind>', '|', 'Select all of this kind', '|', 'Delete'] },
-    { id: 'edit-macromolecule', cd: false, head: 'Map, edit mode', name: 'Macromolecule (SBGN-ML)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Add state variable', 'Add unit of information', 'Change identity', 'Make multimer or monomer', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
-    { id: 'edit-naf', cd: false, head: 'Map, edit mode', name: 'Nucleic acid feature (SBGN-ML)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Add unit of information', 'Add unit of information ct:mRNA or ct:gene', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
-    { id: 'edit-af', cd: false, head: 'Map, edit mode', name: 'Activity (Activity Flow)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Make <another kind>', 'Remove unit of information', 'Add or edit unit of information text', 'Unit of information ct:mRNA or ct:gene', 'Remove unit of information text', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
-    { id: 'edit-glyph', head: 'Map, edit mode', name: 'Other node, complex', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Change identity', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
+    { id: 'edit-macromolecule', cd: false, head: 'Map, edit mode', name: 'Macromolecule (SBGN-ML)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Add state variable', 'Add unit of information', 'Change identity', 'Make multimer or monomer', 'Name by members', 'Repack complex', 'Make a circle', '|', 'Select all of this kind', '|', 'Delete'] },
+    { id: 'edit-naf', cd: false, head: 'Map, edit mode', name: 'Nucleic acid feature (SBGN-ML)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Add unit of information', 'Add unit of information ct:mRNA or ct:gene', 'Name by members', 'Repack complex', 'Make a circle', '|', 'Select all of this kind', '|', 'Delete'] },
+    { id: 'edit-af', cd: false, head: 'Map, edit mode', name: 'Activity (Activity Flow)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Make <another kind>', 'Remove unit of information', 'Add or edit unit of information text', 'Unit of information ct:mRNA or ct:gene', 'Remove unit of information text', 'Name by members', 'Repack complex', 'Make a circle', '|', 'Select all of this kind', '|', 'Delete'] },
+    { id: 'edit-glyph', head: 'Map, edit mode', name: 'Other node, complex', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Change identity', 'Name by members', 'Repack complex', 'Make a circle', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-sv', cd: false, head: 'Map, edit mode', name: 'State variable or unit of information (SBGN-ML)', items: ['Save changes', '|', 'Delete'] },
     { id: 'edit-cd-species', cd: true, head: 'Map, edit mode', name: 'Species (CellDesigner)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Add state variable', 'Add structural state', 'Add unit of information', 'Change identity', 'Make multimer or monomer', 'Set or replace image', 'Fit box to image', 'Remove image', 'Name by members', 'Repack complex', '|', 'Select all of this kind', '|', 'Delete'] },
+    { id: 'edit-circle', cd: false, head: 'Map, edit mode', name: 'Circle (SBGN-ML, GraphML)', items: ['Save changes', '|', 'Delete'] },
     { id: 'edit-cd-background', cd: true, head: 'Map, edit mode', name: 'Background image (CellDesigner)', items: ['Save changes', '|', 'Set or replace image', 'Fit box to image', '|', 'Delete'] },
     { id: 'edit-cd-residue', cd: true, head: 'Map, edit mode', name: 'Residue (CellDesigner)', items: ['Save changes', '|', 'Edit', 'Change state', '|', 'Delete'] },
     { id: 'edit-cd-unit', cd: true, head: 'Map, edit mode', name: 'Unit of information or structural state (CellDesigner)', items: ['Save changes', '|', 'Edit', 'Change unit', '|', 'Delete'] },
-    { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Save changes', '|', 'Cut', 'Copy', 'Paste', '|', 'Place name', 'Bring forward', 'Send backward', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|', 'Delete', '|'].concat(MENU_MAPTOOLS, '|', MENU_PAGE) },
-    { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', '|'].concat(MENU_MAPTOOLS, '|', MENU_PAGE) },
+    { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Save changes', '|', 'Cut', 'Copy', 'Paste', 'Add circle', '|', 'Place name', 'Bring forward', 'Send backward', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|', 'Delete', '|'].concat(MENU_MAPTOOLS, '|', MENU_PAGE) },
+    { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', 'Add circle', '|'].concat(MENU_MAPTOOLS, '|', MENU_PAGE) },
     { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Make a copy', 'Move to...', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Keep or stop keeping for offline', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
     { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Move to...', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
     { id: 'list-group', head: 'Map list', name: 'A group\'s heading', items: ['Rename group', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Remove group', 'Delete group') },
@@ -5305,9 +5308,11 @@ page, so its styles keep the base they were made on).
       var main = ed && window.m2EditMain && window.m2EditMain();   // an added reactant's or product's line of a CellDesigner reaction
       var bendsQ = ed && !unbend && window.m2EditBends && window.m2EditBends();   // a line of a GraphML or SBGN-ML map: Make bends rounded or Make bends sharp
       var circQ = ed && !unbend && window.m2EditCircle && window.m2EditCircle();   // and Lay along a circle
+      var ringQ = ed && !unbend && window.m2EditRing && window.m2EditRing();   // a circle (editor circles.js): Make a circle over a node of a selection, Add circle on empty space, Delete on a selected circle
       var kindQ = ed && unbend && window.m2EditBendKind && window.m2EditBendKind();   // a bend point of such a map: Make bend curved or Make bend sharp
       var mac = ed && !unbend && window.m2EditNodeItems && window.m2EditNodeItems();   // also under Turn process; a process (its other kinds), a macromolecule (Add state variable, Add unit of information, Make multimer or Make macromolecule) or a nucleic acid feature (Add unit of information, with ct:mRNA, with ct:gene) under the pointer (Full, SBGN-ML)
       var del = ed && !unbend && window.m2EditDelete && window.m2EditDelete();   // a state variable, unit of information, glyph the palette makes or empty compartment under the pointer (Full: SBGN-ML, CellDesigner and GraphML maps)
+      if (!del && ringQ && ringQ.del) del = ringQ.del;   // a circle selected: Delete takes it away
       // every bend point of the map, on empty map space only (a right click on a bend point means that
       // bend point)
       var unbendAll = ed && window.m2EditAllBends && window.m2EditAllBends();
@@ -5320,7 +5325,7 @@ page, so its styles keep the base they were made on).
       var saveQ = ed && window.m2EditSave && window.m2EditSave();
       if (saveQ) { item(box, 'Save changes', saveQ, '<span class="m2-cx-key">' + (/mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent) ? '\u2318S' : 'Ctrl+S') + '</span>'); sep(box); }
       var clipQ = ed && !unbend && window.m2EditClip && window.m2EditClip();
-      if (clipQ && clipQ.length) { clipQ.forEach(function (q) { item(box, q[0], q[1], q[2]); }); sep(box); }
+      if ((clipQ && clipQ.length) || (ringQ && ringQ.add)) { (clipQ || []).forEach(function (q) { item(box, q[0], q[1], q[2]); }); if (ringQ && ringQ.add) item(box, 'Add circle', ringQ.add); sep(box); }   // Add circle beside Paste: both put something where the click was
       if (unbend) { item(box, 'Remove bend point', unbend); if (kindQ) item(box, kindQ[0], kindQ[1]); }
       else if (bend) item(box, 'Add bend point', bend);
       else if (turn) item(box, turn.label, turn.go);
@@ -5335,6 +5340,7 @@ page, so its styles keep the base they were made on).
       var nameHere = ed && !unbend && window.m2EditNameHere && window.m2EditNameHere(true);   // and named by its members, above it
       if (nameHere) item(box, 'Name by members', nameHere).disabled = !!nameHere.same;   // greyed when the complex is already so named
       if (packHere) item(box, 'Repack complex', packHere);
+      if (ringQ && ringQ.make) item(box, 'Make a circle', ringQ.make);   // last of the changing items: a layout of several nodes, rarely used
       if (mac && mac.tail && mac.tail.length && box.lastChild && !box.lastChild.classList.contains('m2-sep')) sep(box);   // selection: a group of its own between changing and Delete
       if (mac && mac.tail) mac.tail.forEach(function (q) { item(box, q[0], q[1]); });
       if (del) { if (box.lastChild && !box.lastChild.classList.contains('m2-sep')) sep(box); item(box, 'Delete', del, '<span class="m2-cx-key">' + (/mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent) ? '\u232B' : 'Del') + '</span>'); }   // the line also after a submenu item; its key beside it, as Switch to edit's

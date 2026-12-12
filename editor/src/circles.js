@@ -1,0 +1,450 @@
+import { shared, V } from './state.js';
+import { GE, HANDLE, Y, asSpace, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, name, nodes2, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, rclick, setBoxes, setText, site, snapFix, sx, sy, warn } from './core.js';
+import { sbJs } from './engines.js';
+import { link, tool } from './create.js';
+
+    // ---------- circles (book/make-a-circle-2.html; notes/make-a-circle/design.md) ----------
+    // A circle is a centre, a radius and its members (node ids), kept beside the map in this browser, never in the file:
+    // what it makes (places, ports, Curve points) is in the file as any move. GraphML and SBGN-ML maps (lines that can be
+    // curved). A member's place: a molecule's centre on the circle; a process at one of the four places where the circle
+    // runs level or upright, the middles of its two sides on the circle, its consumption and production ports one unit
+    // past them, so its lines run along the circle from its sides. Lines between neighbouring members laid along the
+    // circle (sbgn_edit circle). Drawn while editing only: a thin dashed ring, selected a pale band with eight handles.
+    var KEY, THETA, TOL, ADD_R;   // set in __run1
+    var PLACES;   // top, right, bottom, left: the circle level or upright there
+    var escFor, sel, selKey, tap, drag, snapAt, busy;   // busy: a circle's own writing under way, its readings not followed
+    function active() { return on && V.current === map && !!shared.text && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends(); }
+    function store() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }
+    function mapKey() { return (site && site.id) || name || (map && map.id); }   // as core.js hidKey: map.id is 'edit' for every map
+    function list() { var k = mapKey(); return k ? (store()[k] || []) : []; }
+    function save(L) {
+      var o = store(), id = mapKey();
+      if (!id) return;
+      L.forEach(function (c) {   // every state a circle has been in (place, size, members), so an undo or redo finds it again (follow)
+        var now = { x: c.x, y: c.y, r: c.r, m: c.m.slice() }, h = c.h || (c.h = []);
+        if (!h.some(function (q) { return q.x === now.x && q.y === now.y && q.r === now.r && q.m.join() === now.m.join(); })) { h.push(now); if (h.length > 40) h.shift(); }
+      });
+      if (L.length) o[id] = L; else delete o[id];
+      try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
+    }
+    function putList(L) { save(L); sel = -1; paint(); }   // an undo or redo of Add circle or of a circle deleted (V.setDid)
+    function did(was) { V.setDid(putList, was, list()); }
+    function centre(i) { var b = boxOf(i); return [b[0] + b[2] / 2, b[1] + b[3] / 2]; }
+    function idx() { var o = {}; nodes2.forEach(function (n, i) { o[n.id] = i; }); return o; }
+    function isProc(i) { var n = nodes2[i]; return !!n.hub && n.shape.kind !== 'Operator'; }
+    function placeable(i) { var n = nodes2[i]; return !n.comp && !(n.up != null && !nodes2[n.up].comp) && n.shape.kind !== 'Tag'; }
+    function angleOf(C, p) { return Math.atan2(p[1] - C[1], p[0] - C[0]); }
+    function nearPlace(phi, taken) {   // the level or upright place nearest phi, not taken
+      var best = -1, bd = Infinity;
+      PLACES.forEach(function (q, k) { if (taken && taken[k]) return; var d = Math.abs(Math.atan2(Math.sin(phi - q), Math.cos(phi - q))); if (d < bd) { bd = d; best = k; } });
+      return best;
+    }
+    function along(i, phi) { var b = boxOf(i); return Math.abs(Math.sin(phi)) > 0.5 ? b[2] : b[3]; }   // a process's side along the circle at place phi
+    // where node i's centre goes on circle C at angle phi (a process at its place: its side middles on the circle)
+    function spot(C, i, phi) {
+      var d = C[2];
+      if (isProc(i)) { var s = along(i, phi); d = Math.sqrt(Math.max(0, C[2] * C[2] - s * s / 4)); }
+      return [C[0] + d * Math.cos(phi), C[1] + d * Math.sin(phi)];
+    }
+    // the points of node i that lie on its circle: a molecule's centre, a process's two side middles along the circle
+    function onPts(C, i) {
+      var c = centre(i);
+      if (!isProc(i)) return [c];
+      var b = boxOf(i), lev = Math.abs(c[1] - C[1]) >= Math.abs(c[0] - C[0]);
+      return lev ? [[c[0] - b[2] / 2, c[1]], [c[0] + b[2] / 2, c[1]]] : [[c[0], c[1] - b[3] / 2], [c[0], c[1] + b[3] / 2]];
+    }
+    function off(C, p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]); }
+    function fit(P) {   // a circle through the points (least squares, Kasa), or null
+      var n = P.length;
+      if (n < 3) return null;
+      var mx = 0, my = 0; P.forEach(function (p) { mx += p[0] / n; my += p[1] / n; });
+      var suu = 0, svv = 0, suv = 0, suuu = 0, svvv = 0, suvv = 0, svuu = 0;
+      P.forEach(function (p) { var u = p[0] - mx, v = p[1] - my; suu += u * u; svv += v * v; suv += u * v; suuu += u * u * u; svvv += v * v * v; suvv += u * v * v; svuu += v * u * u; });
+      var det = suu * svv - suv * suv;
+      if (Math.abs(det) < 1e-9) return null;
+      var a = (suuu + suvv) / 2, b = (svvv + svuu) / 2, uc = (a * svv - b * suv) / det, vc = (b * suu - a * suv) / det;
+      var R = Math.sqrt(uc * uc + vc * vc + (suu + svv) / n);
+      return isFinite(R) && R > 0 ? [uc + mx, vc + my, R] : null;
+    }
+    // the smallest radius for members ms (node indices) at angles A: each member's half extent along the radius plus 10
+    // (two members facing each other stay 20 apart), s / (2 sin 12 degrees) for each process (the line meets its side at
+    // 12 degrees or less), and the members' extents along the circle with 21 between each (an arrowhead and 10 of line)
+    function rmin(ms, A) {
+      var r = 0, round = 0;
+      ms.forEach(function (i, j) {
+        var b = boxOf(i), c = Math.abs(Math.cos(A[j])), s = Math.abs(Math.sin(A[j]));
+        r = Math.max(r, b[2] / 2 * c + b[3] / 2 * s + 10);
+        if (isProc(i)) r = Math.max(r, along(i, A[j]) / (2 * Math.sin(THETA)));
+        round += b[2] * s + b[3] * c + 21;
+      });
+      return Math.ceil(Math.max(r, round / (2 * Math.PI)));
+    }
+    function circleOf(c) { return [c.x, c.y, c.r]; }
+
+    // ---- writing: every member put on circle C (at its angle from the old centre O; a process at its nearest free
+    // place), the processes' ports set, the lines between neighbouring members laid along it; into the step under way
+    function settle(c, C, O) { busy++; try { settle1(c, C, O); } finally { busy--; } }
+    function settle1(c, C, O) {
+      var ix = idx(), ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
+      if (!ms.length) return;
+      var A = ms.map(function (i) { return angleOf(O || C, centre(i)); }), taken = {};
+      ms.forEach(function (i, j) { if (!isProc(i)) return; var k = nearPlace(A[j], taken); if (k < 0) return; taken[k] = 1; A[j] = PLACES[k]; });
+      var nb = {};
+      ms.forEach(function (i, j) { var b = boxOf(i), p = spot(C, i, A[j]); nb[i] = [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]].map(function (v) { return +fmt(v); }); });
+      setBoxes(nb);
+      ix = idx(); ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
+      var list2 = [], ids = lines(ms, C);
+      ms.forEach(function (i, j) { if (isProc(i)) list2 = list2.concat(procEnds(i, A[j])); });
+      list2 = list2.concat(molEnds(ms, C, ids));
+      if (list2.length) { setText(endsText(list2)); parse(); }
+      if (ids.length) { var t2 = sbJs.circle(shared.text, ids, { C: C }); if (t2 && t2 !== shared.text) { setText(t2); parse(); } }
+      c.x = C[0]; c.y = C[1]; c.r = C[2];
+    }
+    // the ends at process i placed at phi: consumption and production along the circle one unit past its sides, the
+    // consumption on the side its line comes from; a modifier's on the side facing it
+    function procEnds(i, phi) {
+      var b = boxOf(i), p = centre(i), T = [-Math.sin(phi), Math.cos(phi)], N = [Math.cos(phi), Math.sin(phi)];
+      var s = along(i, phi), o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, out = [];
+      var other = function (e, end) { var q = centre(end ? e.s : e.t); return [q[0] - p[0], q[1] - p[1]]; };
+      edges2.forEach(function (e, k) {
+        [0, 1].forEach(function (end) {
+          if ((end ? e.t : e.s) !== i || (end ? e.s : e.t) == null || sIn) return;
+          var role = hubEnd(k, end), q = other(e, end), d = q[0] * T[0] + q[1] * T[1];
+          if (role === 'in') sIn = d >= 0 ? 1 : -1; else if (role === 'out') sIn = d >= 0 ? -1 : 1;
+        });
+      });
+      sIn = sIn || -1;
+      edges2.forEach(function (e, k) {
+        [0, 1].forEach(function (end) {
+          if ((end ? e.t : e.s) !== i) return;
+          var role = hubEnd(k, end), to;
+          if (role === 'in' || role === 'out') { var g = (role === 'in' ? sIn : -sIn) * (s / 2 + 1); to = [g * T[0], g * T[1]]; }
+          else { var q = (end ? e.s : e.t) == null ? [N[0], N[1]] : other(e, end), m = (q[0] * N[0] + q[1] * N[1]) >= 0 ? 1 : -1; to = [m * o / 2 * N[0], m * o / 2 * N[1]]; }
+          out.push({ k: k, end: end, to: to });
+        });
+      });
+      return out;
+    }
+    // the ends at molecules of the lines laid (ids): where the circle leaves the molecule's box toward the line's other
+    // end (the shorter way round), so the line starts on the circle at the box's border
+    function molEnds(ms, C, ids) {
+      var out = [], on = {}, TAU = 2 * Math.PI;
+      ms.forEach(function (i) { on[i] = 1; });
+      edges2.forEach(function (e, k) {
+        if (ids.indexOf(e.id) < 0) return;
+        [0, 1].forEach(function (end) {
+          var i = end ? e.t : e.s, o = end ? e.s : e.t;
+          if (!on[i] || isProc(i)) return;
+          var a = angleOf(C, centre(i)), d = ((angleOf(C, centre(o)) - a) % TAU + TAU) % TAU, sg = d <= Math.PI + 0.01 ? 1 : -1;
+          if (end) sg = d >= Math.PI - 0.01 ? -1 : 1;   // a line coming in: from the side its source is on (half way round: the forward way, as sbgn_edit circle)
+          var b = boxOf(i), inBox = function (t) { var x = C[0] + C[2] * Math.cos(a + sg * t), y = C[1] + C[2] * Math.sin(a + sg * t); return x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3]; };
+          var lo = 0, hi = Math.PI / 2;
+          if (inBox(hi)) return;
+          for (var n = 0; n < 30; n++) { var mid = (lo + hi) / 2; if (inBox(mid)) lo = mid; else hi = mid; }
+          var c = centre(i), x = C[0] + C[2] * Math.cos(a + sg * hi), y = C[1] + C[2] * Math.sin(a + sg * hi);
+          out.push({ k: k, end: end, to: [x - c[0], y - c[1]] });
+        });
+      });
+      return out;
+    }
+    function endsText(list2) {   // the ends written (as core.js setPorts, without its undo step)
+      var all = Array.prototype.slice.call(doc.getElementsByTagNameNS(Y, 'Path')), by = new Map();
+      list2.forEach(function (pp) {
+        var e = edges2[pp.k], a = pp.end ? ['tx', 'ty'] : ['sx', 'sy'], nth = all.indexOf(e.path);
+        if (nth < 0) return;
+        by.set(nth, (by.get(nth) || []).concat([[a[0], fmt(pp.to[0])], [a[1], fmt(pp.to[1])]]));
+      });
+      return by.size ? GE.ends(shared.text, by) : shared.text;
+    }
+    // the lines between neighbouring members (no other member on the shorter way between them), by id: a process's
+    // consumption and production, a line between two molecules; never a modifier
+    function lines(ms, C) {
+      var A = {}, out = [], TAU = 2 * Math.PI;
+      ms.forEach(function (i) { A[i] = angleOf(C, centre(i)); });
+      var flow = function (k, end, i) { if (!isProc(i)) return true; var r = hubEnd(k, end); return r === 'in' || r === 'out'; };   // at a process, only its consumption and production
+      edges2.forEach(function (e, k) {
+        if (e.s == null || e.t == null || A[e.s] == null || A[e.t] == null || e.s === e.t) return;
+        if (!flow(k, 0, e.s) || !flow(k, 1, e.t)) return;   // a modifier keeps its own way to the process's side
+        var a = A[e.s], d = ((A[e.t] - a) % TAU + TAU) % TAU, cw = d <= Math.PI, span = cw ? d : TAU - d;
+        var between = ms.some(function (j) { if (j === e.s || j === e.t) return false; var q = ((A[j] - a) % TAU + TAU) % TAU; return cw ? q > 1e-6 && q < span - 1e-6 : q > TAU - span + 1e-6 && q < TAU - 1e-6; });
+        if (!between) out.push(e.id);
+      });
+      return out;
+    }
+
+    // ---- Make a circle: the selected nodes joined in one loop by their lines, put on a new circle, one undo step
+    function loopOf(sel0) {   // the loop's nodes in order, or a refusal's words
+      // nb[i]: neighbour -> how many lines join them, so two nodes joined both ways are a loop of two
+      var S = new Set(sel0.filter(placeable)), nb = {}, deg = function (i) { var n = 0; for (var j in nb[i]) n += nb[i][j]; return n; };
+      S.forEach(function (i) { nb[i] = {}; });
+      edges2.forEach(function (e) { if (e.s != null && e.t != null && e.s !== e.t && S.has(e.s) && S.has(e.t)) { nb[e.s][e.t] = (nb[e.s][e.t] || 0) + 1; nb[e.t][e.s] = (nb[e.t][e.s] || 0) + 1; } });
+      var gone = true;
+      while (gone) { gone = false; S.forEach(function (i) { if (deg(i) < 2) { S.delete(i); Object.keys(nb[i]).forEach(function (j) { delete nb[j][i]; }); gone = true; } }); }
+      if (!S.size) return 'No loop among the selected.';
+      var bad = false; S.forEach(function (i) { if (deg(i) !== 2) bad = true; });
+      if (bad) return 'More than one loop among the selected.';
+      var first = S.values().next().value, order = [first], prev = null, cur = first;
+      for (;;) { var nx = Object.keys(nb[cur]).map(Number).filter(function (j) { return j !== prev; })[0]; if (nx === first || nx == null) break; order.push(nx); prev = cur; cur = nx; }
+      if (order.length !== S.size) return 'More than one loop among the selected.';
+      var fwd = 0;   // the flow's way round: lines from each node to the next
+      order.forEach(function (i, j) { var n2 = order[(j + 1) % order.length]; edges2.forEach(function (e) { if (e.s === i && e.t === n2) fwd++; else if (e.s === n2 && e.t === i) fwd--; }); });
+      if (fwd < 0) order.reverse();
+      if (order.filter(isProc).length > 4) return 'Make a circle takes up to four processes.';
+      return order;
+    }
+    function angles(order) {   // processes at the level and upright places in order, molecules spread evenly between them
+      var P = order.map(function (i, j) { return isProc(i) ? j : -1; }).filter(function (j) { return j >= 0; }), n = order.length, A = new Array(n);
+      if (!P.length) { order.forEach(function (i, j) { A[j] = Math.PI + j * 2 * Math.PI / n; }); return A; }
+      var at4 = [[-Math.PI / 2], [-Math.PI / 2, Math.PI / 2], [-Math.PI / 2, 0, Math.PI / 2], PLACES][P.length - 1];
+      P.forEach(function (j, q) { A[j] = at4[q]; });
+      P.forEach(function (j, q) {
+        var j2 = P[(q + 1) % P.length], a0 = at4[q], a1 = at4[(q + 1) % P.length], gap = ((a1 - a0) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) || 2 * Math.PI;
+        var mids = []; for (var k = (j + 1) % n; k !== j2; k = (k + 1) % n) mids.push(k);
+        mids.forEach(function (k, t) { A[k] = a0 + gap * (t + 1) / (mids.length + 1); });
+      });
+      return A;
+    }
+    function make() {
+      var order = loopOf(shared.selN.slice());
+      if (typeof order === 'string') { warn(order); return; }
+      var A = angles(order), cs = order.map(centre), cx = 0, cy = 0;
+      cs.forEach(function (p) { cx += p[0] / cs.length; cy += p[1] / cs.length; });
+      var mean = 0; cs.forEach(function (p) { mean += Math.hypot(p[0] - cx, p[1] - cy) / cs.length; });
+      var C = [Math.round(cx), Math.round(cy), Math.max(rmin(order, A), Math.round(mean))];
+      var c = { x: C[0], y: C[1], r: C[2], m: order.map(function (i) { return nodes2[i].id; }) }, ids = c.m.slice();
+      commit(null, { name: 'made a circle', sel: ids, parsed: true, write: function () {
+        var nb = {};
+        busy++;
+        order.forEach(function (i, j) { var b = boxOf(i), p = spot(C, i, A[j]); nb[i] = [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]].map(function (v) { return +fmt(v); }); });
+        try { setBoxes(nb); settle(c, C, C); } finally { busy--; }
+        var L = list(); L.forEach(function (o) { o.m = o.m.filter(function (id) { return ids.indexOf(id) < 0; }); });   // a member of another circle leaves it, that circle kept (its earlier state found again on undo, follow)
+        L.push(c); save(L);   // kept before the step's follow-ups read it (grow)
+      } });
+      sel = -1; paint();
+    }
+
+    // ---- following the file: after every reading (an undo, a redo, a change), each circle found again: among the states it
+    // has been in (save), the one with the most members, all on it (an undo of a move, a resize or a join, and its redo);
+    // else fitted again through its members (three points or more); else the members still on it kept, the others let
+    // go; a circle whose members are all elsewhere kept aside (off) for a redo
+    function follow() {
+      if (busy || !active()) return;
+      var L = list(), ix = idx(), ch = false;
+      var onC = function (C, id) { return onPts(C, ix[id]).every(function (p) { return off(C, p) <= TOL; }); };
+      L.forEach(function (c) {
+        var best = null, bn = -1;   // a state with no members counts (a circle added, then a node joined: its undo)
+        [{ x: c.x, y: c.y, r: c.r, m: c.m }].concat((c.h || []).slice().reverse()).forEach(function (q) {
+          var ms = q.m.filter(function (id) { return ix[id] != null; });
+          if (ms.length > bn && ms.every(function (id) { return onC([q.x, q.y, q.r], id); })) { best = { x: q.x, y: q.y, r: q.r, m: ms }; bn = ms.length; }
+        });
+        if (best) {
+          if (best.x !== c.x || best.y !== c.y || best.r !== c.r || best.m.join() !== c.m.join() || c.off) { c.x = best.x; c.y = best.y; c.r = best.r; c.m = best.m; c.off = false; ch = true; }
+          return;
+        }
+        var ms = c.m.filter(function (id) { return ix[id] != null; });
+        if (ms.length !== c.m.length) { c.m = ms; ch = true; }
+        if (!ms.length) return;
+        var P = []; ms.forEach(function (id) { P = P.concat(onPts(circleOf(c), ix[id])); });
+        var F = fit(P);
+        if (F && P.every(function (p) { return off(F, p) <= TOL; })) {
+          c.x = +F[0].toFixed(2); c.y = +F[1].toFixed(2); c.r = +F[2].toFixed(2); c.off = false; ch = true;
+          return;
+        }
+        var keep = ms.filter(function (id) { return onC(circleOf(c), id); });
+        if (keep.length) { if (keep.length !== ms.length || c.off) { c.m = keep; c.off = false; ch = true; } }
+        else if (!c.off) { c.off = true; ch = true; }
+      });
+      if (ch) save(L);
+    }
+    // a member made larger: its circle grown to the new smallest radius, in the same step (commit)
+    function grow() {
+      if (!active()) return;
+      var L = list(), ix = idx(), ch = false;
+      L.forEach(function (c) {
+        if (c.off) return;
+        var ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
+        if (!ms.length) return;
+        var A = ms.map(function (i) { return angleOf(circleOf(c), centre(i)); }), need = rmin(ms, A);
+        if (need > c.r + 0.01) { settle(c, [c.x, c.y, need], circleOf(c)); ch = true; }
+      });
+      if (ch) save(L);
+    }
+
+    // ---- drawing (core.js paint)
+    function marks(out, over) {
+      if (!active()) { if (sel >= 0) sel = -1; return; }
+      if (selKey !== mapKey()) { sel = -1; selKey = mapKey(); }   // another map: nothing of the last one selected
+      if (sel >= 0 && (shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel)) sel = -1;   // something else selected: let go
+      var L = list();
+      if (sel >= L.length) sel = -1;
+      L.forEach(function (c, k) {
+        if (c.off) return;
+        var C = drag && drag.k === k ? drag.C : circleOf(c), X = sx(C[0]), Yc = sy(C[1]), R = C[2] * V.z;
+        if (k === sel || k === snapAt) over.push('<circle class="m2-ed-ringsel" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '" stroke-width="' + f1(Math.max(4, 7 * V.z)) + '"/>');
+        over.push('<circle class="m2-ed-ring" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');
+        if (k === sel) {   // the four corner handles of its square (the side ones would lie on the members at the four places)
+          var hs = Math.max(2, HANDLE * V.z), o = 3.3 * V.z, L0 = sx(C[0] - C[2]) - o, T0 = sy(C[1] - C[2]) - o, R0 = sx(C[0] + C[2]) + o, B0 = sy(C[1] + C[2]) + o;
+          [[L0, T0], [R0, T0], [L0, B0], [R0, B0]].forEach(function (q) { over.push('<rect class="m2-ed-handle" x="' + f1(q[0] - hs / 2) + '" y="' + f1(q[1] - hs / 2) + '" width="' + f1(hs) + '" height="' + f1(hs) + '"/>'); });
+        }
+        if (drag && drag.k === k && drag.ghosts) drag.ghosts.forEach(function (b) { over.push('<rect class="m2-ed-ghost" x="' + f1(sx(b[0])) + '" y="' + f1(sy(b[1])) + '" width="' + f1(b[2] * V.z) + '" height="' + f1(b[3] * V.z) + '"/>'); });
+      });
+    }
+
+    // ---- the drag of a node: onto a circle (6 px on screen), along it while a member (30 px), off it beyond
+    function snap(d, e) {
+      snapAt = -1;
+      if (!active() || e.altKey || e.ctrlKey || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || !placeable(d.n)) return;
+      var i = d.n, id = nodes2[i].id, b = boxOf(i), p = [b[0] + b[2] / 2 + d.dx, b[1] + b[3] / 2 + d.dy], L = list(), best = -1, bd = Infinity;
+      L.forEach(function (c, k) {
+        if (c.off) return;
+        var reach = (c.m.indexOf(id) >= 0 ? 30 : 6) / V.z, dd = Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r);
+        if (dd <= reach && dd < bd) { bd = dd; best = k; }
+      });
+      if (best < 0) return;
+      var c = L[best], C = circleOf(c), phi = angleOf(C, p);
+      if (isProc(i)) {
+        var ix = idx(), taken = {};
+        c.m.forEach(function (o) { var j = ix[o]; if (j == null || j === i || !isProc(j)) return; taken[nearPlace(angleOf(C, centre(j)))] = 1; });
+        var k2 = nearPlace(phi, taken);
+        if (k2 < 0) return;
+        phi = PLACES[k2];
+      }
+      var q = spot(C, i, phi);
+      d.dx = Math.round((q[0] - b[0] - b[2] / 2) * 100) / 100; d.dy = Math.round((q[1] - b[1] - b[3] / 2) * 100) / 100;
+      d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = [];
+      snapAt = best;
+    }
+    // after the drop (core.js fixMoved, in the move's step): a node on a circle joins it (or stays), its lines laid along
+    // it and a process's ports set; a member dropped off it leaves, its lines kept as they are
+    function dropped(set) {
+      snapAt = -1;
+      if (!active() || set.size !== 1) return;
+      var i = set.values().next().value, id = nodes2[i].id, L = list(), ch = false;
+      L.forEach(function (c) {
+        if (c.off) return;
+        var on2 = onPts(circleOf(c), i).every(function (p) { return off(circleOf(c), p) <= TOL; }), was = c.m.indexOf(id) >= 0;
+        if (on2 && placeable(i)) {
+          if (!was) c.m.push(id);
+          var ix = idx(), ms = c.m.map(function (o) { return ix[o]; }).filter(function (j) { return j != null; });
+          var need = rmin(ms, ms.map(function (j) { return angleOf(circleOf(c), centre(j)); }));
+          settle(c, [c.x, c.y, Math.max(c.r, need)], circleOf(c));
+          shared.dirty = true; ch = true;
+        } else if (was) { c.m.splice(c.m.indexOf(id), 1); ch = true; }
+      });
+      if (ch) save(L);
+    }
+
+    // ---- the circle itself: selected by a click on free space inside it, moved by a drag inside it, resized by its handles
+    function free(P) { var h = hit(P); return (!h || (h.n != null && h.p == null && asSpace(h.n))) && !edgeAt(P); }
+    function inside(c, P, pad) { return Math.hypot(P[0] - c.x, P[1] - c.y) <= c.r + (pad || 0); }
+    function circleAt(P) {   // the smallest circle round P, as an index, or -1
+      var L = list(), best = -1;
+      L.forEach(function (c, k) { if (!c.off && inside(c, P, 6 / V.z) && (best < 0 || c.r < L[best].r)) best = k; });
+      return best;
+    }
+    function handleAt(c, P) {   // which handle of the selected circle's box is under P: [hx, hy] (0, 1, 2), or null
+      var b = [c.x - c.r, c.y - c.r, 2 * c.r, 2 * c.r], tol = Math.max(5, 8 / V.z), o = 3.3, hx = -1, hy = -1;
+      [b[0] - o, b[0] + b[2] / 2, b[0] + b[2] + o].forEach(function (x, k) { if (Math.abs(P[0] - x) <= tol) hx = k; });
+      [b[1] - o, b[1] + b[3] / 2, b[1] + b[3] + o].forEach(function (y, k) { if (Math.abs(P[1] - y) <= tol) hy = k; });
+      return hx >= 0 && hy >= 0 && hx !== 1 && hy !== 1 ? [hx, hy] : null;   // the corners only
+    }
+    function memberIdx(c) { var ix = idx(); return c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; }); }
+    function ghosts(c, C) {   // where the members go, as outlines, while the circle is dragged
+      var ms = memberIdx(c), A = ms.map(function (i) { return angleOf(circleOf(c), centre(i)); }), taken = {};
+      return ms.map(function (i, j) {
+        var phi = A[j];
+        if (isProc(i)) { var k = nearPlace(phi, taken); if (k >= 0) { taken[k] = 1; phi = PLACES[k]; } }
+        var b = boxOf(i), q = spot(C, i, phi);
+        return [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]];
+      });
+    }
+    function down(e) {
+      tap = null;
+      if (e.button !== 0 || !active() || !V.view.contains(e.target) || !editing(e) || tool || link) return;   // a palette tool or a line in hand: the press is theirs
+      var P = at(e), L = list();
+      if (sel >= 0 && L[sel]) {
+        var c = L[sel], hd = handleAt(c, P);
+        if (!hd && !(inside(c, P) && free(P))) { sel = -1; paint(); return; }   // a press elsewhere: let go, the press goes on as usual
+        e.preventDefault(); e.stopImmediatePropagation();
+        var el = V.view, k = sel, d0 = Math.hypot(P[0] - c.x, P[1] - c.y), ms = memberIdx(c);
+        var floor = ms.length ? rmin(ms, ms.map(function (i) { return angleOf(circleOf(c), centre(i)); })) : 1;
+        drag = { k: k, C: circleOf(c), ghosts: null };
+        try { el.setPointerCapture(e.pointerId); } catch (er) {}
+        var move = function (ev) {
+          var Q = at(ev);
+          if (hd) drag.C = [c.x, c.y, Math.max(floor, Math.round(c.r + Math.hypot(Q[0] - c.x, Q[1] - c.y) - d0))];
+          else drag.C = [Math.round(c.x + Q[0] - P[0]), Math.round(c.y + Q[1] - P[1]), c.r];
+          drag.ghosts = ms.length ? ghosts(c, drag.C) : null;
+          paint();
+        };
+        var up = function () {
+          el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+          var C = drag.C; drag = null;
+          if (Math.abs(C[0] - c.x) + Math.abs(C[1] - c.y) + Math.abs(C[2] - c.r) < 0.5) { paint(); return; }
+          if (!ms.length) { var was = list(); L[k].x = C[0]; L[k].y = C[1]; L[k].r = C[2]; save(L); did(was); sel = k; paint(); return; }
+          var cc = L[k], O = circleOf(cc);
+          commit(null, { name: hd ? 'circle resized' : 'circle moved', parsed: true, keepSel: true, write: function () { settle(cc, C, O); save(L); } });   // kept before the step's follow-ups read it (grow)
+          sel = k; paint();
+        };
+        el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+        return;
+      }
+      if (!e.shiftKey && circleAt(P) >= 0 && free(P)) tap = { x: e.clientX, y: e.clientY, P: P };   // taken on release, so a drag still moves the map or draws an area
+    }
+    function up(e) {   // a click (no move) on free space inside a circle: that circle selected, after the editor's own click cleared the selection
+      var t = tap; tap = null;
+      if (!t || e.button !== 0 || Math.hypot(e.clientX - t.x, e.clientY - t.y) >= 5 || !active()) return;
+      var k = circleAt(t.P);
+      if (k >= 0) setTimeout(function () { if (!shared.selN.length && !shared.selE.length && !shared.selP.length && active()) { sel = k; paint(); } }, 0);
+    }
+    function remove() {
+      var L = list(), was = JSON.parse(JSON.stringify(L));
+      if (sel < 0 || !L[sel]) return;
+      L.splice(sel, 1); save(L); did(was); sel = -1; paint();
+    }
+    function add(P) {
+      var L = list(), was = JSON.parse(JSON.stringify(L));
+      L.push({ x: Math.round(P[0]), y: Math.round(P[1]), r: ADD_R, m: [] }); save(L); did(was);
+      shared.selN = []; shared.selE = []; shared.selP = []; sel = L.length - 1; paint();
+    }
+    function cursor(P, nothing) {
+      if (!active() || sel < 0 || drag) return null;
+      var c = list()[sel];
+      if (!c) return null;
+      var hd = handleAt(c, P);
+      if (hd) return hd[0] === hd[1] ? 'nwse-resize' : 'nesw-resize';
+      return nothing && inside(c, P) ? 'move' : null;
+    }
+    function ownAt(P) { var c = sel >= 0 && list()[sel]; return !!(c && active() && P && inside(c, P) && free(P)); }   // a right click on the selected circle: its own menu
+
+    function __run1() {
+    KEY = 'atlas-circles'; THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50;
+    PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+    escFor = false; sel = -1; tap = null; drag = null; snapAt = -1; busy = 0;
+    paintFix.push(marks); snapFix.push(snap); moveFix.push(dropped); parseFix.push(follow); commitFix.push(grow);
+    ownMenus.push(ownAt); ownCursors.push(cursor);
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('keydown', function (e) {   // Delete or Backspace removes the selected circle, Esc lets it go
+      if (e.key === 'Escape') { var hb = document.getElementById('m2-ed-help-box'); escFor = !!document.querySelector('.m2-cx') || !!(hb && !hb.hidden) || !!tool || !!link; }   // a menu, the help box or a tool in hand takes this Esc
+      if (sel < 0 || selKey !== mapKey() || !active() || shared.selN.length || shared.selE.length || shared.selP.length || shared.typing || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector('.m2-cx')) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); remove(); }
+    }, true);
+    document.addEventListener('keydown', function (e) {   // Esc lets the circle go, once a window or list open has taken its own
+      if (sel >= 0 && e.key === 'Escape' && !e.defaultPrevented && !escFor) { sel = -1; paint(); }
+      escFor = false;
+    });
+    // the right-click menu (atlas-app.html): on the selected circle its own menu, Delete alone (as a background image's);
+    // Make a circle over a node of two or more selected, last of the node's changing items; Add circle on empty map space,
+    // beside Paste (both put something where the click was)
+    window.m2EditRing = function () {
+      if (!active() || !rclick) return null;
+      if (ownAt(rclick)) return { del: remove };
+      var h = hit(rclick);
+      if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2) return { make: make };
+      if (emptyClick() && !edgeAt(rclick)) { var P = rclick.slice(); return { add: function () { add(P); } }; }
+      return null;
+    };
+    window.m2EditCircles = function () { return list(); };   // the tests read the circles kept
+    }
+    export function __start() { __run1(); }

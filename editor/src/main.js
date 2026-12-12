@@ -12,6 +12,7 @@ import { __start as start_cdcreate } from './cdcreate.js';
 import { __start as start_sbcreate } from './sbcreate.js';
 import { __start as start_help } from './help.js';
 import { __start as start_own } from './own.js';
+import { __start as start_circles } from './circles.js';
 import { aheadSoon, away, buttons, chooseFolder, map, on, paint, picWait, repo, sendWaiting, shown, stop, syncFolder, token, unkeep } from './core.js';
 import { cdFormat, cdKept, cdShown, warmUp } from './celldesigner.js';
 import { graphmlFormat } from './graphml.js';
@@ -36,6 +37,7 @@ window.m2Editor = function (v) {
     start_sbcreate();
     start_help();
     start_own();
+    start_circles();
     var tools = registry();   // tools' commands for the map shown (tools.js); a run is handed the map, its text and add, a new map under it (own.js fromTool)
     var shownMap = function () { var m = v.current; return m ? { id: m.id, name: own.tool.name(m.id), kind: own.tool.kind(m.id) } : null; };
     window.m2Tools = {

@@ -1,0 +1,247 @@
+// Circles in the editor (circles.js; sbgn_edit circle with a given circle), on a small SBGN-ML map written here: ERK and
+// ERK-P joined by two processes (phosphorylation by MEK, dephosphorylation by DUSP6), opened by Add map from file:
+//   1. all selected, the right-click on ERK offers Make a circle; chosen: one circle kept, its four members ERK, the two
+//      processes and ERK-P (the enzymes left out), the molecules' centres and the processes' side middles on it, its
+//      radius at least the smallest (50), the processes level, the four lines on the circle's side drawn as curves; drawn
+//      while editing as a dashed ring, never in the map's drawing;
+//   2. undo: the file as it was; redo: as made;
+//   3. a click on free space inside the circle selects it (a band and handles); its corner handle dragged out: the circle
+//      larger, every member on it; dragged far in: the circle never under its smallest radius; one undo step each;
+//   4. the selected circle dragged by its inside: moved with its members, one undo step;
+//   5. Delete removes the circle, the file unchanged;
+//   6. Add circle on empty map space: a circle of radius 50, selected; MEK dragged near its rim lands on it and joins it;
+//      undone, MEK off it; redone, a member; the circle of one member moved and undone, back and drawn;
+//   7. ERK made wider in Properties while on a circle: the circle grown in the same step, ERK on it;
+//   8. an Activity Flow map of two activities joined both ways: Make a circle takes them, a line on each side, the
+//      lines' ends on the circle at the boxes' borders.
+// Nothing is saved (no token). No script error.
+//   node tests/circles.js [base address] [viewer folder: its editor and renderers served in place of the page's]
+//   (REV=<commit>: the page's own changes since that commit applied to the page served; default HEAD)
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
+var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
+var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
+var MAP = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map id="m" language="process description">\n' +
+  '<glyph id="erk" class="macromolecule"><label text="ERK"/><bbox x="60" y="180" w="80" h="40"/></glyph>\n' +
+  '<glyph id="erkp" class="macromolecule"><label text="ERK-P"/><bbox x="360" y="180" w="80" h="40"/></glyph>\n' +
+  '<glyph id="mek" class="macromolecule"><label text="MEK"/><bbox x="210" y="20" w="80" h="40"/></glyph>\n' +
+  '<glyph id="dusp" class="macromolecule"><label text="DUSP6"/><bbox x="210" y="340" w="80" h="40"/></glyph>\n' +
+  '<glyph id="p1" class="process" orientation="horizontal"><bbox x="240" y="110" w="20" h="20"/><port id="p1.1" x="230" y="120"/><port id="p1.2" x="270" y="120"/></glyph>\n' +
+  '<glyph id="p2" class="process" orientation="horizontal"><bbox x="240" y="270" w="20" h="20"/><port id="p2.1" x="270" y="280"/><port id="p2.2" x="230" y="280"/></glyph>\n' +
+  '<arc id="a1" class="consumption" source="erk" target="p1.1"><start x="100" y="180"/><end x="230" y="120"/></arc>\n' +
+  '<arc id="a2" class="production" source="p1.2" target="erkp"><start x="270" y="120"/><end x="400" y="180"/></arc>\n' +
+  '<arc id="a3" class="consumption" source="erkp" target="p2.1"><start x="400" y="220"/><end x="270" y="280"/></arc>\n' +
+  '<arc id="a4" class="production" source="p2.2" target="erk"><start x="230" y="280"/><end x="100" y="220"/></arc>\n' +
+  '<arc id="a5" class="catalysis" source="mek" target="p1"><start x="250" y="60"/><end x="250" y="110"/></arc>\n' +
+  '<arc id="a6" class="catalysis" source="dusp" target="p2"><start x="250" y="340"/><end x="250" y="290"/></arc>\n' +
+  '</map></sbgn>\n';
+var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map id="m" language="activity flow">\n' +
+  '<glyph id="ga" class="biological activity"><label text="RAS"/><bbox x="60" y="100" w="80" h="40"/></glyph>\n' +
+  '<glyph id="gb" class="biological activity"><label text="SOS"/><bbox x="260" y="100" w="80" h="40"/></glyph>\n' +
+  '<arc id="x1" class="positive influence" source="ga" target="gb"><start x="140" y="115"/><end x="260" y="115"/></arc>\n' +
+  '<arc id="x2" class="positive influence" source="gb" target="ga"><start x="260" y="125"/><end x="140" y="125"/></arc>\n' +
+  '</map></sbgn>\n';
+(async function () {
+  var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
+  page.on('pageerror', function (e) { errs.push(e.message); });
+  page.on('dialog', function (d) { d.dismiss(); });
+  var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
+  if (local) {
+    var ed = require('./editor-now.js')(local);
+    await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); });
+    await page.route('**/renderers/converter/*.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'renderers/converter', new URL(r.request().url()).pathname.split('/').pop()), 'utf8') }); });
+    var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: local, maxBuffer: 1 << 26 }).toString();
+    var hunks = d.split(/\n(?=@@ )/).slice(1).map(function (h) {   // the working tree's page: its hunks applied to the page served
+      var o = [], n = [];
+      h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
+      return [o.join('\n'), n.join('\n')]; });
+    await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
+      var res = await r.fetch(), t = await res.text();
+      hunks.forEach(function (h) { if (t.indexOf(h[0]) >= 0) t = t.replace(h[0], function () { return h[1]; }); });
+      r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
+  }
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circles-')), file = path.join(dir, 'erk-loop.sbgn');
+  fs.writeFileSync(file, MAP);
+  var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
+  var circles = function () { return page.evaluate(function () { return window.m2EditCircles ? window.m2EditCircles() : null; }); };
+  var boxes = function () { return page.evaluate(function () {   // the glyphs' boxes and the arcs' points, from the map's SBGN-ML
+    var d = new DOMParser().parseFromString(window.m2EditNow().text, 'text/xml'), o = { g: {}, a: {} };
+    Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) {
+      var bb = Array.prototype.filter.call(g.children, function (c) { return c.localName === 'bbox'; })[0];
+      if (bb) o.g[g.getAttribute('id')] = ['x', 'y', 'w', 'h'].map(function (k) { return parseFloat(bb.getAttribute(k)); });
+    });
+    Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'arc'), function (a) {
+      o.a[a.getAttribute('id')] = Array.prototype.filter.call(a.children, function (c) { return /start|next|end/.test(c.localName); }).map(function (c) { return [parseFloat(c.getAttribute('x')), parseFloat(c.getAttribute('y'))]; });
+    });
+    return o; }); };
+  var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
+  var ring = function () { return page.evaluate(function () {   // the ring on screen: [cx, cy, r], and whether it is selected
+    var c = document.querySelector('#m2-edit-layer .m2-ed-ring'); if (!c) return null;
+    var m = c.getScreenCTM(), x = +c.getAttribute('cx'), y = +c.getAttribute('cy');
+    return { c: [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, m.a * +c.getAttribute('r')], sel: !!document.querySelector('#m2-edit-layer .m2-ed-ringsel') }; }); };
+  var menuAt = async function (p) { await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(400);
+    return page.$$eval('.m2-cx button, .m2-cx .m2-cx-item', function (l) { return l.map(function (x) { return x.textContent.trim(); }); }); };
+  var click = async function (label) { await page.click('.m2-cx >> text="' + label + '"'); await page.waitForTimeout(1500); };
+  var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
+  // every member on circle c: a molecule's centre, a process's two side middles (level: left and right), within tol
+  var onIt = function (B, c, tol) {
+    return c.m.every(function (id) {
+      var q = B.g[id], x = q[0] + q[2] / 2, y = q[1] + q[3] / 2, P = /^p/.test(id) ? [[q[0], y], [q[0] + q[2], y]] : [[x, y]];
+      return P.every(function (p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r) <= tol; });
+    });
+  };
+
+  var id = (await OM.byFile(page, base, file)).id;
+  await OM.byAddress(page, base, id);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
+  if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+  var t0 = await now();
+
+  // 1. Make a circle
+  await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
+  var items = await menuAt(await nodeAt('erk'));
+  ok('the right-click on a node of the selection offers Make a circle', items.indexOf('Make a circle') >= 0, JSON.stringify(items));
+  if (items.indexOf('Make a circle') >= 0) await click('Make a circle'); else await page.keyboard.press('Escape');
+  var C = await circles(), c = C && C[0], B = await boxes();
+  ok('one circle kept', C && C.length === 1, JSON.stringify(C));
+  if (!c) { console.log(errs); await b.close(); process.exit(1); }
+  ok('its members: ERK, the processes, ERK-P', c.m.slice().sort().join() === 'erk,erkp,p1,p2', c.m.join());
+  ok('its radius at least 50', c.r >= 50 - 0.01, c.r);
+  ok('the members on it', onIt(B, c, 1), JSON.stringify(B.g));
+  var lev = ['p1', 'p2'].every(function (p) { var q = B.g[p], y = q[1] + q[3] / 2; return Math.abs(Math.abs(y - c.y) - Math.sqrt(c.r * c.r - q[2] * q[2] / 4)) < 1 && Math.abs(q[0] + q[2] / 2 - c.x) < 1; });
+  ok('the processes at the top and bottom places', lev, JSON.stringify([B.g.p1, B.g.p2, c]));
+  var curved = ['a1', 'a2', 'a3', 'a4'].every(function (a) { var P = B.a[a]; return P.length >= 3 && [P[0], P[P.length - 1]].every(function (p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r) < 0.6; }); });
+  var drawn = await page.evaluate(function (c) {   // the drawn lines sampled: every point within 3 of the circle
+    return ['a1', 'a2', 'a3', 'a4'].map(function (a) {
+      var q = document.querySelector('#m2-img [data-e="' + a + '"] path'), L = q.getTotalLength(), w = 0;
+      for (var t = 0.1; t < 0.9; t += 0.1) { var p = q.getPointAtLength(L * t); w = Math.max(w, Math.abs(Math.hypot(p.x - c.x, p.y - c.y) - c.r)); }
+      return w; }); }, c);
+  ok('the four lines laid along the circle, their ends on it', curved, JSON.stringify(B.a));
+  ok('and drawn along it', drawn.every(function (w) { return w < 3; }), JSON.stringify(drawn));
+  var R = await ring();
+  ok('the ring drawn while editing', !!R);
+  ok('the ring not in the map drawing', !(await page.$('#m2-img circle.m2-ed-ring')));
+  var t1 = await now();
+
+  // 2. undo and redo
+  await key('Control+z');
+  ok('undo: the file as it was', (await now()) === t0);
+  await key('Control+Shift+z');
+  ok('redo: as made', (await now()) === t1);
+  C = await circles(); c = C[0];
+  ok('the circle kept through undo and redo', C.length === 1 && !c.off && c.m.length === 4, JSON.stringify(C));
+
+  // 3. selected by a click inside; resized
+  await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.waitForTimeout(300);
+  R = await ring();
+  await page.mouse.click(R.c[0], R.c[1]); await page.waitForTimeout(600);
+  R = await ring();
+  ok('a click inside selects the circle', R.sel);
+  var hs = await page.$$eval('#m2-edit-layer .m2-ed-handle', function (l) { return l.length; });
+  ok('with its four corner handles', hs === 4, hs);
+  var k = R.c[2] / c.r, h = [R.c[0] + R.c[2] + 3.3 * k, R.c[1] + R.c[2] + 3.3 * k];
+  await page.mouse.move(h[0], h[1]); await page.mouse.down(); await page.mouse.move(h[0] + 20, h[1] + 20, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(1500);
+  var c2 = (await circles())[0]; B = await boxes();
+  ok('the handle dragged out: larger', c2.r > c.r + 5, c.r + ' to ' + c2.r);
+  ok('every member on the larger circle', onIt(B, c2, 1), JSON.stringify([B.g, c2]));
+  var t2 = await now();
+  await key('Control+z');
+  ok('one undo step back to the circle before', (await now()) === t1);
+  await key('Control+Shift+z');
+  R = await ring(); k = R.c[2] / c2.r;
+  if (!R.sel) { await page.mouse.click(R.c[0], R.c[1]); await page.waitForTimeout(600); R = await ring(); }
+  h = [R.c[0] + R.c[2] + 3.3 * k, R.c[1] + R.c[2] + 3.3 * k];
+  await page.mouse.move(h[0], h[1]); await page.mouse.down(); await page.mouse.move(R.c[0] + 5, R.c[1] + 5, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(1500);
+  var c3 = (await circles())[0];
+  ok('dragged far in: not under the smallest radius', c3.r >= 50 - 0.01, c3.r);
+  ok('every member on it', onIt(await boxes(), c3, 1));
+
+  // 4. moved by its inside
+  R = await ring();
+  if (!R.sel) { await page.mouse.click(R.c[0], R.c[1]); await page.waitForTimeout(600); R = await ring(); }
+  var tm = await now(); k = R.c[2] / c3.r;
+  await page.mouse.move(R.c[0], R.c[1]); await page.mouse.down(); await page.mouse.move(R.c[0] + 30, R.c[1] + 15, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(1500);
+  var c4 = (await circles())[0];
+  ok('the circle moved', Math.abs(c4.x - c3.x - 30 / k) < 2 && Math.abs(c4.y - c3.y - 15 / k) < 2, JSON.stringify([c3, c4]));
+  var B4 = await boxes(); ok('its members with it', onIt(B4, c4, 1), JSON.stringify([B4.g, c4]));
+  await key('Control+z');
+  ok('one undo step back', (await now()) === tm);
+  await key('Control+Shift+z');
+
+  // 5. Delete
+  R = await ring();
+  if (!R.sel) { await page.mouse.click(R.c[0], R.c[1]); await page.waitForTimeout(600); }
+  var td = await now();
+  await key('Delete');
+  ok('Delete removes the circle', (await circles()).length === 0);
+  ok('the file unchanged', (await now()) === td);
+  ok('no ring drawn', !(await ring()));
+
+  // 6. Add circle, a node snapped onto it
+  var mek = await nodeAt('mek'), spot = [mek[0] + 260, mek[1] + 40];
+  items = await menuAt(spot);
+  ok('Add circle on empty space', items.indexOf('Add circle') >= 0, JSON.stringify(items));
+  if (items.indexOf('Add circle') >= 0) await click('Add circle'); else await page.keyboard.press('Escape');
+  C = await circles(); var a = C && C[0];
+  ok('a circle of radius 50', a && a.r === 50 && a.m.length === 0, JSON.stringify(C));
+  R = await ring();
+  ok('selected', R && R.sel);
+  await page.mouse.click(1300, 860); await page.waitForTimeout(300);
+  R = await ring(); k = R.c[2] / a.r;
+  mek = await nodeAt('mek'); await page.mouse.click(mek[0], mek[1]); await page.waitForTimeout(500);   // selected first: a drag on a node not selected moves the map
+  var tgt = [R.c[0] - R.c[2] - 2, R.c[1]];   // on the rim's left, two pixels out
+  await page.mouse.move(mek[0], mek[1]); await page.mouse.down(); await page.mouse.move((mek[0] + tgt[0]) / 2, (mek[1] + tgt[1]) / 2, { steps: 5 }); await page.mouse.move(tgt[0], tgt[1], { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(1500);
+  a = (await circles())[0]; B = await boxes();
+  var q = B.g.mek, dd = Math.abs(Math.hypot(q[0] + q[2] / 2 - a.x, q[1] + q[3] / 2 - a.y) - a.r);
+  ok('MEK dropped near the rim: on it', dd < 1, dd);
+  ok('and a member', a.m.indexOf('mek') >= 0, JSON.stringify(a));
+  await key('Control+z');
+  var u = (await circles())[0];
+  ok('undo: MEK off it, the circle still drawn', u && !u.off && u.m.length === 0 && !!(await ring()), JSON.stringify(u));
+  await key('Control+Shift+z');
+  u = (await circles())[0];
+  ok('redo: MEK a member again', u && !u.off && u.m.join() === 'mek', JSON.stringify(u));
+  R = await ring(); await page.mouse.click(R.c[0], R.c[1]); await page.waitForTimeout(600); R = await ring();
+  await page.mouse.move(R.c[0], R.c[1]); await page.mouse.down(); await page.mouse.move(R.c[0] + 30, R.c[1] + 20, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(1500);
+  await key('Control+z');
+  u = (await circles())[0];
+  ok('a circle of one member moved and undone: back where it was, drawn', u && !u.off && Math.abs(u.x - a.x) < 0.01 && Math.abs(u.y - a.y) < 0.01 && u.m.join() === 'mek', JSON.stringify([a, u]));
+  await key('Control+Shift+z');
+  a = (await circles())[0];
+
+  // 7. a member made wider: the circle grown
+  await page.keyboard.press('Escape'); await page.mouse.click(10, 880); await page.waitForTimeout(300);
+  var mk = await nodeAt('mek'); await page.mouse.click(mk[0], mk[1]); await page.waitForTimeout(800);
+  var wIn = page.locator('.m2-ed-pnode #m2-ed-w');
+  if (await wIn.count()) {
+    await wIn.fill('200'); await wIn.press('Enter'); await page.waitForTimeout(1500);
+    var a2 = (await circles())[0];
+    ok('MEK made 200 wide: the circle grown', a2.r > a.r, a.r + ' to ' + a2.r);
+    ok('MEK on it', onIt(await boxes(), a2, 1));
+  } else ok('the Width field found', false);
+
+  // 8. a loop of two
+  var file2 = path.join(dir, 'two-loop.sbgn'); fs.writeFileSync(file2, AF);
+  var id2 = (await OM.byFile(page, base, file2)).id;
+  await OM.byAddress(page, base, id2);
+  if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('two-loop') < 0 && n.text.indexOf('RAS') >= 0; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+  ok('the other map has no circle of the first', (await circles()).length === 0, JSON.stringify(await circles()));
+  await page.mouse.click(700, 750); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
+  items = await menuAt(await nodeAt('ga'));
+  ok('two activities joined both ways: Make a circle offered', items.indexOf('Make a circle') >= 0, JSON.stringify(items));
+  if (items.indexOf('Make a circle') >= 0) await click('Make a circle'); else await page.keyboard.press('Escape');
+  C = await circles(); c = C && C[0]; B = await boxes();
+  ok('a circle of the two', c && c.m.slice().sort().join() === 'ga,gb', JSON.stringify(C));
+  if (c) {
+    ok('both on it', onIt(B, c, 1));
+    var ends = ['x1', 'x2'].map(function (a) { var P = B.a[a]; return [P[0], P[P.length - 1]]; });
+    ok('the lines\' ends on the circle', ends.every(function (E) { return E.every(function (p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r) < 0.6; }); }), JSON.stringify(B.a));
+    var side = ['x1', 'x2'].map(function (a) { var P = B.a[a], m = P[Math.floor(P.length / 2)]; return Math.sign(m[1] - c.y); });
+    ok('one line on each side', side[0] * side[1] < 0, JSON.stringify(B.a));
+  }
+
+  ok('no script error', errs.length === 0, errs.join(' | '));
+  await b.close();
+  process.exit(bad ? 1 : 0);
+})().catch(function (e) { console.error(e); process.exit(1); });

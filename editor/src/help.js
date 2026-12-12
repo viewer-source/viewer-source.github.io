@@ -45,6 +45,8 @@ import { box, on } from './core.js';
           ['Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click', 'a line\u2019s bends drawn sharp, rounded or curved, offered once it has bend points; the right click acts on the lines selected with it; Apply to all lines gives every line its bends and width (a straight line its width)', 'SBGN-ML, GraphML'],
           ['Right click on a bend point: Make bend curved or sharp', 'that point alone a curve or a sharp corner, the rest of the line as it is', 'SBGN-ML, GraphML'],
           ['Right click on lines: Lay along a circle', 'the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends', 'SBGN-ML, GraphML'],
+          ['Right click on a node of a selection: Make a circle', 'the selected nodes joined in one loop put on a circle: molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes', 'SBGN-ML, GraphML'],
+          ['Right click on empty space: Add circle', 'a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it, a drag further takes it off; a click inside selects the circle, its corners resize it (never smaller than its members need), a drag inside moves it with them, Delete removes it', 'SBGN-ML, GraphML'],
           ['Right click on a complex', 'Name by members (A:B), Repack complex', 'all'],
           ['Right click on a process or logic gate', 'Turn process or Turn logic gate, a quarter clockwise', 'SBGN-ML, GraphML'],
           ['Right click on an entity, a process or a modulation', 'Change identity: another kind, its lines kept', 'SBGN-ML, CellDesigner'],
