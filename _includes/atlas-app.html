@@ -2031,12 +2031,22 @@ page, so its styles keep the base they were made on).
   }
   // every named group of the list, the site's, the links' and the reader's own, for Open all and Close all groups
   function listGroups() {
-    var ns = GROUPS && maps ? groupNames().concat(linkGroups(links)) : [];
-    if (own) ns = ns.concat(own.groups() || []);
-    var q = document.getElementById('m2-search');
+    var ns = groupsKnown(), q = document.getElementById('m2-search');
     if (!(q && q.value)) ns = Array.prototype.map.call(document.querySelectorAll('#m2-list .m2-group[data-group]'), function (g) { return g.getAttribute('data-group'); }).concat(ns);   // in the order the list shows them (a reader's new group where it stands), then any not drawn
-    ns = ns.reduce(function (a, n) { return a.concat(gAbove(n), [n]); }, []);   // a group holding only groups too
-    return ns.filter(function (n, i) { return n && ns.indexOf(n) === i; });
+    return withAbove(ns);
+  }
+  function groupsKnown() { var ns = GROUPS && maps ? groupNames().concat(linkGroups(links)) : []; return own ? ns.concat(own.groups() || []) : ns; }
+  function withAbove(ns) {   // each name once, a group holding only groups too, before the first group inside it
+    var out = [], seen = Object.create(null), add = function (x) { if (x && !seen[x]) { seen[x] = 1; out.push(x); } };
+    ns.forEach(function (n) { gAbove(n).forEach(add); add(n); });
+    return out;
+  }
+  // a group listGroups gives (the groups of the list's maps too, whatever the order), made once per list: a heading asks
+  // it for each group (own.js canRenameGroup)
+  var listedMemo = null;
+  function isListed(n) {
+    if (!listedMemo || listedMemo.maps !== maps) listedMemo = { maps: maps, s: new Set(withAbove(groupsKnown().concat((maps || []).map(function (m) { return m.group || ''; })))) };
+    return listedMemo.s.has(n);
   }
   function linkGroups(ls) {   // the links' groups in the order first met, no group ('') first
     var gs = ls.some(function (l) { return !l.group; }) ? [''] : [];
@@ -2104,7 +2114,7 @@ page, so its styles keep the base they were made on).
     { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', 'Add circle', '|'].concat(MENU_MAPTOOLS, '|', MENU_PAGE) },
     { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Make a copy', 'Move to...', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Keep or stop keeping for offline', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
     { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Move to...', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
-    { id: 'list-group', head: 'Map list', name: 'A group\'s heading', items: ['Rename group', 'New group inside', 'Move to...', 'Move out of this group', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Remove group', 'Delete group') },
+    { id: 'list-group', head: 'Map list', name: 'A group\'s heading', items: ['Rename group', 'New group inside', 'Move to...', 'Move out of this group', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete group') },
     { id: 'list-empty', head: 'Map list', name: 'Empty list space', items: MENU_LISTNEW.concat('|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW) },
     { id: 'list-deleted-map', head: 'Map list', name: 'A map in Deleted', items: ['Restore', '|', 'Delete forever'] },
     { id: 'list-deleted-head', head: 'Map list', name: 'Deleted\'s heading', items: ['Delete all forever'] }
@@ -3845,6 +3855,8 @@ page, so its styles keep the base they were made on).
   function gIn(p, a) { return !!a && (p === a || p.indexOf(a + '/') === 0); }   // p is a or inside it
   function gAbove(p) { var out = [], k = -1; while ((k = p.indexOf('/', k + 1)) >= 0) out.push(p.slice(0, k)); return out; }   // the groups holding p, the top one first
   function gJoin(up, leaf) { return up ? up + '/' + leaf : leaf; }
+  function gNorm(p) { return p && (p.charAt(0) === '/' || p.charAt(p.length - 1) === '/' || p.indexOf('//') >= 0) ? p.split('/').filter(Boolean).join('/') : p || ''; }   // a path with no empty part ("/A", "A//B", "A/" read as "A", "A/B"), so every map has a heading to stand under
+  function gClean(m) { var g = gNorm(m.group || ''); return g === (m.group || '') ? m : Object.assign({}, m, { group: g }); }
   // groups in the list's order with each one's subgroups right after it: a group named in `names` keeps its own place
   // among its siblings, one named only by a path below it (no map of its own) stands where the first of those is
   function gTree(names) {
@@ -3864,18 +3876,19 @@ page, so its styles keep the base they were made on).
   // it is (the reader's at the top, the site's at their place)
   function treeSort(list) {
     var keys = [], ks = {}, run = 0, prev = null;
-    var key = list.map(function (m) { var g = m.group || '', k = g || '\n' + (prev === '' ? run : ++run); prev = g; if (!ks[k]) { ks[k] = 1; keys.push(k); } return k; });
+    var key = list.map(function (m) { var g = gNorm(m.group || ''), k = g || '\n' + (prev === '' ? run : ++run); prev = g; if (!ks[k]) { ks[k] = 1; keys.push(k); } return k; });
     var at = {}; gTree(keys).forEach(function (k, i) { at[k] = i; });
     return list.map(function (m, i) { return [at[key[i]], i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
   }
   function siteGroups(list) {
-    var names = GROUPS.map(function (g) { return g.name; });
-    list.forEach(function (m) { if (names.indexOf(m.group || '') < 0) names.push(m.group || ''); });
+    var names = GROUPS.map(function (g) { return g.name; }), seen = Object.create(null);
+    names.forEach(function (n) { seen[n] = 1; });
+    list.forEach(function (m) { var g = m.group || ''; if (!seen[g]) { seen[g] = 1; names.push(g); } });
     return showHidden ? names : names.filter(function (n) { return HIDE.indexOf(n) < 0; });   // a hidden group has no heading either
   }
   function groupNames() {  // every group in the reader's order, empty ones included
-    var site = siteGroups(maps.filter(function (m) { return !m.mine && !m.binned && !hiddenHere(m); })), known = order.groups || [];
-    var rank = function (g) { var k = known.indexOf(g); return k < 0 ? 1e6 + site.indexOf(g) : k; };
+    var site = siteGroups(maps.filter(function (m) { return !m.mine && !m.binned && !hiddenHere(m); })), known = places(order.groups), at = places(site);
+    var rank = function (g) { return g in known ? known[g] : 1e6 + at[g]; };
     return site.slice().sort(function (a, b) { return rank(a) - rank(b); });
   }
 
@@ -3926,22 +3939,14 @@ page, so its styles keep the base they were made on).
       return Object.assign({}, m, { group: regrouped[m.id], siteGroup: m.group || '' });
     });
   }
-  function regroupRename(from, to) {   // a group renamed (to) or a reader's group removed (null: its site maps back to their own groups)
-    Object.keys(regrouped).forEach(function (id) { if (regrouped[id] === from) setMoved(id, to); });
-    if (to === null) return;
-    var gs = order.groups || [], k = gs.indexOf(from), ms = order.maps || {};   // the reader's order kept under the new name
-    if (k >= 0) gs[k] = to;
-    if (ms[from]) { ms[to] = ms[from]; delete ms[from]; }
-    if (k >= 0 || ms[to]) saveOrder();
-  }
-  // groups given new paths (own.js remap: a group renamed, moved, lifted out or removed): the reader's order and the
-  // closed groups follow; a group mapped onto one holding it (removed) lets go of its own
+  function regroupOut(from) { Object.keys(regrouped).forEach(function (id) { if (regrouped[id] === from) setMoved(id, null); }); }   // a reader's group removed: its site maps back to their own groups
+  // groups given new paths (own.js remap: a group renamed, moved or lifted out): the reader's order and the closed
+  // groups follow
   function groupsRemap(fn) {
-    var gone = function (k, n) { return n !== k && gIn(k, n); };
-    Object.keys(closed).forEach(function (k) { var n = fn(k); if (n === null) return; var v = closed[k]; delete closed[k]; if (n && !gone(k, n)) closed[n] = v; });
+    Object.keys(closed).forEach(function (k) { var n = fn(k); if (n === null) return; var v = closed[k]; delete closed[k]; if (n) closed[n] = v; });
     saveClosed();
-    if (order.groups) order.groups = order.groups.map(function (k) { var n = fn(k); return n === null ? k : gone(k, n) ? null : n; }).filter(function (g, i, a) { return g !== null && a.indexOf(g) === i; });
-    if (order.maps) { var ms = {}; Object.keys(order.maps).forEach(function (k) { var n = fn(k); n = n === null ? k : n; ms[n] = (ms[n] || []).concat(order.maps[k]); }); order.maps = ms; }   // a group lifted out: its maps after those of the group it joins
+    if (order.groups) order.groups = order.groups.map(function (k) { var n = fn(k); return n === null ? k : n; }).filter(function (g, i, a) { return a.indexOf(g) === i; });
+    if (order.maps) { var ms = {}; Object.keys(order.maps).forEach(function (k) { var n = fn(k); n = n === null ? k : n; ms[n] = (ms[n] || []).concat(order.maps[k]); }); order.maps = ms; }
     saveOrder();
   }
   function groupOrder() {   // every group in the list's order, each group's subgroups after it (own.js: a group's place)
@@ -3956,15 +3961,18 @@ page, so its styles keep the base they were made on).
     Object.keys(regrouped).forEach(function (id) { if (!ids[id]) setMoved(id, null); });
   }
   function movedOf(id) { return Object.prototype.hasOwnProperty.call(regrouped, id) ? regrouped[id] : null; }
+  function places(a) { var o = Object.create(null); (a || []).forEach(function (x, i) { if (!(x in o)) o[x] = i; }); return o; }   // each name's first place in a, read in one step
   function arrange(list) {  // the site's list in the reader's order
     var site = list.slice(), sites = site.filter(function (m) { return !m.mine; });
-    var groups = siteGroups(sites.map(function (m) { return m.siteGroup != null ? { group: m.siteGroup } : m; }));   // a site group keeps the site's place when a reader's map joins it (own maps come first in the list), also once the reader moved its site maps out (siteGroup: where the site has them)
-    sites.forEach(function (m) { var g = m.group || ''; if (groups.indexOf(g) < 0) groups.push(g); });   // a group a site map was moved into, after the site's own
-    groups = site.reduce(function (a, m) { var g = m.group || ''; if (m.mine && groups.indexOf(g) < 0 && a.indexOf(g) < 0) a.push(g); return a; }, []).concat(groups);   // groups of the reader's maps alone first, as before
-    var rank = function (known, x, i) { var k = (known || []).indexOf(x); return k < 0 ? 1e6 + i : k; };
+    var groups = siteGroups(sites.map(function (m) { return m.siteGroup != null ? { group: m.siteGroup } : m; })), seen = places(groups);   // a site group keeps the site's place when a reader's map joins it (own maps come first in the list), also once the reader moved its site maps out (siteGroup: where the site has them)
+    sites.forEach(function (m) { var g = m.group || ''; if (!(g in seen)) { seen[g] = 1; groups.push(g); } });   // a group a site map was moved into, after the site's own
+    var mineOnly = []; site.forEach(function (m) { var g = m.group || ''; if (m.mine && !(g in seen)) { seen[g] = 1; mineOnly.push(g); } });
+    groups = mineOnly.concat(groups);   // groups of the reader's maps alone first, as before
+    var gAt = places(groups), known = places(order.groups), mAt = {};
+    var rank = function (k, x, i) { return x in k ? k[x] : 1e6 + i; };
     return treeSort(site.map(function (m, i) {
-      var g = m.group || '';
-      return [rank(order.groups, g, groups.indexOf(g)), rank((order.maps || {})[g], m.id, i), m];
+      var g = m.group || '', ms = mAt[g] || (mAt[g] = places((order.maps || {})[g]));
+      return [rank(known, g, gAt[g]), rank(ms, m.id, i), m];
     }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; }));   // each group's subgroups right after it
   }
   var moving = null; // {group: name} or {map: id, group: name, any} while dragging
@@ -4546,8 +4554,10 @@ page, so its styles keep the base they were made on).
     return { hide: hide };
   })();
   // a heading's arrow, its own small button: a click (Enter or Space on it, or the right and left arrow keys on the
-  // heading) opens or closes the group, the list kept where it is; the heading's name is for selecting, renaming and dragging
-  function foldArrow(g, flip) {
+  // heading) opens or closes the group, the list kept where it is; the heading's name is for selecting, renaming and
+  // dragging. whole: a heading that is neither renamed nor dragged (Deleted, a group of links, any heading where the Edit
+  // tab is not) opens and closes with a click anywhere on it
+  function foldArrow(g, flip, whole) {
     var a = el('span', 'm2-gx'), shut = g.classList.contains('m2-shut');
     a.setAttribute('role', 'button'); a.tabIndex = 0; a.setAttribute('aria-label', shut ? 'Open' : 'Close'); a.setAttribute('aria-expanded', String(!shut));
     a.setAttribute('data-tip', shut ? 'Open' : 'Close');   // the list's own hover (listTip), never the browser's
@@ -4558,6 +4568,7 @@ page, so its styles keep the base they were made on).
     g.addEventListener('keydown', function (e) {
       if ((e.key === 'ArrowRight' && g.classList.contains('m2-shut')) || (e.key === 'ArrowLeft' && !g.classList.contains('m2-shut'))) { e.preventDefault(); e.stopPropagation(); go(); }
     });
+    if (whole) g.addEventListener('click', go);
     g.insertBefore(a, g.firstChild);
   }
   function buildList(filter, still) {   // still: a heading opened or closed, the list kept where it is (no scroll to the chosen map)
@@ -4625,11 +4636,11 @@ page, so its styles keep the base they were made on).
       movable(g, { group: name });
       g.setAttribute('data-tip', '');   // the list's own hover (listTip): the name, only when cut; the gestures (double-click to rename, drag to move) are learnt, not told
       if (pickedGroup === name) g.classList.add('m2-on');
-      foldArrow(g, function () { closed[name] = !closed[name]; saveClosed(); });
-      g.addEventListener('click', function (e) {   // on the name: the group selected (its maps lit), never opened or closed
+      foldArrow(g, function () { closed[name] = !closed[name]; saveClosed(); }, !own);
+      if (own) g.addEventListener('click', function (e) {   // on the name: the group selected (its heading alone lit), never opened or closed
         if (e.target.closest('.m2-gx')) return;
         if (rn && twice('g:' + name)) return own.rename(name);   // a double-click renames in place (twice, as a map's: the two clicks may land on rows lit again in between)
-        if (own) pickGroup(name);
+        pickGroup(name);
       });
       box.appendChild(g);
     }
@@ -4724,8 +4735,7 @@ page, so its styles keep the base they were made on).
       box.appendChild(el('div', 'm2-bin-line'));
       var bh = el('button', 'm2-group m2-bin' + (binOpen ? '' : ' m2-shut') + (binNew ? ' m2-bin-new' : ''), 'Deleted (' + bin.length + ')');
       bh.type = 'button'; bh.setAttribute('data-bin', '1');
-      foldArrow(bh, function () { binOpen = !binOpen; });
-      bh.addEventListener('click', function () { binOpen = !binOpen; holdHead(bh); buildList(document.getElementById('m2-search').value, true); });   // Deleted is neither renamed nor dragged: a click anywhere on it opens or closes it
+      foldArrow(bh, function () { binOpen = !binOpen; }, true);
       box.appendChild(bh);
       if (binOpen) bin.forEach(function (m) {
         var when = new Date(m.binned).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
@@ -4747,7 +4757,7 @@ page, so its styles keep the base they were made on).
       if (name) {   // a heading that folds and nothing else (no dragging, no renaming: a link group is not a map group)
         var g = el('button', 'm2-group m2-link-group' + (!q && closed[name] ? ' m2-shut' : ''), name);   // m2-link-group: the list's menu adds no map to it
         g.type = 'button'; g.setAttribute('data-group', name);
-        foldArrow(g, function () { closed[name] = !closed[name]; saveClosed(); });
+        foldArrow(g, function () { closed[name] = !closed[name]; saveClosed(); }, true);
         box.appendChild(g);
         if (!q && closed[name]) return;
       }
@@ -5061,7 +5071,7 @@ page, so its styles keep the base they were made on).
     // its owner: one row, the owner's map, which opens at the public name (akaOf); left out first, so a public name that
     // is the map's own ID does not take the map's place below
     var privPub = {}; privList.forEach(function (m) { if (m.publicName) privPub[m.publicName] = 1; });
-    var pv = list.filter(function (m) { return !m.priv && m.publicAt && privPub[m.id]; });   // kept apart: Open the site's version (own.js)
+    var pv = list.filter(function (m) { return !m.priv && m.publicAt && privPub[m.id]; }).map(gClean);   // kept apart: Open the site's version (own.js)
     var inPv = {}, inList = {};
     pv.forEach(function (m) { inPv[m.id] = 1; });
     if (fresh && pv.length) list.forEach(function (m) { inList[m.id] = 1; });
@@ -5073,10 +5083,10 @@ page, so its styles keep the base they were made on).
     var built = {}; list = list.filter(function (m) { if (!m.priv) built[m.id] = 1; return !m.priv; });   // siteList given back (refreshMine) holds the private ones of the last call
     list = list.concat(privList.filter(function (m) { return !built[m.id]; }));   // a map the build drew stays the build's
     if (privList.length) list = list.map(function (m, i) { return [m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });   // in the pages' order, as index.json gives the built ones (privRead reads them by file name)
-    siteList = list;
+    siteList = list = list.map(gClean);   // group paths as the list reads them
     list = list.map(asSource);
     if (privIn) { regroupPrune(list); sentPrune(list); }
-    var gh = own ? (own.here(), own.order()) : [], a = arrange(regroup(own ? own.withMine(list) : list.filter(function (m) { return !m.deleted; })));   // a deleted map (its page's deleted:) only in the editor's Deleted   // site maps moved to another group (regroup), then the reader's order   // gh: every group the reader made, so one keeps its place once its maps are on the site
+    var gh = own ? (own.here(), own.order()) : [], a = arrange(regroup(own ? own.withMine(list) : list.filter(function (m) { return !m.deleted; })).map(gClean));   // a deleted map (its page's deleted:) only in the editor's Deleted   // site maps moved to another group (regroup), then the reader's order   // gh: every group the reader made, so one keeps its place once its maps are on the site
     var bin = a.filter(function (m) { return m.binned; }).sort(function (x, y) { return y.binned - x.binned; });   // Deleted (own.js): last, the latest first
     a = a.filter(function (m) { return !m.binned; });
     var rank = function (m) { return m.group ? gh.indexOf(m.group) + 1 : 0; }, first = function (m) { return m.group ? rank(m) > 0 : !!m.mine || m.siteGroup != null; };   // the reader's groups (a site map moved into one too) and the ungrouped maps they made or moved there
@@ -5989,7 +5999,6 @@ page, so its styles keep the base they were made on).
     // with a token a map added goes to the site: once the site lists it, the reader's record of it gives way (own.js),
     // its old id to the site's here, so the map shown and its address follow
     var arrived = {};
-    function siteGroupOf(name) { return !!name && (siteList || []).some(function (m) { return gIn(m.group || '', name); }); }   // a group of the site's, also one that only holds groups
     function refreshMine() {   // the list again with the reader's maps as they are now; the map shown kept, else the first
       if (!siteList) return;
       var was = chosen && chosen.id, before = maps, editing = grid.classList.contains('m2-editing');   // the map asked for (while editing, current is the editor's own)
@@ -6067,7 +6076,6 @@ page, so its styles keep the base they were made on).
     keepTick: { get: function () { return keepTick; } }, keepDue: { get: function () { return keepDue; } },   // the bar's ten minutes (keepBar)
     keepRisk: { get: function () { return function (m) { return keepsHere() && atRisk(m && byId[m.id] || m); }; } },   // changes kept in this browser only
     arrived: { get: function () { return arrived; } },
-    siteGroupOf: { get: function () { return siteGroupOf; } },
     placeMap: { get: function () { return placeMap; } },
     orderNow: { get: function () { return orderNow; } },
     orderPut: { get: function () { return orderPut; } },
@@ -6075,11 +6083,13 @@ page, so its styles keep the base they were made on).
     movedOf: { get: function () { return movedOf; } },
     pageSent: { get: function () { return pageSent; } },
     pageBehind: { get: function () { return pageBehind; } },
-    regroupRename: { get: function () { return regroupRename; } },
+    regroupOut: { get: function () { return regroupOut; } },
     groupsRemap: { get: function () { return groupsRemap; } }, groupOrder: { get: function () { return groupOrder; } }, groupsOrder: { get: function () { return groupsOrder; } },
     gTree: { get: function () { return gTree; } },
+    gUp: { get: function () { return gUp; } }, gLeaf: { get: function () { return gLeaf; } }, gIn: { get: function () { return gIn; } }, gJoin: { get: function () { return gJoin; } }, gAbove: { get: function () { return gAbove; } },   // the group paths' helpers, one master (own.js reads them here)
     listMenu: { get: function () { return listMenu; } },
     listGroups: { get: function () { return listGroups; } },
+    isListed: { get: function () { return isListed; } },
     folderKey: { get: function () { return FOLDER_KEY; } },
     siteList: { get: function () { return siteList; } },
     publishAll: { get: function () { return PUBLISH_ALL; } },

@@ -172,7 +172,7 @@ function viewerHunks() {
   await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
   ok('4. a map of the reader\'s in Mine', (await page.$('#m2-list .m2-map[data-id="' + id4 + '"][data-group="Mine"]')) !== null);
   var t4 = await menuItems('#m2-list .m2-group[data-group="Mine"]');
-  ok('4. Remove group and Delete group offered', t4.indexOf('Remove group') >= 0 && t4.indexOf('Delete group') >= 0, t4.join(', '));
+  ok('4. Delete group offered, no Remove group', t4.indexOf('Remove group') < 0 && t4.indexOf('Delete group') >= 0, t4.join(', '));
   await menu('#m2-list .m2-group[data-group="Mine"]', 'Delete group');
   ok('4. Mine gone, its map in Deleted', (await groups()).indexOf('Mine') < 0 && (await ids()).indexOf(id4) < 0 && /^Deleted \(1\)/.test(await head()), (await groups()).join(', ') + ' | ' + await head());
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await page.waitForTimeout(500);

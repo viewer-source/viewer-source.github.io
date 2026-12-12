@@ -93,30 +93,46 @@ import { ask, tell } from './say.js';
     function mineGroups() {
       try { var a = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]'); return Array.isArray(a) ? a.filter(function (g) { return typeof g === 'string' && g; }) : []; } catch (e) { return []; }
     }
-    function mineGroupsSet(a) { try { if (a.length) localStorage.setItem(GROUPS_KEY, JSON.stringify(a)); else localStorage.removeItem(GROUPS_KEY); } catch (e) {} }
+    function mineGroupsSet(a) { gAllMemo = null; try { if (a.length) localStorage.setItem(GROUPS_KEY, JSON.stringify(a)); else localStorage.removeItem(GROUPS_KEY); } catch (e) {} }
     // kept for every atlas page of this address; on a page whose site has a group of the same name, that group of the
     // reader's is not shown (its maps stand at the top), so the two never merge
-    var groupsHere;
+    var groupsHere, gk;
     function __run5() {   // run at start, in order (__start)
-    groupsHere = [];
+    groupsHere = []; gk = null; gAllMemo = null;
     }
-    function mineGroupsHere() {   // a group of the site's (one holding only groups too) is the site's
-      var site = (V.siteList || []).map(function (m) { return m.group || ''; });
-      return mineGroups().filter(function (g) { return !site.some(function (s) { return gIn(s, g); }); });
+    function upSet(ps) { var s = new Set(); ps.forEach(function (p) { if (!p) return; s.add(p); V.gAbove(p).forEach(function (u) { s.add(u); }); }); return s; }   // the paths and every group holding them
+    function groupsNow() {   // once per list made: the reader's groups on this page (a group of the site's, one holding only groups too, is the site's), and the paths the group checks read
+      var sl = V.siteList || [];
+      gk = { site: upSet(sl.map(function (m) { return m.group || ''; })), now: upSet(sl.map(function (m) { var g = V.movedOf(m.id); return g === null ? m.group || '' : g; })) };
+      groupsHere = mineGroups().filter(function (g) { return !gk.site.has(g); });
+      gk.mine = upSet(groupsHere);
+      return groupsHere;
     }
-    function ownGroup(name) { return !!name && groupsHere.indexOf(name) >= 0; }
+    // a group of the reader's: one they made, a group holding one (a folder's group with only folders in it), or any group
+    // inside one (a site group moved there too); never a group of the site's. Its name is never written to the site
+    function ownGroup(name) {
+      if (!name || !gk || gk.site.has(name)) return false;
+      if (gk.mine.has(name)) return true;
+      for (var u = gUp(name); u; u = gUp(u)) if (gk.mine.has(u) && !gk.site.has(u)) return true;
+      return false;
+    }
+    function knownGroup(name) { return !!name && (ownGroup(name) || (!!gk && (gk.site.has(name) || gk.now.has(name)))); }   // a group the list holds: the reader's, or the site's (its maps somewhere inside, where the build or this browser has them)
     function sameName(a, b) { return String(a).toLowerCase() === String(b).toLowerCase(); }   // as a Mac: case kept as typed, never told apart
     // Groups inside groups: a group is a path, "A/B" the group B inside A; '' no group (the list's top)
-    function gUp(p) { var k = p.lastIndexOf('/'); return k < 0 ? '' : p.slice(0, k); }
-    function gLeaf(p) { return p.slice(p.lastIndexOf('/') + 1); }
-    function gIn(p, a) { return !!a && (p === a || p.indexOf(a + '/') === 0); }   // p is a or inside it
-    function gJoin(up, leaf) { return up ? up + '/' + leaf : leaf; }
-    function gAll() {   // every group's path the list knows, the groups holding groups too
-      var ns = (V.siteList || []).map(function (m) { var g = V.movedOf(m.id); return g === null ? m.group || '' : g; }).concat(mineGroups(), V.listGroups());
-      return ns.reduce(function (a, n) { for (var k = n.indexOf('/'); k >= 0; k = n.indexOf('/', k + 1)) a.push(n.slice(0, k)); if (n) a.push(n); return a; }, []);
+    // (the viewer's helpers, atlas-app.html: the group holding p, the name its heading shows, p is a or inside it, a path)
+    function gUp(p) { return V.gUp(p); }
+    function gLeaf(p) { return V.gLeaf(p); }
+    function gIn(p, a) { return V.gIn(p, a); }
+    function gJoin(up, leaf) { return V.gJoin(up, leaf); }
+    var gAllMemo;
+    function gAll() {   // every group's path the list knows, the groups holding groups too; made once per list (or change of the reader's groups)
+      if (gAllMemo && gAllMemo.maps === V.maps) return gAllMemo.all;
+      var ns = (V.siteList || []).map(function (m) { var g = V.movedOf(m.id); return g === null ? m.group || '' : g; }).concat(mineGroups(), V.listGroups()), all = Array.from(upSet(ns));
+      gAllMemo = { maps: V.maps, all: all, low: new Set(all.map(function (g) { return g.toLowerCase(); })) };
+      return all;
     }
     function groupTaken(v, was) {   // another group at this path, the site's or the reader's, whatever the case
-      return !sameName(v, was || '') && gAll().some(function (g) { return sameName(g, v); });
+      return !sameName(v, was || '') && (gAll(), gAllMemo.low.has(String(v).toLowerCase()));
     }
     function mineValid(v, was) { return v === was || !groupTaken(v, was); }
     // a name typed in place in the list, one way for groups and maps (inPlace): the field where the line was; Enter or a click elsewhere keeps it, Esc leaves it; o.bad(v) gives why a name is
@@ -166,20 +182,25 @@ import { ask, tell } from './say.js';
     // among them becomes the reader's (example: dropped; an undo gives the mark back, and Restore example maps brings the
     // examples back beside it, examplesToSite). Maps with no page of their own (the group SBGN-ML, the external ones)
     // follow in this browser only, as their group comes from the build
-    function canRenameGroup(name) { return !!name && (ownGroup(name) || V.listGroups().indexOf(name) >= 0); }
+    function canRenameGroup(name) { return !!name && (ownGroup(name) || V.isListed(name)); }
     function cleanName(v) { return (v || '').replace(/["\\]/g, '').trim(); }   // as the pages' front matter holds it
-    function remap(fn, home) {   // fn(path): its new path, or null where it stays; home: a site map the reader moved here, sent to the top, goes back to its own group. Gives what an undo needs
+    function remap(fn) {   // fn(path): its new path, or null where it stays. Gives what an undo needs
       var gh = !!(repo() && token()), log = { gs: mineGroups(), recs: {}, moved: {}, pages: {}, pubs: {}, ex: [], order: V.orderNow(), closed: Object.assign({}, V.closed) }, sent = [], pubs = {};
-      mineGroupsSet(log.gs.map(function (g) { var n = fn(g); return n === null ? g : n !== g && gIn(g, n) ? '' : n; }).filter(function (g, i, a) { return g && a.indexOf(g) === i; }));   // a group removed (its path to the one holding it) goes
+      var path = function (g) { var n = fn(g); return n === null ? g : n; };
+      mineGroupsSet(log.gs.map(path).filter(function (g, i, a) { return g && a.indexOf(g) === i; }));
+      log.packed = packedGroups.slice(); log.gone = goneRead();   // the groups packed once and the places of groups deleted follow their paths too
+      packedGroups = packedGroups.map(path).filter(function (g, i, a) { return g && a.indexOf(g) === i; }); packedSaved(); mgMemo = null;
+      var gone = {}; Object.keys(log.gone).forEach(function (g) { var n = path(g); if (n && !(n in gone)) gone[n] = log.gone[g]; }); goneWrite(gone);
       Object.keys(mine).forEach(function (id) { var r = mine[id], n = fn(r.group || ''); if (n === null) return; log.recs[id] = r.group; r.group = n; minePut(r).catch(function () {}); });
       (V.siteList || []).forEach(function (m) {   // every map of the groups, also one in Deleted or hidden as an example
         var mv = V.movedOf(m.id), g = mv === null ? m.group || '' : mv, n = fn(g);
         if (n === null) return;
-        var page = gh && g === (m.group || '') && canRename(m, true);   // its page names the group: written there; a move kept in this browser stays here
+        var out = !ownGroup(g) && !ownGroup(n);   // from and to groups of the site's: a group of the reader's (as the list had it before this change) is never named on the site
+        var page = gh && out && g === (m.group || '') && canRename(m, true);   // its page names the group: written there; a move kept in this browser stays here
         log.moved[m.id] = mv;
-        V.setMoved(m.id, home && !n && !page && mv !== null ? null : n);
+        V.setMoved(m.id, n);
         if (page) { log.pages[m.id] = g; sent.push([m.id, n]); if (m.example) log.ex.push(m.id); }
-        if (gh && m.published && !m.publicAt) { log.pubs[m.id] = g; (pubs[n] = pubs[n] || []).push(m.id); }   // a map of published/: its page, in the site repository
+        if (gh && out && m.published && !m.publicAt) { log.pubs[m.id] = g; (pubs[n] = pubs[n] || []).push(m.id); }   // a map of published/: its page, in the site repository
       });
       V.groupsRemap(fn);   // the reader's order of the groups and of the maps in each, which are closed
       pubsTo(pubs);
@@ -189,6 +210,7 @@ import { ask, tell } from './say.js';
     }
     function unmap(log) {   // remap undone: everything as the log found it
       mineGroupsSet(log.gs);
+      if (log.packed) { packedGroups = log.packed; packedSaved(); mgMemo = null; goneWrite(log.gone); }
       Object.keys(log.recs).forEach(function (id) { var r = mine[id]; if (r) { r.group = log.recs[id]; minePut(r).catch(function () {}); } });
       var back = [], pubs = {};
       Object.keys(log.moved).forEach(function (id) {
@@ -237,9 +259,9 @@ import { ask, tell } from './say.js';
       };
       return go();
     }
-    function remapU(fn, also, home) {   // one step of the list's undo: the paths changed (fn), then also() (a place in the order)
+    function remapU(fn, also) {   // one step of the list's undo: the paths changed (fn), then also() (a place in the order)
       var log = null, run = function () {
-        log = fn ? remap(fn, home) : { gs: mineGroups(), recs: {}, moved: {}, pages: {}, pubs: {}, ex: [], order: V.orderNow(), closed: Object.assign({}, V.closed), sent: Promise.resolve() };
+        log = fn ? remap(fn) : { gs: mineGroups(), recs: {}, moved: {}, pages: {}, pubs: {}, ex: [], order: V.orderNow(), closed: Object.assign({}, V.closed), sent: Promise.resolve() };
         if (also) { also(); V.refreshMine(); }
         return log.sent;
       };
@@ -319,19 +341,13 @@ import { ask, tell } from './say.js';
     function removeGroup(name) {   // the group goes, its maps at the top of the list (a group made and undone, or emptied by Delete group)
       mineGroupsSet(mineGroups().filter(function (g) { return g !== name; }));
       Object.keys(mine).forEach(function (k) { var r = mine[k]; if (r.group === name) { r.group = ''; minePut(r).catch(function () {}); } });
-      V.regroupRename(name, null);   // site maps moved into it back to their own groups
+      V.regroupOut(name);   // site maps moved into it back to their own groups
       if (V.closed[name]) { delete V.closed[name]; V.saveClosed(); }
       V.refreshMine();
     }
-    // Remove group: what it held, maps and groups, one level up (at the top, maps the reader moved there from the site's
-    // groups back to their own); one step of the list's undo
-    function removeU(name) {
-      var up = gUp(name);
-      return remapU(function (g) { return g === name ? up : g.indexOf(name + '/') === 0 ? gJoin(up, g.slice(name.length + 1)) : null; }, null, true);
-    }
     // the right-click menu over the list, where the Edit tab is: on a map Rename map, Make a copy, Move to, or on a group
     // of theirs Rename group, first; then New SBGN-ML map, New CellDesigner map, Add map from file (into the group
-    // clicked, if it is the reader's or with a token the site's, else at the top), Add group; Delete map, or Remove group and Delete group
+    // clicked, if it is the reader's or with a token the site's, else at the top), Add group; Delete map, or Delete group
     // last of all (items.last). The viewer asks for them (listItems) and shows the menu, its own entries (Open all groups, ...) between
     var addTo;
     // the group a file goes into from a place in the list, for Add map from file and a file dropped there alike: a map's
@@ -364,7 +380,7 @@ import { ask, tell } from './say.js';
       var t = e.target.closest('.m2-map, .m2-group, .m2-empty'), m = t && t.classList.contains('m2-map') ? V.byId[t.dataset.id] : null;
       var gh = !!(repo() && token()), tg = t && !t.classList.contains('m2-link-group') && t.dataset.group;
       var g = fileGroupAt(e.target), onGroup = t && !m && ownGroup(g);
-      var into = m ? m.group || '' : tg && (ownGroup(tg) || V.siteGroupOf(tg) || t.classList.contains('m2-empty')) ? tg : '';   // a new map: into the group clicked, whoever's it is
+      var into = m ? m.group || '' : tg && (knownGroup(tg) || t.classList.contains('m2-empty')) ? tg : '';   // a new map: into the group clicked, whoever's it is
       var items = [['New SBGN-ML map', function () { listMade(function () { return newMap(into); }); }], ['New CellDesigner map', function () { listMade(function () { return newMap(into, 'cd'); }); }], ['Add map from file', function () { addTo = g; picker.click(); }]];
       if (!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]')) items.push(['Add group', function () { renameGroup(null); }]);   // not in the Website tab: it draws none of the reader's groups, so the new group would have no heading to name
       if (canRestoreExamples()) items.push(['Restore example maps', restoreExamples]);   // maps back into the list, rarely: the group's end
@@ -415,8 +431,12 @@ import { ask, tell } from './say.js';
       if (mapItems.length) items = mapItems.concat([null], items);
       items.mapItems = mapItems.length;   // the viewer puts the map's downloads after them
       var siteG = t && !m && tg && !ownGroup(tg) && !t.dataset.bin && canRenameGroup(tg) ? tg : null;   // a site group: renamed too
-      var packG = t && !m && tg && !t.dataset.bin && inSightGroup(tg, true).length && inSightGroup(tg, true).every(cdOf) ? tg : null;   // a group of CellDesigner maps only, with the groups inside it: packed whole
-      if (packG) items = [packItem('Download as MINERVA zip', function () { packZip(inSightGroup(packG, true), true, packG); }), null].concat(items);
+      // a group of CellDesigner maps only, with the groups inside it: packed whole when it is a project (or none holds it),
+      // a project inside it left out; a group inside a project alone, as maps selected are
+      var pj = t && !m && tg && !t.dataset.bin ? projectOf(tg) : null, whole = !pj || pj === tg;
+      var packMs = t && !m && tg && !t.dataset.bin ? inSightGroup(tg, true).filter(function (q) { return !pj || projectOf(q.group) === pj; }) : [];
+      var packG = packMs.length && packMs.every(cdOf) ? tg : null;
+      if (packG) items = [packItem('Download as MINERVA zip', function () { packZip(packMs, whole, packG); }), null].concat(items);
       if (onGroup || siteG) {   // a group's own items: Rename group, New group inside, Move to, Move out of this group (one level up)
         var hg = siteG || g, gi = [['Rename group', function () { renameGroup(hg); }]];
         if (!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]')) gi.push(['New group inside', function () { renameGroup(null, hg); }]);   // as Add group
@@ -425,7 +445,6 @@ import { ask, tell } from './say.js';
         items = gi.concat([null], items);
       }
       // items.last: put by the viewer under its own entries too, so Delete map is the menu's last line
-      if (onGroup) items.last = [['Remove group', function () { removeU(g); }]];   // a removal: last, as Delete map
       var dg = t && !m && tg && !t.dataset.bin ? groupMaps(tg, gh) : null;   // Delete group: its maps into Deleted, each remembering its group
       if (dg && (dg.length || (onGroup && !inGroup(tg, true).length))) (items.last = items.last || []).push(['Delete group', function () { deleteGroupU(tg, dg); }, false, DEL_KEY]);
       if (m && canDelete(m, gh)) items.last = [['Delete map', function () { binU([m]); }, false, DEL_KEY]];   // one on the site already: with a token, its page there too
@@ -497,11 +516,10 @@ import { ask, tell } from './say.js';
     // chosen by a click on it (an arrow beside it opens the groups inside). pick(path), here(path): greyed (where it is,
     // or a place it cannot go); skip: a group moved, left out with all it holds
     function groupsMenu(pick, here, skip) {
-      var site = (V.siteList || []).map(function (q) { return q.group || ''; });
-      var known = function (n) { return groupsHere.some(function (g) { return gIn(g, n); }) || site.some(function (g) { return gIn(g, n); }); };   // the reader's or the site's (with maps somewhere inside)
-      var gs = V.gTree(V.listGroups().filter(function (n) { return n && known(n) && !(skip && gIn(n, skip)); }));
+      var gs = V.gTree(V.listGroups().filter(function (n) { return knownGroup(n) && !(skip && gIn(n, skip)); })), by = {};
+      gs.forEach(function (n) { var u = gUp(n); (by[u] = by[u] || []).push(n); });
       var kids = function (up) {
-        return gs.filter(function (n) { return gUp(n) === up; }).map(function (n) {
+        return (by[up] || []).map(function (n) {
           var sub = kids(n);
           return [gLeaf(n), function () { pick(n); }, here(n), null, sub.length ? sub : null];
         });
@@ -779,7 +797,7 @@ import { ask, tell } from './say.js';
         u = mineURLs[r.id] = { at: r.at, svg: URL.createObjectURL(new Blob([r.svg], { type: 'image/svg+xml' })), text: URL.createObjectURL(new Blob([r.text], { type: 'application/xml' })) };
       }
       var cdm = isCd(r.text), sbm = !cdm && isSb(r.text);
-      var e = { id: r.id, title: r.title, group: r.group && (groupsHere.some(function (g) { return gIn(g, r.group); }) || V.siteGroupOf(r.group)) ? r.group : '', topic: r.id, mine: true, file: r.file, width: r.width, height: r.height, scale: 1, v: String(r.at),
+      var e = { id: r.id, title: r.title, group: knownGroup(r.group) ? r.group : '', topic: r.id, mine: true, file: r.file, width: r.width, height: r.height, scale: 1, v: String(r.at),
         image: u.svg, colours: true, legend: cdm ? 'celldesigner' : 'sbgn', downloads: [{ label: cdm ? 'CellDesigner' : sbm ? 'SBGN-ML' : 'GraphML', url: u.text }] };
       // scale 1: its picture is the editor's drawing, one unit a pixel (the viewer's default 1.5 is the build's pictures), so it
       // opens at the size the editor draws it and is fitted on the size it keeps
@@ -1815,21 +1833,31 @@ import { ask, tell } from './say.js';
     }
     function cdOf(m) { return m.mine ? !!mine[m.id] && isCd(mine[m.id].text) : fmtOf(m) === 'CellDesigner'; }
     // the list's grey mark: the first map of a MINERVA group is its top level
-    function memoNow() { if (!mgMemo || mgMemo.maps !== V.maps) mgMemo = { maps: V.maps, g: Object.create(null), first: Object.create(null) }; }   // no inherited names: a group called constructor is a group
+    function memoNow() { if (!mgMemo || mgMemo.maps !== V.maps) mgMemo = { maps: V.maps, g: Object.create(null), first: Object.create(null), r: Object.create(null) }; }   // no inherited names: a group called constructor is a group
     function firstOf(g) { memoNow(); if (!(g in mgMemo.first)) mgMemo.first[g] = inGroup(g)[0] || null; return mgMemo.first[g]; }
-    function projectOf(g) { var p = null; for (var u = g; u; u = gUp(u)) if (minervaGroup(u)) p = u; return p; }   // the outermost MINERVA group holding g: the project, with any group a reader made inside it
+    // the project holding g: the MINERVA group nearest it, taken up to a MINERVA group holding it while their maps come
+    // from one zip (a group made inside a project, a map of it moved there); a project from another zip moved inside a
+    // project stays its own
+    function projectOf(g) {
+      var p = null;
+      for (var u = g; u; u = gUp(u)) if (minervaGroup(u)) { if (p && !oneZip(p, u)) break; p = u; }
+      return p;
+    }
+    function oneZip(a, b) {   // two MINERVA groups of one project: no zip record between them tells them apart
+      var ra = recsIn(a), rb = recsIn(b);
+      return !ra.length || !rb.length || ra.some(function (r) { return rb.indexOf(r) >= 0; });
+    }
+    function recsIn(g) { memoNow(); if (!(g in mgMemo.r)) mgMemo.r[g] = inGroup(g).map(recOf).filter(function (r, i, a) { return r && a.indexOf(r) === i; }); return mgMemo.r[g]; }   // the zips its maps came from
     function isTop(m) { return !!m && !m.binned && !!m.group && !!recIds && firstOf(m.group) === m && projectOf(m.group) === m.group; }
     // Set as top level: the map moved first in the project's own group; one from a group made inside it changes
     // places with the top level, which goes first in that group, so the project keeps one map at its top. One undo step
     function canTop(m) { var p = !!m && !m.binned && !!m.group && !!recIds && projectOf(m.group); return !!p && firstOf(p) !== m && movable(m); }
     function topU(m) {
-      var p = projectOf(m.group), old = firstOf(p), from = m.group, n = listPast.length;
+      var p = projectOf(m.group), old = firstOf(p), from = m.group;
       if (from === p || !old || !movable(old)) return moveU([m.id], p, true);
-      return moveU([m.id], p, true).then(function () { return moveU([old.id], from, true); }).then(function () {
-        if (listPast.length !== n + 2) return;
-        var b = listPast.pop(), a = listPast.pop();   // the two moves one step
-        listDid(function () { return Promise.resolve(b.undo()).then(function () { return a.undo(); }); }, function () { return Promise.resolve(a.redo()).then(function () { return b.redo(); }); });
-      });
+      var a = moveStep([m.id], p, true), b = null, both = a.fwd.then(function () { b = moveStep([old.id], from, true); return b.fwd; });   // the two moves one step of the undo
+      listDid(function () { return both.then(function () { return b.undo(); }).then(function () { return a.undo(); }); }, function () { return Promise.resolve(a.redo()).then(function () { return b.redo(); }); });
+      return both;
     }
     // a map's file name in the zip: the path it came with (a submap at the root goes there under its file's name), its
     // file's name, else its name in the list
@@ -2639,7 +2667,8 @@ import { ask, tell } from './say.js';
     GONE_KEY = 'atlas-groups-gone';
     }
     function goneRead() { try { var o = JSON.parse(localStorage.getItem(GONE_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
-    function goneSet(name, at) { var o = goneRead(); if (at === null) delete o[name]; else o[name] = at; try { if (Object.keys(o).length) localStorage.setItem(GONE_KEY, JSON.stringify(o)); else localStorage.removeItem(GONE_KEY); } catch (e) {} }
+    function goneSet(name, at) { var o = goneRead(); if (at === null) delete o[name]; else o[name] = at; goneWrite(o); }
+    function goneWrite(o) { try { if (Object.keys(o).length) localStorage.setItem(GONE_KEY, JSON.stringify(o)); else localStorage.removeItem(GONE_KEY); } catch (e) {} }
     function goneBack(name) {   // a group of the reader's deleted with its maps: back in its place (Restore of one of them), the groups holding it too
       var o = goneRead();
       if (!name) return;
@@ -2861,8 +2890,9 @@ import { ask, tell } from './say.js';
                   .then(function (wr) { return wr.write(fl).then(function () { return wr.close(); }); })
                   .then(function () { return h2.getFile(); })
                   .then(function (nf) { return from.removeEntry(nm).then(function () { return folderFile(id, { name: (toBin ? BIN_DIR + '/' : '') + nm2, mod: nf.lastModified, size: nf.size }); }); })
-                  .then(function () {   // back from Deleted/ under another name: Original's record follows (core.js origRead); one under the new name taken out
-                    if (toBin || nm2 === nm || sub) return;
+                  .then(function () {   // Original's record follows (core.js origRead): from a folder inside into Deleted/ (by its file name there, unless a record has that name), back from Deleted/ under another name (one under the new name taken out)
+                    if (toBin) return sub && origRead(f, sub + '/' + nm).then(function (r) { return r && origRead(f, nm2).then(function (o) { return o || origWrite(f, nm2, r); }).then(function () { return origFolderDrop(f, sub + '/' + nm); }); });
+                    if (nm2 === nm) return;
                     return origRead(f, nm).then(function (r) { return origFolderDrop(f, nm2).then(function () { return r && origWrite(f, nm2, r).then(function () { return origFolderDrop(f, nm); }); }); });
                   });
               });
@@ -2879,7 +2909,7 @@ import { ask, tell } from './say.js';
           if (p !== 'granted') return;
           return subDir(f.dir, k > 0 ? nm.slice(0, k) : '').then(function (d) { return d.removeEntry(base); })
             .catch(function (e) { if (!e || e.name !== 'NotFoundError') throw e; }).then(function () {
-            if (k < 0 || nm.indexOf(BIN_DIR + '/') === 0) return origFolderDrop(f, base);   // Original's record with it (core.js)
+            return origFolderDrop(f, nm.indexOf(BIN_DIR + '/') === 0 ? base : nm);   // Original's record with it (core.js): by its path, in Deleted/ by its name
           }).then(function () {
             return V.draftDo('readwrite', function (st) { var q = st.get('files'); q.onsuccess = function () { var r = q.result || {}; delete r[id]; st.put(r, 'files'); }; return q; }, 'folder');
           });
@@ -3021,14 +3051,15 @@ import { ask, tell } from './say.js';
       listDid(e.undo, e.redo, e);   // in the steps at once, so an undo meanwhile waits for it
       return fwd;
     }
-    function moveU(ids, g, before) {   // a move by Move to or by dragging: each map back to its group, its page as it was, its name, the order
+    function moveU(ids, g, before) { var s = moveStep(ids, g, before); listDid(s.undo, s.redo); return s.fwd; }   // one step of the list's undo
+    function moveStep(ids, g, before) {   // a move by Move to or by dragging, and its undo: each map back to its group, its page as it was, its name, the order
       var o = V.orderNow(), o2 = null, gh = !!(repo() && token());
       var was = ids.map(function (id) {
         var m = V.byId[id], s = (V.siteList || []).filter(function (x) { return x.id === id; })[0];
         return { id: id, g: m ? m.group || '' : '', name: m ? mapName(m) : '', mv: V.movedOf(id), s: !mine[id] && s, page: !mine[id] && !!m && gh && canRename(m, true) && !ownGroup(g || '') };
       });
       var fwd = (ids.length > 1 ? moveMany(ids, g, before) : moveTo(ids[0], g, before)).then(function () { was.forEach(function (w) { w.pw = pageWas[w.id]; delete pageWas[w.id]; }); o2 = V.orderNow(); });
-      listDid(function () {
+      return { fwd: fwd, undo: function () {
         return fwd.then(function () {
           return was.reduce(function (p, w) {
             return p.then(function () {
@@ -3048,8 +3079,7 @@ import { ask, tell } from './say.js';
             });
           }, Promise.resolve()).then(function () { V.orderPut(o); });
         });
-      }, function () { return moveMany(ids, g, before).then(function () { if (o2) V.orderPut(o2); }); });
-      return fwd;
+      }, redo: function () { return moveMany(ids, g, before).then(function () { if (o2) V.orderPut(o2); }); } };
     }
     // The owner's view of private maps (the book's Own sites, piece 3): where _config.yml does not say publish: all, the
     // build draws only the published maps, so the data repository's maps (maps/<id>.graphml, .xml or .sbgn with
@@ -3264,7 +3294,7 @@ import { ask, tell } from './say.js';
     // what the viewer asks of this part (the list's entries and groups, a map's record)
     own = {
       read: function () { return mineIn; },
-      here: function () { return (groupsHere = mineGroupsHere()); }, groups: function () { return groupsHere; }, order: mineGroups,   // order: every group the reader made, on the site or not, in their order
+      here: groupsNow, groups: function () { return groupsHere; }, order: mineGroups,   // order: every group the reader made, on the site or not, in their order
       withMine: withMine, addPaint: addPaint, isGroup: ownGroup, movable: movable, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, groupMove: groupMove, groupCan: groupCan, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, webItems: webItems, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
       rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, goLive: goLive, isLive: isLive, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
       tool: { kind: function (id) { return fmtOf(V.byId[id] || {}); }, name: function (id) { var m = V.byId[id]; return m ? mapName(m) : ''; }, text: function (id) { var m = V.byId[id]; return m ? textNow(m) : Promise.reject(new Error('the map is no longer in the list')); }, add: fromTool }   // what a tool's run is handed (tools.js)

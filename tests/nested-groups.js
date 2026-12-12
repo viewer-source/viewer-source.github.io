@@ -1,5 +1,5 @@
 // Groups inside groups in the map list (atlas-app.html gTree, buildList, dropPlace; own.js groupMove, renameGroup,
-// removeU): a group's path A/B/C, shown as its last part, 12 px further in per level; the reader's groups, no token.
+// deleteGroupU): a group's path A/B/C, shown as its last part, 12 px further in per level; the reader's groups, no token.
 //   1. Add group Outer, New group inside Mid, inside it Deep: headings at 0, 12, 24 px, each one row, the paths kept.
 //   2. Three maps added to Outer from files; one moved by Move to, Outer, Mid, Deep: in Deep, 12 px in from Deep's
 //      heading as every map is from its own. Undone and redone.
@@ -12,7 +12,7 @@
 //   7. Outer dragged over Deep (inside it): no mark at all, and the drop moves nothing.
 //   8. Move out of this group on Deep: Deep one level up, beside Mid. Undone.
 //   9. Rename group Outer to Top: every group inside and every map follow. Undone.
-//  10. Remove group on Mid: its maps and Deep one level up. Undone.
+//  10. Delete group on Mid: its maps and Deep's into Deleted, Mid and Deep gone. Undone: all back. No Remove group.
 //  11. Deep closed, a map held over its heading: it opens after 0.7 s.
 //  12. A search for the map in Deep, Outer closed: the map shown with Outer, Mid and Deep above it.
 //  13. Reload: the groups and the map in Deep kept.
@@ -164,10 +164,11 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   await undo();
   ok('9b. undone: Outer again', !!find(await ours(), 'G Outer/Mid/Deep @'));
 
-  // 10. Remove group lifts one level
-  await menu(G('Outer/Mid'), ['Remove group']);
+  // 10. Delete group takes Mid with all it holds
+  ok('10. no Remove group on a group', !(await menu(G('Outer/Mid'), ['Remove group'])));
+  await menu(G('Outer/Mid'), ['Delete group']);
   var r10 = await ours();
-  ok('10a. Mid removed: Deep now Outer/Deep, Mid\'s map in Outer', !!find(r10, 'G Outer/Deep @') && find(r10, 'M nested-c').indexOf('[Outer]') > 0 && !find(r10, 'G Outer/Mid'), r10.join(' | '));
+  ok('10a. Mid deleted: Mid and Deep gone, their maps out of the groups', !find(r10, 'G Outer/Mid') && !find(r10, 'M nested-a') && !find(r10, 'M nested-c') && !!find(r10, 'M nested-b'), r10.join(' | '));
   await undo();
   var r10b = await ours();
   ok('10b. undone: Mid back with Deep and its map', find(r10b, 'M nested-a').indexOf('[Outer/Mid/Deep]') > 0 && find(r10b, 'M nested-c').indexOf('[Outer/Mid]') > 0, r10b.join(' | '));

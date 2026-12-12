@@ -5,7 +5,12 @@
 //      the top level at the zip's root and every other map, the one in the inner group too, in submaps/; the inner
 //      group's first map gets no top level mark.
 //   3. Set as top level on the map in the inner group: it goes first in the project's group with the mark, the former
-//      top level first in the inner group; Cmd+Z puts both back in one step.
+//      top level first in the inner group; Cmd+Z puts both back in one step, Cmd+Shift+Z swaps them again, Cmd+Z back.
+//   4. Download as MINERVA zip on the inner group: its maps alone (Beta at the zip's root), no map of the project's
+//      listed as missing.
+//   5. A second project (Q.zip) moved inside Proj: Q keeps its own top level mark; Proj's zip leaves Q's maps out.
+//   6. A group of the reader's packed once (no zip opened in it): its first map marked top level; renamed, the mark
+//      stays; undone.
 //   node tests/minerva-nested.js [base address] [--local]
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), zlib = require('zlib');
@@ -26,7 +31,7 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
 }
 function names(file) { return cp.spawnSync('python3', ['-I', '-c', 'import sys,zipfile; print("|".join(zipfile.ZipFile(sys.argv[1]).namelist()))', file], { encoding: 'utf8' }).stdout.trim().split('|'); }
 var CD = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gate-one-input-v01.xml'), 'utf8');
-var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xml', CD]]);
+var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xml', CD]]), Q = zipOf([['Q.xml', CD], ['submaps/Gamma.xml', CD]]);
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true }), page = await ctx.newPage(), errs = [], said = [];
   page.on('pageerror', function (e) { errs.push(e.message); });
@@ -87,6 +92,48 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
   await page.keyboard.press('Control+KeyZ'); await wait(2000);
   var t4 = await groupMaps('Proj'), x4 = await groupMaps('Proj/Extra');
   ok('3. Cmd+Z: both back in one step', t4.join() === 'Proj [top level],Alpha' && x4.join() === 'Beta', JSON.stringify([t4, x4]));
+
+  await page.keyboard.press('Control+Shift+KeyZ'); await wait(2000);
+  var t5 = await groupMaps('Proj'), x5 = await groupMaps('Proj/Extra');
+  ok('3. Cmd+Shift+Z: swapped again', t5[0] === 'Beta [top level]' && x5.join() === 'Proj', JSON.stringify([t5, x5]));
+  await page.keyboard.press('Control+KeyZ'); await wait(2000);
+  ok('3. Cmd+Z: back again', (await groupMaps('Proj')).join() === 'Proj [top level],Alpha' && (await groupMaps('Proj/Extra')).join() === 'Beta');
+
+  // 4
+  said = [];
+  var n4 = await download('#m2-list .m2-group[data-group="Proj/Extra"]');
+  ok('4. the inner group packed alone: Beta at the root, nothing else, nothing missing', n4.join() === 'Beta.xml' && !said.some(function (x) { return /missing|not in the group/i.test(x); }), n4.join(' | ') + ' / ' + said.join(' | '));
+
+  // 5
+  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await wait(300);
+  var ch5 = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
+  await (await ch5).setFiles([{ name: 'Q.zip', mimeType: 'application/zip', buffer: Q }]);
+  await settle(async function () { var l = await groupMaps('Q'); return l.length === 2 && l[0] === 'Q [top level]'; }, 120000);
+  await page.click('#m2-list .m2-group[data-group="Q"]', { button: 'right' }); await wait(300);
+  await page.click('.m2-cx button:text-is("Move to")'); await wait(400);
+  await page.click('.m2-cx button:text-is("Proj")'); await wait(2000);
+  var q5 = await groupMaps('Proj/Q');
+  ok('5. Q moved inside Proj keeps its own top level mark', q5[0] === 'Q [top level]' && q5.length === 2, JSON.stringify(q5));
+  said = [];
+  var n5 = await download('#m2-list .m2-group[data-group="Proj"]');
+  ok('5. Proj\'s zip: Proj\'s maps only, Q\'s left out', n5[0] === 'Proj.xml' && n5.length === 3 && n5.indexOf('submaps/Beta.xml') >= 0 && !n5.some(function (x) { return /Q|Gamma/.test(x); }), n5.join(' | ') + ' / ' + said.join(' | '));
+
+  // 6
+  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await wait(300);
+  await page.click('.m2-cx button:text-is("Add group")'); await wait(500);
+  await page.keyboard.press('Control+a'); await page.keyboard.type('Packed'); await page.keyboard.press('Enter'); await wait(1000);
+  await page.click('#m2-list .m2-group[data-group="Packed"]', { button: 'right' }); await wait(300);
+  var ch6 = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
+  await (await ch6).setFiles([{ name: 'Lone.xml', mimeType: 'text/xml', buffer: Buffer.from(CD) }]); await wait(4000);
+  await download('#m2-list .m2-group[data-group="Packed"]'); await wait(1500);
+  ok('6. packed once: its first map marked top level', (await groupMaps('Packed')).join() === 'Lone [top level]', JSON.stringify(await groupMaps('Packed')));
+  await page.click('#m2-list .m2-group[data-group="Packed"]', { button: 'right' }); await wait(300);
+  await page.click('.m2-cx button:text-is("Rename group")'); await wait(500);
+  await page.keyboard.press('Control+a'); await page.keyboard.type('Packed2'); await page.keyboard.press('Enter'); await wait(1500);
+  ok('6. renamed: the mark stays', (await groupMaps('Packed2')).join() === 'Lone [top level]', JSON.stringify(await groupMaps('Packed2')));
+  await page.click(row('Packed2', 'Lone')); await wait(800);
+  await page.keyboard.press('Control+KeyZ'); await wait(2000);
+  ok('6. undone: Packed again, marked', (await groupMaps('Packed')).join() === 'Lone [top level]', JSON.stringify(await groupMaps('Packed')));
 
   ok('no script errors', !errs.length, errs.join(' | '));
   await b.close();

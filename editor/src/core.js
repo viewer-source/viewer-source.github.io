@@ -576,7 +576,8 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
             folderOk = p === 'granted';
             if (!folderOk) { localBox(); return; }
             var path = w ? w.name : file, k = path.lastIndexOf('/'), sub = k < 0 ? '' : path.slice(0, k), nm = path.slice(k + 1), dir;   // a file read from a folder inside (its group): written there
-            return subDir(f.dir, sub).then(function (d) { dir = d; return d.getFileHandle(nm); }).then(function (h) { return h.getFile(); }, function () { return null; }).then(function (old) {
+            return subDir(f.dir, sub).catch(function () { sub = ''; return f.dir; })   // its folder inside renamed or removed meanwhile: written in the folder itself, as a file gone is written anew
+              .then(function (d) { dir = d; return d.getFileHandle(nm); }).then(function (h) { return h.getFile(); }, function () { return null; }).then(function (old) {
               // not written here (there before, or changed since by another program): beside it
               return old && !(w && old.lastModified === w.mod && old.size === w.size) ? freeName(dir, nm, 2) : nm;
             }).then(function (nm2) {
@@ -585,9 +586,10 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
                 .then(function (wr) { return wr.write(t).then(function () { return wr.close(); }); })
                 .then(function () { return h.getFile(); })
                 .then(function (fl) { return folderFile(id, { name: (sub ? sub + '/' : '') + nm2, mod: fl.lastModified, size: fl.size }); })
-                .then(function () {   // a new file: no record left under its name, and the map's own one (taken before) beside it; Original's records are kept for the folder's own files only
-                  if ((w && w.name === (sub ? sub + '/' : '') + nm2) || sub) return;
-                  return origFolderDrop(f, nm2).then(function () { var r = origAll()[id]; if (r && (r.fill || r.node)) return origWrite(f, nm2, r); });
+                .then(function () {   // a new file: no record left under its path, and the map's own one (taken before) beside it
+                  var p2 = (sub ? sub + '/' : '') + nm2;
+                  if (w && w.name === p2) return;
+                  return origFolderDrop(f, p2).then(function () { var r = origAll()[id]; if (r && (r.fill || r.node)) return origWrite(f, p2, r); });
                 });
             });
           });
@@ -597,18 +599,21 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
     }
     // Original's record (create.js colsPick) beside the maps in the folder too, in its hidden .viewer/colours/<file>.json
     // (a name starting with a dot: hidden in Finder and the Explorer, never read by other programs), so it outlives the
-    // browser's site data. By the map's file name there: written with the map's first file (a record taken before), taken
-    // out when a new file takes a name (a record left by a map deleted or moved), deleted with the map, moved with its
-    // file back from Deleted/ (own.js); a file renamed elsewhere does not carry it (Original then starts from the map)
+    // browser's site data. By the map's path in the folder (a file in a folder inside: .viewer/colours/<folder>/<file>.json,
+    // so two files of one name in two folders keep two records); one in Deleted/ by its file name: written with the map's
+    // first file (a record taken before), taken out when a new file takes a path (a record left by a map deleted or
+    // moved), deleted with the map, moved with its file into and back from Deleted/ (own.js); a file renamed elsewhere
+    // does not carry it (Original then starts from the map)
     function origFolderDir(f, make) { return f.dir.getDirectoryHandle('.viewer', { create: make }).then(function (d) { return d.getDirectoryHandle('colours', { create: make }); }); }
-    function origFolderName(id, f) { var w = f && f.files[id]; return w && w.name.indexOf('/') < 0 ? w.name : null; }
+    function origAt(f, p, make) { var k = p.lastIndexOf('/'); return origFolderDir(f, make).then(function (d) { return subDir(d, k < 0 ? '' : p.slice(0, k), make); }).then(function (d) { return [d, p.slice(k + 1) + '.json']; }); }   // the record's folder and file name
+    function origFolderName(id, f) { var w = f && f.files[id]; return w && w.name.indexOf('Deleted/') !== 0 ? w.name : null; }
     function origWrite(f, nm, rec) {
-      return origFolderDir(f, true).then(function (d) { return d.getFileHandle(nm + '.json', { create: true }); }).then(function (h) { return h.createWritable(); })
+      return origAt(f, nm, true).then(function (a) { return a[0].getFileHandle(a[1], { create: true }); }).then(function (h) { return h.createWritable(); })
         .then(function (w) { return w.write(JSON.stringify(Object.assign({}, rec, { sent: undefined }))).then(function () { return w.close(); }); });
     }
-    function origFolderDrop(f, nm) { return origFolderDir(f, false).then(function (d) { return d.removeEntry(nm + '.json'); }).catch(function () {}); }   // none there: nothing to do
+    function origFolderDrop(f, nm) { return origAt(f, nm, false).then(function (a) { return a[0].removeEntry(a[1]); }).catch(function () {}); }   // none there: nothing to do
     function origRead(f, nm) {   // a record, or null (none, unreadable, not a record)
-      return origFolderDir(f, false).then(function (d) { return d.getFileHandle(nm + '.json'); }).then(function (h) { return h.getFile(); }).then(function (fl) { return fl.text(); })
+      return origAt(f, nm, false).then(function (a) { return a[0].getFileHandle(a[1]); }).then(function (h) { return h.getFile(); }).then(function (fl) { return fl.text(); })
         .then(function (t) { var r = JSON.parse(t); return r && typeof r === 'object' && !Array.isArray(r) && (r.fill || r.node) ? r : null; }).catch(function () { return null; });
     }
     function origToFolder(id, rec) {
@@ -680,7 +685,7 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
         return f.dir.queryPermission({ mode: 'readwrite' }).then(function (p) {
           if (p !== 'granted') return;
           var ours = {}, siteFiles = {}, twice = {};
-          Object.keys(f.files).forEach(function (id) { ours[f.files[id].name] = id; });
+          Object.keys(f.files).forEach(function (id) { var n = f.files[id].name; if (!(ours[n] && id.indexOf('skip:') === 0)) ours[n] = id; });   // a file read as a map since: its map's entry, not the skip
           V.maps.forEach(function (m) { var n = (graphmlOf(m.site || m) || '').split('?')[0].split('/').pop(); if (!m.mine && n) { if (siteFiles[n] && siteFiles[n] !== (m.site || m)) twice[n] = 1; else siteFiles[n] = m.site || m; } });   // the site's maps' files (a draft kept here); a name two maps share, never read as either
           return deep(f.dir, '').then(function (hs) {
             var zips = hs.filter(function (h) { return h.kind === 'file' && h.path === h.name && /\.zip$/i.test(h.name) && !f.files['zip:' + h.name]; });
@@ -693,20 +698,25 @@ import { groupMade, draftDrop, draftPut, folder, folderFile, folderForget, folde
             return hs.filter(function (h) { return h.kind === 'file' && /\.(graphml|xml|sbgn|nwt)$/i.test(h.name); }).reduce(function (q, h) {
               return q.then(function () {
                 var id = ours[h.path], top = h.path === h.name;   // top: a file of the folder itself, else of a folder inside it (its group)
+                var no = id && id.indexOf('skip:') === 0 ? f.files[id] : null;   // read before and not a map (an .xml of another kind): read again only once it changes
+                if (no) id = undefined;
                 if (top && (!id || id === 'seen:' + h.name) && siteFiles[h.name] && !twice[h.name]) return siteEdited(f, h, siteFiles[h.name]);
                 if (id ? !mine[id] : top && siteFiles[h.name.replace(/-\d+(\.[^.]+)$/, '$1')]) return;   // a site's map kept here
                 var r = id ? mine[id] : null, w = r && f.files[r.id];
                 if (r && r.hidden) return;
                 return h.getFile().then(function (fl) {
                   if (r && w && fl.lastModified === w.mod && fl.size === w.size) return;
+                  if (no && fl.lastModified === no.mod && fl.size === no.size) return;
                   return fl.text().then(function (t) {
                     // a file not written here: a map of its own only when no map of the reader's is this file (name and
                     // content), so their original beside the copy written here, or a map taken off the
                     // list, is left as it is
                     if (!id && mineMatch(h.name, t)) return;
-                    var g = !id && !top ? h.path.slice(0, -h.name.length - 1) : undefined;   // a new file of a folder inside: in that group
-                    if (g !== undefined) groupMade(g);
-                    return drawText(t).then(function (d) { return mineAdd(h.name, t, d, id || null, g); }).then(function (n) {
+                    var g = !id && !top ? h.path.slice(0, -h.name.length - 1) : undefined;   // a new file of a folder inside: in that group, made once the file is drawn as a map
+                    return drawText(t).then(function (d) { if (g !== undefined) groupMade(g); return mineAdd(h.name, t, d, id || null, g); }, function (e) {
+                      if (!id) folderFile('skip:' + h.path, { name: h.path, mod: fl.lastModified, size: fl.size }).catch(function () {});
+                      throw e;
+                    }).then(function (n) {
                       news = true;
                       return folderFile(n.id, { name: h.path, mod: fl.lastModified, size: fl.size });
                     });
