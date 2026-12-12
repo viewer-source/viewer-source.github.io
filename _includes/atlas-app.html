@@ -716,15 +716,15 @@ page, so its styles keep the base they were made on).
   /* open / closed sign at the right end of a group name: chevrons. For filled
      triangles use instead: open url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 12 12%22%3E%3Cpath d=%22M1.5 3.5h9L6 9z%22 fill=%22%23888%22/%3E%3C/svg%3E'),
      closed url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 12 12%22%3E%3Cpath d=%22M3.5 1.5v9L9 6z%22 fill=%22%23888%22/%3E%3C/svg%3E') */
-  .m2-group .m2-gx { position: relative; float: right; width: 20px; height: 20px; margin: 0 -2px 0 4px; margin-top: calc((1lh - 20px) / 2); border-radius: 4px; cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 12px; }
+  .m2-group .m2-gx { position: relative; float: right; width: 24px; height: 24px; margin: 0 -4px 0 4px; margin-top: calc((1lh - 24px) / 2); border-radius: 50%; cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 12px; }
   .m2-bin-line { border-top: 1px solid var(--m2-line); margin: 10px 0 0; }
   .m2-bin-new { animation: m2-bin-new 1.6s ease-out; }   /* a map just deleted: the heading lit once */
   @keyframes m2-bin-new { from { background: rgba(255, 200, 0, .28); } to { background: transparent; } }
   .m2-binned .m2-when { margin-left: 6px; font-size: 12px; opacity: .7; }   /* a deleted map looks as any other, chosen too: only its date lighter */
   .m2-group.m2-shut .m2-gx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4 2l4 4-4 4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   /* the arrow: the only place a heading opens or closes (a click on the name selects the group), a light square under the pointer */
-  .m2-group .m2-gx:hover, .m2-group .m2-gx:focus-visible { background-color: var(--m2-soft); outline: none; }
-  .m2-group .m2-gx::after { content: ''; position: absolute; inset: -4px -6px; }   /* the place a click takes the arrow: about 30 by 28 px around its 20 px square */
+  .m2-group .m2-gx:hover, .m2-group .m2-gx:focus-visible { background-color: rgba(0, 0, 0, .08); outline: none; }   /* a round spot behind the arrow, as a list's open and close button commonly has */
+  .m2-group .m2-gx::after { content: ''; position: absolute; inset: -2px -3px; }   /* the place a click takes the arrow: about 30 by 28 px around its 24 px circle */
   /* on a selected heading the arrow in the heading's text colour (white on the accent), its square a light veil */
   .m2-group.m2-on .m2-gx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   .m2-group.m2-on.m2-shut .m2-gx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4 2l4 4-4 4' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
