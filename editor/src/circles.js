@@ -44,15 +44,9 @@ import { livePose } from './live.js';
     function along(i, phi) { var b = boxOf(i); return Math.abs(Math.sin(phi)) >= Math.abs(Math.cos(phi)) ? b[2] : b[3]; }   // a process's side along the circle at phi (its square turned the nearer way)
     function offPlace(a) { return a - Math.round(a / (Math.PI / 2)) * Math.PI / 2; }   // how far angle a is from the nearest place
     // a tip of process i (offset o from its centre) taken back to its side's axis on circle C: a tip on the circle of a
-    // process placed by its side middles (a bent antenna's) moved back ANT of arc toward the process, to its side middle;
-    // any other (a straight antenna's on the axis, the older form's) as it is (notes/make-a-circle/sides.md, rule 6)
-    function toSide(i, o, C) {
-      if (!C) return o;
-      var c = centre(i), p = [c[0] + o[0], c[1] + o[1]], ac = angleOf(C, c);
-      if (off(C, p) > 0.05 || Math.abs(Math.hypot(c[0] - C[0], c[1] - C[1]) - railR(C, i, ac)) > 0.5) return o;
-      var a = angleOf(C, p), d = Math.atan2(Math.sin(ac - a), Math.cos(ac - a)), t = a + (d < 0 ? -1 : 1) * Math.min(Math.abs(d), ANT / C[2]);
-      return [C[0] + C[2] * Math.cos(t) - c[0], C[1] + C[2] * Math.sin(t) - c[1]];
-    }
+    // process placed by its side middles (a bent antenna's) moved back along the circle to its side middle, whatever its
+    // antenna's length; any other (a straight antenna's on the axis, the older form's) as it is (notes/make-a-circle/sides.md, rule 6)
+    function toSide(i, o, C) { if (!C) return o; var tp = sbJs.tipOf(boxOf(i), o, C); return tp && tp.bent ? tp.at(0) : o; }
     // the way process i's antennas run, from its own ends in the file (a consumption's and a production's offset from its
     // centre, each taken back to its side's axis on circle C): from one to the other when it has both, else the one's
     // own way; as an angle, null when it has none there
@@ -79,7 +73,32 @@ import { livePose } from './live.js';
       if (!aaMemo[1].has(k)) { var ix = idx(); aaMemo[1].set(k, c.m.some(function (id) { var i = ix[id]; return i != null && isProc(i) && tilted(i, circleOf(c)); })); }
       return aaMemo[1].get(k);
     }
-    function chord(i, phi) { return along(i, phi) / 2 + ANT; }   // a process's half extent along its circle, centre to antenna tip (spacing, the smallest radius)
+    // process i's own antenna: the longest of its consumptions' and productions' tips (sbgn_edit tipOf: level, turned or
+    // bent along its circle), else the standard; once per text. A reading in the middle of a move (its box moved, its
+    // ends not yet: not exact) gives the one last read with its tips in place (antKeep, noted after every parse: keepAnts)
+    var antMemo, antKeep, antKeepOf;   // set in __run1
+    function keepAnts() { if (!active()) return; var ix = idx(); list().forEach(function (c) { c.m.forEach(function (id) { var i = ix[id]; if (i != null && isProc(i)) antOf(i); }); }); }
+    function antOf(i) {
+      if (antKeepOf !== map) { antKeep = new Map(); antKeepOf = map; }   // the notes of the map open
+      if (antMemo[0] !== shared.text) antMemo = [shared.text, new Map()];
+      if (antMemo[1].has(i)) return antMemo[1].get(i);
+      var id = nodes2[i].id, c = list().filter(function (q) { return q.m.indexOf(id) >= 0; })[0], C = c ? circleOf(c) : null, b = boxOf(i), best = null, exact = true;
+      edges2.forEach(function (e, k) {
+        [0, 1].forEach(function (end) {
+          if ((end ? e.t : e.s) !== i || !e.path) return;
+          var r = hubEnd(k, end);
+          if (r !== 'in' && r !== 'out') return;
+          var tp = sbJs.tipOf(b, [num(e.path, end ? 'tx' : 'sx') || 0, num(e.path, end ? 'ty' : 'sy') || 0], C);
+          if (tp && !(best >= tp.L)) best = tp.L;
+          if (tp && !tp.exact) exact = false;
+        });
+      });
+      var L = best == null ? ANT : Math.round(best * 100) / 100;
+      if (best != null && exact) antKeep.set(id, L); else if (best != null && antKeep.has(id)) L = antKeep.get(id);
+      antMemo[1].set(i, L);
+      return L;
+    }
+    function chord(i, phi) { return along(i, phi) / 2 + antOf(i); }   // a process's half extent along its circle, centre to antenna tip (spacing, the smallest radius)
     // where node i's centre goes on circle C at angle phi (a process: the middles of its sides along the circle on it)
     function spot(C, i, phi) { var d = railR(C, i, phi); return [C[0] + d * Math.cos(phi), C[1] + d * Math.sin(phi)]; }
     // the points of node i that lie on its circle: a molecule's centre, a process's side middles (a = 0, the form written:
@@ -203,13 +222,13 @@ import { livePose } from './live.js';
     }
     // the ends at process i placed at phi: consumption and production at its antenna tips, the consumption on the side
     // its line comes from; a modifier's place turned with it (else on the side facing it). On circle C a side whose antenna is bent has its tip on
-    // the circle, ANT of arc past the side middle; any other tip lies on the axis, ANT past the side (a straight antenna;
+    // the circle, its antenna's length of arc past the side middle; any other tip lies on the axis, as far past the side (a straight antenna;
     // set free, both). Bent by the first segment, as the renderer (yrender hubPorts, follows): a side holding one of the
     // circle's own lines (ids), or a line whose next point (its first bend point, else the node at its other end) lies
     // nearer the circle's tangent at the tip than the square's axis, and within 15 degrees of it
     function procEnds(i, phi, C, ids) {
       var b = boxOf(i), p = centre(i), T = [-Math.sin(phi), Math.cos(phi)], N = [Math.cos(phi), Math.sin(phi)];
-      var a = chord(i, phi), be = C ? Math.asin(Math.min(1, along(i, phi) / 2 / C[2])) + ANT / C[2] : 0, o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, out = [];
+      var a = chord(i, phi), be = C ? Math.asin(Math.min(1, along(i, phi) / 2 / C[2])) + antOf(i) / C[2] : 0, o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, out = [];
       var other = function (e, end) { var q = centre(end ? e.s : e.t); return [q[0] - p[0], q[1] - p[1]]; };
       edges2.forEach(function (e, k) {
         [0, 1].forEach(function (end) {
@@ -794,7 +813,7 @@ import { livePose } from './live.js';
     }
     // the lines member i lets go of (ids, owned by circles L through own), by id, each with its ends' ports while the drag
     // runs: [source, target] offsets, null where the end keeps its own (a molecule's goes to its centre, core.js line); at
-    // a neighbour process a bent antenna's tip (on the circle) put on its axis, ANT past its side middle, unless the line
+    // a neighbour process a bent antenna's tip (on the circle) put on its axis, its antenna past its side middle, unless the line
     // to the member (at: its centre where the pointer has it) leaves along the circle, as the drop settles it (procEnds:
     // the first-segment rule), so its antenna is drawn as the drop will have it (stops.md, rule 5)
     function looseEnds(i, ids, own, L, at) {
@@ -810,7 +829,8 @@ import { livePose } from './live.js';
           if (tg[0] * m[0] + tg[1] * m[1] < 0) tg = [-tg[0], -tg[1]];
           var an = function (u, v) { return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]) || 1)))); };
           if (Math.hypot(d[0], d[1]) >= 1 && an(d, tg) < an(d, m) && an(d, tg) <= RING_FOLLOW) return null;   // it leaves along the circle: the antenna stays bent
-          return [m[0] * (Lm + ANT) / Lm, m[1] * (Lm + ANT) / Lm];
+          var An = antOf(n);
+          return [m[0] * (Lm + An) / Lm, m[1] * (Lm + An) / Lm];
         }));
       });
       return out;
@@ -950,8 +970,8 @@ import { livePose } from './live.js';
     function __run1() {
     KEY = 'atlas-circles'; THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
     PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
-    escFor = false; sel = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; kKey = null; kRun = null; aaMemo = [null, null]; ownKey = null; ownSet = new Map(); blk = null; note = '';
-    paintFix.push(marks); snapFix.push(snap); moveFix.push(dropped); livePose.push(slidePose); parseFix.push(follow); commitFix.push(grow); commitFix.push(keep);
+    escFor = false; sel = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; kKey = null; kRun = null; aaMemo = [null, null]; antMemo = [null, null]; antKeep = new Map(); antKeepOf = null; ownKey = null; ownSet = new Map(); blk = null; note = '';
+    paintFix.push(marks); snapFix.push(snap); moveFix.push(dropped); livePose.push(slidePose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep);
     bendLocks.push(function (id) { return owned().has(id); });
     keyTake.push(keyed);
     railed.push(function (id) { return active() && list().some(function (c) { return c.m.indexOf(id) >= 0; }); });   // a circle's member: no Put on line or Take off line

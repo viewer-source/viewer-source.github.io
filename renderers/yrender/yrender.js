@@ -659,13 +659,14 @@
     });
   };
   function onRing(C, p) { return Math.abs(dist(p, [C.x, C.y]) - C.r) <= RING_TOL; }
-  var RING_AXIS = 2.5, RING_ON = 0.05;   // a straight antenna's tip on the axis of a process placed by its side middles lies up to about 2.1 off its circle; a bent one's on it
+  var RING_AXIS = 2.5, RING_ON = 0.05;   // a straight antenna's tip on the axis of a process placed by its side middles lies about 2.1 off its circle at length 10 (more for a longer one: near, in hub_ports); a bent one's on it
   // a process's tip p on circle C taken back to its side's axis: on the circle (a bent antenna's) of a process placed by
-  // its side middles (centre c, box w by h), moved back ANTENNA of arc toward it, to its side middle; else as it is
+  // its side middles (centre c, box w by h), moved back along the circle to its side middle, whatever its antenna's
+  // length; else as it is
   function toSide(C, p, c, w, h) {
     var ac = Math.atan2(c[1] - C.y, c[0] - C.x), hs = (Math.abs(Math.sin(ac)) >= Math.abs(Math.cos(ac)) ? w : h) / 2;
     if (Math.abs(dist(p, [C.x, C.y]) - C.r) > RING_ON || Math.abs(dist(c, [C.x, C.y]) - Math.sqrt(Math.max(0, C.r * C.r - hs * hs))) > 0.5) return p;
-    var a = Math.atan2(p[1] - C.y, p[0] - C.x), d = turnOf(ac - a), t = a + (d < 0 ? -1 : 1) * Math.min(Math.abs(d), ANTENNA / C.r);
+    var a = Math.atan2(p[1] - C.y, p[0] - C.x), d = turnOf(ac - a), t = ac - (d < 0 ? -1 : 1) * Math.min(Math.abs(d), Math.asin(Math.min(1, hs / C.r)));
     return [C.x + C.r * Math.cos(t), C.y + C.r * Math.sin(t)];
   }
   function toRing(C, p) { var L = dist(p, [C.x, C.y]) || 1; return [C.x + (p[0] - C.x) * C.r / L, C.y + (p[1] - C.y) * C.r / L]; }
@@ -777,7 +778,10 @@
         if (dist(two, [cx, cy]) <= bo) two = [cx + br * bu[0], cy + br * bu[1]];
       }
       if (n.polys0) n.polys = n.polys0;   // level again before any turn (a node kept from the drawing before may have been turned)
-      var near = function (C, p) { return Math.abs(dist(p, [C.x, C.y]) - C.r) <= RING_AXIS; };
+      var near = function (C, p) {   // on the circle, or a straight tip on its axis: off the circle by as much as its length puts it
+        var ac = Math.atan2(cy - C.y, cx - C.x), hs = (Math.abs(Math.sin(ac)) >= Math.abs(Math.cos(ac)) ? w : h) / 2, rr = Math.sqrt(Math.max(0, C.r * C.r - hs * hs));
+        return Math.abs(dist(p, [C.x, C.y]) - C.r) <= Math.max(RING_AXIS, Math.hypot(rr, dist(p, [cx, cy])) - C.r + 0.5);
+      };
       var ring = (self.ringsOf[nid] || []).filter(function (C) { return near(C, one) && near(C, two); })[0];   // a process on a circle: its antennas bent along it (rings in rules.md)
       var ax1 = ring ? toSide(ring, one, [cx, cy], w, h) : one, ax2 = ring ? toSide(ring, two, [cx, cy], w, h) : two;   // its tips on its axis
       if (n.bead && gin && gout) turn(n, one, two, cx, cy);   // a process on its line: turned with it (rules.md, Processes on their line)

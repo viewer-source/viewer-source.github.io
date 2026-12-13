@@ -2324,18 +2324,44 @@
     return ok(0) || ok(ANT) || ((ok(0, true) || ok(ANT, true)) && !!turned && turned(C));
   }
   // the way a process's antennas run, from its own ends away from its centre (offsets from it), each taken back to its
-  // side's axis on circle C (b its box): a tip on the circle of a process placed by its side middles moved back ANT of
-  // arc toward it, to its side middle (notes/make-a-circle/sides.md, rule 6); from the first to one on its other side
+  // side's axis on circle C (b its box): a tip on the circle of a process placed by its side middles moved back along
+  // the circle to its side middle, whatever its antenna's length (notes/make-a-circle/sides.md, rule 6); from the first to one on its other side
   // when there is one, else the first's own way; turned when a quarter of a degree or more from level or upright
   // (yrender's TURN_MIN); none: level
   var TURN_OFF = Math.PI / 720;
-  function toSideOf(o, b, C) {
-    var c = [b[0] + b[2] / 2, b[1] + b[3] / 2], p = [c[0] + o[0], c[1] + o[1]], ac = Math.atan2(c[1] - C[1], c[0] - C[0]), T = [-Math.sin(ac), Math.cos(ac)];
-    var hs = (Math.abs(T[0]) >= Math.abs(T[1]) ? b[2] : b[3]) / 2, rr = Math.sqrt(Math.max(0, C[2] * C[2] - hs * hs));
-    if (Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]) > 0.05 || Math.abs(Math.hypot(c[0] - C[0], c[1] - C[1]) - rr) > 0.5) return o;
-    var a = Math.atan2(p[1] - C[1], p[0] - C[0]), d = Math.atan2(Math.sin(ac - a), Math.cos(ac - a)), t = a + (d < 0 ? -1 : 1) * Math.min(Math.abs(d), ANT / C[2]);
-    return [C[0] + C[2] * Math.cos(t) - c[0], C[1] + C[2] * Math.sin(t) - c[1]];
+  function toSideOf(o, b, C) { var tp = tipOf(b, o, C); return tp && tp.bent ? tp.at(0) : o; }
+  // a process's tip at offset o from the centre of its box b, on circle C or none: { L, at(L2) } its antenna's length and
+  // where the tip lies at length L2, kept on its way: level or upright (portLen), bent along C (a member placed by its
+  // side middles, the tip on the circle: the arc from the side middle), else straight on its turned axis (a process on a
+  // circle or on its line at any angle); null for no tip (the centre, the outline, a side's middle). exact: the tip where
+  // that way puts it (on C, a member's centre on its rail and a straight tip on the tangent there); false in the middle
+  // of a move (the box moved, its ends not yet), where its length is only near
+  function tipOf(b, o, C) {
+    var c = [b[0] + b[2] / 2, b[1] + b[3] / 2], d = Math.hypot(o[0], o[1]), hz = Math.abs(o[0]) >= Math.abs(o[1]);
+    if (d < 0.5) return null;
+    if (C) {   // a member placed by its side middles: bent where its tip is on the circle, nearer it than the tangent through its centre
+      var p = [c[0] + o[0], c[1] + o[1]], ac = Math.atan2(c[1] - C[1], c[0] - C[0]), hs = alongOf(b, ac) / 2, sm = Math.asin(Math.min(1, hs / C[2]));
+      var onC = Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]), offT = Math.abs(o[0] * Math.cos(ac) + o[1] * Math.sin(ac));
+      var onRail = Math.abs(Math.hypot(c[0] - C[0], c[1] - C[1]) - Math.sqrt(Math.max(0, C[2] * C[2] - hs * hs))) <= 0.5;
+      if (onRail && onC <= 0.05 && onC < offT) {
+        var a = Math.atan2(p[1] - C[1], p[0] - C[0]), dd = Math.atan2(Math.sin(a - ac), Math.cos(a - ac)), Lb = C[2] * (Math.abs(dd) - sm);
+        return Lb > 0.5 ? { L: Lb, exact: true, bent: true, at: function (L2) { var th = ac + (dd < 0 ? -1 : 1) * (sm + L2 / C[2]); return [C[0] + C[2] * Math.cos(th) - c[0], C[1] + C[2] * Math.sin(th) - c[1]]; } } : null;
+      }
+    }
+    var L = portLen(b, o[0], o[1]);
+    if (L != null) return { L: L, exact: true, at: function (L2) { return hz ? [Math.sign(o[0]) * (b[2] / 2 + L2), 0] : [0, Math.sign(o[1]) * (b[3] / 2 + L2)]; } };
+    var h = (hz ? b[2] : b[3]) / 2, ex = !C || (onRail && offT <= 0.05);   // straight on its turned axis: exact on the tangent at its centre on its rail
+    return d - h > 0.5 ? { L: d - h, exact: ex, at: function (L2) { return [o[0] / d * (h + L2), o[1] / d * (h + L2)]; } } : null;
   }
+  // the antenna of process pid on circle C (or none): the longest of its consumptions' and productions' tips, to 0.01;
+  // null with none
+  function antOfG(G, pid, C) {
+    var best = null, b = G.node[pid].box;
+    arcsAt(G, pid).forEach(function (a) { if (a.role !== 'mod') { var tp = tipOf(b, offAt(a.e, a.atEnd), C); if (tp && !(best >= tp.L)) best = tp.L; } });
+    return best == null ? null : Math.round(best * 100) / 100;
+  }
+  // the process's circle in the map's record (the first that holds it), or none; ring: ringsOfG's list
+  function ringOfG(ring, id) { for (var k = 0; k < ring.length; k++) if (ring[k].ms.indexOf(id) >= 0) return ring[k].C; return null; }
   function turnedAt(offs, b, C) {
     var O = offs.filter(function (o) { return o && Math.hypot(o[0], o[1]) >= 0.5; }).map(function (o) { return b && C ? toSideOf(o, b, C) : o; }), v = O[0];
     if (!v) return false;
@@ -2579,8 +2605,8 @@
       r.ms.forEach(function (id) {
         if (!procCls(gCls(G, id)) || done[id]) return;
         done[id] = 1;
-        var b = G.node[id].box;
-        levelEndsOf(G, id, function (u) { return (u[0] ? b[2] : b[3]) / 2 + (ol ? 0 : ANT); }, E, levelU);   // a GraphML map's on the square's outline: yEd draws no antenna
+        var b = G.node[id].box, L = antOfG(G, id, r.C);
+        levelEndsOf(G, id, function (u) { return (u[0] ? b[2] : b[3]) / 2 + (ol ? 0 : L != null ? L : ANT); }, E, levelU);   // a GraphML map's on the square's outline: yEd draws no antenna
       });
     });
     if (hasB) G.ids.forEach(function (pid) {
@@ -2605,12 +2631,13 @@
     return T.text();
   }
   // the ends at process pid on circle C at angle phi, as Make a circle places them (editor circles.js procEnds): consumption
-  // and production at the antenna tips, the consumption on the side its line comes from; a tip on the circle, ANT of arc
+  // and production at the antenna tips, the consumption on the side its line comes from; a tip on the circle, its antenna's length of arc
   // past the side middle, where its antenna is bent (a side holding one of the circle's own lines ids, or a line leaving
   // within RING_FOLLOW of the circle there), else on the axis; a modifier's place turned with it
   function ringProcEnds(G, pid, C, ids, E) {
     var b = G.node[pid].box, p = gCentre(G, pid), phi = Math.atan2(p[1] - C[1], p[0] - C[0]), T = [-Math.sin(phi), Math.cos(phi)], N = [Math.cos(phi), Math.sin(phi)];
-    var al = alongOf(b, phi), a = al / 2 + ANT, be = Math.asin(Math.min(1, al / 2 / C[2])) + ANT / C[2], o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, A = arcsAt(G, pid);
+    var Lp = antOfG(G, pid, C); if (Lp == null) Lp = ANT;   // its own antenna (the file form's level ports, or the tips it has)
+    var al = alongOf(b, phi), a = al / 2 + Lp, be = Math.asin(Math.min(1, al / 2 / C[2])) + Lp / C[2], o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, A = arcsAt(G, pid);
     var other = function (x) { var id = x.atEnd ? x.e.s : x.e.t; return G.node[id] ? gCentre(G, id) : null; };
     A.forEach(function (x) {
       if (sIn || (x.role !== 'in' && x.role !== 'out')) return;
@@ -3058,12 +3085,17 @@
   // its arcs' ends at them, else from the file's own ports (opt.sbgn: arcs read at the centre), else the one yrender
   // draws from its arcs (drawnPorts); one with no arc left out
   function antennas(t, opt) {
-    var G = gml(t, opt), S = null, out = {};
+    var G = gml(t, opt), S = null, out = {}, ring = t.indexOf('"' + GCIRCLES + '"') >= 0 ? ringsOfG(G, t, opt) : [], bead = t.indexOf(BEAD) >= 0;
+    G.ids.forEach(function (id) {   // a process on a circle or on its line: by its tips, level, turned or bent
+      if (!isHub(G, id)) return;
+      var C = ringOfG(ring, id);
+      if (C || (bead && beadOfR(G.node[id].geo.parentNode))) { var L = antOfG(G, id, C); if (L != null) out[id] = L; }
+    });
     Object.keys(G.edge).forEach(function (k) {
       var e = G.edge[k];
       [[e.s, 0], [e.t, 2]].forEach(function (q) {
         var id = q[0], L = isHub(G, id) ? portLen(G.node[id].box, e.off[q[1]], e.off[q[1] + 1]) : null;
-        if (L != null && !(out[id] >= L)) out[id] = L;
+        if (L != null && !(out[id] >= L) && !(ring.length && ringOfG(ring, id)) && !(bead && beadOfR(G.node[id].geo.parentNode))) out[id] = L;
       });
     });
     G.ids.forEach(function (id) {
@@ -3084,7 +3116,7 @@
   // with the file's own ports).
   // write() gives the file's ports these places
   function fit(t, items, opt) {
-    var G = gml(t, opt), T = new Tags(t, G.doc), S = null;
+    var G = gml(t, opt), T = new Tags(t, G.doc), S = null, ring = t.indexOf('"' + GCIRCLES + '"') >= 0 ? ringsOfG(G, t, opt) : [], bead = t.indexOf(BEAD) >= 0;
     items.forEach(function (it) {
       var n = G.node[it.id];
       if (!n) return;
@@ -3094,6 +3126,11 @@
       if (letters != null) setFont(T, G, id, letters, nb);
       var ports = hub && Object.keys(G.edge).some(function (k) { var e = G.edge[k]; return (e.s === id && portLen(o, e.off[0], e.off[1]) != null) || (e.t === id && portLen(o, e.off[2], e.off[3]) != null); });
       var L = hub && it.ant != null ? Math.max(it.ant, 1) : null;
+      var C = hub && !moved && L != null ? ringOfG(ring, id) : null;
+      if (hub && !moved && L != null && (C || (bead && beadOfR(n.geo.parentNode)))) {   // on a circle or on its line: each tip at L along its own way (the circle's lines laid again on commit, circles.js keep)
+        var tips = arcsAt(G, id).filter(function (a) { return a.role !== 'mod'; }).map(function (a) { return [a, tipOf(o, offAt(a.e, a.atEnd), C)]; }).filter(function (q) { return q[1]; });
+        if (tips.length) { tips.forEach(function (q) { setOff(T, q[0].e, q[0].atEnd, q[1].at(L)); }); return; }   // none (its ends at the centre or the outline): ports given as any process's below
+      }
       if (moved || (ports && L != null)) scaleOn(T, G, id, o, nb, L);
       if (!hub || ports || L == null) return;
       var pp = opt && opt.sbgn ? hubPorts(G, id, null, true, S || (S = sbgn(opt.sbgn, opt))) : [null];
@@ -4773,7 +4810,7 @@
   }
 
   function flat(f) { return f && f.indexOf('>') > 0 ? middle.apply(null, f.split('>')) : f; }   // one colour for a look's fill: a gradient's middle
-  var api = { outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadLive: beadLive, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
+  var api = { tipOf: tipOf, outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadLive: beadLive, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,

@@ -28106,10 +28106,8 @@
   }
   function toSide(i, o, C) {
     if (!C) return o;
-    var c = centre(i), p = [c[0] + o[0], c[1] + o[1]], ac = angleOf(C, c);
-    if (off(C, p) > 0.05 || Math.abs(Math.hypot(c[0] - C[0], c[1] - C[1]) - railR(C, i, ac)) > 0.5) return o;
-    var a = angleOf(C, p), d = Math.atan2(Math.sin(ac - a), Math.cos(ac - a)), t = a + (d < 0 ? -1 : 1) * Math.min(Math.abs(d), ANT / C[2]);
-    return [C[0] + C[2] * Math.cos(t) - c[0], C[1] + C[2] * Math.sin(t) - c[1]];
+    var tp = sbJs.tipOf(boxOf(i), o, C);
+    return tp && tp.bent ? tp.at(0) : o;
   }
   function tipAng(i, C) {
     var t = {};
@@ -28142,8 +28140,47 @@
     }
     return aaMemo[1].get(k);
   }
+  var antMemo2;
+  var antKeep;
+  var antKeepOf;
+  function keepAnts() {
+    if (!active()) return;
+    var ix = idx();
+    list2().forEach(function(c) {
+      c.m.forEach(function(id) {
+        var i = ix[id];
+        if (i != null && isProc(i)) antOf(i);
+      });
+    });
+  }
+  function antOf(i) {
+    if (antKeepOf !== map) {
+      antKeep = /* @__PURE__ */ new Map();
+      antKeepOf = map;
+    }
+    if (antMemo2[0] !== shared.text) antMemo2 = [shared.text, /* @__PURE__ */ new Map()];
+    if (antMemo2[1].has(i)) return antMemo2[1].get(i);
+    var id = nodes2[i].id, c = list2().filter(function(q) {
+      return q.m.indexOf(id) >= 0;
+    })[0], C = c ? circleOf(c) : null, b = boxOf(i), best = null, exact = true;
+    edges2.forEach(function(e, k) {
+      [0, 1].forEach(function(end) {
+        if ((end ? e.t : e.s) !== i || !e.path) return;
+        var r = hubEnd(k, end);
+        if (r !== "in" && r !== "out") return;
+        var tp = sbJs.tipOf(b, [num(e.path, end ? "tx" : "sx") || 0, num(e.path, end ? "ty" : "sy") || 0], C);
+        if (tp && !(best >= tp.L)) best = tp.L;
+        if (tp && !tp.exact) exact = false;
+      });
+    });
+    var L = best == null ? ANT : Math.round(best * 100) / 100;
+    if (best != null && exact) antKeep.set(id, L);
+    else if (best != null && antKeep.has(id)) L = antKeep.get(id);
+    antMemo2[1].set(i, L);
+    return L;
+  }
   function chord(i, phi) {
-    return along2(i, phi) / 2 + ANT;
+    return along2(i, phi) / 2 + antOf(i);
   }
   function spot2(C, i, phi) {
     var d = railR(C, i, phi);
@@ -28349,7 +28386,7 @@
   }
   function procEnds(i, phi, C, ids) {
     var b = boxOf(i), p = centre(i), T = [-Math.sin(phi), Math.cos(phi)], N = [Math.cos(phi), Math.sin(phi)];
-    var a = chord(i, phi), be = C ? Math.asin(Math.min(1, along2(i, phi) / 2 / C[2])) + ANT / C[2] : 0, o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, out = [];
+    var a = chord(i, phi), be = C ? Math.asin(Math.min(1, along2(i, phi) / 2 / C[2])) + antOf(i) / C[2] : 0, o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, out = [];
     var other = function(e, end) {
       var q = centre(end ? e.s : e.t);
       return [q[0] - p[0], q[1] - p[1]];
@@ -29366,7 +29403,8 @@
           return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]) || 1))));
         };
         if (Math.hypot(d[0], d[1]) >= 1 && an(d, tg) < an(d, m) && an(d, tg) <= RING_FOLLOW) return null;
-        return [m[0] * (Lm + ANT) / Lm, m[1] * (Lm + ANT) / Lm];
+        var An = antOf(n);
+        return [m[0] * (Lm + An) / Lm, m[1] * (Lm + An) / Lm];
       }));
     });
     return out;
@@ -29592,6 +29630,9 @@
     kKey = null;
     kRun = null;
     aaMemo = [null, null];
+    antMemo2 = [null, null];
+    antKeep = /* @__PURE__ */ new Map();
+    antKeepOf = null;
     ownKey = null;
     ownSet = /* @__PURE__ */ new Map();
     blk = null;
@@ -29601,6 +29642,7 @@
     moveFix.push(dropped);
     livePose.push(slidePose);
     parseFix.push(follow2);
+    parseFix.push(keepAnts);
     commitFix.push(grow);
     commitFix.push(keep2);
     bendLocks.push(function(id) {
