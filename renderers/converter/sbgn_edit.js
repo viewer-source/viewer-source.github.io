@@ -219,7 +219,7 @@
   // the GraphML of sbgnText: baseGraphml with the places sbgnml.read takes from sbgnText (graphml.write's numbers)
   function graphml(t, base, opt) {   // a glyph's references taken from the file last (refsIn); its clone marker and binding class as the file has them (follow)
     var g = refsIn(t, graphml0(t, base, opt), opt), M = follow(t, g, opt);
-    return beadsIn(t, shapesIn(t, Object.keys(M).length ? setPropsAll(g, M, opt) : g, opt), opt);
+    return circlesIn(t, beadsIn(t, shapesIn(t, Object.keys(M).length ? setPropsAll(g, M, opt) : g, opt), opt), opt);
   }
   function graphml0(t, base, opt) {
     var S = sbgn(t, opt), G = gml(base, opt), T = new Tags(base, G.doc), out = {}, St = styles(S);
@@ -2383,6 +2383,13 @@
       return w.length >= 4 ? { id: w[0], x: F(w[1]), y: F(w[2]), r: F(w[3]), m: w.slice(4) } : null;
     }).filter(function (c) { return c && c.id && isFinite(c.x) && isFinite(c.y) && c.r > 0; }) : [];
   }
+  // the GraphML's circles as the SBGN-ML file t keeps them (circlesOf), so the renderer draws a circle's lines and its
+  // processes' antennas along it (yrender rings)
+  function circlesIn(t, g, opt) {
+    if (t.indexOf('<circle') < 0 && g.indexOf('"' + GCIRCLES + '"') < 0) return g;
+    var L = circlesOf(t, opt);
+    return JSON.stringify(L) === JSON.stringify(graphmlCircles(g, opt)) ? g : setGraphmlCircles(g, L, opt);
+  }
   function setGraphmlCircles(t, L, opt) {
     var G = gml(t, opt), T = new Tags(t, G.doc), k = gCircleKey(G), d = gCircleData(G, k), g = kids(G.doc.documentElement, 'graph')[0];
     if (!g) return t;
@@ -4528,7 +4535,7 @@
   var api = { outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
-              activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, graphmlCirclesCheck: graphmlCirclesCheck, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
+              activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,
               countOf: countOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesOut: sitesOut, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
   // the changes that add, change or take away state variables, and a draft read over an older GraphML, then every

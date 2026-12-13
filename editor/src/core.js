@@ -2,7 +2,7 @@ import { formatOfMap, formatOfText, formats, putMap, resetDrawing, resetMap, sha
 import GE from '../../renderers/converter/graphml_edit.js';   // the GraphML engine: the map's GraphML read and written as text
 import H from '../../renderers/layout/holding.js';   // what holds what: regrouping, growing a holder, the holder a box lies in
 import { bx, keyShift, liveFit, liveLines, liveOff, posePort, poseSize, shift, sizeLive, sizeOff, unshift } from './live.js';
-import { AF_KINDS, drawGraphml, noNegative, shiftedAhead, viewGraphml } from './drawing.js';
+import { AF_KINDS, drawGraphml, noNegative, ringKey, rings, shiftedAhead, viewGraphml } from './drawing.js';
 import { beyond, glyphArcs, glyphPort, joinAt, joinGuides, joinSolve, nodeCentre } from './geometry.js';
 import { sbpy } from './engines.js';
 import { cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
@@ -1639,7 +1639,8 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
           if (!drag && beadIds().length) { var tb = shared.text; try { tb = window.sbgn_edit.beadsFit(shared.text, lastFor && lastFor[2] === (site && site.id) ? lastFor[0] : null, beadOpt()); } catch (e) { warn('Processes on their line not fitted (' + (e && e.message || e) + ').'); } if (tb !== shared.text) { setText(tb); parse(); } }   // a fault there leaves the map drawn
           var sh = !drag && shared.text !== keptFrame && noNegative();
           if (sh) { parse(); rebase(sh[0], sh[1]); var lc = shared.lastChange; shared.lastChange = { name: 'shift', ids: lc ? lc.ids : [], shift: sh, after: lc ? lc.name : null }; }
-          r = drawMemo && drawMemo.r && drawMemo.text === shared.text && !shared.afSbgn ? drawMemo.r : drawGraphml(shared.text);   // the read-ahead drawing is never in the SBGN AF view
+          if (drawMemo && drawMemo.rk === undefined) drawMemo.rk = ringKey();   // the circles it was drawn with: those of the file opened
+          r = drawMemo && drawMemo.r && drawMemo.text === shared.text && !shared.afSbgn && drawMemo.rk === ringKey() ? drawMemo.r : drawGraphml(shared.text);   // the read-ahead drawing is never in the SBGN AF view, nor after a change of the circles alone (an SBGN-ML map's are in its file)
         }
         if (t !== ticket) return;
         drawing = false;
@@ -2730,7 +2731,8 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var pl = edges2[k].path && edges2[k].path.parentNode;
       if (!pl || pl.localName !== 'QuadCurveEdge' || !edges2[k].pts.length || !window.yrender || !window.yrender.quadLine) return null;
       var raw = line(k, B, P, pp, true), s = pl.getAttribute('straightness');
-      return raw && window.yrender.quadLine(raw, s === null ? 0.1 : parseFloat(s) || 0);
+      var R = raw && window.yrender.ringLine && rings(), ring = R && R.length && window.yrender.ringLine(R, nodes2[edges2[k].s].id, nodes2[edges2[k].t].id, raw);   // a circle's own line: its arc, as yrender draws it (rings)
+      return ring || raw && window.yrender.quadLine(raw, s === null ? 0.1 : parseFloat(s) || 0);
     }
     function line(k, B, P, pp, raw) {   // the arc's points in yEd units: its ends at the borders of its nodes, its bends between
       // (B, P: the boxes and bend points to take, the live ones by default; pp: a port being dragged to another place;

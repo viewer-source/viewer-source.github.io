@@ -27,9 +27,24 @@ import { sbJs } from './engines.js';
       yrp.catch(function (e) { yrp = null; warn('Part of the editor did not load (renderer). Reload the page.'); console.warn(e); });
       return yrp;
     }
+    // the circles of Make a circle as the file keeps them now (the format's circles), for the renderer's arcs (yrender rings):
+    // an SBGN-ML map's in its file, not in the GraphML drawn
+    // read once per text and file (a GraphML map's read scans its text: 20 ms on a 35 MB map, too much for every frame of a drag)
+    var ringMemo;
+    function rings() {
+      var F = shared.F;
+      if (!F || !F.circles) return undefined;
+      var b = F.circles.stamp ? F.circles.stamp() : null;   // the format's own text the circles are kept in, when not the map's
+      if (!ringMemo || ringMemo[0] !== shared.text || ringMemo[1] !== b || ringMemo[2] !== F) {
+        var L; try { L = F.circles.read(); } catch (e) { L = []; }
+        ringMemo = [shared.text, b, F, L, JSON.stringify(L)];
+      }
+      return ringMemo[3];
+    }
+    function ringKey() { rings(); return ringMemo ? ringMemo[4] : 'null'; }   // the circles as a text, for the drawings kept
     function drawGraphml(t) {   // the document the editor read is drawn when it is still this text (no second reading)
       var A = shared.afSbgn ? afGraphml(t === docText && doc ? doc.cloneNode(true) : new DOMParser().parseFromString(t, 'application/xml')) : null;
-      var r = window.yrender.render(A || (t === docText && doc ? doc : t), { classes: true, groups: true, sbgn: !!shared.F.sbgnLook, activities: !!A });   // an SBGN-ML map's glyphs with no fill drawn white (state.js F.sbgnLook); the file's activities drawn as their entities outside the SBGN AF view (the plain look, as yEd draws them)
+      var r = window.yrender.render(A || (t === docText && doc ? doc : t), { classes: true, groups: true, sbgn: !!shared.F.sbgnLook, activities: !!A, circles: rings() });   // an SBGN-ML map's glyphs with no fill drawn white (state.js F.sbgnLook); the file's activities drawn as their entities outside the SBGN AF view (the plain look, as yEd draws them)
       if (!A) shared.hpMemo = [t, r.ports];   // the processes' ports as drawn, for Turn process and modifier ends (hubPorts); not from the SBGN AF view's changed lines
       if (!A && on) yAhead(t);
       return [window.yrender.stamp(r.svg), r.errors];   // the renderer's version on the drawing (core.js ofRendererNow)
@@ -40,7 +55,8 @@ import { sbJs } from './engines.js';
     var viewMemo;
     function viewGraphml(t) {
       if (!shared.F.afView || t.indexOf('biological activity') < 0) return null;
-      if (!viewMemo || viewMemo[0] !== t) viewMemo = [t, window.yrender.stamp(window.yrender.render(t === docText && doc ? doc : t, { classes: true, groups: true, sbgn: !!shared.F.sbgnLook }).svg)];
+      var rk = ringKey();
+      if (!viewMemo || viewMemo[0] !== t || viewMemo[2] !== rk) viewMemo = [t, window.yrender.stamp(window.yrender.render(t === docText && doc ? doc : t, { classes: true, groups: true, sbgn: !!shared.F.sbgnLook, circles: rings() }).svg), rk];
       return viewMemo[1];
     }
     // the SBGN view of an Activity Flow map (the palette's AF tab, SBGN view; only on a map with no
@@ -127,10 +143,11 @@ import { sbJs } from './engines.js';
       return g;
     }
     function ySession(t) {   // the renderer's live session of text t, kept until another text is drawn
-      if (yLive && yLive.t === t) return yLive;
+      var R = rings(), rk = ringKey();   // the circles too: an SBGN-ML map's change of them alone leaves the GraphML as it was
+      if (yLive && yLive.t === t && yLive.rk === rk) return yLive;
       var ix = {};
       edges2.forEach(function (e, k) { ix[e.id] = k; });
-      yLive = { t: t, ix: ix, s: window.yrender.live(t === docText && doc ? doc : t, { classes: true, sbgn: !!shared.F.sbgnLook, activities: false }) };
+      yLive = { t: t, rk: rk, ix: ix, s: window.yrender.live(t === docText && doc ? doc : t, { classes: true, sbgn: !!shared.F.sbgnLook, activities: false, circles: R }) };
       return yLive;
     }
     function yAhead(t) {   // made while the browser is idle after a drawing, so the next drag starts at once (0.2 s on the largest map)
@@ -209,4 +226,4 @@ import { sbJs } from './engines.js';
     }
 
     export function __start() { __run1(); __run2(); __run3(); }   // the part's statements, in their order
-    export { AF_KINDS, drawGraphml, liveY, noNegative, shiftedAhead, viewGraphml, yr };
+    export { AF_KINDS, drawGraphml, liveY, noNegative, ringKey, rings, shiftedAhead, viewGraphml, yr };

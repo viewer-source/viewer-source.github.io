@@ -278,6 +278,22 @@ the centre; one such end alone (the other line reconnected in yEd) is not taken,
 On a map made from SBGN-ML the ends are the tips, taken as they are. The workbench's frozen Python copy
 takes the property too and turns the square (its lines run to the turned outline, it draws no antennas).
 
+## rings
+
+The circles of Make a circle (the editor's circles.js): a centre, a radius and member node ids, given as opt.circles (the
+editor, from the file as it is now; an SBGN-ML map keeps them in its drawing extension, not in the GraphML drawn) or
+read from the graph's property Circles (a GraphML map's own, and the GraphML made from an SBGN-ML file: sbgn_edit
+circlesIn). The circle is drawn perfect, whatever points the file holds for other tools (points every 15 degrees with
+control points, which other tools draw as their own approximation, about 1 unit off):
+- a line between two members of one circle, its two ends on the circle within 2 units and its bend points where the
+  circle's tangents cross (outside it by at most r / cos 22.5 degrees), is drawn along the circle itself, in pieces of
+  about 2 units, from its start to its end the way its middle bend point lies (a loop of two: one line each side);
+  its pieces inside a node dropped up to the last one, so its visual end is cut on the piece that crosses the outline;
+- a process member whose two antenna tips lie on the circle has its antennas bent along it: from the tip along the
+  circle to where the circle meets its square, so the circle runs on through the process; where it misses the square,
+  the antenna stays straight;
+- anything else, a member moved off its circle included, is drawn as before. The file is never changed by this.
+
 ## lead
 
 - `lead.setdefault(s, []).append(bends + [self.mid(t)])`: its points, for the stick it leaves from

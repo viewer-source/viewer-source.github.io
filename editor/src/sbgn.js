@@ -243,7 +243,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         join: sbJoin(),
         // Make a circle's circles, kept in the file's drawing extension (circles.js; sbgn_edit circlesOf, setCircles): read
         // once per file text, written into the file the GraphML is written over, so an undo step carries them
-        circles: { read: function () {
+        circles: { stamp: function () { return shared.sb ? shared.sb.base : null; }, read: function () {
           var b = shared.sb && shared.sb.base;
           if (!b || !sbJs || !sbJs.circlesOf) return [];
           if (!circMemo || circMemo[0] !== b) { try { circMemo = [b, JSON.stringify(sbJs.circlesOf(b))]; } catch (e) { circMemo = [b, '[]']; } }

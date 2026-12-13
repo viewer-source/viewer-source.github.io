@@ -9,7 +9,7 @@
 //   3. a click on free space inside the circle selects it (a band and handles); its corner handle dragged out: the circle
 //      larger, every member on it; dragged far in: the circle never under its smallest radius; one undo step each;
 //   4. the selected circle dragged by its inside: moved with its members, one undo step;
-//   5. Delete removes the circle, from the file too, nothing else changed; undone, back;
+//   5. Delete removes the circle, from the file too, nothing else changed, its antennas drawn straight; undone, back, bent;
 //   6. Add circle on empty map space: a circle of radius 50, selected; MEK dragged near its rim lands on it and joins it;
 //      undone, MEK off it; redone, a member; the circle of one member moved and undone, back and drawn;
 //   7. ERK made wider in Properties while on a circle: the circle grown in the same step, ERK on it;
@@ -58,6 +58,7 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
     var ed = require('./editor-now.js')(local);
     await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); });
     await page.route('**/renderers/converter/*.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'renderers/converter', new URL(r.request().url()).pathname.split('/').pop()), 'utf8') }); });
+    await page.route('**/renderers/yrender/yrender.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'renderers/yrender/yrender.js'), 'utf8') }); });
     var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: local, maxBuffer: 1 << 26 }).toString();
     var hunks = d.split(/\n(?=@@ )/).slice(1).map(function (h) {   // the working tree's page: its hunks applied to the page served
       var o = [], n = [];
@@ -140,6 +141,13 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
       return w; }); }, c);
   ok('the four lines laid along the circle, their ends on it', curved, JSON.stringify(B.a));
   ok('and drawn along it', drawn.every(function (w) { return w < 3; }), JSON.stringify(drawn));
+  ok('drawn as the circle itself, whatever points the file holds (arcs.md: within 0.05)', drawn.every(function (w) { return w < 0.05; }), JSON.stringify(drawn));
+  var bent = await page.evaluate(function (c) {   // each process's antennas: the first path of its group, sampled
+    return ['p1', 'p2'].map(function (p) {
+      var q = document.querySelector('#m2-img [data-n="' + p + '"] path'), L = q.getTotalLength(), w = 0;
+      for (var t = 0; t <= 1.0001; t += 0.05) { var s = q.getPointAtLength(L * t); w = Math.max(w, Math.abs(Math.hypot(s.x - c.x, s.y - c.y) - c.r)); }
+      return w; }); }, c);
+  ok('the processes\' antennas bent along the circle (arcs.md: within 0.05)', bent.every(function (w) { return w < 0.05; }), JSON.stringify(bent));
   var tc = await now(), arcs1 = tc.match(/<arc id="a[1-4]"[\s\S]*?<\/arc>/g) || [];
   ok('9. the file holds the circle once, in the map\'s drawing extension', (tc.match(/<circle /g) || []).length === 1 && new RegExp('<drawing xmlns="https://viewer-source.github.io/ns/drawing"[^>]*>\\s*<circle id="circle1" cx="[\\d.]+" cy="[\\d.]+" r="[\\d.]+" members="' + c.m.join(' ') + '"/>').test(tc), tc.slice(0, 600));
   ok('9. the four lines as SBGN-ML\'s own curve: each piece two control points, no curve mark', arcs1.length === 4 && arcs1.every(function (a) { return !/curve=/.test(a) && /<end [^>]*>\s*<point [^>]*\/>\s*<point /.test(a) && (a.match(/<point /g) || []).length === 2 * ((a.match(/<next /g) || []).length + 1); }), arcs1.join('\n'));
@@ -222,8 +230,11 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   var tdd = await now();
   ok('from the file too, nothing else changed', !/<circle /.test(tdd) && tdd.replace(/\s*<extension>[\s\S]*?<\/extension>/, '') === td.replace(/\s*<extension>[\s\S]*?<\/extension>/, ''), tdd.slice(0, 400));
   ok('no ring drawn', !(await ring()));
+  var antPts = function () { return page.evaluate(function () { var q = document.querySelector('#m2-img [data-n="p1"] path'); return q ? (q.getAttribute('d').match(/[ML]/g) || []).length : -1; }); };
+  ok('the antennas straight again, drawn without the circle (arcs.md)', (await antPts()) === 4, await antPts());
   await key('Control+z');
   ok('undone: the circle back, the file as before', (await circles()).length === 1 && (await now()) === td);
+  ok('and the antennas bent along it again', (await antPts()) > 4, await antPts());
   await key('Control+Shift+z');
 
   // 6. Add circle, a node snapped onto it

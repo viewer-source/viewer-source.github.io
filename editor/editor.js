@@ -1677,9 +1677,29 @@
     });
     return yrp;
   }
+  var ringMemo;
+  function rings() {
+    var F = shared.F;
+    if (!F || !F.circles) return void 0;
+    var b = F.circles.stamp ? F.circles.stamp() : null;
+    if (!ringMemo || ringMemo[0] !== shared.text || ringMemo[1] !== b || ringMemo[2] !== F) {
+      var L;
+      try {
+        L = F.circles.read();
+      } catch (e) {
+        L = [];
+      }
+      ringMemo = [shared.text, b, F, L, JSON.stringify(L)];
+    }
+    return ringMemo[3];
+  }
+  function ringKey() {
+    rings();
+    return ringMemo ? ringMemo[4] : "null";
+  }
   function drawGraphml(t) {
     var A = shared.afSbgn ? afGraphml(t === docText && doc ? doc.cloneNode(true) : new DOMParser().parseFromString(t, "application/xml")) : null;
-    var r = window.yrender.render(A || (t === docText && doc ? doc : t), { classes: true, groups: true, sbgn: !!shared.F.sbgnLook, activities: !!A });
+    var r = window.yrender.render(A || (t === docText && doc ? doc : t), { classes: true, groups: true, sbgn: !!shared.F.sbgnLook, activities: !!A, circles: rings() });
     if (!A) shared.hpMemo = [t, r.ports];
     if (!A && on) yAhead(t);
     return [window.yrender.stamp(r.svg), r.errors];
@@ -1687,7 +1707,8 @@
   var viewMemo;
   function viewGraphml(t) {
     if (!shared.F.afView || t.indexOf("biological activity") < 0) return null;
-    if (!viewMemo || viewMemo[0] !== t) viewMemo = [t, window.yrender.stamp(window.yrender.render(t === docText && doc ? doc : t, { classes: true, groups: true, sbgn: !!shared.F.sbgnLook }).svg)];
+    var rk = ringKey();
+    if (!viewMemo || viewMemo[0] !== t || viewMemo[2] !== rk) viewMemo = [t, window.yrender.stamp(window.yrender.render(t === docText && doc ? doc : t, { classes: true, groups: true, sbgn: !!shared.F.sbgnLook, circles: rings() }).svg), rk];
     return viewMemo[1];
   }
   var AF_KINDS;
@@ -1810,12 +1831,13 @@
     return g;
   }
   function ySession(t) {
-    if (yLive && yLive.t === t) return yLive;
+    var R = rings(), rk = ringKey();
+    if (yLive && yLive.t === t && yLive.rk === rk) return yLive;
     var ix = {};
     edges2.forEach(function(e, k) {
       ix[e.id] = k;
     });
-    yLive = { t, ix, s: window.yrender.live(t === docText && doc ? doc : t, { classes: true, sbgn: !!shared.F.sbgnLook, activities: false }) };
+    yLive = { t, rk, ix, s: window.yrender.live(t === docText && doc ? doc : t, { classes: true, sbgn: !!shared.F.sbgnLook, activities: false, circles: R }) };
     return yLive;
   }
   function yAhead(t) {
@@ -2324,7 +2346,9 @@
       join: sbJoin(),
       // Make a circle's circles, kept in the file's drawing extension (circles.js; sbgn_edit circlesOf, setCircles): read
       // once per file text, written into the file the GraphML is written over, so an undo step carries them
-      circles: { read: function() {
+      circles: { stamp: function() {
+        return shared.sb ? shared.sb.base : null;
+      }, read: function() {
         var b = shared.sb && shared.sb.base;
         if (!b || !sbJs || !sbJs.circlesOf) return [];
         if (!circMemo || circMemo[0] !== b) {
@@ -23836,7 +23860,8 @@
           var lc = shared.lastChange;
           shared.lastChange = { name: "shift", ids: lc ? lc.ids : [], shift: sh, after: lc ? lc.name : null };
         }
-        r = drawMemo && drawMemo.r && drawMemo.text === shared.text && !shared.afSbgn ? drawMemo.r : drawGraphml(shared.text);
+        if (drawMemo && drawMemo.rk === void 0) drawMemo.rk = ringKey();
+        r = drawMemo && drawMemo.r && drawMemo.text === shared.text && !shared.afSbgn && drawMemo.rk === ringKey() ? drawMemo.r : drawGraphml(shared.text);
       }
       if (t !== ticket) return;
       drawing = false;
@@ -25449,7 +25474,8 @@
     var pl = edges2[k].path && edges2[k].path.parentNode;
     if (!pl || pl.localName !== "QuadCurveEdge" || !edges2[k].pts.length || !window.yrender || !window.yrender.quadLine) return null;
     var raw = line(k, B, P, pp, true), s = pl.getAttribute("straightness");
-    return raw && window.yrender.quadLine(raw, s === null ? 0.1 : parseFloat(s) || 0);
+    var R = raw && window.yrender.ringLine && rings(), ring = R && R.length && window.yrender.ringLine(R, nodes2[edges2[k].s].id, nodes2[edges2[k].t].id, raw);
+    return ring || raw && window.yrender.quadLine(raw, s === null ? 0.1 : parseFloat(s) || 0);
   }
   function line(k, B, P, pp, raw) {
     var e = edges2[k];

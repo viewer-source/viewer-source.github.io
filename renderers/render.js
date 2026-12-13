@@ -35,7 +35,7 @@ readline.createInterface({ input: process.stdin }).on('line', function (line) {
     var job = JSON.parse(line);
     if (job.kind === 'names') { process.stdout.write(JSON.stringify({ names: cd.NAME, sub: cd.SUB, sup: cd.SUP }) + '\n'); return; }
     var text = fs.readFileSync(job.src, 'utf8'), g = !!job.groups;
-    if (job.kind === 'sbgnml') out = { graphml: se.beadsIn(text, sr.graphml(text, { DOMParser: DP }).text, { DOMParser: DP }) };   // a process on its line as the file keeps it (sbgn_edit beadsIn)
+    if (job.kind === 'sbgnml') out = { graphml: se.circlesIn(text, se.beadsIn(text, sr.graphml(text, { DOMParser: DP }).text, { DOMParser: DP }), { DOMParser: DP }) };   // a process on its line and the circles as the file keeps them (sbgn_edit beadsIn, circlesIn)
     else if (job.kind === 'yed') { var r = yr.render(text, { classes: true, groups: g, sbgn: !!job.sbgn, DOMParser: DP }); out = { svg: g ? yr.stamp(r.svg) : r.svg, errors: r.errors }; }
     else { var h = cd.renderHits(text, { classes: true, groups: g, DOMParser: DP, log: log, glyph: glyphs(job.src) }); out = { svg: g ? cd.stamp(h[0]) : h[0], hits: h[1] }; }
   } catch (e) { out = { error: String(e && e.message || e) }; }

@@ -623,6 +623,7 @@
     this.keys = keys;
     this.nodes = {}; this.order = []; this.boxes = []; this.els = {};   // els: each node's element and parent's role, for live (JavaScript only)
     this.readGraph(kid(this.root, G, 'graph'), 'page');
+    this.rings(opt && opt.circles, keys);
     this.ports = {};
     this.hubPorts();
   }
@@ -637,6 +638,83 @@
     var bare = get(ar, 'target') === 'none';
     return [hs ? (!ht && bare && get(ar, 'source') === 'none' && !this.nodes[get(e, 'source')].eq ? 'in' : 'out') : null, ht && bare ? 'in' : null];
   };
+  // The circles of Make a circle (rings in rules.md): opt.circles ([{ id, x, y, r, m: [node ids] }], the editor's and
+  // an SBGN-ML file's), else the graph's property Circles as a GraphML map keeps them. A circle's own lines and its
+  // processes' antennas are drawn as exact arcs of it, whatever points the file holds
+  var RING_TOL = 2;
+  YMap.prototype.rings = function (L, keys) {
+    var self = this;
+    if (!L) {
+      var k = Object.keys(keys).filter(function (q) { return keys[q][0] === 'graph' && keys[q][1] === 'Circles'; })[0], g = kid(this.root, G, 'graph');
+      var dd = k && g ? kids(g, G, 'data').filter(function (x) { return get(x, 'key') === k; })[0] : null;
+      L = dd ? itertext(dd).split(';').map(function (s) {
+        var w = s.trim().split(/\s+/);
+        return w.length >= 4 ? { id: w[0], x: pyFloat(w[1]), y: pyFloat(w[2]), r: pyFloat(w[3]), m: w.slice(4) } : null;
+      }) : [];
+    }
+    this.ringsOf = Object.create(null);
+    L.forEach(function (c) {
+      if (!c || !(c.r > 0) || !isFinite(c.x) || !isFinite(c.y)) return;
+      (c.m || []).forEach(function (id) { if (has(self.nodes, id)) (self.ringsOf[id] = self.ringsOf[id] || []).push(c); });
+    });
+  };
+  function onRing(C, p) { return Math.abs(dist(p, [C.x, C.y]) - C.r) <= RING_TOL; }
+  function toRing(C, p) { var L = dist(p, [C.x, C.y]) || 1; return [C.x + (p[0] - C.x) * C.r / L, C.y + (p[1] - C.y) * C.r / L]; }
+  function turnOf(a) { while (a <= -Math.PI) a += 2 * Math.PI; while (a > Math.PI) a -= 2 * Math.PI; return a; }
+  // the points of circle C from p to q (both put on it) about every 2 units, turning by d
+  function arcPts(C, p, q, d) {
+    var a0 = Math.atan2(p[1] - C.y, p[0] - C.x);
+    var n = Math.max(2, Math.ceil(Math.abs(d) * C.r / 2)), out = [toRing(C, p)];
+    for (var i = 1; i < n; i++) out.push([C.x + C.r * Math.cos(a0 + d * i / n), C.y + C.r * Math.sin(a0 + d * i / n)]);
+    out.push(toRing(C, q));
+    return out;
+  }
+  // the circle a line between nodes a and b runs along: both its members, its ends on it, its bend points (where the
+  // tangents cross, one per eighth or less) just outside it; else null
+  // the arc a line between nodes a and b through pts (its ends at the ports) is drawn along, on one of the circles A:
+  // two different nodes, its ends on the circle, its bend points where the tangents cross (just outside it) and every one
+  // between the ends the way the middle one goes; else null
+  function ringArc(A, a, b, pts) {
+    if (a === b || pts.length < 3) return null;
+    for (var i = 0; i < A.length; i++) {
+      var C = A[i], p = pts[0], q = pts[pts.length - 1];
+      if (!onRing(C, p) || !onRing(C, q)) continue;
+      var a0 = Math.atan2(p[1] - C.y, p[0] - C.x), d = turnOf(Math.atan2(q[1] - C.y, q[0] - C.x) - a0), via = pts[Math.floor(pts.length / 2)];
+      var dv = turnOf(Math.atan2(via[1] - C.y, via[0] - C.x) - a0);
+      if (dv * d < 0 || Math.abs(dv) > Math.abs(d)) d += d > 0 ? -2 * Math.PI : 2 * Math.PI;
+      if (!(Math.abs(d) > 1e-9)) continue;
+      var fits = pts.slice(1, -1).every(function (w) {
+        var L = dist(w, [C.x, C.y]), s = turnOf(Math.atan2(w[1] - C.y, w[0] - C.x) - a0);
+        if (d * s < 0) s += d > 0 ? 2 * Math.PI : -2 * Math.PI;   // measured round the way the arc goes
+        return L >= C.r - RING_TOL && L <= C.r / Math.cos(Math.PI / 8) + RING_TOL && s / d > 0 && s / d < 1;
+      });
+      if (fits) return arcPts(C, p, q, d);
+    }
+    return null;
+  }
+  YMap.prototype.ringOf = function (a, b, pts) {
+    var B = this.ringsOf[b] || [];
+    return ringArc((this.ringsOf[a] || []).filter(function (C) { return B.indexOf(C) >= 0; }), a, b, pts);
+  };
+  // for the editor: the points a line between nodes a and b through pts (its ends at the ports) is drawn along when
+  // it is one of circles L's own lines, else null
+  function ringLine(L, a, b, pts) {
+    return pts ? ringArc((L || []).filter(function (c) { return c && c.r > 0 && c.m && c.m.indexOf(a) >= 0 && c.m.indexOf(b) >= 0; }), a, b, pts) : null;
+  }
+  // a process's antenna bent along its circle: from its tip along the circle to where the circle meets its shape,
+  // the way toward the process (null: the circle misses the shape, the antenna stays straight)
+  function bentStick(C, tip, centre, polys) {
+    var a0 = Math.atan2(tip[1] - C.y, tip[0] - C.x), d = turnOf(Math.atan2(centre[1] - C.y, centre[0] - C.x) - a0);
+    var at = function (s) { return [C.x + C.r * Math.cos(a0 + d * s), C.y + C.r * Math.sin(a0 + d * s)]; };
+    var n = Math.max(8, Math.ceil(Math.abs(d) * C.r * 2)), hit = -1;
+    for (var i = 1; i <= n; i++) if (within(at(i / n), polys)) { hit = i; break; }
+    if (hit < 0) return null;
+    var lo = (hit - 1) / n, hi = hit / n;
+    for (var k = 0; k < 30; k++) { var m = (lo + hi) / 2; if (within(at(m), polys)) hi = m; else lo = m; }
+    var m2 = Math.max(1, Math.ceil(Math.abs(d * lo) * C.r / 2)), out = [toRing(C, tip)];
+    for (var j = 1; j <= m2; j++) out.push(at(lo * j / m2));
+    return out;
+  }
   YMap.prototype.hubPorts = function () {
     var self = this, ins = Object.create(null), outs = Object.create(null), given = Object.create(null), near = Object.create(null), lead = Object.create(null);
     var add = function (m, k, p) { (m[k] = m[k] || []).push(p); };
@@ -706,8 +784,11 @@
         if (dist(two, q) <= dist(one, q)) use2 = true; else use1 = true;
       });
       var d = '', d1, d2, s1 = '', s2 = '';
-      if (use1) { d1 = self.stickEnd(nid, e1, one, I.length ? nIn : nIn.concat(nOut)); s1 = 'M' + num(d1[0]) + ' ' + num(d1[1]) + ' L' + num(e1[0]) + ' ' + num(e1[1]); }   // reversible: either
-      if (use2) { d2 = self.stickEnd(nid, e2, two, nOut); s2 = 'M' + num(e2[0]) + ' ' + num(e2[1]) + ' L' + num(d2[0]) + ' ' + num(d2[1]); }
+      var ring = (self.ringsOf[nid] || []).filter(function (C) { return onRing(C, one) && onRing(C, two); })[0];   // a process on a circle: its antennas bent along it (rings in rules.md)
+      var bent = function (tip, dd) { var q = ring && dist(dd, tip) < 1e-6 ? bentStick(ring, tip, [cx, cy], n.polys) : null; return q && q.map(function (p) { return num(p[0]) + ' ' + num(p[1]); }); };
+      var b1, b2;
+      if (use1) { d1 = self.stickEnd(nid, e1, one, I.length ? nIn : nIn.concat(nOut)); b1 = bent(one, d1); s1 = b1 ? 'M' + b1.join(' L') : 'M' + num(d1[0]) + ' ' + num(d1[1]) + ' L' + num(e1[0]) + ' ' + num(e1[1]); }   // reversible: either
+      if (use2) { d2 = self.stickEnd(nid, e2, two, nOut); b2 = bent(two, d2); s2 = b2 ? 'M' + b2.reverse().join(' L') : 'M' + num(e2[0]) + ' ' + num(e2[1]) + ' L' + num(d2[0]) + ' ' + num(d2[1]); }
       var ant = '<path d="' + s1 + (s1 && s2 ? ' ' : '') + s2 + '" fill="none"' + ink('stroke', col) + (bw !== 1 ? ' stroke-width="' + num(bw) + '"' : '') + '/>';
       n.svg = self.groups ? n.svg.replace(/^(<g data-n="[^"]*"[^>]*>)/, function (m) { return m + ant; }) : ant + n.svg;
       if (use1) self.boxes.push([one[0], one[1], 0, 0]);
@@ -889,11 +970,18 @@
       pts[0] = at[0] === 'in' ? P[0] : P[2] || dist(P[1], pts[1]) <= dist(P[0], pts[1]) ? P[1] : P[0];
     }
     var curved = pl.localName === 'QuadCurveEdge' && pts.length > 2;   // drawn as yEd draws a Quadratic curve, as short pieces from here on
-    if (curved) pts = quadLine(pts, get(pl, 'straightness') === null ? 0.1 : pyFloat(get(pl, 'straightness')));
+    var ring = curved && this.ringOf(sId, tId, pts);   // a circle's own line: the exact arc (rings in rules.md)
+    if (ring) pts = ring;
+    else if (curved) pts = quadLine(pts, get(pl, 'straightness') === null ? 0.1 : pyFloat(get(pl, 'straightness')));
     if (curved) {   // a curve's short pieces: those inside the end's node or its state variables and units dropped, so the cut below finds where the curve first meets them
       var inN = function (p, N) { return N.polys.concat(N.aux).some(function (poly) { return inside(p, poly); }); };
-      if (!at[0]) while (pts.length > 2 && inN(pts[1], S)) pts.splice(1, 1);
-      if (at[1] !== 'in') while (pts.length > 2 && inN(pts[pts.length - 2], T)) pts.splice(pts.length - 2, 1);
+      if (ring) {   // an arc: its pieces inside the node dropped up to the last one, so the cut is on the piece crossing the outline, not on a chord to the centre
+        if (!at[0]) while (pts.length > 2 && inN(pts[1], S)) pts.shift();
+        if (at[1] !== 'in') while (pts.length > 2 && inN(pts[pts.length - 2], T)) pts.pop();
+      } else {
+        if (!at[0]) while (pts.length > 2 && inN(pts[1], S)) pts.splice(1, 1);
+        if (at[1] !== 'in') while (pts.length > 2 && inN(pts[pts.length - 2], T)) pts.splice(pts.length - 2, 1);
+      }
     }
     var b, g;   // behind its own nodes, or along the stick from a port inside the other node (rules.md, Header: an arc goes behind its own nodes)
     if (!at[0]) {
@@ -1102,7 +1190,7 @@
     var setG = function () { errors = []; svValueW = null; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false; };
     setG();
     var doc = typeof src === 'string' ? new (root.DOMParser || opt.DOMParser)().parseFromString(src, 'application/xml') : src.cloneNode(true);
-    var m = new YMap(doc, { groups: true });
+    var m = new YMap(doc, { groups: true, circles: opt.circles });
     if (errors.length) return null;
     var no = m.order.length, nb = m.boxes.length, byE = {}, at = {}, svg0 = {}, ports0 = {}, geo0 = {}, pts0 = {};
     m.order.forEach(function (item) {
@@ -1226,7 +1314,7 @@
   }
   function stamp(svg) { return svg.indexOf('<svg data-drawn="') >= 0 ? svg : svg.replace('<svg ', '<svg data-drawn="' + version() + '" '); }
   function drawnBy(svg) { var m = / data-drawn="([^"]*)"/.exec(String(svg || '').slice(0, 400)); return m ? m[1] : null; }
-  var api = { COMPARTMENT_R: COMPARTMENT_R, quads: quads, quadLine: quadLine, version: version, stamp: stamp, drawnBy: drawnBy, render: render, live: live, elements: elements, one: one, num: num, dist: dist, actUnitBox: actUnitBox,
+  var api = { COMPARTMENT_R: COMPARTMENT_R, quads: quads, quadLine: quadLine, ringLine: ringLine, version: version, stamp: stamp, drawnBy: drawnBy, render: render, live: live, elements: elements, one: one, num: num, dist: dist, actUnitBox: actUnitBox,
     actUnit: function (unit, b, txt) { return actUnit(unit, null, null, txt || '', b, null, [], []); } };   // the editor's SBGN view of an AF map
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.yrender = api;
 
