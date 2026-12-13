@@ -2589,9 +2589,14 @@ import { ask, tell } from './say.js';
     }
     function frontWrite(id, edit, message, tries) {
       var path = '/contents/maps/' + encodeURIComponent(id) + '.md', at = new Date().toISOString();   // written: when this page last wrote it (the viewer waits for a build that new, V.pageBehind)
-      return api(path + '?ref=main').then(function (r) { if (!r.ok) { var e = new Error(r.status === 404 ? 'it has no page of its own' : 'GitHub refused (' + r.status + ')'); e.noPage = r.status === 404; e.status = r.status; throw e; } return r.json(); })
+      var pm = V.byId[id], bare = !!pm && !!pm.priv && !pm.mine;   // a map file of the data repository with no page beside it (saved there from outside, or saved back after its page went): its page made at the first write, as the list already shows it
+      return api(path + '?ref=main').then(function (r) {
+        if (r.status === 404 && bare) return { content: null, sha: undefined };
+        if (!r.ok) { var e = new Error(r.status === 404 ? 'it has no page of its own' : 'GitHub refused (' + r.status + ')'); e.noPage = r.status === 404; e.status = r.status; throw e; }
+        return r.json();
+      })
         .then(function (d) {
-          var md = textOf(d.content);
+          var md = d.content === null ? '---\ntitle: ' + JSON.stringify(mapName(pm) || id) + '\n---\n' : textOf(d.content);
           var fm = /^---(\r?\n)([\s\S]*?)\r?\n---/.exec(md);   // the front matter only, in the file's line ends
           if (!fm) throw new Error('its page has no front matter');
           var nl = fm[1], head = fm[2];

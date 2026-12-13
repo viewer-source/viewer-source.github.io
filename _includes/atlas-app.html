@@ -2774,14 +2774,34 @@ page, so its styles keep the base they were made on).
     e.preventDefault(); tips();
   }, true);
   function pageBy(e) { var d = e.deltaY || e.deltaX; window.scrollBy(0, e.deltaMode === 1 ? d * 16 : e.deltaMode === 2 ? d * window.innerHeight : d); }
-  // the same over the list's column and the icons: Space with the wheel scrolls the page, not the list inside
+  // the same over the list's column and the icons: Space with the wheel scrolls the page, not the list inside; without
+  // Space the wheel moves only a box that scrolls under the pointer (the list, a window in its place), never the page,
+  // also where nothing scrolls (below the list's last row, the tabs, a list that fits). In one column (narrow windows)
+  // the list is part of the page, which the wheel scrolls as any page
+  var oneColumn = window.matchMedia('(max-width: 940px)');
+  function scrollsUnder(t, stop, e) {   // a box between t and stop that can still scroll the way of the wheel
+    var dy = e.deltaY, dx = e.deltaX;
+    for (var n = t; n && n !== stop && n.nodeType === 1; n = n.parentElement) {
+      var cs = getComputedStyle(n);
+      if (dy && /auto|scroll/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1 && (dy < 0 ? n.scrollTop > 0 : n.scrollTop + n.clientHeight < n.scrollHeight - 1)) return true;
+      if (dx && /auto|scroll/.test(cs.overflowX) && n.scrollWidth > n.clientWidth + 1 && (dx < 0 ? n.scrollLeft > 0 : n.scrollLeft + n.clientWidth < n.scrollWidth - 1)) return true;
+    }
+    return false;
+  }
   document.querySelectorAll('.m2-nav, #m2-rail').forEach(function (el) {
     el.addEventListener('wheel', function (e) {
-      if (!spaceHeld || e.ctrlKey || e.metaKey) return;
+      if (e.ctrlKey || e.metaKey) return;
+      if (spaceHeld) { e.preventDefault(); pageBy(e); return; }
+      if (oneColumn.matches || scrollsUnder(e.target, el, e)) return;
       e.preventDefault();
-      pageBy(e);
     }, { passive: false });
   });
+  // a message window or a menu's veil over the page: the wheel moves the window's own text when it scrolls, never the page behind
+  document.addEventListener('wheel', function (e) {
+    var veil = e.target.closest && e.target.closest('.m2-me-veil');
+    if (!veil || e.ctrlKey || e.metaKey || scrollsUnder(e.target, veil, e)) return;
+    e.preventDefault();
+  }, { capture: true, passive: false });
   view.addEventListener('wheel', function (e) {
     if (e.target.closest('.m2-info')) return; // the panel over the map scrolls
     var r = view.getBoundingClientRect();

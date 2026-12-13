@@ -13260,7 +13260,9 @@
   }
   function frontWrite(id, edit, message, tries) {
     var path = "/contents/maps/" + encodeURIComponent(id) + ".md", at2 = (/* @__PURE__ */ new Date()).toISOString();
+    var pm = V.byId[id], bare2 = !!pm && !!pm.priv && !pm.mine;
     return api(path + "?ref=main").then(function(r) {
+      if (r.status === 404 && bare2) return { content: null, sha: void 0 };
       if (!r.ok) {
         var e = new Error(r.status === 404 ? "it has no page of its own" : "GitHub refused (" + r.status + ")");
         e.noPage = r.status === 404;
@@ -13269,7 +13271,7 @@
       }
       return r.json();
     }).then(function(d) {
-      var md = textOf(d.content);
+      var md = d.content === null ? "---\ntitle: " + JSON.stringify(mapName(pm) || id) + "\n---\n" : textOf(d.content);
       var fm = /^---(\r?\n)([\s\S]*?)\r?\n---/.exec(md);
       if (!fm) throw new Error("its page has no front matter");
       var nl = fm[1], head = fm[2];
