@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { G, GE, Y, boxOf, doc, docText, edges2, gE, gN, gridBlock, lastFor, mv, nodes2, num, on, points, pt, setText, warn } from './core.js';
+import { G, GE, Y, boxOf, doc, docText, drag, edges2, gE, gN, gridBlock, lastFor, mv, nodes2, num, on, points, pt, setText, warn } from './core.js';
 import { bx, dropCopies, posePort, restBox, restPt } from './live.js';
 import { sbJs } from './engines.js';
 
@@ -168,12 +168,14 @@ import { sbJs } from './engines.js';
         // every arc with an end or a bend point moving, its points as they are now (an arc whose two ends move is
         // shifted whole, but may be drawn again with a process at it)
         edges2.forEach(function (e, k) {
-          var pts = e.pts.map(pt), mine = pp && pp.to && pp.k === k;
+          var pts = e.pts.map(pt), mine = pp && pp.to && pp.k === k, plain = drag && shared.loose && shared.loose.has(e.id);   // plain: let go by a part (circles.js), drawn straight, its ends at a node's centre
           if (!mine && !ks.has(k)) {
             if (!moved.has(e.s) && !moved.has(e.t) && !e.pts.some(function (pi, j) { var r = restPt(pi); return r[0] !== pts[j][0] || r[1] !== pts[j][1]; })) return;
           }
+          if (plain) pts = [];
           var q = ['sx', 'sy', 'tx', 'ty'].map(function (a) { return e.path ? parseFloat(e.path.getAttribute(a)) || 0 : 0; });
           q = posePort(e.s, q.slice(0, 2), k).concat(posePort(e.t, q.slice(2), k));   // a node the drag poses (a terminal turned on its border): its ports where the drop puts them
+          if (plain) { if (!nodes2[e.s].hub) { q[0] = 0; q[1] = 0; } if (!nodes2[e.t].hub) { q[2] = 0; q[3] = 0; } }
           if (mine) { var j = pp.end ? 2 : 0; q[j] = pp.to[0]; q[j + 1] = pp.to[1]; }
           paths[e.id] = { pts: pts, port: q };
         });

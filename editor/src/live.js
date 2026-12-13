@@ -298,6 +298,7 @@ import { svList, svParts } from './create.js';
         if (!gs) return;
         var o = line(k, restBox, restPt), n = line(k, null, null, pp);
         if (!o || !n) return;
+        var plain = drag && shared.loose && shared.loose.has(e.id) ? 'M' + f1(n[0][0]) + ' ' + f1(n[0][1]) + 'L' + f1(n[n.length - 1][0]) + ' ' + f1(n[n.length - 1][1]) : null;   // let go by a part (circles.js): the line itself straight, its ends' shapes taken along
         var Fq = followCurve(k, pp), F0 = Fq || follow(o, n), oE = Fq && Fq.o || o, nE = Fq && Fq.n || n, pair = function (str, closed) {   // every x y of an attribute taken along, an end's shape whole
           if (!closed && !Fq) str = withBends(str, o.slice(1, -1));
           var v = str.match(/-?[\d.]+(?:e-?\d+)?/g) || [], k2 = 0, P = [];
@@ -316,7 +317,7 @@ import { svList, svParts } from './create.js';
           c.querySelectorAll('*').forEach(function (el) {
             var nm = el.localName;
             if ((nm === 'polyline' || nm === 'polygon') && !el.getAttribute('transform')) el.setAttribute('points', pair(el.getAttribute('points') || '', nm === 'polygon'));
-            else if (nm === 'path' && !el.getAttribute('transform') && /^[MLQCZ\s\d.,e-]*$/.test(el.getAttribute('d') || '')) el.setAttribute('d', pair(el.getAttribute('d'), /Z\s*$/i.test(el.getAttribute('d'))));
+            else if (nm === 'path' && !el.getAttribute('transform') && /^[MLQCZ\s\d.,e-]*$/.test(el.getAttribute('d') || '')) el.setAttribute('d', plain && !/Z\s*$/i.test(el.getAttribute('d')) ? plain : pair(el.getAttribute('d'), /Z\s*$/i.test(el.getAttribute('d'))));
             else if (nm === 'line') { var q1 = F([+el.getAttribute('x1'), +el.getAttribute('y1')]), q2 = F([+el.getAttribute('x2'), +el.getAttribute('y2')]);
               el.setAttribute('x1', f1(q1[0])); el.setAttribute('y1', f1(q1[1])); el.setAttribute('x2', f1(q2[0])); el.setAttribute('y2', f1(q2[1])); }
             else if (nm !== 'g' && nm !== 'title' && nm !== 'tspan') {   // anything else (a circle, a rect, a text) moved by its centre

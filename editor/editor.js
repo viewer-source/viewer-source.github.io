@@ -1522,8 +1522,10 @@
       // a name being typed on the map (create.js typeIn)
       recheckP: none,
       // the GitHub recheck of the map just opened for editing, while it runs (core.js recheck, untouchedStart)
-      cdPend: none
+      cdPend: none,
       // a CellDesigner structural state or unit of information shown before it is in the file, written once it has a value: { id, kind, angle } (cdcreate.js)
+      loose: none
+      // the lines a part lets go of during a drag, by id, drawn straight (circles.js: a member dragged off its circle)
     },
     drawing: {
       cdSlide: none,
@@ -1865,17 +1867,28 @@
         }
       });
       edges2.forEach(function(e, k) {
-        var pts = e.pts.map(pt), mine2 = pp && pp.to && pp.k === k;
+        var pts = e.pts.map(pt), mine2 = pp && pp.to && pp.k === k, plain = drag && shared.loose && shared.loose.has(e.id);
         if (!mine2 && !ks.has(k)) {
           if (!moved.has(e.s) && !moved.has(e.t) && !e.pts.some(function(pi, j2) {
             var r = restPt(pi);
             return r[0] !== pts[j2][0] || r[1] !== pts[j2][1];
           })) return;
         }
+        if (plain) pts = [];
         var q = ["sx", "sy", "tx", "ty"].map(function(a) {
           return e.path ? parseFloat(e.path.getAttribute(a)) || 0 : 0;
         });
         q = posePort(e.s, q.slice(0, 2), k).concat(posePort(e.t, q.slice(2), k));
+        if (plain) {
+          if (!nodes2[e.s].hub) {
+            q[0] = 0;
+            q[1] = 0;
+          }
+          if (!nodes2[e.t].hub) {
+            q[2] = 0;
+            q[3] = 0;
+          }
+        }
         if (mine2) {
           var j = pp.end ? 2 : 0;
           q[j] = pp.to[0];
@@ -18257,10 +18270,10 @@
     }
     if (ra === "pheno" && rb === "proc" && !sbgnStrict()) ra = "epn";
     if (ra === "proc" && rb === "pheno" && !sbgnStrict() && (!want || want === "production")) return has(a, b, "delta") ? { no: "This production is there already." } : { cls: "production" };
-    var loose = hybOn(), subA = loose && nodes2[a].shape.kind === "Submap", subB = loose && nodes2[b].shape.kind === "Submap";
+    var loose2 = hybOn(), subA = loose2 && nodes2[a].shape.kind === "Submap", subB = loose2 && nodes2[b].shape.kind === "Submap";
     if (subB) rb = "pheno";
-    if (!loose && (nodes2[a].shape.kind === "Submap" || nodes2[b].shape.kind === "Submap")) return { no: "A submap is joined to the map by its tags or terminals (" + redWhy() + ")." };
-    if (loose && (ra === "pheno" || subA)) {
+    if (!loose2 && (nodes2[a].shape.kind === "Submap" || nodes2[b].shape.kind === "Submap")) return { no: "A submap is joined to the map by its tags or terminals (" + redWhy() + ")." };
+    if (loose2 && (ra === "pheno" || subA)) {
       if (want && !MODK[want] || want === "catalysis") return { no: "A phenotype or a submap starts a stimulation, inhibition, necessary stimulation or modulation." };
       if (rb !== "proc" && rb !== "pheno" && rb !== "epn") return { no: "A line from a phenotype or a submap goes to a process, an entity, a phenotype or a submap." };
       var u = want || usual(b, "stimulation");
@@ -20236,6 +20249,7 @@
       if (!gs) return;
       var o = line(k, restBox, restPt), n = line(k, null, null, pp);
       if (!o || !n) return;
+      var plain = drag && shared.loose && shared.loose.has(e.id) ? "M" + f1(n[0][0]) + " " + f1(n[0][1]) + "L" + f1(n[n.length - 1][0]) + " " + f1(n[n.length - 1][1]) : null;
       var Fq = followCurve(k, pp), F0 = Fq || follow(o, n), oE = Fq && Fq.o || o, nE = Fq && Fq.n || n, pair = function(str, closed) {
         if (!closed && !Fq) str = withBends(str, o.slice(1, -1));
         var v = str.match(/-?[\d.]+(?:e-?\d+)?/g) || [], k2 = 0, P = [];
@@ -20261,7 +20275,7 @@
         c.querySelectorAll("*").forEach(function(el) {
           var nm = el.localName;
           if ((nm === "polyline" || nm === "polygon") && !el.getAttribute("transform")) el.setAttribute("points", pair(el.getAttribute("points") || "", nm === "polygon"));
-          else if (nm === "path" && !el.getAttribute("transform") && /^[MLQCZ\s\d.,e-]*$/.test(el.getAttribute("d") || "")) el.setAttribute("d", pair(el.getAttribute("d"), /Z\s*$/i.test(el.getAttribute("d"))));
+          else if (nm === "path" && !el.getAttribute("transform") && /^[MLQCZ\s\d.,e-]*$/.test(el.getAttribute("d") || "")) el.setAttribute("d", plain && !/Z\s*$/i.test(el.getAttribute("d")) ? plain : pair(el.getAttribute("d"), /Z\s*$/i.test(el.getAttribute("d"))));
           else if (nm === "line") {
             var q1 = F([+el.getAttribute("x1"), +el.getAttribute("y1")]), q2 = F([+el.getAttribute("x2"), +el.getAttribute("y2")]);
             el.setAttribute("x1", f1(q1[0]));
@@ -22746,6 +22760,7 @@
       drag = null;
       band = null;
       shared.tap = null;
+      shared.loose = null;
       drawing = false;
       if (good.n < undo.length) {
         undo.length = good.n;
@@ -25482,6 +25497,7 @@
   function line(k, B, P, pp, raw) {
     var e = edges2[k];
     if (e.s == null || e.t == null) return null;
+    var plain = !B && drag && shared.loose && shared.loose.has(e.id);
     B = B || bx;
     P = P || pt;
     var mine2 = pp && pp.to && pp.k === k, S = B(mine2 && !pp.end && pp.n2 != null ? pp.n2 : e.s), T = B(mine2 && pp.end && pp.n2 != null ? pp.n2 : e.t), pa = e.path, o = function(a) {
@@ -25489,6 +25505,10 @@
       return pa ? parseFloat(pa.getAttribute(a)) || 0 : 0;
     };
     var so = [o("sx"), o("sy")], to = [o("tx"), o("ty")];
+    if (plain) {
+      if (!nodes2[e.s].hub) so = [0, 0];
+      if (!nodes2[e.t].hub) to = [0, 0];
+    }
     if (!mine2) {
       to = antennaOff(k, true, to, null);
       so = antennaOff(k, false, so, to);
@@ -25498,7 +25518,7 @@
       to = posePort(e.t, glyphPort(e.t, to, e.id), k);
     }
     var pts = [[S[0] + S[2] / 2 + so[0], S[1] + S[3] / 2 + so[1]]];
-    e.pts.forEach(function(pi) {
+    if (!plain) e.pts.forEach(function(pi) {
       pts.push(P(pi));
     });
     pts.push([T[0] + T[2] / 2 + to[0], T[1] + T[3] / 2 + to[1]]);
@@ -27357,6 +27377,7 @@
     band = null;
     mv = null;
     shared.poseNow = null;
+    shared.loose = null;
     if (d && d.made != null) {
       setText(unpush());
       parse();
@@ -27763,6 +27784,7 @@
   var drag2;
   var snapAt;
   var busy;
+  var loose;
   function active() {
     return on && V.current === map && !!shared.text && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends() && !!shared.F.circles;
   }
@@ -28298,7 +28320,7 @@
     cs.forEach(function(p) {
       mean += Math.hypot(p[0] - cx, p[1] - cy) / cs.length;
     });
-    var C = [Math.round(cx), Math.round(cy), Math.max(rmin(order, A), free2 ? pairMin(order, A) : 0, Math.round(mean))];
+    var r0 = Math.max(rmin(order, A), free2 ? pairMin(order, A) : 0), C = onGridC([Math.round(cx), Math.round(cy), Math.max(r0, Math.round(mean))], r0);
     var c = { id: "", x: C[0], y: C[1], r: C[2], m: order.map(function(i) {
       return nodes2[i].id;
     }) }, ids = c.m.slice();
@@ -28576,8 +28598,31 @@
   }
   function snap2(d, e) {
     snapAt = -1;
-    if (!active() || e.altKey || e.ctrlKey || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || !placeable(d.n)) return;
+    shared.loose = loose = null;
+    if (!active() || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || !placeable(d.n)) return;
     var i = d.n, id = nodes2[i].id, b = boxOf(i), P = at(e), L = list2(), best = -1, bd = Infinity;
+    if (!d.ring || d.ring.n !== i) {
+      var own0 = owned();
+      d.ring = { n: i, own: own0, mine: edges2.filter(function(q2) {
+        return (q2.s === i || q2.t === i) && own0.has(q2.id);
+      }).map(function(q2) {
+        return q2.id;
+      }), st: {} };
+    }
+    var own2 = d.ring.own, mine2 = d.ring.mine;
+    var letGo2 = function() {
+      if (mine2.length) {
+        loose = { id, ids: mine2, cid: L[own2.get(mine2[0])].id };
+        shared.loose = new Set(mine2);
+      }
+    };
+    if (e.altKey || e.ctrlKey) {
+      var p0 = [b[0] + b[2] / 2 + d.dx, b[1] + b[3] / 2 + d.dy];
+      if (!L.some(function(c2) {
+        return c2.m.indexOf(id) >= 0 && Math.abs(Math.hypot(p0[0] - c2.x, p0[1] - c2.y) - railR(circleOf(c2), i, angleOf(circleOf(c2), p0))) <= TOL;
+      })) letGo2();
+      return;
+    }
     var p = [b[0] + b[2] / 2 + P[0] - d.x, b[1] + b[3] / 2 + P[1] - d.y];
     L.forEach(function(c2, k) {
       var reach = (c2.m.indexOf(id) >= 0 ? 30 : 6) / V.z, dd = Math.abs(Math.hypot(p[0] - c2.x, p[1] - c2.y) - c2.r);
@@ -28586,13 +28631,22 @@
         best = k;
       }
     });
+    if (best < 0 || L[best].m.indexOf(id) < 0) letGo2();
     if (best < 0) return;
-    var c = L[best], C = circleOf(c), phi = angleOf(C, p);
+    var c = L[best], C = circleOf(c), phi = angleOf(C, p), mem = c.m.indexOf(id) >= 0, at4 = isProc(i) && !anyAng(c), st = null;
     if (isProc(i) && anyAng(c)) {
-      var mem = c.m.indexOf(id) >= 0;
       phi = held2(c, i, phi, mem, mem ? d : null);
       if (phi == null) return;
-    } else if (isProc(i)) {
+    }
+    if (mem && !at4) {
+      var rr2 = railR(C, i, phi);
+      (d.ring.st[best] || (d.ring.st[best] = stops(c, i))).forEach(function(q2) {
+        var g = Math.abs(Math.atan2(Math.sin(q2.a - phi), Math.cos(q2.a - phi))) * rr2;
+        if (g <= 8 / V.z && (!st || g < st.g)) st = { a: q2.a, j: q2.j, g };
+      });
+      if (st) phi = st.a;
+    }
+    if (at4) {
       var ix = idx(), taken = {};
       c.m.forEach(function(o) {
         var j = ix[o];
@@ -28611,7 +28665,60 @@
     d.marks = [];
     d.ext = [];
     d.crosses = [];
+    if (st && st.j != null) {
+      var q0 = centre(st.j);
+      d.lines.push([q0, q]);
+      d.crosses.push(q0, q);
+    }
     snapAt = best;
+  }
+  function railR(C, i, phi) {
+    return isProc(i) ? Math.sqrt(Math.max(0, C[2] * C[2] - Math.pow(chord(i, phi == null ? angleOf(C, centre(i)) : phi), 2))) : C[2];
+  }
+  function stops(c, i) {
+    var C = circleOf(c), ix = idx(), TAU = 2 * Math.PI, a = angleOf(C, centre(i)), o = [], out = [], mem = {};
+    c.m.forEach(function(id) {
+      var j = ix[id];
+      if (j != null) mem[j] = 1;
+      if (j != null && j !== i) o.push({ j, a: angleOf(C, centre(j)) });
+    });
+    if (o.length) {
+      var rel = function(x) {
+        var w = ((x - a) % TAU + TAU) % TAU;
+        return w < 1e-9 ? TAU : w;
+      };
+      o.sort(function(p, q) {
+        return rel(p.a) - rel(q.a);
+      });
+      var nx = o[0], pv = o[o.length - 1];
+      out.push({ a: a + (rel(pv.a) - TAU + rel(nx.a)) / 2 + (half(pv.j, pv.a) - half(nx.j, nx.a)) / (2 * c.r) });
+    }
+    var seen2 = {};
+    edges2.forEach(function(e) {
+      var j = e.s === i ? e.t : e.t === i ? e.s : null;
+      if (j == null || j === i || mem[j] || seen2[j] || nodes2[j].comp) return;
+      seen2[j] = 1;
+      var q = centre(j);
+      [[q[1] - C[1], 1], [q[0] - C[0], 0]].forEach(function(w) {
+        [1, -1].forEach(function(sg) {
+          var a2 = null, rr2 = railR(C, i, a);
+          for (var t = 0; t < 2; t++) {
+            if (Math.abs(w[0]) > rr2) {
+              a2 = null;
+              break;
+            }
+            var u = sg * Math.sqrt(rr2 * rr2 - w[0] * w[0]);
+            a2 = w[1] ? Math.atan2(w[0], u) : Math.atan2(u, w[0]);
+            rr2 = railR(C, i, a2);
+          }
+          if (a2 != null) out.push({ a: a2, j });
+        });
+      });
+    });
+    return out.filter(function(q) {
+      var h = held2(c, i, q.a, true, null);
+      return h != null && Math.abs(Math.atan2(Math.sin(h - q.a), Math.cos(h - q.a))) < 1e-6;
+    });
   }
   function held2(c, i, phi, member, d) {
     var C = circleOf(c), ix = idx(), TAU = 2 * Math.PI, ref = member ? angleOf(C, centre(i)) : phi, o = [];
@@ -28743,6 +28850,11 @@
     snapAt = -1;
     if (!active() || set.size !== 1) return;
     var i = set.values().next().value, id = nodes2[i].id, L = list2(), ch = false, lev = null;
+    var lg = loose, from = lg && lg.id === id && L.filter(function(c) {
+      return c.id === lg.cid && c.m.indexOf(id) >= 0;
+    })[0];
+    loose = null;
+    shared.loose = null;
     L.forEach(function(c) {
       var on2 = onIt(circleOf(c), i), was = c.m.indexOf(id) >= 0;
       if (on2 && placeable(i)) {
@@ -28772,7 +28884,40 @@
         busy--;
       }
     }
+    if (from && from.m.indexOf(id) < 0) {
+      busy++;
+      try {
+        plainLines(lg.ids);
+      } finally {
+        busy--;
+      }
+    }
     if (ch) save2(L);
+  }
+  function plainLines(ids) {
+    var pts = [], ends = [];
+    edges2.forEach(function(e, k) {
+      if (ids.indexOf(e.id) < 0) return;
+      pts = pts.concat(e.pts);
+      [0, 1].forEach(function(end) {
+        var n = end ? e.t : e.s;
+        if (n != null && !nodes2[n].hub) ends.push({ k, end, to: [0, 0] });
+      });
+    });
+    if (pts.length) {
+      setText(import_graphml_edit.default.unbend(shared.text, pts));
+      parse();
+    }
+    if (ends.length) {
+      setText(endsText(ends));
+      parse();
+    }
+  }
+  function onGridC(C, floor, free2) {
+    if (!gridSet.snap || free2) return C;
+    var g = gridSet.step, k = Math.round(2 * C[2] / g);
+    if (k * g / 2 < (floor || 0) - 1e-9) k = Math.ceil(2 * floor / g - 1e-9);
+    return [Math.round(C[0] / g) * g, Math.round(C[1] / g) * g, Math.max(1, k) * g / 2];
   }
   function free(P) {
     var h = hit(P);
@@ -28864,8 +29009,12 @@
       var move2 = function(ev) {
         var Q = at(ev);
         drag2.Q = Q;
-        if (hd) drag2.C = [c.x, c.y, Math.max(floor, Math.round(c.r + Math.hypot(Q[0] - c.x, Q[1] - c.y) - d0))];
-        else drag2.C = [Math.round(c.x + Q[0] - P[0]), Math.round(c.y + Q[1] - P[1]), c.r];
+        var fr = ev.altKey || ev.ctrlKey;
+        if (hd) drag2.C = onGridC([c.x, c.y, Math.max(floor, Math.round(c.r + Math.hypot(Q[0] - c.x, Q[1] - c.y) - d0))], floor, fr);
+        else {
+          var G0 = onGridC([Math.round(c.x + Q[0] - P[0]), Math.round(c.y + Q[1] - P[1]), c.r], floor, fr);
+          drag2.C = [G0[0], G0[1], c.r];
+        }
         drag2.ghosts = ms.length ? ghosts(c, drag2.C, ms, rs || (rs = riderList(ms, circleOf(c)))) : null;
         paint();
       };
@@ -28926,7 +29075,8 @@
   }
   function add(P) {
     var L = list2();
-    L.push({ id: "", x: Math.round(P[0]), y: Math.round(P[1]), r: ADD_R, m: [] });
+    var C = onGridC([Math.round(P[0]), Math.round(P[1]), ADD_R], ADD_R);
+    L.push({ id: "", x: C[0], y: C[1], r: C[2], m: [] });
     change(L, "circle added");
     shared.selN = [];
     shared.selE = [];
@@ -28960,6 +29110,7 @@
     drag2 = null;
     snapAt = -1;
     busy = 0;
+    loose = null;
     kKey = null;
     kRun = null;
     aaMemo = [null, null];

@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { GE, HANDLE, Y, asSpace, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy, warn } from './core.js';
+import { GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy, warn } from './core.js';
 import { sbJs } from './engines.js';
 import { link, tool } from './create.js';
 
@@ -19,7 +19,7 @@ import { link, tool } from './create.js';
     // there (the renderer turns its square with it); the four places are the case where the tangent is level or upright.
     var KEY, THETA, TOL, ADD_R, ANT;   // set in __run1
     var PLACES, OFF;   // top, right, bottom, left: the circle level or upright there; OFF: how far from one a process counts as turned
-    var escFor, sel, selKey, tap, drag, snapAt, busy;   // busy: a circle's own writing under way, its readings not followed
+    var escFor, sel, selKey, tap, drag, snapAt, busy, loose;   // busy: a circle's own writing under way, its readings not followed; loose: { id, ids } a member dragged off its circle, its circle lines
     function active() { return on && V.current === map && !!shared.text && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends() && !!shared.F.circles; }
     function store() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }   // circles an earlier version kept in this browser, taken into the file (takeIn)
     function mapKey() { return (site && site.id) || name || (map && map.id); }   // as core.js hidKey: map.id is 'edit' for every map
@@ -319,7 +319,7 @@ import { link, tool } from './create.js';
       var A = angles(order, free), cs = order.map(centre), cx = 0, cy = 0;
       cs.forEach(function (p) { cx += p[0] / cs.length; cy += p[1] / cs.length; });
       var mean = 0; cs.forEach(function (p) { mean += Math.hypot(p[0] - cx, p[1] - cy) / cs.length; });
-      var C = [Math.round(cx), Math.round(cy), Math.max(rmin(order, A), free ? pairMin(order, A) : 0, Math.round(mean))];
+      var r0 = Math.max(rmin(order, A), free ? pairMin(order, A) : 0), C = onGridC([Math.round(cx), Math.round(cy), Math.max(r0, Math.round(mean))], r0);
       var c = { id: '', x: C[0], y: C[1], r: C[2], m: order.map(function (i) { return nodes2[i].id; }) }, ids = c.m.slice();
       commit(null, { name: 'made a circle', sel: ids, parsed: true, write: function () {
         var nb = {};
@@ -484,18 +484,28 @@ import { link, tool } from './create.js';
 
     // ---- the drag of a node: onto a circle (6 px on screen), along it while a member (30 px), off it beyond
     function snap(d, e) {
-      snapAt = -1;
-      if (!active() || e.altKey || e.ctrlKey || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || !placeable(d.n)) return;
+      snapAt = -1; shared.loose = loose = null;
+      if (!active() || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || !placeable(d.n)) return;
       var i = d.n, id = nodes2[i].id, b = boxOf(i), P = at(e), L = list(), best = -1, bd = Infinity;
+      if (!d.ring || d.ring.n !== i) { var own0 = owned(); d.ring = { n: i, own: own0, mine: edges2.filter(function (q) { return (q.s === i || q.t === i) && own0.has(q.id); }).map(function (q) { return q.id; }), st: {} }; }   // once a drag: the file does not change while it runs
+      var own = d.ring.own, mine = d.ring.mine;
+      var letGo = function () { if (mine.length) { loose = { id: id, ids: mine, cid: L[own.get(mine[0])].id }; shared.loose = new Set(mine); } };   // dragged off its circle: its circle lines drawn plain to it (core.js line), written so at the drop
+      if (e.altKey || e.ctrlKey) { var p0 = [b[0] + b[2] / 2 + d.dx, b[1] + b[3] / 2 + d.dy]; if (!L.some(function (c) { return c.m.indexOf(id) >= 0 && Math.abs(Math.hypot(p0[0] - c.x, p0[1] - c.y) - railR(circleOf(c), i, angleOf(circleOf(c), p0))) <= TOL; })) letGo(); return; }   // on the circle its centre runs on
       var p = [b[0] + b[2] / 2 + P[0] - d.x, b[1] + b[3] / 2 + P[1] - d.y];   // where the pointer has it, before the guides and the grid
       L.forEach(function (c, k) {
         var reach = (c.m.indexOf(id) >= 0 ? 30 : 6) / V.z, dd = Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r);
         if (dd <= reach && dd < bd) { bd = dd; best = k; }
       });
+      if (best < 0 || L[best].m.indexOf(id) < 0) letGo();
       if (best < 0) return;
-      var c = L[best], C = circleOf(c), phi = angleOf(C, p);
-      if (isProc(i) && anyAng(c)) { var mem = c.m.indexOf(id) >= 0; phi = held(c, i, phi, mem, mem ? d : null); if (phi == null) return; }
-      else if (isProc(i)) {
+      var c = L[best], C = circleOf(c), phi = angleOf(C, p), mem = c.m.indexOf(id) >= 0, at4 = isProc(i) && !anyAng(c), st = null;
+      if (isProc(i) && anyAng(c)) { phi = held(c, i, phi, mem, mem ? d : null); if (phi == null) return; }
+      if (mem && !at4) {   // a member sliding on its rail: pulled onto its nearest stop within 8 px on screen
+        var rr = railR(C, i, phi);
+        (d.ring.st[best] || (d.ring.st[best] = stops(c, i))).forEach(function (q) { var g = Math.abs(Math.atan2(Math.sin(q.a - phi), Math.cos(q.a - phi))) * rr; if (g <= 8 / V.z && (!st || g < st.g)) st = { a: q.a, j: q.j, g: g }; });
+        if (st) phi = st.a;
+      }
+      if (at4) {
         var ix = idx(), taken = {};
         c.m.forEach(function (o) { var j = ix[o]; if (j == null || j === i || !isProc(j)) return; taken[nearPlace(angleOf(C, centre(j)))] = 1; });
         var k2 = nearPlace(phi, taken);
@@ -505,7 +515,43 @@ import { link, tool } from './create.js';
       var q = spot(C, i, phi);
       d.dx = Math.round((q[0] - b[0] - b[2] / 2) * 100) / 100; d.dy = Math.round((q[1] - b[1] - b[3] / 2) * 100) / 100;
       d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = [];
+      if (st && st.j != null) { var q0 = centre(st.j); d.lines.push([q0, q]); d.crosses.push(q0, q); }   // lined up with the node joined to it: a grey line from that node, as the editor's guides
       snapAt = best;
+    }
+    // ---- stops on the rail (notes/make-a-circle/stops.md): where a member dragged along its circle is pulled (the keys
+    // take none). The middle between its two neighbours (equal room on both sides, the one-member form of the even
+    // spread) and the crossings of the circle its centre runs on with the level and upright lines through the centre of
+    // each node joined to it off the circle (it then lines up with that node: its line comes in level or upright when
+    // the node holds that row or column); only those within the free arc its neighbours leave. { a, j }: angle, the node lined up with
+    function railR(C, i, phi) { return isProc(i) ? Math.sqrt(Math.max(0, C[2] * C[2] - Math.pow(chord(i, phi == null ? angleOf(C, centre(i)) : phi), 2))) : C[2]; }   // the circle the member's centre runs on, at angle phi
+    function stops(c, i) {
+      var C = circleOf(c), ix = idx(), TAU = 2 * Math.PI, a = angleOf(C, centre(i)), o = [], out = [], mem = {};
+      c.m.forEach(function (id) { var j = ix[id]; if (j != null) mem[j] = 1; if (j != null && j !== i) o.push({ j: j, a: angleOf(C, centre(j)) }); });
+      if (o.length) {
+        var rel = function (x) { var w = ((x - a) % TAU + TAU) % TAU; return w < 1e-9 ? TAU : w; };
+        o.sort(function (p, q) { return rel(p.a) - rel(q.a); });
+        var nx = o[0], pv = o[o.length - 1];
+        out.push({ a: a + (rel(pv.a) - TAU + rel(nx.a)) / 2 + (half(pv.j, pv.a) - half(nx.j, nx.a)) / (2 * c.r) });
+      }
+      var seen = {};
+      edges2.forEach(function (e) {
+        var j = e.s === i ? e.t : e.t === i ? e.s : null;
+        if (j == null || j === i || mem[j] || seen[j] || nodes2[j].comp) return;
+        seen[j] = 1;
+        var q = centre(j);
+        [[q[1] - C[1], 1], [q[0] - C[0], 0]].forEach(function (w) {   // the level line through it (y fixed), the upright one (x fixed)
+          [1, -1].forEach(function (sg) {   // each crossing found again with the radius at its own angle (a process not square runs on two radii)
+            var a2 = null, rr = railR(C, i, a);
+            for (var t = 0; t < 2; t++) {
+              if (Math.abs(w[0]) > rr) { a2 = null; break; }
+              var u = sg * Math.sqrt(rr * rr - w[0] * w[0]);
+              a2 = w[1] ? Math.atan2(w[0], u) : Math.atan2(u, w[0]); rr = railR(C, i, a2);
+            }
+            if (a2 != null) out.push({ a: a2, j: j });
+          });
+        });
+      });
+      return out.filter(function (q) { var h = held(c, i, q.a, true, null); return h != null && Math.abs(Math.atan2(Math.sin(h - q.a), Math.cos(h - q.a))) < 1e-6; });
     }
     // a process at any angle on circle c at phi, held 21 along the circle before its neighbours (the floor per pair): a
     // member between the two it lies between (its slide stops before them), a process joining between those round phi;
@@ -581,6 +627,8 @@ import { link, tool } from './create.js';
       snapAt = -1;
       if (!active() || set.size !== 1) return;
       var i = set.values().next().value, id = nodes2[i].id, L = list(), ch = false, lev = null;
+      var lg = loose, from = lg && lg.id === id && L.filter(function (c) { return c.id === lg.cid && c.m.indexOf(id) >= 0; })[0];   // the circle its let-go lines were laid along, while it is still a member
+      loose = null; shared.loose = null;
       L.forEach(function (c) {
         var on2 = onIt(circleOf(c), i), was = c.m.indexOf(id) >= 0;
         if (on2 && placeable(i)) {
@@ -595,7 +643,29 @@ import { link, tool } from './create.js';
         }
       });
       if (lev) { busy++; try { levelEnds([i]); } finally { busy--; } }
+      if (from && from.m.indexOf(id) < 0) { busy++; try { plainLines(lg.ids); } finally { busy--; } }   // it left that circle (into another one too)
       if (ch) save(L);
+    }
+
+    // the lines that were a member's circle lines, the member dragged off: straight, no bend points, their ends at a
+    // molecule's centre (a process keeps its antenna tips), as drawn during the drag; in the step under way
+    function plainLines(ids) {
+      var pts = [], ends = [];
+      edges2.forEach(function (e, k) {
+        if (ids.indexOf(e.id) < 0) return;
+        pts = pts.concat(e.pts);
+        [0, 1].forEach(function (end) { var n = end ? e.t : e.s; if (n != null && !nodes2[n].hub) ends.push({ k: k, end: end, to: [0, 0] }); });
+      });
+      if (pts.length) { setText(GE.unbend(shared.text, pts)); parse(); }
+      if (ends.length) { setText(endsText(ends)); parse(); }
+    }
+    // with Snap to grid on (Alt or Ctrl not held): a circle made, added, moved or resized by its handles keeps its centre on
+    // the grid, and made, added or resized its diameter a whole number of grid steps, never under floor (stops.md, rule C)
+    function onGridC(C, floor, free) {
+      if (!gridSet.snap || free) return C;
+      var g = gridSet.step, k = Math.round(2 * C[2] / g);
+      if (k * g / 2 < (floor || 0) - 1e-9) k = Math.ceil(2 * floor / g - 1e-9);
+      return [Math.round(C[0] / g) * g, Math.round(C[1] / g) * g, Math.max(1, k) * g / 2];
     }
 
     // ---- the circle itself: selected by a click on free space inside it, moved by a drag inside it, resized by its handles
@@ -653,8 +723,9 @@ import { link, tool } from './create.js';
         var move = function (ev) {
           var Q = at(ev);
           drag.Q = Q;
-          if (hd) drag.C = [c.x, c.y, Math.max(floor, Math.round(c.r + Math.hypot(Q[0] - c.x, Q[1] - c.y) - d0))];
-          else drag.C = [Math.round(c.x + Q[0] - P[0]), Math.round(c.y + Q[1] - P[1]), c.r];
+          var fr = ev.altKey || ev.ctrlKey;
+          if (hd) drag.C = onGridC([c.x, c.y, Math.max(floor, Math.round(c.r + Math.hypot(Q[0] - c.x, Q[1] - c.y) - d0))], floor, fr);
+          else { var G0 = onGridC([Math.round(c.x + Q[0] - P[0]), Math.round(c.y + Q[1] - P[1]), c.r], floor, fr); drag.C = [G0[0], G0[1], c.r]; }   // moved: its diameter as it is (a typed one stays)
           drag.ghosts = ms.length ? ghosts(c, drag.C, ms, rs || (rs = riderList(ms, circleOf(c)))) : null;
           paint();
         };
@@ -694,7 +765,8 @@ import { link, tool } from './create.js';
     }
     function add(P) {
       var L = list();
-      L.push({ id: '', x: Math.round(P[0]), y: Math.round(P[1]), r: ADD_R, m: [] }); change(L, 'circle added');
+      var C = onGridC([Math.round(P[0]), Math.round(P[1]), ADD_R], ADD_R);
+      L.push({ id: '', x: C[0], y: C[1], r: C[2], m: [] }); change(L, 'circle added');
       shared.selN = []; shared.selE = []; shared.selP = []; sel = L.length - 1; paint();
     }
     function cursor(P, nothing) {
@@ -710,7 +782,7 @@ import { link, tool } from './create.js';
     function __run1() {
     KEY = 'atlas-circles'; THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10;   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
     PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
-    escFor = false; sel = -1; tap = null; drag = null; snapAt = -1; busy = 0; kKey = null; kRun = null; aaMemo = [null, null]; ownKey = null; ownSet = new Map(); blk = null; note = '';
+    escFor = false; sel = -1; tap = null; drag = null; snapAt = -1; busy = 0; loose = null; kKey = null; kRun = null; aaMemo = [null, null]; ownKey = null; ownSet = new Map(); blk = null; note = '';
     paintFix.push(marks); snapFix.push(snap); moveFix.push(dropped); parseFix.push(follow); commitFix.push(grow); commitFix.push(keep);
     bendLocks.push(function (id) { return owned().has(id); });
     keyTake.push(keyed);

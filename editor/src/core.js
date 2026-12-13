@@ -933,7 +933,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       // it was (a background read, a redraw of that very state failing) leaves it alone, so a redraw that fails never loops
       var back = !again && good && good.at === map && (drag || band || shared.text !== (typeof good.u === 'string' ? good.u : good.u.g) || undo.length !== good.n);
       if (back) {
-        drag = null; band = null; shared.tap = null; drawing = false;
+        drag = null; band = null; shared.tap = null; shared.loose = null; drawing = false;
         if (good.n < undo.length) { undo.length = good.n; if (undo.ts) undo.ts.length = Math.min(undo.ts.length, good.n); }
         var g = fromUndo(good.u);
         basePut(good.base);
@@ -2740,16 +2740,18 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       // raw: its ends at the ports, not cut at the shapes)
       var e = edges2[k];
       if (e.s == null || e.t == null) return null;
+      var plain = !B && drag && shared.loose && shared.loose.has(e.id);   // a line a part lets go of during a drag (circles.js: a member dragged off its circle), as it is now: straight, its ends at a node's centre
       B = B || bx; P = P || pt;
       var mine = pp && pp.to && pp.k === k, S = B(mine && !pp.end && pp.n2 != null ? pp.n2 : e.s), T = B(mine && pp.end && pp.n2 != null ? pp.n2 : e.t), pa = e.path, o = function (a) {
         if (mine && (pp.end ? 't' : 's') === a[0]) return pp.to[a[1] === 'x' ? 0 : 1];
         return pa ? parseFloat(pa.getAttribute(a)) || 0 : 0;
       };
       var so = [o('sx'), o('sy')], to = [o('tx'), o('ty')];
+      if (plain) { if (!nodes2[e.s].hub) so = [0, 0]; if (!nodes2[e.t].hub) to = [0, 0]; }
       if (!mine) { to = antennaOff(k, true, to, null); so = antennaOff(k, false, so, to); }
       if (B === bx) { so = posePort(e.s, glyphPort(e.s, so, e.id), k); to = posePort(e.t, glyphPort(e.t, to, e.id), k); }
       var pts = [[S[0] + S[2] / 2 + so[0], S[1] + S[3] / 2 + so[1]]];
-      e.pts.forEach(function (pi) { pts.push(P(pi)); });
+      if (!plain) e.pts.forEach(function (pi) { pts.push(P(pi)); });
       pts.push([T[0] + T[2] / 2 + to[0], T[1] + T[3] / 2 + to[1]]);
       if (raw) return pts;
       pts[0] = cutShape(mine && !pp.end && pp.n2 != null ? pp.n2 : e.s, pts[0], pts[1], S, B !== bx);
@@ -4105,7 +4107,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
     function dragCancel() {   // Esc while a drag runs (a move, a resize, a line's end, a bend point, an area): nothing changed, the release after does nothing
       if (!drag && !band) return false;
-      var d = drag; drag = null; band = null; mv = null; shared.poseNow = null;
+      var d = drag; drag = null; band = null; mv = null; shared.poseNow = null; shared.loose = null;
       if (d && d.made != null) { setText(unpush()); parse(); shared.selP = []; shared.selE = [d.made - 1]; }   // a bend point this drag made: gone again
       else if (d && d.keepE) { shared.selE = d.keepE; shared.selP = []; }
       unshift(); sizeOff(); if (d && d.made != null) render(); paint();   // the file unchanged otherwise: the drawing as it was is enough
