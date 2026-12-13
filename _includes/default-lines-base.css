@@ -62,6 +62,7 @@ html .m2.m2-info-shut { grid-template-columns: var(--m2-list-w, 240px) minmax(60
 html .m2-nav { padding: 12px 12px 0; border-right: 1px solid var(--m2-frame); box-sizing: border-box; }
 @media (min-width: 941px) { html .m2-nav > :is(#m2-list, #m2-setwin, #m2-infowin, #m2-editwin) { margin-right: -12px; } }
 @media (min-width: 941px) { html .m2-icon-row #m2-rail { margin-right: calc(var(--m2-pane-pr, 10px) + var(--m2-pane-sb, 0px) - 12px); } }   /* the line under the icons ends where the tabs' line and the list's rows end, before the scrollbar */
+@media (min-width: 941px) { html .m2-nav > #m2-list { margin-left: -13px; } html .m2-icon-row #m2-rail { margin-left: -3px; } }   /* the list's lit rows, the tabs, the icons and the line under them 3 px nearer the panel's edge (5.5 px from it; 8.5 before); the list keeps atlas-tags' 10 px padding; the windows' text stays */
 @media (min-width: 941px) { html .m2-icon-row #m2-rail { margin-right: calc(var(--m2-pane-pr, 10px) - 12px); } }   /* the line under the icons ends where the tabs' line and the list's rows end, before the scrollbar */   /* the list and the windows that take its place run to their line: the scrollbar against the line, the rows' own 10 px kept for it */
 html .m2-main, html .m2-list-shut .m2-main { margin-left: 0; }
 html #m2-view { border: 0; border-radius: 0; }
