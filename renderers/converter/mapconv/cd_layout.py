@@ -401,6 +401,15 @@ def draw(diagram, ents, members, label, advanced, held=False):
             d = min(min(u, 1 - u) / 2 * L, room)
             if d >= 1:
                 sq, ep, k = hold(d)
+        elif held and across >= 12 and not pts and any(ins[0].target_at) and any(outs[0].source_at):
+            # as drawn: a process 12 px or more off the straight line between its two nodes (a member of a circle
+            # saved level or upright) held by two edit points at its antenna tips, its square on the piece between them
+            ti = (c[0] + ins[0].target_at[0], c[1] + ins[0].target_at[1])
+            to = (c[0] + outs[0].source_at[0], c[1] + outs[0].source_at[1])
+            Lt = math.hypot(to[0] - ti[0], to[1] - ti[1])
+            if Lt >= 1:
+                sq, ep, k = ((ti[0] + to[0]) / 2, (ti[1] + to[1]) / 2), [to_frame(A, B, ti), to_frame(A, B, to)], 1
+                f = ((to[0] - ti[0]) / Lt, (to[1] - ti[1]) / Lt)
         met = mods or gates or len(ins) > 1 or len(outs) > 1
         if advanced and not held and met and across < 30 and abs(u - 0.5) * L > HOLD and 0.1 < u < 0.9:
             # straight & bends, advanced: something meets the glyph (a modifier, a gate, an added reactant or product)
