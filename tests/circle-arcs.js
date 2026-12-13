@@ -1,5 +1,5 @@
 // A circle drawn exact (notes/make-a-circle/arcs.md; yrender rings): a loop of two processes and two simple chemicals on a
-// circle of radius 96 (the smallest for a process of side 20), its lines laid along it (sbgn_edit circle), drawn by yrender:
+// circle of radius 96 (the smallest for a process of side 20 until 13 Dec, now 48), its lines laid along it (sbgn_edit circle), drawn by yrender:
 //   1. with the circle given (opt.circles), every point of its four lines lies on the circle (within 0.05), whatever
 //      points the file holds; the lines still stop at the molecules' outlines and leave from the antenna tips;
 //   2. each process's two antennas bent along the circle: every point on it, one end at the tip, the other on the

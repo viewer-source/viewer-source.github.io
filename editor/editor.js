@@ -28005,7 +28005,7 @@
     ms.forEach(function(i, j) {
       var b = boxOf(i), c = Math.abs(Math.cos(A[j])), s = Math.abs(Math.sin(A[j]));
       r = Math.max(r, b[2] / 2 * c + b[3] / 2 * s + 10);
-      if (isProc(i)) r = Math.max(r, chord(i, A[j]) / Math.sin(THETA));
+      if (isProc(i)) r = Math.max(r, chord(i, A[j]) / (2 * Math.sin(THETA)));
       round += b[2] * s + b[3] * c + 21;
     });
     return Math.ceil(Math.max(r, round / (2 * Math.PI)));

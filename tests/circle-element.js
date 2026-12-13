@@ -120,7 +120,7 @@ function PAIR(r) {
   ok('1. a first click on a line on the circle selects the circle', R && R.sel && (await selE()) === 0, JSON.stringify([R, await selE()]));
   var P = await props();
   ok('2. Properties: Diameter is twice the radius', P.shown && P.d === Math.round(2 * c.r), JSON.stringify([P, c.r]));
-  ok('2. Smallest at least 192 (two default processes on the rail)', P.shown && P.min >= 192 && P.min <= P.d, JSON.stringify(P));
+  ok('2. Smallest at least 96, a diameter (the floor of a default process, radius 48), the room of the members above it', P.shown && P.min >= 96 && P.min <= P.d, JSON.stringify(P));
   ok('2. the map\'s own block and a node\'s Properties hidden', P.shown && !P.pmap && !P.node, JSON.stringify(P));
   ok('2. in the Edit window\'s type size and colours (12 px; names #5f6368, values #202124)', P.shown && P.size.join() === '12px,12px' && P.col[0] === 'rgb(95, 99, 104)' && P.col[1] === 'rgb(32, 33, 36)', JSON.stringify(P));
   await page.mouse.click(mid[0], mid[1]); await page.waitForTimeout(800);

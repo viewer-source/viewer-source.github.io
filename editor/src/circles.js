@@ -106,14 +106,14 @@ import { livePose } from './live.js';
       return isFinite(R) && R > 0 ? [uc + mx, vc + my, R] : null;
     }
     // the smallest radius for members ms (node indices) at angles A: each member's half extent along the radius plus 10
-    // (two members facing each other stay 20 apart), s / (2 sin 12 degrees) for each process (the line meets its side at
-    // 12 degrees or less), and the members' extents along the circle with 21 between each (an arrowhead and 10 of line)
+    // (two members facing each other stay 20 apart), half its extent along the circle over 2 sin 12 degrees for each
+    // process (48 for side 20; sides.md, rule 4), and the members' extents along the circle with 21 between each (an arrowhead and 10 of line)
     function rmin(ms, A) {
       var r = 0, round = 0;
       ms.forEach(function (i, j) {
         var b = boxOf(i), c = Math.abs(Math.cos(A[j])), s = Math.abs(Math.sin(A[j]));
         r = Math.max(r, b[2] / 2 * c + b[3] / 2 * s + 10);
-        if (isProc(i)) r = Math.max(r, chord(i, A[j]) / Math.sin(THETA));   // the entry rule of rail.md rule 2, kept (sides.md, rule 4)
+        if (isProc(i)) r = Math.max(r, chord(i, A[j]) / (2 * Math.sin(THETA)));   // half the entry rule of rail.md rule 2 (sides.md, rule 4): 48 for a process of side 20
         round += b[2] * s + b[3] * c + 21;
       });
       return Math.ceil(Math.max(r, round / (2 * Math.PI)));

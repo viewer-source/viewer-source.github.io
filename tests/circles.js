@@ -128,7 +128,7 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   if (!c) { console.log(errs); await b.close(); process.exit(1); }
   ok('its members: ERK, the processes, ERK-P', c.m.slice().sort().join() === 'erk,erkp,p1,p2', c.m.join());
   ok('its radius at least 50', c.r >= 50 - 0.01, c.r);
-  ok('and at least 96, a process of 20 with antennas of 10 met at 12 degrees or less', c.r >= 96 - 0.01, c.r);
+  ok('and at least 48, the floor of a process of 20 with antennas of 10', c.r >= 48 - 0.01, c.r);
   var tP = await now();
   ok('the processes\' ports at their antenna tips on the circle, 10 of arc past the sides', ['p1', 'p2'].every(function (p) {
     var q = B.g[p]; return ['1', '2'].every(function (k) { var m = tP.match(new RegExp('<port id="' + p + '.' + k + '" x="([\\d.-]+)" y="([\\d.-]+)"')); return m && Math.abs(Math.hypot(+m[1] - c.x, +m[2] - c.y) - c.r) < 0.6 && Math.abs(Math.abs(+m[1] - (q[0] + q[2] / 2)) - (q[2] / 2 + 10)) < 0.6; }); }));
