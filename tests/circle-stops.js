@@ -11,12 +11,13 @@
 //   5. dragged off the circle with Shift: during the drag its two circle lines drawn straight (copies with one segment); at the
 //      drop no longer a member, those lines written with no bend point, the antennas on them by their first segment
 //      (straight unless the plain line leaves within 15 degrees of the circle's tangent); one undo puts it back on the circle;
-//      during the drag the neighbours' antennas on those lines straight along their axes, as drawn after the drop;
+//      during the drag the neighbours' antennas on those lines as drawn after the drop (straight along the axis or bent);
 //      Esc during a drag off changes nothing, and a later arrow key leaves its circle lines as they are;
 //   7. a selection of S1 and X dragged along the tangent: S1 slides on the circle (drawn on it during the drag), X moves
 //      freely, the circle stays; one undo; 7b dragged far: S1 held before its neighbour; 7c with Shift: as one; 7d a
-//      process with X toward the circle's free place (its processes at the four places): there, turned with it; 7e with
+//      process with X toward the place no process holds (its processes at the four places), a molecule there: kept; 7e with
 //      processes at any angle: the process slides, its square turned with it during the drag and after;
+//   7f. such a drag cancelled by Esc, then the arrow keys: both moved as one;
 //   8. pulled onto a stop (7 px for a pointer move of 3): shown eased, positions between over a few frames, at the stop;
 //   6. Snap to grid on (step 8): a circle made has its centre on the grid and its diameter a whole number of steps;
 //      moved by a drag, still so; a diameter typed (285) kept through a move, the centre on the grid.
@@ -261,8 +262,8 @@ function MAP(lbl) {
   var stk = function (d) { return d.split('M').filter(function (t) { return t.trim(); }).map(function (t) { return t.split('L').map(function (w) { var v = w.trim().split(/[\s,]+/); return [+v[0], +v[1]]; }); }); };
   var dk = [dr.sk[0][0], dr.sk[1][dr.sk[1].length - 1]], ak = [stk(D5[0])[0], stk(D5[1]).slice(-1)[0]];
   var sameStick = function (u, v) { return u && v && u.length === 2 && v.length === 2 && [0, 1].every(function (j) { return Math.hypot(u[j][0] - v[j][0], u[j][1] - v[j][1]) < 0.15; }); };
-  ok('5. during the drag the antennas on its two lines straight along their axes, as drawn after the drop (p1 ' + JSON.stringify(dk[0]) + ' / ' + JSON.stringify(ak[0]) + ', p0 ' + JSON.stringify(dk[1]) + ' / ' + JSON.stringify(ak[1]) + ')',
-    [0, 1].every(function (j) { return dk[j] && dk[j].length === 2 && (want[j] === 'bent' || sameStick(dk[j], ak[j])); }));
+  ok('5. during the drag the antennas on its two lines as drawn after the drop, straight along their axes or bent by the first segment (p1 ' + JSON.stringify(dk[0]) + ' / ' + JSON.stringify(ak[0]) + ', p0 ' + JSON.stringify(dk[1]) + ' / ' + JSON.stringify(ak[1]) + ')',
+    [0, 1].every(function (j) { return dk[j] && (want[j] === 'bent' ? dk[j].length > 2 : sameStick(dk[j], ak[j])); }));
   var n5 = [await nexts('c1'), await nexts('r0')];
   ok('5. its two lines written with no bend point (' + n5.join(', ') + ')', n5[0] === 0 && n5[1] === 0);
   await undo();
@@ -308,9 +309,9 @@ function MAP(lbl) {
     var g = document.querySelector('#m2-img [data-n="p1"]'), m = g && /rotate\(([-\d.e]+)\)/.exec(g.getAttribute('transform') || ''); return m ? +m[1] : 0; }); };
   var rr = c.r * 0.97, sp0 = await screenOf(c, cen(F7e.p1)), sp1 = await screenOf(c, [c.x + rr * Math.cos(free), c.y + rr * Math.sin(free)]);
   var pv = await multi(['p1', 'x'], [sp1[0] - sp0[0], sp1[1] - sp0[1]], poseTurn);
-  var F7f = await file(), ap2 = angOf(c, cen(F7f.p1)), c7f = (await circles())[0], want7 = deg(wrap(free - ap));
-  ok('7d. a process (its circle at the four places) and X dragged toward the free place: the process there (' + deg(ap2).toFixed(2) + ', free ' + deg(free).toFixed(0) + '), turned with it during the drag (' + pv.toFixed(1) + ', ' + want7.toFixed(1) + ' expected), its ports level, a member',
-    c7f.m.indexOf('p1') >= 0 && Math.abs(wrap(ap2 - free)) < 0.01 && levelPorts(F7f.p1) && Math.abs(wrap((pv - want7) * Math.PI / 180)) < 0.01);
+  var F7f = await file(), ap2 = angOf(c, cen(F7f.p1)), c7f = (await circles())[0], hold7 = c.m.filter(function (id) { return /^m/.test(id) && Math.abs(wrap(angOf(c, cen(F7e[id])) - free)) < 0.01; })[0];
+  ok('7d. a process (its circle at the four places) and X dragged to the place no process holds, where ' + hold7 + ' sits: the process kept at its own place (' + deg(ap2).toFixed(2) + '), not on the molecule, shown so during the drag (turn ' + pv.toFixed(1) + '), its ports as they were, a member',
+    !!hold7 && c7f.m.indexOf('p1') >= 0 && Math.abs(wrap(ap2 - ap)) < 0.01 && JSON.stringify(F7f.p1) === JSON.stringify(F7e.p1) && Math.abs(pv) < 0.01);
   await undo();
   ok('7d. one undo: the file as before', (await now()) === tp);
 
@@ -323,6 +324,15 @@ function MAP(lbl) {
   await undo();
   ok('7e. one undo: the file as before', (await now()) === tg0);
   await tick('m2-set-bead', false);
+
+  // 7f. a drag of S1 and X cancelled by Esc, then the same move by the arrow keys: both moved as one (the cancelled
+  // drag's slide not taken)
+  var F7i = await file(), R7i = await ring(), k7i = R7i.c[2] / c.r;
+  await multi(['m1', 'x'], [3 * k7i, 0], async function () { await page.keyboard.press('Escape'); await page.waitForTimeout(300); });
+  var t7i = await now(); await pickN('m1'); await pickN('x', true); await press('ArrowRight', 3);
+  var F7j = await file(), dm7i = [cen(F7j.m1)[0] - cen(F7i.m1)[0], cen(F7j.m1)[1] - cen(F7i.m1)[1]], dx7i = [cen(F7j.x)[0] - cen(F7i.x)[0], cen(F7j.x)[1] - cen(F7i.x)[1]];
+  ok('7f. Esc during such a drag, then the arrow keys: S1 and X moved as one (' + dm7i.map(function (v) { return v.toFixed(2); }) + ' / ' + dx7i.map(function (v) { return v.toFixed(2); }) + ')', t7i !== (await now()) && Math.hypot(dm7i[0] - dx7i[0], dm7i[1] - dx7i[1]) < 0.01 && Math.hypot(dx7i[0], dx7i[1]) > 0.5);
+  await undo(); if ((await now()) !== t7i) await undo();
 
   // 8. the ease: S1 dragged to 10 px before the crossing (no stop), then 3 px on: pulled 7 px onto it, shown eased over a
   // few frames (positions between), ending at the stop

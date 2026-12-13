@@ -1524,6 +1524,8 @@
       // the GitHub recheck of the map just opened for editing, while it runs (core.js recheck, untouchedStart)
       cdPend: none,
       // a CellDesigner structural state or unit of information shown before it is in the file, written once it has a value: { id, kind, angle } (cdcreate.js)
+      movedFrom: none,
+      // by node id, the box before a drag of a node a part placed itself at the drop (circles.js slideDrop), for what holds it (core.js dragEnd)
       loose: none
       // the lines a part lets go of during a drag (a Map by id), drawn straight, each with its ends' ports or null (circles.js looseEnds: a member dragged off its circle)
     },
@@ -25520,14 +25522,14 @@
       to = antennaOff(k, true, to, null);
       so = antennaOff(k, false, so, to);
     }
+    if (B === bx) {
+      so = posePort(e.s, glyphPort(e.s, so, e.id), k);
+      to = posePort(e.t, glyphPort(e.t, to, e.id), k);
+    }
     if (plain) {
       var lz = shared.loose.get(e.id);
       if (lz && lz[0]) so = lz[0];
       if (lz && lz[1]) to = lz[1];
-    }
-    if (B === bx) {
-      so = posePort(e.s, glyphPort(e.s, so, e.id), k);
-      to = posePort(e.t, glyphPort(e.t, to, e.id), k);
     }
     var pts = [[S[0] + S[2] / 2 + so[0], S[1] + S[3] / 2 + so[1]]];
     if (!plain) e.pts.forEach(function(pi) {
@@ -27517,11 +27519,12 @@
       holderSize(d.rs.c, nb, d.rs.b0);
       return;
     }
+    shared.movedFrom = null;
     var movedNow = sets ? movedIds(sets) : [];
     var fitAfter = function() {
       var B0 = function(k) {
-        var b = boxOf(k);
-        return sets.n.has(k) ? [b[0] - d.dx, b[1] - d.dy, b[2], b[3]] : b;
+        var b = boxOf(k), f = shared.movedFrom && shared.movedFrom[nodes2[k].id];
+        return f || (sets.n.has(k) ? [b[0] - d.dx, b[1] - d.dy, b[2], b[3]] : b);
       };
       settle(
         full() ? regroup(d.alone ? "alone" : "plain", sets.n, boxOf, B0) : /* @__PURE__ */ new Map(),
@@ -28693,7 +28696,7 @@
     var letGo2 = function() {
       if (mine2.length) {
         loose = { id, ids: mine2, cid: L[own2.get(mine2[0])].id };
-        shared.loose = looseEnds(i, mine2, own2, L);
+        shared.loose = looseEnds(i, mine2, own2, L, p);
       }
     };
     var p = [b[0] + b[2] / 2 + P[0] - d.x, b[1] + b[3] / 2 + P[1] - d.y];
@@ -28987,14 +28990,16 @@
     if (!active() || alone || !sets || !sets.n || sets.n.size < 2 || !sets.dx && !sets.dy) return null;
     var L = list2(), ix = idx(), TAU = 2 * Math.PI, out = [];
     L.forEach(function(c, k) {
-      var C = circleOf(c), ms = c.m.map(function(id) {
+      var ms = c.m.map(function(id) {
         return ix[id];
       }).filter(function(i) {
         return i != null;
       }), S = ms.filter(function(i) {
         return sets.n.has(i);
       });
-      if (!S.length || S.length === ms.length || !ms.every(function(i) {
+      if (!S.length || S.length === ms.length) return;
+      var C = circleOf(c);
+      if (!ms.every(function(i) {
         return onIt(C, i);
       })) return;
       var A = {}, sx0 = 0, sy0 = 0;
@@ -29023,15 +29028,25 @@
       });
       var w0 = w;
       w = lo > hi ? 0 : Math.max(lo, Math.min(hi, w));
-      var at4 = !anyAng(c), taken = {}, r = { k, C, ms: S, box: {}, turn: {}, rest: {} };
+      var at4 = !anyAng(c), taken = {}, r = { k, C, ms: S, box: {}, turn: {}, rest: {}, id: {} };
       if (at4) ms.forEach(function(j) {
         if (!sets.n.has(j) && isProc(j)) taken[nearPlace(angleOf(C, centre(j)))] = 1;
       });
+      var roomAt = function(i, q) {
+        return O.every(function(o) {
+          return Math.abs(Math.atan2(Math.sin(o.a - PLACES3[q]), Math.cos(o.a - PLACES3[q]))) * c.r >= half(i, PLACES3[q]) + half(o.j, o.a) + 21 - 0.5;
+        });
+      };
       S.forEach(function(i) {
         var phi = A[i] + w, b = boxOf(i), turn2 = isProc(i) ? w : 0;
         r.rest[i] = b;
+        r.id[i] = nodes2[i].id;
         if (at4 && isProc(i)) {
-          var q = nearPlace(A[i] + w0, taken);
+          var tk = Object.assign({}, taken);
+          PLACES3.forEach(function(x, q2) {
+            if (!roomAt(i, q2) && q2 !== nearPlace(A[i])) tk[q2] = 1;
+          });
+          var q = nearPlace(A[i] + w0, tk);
           if (q >= 0) {
             taken[q] = 1;
             turn2 = PLACES3[q] - PLACES3[nearPlace(A[i])];
@@ -29052,7 +29067,7 @@
   function slidePose(sets, alone, out, rs) {
     if (rs) return;
     var S = slide(sets, alone);
-    slid = S && { S, d: [sets.dx, sets.dy] };
+    slid = S && { S, d: [sets.dx, sets.dy], n: sets.n };
     if (S) S.forEach(function(r) {
       r.ms.forEach(function(i) {
         out[i] = { box: r.box[i], turn: r.turn[i] };
@@ -29062,20 +29077,23 @@
   function slideDrop(set, alone) {
     var Z = slid;
     slid = null;
-    if (!Z || alone || !active()) return;
-    var L = list2(), ok = Z.S.every(function(r) {
+    if (!Z || Z.n !== set || alone || !active()) return;
+    var L = list2(), ix = idx();
+    var ok = Z.S.every(function(r) {
       return L[r.k] && r.ms.every(function(i) {
-        var b = boxOf(i), b0 = r.rest[i];
-        return set.has(i) && Math.abs(b[0] - b0[0] - Z.d[0]) < 0.01 && Math.abs(b[1] - b0[1] - Z.d[1]) < 0.01;
+        var j = ix[r.id[i]], b = j != null && boxOf(j), b0 = r.rest[i];
+        return b && Math.abs(b[0] - b0[0] - Z.d[0]) < 0.01 && Math.abs(b[1] - b0[1] - Z.d[1]) < 0.01;
       });
     });
     if (!ok) return;
     var nb = {};
+    shared.movedFrom = {};
     Z.S.forEach(function(r) {
       r.ms.forEach(function(i) {
-        nb[i] = r.box[i].map(function(v) {
+        nb[ix[r.id[i]]] = r.box[i].map(function(v) {
           return +fmt(v);
         });
+        shared.movedFrom[r.id[i]] = r.rest[i];
       });
     });
     busy++;
@@ -29089,7 +29107,7 @@
     }
     save2(L);
   }
-  function looseEnds(i, ids, own2, L) {
+  function looseEnds(i, ids, own2, L, at2) {
     var out = /* @__PURE__ */ new Map();
     ids.forEach(function(eid) {
       var e = edges2.filter(function(q) {
@@ -29099,7 +29117,14 @@
         var n = e && (end ? e.t : e.s);
         if (n == null || n === i || !C || !isProc(n) || !e.path) return null;
         var o = [num(e.path, end ? "tx" : "sx") || 0, num(e.path, end ? "ty" : "sy") || 0], m = toSide(n, o, C), Lm = Math.hypot(m[0], m[1]);
-        return m === o || Lm < 1e-6 ? null : [m[0] * (Lm + ANT) / Lm, m[1] * (Lm + ANT) / Lm];
+        if (m === o || Lm < 1e-6) return null;
+        var q = centre(n), t = [q[0] + o[0], q[1] + o[1]], d = [at2[0] - t[0], at2[1] - t[1]], tg = [-(t[1] - C[1]), t[0] - C[0]];
+        if (tg[0] * m[0] + tg[1] * m[1] < 0) tg = [-tg[0], -tg[1]];
+        var an = function(u, v) {
+          return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]) || 1))));
+        };
+        if (Math.hypot(d[0], d[1]) >= 1 && an(d, tg) < an(d, m) && an(d, tg) <= RING_FOLLOW) return null;
+        return [m[0] * (Lm + ANT) / Lm, m[1] * (Lm + ANT) / Lm];
       }));
     });
     return out;

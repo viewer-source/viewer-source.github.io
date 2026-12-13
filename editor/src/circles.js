@@ -21,7 +21,7 @@ import { livePose } from './live.js';
     // there (the renderer turns its square with it); the four places are the case where the tangent is level or upright.
     var KEY, THETA, TOL, ADD_R, ANT, RING_FOLLOW;   // set in __run1
     var PLACES, OFF;   // top, right, bottom, left: the circle level or upright there; OFF: how far from one a process counts as turned
-    var escFor, sel, selKey, tap, drag, snapAt, busy, loose, slid;   // slid: the members a mixed selection's drag slides on their circles, as last shown (slide)   // busy: a circle's own writing under way, its readings not followed; loose: { id, ids } a member dragged off its circle, its circle lines
+    var escFor, sel, selKey, tap, drag, snapAt, busy, loose, slid;   // busy: a circle's own writing under way, its readings not followed; loose: { id, ids, cid } a member dragged off its circle, its circle lines, its circle; slid: the members a mixed selection's drag slides on their circles, as last shown (slide)
     function active() { return on && V.current === map && !!shared.text && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends() && !!shared.F.circles; }
     function store() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }   // circles an earlier version kept in this browser, taken into the file (takeIn)
     function mapKey() { return (site && site.id) || name || (map && map.id); }   // as core.js hidKey: map.id is 'edit' for every map
@@ -524,7 +524,7 @@ import { livePose } from './live.js';
       var i = d.n, id = nodes2[i].id, b = boxOf(i), P = at(e), L = list(), best = -1, bd = Infinity;
       if (!d.ring || d.ring.n !== i) { var own0 = owned(); d.ring = { n: i, own: own0, mine: edges2.filter(function (q) { return (q.s === i || q.t === i) && own0.has(q.id); }).map(function (q) { return q.id; }), st: {} }; }   // once a drag: the file does not change while it runs
       var own = d.ring.own, mine = d.ring.mine;
-      var letGo = function () { if (mine.length) { loose = { id: id, ids: mine, cid: L[own.get(mine[0])].id }; shared.loose = looseEnds(i, mine, own, L); } };   // dragged off its circle: its circle lines drawn plain to it (core.js line), written so at the drop
+      var letGo = function () { if (mine.length) { loose = { id: id, ids: mine, cid: L[own.get(mine[0])].id }; shared.loose = looseEnds(i, mine, own, L, p); } };   // dragged off its circle: its circle lines drawn plain to it (core.js line), written so at the drop
       var p = [b[0] + b[2] / 2 + P[0] - d.x, b[1] + b[3] / 2 + P[1] - d.y];   // where the pointer has it, before the guides and the grid
       if (d.ring.shift0 == null) d.ring.shift0 = e.shiftKey;   // Shift at the drag's first move (d.alone is not set for every node)
       if (d.ring.home == null) d.ring.home = L.findIndex(function (c) { return c.m.indexOf(id) >= 0 && onIt(circleOf(c), i); });   // its circle, once a drag
@@ -695,13 +695,15 @@ import { livePose } from './live.js';
     // together, turned round its centre by the selection's own turn there (the mean of each member's), held 21 before the
     // members left behind; a process of a circle at the four places goes to the free place nearest, not held (as the keys). The rest moves with
     // the pointer; a circle wholly selected moves with it (follow). Shift at the start (the selection by itself): all as one
-    // slide(sets): per circle { k, C, ms: [index], box: { index: box }, turn: { index: degrees }, rest: { index: box before } }, or null
+    // slide(sets, alone): per circle { k, C, ms: [index], box, turn (degrees), rest (the box before), id: each by index }, or null
     function slide(sets, alone) {
       if (!active() || alone || !sets || !sets.n || sets.n.size < 2 || (!sets.dx && !sets.dy)) return null;
       var L = list(), ix = idx(), TAU = 2 * Math.PI, out = [];
       L.forEach(function (c, k) {
-        var C = circleOf(c), ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; }), S = ms.filter(function (i) { return sets.n.has(i); });
-        if (!S.length || S.length === ms.length || !ms.every(function (i) { return onIt(C, i); })) return;
+        var ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; }), S = ms.filter(function (i) { return sets.n.has(i); });
+        if (!S.length || S.length === ms.length) return;
+        var C = circleOf(c);
+        if (!ms.every(function (i) { return onIt(C, i); })) return;
         var A = {}, sx0 = 0, sy0 = 0;
         S.forEach(function (i) { var p = centre(i), t; A[i] = angleOf(C, p); t = angleOf(C, [p[0] + sets.dx, p[1] + sets.dy]) - A[i]; sx0 += Math.cos(t); sy0 += Math.sin(t); });
         var w = Math.atan2(sy0, sx0), lo = -Infinity, hi = Infinity, O = ms.filter(function (i) { return !sets.n.has(i); }).map(function (j) { return { j: j, a: angleOf(C, centre(j)) }; });
@@ -712,12 +714,13 @@ import { livePose } from './live.js';
           hi = Math.min(hi, rel(nx.a) - (half(i, A[i]) + half(nx.j, nx.a) + 21) / c.r);
         });
         var w0 = w; w = lo > hi ? 0 : Math.max(lo, Math.min(hi, w));   // w0: unheld, for a process going to a free place
-        var at4 = !anyAng(c), taken = {}, r = { k: k, C: C, ms: S, box: {}, turn: {}, rest: {} };
+        var at4 = !anyAng(c), taken = {}, r = { k: k, C: C, ms: S, box: {}, turn: {}, rest: {}, id: {} };
         if (at4) ms.forEach(function (j) { if (!sets.n.has(j) && isProc(j)) taken[nearPlace(angleOf(C, centre(j)))] = 1; });
+        var roomAt = function (i, q) { return O.every(function (o) { return Math.abs(Math.atan2(Math.sin(o.a - PLACES[q]), Math.cos(o.a - PLACES[q]))) * c.r >= half(i, PLACES[q]) + half(o.j, o.a) + 21 - 0.5; }); };   // a place a member left behind leaves room at
         S.forEach(function (i) {
           var phi = A[i] + w, b = boxOf(i), turn = isProc(i) ? w : 0;
-          r.rest[i] = b;
-          if (at4 && isProc(i)) { var q = nearPlace(A[i] + w0, taken); if (q >= 0) { taken[q] = 1; turn = PLACES[q] - PLACES[nearPlace(A[i])]; phi = PLACES[q]; } else { phi = A[i]; turn = 0; } }
+          r.rest[i] = b; r.id[i] = nodes2[i].id;
+          if (at4 && isProc(i)) { var tk = Object.assign({}, taken); PLACES.forEach(function (x, q) { if (!roomAt(i, q) && q !== nearPlace(A[i])) tk[q] = 1; }); var q = nearPlace(A[i] + w0, tk); if (q >= 0) { taken[q] = 1; turn = PLACES[q] - PLACES[nearPlace(A[i])]; phi = PLACES[q]; } else { phi = A[i]; turn = 0; } }
           var p = spot(C, i, phi);
           r.box[i] = [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]];
           r.turn[i] = Math.atan2(Math.sin(turn), Math.cos(turn)) * 180 / Math.PI;
@@ -730,27 +733,30 @@ import { livePose } from './live.js';
     function slidePose(sets, alone, out, rs) {
       if (rs) return;
       var S = slide(sets, alone);
-      slid = S && { S: S, d: [sets.dx, sets.dy] };
+      slid = S && { S: S, d: [sets.dx, sets.dy], n: sets.n };   // n: the drag's own moved set, so only its drop takes it (not a later key run)
       if (S) S.forEach(function (r) { r.ms.forEach(function (i) { out[i] = { box: r.box[i], turn: r.turn[i] }; }); });
     }
     // the drop of such a selection (moveFix, after the move): the members put where the drag showed them (the last pose,
     // taken only when the boxes are where its move left them), their circles settled (places, ends, lines along them)
     function slideDrop(set, alone) {
       var Z = slid; slid = null;
-      if (!Z || alone || !active()) return;
-      var L = list(), ok = Z.S.every(function (r) { return L[r.k] && r.ms.every(function (i) { var b = boxOf(i), b0 = r.rest[i]; return set.has(i) && Math.abs(b[0] - b0[0] - Z.d[0]) < 0.01 && Math.abs(b[1] - b0[1] - Z.d[1]) < 0.01; }); });
+      if (!Z || Z.n !== set || alone || !active()) return;
+      var L = list(), ix = idx();   // by id: an earlier fix may have read the map again
+      var ok = Z.S.every(function (r) { return L[r.k] && r.ms.every(function (i) { var j = ix[r.id[i]], b = j != null && boxOf(j), b0 = r.rest[i]; return b && Math.abs(b[0] - b0[0] - Z.d[0]) < 0.01 && Math.abs(b[1] - b0[1] - Z.d[1]) < 0.01; }); });
       if (!ok) return;
       var nb = {};
-      Z.S.forEach(function (r) { r.ms.forEach(function (i) { nb[i] = r.box[i].map(function (v) { return +fmt(v); }); }); });
+      shared.movedFrom = {};
+      Z.S.forEach(function (r) { r.ms.forEach(function (i) { nb[ix[r.id[i]]] = r.box[i].map(function (v) { return +fmt(v); }); shared.movedFrom[r.id[i]] = r.rest[i]; }); });
       busy++;
       try { setBoxes(nb); Z.S.forEach(function (r) { settle(L[r.k], r.C, r.C); }); } finally { busy--; }
       save(L);
     }
     // the lines member i lets go of (ids, owned by circles L through own), by id, each with its ends' ports while the drag
     // runs: [source, target] offsets, null where the end keeps its own (a molecule's goes to its centre, core.js line); at
-    // a neighbour process a bent antenna's tip (on the circle) put on its axis, ANT past its side middle, as the drop
-    // settles it (procEnds), so its antenna is drawn straight during the drag (stops.md, rule 5)
-    function looseEnds(i, ids, own, L) {
+    // a neighbour process a bent antenna's tip (on the circle) put on its axis, ANT past its side middle, unless the line
+    // to the member (at: its centre where the pointer has it) leaves along the circle, as the drop settles it (procEnds:
+    // the first-segment rule), so its antenna is drawn as the drop will have it (stops.md, rule 5)
+    function looseEnds(i, ids, own, L, at) {
       var out = new Map();
       ids.forEach(function (eid) {
         var e = edges2.filter(function (q) { return q.id === eid; })[0], c = L[own.get(eid)], C = c && circleOf(c);
@@ -758,7 +764,12 @@ import { livePose } from './live.js';
           var n = e && (end ? e.t : e.s);
           if (n == null || n === i || !C || !isProc(n) || !e.path) return null;
           var o = [num(e.path, end ? 'tx' : 'sx') || 0, num(e.path, end ? 'ty' : 'sy') || 0], m = toSide(n, o, C), Lm = Math.hypot(m[0], m[1]);
-          return m === o || Lm < 1e-6 ? null : [m[0] * (Lm + ANT) / Lm, m[1] * (Lm + ANT) / Lm];
+          if (m === o || Lm < 1e-6) return null;
+          var q = centre(n), t = [q[0] + o[0], q[1] + o[1]], d = [at[0] - t[0], at[1] - t[1]], tg = [-(t[1] - C[1]), t[0] - C[0]];   // the first-segment rule, as procEnds at the drop: the line to the member where the pointer has it
+          if (tg[0] * m[0] + tg[1] * m[1] < 0) tg = [-tg[0], -tg[1]];
+          var an = function (u, v) { return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]) || 1)))); };
+          if (Math.hypot(d[0], d[1]) >= 1 && an(d, tg) < an(d, m) && an(d, tg) <= RING_FOLLOW) return null;   // it leaves along the circle: the antenna stays bent
+          return [m[0] * (Lm + ANT) / Lm, m[1] * (Lm + ANT) / Lm];
         }));
       });
       return out;

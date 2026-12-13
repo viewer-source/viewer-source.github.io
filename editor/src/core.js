@@ -2749,8 +2749,8 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var so = [o('sx'), o('sy')], to = [o('tx'), o('ty')];
       if (plain) { if (!nodes2[e.s].hub) so = [0, 0]; if (!nodes2[e.t].hub) to = [0, 0]; }
       if (!mine) { to = antennaOff(k, true, to, null); so = antennaOff(k, false, so, to); }
-      if (plain) { var lz = shared.loose.get(e.id); if (lz && lz[0]) so = lz[0]; if (lz && lz[1]) to = lz[1]; }   // a neighbour process's tip put on its axis while the line is let go (circles.js looseEnds)
       if (B === bx) { so = posePort(e.s, glyphPort(e.s, so, e.id), k); to = posePort(e.t, glyphPort(e.t, to, e.id), k); }
+      if (plain) { var lz = shared.loose.get(e.id); if (lz && lz[0]) so = lz[0]; if (lz && lz[1]) to = lz[1]; }   // a neighbour process's tip as the drop will have it while the line is let go (circles.js looseEnds), last as in drawing.js yLines
       var pts = [[S[0] + S[2] / 2 + so[0], S[1] + S[3] / 2 + so[1]]];
       if (!plain) e.pts.forEach(function (pi) { pts.push(P(pi)); });
       pts.push([T[0] + T[2] / 2 + to[0], T[1] + T[3] / 2 + to[1]]);
@@ -4182,9 +4182,10 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         holderSize(d.rs.c, nb, d.rs.b0);
         return;
       }
+      shared.movedFrom = null;
       var movedNow = sets ? movedIds(sets) : [];   // by id: the map is read again below
       var fitAfter = function () {   // what holds what settled again (Full: regroup), a glyph dropped on a complex put into it (joinPlan, create.js), the holders round what moved grown (grown), in the same undo step
-        var B0 = function (k) { var b = boxOf(k); return sets.n.has(k) ? [b[0] - d.dx, b[1] - d.dy, b[2], b[3]] : b; };   // the boxes before the drag
+        var B0 = function (k) { var b = boxOf(k), f = shared.movedFrom && shared.movedFrom[nodes2[k].id]; return f || (sets.n.has(k) ? [b[0] - d.dx, b[1] - d.dy, b[2], b[3]] : b); };   // the boxes before the drag (a part that placed a node itself gives its own: movedFrom)
         settle(full() ? regroup(d.alone ? 'alone' : 'plain', sets.n, boxOf, B0) : new Map(), { join: full() ? movedNow : null, grow: tops(sets.n, d.alone).map(function (k) { return nodes2[k].id; }), before: boxesBefore(B0), moving: movedNow, away: d.away },
           function () { render(); changed(); }, function () { setText(unpush()); parse(); unshift(); paint(); });   // a CellDesigner file that cannot hold it: not moved, nothing said
       };
