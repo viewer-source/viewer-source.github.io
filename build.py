@@ -127,6 +127,15 @@ def lines_of(svg, key):
     return list(out.values())
 
 
+def turns_of(svg):
+    # node id -> the turn its drawing gives its shape, in degrees (yrender's rotate for a process on its line or on a
+    # circle); a node drawn level is left out
+    out = {}
+    for m in re.finditer(r'<g data-n="([^"]*)"[^>]*>(?:(?!</g>|<g )[^<]|<(?!/?g[ >]))*<g transform="rotate\((-?[\d.]+) ', svg):
+        out[m.group(1)] = float(m.group(2))
+    return out
+
+
 def floats(v):   # the click data's numbers as the Python renderer gave them (12.0, not 12, in the JSON written)
     return [floats(x) for x in v] if isinstance(v, list) else float(v) if isinstance(v, (int, float)) else v
 import databases as db  # noqa: E402
@@ -142,6 +151,7 @@ GN, YN = '{http://graphml.graphdrawing.org/xmlns}', '{http://www.yworks.com/xml/
 
 def graphml(src, out_svg, sbgn=False):
     r = render('yed', src, sbgn, groups=True)   # the picture is the editor's drawing (render.js), the lines below read from it
+    turns = turns_of(r['svg'])   # a process's square as drawn: turned on its line or on its circle
     if r['errors']:   # as yrender: a map it cannot draw stops the build, nothing written
         raise SystemExit(f'{src}: cannot draw, nothing written\n  ' + '\n  '.join(r['errors']))
     open(out_svg, 'w', encoding='utf-8').write(r['svg'])
@@ -171,7 +181,7 @@ def graphml(src, out_svg, sbgn=False):
                                  [label[t] for s, t, a in arcs if s == nid and named(t)],
                                  [label[s] for s, t, a in arcs if t == nid and a != 'none' and named(s)],
                                  db.references(data['References']) if data.get('References') else [], nid,
-                                 [round(w, 1), round(h, 1), 0]))
+                                 [round(w, 1), round(h, 1), turns.get(nid, 0)]))
             continue
         own = {f: data[f] for f in FIELDS if data.get(f)}
         if not own:
