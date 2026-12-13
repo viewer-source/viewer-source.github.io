@@ -1197,7 +1197,11 @@
       else if (side[0].zero && side[1].zero) {   // both at their centres: kept as a pair, else both on the line between the centres
         if (keep(side[0], side[1].old || side[1].c) && keep(side[1], side[0].old || side[0].c)) { side[0].P = side[0].old; side[1].P = side[1].old; }
         else { side[0].P = cut(side[0], side[1].c); side[1].P = cut(side[1], side[0].P); }   // toward the start written (the converter's aim)
-      } else side.forEach(function (s, j) { var o = side[1 - j]; if (s.zero) s.P = keep(s, o.zero ? o.old || o.c : o.P) ? s.old : cut(s, o.P); });
+      } else side.forEach(function (s, j) {   // toward the other end as it will be written: at a port that stays, the file's own point there (the converter's aim)
+        var o = side[1 - j], o0 = o.port && S.port[ref[o.q[2] / 2]] && xy(S.port[ref[o.q[2] / 2]]);
+        var to = o.port && o.old && o0 && close(o0[0], o.P[0]) && close(o0[1], o.P[1]) ? o.old : o.P;
+        if (s.zero) s.P = keep(s, o.zero ? o.old || o.c : to) ? s.old : cut(s, to);
+      });
       side.forEach(function (s) {
         var q = s.q, j0 = q[2] / 2, rf = ref[j0], el = kid(a, q[1]), P = s.P;
         if (!el) return;
@@ -2313,9 +2317,20 @@
     var lev = Math.abs(c[1] - C[1]) >= Math.abs(c[0] - C[0]);
     return lev ? [[b[0] - a, c[1]], [b[0] + b[2] + a, c[1]]] : [[c[0], b[1] - a], [c[0], b[1] + b[3] + a]];
   }
-  function onCircleOf(C, cls, b, tol) {   // a member on its circle: its antenna tips on it (level or upright, or along its turn), or its side middles (the older form)
+  // turned(): the process's own ends run neither level nor upright (turnedAt), asked only when its tips along the
+  // tangent are on the circle, as the editor's onIt asks tilted
+  function onCircleOf(C, cls, b, tol, turned) {   // a member on its circle: its antenna tips on it (level or upright, or along its turn), or its side middles (the older form)
     var ok = function (a, tan) { return onPtsOf(C, cls, b, a, tan).every(function (p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]) <= tol; }); };
-    return ok(ANT) || ok(0) || ok(ANT, true);
+    return ok(ANT) || ok(0) || (ok(ANT, true) && !!turned && turned());
+  }
+  // the way a process's antennas run, from the first of its own ends away from its centre (offsets from it), turned
+  // when a quarter of a degree or more from level or upright (yrender's TURN_MIN); none: level
+  var TURN_OFF = Math.PI / 720;
+  function turnedAt(offs) {
+    var v = offs.filter(function (o) { return o && Math.hypot(o[0], o[1]) >= 0.5; })[0];
+    if (!v) return false;
+    var a = Math.atan2(v[1], v[0]);
+    return Math.abs(a - Math.round(a / (Math.PI / 2)) * Math.PI / 2) > TURN_OFF;
   }
   function bez(p0, c, p1, s) {   // a point of a quadratic (one control point) or cubic piece at s
     if (c.length === 1) { var u = 1 - s; return [u * u * p0[0] + 2 * u * s * c[0][0] + s * s * p1[0], u * u * p0[1] + 2 * u * s * c[0][1] + s * s * p1[1]]; }
@@ -2335,11 +2350,15 @@
     if (!L.length) return t;
     var S = sbgn(t, opt), glyphOf = function (ref) { return S.portOf[ref] || ref; };
     var cls = function (id) { return S.glyph[id].el.getAttribute('class') || ''; }, proc = function (id) { return HUB.test(cls(id)) && !GATES.test(cls(id)); };
+    var turned = function (id) {   // its ports (an arc at the glyph itself is read as its centre, as the converter reads it)
+      var b = S.glyph[id].box, c = [b[0] + b[2] / 2, b[1] + b[3] / 2];
+      return turnedAt(kids(S.glyph[id].el, 'port').map(function (q) { var p = xy(q); return [p[0] - c[0], p[1] - c[1]]; }));
+    };
     var lines = Object.keys(S.arc).map(function (aid) {
       var a = S.arc[aid], s = glyphOf(a.getAttribute('source')), g = glyphOf(a.getAttribute('target'));
       return { s: s, g: g, mod: (proc(s) || proc(g)) && !/^(consumption|production)$/.test(a.getAttribute('class')), pts: function () { return drawnPts(a); } };
     });
-    return keepFitting(L, tol, function (id) { return !!S.glyph[id]; }, cls, function (id) { return S.glyph[id].box; }, lines, function (keep) { return setCircles(t, keep, opt); }, t);
+    return keepFitting(L, tol, function (id) { return !!S.glyph[id]; }, cls, function (id) { return S.glyph[id].box; }, turned, lines, function (keep) { return setCircles(t, keep, opt); }, t);
   }
   // rule 4 for both formats: each circle kept while every member present sits on it within tol (1 by default) and every
   // line between neighbouring members (no member between them the shorter way round; a modifier at a process never
@@ -2347,7 +2366,7 @@
   // has its lines 1.1 to 1.5 off; the editor lays them back along it at the next change); a member gone is left out of its list. write(keep) gives the text with the circles kept
   // refind(C, tol): the ids sitting on circle C, for a file whose tool renumbered its elements (yEd numbers nodes n0, n1, ...
   // on save): used when members are gone and as many are found on the circle; a circle whose members are all gone dropped
-  function keepFitting(L, tol, has, cls, box, lines, write, t, refind) {
+  function keepFitting(L, tol, has, cls, box, turned, lines, write, t, refind) {
     tol = tol == null ? 1 : tol;
     var TAU = 2 * Math.PI, keep = [], ch = false, ltol = Math.max(tol, 3);
     L.forEach(function (c) {
@@ -2355,7 +2374,7 @@
       if (ms.length < c.m.length && refind) { var r = refind(C, tol); if (r.length === c.m.length) ms = r; }
       if (c.m.length && !ms.length) { ch = true; return; }
       if (ms.length !== c.m.length || ms.some(function (id, k) { return id !== c.m[k]; })) { c.m = ms; ch = true; }
-      var fits = ms.every(function (id) { return onCircleOf(C, cls(id), box(id), tol); });
+      var fits = ms.every(function (id) { return onCircleOf(C, cls(id), box(id), tol, function () { return turned(id); }); });
       if (fits) {
         var A = {};
         ms.forEach(function (id) { var b = box(id); A[id] = Math.atan2(b[1] + b[3] / 2 - C[1], b[0] + b[2] / 2 - C[0]); });
@@ -2452,12 +2471,20 @@
       var e = G.edge[eid];
       return { s: e.s, g: e.t, mod: hub(e.t) && !hub(e.s) && headOf(e) !== 'none', pts: function () { return gDrawnPts(G, eid); } };
     });
+    var turned = function (id) {   // its consumptions' and productions' ends at it (offsets from its centre), as the editor's tipAng
+      return turnedAt(Object.keys(G.edge).map(function (eid) {
+        var e = G.edge[eid], p = e.path; if (!p) return null;
+        if (e.s === id) return [F(p.getAttribute('sx')) || 0, F(p.getAttribute('sy')) || 0];
+        if (e.t === id && headOf(e) === 'none' && !hub(e.s)) return [F(p.getAttribute('tx')) || 0, F(p.getAttribute('ty')) || 0];
+        return null;
+      }));
+    };
     var refind = function (C, tl) {   // the nodes on the circle (not compartments), in order round it
-      var on = G.ids.filter(function (id) { var k = cls(id); return k && k !== 'compartment' && onCircleOf(C, k, G.node[id].box, tl); });
+      var on = G.ids.filter(function (id) { var k = cls(id); return k && k !== 'compartment' && onCircleOf(C, k, G.node[id].box, tl, function () { return turned(id); }); });
       var ang = function (id) { var b = G.node[id].box; return Math.atan2(b[1] + b[3] / 2 - C[1], b[0] + b[2] / 2 - C[0]); };
       return on.sort(function (a, b) { return ang(a) - ang(b); });
     };
-    return keepFitting(L, tol, function (id) { return !!G.node[id]; }, cls, function (id) { return G.node[id].box; }, lines, function (keep) { return setGraphmlCircles(t, keep, opt); }, t, refind);
+    return keepFitting(L, tol, function (id) { return !!G.node[id]; }, cls, function (id) { return G.node[id].box; }, turned, lines, function (keep) { return setGraphmlCircles(t, keep, opt); }, t, refind);
   }
 
 

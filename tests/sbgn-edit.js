@@ -1,4 +1,6 @@
 // sbgn_edit.js against the converter (renderers/converter/mapconv, Python) on the demo's SBGN-ML maps:
+//   conv(s) is the converter's GraphML with the file's circles and processes on their lines, the drawing records only
+//   the editor reads (own());
 //   1. graphml(s, conv(s)) is conv(s) byte for byte, and write(s, conv(s)) is s (nothing moved, nothing changed);
 //   2. after moves as the editor makes them (nodes, a group with what it holds, bend points shifted, added and taken
 //      out, an end set on a side, a process turned), conv(write(s, g)) has g's places (boxes and bends exactly, each
@@ -30,6 +32,9 @@ var DRIVER = [
   '    except Exception as e: out.append(None)',
   'json.dump(out, sys.stdout)'].join('\n');
 function conv(paths) { return JSON.parse(cp.execFileSync(py, ['-c', DRIVER], { input: JSON.stringify(paths), maxBuffer: 1 << 30 }).toString()); }
+// the drawing records only the editor reads (a process on its line, a circle: the drawing extension), added from each
+// file as the editor's reading adds them, so the converter's GraphML is the base the editor holds
+function own(paths, gs) { return gs.map(function (g, i) { if (!g) return g; var s = fs.readFileSync(paths[i], 'utf8'); return se.circlesIn(s, se.beadsIn(s, g, opt), opt); }); }
 
 var Y = 'http://www.yworks.com/xml/graphml', G = 'http://graphml.graphdrawing.org/xmlns';
 function rnd(seed) { return function () { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }; }
@@ -92,16 +97,17 @@ function moved(g, seed) {
 // what a set of moved GraphML ids may touch in the SBGN-ML: those glyphs and arcs with everything inside them (state
 // variables, units of information, ports), the map's box (its bbox follows what it holds)
 function touches(ids, s) {
-  var up = {}, d = new DP().parseFromString(s.replace(/^\ufeff/, ''), 'application/xml');
+  // the map holds no one here (a map and a glyph may share an id, as proposal-urea-cycle's urea: the walk up looped)
+  var up = {}, maps = {}, d = new DP().parseFromString(s.replace(/^\ufeff/, ''), 'application/xml');
   (function walk(n, holder) {
     Array.prototype.forEach.call(n.childNodes, function (k) {
       if (k.nodeType !== 1) return;
-      var id = k.getAttribute('id');
-      if (id) up[id] = { up: holder, map: k.localName === 'map' };
-      walk(k, id || holder);
+      var id = k.getAttribute('id'), map = k.localName === 'map';
+      if (id && map) maps[id] = true; else if (id) up[id] = holder;
+      walk(k, map ? null : id || holder);
     });
   })(d, null);
-  return function (id) { for (var x = id; x; x = up[x] && up[x].up) if (ids[x]) return true; return !!(up[id] && up[id].map); };
+  return function (id) { for (var x = id; x; x = up[x]) if (ids[x]) return true; return !!maps[id]; };
 }
 function isHub(n) { var geo = geoOf(n); return !!geo && /sbgn\.(Process|Operator)$/.test(geo.parentNode.getAttribute('configuration') || ''); }
 // the places of a GraphML: node boxes, edge bends, edge ends (as offsets), the processes and gates
@@ -172,7 +178,7 @@ files.slice().forEach(function (f, i) {
   if (v) { var q = path.join(tmp0, i + '-' + path.basename(f)); fs.writeFileSync(q, v); files.push(q); }
 });
 var rel = function (f) { return path.relative(here, f); };
-var g0 = conv(files), fails = 0, runs = 0, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sbgn-edit-'));
+var g0 = own(files, conv(files)), fails = 0, runs = 0, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sbgn-edit-'));
 var later = [];
 files.forEach(function (f, i) {
   if (!g0[i]) { console.log('skip (converter refuses): ' + rel(f)); return; }
@@ -188,7 +194,7 @@ files.forEach(function (f, i) {
   } catch (e) { say(e.stack.split('\n').slice(0, 3).join(' ')); }
   runs++;
 });
-var g2 = conv(later.map(function (x) { return x.p; }));
+var g2 = own(later.map(function (x) { return x.p; }), conv(later.map(function (x) { return x.p; })));
 later.forEach(function (x, j) {
   var say = function (m) { fails++; console.log('FAIL ' + rel(x.f) + ' (moves ' + x.seed + '): ' + m); };
   if (!g2[j]) return say('the converter cannot read what was written');

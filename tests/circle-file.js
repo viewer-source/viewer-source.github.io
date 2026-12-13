@@ -11,6 +11,8 @@
 //      kept, 6 off or written straight: dropped; a member deleted: its id left out, the circle kept; a modifier between members is not counted;
 //   6. a file from another tool with its own cubic pieces (45 degrees, not written by this editor), opened and written with no change: kept
 //      byte for byte.
+//   7. a process at 45 degrees with its tips along the tangent on the circle: kept when its own ports (in GraphML its
+//      lines' ends) run along that turn, dropped when they are level (circlesCheck and graphmlCirclesCheck).
 //   node tests/circle-file.js
 var path = require('path'), here = path.join(__dirname, '..');
 var se = require(path.join(here, 'renderers/converter/sbgn_edit.js')), sr = require(path.join(here, 'renderers/converter/sbgnml_read.js'));
@@ -81,5 +83,23 @@ ok(se.circlesOf(se.circlesCheck(mod, null, opt), opt).length === 1, '5. a line a
 // 6
 var other = MAP.replace('<end x="' + at(th[1] - D)[0].toFixed(2) + '" y="' + at(th[1] - D)[1].toFixed(2) + '"/>', '<end x="' + at(th[1] - D)[0].toFixed(2) + '" y="' + at(th[1] - D)[1].toFixed(2) + '"><point x="180" y="200"/><point x="230" y="160"/></end>');
 ok(other !== MAP && se.write(other, conv(other), opt) === other, '6. another tool\'s cubic piece, opened and written with no change: kept byte for byte');
+// 7
+// a process at 45 degrees whose square's tips along the tangent lie on the circle: kept on it only when its own ports
+// run along that turn (the editor's onIt asks tilted the same way); with level ports it is not on it, the circle dropped
+var tc = function (turned) {
+  var phi = Math.PI / 4, T = [-Math.sin(phi), Math.cos(phi)], h = 10 + se.ANT, d = Math.sqrt(R * R - h * h), c = [C[0] + d * Math.cos(phi), C[1] + d * Math.sin(phi)];
+  var u = turned ? [h * T[0], h * T[1]] : [h, 0], f = function (v) { return Number(v.toFixed(4)); };
+  var q = function (id, a) { var p = at(a); return '<glyph id="' + id + '" class="simple chemical"><label text="' + id + '"/><bbox x="' + (p[0] - 20) + '" y="' + (p[1] - 20) + '" w="40" h="40"/></glyph>\n'; };
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3">\n  <map id="turn" language="process description">\n    <extension>\n' +
+    '      <drawing xmlns="https://viewer-source.github.io/ns/drawing"><circle id="circle1" cx="300" cy="300" r="150" members="q0 p q1"/></drawing>\n    </extension>\n' +
+    q('q0', 0) + '<glyph id="p" class="process"><bbox x="' + f(c[0] - 10) + '" y="' + f(c[1] - 10) + '" w="20" h="20"/><port id="p.1" x="' + f(c[0] - u[0]) + '" y="' + f(c[1] - u[1]) + '"/><port id="p.2" x="' + f(c[0] + u[0]) + '" y="' + f(c[1] + u[1]) + '"/></glyph>\n' + q('q1', Math.PI / 2) +
+    '<glyph id="s" class="simple chemical"><label text="S"/><bbox x="300" y="330" w="40" h="40"/></glyph>\n<glyph id="e" class="simple chemical"><label text="E"/><bbox x="340" y="280" w="40" h="40"/></glyph>\n' +
+    '<arc id="c" class="consumption" source="s" target="p.1"><start x="340" y="350"/><end x="' + f(c[0] - u[0]) + '" y="' + f(c[1] - u[1]) + '"/></arc>\n' +
+    '<arc id="o" class="production" source="p.2" target="e"><start x="' + f(c[0] + u[0]) + '" y="' + f(c[1] + u[1]) + '"/><end x="360" y="320"/></arc>\n  </map>\n</sbgn>\n';
+};
+ok(se.circlesOf(se.circlesCheck(tc(true), null, opt), opt).length === 1, '7. a process at 45 degrees, its ports along the turn: on its circle, kept');
+ok(se.circlesOf(se.circlesCheck(tc(false), null, opt), opt).length === 0, '7. the same square with level ports: not on it, the circle dropped');
+ok(se.graphmlCircles(se.graphmlCirclesCheck(se.circlesIn(tc(true), conv(tc(true)), opt), null, opt), opt).length === 1, '7. its GraphML, the ends along the turn: kept');
+ok(se.graphmlCircles(se.graphmlCirclesCheck(se.circlesIn(tc(false), conv(tc(false)), opt), null, opt), opt).length === 0, '7. its GraphML, the ends level: the circle dropped');
 console.log(fails ? fails + ' failed' : 'all passed');
 process.exit(fails ? 1 : 0);
