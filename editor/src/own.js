@@ -3232,15 +3232,19 @@ import { ask, tell } from './say.js';
     // private), atlas-data/<id>.<sha>.json, sha the map file's blob sha, so a map takes only the click data of the very
     // file drawn here; kept with the drawing under its own blob sha. A map whose file has none yet (its build still
     // running after a save) has an empty click panel, and the branch is read again every 30 s until it comes, for 15
-    // minutes after the page opened or last wrote (privSince; a map the build cannot draw never gets one)
-    var PRIV_KEY, privRun, privURLs, privShown, privTimer, privSince, privPollT, privSig, privNow;
+    // minutes after the page opened or last wrote (privSince; a map the build cannot draw never gets one).
+    // A map whose file came from outside the editor (a session's push, GitHub's own page) started no build, so its click
+    // data never comes by itself: the page starts the site's build (privBuild) when none is queued or running and this
+    // page wrote nothing in the last 15 minutes (its own save's build is on its way), at most once in 20 minutes in this
+    // browser (BUILD_KEY), so a build that fails to write it starts no chain of builds
+    var PRIV_KEY, privRun, privURLs, privShown, privTimer, privSince, privPollT, privSig, privNow, privWrote, privBuilding, BUILD_KEY;
     function __run32() {   // run at start, in order (__start)
-    PRIV_KEY = 'private-maps', privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = '', privNow = null;
+    PRIV_KEY = 'private-maps', privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = '', privNow = null, privWrote = 0, privBuilding = false, BUILD_KEY = 'atlas-click-build';
     mineIn.then(privRead);
     }
     function privOn() { return !V.publishAll && !!(repo() && token()); }
     function privSoon() {   // after a write to the data repository: its maps read again, once the writes have paused
-      privSince = Date.now();
+      privSince = privWrote = Date.now();
       if (!privShown) return;
       clearTimeout(privTimer);
       privTimer = setTimeout(function () { if (privRun) privRun.then(privSoon); else privRead(); }, 3000);
@@ -3376,9 +3380,26 @@ import { ask, tell } from './say.js';
       var sig = list.map(function (e) { return e.id + ' ' + e.v; }).join('\n');
       clearTimeout(privPollT); privPollT = null;
       if (missing && Date.now() - privSince < 900000) privPollT = setTimeout(function () { privPollT = null; privClicks(); }, 30000);   // the build of a save still writing it
+      if (missing) privBuild();
       if (privShown && sig === privSig) return;   // nothing new: the list left as it is
       privShown = true; privSig = sig;
       V.setPrivate(list);
+    }
+    function privBuild() {   // the site's build started for click data no build is writing (above)
+      if (V.oneRepo || privBuilding || !privOn() || Date.now() - privWrote < 900000) return;
+      var last = 0;
+      try { last = +localStorage.getItem(BUILD_KEY) || 0; } catch (e) {}
+      if (Date.now() - last < 1200000) return;
+      privBuilding = true;
+      gh(siteRepo() + '/actions/workflows/build.yml/runs?per_page=5').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (!d || !privOn() || (d.workflow_runs || []).some(function (x) { return x.status !== 'completed'; })) return;   // not known, or a build already on its way
+        try { localStorage.setItem(BUILD_KEY, String(Date.now())); } catch (e) {}
+        return gh(siteRepo() + '/actions/workflows/build.yml/dispatches', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }) }).then(function (q) {
+          if (!q.ok) return;
+          privSince = Date.now();   // its click data looked for every 30 s for the next 15 minutes
+          if (!privPollT) privPollT = setTimeout(function () { privPollT = null; privClicks(); }, 30000);
+        });
+      }).catch(function () {}).then(function () { privBuilding = false; });
     }
     function privClicks() {   // the click data alone read again: the branch's listing, then only the files come since
       if (!privOn()) return privOff(false);
@@ -3399,7 +3420,7 @@ import { ask, tell } from './say.js';
       var lv = /^maps\/([^/]+)\.(graphml|xml|sbgn)$/.exec(path);
       if (lv && V.liveOnSave && V.liveOnSave(lv[1])) goLive(V.byId[lv[1]]);   // edited as a website row: public as saved from now on
       var m = /^maps\/([^/]+)(\.(graphml|xml|sbgn))$/.exec(path), c0 = m && privShown && privNow && privNow[m[1]];
-      privSince = Date.now();
+      privSince = privWrote = Date.now();
       if (!c0 || c0.ext !== m[2] || !drawn || privRun) return privSoon();
       var now = Object.assign({}, privNow), c = now[m[1]] = Object.assign({}, c0, { sha: sha, text: text, svg: drawn.svg, width: drawn.width, height: drawn.height });
       delete c.click;

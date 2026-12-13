@@ -14468,15 +14468,18 @@
   var privPollT;
   var privSig;
   var privNow;
+  var privWrote;
+  var privBuilding;
+  var BUILD_KEY;
   function __run323() {
-    PRIV_KEY = "private-maps", privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = "", privNow = null;
+    PRIV_KEY = "private-maps", privRun = null, privURLs = {}, privShown = false, privTimer = null, privSince = Date.now(), privPollT = null, privSig = "", privNow = null, privWrote = 0, privBuilding = false, BUILD_KEY = "atlas-click-build";
     mineIn.then(privRead);
   }
   function privOn() {
     return !V.publishAll && !!(repo() && token());
   }
   function privSoon() {
-    privSince = Date.now();
+    privSince = privWrote = Date.now();
     if (!privShown) return;
     clearTimeout(privTimer);
     privTimer = setTimeout(function() {
@@ -14739,10 +14742,43 @@
       privPollT = null;
       privClicks();
     }, 3e4);
+    if (missing) privBuild();
     if (privShown && sig === privSig) return;
     privShown = true;
     privSig = sig;
     V.setPrivate(list3);
+  }
+  function privBuild() {
+    if (V.oneRepo || privBuilding || !privOn() || Date.now() - privWrote < 9e5) return;
+    var last = 0;
+    try {
+      last = +localStorage.getItem(BUILD_KEY) || 0;
+    } catch (e) {
+    }
+    if (Date.now() - last < 12e5) return;
+    privBuilding = true;
+    gh(siteRepo() + "/actions/workflows/build.yml/runs?per_page=5").then(function(r) {
+      return r.ok ? r.json() : null;
+    }).then(function(d) {
+      if (!d || !privOn() || (d.workflow_runs || []).some(function(x) {
+        return x.status !== "completed";
+      })) return;
+      try {
+        localStorage.setItem(BUILD_KEY, String(Date.now()));
+      } catch (e) {
+      }
+      return gh(siteRepo() + "/actions/workflows/build.yml/dispatches", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: "main" }) }).then(function(q) {
+        if (!q.ok) return;
+        privSince = Date.now();
+        if (!privPollT) privPollT = setTimeout(function() {
+          privPollT = null;
+          privClicks();
+        }, 3e4);
+      });
+    }).catch(function() {
+    }).then(function() {
+      privBuilding = false;
+    });
   }
   function privClicks() {
     if (!privOn()) return privOff(false);
@@ -14771,7 +14807,7 @@
     var lv = /^maps\/([^/]+)\.(graphml|xml|sbgn)$/.exec(path);
     if (lv && V.liveOnSave && V.liveOnSave(lv[1])) goLive(V.byId[lv[1]]);
     var m = /^maps\/([^/]+)(\.(graphml|xml|sbgn))$/.exec(path), c0 = m && privShown && privNow && privNow[m[1]];
-    privSince = Date.now();
+    privSince = privWrote = Date.now();
     if (!c0 || c0.ext !== m[2] || !drawn || privRun) return privSoon();
     var now = Object.assign({}, privNow), c = now[m[1]] = Object.assign({}, c0, { sha, text, svg: drawn.svg, width: drawn.width, height: drawn.height });
     delete c.click;

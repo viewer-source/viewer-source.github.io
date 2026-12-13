@@ -18,6 +18,10 @@
 //      (every 30 s), with no reload; then a click on a molecule of each map (GraphML, CellDesigner, SBGN-ML) shows its
 //      name in the panel, at the place the browser drew it; after the map is edited its click data, of the file before,
 //      is let go; after a reload no click data read again.
+//  11. Click data no build is writing (a map pushed outside the editor): with none on the branch and no build queued or
+//      running, the page starts the site's build once; a reload with the click data still missing starts none (at
+//      most once in 20 minutes in a browser); a fresh browser while a build is running starts none; a save's own build
+//      is the only one after a save (the page wrote in the last 15 minutes).
 //   No script error.
 //   node tests/private-maps.js [base address] [viewer folder: its editor served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
@@ -28,7 +32,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
 (async function () {
   var b = await chromium.launch(), errs = [], dialogs = [], bad = 0;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
-  var repos = {}, commits = {}, puts = [], gets = [], refuse = false, refuseData = false, setup2 = true, noFlag = false, served = 0;
+  var repos = {}, commits = {}, puts = [], gets = [], dispatched = 0, running = false, refuse = false, refuseData = false, setup2 = true, noFlag = false, served = 0;
   var R = function (k) { return repos[k] = repos[k] || { files: {}, trees: {}, n: 0 }; };
   var mk = async function (tok) {
     var ctx = await b.newContext(Object.assign({ viewport: { width: 1400, height: 900 } }, edNow ? { serviceWorkers: 'block' } : {})), page = await ctx.newPage();   // a local editor: no worker, which would serve the page's own
@@ -43,7 +47,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       if (meth === 'GET') gets.push(key + ':' + rest.split('?')[0]);
       if (refuseData && key === 'data') return json(401, { message: 'Bad credentials' });
       if (refuse && key === 'site') return json(403, { message: 'Resource not accessible by personal access token' });
-      if (/dispatches$/.test(rest)) return route.fulfill({ status: 204, body: '' });
+      if (/dispatches$/.test(rest)) { if (key === 'site') dispatched++; return route.fulfill({ status: 204, body: '' }); }
+      if (key === 'site' && /^\/actions\/workflows\/build\.yml\/runs$/.test(rest)) return json(200, { workflow_runs: [{ status: running ? 'in_progress' : 'completed' }] });
       if (u.searchParams.get('ref') === 'click-data') {   // the build's branch of the data repository
         var C = G.click || {}, cn = rest.match(/^\/contents\/atlas-data(?:\/(.+))?$/);
         if (!G.click || !cn) return json(404, { message: 'No commit found for the ref click-data' });
@@ -132,6 +137,14 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // 3. downloads
   var dl = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('a[download], a[href^="blob:"]'), function (a) { return (a.getAttribute('download') || '') + '|' + a.getAttribute('href'); }); });
   ok('3. the map\'s download its file under its own name', dl.some(function (x) { return /\/priv-(one|two|three)\.(graphml|xml|sbgn)/.test(x); }), dl.join(' ; '));
+  // 11. the build started for click data no build is writing
+  ok('11. no click data and no build on its way: the site\'s build started once', dispatched === 1 && gets.indexOf('site:/actions/workflows/build.yml/runs') >= 0, 'started ' + dispatched);
+  await load(page); await page.waitForTimeout(4000);
+  ok('11. a reload with the click data still missing: no second build (once in 20 minutes)', dispatched === 1, 'started ' + dispatched);
+  running = true;
+  var page11 = await mk(true); await load(page11, ''); await page11.waitForTimeout(6000);
+  ok('11. a fresh browser while a build is running: none started', dispatched === 1, 'started ' + dispatched);
+  await page11.context().close(); running = false;
   // 10. click data: a molecule of the map shown clicked at its box's centre, the panel read
   var clickNode = async function (page, id) {
     await page.click('#m2-list .m2-map[data-id="' + id + '"] .m2-name'); await page.waitForTimeout(2500);
@@ -168,11 +181,14 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var svgOf = function () { return page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { var m = q.result && q.result.maps && q.result.maps['priv-one']; res(m ? m.svg : null); }; }; }); }); };
   var svg0 = await svgOf();
   puts = []; gets = [];
+  await page.evaluate(function () { localStorage.removeItem('atlas-click-build'); });   // 11: only the page's recent write keeps it from starting one
+  var d5 = dispatched;
   var cv = await page.$('#m2-stage svg, #m2-stage canvas, #m2-map svg'), bb = cv && await cv.boundingBox();
   if (bb) await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
   await page.keyboard.press('Control+a'); await page.waitForTimeout(300);
   for (var k = 0; k < 3; k++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100); }
   await page.waitForTimeout(8000);
+  ok('11. after the save one build, the save\'s own (the page wrote in the last 15 minutes)', dispatched - d5 === 1, 'started ' + (dispatched - d5));
   ok('5. the move saved into maps/priv-one.graphml of the data repository', puts.some(function (p) { return p === 'data:PUT:/contents/maps/priv-one.graphml'; }) && D()['maps/priv-one.graphml'] !== gml, puts.join());
   var kept5 = await page.evaluate(function () { return new Promise(function (res) { var r = indexedDB.open('atlas-edit-drafts', 3); r.onsuccess = function () { var q = r.result.transaction('folder', 'readonly').objectStore('folder').get('private-maps'); q.onsuccess = function () { var m = q.result && q.result.maps['priv-one']; res(m ? m.sha : null); }; }; }); });
   ok('5. after the save the maps/ listing not read again (the save gives the row)', gets.indexOf('data:/contents/maps') < 0, gets.join());
