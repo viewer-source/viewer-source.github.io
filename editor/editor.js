@@ -27798,6 +27798,7 @@
   var snapAt;
   var busy;
   var loose;
+  var slid;
   function active() {
     return on && V.current === map && !!shared.text && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends() && !!shared.F.circles;
   }
@@ -28890,8 +28891,13 @@
       }
     );
   }
-  function dropped(set) {
+  function dropped(set, alone) {
     snapAt = -1;
+    if (set.size > 1) {
+      slideDrop(set, alone);
+      return;
+    }
+    slid = null;
     if (!active() || set.size !== 1) return;
     var i = set.values().next().value, id = nodes2[i].id, L = list2(), ch = false, lev = null;
     var lg = loose, from = lg && lg.id === id && L.filter(function(c) {
@@ -28940,6 +28946,112 @@
       }
     }
     if (ch) save2(L);
+  }
+  function slide(sets, alone) {
+    if (!active() || alone || !sets || !sets.n || sets.n.size < 2 || !sets.dx && !sets.dy) return null;
+    var L = list2(), ix = idx(), TAU = 2 * Math.PI, out = [];
+    L.forEach(function(c, k) {
+      var C = circleOf(c), ms = c.m.map(function(id) {
+        return ix[id];
+      }).filter(function(i) {
+        return i != null;
+      }), S = ms.filter(function(i) {
+        return sets.n.has(i);
+      });
+      if (!S.length || S.length === ms.length || !ms.every(function(i) {
+        return onIt(C, i);
+      })) return;
+      var A = {}, sx0 = 0, sy0 = 0;
+      S.forEach(function(i) {
+        var p = centre(i), t;
+        A[i] = angleOf(C, p);
+        t = angleOf(C, [p[0] + sets.dx, p[1] + sets.dy]) - A[i];
+        sx0 += Math.cos(t);
+        sy0 += Math.sin(t);
+      });
+      var w = Math.atan2(sy0, sx0), lo = -Infinity, hi = Infinity, O = ms.filter(function(i) {
+        return !sets.n.has(i);
+      }).map(function(j) {
+        return { j, a: angleOf(C, centre(j)) };
+      });
+      S.forEach(function(i) {
+        var rel = function(a) {
+          var d = ((a - A[i]) % TAU + TAU) % TAU;
+          return d < 1e-9 ? TAU : d;
+        };
+        var o = O.slice().sort(function(p, q) {
+          return rel(p.a) - rel(q.a);
+        }), nx = o[0], pv = o[o.length - 1];
+        lo = Math.max(lo, rel(pv.a) - TAU + (half(i, A[i]) + half(pv.j, pv.a) + 21) / c.r);
+        hi = Math.min(hi, rel(nx.a) - (half(i, A[i]) + half(nx.j, nx.a) + 21) / c.r);
+      });
+      var w0 = w;
+      w = lo > hi ? 0 : Math.max(lo, Math.min(hi, w));
+      var at4 = !anyAng(c), taken = {}, r = { k, C, ms: S, box: {}, turn: {}, rest: {} };
+      if (at4) ms.forEach(function(j) {
+        if (!sets.n.has(j) && isProc(j)) taken[nearPlace(angleOf(C, centre(j)))] = 1;
+      });
+      S.forEach(function(i) {
+        var phi = A[i] + w, b = boxOf(i), turn2 = isProc(i) ? w : 0;
+        r.rest[i] = b;
+        if (at4 && isProc(i)) {
+          var q = nearPlace(A[i] + w0, taken);
+          if (q >= 0) {
+            taken[q] = 1;
+            turn2 = PLACES3[q] - PLACES3[nearPlace(A[i])];
+            phi = PLACES3[q];
+          } else {
+            phi = A[i];
+            turn2 = 0;
+          }
+        }
+        var p = spot2(C, i, phi);
+        r.box[i] = [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]];
+        r.turn[i] = Math.atan2(Math.sin(turn2), Math.cos(turn2)) * 180 / Math.PI;
+      });
+      out.push(r);
+    });
+    return out.length ? out : null;
+  }
+  function slidePose(sets, alone, out, rs) {
+    if (rs) return;
+    var S = slide(sets, alone);
+    slid = S && { S, d: [sets.dx, sets.dy] };
+    if (S) S.forEach(function(r) {
+      r.ms.forEach(function(i) {
+        out[i] = { box: r.box[i], turn: r.turn[i] };
+      });
+    });
+  }
+  function slideDrop(set, alone) {
+    var Z = slid;
+    slid = null;
+    if (!Z || alone || !active()) return;
+    var L = list2(), ok = Z.S.every(function(r) {
+      return L[r.k] && r.ms.every(function(i) {
+        var b = boxOf(i), b0 = r.rest[i];
+        return set.has(i) && Math.abs(b[0] - b0[0] - Z.d[0]) < 0.01 && Math.abs(b[1] - b0[1] - Z.d[1]) < 0.01;
+      });
+    });
+    if (!ok) return;
+    var nb = {};
+    Z.S.forEach(function(r) {
+      r.ms.forEach(function(i) {
+        nb[i] = r.box[i].map(function(v) {
+          return +fmt(v);
+        });
+      });
+    });
+    busy++;
+    try {
+      setBoxes(nb);
+      Z.S.forEach(function(r) {
+        settle3(L[r.k], r.C, r.C);
+      });
+    } finally {
+      busy--;
+    }
+    save2(L);
   }
   function looseEnds(i, ids, own2, L) {
     var out = /* @__PURE__ */ new Map();
@@ -29172,6 +29284,7 @@
     snapAt = -1;
     busy = 0;
     loose = null;
+    slid = null;
     kKey = null;
     kRun = null;
     aaMemo = [null, null];
@@ -29182,6 +29295,7 @@
     paintFix.push(marks);
     snapFix.push(snap2);
     moveFix.push(dropped);
+    livePose.push(slidePose);
     parseFix.push(follow2);
     commitFix.push(grow);
     commitFix.push(keep2);

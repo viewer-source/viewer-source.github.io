@@ -13,6 +13,10 @@
 //      (straight unless the plain line leaves within 15 degrees of the circle's tangent); one undo puts it back on the circle;
 //      during the drag the neighbours' antennas on those lines straight along their axes, as drawn after the drop;
 //      Esc during a drag off changes nothing, and a later arrow key leaves its circle lines as they are;
+//   7. a selection of S1 and X dragged along the tangent: S1 slides on the circle (drawn on it during the drag), X moves
+//      freely, the circle stays; one undo; 7b dragged far: S1 held before its neighbour; 7c with Shift: as one; 7d a
+//      process with X toward the circle's free place (its processes at the four places): there, turned with it; 7e with
+//      processes at any angle: the process slides, its square turned with it during the drag and after;
 //   6. Snap to grid on (step 8): a circle made has its centre on the grid and its diameter a whole number of steps;
 //      moved by a drag, still so; a diameter typed (285) kept through a move, the centre on the grid.
 // Nothing is saved (no token). No script error.
@@ -268,6 +272,56 @@ function MAP(lbl) {
   await pickN('m1'); await press('ArrowRight'); await page.waitForTimeout(600);
   var n5b = [await nexts('c1'), await nexts('r0')];
   ok('5. then an arrow key: its circle lines keep their bend points (' + n5b.join(', ') + '), a member', n5b[0] > 0 && n5b[1] > 0 && (await circles())[0].m.indexOf('m1') >= 0);
+
+  // 7. a mixed selection: S1 and X (off the circle) dragged together along the tangent at S1
+  var multi = async function (ids, v, mid, sh) {   // ids selected (the first clicked, the others with Shift), dragged from the first by screen vector v
+    await pickN(ids[0]); for (var j = 1; j < ids.length; j++) await pickN(ids[j], true);
+    var s0 = await nodeAt(ids[0]);
+    await page.mouse.move(s0[0], s0[1]); if (sh) await page.keyboard.down('Shift'); await page.mouse.down();
+    await page.mouse.move(s0[0] + v[0] / 2, s0[1] + v[1] / 2, { steps: 6 }); await page.mouse.move(s0[0] + v[0], s0[1] + v[1], { steps: 6 }); await page.waitForTimeout(400);
+    var r = mid ? await mid() : null;
+    await page.mouse.up(); if (sh) await page.keyboard.up('Shift'); await page.waitForTimeout(1500);
+    return r;
+  };
+  var F7 = await file(), a7 = angOf(c, cen(F7.m1)), x7 = cen(F7.x), R7 = await ring(), k7 = R7.c[2] / c.r, T7 = [-Math.sin(a7), Math.cos(a7)], t7 = await now();
+  var g7 = await multi(['m1', 'x'], [-25 * T7[0], -25 * T7[1]], async function () {   // during the drag: S1 drawn on the circle
+    var s = await nodeAt('m1'), R = await ring(); return Math.abs(Math.hypot(s[0] - R.c[0], s[1] - R.c[1]) - R.c[2]) / k7; });
+  var F7b = await file(), c7 = (await circles())[0], w7 = await where(c, 'm1'), dx7 = [cen(F7b.x)[0] - x7[0], cen(F7b.x)[1] - x7[1]], arc7 = arc(c, a7, w7.a);
+  ok('7. S1 and X dragged together: S1 drawn on the circle during the drag (' + g7.toFixed(2) + ' off)', g7 < 1);
+  ok('7. dropped: S1 still a member, on the circle (' + w7.off.toFixed(3) + ' off), slid along it (' + arc7.toFixed(1) + ' of arc for ' + (25 / k7).toFixed(1) + ' moved)', c7.m.indexOf('m1') >= 0 && w7.off <= 0.05 && Math.abs(Math.abs(arc7) - 25 / k7) < 3);
+  ok('7. X moved freely by the drag (' + dx7.map(function (v) { return v.toFixed(1); }) + ')', Math.abs(Math.hypot(dx7[0], dx7[1]) - 25 / k7) < 1.5);
+  ok('7. the circle stays where it was', c7 && Math.abs(c7.x - c.x) < 1e-6 && Math.abs(c7.y - c.y) < 1e-6 && Math.abs(c7.r - c.r) < 1e-6);
+  await undo();
+  ok('7. one undo: the file as before', (await now()) === t7);
+  await multi(['m1', 'x'], [-400 * T7[0], -400 * T7[1]]);
+  var F7c = await file(), c7c = (await circles())[0], gp7 = gapsOf(c7c, F7c, 'm1');
+  ok('7b. dragged far along: S1 held before its neighbour (room ' + gp7.map(function (v) { return v.toFixed(1); }) + ')', c7c.m.indexOf('m1') >= 0 && Math.min(gp7[0], gp7[1]) >= 19.5 && Math.min(gp7[0], gp7[1]) <= 27);
+  await undo();
+  await multi(['m1', 'x'], [-25 * T7[0], -25 * T7[1]], null, true);
+  var F7d = await file(), dm7 = [cen(F7d.m1)[0] - cen(F7.m1)[0], cen(F7d.m1)[1] - cen(F7.m1)[1]], dx7d = [cen(F7d.x)[0] - x7[0], cen(F7d.x)[1] - x7[1]];
+  ok('7c. with Shift at the start: S1 and X moved as one (' + dm7.map(function (v) { return v.toFixed(1); }) + ' / ' + dx7d.map(function (v) { return v.toFixed(1); }) + ')', Math.hypot(dm7[0] - dx7d[0], dm7[1] - dx7d[1]) < 0.05 && Math.hypot(dx7d[0], dx7d[1]) > 10);
+  await undo();
+
+  var F7e = await file(), ap = angOf(c, cen(F7e.p1)), tp = await now(), free = [0, 1, 2, 3].map(function (q) { return q * Math.PI / 2 - Math.PI / 2; }).filter(function (q) { return ['p0', 'p1', 'p2'].every(function (id) { return Math.abs(wrap(angOf(c, cen(F7e[id])) - q)) > 0.01; }); })[0];
+  var poseTurn = function () { return page.evaluate(function () {   // the turn the drag's pose gives the process's group (live.js posed)
+    var g = document.querySelector('#m2-img [data-n="p1"]'), m = g && /rotate\(([-\d.e]+)\)/.exec(g.getAttribute('transform') || ''); return m ? +m[1] : 0; }); };
+  var rr = c.r * 0.97, sp0 = await screenOf(c, cen(F7e.p1)), sp1 = await screenOf(c, [c.x + rr * Math.cos(free), c.y + rr * Math.sin(free)]);
+  var pv = await multi(['p1', 'x'], [sp1[0] - sp0[0], sp1[1] - sp0[1]], poseTurn);
+  var F7f = await file(), ap2 = angOf(c, cen(F7f.p1)), c7f = (await circles())[0], want7 = deg(wrap(free - ap));
+  ok('7d. a process (its circle at the four places) and X dragged toward the free place: the process there (' + deg(ap2).toFixed(2) + ', free ' + deg(free).toFixed(0) + '), turned with it during the drag (' + pv.toFixed(1) + ', ' + want7.toFixed(1) + ' expected), its ports level, a member',
+    c7f.m.indexOf('p1') >= 0 && Math.abs(wrap(ap2 - free)) < 0.01 && levelPorts(F7f.p1) && Math.abs(wrap((pv - want7) * Math.PI / 180)) < 0.01);
+  await undo();
+  ok('7d. one undo: the file as before', (await now()) === tp);
+
+  await tick('m2-set-bead', true);   // processes at any angle: a process slides on its circle as a molecule, its square turned with it
+  var F7g = await file(), ag = angOf(c, cen(F7g.p1)), Tg = [-Math.sin(ag), Math.cos(ag)], tg0 = await now(), tu0 = await turnOf('p1');
+  var pg = await multi(['p1', 'x'], [-30 * Tg[0], -30 * Tg[1]], poseTurn);
+  var F7h = await file(), ag2 = angOf(c, cen(F7h.p1)), c7h = (await circles())[0], tu1 = await turnOf('p1'), mg = deg(wrap(ag2 - ag));
+  ok('7e. at any angle: the process and X dragged along: slid (' + mg.toFixed(2) + ' degrees), turned with it during the drag (' + pg.toFixed(2) + ') and as drawn after the drop (' + (tu1 - tu0).toFixed(2) + '), a member',
+    c7h.m.indexOf('p1') >= 0 && Math.abs(mg) > 1 && Math.abs(pg - mg) < 0.5 && Math.abs(tu1 - tu0 - mg) < 0.5);
+  await undo();
+  ok('7e. one undo: the file as before', (await now()) === tg0);
+  await tick('m2-set-bead', false);
 
   // 6. on the grid
   await page.evaluate(function () { localStorage.setItem('atlas-edit-grid', JSON.stringify({ shown: true, snap: true, step: 8 })); });
