@@ -11,7 +11,7 @@
 //   3. its right-click: no Put on line, no Take off line;
 //   4. dragged along the circle: it slides, its ports on the circle, its square turned with it; one undo step;
 //   5. dragged on past its neighbour: held 21 or more before it, still a member; on past the half turn: held there still;
-//   6. dragged 80 px off: not a member, its ports level or upright, drawn level; undone: a member again, turned;
+//   6. dragged 80 px off: without Shift still a member on the circle; with Shift not a member, its ports level or upright, drawn level; undone: a member again, turned;
 //   7. the circle resized (Diameter typed): every member keeps its angle;
 //   8. the circle deleted: its processes free, their ports level or upright, drawn level; undone: turned again;
 //   9. the file opened again: the circle there with every member, the processes drawn turned;
@@ -150,9 +150,9 @@ function LOOP(n, r, lbl) {
     var w0 = await nodeAt(pw); await page.mouse.click(w0[0], w0[1]); await page.waitForTimeout(400);
     var wc = cen(F0b[pw]), wa = angOf(c0, wc) + 55 * Math.PI / 180, wd = Math.hypot(wc[0] - c0.x, wc[1] - c0.y) + 80;
     var s0 = await screenOf(c0, wc), s1 = await screenOf(c0, [c0.x + wd * Math.cos(wa), c0.y + wd * Math.sin(wa)]);
-    await page.mouse.move(s0[0], s0[1]); await page.mouse.down();
+    await page.mouse.move(s0[0], s0[1]); await page.mouse.down(); await page.keyboard.down('Shift');   // Shift: off the rail
     for (kk = 1; kk <= 8; kk++) { await page.mouse.move(s0[0] + (s1[0] - s0[0]) * kk / 8, s0[1] + (s1[1] - s0[1]) * kk / 8); await page.waitForTimeout(30); }
-    await page.mouse.up(); await page.waitForTimeout(1500);
+    await page.mouse.up(); await page.keyboard.up('Shift'); await page.waitForTimeout(1500);
     var gw = (await file())[pw];
     ok('0. a level process dragged off at a slant: still level, not made upright', (await circles())[0].m.indexOf(pw) < 0 && Math.abs(gw.p[0][1] - gw.p[1][1]) < 0.02 && (await turnOf(pw)) === 0, JSON.stringify(gw));
   }
@@ -195,10 +195,11 @@ function LOOP(n, r, lbl) {
 
   // 4. slide along the circle by 12 degrees (clockwise when its next neighbour is clockwise)
   var a0 = L1.ang[tp], p0c = cen(F1[tp]), d0 = Math.hypot(p0c[0] - c1.x, p0c[1] - c1.y);
-  var drag = async function (from, toAng, toD, steps) {
+  var drag = async function (from, toAng, toD, steps, key) {   // key: a modifier held through the drag (Shift takes a member off)
     var s = await screenOf(c1, from); await page.mouse.move(s[0], s[1]); await page.mouse.down();
+    if (key) await page.keyboard.down(key);
     for (var k = 1; k <= steps; k++) { var a = a0 + (toAng - a0) * k / steps, dd = d0 + (toD - d0) * k / steps, q = await screenOf(c1, [c1.x + dd * Math.cos(a), c1.y + dd * Math.sin(a)]); await page.mouse.move(q[0], q[1]); await page.waitForTimeout(30); }
-    await page.mouse.up(); await page.waitForTimeout(1500);
+    await page.mouse.up(); if (key) await page.keyboard.up(key); await page.waitForTimeout(1500);
   };
   await pick();
   var before = await now();
@@ -227,11 +228,16 @@ function LOOP(n, r, lbl) {
   await undo();
   ok('5. undone: as before', (await now()) === before);
 
-  // 6. dragged off
+  // 6. dragged off: a plain drag keeps it on the rail, Shift takes it off (notes/make-a-circle/stops.md, rule 5)
   await pick();
   await drag(p0c, a0, d0 + 80, 8);
+  var c6p = (await circles())[0];
+  ok('6. dragged 80 off without Shift: still a member, on the circle', c6p && c6p.m.indexOf(tp) >= 0, JSON.stringify(c6p));
+  if ((await now()) !== before) await undo();
+  await pick();
+  await drag(p0c, a0, d0 + 80, 8, 'Shift');
   var c6 = (await circles())[0], F6 = await file();
-  ok('6. dragged 80 off: no longer a member', c6 && c6.m.indexOf(tp) < 0, JSON.stringify(c6));
+  ok('6. dragged 80 off with Shift: no longer a member', c6 && c6.m.indexOf(tp) < 0, JSON.stringify(c6));
   ok('6. its ports level or upright, drawn level', levelPorts(F6[tp]) && (await turnOf(tp)) === 0, JSON.stringify(F6[tp]));
   await undo();
   var c6u = (await circles())[0];

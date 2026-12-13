@@ -639,9 +639,9 @@
     return [hs ? (!ht && bare && get(ar, 'source') === 'none' && !this.nodes[get(e, 'source')].eq ? 'in' : 'out') : null, ht && bare ? 'in' : null];
   };
   // The circles of Make a circle (rings in rules.md): opt.circles ([{ id, x, y, r, m: [node ids] }], the editor's and
-  // an SBGN-ML file's), else the graph's property Circles as a GraphML map keeps them. A circle's own lines and its
-  // processes' antennas are drawn as exact arcs of it, whatever points the file holds
-  var RING_TOL = 2, TURN_MIN = Math.PI / 720;   // TURN_MIN: a quarter of a degree, under which a process on a circle is drawn level
+  // an SBGN-ML file's), else the graph's property Circles as a GraphML map keeps them. A circle's own lines are drawn as
+  // exact arcs of it, whatever points the file holds, and its processes' antennas along it where their lines leave so
+  var RING_TOL = 2, TURN_MIN = Math.PI / 720, RING_FOLLOW = Math.PI / 12;   // TURN_MIN: a quarter of a degree, under which a process on a circle is drawn level; RING_FOLLOW: 15 degrees, how far past the tangent a line still keeps its antenna bent
   YMap.prototype.rings = function (L, keys) {
     var self = this;
     if (!L) {
@@ -787,10 +787,22 @@
         if (dist(two, q) <= dist(one, q)) use2 = true; else use1 = true;
       });
       var d = '', d1, d2, s1 = '', s2 = '';
-      var bent = function (tip, dd) { var q = ring && dist(dd, tip) < 1e-6 ? bentStick(ring, tip, [cx, cy], n.polys) : null; return q && q.map(function (p) { return num(p[0]) + ' ' + num(p[1]); }); };
+      // bent along the circle only where a line leaves the tip along it: the next point of a line at this tip (its first
+      // bend or control point, else the node at its other end) nearer the circle's tangent there than the square's axis,
+      // and within RING_FOLLOW of the tangent; else straight, in line with its line (rings in rules.md)
+      var follows = function (tip, qs) {
+        var ax = [tip[0] - cx, tip[1] - cy], rr = [tip[0] - ring.x, tip[1] - ring.y], tg = [-rr[1], rr[0]];
+        if (tg[0] * ax[0] + tg[1] * ax[1] < 0) tg = [-tg[0], -tg[1]];   // the tangent leaving away from the process
+        var an = function (u, v) { return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]) || 1)))); };
+        var best = null;
+        qs.forEach(function (q) { var d = [q[0] - tip[0], q[1] - tip[1]]; if (Math.hypot(d[0], d[1]) < 1) return; var a = an(d, tg); if (!best || a < best.t) best = { t: a, x: an(d, ax) }; });
+        return !!best && best.t < best.x && best.t <= RING_FOLLOW;
+      };
+      var bent = function (tip, dd, qs) { var q = ring && dist(dd, tip) < 1e-6 && follows(tip, qs) ? bentStick(ring, tip, [cx, cy], n.polys) : null; return q && q.map(function (p) { return num(p[0]) + ' ' + num(p[1]); }); };
+      var side = function (tip, other, two0) { return O.filter(function (q) { return two0 ? dist(q, tip) <= dist(q, other) : dist(q, tip) < dist(q, other); }); };   // no line coming in: the leaving lines by the nearer tip, a tie to tip two (as use1 and use2)   // the next points of the lines at this tip
       var b1, b2;
-      if (use1) { d1 = self.stickEnd(nid, e1, one, I.length ? nIn : nIn.concat(nOut)); b1 = bent(one, d1); s1 = b1 ? 'M' + b1.join(' L') : 'M' + num(d1[0]) + ' ' + num(d1[1]) + ' L' + num(e1[0]) + ' ' + num(e1[1]); }   // reversible: either
-      if (use2) { d2 = self.stickEnd(nid, e2, two, nOut); b2 = bent(two, d2); s2 = b2 ? 'M' + b2.reverse().join(' L') : 'M' + num(e2[0]) + ' ' + num(e2[1]) + ' L' + num(d2[0]) + ' ' + num(d2[1]); }
+      if (use1) { d1 = self.stickEnd(nid, e1, one, I.length ? nIn : nIn.concat(nOut)); b1 = bent(one, d1, I.length ? I : side(one, two, false)); s1 = b1 ? 'M' + b1.join(' L') : 'M' + num(d1[0]) + ' ' + num(d1[1]) + ' L' + num(e1[0]) + ' ' + num(e1[1]); }   // reversible: either
+      if (use2) { d2 = self.stickEnd(nid, e2, two, nOut); b2 = bent(two, d2, I.length ? O : side(two, one, true)); s2 = b2 ? 'M' + b2.reverse().join(' L') : 'M' + num(e2[0]) + ' ' + num(e2[1]) + ' L' + num(d2[0]) + ' ' + num(d2[1]); }
       var ant = '<path d="' + s1 + (s1 && s2 ? ' ' : '') + s2 + '" fill="none"' + ink('stroke', col) + (bw !== 1 ? ' stroke-width="' + num(bw) + '"' : '') + '/>';
       n.svg = self.groups ? n.svg.replace(/^(<g data-n="[^"]*"[^>]*>)/, function (m) { return m + ant; }) : ant + n.svg;
       if (use1) self.boxes.push([one[0], one[1], 0, 0]);

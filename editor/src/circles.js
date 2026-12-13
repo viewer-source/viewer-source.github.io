@@ -482,7 +482,8 @@ import { link, tool } from './create.js';
       sel = k; paint();
     }
 
-    // ---- the drag of a node: onto a circle (6 px on screen), along it while a member (30 px), off it beyond
+    // ---- the drag of a node: onto a circle (6 px on screen); a member held on its circle however far the pointer goes, within
+    // its stretch between its neighbours; off it only with Shift (as out of a complex); Alt or Ctrl: no stops, the rail kept
     function snap(d, e) {
       snapAt = -1; shared.loose = loose = null;
       if (!active() || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || !placeable(d.n)) return;
@@ -490,17 +491,21 @@ import { link, tool } from './create.js';
       if (!d.ring || d.ring.n !== i) { var own0 = owned(); d.ring = { n: i, own: own0, mine: edges2.filter(function (q) { return (q.s === i || q.t === i) && own0.has(q.id); }).map(function (q) { return q.id; }), st: {} }; }   // once a drag: the file does not change while it runs
       var own = d.ring.own, mine = d.ring.mine;
       var letGo = function () { if (mine.length) { loose = { id: id, ids: mine, cid: L[own.get(mine[0])].id }; shared.loose = new Set(mine); } };   // dragged off its circle: its circle lines drawn plain to it (core.js line), written so at the drop
-      if (e.altKey || e.ctrlKey) { var p0 = [b[0] + b[2] / 2 + d.dx, b[1] + b[3] / 2 + d.dy]; if (!L.some(function (c) { return c.m.indexOf(id) >= 0 && Math.abs(Math.hypot(p0[0] - c.x, p0[1] - c.y) - railR(circleOf(c), i, angleOf(circleOf(c), p0))) <= TOL; })) letGo(); return; }   // on the circle its centre runs on
       var p = [b[0] + b[2] / 2 + P[0] - d.x, b[1] + b[3] / 2 + P[1] - d.y];   // where the pointer has it, before the guides and the grid
-      L.forEach(function (c, k) {
-        var reach = (c.m.indexOf(id) >= 0 ? 30 : 6) / V.z, dd = Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r);
-        if (dd <= reach && dd < bd) { bd = dd; best = k; }
+      if (d.ring.shift0 == null) d.ring.shift0 = e.shiftKey;   // Shift at the drag's first move (d.alone is not set for every node)
+      if (d.ring.home == null) d.ring.home = L.findIndex(function (c) { return c.m.indexOf(id) >= 0 && onIt(circleOf(c), i); });   // its circle, once a drag
+      var free = e.shiftKey || !!d.alone || d.ring.shift0, nostop = e.altKey || e.ctrlKey;   // Shift: off the rail, as out of a complex; Alt or Ctrl: no stops, the rail kept
+      var home = free ? -1 : d.ring.home;   // a member stays on its circle however far the pointer goes
+      if (home >= 0) best = home;
+      else if (!nostop) L.forEach(function (c, k) {   // a free node (or a member with Shift) caught by a circle within 6 px on screen, on the circle its centre runs on
+        var C0 = circleOf(c), dd = Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - railR(C0, i, angleOf(C0, p)));
+        if (dd <= 6 / V.z && dd < bd) { bd = dd; best = k; }
       });
       if (best < 0 || L[best].m.indexOf(id) < 0) letGo();
       if (best < 0) return;
       var c = L[best], C = circleOf(c), phi = angleOf(C, p), mem = c.m.indexOf(id) >= 0, at4 = isProc(i) && !anyAng(c), st = null;
-      if (isProc(i) && anyAng(c)) { phi = held(c, i, phi, mem, mem ? d : null); if (phi == null) return; }
-      if (mem && !at4) {   // a member sliding on its rail: pulled onto its nearest stop within 8 px on screen
+      if (!at4 && (mem || isProc(i))) { phi = held(c, i, phi, mem, mem ? d : null); if (phi == null) return; }   // within its own stretch: held 21 before each neighbour
+      if (mem && !at4 && !nostop) {   // a member sliding on its rail: pulled onto its nearest stop within 8 px on screen
         var rr = railR(C, i, phi);
         (d.ring.st[best] || (d.ring.st[best] = stops(c, i))).forEach(function (q) { var g = Math.abs(Math.atan2(Math.sin(q.a - phi), Math.cos(q.a - phi))) * rr; if (g <= 8 / V.z && (!st || g < st.g)) st = { a: q.a, j: q.j, g: g }; });
         if (st) phi = st.a;

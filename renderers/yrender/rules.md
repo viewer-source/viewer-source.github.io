@@ -291,7 +291,11 @@ control points, which other tools draw as their own approximation, about 1 unit 
   its pieces inside a node dropped up to the last one, so its visual end is cut on the piece that crosses the outline;
 - a process member whose two antenna tips lie on the circle has its antennas bent along it: from the tip along the
   circle to where the circle meets its square, so the circle runs on through the process; where it misses the square,
-  the antenna stays straight;
+  the antenna stays straight. An antenna is bent only where its line leaves the tip along the circle: the line's next
+  point (its first bend or control point, else the node at its other end) nearer the circle's tangent at the tip than
+  the square's axis, and within 15 degrees of the tangent; with several lines at a tip, the one leaving nearest the
+  tangent decides. Otherwise the antenna is straight, in line with its line (a member taken off the circle, its line
+  plain; a level line to a node off the circle). Antennas on a circle: bent or straight, in the viewer's book;
 - such a process is turned with the circle at its own angle (a process at any angle, the editor's Make a circle step
   6): its square rotated round its centre by its tips' angle less the nearest quarter turn, so under an eighth either
   way; under a quarter of a degree it is drawn level, so the four places where the circle runs level or upright draw as

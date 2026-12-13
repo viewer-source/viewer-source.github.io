@@ -28616,17 +28616,17 @@
         shared.loose = new Set(mine2);
       }
     };
-    if (e.altKey || e.ctrlKey) {
-      var p0 = [b[0] + b[2] / 2 + d.dx, b[1] + b[3] / 2 + d.dy];
-      if (!L.some(function(c2) {
-        return c2.m.indexOf(id) >= 0 && Math.abs(Math.hypot(p0[0] - c2.x, p0[1] - c2.y) - railR(circleOf(c2), i, angleOf(circleOf(c2), p0))) <= TOL;
-      })) letGo2();
-      return;
-    }
     var p = [b[0] + b[2] / 2 + P[0] - d.x, b[1] + b[3] / 2 + P[1] - d.y];
-    L.forEach(function(c2, k) {
-      var reach = (c2.m.indexOf(id) >= 0 ? 30 : 6) / V.z, dd = Math.abs(Math.hypot(p[0] - c2.x, p[1] - c2.y) - c2.r);
-      if (dd <= reach && dd < bd) {
+    if (d.ring.shift0 == null) d.ring.shift0 = e.shiftKey;
+    if (d.ring.home == null) d.ring.home = L.findIndex(function(c2) {
+      return c2.m.indexOf(id) >= 0 && onIt(circleOf(c2), i);
+    });
+    var free2 = e.shiftKey || !!d.alone || d.ring.shift0, nostop = e.altKey || e.ctrlKey;
+    var home = free2 ? -1 : d.ring.home;
+    if (home >= 0) best = home;
+    else if (!nostop) L.forEach(function(c2, k) {
+      var C0 = circleOf(c2), dd = Math.abs(Math.hypot(p[0] - c2.x, p[1] - c2.y) - railR(C0, i, angleOf(C0, p)));
+      if (dd <= 6 / V.z && dd < bd) {
         bd = dd;
         best = k;
       }
@@ -28634,11 +28634,11 @@
     if (best < 0 || L[best].m.indexOf(id) < 0) letGo2();
     if (best < 0) return;
     var c = L[best], C = circleOf(c), phi = angleOf(C, p), mem = c.m.indexOf(id) >= 0, at4 = isProc(i) && !anyAng(c), st = null;
-    if (isProc(i) && anyAng(c)) {
+    if (!at4 && (mem || isProc(i))) {
       phi = held2(c, i, phi, mem, mem ? d : null);
       if (phi == null) return;
     }
-    if (mem && !at4) {
+    if (mem && !at4 && !nostop) {
       var rr2 = railR(C, i, phi);
       (d.ring.st[best] || (d.ring.st[best] = stops(c, i))).forEach(function(q2) {
         var g = Math.abs(Math.atan2(Math.sin(q2.a - phi), Math.cos(q2.a - phi))) * rr2;

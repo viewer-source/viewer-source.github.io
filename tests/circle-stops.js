@@ -6,8 +6,11 @@
 //   2. dragged to 3 px past the middle between its neighbours: pulled there, equal room on both sides (within 0.05);
 //   3. dragged where no stop is within 8 px: it stays where the pointer has it (within 1 degree);
 //   4. Alt held at the crossing: no pull;
-//   5. dragged off the circle: during the drag its two circle lines drawn straight (copies with one segment); at the
-//      drop no longer a member, those lines written with no bend point; one undo puts it back on the circle;
+//   3b. dragged past its neighbour: held before it (21 by held()'s measure, 20 to 26 edge to edge along the arc);
+//   4b. dragged far off without Shift: held on the circle;
+//   5. dragged off the circle with Shift: during the drag its two circle lines drawn straight (copies with one segment); at the
+//      drop no longer a member, those lines written with no bend point, the antennas on them by their first segment
+//      (straight unless the plain line leaves within 15 degrees of the circle's tangent); one undo puts it back on the circle;
 //      Esc during a drag off changes nothing, and a later arrow key leaves its circle lines as they are;
 //   6. Snap to grid on (step 8): a circle made has its centre on the grid and its diameter a whole number of steps;
 //      moved by a drag, still so; a diameter typed (285) kept through a move, the centre on the grid.
@@ -72,6 +75,9 @@ function MAP(lbl) {
     var q = document.querySelector('#m2-img [data-n="' + a[0] + '"] path'), L = q.getTotalLength(), w = 0;
     for (var t = 0; t <= 1.0001; t += 0.05) { var s = q.getPointAtLength(L * t); w = Math.max(w, Math.abs(Math.hypot(s.x - a[1].x, s.y - a[1].y) - a[1].r)); }
     return w; }, [id, c]); };
+  var sticks = function (id) { return page.evaluate(function (a) {   // the points of each antenna (the group's first path, one M a stick): 2 a straight one
+    var q = document.querySelector('#m2-img [data-n="' + a + '"] path'); if (!q) return [];
+    return q.getAttribute('d').split('M').filter(function (t) { return t.trim(); }).map(function (t) { return t.split('L').length; }); }, id); };
   var ring = function () { return page.evaluate(function () {   // the circle's ring on screen: centre and radius, and the map's scale
     var c = document.querySelector('#m2-edit-layer .m2-ed-ring'); if (!c) return null;
     var m = c.getScreenCTM(), x = +c.getAttribute('cx'), y = +c.getAttribute('cy');
@@ -163,11 +169,11 @@ function MAP(lbl) {
     var g = (await file())[id], s0 = await nodeAt(id), m0 = await screenOf(c, cen(g)), s1 = await screenOf(c, p), a = angOf(c, p), T = [-Math.sin(a), Math.cos(a)];
     var go = [s0[0] + s1[0] - m0[0] + (d || 0) * T[0], s0[1] + s1[1] - m0[1] + (d || 0) * T[1]];
     await page.mouse.move(s0[0], s0[1]); await page.mouse.down();
-    if (alt) await page.keyboard.down('Alt');
+    if (alt) await page.keyboard.down(alt === true ? 'Alt' : alt);
     await page.mouse.move((s0[0] + go[0]) / 2, (s0[1] + go[1]) / 2, { steps: 6 }); await page.mouse.move(go[0], go[1], { steps: 6 }); await page.waitForTimeout(300);
     var r = mid ? await mid() : null;
     await page.mouse.up();
-    if (alt) await page.keyboard.up('Alt');
+    if (alt) await page.keyboard.up(alt === true ? 'Alt' : alt);
     await page.waitForTimeout(1500);
     return r;
   };
@@ -198,29 +204,54 @@ function MAP(lbl) {
   ok('2. pulled onto the middle: room ' + g2.map(function (v) { return v.toFixed(2); }).join(' and '), Math.abs(g2[0] - g2[1]) <= 0.05, JSON.stringify(g2));
 
   // 3. no stop near: where the pointer has it
-  var afree = amid + (g2[1] - 6) / c.r, pf = [c.x + c.r * Math.cos(afree), c.y + c.r * Math.sin(afree)];
+  var afree = amid + (g2[1] - 30) / c.r, pf = [c.x + c.r * Math.cos(afree), c.y + c.r * Math.sin(afree)];
   await dragTo(c, 'm1', pf, 0);
   var w3 = await where(c, 'm1');
   ok('3. between stops: where the pointer has it (' + ((w3.a - afree) * 180 / Math.PI).toFixed(2) + ' degrees off), on the circle', Math.abs(wrap(w3.a - afree)) < Math.PI / 180 && w3.off <= 0.05);
+  // 3b. dragged past its neighbour: held 21 before it, never past
+  var apast = amid + (g2[1] + 60) / c.r, pp = [c.x + c.r * Math.cos(apast), c.y + c.r * Math.sin(apast)];
+  await dragTo(c, 'm1', pp, 0);
+  var g3b = gapsOf(c, (await file()), 'm1');
+  ok('3b. dragged past its neighbour: held before it (room ' + g3b.map(function (v) { return v.toFixed(1); }).join(' and ') + ')', Math.min(g3b[0], g3b[1]) >= 20 && Math.min(g3b[0], g3b[1]) <= 26, JSON.stringify(g3b));
+  await undo();
 
   // 4. Alt: no pull
   F = await file(); a1 = angOf(c, cen(F.m1));
   await dragTo(c, 'm1', cross, 3 * Math.sign(wrap(angOf(c, cross) - a1)), true);
   var w4 = await where(c, 'm1');
   ok('4. Alt held: not pulled to the crossing (' + (cen(w4.g)[1] - X[1]).toFixed(2) + ' off X\'s level)', Math.abs(cen(w4.g)[1] - X[1]) > 0.5);
+  ok('4. Alt held: still on its circle, a member', w4.off <= 0.05 && (await circles())[0].m.indexOf('m1') >= 0);
   await undo();
 
+  var t4b0 = await now();
+  // 4b. a plain drag far off the circle: held on the rail (the point of the circle nearest the pointer)
+  F = await file(); var a4 = angOf(c, cen(F.m1)), far = [c.x + (c.r + 90) * Math.cos(a4 + 0.02), c.y + (c.r + 90) * Math.sin(a4 + 0.02)];
+  await dragTo(c, 'm1', far, 0, false);
+  var w4b = await where(c, 'm1');
+  ok('4b. dragged 90 off without Shift: still a member, on the circle (' + w4b.off.toFixed(3) + ' off)', w4b.off <= 0.05 && (await circles())[0].m.indexOf('m1') >= 0);
+  if ((await now()) !== t4b0) await undo();
+
   // 5. dragged off the circle
+  var k5a = [await sticks('p1'), await sticks('p0')];
+  ok('5. before: the antennas toward it bent along the circle (p1 ' + k5a[0] + ', p0 ' + k5a[1] + ')', k5a[0][0] > 2 && k5a[1][k5a[1].length - 1] > 2);
   F = await file(); var a5 = angOf(c, cen(F.m1)), t5 = await now(), out = [c.x + (c.r + 90) * Math.cos(a5), c.y + (c.r + 90) * Math.sin(a5)];
-  var st = await dragTo(c, 'm1', out, 0, false, async function () { if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT }); return straight(); }), c5 = (await circles())[0];
+  var st = await dragTo(c, 'm1', out, 0, 'Shift', async function () { if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT }); return straight(); }), c5 = (await circles())[0];
   ok('5. off the circle: its two circle lines drawn straight during the drag (' + st + ' straight copies)', st >= 2);
   ok('5. dropped: no longer a member', c5 && c5.m.indexOf('m1') < 0, JSON.stringify(c5));
+  var k5 = [await sticks('p1'), await sticks('p0')], F5 = await file(), m5 = cen(F5.m1);
+  var follows = function (g, tip) {   // the first-segment rule (book antennas-on-circle): the line from tip to m1 within 15 degrees of the tangent, nearer it than the axis
+    var pc = cen(g), ax = [tip[0] - pc[0], tip[1] - pc[1]], tg = [-(tip[1] - c.y), tip[0] - c.x]; if (tg[0] * ax[0] + tg[1] * ax[1] < 0) tg = [-tg[0], -tg[1]];
+    var d = [m5[0] - tip[0], m5[1] - tip[1]], an = function (u, v) { return Math.acos((u[0] * v[0] + u[1] * v[1]) / Math.hypot(u[0], u[1]) / Math.hypot(v[0], v[1])); };
+    return an(d, tg) < an(d, ax) && an(d, tg) <= Math.PI / 12; };
+  var want = [follows(F5.p1, F5.p1.p[0]) ? 'bent' : 'straight', follows(F5.p0, F5.p0.p[1]) ? 'bent' : 'straight'];
+  var got = [k5[0][0] === 2 ? 'straight' : 'bent', k5[1][k5[1].length - 1] === 2 ? 'straight' : 'bent'];
+  ok('5. the antennas of its two lines by their first segment (p1 ' + got[0] + ', p0 ' + got[1] + '; expected ' + want.join(', ') + ')', got[0] === want[0] && got[1] === want[1] && want.indexOf('straight') >= 0);
   var n5 = [await nexts('c1'), await nexts('r0')];
   ok('5. its two lines written with no bend point (' + n5.join(', ') + ')', n5[0] === 0 && n5[1] === 0);
   await undo();
   var c5b = (await circles())[0], w5 = await where(c, 'm1');
   ok('5. one undo: a member again, on the circle, the file as before', c5b.m.indexOf('m1') >= 0 && w5.off <= 0.05 && (await now()) === t5);
-  await dragTo(c, 'm1', out, 0, false, async function () { await page.keyboard.press('Escape'); await page.waitForTimeout(300); });
+  await dragTo(c, 'm1', out, 0, 'Shift', async function () { await page.keyboard.press('Escape'); await page.waitForTimeout(300); });
   ok('5. Esc during the drag off: nothing changed', (await now()) === t5);
   await pickN('m1'); await press('ArrowRight'); await page.waitForTimeout(600);
   var n5b = [await nexts('c1'), await nexts('r0')];
