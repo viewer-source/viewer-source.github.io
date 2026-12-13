@@ -9,6 +9,7 @@
 //   3. opened from the saved file: every circle kept with all its members, and turned back as the earlier form had it
 //      (each end at a turned process within 0.05);
 //   4. a process on its line at exactly 45 degrees saved level; at 50 degrees upright; at 40 degrees level.
+//   5. a GraphML circle saved on its squares' outlines; 6. renumbered as yEd saves it, its members found again.
 //   node tests/file-form.js <clone of the site's data repository>
 var fs = require('fs'), path = require('path'), here = path.join(__dirname, '..');
 var se = require(path.join(here, 'renderers/converter/sbgn_edit.js')), sr = require(path.join(here, 'renderers/converter/sbgnml_read.js'));
@@ -98,6 +99,12 @@ if (fol) {
   var r1 = parse(opened(ts).g), r2 = parse(opened(wg).g), w5 = 0;
   Object.keys(r1.E).forEach(function (eid) { var e = r1.E[eid]; if (r2.E[eid]) [0, 1].forEach(function (end) { if (procs.indexOf(end ? e.t : e.s) >= 0) [0, 1].forEach(function (k) { w5 = Math.max(w5, Math.abs(e.off[2 * end + k] - r2.E[eid].off[2 * end + k])); }); }); });
   ok(w5 <= 0.05, '5. GraphML: turned back as the SBGN-ML map (each end within ' + w5.toFixed(3) + ')');
+  // 6. saved back by yEd, which numbers every node again (n0, n1, ...) and keeps the graph's property as it was: the
+  //    members found again on the circle by their centres, the circle kept whole and turned back
+  var ids = Object.keys(Pg.N), ren = wg;
+  ids.forEach(function (id, k) { ren = ren.split('"' + id + '"').join('"n' + k + '"'); });
+  var C6 = se.graphmlCircles(se.graphmlCirclesCheck(ren, null, opt), opt);
+  ok(C6.length === 1 && C6[0].m.length === cg.m.length && C6[0].m.every(function (id) { return /^n\d+$/.test(id); }), '6. GraphML renumbered as yEd saves it: the circle kept, its ' + cg.m.length + ' members found again', JSON.stringify(C6));
 }
 console.log(fails ? fails + ' failed' : 'all passed');
 process.exit(fails ? 1 : 0);

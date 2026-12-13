@@ -2498,7 +2498,7 @@
       }), G.node[id].box, C);
     };
     var refind = function (C, tl) {   // the nodes on the circle (not compartments), in order round it
-      var on = G.ids.filter(function (id) { var k = cls(id); return k && k !== 'compartment' && onCircleOf(C, k, G.node[id].box, tl, function (C2) { return turned(id, C2); }); });
+      var on = G.ids.filter(function (id) { var k = cls(id); return k && k !== 'compartment' && (onCircleOf(C, k, G.node[id].box, tl, function (C2) { return turned(id, C2); }) || railOff(C, k, G.node[id].box) <= RAIL_TOL); });   // the turned form, or the file form (its centre on its rail)
       var ang = function (id) { var b = G.node[id].box; return Math.atan2(b[1] + b[3] / 2 - C[1], b[0] + b[2] / 2 - C[0]); };
       return on.sort(function (a, b) { return ang(a) - ang(b); });
     };
