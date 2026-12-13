@@ -21,7 +21,7 @@ import { livePose } from './live.js';
     // there (the renderer turns its square with it); the four places are the case where the tangent is level or upright.
     var KEY, THETA, TOL, ADD_R, ANT, RING_FOLLOW;   // set in __run1
     var PLACES, OFF;   // top, right, bottom, left: the circle level or upright there; OFF: how far from one a process counts as turned
-    var escFor, sel, selKey, tap, drag, snapAt, busy, loose, slid;   // busy: a circle's own writing under way, its readings not followed; loose: { id, ids, cid } a member dragged off its circle, its circle lines, its circle; slid: the members a mixed selection's drag slides on their circles, as last shown (slide)
+    var escFor, sel, selKey, tap, drag, snapAt, busy, loose, slid, railed1;   // busy: a circle's own writing under way, its readings not followed; loose: { id, ids, cid } a member dragged off its circle, its circle lines, its circle; slid: the members a mixed selection's drag slides on their circles, as last shown (slide)
     function active() { return on && V.current === map && !!shared.text && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends() && !!shared.F.circles; }
     function store() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }   // circles an earlier version kept in this browser, taken into the file (takeIn)
     function mapKey() { return (site && site.id) || name || (map && map.id); }   // as core.js hidKey: map.id is 'edit' for every map
@@ -519,7 +519,7 @@ import { livePose } from './live.js';
     // ---- the drag of a node: onto a circle (6 px on screen); a member held on its circle however far the pointer goes, within
     // its stretch between its neighbours; off it only with Shift (as out of a complex); Alt or Ctrl: no stops, the rail kept
     function snap(d, e) {
-      snapAt = -1; shared.loose = loose = null; d.easy = false;
+      snapAt = -1; shared.loose = loose = null; d.easy = false; railed1 = null;
       if (!active() || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || !placeable(d.n)) return;
       var i = d.n, id = nodes2[i].id, b = boxOf(i), P = at(e), L = list(), best = -1, bd = Infinity;
       if (!d.ring || d.ring.n !== i) { var own0 = owned(); d.ring = { n: i, own: own0, mine: edges2.filter(function (q) { return (q.s === i || q.t === i) && own0.has(q.id); }).map(function (q) { return q.id; }), st: {} }; }   // once a drag: the file does not change while it runs
@@ -556,6 +556,7 @@ import { livePose } from './live.js';
       d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = [];
       if (st && st.j != null) { var q0 = centre(st.j); d.lines.push([q0, q]); d.crosses.push(q0, q); }   // lined up with the node joined to it: a grey line from that node, as the editor's guides
       snapAt = best; d.easy = true;   // held on a circle: its jumps eased (core.js easeMv)
+      if (mem) railed1 = { i: i, k: best };   // a member sliding on its rail: posed turned round the circle's centre with it (slidePose)
     }
     // ---- stops on the rail (notes/make-a-circle/stops.md): where a member dragged along its circle is pulled (the keys
     // take none). The middle between its two neighbours (equal room on both sides, the one-member form of the even
@@ -735,6 +736,32 @@ import { livePose } from './live.js';
       var S = slide(sets, alone);
       slid = S && { S: S, d: [sets.dx, sets.dy], n: sets.n };   // n: the drag's own moved set, so only its drop takes it (not a later key run)
       if (S) S.forEach(function (r) { r.ms.forEach(function (i) { out[i] = { box: r.box[i], turn: r.turn[i] }; }); });
+      else if (railed1 && sets && sets.n && sets.n.size === 1 && sets.n.has(railed1.i)) railPose(railed1, sets, out);
+    }
+    // a member dragged alone along its circle (snap): shown as the drop puts it, its centre on the circle where the drag
+    // has it and everything at it turned round the circle's centre by its turn along the circle, so its circle lines end
+    // on the circle and are drawn along it (yrender rings): a process's square turned with it (its ports with it,
+    // live.js posePort), a molecule's or a gate's circle lines' ends turned, the node itself drawn upright
+    function railPose(R, sets, out) {
+      var i = R.i, c = list()[R.k];
+      if (!c || !active() || c.m.indexOf(nodes2[i].id) < 0) return;
+      var C = circleOf(c), b = boxOf(i), p0 = centre(i), p1 = [p0[0] + (sets.dx || 0), p0[1] + (sets.dy || 0)];
+      var t = angleOf(C, p1) - angleOf(C, p0);
+      t = Math.atan2(Math.sin(t), Math.cos(t));
+      if (Math.abs(t) < 1e-9) return;
+      var o = { box: [b[0] + (sets.dx || 0), b[1] + (sets.dy || 0), b[2], b[3]], turn: 0 };
+      if (isProc(i)) o.turn = t * 180 / Math.PI;
+      else {
+        var own = owned(), co = Math.cos(t), si = Math.sin(t), ports = {}, any = false;
+        edges2.forEach(function (e, k) {
+          if ((e.s !== i && e.t !== i) || own.get(e.id) !== R.k || !e.path) return;
+          var a = e.s === i ? ['sx', 'sy'] : ['tx', 'ty'], q = a.map(function (x) { return parseFloat(e.path.getAttribute(x)) || 0; });
+          ports[k] = [q[0] * co - q[1] * si, q[0] * si + q[1] * co]; any = true;
+        });
+        if (!any) return;
+        o.ports = ports;
+      }
+      out[i] = o;
     }
     // the drop of such a selection (moveFix, after the move): the members put where the drag showed them (the last pose,
     // taken only when the boxes are where its move left them), their circles settled (places, ends, lines along them)
@@ -909,7 +936,7 @@ import { livePose } from './live.js';
     function __run1() {
     KEY = 'atlas-circles'; THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
     PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
-    escFor = false; sel = -1; tap = null; drag = null; snapAt = -1; busy = 0; loose = null; slid = null; kKey = null; kRun = null; aaMemo = [null, null]; ownKey = null; ownSet = new Map(); blk = null; note = '';
+    escFor = false; sel = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; kKey = null; kRun = null; aaMemo = [null, null]; ownKey = null; ownSet = new Map(); blk = null; note = '';
     paintFix.push(marks); snapFix.push(snap); moveFix.push(dropped); livePose.push(slidePose); parseFix.push(follow); commitFix.push(grow); commitFix.push(keep);
     bendLocks.push(function (id) { return owned().has(id); });
     keyTake.push(keyed);

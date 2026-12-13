@@ -1,6 +1,6 @@
 import { shared, V } from './state.js';
 import { G, GE, Y, boxOf, doc, docText, drag, edges2, gE, gN, gridBlock, lastFor, mv, nodes2, num, on, points, pt, setText, warn } from './core.js';
-import { bx, dropCopies, posePort, restBox, restPt } from './live.js';
+import { bx, dropCopies, posePort, restBox, restPt, ringMid } from './live.js';
 import { sbJs } from './engines.js';
 
     // ---------- the drawing of the editor's GraphML (editor/src/drawing.js) ----------
@@ -173,6 +173,7 @@ import { sbJs } from './engines.js';
             if (!moved.has(e.s) && !moved.has(e.t) && !e.pts.some(function (pi, j) { var r = restPt(pi); return r[0] !== pts[j][0] || r[1] !== pts[j][1]; })) return;
           }
           if (plain) pts = [];
+          else if (!mine) { var rm = ringMid(k, pp); if (rm) pts = [rm]; }   // a circle's own line: along its circle, the way it ran (live.js ringMid)
           var q = ['sx', 'sy', 'tx', 'ty'].map(function (a) { return e.path ? parseFloat(e.path.getAttribute(a)) || 0 : 0; });
           q = posePort(e.s, q.slice(0, 2), k).concat(posePort(e.t, q.slice(2), k));   // a node the drag poses (a terminal turned on its border): its ports where the drop puts them
           if (plain) {
@@ -189,7 +190,7 @@ import { sbJs } from './engines.js';
       dropCopies();
       Object.keys(out.n).forEach(function (id) {
         var g = gN[id], c = svgEl(out.n[id]), tr = g && (g.getAttribute('transform') || '').match(/translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/);
-        if (!g || !c) return;
+        if (!g || !c || / rotate\(/.test(g.getAttribute('transform') || '')) return;   // turned by its pose (live.js posed): its own drawing turned whole, as the drop draws it
         if (!tr) { g.style.display = 'none'; g.parentNode.insertBefore(c, g.nextSibling); shared.copies.push([c, g, null]); return; }
         // one that moves itself: its group is shifted and holds the selection's fill, so its drawing is swapped inside
         // it, the shift taken back

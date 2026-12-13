@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { boxOf, curved, drag, edges2, f1, full, gE, gN, grown, holds, inRim, line, livePath, mv, nodes2, num, outlineD, points, rimOf, tops, x0, y0 } from './core.js';
+import { boxOf, curved, drag, edges2, f1, full, gE, gN, grown, holds, inRim, line, livePath, mv, nodes2, num, outlineD, points, rimOf, ringsOf, tops, x0, y0 } from './core.js';
 import { svList, svParts } from './create.js';
 
     // ---------- the live drawing of a move (editor/src/live.js) ----------
@@ -215,6 +215,48 @@ import { svList, svParts } from './create.js';
       if (ho && hn) { F.o = ho; F.n = hn; }
       return F;
     }
+    // a circle's own line (yrender rings: drawn along its circle between two members) during a drag: its circle c, the way
+    // round it runs at rest (sg), its sweep at rest (d0, from a0) and now (bw, from b0), the angles read from the line's
+    // ends at rest and now. Null for any other line, and for one let go by a part (drawn straight, core.js line)
+    function ringWay(k, pp) {
+      var e = edges2[k], Y = window.yrender;
+      if (!Y || !Y.ringLine || (drag && shared.loose && shared.loose.has(e.id))) return null;
+      var Ls = ringsOf(k);
+      if (!Ls.length) return null;
+      var ro = line(k, restBox, restPt, null, true), rn = line(k, null, null, pp, true);
+      if (!ro || !rn) return null;
+      var arc = Y.ringLine(Ls, nodes2[e.s].id, nodes2[e.t].id, ro);
+      if (!arc || arc.length < 2) return null;
+      var TAU = 2 * Math.PI, last = arc[arc.length - 1], c = Ls.filter(function (q) { return Math.abs(Math.hypot(arc[0][0] - q.x, arc[0][1] - q.y) - q.r) < 0.5 && Math.abs(Math.hypot(last[0] - q.x, last[1] - q.y) - q.r) < 0.5; })[0];
+      if (!c) return null;
+      var ang = function (q) { return Math.atan2(q[1] - c.y, q[0] - c.x); }, d0 = 0;
+      for (var i = 1; i < arc.length; i++) { var t = ang(arc[i]) - ang(arc[i - 1]); d0 += Math.atan2(Math.sin(t), Math.cos(t)); }   // the sweep at rest, its sign the way round
+      var sg = d0 < 0 ? -1 : 1, b0 = ang(rn[0]), bw = (((ang(rn[rn.length - 1]) - b0) * sg) % TAU + TAU) % TAU;   // the sweep now, the same way round
+      if (Math.abs(d0) * c.r < 1e-6 || bw * c.r < 1e-6) return null;
+      return { c: c, sg: sg, a0: ang(arc[0]), d0: Math.abs(d0), b0: b0, bw: bw, ang: ang };
+    }
+    // its one point while a drag runs (drawing.js yLines): on the circle midway along the line as it is now, so the
+    // renderer draws it along the circle the way it ran at rest, whatever bend points the file holds (none on the rail)
+    function ringMid(k, pp) {
+      var R = ringWay(k, pp);
+      if (!R) return null;
+      var a = R.b0 + R.sg * R.bw / 2;
+      return [R.c.x + R.c.r * Math.cos(a), R.c.y + R.c.r * Math.sin(a)];
+    }
+    // a point of its drawing at rest taken along the circle (fullLines, where the renderer does not draw the drag): within
+    // E of each end, along the circle, a point turns round the centre with its end (an arrowhead or an end's mark keeps
+    // its shape and its place at the node, the circle being the same); between, the arc stretched evenly
+    function followRing(k, pp) {
+      var R = ringWay(k, pp);
+      if (!R) return null;
+      var TAU = 2 * Math.PI, c = R.c, Lo = R.d0 * c.r, Ln = R.bw * c.r, E = Math.min(60, 0.49 * Math.min(Lo, Ln));
+      return function (p) {
+        var t = (((R.ang(p) - R.a0) * R.sg) % TAU + TAU) % TAU, w = Math.hypot(p[0] - c.x, p[1] - c.y);
+        if (t > R.d0 && t - R.d0 > (TAU - R.d0) / 2) t -= TAU;   // past the start, not past the end
+        var x = t * c.r, x1 = x <= E ? x : x >= Lo - E ? Ln - (Lo - x) : E + (x - E) * (Ln - 2 * E) / (Lo - 2 * E), a = R.b0 + R.sg * x1 / c.r;
+        return [c.x + w * Math.cos(a), c.y + w * Math.sin(a)];
+      };
+    }
     function follow(o, n) {
       var seg = [];
       for (var i = 1; i < o.length; i++) {
@@ -299,12 +341,12 @@ import { svList, svParts } from './create.js';
         var o = line(k, restBox, restPt), n = line(k, null, null, pp);
         if (!o || !n) return;
         var plain = drag && shared.loose && shared.loose.has(e.id) ? 'M' + f1(n[0][0]) + ' ' + f1(n[0][1]) + 'L' + f1(n[n.length - 1][0]) + ' ' + f1(n[n.length - 1][1]) : null;   // let go by a part (circles.js): the line itself straight, its ends' shapes taken along
-        var Fq = followCurve(k, pp), F0 = Fq || follow(o, n), oE = Fq && Fq.o || o, nE = Fq && Fq.n || n, pair = function (str, closed) {   // every x y of an attribute taken along, an end's shape whole
-          if (!closed && !Fq) str = withBends(str, o.slice(1, -1));
+        var Fr = !plain && followRing(k, pp), Fq = !Fr && followCurve(k, pp), F0 = Fr || Fq || follow(o, n), oE = Fq && Fq.o || o, nE = Fq && Fq.n || n, pair = function (str, closed) {   // every x y of an attribute taken along, an end's shape whole (along its circle: turned with its end, followRing)
+          if (!closed && !Fq && !Fr) str = withBends(str, o.slice(1, -1));
           var v = str.match(/-?[\d.]+(?:e-?\d+)?/g) || [], k2 = 0, P = [];
           for (var i = 0; i + 1 < v.length; i += 2) P.push([+v[i], +v[i + 1]]);
           var c = P.reduce(function (s, q) { return [s[0] + q[0] / P.length, s[1] + q[1] / P.length]; }, [0, 0]);
-          var F = (P.length && endShape(oE, nE, c, closed ? null : P)) || F0;
+          var F = (!Fr && P.length && endShape(oE, nE, c, closed ? null : P)) || F0;
           return str.replace(/-?[\d.]+(?:e-?\d+)?/g, function (m) {
             var j = k2++; if (j % 2) return f1(F([+v[j - 1], +v[j]])[1]); return f1(F([+v[j], +v[j + 1]])[0]);
           });
@@ -322,7 +364,7 @@ import { svList, svParts } from './create.js';
               el.setAttribute('x1', f1(q1[0])); el.setAttribute('y1', f1(q1[1])); el.setAttribute('x2', f1(q2[0])); el.setAttribute('y2', f1(q2[1])); }
             else if (nm !== 'g' && nm !== 'title' && nm !== 'tspan') {   // anything else (a circle, a rect, a text) moved by its centre
               var b; try { b = el.getBBox(); } catch (x) { return; }
-              var m = [b.x + b.width / 2, b.y + b.height / 2], q = (nm !== 'text' && endShape(oE, nE, m) || F)(m);
+              var m = [b.x + b.width / 2, b.y + b.height / 2], q = (nm !== 'text' && !Fr && endShape(oE, nE, m) || F)(m);
               el.setAttribute('transform', 'translate(' + f1(q[0] - m[0]) + ' ' + f1(q[1] - m[1]) + ')' + (el.getAttribute('transform') ? ' ' + el.getAttribute('transform') : ''));
             }
           });
@@ -430,4 +472,4 @@ import { svList, svParts } from './create.js';
     }
 
     export function __start() { __run2(); }   // the part's statements, in their order
-    export { bx, dropCopies, keyShift, liveFit, liveLines, liveOff, livePose, picOff, posePort, poseSize, restBox, restPt, shift, sizeLive, sizeOff, toPic, unshift };
+    export { bx, dropCopies, ringMid, keyShift, liveFit, liveLines, liveOff, livePose, picOff, posePort, poseSize, restBox, restPt, shift, sizeLive, sizeOff, toPic, unshift };
