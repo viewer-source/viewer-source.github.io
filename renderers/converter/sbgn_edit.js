@@ -2552,7 +2552,7 @@
   function endPut(E, eid, atEnd, p) { var o = E[eid] = E[eid] || {}; o[atEnd ? 'tx' : 'sx'] = p[0]; o[atEnd ? 'ty' : 'sy'] = p[1]; }
   // process pid saved along u: in and out at R from its centre, every other end turned round it by as much (face: at the
   // middle of the side facing its other node, as Make a circle places a modifier's end)
-  function levelEndsOf(G, pid, R, E, uOf, face) {
+  function levelEndsOf(G, pid, R, E, uOf) {
     var A = arcsAt(G, pid), io = {};
     A.forEach(function (a) { if (a.role !== 'mod' && !io[a.role]) io[a.role] = offAt(a.e, a.atEnd); });
     var v = io['in'] && io.out ? [io.out[0] - io['in'][0], io.out[1] - io['in'][1]] : io.out ? io.out : io['in'] ? [-io['in'][0], -io['in'][1]] : null;
@@ -2562,12 +2562,7 @@
       var p;
       if (a.role === 'in') p = [-r * u[0], -r * u[1]];
       else if (a.role === 'out') p = [r * u[0], r * u[1]];
-      else if (face && Math.hypot(offAt(a.e, a.atEnd)[0], offAt(a.e, a.atEnd)[1]) < 0.5) p = [0, 0];   // a modifier aimed at the centre stays so: no turn changes it
-      else if (face) {
-        var b = G.node[pid].box, c = gCentre(G, pid), oid = a.atEnd ? a.e.s : a.e.t, q = G.node[oid] ? gCentre(G, oid) : null, N = [-u[1], u[0]];
-        var m = q && (q[0] - c[0]) * N[0] + (q[1] - c[1]) * N[1] < 0 ? -1 : 1, half = (N[0] ? b[2] : b[3]) / 2;
-        p = [m * half * N[0], m * half * N[1]];
-      } else { var o = offAt(a.e, a.atEnd); p = [o[0] * cs - o[1] * sn, o[0] * sn + o[1] * cs]; }
+      else { var o = offAt(a.e, a.atEnd); p = [o[0] * cs - o[1] * sn, o[0] * sn + o[1] * cs]; }   // a modifier's place turned with the process
       endPut(E, a.id, a.atEnd, p);
     });
   }
@@ -2585,7 +2580,7 @@
         if (!procCls(gCls(G, id)) || done[id]) return;
         done[id] = 1;
         var b = G.node[id].box;
-        levelEndsOf(G, id, function (u) { return (u[0] ? b[2] : b[3]) / 2 + (ol ? 0 : ANT); }, E, levelU, true);   // a GraphML map's on the square's outline: yEd draws no antenna
+        levelEndsOf(G, id, function (u) { return (u[0] ? b[2] : b[3]) / 2 + (ol ? 0 : ANT); }, E, levelU);   // a GraphML map's on the square's outline: yEd draws no antenna
       });
     });
     if (hasB) G.ids.forEach(function (pid) {
@@ -2612,8 +2607,7 @@
   // the ends at process pid on circle C at angle phi, as Make a circle places them (editor circles.js procEnds): consumption
   // and production at the antenna tips, the consumption on the side its line comes from; a tip on the circle, ANT of arc
   // past the side middle, where its antenna is bent (a side holding one of the circle's own lines ids, or a line leaving
-  // within RING_FOLLOW of the circle there), else on the axis; a modifier's on the side facing it, one aimed at the centre
-// left there
+  // within RING_FOLLOW of the circle there), else on the axis; a modifier's place turned with it
   function ringProcEnds(G, pid, C, ids, E) {
     var b = G.node[pid].box, p = gCentre(G, pid), phi = Math.atan2(p[1] - C[1], p[0] - C[0]), T = [-Math.sin(phi), Math.cos(phi)], N = [Math.cos(phi), Math.sin(phi)];
     var al = alongOf(b, phi), a = al / 2 + ANT, be = Math.asin(Math.min(1, al / 2 / C[2])) + ANT / C[2], o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, A = arcsAt(G, pid);
@@ -2636,12 +2630,25 @@
     };
     var bentSide = {};
     A.forEach(function (x) { var sg = x.role === 'in' ? sIn : x.role === 'out' ? -sIn : 0; if (sg && !bentSide[sg] && (ids.indexOf(x.id) >= 0 || follows(x, sg))) bentSide[sg] = 1; });
+    var was = {}, now = {}, mods = [];
+    A.forEach(function (x) { if ((x.role === 'in' || x.role === 'out') && !was[x.role]) was[x.role] = offAt(x.e, x.atEnd); });
     A.forEach(function (x) {
       var to;
       if (x.role === 'in' || x.role === 'out') {
         var sg = x.role === 'in' ? sIn : -sIn;
         if (bentSide[sg]) { var tp = tipAt(sg); to = [tp[0] - p[0], tp[1] - p[1]]; } else to = [sg * a * T[0], sg * a * T[1]];
-      } else if (Math.hypot(offAt(x.e, x.atEnd)[0], offAt(x.e, x.atEnd)[1]) < 0.5) to = [0, 0];   // a modifier aimed at the centre stays so
+      } else { mods.push(x); return; }
+      if (!now[x.role]) now[x.role] = to;
+      endPut(E, x.id, x.atEnd, to);
+    });
+    // a modifier's place turned with the process, from its axis in the file (in to out) to the one just set; with no
+    // axis known, on the side facing its source
+    var axis = function (io) { return io['in'] && io.out ? [io.out[0] - io['in'][0], io.out[1] - io['in'][1]] : io.out ? io.out : io['in'] ? [-io['in'][0], -io['in'][1]] : null; };
+    var v0 = axis(was), v1 = axis(now), ok = v0 && v1 && Math.hypot(v0[0], v0[1]) >= 0.5 && Math.hypot(v1[0], v1[1]) >= 0.5;
+    var dth = ok ? Math.atan2(v1[1], v1[0]) - Math.atan2(v0[1], v0[0]) : 0, cs = Math.cos(dth), sn = Math.sin(dth);
+    mods.forEach(function (x) {
+      var to, f = offAt(x.e, x.atEnd);
+      if (ok) to = [f[0] * cs - f[1] * sn, f[0] * sn + f[1] * cs];
       else { var q = other(x), qq = q ? [q[0] - p[0], q[1] - p[1]] : N, m = qq[0] * N[0] + qq[1] * N[1] >= 0 ? 1 : -1; to = [m * o / 2 * N[0], m * o / 2 * N[1]]; }
       endPut(E, x.id, x.atEnd, to);
     });

@@ -28386,6 +28386,9 @@
         if (sg && !arcSide[sg] && (ids && ids.indexOf(e.id) >= 0 || follows(e, end, sg))) arcSide[sg] = 1;
       });
     });
+    var was = {}, now = {}, mods = [], offOf = function(e, end) {
+      return e.path ? [num(e.path, end ? "tx" : "sx") || 0, num(e.path, end ? "ty" : "sy") || 0] : null;
+    };
     edges2.forEach(function(e, k) {
       [0, 1].forEach(function(end) {
         if ((end ? e.t : e.s) !== i) return;
@@ -28396,12 +28399,28 @@
             var t = phi + sg * be;
             to = [C[0] + C[2] * Math.cos(t) - p[0], C[1] + C[2] * Math.sin(t) - p[1]];
           } else to = [sg * a * T[0], sg * a * T[1]];
+          if (!was[role]) was[role] = offOf(e, end);
+          if (!now[role]) now[role] = to;
         } else {
-          var q = (end ? e.s : e.t) == null ? [N[0], N[1]] : other(e, end), m = q[0] * N[0] + q[1] * N[1] >= 0 ? 1 : -1;
-          to = [m * o / 2 * N[0], m * o / 2 * N[1]];
+          mods.push([e, k, end]);
+          return;
         }
         out.push({ k, end, to });
       });
+    });
+    var axis = function(io) {
+      return io["in"] && io.out ? [io.out[0] - io["in"][0], io.out[1] - io["in"][1]] : io.out ? io.out : io["in"] ? [-io["in"][0], -io["in"][1]] : null;
+    };
+    var v0 = axis(was), v1 = axis(now), ok = v0 && v1 && Math.hypot(v0[0], v0[1]) >= 0.5 && Math.hypot(v1[0], v1[1]) >= 0.5;
+    var dth = ok ? Math.atan2(v1[1], v1[0]) - Math.atan2(v0[1], v0[0]) : 0, cs = Math.cos(dth), sn = Math.sin(dth);
+    mods.forEach(function(m3) {
+      var e = m3[0], end = m3[2], f = offOf(e, end), to;
+      if (ok && f) to = [f[0] * cs - f[1] * sn, f[0] * sn + f[1] * cs];
+      else {
+        var q = (end ? e.s : e.t) == null ? [N[0], N[1]] : other(e, end), m = q[0] * N[0] + q[1] * N[1] >= 0 ? 1 : -1;
+        to = [m * o / 2 * N[0], m * o / 2 * N[1]];
+      }
+      out.push({ k: m3[1], end, to });
     });
     return out;
   }

@@ -117,5 +117,25 @@ if (fol) {
   var w7 = se.write(o7.s, se.flatForm(se.circlesIn(o7.s, g7, opt), opt), opt), back = parse(opened(w7).g), off7 = mods.filter(function (eid) { return !back.E[eid] || Math.hypot(back.E[eid].off[2], back.E[eid].off[3]) > 0.05; });
   ok(mods.length > 0 && !off7.length, '7. ' + mods.length + ' modifiers aimed at their circle process\'s centre: saved and opened, still there', off7.map(function (eid) { return eid + ' ' + back.E[eid].off.slice(2).join(','); }).join(' '));
 }
+// 8. the same modifiers at a corner of their turned square: saved and opened, still at that corner (the place turned to
+//    level in the file and back on opening, with the process)
+if (fol) {
+  var P8 = parse(o7.g), g8 = o7.g, want = {};
+  mods.forEach(function (eid) {
+    var pid = P8.E[eid].t, io = {};
+    Object.keys(P8.E).forEach(function (k) { var e = P8.E[k]; if (e.s === pid && !io.out) io.out = [e.off[0], e.off[1]]; if (e.t === pid && k !== eid && mods.indexOf(k) < 0 && !io['in']) io['in'] = [e.off[2], e.off[3]]; });
+    var v = io['in'] && io.out ? [io.out[0] - io['in'][0], io.out[1] - io['in'][1]] : [1, 0], th = Math.atan2(v[1], v[0]), h = P8.N[pid][2] / 2;
+    // the corner farthest off the line from the source to the centre (one on it is read back as aimed at the centre)
+    var sb = P8.N[P8.E[eid].s], pb = P8.N[pid], d = [sb[0] + sb[2] / 2 - pb[0] - pb[2] / 2, sb[1] + sb[3] / 2 - pb[1] - pb[3] / 2], dl = Math.hypot(d[0], d[1]) || 1, c = null, cd = -1;
+    [[h, -h], [h, h], [-h, h], [-h, -h]].forEach(function (k) {
+      var r = [k[0] * Math.cos(th) - k[1] * Math.sin(th), k[0] * Math.sin(th) + k[1] * Math.cos(th)], off = Math.abs(r[0] * d[1] - r[1] * d[0]) / dl;
+      if (off > cd) { cd = off; c = r; }
+    });
+    want[eid] = c;
+    g8 = g8.replace(new RegExp('(<edge id="' + eid + '"[\\s\\S]*?<y:Path )([^>]*)>'), function (m, a, b) { return a + b.replace(/\btx="[^"]*"/, 'tx="' + c[0].toFixed(4) + '"').replace(/\bty="[^"]*"/, 'ty="' + c[1].toFixed(4) + '"') + '>'; });
+  });
+  var w8 = se.write(o7.s, se.flatForm(se.circlesIn(o7.s, g8, opt), opt), opt), b8 = parse(opened(w8).g), off8 = mods.filter(function (eid) { return !b8.E[eid] || Math.hypot(b8.E[eid].off[2] - want[eid][0], b8.E[eid].off[3] - want[eid][1]) > 0.05; });
+  ok(mods.length > 0 && !off8.length, '8. ' + mods.length + ' modifiers at a corner of their turned process: saved and opened, still there', off8.map(function (eid) { return eid + ' ' + b8.E[eid].off.slice(2).map(function (v) { return v.toFixed(2); }).join(',') + ' want ' + want[eid].map(function (v) { return v.toFixed(2); }).join(','); }).join(' '));
+}
 console.log(fails ? fails + ' failed' : 'all passed');
 process.exit(fails ? 1 : 0);

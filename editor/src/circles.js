@@ -202,7 +202,7 @@ import { livePose } from './live.js';
       c.x = C[0]; c.y = C[1]; c.r = C[2];
     }
     // the ends at process i placed at phi: consumption and production at its antenna tips, the consumption on the side
-    // its line comes from; a modifier's on the side facing it. On circle C a side whose antenna is bent has its tip on
+    // its line comes from; a modifier's place turned with it (else on the side facing it). On circle C a side whose antenna is bent has its tip on
     // the circle, ANT of arc past the side middle; any other tip lies on the axis, ANT past the side (a straight antenna;
     // set free, both). Bent by the first segment, as the renderer (yrender hubPorts, follows): a side holding one of the
     // circle's own lines (ids), or a line whose next point (its first bend point, else the node at its other end) lies
@@ -236,6 +236,7 @@ import { livePose } from './live.js';
           if (sg && !arcSide[sg] && ((ids && ids.indexOf(e.id) >= 0) || follows(e, end, sg))) arcSide[sg] = 1;
         });
       });
+      var was = {}, now = {}, mods = [], offOf = function (e, end) { return e.path ? [num(e.path, end ? 'tx' : 'sx') || 0, num(e.path, end ? 'ty' : 'sy') || 0] : null; };
       edges2.forEach(function (e, k) {
         [0, 1].forEach(function (end) {
           if ((end ? e.t : e.s) !== i) return;
@@ -244,10 +245,22 @@ import { livePose } from './live.js';
             var sg = role === 'in' ? sIn : -sIn;
             if (arcSide[sg]) { var t = phi + sg * be; to = [C[0] + C[2] * Math.cos(t) - p[0], C[1] + C[2] * Math.sin(t) - p[1]]; }
             else to = [sg * a * T[0], sg * a * T[1]];
-          }
-          else { var q = (end ? e.s : e.t) == null ? [N[0], N[1]] : other(e, end), m = (q[0] * N[0] + q[1] * N[1]) >= 0 ? 1 : -1; to = [m * o / 2 * N[0], m * o / 2 * N[1]]; }
+            if (!was[role]) was[role] = offOf(e, end);
+            if (!now[role]) now[role] = to;
+          } else { mods.push([e, k, end]); return; }
           out.push({ k: k, end: end, to: to });
         });
+      });
+      // a modifier's place turned with the process, from its axis before (in to out) to the one just set; with no axis
+      // known, on the side facing its source
+      var axis = function (io) { return io['in'] && io.out ? [io.out[0] - io['in'][0], io.out[1] - io['in'][1]] : io.out ? io.out : io['in'] ? [-io['in'][0], -io['in'][1]] : null; };
+      var v0 = axis(was), v1 = axis(now), ok = v0 && v1 && Math.hypot(v0[0], v0[1]) >= 0.5 && Math.hypot(v1[0], v1[1]) >= 0.5;
+      var dth = ok ? Math.atan2(v1[1], v1[0]) - Math.atan2(v0[1], v0[0]) : 0, cs = Math.cos(dth), sn = Math.sin(dth);
+      mods.forEach(function (m3) {
+        var e = m3[0], end = m3[2], f = offOf(e, end), to;
+        if (ok && f) to = [f[0] * cs - f[1] * sn, f[0] * sn + f[1] * cs];
+        else { var q = (end ? e.s : e.t) == null ? [N[0], N[1]] : other(e, end), m = (q[0] * N[0] + q[1] * N[1]) >= 0 ? 1 : -1; to = [m * o / 2 * N[0], m * o / 2 * N[1]]; }
+        out.push({ k: m3[1], end: end, to: to });
       });
       return out;
     }
