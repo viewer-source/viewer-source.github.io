@@ -106,6 +106,16 @@ def meet(M, T, way=None):
         return 'N' if dy < 0 else 'S'
     return 'ESE' if dx > 0 else 'WSW'
 
+def facing(box, M, T):
+    # the place on a metabolite circle at M whose direction is nearest the way to T, the band of its name (E, W and
+    # the places beside them) left free
+    way = math.atan2(T[1] - M[1], T[0] - M[0])
+    def off(a):
+        p = anchor_point(box, a, True)
+        d = math.atan2(p[1] - M[1], p[0] - M[0]) - way
+        return abs(math.atan2(math.sin(d), math.cos(d)))
+    return min((a for a in ANCHOR if a not in ('E', 'ENE', 'ESE', 'W', 'WNW', 'WSW')), key=off)
+
 def rim(box, circle, P, Q):
     # where CellDesigner draws a line's end at the centre P of a node (towards Q): on its border, an ellipse for a
     # metabolite (the join of an added link is measured from there; tests/celldesigner/added-link-bends.xml)
@@ -408,6 +418,12 @@ def draw(diagram, ents, members, label, advanced, held=False):
             to = (c[0] + outs[0].source_at[0], c[1] + outs[0].source_at[1])
             Lt = math.hypot(to[0] - ti[0], to[1] - ti[1])
             if Lt >= 1:
+                # a straight line from a metabolite's centre: at the place facing the tip, the name's band left free
+                # (meet's four places would bring it in from the side)
+                if not rb and N[r_].kind == 'SimpleChemical' and math.hypot(*ins[0].source_at) <= 0.5:
+                    ra = facing(box[r_], cen(r_), ti); A = anchor_point(front[r_], ra, True)
+                if not qb and N[q_].kind == 'SimpleChemical' and math.hypot(*outs[0].target_at) <= 0.5:
+                    qa = facing(box[q_], cen(q_), to); B = anchor_point(front[q_], qa, True)
                 sq, ep, k = ((ti[0] + to[0]) / 2, (ti[1] + to[1]) / 2), [to_frame(A, B, ti), to_frame(A, B, to)], 1
                 f = ((to[0] - ti[0]) / Lt, (to[1] - ti[1]) / Lt)
         met = mods or gates or len(ins) > 1 or len(outs) > 1

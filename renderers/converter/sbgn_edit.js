@@ -2581,7 +2581,6 @@
     if (bent) { t = T.text(); G = gml(t, opt); }
     var E = {}, done = {}, ol = opt && opt.beadEnds === 'outline';   // 2. the ends: processes level or upright, a circle line's end at a molecule at its centre
     R.forEach(function (r) {
-      r.ids.forEach(function (eid) { var e = G.edge[eid]; [false, true].forEach(function (atEnd) { var id = atEnd ? e.t : e.s; if (!procCls(gCls(G, id))) endPut(E, eid, atEnd, [0, 0]); }); });
       r.ms.forEach(function (id) {
         if (!procCls(gCls(G, id)) || done[id]) return;
         done[id] = 1;
@@ -2593,6 +2592,18 @@
       if (done[pid] || !beadOfR(G.node[pid].geo.parentNode)) return;
       var b = G.node[pid].box;
       levelEndsOf(G, pid, function (u) { return ol ? outlineAt(b[2], b[3], u) : beadReach(G, pid, opt); }, E, levelU);
+    });
+    R.forEach(function (r) {   // a circle line's end at a molecule: on its box's border facing the line's other end (a tip as saved, else that node's centre), so a tool placing it by the side it meets takes the facing side
+      r.ids.forEach(function (eid) {
+        var e = G.edge[eid];
+        [false, true].forEach(function (atEnd) {
+          var id = atEnd ? e.t : e.s, oid = atEnd ? e.s : e.t;
+          if (procCls(gCls(G, id))) return;
+          var c = gCentre(G, id), oc = gCentre(G, oid), o = E[eid] && E[eid][atEnd ? 'sx' : 'tx'] != null ? [E[eid][atEnd ? 'sx' : 'tx'], E[eid][atEnd ? 'sy' : 'ty']] : procCls(gCls(G, oid)) ? offAt(e, !atEnd) : [0, 0];
+          var q = [oc[0] + o[0], oc[1] + o[1]], P = boxExit(G.node[id].box, c, q);
+          endPut(E, eid, atEnd, [P[0] - c[0], P[1] - c[1]]);
+        });
+      });
     });
     T = new Tags(t, G.doc);
     endsSet(T, G, E);
