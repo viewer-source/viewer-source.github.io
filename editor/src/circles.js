@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { GE, HANDLE, Y, asSpace, bendLocks, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy, warn } from './core.js';
+import { GE, HANDLE, Y, asSpace, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy, warn } from './core.js';
 import { sbJs } from './engines.js';
 import { link, tool } from './create.js';
 
@@ -525,6 +525,56 @@ import { link, tool } from './create.js';
       if (d) d.ringW = w;
       return ref + w;
     }
+    // ---- the arrow keys on a member selected alone (notes/make-a-circle/keys.md): it slides along its circle, never off it.
+    // The arrow read against the tangent there (along it: that way; across it: clockwise inward, anticlockwise outward),
+    // a held key keeping its first way; 1 of arc a press, Shift 10; held 21 before its neighbours; a process of a circle
+    // at the four places goes to the next free place. Written as a drop (settle), presses in a row one undo step
+    var kKey, kRun;   // set in __run1: kKey { id, key, dir } of the key held; kRun { id, b0, t }: the run of presses since what holds the member was settled
+    function ringDir(a, u) {   // +1 clockwise (the angle growing, y down), -1 anticlockwise
+      var t = u[0] * -Math.sin(a) + u[1] * Math.cos(a), r = u[0] * Math.cos(a) + u[1] * Math.sin(a), n = Math.hypot(u[0], u[1]) || 1;
+      if (Math.abs(t) / n > Math.sin(15 * Math.PI / 180)) return t > 0 ? 1 : -1;
+      return r > 0 ? -1 : 1;
+    }
+    function keyed(d, e) {
+      if (!active() || shared.selN.length !== 1 || shared.selP.length || shared.svSel) return false;
+      var i = shared.selN[0], n = nodes2[i];
+      if (!n || !placeable(i) || shared.selE.some(function (k) { return !edges2[k] || (edges2[k].s !== i && edges2[k].t !== i); })) return false;   // alone, or with its own lines
+      var L = list(), k = -1;
+      L.forEach(function (c, j) { if (k < 0 && c.m.indexOf(n.id) >= 0 && onIt(circleOf(c), i)) k = j; });
+      if (k < 0) return false;
+      var c = L[k], C = circleOf(c), a = angleOf(C, centre(i)), step = Math.max(Math.abs(d[0]), Math.abs(d[1]));
+      if (!kKey || kKey.id !== n.id || kKey.key !== e.key || !e.repeat) kKey = { id: n.id, key: e.key, dir: ringDir(a, [Math.sign(d[0]), Math.sign(d[1])]) };
+      var dir = kKey.dir, TAU = 2 * Math.PI, to = null;
+      if (isProc(i) && !anyAng(c)) {   // the next free place that way, if it fits before the neighbour
+        var ix = idx(), taken = {};
+        c.m.forEach(function (o) { var j = ix[o]; if (j == null || j === i || !isProc(j)) return; taken[nearPlace(angleOf(C, centre(j)))] = 1; });
+        var order = PLACES.map(function (q, m) { return { m: m, w: (((q - a) * dir) % TAU + TAU) % TAU }; }).filter(function (o) { return o.w > 1e-6 && !taken[o.m]; }).sort(function (p, q) { return p.w - q.w; });
+        if (order.length) { var q2 = PLACES[order[0].m], h = held(c, i, q2, true, null); if (h != null && Math.abs((((h - a) * dir) % TAU + TAU) % TAU - order[0].w) < 1e-6) to = q2; }   // reached that way round, not past a neighbour the other way
+      } else to = held(c, i, a + dir * step / c.r, true, null);
+      if (to == null || dir * Math.atan2(Math.sin(to - a), Math.cos(to - a)) < 1e-9) return true;   // no room that way (or held back the other way, a member left nearer than the floor by a drag): nothing moves
+      var b = boxOf(i), p = spot(C, i, to), nb = {}, id = n.id, eids = shared.selE.map(function (k2) { return edges2[k2].id; });
+      if (!kRun || kRun.id !== id) { if (kRun) { clearTimeout(kRun.t); holders(kRun); } kRun = { id: id, b0: b, t: 0 }; }   // where the run of presses started, for what holds it once the keys stop
+      nb[i] = [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]].map(function (v) { return +fmt(v); });
+      commit(null, { name: 'moved along its circle', ids: [id], merge: true, parsed: true, sel: [id], selE: eids, write: function () {
+        busy++; try { setBoxes(nb); settle(c, C, C); } finally { busy--; }
+        save(L);
+      } });
+      var run = kRun; clearTimeout(run.t); run.t = setTimeout(function () { holders(run); }, 150);
+      return true;
+    }
+    // once the keys stop: what holds the member settled as after a plain drag (a compartment left or joined, the holders
+    // grown), in the run's undo step; Full editing only, as core.js's own arrow keys
+    function holders(run) {
+      if (kRun === run) kRun = null;
+      var id = run.id, b0 = run.b0; run.b0 = null;
+      if (!b0 || !full() || !active()) return;
+      var j = idx()[id];
+      if (j == null) return;
+      var set = new Set([j]), B0 = function (k) { return k === j ? b0 : boxOf(k); }, before = {};
+      nodes2.forEach(function (q, k) { before[q.id] = B0(k); });
+      holdSettle(regroup('plain', set, boxOf, B0), { grow: tops(set, false).map(function (k) { return nodes2[k].id; }), before: before, moving: [id] },
+        function () { render(); paint(); }, function () { render(); paint(); });
+    }
     // after the drop (core.js fixMoved, in the move's step): a node on a circle joins it (or stays), its lines laid along
     // it and a process's ports set; a member dropped off it leaves, its lines kept as they are
     function dropped(set) {
@@ -660,9 +710,10 @@ import { link, tool } from './create.js';
     function __run1() {
     KEY = 'atlas-circles'; THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10;   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
     PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
-    escFor = false; sel = -1; tap = null; drag = null; snapAt = -1; busy = 0; aaMemo = [null, null]; ownKey = null; ownSet = new Map(); blk = null; note = '';
+    escFor = false; sel = -1; tap = null; drag = null; snapAt = -1; busy = 0; kKey = null; kRun = null; aaMemo = [null, null]; ownKey = null; ownSet = new Map(); blk = null; note = '';
     paintFix.push(marks); snapFix.push(snap); moveFix.push(dropped); parseFix.push(follow); commitFix.push(grow); commitFix.push(keep);
     bendLocks.push(function (id) { return owned().has(id); });
+    keyTake.push(keyed);
     railed.push(function (id) { return active() && list().some(function (c) { return c.m.indexOf(id) >= 0; }); });   // a circle's member: no Put on line or Take off line
     ownSels.push(function () { return sel >= 0 && active(); });   // the map's own block hidden while a circle is selected (create.js palShow)
     ownMenus.push(ownAt); ownCursors.push(cursor);

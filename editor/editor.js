@@ -20454,7 +20454,7 @@
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
         ["Right click on a node of a selection: Make a circle (Settings, Circles)", "the selected nodes joined in one loop put on a circle: molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes. With Process on its line ticked too: every member at its own angle, each process turned with the circle, any number of processes", "SBGN-ML, GraphML"],
-        ["Right click on empty space: Add circle (Settings, Circles)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it, when Process on its line is ticked too), a drag further takes it off; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside moves it with them, Delete removes it", "SBGN-ML, GraphML"],
+        ["Right click on empty space: Add circle (Settings, Circles)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it, when Process on its line is ticked too), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside moves it with them, Delete removes it", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on a process: Put on line (Settings, Process on its line)", "the process on the straight line between its two neighbours, turned with it; dragged, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
@@ -28640,6 +28640,105 @@
     if (d) d.ringW = w;
     return ref + w;
   }
+  var kKey;
+  var kRun;
+  function ringDir(a, u) {
+    var t = u[0] * -Math.sin(a) + u[1] * Math.cos(a), r = u[0] * Math.cos(a) + u[1] * Math.sin(a), n = Math.hypot(u[0], u[1]) || 1;
+    if (Math.abs(t) / n > Math.sin(15 * Math.PI / 180)) return t > 0 ? 1 : -1;
+    return r > 0 ? -1 : 1;
+  }
+  function keyed(d, e) {
+    if (!active() || shared.selN.length !== 1 || shared.selP.length || shared.svSel) return false;
+    var i = shared.selN[0], n = nodes2[i];
+    if (!n || !placeable(i) || shared.selE.some(function(k2) {
+      return !edges2[k2] || edges2[k2].s !== i && edges2[k2].t !== i;
+    })) return false;
+    var L = list2(), k = -1;
+    L.forEach(function(c2, j) {
+      if (k < 0 && c2.m.indexOf(n.id) >= 0 && onIt(circleOf(c2), i)) k = j;
+    });
+    if (k < 0) return false;
+    var c = L[k], C = circleOf(c), a = angleOf(C, centre(i)), step2 = Math.max(Math.abs(d[0]), Math.abs(d[1]));
+    if (!kKey || kKey.id !== n.id || kKey.key !== e.key || !e.repeat) kKey = { id: n.id, key: e.key, dir: ringDir(a, [Math.sign(d[0]), Math.sign(d[1])]) };
+    var dir = kKey.dir, TAU = 2 * Math.PI, to = null;
+    if (isProc(i) && !anyAng(c)) {
+      var ix = idx(), taken = {};
+      c.m.forEach(function(o) {
+        var j = ix[o];
+        if (j == null || j === i || !isProc(j)) return;
+        taken[nearPlace(angleOf(C, centre(j)))] = 1;
+      });
+      var order = PLACES3.map(function(q, m) {
+        return { m, w: ((q - a) * dir % TAU + TAU) % TAU };
+      }).filter(function(o) {
+        return o.w > 1e-6 && !taken[o.m];
+      }).sort(function(p2, q) {
+        return p2.w - q.w;
+      });
+      if (order.length) {
+        var q2 = PLACES3[order[0].m], h = held2(c, i, q2, true, null);
+        if (h != null && Math.abs(((h - a) * dir % TAU + TAU) % TAU - order[0].w) < 1e-6) to = q2;
+      }
+    } else to = held2(c, i, a + dir * step2 / c.r, true, null);
+    if (to == null || dir * Math.atan2(Math.sin(to - a), Math.cos(to - a)) < 1e-9) return true;
+    var b = boxOf(i), p = spot2(C, i, to), nb = {}, id = n.id, eids = shared.selE.map(function(k2) {
+      return edges2[k2].id;
+    });
+    if (!kRun || kRun.id !== id) {
+      if (kRun) {
+        clearTimeout(kRun.t);
+        holders(kRun);
+      }
+      kRun = { id, b0: b, t: 0 };
+    }
+    nb[i] = [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]].map(function(v) {
+      return +fmt(v);
+    });
+    commit(null, { name: "moved along its circle", ids: [id], merge: true, parsed: true, sel: [id], selE: eids, write: function() {
+      busy++;
+      try {
+        setBoxes(nb);
+        settle3(c, C, C);
+      } finally {
+        busy--;
+      }
+      save2(L);
+    } });
+    var run = kRun;
+    clearTimeout(run.t);
+    run.t = setTimeout(function() {
+      holders(run);
+    }, 150);
+    return true;
+  }
+  function holders(run) {
+    if (kRun === run) kRun = null;
+    var id = run.id, b0 = run.b0;
+    run.b0 = null;
+    if (!b0 || !full() || !active()) return;
+    var j = idx()[id];
+    if (j == null) return;
+    var set = /* @__PURE__ */ new Set([j]), B0 = function(k) {
+      return k === j ? b0 : boxOf(k);
+    }, before = {};
+    nodes2.forEach(function(q, k) {
+      before[q.id] = B0(k);
+    });
+    settle(
+      regroup("plain", set, boxOf, B0),
+      { grow: tops(set, false).map(function(k) {
+        return nodes2[k].id;
+      }), before, moving: [id] },
+      function() {
+        render();
+        paint();
+      },
+      function() {
+        render();
+        paint();
+      }
+    );
+  }
   function dropped(set) {
     snapAt = -1;
     if (!active() || set.size !== 1) return;
@@ -28861,6 +28960,8 @@
     drag2 = null;
     snapAt = -1;
     busy = 0;
+    kKey = null;
+    kRun = null;
     aaMemo = [null, null];
     ownKey = null;
     ownSet = /* @__PURE__ */ new Map();
@@ -28875,6 +28976,7 @@
     bendLocks.push(function(id) {
       return owned().has(id);
     });
+    keyTake.push(keyed);
     railed.push(function(id) {
       return active() && list2().some(function(c) {
         return c.m.indexOf(id) >= 0;

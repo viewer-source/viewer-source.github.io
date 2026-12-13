@@ -2,7 +2,7 @@
 // on small SBGN-ML maps written here, opened by Add map from file:
 //   0. Settings, Proposed extensions, Circles ticked, Process on its line unticked: Make a circle on a loop of three
 //      molecules and three processes puts the processes at the level and upright places, none turned; a molecule
-//      nudged 3 (the circle fitted again) leaves them so; a level process dragged off at a slant stays level; a loop of five
+//      moved 3 by the keys (along the circle, notes/make-a-circle/keys.md) leaves them so; a level process dragged off at a slant stays level; a loop of five
 //      processes refused (four at most);
 //   1. both ticked: Make a circle on the loop of three: every member at its own angle, neighbours at least 21 apart
 //      along the circle, every process's two ports in the file on the circle within 0.05, the processes off the four
@@ -136,13 +136,13 @@ function LOOP(n, r, lbl) {
     ok('0. undone: no circle', (await circles()).length === 0);
     await redo();
     ok('0. redone: as made', (await now()) === made0);
-    // a molecule nudged 3 by the keys: the circle fitted again, its processes still level or upright
+    // a molecule moved 3 by the keys (along the circle): its processes still level or upright
     await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.waitForTimeout(300);
     var q0 = await nodeAt('m0'); await page.mouse.click(q0[0], q0[1]); await page.waitForTimeout(400);
     for (var kk = 0; kk < 3; kk++) { await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(400); }
     await page.waitForTimeout(1500);
     var Fn = await file(), tn = await Promise.all(PROC3.map(turnOf));
-    ok('0. a molecule nudged 3: the processes still level or upright, drawn level', PROC3.every(function (p) { return levelPorts(Fn[p]); }) && tn.every(function (t) { return t === 0; }), JSON.stringify([tn, (await circles())[0]]));
+    ok('0. a molecule moved 3 by the keys: the processes still level or upright, drawn level', PROC3.every(function (p) { return levelPorts(Fn[p]); }) && tn.every(function (t) { return t === 0; }), JSON.stringify([tn, (await circles())[0]]));
     await open('loop3a.sbgn', LOOP(3, 130, 'T'), '"T2"'); await make();
     // a level process dragged 80 off at a slant: it keeps its own way (level stays level)
     var F0b = await file(), pw = PROC3.filter(function (p) { var g = F0b[p]; return Math.abs(g.p[0][1] - g.p[1][1]) < 0.02; })[0];
