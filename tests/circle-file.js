@@ -7,12 +7,12 @@
 //   3. the lines made sharp: plain bend points, no control point left; made rounded: the rounded mark, no control point;
 //   4. setCircles: the circle written once in the map's drawing extension beside a choice already there, read back by
 //      circlesOf; written again unchanged; taken out: the file as before (a drawing element made for it goes with it);
-//   5. circlesCheck: the circle kept as written; a member moved 3 off: dropped; a line between neighbours 1.5 off:
-//      kept, 6 off or written straight: dropped; a member deleted: its id left out, the circle kept; a modifier between members is not counted;
+//   5. circlesCheck: the circle kept as written; a member moved 3 off: let go (book/file-form.md); a line between neighbours 1.5 off:
+//      kept, 6 off or written straight: kept too (the file form); a member deleted: its id left out, the circle kept; a modifier between members is not counted;
 //   6. a file from another tool with its own cubic pieces (45 degrees, not written by this editor), opened and written with no change: kept
 //      byte for byte.
 //   7. a process at 45 degrees with its tips along the tangent on the circle: kept when its own ports (in GraphML its
-//      lines' ends) run along that turn, dropped when they are level (circlesCheck and graphmlCirclesCheck).
+//      lines' ends) run along that turn, kept too when they are level (the file form, book/file-form.md; circlesCheck and graphmlCirclesCheck).
 //   node tests/circle-file.js
 var path = require('path'), here = path.join(__dirname, '..');
 var se = require(path.join(here, 'renderers/converter/sbgn_edit.js')), sr = require(path.join(here, 'renderers/converter/sbgnml_read.js'));
@@ -70,12 +70,13 @@ ok(se.write(s4, back, opt) === s4, '4. the editor\'s write keeps the circle');
 // 5
 ok(se.circlesCheck(s4, null, opt) === s4, '5. a circle that fits: kept as written');
 var moved = s4.replace(/(<glyph id="m2"[\s\S]*?<bbox x=")([\d.]+)/, function (m0, a, x) { return a + (parseFloat(x) + 3); });
-ok(se.circlesOf(se.circlesCheck(moved, null, opt), opt).length === 0, '5. a member moved 3 off: the circle dropped');
+var kept5 = se.circlesOf(se.circlesCheck(moved, null, opt), opt);
+ok(kept5.length === 1 && kept5[0].m.length === 3, '5. a member moved 3 off: let go, the circle kept with the other three (book/file-form.md, point 6)');
 var a1pts = function (s, d) { return s.replace(/<arc id="a1"[\s\S]*?<\/arc>/, function (a) { return a.replace(/(<(?:next|point)\s[^>]*?x=")([-\d.]+)"/g, function (m, p, x) { return p + (+x + d) + '"'; }); }); };
 ok(se.circlesOf(se.circlesCheck(a1pts(s4, 1.5), null, opt), opt).length === 1, '5. a line between neighbours 1.5 off (the morning form of processes with antennas): the circle kept');
-ok(se.circlesOf(se.circlesCheck(a1pts(s4, 6), null, opt), opt).length === 0, '5. a line between neighbours 6 off: the circle dropped');
+ok(se.circlesOf(se.circlesCheck(a1pts(s4, 6), null, opt), opt).length === 1, '5. a line between neighbours 6 off, its members on the circle: kept (the file form, turned back on opening)');
 var straight = s4.replace(/(<arc id="a1"[^>]*>\s*<start[^>]*\/>)[\s\S]*?(<end [^>]*?)\s*>[\s\S]*?<\/end>/, '$1$2/>');
-ok(!/<arc id="a1"[\s\S]*?<point[\s\S]*?<\/arc>\s*<arc id="a2"/.test(straight) && se.circlesOf(se.circlesCheck(straight, null, opt), opt).length === 0, '5. a line between neighbours straight: the circle dropped');
+ok(!/<arc id="a1"[\s\S]*?<point[\s\S]*?<\/arc>\s*<arc id="a2"/.test(straight) && se.circlesOf(se.circlesCheck(straight, null, opt), opt).length === 1, '5. a line between neighbours straight: kept (the file form)');
 var gone = s4.replace(/\s*<glyph id="m3"[\s\S]*?<\/glyph>/, '').replace(/\s*<arc id="a[23]"[\s\S]*?<\/arc>/g, ''), cg = se.circlesOf(se.circlesCheck(gone, null, opt), opt);
 ok(cg.length === 1 && cg[0].m.join() === 'm0,m1,m2', '5. a member deleted: its id left out, the circle kept (' + JSON.stringify(cg) + ')');
 var mod = s4.replace('</map>', '  <arc id="x" class="modulation" source="m0" target="m2"><start x="170" y="300"/><end x="430" y="300"/></arc>\n  </map>');
@@ -98,8 +99,8 @@ var tc = function (turned) {
     '<arc id="o" class="production" source="p.2" target="e"><start x="' + f(c[0] + u[0]) + '" y="' + f(c[1] + u[1]) + '"/><end x="360" y="320"/></arc>\n  </map>\n</sbgn>\n';
 };
 ok(se.circlesOf(se.circlesCheck(tc(true), null, opt), opt).length === 1, '7. a process at 45 degrees, its ports along the turn: on its circle, kept');
-ok(se.circlesOf(se.circlesCheck(tc(false), null, opt), opt).length === 0, '7. the same square with level ports: not on it, the circle dropped');
+ok(se.circlesOf(se.circlesCheck(tc(false), null, opt), opt).length === 1, '7. the same square with level ports: the file form, kept');
 ok(se.graphmlCircles(se.graphmlCirclesCheck(se.circlesIn(tc(true), conv(tc(true)), opt), null, opt), opt).length === 1, '7. its GraphML, the ends along the turn: kept');
-ok(se.graphmlCircles(se.graphmlCirclesCheck(se.circlesIn(tc(false), conv(tc(false)), opt), null, opt), opt).length === 0, '7. its GraphML, the ends level: the circle dropped');
+ok(se.graphmlCircles(se.graphmlCirclesCheck(se.circlesIn(tc(false), conv(tc(false)), opt), null, opt), opt).length === 1, '7. its GraphML, the ends level: kept');
 console.log(fails ? fails + ' failed' : 'all passed');
 process.exit(fails ? 1 : 0);

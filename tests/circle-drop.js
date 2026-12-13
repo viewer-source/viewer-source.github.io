@@ -48,7 +48,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   await page.mouse.up(); await page.waitForTimeout(2000);
   var c = (await page.evaluate(function () { return window.m2EditCircles(); }))[0];
   ok('2. dropped away from the four places: still a member', c.m.indexOf('pARG') >= 0, JSON.stringify(c.m));
-  var t = await page.evaluate(function () { return window.m2EditNow().text; });
+  var t = await page.evaluate(function () { return window.m2EditNow().ed; });
   var g = /<glyph id="pARG"[\s\S]*?<\/glyph>/.exec(t)[0], bb = /<bbox x="([-\d.]+)" y="([-\d.]+)" w="([-\d.]+)" h="([-\d.]+)"/.exec(g).slice(1).map(Number);
   var ports = [], re = /<port id="[^"]*" x="([-\d.]+)" y="([-\d.]+)"/g, m;
   while ((m = re.exec(g))) ports.push([+m[1], +m[2]]);

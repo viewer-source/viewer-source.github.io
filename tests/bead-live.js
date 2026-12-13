@@ -48,7 +48,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && !!window.sbgn_edit; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
   };
-  var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
+  var now = function () { return page.evaluate(function () { return window.m2EditNow().ed; }); };
   // the map as GraphML (an SBGN-ML file read as the editor reads it), for sbgn_edit's own measures
   var G = function () { return page.evaluate(function () { var s = window.m2EditState(), t = null; Object.keys(s).forEach(function (k) { if (s[k] && typeof s[k].text === 'string') t = s[k].text; }); return t; }); };
   var menuAt = async function (p) { await page.keyboard.press('Escape'); await page.mouse.click(p[0], p[1], { button: 'right' }); await page.waitForTimeout(400);

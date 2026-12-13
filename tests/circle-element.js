@@ -61,10 +61,10 @@ function PAIR(r) {
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
   }
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circle-element-'));
-  var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
+  var now = function () { return page.evaluate(function () { return window.m2EditNow().ed; }); };
   var circles = function () { return page.evaluate(function () { return window.m2EditCircles ? window.m2EditCircles() : null; }); };
   var boxes = function () { return page.evaluate(function () {   // the glyphs' boxes and the arcs' points, from the map's SBGN-ML
-    var d = new DOMParser().parseFromString(window.m2EditNow().text, 'text/xml'), o = { g: {}, a: {} };
+    var d = new DOMParser().parseFromString(window.m2EditNow().ed, 'text/xml'), o = { g: {}, a: {} };
     Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) {
       var bb = Array.prototype.filter.call(g.children, function (c) { return c.localName === 'bbox'; })[0];
       if (bb) o.g[g.getAttribute('id')] = ['x', 'y', 'w', 'h'].map(function (k) { return parseFloat(bb.getAttribute(k)); });

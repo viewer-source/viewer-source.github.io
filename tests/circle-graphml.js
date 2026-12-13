@@ -5,8 +5,8 @@
 //   2. the circle written as the graph's property Circles (a key for graph, its data the graph's first child), read back
 //      the same; written again unchanged; taken out: the file as before, key and data gone;
 //   3. a key named Circles already there (as yEd writes it back, under another id): used, no second key;
-//   4. graphmlCirclesCheck: kept as written; a member moved 3 off: dropped; a line between neighbours made straight:
-//      dropped; a member deleted: its id left out, the circle kept; a modifier into a process on the circle: not counted;
+//   4. graphmlCirclesCheck: kept as written; a member moved 3 off: let go; a line between neighbours made straight:
+//      kept (the file form, book/file-form.md); a member deleted: its id left out, the circle kept; a modifier into a process on the circle: not counted;
 //   5. an empty map; yEd's xml:space kept; 6. the map shifted; 7. the file as yEd saved it, nodes renumbered.
 //   node tests/circle-graphml.js
 var path = require('path'), here = path.join(__dirname, '..');
@@ -38,9 +38,10 @@ ok((y2.match(/attr.name="Circles"/g) || []).length === 1 && /<data key="d77">cir
 ok(se.graphmlCirclesCheck(g2, null, opt) === g2, '4. a circle that fits: kept as written');
 var re = new RegExp('(<node id="' + mem[1] + '"[\\s\\S]*?<y:Geometry [^>]*?y=")([-\\d.]+)');
 var moved = g2.replace(re, function (m0, a, x) { return a + (parseFloat(x) + 3); });
-ok(moved !== g2 && se.graphmlCircles(se.graphmlCirclesCheck(moved, null, opt), opt).length === 0, '4. a member moved 3 toward the centre: the circle dropped');
+var kept4 = se.graphmlCircles(se.graphmlCirclesCheck(moved, null, opt), opt);
+ok(moved !== g2 && kept4.length === 1 && kept4[0].m.length === 3, '4. a member moved 3 toward the centre: let go, the circle kept with the other three');
 var straight = g2.replace(/(<edge id="a1"[\s\S]*?)<y:QuadCurveEdge([^>]*)>([\s\S]*?)<\/y:QuadCurveEdge>/, function (m0, a, at, inner) { return a + '<y:PolyLineEdge>' + inner.replace(/<y:Point [^>]*\/>\s*/g, '') + '</y:PolyLineEdge>'; });
-ok(straight !== g2 && se.graphmlCircles(se.graphmlCirclesCheck(straight, null, opt), opt).length === 0, '4. a line between neighbours straight: the circle dropped');
+ok(straight !== g2 && se.graphmlCircles(se.graphmlCirclesCheck(straight, null, opt), opt).length === 1, '4. a line between neighbours straight: kept (the file form)');
 var gone = g2.replace(new RegExp('\\s*<node id="' + mem[3] + '"[\\s\\S]*?</node>'), '').replace(/\s*<edge id="a[23]"[\s\S]*?<\/edge>/g, ''), cg = se.graphmlCircles(se.graphmlCirclesCheck(gone, null, opt), opt);
 ok(cg.length === 1 && cg[0].m.length === 3 && cg[0].m.indexOf(mem[3]) < 0, '4. a member deleted: its id left out, the circle kept');
 var across = g2.replace('</graph>', '<edge id="x1" source="' + mem[0] + '" target="' + mem[2] + '"><data key="d9"><y:PolyLineEdge><y:Path sx="0" sy="0" tx="0" ty="0"/><y:Arrows source="none" target="standard"/></y:PolyLineEdge></data></edge>\n</graph>');

@@ -18,11 +18,13 @@
 //   9. the circle in the SBGN-ML file (book/make-a-circle-3.html, rules 2 to 4): after Make a circle the file holds one
 //      <circle> in the map's drawing extension with the four members, and the four lines as points on the circle every
 //      15 degrees or less, each with two control points, no curve mark; the file opened again as another map: the circle
-//      there; opened with ERK moved 5 off: no circle, the drawing as the file has it.
+//      there; opened with ERK moved 5 off: no circle, the drawing as the file has it. Since book/file-form.md: what is saved
+//      holds the four lines straight (the editor's own text the curves); opened again, turned back and saved byte for byte;
+//      with ERK moved 5 off, ERK let go and the circle kept with the other three.
 //  11. a circle an earlier version kept in this browser: taken into the file once editing starts, a step of its own;
 //      another file's left alone
 //  10. the same loop as GraphML: Make a circle keeps the circle as the graph's property Circles (nothing in this browser),
-//      undone and redone with the file; opened again: there; opened with ERK moved 5 off: none.
+//      undone and redone with the file; opened again: there, saved byte for byte; opened with ERK moved 5 off: ERK let go.
 // Nothing is saved (no token). No script error.
 //   node tests/circles.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 //   (REV=<commit>: the page's own changes since that commit applied to the page served; default HEAD)
@@ -71,10 +73,11 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   }
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circles-')), file = path.join(dir, 'erk-loop.sbgn');
   fs.writeFileSync(file, MAP);
-  var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
+  var now = function () { return page.evaluate(function () { return window.m2EditNow().ed; }); };   // the file as the editor holds it (turned)
+  var saved = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };   // as saved (book/file-form.md)
   var circles = function () { return page.evaluate(function () { return window.m2EditCircles ? window.m2EditCircles() : null; }); };
   var boxes = function () { return page.evaluate(function () {   // the glyphs' boxes and the arcs' points, from the map's SBGN-ML
-    var d = new DOMParser().parseFromString(window.m2EditNow().text, 'text/xml'), o = { g: {}, a: {} };
+    var d = new DOMParser().parseFromString(window.m2EditNow().ed, 'text/xml'), o = { g: {}, a: {} };
     Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) {
       var bb = Array.prototype.filter.call(g.children, function (c) { return c.localName === 'bbox'; })[0];
       if (bb) o.g[g.getAttribute('id')] = ['x', 'y', 'w', 'h'].map(function (k) { return parseFloat(bb.getAttribute(k)); });
@@ -154,6 +157,8 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   ok('9. the file holds the circle once, in the map\'s drawing extension', (tc.match(/<circle /g) || []).length === 1 && new RegExp('<drawing xmlns="https://viewer-source.github.io/ns/drawing"[^>]*>\\s*<circle id="circle1" cx="[\\d.]+" cy="[\\d.]+" r="[\\d.]+" members="' + c.m.join(' ') + '"/>').test(tc), tc.slice(0, 600));
   ok('9. the four lines as SBGN-ML\'s own curve: each piece two control points, no curve mark', arcs1.length === 4 && arcs1.every(function (a) { return !/curve=/.test(a) && /<end [^>]*>\s*<point [^>]*\/>\s*<point /.test(a) && (a.match(/<point /g) || []).length === 2 * ((a.match(/<next /g) || []).length + 1); }), arcs1.join('\n'));
   ok('9. their points on the circle, at most 15 degrees apart', ['a1', 'a2', 'a3', 'a4'].every(function (a) { var P = B.a[a]; return P.every(function (p, i) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r) < 0.6 && (!i || Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) <= 2 * c.r * Math.sin(Math.PI / 24) + 0.6); }); }), JSON.stringify(B.a));
+  var tf = await saved(), arcsF = tf.match(/<arc id="a[1-4]"[\s\S]*?<\/arc>/g) || [];
+  ok('9. saved (book/file-form.md): the circle kept, the four lines straight, no bend or control point', (tf.match(/<circle /g) || []).length === 1 && arcsF.length === 4 && arcsF.every(function (a) { return !/<next |<point /.test(a); }), arcsF.join('\n'));
   var R = await ring();
   ok('the ring drawn while editing', !!R);
   ok('the ring not in the map drawing', !(await page.$('#m2-img circle.m2-ed-ring')));
@@ -313,11 +318,13 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
     await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('DUSP6') >= 0; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
     return circles();
   };
-  var C9 = await reopen('erk-loop-again.sbgn', tc);
+  var C9 = await reopen('erk-loop-again.sbgn', tf);
   ok('9. the file opened again: its circle there, every member', C9.length === 1 && C9[0].m.join() === c1m, JSON.stringify(C9));
-  var off5 = tc.replace(/(<glyph id="erk"[\s\S]*?<bbox x=")([-\d.]+)/, function (m0, a, x) { return a + (parseFloat(x) + 5); });
+  ok('9. turned back as made: the four lines along the circle again', ((await now()).match(/<arc id="a[1-4]"[\s\S]*?<\/arc>/g) || []).every(function (a) { return /<point /.test(a); }));
+  ok('9. and saved as it was opened, byte for byte', (await saved()) === tf);
+  var off5 = tf.replace(/(<glyph id="erk"[\s\S]*?<bbox x=")([-\d.]+)/, function (m0, a, x) { return a + (parseFloat(x) + 5); });
   C9 = await reopen('erk-loop-moved.sbgn', off5);
-  ok('9. opened with ERK moved 5 off: no circle', off5 !== tc && C9.length === 0, JSON.stringify(C9));
+  ok('9. opened with ERK moved 5 off: ERK let go, the circle kept with the other three (book/file-form.md, point 6)', off5 !== tf && C9.length === 1 && C9[0].m.indexOf('erk') < 0 && C9[0].m.length === 3, JSON.stringify(C9));
 
   // 10. a GraphML map (the same loop as yEd GraphML, sbgnml_read): the circle kept as the graph's property Circles
   var GM = require('../renderers/converter/sbgnml_read.js').graphml(MAP, { DOMParser: require('@xmldom/xmldom').DOMParser }).text;
@@ -341,11 +348,14 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   ok('10. undo: the property gone with it', !/attr.name="Circles"/.test(await now()) && (await circles()).length === 0);
   await key('Control+Shift+z');
   ok('10. redo: back', (await now()) === tg && (await circles()).length === 1);
-  var G10 = await reopenG('erk-loop-again.graphml', tg);
+  var tgF = await saved();
+  ok('10. saved: the circle\'s lines straight', /attr.name="Circles"/.test(tgF) && !/QuadCurveEdge/.test(tgF));
+  var G10 = await reopenG('erk-loop-again.graphml', tgF);
+  ok('10. and saved as it was opened, byte for byte', (await saved()) === tgF);
   ok('10. the GraphML opened again: its circle there', G10.length === 1 && G10[0].m.join() === Cg[0].m.join(), JSON.stringify(G10));
-  var offG = tg.replace(/(<node id="erk"[\s\S]*?<y:Geometry [^>]*?x=")([-\d.]+)/, function (m0, a, x) { return a + (parseFloat(x) + 5); });   // toward the centre, as 9
+  var offG = tgF.replace(/(<node id="erk"[\s\S]*?<y:Geometry [^>]*?x=")([-\d.]+)/, function (m0, a, x) { return a + (parseFloat(x) + 5); });   // toward the centre, as 9
   G10 = await reopenG('erk-loop-moved.graphml', offG);
-  ok('10. opened with ERK moved 5 off: no circle', offG !== tg && G10.length === 0, JSON.stringify(G10));
+  ok('10. opened with ERK moved 5 off: ERK let go, the circle kept with the other three', offG !== tgF && G10.length === 1 && G10[0].m.indexOf('erk') < 0 && G10[0].m.length === 3, JSON.stringify(G10));
 
   // 11. a circle an earlier version kept in this browser (localStorage atlas-circles, by the map's name): taken into the
   //     file once editing of the map starts, a step of its own (undone: gone from the file), the browser's entry cleared;

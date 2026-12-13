@@ -131,7 +131,7 @@ ok('8. a 40 by 20 process at 45 degrees: its width along the circle (turned ' + 
 var c9 = se.setGraphmlCircles(g8, CIR, opt);
 ok('9. graphmlCirclesCheck keeps a circle holding a turned process', se.graphmlCirclesCheck(c9, null, opt) === c9);
 var c9off = se.setGraphmlCircles(laid(turned(3)), CIR, opt);
-ok('9. its tips 3 off the circle: the circle dropped', se.graphmlCircles(se.graphmlCirclesCheck(c9off, null, opt), opt).length === 0);
+ok('9. its tips 3 off the circle, its centre on its rail: kept, turned back on opening (book/file-form.md)', se.graphmlCircles(se.graphmlCirclesCheck(c9off, null, opt), opt).length === 1);
 // 10. a logic gate member
 var gt = map(false).replace('<glyph id="p2" class="process">', '<glyph id="p2" class="and">');
 var on8 = function (dgr) { var a = dgr * Math.PI / 180; return [(CX + R * Math.cos(a)).toFixed(4), (CY + R * Math.sin(a)).toFixed(4)]; }, gA = on8(84), gB = on8(96);

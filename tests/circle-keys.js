@@ -50,10 +50,10 @@ function LOOP(n, r, lbl) {
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
   }
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circle-keys-'));
-  var now = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
+  var now = function () { return page.evaluate(function () { return window.m2EditNow().ed; }); };
   var circles = function () { return page.evaluate(function () { return window.m2EditCircles ? window.m2EditCircles() : null; }); };
   var file = function () { return page.evaluate(function () {   // the glyphs' boxes and ports, from the map's SBGN-ML
-    var d = new DOMParser().parseFromString(window.m2EditNow().text, 'text/xml'), o = {};
+    var d = new DOMParser().parseFromString(window.m2EditNow().ed, 'text/xml'), o = {};
     Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) {
       var bb = Array.prototype.filter.call(g.children, function (c) { return c.localName === 'bbox'; })[0], P = Array.prototype.filter.call(g.children, function (c) { return c.localName === 'port'; });
       if (bb) o[g.getAttribute('id')] = { b: ['x', 'y', 'w', 'h'].map(function (k) { return parseFloat(bb.getAttribute(k)); }), p: P.map(function (q) { return [parseFloat(q.getAttribute('x')), parseFloat(q.getAttribute('y'))]; }) };
