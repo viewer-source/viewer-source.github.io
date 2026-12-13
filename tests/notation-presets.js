@@ -73,7 +73,7 @@ function viewerHunks() {
     var o = { preset: document.getElementById('m2-set-preset').value, rows: {}, eyes: {} };
     Array.prototype.forEach.call(document.querySelectorAll('#m2-setwin input[data-n]'), function (c) { o.rows[c.dataset.n] = c.checked; });
     Array.prototype.forEach.call(document.querySelectorAll('#m2-setwin .m2-set-eye'), function (b) { o.eyes[b.dataset.k] = b.getAttribute('aria-pressed') === 'true'; });
-    o.fan = document.getElementById('m2-set-fanout').checked; o.cdsbgn = document.getElementById('m2-set-cdsbgn').checked;
+    o.fan = document.getElementById('m2-set-fanout').checked; o.bead = document.getElementById('m2-set-bead').checked; o.ring = document.getElementById('m2-set-ring').checked; o.cdsbgn = document.getElementById('m2-set-cdsbgn').checked;
     o.heads = Array.prototype.map.call(document.querySelectorAll('.m2-set-not .m2-set-padk'), function (p) { return p.textContent; }).join('|');
     o.pdo = document.querySelector('#m2-setwin input[data-n="rn"]').closest('label').textContent.trim();
     return o;
@@ -81,7 +81,7 @@ function viewerHunks() {
   var choose = async function (name) { await page.selectOption('#m2-set-preset', name); await page.waitForTimeout(500); };
   var undo = async function () { await page.mouse.click(700, 880); await page.keyboard.press('Meta+z'); await page.waitForTimeout(700); };
   await page.goto(base, { waitUntil: 'load' });
-  await page.evaluate(function () { ['atlas-notation', 'atlas-cd-compatible', 'atlas-show-sites', 'atlas-hide-sites', 'atlas-proposed-fanout', 'atlas-cd-sbgn-open', 'atlas-edit-palette', 'atlas-hide-binding', 'atlas-hide-clones'].forEach(function (k) { localStorage.removeItem(k); }); localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); });
+  await page.evaluate(function () { ['atlas-notation', 'atlas-cd-compatible', 'atlas-show-sites', 'atlas-hide-sites', 'atlas-proposed-fanout', 'atlas-proposed-bead', 'atlas-proposed-circle', 'atlas-cd-sbgn-open', 'atlas-edit-palette', 'atlas-hide-binding', 'atlas-hide-clones'].forEach(function (k) { localStorage.removeItem(k); }); localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-edit-level', 'full'); });
   await require('./lib/open-map.js').byAddress(page, base, id);
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(3500);
@@ -89,6 +89,7 @@ function viewerHunks() {
   var s0 = await set(), p0 = await shown();
   ok('1. Settings, Notation: preset All allowed, six ticks, seven eyes, four headings', s0.preset === 'All allowed' && Object.keys(s0.rows).length === 6 && Object.keys(s0.eyes).length === 7 && s0.heads === 'Limits|New maps start with|Proposed extensions|On CellDesigner maps', s0);
   ok('1. All allowed: every eye open, no limit ticked, Demerge links ticked, Process Description only named so', Object.keys(s0.eyes).every(function (k) { return s0.eyes[k]; }) && !s0.rows.cdc && !s0.rows.sbgn && !s0.rows.rn && s0.fan && s0.pdo === 'Process Description only', s0);
+  ok('1. All allowed, the default: Process on its line and Circles ticked', s0.bead && s0.ring, s0);
   ok('2. the panel: every notation tick, Demerge links, no Show sites; the fold names All allowed', p0.pcdc && p0.psbgn && p0.pstrict && p0.pbind && p0.pclone && p0.pfan && !p0.psites && p0.fold === 'All allowed', p0);
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(300);
   await page.click('.m2-ed-pfoldb'); await page.waitForTimeout(300);
@@ -105,12 +106,15 @@ function viewerHunks() {
   await choose('Learning SBGN');
   var s1 = await set(), p1 = await shown();
   ok('3. Learning SBGN: every eye crossed; Strict SBGN, Process Description only, association, clone markers, the unit on; Demerge links off', Object.keys(s1.eyes).every(function (k) { return !s1.eyes[k]; }) && s1.rows.sbgn && s1.rows.rn && s1.rows.bind && s1.rows.clone && s1.rows.prot && s1.cdsbgn && !s1.fan, s1);
+  ok('3. Learning SBGN: Process on its line and Circles off, kept so', !s1.bead && !s1.ring && await page.evaluate(function () { return localStorage.getItem('atlas-proposed-bead') === 'off' && localStorage.getItem('atlas-proposed-circle') === 'off'; }), s1);
   ok('3. Learning SBGN panel: no tick, the fold names Learning SBGN', !p1.pcdc && !p1.psbgn && !p1.pstrict && !p1.pbind && !p1.pclone && !p1.pfan && p1.fold === 'Learning SBGN', p1);
   ok('3. kept: Replace on, Demerge links off', await page.evaluate(function () { return localStorage.getItem('atlas-cd-sbgn-open') === 'on' && localStorage.getItem('atlas-proposed-fanout') === 'off'; }));
   await undo();
   var s2 = await set(), p2 = await shown();
-  ok('4. Cmd+Z: All allowed again, one step', s2.preset === 'All allowed' && JSON.stringify(s2.rows) === JSON.stringify(s0.rows) && JSON.stringify(p2) === JSON.stringify(p0), { s: s2, p: p2 });
+  ok('4. Cmd+Z: All allowed again, one step', s2.preset === 'All allowed' && s2.bead && s2.ring && JSON.stringify(s2.rows) === JSON.stringify(s0.rows) && JSON.stringify(p2) === JSON.stringify(p0), { s: s2, p: p2 });
   await choose('CellDesigner');
+  var s4b = await set();
+  ok('6. CellDesigner: Process on its line and Circles off', !s4b.bead && !s4b.ring, s4b);
   var p4 = await shown();
   ok('6. CellDesigner panel: no tick, the fold names CellDesigner', !p4.pcdc && !p4.psbgn && !p4.pstrict && !p4.pbind && !p4.pclone && !p4.pfan && p4.fold === 'CellDesigner', p4);
   await page.click('#m2-setwin .m2-set-eye[data-k="cdc"]'); await page.waitForTimeout(500);
@@ -122,6 +126,13 @@ function viewerHunks() {
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(400); await page.click('.m2-ed-pfan input'); await page.waitForTimeout(400); await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(400);
   var s6 = await set();
   ok('8. the panel tick sets Settings, Demerge links (off, Custom)', !s6.fan && s6.preset === 'Custom' && await page.evaluate(function () { return localStorage.getItem('atlas-proposed-fanout') === 'off'; }), s6);
+  await choose('All allowed');
+  await page.click('#m2-set-ring'); await page.waitForTimeout(300);
+  var s6b = await set();
+  ok('8b. Circles unticked under All allowed: Custom, kept off', !s6b.ring && s6b.bead && s6b.preset === 'Custom' && await page.evaluate(function () { return localStorage.getItem('atlas-proposed-circle') === 'off'; }), s6b);
+  await undo();
+  var s6c = await set();
+  ok('8b. Cmd+Z: Circles ticked, All allowed again', s6c.ring && s6c.preset === 'All allowed', s6c);
   await page.click('#m2-setwin input[data-n="sbgn"]'); await page.waitForTimeout(400);
   await page.click('#m2-setwin .m2-set-eye[data-k="sbgn"]'); await page.waitForTimeout(400);
   ok('9. Strict SBGN on and hidden: the editor keeps to it', await page.evaluate(function () { var n = JSON.parse(localStorage.getItem('atlas-notation') || '{}'); return !!n.val && n.val.sbgn === true && n.show.sbgn === false; }) && !(await shown()).psbgn && (await set()).rows.rn !== undefined);

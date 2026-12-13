@@ -1757,31 +1757,33 @@ page, so its styles keep the base they were made on).
     FANOUT = v;
     try { if (v) localStorage.removeItem(FAN_KEY); else localStorage.setItem(FAN_KEY, 'off'); } catch (e) {}
     document.getElementById('m2-set-fanout').checked = FANOUT;
+    noteShow();   // the preset's name follows, also on an undo
   }
   document.getElementById('m2-set-fanout').checked = FANOUT;
   document.getElementById('m2-set-fanout').addEventListener('change', function () { setFanout(this.checked); });
   // Proposed extensions, Process on its line (the bead: core.js m2EditTurn's Put on line; a CellDesigner map read with
-  // its holds, celldesigner.js cdHo) and Circles (circles.js m2EditRing: Make a circle, Add circle). Unticked by default,
-  // outside the presets; they change what the menus offer, never how a map is drawn: a process on its line and a circle
-  // already on a map are drawn, kept, taken off and deleted either way. Kept in the browser, undone as every setting.
-  // The one tick these replaced (atlas-experimental) is read once into both
-  var BEAD_KEY = 'atlas-proposed-bead', RING_KEY = 'atlas-proposed-circle', BEAD = false, RING = false;
+  // its holds, celldesigner.js cdHo) and Circles (circles.js m2EditRing: Make a circle, Add circle). Ticked by default
+  // (the preset All allowed), off in the other presets; they change what the menus offer, never how a map is drawn: a
+  // process on its line and a circle already on a map are drawn, kept, taken off and deleted either way. Kept in the
+  // browser ('off' when unticked), undone as every setting
+  var BEAD_KEY = 'atlas-proposed-bead', RING_KEY = 'atlas-proposed-circle', BEAD = true, RING = true;
   try {
-    if (localStorage.getItem('atlas-experimental') === 'on') { localStorage.setItem(BEAD_KEY, 'on'); localStorage.setItem(RING_KEY, 'on'); }
     localStorage.removeItem('atlas-experimental');
-    BEAD = localStorage.getItem(BEAD_KEY) === 'on'; RING = localStorage.getItem(RING_KEY) === 'on';
+    BEAD = localStorage.getItem(BEAD_KEY) !== 'off'; RING = localStorage.getItem(RING_KEY) !== 'off';
   } catch (e) {}
   function setBead(v) {
     setDid(setBead, BEAD, v);
     BEAD = v;
-    try { if (v) localStorage.setItem(BEAD_KEY, 'on'); else localStorage.removeItem(BEAD_KEY); } catch (e) {}
+    try { if (v) localStorage.removeItem(BEAD_KEY); else localStorage.setItem(BEAD_KEY, 'off'); } catch (e) {}
     document.getElementById('m2-set-bead').checked = BEAD;
+    noteShow();   // the preset's name follows, also on an undo
   }
   function setRing(v) {
     setDid(setRing, RING, v);
     RING = v;
-    try { if (v) localStorage.setItem(RING_KEY, 'on'); else localStorage.removeItem(RING_KEY); } catch (e) {}
+    try { if (v) localStorage.removeItem(RING_KEY); else localStorage.setItem(RING_KEY, 'off'); } catch (e) {}
     document.getElementById('m2-set-ring').checked = RING;
+    noteShow();   // the preset's name follows, also on an undo
   }
   document.getElementById('m2-set-bead').checked = BEAD;
   document.getElementById('m2-set-bead').addEventListener('change', function () { setBead(this.checked); });
@@ -1796,22 +1798,23 @@ page, so its styles keep the base they were made on).
     CDSBGN = v;
     try { if (v) localStorage.setItem(CDSBGN_KEY, 'on'); else localStorage.removeItem(CDSBGN_KEY); } catch (e) {}
     document.getElementById('m2-set-cdsbgn').checked = CDSBGN;
+    noteShow();   // the preset's name follows, also on an undo
   }
   document.getElementById('m2-set-cdsbgn').checked = CDSBGN;
   document.getElementById('m2-set-cdsbgn').addEventListener('change', function () { setCdSbgn(this.checked); });
   // Notation (Settings): the edit panel's choices, each a value (its tick) and whether the panel shows it (its eye);
   // hidden, the value here holds on every map edited (the editor reads V.notation). Kept in this browser, undone as every
-  // setting: CellDesigner compatible, Demerge links and Replace CellDesigner-only glyphs keep their own keys;
+  // setting: CellDesigner compatible, Demerge links, Process on its line, Circles and Replace CellDesigner-only glyphs keep their own keys;
   // the eyes and the other values one key, atlas-notation ({ show, val }). Strict SBGN and Reduced notation shown: each
   // map's own, a map with none taking the value here; association, clone markers and the protein's unit shown: the
   // map's file, a new map taking the value here. A preset fills every row; the list says Custom when none matches
   var NOTE_KEY = 'atlas-notation', CDC_KEY = 'atlas-cd-compatible';
   var N_SHOW0 = { cdc: 1, sbgn: 1, rn: 1, prot: 1, bind: 1, clone: 1, fan: 1 }, N_VAL0 = { sbgn: 0, rn: 1, prot: 0, bind: 0, clone: 0 };
-  // each row [value, shown]; cdsbgn has no eye
+  // each row [value, shown]; bead, ring and cdsbgn have no eye
   var PRESETS = [
-    ['All allowed', { cdc: [0, 1], sbgn: [0, 1], rn: [1, 1], prot: [0, 1], bind: [0, 1], clone: [0, 1], fan: [1, 1], cdsbgn: [0] }],
-    ['Learning SBGN', { cdc: [0, 0], sbgn: [1, 0], rn: [0, 0], prot: [1, 0], bind: [1, 0], clone: [1, 0], fan: [0, 0], cdsbgn: [1] }],
-    ['CellDesigner', { cdc: [1, 0], sbgn: [0, 0], rn: [1, 0], prot: [0, 0], bind: [1, 0], clone: [0, 0], fan: [0, 0], cdsbgn: [0] }]
+    ['All allowed', { cdc: [0, 1], sbgn: [0, 1], rn: [1, 1], prot: [0, 1], bind: [0, 1], clone: [0, 1], fan: [1, 1], bead: [1], ring: [1], cdsbgn: [0] }],
+    ['Learning SBGN', { cdc: [0, 0], sbgn: [1, 0], rn: [0, 0], prot: [1, 0], bind: [1, 0], clone: [1, 0], fan: [0, 0], bead: [0], ring: [0], cdsbgn: [1] }],
+    ['CellDesigner', { cdc: [1, 0], sbgn: [0, 0], rn: [1, 0], prot: [0, 0], bind: [1, 0], clone: [0, 0], fan: [0, 0], bead: [0], ring: [0], cdsbgn: [0] }]
   ];
   var noteMemo = null;   // { show, val, preset } as kept, read once per change (the editor asks at every paint)
   function noteNow() { if (!noteMemo) { noteMemo = noteGet(); noteMemo.preset = presetNow(); } return noteMemo; }
@@ -1825,7 +1828,7 @@ page, so its styles keep the base they were made on).
   function notePut(n) { noteMemo = null; try { localStorage.setItem(NOTE_KEY, JSON.stringify(n)); } catch (e) {} }
   function noteVal(k, n) {
     if (k === 'cdc') { try { return localStorage.getItem(CDC_KEY) === 'on'; } catch (e) { return false; } }
-    return k === 'fan' ? FANOUT : k === 'cdsbgn' ? CDSBGN : (n || noteGet()).val[k];
+    return k === 'fan' ? FANOUT : k === 'bead' ? BEAD : k === 'ring' ? RING : k === 'cdsbgn' ? CDSBGN : (n || noteGet()).val[k];
   }
   function presetNow() {
     var n = noteGet(), hit = PRESETS.filter(function (P) {
@@ -1833,15 +1836,15 @@ page, so its styles keep the base they were made on).
     })[0];
     return hit ? hit[0] : 'Custom';
   }
-  var N_KEYS = [NOTE_KEY, CDC_KEY, FAN_KEY, CDSBGN_KEY];
+  var N_KEYS = [NOTE_KEY, CDC_KEY, FAN_KEY, BEAD_KEY, RING_KEY, CDSBGN_KEY];
   function noteRead() {   // the kept keys read again (a preset, an undo): the drawing, the editor and the block follow
     noteMemo = null;
-    try { FANOUT = localStorage.getItem(FAN_KEY) !== 'off'; CDSBGN = localStorage.getItem(CDSBGN_KEY) === 'on'; } catch (e) {}
-    document.getElementById('m2-set-fanout').checked = FANOUT; document.getElementById('m2-set-cdsbgn').checked = CDSBGN;
+    try { FANOUT = localStorage.getItem(FAN_KEY) !== 'off'; BEAD = localStorage.getItem(BEAD_KEY) !== 'off'; RING = localStorage.getItem(RING_KEY) !== 'off'; CDSBGN = localStorage.getItem(CDSBGN_KEY) === 'on'; } catch (e) {}
+    document.getElementById('m2-set-fanout').checked = FANOUT; document.getElementById('m2-set-bead').checked = BEAD; document.getElementById('m2-set-ring').checked = RING; document.getElementById('m2-set-cdsbgn').checked = CDSBGN;
     noteShow();
     if (window.m2EditAllowed) window.m2EditAllowed();
   }
-  function noteShow() {   // also from showSettings: a setting undone or changed in the edit panel (Hide sites, Demerge links, CellDesigner compatible)
+  function noteShow() {   // also from showSettings and the setters of Demerge links, Process on its line, Circles and Replace: a setting undone or changed in the edit panel
     if (!PRESETS) return;   // before the block's code has run
     noteMemo = null;
     var n = noteGet(), sel = document.getElementById('m2-set-preset'), now = presetNow();
@@ -1866,7 +1869,7 @@ page, so its styles keep the base they were made on).
       Object.keys(N_VAL0).forEach(function (k) { n.val[k] = !!R[k][0]; });
       notePut(n);
       [[CDC_KEY, 'cdc'], [CDSBGN_KEY, 'cdsbgn']].forEach(function (q) { try { if (R[q[1]][0]) localStorage.setItem(q[0], 'on'); else localStorage.removeItem(q[0]); } catch (e) {} });
-      try { if (R.fan[0]) localStorage.removeItem(FAN_KEY); else localStorage.setItem(FAN_KEY, 'off'); } catch (e) {}   // on unless kept off
+      [[FAN_KEY, 'fan'], [BEAD_KEY, 'bead'], [RING_KEY, 'ring']].forEach(function (q) { try { if (R[q[1]][0]) localStorage.removeItem(q[0]); else localStorage.setItem(q[0], 'off'); } catch (e) {} });   // on unless kept off
     });
   }
   noteShow();
@@ -1880,7 +1883,6 @@ page, so its styles keep the base they were made on).
       });
     });
   });
-  ['m2-set-fanout', 'm2-set-cdsbgn'].forEach(function (id) { document.getElementById(id).addEventListener('change', noteShow); });   // their setters do not call showSettings
   Array.prototype.forEach.call(document.querySelectorAll('#m2-setwin .m2-set-eye'), function (b) {
     b.addEventListener('click', function () { b.blur(); noteDo(function () { var n = noteGet(); n.show[b.dataset.k] = !n.show[b.dataset.k]; notePut(n); }); });
   });
@@ -6051,7 +6053,7 @@ page, so its styles keep the base they were made on).
     ty: { get: function () { return ty; }, set: function (v) { ty = v; } },
     byId: { get: function () { return byId; } },
     ver: { get: function () { return ver; } },
-    recolour: { get: function () { return recolour; } }, sites: { get: function () { return SITES || grid.classList.contains('m2-editing'); } }, setSites: { get: function () { return setSites; } }, notation: { get: function () { return noteNow(); } }, setFanout: { get: function () { return function (v) { setFanout(v); noteShow(); }; } }, openNotation: { get: function () { return openNotation; } },   // Show sites (the palette's tick box), as recolour puts it
+    recolour: { get: function () { return recolour; } }, sites: { get: function () { return SITES || grid.classList.contains('m2-editing'); } }, setSites: { get: function () { return setSites; } }, notation: { get: function () { return noteNow(); } }, setFanout: { get: function () { return setFanout; } }, openNotation: { get: function () { return openNotation; } },   // Show sites (the palette's tick box), as recolour puts it
     schemeFill: { get: function () { return schemeFill; } },   // the CellDesigner palette's Default colours (cdcreate.js cdColour)
     img: { get: function () { return img; }, set: function (v) { img = v; } },
     fit: { get: function () { return fit; } },
