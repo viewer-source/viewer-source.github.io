@@ -4105,7 +4105,8 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         if (!bd.add) { shared.selN = []; shared.selP = []; shared.selE = []; }
         var a = [Math.min(bd.x, bd.x2), Math.min(bd.y, bd.y2)], c = [Math.max(bd.x, bd.x2), Math.max(bd.y, bd.y2)];
         nodes2.forEach(function (n, i) { var b = boxOf(i); if (shared.F.square(n.id) != null) return; if (b[0] >= a[0] && b[1] >= a[1] && b[0] + b[2] <= c[0] && b[1] + b[3] <= c[1] && shared.selN.indexOf(i) < 0) shared.selN.push(i); });
-        points.forEach(function (p, i) { var X = num(p, 'x'), Y2 = num(p, 'y'); if (X >= a[0] && Y2 >= a[1] && X <= c[0] && Y2 <= c[1] && shared.selP.indexOf(i) < 0) shared.selP.push(i); });
+        var heldB = lockedPts();   // a line held by a part (a circle's): its bend points not taken, as by a click (hit)
+        points.forEach(function (p, i) { var X = num(p, 'x'), Y2 = num(p, 'y'); if (!heldB.has(i) && X >= a[0] && Y2 >= a[1] && X <= c[0] && Y2 <= c[1] && shared.selP.indexOf(i) < 0) shared.selP.push(i); });
         shared.part = null; paint(); return;
       }
       dragEnd(e);

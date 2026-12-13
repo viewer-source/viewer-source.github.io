@@ -27404,9 +27404,10 @@
         if (shared.F.square(n.id) != null) return;
         if (b[0] >= a[0] && b[1] >= a[1] && b[0] + b[2] <= c[0] && b[1] + b[3] <= c[1] && shared.selN.indexOf(i) < 0) shared.selN.push(i);
       });
+      var heldB = lockedPts();
       points.forEach(function(p, i) {
         var X = num(p, "x"), Y2 = num(p, "y");
-        if (X >= a[0] && Y2 >= a[1] && X <= c[0] && Y2 <= c[1] && shared.selP.indexOf(i) < 0) shared.selP.push(i);
+        if (!heldB.has(i) && X >= a[0] && Y2 >= a[1] && X <= c[0] && Y2 <= c[1] && shared.selP.indexOf(i) < 0) shared.selP.push(i);
       });
       shared.part = null;
       paint();
@@ -28987,6 +28988,7 @@
     );
   }
   function dropped(set, alone) {
+    var heldOn = snapAt;
     snapAt = -1;
     if (set.size > 1) {
       slideDrop(set, alone);
@@ -29000,8 +29002,8 @@
     })[0];
     loose = null;
     shared.loose = null;
-    L.forEach(function(c) {
-      var on2 = onIt(circleOf(c), i), was = c.m.indexOf(id) >= 0;
+    L.forEach(function(c, k) {
+      var on2 = k === heldOn || onIt(circleOf(c), i), was = c.m.indexOf(id) >= 0;
       if (on2 && placeable(i)) {
         if (!was) c.m.push(id);
         var ix = idx(), ms = c.m.map(function(o) {

@@ -664,15 +664,15 @@ import { livePose } from './live.js';
     // after the drop (core.js fixMoved, in the move's step): a node on a circle joins it (or stays), its lines laid along
     // it and a process's ports set; a member dropped off it leaves, its lines kept as they are
     function dropped(set, alone) {
-      snapAt = -1;
+      var heldOn = snapAt; snapAt = -1;   // the circle the drag held it on (snap): on it whatever its ends, which settle turns
       if (set.size > 1) { slideDrop(set, alone); return; }
       slid = null;
       if (!active() || set.size !== 1) return;
       var i = set.values().next().value, id = nodes2[i].id, L = list(), ch = false, lev = null;
       var lg = loose, from = lg && lg.id === id && L.filter(function (c) { return c.id === lg.cid && c.m.indexOf(id) >= 0; })[0];   // the circle its let-go lines were laid along, while it is still a member
       loose = null; shared.loose = null;
-      L.forEach(function (c) {
-        var on2 = onIt(circleOf(c), i), was = c.m.indexOf(id) >= 0;
+      L.forEach(function (c, k) {
+        var on2 = k === heldOn || onIt(circleOf(c), i), was = c.m.indexOf(id) >= 0;
         if (on2 && placeable(i)) {
           if (!was) c.m.push(id);
           var ix = idx(), ms = c.m.map(function (o) { return ix[o]; }).filter(function (j) { return j != null; });
