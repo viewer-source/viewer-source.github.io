@@ -1067,9 +1067,10 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     function realizerOf(el) { return GE.realizerOf(el); }   // the node's own yEd realizer (of a group: the one shown)
     // after a move of nodes (a drag, the keys): each function given the nodes moved (their indices) puts what it keeps in
     // place (a terminal back onto its submap's border, create.js), in the same undo step
-    var moveFix, parseFix, keyTake, paintFix, snapFix, commitFix, bendLocks, ownSels;
+    var moveFix, parseFix, keyTake, paintFix, snapFix, commitFix, bendLocks, ownSels, railed;
     function __run15() {   // run at start, in order (__start)
-    moveFix = [], parseFix = [], paintFix = [], snapFix = [], commitFix = [], bendLocks = []; ownSels = [];   // ownSels: a part's own element selected (a circle, circles.js), the map's block in the Edit window hidden (create.js palShow)
+    moveFix = [], parseFix = [], paintFix = [], snapFix = [], commitFix = [], bendLocks = []; ownSels = []; railed = [];   // railed: a node a part keeps on its own line (a circle's member, circles.js), offered neither Put on line nor Take off line
+      // ownSels: a part's own element selected (a circle, circles.js), the map's block in the Edit window hidden (create.js palShow)
       // bendLocks: a part's lines whose bend points are its own (circles.js), neither drawn nor taken by a press   // parseFix: after the nodes are read, a format's part adds what moves with what (create.js terminals)
     keyTake = [];
     }   // an arrow key on the selection taken by a part of its own (create.js: a terminal round its submap): f(d, the key's event) true when taken
@@ -2871,7 +2872,10 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       return !(e.t != null && nodes2[e.t].hub) && e.arr[0] === 'none' && e.arr[1] === 'none' && !nodes2[n].eq ? 'in' : 'out';
     }
     function hubPorts() {   // the ports as the renderer draws them, per node id: [port one, port two, anything coming in]
-      if (!shared.hpMemo || shared.hpMemo[0] !== shared.text) shared.hpMemo = [shared.text, window.yrender.render(docText === shared.text ? doc : shared.text, {}).ports];   // the editor's own drawing sets it (drawGraphml): this only before it
+      if (!shared.hpMemo || shared.hpMemo[0] !== shared.text) {   // the editor's own drawing sets it (drawGraphml): this only before it, with the format's circles (a process turned on one)
+        var cs; try { cs = shared.F && shared.F.circles ? shared.F.circles.read() : undefined; } catch (e) { cs = undefined; }
+        shared.hpMemo = [shared.text, window.yrender.render(docText === shared.text ? doc : shared.text, { circles: cs }).ports];
+      }
       return shared.hpMemo[1];
     }
     // the processes put on their line (Settings, Process on its line: Put on line, m2EditTurn), by id, for the map as it is now; none where
@@ -2884,10 +2888,14 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     // where a bead's two lines end in the file: on the level box's outline for a GraphML map (F.beads 'outline': yEd draws no
     // antennas), else at the turned antennas' tips
     // a process on its line: the unit vector its square is turned to (port one to port two, as yrender turns it), else null
+    // or a process on a circle at any angle (the turn the renderer gave it)
     function beadDir(i) {
       var n = nodes2[i];
-      if (!n || !n.hub || !window.yrender || beadIds().indexOf(n.id) < 0) return null;
-      var P = hubPorts()[n.id], L = P ? Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) : 0;
+      if (!n || !n.hub || !window.yrender) return null;
+      var P = hubPorts()[n.id];
+      if (P && P.turn) return P.turn;
+      if (beadIds().indexOf(n.id) < 0) return null;
+      var L = P ? Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) : 0;
       return L > 0.5 ? [(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L] : null;
     }
     // point P in the frame of node i's box turned by u, so a turned square's handles are found as a level one's
@@ -2914,7 +2922,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       // the antennas' direction to the nearer quarter (they run level or upright), port one to port two; the corners those
       // of the box, where lines end at every process (an association's or dissociation's circle is drawn over its square)
       var L = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
-      if (L > 0.5 && beadIds().indexOf(n.id) >= 0) return sixPlaces([(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L], b[2] / 2, b[3] / 2);   // on its line: turned with it
+      if (L > 0.5 && (P.turn || beadIds().indexOf(n.id) >= 0)) return sixPlaces([(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L], b[2] / 2, b[3] / 2);   // on its line or on a circle at any angle: turned with it
       var hz = Math.abs(P[1][0] - P[0][0]) >= Math.abs(P[1][1] - P[0][1]);
       return sixPlaces(hz ? [Math.sign(P[1][0] - P[0][0]) || 1, 0] : [0, Math.sign(P[1][1] - P[0][1]) || 1], b[2] / 2, b[3] / 2);
     }
@@ -3740,6 +3748,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var h = hit(rclick);
       if (!h || h.n == null || !nodes2[h.n].hub) return null;
       var i = h.n, gate = nodes2[i].shape.kind === 'Operator', id = nodes2[i].id, SE = window.sbgn_edit;
+      if (railed.some(function (f) { return f(id); })) return { label: gate ? 'Turn logic gate' : 'Turn process', go: function () { turn(i); } };   // a circle's member: the circle is its line
       // a process on its line: Take off line in place of Turn process, offered with Process on its line unticked too, so it can be undone
       if (!gate && beadIds().indexOf(id) >= 0) return { label: 'Take off line', go: function () { commit(SE.beadOff(shared.text, id, beadOpt()), { name: 'take off line', sel: [id] }); } };
       var r = { label: gate ? 'Turn logic gate' : 'Turn process', go: function () { turn(i); } };
@@ -4277,4 +4286,4 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, bendLocks, ownSels, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

@@ -641,7 +641,7 @@
   // The circles of Make a circle (rings in rules.md): opt.circles ([{ id, x, y, r, m: [node ids] }], the editor's and
   // an SBGN-ML file's), else the graph's property Circles as a GraphML map keeps them. A circle's own lines and its
   // processes' antennas are drawn as exact arcs of it, whatever points the file holds
-  var RING_TOL = 2;
+  var RING_TOL = 2, TURN_MIN = Math.PI / 720;   // TURN_MIN: a quarter of a degree, under which a process on a circle is drawn level
   YMap.prototype.rings = function (L, keys) {
     var self = this;
     if (!L) {
@@ -768,8 +768,11 @@
         if (dist(two, [cx, cy]) <= bo) two = [cx + br * bu[0], cy + br * bu[1]];
       }
       if (n.polys0) n.polys = n.polys0;   // level again before any turn (a node kept from the drawing before may have been turned)
+      var ring = (self.ringsOf[nid] || []).filter(function (C) { return onRing(C, one) && onRing(C, two); })[0];   // a process on a circle: its antennas bent along it (rings in rules.md)
       if (n.bead && gin && gout) turn(n, one, two, cx, cy);   // a process on its line: turned with it (rules.md, Processes on their line)
+      else if (ring && gin && gout && n.kind === 'Process') n.turn = turn(n, one, two, cx, cy, true);   // a process (not a logic gate) on a circle at any angle: turned with it, by less than an eighth
       self.ports[nid] = [one, two, nid in ins];
+      if (n.turn) { self.ports[nid].turn = n.turn; n.turn = null; }
       if (!I.length && !O.length) return;   // no arcs: a bare glyph, its antennas grown by its first arc, in the direction it needs
       var st = n.stroke, col = st ? st[0] : '#000000', bw = st ? st[1] : 1;
       // a stick is part of its glyph: drawn in the glyph's border colour and width, whatever lines are attached (rules.md, hub_ports)
@@ -784,7 +787,6 @@
         if (dist(two, q) <= dist(one, q)) use2 = true; else use1 = true;
       });
       var d = '', d1, d2, s1 = '', s2 = '';
-      var ring = (self.ringsOf[nid] || []).filter(function (C) { return onRing(C, one) && onRing(C, two); })[0];   // a process on a circle: its antennas bent along it (rings in rules.md)
       var bent = function (tip, dd) { var q = ring && dist(dd, tip) < 1e-6 ? bentStick(ring, tip, [cx, cy], n.polys) : null; return q && q.map(function (p) { return num(p[0]) + ' ' + num(p[1]); }); };
       var b1, b2;
       if (use1) { d1 = self.stickEnd(nid, e1, one, I.length ? nIn : nIn.concat(nOut)); b1 = bent(one, d1); s1 = b1 ? 'M' + b1.join(' L') : 'M' + num(d1[0]) + ' ' + num(d1[1]) + ' L' + num(e1[0]) + ' ' + num(e1[1]); }   // reversible: either
@@ -799,15 +801,22 @@
   // round its centre, its outline with it (where lines and antennas stop); a text in it (the uncertain process's
   // question mark) stays level
   function outlineAt(w, h, u) { var ax = Math.abs(u[0]) > 1e-9 ? w / 2 / Math.abs(u[0]) : Infinity, ay = Math.abs(u[1]) > 1e-9 ? h / 2 / Math.abs(u[1]) : Infinity; return Math.min(ax, ay); }   // centre to where u leaves the box
-  function turn(n, one, two, cx, cy) {
+  // quarter: a process on a circle, turned only by the part of its tips' angle past the nearest quarter (an eighth at most),
+  // so the four level and upright places draw as a free process; the way it is turned, a unit vector, or null
+  function turn(n, one, two, cx, cy, quarter) {
     var a = Math.atan2(two[1] - one[1], two[0] - one[0]);
-    if (Math.abs(a) < 1e-6) return;
+    if (quarter) {   // the width along the tips' way when it lies within an eighth of level, the tie included (the editor's along), else the height
+      a -= Math.round(a / Math.PI) * Math.PI;
+      if (Math.abs(a) > Math.PI / 4 + 1e-9) a -= (a > 0 ? 1 : -1) * Math.PI / 2;
+    }
+    if (Math.abs(a) < (quarter ? TURN_MIN : 1e-6)) return null;
     var cs = Math.cos(a), sn = Math.sin(a), rot = function (q) { var dx = q[0] - cx, dy = q[1] - cy; return [cx + dx * cs - dy * sn, cy + dx * sn + dy * cs]; };
     n.polys0 = n.polys0 || n.polys;
     n.polys = n.polys0.map(function (poly) { return poly.map(rot); });
     var m = /^(<g data-n="[^"]*"[^>]*>)([\s\S]*)(<\/g>)$/.exec(n.svg), head = m ? m[1] : '', body = m ? m[2] : n.svg, tail = m ? m[3] : '', texts = [];
     body = body.replace(/<text[\s\S]*?<\/text>/g, function (x) { texts.push(x); return ''; });
     n.svg = head + '<g transform="rotate(' + num(a * 180 / Math.PI) + ' ' + num(cx) + ' ' + num(cy) + ')">' + body + '</g>' + texts.join('') + tail;
+    return [cs, sn];
   }
   YMap.prototype.stickEnd = function (nid, base, tip, near) {   // stick_end in rules.md
     var c = this.mid(nid), end = tip, self = this;
@@ -822,7 +831,9 @@
   };
   YMap.prototype.given = function (given, nid, side, path, ax, ay) {   // given in rules.md
     var g = this.nodes[nid].geo, ox = pyFloat(get(path, ax)), oy = pyFloat(get(path, ay)), bead = this.nodes[nid].bead && Math.hypot(ox, oy) > 0.5;   // a bead's end is given wherever it lies: a short antenna's tip on a slant stays inside the box's sides, and a GraphML map's own file puts it on the outline
-    if (!(nid + '\u0000' + side in given) && (bead || Math.abs(ox) > g[2] / 2 + 0.5 || Math.abs(oy) > g[3] / 2 + 0.5)) given[nid + '\u0000' + side] = [g[0] + g[2] / 2 + ox, g[1] + g[3] / 2 + oy];
+    var p = [g[0] + g[2] / 2 + ox, g[1] + g[3] / 2 + oy];
+    if (!bead && this.nodes[nid].kind === 'Process' && Math.abs(ox) > 0.5 && Math.abs(oy) > 0.5) bead = (this.ringsOf[nid] || []).some(function (C) { return onRing(C, p); });   // so is a process's tip on a slant on its circle (a process at any angle on it; a logic gate never)
+    if (!(nid + '\u0000' + side in given) && (bead || Math.abs(ox) > g[2] / 2 + 0.5 || Math.abs(oy) > g[3] / 2 + 0.5)) given[nid + '\u0000' + side] = p;
   };
   YMap.prototype.onStick = function (nid, p) {   // on_stick in rules.md
     var c = this.mid(nid), P = this.ports[nid];

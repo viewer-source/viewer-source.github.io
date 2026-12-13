@@ -10,7 +10,14 @@
 //      the antennas straight;
 //   5. a member moved 5 off the circle: its two lines and nothing else drawn as before;
 //   6. ringLine (the editor's hit line) gives the same points as the drawing's arcs;
-//   7. no arc for a line from a member to itself, nor for one with a bend point past an end.
+//   7. no arc for a line from a member to itself, nor for one with a bend point past an end;
+//   8. a process at any angle (notes/make-a-circle/angle.md): p1 at 60 degrees before the top, its tips on the circle along
+//      the tangent: its square turned with the circle (by the tangent's angle less a quarter turn, 30 degrees), its
+//      antennas bent along it within 0.05, the level process p2 not turned; ringLine still the arcs;
+//  10. a logic gate on the circle, its lines' ends on the circle on a slant (as Make a circle writes a molecule's):
+//      never turned (only processes are), its antennas from its level tips as before;
+//   9. graphmlCirclesCheck keeps that circle (a process's tips read along its turn); a turned process's tips moved 3
+//      off: dropped.
 //   node tests/circle-arcs.js
 var path = require('path'), here = path.join(__dirname, '..');
 var se = require(path.join(here, 'renderers/converter/sbgn_edit.js')), sr = require(path.join(here, 'renderers/converter/sbgnml_read.js'));
@@ -89,5 +96,45 @@ ok('7. a line from a member to itself: no arc', yr.ringLine(CIR, 'm1', 'm1', [[C
 var tip = [CX + H, CY - D], ta = Math.atan2(tip[1] - CY, tip[0] - CX) * 180 / Math.PI;
 ok('7. a bend point past the line\'s end: no arc the long way round, drawn as the file has it', yr.ringLine(CIR, 'p1', 'm1', [tip, at(ta / 2, 1.02), at(8, 1.02), [CX + R, CY]]) === null);
 ok('7. its bend points in order between the ends: the arc', !!yr.ringLine(CIR, 'p1', 'm1', [tip, at(ta * 2 / 3, 1.02), at(ta / 3, 1.02), [CX + R, CY]]));
+// 8. a process at any angle: p1 at -150 degrees (60 before the top), turned with the tangent there
+var PHI = -150 * Math.PI / 180, PC = [CX + D * Math.cos(PHI), CY + D * Math.sin(PHI)], PT = [-Math.sin(PHI), Math.cos(PHI)];
+var tipIn = [PC[0] - H * PT[0], PC[1] - H * PT[1]], tipOut = [PC[0] + H * PT[0], PC[1] + H * PT[1]];
+function turned(dTip) {   // the map of 1 to 7 with p1 at PHI, its ports at the tips along the tangent (moved dTip off the circle)
+  var t = map(false), f = function (v) { return v.toFixed(4); }, k = 1 + (dTip || 0) / R;
+  var ti = [CX + (tipIn[0] - CX) * k, CY + (tipIn[1] - CY) * k], to = [CX + (tipOut[0] - CX) * k, CY + (tipOut[1] - CY) * k];
+  t = t.replace(/<glyph id="p1"[\s\S]*?<\/glyph>/, '<glyph id="p1" class="process"><bbox x="' + f(PC[0] - S / 2) + '" y="' + f(PC[1] - S / 2) + '" w="' + S + '" h="' + S + '"/>' +
+    '<port id="p1.1" x="' + f(ti[0]) + '" y="' + f(ti[1]) + '"/><port id="p1.2" x="' + f(to[0]) + '" y="' + f(to[1]) + '"/></glyph>');
+  t = t.replace(/(<arc id="a1"[\s\S]*?<end x=")[^"]*(" y=")[^"]*/, function (m, a, b) { return a + f(ti[0]) + b + f(ti[1]); });
+  return t.replace(/(<arc id="a2"[\s\S]*?<start x=")[^"]*(" y=")[^"]*/, function (m, a, b) { return a + f(to[0]) + b + f(to[1]); });
+}
+var g8 = laid(turned()), r8 = draw(g8, CIR), N8 = groups(r8.svg, 'data-n'), E8 = groups(r8.svg, 'data-e');
+var rot = function (svg, id) { var m = new RegExp('<g data-n="' + id + '"[^>]*>[\\s\\S]*?<g transform="rotate\\(([-\\d.]+) ').exec(svg); return m ? +m[1] : null; };
+var a8 = rot(r8.svg, 'p1');
+ok('8. p1 at any angle: its square turned with the circle (' + a8 + ' degrees, 30 expected)', a8 !== null && Math.abs(a8 - 30) < 0.01);
+ok('8. its antennas bent along the circle (largest off ' + maxOff(N8.p1[0]).toFixed(4) + '), more than two points', !r8.errors.length && maxOff(N8.p1[0]) < 0.05 && N8.p1[0].length > 4);
+ok('8. p2, level at the bottom, not turned', rot(r8.svg, 'p2') === null);
+ok('8. its two lines still arcs of the circle', ['a1', 'a2'].every(function (k) { return E8[k] && maxOff(E8[k][0]) < 0.05; }));
+ok('8. the same map with no circle: p1 drawn level', rot(draw(g8, []).svg, 'p1') === null);
+// 8. a process 40 wide and 20 high at exactly 45 degrees: turned so its width runs along the circle (as the editor's along)
+var w45 = turned().replace(/<glyph id="p1"[\s\S]*?<\/glyph>/, function () {
+  var P = 135 * Math.PI / 180, h = 20 + A, d = Math.sqrt(R * R - h * h), c = [CX + d * Math.cos(P), CY + d * Math.sin(P)], T = [-Math.sin(P), Math.cos(P)], f = function (v) { return v.toFixed(4); };
+  return '<glyph id="p1" class="process"><bbox x="' + f(c[0] - 20) + '" y="' + f(c[1] - 10) + '" w="40" h="20"/><port id="p1.1" x="' + f(c[0] - h * T[0]) + '" y="' + f(c[1] - h * T[1]) + '"/><port id="p1.2" x="' + f(c[0] + h * T[0]) + '" y="' + f(c[1] + h * T[1]) + '"/></glyph>'; });
+var a45 = rot(draw(laid(w45), CIR).svg, 'p1');
+ok('8. a 40 by 20 process at 45 degrees: its width along the circle (turned ' + a45 + ', 45 expected: the tips run up to the left)', a45 !== null && Math.abs(a45 - 45) < 0.01);
+// 9. the opening check
+var c9 = se.setGraphmlCircles(g8, CIR, opt);
+ok('9. graphmlCirclesCheck keeps a circle holding a turned process', se.graphmlCirclesCheck(c9, null, opt) === c9);
+var c9off = se.setGraphmlCircles(laid(turned(3)), CIR, opt);
+ok('9. its tips 3 off the circle: the circle dropped', se.graphmlCircles(se.graphmlCirclesCheck(c9off, null, opt), opt).length === 0);
+// 10. a logic gate member
+var gt = map(false).replace('<glyph id="p2" class="process">', '<glyph id="p2" class="and">');
+var on8 = function (dgr) { var a = dgr * Math.PI / 180; return [(CX + R * Math.cos(a)).toFixed(4), (CY + R * Math.sin(a)).toFixed(4)]; }, gA = on8(84), gB = on8(96);
+gt = gt.replace(/(<arc id="a3"[\s\S]*?<end x=")[^"]*(" y=")[^"]*/, function (m, a, b) { return a + gA[0] + b + gA[1]; }).replace(/(<arc id="a4"[\s\S]*?<start x=")[^"]*(" y=")[^"]*/, function (m, a, b) { return a + gB[0] + b + gB[1]; });
+var gc = [CX, CY + D], gg = sr.graphml(gt, opt).text;   // the ends written at the gate on a slant, as the editor writes a member molecule's (circles.js molEnds)
+gg = gg.replace(/(<edge id="a3"[\s\S]*?<y:Path [^>]*?tx=")[^"]*(" ty=")[^"]*/, function (m, a, b) { return a + (gA[0] - gc[0]).toFixed(4) + b + (gA[1] - gc[1]).toFixed(4); })
+  .replace(/(<edge id="a4"[\s\S]*?<y:Path [^>]*?sx=")[^"]*(" sy=")[^"]*/, function (m, a, b) { return a + (gB[0] - gc[0]).toFixed(4) + b + (gB[1] - gc[1]).toFixed(4); });
+var gN = groups(draw(gg, CIR).svg, 'data-n').p2[0], gE = [gN[0], gN[gN.length - 1]];
+ok('10. (its ends written on a slant)', /<edge id="a3"[\s\S]*?<y:Path [^>]*?tx="10\.0/.test(gg));
+ok('10. a logic gate on the circle not turned, its antennas from the level tips its file does not give (' + JSON.stringify(gE) + ')', rot(draw(gg, CIR).svg, 'p2') === null && Math.abs(gE[0][1] - gE[1][1]) < 1e-6 && Math.abs(Math.abs(gE[0][0] - gE[1][0]) - 2 * H) < 1e-6);
 console.log(fails ? fails + ' failed' : 'all ok');
 process.exit(fails ? 1 : 0);

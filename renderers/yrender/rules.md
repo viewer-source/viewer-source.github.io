@@ -292,6 +292,11 @@ control points, which other tools draw as their own approximation, about 1 unit 
 - a process member whose two antenna tips lie on the circle has its antennas bent along it: from the tip along the
   circle to where the circle meets its square, so the circle runs on through the process; where it misses the square,
   the antenna stays straight;
+- such a process is turned with the circle at its own angle (a process at any angle, the editor's Make a circle step
+  6): its square rotated round its centre by its tips' angle less the nearest quarter turn, so under an eighth either
+  way; under a quarter of a degree it is drawn level, so the four places where the circle runs level or upright draw as
+  before. Its ports are taken where the file puts them when both lie on its circle on a slant (as a process on its
+  line's), and the turn is handed to the editor with them (`ports[id].turn`, the unit vector);
 - anything else, a member moved off its circle included, is drawn as before. The file is never changed by this.
 
 ## lead

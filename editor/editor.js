@@ -5068,10 +5068,10 @@
     }
     return r === "epn" && (c = cdClsOf(nodes2[i].id)) ? import_notation.default.nodeKind("celldesigner", c[0]) : null;
   }
-  function cdAsk(cls, s, t, held2) {
+  function cdAsk(cls, s, t, held3) {
     var ks = cdNt(s), kt = cdNt(t);
     if (!ks || !kt) return null;
-    return import_notation.default.allowed(cls, ks, kt, { sets: ["pd"].concat(cdStrict() ? [] : ["reduced"]), held: !!held2, check: function(c) {
+    return import_notation.default.allowed(cls, ks, kt, { sets: ["pd"].concat(cdStrict() ? [] : ["reduced"]), held: !!held3, check: function(c) {
       if (c === "oneInput") {
         var g = cdGateOf(t);
         return g && g.inputs && g.inputs.length ? "A NOT gate has one input, and this one has it." : null;
@@ -10168,7 +10168,7 @@
     }
   }
   function withMine(list3) {
-    var ids = {}, held2 = {};
+    var ids = {}, held3 = {};
     list3.forEach(function(m) {
       ids[m.id] = m;
     });
@@ -10177,7 +10177,7 @@
       if (!s) return;
       var waits = on && site && site.id === k || r.saved != null && r.text !== r.saved;
       if (waits || r.sha && s.src && s.src !== r.sha && Date.now() - r.at < 36e5) {
-        held2[r.site] = 1;
+        held3[r.site] = 1;
         return;
       }
       V.arrived[k] = r.site;
@@ -10193,7 +10193,7 @@
       }, 0);
     });
     list3 = siteNamed(list3.filter(function(m) {
-      return !held2[m.id];
+      return !held3[m.id];
     }));
     var moved = movedSites(), hid = siteHidden(), gh2 = !!(repo() && token()), pend = binPending(), n0 = Object.keys(pend).length, binned = [];
     list3 = list3.filter(function(m) {
@@ -20453,8 +20453,8 @@
         ["Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click", "a line\u2019s bends drawn sharp, rounded or curved, offered once it has bend points; the right click acts on the lines selected with it; Apply to all lines gives every line its bends and width (a straight line its width)", "SBGN-ML, GraphML"],
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
-        ["Right click on a node of a selection: Make a circle (Settings, Circles)", "the selected nodes joined in one loop put on a circle: molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes", "SBGN-ML, GraphML"],
-        ["Right click on empty space: Add circle (Settings, Circles)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it, a drag further takes it off; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside moves it with them, Delete removes it", "SBGN-ML, GraphML"],
+        ["Right click on a node of a selection: Make a circle (Settings, Circles)", "the selected nodes joined in one loop put on a circle: molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes. With Process on its line ticked too: every member at its own angle, each process turned with the circle, any number of processes", "SBGN-ML, GraphML"],
+        ["Right click on empty space: Add circle (Settings, Circles)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it, when Process on its line is ticked too), a drag further takes it off; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside moves it with them, Delete removes it", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on a process: Put on line (Settings, Process on its line)", "the process on the straight line between its two neighbours, turned with it; dragged, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
@@ -22997,9 +22997,11 @@
   var commitFix;
   var bendLocks;
   var ownSels;
+  var railed;
   function __run155() {
     moveFix = [], parseFix = [], paintFix = [], snapFix = [], commitFix = [], bendLocks = [];
     ownSels = [];
+    railed = [];
     keyTake = [];
   }
   function fixMoved(set, alone) {
@@ -24061,7 +24063,7 @@
     gN = gE = null;
     mv = null;
     if (same2 && same2.text === (F.asRead ? t0 : t)) {
-      var held2 = F.ownFrame && /<g transform="translate\(([-\d.]+),([-\d.]+)\)">/.exec(same2.svg || ""), grouped = same2.svg && same2.svg.indexOf(' data-n="') >= 0 && same2.svg.indexOf(' data-act="') < 0 && !(held2 && (+held2[1] || +held2[2]));
+      var held3 = F.ownFrame && /<g transform="translate\(([-\d.]+),([-\d.]+)\)">/.exec(same2.svg || ""), grouped = same2.svg && same2.svg.indexOf(' data-n="') >= 0 && same2.svg.indexOf(' data-act="') < 0 && !(held3 && (+held3[1] || +held3[2]));
       if (grouped && ofRendererNow(F, same2.svg) === false) grouped = false;
       var unsure = grouped && ofRendererNow(F, same2.svg) === null;
       frameTake = !!F.ownFrame && !grouped;
@@ -25609,7 +25611,15 @@
     return !(e.t != null && nodes2[e.t].hub) && e.arr[0] === "none" && e.arr[1] === "none" && !nodes2[n].eq ? "in" : "out";
   }
   function hubPorts() {
-    if (!shared.hpMemo || shared.hpMemo[0] !== shared.text) shared.hpMemo = [shared.text, window.yrender.render(docText === shared.text ? doc : shared.text, {}).ports];
+    if (!shared.hpMemo || shared.hpMemo[0] !== shared.text) {
+      var cs;
+      try {
+        cs = shared.F && shared.F.circles ? shared.F.circles.read() : void 0;
+      } catch (e) {
+        cs = void 0;
+      }
+      shared.hpMemo = [shared.text, window.yrender.render(docText === shared.text ? doc : shared.text, { circles: cs }).ports];
+    }
     return shared.hpMemo[1];
   }
   function beadIds() {
@@ -25619,8 +25629,11 @@
   }
   function beadDir(i) {
     var n = nodes2[i];
-    if (!n || !n.hub || !window.yrender || beadIds().indexOf(n.id) < 0) return null;
-    var P = hubPorts()[n.id], L = P ? Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) : 0;
+    if (!n || !n.hub || !window.yrender) return null;
+    var P = hubPorts()[n.id];
+    if (P && P.turn) return P.turn;
+    if (beadIds().indexOf(n.id) < 0) return null;
+    var L = P ? Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) : 0;
     return L > 0.5 ? [(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L] : null;
   }
   function unturn(P, b, u) {
@@ -25653,7 +25666,7 @@
     var P = hubPorts()[n.id], b = bx(pp.n);
     if (!P) return null;
     var L = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
-    if (L > 0.5 && beadIds().indexOf(n.id) >= 0) return sixPlaces([(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L], b[2] / 2, b[3] / 2);
+    if (L > 0.5 && (P.turn || beadIds().indexOf(n.id) >= 0)) return sixPlaces([(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L], b[2] / 2, b[3] / 2);
     var hz = Math.abs(P[1][0] - P[0][0]) >= Math.abs(P[1][1] - P[0][1]);
     return sixPlaces(hz ? [Math.sign(P[1][0] - P[0][0]) || 1, 0] : [0, Math.sign(P[1][1] - P[0][1]) || 1], b[2] / 2, b[3] / 2);
   }
@@ -26472,14 +26485,14 @@
   }
   function hit(P) {
     var R = 6 / V.z, best = null, group = null;
-    var dB = Infinity, ofArc = /* @__PURE__ */ new Set(), held2 = lockedPts();
+    var dB = Infinity, ofArc = /* @__PURE__ */ new Set(), held3 = lockedPts();
     shared.selE.forEach(function(k) {
       edges2[k].pts.forEach(function(q) {
         ofArc.add(q);
       });
     });
     points.forEach(function(p, i) {
-      if (held2.has(i)) return;
+      if (held3.has(i)) return;
       var dx = Math.abs(num(p, "x") - P[0]), dy = Math.abs(num(p, "y") - P[1]);
       if (dx > R || dy > R) return;
       var d = Math.hypot(dx, dy) - (shared.selP.indexOf(i) >= 0 ? 4 * R : ofArc.has(i) ? 2 * R : 0);
@@ -26790,6 +26803,11 @@
       var h = hit(rclick);
       if (!h || h.n == null || !nodes2[h.n].hub) return null;
       var i = h.n, gate = nodes2[i].shape.kind === "Operator", id = nodes2[i].id, SE = window.sbgn_edit;
+      if (railed.some(function(f) {
+        return f(id);
+      })) return { label: gate ? "Turn logic gate" : "Turn process", go: function() {
+        turn(i);
+      } };
       if (!gate && beadIds().indexOf(id) >= 0) return { label: "Take off line", go: function() {
         commit(SE.beadOff(shared.text, id, beadOpt()), { name: "take off line", sel: [id] });
       } };
@@ -27737,6 +27755,7 @@
   var ADD_R;
   var ANT;
   var PLACES3;
+  var OFF;
   var escFor;
   var sel;
   var selKey;
@@ -27812,7 +27831,41 @@
   }
   function along2(i, phi) {
     var b = boxOf(i);
-    return Math.abs(Math.sin(phi)) > 0.5 ? b[2] : b[3];
+    return Math.abs(Math.sin(phi)) >= Math.abs(Math.cos(phi)) ? b[2] : b[3];
+  }
+  function offPlace(a) {
+    return a - Math.round(a / (Math.PI / 2)) * Math.PI / 2;
+  }
+  function tipAng(i) {
+    var a = null;
+    edges2.some(function(e, k) {
+      return [0, 1].some(function(end) {
+        if ((end ? e.t : e.s) !== i || !e.path) return false;
+        var r = hubEnd(k, end), x = parseFloat(e.path.getAttribute(end ? "tx" : "sx")) || 0, y = parseFloat(e.path.getAttribute(end ? "ty" : "sy")) || 0;
+        if (r !== "in" && r !== "out" || Math.hypot(x, y) < 0.5) return false;
+        a = Math.atan2(y, x);
+        return true;
+      });
+    });
+    return a;
+  }
+  function tilted(i) {
+    var a = tipAng(i);
+    return a != null && Math.abs(offPlace(a)) > OFF;
+  }
+  var aaMemo;
+  function anyAng(c) {
+    if (V.beads && V.circles) return true;
+    if (aaMemo[0] !== shared.text) aaMemo = [shared.text, /* @__PURE__ */ new Map()];
+    var k = c.m.join(" ");
+    if (!aaMemo[1].has(k)) {
+      var ix = idx();
+      aaMemo[1].set(k, c.m.some(function(id) {
+        var i = ix[id];
+        return i != null && isProc(i) && tilted(i);
+      }));
+    }
+    return aaMemo[1].get(k);
   }
   function chord(i, phi) {
     return along2(i, phi) / 2 + ANT;
@@ -27825,23 +27878,27 @@
     }
     return [C[0] + d * Math.cos(phi), C[1] + d * Math.sin(phi)];
   }
-  function onPts(C, i, a) {
+  function onPts(C, i, a, tan) {
     var c = centre(i);
     if (!isProc(i)) return [c];
-    var b = boxOf(i), lev = Math.abs(c[1] - C[1]) >= Math.abs(c[0] - C[0]);
     a = a == null ? ANT : a;
+    if (tan) {
+      var phi = angleOf(C, c), T = [-Math.sin(phi), Math.cos(phi)], h = along2(i, phi) / 2 + a;
+      return [[c[0] - h * T[0], c[1] - h * T[1]], [c[0] + h * T[0], c[1] + h * T[1]]];
+    }
+    var b = boxOf(i), lev = Math.abs(c[1] - C[1]) >= Math.abs(c[0] - C[0]);
     return lev ? [[c[0] - b[2] / 2 - a, c[1]], [c[0] + b[2] / 2 + a, c[1]]] : [[c[0], c[1] - b[3] / 2 - a], [c[0], c[1] + b[3] / 2 + a]];
   }
   function off(C, p) {
     return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]);
   }
   function onIt(C, i) {
-    var ok = function(a) {
-      return onPts(C, i, a).every(function(p) {
+    var ok = function(a, tan) {
+      return onPts(C, i, a, tan).every(function(p) {
         return off(C, p) <= TOL;
       });
     };
-    return ok(ANT) || ok(0);
+    return ok(ANT) || ok(0) || ok(ANT, true) && tilted(i);
   }
   function fit(P) {
     var n = P.length;
@@ -27968,7 +28025,7 @@
     var A = ms.map(function(i) {
       return angleOf(O || C, centre(i));
     }), taken = {};
-    ms.forEach(function(i, j) {
+    if (!anyAng(c)) ms.forEach(function(i, j) {
       if (!isProc(i)) return;
       var k = nearPlace(A[j], taken);
       if (k < 0) return;
@@ -27985,6 +28042,15 @@
     var pts = riders(ms, nb, O || C);
     if (Object.keys(pts).length) setText(import_graphml_edit.default.place(shared.text, [], pts));
     setBoxes(nb);
+    if (shared.text.indexOf("style.bead") >= 0 && sbJs.beadIds) {
+      var bd = sbJs.beadIds(shared.text);
+      c.m.forEach(function(id) {
+        if (bd.indexOf(id) >= 0) {
+          setText(sbJs.beadOff(shared.text, id));
+          parse();
+        }
+      });
+    }
     ix = idx();
     ms = c.m.map(function(id) {
       return ix[id];
@@ -28042,6 +28108,16 @@
       });
     });
     return out;
+  }
+  function levelEnds(ms) {
+    var e = [];
+    ms.forEach(function(i) {
+      e = e.concat(procEnds(i, PLACES3[nearPlace(tipAng(i) - Math.PI / 2)]));
+    });
+    if (e.length) {
+      setText(endsText(e));
+      parse();
+    }
   }
   function molEnds(ms, C, ids) {
     var out = [], on2 = {}, TAU = 2 * Math.PI;
@@ -28104,7 +28180,7 @@
     });
     return out;
   }
-  function loopOf(sel0) {
+  function loopOf(sel0, free2) {
     var S = new Set(sel0.filter(placeable)), nb = {}, deg = function(i) {
       var n = 0;
       for (var j in nb[i]) n += nb[i][j];
@@ -28158,10 +28234,11 @@
       });
     });
     if (fwd < 0) order.reverse();
-    if (order.filter(isProc).length > 4) return "Make a circle takes up to four processes.";
+    if (!free2 && order.filter(isProc).length > 4) return "Make a circle takes up to four processes.";
     return order;
   }
-  function angles(order) {
+  function angles(order, free2) {
+    if (free2) return spread(order);
     var P = order.map(function(i, j) {
       return isProc(i) ? j : -1;
     }).filter(function(j) {
@@ -28187,13 +28264,32 @@
     });
     return A;
   }
+  function spread(order) {
+    var n = order.length, s = Math.max(0, order.findIndex(isProc)), a0 = order.some(isProc) ? -Math.PI / 2 : Math.PI, A = order.map(function(i, j2) {
+      return a0 + (j2 - s + n) % n * 2 * Math.PI / n;
+    });
+    for (var it = 0; it < 4; it++) {
+      var w = order.map(function(i, j2) {
+        var k = (j2 + 1) % n;
+        return half(i, A[j2]) + half(order[k], A[k]) + 21;
+      }), tot = w.reduce(function(p, q) {
+        return p + q;
+      }, 0), a = a0;
+      for (var t = 0; t < n; t++) {
+        var j = (s + t) % n;
+        A[j] = a;
+        a += 2 * Math.PI * w[j] / tot;
+      }
+    }
+    return A;
+  }
   function make() {
-    var order = loopOf(shared.selN.slice());
+    var free2 = !!(V.beads && V.circles), order = loopOf(shared.selN.slice(), free2);
     if (typeof order === "string") {
       warn(order);
       return;
     }
-    var A = angles(order), cs = order.map(centre), cx = 0, cy = 0;
+    var A = angles(order, free2), cs = order.map(centre), cx = 0, cy = 0;
     cs.forEach(function(p) {
       cx += p[0] / cs.length;
       cy += p[1] / cs.length;
@@ -28202,7 +28298,7 @@
     cs.forEach(function(p) {
       mean += Math.hypot(p[0] - cx, p[1] - cy) / cs.length;
     });
-    var C = [Math.round(cx), Math.round(cy), Math.max(rmin(order, A), Math.round(mean))];
+    var C = [Math.round(cx), Math.round(cy), Math.max(rmin(order, A), free2 ? pairMin(order, A) : 0, Math.round(mean))];
     var c = { id: "", x: C[0], y: C[1], r: C[2], m: order.map(function(i) {
       return nodes2[i].id;
     }) }, ids = c.m.slice();
@@ -28250,9 +28346,9 @@
       if (ms.every(function(id) {
         return onC(circleOf(c), id);
       })) return;
-      var P = [];
+      var P = [], tan = anyAng(c);
       ms.forEach(function(id) {
-        P = P.concat(onPts(circleOf(c), ix[id]));
+        P = P.concat(onPts(circleOf(c), ix[id], null, tan));
       });
       var F = fit(P);
       if (F && ms.every(function(id) {
@@ -28481,7 +28577,8 @@
   function snap2(d, e) {
     snapAt = -1;
     if (!active() || e.altKey || e.ctrlKey || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || !placeable(d.n)) return;
-    var i = d.n, id = nodes2[i].id, b = boxOf(i), p = [b[0] + b[2] / 2 + d.dx, b[1] + b[3] / 2 + d.dy], L = list2(), best = -1, bd = Infinity;
+    var i = d.n, id = nodes2[i].id, b = boxOf(i), P = at(e), L = list2(), best = -1, bd = Infinity;
+    var p = [b[0] + b[2] / 2 + P[0] - d.x, b[1] + b[3] / 2 + P[1] - d.y];
     L.forEach(function(c2, k) {
       var reach = (c2.m.indexOf(id) >= 0 ? 30 : 6) / V.z, dd = Math.abs(Math.hypot(p[0] - c2.x, p[1] - c2.y) - c2.r);
       if (dd <= reach && dd < bd) {
@@ -28491,7 +28588,11 @@
     });
     if (best < 0) return;
     var c = L[best], C = circleOf(c), phi = angleOf(C, p);
-    if (isProc(i)) {
+    if (isProc(i) && anyAng(c)) {
+      var mem = c.m.indexOf(id) >= 0;
+      phi = held2(c, i, phi, mem, mem ? d : null);
+      if (phi == null) return;
+    } else if (isProc(i)) {
       var ix = idx(), taken = {};
       c.m.forEach(function(o) {
         var j = ix[o];
@@ -28512,10 +28613,37 @@
     d.crosses = [];
     snapAt = best;
   }
+  function held2(c, i, phi, member, d) {
+    var C = circleOf(c), ix = idx(), TAU = 2 * Math.PI, ref = member ? angleOf(C, centre(i)) : phi, o = [];
+    c.m.forEach(function(id) {
+      var j = ix[id];
+      if (j != null && j !== i) o.push({ j, a: angleOf(C, centre(j)) });
+    });
+    if (!o.length) return phi;
+    var rel = function(a) {
+      var d2 = ((a - ref) % TAU + TAU) % TAU;
+      return d2 < 1e-9 ? TAU : d2;
+    };
+    o.sort(function(p, q) {
+      return rel(p.a) - rel(q.a);
+    });
+    var nx = o[0], pv = o[o.length - 1];
+    var lo = rel(pv.a) - TAU + (half(i, phi) + half(pv.j, pv.a) + 21) / c.r, hi = rel(nx.a) - (half(i, phi) + half(nx.j, nx.a) + 21) / c.r;
+    if (lo > hi) return member ? ref : null;
+    var x = Math.atan2(Math.sin(phi - ref), Math.cos(phi - ref)), w = [x, x - TAU, x + TAU].filter(function(v) {
+      return v >= lo && v <= hi;
+    })[0];
+    if (w == null) {
+      var last = d && d.ringW != null ? d.ringW : x;
+      w = Math.abs(last - lo) <= Math.abs(last - hi) ? lo : hi;
+    }
+    if (d) d.ringW = w;
+    return ref + w;
+  }
   function dropped(set) {
     snapAt = -1;
     if (!active() || set.size !== 1) return;
-    var i = set.values().next().value, id = nodes2[i].id, L = list2(), ch = false;
+    var i = set.values().next().value, id = nodes2[i].id, L = list2(), ch = false, lev = null;
     L.forEach(function(c) {
       var on2 = onIt(circleOf(c), i), was = c.m.indexOf(id) >= 0;
       if (on2 && placeable(i)) {
@@ -28534,8 +28662,17 @@
       } else if (was) {
         c.m.splice(c.m.indexOf(id), 1);
         ch = true;
+        if (isProc(i) && tilted(i)) lev = true;
       }
     });
+    if (lev) {
+      busy++;
+      try {
+        levelEnds([i]);
+      } finally {
+        busy--;
+      }
+    }
     if (ch) save2(L);
   }
   function free(P) {
@@ -28573,10 +28710,10 @@
   function ghosts(c, C, ms, R) {
     var A = ms.map(function(i) {
       return angleOf(circleOf(c), centre(i));
-    }), taken = {}, nb = {};
+    }), taken = {}, nb = {}, fr = anyAng(c);
     ms.forEach(function(i, j) {
       var phi = A[j];
-      if (isProc(i)) {
+      if (isProc(i) && !fr) {
         var k = nearPlace(phi, taken);
         if (k >= 0) {
           taken[k] = 1;
@@ -28671,8 +28808,20 @@
   function remove() {
     var L = list2();
     if (sel < 0 || !L[sel]) return;
+    var ms = memberIdx(L[sel]).filter(function(i) {
+      return isProc(i) && tilted(i);
+    });
     L.splice(sel, 1);
-    change(L, "circle deleted");
+    if (!ms.length) change(L, "circle deleted");
+    else commit(null, { name: "circle deleted", parsed: true, keepSel: true, write: function() {
+      busy++;
+      try {
+        levelEnds(ms);
+        save2(L);
+      } finally {
+        busy--;
+      }
+    } });
     sel = -1;
     paint();
   }
@@ -28705,12 +28854,14 @@
     ADD_R = 50;
     ANT = 10;
     PLACES3 = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+    OFF = Math.PI / 720;
     escFor = false;
     sel = -1;
     tap = null;
     drag2 = null;
     snapAt = -1;
     busy = 0;
+    aaMemo = [null, null];
     ownKey = null;
     ownSet = /* @__PURE__ */ new Map();
     blk = null;
@@ -28723,6 +28874,11 @@
     commitFix.push(keep2);
     bendLocks.push(function(id) {
       return owned().has(id);
+    });
+    railed.push(function(id) {
+      return active() && list2().some(function(c) {
+        return c.m.indexOf(id) >= 0;
+      });
     });
     ownSels.push(function() {
       return sel >= 0 && active();

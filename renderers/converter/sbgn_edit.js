@@ -2300,17 +2300,22 @@
   }
   // a member's points that lie on its circle: a process's two side middles along it, or its antenna tips (level or upright by where it
   // sits), else its centre; a, how far past the sides: 0 the side middles (the older form),
-  // ANT the antenna tips (notes/make-a-circle/rail.md, rule 2)
-  function onPtsOf(C, cls, b, a) {
+  // ANT the antenna tips (notes/make-a-circle/rail.md, rule 2); tan: the tips along the circle's tangent at its centre, a
+  // process at any angle (notes/make-a-circle/angle.md), its side along the circle the one nearer the tangent
+  function onPtsOf(C, cls, b, a, tan) {
     var c = [b[0] + b[2] / 2, b[1] + b[3] / 2];
     if (!(HUB.test(cls) && !GATES.test(cls))) return [c];
-    var lev = Math.abs(c[1] - C[1]) >= Math.abs(c[0] - C[0]);
     a = a || 0;
+    if (tan) {
+      var phi = Math.atan2(c[1] - C[1], c[0] - C[0]), T = [-Math.sin(phi), Math.cos(phi)], h = (Math.abs(T[0]) >= Math.abs(T[1]) ? b[2] : b[3]) / 2 + a;
+      return [[c[0] - h * T[0], c[1] - h * T[1]], [c[0] + h * T[0], c[1] + h * T[1]]];
+    }
+    var lev = Math.abs(c[1] - C[1]) >= Math.abs(c[0] - C[0]);
     return lev ? [[b[0] - a, c[1]], [b[0] + b[2] + a, c[1]]] : [[c[0], b[1] - a], [c[0], b[1] + b[3] + a]];
   }
-  function onCircleOf(C, cls, b, tol) {   // a member on its circle: its antenna tips on it, or its side middles (the older form)
-    var ok = function (a) { return onPtsOf(C, cls, b, a).every(function (p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]) <= tol; }); };
-    return ok(ANT) || ok(0);
+  function onCircleOf(C, cls, b, tol) {   // a member on its circle: its antenna tips on it (level or upright, or along its turn), or its side middles (the older form)
+    var ok = function (a, tan) { return onPtsOf(C, cls, b, a, tan).every(function (p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]) <= tol; }); };
+    return ok(ANT) || ok(0) || ok(ANT, true);
   }
   function bez(p0, c, p1, s) {   // a point of a quadratic (one control point) or cubic piece at s
     if (c.length === 1) { var u = 1 - s; return [u * u * p0[0] + 2 * u * s * c[0][0] + s * s * p1[0], u * u * p0[1] + 2 * u * s * c[0][1] + s * s * p1[1]]; }
