@@ -2303,8 +2303,8 @@
     return T.text();
   }
   // a member's points that lie on its circle: a process's two side middles along it, or its antenna tips (level or upright by where it
-  // sits), else its centre; a, how far past the sides: 0 the side middles (the older form),
-  // ANT the antenna tips (notes/make-a-circle/rail.md, rule 2); tan: the tips along the circle's tangent at its centre, a
+  // sits), else its centre; a, how far past the sides: 0 the side middles (the form written, notes/make-a-circle/sides.md),
+  // ANT the antenna tips (the form before, rail.md rule 2); tan: the points along the circle's tangent at its centre, a
   // process at any angle (notes/make-a-circle/angle.md), its side along the circle the one nearer the tangent
   function onPtsOf(C, cls, b, a, tan) {
     var c = [b[0] + b[2] / 2, b[1] + b[3] / 2];
@@ -2319,16 +2319,28 @@
   }
   // turned(): the process's own ends run neither level nor upright (turnedAt), asked only when its tips along the
   // tangent are on the circle, as the editor's onIt asks tilted
-  function onCircleOf(C, cls, b, tol, turned) {   // a member on its circle: its antenna tips on it (level or upright, or along its turn), or its side middles (the older form)
+  function onCircleOf(C, cls, b, tol, turned) {   // a member on its circle: its side middles on it (notes/make-a-circle/sides.md), or its antenna tips (rail.md rule 2), level or upright, or along its turn
     var ok = function (a, tan) { return onPtsOf(C, cls, b, a, tan).every(function (p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]) <= tol; }); };
-    return ok(ANT) || ok(0) || (ok(ANT, true) && !!turned && turned());
+    return ok(0) || ok(ANT) || ((ok(0, true) || ok(ANT, true)) && !!turned && turned(C));
   }
-  // the way a process's antennas run, from the first of its own ends away from its centre (offsets from it), turned
-  // when a quarter of a degree or more from level or upright (yrender's TURN_MIN); none: level
+  // the way a process's antennas run, from its own ends away from its centre (offsets from it), each taken back to its
+  // side's axis on circle C (b its box): a tip on the circle of a process placed by its side middles moved back ANT of
+  // arc toward it, to its side middle (notes/make-a-circle/sides.md, rule 6); from the first to one on its other side
+  // when there is one, else the first's own way; turned when a quarter of a degree or more from level or upright
+  // (yrender's TURN_MIN); none: level
   var TURN_OFF = Math.PI / 720;
-  function turnedAt(offs) {
-    var v = offs.filter(function (o) { return o && Math.hypot(o[0], o[1]) >= 0.5; })[0];
+  function toSideOf(o, b, C) {
+    var c = [b[0] + b[2] / 2, b[1] + b[3] / 2], p = [c[0] + o[0], c[1] + o[1]], ac = Math.atan2(c[1] - C[1], c[0] - C[0]), T = [-Math.sin(ac), Math.cos(ac)];
+    var hs = (Math.abs(T[0]) >= Math.abs(T[1]) ? b[2] : b[3]) / 2, rr = Math.sqrt(Math.max(0, C[2] * C[2] - hs * hs));
+    if (Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]) > 0.05 || Math.abs(Math.hypot(c[0] - C[0], c[1] - C[1]) - rr) > 0.5) return o;
+    var a = Math.atan2(p[1] - C[1], p[0] - C[0]), d = Math.atan2(Math.sin(ac - a), Math.cos(ac - a)), t = a + (d < 0 ? -1 : 1) * Math.min(Math.abs(d), ANT / C[2]);
+    return [C[0] + C[2] * Math.cos(t) - c[0], C[1] + C[2] * Math.sin(t) - c[1]];
+  }
+  function turnedAt(offs, b, C) {
+    var O = offs.filter(function (o) { return o && Math.hypot(o[0], o[1]) >= 0.5; }).map(function (o) { return b && C ? toSideOf(o, b, C) : o; }), v = O[0];
     if (!v) return false;
+    var w = O.filter(function (o) { return o[0] * v[0] + o[1] * v[1] < 0; })[0];
+    if (w && Math.hypot(v[0] - w[0], v[1] - w[1]) >= 0.5) v = [v[0] - w[0], v[1] - w[1]];
     var a = Math.atan2(v[1], v[0]);
     return Math.abs(a - Math.round(a / (Math.PI / 2)) * Math.PI / 2) > TURN_OFF;
   }
@@ -2350,9 +2362,9 @@
     if (!L.length) return t;
     var S = sbgn(t, opt), glyphOf = function (ref) { return S.portOf[ref] || ref; };
     var cls = function (id) { return S.glyph[id].el.getAttribute('class') || ''; }, proc = function (id) { return HUB.test(cls(id)) && !GATES.test(cls(id)); };
-    var turned = function (id) {   // its ports (an arc at the glyph itself is read as its centre, as the converter reads it)
+    var turned = function (id, C) {   // its ports (an arc at the glyph itself is read as its centre, as the converter reads it)
       var b = S.glyph[id].box, c = [b[0] + b[2] / 2, b[1] + b[3] / 2];
-      return turnedAt(kids(S.glyph[id].el, 'port').map(function (q) { var p = xy(q); return [p[0] - c[0], p[1] - c[1]]; }));
+      return turnedAt(kids(S.glyph[id].el, 'port').map(function (q) { var p = xy(q); return [p[0] - c[0], p[1] - c[1]]; }), b, C);
     };
     var lines = Object.keys(S.arc).map(function (aid) {
       var a = S.arc[aid], s = glyphOf(a.getAttribute('source')), g = glyphOf(a.getAttribute('target'));
@@ -2374,7 +2386,7 @@
       if (ms.length < c.m.length && refind) { var r = refind(C, tol); if (r.length === c.m.length) ms = r; }
       if (c.m.length && !ms.length) { ch = true; return; }
       if (ms.length !== c.m.length || ms.some(function (id, k) { return id !== c.m[k]; })) { c.m = ms; ch = true; }
-      var fits = ms.every(function (id) { return onCircleOf(C, cls(id), box(id), tol, function () { return turned(id); }); });
+      var fits = ms.every(function (id) { return onCircleOf(C, cls(id), box(id), tol, function (C2) { return turned(id, C2); }); });
       if (fits) {
         var A = {};
         ms.forEach(function (id) { var b = box(id); A[id] = Math.atan2(b[1] + b[3] / 2 - C[1], b[0] + b[2] / 2 - C[0]); });
@@ -2471,16 +2483,16 @@
       var e = G.edge[eid];
       return { s: e.s, g: e.t, mod: hub(e.t) && !hub(e.s) && headOf(e) !== 'none', pts: function () { return gDrawnPts(G, eid); } };
     });
-    var turned = function (id) {   // its consumptions' and productions' ends at it (offsets from its centre), as the editor's tipAng
+    var turned = function (id, C) {   // its consumptions' and productions' ends at it (offsets from its centre), as the editor's tipAng
       return turnedAt(Object.keys(G.edge).map(function (eid) {
         var e = G.edge[eid], p = e.path; if (!p) return null;
         if (e.s === id) return [F(p.getAttribute('sx')) || 0, F(p.getAttribute('sy')) || 0];
         if (e.t === id && headOf(e) === 'none' && !hub(e.s)) return [F(p.getAttribute('tx')) || 0, F(p.getAttribute('ty')) || 0];
         return null;
-      }));
+      }), G.node[id].box, C);
     };
     var refind = function (C, tl) {   // the nodes on the circle (not compartments), in order round it
-      var on = G.ids.filter(function (id) { var k = cls(id); return k && k !== 'compartment' && onCircleOf(C, k, G.node[id].box, tl, function () { return turned(id); }); });
+      var on = G.ids.filter(function (id) { var k = cls(id); return k && k !== 'compartment' && onCircleOf(C, k, G.node[id].box, tl, function (C2) { return turned(id, C2); }); });
       var ang = function (id) { var b = G.node[id].box; return Math.atan2(b[1] + b[3] / 2 - C[1], b[0] + b[2] / 2 - C[0]); };
       return on.sort(function (a, b) { return ang(a) - ang(b); });
     };

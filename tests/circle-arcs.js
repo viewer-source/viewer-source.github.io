@@ -18,6 +18,12 @@
 //      never turned (only processes are), its antennas from its level tips as before;
 //   9. graphmlCirclesCheck keeps that circle (a process's tips read along its turn); a turned process's tips moved 3
 //      off: dropped.
+//  11. the side middles on the rail (notes/make-a-circle/sides.md): each process's centre at sqrt(R^2 - 10^2), its ports
+//      10 of arc past the side middles: its antennas bent along the circle from the tip to the side middle (within
+//      0.05), not turned; both opening checks keep the circle (SBGN-ML and GraphML), also with p1 turned at -150 degrees
+//      (rotated 30); a line leaving p1's tip away from the circle: that antenna straight, from the side middle to the tip;
+//      p1's out port on its axis (a straight antenna's, 10 past its side): drawn straight along the axis, the other
+//      still bent; at -150 degrees with one tip on the circle and one on the axis, still turned 30 and kept on opening.
 //   node tests/circle-arcs.js
 var path = require('path'), here = path.join(__dirname, '..');
 var se = require(path.join(here, 'renderers/converter/sbgn_edit.js')), sr = require(path.join(here, 'renderers/converter/sbgnml_read.js'));
@@ -136,5 +142,52 @@ gg = gg.replace(/(<edge id="a3"[\s\S]*?<y:Path [^>]*?tx=")[^"]*(" ty=")[^"]*/, f
 var gN = groups(draw(gg, CIR).svg, 'data-n').p2[0], gE = [gN[0], gN[gN.length - 1]];
 ok('10. (its ends written on a slant)', /<edge id="a3"[\s\S]*?<y:Path [^>]*?tx="10\.0/.test(gg));
 ok('10. a logic gate on the circle not turned, its antennas from the level tips its file does not give (' + JSON.stringify(gE) + ')', rot(draw(gg, CIR).svg, 'p2') === null && Math.abs(gE[0][1] - gE[1][1]) < 1e-6 && Math.abs(Math.abs(gE[0][0] - gE[1][0]) - 2 * H) < 1e-6);
+// 11. side middles on the rail
+var DM = Math.sqrt(R * R - (S / 2) * (S / 2)), BE = Math.asin(S / 2 / R) + A / R;
+function sides(phiDeg, far) {   // the map of 1 to 7 in the new form, p1 at phiDeg (-90: the top); far: m1 moved 60 out, a2 left straight
+  var f = function (v) { return v.toFixed(4); }, t = map(true, far ? 60 : 0);
+  var put = function (t, id, ph, k, ai, ao) {
+    var c = [CX + DM * Math.cos(ph), CY + DM * Math.sin(ph)], pi = [CX + R * Math.cos(ph - k * BE), CY + R * Math.sin(ph - k * BE)], po = [CX + R * Math.cos(ph + k * BE), CY + R * Math.sin(ph + k * BE)];
+    t = t.replace(new RegExp('<glyph id="' + id + '"[\\s\\S]*?</glyph>'), '<glyph id="' + id + '" class="process"><bbox x="' + f(c[0] - S / 2) + '" y="' + f(c[1] - S / 2) + '" w="' + S + '" h="' + S + '"/>' +
+      '<port id="' + id + '.1" x="' + f(pi[0]) + '" y="' + f(pi[1]) + '"/><port id="' + id + '.2" x="' + f(po[0]) + '" y="' + f(po[1]) + '"/></glyph>');
+    t = t.replace(new RegExp('(<arc id="' + ai + '"[\\s\\S]*?<end x=")[^"]*(" y=")[^"]*'), function (m, a, b) { return a + f(pi[0]) + b + f(pi[1]); });
+    return { t: t.replace(new RegExp('(<arc id="' + ao + '"[\\s\\S]*?<start x=")[^"]*(" y=")[^"]*'), function (m, a, b) { return a + f(po[0]) + b + f(po[1]); }), c: c, pi: pi, po: po };
+  };
+  var q1 = put(t, 'p1', phiDeg * Math.PI / 180, 1, 'a1', 'a2'), q2 = put(q1.t, 'p2', Math.PI / 2, 1, 'a3', 'a4');
+  return { t: q2.t, p1: q1 };
+}
+var s11 = sides(-90), g11 = laid(s11.t.replace(/<extension>[\s\S]*?<\/extension>\n/, '')), r11 = draw(g11, CIR), N11 = groups(r11.svg, 'data-n'), E11 = groups(r11.svg, 'data-e');
+var split = function (P) { var cut = []; for (var i = 1; i < P.length; i++) if (Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) > 5) cut.push(i); return cut.length === 1 ? [P.slice(0, cut[0]), P.slice(cut[0])] : null; };
+var endsAt = function (P, a, b) { var u = P[0], v = P[P.length - 1], d = function (p, q) { return Math.hypot(p[0] - q[0], p[1] - q[1]); }; return Math.min(Math.max(d(u, a), d(v, b)), Math.max(d(u, b), d(v, a))); };
+var sm1 = [[CX - S / 2, CY - DM], [CX + S / 2, CY - DM]], st11 = split(N11.p1[0] || []);
+ok('11. p1\'s antennas bent along the circle (largest off ' + maxOff(N11.p1[0]).toFixed(4) + '), each from a tip to its side middle',
+  !r11.errors.length && maxOff(N11.p1[0]) < 0.05 && !!st11 && endsAt(st11[0], s11.p1.pi, sm1[0]) < 0.05 && endsAt(st11[1], s11.p1.po, sm1[1]) < 0.05);
+ok('11. p1 and p2 not turned (both tips pulled inward alike)', rot(r11.svg, 'p1') === null && rot(r11.svg, 'p2') === null);
+ok('11. the four lines arcs of the circle', LINES.every(function (k) { return E11[k] && maxOff(E11[k][0]) < 0.05; }));
+var bare = function (t) { return t.replace(/<arc [\s\S]*?<\/arc>\n/g, ''); };   // the members alone: the file's lines here are not laid along the circle
+ok('11. the SBGN-ML opening check keeps the circle', se.circlesOf(se.circlesCheck(bare(s11.t), null, opt), opt).length === 1);
+var c11 = se.setGraphmlCircles(g11, CIR, opt);
+ok('11. graphmlCirclesCheck keeps it', se.graphmlCirclesCheck(c11, null, opt) === c11);
+var s11t = sides(-150), g11t = laid(s11t.t.replace(/<extension>[\s\S]*?<\/extension>\n/, '')), r11t = draw(g11t, CIR), a11 = rot(r11t.svg, 'p1');
+ok('11. p1 turned at -150 degrees: rotated ' + a11 + ' (30 expected), antennas on the circle', a11 !== null && Math.abs(a11 - 30) < 0.01 && maxOff(groups(r11t.svg, 'data-n').p1[0]) < 0.05);
+var c11t = se.setGraphmlCircles(g11t, CIR, opt);
+ok('11. both opening checks keep the turned one', se.graphmlCirclesCheck(c11t, null, opt) === c11t && se.circlesOf(se.circlesCheck(bare(s11t.t), null, opt), opt).length === 1);
+var s11f = sides(-90, true), r11f = draw(sr.graphml(s11f.t.replace(/<extension>[\s\S]*?<\/extension>\n/, ''), opt).text, CIR);
+var P11 = groups(r11f.svg, 'data-n').p1[0] || [];   // both antennas straight (the file's lines not laid): tip, side middle, side middle, tip
+ok('11. lines leaving p1 away from the circle: its antennas straight, each from its side middle to its tip (' + P11.length + ' points)', P11.length === 4 && endsAt(P11.slice(0, 2), s11f.p1.pi, sm1[0]) < 0.05 && endsAt(P11.slice(2), s11f.p1.po, sm1[1]) < 0.05);
+function axisOut(phiDeg, home) {   // sides() with p1's out port moved to its axis tip (a2 left straight to m1 moved out; home: m1 left on the circle)
+  var q = sides(phiDeg, !home), ph = phiDeg * Math.PI / 180, T = [-Math.sin(ph), Math.cos(ph)], f = function (v) { return v.toFixed(4); };
+  var ax = [q.p1.c[0] + (S / 2 + A) * T[0], q.p1.c[1] + (S / 2 + A) * T[1]];
+  var t = q.t.replace(/(<port id="p1\.2" x=")[^"]*(" y=")[^"]*/, function (m, a, b) { return a + f(ax[0]) + b + f(ax[1]); }).replace(/(<arc id="a2"[\s\S]*?<start x=")[^"]*(" y=")[^"]*/, function (m, a, b) { return a + f(ax[0]) + b + f(ax[1]); });
+  return { t: t, ax: ax, p1: q.p1 };
+}
+var x11 = axisOut(-90), gx = laid(x11.t.replace(/<extension>[\s\S]*?<\/extension>\n/, '')), rx = draw(gx, CIR), PX = groups(rx.svg, 'data-n').p1[0] || [];
+var straightR = (function () { for (var i = 1; i < PX.length; i++) if (Math.hypot(PX[i][0] - sm1[1][0], PX[i][1] - sm1[1][1]) < 0.05 && (Math.hypot(PX[i - 1][0] - x11.ax[0], PX[i - 1][1] - x11.ax[1]) < 0.05 || (PX[i + 1] && Math.hypot(PX[i + 1][0] - x11.ax[0], PX[i + 1][1] - x11.ax[1]) < 0.05))) return true; return false; })();
+ok('11. p1\'s out tip on its axis: that antenna straight along the axis from the side middle, p1 not turned', straightR && rot(rx.svg, 'p1') === null && Math.abs(x11.ax[1] - sm1[1][1]) < 1e-6);
+ok('11. its other antenna still bent along the circle to the side middle', PX.filter(function (p) { return off(p) < 0.05; }).length > 4);
+var x11t = axisOut(-150), gxt = laid(x11t.t.replace(/<extension>[\s\S]*?<\/extension>\n/, '')), axt = rot(draw(gxt, CIR).svg, 'p1');
+ok('11. at -150 degrees, one tip on the circle and one on the axis: turned ' + axt + ' (30 expected)', axt !== null && Math.abs(axt - 30) < 0.01);
+var x11h = axisOut(-150, true), cxt = se.setGraphmlCircles(laid(x11h.t.replace(/<extension>[\s\S]*?<\/extension>\n/, '')), CIR, opt);
+ok('11. both opening checks keep it (m1 on the circle)', se.graphmlCirclesCheck(cxt, null, opt) === cxt && se.circlesOf(se.circlesCheck(bare(x11h.t), null, opt), opt).length === 1);
 console.log(fails ? fails + ' failed' : 'all ok');
 process.exit(fails ? 1 : 0);

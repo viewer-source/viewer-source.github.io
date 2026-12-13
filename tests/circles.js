@@ -92,11 +92,11 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
     return page.$$eval('.m2-cx button, .m2-cx .m2-cx-item', function (l) { return l.map(function (x) { return x.textContent.trim(); }); }); };
   var click = async function (label) { await page.click('.m2-cx >> text="' + label + '"'); await page.waitForTimeout(1500); };
   var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
-  // every member on circle c: a molecule's centre, a process's two antenna tips, 10 past its sides (level: left and
-  // right; notes/make-a-circle/rail.md, rule 2), within tol
+  // every member on circle c: a molecule's centre, a process's two side middles (level: left and right;
+  // notes/make-a-circle/sides.md), within tol
   var onIt = function (B, c, tol) {
     return c.m.every(function (id) {
-      var q = B.g[id], x = q[0] + q[2] / 2, y = q[1] + q[3] / 2, P = /^p/.test(id) ? [[q[0] - 10, y], [q[0] + q[2] + 10, y]] : [[x, y]];
+      var q = B.g[id], x = q[0] + q[2] / 2, y = q[1] + q[3] / 2, P = /^p/.test(id) ? [[q[0], y], [q[0] + q[2], y]] : [[x, y]];
       return P.every(function (p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r) <= tol; });
     });
   };
@@ -109,6 +109,8 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   var t0 = await now();
 
   // 0. Make a circle is offered only with Settings, Proposed extensions, Circles ticked
+  await page.evaluate(function () { var b = document.getElementById('m2-set-ring'); if (b.checked) b.click(); });   // the presets tick it
+  await page.waitForTimeout(300);
   await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
   var items = await menuAt(await nodeAt('erk'));
   ok('0. Circles unticked: no Make a circle', items.indexOf('Make a circle') < 0, JSON.stringify(items));
@@ -128,10 +130,10 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   ok('its radius at least 50', c.r >= 50 - 0.01, c.r);
   ok('and at least 96, a process of 20 with antennas of 10 met at 12 degrees or less', c.r >= 96 - 0.01, c.r);
   var tP = await now();
-  ok('the processes\' ports at their antenna tips, 10 past the sides', ['p1', 'p2'].every(function (p) {
-    var q = B.g[p]; return ['1', '2'].every(function (k) { var m = tP.match(new RegExp('<port id="' + p + '.' + k + '" x="([\\d.-]+)" y="([\\d.-]+)"')); return m && Math.abs(Math.abs(+m[1] - (q[0] + q[2] / 2)) - (q[2] / 2 + 10)) < 0.6 && Math.abs(+m[2] - (q[1] + q[3] / 2)) < 0.6; }); }));
+  ok('the processes\' ports at their antenna tips on the circle, 10 of arc past the sides', ['p1', 'p2'].every(function (p) {
+    var q = B.g[p]; return ['1', '2'].every(function (k) { var m = tP.match(new RegExp('<port id="' + p + '.' + k + '" x="([\\d.-]+)" y="([\\d.-]+)"')); return m && Math.abs(Math.hypot(+m[1] - c.x, +m[2] - c.y) - c.r) < 0.6 && Math.abs(Math.abs(+m[1] - (q[0] + q[2] / 2)) - (q[2] / 2 + 10)) < 0.6; }); }));
   ok('the members on it', onIt(B, c, 1), JSON.stringify(B.g));
-  var lev = ['p1', 'p2'].every(function (p) { var q = B.g[p], y = q[1] + q[3] / 2; return Math.abs(Math.abs(y - c.y) - Math.sqrt(c.r * c.r - Math.pow(q[2] / 2 + 10, 2))) < 1 && Math.abs(q[0] + q[2] / 2 - c.x) < 1; });
+  var lev = ['p1', 'p2'].every(function (p) { var q = B.g[p], y = q[1] + q[3] / 2; return Math.abs(Math.abs(y - c.y) - Math.sqrt(c.r * c.r - Math.pow(q[2] / 2, 2))) < 1 && Math.abs(q[0] + q[2] / 2 - c.x) < 1; });
   ok('the processes at the top and bottom places', lev, JSON.stringify([B.g.p1, B.g.p2, c]));
   var curved = ['a1', 'a2', 'a3', 'a4'].every(function (a) { var P = B.a[a]; return P.length >= 3 && [P[0], P[P.length - 1]].every(function (p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r) < 0.6; }); });
   var drawn = await page.evaluate(function (c) {   // the drawn lines sampled: every point within 3 of the circle
@@ -228,7 +230,8 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   await key('Delete');
   ok('Delete removes the circle', (await circles()).length === 0);
   var tdd = await now();
-  ok('from the file too, nothing else changed', !/<circle /.test(tdd) && tdd.replace(/\s*<extension>[\s\S]*?<\/extension>/, '') === td.replace(/\s*<extension>[\s\S]*?<\/extension>/, ''), tdd.slice(0, 400));
+  var noEnds = function (t) { return t.replace(/\s*<extension>[\s\S]*?<\/extension>/, '').replace(/<(port|start|end) [^>]*\/>/g, '').replace(/(<arc [^>]*>)[\s\S]*?<\/arc>/g, '$1'); };   // the processes' tips back on their axes, so their lines leave the circle's own form (sides.md, rule 7)
+  ok('from the file too, nothing else changed but the processes\' tips', !/<circle /.test(tdd) && noEnds(tdd) === noEnds(td), tdd.slice(0, 400));
   ok('no ring drawn', !(await ring()));
   var antPts = function () { return page.evaluate(function () { var q = document.querySelector('#m2-img [data-n="p1"] path'); return q ? (q.getAttribute('d').match(/[ML]/g) || []).length : -1; }); };
   ok('the antennas straight again, drawn without the circle (arcs.md)', (await antPts()) === 4, await antPts());

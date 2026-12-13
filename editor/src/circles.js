@@ -9,15 +9,16 @@ import { link, tool } from './create.js';
     // GraphML map as the graph's property Circles (graphmlCircles, setGraphmlCircles), so undo and redo carry it with the
     // file and a circle that no longer fits is dropped on opening (circlesCheck, graphmlCirclesCheck, rule 4). What it makes (places, ports,
     // Curve points) is in the file as any move. GraphML and SBGN-ML maps (lines that can be curved). A member's place: a molecule's centre on the circle; a process at one of the four places where the circle
-    // runs level or upright, its antennas of 10 a chord of the circle, their tips (its consumption and production ports)
-    // on it, so its lines run along the circle from the tips (notes/make-a-circle/rail.md, rule 2). Lines between
+    // runs level or upright, the middles of its two sides along the circle on it, its antennas of 10 running along the
+    // circle from them, their tips (its consumption and production ports) on it, so its lines run along the circle from
+    // the tips (notes/make-a-circle/sides.md, replacing rail.md rule 2's tips on the circle with the square inside). Lines between
     // neighbouring members laid along the circle (sbgn_edit circle) and kept there: the circle's own lines, their bend
     // points neither drawn nor taken (core.js bendLocks), laid back after any change (keep, rule 1). Drawn while editing
     // only: a thin dashed grey ring, selected a pale grey band with four handles (rule 4).
     // A process at any angle (notes/make-a-circle/angle.md): with Settings, Proposed extensions, Circles and Process on its
     // line both ticked, or on a circle already holding one, a process keeps its own angle, its tips along the tangent
     // there (the renderer turns its square with it); the four places are the case where the tangent is level or upright.
-    var KEY, THETA, TOL, ADD_R, ANT;   // set in __run1
+    var KEY, THETA, TOL, ADD_R, ANT, RING_FOLLOW;   // set in __run1
     var PLACES, OFF;   // top, right, bottom, left: the circle level or upright there; OFF: how far from one a process counts as turned
     var escFor, sel, selKey, tap, drag, snapAt, busy, loose;   // busy: a circle's own writing under way, its readings not followed; loose: { id, ids } a member dragged off its circle, its circle lines
     function active() { return on && V.current === map && !!shared.text && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends() && !!shared.F.circles; }
@@ -40,50 +41,57 @@ import { link, tool } from './create.js';
     }
     function along(i, phi) { var b = boxOf(i); return Math.abs(Math.sin(phi)) >= Math.abs(Math.cos(phi)) ? b[2] : b[3]; }   // a process's side along the circle at phi (its square turned the nearer way)
     function offPlace(a) { return a - Math.round(a / (Math.PI / 2)) * Math.PI / 2; }   // how far angle a is from the nearest place
-    // the way process i's antennas run, from its own ends in the file (a consumption's or production's offset from its
-    // centre), as an angle; null when it has none there
-    function tipAng(i) {
-      var a = null;
-      edges2.some(function (e, k) {
-        return [0, 1].some(function (end) {
-          if ((end ? e.t : e.s) !== i || !e.path) return false;
+    // a tip of process i (offset o from its centre) taken back to its side's axis on circle C: a tip on the circle of a
+    // process placed by its side middles (a bent antenna's) moved back ANT of arc toward the process, to its side middle;
+    // any other (a straight antenna's on the axis, the older form's) as it is (notes/make-a-circle/sides.md, rule 6)
+    function toSide(i, o, C) {
+      if (!C) return o;
+      var c = centre(i), p = [c[0] + o[0], c[1] + o[1]], ac = angleOf(C, c);
+      if (off(C, p) > 0.05 || Math.abs(Math.hypot(c[0] - C[0], c[1] - C[1]) - railR(C, i, ac)) > 0.5) return o;
+      var a = angleOf(C, p), d = Math.atan2(Math.sin(ac - a), Math.cos(ac - a)), t = a + (d < 0 ? -1 : 1) * Math.min(Math.abs(d), ANT / C[2]);
+      return [C[0] + C[2] * Math.cos(t) - c[0], C[1] + C[2] * Math.sin(t) - c[1]];
+    }
+    // the way process i's antennas run, from its own ends in the file (a consumption's and a production's offset from its
+    // centre, each taken back to its side's axis on circle C): from one to the other when it has both, else the one's
+    // own way; as an angle, null when it has none there
+    function tipAng(i, C) {
+      var t = {};
+      edges2.forEach(function (e, k) {
+        [0, 1].forEach(function (end) {
+          if ((end ? e.t : e.s) !== i || !e.path) return;
           var r = hubEnd(k, end), x = parseFloat(e.path.getAttribute(end ? 'tx' : 'sx')) || 0, y = parseFloat(e.path.getAttribute(end ? 'ty' : 'sy')) || 0;
-          if ((r !== 'in' && r !== 'out') || Math.hypot(x, y) < 0.5) return false;
-          a = Math.atan2(y, x); return true;
+          if ((r !== 'in' && r !== 'out') || t[r] || Math.hypot(x, y) < 0.5) return;
+          t[r] = toSide(i, [x, y], C);
         });
       });
-      return a;
+      var v = t['in'] && t.out ? [t.out[0] - t['in'][0], t.out[1] - t['in'][1]] : t['in'] || t.out;
+      return v && Math.hypot(v[0], v[1]) >= 0.5 ? Math.atan2(v[1], v[0]) : null;
     }
-    function tilted(i) { var a = tipAng(i); return a != null && Math.abs(offPlace(a)) > OFF; }   // turned: its antennas neither level nor upright
+    function tilted(i, C) { var a = tipAng(i, C); return a != null && Math.abs(offPlace(a)) > OFF; }   // turned: its antennas neither level nor upright
     // a circle whose processes sit at any angle: both ticks, or a process of it already turned (once per text and circle)
     var aaMemo;   // set in __run1
     function anyAng(c) {
       if (V.beads && V.circles) return true;
       if (aaMemo[0] !== shared.text) aaMemo = [shared.text, new Map()];
       var k = c.m.join(' ');
-      if (!aaMemo[1].has(k)) { var ix = idx(); aaMemo[1].set(k, c.m.some(function (id) { var i = ix[id]; return i != null && isProc(i) && tilted(i); })); }
+      if (!aaMemo[1].has(k)) { var ix = idx(); aaMemo[1].set(k, c.m.some(function (id) { var i = ix[id]; return i != null && isProc(i) && tilted(i, circleOf(c)); })); }
       return aaMemo[1].get(k);
     }
-    function chord(i, phi) { return along(i, phi) / 2 + ANT; }   // half the chord a process's antennas make on its circle
-    // where node i's centre goes on circle C at angle phi (a process at its place: its antenna tips on the circle)
-    function spot(C, i, phi) {
-      var d = C[2];
-      if (isProc(i)) { var a = chord(i, phi); d = Math.sqrt(Math.max(0, C[2] * C[2] - a * a)); }
-      return [C[0] + d * Math.cos(phi), C[1] + d * Math.sin(phi)];
-    }
-    // the points of node i that lie on its circle: a molecule's centre, a process's two antenna tips along the circle
-    // (a = ANT), or its side middles (a = 0, a circle written before rule 2); tan: along the tangent at its centre (a
+    function chord(i, phi) { return along(i, phi) / 2 + ANT; }   // a process's half extent along its circle, centre to antenna tip (spacing, the smallest radius)
+    // where node i's centre goes on circle C at angle phi (a process: the middles of its sides along the circle on it)
+    function spot(C, i, phi) { var d = railR(C, i, phi); return [C[0] + d * Math.cos(phi), C[1] + d * Math.sin(phi)]; }
+    // the points of node i that lie on its circle: a molecule's centre, a process's side middles (a = 0, the form written:
+    // sides.md) or its antenna tips along its axis (a = ANT, the form before); tan: along the tangent at its centre (a
     // process at any angle), else level or upright by where it sits
     function onPts(C, i, a, tan) {
       var c = centre(i);
       if (!isProc(i)) return [c];
-      a = a == null ? ANT : a;
       if (tan) { var phi = angleOf(C, c), T = [-Math.sin(phi), Math.cos(phi)], h = along(i, phi) / 2 + a; return [[c[0] - h * T[0], c[1] - h * T[1]], [c[0] + h * T[0], c[1] + h * T[1]]]; }
       var b = boxOf(i), lev = Math.abs(c[1] - C[1]) >= Math.abs(c[0] - C[0]);
       return lev ? [[c[0] - b[2] / 2 - a, c[1]], [c[0] + b[2] / 2 + a, c[1]]] : [[c[0], c[1] - b[3] / 2 - a], [c[0], c[1] + b[3] / 2 + a]];
     }
     function off(C, p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]); }
-    function onIt(C, i) { var ok = function (a, tan) { return onPts(C, i, a, tan).every(function (p) { return off(C, p) <= TOL; }); }; return ok(ANT) || ok(0) || (ok(ANT, true) && tilted(i)); }   // the tangent's tips only for a process whose own ends are turned
+    function onIt(C, i) { var ok = function (a, tan) { return onPts(C, i, a, tan).every(function (p) { return off(C, p) <= TOL; }); }; return ok(0) || ok(ANT) || ((ok(0, true) || ok(ANT, true)) && tilted(i, C)); }   // along the tangent only for a process whose own ends are turned
     function fit(P) {   // a circle through the points (least squares, Kasa), or null
       var n = P.length;
       if (n < 3) return null;
@@ -104,7 +112,7 @@ import { link, tool } from './create.js';
       ms.forEach(function (i, j) {
         var b = boxOf(i), c = Math.abs(Math.cos(A[j])), s = Math.abs(Math.sin(A[j]));
         r = Math.max(r, b[2] / 2 * c + b[3] / 2 * s + 10);
-        if (isProc(i)) r = Math.max(r, chord(i, A[j]) / Math.sin(THETA));   // the line meets the antenna at 12 degrees or less
+        if (isProc(i)) r = Math.max(r, chord(i, A[j]) / Math.sin(THETA));   // the entry rule of rail.md rule 2, kept (sides.md, rule 4)
         round += b[2] * s + b[3] * c + 21;
       });
       return Math.ceil(Math.max(r, round / (2 * Math.PI)));
@@ -185,17 +193,21 @@ import { link, tool } from './create.js';
       }
       ix = idx(); ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
       var list2 = [], ids = lines(ms, C);
-      ms.forEach(function (i, j) { if (isProc(i)) list2 = list2.concat(procEnds(i, A[j])); });
+      ms.forEach(function (i, j) { if (isProc(i)) list2 = list2.concat(procEnds(i, A[j], C, ids)); });
       list2 = list2.concat(molEnds(ms, C, ids));
       if (list2.length) { setText(endsText(list2)); parse(); }
       if (ids.length) { var t2 = sbJs.circle(shared.text, ids, { C: C }); if (t2 && t2 !== shared.text) { setText(t2); parse(); } }
       c.x = C[0]; c.y = C[1]; c.r = C[2];
     }
-    // the ends at process i placed at phi: consumption and production along the circle one unit past its sides, the
-    // consumption on the side its line comes from; a modifier's on the side facing it
-    function procEnds(i, phi) {
+    // the ends at process i placed at phi: consumption and production at its antenna tips, the consumption on the side
+    // its line comes from; a modifier's on the side facing it. On circle C a side whose antenna is bent has its tip on
+    // the circle, ANT of arc past the side middle; any other tip lies on the axis, ANT past the side (a straight antenna;
+    // set free, both). Bent by the first segment, as the renderer (yrender hubPorts, follows): a side holding one of the
+    // circle's own lines (ids), or a line whose next point (its first bend point, else the node at its other end) lies
+    // nearer the circle's tangent at the tip than the square's axis, and within 15 degrees of it
+    function procEnds(i, phi, C, ids) {
       var b = boxOf(i), p = centre(i), T = [-Math.sin(phi), Math.cos(phi)], N = [Math.cos(phi), Math.sin(phi)];
-      var a = chord(i, phi), o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, out = [];
+      var a = chord(i, phi), be = C ? Math.asin(Math.min(1, along(i, phi) / 2 / C[2])) + ANT / C[2] : 0, o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, out = [];
       var other = function (e, end) { var q = centre(end ? e.s : e.t); return [q[0] - p[0], q[1] - p[1]]; };
       edges2.forEach(function (e, k) {
         [0, 1].forEach(function (end) {
@@ -205,11 +217,32 @@ import { link, tool } from './create.js';
         });
       });
       sIn = sIn || -1;
+      var arcSide = {};   // the sides (+1, -1 along T) whose antenna is bent
+      var an = function (u, v) { return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]) || 1)))); };
+      var follows = function (e, end, sg) {
+        var t = phi + sg * be, tip = [C[0] + C[2] * Math.cos(t), C[1] + C[2] * Math.sin(t)], q;
+        if (e.pts.length) { var pid = end ? e.pts[e.pts.length - 1] : e.pts[0]; q = [num(points[pid], 'x'), num(points[pid], 'y')]; }
+        else { var o = end ? e.s : e.t; if (o == null) return false; q = centre(o); }
+        var d = [q[0] - tip[0], q[1] - tip[1]], ax = [sg * T[0], sg * T[1]], tg = [-(tip[1] - C[1]), tip[0] - C[0]];
+        if (tg[0] * ax[0] + tg[1] * ax[1] < 0) tg = [-tg[0], -tg[1]];
+        return Math.hypot(d[0], d[1]) >= 1 && an(d, tg) < an(d, ax) && an(d, tg) <= RING_FOLLOW;
+      };
+      if (C) edges2.forEach(function (e, k) {
+        [0, 1].forEach(function (end) {
+          if ((end ? e.t : e.s) !== i) return;
+          var r = hubEnd(k, end), sg = r === 'in' ? sIn : r === 'out' ? -sIn : 0;
+          if (sg && !arcSide[sg] && ((ids && ids.indexOf(e.id) >= 0) || follows(e, end, sg))) arcSide[sg] = 1;
+        });
+      });
       edges2.forEach(function (e, k) {
         [0, 1].forEach(function (end) {
           if ((end ? e.t : e.s) !== i) return;
           var role = hubEnd(k, end), to;
-          if (role === 'in' || role === 'out') { var g = (role === 'in' ? sIn : -sIn) * a; to = [g * T[0], g * T[1]]; }
+          if (role === 'in' || role === 'out') {
+            var sg = role === 'in' ? sIn : -sIn;
+            if (arcSide[sg]) { var t = phi + sg * be; to = [C[0] + C[2] * Math.cos(t) - p[0], C[1] + C[2] * Math.sin(t) - p[1]]; }
+            else to = [sg * a * T[0], sg * a * T[1]];
+          }
           else { var q = (end ? e.s : e.t) == null ? [N[0], N[1]] : other(e, end), m = (q[0] * N[0] + q[1] * N[1]) >= 0 ? 1 : -1; to = [m * o / 2 * N[0], m * o / 2 * N[1]]; }
           out.push({ k: k, end: end, to: to });
         });
@@ -218,9 +251,9 @@ import { link, tool } from './create.js';
     }
     // processes ms (indices) set free level or upright, the nearer to their antennas' way: their ends at the level
     // tips, in the step under way (the circle deleted, or the process dragged off it)
-    function levelEnds(ms) {
+    function levelEnds(ms, C) {
       var e = [];
-      ms.forEach(function (i) { e = e.concat(procEnds(i, PLACES[nearPlace(tipAng(i) - Math.PI / 2)])); });   // the place whose tangent runs that way
+      ms.forEach(function (i) { var a = tipAng(i, C); e = e.concat(procEnds(i, PLACES[nearPlace((a == null ? 0 : a) - Math.PI / 2)])); });   // the place whose tangent runs that way
       if (e.length) { setText(endsText(e)); parse(); }
     }
     // the ends at molecules of the lines laid (ids): where the circle leaves the molecule's box toward the line's other
@@ -343,7 +376,7 @@ import { link, tool } from './create.js';
         var ms = c.m.filter(function (id) { return ix[id] != null; });
         if (ms.length !== c.m.length) { c.m = ms; ch = true; }
         if (ms.every(function (id) { return onC(circleOf(c), id); })) return;
-        var P = [], tan = anyAng(c); ms.forEach(function (id) { P = P.concat(onPts(circleOf(c), ix[id], null, tan)); });
+        var P = [], tan = anyAng(c); ms.forEach(function (id) { P = P.concat(onPts(circleOf(c), ix[id], 0, tan)); });   // a process's side middles, the form written
         var F = fit(P);
         if (F && ms.every(function (id) { return onIt(F, ix[id]); })) {
           c.x = +F[0].toFixed(2); c.y = +F[1].toFixed(2); c.r = +F[2].toFixed(2); ch = true;
@@ -528,7 +561,7 @@ import { link, tool } from './create.js';
     // spread) and the crossings of the circle its centre runs on with the level and upright lines through the centre of
     // each node joined to it off the circle (it then lines up with that node: its line comes in level or upright when
     // the node holds that row or column); only those within the free arc its neighbours leave. { a, j }: angle, the node lined up with
-    function railR(C, i, phi) { return isProc(i) ? Math.sqrt(Math.max(0, C[2] * C[2] - Math.pow(chord(i, phi == null ? angleOf(C, centre(i)) : phi), 2))) : C[2]; }   // the circle the member's centre runs on, at angle phi
+    function railR(C, i, phi) { return isProc(i) ? Math.sqrt(Math.max(0, C[2] * C[2] - Math.pow(along(i, phi == null ? angleOf(C, centre(i)) : phi) / 2, 2))) : C[2]; }   // the circle the member's centre runs on at angle phi (a process: its side middles on C)
     function stops(c, i) {
       var C = circleOf(c), ix = idx(), TAU = 2 * Math.PI, a = angleOf(C, centre(i)), o = [], out = [], mem = {};
       c.m.forEach(function (id) { var j = ix[id]; if (j != null) mem[j] = 1; if (j != null && j !== i) o.push({ j: j, a: angleOf(C, centre(j)) }); });
@@ -644,11 +677,14 @@ import { link, tool } from './create.js';
           shared.dirty = true; ch = true;
         } else if (was) {
           c.m.splice(c.m.indexOf(id), 1); ch = true;
-          if (isProc(i) && tilted(i)) lev = true;   // turned: level or upright again
+          if (isProc(i)) lev = circleOf(c);   // level or upright again, its tips back on its axis
         }
       });
-      if (lev) { busy++; try { levelEnds([i]); } finally { busy--; } }
-      if (from && from.m.indexOf(id) < 0) { busy++; try { plainLines(lg.ids); } finally { busy--; } }   // it left that circle (into another one too)
+      if (lev && !L.some(function (c) { return c.m.indexOf(id) >= 0; })) { busy++; try { levelEnds([i], lev); } finally { busy--; } }
+      if (from && from.m.indexOf(id) < 0) {   // it left that circle (into another one too): its lines plain, the neighbours' tips at them on their axes
+        busy++;
+        try { plainLines(lg.ids); if (from.m.length) settle(from, circleOf(from), circleOf(from)); } finally { busy--; }
+      }
       if (ch) save(L);
     }
 
@@ -759,13 +795,13 @@ import { link, tool } from './create.js';
         sel = k; note = ''; paint();
       }, 0);
     }
-    function remove() {   // its turned processes set free level or upright in the same step
+    function remove() {   // its processes set free level or upright in the same step, their tips back on their axes
       var L = list();
       if (sel < 0 || !L[sel]) return;
-      var ms = memberIdx(L[sel]).filter(function (i) { return isProc(i) && tilted(i); });
+      var C = circleOf(L[sel]), ms = memberIdx(L[sel]).filter(isProc);
       L.splice(sel, 1);
       if (!ms.length) change(L, 'circle deleted');
-      else commit(null, { name: 'circle deleted', parsed: true, keepSel: true, write: function () { busy++; try { levelEnds(ms); save(L); } finally { busy--; } } });
+      else commit(null, { name: 'circle deleted', parsed: true, keepSel: true, write: function () { busy++; try { levelEnds(ms, C); save(L); } finally { busy--; } } });
       sel = -1; paint();
     }
     function add(P) {
@@ -785,7 +821,7 @@ import { link, tool } from './create.js';
     function ownAt(P) { var c = sel >= 0 && list()[sel]; return !!(c && active() && P && inside(c, P) && free(P)); }   // a right click on the selected circle: its own menu
 
     function __run1() {
-    KEY = 'atlas-circles'; THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10;   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
+    KEY = 'atlas-circles'; THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
     PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
     escFor = false; sel = -1; tap = null; drag = null; snapAt = -1; busy = 0; loose = null; kKey = null; kRun = null; aaMemo = [null, null]; ownKey = null; ownSet = new Map(); blk = null; note = '';
     paintFix.push(marks); snapFix.push(snap); moveFix.push(dropped); parseFix.push(follow); commitFix.push(grow); commitFix.push(keep);

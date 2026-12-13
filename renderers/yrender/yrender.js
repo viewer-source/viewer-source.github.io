@@ -659,6 +659,15 @@
     });
   };
   function onRing(C, p) { return Math.abs(dist(p, [C.x, C.y]) - C.r) <= RING_TOL; }
+  var RING_AXIS = 2.5, RING_ON = 0.05;   // a straight antenna's tip on the axis of a process placed by its side middles lies up to about 2.1 off its circle; a bent one's on it
+  // a process's tip p on circle C taken back to its side's axis: on the circle (a bent antenna's) of a process placed by
+  // its side middles (centre c, box w by h), moved back ANTENNA of arc toward it, to its side middle; else as it is
+  function toSide(C, p, c, w, h) {
+    var ac = Math.atan2(c[1] - C.y, c[0] - C.x), hs = (Math.abs(Math.sin(ac)) >= Math.abs(Math.cos(ac)) ? w : h) / 2;
+    if (Math.abs(dist(p, [C.x, C.y]) - C.r) > RING_ON || Math.abs(dist(c, [C.x, C.y]) - Math.sqrt(Math.max(0, C.r * C.r - hs * hs))) > 0.5) return p;
+    var a = Math.atan2(p[1] - C.y, p[0] - C.x), d = turnOf(ac - a), t = a + (d < 0 ? -1 : 1) * Math.min(Math.abs(d), ANTENNA / C.r);
+    return [C.x + C.r * Math.cos(t), C.y + C.r * Math.sin(t)];
+  }
   function toRing(C, p) { var L = dist(p, [C.x, C.y]) || 1; return [C.x + (p[0] - C.x) * C.r / L, C.y + (p[1] - C.y) * C.r / L]; }
   function turnOf(a) { while (a <= -Math.PI) a += 2 * Math.PI; while (a > Math.PI) a -= 2 * Math.PI; return a; }
   // the points of circle C from p to q (both put on it) about every 2 units, turning by d
@@ -768,15 +777,21 @@
         if (dist(two, [cx, cy]) <= bo) two = [cx + br * bu[0], cy + br * bu[1]];
       }
       if (n.polys0) n.polys = n.polys0;   // level again before any turn (a node kept from the drawing before may have been turned)
-      var ring = (self.ringsOf[nid] || []).filter(function (C) { return onRing(C, one) && onRing(C, two); })[0];   // a process on a circle: its antennas bent along it (rings in rules.md)
+      var near = function (C, p) { return Math.abs(dist(p, [C.x, C.y]) - C.r) <= RING_AXIS; };
+      var ring = (self.ringsOf[nid] || []).filter(function (C) { return near(C, one) && near(C, two); })[0];   // a process on a circle: its antennas bent along it (rings in rules.md)
+      var ax1 = ring ? toSide(ring, one, [cx, cy], w, h) : one, ax2 = ring ? toSide(ring, two, [cx, cy], w, h) : two;   // its tips on its axis
       if (n.bead && gin && gout) turn(n, one, two, cx, cy);   // a process on its line: turned with it (rules.md, Processes on their line)
-      else if (ring && gin && gout && n.kind === 'Process') n.turn = turn(n, one, two, cx, cy, true);   // a process (not a logic gate) on a circle at any angle: turned with it, by less than an eighth
+      else if (ring && gin && gout && n.kind === 'Process') n.turn = turn(n, ax1, ax2, cx, cy, true);   // a process (not a logic gate) on a circle at any angle: turned with it, by less than an eighth
       self.ports[nid] = [one, two, nid in ins];
       if (n.turn) { self.ports[nid].turn = n.turn; n.turn = null; }
       if (!I.length && !O.length) return;   // no arcs: a bare glyph, its antennas grown by its first arc, in the direction it needs
       var st = n.stroke, col = st ? st[0] : '#000000', bw = st ? st[1] : 1;
       // a stick is part of its glyph: drawn in the glyph's border colour and width, whatever lines are attached (rules.md, hub_ports)
       var e1 = clip(one, [cx, cy], n.polys), e2 = clip(two, [cx, cy], n.polys);
+      if (ring) {   // on a circle a bent antenna's tip lies a little inward of the square's axis: every stick starts at its side's middle
+        var ul = dist(ax1, ax2) || 1, ux = (ax2[0] - ax1[0]) / ul, uy = (ax2[1] - ax1[1]) / ul, far = ul + w + h;
+        e1 = clip([cx - far * ux, cy - far * uy], [cx, cy], n.polys); e2 = clip([cx + far * ux, cy + far * uy], [cx, cy], n.polys);
+      }
       var nIn = near[nid + '\u0000in'] || [], nOut = near[nid + '\u0000out'] || [];
       // a stick only where an arc is attached (hub_ports in rules.md): nothing coming in, each leaving arc on the nearer port
       var use1 = I.length > 0, use2 = O.length > 0 && I.length > 0;
@@ -798,7 +813,7 @@
         qs.forEach(function (q) { var d = [q[0] - tip[0], q[1] - tip[1]]; if (Math.hypot(d[0], d[1]) < 1) return; var a = an(d, tg); if (!best || a < best.t) best = { t: a, x: an(d, ax) }; });
         return !!best && best.t < best.x && best.t <= RING_FOLLOW;
       };
-      var bent = function (tip, dd, qs) { var q = ring && dist(dd, tip) < 1e-6 && follows(tip, qs) ? bentStick(ring, tip, [cx, cy], n.polys) : null; return q && q.map(function (p) { return num(p[0]) + ' ' + num(p[1]); }); };
+      var bent = function (tip, dd, qs) { var q = ring && dist(dd, tip) < 1e-6 && Math.abs(dist(tip, [ring.x, ring.y]) - ring.r) <= RING_ON && follows(tip, qs) ? bentStick(ring, tip, [cx, cy], n.polys) : null; return q && q.map(function (p) { return num(p[0]) + ' ' + num(p[1]); }); };
       var side = function (tip, other, two0) { return O.filter(function (q) { return two0 ? dist(q, tip) <= dist(q, other) : dist(q, tip) < dist(q, other); }); };   // no line coming in: the leaving lines by the nearer tip, a tie to tip two (as use1 and use2)   // the next points of the lines at this tip
       var b1, b2;
       if (use1) { d1 = self.stickEnd(nid, e1, one, I.length ? nIn : nIn.concat(nOut)); b1 = bent(one, d1, I.length ? I : side(one, two, false)); s1 = b1 ? 'M' + b1.join(' L') : 'M' + num(d1[0]) + ' ' + num(d1[1]) + ' L' + num(e1[0]) + ' ' + num(e1[1]); }   // reversible: either

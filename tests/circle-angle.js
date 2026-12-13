@@ -85,6 +85,7 @@ function LOOP(n, r, lbl) {
   var wrap = function (a) { while (a <= -Math.PI) a += 2 * Math.PI; while (a > Math.PI) a -= 2 * Math.PI; return a; };
   var offC = function (c, p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r); };
   var quarter = function (a) { return a - Math.round(a / (Math.PI / 2)) * Math.PI / 2; };   // an angle less the nearest quarter
+  var levelPair = function (g) { return g.p.length === 2 && (Math.abs(g.p[0][1] - g.p[1][1]) < 0.02 || Math.abs(g.p[0][0] - g.p[1][0]) < 0.02); };   // a member's two tips level or upright with each other (on its circle they lie a little inward of its axis: sides.md)
   var levelPorts = function (g) { var c = cen(g); return g.p.length === 2 && g.p.every(function (q) { return Math.abs(q[0] - c[0]) < 0.02 || Math.abs(q[1] - c[1]) < 0.02; }); };
   var tick = async function (id, on) { await page.evaluate(function (a) { var b = document.getElementById(a[0]); if (b.checked !== a[1]) b.click(); }, [id, on]); await page.waitForTimeout(300); };
   var undo = async function () { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
@@ -142,7 +143,7 @@ function LOOP(n, r, lbl) {
     for (var kk = 0; kk < 3; kk++) { await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(400); }
     await page.waitForTimeout(1500);
     var Fn = await file(), tn = await Promise.all(PROC3.map(turnOf));
-    ok('0. a molecule moved 3 by the keys: the processes still level or upright, drawn level', PROC3.every(function (p) { return levelPorts(Fn[p]); }) && tn.every(function (t) { return t === 0; }), JSON.stringify([tn, (await circles())[0]]));
+    ok('0. a molecule moved 3 by the keys: the processes still level or upright, drawn level', PROC3.every(function (p) { return levelPair(Fn[p]); }) && tn.every(function (t) { return t === 0; }), JSON.stringify([tn, (await circles())[0]]));
     await open('loop3a.sbgn', LOOP(3, 130, 'T'), '"T2"'); await make();
     // a level process dragged 80 off at a slant: it keeps its own way (level stays level)
     var F0b = await file(), pw = PROC3.filter(function (p) { var g = F0b[p]; return Math.abs(g.p[0][1] - g.p[1][1]) < 0.02; })[0];

@@ -27775,6 +27775,7 @@
   var TOL;
   var ADD_R;
   var ANT;
+  var RING_FOLLOW;
   var PLACES3;
   var OFF;
   var escFor;
@@ -27858,21 +27859,28 @@
   function offPlace(a) {
     return a - Math.round(a / (Math.PI / 2)) * Math.PI / 2;
   }
-  function tipAng(i) {
-    var a = null;
-    edges2.some(function(e, k) {
-      return [0, 1].some(function(end) {
-        if ((end ? e.t : e.s) !== i || !e.path) return false;
+  function toSide(i, o, C) {
+    if (!C) return o;
+    var c = centre(i), p = [c[0] + o[0], c[1] + o[1]], ac = angleOf(C, c);
+    if (off(C, p) > 0.05 || Math.abs(Math.hypot(c[0] - C[0], c[1] - C[1]) - railR(C, i, ac)) > 0.5) return o;
+    var a = angleOf(C, p), d = Math.atan2(Math.sin(ac - a), Math.cos(ac - a)), t = a + (d < 0 ? -1 : 1) * Math.min(Math.abs(d), ANT / C[2]);
+    return [C[0] + C[2] * Math.cos(t) - c[0], C[1] + C[2] * Math.sin(t) - c[1]];
+  }
+  function tipAng(i, C) {
+    var t = {};
+    edges2.forEach(function(e, k) {
+      [0, 1].forEach(function(end) {
+        if ((end ? e.t : e.s) !== i || !e.path) return;
         var r = hubEnd(k, end), x = parseFloat(e.path.getAttribute(end ? "tx" : "sx")) || 0, y = parseFloat(e.path.getAttribute(end ? "ty" : "sy")) || 0;
-        if (r !== "in" && r !== "out" || Math.hypot(x, y) < 0.5) return false;
-        a = Math.atan2(y, x);
-        return true;
+        if (r !== "in" && r !== "out" || t[r] || Math.hypot(x, y) < 0.5) return;
+        t[r] = toSide(i, [x, y], C);
       });
     });
-    return a;
+    var v = t["in"] && t.out ? [t.out[0] - t["in"][0], t.out[1] - t["in"][1]] : t["in"] || t.out;
+    return v && Math.hypot(v[0], v[1]) >= 0.5 ? Math.atan2(v[1], v[0]) : null;
   }
-  function tilted(i) {
-    var a = tipAng(i);
+  function tilted(i, C) {
+    var a = tipAng(i, C);
     return a != null && Math.abs(offPlace(a)) > OFF;
   }
   var aaMemo;
@@ -27884,7 +27892,7 @@
       var ix = idx();
       aaMemo[1].set(k, c.m.some(function(id) {
         var i = ix[id];
-        return i != null && isProc(i) && tilted(i);
+        return i != null && isProc(i) && tilted(i, circleOf(c));
       }));
     }
     return aaMemo[1].get(k);
@@ -27893,17 +27901,12 @@
     return along2(i, phi) / 2 + ANT;
   }
   function spot2(C, i, phi) {
-    var d = C[2];
-    if (isProc(i)) {
-      var a = chord(i, phi);
-      d = Math.sqrt(Math.max(0, C[2] * C[2] - a * a));
-    }
+    var d = railR(C, i, phi);
     return [C[0] + d * Math.cos(phi), C[1] + d * Math.sin(phi)];
   }
   function onPts(C, i, a, tan) {
     var c = centre(i);
     if (!isProc(i)) return [c];
-    a = a == null ? ANT : a;
     if (tan) {
       var phi = angleOf(C, c), T = [-Math.sin(phi), Math.cos(phi)], h = along2(i, phi) / 2 + a;
       return [[c[0] - h * T[0], c[1] - h * T[1]], [c[0] + h * T[0], c[1] + h * T[1]]];
@@ -27920,7 +27923,7 @@
         return off(C, p) <= TOL;
       });
     };
-    return ok(ANT) || ok(0) || ok(ANT, true) && tilted(i);
+    return ok(0) || ok(ANT) || (ok(0, true) || ok(ANT, true)) && tilted(i, C);
   }
   function fit(P) {
     var n = P.length;
@@ -28081,7 +28084,7 @@
     });
     var list22 = [], ids = lines(ms, C);
     ms.forEach(function(i, j) {
-      if (isProc(i)) list22 = list22.concat(procEnds(i, A[j]));
+      if (isProc(i)) list22 = list22.concat(procEnds(i, A[j], C, ids));
     });
     list22 = list22.concat(molEnds(ms, C, ids));
     if (list22.length) {
@@ -28099,9 +28102,9 @@
     c.y = C[1];
     c.r = C[2];
   }
-  function procEnds(i, phi) {
+  function procEnds(i, phi, C, ids) {
     var b = boxOf(i), p = centre(i), T = [-Math.sin(phi), Math.cos(phi)], N = [Math.cos(phi), Math.sin(phi)];
-    var a = chord(i, phi), o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, out = [];
+    var a = chord(i, phi), be = C ? Math.asin(Math.min(1, along2(i, phi) / 2 / C[2])) + ANT / C[2] : 0, o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, out = [];
     var other = function(e, end) {
       var q = centre(end ? e.s : e.t);
       return [q[0] - p[0], q[1] - p[1]];
@@ -28115,13 +28118,41 @@
       });
     });
     sIn = sIn || -1;
+    var arcSide = {};
+    var an = function(u, v) {
+      return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]) || 1))));
+    };
+    var follows = function(e, end, sg) {
+      var t = phi + sg * be, tip = [C[0] + C[2] * Math.cos(t), C[1] + C[2] * Math.sin(t)], q;
+      if (e.pts.length) {
+        var pid = end ? e.pts[e.pts.length - 1] : e.pts[0];
+        q = [num(points[pid], "x"), num(points[pid], "y")];
+      } else {
+        var o2 = end ? e.s : e.t;
+        if (o2 == null) return false;
+        q = centre(o2);
+      }
+      var d = [q[0] - tip[0], q[1] - tip[1]], ax = [sg * T[0], sg * T[1]], tg = [-(tip[1] - C[1]), tip[0] - C[0]];
+      if (tg[0] * ax[0] + tg[1] * ax[1] < 0) tg = [-tg[0], -tg[1]];
+      return Math.hypot(d[0], d[1]) >= 1 && an(d, tg) < an(d, ax) && an(d, tg) <= RING_FOLLOW;
+    };
+    if (C) edges2.forEach(function(e, k) {
+      [0, 1].forEach(function(end) {
+        if ((end ? e.t : e.s) !== i) return;
+        var r = hubEnd(k, end), sg = r === "in" ? sIn : r === "out" ? -sIn : 0;
+        if (sg && !arcSide[sg] && (ids && ids.indexOf(e.id) >= 0 || follows(e, end, sg))) arcSide[sg] = 1;
+      });
+    });
     edges2.forEach(function(e, k) {
       [0, 1].forEach(function(end) {
         if ((end ? e.t : e.s) !== i) return;
         var role = hubEnd(k, end), to;
         if (role === "in" || role === "out") {
-          var g = (role === "in" ? sIn : -sIn) * a;
-          to = [g * T[0], g * T[1]];
+          var sg = role === "in" ? sIn : -sIn;
+          if (arcSide[sg]) {
+            var t = phi + sg * be;
+            to = [C[0] + C[2] * Math.cos(t) - p[0], C[1] + C[2] * Math.sin(t) - p[1]];
+          } else to = [sg * a * T[0], sg * a * T[1]];
         } else {
           var q = (end ? e.s : e.t) == null ? [N[0], N[1]] : other(e, end), m = q[0] * N[0] + q[1] * N[1] >= 0 ? 1 : -1;
           to = [m * o / 2 * N[0], m * o / 2 * N[1]];
@@ -28131,10 +28162,11 @@
     });
     return out;
   }
-  function levelEnds(ms) {
+  function levelEnds(ms, C) {
     var e = [];
     ms.forEach(function(i) {
-      e = e.concat(procEnds(i, PLACES3[nearPlace(tipAng(i) - Math.PI / 2)]));
+      var a = tipAng(i, C);
+      e = e.concat(procEnds(i, PLACES3[nearPlace((a == null ? 0 : a) - Math.PI / 2)]));
     });
     if (e.length) {
       setText(endsText(e));
@@ -28370,7 +28402,7 @@
       })) return;
       var P = [], tan = anyAng(c);
       ms.forEach(function(id) {
-        P = P.concat(onPts(circleOf(c), ix[id], null, tan));
+        P = P.concat(onPts(circleOf(c), ix[id], 0, tan));
       });
       var F = fit(P);
       if (F && ms.every(function(id) {
@@ -28673,7 +28705,7 @@
     snapAt = best;
   }
   function railR(C, i, phi) {
-    return isProc(i) ? Math.sqrt(Math.max(0, C[2] * C[2] - Math.pow(chord(i, phi == null ? angleOf(C, centre(i)) : phi), 2))) : C[2];
+    return isProc(i) ? Math.sqrt(Math.max(0, C[2] * C[2] - Math.pow(along2(i, phi == null ? angleOf(C, centre(i)) : phi) / 2, 2))) : C[2];
   }
   function stops(c, i) {
     var C = circleOf(c), ix = idx(), TAU = 2 * Math.PI, a = angleOf(C, centre(i)), o = [], out = [], mem = {};
@@ -28873,13 +28905,15 @@
       } else if (was) {
         c.m.splice(c.m.indexOf(id), 1);
         ch = true;
-        if (isProc(i) && tilted(i)) lev = true;
+        if (isProc(i)) lev = circleOf(c);
       }
     });
-    if (lev) {
+    if (lev && !L.some(function(c) {
+      return c.m.indexOf(id) >= 0;
+    })) {
       busy++;
       try {
-        levelEnds([i]);
+        levelEnds([i], lev);
       } finally {
         busy--;
       }
@@ -28888,6 +28922,7 @@
       busy++;
       try {
         plainLines(lg.ids);
+        if (from.m.length) settle3(from, circleOf(from), circleOf(from));
       } finally {
         busy--;
       }
@@ -29056,15 +29091,13 @@
   function remove() {
     var L = list2();
     if (sel < 0 || !L[sel]) return;
-    var ms = memberIdx(L[sel]).filter(function(i) {
-      return isProc(i) && tilted(i);
-    });
+    var C = circleOf(L[sel]), ms = memberIdx(L[sel]).filter(isProc);
     L.splice(sel, 1);
     if (!ms.length) change(L, "circle deleted");
     else commit(null, { name: "circle deleted", parsed: true, keepSel: true, write: function() {
       busy++;
       try {
-        levelEnds(ms);
+        levelEnds(ms, C);
         save2(L);
       } finally {
         busy--;
@@ -29102,6 +29135,7 @@
     TOL = 2;
     ADD_R = 50;
     ANT = 10;
+    RING_FOLLOW = Math.PI / 12;
     PLACES3 = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
     OFF = Math.PI / 720;
     escFor = false;
