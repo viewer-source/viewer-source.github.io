@@ -16,7 +16,7 @@ HOLD = 10.0  # straight & bends, advanced: the process glyph held where the inpu
 CURVE_EPS = 0.5  # a curve's points (layout.along_curve) left out only when on the line between their neighbours (px)
 EDGE = 3.0  # an added edit point stays this far outside a node, as CellDesigner draws lines over nodes (px)
 ROUND = ('SimpleChemical', 'UnspecifiedEntity')  # drawn by CellDesigner as an ellipse: lines end on it
-CHEMICAL = 40.0  # metabolites are drawn as circles of this diameter, centred on the yEd node
+CHEMICAL = 40.0  # metabolites are drawn as circles of this diameter (wider for a long name: chemical_width), centred on the yEd node
 # the points of the process square a modifier can end at (targetLineIndex -1,i): (along the flow,
 # to its right) in half square sizes (MINERVA's getAnchorPointOnReactionRect; a hand edit of PDH
 # has 6 and 7)
@@ -78,6 +78,17 @@ WIDTHS = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 
 
 def text_width(s, size=12):
     return sum(WIDTHS[ord(c) - 32] if 32 <= ord(c) < 127 else 556 for c in s) * size / 1000
+
+
+def chemical_width(name, font=None):
+    # a metabolite's width in CellDesigner: the circle where its name fits, else an ellipse as wide as the name at the
+    # circle's height, as CellDesigner's own files widen theirs for a long name (its 70 x 25 to 270 x 25). CellDesigner
+    # 4.4.2 on macOS draws a name about 1.15 times these Helvetica widths (5,10-methylene-THF 126 for 110), and the
+    # ellipse is 0.94 of its width where the text's top and bottom are; 16 more keeps the name off the outline
+    # (fits: within the circle's chord at the text's top and bottom, 1 px clear each side)
+    f = font or 12
+    w = max(text_width(line, f) for line in (name or '').split('\n')) * 1.15
+    return CHEMICAL if w + 2 <= 2 * math.sqrt((CHEMICAL / 2) ** 2 - (f / 2) ** 2) else round(w / 0.94 + 16)
 
 
 def name_inside(box, name, at, th=12.0):
@@ -157,7 +168,8 @@ def boxes(N, ents, members):
     for i, d in N.items():
         if d.kind == 'SimpleChemical':
             x, y, w, h = box[i]
-            box[i] = (x + w / 2 - CHEMICAL / 2, y + h / 2 - CHEMICAL / 2, CHEMICAL, CHEMICAL)
+            cw = chemical_width(d.labels[0] if d.labels else '', d.font)
+            box[i] = (x + w / 2 - cw / 2, y + h / 2 - CHEMICAL / 2, cw, CHEMICAL)
     # multimers: drawn as dimers at yEd's size, the count beyond 2 in a unit (celldesigner.write)
     # CellDesigner writes a complex's name at the bottom inside it: its members move up to leave
     # NAME_ROOM below their outline (a state variable on the bottom edge 8.5 px below the node,

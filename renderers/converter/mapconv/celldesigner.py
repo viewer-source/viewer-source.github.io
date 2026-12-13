@@ -27,7 +27,8 @@
 #   others are added by hand. Lines end at node centres.
 # - MIRIAM annotation from the map's node properties (annotation.py):
 #   bqbiol:is for one entity, bqbiol:hasVersion for a family.
-# - Metabolites become circles of cd_layout.CHEMICAL diameter on the yEd centre.
+# - Metabolites become circles of cd_layout.CHEMICAL diameter on the yEd centre, or ellipses as wide as a long name
+#   (cd_layout.chemical_width), and back to circles when read.
 # - Complexes: complexSpeciesAlias; members are included species (aliases
 #   with complexSpeciesAlias, RDF in their notes). An unlabelled complex is
 #   named after its members (A:B).
@@ -854,6 +855,7 @@ def read(path):
     def props(cls, text, p):   # the notes' properties; on a phenotype, the line SBGN class: (the writer's facts)
         line = re.search(r'^\s*SBGN class: (.+?)\s*$', text or '', re.M) if cls == 'PHENOTYPE' else None
         return dict(p, **{'SBGN class': line.group(1)}) if line and line.group(1) in PHENOTYPE_CLASSES else p
+    plain_chem = set()  # simple molecules (not ions or drugs), whose circle may come back (below)
     for a in aliases:
         s, si, an = species[a.get('species')]
         cls = f(si, 'cd:class').text
@@ -907,6 +909,8 @@ def read(path):
         if pid in truncated:  # drawn as a plain macromolecule; the unit not drawn keeps it apart from its protein
             if 'truncated' not in undrawn(data):
                 data['Unit of information'] = '\n'.join(undrawn(data) + ['truncated'])
+        if cls == 'SIMPLE_MOLECULE':
+            plain_chem.add(a.get('id'))
         nodes[a.get('id')] = Node(
             id=a.get('id'), kind=kind, box=box, labels=[name(s.get('name')) if cls != 'DEGRADED' else ''],
             parent=a.get('complexSpeciesAlias') or a.get('compartmentAlias'),
@@ -1132,4 +1136,17 @@ def read(path):
         if k: report.say('left out', '%d %s left out' % (k, tag.split(':')[-1] + 's'))
     # only the bends CellDesigner shows (none hidden under a node or on the straight line between
     # their neighbours, as the advanced layout's two points beside the square)
-    return visible(Map(name=os.path.basename(path).rsplit('.', 1)[0], nodes=nodes, arcs=arcs))
+    m = visible(Map(name=os.path.basename(path).rsplit('.', 1)[0], nodes=nodes, arcs=arcs))
+    # a metabolite this converter widened for its name (cd_layout.chemical_width: the circle's height, the name's
+    # width) is its circle again, centre kept, its lines' ends brought onto the circle as they were on the ellipse
+    C = cd_layout.CHEMICAL
+    for d in m.nodes.values():
+        x, y, w, h = d.box
+        if d.id in plain_chem and abs(h - C) < 0.01 and w > C and abs(w - cd_layout.chemical_width(d.labels[0], d.font)) < 0.5:
+            d.box = (x + w / 2 - C / 2, y, C, C)
+            for a in m.arcs:
+                if a.source == d.id:
+                    a.source_at = (a.source_at[0] * C / w, a.source_at[1])
+                if a.target == d.id:
+                    a.target_at = (a.target_at[0] * C / w, a.target_at[1])
+    return m
