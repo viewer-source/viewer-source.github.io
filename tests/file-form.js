@@ -85,5 +85,19 @@ function beadMap(a) {
   var is = Math.abs(d[1]) < 0.01 ? 'level' : Math.abs(d[0]) < 0.01 ? 'upright' : 'turned';
   ok(is === q[1] && Math.hypot(d[0], d[1]) > 10, '4. a process on its line at ' + q[0] + ' degrees saved ' + q[1], 'port out at ' + d.map(function (v) { return v.toFixed(2); }).join(', '));
 });
+// 5. a GraphML map (the folate cycle read into GraphML, its circle as the graph's property): saved with every consumption
+//    and production on its square's outline (yEd draws no antenna), level or upright; saved again byte for byte; opened,
+//    turned back as the SBGN-ML map is (each end at a process within 0.05)
+var fol = maps.filter(function (f) { return /folate/.test(f) && /\.sbgn$/.test(f); })[0];
+if (fol) {
+  var ts = fs.readFileSync(fol, 'utf8'), tg = se.circlesIn(ts, sr.graphml(ts, opt).text, opt), wg = saved(tg), Pg = parse(wg), cg = se.graphmlCircles(wg, opt)[0];
+  var procs = cg.m.filter(function (id) { return Pg.N[id] && Pg.N[id][2] === 20 && /Process/.test((wg.match(new RegExp('<node id="' + id + '"[\\s\\S]*?configuration="([^"]*)"')) || [])[1] || ''); }), off = [];
+  Object.keys(Pg.E).forEach(function (eid) { var e = Pg.E[eid]; [0, 1].forEach(function (end) { var id = end ? e.t : e.s, o = [e.off[2 * end], e.off[2 * end + 1]]; if (procs.indexOf(id) >= 0 && Math.hypot(o[0], o[1]) > 1 && Math.abs(Math.max(Math.abs(o[0]), Math.abs(o[1])) - Pg.N[id][2] / 2) > 0.01 && Math.abs(Math.max(Math.abs(o[0]), Math.abs(o[1])) - Pg.N[id][3] / 2) > 0.01) off.push(eid); }); });
+  ok(procs.length === 3 && !off.length, '5. GraphML: the three processes\' lines end on their squares\' outlines', off.join(' '));
+  ok(saved(wg) === wg, '5. GraphML: saved again unchanged, byte for byte');
+  var r1 = parse(opened(ts).g), r2 = parse(opened(wg).g), w5 = 0;
+  Object.keys(r1.E).forEach(function (eid) { var e = r1.E[eid]; if (r2.E[eid]) [0, 1].forEach(function (end) { if (procs.indexOf(end ? e.t : e.s) >= 0) [0, 1].forEach(function (k) { w5 = Math.max(w5, Math.abs(e.off[2 * end + k] - r2.E[eid].off[2 * end + k])); }); }); });
+  ok(w5 <= 0.05, '5. GraphML: turned back as the SBGN-ML map (each end within ' + w5.toFixed(3) + ')');
+}
 console.log(fails ? fails + ' failed' : 'all passed');
 process.exit(fails ? 1 : 0);

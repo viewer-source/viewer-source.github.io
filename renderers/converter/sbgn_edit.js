@@ -2578,19 +2578,19 @@
     var T = new Tags(t, G.doc), bent = false;   // 1. the circle's own lines straight
     line.forEach(function (eid) { var e = G.edge[eid], r = realizerEl(e.el); if (e.pts.length || (r && r.localName === 'QuadCurveEdge')) { reshape(T, G, eid, { pts: [], kinds: [], quad: false, s: 0 }); bent = true; } });
     if (bent) { t = T.text(); G = gml(t, opt); }
-    var E = {}, done = {};   // 2. the ends: processes level or upright, a circle line's end at a molecule at its centre
+    var E = {}, done = {}, ol = opt && opt.beadEnds === 'outline';   // 2. the ends: processes level or upright, a circle line's end at a molecule at its centre
     R.forEach(function (r) {
       r.ids.forEach(function (eid) { var e = G.edge[eid]; [false, true].forEach(function (atEnd) { var id = atEnd ? e.t : e.s; if (!procCls(gCls(G, id))) endPut(E, eid, atEnd, [0, 0]); }); });
       r.ms.forEach(function (id) {
         if (!procCls(gCls(G, id)) || done[id]) return;
         done[id] = 1;
         var b = G.node[id].box;
-        levelEndsOf(G, id, function (u) { return (u[0] ? b[2] : b[3]) / 2 + ANT; }, E, levelU, true);
+        levelEndsOf(G, id, function (u) { return (u[0] ? b[2] : b[3]) / 2 + (ol ? 0 : ANT); }, E, levelU, true);   // a GraphML map's on the square's outline: yEd draws no antenna
       });
     });
     if (hasB) G.ids.forEach(function (pid) {
       if (done[pid] || !beadOfR(G.node[pid].geo.parentNode)) return;
-      var b = G.node[pid].box, ol = opt && opt.beadEnds === 'outline';
+      var b = G.node[pid].box;
       levelEndsOf(G, pid, function (u) { return ol ? outlineAt(b[2], b[3], u) : beadReach(G, pid, opt); }, E, levelU);
     });
     T = new Tags(t, G.doc);
