@@ -1556,6 +1556,8 @@
       // the ports of the GraphML drawing, by its text
       bdMemo: none,
       // the processes on their line (Settings, Process on its line), by the text (core.js beadIds)
+      bdLive: none,
+      // what a drag needs to pose each process on its line, by the text (core.js beadPose)
       cdStrictMemo: function() {
         return [null, false];
       }
@@ -19998,7 +20000,7 @@
   }
   var livePose;
   function __run211() {
-    livePose = [];
+    livePose = [beadPose];
   }
   function posed(sets, rs) {
     var out = {};
@@ -25772,6 +25774,12 @@
     var L = P ? Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) : 0;
     return L > 0.5 ? [(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L] : null;
   }
+  function dirNow(i) {
+    var u = beadDir(i), p = shared.poseNow && shared.poseNow[i];
+    if (!p || !p.turn) return u;
+    var a = (u ? Math.atan2(u[1], u[0]) : 0) + p.turn * Math.PI / 180;
+    return [Math.cos(a), Math.sin(a)];
+  }
   function unturn(P, b, u) {
     var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, dx = P[0] - cx, dy = P[1] - cy;
     return [cx + dx * u[0] + dy * u[1], cy - dx * u[1] + dy * u[0]];
@@ -25795,6 +25803,51 @@
     d.marks = [];
     d.ext = [];
     d.crosses = [];
+  }
+  function beadPose(sets, alone, out, rs) {
+    if (rs || !sets || !sets.n || !sets.n.size || !sets.dx && !sets.dy || !window.sbgn_edit || !window.sbgn_edit.beadLive) return;
+    var ids = beadIds();
+    if (!ids.length) return;
+    if (!shared.bdLive || shared.bdLive[0] !== shared.text) shared.bdLive = [shared.text, {}];
+    var memo = shared.bdLive[1], ix = {}, d = [sets.dx || 0, sets.dy || 0];
+    nodes2.forEach(function(n, k) {
+      ix[n.id] = k;
+    });
+    var boxNow = function(j) {
+      var b = boxOf(j);
+      return sets.n.has(j) ? [b[0] + d[0], b[1] + d[1], b[2], b[3]] : b;
+    };
+    var exit = function(b, P, Q) {
+      if (!(P[0] > b[0] + 0.01 && P[0] < b[0] + b[2] - 0.01 && P[1] > b[1] + 0.01 && P[1] < b[1] + b[3] - 0.01)) return P;
+      var v = [Q[0] - P[0], Q[1] - P[1]], best = Infinity;
+      [[0, b[0]], [0, b[0] + b[2]], [1, b[1]], [1, b[1] + b[3]]].forEach(function(q) {
+        if (v[q[0]]) {
+          var w = (q[1] - P[q[0]]) / v[q[0]];
+          if (w > 0 && w < best) best = w;
+        }
+      });
+      return best <= 1 ? [P[0] + v[0] * best, P[1] + v[1] * best] : P;
+    };
+    ids.forEach(function(pid) {
+      var i = ix[pid];
+      if (i == null || sets.n.has(i) || out[i]) return;
+      if (!(pid in memo)) memo[pid] = window.sbgn_edit.beadLive(shared.text, pid, beadOpt()) || null;
+      var Lv = memo[pid];
+      if (!Lv) return;
+      var ja = Lv.A.id != null ? ix[Lv.A.id] : null, jb = Lv.B.id != null ? ix[Lv.B.id] : null;
+      if (!(ja != null && sets.n.has(ja)) && !(jb != null && sets.n.has(jb))) return;
+      var at2 = function(q, j) {
+        return j != null && sets.n.has(j) ? [q.P[0] + d[0], q.P[1] + d[1]] : q.P;
+      };
+      var A = at2(Lv.A, ja), B = at2(Lv.B, jb);
+      var S = ja != null ? exit(boxNow(ja), A, B) : A, E = jb != null ? exit(boxNow(jb), B, A) : B, L = Math.hypot(E[0] - S[0], E[1] - S[1]);
+      if (L < 1) return;
+      var u = [(E[0] - S[0]) / L, (E[1] - S[1]) / L], R = Lv.R != null ? Lv.R : window.sbgn_edit.outlineAt(Lv.w, Lv.h, u);
+      var lo = R + Lv.seen, hi = L - R - Lv.seen - Lv.head, s = hi > lo ? lo + (hi - lo) * Lv.f : L / 2, c = [S[0] + u[0] * s, S[1] + u[1] * s];
+      var t = (Math.atan2(u[1], u[0]) - Math.atan2(Lv.u[1], Lv.u[0])) * 180 / Math.PI;
+      t = ((t + 180) % 360 + 360) % 360 - 180;
+      out[i] = { box: [c[0] - Lv.w / 2, c[1] - Lv.h / 2, Lv.w, Lv.h], turn: Math.round(t * 1e3) / 1e3 };
+    });
   }
   function hubSides(pp) {
     var n = nodes2[pp.n];
@@ -26557,7 +26610,7 @@
       out.push('<path class="m2-ed-mark"' + gw() + ' d="' + seg(g) + head(X0, Y0, 1) + head(X12, Y12, -1) + '"/>');
     });
     shared.selN.forEach(function(i) {
-      over.push(handleMarks(bx(i), "m2-ed-handle", beadDir(i)));
+      over.push(handleMarks(bx(i), "m2-ed-handle", dirNow(i)));
     });
     if (drag && (drag.dx || drag.dy) && !gN) {
       var dx = drag.dx, dy = drag.dy, moving2 = /* @__PURE__ */ new Set(), ps = new Set(shared.selP);

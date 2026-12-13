@@ -4,10 +4,14 @@
 //      tools) selects none of its points: no bend point marks drawn (core.js bendLocks, as a click);
 //   2. ARG1's process dragged along the circle towards ornithine and dropped there, away from the four level or upright
 //      places: still a member of the circle, its square turned as during the drag, its ends on the circle, its line to
-//      ornithine laid along the circle (circles.js dropped: the circle the drag held it on keeps it).
+//      ornithine laid along the circle (circles.js dropped: the circle the drag held it on keeps it);
+//   3. during that drag, its eight selection handles turned with its square (core.js dirNow), not left level;
+//   4. fumarate dragged (fumarase's process on its line, fumarate to malate, not dragged): during the drag the process
+//      shown where the drop puts it, on the line as it now runs and turned with it (core.js beadPose), within 1.5 px and
+//      1 degree of the drawing after the drop.
 // Nothing is saved (no token). No script error.
-//   node tests/circle-drop.js [base address] [viewer folder: its editor served in place of the page's] --data=<the site's data, cloned>
-var { chromium } = require('playwright');
+//   node tests/circle-drop.js [base address] [viewer folder: its editor and converter served in place of the page's] --data=<the site's data, cloned>
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 (async function () {
@@ -19,12 +23,14 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   if (local) {
     var ed = require('./editor-now.js')(local);
     await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); });
+    await page.route('**/renderers/converter/*.js*', function (r) { var f = path.join(local, 'renderers/converter', new URL(r.request().url()).pathname.split('/').pop()); if (fs.existsSync(f)) r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(f, 'utf8') }); else r.continue(); });
   }
   await OM.open(page, base, 'circle-urea-cycle-sbgn');
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('pARG') >= 0; }, null, { timeout: 60000 });
   await page.waitForTimeout(2500);
+  var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var onLine = function (k) { return page.evaluate(function (k) {   // a point on line a8 (pARG to ornithine) on screen, at k of its length
     var p = document.querySelector('#m2-img [data-e="a8"] path'), q = p.getPointAtLength(p.getTotalLength() * k), m = p.getScreenCTM();
     return [m.a * q.x + m.c * q.y + m.e, m.b * q.x + m.d * q.y + m.f]; }, k); };
@@ -45,6 +51,8 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   for (var d = 180; d <= 208; d += 2) { var q = at(d); await page.mouse.move(q[0], q[1]); await page.waitForTimeout(40); }
   await page.waitForTimeout(300);
   var during = await page.evaluate(function () { var t = Array.prototype.map.call(document.querySelectorAll('#m2-img [data-n="pARG"]'), function (x) { return x.getAttribute('transform') || ''; }).join(' '), m = /rotate\(([-\d.]+)/.exec(t); return m ? +m[1] : 0; });   // the drag's pose: the node's group turned (live.js)
+  var hRot = await page.evaluate(function () { var g = document.querySelector('#m2-edit-layer g[transform^="rotate"]'), m = g && /rotate\(([-\d.]+)/.exec(g.getAttribute('transform')); return m ? +m[1] : null; });
+  ok('3. during the drag its handles turned with it (' + hRot + ', ' + during.toFixed(1) + ')', hRot != null && Math.abs(Math.atan2(Math.sin((hRot - during) * Math.PI / 180), Math.cos((hRot - during) * Math.PI / 180))) < 1.5 * Math.PI / 180);
   await page.mouse.up(); await page.waitForTimeout(2000);
   var c = (await page.evaluate(function () { return window.m2EditCircles(); }))[0];
   ok('2. dropped away from the four places: still a member', c.m.indexOf('pARG') >= 0, JSON.stringify(c.m));
@@ -62,6 +70,21 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   var worst = 0;
   for (var s = 0.1; s <= 0.9001; s += 0.1) { var w = await onLine(s); worst = Math.max(worst, Math.abs(Math.hypot(w[0] - C[0], w[1] - C[1]) - C[2])); }
   ok('2. its line to ornithine along the circle (' + worst.toFixed(2) + ' px off)', worst <= 1);
+  // 4. fumarate dragged, fumarase's process on its line follows
+  var inner = function (id) { return page.evaluate(function (id) { var t = document.querySelector('#m2-img [data-n="' + id + '"] g[transform^="rotate"]'), m = t && /rotate\(([-\d.]+)/.exec(t.getAttribute('transform')); return m ? +m[1] : 0; }, id); };
+  var outer = function (id) { return page.evaluate(function (id) { var t = Array.prototype.map.call(document.querySelectorAll('#m2-img [data-n="' + id + '"]'), function (x) { return x.getAttribute('transform') || ''; }).join(' '), m = /rotate\(([-\d.]+)/.exec(t); return m ? +m[1] : 0; }, id); };
+  var mid = function (id) { return page.evaluate(function (id) { var g = document.querySelector('#m2-img [data-n="' + id + '"] g[transform^="rotate"]') || document.querySelector('#m2-img [data-n="' + id + '"]'), r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
+  await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.waitForTimeout(400);
+  var base0 = await inner('pFH'), f0 = await nodeAt('fum');
+  await page.mouse.click(f0[0], f0[1]); await page.waitForTimeout(500);
+  await page.mouse.move(f0[0], f0[1]); await page.mouse.down();
+  for (var y = 1; y <= 12; y++) { await page.mouse.move(f0[0] + y, f0[1] - 5 * y); await page.waitForTimeout(40); }
+  await page.waitForTimeout(300);
+  var dTurn = base0 + await outer('pFH'), dMid = await mid('pFH');
+  await page.mouse.up(); await page.waitForTimeout(2000);
+  var aTurn = await inner('pFH'), aMid = await mid('pFH');
+  ok('4. fumarase\'s process turned during the drag as after the drop (' + dTurn.toFixed(1) + ', ' + aTurn.toFixed(1) + ')', Math.abs(dTurn - aTurn) < 1 && Math.abs(aTurn - base0) > 3);
+  ok('4. and where the drop puts it (' + Math.hypot(dMid[0] - aMid[0], dMid[1] - aMid[1]).toFixed(2) + ' px apart)', Math.hypot(dMid[0] - aMid[0], dMid[1] - aMid[1]) < 1.5);
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');

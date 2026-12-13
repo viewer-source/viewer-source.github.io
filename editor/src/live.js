@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { boxOf, curved, drag, edges2, f1, full, gE, gN, grown, holds, inRim, line, livePath, mv, nodes2, num, outlineD, points, rimOf, ringsOf, tops, x0, y0 } from './core.js';
+import { beadPose, boxOf, curved, drag, edges2, f1, full, gE, gN, grown, holds, inRim, line, livePath, mv, nodes2, num, outlineD, points, rimOf, ringsOf, tops, x0, y0 } from './core.js';
 import { svList, svParts } from './create.js';
 
     // ---------- the live drawing of a move (editor/src/live.js) ----------
@@ -72,7 +72,7 @@ import { svList, svParts } from './create.js';
     // upright, its lines drawn live to its ports turned with it (bx, posePort, drawnShape)
     var livePose;
     function __run2() {   // run at start, in order (__start)
-    livePose = [];
+    livePose = [beadPose];   // a process on its line follows its line's ends (core.js)
     }
     function posed(sets, rs) {   // sets: what moves (the drag's by default); rs: a node being resized, { i, box }
       var out = {};

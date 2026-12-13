@@ -2909,6 +2909,13 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var L = P ? Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) : 0;
       return L > 0.5 ? [(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L] : null;
     }
+    // beadDir, during a drag turned further by the node's pose (live.js posed), so a selected process's handles turn with it
+    function dirNow(i) {
+      var u = beadDir(i), p = shared.poseNow && shared.poseNow[i];
+      if (!p || !p.turn) return u;
+      var a = (u ? Math.atan2(u[1], u[0]) : 0) + p.turn * Math.PI / 180;
+      return [Math.cos(a), Math.sin(a)];
+    }
     // point P in the frame of node i's box turned by u, so a turned square's handles are found as a level one's
     function unturn(P, b, u) { var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, dx = P[0] - cx, dy = P[1] - cy; return [cx + dx * u[0] + dy * u[1], cy - dx * u[1] + dy * u[0]]; }
     function beadOpt() { return shared.F.beads && shared.F.beads() === 'outline' ? { beadEnds: 'outline' } : undefined; }
@@ -2924,6 +2931,41 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       if (L && Math.abs(s - 0.5) * L < 4) s = 0.5;
       d.dx = r.a[0] + ab[0] * s - c0[0]; d.dy = r.a[1] + ab[1] * s - c0[1];
       d.gx = d.gy = false; d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = [];
+    }
+    // a process on its line whose line's end node is dragged (and it is not): shown as the drop puts it (beadsFit), at
+    // its place along the line as it now runs, turned with it (live.js livePose)
+    function beadPose(sets, alone, out, rs) {
+      if (rs || !sets || !sets.n || !sets.n.size || (!sets.dx && !sets.dy) || !window.sbgn_edit || !window.sbgn_edit.beadLive) return;
+      var ids = beadIds();
+      if (!ids.length) return;
+      if (!shared.bdLive || shared.bdLive[0] !== shared.text) shared.bdLive = [shared.text, {}];
+      var memo = shared.bdLive[1], ix = {}, d = [sets.dx || 0, sets.dy || 0];
+      nodes2.forEach(function (n, k) { ix[n.id] = k; });
+      var boxNow = function (j) { var b = boxOf(j); return sets.n.has(j) ? [b[0] + d[0], b[1] + d[1], b[2], b[3]] : b; };
+      var exit = function (b, P, Q) {   // where P to Q leaves box b, for P inside it (sbgn_edit boxExit)
+        if (!(P[0] > b[0] + 0.01 && P[0] < b[0] + b[2] - 0.01 && P[1] > b[1] + 0.01 && P[1] < b[1] + b[3] - 0.01)) return P;
+        var v = [Q[0] - P[0], Q[1] - P[1]], best = Infinity;
+        [[0, b[0]], [0, b[0] + b[2]], [1, b[1]], [1, b[1] + b[3]]].forEach(function (q) { if (v[q[0]]) { var w = (q[1] - P[q[0]]) / v[q[0]]; if (w > 0 && w < best) best = w; } });
+        return best <= 1 ? [P[0] + v[0] * best, P[1] + v[1] * best] : P;
+      };
+      ids.forEach(function (pid) {
+        var i = ix[pid];
+        if (i == null || sets.n.has(i) || out[i]) return;
+        if (!(pid in memo)) memo[pid] = window.sbgn_edit.beadLive(shared.text, pid, beadOpt()) || null;
+        var Lv = memo[pid];
+        if (!Lv) return;
+        var ja = Lv.A.id != null ? ix[Lv.A.id] : null, jb = Lv.B.id != null ? ix[Lv.B.id] : null;
+        if (!(ja != null && sets.n.has(ja)) && !(jb != null && sets.n.has(jb))) return;
+        var at = function (q, j) { return j != null && sets.n.has(j) ? [q.P[0] + d[0], q.P[1] + d[1]] : q.P; };
+        var A = at(Lv.A, ja), B = at(Lv.B, jb);
+        var S = ja != null ? exit(boxNow(ja), A, B) : A, E = jb != null ? exit(boxNow(jb), B, A) : B, L = Math.hypot(E[0] - S[0], E[1] - S[1]);
+        if (L < 1) return;
+        var u = [(E[0] - S[0]) / L, (E[1] - S[1]) / L], R = Lv.R != null ? Lv.R : window.sbgn_edit.outlineAt(Lv.w, Lv.h, u);
+        var lo = R + Lv.seen, hi = L - R - Lv.seen - Lv.head, s = hi > lo ? lo + (hi - lo) * Lv.f : L / 2, c = [S[0] + u[0] * s, S[1] + u[1] * s];
+        var t = (Math.atan2(u[1], u[0]) - Math.atan2(Lv.u[1], Lv.u[0])) * 180 / Math.PI;
+        t = ((t + 180) % 360 + 360) % 360 - 180;
+        out[i] = { box: [c[0] - Lv.w / 2, c[1] - Lv.h / 2, Lv.w, Lv.h], turn: Math.round(t * 1000) / 1000 };
+      });
     }
     function hubSides(pp) {   // a modifier's places at a process or gate: six, as on a CellDesigner reaction square (sixPlaces), the axis from its antennas
       var n = nodes2[pp.n];
@@ -3460,7 +3502,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       });
       // nodes selected: the eight handles round the box, in the map's units, so they grow and shrink with the zoom as
       // yEd's: 5 units wide, their centres 3.3 units outside the box (as measured on yEd); no fill over the node
-      shared.selN.forEach(function (i) { over.push(handleMarks(bx(i), 'm2-ed-handle', beadDir(i))); });
+      shared.selN.forEach(function (i) { over.push(handleMarks(bx(i), 'm2-ed-handle', dirNow(i))); });
       // while a drag runs: a thin grey outline of where it goes (or the area being selected), gone on release
       if (drag && (drag.dx || drag.dy) && !gN) {   // no drawing to move yet: where it goes, as an outline
         var dx = drag.dx, dy = drag.dy, moving = new Set(), ps = new Set(shared.selP);
@@ -4317,4 +4359,4 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
