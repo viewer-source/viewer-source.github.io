@@ -106,5 +106,16 @@ if (fol) {
   var C6 = se.graphmlCircles(se.graphmlCirclesCheck(ren, null, opt), opt);
   ok(C6.length === 1 && C6[0].m.length === cg.m.length && C6[0].m.every(function (id) { return /^n\d+$/.test(id); }), '6. GraphML renumbered as yEd saves it: the circle kept, its ' + cg.m.length + ' members found again', JSON.stringify(C6));
 }
+// 7. a modifier aimed at a circle process's centre (its seventh place, core.js hubSides): saved and opened again, still at
+//    the centre (flatForm and roundForm put any other modifier on the side facing it)
+if (fol) {
+  var o7 = opened(fs.readFileSync(fol, 'utf8')), c7 = se.circlesOf(o7.s, opt)[0], mods = (o7.s.match(/<arc [^>]*>/g) || []).filter(function (a) {
+    return /class="(catalysis|stimulation|modulation|inhibition|necessary stimulation)"/.test(a) && c7.m.indexOf(((a.match(/ target="([^"]*)"/) || [])[1] || '').split('.')[0]) >= 0;
+  }).map(function (a) { return a.match(/ id="([^"]*)"/)[1]; });
+  var g7 = o7.g;
+  mods.forEach(function (eid) { g7 = g7.replace(new RegExp('(<edge id="' + eid + '"[\\s\\S]*?<y:Path )([^>]*)>'), function (m, a, b) { return a + b.replace(/\btx="[^"]*"/, 'tx="0"').replace(/\bty="[^"]*"/, 'ty="0"') + '>'; }); });
+  var w7 = se.write(o7.s, se.flatForm(se.circlesIn(o7.s, g7, opt), opt), opt), back = parse(opened(w7).g), off7 = mods.filter(function (eid) { return !back.E[eid] || Math.hypot(back.E[eid].off[2], back.E[eid].off[3]) > 0.05; });
+  ok(mods.length > 0 && !off7.length, '7. ' + mods.length + ' modifiers aimed at their circle process\'s centre: saved and opened, still there', off7.map(function (eid) { return eid + ' ' + back.E[eid].off.slice(2).join(','); }).join(' '));
+}
 console.log(fails ? fails + ' failed' : 'all passed');
 process.exit(fails ? 1 : 0);

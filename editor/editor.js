@@ -25891,9 +25891,9 @@
     var P = hubPorts()[n.id], b = bx(pp.n);
     if (!P) return null;
     var L = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
-    if (L > 0.5 && (P.turn || beadIds().indexOf(n.id) >= 0)) return sixPlaces([(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L], b[2] / 2, b[3] / 2);
+    if (L > 0.5 && (P.turn || beadIds().indexOf(n.id) >= 0)) return [[0, 0]].concat(sixPlaces([(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L], b[2] / 2, b[3] / 2));
     var hz = Math.abs(P[1][0] - P[0][0]) >= Math.abs(P[1][1] - P[0][1]);
-    return sixPlaces(hz ? [Math.sign(P[1][0] - P[0][0]) || 1, 0] : [0, Math.sign(P[1][1] - P[0][1]) || 1], b[2] / 2, b[3] / 2);
+    return [[0, 0]].concat(sixPlaces(hz ? [Math.sign(P[1][0] - P[0][0]) || 1, 0] : [0, Math.sign(P[1][1] - P[0][1]) || 1], b[2] / 2, b[3] / 2));
   }
   function turn(i) {
     var P = hubPorts()[nodes2[i].id], b = boxOf(i), c = [b[0] + b[2] / 2, b[1] + b[3] / 2];

@@ -2562,6 +2562,7 @@
       var p;
       if (a.role === 'in') p = [-r * u[0], -r * u[1]];
       else if (a.role === 'out') p = [r * u[0], r * u[1]];
+      else if (face && Math.hypot(offAt(a.e, a.atEnd)[0], offAt(a.e, a.atEnd)[1]) < 0.5) p = [0, 0];   // a modifier aimed at the centre stays so: no turn changes it
       else if (face) {
         var b = G.node[pid].box, c = gCentre(G, pid), oid = a.atEnd ? a.e.s : a.e.t, q = G.node[oid] ? gCentre(G, oid) : null, N = [-u[1], u[0]];
         var m = q && (q[0] - c[0]) * N[0] + (q[1] - c[1]) * N[1] < 0 ? -1 : 1, half = (N[0] ? b[2] : b[3]) / 2;
@@ -2600,7 +2601,8 @@
   // the ends at process pid on circle C at angle phi, as Make a circle places them (editor circles.js procEnds): consumption
   // and production at the antenna tips, the consumption on the side its line comes from; a tip on the circle, ANT of arc
   // past the side middle, where its antenna is bent (a side holding one of the circle's own lines ids, or a line leaving
-  // within RING_FOLLOW of the circle there), else on the axis; a modifier's on the side facing it
+  // within RING_FOLLOW of the circle there), else on the axis; a modifier's on the side facing it, one aimed at the centre
+// left there
   function ringProcEnds(G, pid, C, ids, E) {
     var b = G.node[pid].box, p = gCentre(G, pid), phi = Math.atan2(p[1] - C[1], p[0] - C[0]), T = [-Math.sin(phi), Math.cos(phi)], N = [Math.cos(phi), Math.sin(phi)];
     var al = alongOf(b, phi), a = al / 2 + ANT, be = Math.asin(Math.min(1, al / 2 / C[2])) + ANT / C[2], o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, A = arcsAt(G, pid);
@@ -2628,7 +2630,8 @@
       if (x.role === 'in' || x.role === 'out') {
         var sg = x.role === 'in' ? sIn : -sIn;
         if (bentSide[sg]) { var tp = tipAt(sg); to = [tp[0] - p[0], tp[1] - p[1]]; } else to = [sg * a * T[0], sg * a * T[1]];
-      } else { var q = other(x), qq = q ? [q[0] - p[0], q[1] - p[1]] : N, m = qq[0] * N[0] + qq[1] * N[1] >= 0 ? 1 : -1; to = [m * o / 2 * N[0], m * o / 2 * N[1]]; }
+      } else if (Math.hypot(offAt(x.e, x.atEnd)[0], offAt(x.e, x.atEnd)[1]) < 0.5) to = [0, 0];   // a modifier aimed at the centre stays so
+      else { var q = other(x), qq = q ? [q[0] - p[0], q[1] - p[1]] : N, m = qq[0] * N[0] + qq[1] * N[1] >= 0 ? 1 : -1; to = [m * o / 2 * N[0], m * o / 2 * N[1]]; }
       endPut(E, x.id, x.atEnd, to);
     });
   }

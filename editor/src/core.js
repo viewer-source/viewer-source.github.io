@@ -2967,7 +2967,10 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         out[i] = { box: [c[0] - Lv.w / 2, c[1] - Lv.h / 2, Lv.w, Lv.h], turn: Math.round(t * 1000) / 1000 };
       });
     }
-    function hubSides(pp) {   // a modifier's places at a process or gate: six, as on a CellDesigner reaction square (sixPlaces), the axis from its antennas
+    // a modifier's places at a process or gate: the centre (0, 0: the line aimed at the centre, cut where it meets the
+    // outline, so it follows its source round the glyph), then six as on a CellDesigner reaction square (sixPlaces), the
+    // axis from its antennas. CellDesigner's square has no centre (procSpots)
+    function hubSides(pp) {
       var n = nodes2[pp.n];
       if (!n.hub || hubEnd(pp.k, pp.end) || !window.yrender) return null;
       var P = hubPorts()[n.id], b = bx(pp.n);
@@ -2975,9 +2978,9 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       // the antennas' direction to the nearer quarter (they run level or upright), port one to port two; the corners those
       // of the box, where lines end at every process (an association's or dissociation's circle is drawn over its square)
       var L = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
-      if (L > 0.5 && (P.turn || beadIds().indexOf(n.id) >= 0)) return sixPlaces([(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L], b[2] / 2, b[3] / 2);   // on its line or on a circle at any angle: turned with it
+      if (L > 0.5 && (P.turn || beadIds().indexOf(n.id) >= 0)) return [[0, 0]].concat(sixPlaces([(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L], b[2] / 2, b[3] / 2));   // on its line or on a circle at any angle: turned with it
       var hz = Math.abs(P[1][0] - P[0][0]) >= Math.abs(P[1][1] - P[0][1]);
-      return sixPlaces(hz ? [Math.sign(P[1][0] - P[0][0]) || 1, 0] : [0, Math.sign(P[1][1] - P[0][1]) || 1], b[2] / 2, b[3] / 2);
+      return [[0, 0]].concat(sixPlaces(hz ? [Math.sign(P[1][0] - P[0][0]) || 1, 0] : [0, Math.sign(P[1][1] - P[0][1]) || 1], b[2] / 2, b[3] / 2));
     }
     function turn(i) {   // a quarter clockwise: every end at the process turned round its centre, an end at a port first put there
       var P = hubPorts()[nodes2[i].id], b = boxOf(i), c = [b[0] + b[2] / 2, b[1] + b[3] / 2];
@@ -3012,7 +3015,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var b = bx(pp.n), c = [b[0] + b[2] / 2, b[1] + b[3] / 2], S = procSpots(pp) || hubSides(pp), N = S ? null : places(pp.n), F = null;
       if (!S && !shared.F.fixedEnds) return gridSpot(pp.n, [P[0] - c[0], P[1] - c[1]], free);
       if (N && nodeCentre(pp.n, P)) return [0, 0];
-      // at a glyph a tie (a drop on its centre) goes to the side facing the modifier: the point
+      // at a CellDesigner square a tie (a drop on its centre, which it has no place for) goes to the side facing the modifier: the point
       // before the end weighs in a little
       if (S) { var all = ports(pp.k); F = all[all.length - 2]; }
       var cost = function (o) { var q = [c[0] + o[0], c[1] + o[1]]; return Math.hypot(q[0] - P[0], q[1] - P[1]) + (F ? 1e-3 * Math.hypot(q[0] - F[0], q[1] - F[1]) : 0); };

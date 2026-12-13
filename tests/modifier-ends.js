@@ -1,8 +1,9 @@
 // A modifier's end at a process (core.js hubSides, sixPlaces; create.js atHub): on the root page, PKA-C's catalysis
 // on its process (Glycolysis SBGN-ML) and a catalysis at a process of a GraphML map added from the test set (acly). While
-// the end is dragged over its process: six landing squares (the middles of the two sides off the antennas and the four
-// corners), one blue; dropped on each, Properties shows that place as Target port X and Y, and on the SBGN-ML map a
-// corner is written as the arc's end. Turn process turns the end with it and the six places with the antennas. Target
+// the end is dragged over its process: seven landing squares (the centre, the middles of the two sides off the antennas
+// and the four corners), one blue; dropped on each, Properties shows that place as Target port X and Y, and on the SBGN-ML map a
+// corner is written as the arc's end. A drop on the centre aims the line at the centre again (0, 0), and the arrow
+// pointing inward from a side middle steps there. Turn process turns the end with it and the places with the antennas. Target
 // port X and Y typed are kept as typed, undone and redone by the keys. A production's end at the process stays locked,
 // its row saying why. Nothing is saved (no token). No script error.
 //   node tests/modifier-ends.js --data=<clone of the data repository> [base address] [viewer folder: its editor and renderers served in place of the page's]
@@ -41,8 +42,8 @@ var dataDir = (process.argv.filter(function (a) { return /^--data=/.test(a); })[
     Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'node'), function (x) { if (!g && x.getAttribute('id') === id) g = x.getElementsByTagNameNS('*', 'Geometry')[0]; });
     return g ? ['x', 'y', 'w', 'h'].map(function (a) { return parseFloat(g.getAttribute(a) || g.getAttribute({ w: 'width', h: 'height' }[a])); }) : null; }, id); };
   var key2 = function (o) { return Math.round(o[0] * 10) / 10 + ',' + Math.round(o[1] * 10) / 10; };
-  var sixOf = function (B, vertical) {   // the six places (offsets from the centre) for antennas running upright or level
-    var w = B[2] / 2, h = B[3] / 2, s = vertical ? [[-w, 0], [w, 0]] : [[0, -h], [0, h]];
+  var sixOf = function (B, vertical) {   // the seven places (offsets from the centre) for antennas running upright or level
+    var w = B[2] / 2, h = B[3] / 2, s = vertical ? [[0, 0], [-w, 0], [w, 0]] : [[0, 0], [0, -h], [0, h]];
     return s.concat([[-w, -h], [w, -h], [-w, h], [w, h]]).map(key2).sort();
   };
   // the end dragged from its square (the one nearest the process) to P; the landing squares seen just before the drop
@@ -79,13 +80,13 @@ var dataDir = (process.argv.filter(function (a) { return /^--data=/.test(a); })[
     var B = await box(proc);
     ok(tag + ': the process found', !!B);
     if (!B) return;
-    // landing squares while dragged: six, one blue
+    // landing squares while dragged: seven, one blue
     var d = await dragEnd(arc, proc, await rect(proc), true), all = d.seen.place.concat(d.seen.port);
-    ok(tag + ': six landing squares over the process, one blue', d.seen.place.length === 5 && d.seen.port.length === 1, JSON.stringify(d.seen));
-    var c = await rect(proc), z = all.length === 6 ? Math.max.apply(null, all.map(function (q) { return Math.abs(q[0] - c[0]); })) / (B[2] / 2) : 1;
+    ok(tag + ': seven landing squares over the process, one blue', d.seen.place.length === 6 && d.seen.port.length === 1, JSON.stringify(d.seen));
+    var c = await rect(proc), z = all.length === 7 ? Math.max.apply(null, all.map(function (q) { return Math.abs(q[0] - c[0]); })) / (B[2] / 2) : 1;
     var marks = all.map(function (q) { return key2([(q[0] - c[0]) / z, (q[1] - c[1]) / z]); }).sort();
     var vertical = marks.join(' ') === sixOf(B, true).join(' ');
-    ok(tag + ': the squares at the middles of the sides off the antennas and the corners', vertical || marks.join(' ') === sixOf(B, false).join(' '), marks.join(' ') + ' / ' + sixOf(B, true).join(' '));
+    ok(tag + ': the squares at the centre, the middles of the sides off the antennas and the corners', vertical || marks.join(' ') === sixOf(B, false).join(' '), marks.join(' ') + ' / ' + sixOf(B, true).join(' '));
     // dropped on each: shown in Properties, a corner written to the SBGN-ML file
     var got = [];
     for (var j = 0; j < all.length; j++) {
@@ -97,7 +98,7 @@ var dataDir = (process.argv.filter(function (a) { return /^--data=/.test(a); })[
         ok(tag + ': the corner ' + key2(o) + ' written as the arc\'s end', m && Math.abs(+m[1] - (B[0] + B[2] / 2 + o[0])) < 0.05 && Math.abs(+m[2] - (B[1] + B[3] / 2 + o[1])) < 0.05, m && m[1] + ',' + m[2]);
       }
     }
-    ok(tag + ': each of the six taken by a drop and shown as Target port X and Y', got.slice().sort().join(' ') === marks.join(' '), got.join(' '));
+    ok(tag + ': each of the seven taken by a drop and shown as Target port X and Y', got.slice().sort().join(' ') === marks.join(' '), got.join(' '));
     if (sbgnml) { await pick(arc); ok(tag + ': the modifier\'s port fields open', !(await fields()).txOff && !(await fields()).tyOff); }
     // Turn process: the end at a corner turned a quarter clockwise with it, the places turned with the antennas
     var corner = all.filter(function (q) { return Math.abs(q[0] - c[0]) > 2 && Math.abs(q[1] - c[1]) > 2 && q[0] > c[0] && q[1] < c[1]; })[0];
@@ -111,7 +112,7 @@ var dataDir = (process.argv.filter(function (a) { return /^--data=/.test(a); })[
     ok(tag + ': turned, the end on the corner a quarter clockwise', Math.abs(after.tx - want[0]) < 0.05 && Math.abs(after.ty - want[1]) < 0.05, key2([before.tx, before.ty]) + ' -> ' + key2([after.tx, after.ty]));
     var d2 = await dragEnd(arc, proc, await rect(proc), true), all2 = d2.seen.place.concat(d2.seen.port);
     var marks2 = all2.map(function (q) { return key2([(q[0] - c[0]) / z, (q[1] - c[1]) / z]); }).sort();
-    ok(tag + ': turned, the six places with the antennas', marks2.join(' ') === sixOf(B, !vertical).join(' '), marks2.join(' '));
+    ok(tag + ': turned, the seven places with the antennas', marks2.join(' ') === sixOf(B, !vertical).join(' '), marks2.join(' '));
     await key(); await key();   // the drop and the turn undone
     // the arrow keys: from a side middle the arrow along that side steps to the corner it points to
     var side = all.filter(function (q) { return vertical ? Math.abs(q[1] - c[1]) < 2 && q[0] > c[0] : Math.abs(q[0] - c[0]) < 2 && q[1] < c[1]; })[0];
@@ -121,6 +122,12 @@ var dataDir = (process.argv.filter(function (a) { return /^--data=/.test(a); })[
     await page.keyboard.press(vertical ? 'ArrowUp' : 'ArrowRight'); await page.waitForTimeout(1200);
     var s1 = await where(), wantK = vertical ? [B[2] / 2, -B[3] / 2] : [B[2] / 2, -B[3] / 2];
     ok(tag + ': an arrow key steps the end from a side middle to the corner it points to', Math.abs(s1.tx - wantK[0]) < 0.05 && Math.abs(s1.ty - wantK[1]) < 0.05, key2([s0.tx, s0.ty]) + ' -> ' + key2([s1.tx, s1.ty]));
+    await key();
+    await pick(arc); sq = near(await squares('.m2-ed-bend'), [c[0] + s0.tx * z, c[1] + s0.ty * z]);
+    await page.mouse.click(sq[0], sq[1]); await page.waitForTimeout(400);
+    await page.keyboard.press(vertical ? 'ArrowLeft' : 'ArrowDown'); await page.waitForTimeout(1200);
+    var s2 = await where();
+    ok(tag + ': the arrow pointing inward steps the end from a side middle to the centre', Math.abs(s2.tx) < 0.05 && Math.abs(s2.ty) < 0.05, key2([s0.tx, s0.ty]) + ' -> ' + key2([s2.tx, s2.ty]));
     await key(); await key();
     if (!sbgnml) return;   // Properties not on GraphML maps yet
     // typed X and Y kept as typed, one undo step each, redone
