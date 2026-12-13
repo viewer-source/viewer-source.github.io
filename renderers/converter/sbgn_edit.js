@@ -2338,12 +2338,13 @@
   }
   // rule 4 for both formats: each circle kept while every member present sits on it within tol (1 by default) and every
   // line between neighbouring members (no member between them the shorter way round; a modifier at a process never
-  // counts) follows it; a member gone is left out of its list. write(keep) gives the text with the circles kept
+  // counts) follows it within 3 units (ltol: a circle written with antennas of 10 on processes placed by their side middles
+  // has its lines 1.1 to 1.5 off; the editor lays them back along it at the next change); a member gone is left out of its list. write(keep) gives the text with the circles kept
   // refind(C, tol): the ids sitting on circle C, for a file whose tool renumbered its elements (yEd numbers nodes n0, n1, ...
   // on save): used when members are gone and as many are found on the circle; a circle whose members are all gone dropped
   function keepFitting(L, tol, has, cls, box, lines, write, t, refind) {
     tol = tol == null ? 1 : tol;
-    var TAU = 2 * Math.PI, keep = [], ch = false;
+    var TAU = 2 * Math.PI, keep = [], ch = false, ltol = Math.max(tol, 3);
     L.forEach(function (c) {
       var C = [c.x, c.y, c.r], ms = c.m.filter(has), off = function (p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]); };
       if (ms.length < c.m.length && refind) { var r = refind(C, tol); if (r.length === c.m.length) ms = r; }
@@ -2359,7 +2360,7 @@
           var a0 = A[s], d = ((A[g] - a0) % TAU + TAU) % TAU, cw = d <= Math.PI, span = cw ? d : TAU - d;
           var between = ms.some(function (j) { if (j === s || j === g) return false; var q = ((A[j] - a0) % TAU + TAU) % TAU; return cw ? q > 1e-6 && q < span - 1e-6 : q > TAU - span + 1e-6 && q < TAU - 1e-6; });
           var P = between ? null : l.pts();
-          return between || !P || P.every(function (p) { return off(p) <= tol; });
+          return between || !P || P.every(function (p) { return off(p) <= ltol; });
         });
       }
       if (fits) keep.push(c); else ch = true;

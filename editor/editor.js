@@ -3542,8 +3542,8 @@
       });
     });
   }
-  function cdPicUrl(note3) {
-    return note3 && Object.prototype.hasOwnProperty.call(cdPics, note3) ? cdPics[note3] : null;
+  function cdPicUrl(note4) {
+    return note4 && Object.prototype.hasOwnProperty.call(cdPics, note4) ? cdPics[note4] : null;
   }
   function cdGlyph(p) {
     if (Object.prototype.hasOwnProperty.call(cdPics, p)) return cdPics[p];
@@ -6190,7 +6190,7 @@
     var chosen = function() {
       return [sel2.value, fixed() ? lab.value : inp.value.trim()];
     };
-    var typed = function() {
+    var typed2 = function() {
       if (ui) {
         var g = (feat() || {}).info, q = chosen();
         if (q[1] && (pendOf() || !g || g.prefix !== q[0] || g.label !== q[1])) unit(q);
@@ -6224,7 +6224,7 @@
     };
     T = shared.typing = { inp, place: place2, done: function(keep3) {
       if (shared.typing !== T) return;
-      if (keep3) typed();
+      if (keep3) typed2();
       shared.typing = null;
       box3.remove();
       document.removeEventListener("pointerdown", outside, true);
@@ -6233,7 +6233,7 @@
     } };
     sel2.addEventListener("change", function() {
       if (ui) {
-        var g = (feat() || {}).info, typed2 = inp.value.trim(), was = typed2 || (g && !cdMk.INFO[g.prefix] ? g.label : "");
+        var g = (feat() || {}).info, typed3 = inp.value.trim(), was = typed3 || (g && !cdMk.INFO[g.prefix] ? g.label : "");
         labels();
         if (g && g.prefix === sel2.value) {
           if (fixed()) lab.value = g.label;
@@ -6263,7 +6263,7 @@
         inp.focus();
       }
     });
-    inp.addEventListener("change", typed);
+    inp.addEventListener("change", typed2);
     if (ui) lab.addEventListener("change", function() {
       unit(chosen());
     });
@@ -15739,7 +15739,9 @@
       palFill();
     }
     pal.hidden = !show;
-    pmap.hidden = !show || !!(shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel);
+    pmap.hidden = !show || !!(shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel) || ownSels.some(function(f) {
+      return f();
+    });
     if (pmap.hidden) ddClose();
     if (!show) tool = null;
     Array.prototype.forEach.call(pal.querySelectorAll("button[data-make]"), function(b) {
@@ -20428,7 +20430,7 @@
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
         ["Right click on a node of a selection: Make a circle (Settings, Circles)", "the selected nodes joined in one loop put on a circle: molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes", "SBGN-ML, GraphML"],
-        ["Right click on empty space: Add circle (Settings, Circles)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it, a drag further takes it off; a click inside selects the circle, its corners resize it (never smaller than its members need), a drag inside moves it with them, Delete removes it", "SBGN-ML, GraphML"],
+        ["Right click on empty space: Add circle (Settings, Circles)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it, a drag further takes it off; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside moves it with them, Delete removes it", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on a process: Put on line (Settings, Process on its line)", "the process on the straight line between its two neighbours, turned with it; dragged, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
@@ -22970,8 +22972,10 @@
   var snapFix;
   var commitFix;
   var bendLocks;
+  var ownSels;
   function __run155() {
     moveFix = [], parseFix = [], paintFix = [], snapFix = [], commitFix = [], bendLocks = [];
+    ownSels = [];
     keyTake = [];
   }
   function fixMoved(set, alone) {
@@ -27848,8 +27852,77 @@
     });
     return Math.ceil(Math.max(r, round / (2 * Math.PI)));
   }
+  function half(i, phi) {
+    if (isProc(i)) return chord(i, phi);
+    var b = boxOf(i);
+    return b[2] / 2 * Math.abs(Math.sin(phi)) + b[3] / 2 * Math.abs(Math.cos(phi));
+  }
+  function pairMin(ms, A) {
+    if (ms.length < 2) return 0;
+    var TAU = 2 * Math.PI, o = ms.map(function(i, j) {
+      return { i, a: (A[j] % TAU + TAU) % TAU };
+    }).sort(function(p, q) {
+      return p.a - q.a;
+    }), r = 0;
+    o.forEach(function(p, j) {
+      var q = o[(j + 1) % o.length], g = j + 1 < o.length ? q.a - p.a : q.a + TAU - p.a;
+      if (g > 1e-6) r = Math.max(r, (half(p.i, p.a) + half(q.i, q.a) + 21) / g);
+    });
+    return Math.ceil(r);
+  }
+  function floorOf(c) {
+    var ms = memberIdx(c);
+    if (!ms.length) return 1;
+    var A = ms.map(function(i) {
+      return angleOf(circleOf(c), centre(i));
+    });
+    return Math.max(rmin(ms, A), Math.min(pairMin(ms, A), c.r));
+  }
   function circleOf(c) {
     return [c.x, c.y, c.r];
+  }
+  function riderList(ms, O) {
+    var mem = {}, onAny = {}, ix = idx(), to = {}, bad = {}, out = [];
+    ms.forEach(function(i) {
+      mem[i] = 1;
+    });
+    list2().forEach(function(o) {
+      o.m.forEach(function(id) {
+        if (ix[id] != null) onAny[ix[id]] = 1;
+      });
+    });
+    edges2.forEach(function(e) {
+      [[e.s, e.t], [e.t, e.s]].forEach(function(q) {
+        var n = q[0], o = q[1];
+        if (n == null || mem[n] || onAny[n]) return;
+        if (o == null || o === n || !mem[o] || to[n] != null && to[n] !== o) bad[n] = 1;
+        else to[n] = o;
+      });
+    });
+    Object.keys(to).forEach(function(k) {
+      var n = +k, m = to[n], p0 = centre(m), q = centre(n);
+      if (!bad[n] && placeable(n) && !nodes2[n].kids.length && Math.hypot(q[0] - p0[0], q[1] - p0[1]) <= 2 * O[2]) out.push({ n, m });
+    });
+    return out;
+  }
+  function riders(ms, nb, O, R, noPts) {
+    var pts = {};
+    (R || riderList(ms, O)).forEach(function(r) {
+      var n = r.n, m = r.m;
+      if (!nb[m]) return;
+      var p0 = centre(m), dx = nb[m][0] + nb[m][2] / 2 - p0[0], dy = nb[m][1] + nb[m][3] / 2 - p0[1];
+      if (Math.abs(dx) + Math.abs(dy) < 1e-6) return;
+      var b = boxOf(n);
+      nb[n] = [b[0] + dx, b[1] + dy, b[2], b[3]].map(function(v) {
+        return +fmt(v);
+      });
+      if (!noPts) edges2.forEach(function(e) {
+        if (e.s === n || e.t === n) e.pts.forEach(function(p) {
+          pts[p] = [fmt(num(points[p], "x") + dx), fmt(num(points[p], "y") + dy)];
+        });
+      });
+    });
+    return pts;
   }
   function settle3(c, C, O) {
     busy++;
@@ -27883,6 +27956,8 @@
         return +fmt(v);
       });
     });
+    var pts = riders(ms, nb, O || C);
+    if (Object.keys(pts).length) setText(import_graphml_edit.default.place(shared.text, [], pts));
     setBoxes(nb);
     ix = idx();
     ms = c.m.map(function(id) {
@@ -28223,12 +28298,12 @@
   var ownKey;
   var ownSet;
   function owned() {
-    if (!active()) return ownSet = /* @__PURE__ */ new Set();
+    if (!active()) return ownSet = /* @__PURE__ */ new Map();
     if (ownKey === shared.text) return ownSet;
     ownKey = shared.text;
-    ownSet = /* @__PURE__ */ new Set();
+    ownSet = /* @__PURE__ */ new Map();
     var ix = idx();
-    list2().forEach(function(c) {
+    list2().forEach(function(c, k) {
       var C = circleOf(c), ms = c.m.map(function(id) {
         return ix[id];
       }).filter(function(i) {
@@ -28238,7 +28313,7 @@
         return onIt(C, i);
       })) return;
       lines(ms, C).forEach(function(id) {
-        ownSet.add(id);
+        ownSet.set(id, k);
       });
     });
     return ownSet;
@@ -28269,6 +28344,7 @@
   function marks(out, over) {
     if (!active()) {
       if (sel >= 0) sel = -1;
+      propsMark([]);
       return;
     }
     if (selKey !== mapKey()) {
@@ -28292,7 +28368,89 @@
       if (drag2 && drag2.k === k && drag2.ghosts) drag2.ghosts.forEach(function(b) {
         over.push('<rect class="m2-ed-ghost" x="' + f1(sx(b[0])) + '" y="' + f1(sy(b[1])) + '" width="' + f1(b[2] * V.z) + '" height="' + f1(b[3] * V.z) + '"/>');
       });
+      if (drag2 && drag2.k === k && drag2.hd && drag2.Q) over.push('<text class="m2-ed-cdiam" x="' + f1(sx(drag2.Q[0]) + 14) + '" y="' + f1(sy(drag2.Q[1]) + 22) + '">' + Math.round(2 * C[2]) + "</text>");
     });
+    propsMark(L);
+  }
+  var blk;
+  var note3;
+  function propsBlock() {
+    if (blk && blk.isConnected) return blk;
+    var p = document.querySelector("#m2-editwin .m2-ed-props:not(.m2-ed-pcircle)");
+    if (!p) return null;
+    blk = document.createElement("div");
+    blk.className = "m2-ed-props m2-ed-pcircle";
+    blk.hidden = true;
+    blk.innerHTML = '<p>Properties</p><table class="m2-ed-ptab"><tbody><tr data-k="cdiam"><th><label for="m2-ed-cdiam">Diameter</label></th><td><input type="number" id="m2-ed-cdiam" step="1" min="1" max="20000"></td></tr><tr class="m2-ed-cheld" hidden><td colspan="2"></td></tr><tr data-k="cmin"><th><label for="m2-ed-cmin">Smallest</label></th><td><input type="number" id="m2-ed-cmin" disabled></td></tr></tbody></table>';
+    p.insertAdjacentElement("afterend", blk);
+    var f = blk.querySelector("#m2-ed-cdiam");
+    f.addEventListener("keydown", function(e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        typed();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        note3 = "";
+        propsMark(list2(), true);
+        f.blur();
+      }
+    });
+    f.addEventListener("change", typed);
+    return blk;
+  }
+  function propsMark(L, all) {
+    var B = propsBlock();
+    if (!B) return;
+    var c = sel >= 0 && L[sel];
+    if (!c || !active()) {
+      B.hidden = true;
+      note3 = "";
+      return;
+    }
+    B.hidden = false;
+    var f = B.querySelector("#m2-ed-cdiam"), d = String(Math.round(2 * c.r)), m = B.querySelector(".m2-ed-cheld");
+    if ((all || document.activeElement !== f) && f.value !== d) f.value = d;
+    B.querySelector("#m2-ed-cmin").value = String(Math.round(2 * floorOf(c) * 100) / 100);
+    m.firstChild.textContent = note3;
+    m.hidden = !note3;
+  }
+  function typed() {
+    var L = list2(), c = sel >= 0 && L[sel], f = blk && blk.querySelector("#m2-ed-cdiam");
+    if (!c || !f) return;
+    var d = Math.round(parseFloat(f.value)), fl = floorOf(c);
+    if (!isFinite(d) || d <= 0) {
+      propsMark(L, true);
+      return;
+    }
+    if (d === Math.round(2 * c.r)) return;
+    note3 = d / 2 < fl ? "Held at the smallest." : "";
+    resizeTo(sel, [c.x, c.y, Math.max(fl, d / 2)], "circle resized");
+    propsMark(list2(), true);
+  }
+  function resizeTo(k, C, what) {
+    var L = list2(), c = L[k];
+    if (!c) return;
+    if (Math.abs(C[0] - c.x) + Math.abs(C[1] - c.y) + Math.abs(C[2] - c.r) < 0.25) {
+      paint();
+      return;
+    }
+    if (!memberIdx(c).length) {
+      c.x = C[0];
+      c.y = C[1];
+      c.r = C[2];
+      change(L, what);
+      sel = k;
+      paint();
+      return;
+    }
+    var O = circleOf(c);
+    commit(null, { name: what, parsed: true, keepSel: true, write: function() {
+      settle3(c, C, O);
+      save2(L);
+    } });
+    sel = k;
+    paint();
   }
   function snap2(d, e) {
     snapAt = -1;
@@ -28386,11 +28544,11 @@
       return i != null;
     });
   }
-  function ghosts(c, C) {
-    var ms = memberIdx(c), A = ms.map(function(i) {
+  function ghosts(c, C, ms, R) {
+    var A = ms.map(function(i) {
       return angleOf(circleOf(c), centre(i));
-    }), taken = {};
-    return ms.map(function(i, j) {
+    }), taken = {}, nb = {};
+    ms.forEach(function(i, j) {
       var phi = A[j];
       if (isProc(i)) {
         var k = nearPlace(phi, taken);
@@ -28400,36 +28558,53 @@
         }
       }
       var b = boxOf(i), q = spot2(C, i, phi);
-      return [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]];
+      nb[i] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]];
     });
+    riders(ms, nb, circleOf(c), R, true);
+    return Object.keys(nb).map(function(k) {
+      return nb[k];
+    });
+  }
+  function lineCircle(P) {
+    var h = hit(P);
+    if (!h || h.e == null || h.p != null || h.grp || h.glyph) return -1;
+    var own2 = owned(), k = own2.get(edges2[h.e].id);
+    if (k == null || shared.selE.some(function(q) {
+      return own2.get(edges2[q].id) === k;
+    })) return -1;
+    return k;
   }
   function down(e) {
     tap = null;
     if (e.button !== 0 || !active() || !V.view.contains(e.target) || !editing(e) || tool || link) return;
-    var P = at(e), L = list2();
+    var f0 = blk && blk.querySelector("#m2-ed-cdiam");
+    if (f0 && document.activeElement === f0) f0.blur();
+    var P = at(e), L = list2(), lk = function() {
+      return e.shiftKey ? -1 : lineCircle(P);
+    };
     if (sel >= 0 && L[sel]) {
       var c = L[sel], hd = handleAt2(c, P);
       if (!hd && !(inside2(c, P) && free(P))) {
+        var was = sel, k1 = lk();
         sel = -1;
         paint();
+        if (k1 >= 0 && k1 !== was) tap = { x: e.clientX, y: e.clientY, P, k: k1 };
         return;
       }
       e.preventDefault();
       e.stopImmediatePropagation();
-      var el = V.view, k = sel, d0 = Math.hypot(P[0] - c.x, P[1] - c.y), ms = memberIdx(c);
-      var floor = ms.length ? rmin(ms, ms.map(function(i) {
-        return angleOf(circleOf(c), centre(i));
-      })) : 1;
-      drag2 = { k, C: circleOf(c), ghosts: null };
+      var el = V.view, k = sel, d0 = Math.hypot(P[0] - c.x, P[1] - c.y), ms = memberIdx(c), floor = floorOf(c), rs = null;
+      drag2 = { k, C: circleOf(c), ghosts: null, hd: !!hd, Q: null };
       try {
         el.setPointerCapture(e.pointerId);
       } catch (er) {
       }
       var move2 = function(ev) {
         var Q = at(ev);
+        drag2.Q = Q;
         if (hd) drag2.C = [c.x, c.y, Math.max(floor, Math.round(c.r + Math.hypot(Q[0] - c.x, Q[1] - c.y) - d0))];
         else drag2.C = [Math.round(c.x + Q[0] - P[0]), Math.round(c.y + Q[1] - P[1]), c.r];
-        drag2.ghosts = ms.length ? ghosts(c, drag2.C) : null;
+        drag2.ghosts = ms.length ? ghosts(c, drag2.C, ms, rs || (rs = riderList(ms, circleOf(c)))) : null;
         paint();
       };
       var up2 = function() {
@@ -28438,44 +28613,33 @@
         el.removeEventListener("pointercancel", up2);
         var C = drag2.C;
         drag2 = null;
-        if (Math.abs(C[0] - c.x) + Math.abs(C[1] - c.y) + Math.abs(C[2] - c.r) < 0.5) {
-          paint();
-          return;
-        }
-        if (!ms.length) {
-          L[k].x = C[0];
-          L[k].y = C[1];
-          L[k].r = C[2];
-          change(L, hd ? "circle resized" : "circle moved");
-          sel = k;
-          paint();
-          return;
-        }
-        var cc = L[k], O = circleOf(cc);
-        commit(null, { name: hd ? "circle resized" : "circle moved", parsed: true, keepSel: true, write: function() {
-          settle3(cc, C, O);
-          save2(L);
-        } });
-        sel = k;
-        paint();
+        note3 = "";
+        resizeTo(k, C, hd ? "circle resized" : "circle moved");
       };
       el.addEventListener("pointermove", move2);
       el.addEventListener("pointerup", up2);
       el.addEventListener("pointercancel", up2);
       return;
     }
-    if (!e.shiftKey && circleAt(P) >= 0 && free(P)) tap = { x: e.clientX, y: e.clientY, P };
+    var k2 = lk();
+    if (k2 >= 0) tap = { x: e.clientX, y: e.clientY, P, k: k2 };
+    else if (!e.shiftKey && circleAt(P) >= 0 && free(P)) tap = { x: e.clientX, y: e.clientY, P };
   }
   function up(e) {
     var t = tap;
     tap = null;
     if (!t || e.button !== 0 || Math.hypot(e.clientX - t.x, e.clientY - t.y) >= 5 || !active()) return;
-    var k = circleAt(t.P);
+    var k = t.k != null ? t.k : circleAt(t.P);
     if (k >= 0) setTimeout(function() {
-      if (!shared.selN.length && !shared.selE.length && !shared.selP.length && active()) {
-        sel = k;
-        paint();
-      }
+      if (!active()) return;
+      if (t.k != null) {
+        shared.selN = [];
+        shared.selE = [];
+        shared.selP = [];
+      } else if (shared.selN.length || shared.selE.length || shared.selP.length) return;
+      sel = k;
+      note3 = "";
+      paint();
     }, 0);
   }
   function remove() {
@@ -28522,7 +28686,9 @@
     snapAt = -1;
     busy = 0;
     ownKey = null;
-    ownSet = /* @__PURE__ */ new Set();
+    ownSet = /* @__PURE__ */ new Map();
+    blk = null;
+    note3 = "";
     paintFix.push(marks);
     snapFix.push(snap2);
     moveFix.push(dropped);
@@ -28531,6 +28697,9 @@
     commitFix.push(keep2);
     bendLocks.push(function(id) {
       return owned().has(id);
+    });
+    ownSels.push(function() {
+      return sel >= 0 && active();
     });
     ownMenus.push(ownAt);
     ownCursors.push(cursor);

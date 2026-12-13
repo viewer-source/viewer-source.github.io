@@ -155,6 +155,9 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
     return [m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f]; });
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);   // Make a circle left its members selected: a press on their line would take the selection
   await page.mouse.click(mid[0], mid[1]); await page.waitForTimeout(800);
+  var R1 = await ring(), s1 = await page.evaluate(function () { var s = window.m2EditState(); for (var g in s) if (s[g] && 'selE' in s[g]) return s[g].selE.length; return -1; });
+  ok('1. a first click on a line on the circle selects the circle, not the line (book/make-a-circle-4.html, point 1)', R1 && R1.sel && s1 === 0, JSON.stringify([R1, s1]));
+  await page.mouse.click(mid[0], mid[1]); await page.waitForTimeout(800);   // the second click: the line alone
   var sq = await page.evaluate(function () { return [document.querySelectorAll('#m2-edit-layer .m2-ed-bend').length, JSON.stringify((function () { var s = window.m2EditState(), f = function (k) { for (var g in s) if (s[g] && k in s[g]) return s[g][k]; }; return { e: f('selE'), n: f('selN'), p: f('selP') }; })())]; }); sq = sq[0] + ' ' + sq[1];
   ok('1. a line on the circle selected: no bend point squares, its two ends only', /^2 /.test(sq), sq);
   await page.mouse.move(mid[0], mid[1]); await page.mouse.down(); await page.mouse.move(mid[0] + 20, mid[1] - 30, { steps: 6 }); await page.mouse.move(mid[0] + 40, mid[1] - 60, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(1500);

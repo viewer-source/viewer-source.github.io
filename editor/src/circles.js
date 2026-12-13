@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { GE, HANDLE, Y, asSpace, bendLocks, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, name, nodes2, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, rclick, setBoxes, setText, site, snapFix, sx, sy, warn } from './core.js';
+import { GE, HANDLE, Y, asSpace, bendLocks, ownSels, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy, warn } from './core.js';
 import { sbJs } from './engines.js';
 import { link, tool } from './create.js';
 
@@ -79,7 +79,62 @@ import { link, tool } from './create.js';
       });
       return Math.ceil(Math.max(r, round / (2 * Math.PI)));
     }
+    // the smallest radius each pair of neighbours (in angle order) allows: their half extents along the circle and 21
+    // between them over the angle between them (book/make-a-circle-4.html, point 4); 0 for fewer than two members
+    function half(i, phi) { if (isProc(i)) return chord(i, phi); var b = boxOf(i); return b[2] / 2 * Math.abs(Math.sin(phi)) + b[3] / 2 * Math.abs(Math.cos(phi)); }
+    function pairMin(ms, A) {
+      if (ms.length < 2) return 0;
+      var TAU = 2 * Math.PI, o = ms.map(function (i, j) { return { i: i, a: (A[j] % TAU + TAU) % TAU }; }).sort(function (p, q) { return p.a - q.a; }), r = 0;
+      o.forEach(function (p, j) {
+        var q = o[(j + 1) % o.length], g = j + 1 < o.length ? q.a - p.a : q.a + TAU - p.a;
+        if (g > 1e-6) r = Math.max(r, (half(p.i, p.a) + half(q.i, q.a) + 21) / g);
+      });
+      return Math.ceil(r);
+    }
+    // the floor of a resize (by the handles or typed): rmin, and the pairs' floor up to the present radius, so a
+    // circle is never made smaller than its closest neighbours allow and never grows by itself
+    function floorOf(c) {
+      var ms = memberIdx(c);
+      if (!ms.length) return 1;
+      var A = ms.map(function (i) { return angleOf(circleOf(c), centre(i)); });
+      return Math.max(rmin(ms, A), Math.min(pairMin(ms, A), c.r));   // a radius fitted again or typed odd may have decimals
+    }
     function circleOf(c) { return [c.x, c.y, c.r]; }
+    // the nodes riding with a member (point 5): a node of no circle, placeable, holding nothing, whose every line goes to
+    // one member of ms, within one diameter of the old circle (O) from that member's centre, gets the member's shift.
+    // nb: the members' new boxes by node index, the riders' added; returns their lines' bend points moved, by index
+    // R: the riders found once (riderList), so a drag's outlines do not look for them at every move; noPts: the outlines
+    // need no bend points
+    function riderList(ms, O) {
+      var mem = {}, onAny = {}, ix = idx(), to = {}, bad = {}, out = [];
+      ms.forEach(function (i) { mem[i] = 1; });
+      list().forEach(function (o) { o.m.forEach(function (id) { if (ix[id] != null) onAny[ix[id]] = 1; }); });
+      edges2.forEach(function (e) {
+        [[e.s, e.t], [e.t, e.s]].forEach(function (q) {
+          var n = q[0], o = q[1];
+          if (n == null || mem[n] || onAny[n]) return;
+          if (o == null || o === n || !mem[o] || (to[n] != null && to[n] !== o)) bad[n] = 1; else to[n] = o;
+        });
+      });
+      Object.keys(to).forEach(function (k) {
+        var n = +k, m = to[n], p0 = centre(m), q = centre(n);
+        if (!bad[n] && placeable(n) && !nodes2[n].kids.length && Math.hypot(q[0] - p0[0], q[1] - p0[1]) <= 2 * O[2]) out.push({ n: n, m: m });
+      });
+      return out;
+    }
+    function riders(ms, nb, O, R, noPts) {
+      var pts = {};
+      (R || riderList(ms, O)).forEach(function (r) {
+        var n = r.n, m = r.m;
+        if (!nb[m]) return;
+        var p0 = centre(m), dx = nb[m][0] + nb[m][2] / 2 - p0[0], dy = nb[m][1] + nb[m][3] / 2 - p0[1];
+        if (Math.abs(dx) + Math.abs(dy) < 1e-6) return;
+        var b = boxOf(n);
+        nb[n] = [b[0] + dx, b[1] + dy, b[2], b[3]].map(function (v) { return +fmt(v); });
+        if (!noPts) edges2.forEach(function (e) { if (e.s === n || e.t === n) e.pts.forEach(function (p) { pts[p] = [fmt(num(points[p], 'x') + dx), fmt(num(points[p], 'y') + dy)]; }); });
+      });
+      return pts;
+    }
 
     // ---- writing: every member put on circle C (at its angle from the old centre O; a process at its nearest free
     // place), the processes' ports set, the lines between neighbouring members laid along it; into the step under way
@@ -91,6 +146,8 @@ import { link, tool } from './create.js';
       ms.forEach(function (i, j) { if (!isProc(i)) return; var k = nearPlace(A[j], taken); if (k < 0) return; taken[k] = 1; A[j] = PLACES[k]; });
       var nb = {};
       ms.forEach(function (i, j) { var b = boxOf(i), p = spot(C, i, A[j]); nb[i] = [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]].map(function (v) { return +fmt(v); }); });
+      var pts = riders(ms, nb, O || C);   // an enzyme beside its process moves with it, its lines' bend points too
+      if (Object.keys(pts).length) setText(GE.place(shared.text, [], pts));
       setBoxes(nb);
       ix = idx(); ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
       var list2 = [], ids = lines(ms, C);
@@ -273,16 +330,16 @@ import { link, tool } from './create.js';
 
     // ---- the circle's own lines (rail.md, rule 1): those between neighbouring members while every member sits on it; their
     // bend points neither drawn nor taken (core.js bendLocks), and after any change laid back along the circle, in its step
-    var ownKey, ownSet;   // set in __run1
+    var ownKey, ownSet;   // set in __run1; ownSet: line id -> the index of the circle it is laid along
     function owned() {
-      if (!active()) return ownSet = new Set();
+      if (!active()) return ownSet = new Map();
       if (ownKey === shared.text) return ownSet;
-      ownKey = shared.text; ownSet = new Set();
+      ownKey = shared.text; ownSet = new Map();
       var ix = idx();
-      list().forEach(function (c) {
+      list().forEach(function (c, k) {
         var C = circleOf(c), ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
         if (!ms.length || !ms.every(function (i) { return onIt(C, i); })) return;
-        lines(ms, C).forEach(function (id) { ownSet.add(id); });
+        lines(ms, C).forEach(function (id) { ownSet.set(id, k); });
       });
       return ownSet;
     }
@@ -302,7 +359,7 @@ import { link, tool } from './create.js';
 
     // ---- drawing (core.js paint)
     function marks(out, over) {
-      if (!active()) { if (sel >= 0) sel = -1; return; }
+      if (!active()) { if (sel >= 0) sel = -1; propsMark([]); return; }
       if (selKey !== mapKey()) { sel = -1; selKey = mapKey(); setTimeout(takeIn, 0); }   // another map: nothing of the last one selected
       if (sel >= 0 && (shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel)) sel = -1;   // something else selected: let go
       var L = list();
@@ -316,7 +373,61 @@ import { link, tool } from './create.js';
           [[L0, T0], [R0, T0], [L0, B0], [R0, B0]].forEach(function (q) { over.push('<rect class="m2-ed-handle" x="' + f1(q[0] - hs / 2) + '" y="' + f1(q[1] - hs / 2) + '" width="' + f1(hs) + '" height="' + f1(hs) + '"/>'); });
         }
         if (drag && drag.k === k && drag.ghosts) drag.ghosts.forEach(function (b) { over.push('<rect class="m2-ed-ghost" x="' + f1(sx(b[0])) + '" y="' + f1(sy(b[1])) + '" width="' + f1(b[2] * V.z) + '" height="' + f1(b[3] * V.z) + '"/>'); });
+        if (drag && drag.k === k && drag.hd && drag.Q) over.push('<text class="m2-ed-cdiam" x="' + f1(sx(drag.Q[0]) + 14) + '" y="' + f1(sy(drag.Q[1]) + 22) + '">' + Math.round(2 * C[2]) + '</text>');   // the diameter by the pointer
       });
+      propsMark(L);
+    }
+    // Properties of the selected circle (point 2): its own block after the editor's Properties, in its markup, so the
+    // Edit window's style holds; Diameter typed (Enter or leaving the field, Esc puts it back), Smallest shown
+    var blk, note;   // set in __run1
+    function propsBlock() {
+      if (blk && blk.isConnected) return blk;
+      var p = document.querySelector('#m2-editwin .m2-ed-props:not(.m2-ed-pcircle)');   // the editor's Properties
+      if (!p) return null;
+      blk = document.createElement('div'); blk.className = 'm2-ed-props m2-ed-pcircle'; blk.hidden = true;
+      blk.innerHTML = '<p>Properties</p><table class="m2-ed-ptab"><tbody>' +
+        '<tr data-k="cdiam"><th><label for="m2-ed-cdiam">Diameter</label></th><td><input type="number" id="m2-ed-cdiam" step="1" min="1" max="20000"></td></tr>' +
+        '<tr class="m2-ed-cheld" hidden><td colspan="2"></td></tr>' +   // held at the smallest: said under the field
+        '<tr data-k="cmin"><th><label for="m2-ed-cmin">Smallest</label></th><td><input type="number" id="m2-ed-cmin" disabled></td></tr></tbody></table>';
+      p.insertAdjacentElement('afterend', blk);
+      var f = blk.querySelector('#m2-ed-cdiam');
+      f.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); typed(); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); note = ''; propsMark(list(), true); f.blur(); }
+      });
+      f.addEventListener('change', typed);   // the field left
+      return blk;
+    }
+    function propsMark(L, all) {
+      var B = propsBlock();
+      if (!B) return;
+      var c = sel >= 0 && L[sel];
+      if (!c || !active()) { B.hidden = true; note = ''; return; }
+      B.hidden = false;
+      var f = B.querySelector('#m2-ed-cdiam'), d = String(Math.round(2 * c.r)), m = B.querySelector('.m2-ed-cheld');
+      if ((all || document.activeElement !== f) && f.value !== d) f.value = d;
+      B.querySelector('#m2-ed-cmin').value = String(Math.round(2 * floorOf(c) * 100) / 100);
+      m.firstChild.textContent = note; m.hidden = !note;
+    }
+    function typed() {
+      var L = list(), c = sel >= 0 && L[sel], f = blk && blk.querySelector('#m2-ed-cdiam');
+      if (!c || !f) return;
+      var d = Math.round(parseFloat(f.value)), fl = floorOf(c);
+      if (!isFinite(d) || d <= 0) { propsMark(L, true); return; }
+      if (d === Math.round(2 * c.r)) return;   // the same size (Enter, then the field left): nothing
+      note = d / 2 < fl ? 'Held at the smallest.' : '';
+      resizeTo(sel, [c.x, c.y, Math.max(fl, d / 2)], 'circle resized');
+      propsMark(list(), true);
+    }
+    // circle k to C ([x, y, r]): its members put on it, the nodes riding with them, one undo step
+    function resizeTo(k, C, what) {
+      var L = list(), c = L[k];
+      if (!c) return;
+      if (Math.abs(C[0] - c.x) + Math.abs(C[1] - c.y) + Math.abs(C[2] - c.r) < 0.25) { paint(); return; }
+      if (!memberIdx(c).length) { c.x = C[0]; c.y = C[1]; c.r = C[2]; change(L, what); sel = k; paint(); return; }
+      var O = circleOf(c);
+      commit(null, { name: what, parsed: true, keepSel: true, write: function () { settle(c, C, O); save(L); } });   // kept before the step's follow-ups read it (grow)
+      sel = k; paint();
     }
 
     // ---- the drag of a node: onto a circle (6 px on screen), along it while a member (30 px), off it beyond
@@ -376,53 +487,75 @@ import { link, tool } from './create.js';
       return hx >= 0 && hy >= 0 && hx !== 1 && hy !== 1 ? [hx, hy] : null;   // the corners only
     }
     function memberIdx(c) { var ix = idx(); return c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; }); }
-    function ghosts(c, C) {   // where the members go, as outlines, while the circle is dragged
-      var ms = memberIdx(c), A = ms.map(function (i) { return angleOf(circleOf(c), centre(i)); }), taken = {};
-      return ms.map(function (i, j) {
+    function ghosts(c, C, ms, R) {   // where the members and the nodes riding with them go, as outlines, while the circle is dragged
+      var A = ms.map(function (i) { return angleOf(circleOf(c), centre(i)); }), taken = {}, nb = {};
+      ms.forEach(function (i, j) {
         var phi = A[j];
         if (isProc(i)) { var k = nearPlace(phi, taken); if (k >= 0) { taken[k] = 1; phi = PLACES[k]; } }
         var b = boxOf(i), q = spot(C, i, phi);
-        return [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]];
+        nb[i] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]];
       });
+      riders(ms, nb, circleOf(c), R, true);
+      return Object.keys(nb).map(function (k) { return nb[k]; });
+    }
+    // the circle whose own line is under P (point 1): the first click on such a line takes the circle; -1 when none, or
+    // when a line of that circle is selected already (the circle's part chosen: the click takes the line)
+    function lineCircle(P) {
+      var h = hit(P);
+      if (!h || h.e == null || h.p != null || h.grp || h.glyph) return -1;
+      var own = owned(), k = own.get(edges2[h.e].id);
+      if (k == null || shared.selE.some(function (q) { return own.get(edges2[q].id) === k; })) return -1;
+      return k;
     }
     function down(e) {
       tap = null;
       if (e.button !== 0 || !active() || !V.view.contains(e.target) || !editing(e) || tool || link) return;   // a palette tool or a line in hand: the press is theirs
-      var P = at(e), L = list();
+      var f0 = blk && blk.querySelector('#m2-ed-cdiam');
+      if (f0 && document.activeElement === f0) f0.blur();   // a diameter typed, the field left by a press on the map: applied before the press lets the circle go
+      var P = at(e), L = list(), lk = function () { return e.shiftKey ? -1 : lineCircle(P); };   // asked only where a press may be on a line
       if (sel >= 0 && L[sel]) {
         var c = L[sel], hd = handleAt(c, P);
-        if (!hd && !(inside(c, P) && free(P))) { sel = -1; paint(); return; }   // a press elsewhere: let go, the press goes on as usual
+        if (!hd && !(inside(c, P) && free(P))) {   // a press elsewhere: let go, the press goes on as usual (on a line of this circle: that line, the second click)
+          var was = sel, k1 = lk(); sel = -1; paint();
+          if (k1 >= 0 && k1 !== was) tap = { x: e.clientX, y: e.clientY, P: P, k: k1 };
+          return;
+        }
         e.preventDefault(); e.stopImmediatePropagation();
-        var el = V.view, k = sel, d0 = Math.hypot(P[0] - c.x, P[1] - c.y), ms = memberIdx(c);
-        var floor = ms.length ? rmin(ms, ms.map(function (i) { return angleOf(circleOf(c), centre(i)); })) : 1;
-        drag = { k: k, C: circleOf(c), ghosts: null };
+        var el = V.view, k = sel, d0 = Math.hypot(P[0] - c.x, P[1] - c.y), ms = memberIdx(c), floor = floorOf(c), rs = null;
+        drag = { k: k, C: circleOf(c), ghosts: null, hd: !!hd, Q: null };
         try { el.setPointerCapture(e.pointerId); } catch (er) {}
         var move = function (ev) {
           var Q = at(ev);
+          drag.Q = Q;
           if (hd) drag.C = [c.x, c.y, Math.max(floor, Math.round(c.r + Math.hypot(Q[0] - c.x, Q[1] - c.y) - d0))];
           else drag.C = [Math.round(c.x + Q[0] - P[0]), Math.round(c.y + Q[1] - P[1]), c.r];
-          drag.ghosts = ms.length ? ghosts(c, drag.C) : null;
+          drag.ghosts = ms.length ? ghosts(c, drag.C, ms, rs || (rs = riderList(ms, circleOf(c)))) : null;
           paint();
         };
         var up = function () {
           el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
-          var C = drag.C; drag = null;
-          if (Math.abs(C[0] - c.x) + Math.abs(C[1] - c.y) + Math.abs(C[2] - c.r) < 0.5) { paint(); return; }
-          if (!ms.length) { L[k].x = C[0]; L[k].y = C[1]; L[k].r = C[2]; change(L, hd ? 'circle resized' : 'circle moved'); sel = k; paint(); return; }
-          var cc = L[k], O = circleOf(cc);
-          commit(null, { name: hd ? 'circle resized' : 'circle moved', parsed: true, keepSel: true, write: function () { settle(cc, C, O); save(L); } });   // kept before the step's follow-ups read it (grow)
-          sel = k; paint();
+          var C = drag.C; drag = null; note = '';
+          resizeTo(k, C, hd ? 'circle resized' : 'circle moved');
         };
         el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
         return;
       }
-      if (!e.shiftKey && circleAt(P) >= 0 && free(P)) tap = { x: e.clientX, y: e.clientY, P: P };   // taken on release, so a drag still moves the map or draws an area
+      var k2 = lk();
+      if (k2 >= 0) tap = { x: e.clientX, y: e.clientY, P: P, k: k2 };   // taken on release: the editor selects the line, then the circle takes its place
+      else if (!e.shiftKey && circleAt(P) >= 0 && free(P)) tap = { x: e.clientX, y: e.clientY, P: P };   // taken on release, so a drag still moves the map or draws an area
     }
-    function up(e) {   // a click (no move) on free space inside a circle: that circle selected, after the editor's own click cleared the selection
+    // a click (no move) on free space inside a circle: that circle selected, after the editor's own click cleared the
+    // selection; on a line of a circle: the line the editor selected let go, its circle selected
+    function up(e) {
       var t = tap; tap = null;
       if (!t || e.button !== 0 || Math.hypot(e.clientX - t.x, e.clientY - t.y) >= 5 || !active()) return;
-      var k = circleAt(t.P);
-      if (k >= 0) setTimeout(function () { if (!shared.selN.length && !shared.selE.length && !shared.selP.length && active()) { sel = k; paint(); } }, 0);
+      var k = t.k != null ? t.k : circleAt(t.P);
+      if (k >= 0) setTimeout(function () {
+        if (!active()) return;
+        if (t.k != null) { shared.selN = []; shared.selE = []; shared.selP = []; }
+        else if (shared.selN.length || shared.selE.length || shared.selP.length) return;
+        sel = k; note = ''; paint();
+      }, 0);
     }
     function remove() {
       var L = list();
@@ -447,9 +580,10 @@ import { link, tool } from './create.js';
     function __run1() {
     KEY = 'atlas-circles'; THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10;   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
     PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
-    escFor = false; sel = -1; tap = null; drag = null; snapAt = -1; busy = 0; ownKey = null; ownSet = new Set();
+    escFor = false; sel = -1; tap = null; drag = null; snapAt = -1; busy = 0; ownKey = null; ownSet = new Map(); blk = null; note = '';
     paintFix.push(marks); snapFix.push(snap); moveFix.push(dropped); parseFix.push(follow); commitFix.push(grow); commitFix.push(keep);
     bendLocks.push(function (id) { return owned().has(id); });
+    ownSels.push(function () { return sel >= 0 && active(); });   // the map's own block hidden while a circle is selected (create.js palShow)
     ownMenus.push(ownAt); ownCursors.push(cursor);
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('pointerup', up, true);

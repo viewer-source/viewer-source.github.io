@@ -7,8 +7,8 @@
 //   3. the lines made sharp: plain bend points, no control point left; made rounded: the rounded mark, no control point;
 //   4. setCircles: the circle written once in the map's drawing extension beside a choice already there, read back by
 //      circlesOf; written again unchanged; taken out: the file as before (a drawing element made for it goes with it);
-//   5. circlesCheck: the circle kept as written; a member moved 3 off: dropped; a line between neighbours written
-//      straight: dropped; a member deleted: its id left out, the circle kept; a modifier between members is not counted;
+//   5. circlesCheck: the circle kept as written; a member moved 3 off: dropped; a line between neighbours 1.5 off:
+//      kept, 6 off or written straight: dropped; a member deleted: its id left out, the circle kept; a modifier between members is not counted;
 //   6. a file from another tool with its own cubic pieces (45 degrees, not written by this editor), opened and written with no change: kept
 //      byte for byte.
 //   node tests/circle-file.js
@@ -69,6 +69,9 @@ ok(se.write(s4, back, opt) === s4, '4. the editor\'s write keeps the circle');
 ok(se.circlesCheck(s4, null, opt) === s4, '5. a circle that fits: kept as written');
 var moved = s4.replace(/(<glyph id="m2"[\s\S]*?<bbox x=")([\d.]+)/, function (m0, a, x) { return a + (parseFloat(x) + 3); });
 ok(se.circlesOf(se.circlesCheck(moved, null, opt), opt).length === 0, '5. a member moved 3 off: the circle dropped');
+var a1pts = function (s, d) { return s.replace(/<arc id="a1"[\s\S]*?<\/arc>/, function (a) { return a.replace(/(<(?:next|point)\s[^>]*?x=")([-\d.]+)"/g, function (m, p, x) { return p + (+x + d) + '"'; }); }); };
+ok(se.circlesOf(se.circlesCheck(a1pts(s4, 1.5), null, opt), opt).length === 1, '5. a line between neighbours 1.5 off (the morning form of processes with antennas): the circle kept');
+ok(se.circlesOf(se.circlesCheck(a1pts(s4, 6), null, opt), opt).length === 0, '5. a line between neighbours 6 off: the circle dropped');
 var straight = s4.replace(/(<arc id="a1"[^>]*>\s*<start[^>]*\/>)[\s\S]*?(<end [^>]*?)\s*>[\s\S]*?<\/end>/, '$1$2/>');
 ok(!/<arc id="a1"[\s\S]*?<point[\s\S]*?<\/arc>\s*<arc id="a2"/.test(straight) && se.circlesOf(se.circlesCheck(straight, null, opt), opt).length === 0, '5. a line between neighbours straight: the circle dropped');
 var gone = s4.replace(/\s*<glyph id="m3"[\s\S]*?<\/glyph>/, '').replace(/\s*<arc id="a[23]"[\s\S]*?<\/arc>/g, ''), cg = se.circlesOf(se.circlesCheck(gone, null, opt), opt);
