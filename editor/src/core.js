@@ -2749,6 +2749,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var so = [o('sx'), o('sy')], to = [o('tx'), o('ty')];
       if (plain) { if (!nodes2[e.s].hub) so = [0, 0]; if (!nodes2[e.t].hub) to = [0, 0]; }
       if (!mine) { to = antennaOff(k, true, to, null); so = antennaOff(k, false, so, to); }
+      if (plain) { var lz = shared.loose.get(e.id); if (lz && lz[0]) so = lz[0]; if (lz && lz[1]) to = lz[1]; }   // a neighbour process's tip put on its axis while the line is let go (circles.js looseEnds)
       if (B === bx) { so = posePort(e.s, glyphPort(e.s, so, e.id), k); to = posePort(e.t, glyphPort(e.t, to, e.id), k); }
       var pts = [[S[0] + S[2] / 2 + so[0], S[1] + S[3] / 2 + so[1]]];
       if (!plain) e.pts.forEach(function (pi) { pts.push(P(pi)); });

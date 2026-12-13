@@ -523,7 +523,7 @@ import { link, tool } from './create.js';
       var i = d.n, id = nodes2[i].id, b = boxOf(i), P = at(e), L = list(), best = -1, bd = Infinity;
       if (!d.ring || d.ring.n !== i) { var own0 = owned(); d.ring = { n: i, own: own0, mine: edges2.filter(function (q) { return (q.s === i || q.t === i) && own0.has(q.id); }).map(function (q) { return q.id; }), st: {} }; }   // once a drag: the file does not change while it runs
       var own = d.ring.own, mine = d.ring.mine;
-      var letGo = function () { if (mine.length) { loose = { id: id, ids: mine, cid: L[own.get(mine[0])].id }; shared.loose = new Set(mine); } };   // dragged off its circle: its circle lines drawn plain to it (core.js line), written so at the drop
+      var letGo = function () { if (mine.length) { loose = { id: id, ids: mine, cid: L[own.get(mine[0])].id }; shared.loose = looseEnds(i, mine, own, L); } };   // dragged off its circle: its circle lines drawn plain to it (core.js line), written so at the drop
       var p = [b[0] + b[2] / 2 + P[0] - d.x, b[1] + b[3] / 2 + P[1] - d.y];   // where the pointer has it, before the guides and the grid
       if (d.ring.shift0 == null) d.ring.shift0 = e.shiftKey;   // Shift at the drag's first move (d.alone is not set for every node)
       if (d.ring.home == null) d.ring.home = L.findIndex(function (c) { return c.m.indexOf(id) >= 0 && onIt(circleOf(c), i); });   // its circle, once a drag
@@ -688,6 +688,23 @@ import { link, tool } from './create.js';
       if (ch) save(L);
     }
 
+    // the lines member i lets go of (ids, owned by circles L through own), by id, each with its ends' ports while the drag
+    // runs: [source, target] offsets, null where the end keeps its own (a molecule's goes to its centre, core.js line); at
+    // a neighbour process a bent antenna's tip (on the circle) put on its axis, ANT past its side middle, as the drop
+    // settles it (procEnds), so its antenna is drawn straight during the drag (stops.md, rule 5)
+    function looseEnds(i, ids, own, L) {
+      var out = new Map();
+      ids.forEach(function (eid) {
+        var e = edges2.filter(function (q) { return q.id === eid; })[0], c = L[own.get(eid)], C = c && circleOf(c);
+        out.set(eid, [0, 1].map(function (end) {
+          var n = e && (end ? e.t : e.s);
+          if (n == null || n === i || !C || !isProc(n) || !e.path) return null;
+          var o = [num(e.path, end ? 'tx' : 'sx') || 0, num(e.path, end ? 'ty' : 'sy') || 0], m = toSide(n, o, C), Lm = Math.hypot(m[0], m[1]);
+          return m === o || Lm < 1e-6 ? null : [m[0] * (Lm + ANT) / Lm, m[1] * (Lm + ANT) / Lm];
+        }));
+      });
+      return out;
+    }
     // the lines that were a member's circle lines, the member dragged off: straight, no bend points, their ends at a
     // molecule's centre (a process keeps its antenna tips), as drawn during the drag; in the step under way
     function plainLines(ids) {

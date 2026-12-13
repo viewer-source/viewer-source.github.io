@@ -11,6 +11,7 @@
 //   5. dragged off the circle with Shift: during the drag its two circle lines drawn straight (copies with one segment); at the
 //      drop no longer a member, those lines written with no bend point, the antennas on them by their first segment
 //      (straight unless the plain line leaves within 15 degrees of the circle's tangent); one undo puts it back on the circle;
+//      during the drag the neighbours' antennas on those lines straight along their axes, as drawn after the drop;
 //      Esc during a drag off changes nothing, and a later arrow key leaves its circle lines as they are;
 //   6. Snap to grid on (step 8): a circle made has its centre on the grid and its diameter a whole number of steps;
 //      moved by a drag, still so; a diameter typed (285) kept through a move, the centre on the grid.
@@ -78,6 +79,11 @@ function MAP(lbl) {
   var sticks = function (id) { return page.evaluate(function (a) {   // the points of each antenna (the group's first path, one M a stick): 2 a straight one
     var q = document.querySelector('#m2-img [data-n="' + a + '"] path'); if (!q) return [];
     return q.getAttribute('d').split('M').filter(function (t) { return t.trim(); }).map(function (t) { return t.split('L').length; }); }, id); };
+  var sticksNow = function (id) { return page.evaluate(function (a) {   // during a drag: the antennas as drawn (the drag's copy of the group where it is hidden), each stick's points
+    var g = document.querySelector('#m2-img [data-n="' + a + '"]'); if (!g) return [];
+    if (g.style.display === 'none' && g.nextElementSibling && g.nextElementSibling.classList.contains('m2-ed-copy')) g = g.nextElementSibling;
+    var q = g.querySelector('path'); if (!q) return [];
+    return q.getAttribute('d').split('M').filter(function (t) { return t.trim(); }).map(function (t) { return t.split('L').map(function (w) { var v = w.trim().split(/[\s,]+/); return [+v[0], +v[1]]; }); }); }, id); };
   var ring = function () { return page.evaluate(function () {   // the circle's ring on screen: centre and radius, and the map's scale
     var c = document.querySelector('#m2-edit-layer .m2-ed-ring'); if (!c) return null;
     var m = c.getScreenCTM(), x = +c.getAttribute('cx'), y = +c.getAttribute('cy');
@@ -235,7 +241,7 @@ function MAP(lbl) {
   var k5a = [await sticks('p1'), await sticks('p0')];
   ok('5. before: the antennas toward it bent along the circle (p1 ' + k5a[0] + ', p0 ' + k5a[1] + ')', k5a[0][0] > 2 && k5a[1][k5a[1].length - 1] > 2);
   F = await file(); var a5 = angOf(c, cen(F.m1)), t5 = await now(), out = [c.x + (c.r + 90) * Math.cos(a5), c.y + (c.r + 90) * Math.sin(a5)];
-  var st = await dragTo(c, 'm1', out, 0, 'Shift', async function () { if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT }); return straight(); }), c5 = (await circles())[0];
+  var dr = await dragTo(c, 'm1', out, 0, 'Shift', async function () { if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT }); return { st: await straight(), sk: [await sticksNow('p1'), await sticksNow('p0')] }; }), st = dr.st, c5 = (await circles())[0];
   ok('5. off the circle: its two circle lines drawn straight during the drag (' + st + ' straight copies)', st >= 2);
   ok('5. dropped: no longer a member', c5 && c5.m.indexOf('m1') < 0, JSON.stringify(c5));
   var k5 = [await sticks('p1'), await sticks('p0')], F5 = await file(), m5 = cen(F5.m1);
@@ -246,6 +252,12 @@ function MAP(lbl) {
   var want = [follows(F5.p1, F5.p1.p[0]) ? 'bent' : 'straight', follows(F5.p0, F5.p0.p[1]) ? 'bent' : 'straight'];
   var got = [k5[0][0] === 2 ? 'straight' : 'bent', k5[1][k5[1].length - 1] === 2 ? 'straight' : 'bent'];
   ok('5. the antennas of its two lines by their first segment (p1 ' + got[0] + ', p0 ' + got[1] + '; expected ' + want.join(', ') + ')', got[0] === want[0] && got[1] === want[1] && want.indexOf('straight') >= 0);
+  var D5 = [await page.evaluate(function () { var q = document.querySelector('#m2-img [data-n="p1"] path'); return q.getAttribute('d'); }), await page.evaluate(function () { var q = document.querySelector('#m2-img [data-n="p0"] path'); return q.getAttribute('d'); })];
+  var stk = function (d) { return d.split('M').filter(function (t) { return t.trim(); }).map(function (t) { return t.split('L').map(function (w) { var v = w.trim().split(/[\s,]+/); return [+v[0], +v[1]]; }); }); };
+  var dk = [dr.sk[0][0], dr.sk[1][dr.sk[1].length - 1]], ak = [stk(D5[0])[0], stk(D5[1]).slice(-1)[0]];
+  var sameStick = function (u, v) { return u && v && u.length === 2 && v.length === 2 && [0, 1].every(function (j) { return Math.hypot(u[j][0] - v[j][0], u[j][1] - v[j][1]) < 0.15; }); };
+  ok('5. during the drag the antennas on its two lines straight along their axes, as drawn after the drop (p1 ' + JSON.stringify(dk[0]) + ' / ' + JSON.stringify(ak[0]) + ', p0 ' + JSON.stringify(dk[1]) + ' / ' + JSON.stringify(ak[1]) + ')',
+    [0, 1].every(function (j) { return dk[j] && dk[j].length === 2 && (want[j] === 'bent' || sameStick(dk[j], ak[j])); }));
   var n5 = [await nexts('c1'), await nexts('r0')];
   ok('5. its two lines written with no bend point (' + n5.join(', ') + ')', n5[0] === 0 && n5[1] === 0);
   await undo();

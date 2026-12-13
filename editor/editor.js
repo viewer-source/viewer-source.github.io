@@ -1525,7 +1525,7 @@
       cdPend: none,
       // a CellDesigner structural state or unit of information shown before it is in the file, written once it has a value: { id, kind, angle } (cdcreate.js)
       loose: none
-      // the lines a part lets go of during a drag, by id, drawn straight (circles.js: a member dragged off its circle)
+      // the lines a part lets go of during a drag (a Map by id), drawn straight, each with its ends' ports or null (circles.js looseEnds: a member dragged off its circle)
     },
     drawing: {
       cdSlide: none,
@@ -1880,13 +1880,20 @@
         });
         q = posePort(e.s, q.slice(0, 2), k).concat(posePort(e.t, q.slice(2), k));
         if (plain) {
+          var lz = shared.loose.get(e.id);
           if (!nodes2[e.s].hub) {
             q[0] = 0;
             q[1] = 0;
+          } else if (lz && lz[0]) {
+            q[0] = lz[0][0];
+            q[1] = lz[0][1];
           }
           if (!nodes2[e.t].hub) {
             q[2] = 0;
             q[3] = 0;
+          } else if (lz && lz[1]) {
+            q[2] = lz[1][0];
+            q[3] = lz[1][1];
           }
         }
         if (mine2) {
@@ -25513,6 +25520,11 @@
       to = antennaOff(k, true, to, null);
       so = antennaOff(k, false, so, to);
     }
+    if (plain) {
+      var lz = shared.loose.get(e.id);
+      if (lz && lz[0]) so = lz[0];
+      if (lz && lz[1]) to = lz[1];
+    }
     if (B === bx) {
       so = posePort(e.s, glyphPort(e.s, so, e.id), k);
       to = posePort(e.t, glyphPort(e.t, to, e.id), k);
@@ -28645,7 +28657,7 @@
     var letGo2 = function() {
       if (mine2.length) {
         loose = { id, ids: mine2, cid: L[own2.get(mine2[0])].id };
-        shared.loose = new Set(mine2);
+        shared.loose = looseEnds(i, mine2, own2, L);
       }
     };
     var p = [b[0] + b[2] / 2 + P[0] - d.x, b[1] + b[3] / 2 + P[1] - d.y];
@@ -28928,6 +28940,21 @@
       }
     }
     if (ch) save2(L);
+  }
+  function looseEnds(i, ids, own2, L) {
+    var out = /* @__PURE__ */ new Map();
+    ids.forEach(function(eid) {
+      var e = edges2.filter(function(q) {
+        return q.id === eid;
+      })[0], c = L[own2.get(eid)], C = c && circleOf(c);
+      out.set(eid, [0, 1].map(function(end) {
+        var n = e && (end ? e.t : e.s);
+        if (n == null || n === i || !C || !isProc(n) || !e.path) return null;
+        var o = [num(e.path, end ? "tx" : "sx") || 0, num(e.path, end ? "ty" : "sy") || 0], m = toSide(n, o, C), Lm = Math.hypot(m[0], m[1]);
+        return m === o || Lm < 1e-6 ? null : [m[0] * (Lm + ANT) / Lm, m[1] * (Lm + ANT) / Lm];
+      }));
+    });
+    return out;
   }
   function plainLines(ids) {
     var pts = [], ends = [];

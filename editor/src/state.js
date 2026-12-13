@@ -148,7 +148,7 @@ export var LIFETIMES = {
     typing: none,        // a name being typed on the map (create.js typeIn)
     recheckP: none,      // the GitHub recheck of the map just opened for editing, while it runs (core.js recheck, untouchedStart)
     cdPend: none,        // a CellDesigner structural state or unit of information shown before it is in the file, written once it has a value: { id, kind, angle } (cdcreate.js)
-    loose: none          // the lines a part lets go of during a drag, by id, drawn straight (circles.js: a member dragged off its circle)
+    loose: none          // the lines a part lets go of during a drag (a Map by id), drawn straight, each with its ends' ports or null (circles.js looseEnds: a member dragged off its circle)
   },
   drawing: {
     cdSlide: none,       // a CellDesigner square being slid along its run: { i: its node, b: its box } (cdcreate.js cdSlideDown)

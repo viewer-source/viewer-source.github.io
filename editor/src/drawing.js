@@ -175,7 +175,11 @@ import { sbJs } from './engines.js';
           if (plain) pts = [];
           var q = ['sx', 'sy', 'tx', 'ty'].map(function (a) { return e.path ? parseFloat(e.path.getAttribute(a)) || 0 : 0; });
           q = posePort(e.s, q.slice(0, 2), k).concat(posePort(e.t, q.slice(2), k));   // a node the drag poses (a terminal turned on its border): its ports where the drop puts them
-          if (plain) { if (!nodes2[e.s].hub) { q[0] = 0; q[1] = 0; } if (!nodes2[e.t].hub) { q[2] = 0; q[3] = 0; } }
+          if (plain) {
+            var lz = shared.loose.get(e.id);   // a neighbour process's tip on its axis (circles.js looseEnds): its antenna drawn straight
+            if (!nodes2[e.s].hub) { q[0] = 0; q[1] = 0; } else if (lz && lz[0]) { q[0] = lz[0][0]; q[1] = lz[0][1]; }
+            if (!nodes2[e.t].hub) { q[2] = 0; q[3] = 0; } else if (lz && lz[1]) { q[2] = lz[1][0]; q[3] = lz[1][1]; }
+          }
           if (mine) { var j = pp.end ? 2 : 0; q[j] = pp.to[0]; q[j + 1] = pp.to[1]; }
           paths[e.id] = { pts: pts, port: q };
         });
