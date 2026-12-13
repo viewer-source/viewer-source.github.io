@@ -519,7 +519,7 @@ import { livePose } from './live.js';
     // ---- the drag of a node: onto a circle (6 px on screen); a member held on its circle however far the pointer goes, within
     // its stretch between its neighbours; off it only with Shift (as out of a complex); Alt or Ctrl: no stops, the rail kept
     function snap(d, e) {
-      snapAt = -1; shared.loose = loose = null;
+      snapAt = -1; shared.loose = loose = null; d.easy = false;
       if (!active() || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || !placeable(d.n)) return;
       var i = d.n, id = nodes2[i].id, b = boxOf(i), P = at(e), L = list(), best = -1, bd = Infinity;
       if (!d.ring || d.ring.n !== i) { var own0 = owned(); d.ring = { n: i, own: own0, mine: edges2.filter(function (q) { return (q.s === i || q.t === i) && own0.has(q.id); }).map(function (q) { return q.id; }), st: {} }; }   // once a drag: the file does not change while it runs
@@ -555,7 +555,7 @@ import { livePose } from './live.js';
       d.dx = Math.round((q[0] - b[0] - b[2] / 2) * 100) / 100; d.dy = Math.round((q[1] - b[1] - b[3] / 2) * 100) / 100;
       d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = [];
       if (st && st.j != null) { var q0 = centre(st.j); d.lines.push([q0, q]); d.crosses.push(q0, q); }   // lined up with the node joined to it: a grey line from that node, as the editor's guides
-      snapAt = best;
+      snapAt = best; d.easy = true;   // held on a circle: its jumps eased (core.js easeMv)
     }
     // ---- stops on the rail (notes/make-a-circle/stops.md): where a member dragged along its circle is pulled (the keys
     // take none). The middle between its two neighbours (equal room on both sides, the one-member form of the even

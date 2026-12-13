@@ -27248,9 +27248,7 @@
           });
           beadSlide(drag);
           if (drag.alone && !full()) tether(drag);
-          mv.dx = drag.dx;
-          mv.dy = drag.dy;
-          shift();
+          easeMv(drag, P);
           var aw = drag.away;
           if (aw) aw.x0 = Math.min(aw.x0, drag.dx), aw.x1 = Math.max(aw.x1, drag.dx), aw.y0 = Math.min(aw.y0, drag.dy), aw.y1 = Math.max(aw.y1, drag.dy);
           if (mv.n.size) liveFit();
@@ -27284,6 +27282,42 @@
         V.view.style.cursor = !hh ? "" : sel2 ? "move" : "pointer";
       }
     }, true);
+  }
+  function easeMv(d, P) {
+    var to = [d.dx, d.dy], sh = d.shown, pm = d.pAt ? Math.hypot(P[0] - d.pAt[0], P[1] - d.pAt[1]) : 0;
+    d.pAt = P;
+    if (d.anim) {
+      d.anim.to = to;
+      return;
+    }
+    if (d.easy && sh && (Math.hypot(to[0] - sh[0], to[1] - sh[1]) - pm) * V.z > 3) {
+      d.anim = { from: sh, to, t0: performance.now() };
+      easeStep();
+      return;
+    }
+    d.shown = to;
+    mv.dx = to[0];
+    mv.dy = to[1];
+    shift();
+  }
+  function easeStep() {
+    var d = drag, a = d && d.anim;
+    if (!a || !mv) return;
+    var k = Math.min(1, (performance.now() - a.t0) / 90), f = 1 - Math.pow(1 - k, 3);
+    mv.dx = a.from[0] + (a.to[0] - a.from[0]) * f;
+    mv.dy = a.from[1] + (a.to[1] - a.from[1]) * f;
+    d.shown = [mv.dx, mv.dy];
+    shift();
+    if (k < 1) {
+      if (mv.n.size) liveFit();
+      paint();
+      window.requestAnimationFrame(easeStep);
+    } else {
+      d.anim = null;
+      d.shown = a.to;
+      if (mv.n.size) liveFit();
+      paint();
+    }
   }
   function release(e) {
     if (palUp(e)) return;
@@ -28644,6 +28678,7 @@
   function snap2(d, e) {
     snapAt = -1;
     shared.loose = loose = null;
+    d.easy = false;
     if (!active() || !mv || !mv.n || mv.n.size !== 1 || !mv.n.has(d.n) || !placeable(d.n)) return;
     var i = d.n, id = nodes2[i].id, b = boxOf(i), P = at(e), L = list2(), best = -1, bd = Infinity;
     if (!d.ring || d.ring.n !== i) {
@@ -28716,6 +28751,7 @@
       d.crosses.push(q0, q);
     }
     snapAt = best;
+    d.easy = true;
   }
   function railR(C, i, phi) {
     return isProc(i) ? Math.sqrt(Math.max(0, C[2] * C[2] - Math.pow(along2(i, phi == null ? angleOf(C, centre(i)) : phi) / 2, 2))) : C[2];

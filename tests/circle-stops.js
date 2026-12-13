@@ -17,6 +17,7 @@
 //      freely, the circle stays; one undo; 7b dragged far: S1 held before its neighbour; 7c with Shift: as one; 7d a
 //      process with X toward the circle's free place (its processes at the four places): there, turned with it; 7e with
 //      processes at any angle: the process slides, its square turned with it during the drag and after;
+//   8. pulled onto a stop (7 px for a pointer move of 3): shown eased, positions between over a few frames, at the stop;
 //   6. Snap to grid on (step 8): a circle made has its centre on the grid and its diameter a whole number of steps;
 //      moved by a drag, still so; a diameter typed (285) kept through a move, the centre on the grid.
 // Nothing is saved (no token). No script error.
@@ -322,6 +323,24 @@ function MAP(lbl) {
   await undo();
   ok('7e. one undo: the file as before', (await now()) === tg0);
   await tick('m2-set-bead', false);
+
+  // 8. the ease: S1 dragged to 10 px before the crossing (no stop), then 3 px on: pulled 7 px onto it, shown eased over a
+  // few frames (positions between), ending at the stop
+  var F8 = await file(), a8 = angOf(c, cen(F8.m1)), x8 = cen(F8.x), dy8 = x8[1] - c.y, h8 = Math.sqrt(c.r * c.r - dy8 * dy8), cr8 = [c.x + h8, x8[1]], sg8 = Math.sign(wrap(angOf(c, cr8) - a8)) || 1;
+  var T8 = [-Math.sin(angOf(c, cr8)), Math.cos(angOf(c, cr8))], S8 = await screenOf(c, cr8), M8 = await screenOf(c, cen(F8.m1));
+  await pickN('m1'); var s8 = await nodeAt('m1'), off8 = [s8[0] - M8[0], s8[1] - M8[1]];
+  var A8 = [S8[0] + off8[0] - sg8 * 10 * T8[0], S8[1] + off8[1] - sg8 * 10 * T8[1]], B8 = [A8[0] + sg8 * 3 * T8[0], A8[1] + sg8 * 3 * T8[1]];
+  await page.mouse.move(s8[0], s8[1]); await page.mouse.down(); await page.mouse.move(A8[0], A8[1], { steps: 12 }); await page.waitForTimeout(400);
+  await page.evaluate(function () { window.__samp = new Promise(function (res) {   // the node's drawn centre each frame for 250 ms
+    var out = [], t0 = performance.now(), go = function () { var r = document.querySelector('#m2-img [data-n="m1"]').getBoundingClientRect(); out.push([r.left + r.width / 2, r.top + r.height / 2]); if (performance.now() - t0 < 250) requestAnimationFrame(go); else res(out); };
+    requestAnimationFrame(go); }); });
+  await page.mouse.move(B8[0], B8[1]);
+  var sm8 = await page.evaluate(function () { return window.__samp; });
+  await page.mouse.up(); await page.waitForTimeout(1500);
+  var e8 = sm8[sm8.length - 1], b8 = sm8[0], mid8 = sm8.filter(function (q) { var a = Math.hypot(q[0] - b8[0], q[1] - b8[1]), z = Math.hypot(q[0] - e8[0], q[1] - e8[1]); return a > 0.4 && z > 0.4; }).length, w8 = await where(c, 'm1');
+  ok('8. pulled onto the crossing eased: ' + mid8 + ' frames between (' + sm8.length + ' sampled, ' + Math.hypot(e8[0] - b8[0], e8[1] - b8[1]).toFixed(1) + ' px in all), at the stop after (' + Math.abs(cen((await file()).m1)[1] - x8[1]).toFixed(3) + ' off X level)',
+    mid8 >= 1 && Math.hypot(e8[0] - b8[0], e8[1] - b8[1]) > 5 && Math.abs(cen((await file()).m1)[1] - x8[1]) < 0.05 && w8.off <= 0.05);
+  await undo();
 
   // 6. on the grid
   await page.evaluate(function () { localStorage.setItem('atlas-edit-grid', JSON.stringify({ shown: true, snap: true, step: 8 })); });

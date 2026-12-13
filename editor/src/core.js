@@ -4041,7 +4041,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
           if (drag.n != null) snapFix.forEach(function (f) { f(drag, e); });   // a part's own snapping, last (circles.js: onto a circle)
           beadSlide(drag);
           if (drag.alone && !full()) tether(drag);
-          mv.dx = drag.dx; mv.dy = drag.dy; shift();
+          easeMv(drag, P);
           var aw = drag.away; if (aw) aw.x0 = Math.min(aw.x0, drag.dx), aw.x1 = Math.max(aw.x1, drag.dx), aw.y0 = Math.min(aw.y0, drag.dy), aw.y1 = Math.max(aw.y1, drag.dy);
           if (mv.n.size) liveFit();   // the holders round it grow with it (grown)
         }
@@ -4063,6 +4063,24 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         V.view.style.cursor = !hh ? '' : sel ? 'move' : 'pointer';
       }
     }, true);
+    }
+    // the drag shown at its place (mv): a jump a part marks (d.easy: a member held on its circle, circles.js), where the
+    // place moves more than the pointer did (pulled onto a stop, a process to a place), eased there over 90 ms
+    // (cubic ease-out), a running ease following a new place; the drop writes the place itself (stops.md, rule 7)
+    function easeMv(d, P) {
+      var to = [d.dx, d.dy], sh = d.shown, pm = d.pAt ? Math.hypot(P[0] - d.pAt[0], P[1] - d.pAt[1]) : 0;
+      d.pAt = P;
+      if (d.anim) { d.anim.to = to; return; }
+      if (d.easy && sh && (Math.hypot(to[0] - sh[0], to[1] - sh[1]) - pm) * V.z > 3) { d.anim = { from: sh, to: to, t0: performance.now() }; easeStep(); return; }
+      d.shown = to; mv.dx = to[0]; mv.dy = to[1]; shift();
+    }
+    function easeStep() {
+      var d = drag, a = d && d.anim;
+      if (!a || !mv) return;
+      var k = Math.min(1, (performance.now() - a.t0) / 90), f = 1 - Math.pow(1 - k, 3);
+      mv.dx = a.from[0] + (a.to[0] - a.from[0]) * f; mv.dy = a.from[1] + (a.to[1] - a.from[1]) * f; d.shown = [mv.dx, mv.dy];
+      shift();
+      if (k < 1) { if (mv.n.size) liveFit(); paint(); window.requestAnimationFrame(easeStep); } else { d.anim = null; d.shown = a.to; if (mv.n.size) liveFit(); paint(); }
     }
     function release(e) {
       if (palUp(e)) return;
