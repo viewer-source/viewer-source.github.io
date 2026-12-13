@@ -83,6 +83,19 @@ import { sbJs, sbScript, sbpy } from './engines.js';
       }
       return shared.sbLast[1];
     }
+    // the file as saved (book/file-form.md): a process on a circle or on its line level or upright, the circle's lines
+    // straight (sbgn_edit flatForm), written into the file as any move; the text edited (sbNow) holds them turned. Once per
+    // text; a write that fails gives the file as the editor holds it
+    var fileMemo;
+    function sbFile() {
+      var w = sbNow(), g = shared.text, b = shared.sb && shared.sb.base;
+      if (!g || !b || (b.indexOf('<circle') < 0 && g.indexOf('style.bead') < 0) || !sbJs || !sbJs.flatForm || !isSb(b)) return w;
+      if (!fileMemo || fileMemo[0] !== g || fileMemo[1] !== b) {   // the circles as the file keeps them now (circlesIn), the GraphML's from its opening
+        try { fileMemo = [g, b, edOf(b).write(b, sbJs.flatForm(sbJs.circlesIn(b, g)))]; } catch (e) { return w; }
+      }
+      return fileMemo[2];
+    }
+    function turnBack(g) { try { return sbJs && sbJs.roundForm ? sbJs.roundForm(g) : g; } catch (e) { return g; } }   // a file's turned processes turned back (sbgn_edit roundForm)
     // what the map is (sbgn_edit.mapKind), read once per change of the editor's GraphML: a change of
     // places only (a move, a resize) keeps the kind read before, so a drag or a paint writes nothing (a key
     // made on every paint cost 10 ms a call on a 2 MB map, three calls a paint). Two languages are kept apart:
@@ -189,7 +202,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
       return m;
     }
     function sbFormat() {
-      return { name: 'sb', load: yr, engineCd: false, now: sbNow, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, sbgnLook: true, stacks: true, insets: true, fileType: { description: 'SBGN-ML', accept: { 'application/xml': ['.sbgn', '.nwt'] } }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
+      return { name: 'sb', load: yr, engineCd: false, now: sbFile, nowEd: sbNow, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, sbgnLook: true, stacks: true, insets: true, fileType: { description: 'SBGN-ML', accept: { 'application/xml': ['.sbgn', '.nwt'] } }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
         beads: function () { return !!shared.sb && isSb(shared.sb.base || ''); },   // a process put on its line (Settings, Process on its line; core.js m2EditTurn), kept in its glyph's extension (sbgn_edit beadsOut); not an SBML layout's
         bends: function () { return !!shared.sb && isSb(shared.sb.base || ''); },   // a line's bends, kept in the arc's extension (sbgn_edit bendsOut); not an SBML layout's
         reads: viaGraphml, entry: sbMap,   // an SBML file with a layout too, edited the same way
@@ -219,7 +232,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
             var ed0 = edOf(t);
             if (ed0.unique) t = ed0.unique(t, g1);   // two glyphs of one id: the later renamed as the build's GraphML has it, written at the next save
             if (ed0.circlesCheck) t = ed0.circlesCheck(t);   // a circle of Make a circle that no longer fits (another tool moved a member or a line): dropped, written at the next save
-            var g = sbGraphml(t, g1), sb1 = { base: t, g0: g1 };
+            var g = turnBack(sbGraphml(t, g1)), sb1 = { base: t, g0: g1 };   // its processes turned back on their circles and lines (the file holds them level)
             var said = members.length ? sbJs.membersSaid(members) : null;
             return { g: g, t: t, t0: t0, said: said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };   // sbLast kept for src()
           });
@@ -229,7 +242,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         drawOwn: function (t, g0) {
           if (!isSb(t)) return null;
           return sbpy().then(function () { return g0 ? null : sbReader(t); }).then(function () {
-            return window.yrender.stamp(window.yrender.render(sbGraphml(t, g0 || sbOwn(t)), { classes: true, groups: true, sbgn: true }).svg);
+            return window.yrender.stamp(window.yrender.render(turnBack(sbGraphml(t, g0 || sbOwn(t))), { classes: true, groups: true, sbgn: true }).svg);
           }).catch(function (e) { throw new Error(sbWhy(e)); });
         },
         renderer: function () { return window.yrender || null; },   // the renderer its drawings are made by, once loaded

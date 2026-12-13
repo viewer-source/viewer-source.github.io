@@ -9,7 +9,8 @@ import { livePose } from './live.js';
     // drawing extension (the format's circles: sbgn_edit circlesOf, setCircles; book/make-a-circle-3.html, rule 2), on a
     // GraphML map as the graph's property Circles (graphmlCircles, setGraphmlCircles), so undo and redo carry it with the
     // file and a circle that no longer fits is dropped on opening (circlesCheck, graphmlCirclesCheck, rule 4). What it makes (places, ports,
-    // Curve points) is in the file as any move. GraphML and SBGN-ML maps (lines that can be curved). A member's place: a molecule's centre on the circle; a process at one of the four places where the circle
+    // Curve points) is in the editor's text as any move; the file saved holds its processes level or upright and its lines
+    // straight, turned back on opening (sbgn_edit flatForm, roundForm; book/file-form.md). GraphML and SBGN-ML maps (lines that can be curved). A member's place: a molecule's centre on the circle; a process at one of the four places where the circle
     // runs level or upright, the middles of its two sides along the circle on it, its antennas of 10 running along the
     // circle from them, their tips (its consumption and production ports) on it, so its lines run along the circle from
     // the tips (notes/make-a-circle/sides.md, replacing rail.md rule 2's tips on the circle with the square inside). Lines between

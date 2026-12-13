@@ -2092,6 +2092,26 @@
     }
     return shared.sbLast[1];
   }
+  var fileMemo;
+  function sbFile() {
+    var w = sbNow(), g = shared.text, b = shared.sb && shared.sb.base;
+    if (!g || !b || b.indexOf("<circle") < 0 && g.indexOf("style.bead") < 0 || !sbJs || !sbJs.flatForm || !isSb(b)) return w;
+    if (!fileMemo || fileMemo[0] !== g || fileMemo[1] !== b) {
+      try {
+        fileMemo = [g, b, edOf(b).write(b, sbJs.flatForm(sbJs.circlesIn(b, g)))];
+      } catch (e) {
+        return w;
+      }
+    }
+    return fileMemo[2];
+  }
+  function turnBack(g) {
+    try {
+      return sbJs && sbJs.roundForm ? sbJs.roundForm(g) : g;
+    } catch (e) {
+      return g;
+    }
+  }
   var sbPlaced;
   function __run5() {
     sbPlaced = null;
@@ -2237,7 +2257,8 @@
       name: "sb",
       load: yr,
       engineCd: false,
-      now: sbNow,
+      now: sbFile,
+      nowEd: sbNow,
       ownFrame: false,
       live: function() {
         return liveY;
@@ -2316,7 +2337,7 @@
           var ed0 = edOf(t);
           if (ed0.unique) t = ed0.unique(t, g1);
           if (ed0.circlesCheck) t = ed0.circlesCheck(t);
-          var g = sbGraphml(t, g1), sb1 = { base: t, g0: g1 };
+          var g = turnBack(sbGraphml(t, g1)), sb1 = { base: t, g0: g1 };
           var said = members.length ? sbJs.membersSaid(members) : null;
           return { g, t, t0, said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };
         });
@@ -2328,7 +2349,7 @@
         return sbpy().then(function() {
           return g0 ? null : sbReader(t);
         }).then(function() {
-          return window.yrender.stamp(window.yrender.render(sbGraphml(t, g0 || sbOwn(t)), { classes: true, groups: true, sbgn: true }).svg);
+          return window.yrender.stamp(window.yrender.render(turnBack(sbGraphml(t, g0 || sbOwn(t))), { classes: true, groups: true, sbgn: true }).svg);
         }).catch(function(e) {
           throw new Error(sbWhy(e));
         });
@@ -2628,10 +2649,10 @@
     }
   }
   function sbReversible(pid, on2, keepNode) {
-    var rv = sbJs.reversibility(shared.text, pid, { sbgn: src() }), n = rv ? on2 ? rv.can : rv.rev : 0, ids = [];
+    var rv = sbJs.reversibility(shared.text, pid, { sbgn: srcEd() }), n = rv ? on2 ? rv.can : rv.rev : 0, ids = [];
     if (!n) return false;
     for (var j = 0; j < n; j++) ids.push(freeId("arc_", ids));
-    var t2 = sbJs.reversible(shared.text, pid, on2, ids, { sbgn: src() });
+    var t2 = sbJs.reversible(shared.text, pid, on2, ids, { sbgn: srcEd() });
     return commit(t2, { name: "reversible", ids: [pid], sel: keepNode ? [pid] : [], selE: keepNode ? [] : ids, quiet: true });
   }
   function sbRxOf() {
@@ -2642,7 +2663,7 @@
     if (sbRxSeen[0] !== key) {
       var rv = null;
       try {
-        rv = sbJs.reversibility(shared.text, id, { sbgn: src() });
+        rv = sbJs.reversibility(shared.text, id, { sbgn: srcEd() });
       } catch (e) {
         rv = null;
       }
@@ -2906,7 +2927,7 @@
     return HUB_KINDS.process.indexOf(c) >= 0 ? "process" : HUB_KINDS.gate.indexOf(c) >= 0 ? "gate" : null;
   }
   function sbAnts() {
-    if (antMemo[0] !== shared.text) antMemo = [shared.text, sbJs.antennas(shared.text, { sbgn: src() })];
+    if (antMemo[0] !== shared.text) antMemo = [shared.text, sbJs.antennas(shared.text, { sbgn: srcEd() })];
     return antMemo[1];
   }
   function __run23() {
@@ -2951,7 +2972,7 @@
     if (mode === "confetti") return confettiSquares();
     var seen2 = {}, h = "", kept = mode === "custom" ? defsKept() : {};
     SB_SQ.forEach(function(c) {
-      var k = kept[c], x = mode === "none" ? "#FFFFFF" : mode === "default" ? sbJs.fillFor(c) : k && k.fill ? k.fill : sbJs.defaults(src(), null, c).fill || "#FFFFFF";
+      var k = kept[c], x = mode === "none" ? "#FFFFFF" : mode === "default" ? sbJs.fillFor(c) : k && k.fill ? k.fill : sbJs.defaults(srcEd(), null, c).fill || "#FFFFFF";
       x = String(sbJs.flat(x)).toUpperCase();
       if (seen2[x]) return;
       seen2[x] = 1;
@@ -3151,7 +3172,7 @@
     });
     var t2;
     try {
-      t2 = sbJs.fit(shared.text, items2, { sbgn: src() });
+      t2 = sbJs.fit(shared.text, items2, { sbgn: srcEd() });
       if (also) t2 = also(t2);
     } catch (err) {
       warn("Not changed (" + (err && err.message || err) + ").");
@@ -3181,7 +3202,7 @@
     return true;
   }
   function sbWritten() {
-    src();
+    srcEd();
     var L = shared.sbLast;
     return L && L[0] === shared.text && L[2] === shared.sb && isSb(L[1]) ? L[1] : null;
   }
@@ -3263,7 +3284,7 @@
     var b = pal2.querySelector(".m2-ed-pbind"), c = pal2.querySelector(".m2-ed-pclone"), col = pal2.querySelector(".m2-ed-pccol");
     var pd = !!shared.sb && palKind() !== "af", ch = {};
     if (pd) {
-      var s = src();
+      var s = srcEd();
       if (!notMemo || notMemo[0] !== s) notMemo = [s, sbJs.choices(s)];
       ch = notMemo[1];
     }
@@ -3282,7 +3303,7 @@
     if (document.activeElement !== cp && cp.value !== sw2) cp.value = sw2;
   }
   function sbNotationSet(k, on2) {
-    var sb = shared.sb, s = src(), b2, t2, lim = k === "strict-sbgn" || k === "pd-only";
+    var sb = shared.sb, s = srcEd(), b2, t2, lim = k === "strict-sbgn" || k === "pd-only";
     try {
       b2 = sbJs.setChoice(sb.base, k, on2 ? "on" : "off");
       t2 = lim ? shared.text : sbJs.setPropsAll(shared.text, sbJs.choiceProps(sbJs.setChoice(s, k, on2 ? "on" : "off"), k, on2));
@@ -3304,14 +3325,14 @@
   }
   function sbFormAf() {
     if (!sbFormOk()) return false;
-    var s = src();
+    var s = srcEd();
     if (!formMemo || formMemo[0] !== s) formMemo = [s, sbJs.isAf(s) || /\sclass\s*=\s*["']biological activity["']/.test(s)];
     return formMemo[1];
   }
   function sbLookSet(look) {
     var sb = shared.sb, af = look === "sbgn", s, f2, t2;
     if (!sbFormOk() || sbFormAf() === af) return false;
-    s = src();
+    s = srcEd();
     try {
       f2 = sbJs.turn(s, af);
     } catch (err) {
@@ -3333,7 +3354,7 @@
   var limMemo;
   function sbLimits() {
     if (!shared.sb || !sbJs || !sbJs.choices) return null;
-    var s = src();
+    var s = srcEd();
     if (!limMemo || limMemo[0] !== s) {
       var c = {};
       try {
@@ -3351,7 +3372,7 @@
     var sb = shared.sb, b2, t2, col = v || null;
     try {
       b2 = sbJs.setChoice(sb.base, "clone-colour", col);
-      t2 = sbJs.setPropsAll(shared.text, sbJs.colourProps(src(), shared.text, col));
+      t2 = sbJs.setPropsAll(shared.text, sbJs.colourProps(srcEd(), shared.text, col));
     } catch (err) {
       warn("Not changed (" + (err && err.message || err) + ").");
       return false;
@@ -7884,6 +7905,26 @@
     return /<graphml[\s>]/.test(t.slice(0, 3e3)) && !/yworks\.com/.test(t.slice(0, 5e3)) ? "a GraphML file with no layout" : null;
   }
   var circMemo2;
+  var fileMemo2;
+  function gFile() {
+    var t = shared.text;
+    if (!t || t.indexOf('"Circles"') < 0 && t.indexOf("style.bead") < 0 || !sbJs || !sbJs.flatForm) return t;
+    if (!fileMemo2 || fileMemo2[0] !== t) {
+      try {
+        fileMemo2 = [t, sbJs.flatForm(t, { beadEnds: "outline" })];
+      } catch (e) {
+        return t;
+      }
+    }
+    return fileMemo2[1];
+  }
+  function turnBack2(t) {
+    try {
+      return sbJs && sbJs.roundForm ? sbJs.roundForm(t, { beadEnds: "outline" }) : t;
+    } catch (e) {
+      return t;
+    }
+  }
   function graphmlFormat() {
     return {
       name: "graphml",
@@ -7893,7 +7934,8 @@
       textClip: true,
       load: yr,
       engineCd: false,
-      now: function() {
+      now: gFile,
+      nowEd: function() {
         return shared.text;
       },
       ownFrame: false,
@@ -7963,6 +8005,7 @@
             if (sbJs && sbJs.graphmlCirclesCheck) t1 = sbJs.graphmlCirclesCheck(t1);
           } catch (e) {
           }
+          t1 = turnBack2(t1);
           return mo && mo.said.length ? { g: t1, t: t1, t0: t, said: sbJs.membersSaid(mo.said), redraw: true } : t1 !== t ? { g: t1, t: t1, t0: t } : { g: t, t };
         };
         return sbJs ? fix() : sbpy().then(function() {
@@ -7975,7 +8018,10 @@
         var no2 = noLayout(t);
         if (no2) return Promise.reject(new Error(no2));
         return yr().then(function() {
-          return window.yrender.stamp(window.yrender.render(t, { classes: true, groups: true, sbgn: false }).svg);
+          return sbpy().catch(function() {
+          });
+        }).then(function() {
+          return window.yrender.stamp(window.yrender.render(turnBack2(t), { classes: true, groups: true, sbgn: false }).svg);
         });
       },
       // a reader's own map drawn for the list (core.js drawText), as the build draws
@@ -15300,7 +15346,7 @@
           b.innerHTML = "<span>" + c[1] + "</span>" + (q.sq ? q.sq(c[0]) : "");
           b.addEventListener("click", function(ev) {
             ev.stopPropagation();
-            var same2 = box3._t === src();
+            var same2 = box3._t === srcEd();
             ddClose();
             if (same2) {
               q.set(c[0]);
@@ -15318,7 +15364,7 @@
         box3.style.top = Math.max(4, Math.min(y, V.winH() - 4 - h)) / k + "px";
         ddOpen = box3;
         box3._r = r;
-        box3._t = src();
+        box3._t = srcEd();
         box3._list = q.list;
         box3._keys = keys;
         bx2.setAttribute("aria-expanded", "true");
@@ -15330,7 +15376,7 @@
       pmap.firstChild.appendChild(r);
     }
     r._o = o;
-    if (ddOpen && ddOpen._r === r && (ddOpen._t !== src() || ddOpen._list !== o.list)) ddClose();
+    if (ddOpen && ddOpen._r === r && (ddOpen._t !== srcEd() || ddOpen._list !== o.list)) ddClose();
     var th = r.firstChild, f = r.querySelector(".m2-ed-pdd"), cur = o.get(), v = o.list.filter(function(c) {
       return c[0] === cur;
     })[0][1];
@@ -15853,7 +15899,7 @@
     return true;
   }
   function freeId(base, taken) {
-    var s = src(), i = 1;
+    var s = srcEd(), i = 1;
     var del = sbJs.gone(shared.text), used = function(q) {
       return shared.text.indexOf('"' + q + '"') >= 0 || s.indexOf('"' + q + '"') >= 0 || s.indexOf("'" + q + "'") >= 0 || del.indexOf(q) >= 0 || (taken || []).indexOf(q) >= 0;
     };
@@ -16544,7 +16590,7 @@
         return ["Make " + ACT_NAME[u], setU(u)];
       }).concat(au ? [["Remove unit of information", setU("")]] : []).concat(texts);
     }
-    var gc = k >= 0 && nodes2[k].shape.kind === "Operator" ? sbJs.classOf(src(), nodes2[k].id) : "";
+    var gc = k >= 0 && nodes2[k].shape.kind === "Operator" ? sbJs.classOf(srcEd(), nodes2[k].id) : "";
     if (/^(and|or|not)$/.test(gc)) {
       var gid = nodes2[k].id;
       var gins = edges2.filter(function(q) {
@@ -16558,7 +16604,7 @@
         }];
       });
     }
-    var ec = k >= 0 && !afKind() && !svAt(P) ? sbJs.classOf(src(), nodes2[k].id) || "" : "", eb = ec.replace(/ multimer$/, "");
+    var ec = k >= 0 && !afKind() && !svAt(P) ? sbJs.classOf(srcEd(), nodes2[k].id) || "" : "", eb = ec.replace(/ multimer$/, "");
     if (sbJs.ENTITIES.indexOf(eb) >= 0) {
       var eid = nodes2[k].id, eout = [], emulti = isMulti(k);
       if (eb === "macromolecule") eout.push(["Add state variable", function() {
@@ -16600,7 +16646,7 @@
         makeUnit(cxid);
       }]];
     }
-    var pc = k >= 0 && nodes2[k].shape.kind === "Process" ? sbJs.classOf(src(), nodes2[k].id) : "";
+    var pc = k >= 0 && nodes2[k].shape.kind === "Process" ? sbJs.classOf(srcEd(), nodes2[k].id) : "";
     if (sbJs.PROCESSES.indexOf(pc) >= 0) {
       var pid = nodes2[k].id, psigns = PAL_PD.filter(function(g) {
         return g[0] === "Process nodes";
@@ -16615,7 +16661,7 @@
           } };
         }).filter(Boolean), done);
       })]);
-      var rv = sbJs.reversibility(shared.text, pid, { sbgn: src() });
+      var rv = sbJs.reversibility(shared.text, pid, { sbgn: srcEd() });
       if (rv && (rv.can || rv.rev)) pit.push([rv.rev ? "Make irreversible" : "Make reversible", function() {
         sbReversible(pid, !rv.rev, false);
       }]);
@@ -18180,7 +18226,7 @@
   var revMemo;
   function reversibleNow(id) {
     if (!revMemo || revMemo.t !== shared.text) revMemo = { t: shared.text, r: {} };
-    if (!(id in revMemo.r)) revMemo.r[id] = sbJs.reversibility(shared.text, id, { sbgn: src() });
+    if (!(id in revMemo.r)) revMemo.r[id] = sbJs.reversibility(shared.text, id, { sbgn: srcEd() });
     return revMemo.r[id];
   }
   function ntCheck(cls, s, t, skip) {
@@ -18448,7 +18494,7 @@
       shared.F.line.make(a, b, how);
       return;
     }
-    var ia = nodes2[a].id, ib = nodes2[b].id, t2 = shared.text, ids = [], o = { sbgn: src(), ant: antNow() };
+    var ia = nodes2[a].id, ib = nodes2[b].id, t2 = shared.text, ids = [], o = { sbgn: srcEd(), ant: antNow() };
     try {
       if (how.cls) {
         ids.push(freeId("arc_"));
@@ -19698,12 +19744,12 @@
     cls = baseKind(cls);
     var kind0 = cls;
     if (ACT_UNIT[cls] != null) cls = "biological activity";
-    var D = sbJs.defaults(src(), null, cls, ACT_UNIT[kind0]), kept = defsKept(), k = kept[lookKey(cls, ACT_UNIT[kind0])];
+    var D = sbJs.defaults(srcEd(), null, cls, ACT_UNIT[kind0]), kept = defsKept(), k = kept[lookKey(cls, ACT_UNIT[kind0])];
     D.multimer = false;
     var u = cls !== "biological activity" && palKind() === "af" ? sbJs.unitFor(kind0) : null;
     if (u != null) {
       k = kept[lookKey("biological activity", u)];
-      var DA = sbJs.defaults(src(), null, "biological activity", u);
+      var DA = sbJs.defaults(srcEd(), null, "biological activity", u);
       D.fill = DA.fill;
       D.fallback = DA.fallback;
       if (DA.w !== DA.w0 || DA.h !== DA.h0) {
@@ -19737,7 +19783,7 @@
       D.line = null;
       D.fallback = false;
     } else if (cm === "confetti" && cls !== "compartment" && sbJs.fillFor(u != null ? "biological activity" : cls, u != null ? u : ACT_UNIT[kind0])) {
-      D.fill = confettiFill(src());
+      D.fill = confettiFill(srcEd());
       D.line = null;
       D.fallback = false;
     }
@@ -19789,7 +19835,7 @@
     return out;
   }
   function stdScale() {
-    var D = sbJs.defaults(src(), null, "process");
+    var D = sbJs.defaults(srcEd(), null, "process");
     return D.w0 / sbJs.SIZE.process[0];
   }
   function stdLetters() {
@@ -21426,6 +21472,9 @@
   }
   function src() {
     return shared.F.now();
+  }
+  function srcEd() {
+    return shared.F.nowEd ? shared.F.nowEd() : shared.F.now();
   }
   var box2;
   var overlay;
@@ -26878,7 +26927,7 @@
   }
   function __run382() {
     window.m2EditNow = function() {
-      return on && site && site.id && shared.text ? { id: site.id, text: src(), svg: shownSvg(), file: name } : null;
+      return on && site && site.id && shared.text ? { id: site.id, text: src(), ed: srcEd(), svg: shownSvg(), file: name } : null;
     };
     window.m2EditSel = function() {
       return shared.selN.map(function(i) {

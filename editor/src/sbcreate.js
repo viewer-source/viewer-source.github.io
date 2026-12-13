@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { at, boxOf, commit, edgeAt, edges2, f1, hit, ownCursors, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, setBoxes, setText, src, warn } from './core.js';
+import { at, boxOf, commit, edgeAt, edges2, f1, hit, ownCursors, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, setBoxes, setText, srcEd, warn } from './core.js';
 import { sbJs } from './engines.js';
 import { isSb, sbClasses, sbKind } from './sbgn.js';
 import { svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
@@ -135,10 +135,10 @@ import { liveOff, sizeOff } from './live.js';
     // tick box: one undo step; the turned lines selected (the menu) or the process kept selected (Properties); false when
     // nothing changed
     function sbReversible(pid, on, keepNode) {
-      var rv = sbJs.reversibility(shared.text, pid, { sbgn: src() }), n = rv ? (on ? rv.can : rv.rev) : 0, ids = [];
+      var rv = sbJs.reversibility(shared.text, pid, { sbgn: srcEd() }), n = rv ? (on ? rv.can : rv.rev) : 0, ids = [];
       if (!n) return false;
       for (var j = 0; j < n; j++) ids.push(freeId('arc_', ids));
-      var t2 = sbJs.reversible(shared.text, pid, on, ids, { sbgn: src() });
+      var t2 = sbJs.reversible(shared.text, pid, on, ids, { sbgn: srcEd() });
       return commit(t2, { name: 'reversible', ids: [pid], sel: keepNode ? [pid] : [], selE: keepNode ? [] : ids, quiet: true });
     }
     function sbRxOf() {
@@ -146,7 +146,7 @@ import { liveOff, sizeOff } from './live.js';
       var id = nodes2[shared.selN[0]] && nodes2[shared.selN[0]].id;
       if (!id || sbJs.PROCESSES.indexOf(sbClasses()[id] || '') < 0) return null;
       var key = id + '\u0000' + shared.text;
-      if (sbRxSeen[0] !== key) { var rv = null; try { rv = sbJs.reversibility(shared.text, id, { sbgn: src() }); } catch (e) { rv = null; } sbRxSeen = [key, rv && (rv.can || rv.rev) ? { rid: id, on: rv.rev > 0 } : null]; }
+      if (sbRxSeen[0] !== key) { var rv = null; try { rv = sbJs.reversibility(shared.text, id, { sbgn: srcEd() }); } catch (e) { rv = null; } sbRxSeen = [key, rv && (rv.can || rv.rev) ? { rid: id, on: rv.rev > 0 } : null]; }
       return sbRxSeen[1];
     }
     // a process's references (Properties, References; notes/annotation-editing.md): the process selected, or the one a
@@ -304,7 +304,7 @@ import { liveOff, sizeOff } from './live.js';
       var c = i != null && nodes2[i] ? sbClasses()[nodes2[i].id] || '' : '';
       return HUB_KINDS.process.indexOf(c) >= 0 ? 'process' : HUB_KINDS.gate.indexOf(c) >= 0 ? 'gate' : null;
     }
-    function sbAnts() { if (antMemo[0] !== shared.text) antMemo = [shared.text, sbJs.antennas(shared.text, { sbgn: src() })]; return antMemo[1]; }
+    function sbAnts() { if (antMemo[0] !== shared.text) antMemo = [shared.text, sbJs.antennas(shared.text, { sbgn: srcEd() })]; return antMemo[1]; }
     // Properties' Apply to all of this kind and Standard size, for processes and gates
     function __run2() {   // run at start, in order (__start)
     props.querySelector('.m2-ed-pall').addEventListener('click', function () {
@@ -338,7 +338,7 @@ import { liveOff, sizeOff } from './live.js';
       if (mode === 'confetti') return confettiSquares();
       var seen = {}, h = '', kept = mode === 'custom' ? defsKept() : {};
       SB_SQ.forEach(function (c) {
-        var k = kept[c], x = mode === 'none' ? '#FFFFFF' : mode === 'default' ? sbJs.fillFor(c) : k && k.fill ? k.fill : sbJs.defaults(src(), null, c).fill || '#FFFFFF';
+        var k = kept[c], x = mode === 'none' ? '#FFFFFF' : mode === 'default' ? sbJs.fillFor(c) : k && k.fill ? k.fill : sbJs.defaults(srcEd(), null, c).fill || '#FFFFFF';
         x = String(sbJs.flat(x)).toUpperCase();
         if (seen[x]) return; seen[x] = 1;
         h += '<i style="background:' + x + '" title="' + c + ', ' + x + '"></i>';
@@ -466,7 +466,7 @@ import { liveOff, sizeOff } from './live.js';
       if (!items.length) return false;
       var was = {}; items.forEach(function (it) { var i = nodes2.findIndex(function (n) { return n.id === it.id; }); was[it.id] = boxOf(i); });
       var t2;
-      try { t2 = sbJs.fit(shared.text, items, { sbgn: src() }); if (also) t2 = also(t2); } catch (err) { warn('Not changed (' + (err && err.message || err) + ').'); return false; }
+      try { t2 = sbJs.fit(shared.text, items, { sbgn: srcEd() }); if (also) t2 = also(t2); } catch (err) { warn('Not changed (' + (err && err.message || err) + ').'); return false; }
       if (t2 === shared.text) return false;
       var sel = shared.selN.map(function (i) { return nodes2[i].id; });
       commit(t2, { name: 'size', ids: Object.keys(was), then: function () {   // the nodes selected again, lines and bend points kept
@@ -482,7 +482,7 @@ import { liveOff, sizeOff } from './live.js';
     // the GraphML gives its glyphs and arcs; the paste put into that file (clipIn), which becomes the file the map is
     // written from (sb.base, kept by the undo step), and the GraphML made again from it with the copied look
     function sbWritten() {   // the file as written from the GraphML now, without Show sites' change; null for an SBML map
-      src();
+      srcEd();
       var L = shared.sbLast;
       return L && L[0] === shared.text && L[2] === shared.sb && isSb(L[1]) ? L[1] : null;
     }
@@ -526,7 +526,7 @@ import { liveOff, sizeOff } from './live.js';
     function sbNotation(pal) {
       var b = pal.querySelector('.m2-ed-pbind'), c = pal.querySelector('.m2-ed-pclone'), col = pal.querySelector('.m2-ed-pccol');
       var pd = !!shared.sb && palKind() !== 'af', ch = {};
-      if (pd) { var s = src(); if (!notMemo || notMemo[0] !== s) notMemo = [s, sbJs.choices(s)]; ch = notMemo[1]; }   // read once per change: palShow runs at every paint
+      if (pd) { var s = srcEd(); if (!notMemo || notMemo[0] !== s) notMemo = [s, sbJs.choices(s)]; ch = notMemo[1]; }   // read once per change: palShow runs at every paint
       var sh = V.notation ? V.notation.show : { bind: true, clone: true };
       b.hidden = !(pd && sh.bind); c.hidden = !(pd && sh.clone); col.hidden = c.hidden || !ch.clones;
       var bi = b.querySelector('input'), ci = c.querySelector('input[type="checkbox"]'), cf = col.querySelector('input[type="text"]'), cp = col.querySelector('input[type="color"]'), ct = col.querySelector('input[type="number"]');
@@ -540,7 +540,7 @@ import { liveOff, sizeOff } from './live.js';
       if (document.activeElement !== cp && cp.value !== sw) cp.value = sw;
     }
     function sbNotationSet(k, on) {   // k: association, clones, strict-sbgn or pd-only; the file's choice and every glyph it changes, one undo step
-      var sb = shared.sb, s = src(), b2, t2, lim = k === 'strict-sbgn' || k === 'pd-only';   // a limit changes no glyph
+      var sb = shared.sb, s = srcEd(), b2, t2, lim = k === 'strict-sbgn' || k === 'pd-only';   // a limit changes no glyph
       try {
         b2 = sbJs.setChoice(sb.base, k, on ? 'on' : 'off');
         t2 = lim ? shared.text : sbJs.setPropsAll(shared.text, sbJs.choiceProps(sbJs.setChoice(s, k, on ? 'on' : 'off'), k, on));
@@ -555,7 +555,7 @@ import { liveOff, sizeOff } from './live.js';
     function sbFormOk() { return !!shared.sb && !!sbJs && !!sbJs.turn && isSb(shared.sb.base || ''); }
     function sbFormAf() {
       if (!sbFormOk()) return false;
-      var s = src(); if (!formMemo || formMemo[0] !== s) formMemo = [s, sbJs.isAf(s) || /\sclass\s*=\s*["']biological activity["']/.test(s)];
+      var s = srcEd(); if (!formMemo || formMemo[0] !== s) formMemo = [s, sbJs.isAf(s) || /\sclass\s*=\s*["']biological activity["']/.test(s)];
       return formMemo[1];
     }
     // a view chosen: the map turned to its form (sbgn_edit.turn: every activity the entity its unit names and the
@@ -564,7 +564,7 @@ import { liveOff, sizeOff } from './live.js';
     function sbLookSet(look) {
       var sb = shared.sb, af = look === 'sbgn', s, f2, t2;
       if (!sbFormOk() || sbFormAf() === af) return false;
-      s = src();
+      s = srcEd();
       try { f2 = sbJs.turn(s, af); }
       catch (err) { warn('Not switched to the SBGN AF view: ' + (err && err.message || err)); return false; }
       try { t2 = sbJs.graphml(f2, shared.text); }
@@ -575,7 +575,7 @@ import { liveOff, sizeOff } from './live.js';
     var limMemo;
     function sbLimits() {
       if (!shared.sb || !sbJs || !sbJs.choices) return null;
-      var s = src(); if (!limMemo || limMemo[0] !== s) { var c = {}; try { c = sbJs.choices(s); } catch (e) {} limMemo = [s, { strict: c.strict == null ? null : c.strict, pdOnly: c.pdOnly == null ? null : c.pdOnly }]; }
+      var s = srcEd(); if (!limMemo || limMemo[0] !== s) { var c = {}; try { c = sbJs.choices(s); } catch (e) {} limMemo = [s, { strict: c.strict == null ? null : c.strict, pdOnly: c.pdOnly == null ? null : c.pdOnly }]; }
       return limMemo[1];
     }
     function sbCloneColour(v) {   // #RRGGBB or #RRGGBBAA; empty: the default grey
@@ -583,7 +583,7 @@ import { liveOff, sizeOff } from './live.js';
       if (v && !/^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(v)) return false;
       if (v && v[0] !== '#') v = '#' + v;
       var sb = shared.sb, b2, t2, col = v || null;
-      try { b2 = sbJs.setChoice(sb.base, 'clone-colour', col); t2 = sbJs.setPropsAll(shared.text, sbJs.colourProps(src(), shared.text, col)); }
+      try { b2 = sbJs.setChoice(sb.base, 'clone-colour', col); t2 = sbJs.setPropsAll(shared.text, sbJs.colourProps(srcEd(), shared.text, col)); }
       catch (err) { warn('Not changed (' + (err && err.message || err) + ').'); return false; }
       if (b2 === sb.base && t2 === shared.text) return false;   // nothing changed: no undo step
       return commit(t2, { name: 'clone marker colour', write: function () { sb.base = b2; shared.sbLast = null; setText(t2); } });

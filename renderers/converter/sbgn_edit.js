@@ -2399,7 +2399,13 @@
           return between || !P || P.every(function (p) { return off(p) <= ltol; });
         });
       }
-      if (fits) keep.push(c); else ch = true;
+      if (fits) { keep.push(c); return; }
+      // the file form (book/file-form.md): its members' centres on their rails, its lines straight; a member moved off
+      // its rail in another tool let go; the circle kept while two members remain
+      var on = ms.filter(function (id) { return railOff(C, cls(id), box(id)) <= RAIL_TOL; });
+      if (on.length < 2) { ch = true; return; }
+      if (on.length !== ms.length) { c.m = on; ch = true; }
+      keep.push(c);
     });
     return ch ? write(keep) : t;
   }
@@ -2497,6 +2503,164 @@
       return on.sort(function (a, b) { return ang(a) - ang(b); });
     };
     return keepFitting(L, tol, function (id) { return !!G.node[id]; }, cls, function (id) { return G.node[id].box; }, turned, lines, function (keep) { return setGraphmlCircles(t, keep, opt); }, t, refind);
+  }
+
+  // ---- Turned processes in the file (book/file-form.md): one form for every tool ----
+  // A process on a circle of Make a circle or on its line (a bead) is drawn here turned, its antennas bent along the
+  // circle and the circle's lines as arcs; the file holds the form other tools draw well, as plain SBGN: the process level
+  // or upright, the nearer to its turn (exactly 45 degrees level), its centre where it is, its consumption and production
+  // at the level tips, a modifier's end turned back with it; a circle's own lines straight, no bend points, aimed at a
+  // molecule's centre. The circle record and the bead mark stay, and roundForm turns the members back on opening.
+  //   flatForm(g) -> g in the file form; roundForm(g) -> g turned back (a circle in an earlier form left as it is)
+  var RAIL_TOL = 2, RING_FOLLOW = Math.PI / 12;
+  function procCls(cls) { return HUB.test(cls) && !GATES.test(cls); }
+  function alongOf(b, phi) { return Math.abs(Math.sin(phi)) >= Math.abs(Math.cos(phi)) ? b[2] : b[3]; }   // a process's side along its circle at phi
+  function railOff(C, cls, b) {   // how far a member's centre is from the circle it runs on (a process: its side middles on C)
+    var c = [b[0] + b[2] / 2, b[1] + b[3] / 2], phi = Math.atan2(c[1] - C[1], c[0] - C[0]), d = Math.hypot(c[0] - C[0], c[1] - C[1]);
+    if (!procCls(cls)) return Math.abs(d - C[2]);
+    var s = alongOf(b, phi) / 2;
+    return Math.abs(d - Math.sqrt(Math.max(0, C[2] * C[2] - s * s)));
+  }
+  function levelU(v) { var ax = Math.abs(v[0]), ay = Math.abs(v[1]); return ax >= ay * 0.9997 ? [v[0] >= 0 ? 1 : -1, 0] : [0, v[1] >= 0 ? 1 : -1]; }   // the nearer axis; 45 degrees (within a hundredth of a degree) level
+  function gCls(G, id) { return classOfCfg(cfgOf(G.node[id].geo.parentNode)) || ''; }
+  function gCentre(G, id) { var b = G.node[id].box; return [b[0] + b[2] / 2, b[1] + b[3] / 2]; }
+  function ringLines(G, ms, C) {   // the circle's own lines: between neighbouring members (none between them the shorter way), a process's consumption and production only
+    var A = {}, out = [], TAU = 2 * Math.PI;
+    ms.forEach(function (id) { var c = gCentre(G, id); A[id] = Math.atan2(c[1] - C[1], c[0] - C[0]); });
+    var flow = function (e, id, atEnd) { return !procCls(gCls(G, id)) || arcRole(G, e, id, atEnd) !== 'mod'; };
+    Object.keys(G.edge).forEach(function (eid) {
+      var e = G.edge[eid];
+      if (A[e.s] == null || A[e.t] == null || e.s === e.t || !flow(e, e.s, false) || !flow(e, e.t, true)) return;
+      var a = A[e.s], d = ((A[e.t] - a) % TAU + TAU) % TAU, cw = d <= Math.PI, span = cw ? d : TAU - d;
+      var between = ms.some(function (j) { if (j === e.s || j === e.t) return false; var q = ((A[j] - a) % TAU + TAU) % TAU; return cw ? q > 1e-6 && q < span - 1e-6 : q > TAU - span + 1e-6 && q < TAU - 1e-6; });
+      if (!between) out.push(eid);
+    });
+    return out;
+  }
+  function ringsOfG(G, t, opt) {   // [{ c, C, ms: member ids present, ids: its own lines }]
+    return graphmlCircles(t, opt).map(function (c) {
+      var C = [c.x, c.y, c.r], ms = c.m.filter(function (id) { return !!G.node[id]; });
+      return { c: c, C: C, ms: ms, ids: ringLines(G, ms, C) };
+    });
+  }
+  function endsSet(T, G, E) {   // E: edge id -> { sx, sy, tx, ty } the ends to write, each attribute once
+    Object.keys(E).forEach(function (eid) {
+      var e = G.edge[eid], o = E[eid];
+      ['sx', 'sy', 'tx', 'ty'].forEach(function (k, j) { if (o[k] != null && Math.abs(o[k] - e.off[j]) > 0.005) T.set(e.path, k, num(o[k])); });
+    });
+  }
+  function endPut(E, eid, atEnd, p) { var o = E[eid] = E[eid] || {}; o[atEnd ? 'tx' : 'sx'] = p[0]; o[atEnd ? 'ty' : 'sy'] = p[1]; }
+  // process pid saved along u: in and out at R from its centre, every other end turned round it by as much (face: at the
+  // middle of the side facing its other node, as Make a circle places a modifier's end)
+  function levelEndsOf(G, pid, R, E, uOf, face) {
+    var A = arcsAt(G, pid), io = {};
+    A.forEach(function (a) { if (a.role !== 'mod' && !io[a.role]) io[a.role] = offAt(a.e, a.atEnd); });
+    var v = io['in'] && io.out ? [io.out[0] - io['in'][0], io.out[1] - io['in'][1]] : io.out ? io.out : io['in'] ? [-io['in'][0], -io['in'][1]] : null;
+    if (!v || Math.hypot(v[0], v[1]) < 0.5) return;
+    var u = uOf(v), r = R(u), dth = Math.atan2(u[1], u[0]) - Math.atan2(v[1], v[0]), cs = Math.cos(dth), sn = Math.sin(dth);
+    A.forEach(function (a) {
+      var p;
+      if (a.role === 'in') p = [-r * u[0], -r * u[1]];
+      else if (a.role === 'out') p = [r * u[0], r * u[1]];
+      else if (face) {
+        var b = G.node[pid].box, c = gCentre(G, pid), oid = a.atEnd ? a.e.s : a.e.t, q = G.node[oid] ? gCentre(G, oid) : null, N = [-u[1], u[0]];
+        var m = q && (q[0] - c[0]) * N[0] + (q[1] - c[1]) * N[1] < 0 ? -1 : 1, half = (N[0] ? b[2] : b[3]) / 2;
+        p = [m * half * N[0], m * half * N[1]];
+      } else { var o = offAt(a.e, a.atEnd); p = [o[0] * cs - o[1] * sn, o[0] * sn + o[1] * cs]; }
+      endPut(E, a.id, a.atEnd, p);
+    });
+  }
+  function flatForm(t, opt) {
+    var hasC = t.indexOf('"' + GCIRCLES + '"') >= 0, hasB = t.indexOf(BEAD) >= 0;
+    if (!hasC && !hasB) return t;
+    var G = gml(t, opt), R = hasC ? ringsOfG(G, t, opt) : [], line = [];
+    R.forEach(function (r) { line = line.concat(r.ids); });
+    var T = new Tags(t, G.doc), bent = false;   // 1. the circle's own lines straight
+    line.forEach(function (eid) { var e = G.edge[eid], r = realizerEl(e.el); if (e.pts.length || (r && r.localName === 'QuadCurveEdge')) { reshape(T, G, eid, { pts: [], kinds: [], quad: false, s: 0 }); bent = true; } });
+    if (bent) { t = T.text(); G = gml(t, opt); }
+    var E = {}, done = {};   // 2. the ends: processes level or upright, a circle line's end at a molecule at its centre
+    R.forEach(function (r) {
+      r.ids.forEach(function (eid) { var e = G.edge[eid]; [false, true].forEach(function (atEnd) { var id = atEnd ? e.t : e.s; if (!procCls(gCls(G, id))) endPut(E, eid, atEnd, [0, 0]); }); });
+      r.ms.forEach(function (id) {
+        if (!procCls(gCls(G, id)) || done[id]) return;
+        done[id] = 1;
+        var b = G.node[id].box;
+        levelEndsOf(G, id, function (u) { return (u[0] ? b[2] : b[3]) / 2 + ANT; }, E, levelU, true);
+      });
+    });
+    if (hasB) G.ids.forEach(function (pid) {
+      if (done[pid] || !beadOfR(G.node[pid].geo.parentNode)) return;
+      var b = G.node[pid].box, ol = opt && opt.beadEnds === 'outline';
+      levelEndsOf(G, pid, function (u) { return ol ? outlineAt(b[2], b[3], u) : beadReach(G, pid, opt); }, E, levelU);
+    });
+    T = new Tags(t, G.doc);
+    endsSet(T, G, E);
+    return T.text();
+  }
+  // the ends at process pid on circle C at angle phi, as Make a circle places them (editor circles.js procEnds): consumption
+  // and production at the antenna tips, the consumption on the side its line comes from; a tip on the circle, ANT of arc
+  // past the side middle, where its antenna is bent (a side holding one of the circle's own lines ids, or a line leaving
+  // within RING_FOLLOW of the circle there), else on the axis; a modifier's on the side facing it
+  function ringProcEnds(G, pid, C, ids, E) {
+    var b = G.node[pid].box, p = gCentre(G, pid), phi = Math.atan2(p[1] - C[1], p[0] - C[0]), T = [-Math.sin(phi), Math.cos(phi)], N = [Math.cos(phi), Math.sin(phi)];
+    var al = alongOf(b, phi), a = al / 2 + ANT, be = Math.asin(Math.min(1, al / 2 / C[2])) + ANT / C[2], o = Math.abs(T[0]) > 0.5 ? b[3] : b[2], sIn = 0, A = arcsAt(G, pid);
+    var other = function (x) { var id = x.atEnd ? x.e.s : x.e.t; return G.node[id] ? gCentre(G, id) : null; };
+    A.forEach(function (x) {
+      if (sIn || (x.role !== 'in' && x.role !== 'out')) return;
+      var q = other(x); if (!q) return;
+      var d = (q[0] - p[0]) * T[0] + (q[1] - p[1]) * T[1];
+      sIn = x.role === 'in' ? (d >= 0 ? 1 : -1) : (d >= 0 ? -1 : 1);
+    });
+    sIn = sIn || -1;
+    var an = function (u, v) { return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]) || 1)))); };
+    var tipAt = function (sg) { var th = phi + sg * be; return [C[0] + C[2] * Math.cos(th), C[1] + C[2] * Math.sin(th)]; };
+    var follows = function (x, sg) {
+      var tip = tipAt(sg), q = x.e.pts.length ? (x.atEnd ? x.e.pts[x.e.pts.length - 1] : x.e.pts[0]) : other(x);
+      if (!q) return false;
+      var d = [q[0] - tip[0], q[1] - tip[1]], ax = [sg * T[0], sg * T[1]], tg = [-(tip[1] - C[1]), tip[0] - C[0]];
+      if (tg[0] * ax[0] + tg[1] * ax[1] < 0) tg = [-tg[0], -tg[1]];
+      return Math.hypot(d[0], d[1]) >= 1 && an(d, tg) < an(d, ax) && an(d, tg) <= RING_FOLLOW;
+    };
+    var bentSide = {};
+    A.forEach(function (x) { var sg = x.role === 'in' ? sIn : x.role === 'out' ? -sIn : 0; if (sg && !bentSide[sg] && (ids.indexOf(x.id) >= 0 || follows(x, sg))) bentSide[sg] = 1; });
+    A.forEach(function (x) {
+      var to;
+      if (x.role === 'in' || x.role === 'out') {
+        var sg = x.role === 'in' ? sIn : -sIn;
+        if (bentSide[sg]) { var tp = tipAt(sg); to = [tp[0] - p[0], tp[1] - p[1]]; } else to = [sg * a * T[0], sg * a * T[1]];
+      } else { var q = other(x), qq = q ? [q[0] - p[0], q[1] - p[1]] : N, m = qq[0] * N[0] + qq[1] * N[1] >= 0 ? 1 : -1; to = [m * o / 2 * N[0], m * o / 2 * N[1]]; }
+      endPut(E, x.id, x.atEnd, to);
+    });
+  }
+  // a circle line's end at molecule id: where the circle leaves its box toward the line's other end (the shorter way round)
+  function ringMolEnd(G, eid, atEnd, C, E) {
+    var e = G.edge[eid], id = atEnd ? e.t : e.s, oid = atEnd ? e.s : e.t, TAU = 2 * Math.PI, c = gCentre(G, id), q = gCentre(G, oid);
+    var a = Math.atan2(c[1] - C[1], c[0] - C[0]), d = ((Math.atan2(q[1] - C[1], q[0] - C[0]) - a) % TAU + TAU) % TAU, sg = d <= Math.PI + 0.01 ? 1 : -1;
+    if (atEnd) sg = d >= Math.PI - 0.01 ? -1 : 1;
+    var b = G.node[id].box, inB = function (th) { var x = C[0] + C[2] * Math.cos(a + sg * th), y = C[1] + C[2] * Math.sin(a + sg * th); return x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3]; };
+    var lo = 0, hi = Math.PI / 2;
+    if (inB(hi)) return;
+    for (var n = 0; n < 30; n++) { var mid = (lo + hi) / 2; if (inB(mid)) lo = mid; else hi = mid; }
+    endPut(E, eid, atEnd, [C[0] + C[2] * Math.cos(a + sg * hi) - c[0], C[1] + C[2] * Math.sin(a + sg * hi) - c[1]]);
+  }
+  function roundForm(t, opt) {
+    var hasC = t.indexOf('"' + GCIRCLES + '"') >= 0, hasB = t.indexOf(BEAD) >= 0;
+    if (hasC) {
+      var G = gml(t, opt), R = ringsOfG(G, t, opt).filter(function (r) {   // the circles in the file form or the present one: every member's centre on its rail
+        return r.ms.length && r.ms.every(function (id) { return railOff(r.C, gCls(G, id), G.node[id].box) <= RAIL_TOL; });
+      });
+      if (R.length) {
+        var E = {}, T = new Tags(t, G.doc);
+        R.forEach(function (r) {
+          r.ms.forEach(function (id) { if (procCls(gCls(G, id))) ringProcEnds(G, id, r.C, r.ids, E); });
+          r.ids.forEach(function (eid) { var e = G.edge[eid]; [false, true].forEach(function (atEnd) { var id = atEnd ? e.t : e.s; if (!procCls(gCls(G, id))) ringMolEnd(G, eid, atEnd, r.C, E); }); });
+        });
+        endsSet(T, G, E);
+        t = T.text();
+        R.forEach(function (r) { if (r.ids.length) { var t2 = circle(t, r.ids, Object.assign({}, opt, { C: r.C })); if (t2) t = t2; } });
+      }
+    }
+    return hasB ? beadsFit(t, null, opt) : t;
   }
 
 
@@ -4579,7 +4743,7 @@
   var api = { outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
-              activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
+              activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,
               countOf: countOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesOut: sitesOut, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
   // the changes that add, change or take away state variables, and a draft read over an older GraphML, then every

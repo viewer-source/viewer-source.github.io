@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, ownSels, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, src, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
+import { twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, ownSels, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, srcEd, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO } from './sbgn.js';
 import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbNotation, sbNotationSet, sbCloneColour, sbLimits, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
@@ -376,7 +376,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
             var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(c[0] === m));
             b.title = c[2];
             b.innerHTML = '<span>' + c[1] + '</span>' + (q.sq ? q.sq(c[0]) : '');
-            b.addEventListener('click', function (ev) { ev.stopPropagation(); var same = box._t === src(); ddClose(); if (same) { q.set(c[0]); palDrop(q); } });   // the map it was opened on
+            b.addEventListener('click', function (ev) { ev.stopPropagation(); var same = box._t === srcEd(); ddClose(); if (same) { q.set(c[0]); palDrop(q); } });   // the map it was opened on
             box.appendChild(b);
           });
           document.body.appendChild(box);
@@ -388,13 +388,13 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
           var y = h + 2 * k <= below || below >= above ? f.bottom + 2 * k : f.top - 2 * k - h;
           box.style.left = Math.max(4, Math.min(f.left, V.winW() - 4 - w)) / k + 'px';
           box.style.top = Math.max(4, Math.min(y, V.winH() - 4 - h)) / k + 'px';
-          ddOpen = box; box._r = r; box._t = src(); box._list = q.list; box._keys = keys; bx.setAttribute('aria-expanded', 'true');
+          ddOpen = box; box._r = r; box._t = srcEd(); box._list = q.list; box._keys = keys; bx.setAttribute('aria-expanded', 'true');
           if (keys) { var s = box.querySelector('[aria-selected="true"]') || box.firstChild; if (s) s.focus(); }   // opened by Enter or Space (detail 0: no pointer): the keys walk the list
         });
         pmap.firstChild.appendChild(r);
       }
       r._o = o;
-      if (ddOpen && ddOpen._r === r && (ddOpen._t !== src() || ddOpen._list !== o.list)) ddClose();   // the map changed (an edit, an undo, another format): its squares and choices would be stale
+      if (ddOpen && ddOpen._r === r && (ddOpen._t !== srcEd() || ddOpen._list !== o.list)) ddClose();   // the map changed (an edit, an undo, another format): its squares and choices would be stale
       var th = r.firstChild, f = r.querySelector('.m2-ed-pdd'), cur = o.get(), v = o.list.filter(function (c) { return c[0] === cur; })[0][1];
       if (th.textContent !== o.label) th.textContent = o.label;
       if (f.title !== o.title) { f.title = o.title; f.setAttribute('aria-label', o.label + ', ' + o.title); }
@@ -691,7 +691,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       return true;
     }
     function freeId(base, taken) {   // an id neither file has (nor taken: ids given in the same step)
-      var s = src(), i = 1;
+      var s = srcEd(), i = 1;
       var del = sbJs.gone(shared.text), used = function (q) { return shared.text.indexOf('"' + q + '"') >= 0 || s.indexOf('"' + q + '"') >= 0 || s.indexOf("'" + q + "'") >= 0 || del.indexOf(q) >= 0 || (taken || []).indexOf(q) >= 0; };   // an id deleted earlier is not used again (a draft reopened on an older build would join them)
       while (used(base + i)) i++;
       return base + i;
@@ -1143,7 +1143,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         return sbJs.UNITS.filter(function (u) { return u !== au && ACT_NAME[u]; }).map(function (u) { return ['Make ' + ACT_NAME[u], setU(u)]; })
           .concat(au ? [['Remove unit of information', setU('')]] : []).concat(texts);
       }
-      var gc = k >= 0 && nodes2[k].shape.kind === 'Operator' ? sbJs.classOf(src(), nodes2[k].id) : '';
+      var gc = k >= 0 && nodes2[k].shape.kind === 'Operator' ? sbJs.classOf(srcEd(), nodes2[k].id) : '';
       if (/^(and|or|not)$/.test(gc)) {   // the other gates; an equivalence keeps its own rules (entities only)
         var gid = nodes2[k].id;
         var gins = edges2.filter(function (q) { return q.t === k; }).length;
@@ -1154,7 +1154,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       // an entity (macromolecule, simple chemical, nucleic acid feature, unspecified entity; not an Activity Flow activity
       // drawn as one: write() carries none of its changes), as a CellDesigner species: its icons first, then Change
       // identity and Make multimer, after the common items
-      var ec = k >= 0 && !afKind() && !svAt(P) ? (sbJs.classOf(src(), nodes2[k].id) || '') : '', eb = ec.replace(/ multimer$/, '');
+      var ec = k >= 0 && !afKind() && !svAt(P) ? (sbJs.classOf(srcEd(), nodes2[k].id) || '') : '', eb = ec.replace(/ multimer$/, '');
       if (sbJs.ENTITIES.indexOf(eb) >= 0) {
         var eid = nodes2[k].id, eout = [], emulti = isMulti(k);
         if (eb === 'macromolecule') eout.push(['Add state variable', function () { makeState(P); }], ['Add unit of information', function () { makeUnit(eid); }]);
@@ -1176,7 +1176,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         var cxid = nodes2[cx].id;
         return [['Add state variable', function () { makeState(P); }], ['Add unit of information', function () { makeUnit(cxid); }]];
       }
-      var pc = k >= 0 && nodes2[k].shape.kind === 'Process' ? sbJs.classOf(src(), nodes2[k].id) : '';
+      var pc = k >= 0 && nodes2[k].shape.kind === 'Process' ? sbJs.classOf(srcEd(), nodes2[k].id) : '';
       if (sbJs.PROCESSES.indexOf(pc) >= 0) {   // its kinds by Change identity, the palette's names (not an association or dissociation of a file)
         var pid = nodes2[k].id, psigns = PAL_PD.filter(function (g) { return g[0] === 'Process nodes'; })[0][1];
         var pit = lateItem(['Change identity', subItem(function (r, done) {
@@ -1188,7 +1188,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         // Make reversible or Make irreversible, after Change identity, as on CellDesigner reactions: its consumptions
         // turned into productions from the same port (productions on both sides, SBGN's reversible process), or those on
         // the port-in side turned back (sbgn_edit.reversible); one undo step, the turned lines selected
-        var rv = sbJs.reversibility(shared.text, pid, { sbgn: src() });
+        var rv = sbJs.reversibility(shared.text, pid, { sbgn: srcEd() });
         if (rv && (rv.can || rv.rev)) pit.push([rv.rev ? 'Make irreversible' : 'Make reversible', function () { sbReversible(pid, !rv.rev, false); }]);
         return pit;
       }
@@ -2274,7 +2274,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     var revMemo;   // a process's reversibility, read once per map text: a drag asks it on every pointer move
     function reversibleNow(id) {
       if (!revMemo || revMemo.t !== shared.text) revMemo = { t: shared.text, r: {} };
-      if (!(id in revMemo.r)) revMemo.r[id] = sbJs.reversibility(shared.text, id, { sbgn: src() });
+      if (!(id in revMemo.r)) revMemo.r[id] = sbJs.reversibility(shared.text, id, { sbgn: srcEd() });
       return revMemo.r[id];
     }
     function ntCheck(cls, s, t, skip) {
@@ -2474,7 +2474,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     function linkMake(a, b, how) {
       if (shared.F.line) { shared.F.line.make(a, b, how); return; }   // a format's own (CellDesigner: into its file, cdcreate.js)
-      var ia = nodes2[a].id, ib = nodes2[b].id, t2 = shared.text, ids = [], o = { sbgn: src(), ant: antNow() };   // ports worked out at the antenna Style gives
+      var ia = nodes2[a].id, ib = nodes2[b].id, t2 = shared.text, ids = [], o = { sbgn: srcEd(), ant: antNow() };   // ports worked out at the antenna Style gives
       try {
         if (how.cls) { ids.push(freeId('arc_')); t2 = sbJs.connect(t2, ids[0], ia, ib, how.cls, o); }
         else {   // two entities: a process midway on the grid, a consumption from the first, a production to the second
@@ -3273,12 +3273,12 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       cls = baseKind(cls);
       var kind0 = cls;
       if (ACT_UNIT[cls] != null) cls = 'biological activity';   // its size by its unit's kind (sbgn_edit.defaults)
-      var D = sbJs.defaults(src(), null, cls, ACT_UNIT[kind0]), kept = defsKept(), k = kept[lookKey(cls, ACT_UNIT[kind0])];   // an activity's fill by its unit where the map has none (sbgn_edit.fillFor)
+      var D = sbJs.defaults(srcEd(), null, cls, ACT_UNIT[kind0]), kept = defsKept(), k = kept[lookKey(cls, ACT_UNIT[kind0])];   // an activity's fill by its unit where the map has none (sbgn_edit.fillFor)
       D.multimer = false;
       // on an Activity Flow map a plain entity is saved as its activity: its fill as the map's activities of that kind
       // (CaMKII: a protein placed from the PD palette white as its unfilled protein activities, not the Default blue)
       var u = cls !== 'biological activity' && palKind() === 'af' ? sbJs.unitFor(kind0) : null;
-      if (u != null) { k = kept[lookKey('biological activity', u)]; var DA = sbJs.defaults(src(), null, 'biological activity', u); D.fill = DA.fill; D.fallback = DA.fallback; if (DA.w !== DA.w0 || DA.h !== DA.h0) { D.w = DA.w; D.h = DA.h; } }   // and its size, where the map's activities of that kind share one
+      if (u != null) { k = kept[lookKey('biological activity', u)]; var DA = sbJs.defaults(srcEd(), null, 'biological activity', u); D.fill = DA.fill; D.fallback = DA.fallback; if (DA.w !== DA.w0 || DA.h !== DA.h0) { D.w = DA.w; D.h = DA.h; } }   // and its size, where the map's activities of that kind share one
       if (k && !(k.w > 0)) k = null;   // a look kept before sizes were kept as they are
       var st = palStyle(), cm = sbCols();
       if (st === 'default') { D.w = D.w0; D.h = D.h0; }   // Style: Default, the built-in sizes (at the map's scale)
@@ -3291,7 +3291,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (kc) ['fill', 'line', 'width'].forEach(function (q) { if (q in k) D[q] = k[q]; });
       else if (cm === 'default') { D.fill = sbJs.fillFor(u != null ? 'biological activity' : cls, u != null ? u : ACT_UNIT[kind0]); D.line = null; D.fallback = true; }
       else if (cm === 'none') { D.fill = null; D.line = null; D.fallback = false; }
-      else if (cm === 'confetti' && cls !== 'compartment' && sbJs.fillFor(u != null ? 'biological activity' : cls, u != null ? u : ACT_UNIT[kind0])) { D.fill = confettiFill(src()); D.line = null; D.fallback = false; }   // entities only: FILL has none for processes, gates and empty sets
+      else if (cm === 'confetti' && cls !== 'compartment' && sbJs.fillFor(u != null ? 'biological activity' : cls, u != null ? u : ACT_UNIT[kind0])) { D.fill = confettiFill(srcEd()); D.line = null; D.fallback = false; }   // entities only: FILL has none for processes, gates and empty sets
       // a metabolite's activity is placed square, as tall as the others, in either view (in the reduced
       // notation view a circle 40 by 40, not an 80 by 40 stadium; in the SBGN view a square, its palette sign
       // still a rectangle)
@@ -3332,7 +3332,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // keeping its centre), its antenna and, a gate, its letters' size; Standard size (one or several selected): each
     // takes the standard size, antenna and letters at the map's scale. One undo step each, in one reading of the text
     // (sbgn_edit.fit); the compartments round them grown to hold them, as a resize does
-    function stdScale() { var D = sbJs.defaults(src(), null, 'process'); return D.w0 / sbJs.SIZE.process[0]; }   // the map's scale (sbgn_edit.defaults)
+    function stdScale() { var D = sbJs.defaults(srcEd(), null, 'process'); return D.w0 / sbJs.SIZE.process[0]; }   // the map's scale (sbgn_edit.defaults)
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
