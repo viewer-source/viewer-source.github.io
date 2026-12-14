@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy, warn } from './core.js';
+import { GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
 import { sbJs } from './engines.js';
 import { link, tool } from './create.js';
 import { livePose } from './live.js';
@@ -391,23 +391,23 @@ import { livePose } from './live.js';
     }
 
     // ---- Make a circle: the selected nodes joined in one loop by their lines, put on a new circle, one undo step
-    function loopOf(sel0, free) {   // the loop's nodes in order, or a refusal's words; free: processes at any angle
+    function loopOf(sel0, free) {   // the loop's nodes in order, or null where there is none to take (none, branches, two loops, over four processes); free: processes at any angle
       // nb[i]: neighbour -> how many lines join them, so two nodes joined both ways are a loop of two
       var S = new Set(sel0.filter(placeable)), nb = {}, deg = function (i) { var n = 0; for (var j in nb[i]) n += nb[i][j]; return n; };
       S.forEach(function (i) { nb[i] = {}; });
       edges2.forEach(function (e) { if (e.s != null && e.t != null && e.s !== e.t && S.has(e.s) && S.has(e.t)) { nb[e.s][e.t] = (nb[e.s][e.t] || 0) + 1; nb[e.t][e.s] = (nb[e.t][e.s] || 0) + 1; } });
       var gone = true;
       while (gone) { gone = false; S.forEach(function (i) { if (deg(i) < 2) { S.delete(i); Object.keys(nb[i]).forEach(function (j) { delete nb[j][i]; }); gone = true; } }); }
-      if (!S.size) return 'No loop among the selected.';
+      if (!S.size) return null;
       var bad = false; S.forEach(function (i) { if (deg(i) !== 2) bad = true; });
-      if (bad) return 'More than one loop among the selected.';
+      if (bad) return null;
       var first = S.values().next().value, order = [first], prev = null, cur = first;
       for (;;) { var nx = Object.keys(nb[cur]).map(Number).filter(function (j) { return j !== prev; })[0]; if (nx === first || nx == null) break; order.push(nx); prev = cur; cur = nx; }
-      if (order.length !== S.size) return 'More than one loop among the selected.';
+      if (order.length !== S.size) return null;
       var fwd = 0;   // the flow's way round: lines from each node to the next
       order.forEach(function (i, j) { var n2 = order[(j + 1) % order.length]; edges2.forEach(function (e) { if (e.s === i && e.t === n2) fwd++; else if (e.s === n2 && e.t === i) fwd--; }); });
       if (fwd < 0) order.reverse();
-      if (!free && order.filter(isProc).length > 4) return 'Make a circle takes up to four processes.';
+      if (!free && order.filter(isProc).length > 4) return null;
       return order;
     }
     function angles(order, free) {   // processes at the level and upright places in order, molecules spread evenly between them
@@ -435,7 +435,7 @@ import { livePose } from './live.js';
     }
     function make() {
       var free = !!(V.beads && V.circles), order = loopOf(shared.selN.slice(), free);
-      if (typeof order === 'string') { warn(order); return; }
+      if (!order) return;
       var A = angles(order, free), cs = order.map(centre), cx = 0, cy = 0;
       cs.forEach(function (p) { cx += p[0] / cs.length; cy += p[1] / cs.length; });
       var mean = 0; cs.forEach(function (p) { mean += Math.hypot(p[0] - cx, p[1] - cy) / cs.length; });
@@ -1099,7 +1099,7 @@ import { livePose } from './live.js';
       escFor = false;
     });
     // the right-click menu (atlas-app.html): on the selected circle its own menu, Delete alone (as a background image's);
-    // with Settings, Proposed extensions, Circles ticked: Make a circle over a node of two or more selected, last of the node's changing items; Add circle on empty map space,
+    // with Settings, Proposed extensions, Circles ticked: Make a circle over a node of a selection holding one loop it can take, last of the node's changing items; Add circle on empty map space,
     // beside Paste (both put something where the click was)
     window.m2EditRing = function () {
       if (!active() || !rclick) return null;
@@ -1109,7 +1109,7 @@ import { livePose } from './live.js';
       var h = hit(rclick), q = {};
       if (h && h.n != null && h.p == null && list().some(function (c) { return c.m.indexOf(nodes2[h.n].id) >= 0; })) { var n0 = h.n; q.off = function () { takeOff(n0); }; }   // a member: Take off the circle, Circles ticked or not (as Delete)
       if (!V.circles) return q.off ? q : null;   // Make a circle and Add circle with Settings, Proposed extensions, Circles ticked; a circle on the map stays selectable and deletable
-      if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2) q.make = make;
+      if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2 && loopOf(shared.selN.slice(), !!(V.beads && V.circles))) q.make = make;   // offered only where it makes a circle
       if (!q.off && !q.make && emptyClick() && !edgeAt(rclick)) { var P = rclick.slice(); return { add: function () { add(P); } }; }
       return q.off || q.make ? q : null;
     };

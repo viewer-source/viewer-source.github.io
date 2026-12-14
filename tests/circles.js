@@ -1,6 +1,7 @@
 // Circles in the editor (circles.js; sbgn_edit circle with a given circle), on a small SBGN-ML map written here: ERK and
 // ERK-P joined by two processes (phosphorylation by MEK, dephosphorylation by DUSP6), opened by Add map from file:
-//   0. Settings, Proposed extensions, Circles unticked: no Make a circle on the right-click; then ticked for the rest
+//   0. Settings, Proposed extensions, Circles unticked: no Make a circle on the right-click; then ticked for the rest;
+//      ERK and its phosphorylation alone selected (no loop among them): no Make a circle offered
 //   1. all selected, the right-click on ERK offers Make a circle; chosen: one circle kept, its four members ERK, the two
 //      processes and ERK-P (the enzymes left out), the molecules' centres and the processes' side middles on it, its
 //      radius at least the smallest (50), the processes level, the four lines on the circle's side drawn as curves; drawn
@@ -121,6 +122,14 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.evaluate(function () { var b = document.getElementById('m2-set-ring'); if (!b.checked) b.click(); });
   await page.waitForTimeout(300);
+  await page.mouse.click(700, 450); await page.waitForTimeout(300);
+  var pe = await nodeAt('erk'), pp1 = await nodeAt('p1');
+  await page.mouse.click(pe[0], pe[1]); await page.waitForTimeout(300);
+  await page.keyboard.down('Shift'); await page.mouse.click(pp1[0], pp1[1]); await page.keyboard.up('Shift'); await page.waitForTimeout(500);
+  var two = await page.evaluate(function () { return window.m2EditSel ? window.m2EditSel() : null; });
+  items = await menuAt(pe);
+  ok('0. no loop among the selected: no Make a circle', JSON.stringify(two) === '["erk","p1"]' && items.length > 0 && items.indexOf('Make a circle') < 0, JSON.stringify(items) + ' ' + JSON.stringify(two));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
   // 1. Make a circle
   await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);

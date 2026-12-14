@@ -28662,12 +28662,12 @@
         }
       });
     }
-    if (!S.size) return "No loop among the selected.";
+    if (!S.size) return null;
     var bad = false;
     S.forEach(function(i) {
       if (deg(i) !== 2) bad = true;
     });
-    if (bad) return "More than one loop among the selected.";
+    if (bad) return null;
     var first = S.values().next().value, order = [first], prev = null, cur = first;
     for (; ; ) {
       var nx = Object.keys(nb[cur]).map(Number).filter(function(j) {
@@ -28678,7 +28678,7 @@
       prev = cur;
       cur = nx;
     }
-    if (order.length !== S.size) return "More than one loop among the selected.";
+    if (order.length !== S.size) return null;
     var fwd = 0;
     order.forEach(function(i, j) {
       var n2 = order[(j + 1) % order.length];
@@ -28688,7 +28688,7 @@
       });
     });
     if (fwd < 0) order.reverse();
-    if (!free2 && order.filter(isProc).length > 4) return "Make a circle takes up to four processes.";
+    if (!free2 && order.filter(isProc).length > 4) return null;
     return order;
   }
   function angles(order, free2) {
@@ -28739,10 +28739,7 @@
   }
   function make() {
     var free2 = !!(V.beads && V.circles), order = loopOf(shared.selN.slice(), free2);
-    if (typeof order === "string") {
-      warn(order);
-      return;
-    }
+    if (!order) return;
     var A = angles(order, free2), cs = order.map(centre), cx = 0, cy = 0;
     cs.forEach(function(p) {
       cx += p[0] / cs.length;
@@ -29895,7 +29892,7 @@
         };
       }
       if (!V.circles) return q.off ? q : null;
-      if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2) q.make = make;
+      if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2 && loopOf(shared.selN.slice(), !!(V.beads && V.circles))) q.make = make;
       if (!q.off && !q.make && emptyClick() && !edgeAt(rclick)) {
         var P = rclick.slice();
         return { add: function() {
