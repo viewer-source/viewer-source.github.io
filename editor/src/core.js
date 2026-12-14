@@ -911,7 +911,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     // put back as it was after the last change that ended (good: its text, how many undo steps), drawn again, any drag
     // let go. Passed by: what the browser reports that is no fault of the page (a ResizeObserver loop, a fetch cut off by
     // leaving or a lost connection, another site's script). A second error within a second is said, not undone again
-    var good, caughtAt, srcMap, PASSED, keptFrame;   // keptFrame: the text put back, drawn in its own frame (no shift) until it changes
+    var good, caughtAt, srcMap, PASSED, keptFrame;   // keptFrame: the text put back (here, or by undo and redo: the opening's text with negative places, taken as drawn, comes back as it was opened), drawn in its own frame (no shift) until it changes
     function __run46() {   // run at start, in order (__start)
     good = null, caughtAt = 0, srcMap = null, keptFrame = null;
     PASSED = /ResizeObserver loop|Failed to fetch|^no connection \(|Load failed|NetworkError|network connection was lost|appears to be offline|request timed out|access control checks|The operation was aborted|AbortError|^Script error\.?$/;
@@ -1040,6 +1040,12 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
           refit(out.map(function (m) { return m[0]; }));
         }
         if (what === 'grid') onNeighbour(new Set(points.map(function (p, i) { return i; })), 0.5);   // two bend points snapped onto one place, or onto the line's end: one kept
+        if (shared.F.laidOut) {   // the format's file written once from the whole map's new places and made its base (CellDesigner): its redo and later changes start from that file
+          var ks = shared.selN.map(function (i) { return nodes2[i].id; });
+          try { shared.F.laidOut(); } catch (e) { warn('Drawn without making the file its base (' + (e && e.message || e) + ').'); }   // the step stays, drawn as before
+          parse(); shared.selN = [];
+          nodes2.forEach(function (n, k) { if (ks.indexOf(n.id) >= 0) shared.selN.push(k); });
+        }
         render(); paint(); changed();
       }).catch(function (e) { warn('Not done (' + (e && e.message ? e.message.split('\n').slice(-2).join(' ') : e) + ').'); });
     }
@@ -1615,7 +1621,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       clearTimeout(timer); keyDue = null; keyRun = null;   // the keys' run undone: nothing settled on top of it
       var was = undoText(), selN = shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }), selE = shared.selE.map(function (k) { return edges2[k] && edges2[k].id; });
       var before = stepSigs(), s0 = shiftSum.slice();
-      step(to, was); if (keepSel) keepSelSteps[to.ts[to.ts.length - 1]] = 1; setText(fromUndo(t)); shared.lastChange = { name: from === undo ? 'undo' : 'redo', ids: [] }; nudgeAt = 0; shared.cdGate = null; parse(true); shared.selP = []; shared.part = null;
+      step(to, was); if (keepSel) keepSelSteps[to.ts[to.ts.length - 1]] = 1; setText(fromUndo(t)); shared.lastChange = { name: from === undo ? 'undo' : 'redo', ids: [] }; nudgeAt = 0; shared.cdGate = null; parse(true); keptFrame = shared.text; shared.selP = []; shared.part = null;
       var hit = keepSel ? null : stepHit(before, [shiftSum[0] - s0[0], shiftSum[1] - s0[1]]);   // what the step changed comes back selected (a move undone: the nodes moved, so a click
       // away before the undo loses nothing); nothing it changed still there (a delete redone): what was
       // selected stays so where the step left it (by id: places in the lists may change), so Properties stays on it

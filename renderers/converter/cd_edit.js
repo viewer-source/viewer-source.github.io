@@ -149,8 +149,10 @@
   }
   // the straight run a reaction's square sits on: from the point before its segment to the one after it, taking in the
   // edit points next to it that lie within HOLD_TOL of that segment's line (CellDesigner keeps a square off its run's
-  // middle by such points, the hold). [s, e], indices into the line (its ends cut at the shapes); no hold: [k, k + 1]
-  var HOLD_TOL = 1.0;
+  // middle by such points, the hold). [s, e], indices into the line (its ends cut at the shapes); no hold: [k, k + 1].
+  // A hair over one unit: a point put exactly one unit off (Snap map to grid) reads the same when its text is read again
+  // with rounding left in it (1.0000000000011), so a drawing made again from its own GraphML writes the same file
+  var HOLD_TOL = 1.0 + 1e-6;
   function run(line, k) {
     var P = line[k], Q = line[k + 1], L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
     if (L < 1e-6) return [k, k + 1];

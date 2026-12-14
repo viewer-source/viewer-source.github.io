@@ -3709,8 +3709,9 @@
     return { t: q[1], sh: cdShift(q[0]) };
   }
   function cdRebuild(t, sh) {
+    var g = cdGraphml(t);
     shared.cd.base = t;
-    setText(cdGraphml(t));
+    setText(g);
     rebase(sh[0], sh[1]);
   }
   function cdGraphml(t) {
@@ -4165,6 +4166,10 @@
       endTo: cdEndTo,
       undoKeep: function() {
         return { g: shared.text, b: shared.cd.base };
+      },
+      laidOut: function() {
+        var N = cdNow();
+        cdRebuild(N.t, N.sh);
       },
       undoPut: function(t) {
         shared.cd.base = t.b;
@@ -23168,6 +23173,21 @@
       if (what === "grid") onNeighbour(new Set(points.map(function(p, i) {
         return i;
       })), 0.5);
+      if (shared.F.laidOut) {
+        var ks = shared.selN.map(function(i) {
+          return nodes2[i].id;
+        });
+        try {
+          shared.F.laidOut();
+        } catch (e) {
+          warn("Drawn without making the file its base (" + (e && e.message || e) + ").");
+        }
+        parse();
+        shared.selN = [];
+        nodes2.forEach(function(n, k) {
+          if (ks.indexOf(n.id) >= 0) shared.selN.push(k);
+        });
+      }
       render();
       paint();
       changed();
@@ -24047,6 +24067,7 @@
     nudgeAt = 0;
     shared.cdGate = null;
     parse(true);
+    keptFrame = shared.text;
     shared.selP = [];
     shared.part = null;
     var hit2 = keepSel2 ? null : stepHit(before, [shiftSum[0] - s0[0], shiftSum[1] - s0[1]]);

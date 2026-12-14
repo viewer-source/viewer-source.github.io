@@ -56,6 +56,8 @@ export var shared = {};
 //   nestReady()  nestWhy's check loaded (the arrow keys work out the new holders only then)
 //   leave(moves)  members that left their complex written the format's own way (CellDesigner: cd_make.leave, the GraphML made
 //              again), whether the file changed; none for the others (a member's leaving is a plain move there)
+//   laidOut()   after a layout tool's change (Snap map to grid, Repack): the format's file written from the new places and made
+//              its base, the GraphML made again from it (CellDesigner); none: nothing more
 //   undoKeep()  an undo step as the format keeps it (CellDesigner, SBGN-ML: { g: the GraphML, b: the file it was made from }); none: the GraphML
 //   undoPut(t)  such a step put back, its GraphML returned (CellDesigner, SBGN-ML: the file set again); none: t.g
 //   pasteNo(c)  the sentence that says why the copy c from another map is not pasted here (create.js clipWhy)

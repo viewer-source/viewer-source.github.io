@@ -27,6 +27,7 @@ function saved(t) {   // what the editor saves of it unchanged
   var o = opened(t);
   return o.s != null ? se.write(o.s, se.flatForm(se.circlesIn(o.s, o.g, opt), opt), opt) : se.flatForm(o.g, { DOMParser: DP, beadEnds: 'outline' });
 }
+function most(C) { return C.slice().sort(function (a, b) { return b.m.length - a.m.length; })[0]; }   // the circle with the most members (a circle made by Add circle may hold none yet)
 function gOf(t) { return isSbgn(t) ? se.circlesIn(t, se.beadsIn(t, sr.graphml(t, opt).text, opt), opt) : t; }
 function parse(g) {   // nodes { id: box }, edges { id: { s, t, off, pts, quad } }
   var d = new DP().parseFromString(g, 'application/xml'), N = {}, E = {};
@@ -91,7 +92,7 @@ function beadMap(a) {
 //    turned back as the SBGN-ML map is (each end at a process within 0.05)
 var fol = maps.filter(function (f) { return /folate/.test(f) && /\.sbgn$/.test(f); })[0];
 if (fol) {
-  var ts = fs.readFileSync(fol, 'utf8'), tg = se.circlesIn(ts, sr.graphml(ts, opt).text, opt), wg = saved(tg), Pg = parse(wg), cg = se.graphmlCircles(wg, opt)[0];
+  var ts = fs.readFileSync(fol, 'utf8'), tg = se.circlesIn(ts, sr.graphml(ts, opt).text, opt), wg = saved(tg), Pg = parse(wg), cg = most(se.graphmlCircles(wg, opt));
   var procs = cg.m.filter(function (id) { return Pg.N[id] && Pg.N[id][2] === 20 && /Process/.test((wg.match(new RegExp('<node id="' + id + '"[\\s\\S]*?configuration="([^"]*)"')) || [])[1] || ''); }), off = [];
   Object.keys(Pg.E).forEach(function (eid) { var e = Pg.E[eid]; [0, 1].forEach(function (end) { var id = end ? e.t : e.s, o = [e.off[2 * end], e.off[2 * end + 1]]; if (procs.indexOf(id) >= 0 && Math.hypot(o[0], o[1]) > 1 && Math.abs(Math.max(Math.abs(o[0]), Math.abs(o[1])) - Pg.N[id][2] / 2) > 0.01 && Math.abs(Math.max(Math.abs(o[0]), Math.abs(o[1])) - Pg.N[id][3] / 2) > 0.01) off.push(eid); }); });
   ok(procs.length === 3 && !off.length, '5. GraphML: the three processes\' lines end on their squares\' outlines', off.join(' '));
@@ -103,13 +104,13 @@ if (fol) {
   //    members found again on the circle by their centres, the circle kept whole and turned back
   var ids = Object.keys(Pg.N), ren = wg;
   ids.forEach(function (id, k) { ren = ren.split('"' + id + '"').join('"n' + k + '"'); });
-  var C6 = se.graphmlCircles(se.graphmlCirclesCheck(ren, null, opt), opt);
-  ok(C6.length === 1 && C6[0].m.length === cg.m.length && C6[0].m.every(function (id) { return /^n\d+$/.test(id); }), '6. GraphML renumbered as yEd saves it: the circle kept, its ' + cg.m.length + ' members found again', JSON.stringify(C6));
+  var C6 = se.graphmlCircles(se.graphmlCirclesCheck(ren, null, opt), opt), c6 = most(C6);
+  ok(C6.length === se.graphmlCircles(wg, opt).length && c6.m.length === cg.m.length && c6.m.every(function (id) { return /^n\d+$/.test(id); }), '6. GraphML renumbered as yEd saves it: the circle kept, its ' + cg.m.length + ' members found again', JSON.stringify(C6));
 }
 // 7. a modifier aimed at a circle process's centre (its seventh place, core.js hubSides): saved and opened again, still at
 //    the centre (flatForm and roundForm put any other modifier on the side facing it)
 if (fol) {
-  var o7 = opened(fs.readFileSync(fol, 'utf8')), c7 = se.circlesOf(o7.s, opt)[0], mods = (o7.s.match(/<arc [^>]*>/g) || []).filter(function (a) {
+  var o7 = opened(fs.readFileSync(fol, 'utf8')), c7 = most(se.circlesOf(o7.s, opt)), mods = (o7.s.match(/<arc [^>]*>/g) || []).filter(function (a) {
     return /class="(catalysis|stimulation|modulation|inhibition|necessary stimulation)"/.test(a) && c7.m.indexOf(((a.match(/ target="([^"]*)"/) || [])[1] || '').split('.')[0]) >= 0;
   }).map(function (a) { return a.match(/ id="([^"]*)"/)[1]; });
   var g7 = o7.g;
