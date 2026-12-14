@@ -1285,6 +1285,7 @@
       var sz = {};
       while ((m = re.exec(t))) {
         var k = kind[m[2]], b = k && /<celldesigner:bounds [^>]*\sw="([^"]+)"[^>]*\sh="([^"]+)"/.exec(m[0]);
+        if (b && k === 'SIMPLE_MOLECULE' && Math.abs(F(b[1]) - F(b[2])) > 0.5) b = null;   // a new simple molecule a circle (as sbgn_edit defaults): only the map's circles give their size
         if (b) { var Z = sz[k] || (sz[k] = { all: 0, best: null }), key = F(b[1]) + ',' + F(b[2]); Z.all++; Z[key] = (Z[key] || 0) + 1; if (!Z.best || Z[key] > Z[Z.best]) Z.best = key; }
         var u = k && /<celldesigner:usualView>[\s\S]*?<celldesigner:paint color="([0-9a-fA-F]{8})"/.exec(m[0]);
         if (!u) continue;

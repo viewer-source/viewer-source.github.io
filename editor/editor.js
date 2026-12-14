@@ -8370,9 +8370,9 @@
       }).join("");
     });
   }
-  function settleGlyphs(p, taken) {
-    var look = typeof taken === "function" ? taken : function(n) {
-      return Promise.resolve(taken[n] || null);
+  function settleGlyphs(p, taken2) {
+    var look = typeof taken2 === "function" ? taken2 : function(n) {
+      return Promise.resolve(taken2[n] || null);
     };
     var renames = [], names = Object.keys(p.glyphs), out = {}, mine2 = {};
     return names.reduce(function(q, g) {
@@ -10501,15 +10501,15 @@
                 var md = textOf(b.content);
                 return /^example:[ \t]*"?true"?[ \t]*\r?$/m.test(md) ? null : id;
               });
-            })).then(function(taken) {
-              taken = taken.filter(Boolean);
+            })).then(function(taken2) {
+              taken2 = taken2.filter(Boolean);
               var tree = [], twin = function(id) {
                 return "sbgn-ml/" + twinOf(id) + ".sbgn";
               };
               var put2 = function(path, sha) {
                 tree.push({ path: "maps/" + path, mode: "100644", type: "blob", sha });
               };
-              taken.forEach(function(id) {
+              taken2.forEach(function(id) {
                 var used = function(n) {
                   return now.some(function(f) {
                     return f.path.indexOf(n + ".") === 0 || f.path.indexOf("extra/" + n + "/") === 0 || f.path === twin(n) || f.path === "colours/" + n + ".json" || f.path === "colours/" + twinOf(n) + ".json" || f.path.indexOf(twinOf(n) + ".") === 0;
@@ -10530,7 +10530,7 @@
                 put2(f.path.slice(5), f.sha);
               });
               ids.forEach(function(id) {
-                if (shaOf[twin(id)] && taken.indexOf(id) < 0) put2(twin(id), null);
+                if (shaOf[twin(id)] && taken2.indexOf(id) < 0) put2(twin(id), null);
               });
               var back2 = [], binRead = shaOf["deleted.json"] ? api("/git/blobs/" + shaOf["deleted.json"]).then(ghJson) : Promise.resolve(null);
               return binRead.then(function(b) {
@@ -10546,7 +10546,7 @@
               }).then(function() {
                 return post("/git/trees", { base_tree: c.tree.sha, tree });
               }).then(function(t) {
-                return post("/git/commits", { message: "Example maps restored in the viewer" + (taken.length ? "; kept as the reader's: " + taken.join(", ") : ""), tree: t.sha, parents: [ref.object.sha] });
+                return post("/git/commits", { message: "Example maps restored in the viewer" + (taken2.length ? "; kept as the reader's: " + taken2.join(", ") : ""), tree: t.sha, parents: [ref.object.sha] });
               }).then(function(n) {
                 return post("/git/refs/heads/main", { sha: n.sha }, "PATCH");
               }).then(function() {
@@ -10676,8 +10676,8 @@
   var pubGiven;
   function publicNameFor(m) {
     pubGiven = pubGiven || {};
-    var taken = {}, mark2 = function(n, x) {
-      if (n && !taken[n]) taken[n] = fmtOf(x) || "?";
+    var taken2 = {}, mark2 = function(n, x) {
+      if (n && !taken2[n]) taken2[n] = fmtOf(x) || "?";
     };
     (V.siteList || []).concat(V.maps || []).forEach(function(x) {
       if (x.id === m.id) return;
@@ -10688,8 +10688,8 @@
       if (id2 !== m.id) mark2(pubGiven[id2], V.byId[id2] || {});
     });
     var base = slug(mapName(m)), id = base, fmt2 = fmtOf(m);
-    if (taken[id] && taken[id] !== fmt2) id = base = base + "-" + ({ "CellDesigner": "celldesigner", "SBGN-ML": "sbgn", "GraphML": "graphml" }[fmt2] || "map");
-    for (var k = 2; taken[id]; k++) id = base + "-" + k;
+    if (taken2[id] && taken2[id] !== fmt2) id = base = base + "-" + ({ "CellDesigner": "celldesigner", "SBGN-ML": "sbgn", "GraphML": "graphml" }[fmt2] || "map");
+    for (var k = 2; taken2[id]; k++) id = base + "-" + k;
     return id;
   }
   function siteHead() {
@@ -10717,18 +10717,18 @@
   function mapIdFor(m) {
     var have = idNow(m);
     if (have) return have.id;
-    var taken = {};
+    var taken2 = {};
     (V.siteList || []).concat(V.maps || [], V.publicVersions || []).forEach(function(x) {
-      if (x.mapId) taken[x.mapId] = 1;
+      if (x.mapId) taken2[x.mapId] = 1;
     });
     Object.keys(idGiven).forEach(function(k) {
-      taken[idGiven[k].id] = 1;
+      taken2[idGiven[k].id] = 1;
     });
     for (var CROCK = "0123456789abcdefghjkmnpqrstvwxyz"; ; ) {
       var b = new Uint8Array(6), t = "";
       crypto.getRandomValues(b);
       for (var i = 0; i < 6; i++) t += CROCK[b[i] & 31];
-      if (!taken[t]) return t;
+      if (!taken2[t]) return t;
     }
   }
   function today() {
@@ -12117,11 +12117,11 @@
         return textNow(m);
       }));
     }).then(function(texts) {
-      var taken = { "submaps/mapping.xml": 1 }, renamed2 = [];
+      var taken2 = { "submaps/mapping.xml": 1 }, renamed2 = [];
       var maps = ms.map(function(m, i) {
         var p0 = zipPath(m, recOf(m), i === 0), p = p0;
-        for (var k = 2; taken[p.toLowerCase()]; k++) p = p0.replace(/\.xml$/i, "") + "-" + k + ".xml";
-        taken[p.toLowerCase()] = 1;
+        for (var k = 2; taken2[p.toLowerCase()]; k++) p = p0.replace(/\.xml$/i, "") + "-" + k + ".xml";
+        taken2[p.toLowerCase()] = 1;
         if (p !== p0) renamed2.push(p);
         return { m, text: texts[i], title: mapName(m), path: p };
       });
@@ -12345,17 +12345,17 @@
       var go = function() {
         var ids;
         return api("/contents/maps?ref=main").then(j).then(function(d) {
-          var taken = Object.assign({}, used);
+          var taken2 = Object.assign({}, used);
           d.forEach(function(f) {
-            taken[f.name.replace(/\.[^.]+$/, "")] = 1;
+            taken2[f.name.replace(/\.[^.]+$/, "")] = 1;
           });
           (V.maps || []).forEach(function(m) {
-            if (m.publicName) taken[m.publicName] = 1;
+            if (m.publicName) taken2[m.publicName] = 1;
           });
           ids = part.map(function(it) {
             var s = slugOf(it.title), id = s;
-            for (var k = 2; taken[id]; k++) id = s + "-" + k;
-            taken[id] = 1;
+            for (var k = 2; taken2[id]; k++) id = s + "-" + k;
+            taken2[id] = 1;
             return id;
           });
           return api("/git/ref/heads/main").then(j);
@@ -15938,10 +15938,10 @@
     if (tool && !tool.sticky) palTake(null);
     return true;
   }
-  function freeId(base, taken) {
+  function freeId(base, taken2) {
     var s = srcEd(), i = 1;
     var del = sbJs.gone(shared.text), used = function(q) {
-      return shared.text.indexOf('"' + q + '"') >= 0 || s.indexOf('"' + q + '"') >= 0 || s.indexOf("'" + q + "'") >= 0 || del.indexOf(q) >= 0 || (taken || []).indexOf(q) >= 0;
+      return shared.text.indexOf('"' + q + '"') >= 0 || s.indexOf('"' + q + '"') >= 0 || s.indexOf("'" + q + "'") >= 0 || del.indexOf(q) >= 0 || (taken2 || []).indexOf(q) >= 0;
     };
     while (used(base + i)) i++;
     return base + i;
@@ -16481,6 +16481,12 @@
       });
     }
     if (!onCx) {
+      if (madeFix.length) {
+        parse();
+        madeFix.forEach(function(f) {
+          f(id);
+        });
+      }
       made(id);
       return;
     }
@@ -23169,11 +23175,12 @@
   var paintFix;
   var snapFix;
   var commitFix;
+  var madeFix;
   var bendLocks;
   var ownSels;
   var railed;
   function __run155() {
-    moveFix = [], parseFix = [], paintFix = [], snapFix = [], commitFix = [], bendLocks = [];
+    moveFix = [], parseFix = [], paintFix = [], snapFix = [], commitFix = [], madeFix = [], bendLocks = [];
     ownSels = [];
     railed = [];
     keyTake = [];
@@ -28106,10 +28113,10 @@
   function angleOf(C, p) {
     return Math.atan2(p[1] - C[1], p[0] - C[0]);
   }
-  function nearPlace(phi, taken) {
+  function nearPlace(phi, taken2) {
     var best = -1, bd = Infinity;
     PLACES3.forEach(function(q, k) {
-      if (taken && taken[k]) return;
+      if (taken2 && taken2[k]) return;
       var d = Math.abs(Math.atan2(Math.sin(phi - q), Math.cos(phi - q)));
       if (d < bd) {
         bd = d;
@@ -28227,6 +28234,16 @@
       });
     };
     return ok(0) || ok(ANT) || (ok(0, true) || ok(ANT, true)) && tilted(i, C);
+  }
+  function onRail(C, i, c) {
+    if (onIt(C, i)) return true;
+    if (!isProc(i) || c && !anyAng(c)) return false;
+    var ok = function(a) {
+      return onPts(C, i, a, true).every(function(p) {
+        return off(C, p) <= TOL;
+      });
+    };
+    return ok(0) || ok(ANT);
   }
   function fit(P) {
     var n = P.length;
@@ -28430,12 +28447,12 @@
     if (!ms.length) return;
     var A = ms.map(function(i) {
       return angleOf(O || C, centre(i));
-    }), taken = {};
+    }), taken2 = {};
     if (!anyAng(c)) ms.forEach(function(i, j) {
       if (!isProc(i)) return;
-      var k = nearPlace(A[j], taken);
+      var k = nearPlace(A[j], taken2);
       if (k < 0) return;
-      taken[k] = 1;
+      taken2[k] = 1;
       A[j] = PLACES3[k];
     });
     var nb = {};
@@ -28806,8 +28823,8 @@
   function follow2() {
     if (busy || !active()) return;
     var L = list2(), ix = idx(), ch = false;
-    var onC = function(C, id) {
-      return onIt(C, ix[id]);
+    var onC = function(C, id, c) {
+      return onRail(C, ix[id], c);
     }, gone = [];
     L.forEach(function(c) {
       var ms = c.m.filter(function(id) {
@@ -28818,7 +28835,7 @@
         ch = true;
       }
       if (ms.every(function(id) {
-        return onC(circleOf(c), id);
+        return onC(circleOf(c), id, c);
       })) return;
       var P = [], tan = anyAng(c);
       ms.forEach(function(id) {
@@ -28835,7 +28852,7 @@
         return;
       }
       var keep3 = ms.filter(function(id) {
-        return onC(circleOf(c), id);
+        return onC(circleOf(c), id, c);
       });
       if (keep3.length) {
         if (keep3.length !== ms.length) {
@@ -28924,8 +28941,16 @@
         return i != null;
       });
       if (!ms.length || !ms.every(function(i) {
-        return onIt(C, i);
+        return onRail(C, i, c);
       })) return;
+      if (!ms.every(function(i) {
+        return onIt(C, i);
+      })) {
+        settle3(c, C, C);
+        ch = true;
+        ix = idx();
+        return;
+      }
       var ids = lines(ms, C);
       if (!ids.length) return;
       var t2 = sbJs.circle(shared.text, ids, { C });
@@ -29122,7 +29147,7 @@
     var p = [b[0] + b[2] / 2 + P[0] - d.x, b[1] + b[3] / 2 + P[1] - d.y];
     if (d.ring.shift0 == null) d.ring.shift0 = e.shiftKey;
     if (d.ring.home == null) d.ring.home = L.findIndex(function(c2) {
-      return c2.m.indexOf(id) >= 0 && onIt(circleOf(c2), i);
+      return c2.m.indexOf(id) >= 0 && onRail(circleOf(c2), i, c2);
     });
     var free2 = e.shiftKey || !!d.alone || d.ring.shift0, nostop = e.altKey || e.ctrlKey;
     var home = free2 ? -1 : d.ring.home;
@@ -29150,13 +29175,13 @@
       if (st) phi = st.a;
     }
     if (at4) {
-      var ix = idx(), taken = {};
+      var ix = idx(), taken2 = {};
       c.m.forEach(function(o) {
         var j = ix[o];
         if (j == null || j === i || !isProc(j)) return;
-        taken[nearPlace(angleOf(C, centre(j)))] = 1;
+        taken2[nearPlace(angleOf(C, centre(j)))] = 1;
       });
-      var k2 = nearPlace(phi, taken);
+      var k2 = nearPlace(phi, taken2);
       if (k2 < 0) return;
       phi = PLACES3[k2];
     }
@@ -29267,23 +29292,23 @@
     })) return false;
     var L = list2(), k = -1;
     L.forEach(function(c2, j) {
-      if (k < 0 && c2.m.indexOf(n.id) >= 0 && onIt(circleOf(c2), i)) k = j;
+      if (k < 0 && c2.m.indexOf(n.id) >= 0 && onRail(circleOf(c2), i, c2)) k = j;
     });
     if (k < 0) return false;
     var c = L[k], C = circleOf(c), a = angleOf(C, centre(i)), step2 = Math.max(Math.abs(d[0]), Math.abs(d[1]));
     if (!kKey || kKey.id !== n.id || kKey.key !== e.key || !e.repeat) kKey = { id: n.id, key: e.key, dir: ringDir(a, [Math.sign(d[0]), Math.sign(d[1])]) };
     var dir = kKey.dir, TAU = 2 * Math.PI, to = null;
     if (isProc(i) && !anyAng(c)) {
-      var ix = idx(), taken = {};
+      var ix = idx(), taken2 = {};
       c.m.forEach(function(o) {
         var j = ix[o];
         if (j == null || j === i || !isProc(j)) return;
-        taken[nearPlace(angleOf(C, centre(j)))] = 1;
+        taken2[nearPlace(angleOf(C, centre(j)))] = 1;
       });
       var order = PLACES3.map(function(q, m) {
         return { m, w: ((q - a) * dir % TAU + TAU) % TAU };
       }).filter(function(o) {
-        return o.w > 1e-6 && !taken[o.m];
+        return o.w > 1e-6 && !taken2[o.m];
       }).sort(function(p2, q) {
         return p2.w - q.w;
       });
@@ -29367,7 +29392,7 @@
     loose = null;
     shared.loose = null;
     L.forEach(function(c, k) {
-      var on2 = k === heldOn || onIt(circleOf(c), i), was = c.m.indexOf(id) >= 0;
+      var on2 = k === heldOn || onRail(circleOf(c), i, c), was = c.m.indexOf(id) >= 0;
       if (on2 && placeable(i)) {
         if (!was) c.m.push(id);
         var ix = idx(), ms = c.m.map(function(o) {
@@ -29408,6 +29433,56 @@
     }
     if (ch) save2(L);
   }
+  function taken(id) {
+    if (!active()) return;
+    var ix = idx(), i = ix[id];
+    if (i == null || !placeable(i)) return;
+    var p = centre(i), L = list2(), best = -1, bd = Infinity;
+    L.forEach(function(c2, k) {
+      var C0 = circleOf(c2), dd = Math.abs(Math.hypot(p[0] - c2.x, p[1] - c2.y) - railR(C0, i, angleOf(C0, p)));
+      if (dd <= 12 / V.z && dd < bd) {
+        bd = dd;
+        best = k;
+      }
+    });
+    if (best < 0) return;
+    var c = L[best], C = circleOf(c), phi = angleOf(C, p);
+    if (isProc(i) && !anyAng(c)) {
+      var taken4 = {};
+      c.m.forEach(function(o) {
+        var j = ix[o];
+        if (j != null && isProc(j)) taken4[nearPlace(angleOf(C, centre(j)))] = 1;
+      });
+      var k2 = nearPlace(phi, taken4);
+      if (k2 < 0) return;
+      phi = PLACES3[k2];
+    } else {
+      phi = held2(c, i, phi, false, null);
+      if (phi == null) return;
+    }
+    var b = boxOf(i), q = spot2(C, i, phi), nb = {};
+    nb[i] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]].map(function(v) {
+      return +fmt(v);
+    });
+    busy++;
+    try {
+      setBoxes(nb);
+      c.m.push(id);
+      ix = idx();
+      var ms = c.m.map(function(o) {
+        return ix[o];
+      }).filter(function(j) {
+        return j != null;
+      });
+      var need2 = rmin(ms, ms.map(function(j) {
+        return angleOf(C, centre(j));
+      }));
+      settle3(c, [c.x, c.y, Math.max(c.r, need2)], C);
+    } finally {
+      busy--;
+    }
+    save2(L);
+  }
   function slide(sets, alone) {
     if (!active() || alone || !sets || !sets.n || sets.n.size < 2 || !sets.dx && !sets.dy) return null;
     var L = list2(), ix = idx(), TAU = 2 * Math.PI, out = [];
@@ -29422,7 +29497,7 @@
       if (!S.length || S.length === ms.length) return;
       var C = circleOf(c);
       if (!ms.every(function(i) {
-        return onIt(C, i);
+        return onRail(C, i, c);
       })) return;
       var A = {}, sx0 = 0, sy0 = 0;
       S.forEach(function(i) {
@@ -29451,9 +29526,9 @@
       });
       var w0 = w;
       w = lo > hi ? 0 : Math.max(lo, Math.min(hi, w));
-      var at4 = !anyAng(c), taken = {}, r = { k, C, ms: S, box: {}, turn: {}, rest: {}, id: {} };
+      var at4 = !anyAng(c), taken2 = {}, r = { k, C, ms: S, box: {}, turn: {}, rest: {}, id: {} };
       if (at4) ms.forEach(function(j) {
-        if (!sets.n.has(j) && isProc(j)) taken[nearPlace(angleOf(C, centre(j)))] = 1;
+        if (!sets.n.has(j) && isProc(j)) taken2[nearPlace(angleOf(C, centre(j)))] = 1;
       });
       var roomAt = function(i, q) {
         return O.every(function(o) {
@@ -29466,13 +29541,13 @@
         r.rest[i] = b;
         r.id[i] = nodes2[i].id;
         if (at4 && isProc(i)) {
-          var tk = Object.assign({}, taken);
+          var tk = Object.assign({}, taken2);
           PLACES3.forEach(function(x, q2) {
             if (!roomAt(i, q2) && q2 !== nearPlace(A[i])) tk[q2] = 1;
           });
           var q = nearPlace(A[i] + w0, tk);
           if (q >= 0) {
-            taken[q] = 1;
+            taken2[q] = 1;
             turn2 = PLACES3[q] - PLACES3[nearPlace(A[i])];
             phi = PLACES3[q];
           } else {
@@ -29639,13 +29714,13 @@
   function ghosts(c, C, ms, R) {
     var A = ms.map(function(i) {
       return angleOf(circleOf(c), centre(i));
-    }), taken = {}, nb = {}, fr = anyAng(c);
+    }), taken2 = {}, nb = {}, fr = anyAng(c);
     ms.forEach(function(i, j) {
       var phi = A[j];
       if (isProc(i) && !fr) {
-        var k = nearPlace(phi, taken);
+        var k = nearPlace(phi, taken2);
         if (k >= 0) {
-          taken[k] = 1;
+          taken2[k] = 1;
           phi = PLACES3[k];
         }
       }
@@ -29858,6 +29933,7 @@
     parseFix.push(keepAnts);
     commitFix.push(grow);
     commitFix.push(keep2);
+    madeFix.push(taken);
     bendLocks.push(function(id) {
       return owned().has(id);
     });

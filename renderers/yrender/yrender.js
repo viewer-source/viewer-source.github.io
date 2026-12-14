@@ -784,6 +784,17 @@
       };
       var ring = (self.ringsOf[nid] || []).filter(function (C) { return near(C, one) && near(C, two); })[0];   // a process on a circle: its antennas bent along it (rings in rules.md)
       var ax1 = ring ? toSide(ring, one, [cx, cy], w, h) : one, ax2 = ring ? toSide(ring, two, [cx, cy], w, h) : two;   // its tips on its axis
+      if (!gin && !gout && !I.length && !O.length && n.kind === 'Process') {   // a process with no lines yet on a circle (its side middles on it): turned along the circle where it sits, as a member with lines is
+        var bareRing = (self.ringsOf[nid] || []).filter(function (C) {
+          var ac = Math.atan2(cy - C.y, cx - C.x), hs = (Math.abs(Math.sin(ac)) >= Math.abs(Math.cos(ac)) ? w : h) / 2;
+          return Math.abs(dist([cx, cy], [C.x, C.y]) - Math.sqrt(Math.max(0, C.r * C.r - hs * hs))) <= RING_TOL;
+        })[0];
+        if (bareRing) {
+          var ab = Math.atan2(cy - bareRing.y, cx - bareRing.x), T = [-Math.sin(ab), Math.cos(ab)], hb = (Math.abs(Math.sin(ab)) >= Math.abs(Math.cos(ab)) ? w : h) / 2 + ANTENNA;
+          one = [cx - hb * T[0], cy - hb * T[1]]; two = [cx + hb * T[0], cy + hb * T[1]];
+          n.turn = turn(n, one, two, cx, cy, true);
+        }
+      }
       if (n.bead && gin && gout) turn(n, one, two, cx, cy);   // a process on its line: turned with it (rules.md, Processes on their line)
       else if (ring && gin && gout && n.kind === 'Process') n.turn = turn(n, ax1, ax2, cx, cy, true);   // a process (not a logic gate) on a circle at any angle: turned with it, by less than an eighth
       self.ports[nid] = [one, two, nid in ins];

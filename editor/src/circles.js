@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
+import { madeFix, GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
 import { sbJs } from './engines.js';
 import { link, tool } from './create.js';
 import { livePose } from './live.js';
@@ -113,6 +113,10 @@ import { livePose } from './live.js';
     }
     function off(C, p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]); }
     function onIt(C, i) { var ok = function (a, tan) { return onPts(C, i, a, tan).every(function (p) { return off(C, p) <= TOL; }); }; return ok(0) || ok(ANT) || ((ok(0, true) || ok(ANT, true)) && tilted(i, C)); }   // along the tangent only for a process whose own ends are turned
+    // on its circle by where it sits, whatever its ends say, its antennas following it: a member process whose side middles lie on the circle along its tangent, on
+    // a circle whose processes sit at any angle, though its ends were set level or upright by an edit (a line just drawn
+    // from it gets upright ports); kept a member, its ends laid on the circle again in the same step (keep)
+    function onRail(C, i, c) { if (onIt(C, i)) return true; if (!isProc(i) || (c && !anyAng(c))) return false; var ok = function (a) { return onPts(C, i, a, true).every(function (p) { return off(C, p) <= TOL; }); }; return ok(0) || ok(ANT); }
     function fit(P) {   // a circle through the points (least squares, Kasa), or null
       var n = P.length;
       if (n < 3) return null;
@@ -481,18 +485,18 @@ import { livePose } from './live.js';
     function follow() {
       if (busy || !active()) return;
       var L = list(), ix = idx(), ch = false;
-      var onC = function (C, id) { return onIt(C, ix[id]); }, gone = [];
+      var onC = function (C, id, c) { return onRail(C, ix[id], c); }, gone = [];
       L.forEach(function (c) {
         var ms = c.m.filter(function (id) { return ix[id] != null; });
         if (ms.length !== c.m.length) { c.m = ms; ch = true; }
-        if (ms.every(function (id) { return onC(circleOf(c), id); })) return;
+        if (ms.every(function (id) { return onC(circleOf(c), id, c); })) return;
         var P = [], tan = anyAng(c); ms.forEach(function (id) { P = P.concat(onPts(circleOf(c), ix[id], 0, tan)); });   // a process's side middles, the form written
         var F = fit(P);
         if (F && ms.every(function (id) { return onIt(F, ix[id]); })) {
           c.x = +F[0].toFixed(2); c.y = +F[1].toFixed(2); c.r = +F[2].toFixed(2); ch = true;
           return;
         }
-        var keep = ms.filter(function (id) { return onC(circleOf(c), id); });
+        var keep = ms.filter(function (id) { return onC(circleOf(c), id, c); });
         if (keep.length) { if (keep.length !== ms.length) { c.m = keep; ch = true; } }
         else { gone.push(c); ch = true; }   // dropped (the file's undo brings it back)
       });
@@ -543,7 +547,8 @@ import { livePose } from './live.js';
       var L = list(), ix = idx(), ch = false;
       L.forEach(function (c) {
         var C = circleOf(c), ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
-        if (!ms.length || !ms.every(function (i) { return onIt(C, i); })) return;
+        if (!ms.length || !ms.every(function (i) { return onRail(C, i, c); })) return;
+        if (!ms.every(function (i) { return onIt(C, i); })) { settle(c, C, C); ch = true; ix = idx(); return; }   // a process's ends set level or upright by the edit: laid on the circle again, its lines with them
         var ids = lines(ms, C);
         if (!ids.length) return;
         var t2 = sbJs.circle(shared.text, ids, { C: C });
@@ -666,7 +671,7 @@ import { livePose } from './live.js';
       var letGo = function () { if (mine.length) { loose = { id: id, ids: mine, cid: L[own.get(mine[0])].id }; shared.loose = looseEnds(i, mine, own, L, p); } };   // dragged off its circle: its circle lines drawn plain to it (core.js line), written so at the drop
       var p = [b[0] + b[2] / 2 + P[0] - d.x, b[1] + b[3] / 2 + P[1] - d.y];   // where the pointer has it, before the guides and the grid
       if (d.ring.shift0 == null) d.ring.shift0 = e.shiftKey;   // Shift at the drag's first move (d.alone is not set for every node)
-      if (d.ring.home == null) d.ring.home = L.findIndex(function (c) { return c.m.indexOf(id) >= 0 && onIt(circleOf(c), i); });   // its circle, once a drag
+      if (d.ring.home == null) d.ring.home = L.findIndex(function (c) { return c.m.indexOf(id) >= 0 && onRail(circleOf(c), i, c); });   // its circle, once a drag
       var free = e.shiftKey || !!d.alone || d.ring.shift0, nostop = e.altKey || e.ctrlKey;   // Shift: off the rail, as out of a complex; Alt or Ctrl: no stops, the rail kept
       var home = free ? -1 : d.ring.home;   // a member stays on its circle however far the pointer goes
       if (home >= 0) best = home;
@@ -765,7 +770,7 @@ import { livePose } from './live.js';
       var i = shared.selN[0], n = nodes2[i];
       if (!n || !placeable(i) || shared.selE.some(function (k) { return !edges2[k] || (edges2[k].s !== i && edges2[k].t !== i); })) return false;   // alone, or with its own lines
       var L = list(), k = -1;
-      L.forEach(function (c, j) { if (k < 0 && c.m.indexOf(n.id) >= 0 && onIt(circleOf(c), i)) k = j; });
+      L.forEach(function (c, j) { if (k < 0 && c.m.indexOf(n.id) >= 0 && onRail(circleOf(c), i, c)) k = j; });
       if (k < 0) return false;
       var c = L[k], C = circleOf(c), a = angleOf(C, centre(i)), step = Math.max(Math.abs(d[0]), Math.abs(d[1]));
       if (!kKey || kKey.id !== n.id || kKey.key !== e.key || !e.repeat) kKey = { id: n.id, key: e.key, dir: ringDir(a, [Math.sign(d[0]), Math.sign(d[1])]) };
@@ -811,7 +816,7 @@ import { livePose } from './live.js';
       var lg = loose, from = lg && lg.id === id && L.filter(function (c) { return c.id === lg.cid && c.m.indexOf(id) >= 0; })[0];   // the circle its let-go lines were laid along, while it is still a member
       loose = null; shared.loose = null;
       L.forEach(function (c, k) {
-        var on2 = k === heldOn || onIt(circleOf(c), i), was = c.m.indexOf(id) >= 0;
+        var on2 = k === heldOn || onRail(circleOf(c), i, c), was = c.m.indexOf(id) >= 0;
         if (on2 && placeable(i)) {
           if (!was) c.m.push(id);
           var ix = idx(), ms = c.m.map(function (o) { return ix[o]; }).filter(function (j) { return j != null; });
@@ -831,6 +836,38 @@ import { livePose } from './live.js';
       if (ch) save(L);
     }
 
+    // ---- a node dropped from the palette onto a circle: its centre within 12 px on screen of the circle it would run on, it
+    // joins the circle there as a drag would hold it (held before its neighbours; a process at the four places on a circle
+    // whose processes take no other angle), turned with the circle, in the step that makes it (create.js makeEntity)
+    function taken(id) {
+      if (!active()) return;
+      var ix = idx(), i = ix[id];
+      if (i == null || !placeable(i)) return;
+      var p = centre(i), L = list(), best = -1, bd = Infinity;
+      L.forEach(function (c, k) { var C0 = circleOf(c), dd = Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - railR(C0, i, angleOf(C0, p))); if (dd <= 12 / V.z && dd < bd) { bd = dd; best = k; } });
+      if (best < 0) return;
+      var c = L[best], C = circleOf(c), phi = angleOf(C, p);
+      if (isProc(i) && !anyAng(c)) {
+        var taken4 = {};
+        c.m.forEach(function (o) { var j = ix[o]; if (j != null && isProc(j)) taken4[nearPlace(angleOf(C, centre(j)))] = 1; });
+        var k2 = nearPlace(phi, taken4);
+        if (k2 < 0) return;
+        phi = PLACES[k2];
+      } else { phi = held(c, i, phi, false, null); if (phi == null) return; }
+      var b = boxOf(i), q = spot(C, i, phi), nb = {};
+      nb[i] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]].map(function (v) { return +fmt(v); });
+      busy++;
+      try {
+        setBoxes(nb);
+        c.m.push(id);
+        ix = idx();
+        var ms = c.m.map(function (o) { return ix[o]; }).filter(function (j) { return j != null; });
+        var need = rmin(ms, ms.map(function (j) { return angleOf(C, centre(j)); }));
+        settle(c, [c.x, c.y, Math.max(c.r, need)], C);
+      } finally { busy--; }
+      save(L);
+    }
+
     // ---- a selection of several nodes dragged (stops.md, rule 8): the members of a circle not wholly selected slide on it
     // together, turned round its centre by the selection's own turn there (the mean of each member's), held before the
     // members left behind (room); a process of a circle at the four places goes to the free place nearest, not held (as the keys). The rest moves with
@@ -843,7 +880,7 @@ import { livePose } from './live.js';
         var ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; }), S = ms.filter(function (i) { return sets.n.has(i); });
         if (!S.length || S.length === ms.length) return;
         var C = circleOf(c);
-        if (!ms.every(function (i) { return onIt(C, i); })) return;
+        if (!ms.every(function (i) { return onRail(C, i, c); })) return;
         var A = {}, sx0 = 0, sy0 = 0;
         S.forEach(function (i) { var p = centre(i), t; A[i] = angleOf(C, p); t = angleOf(C, [p[0] + sets.dx, p[1] + sets.dy]) - A[i]; sx0 += Math.cos(t); sy0 += Math.sin(t); });
         var w = Math.atan2(sy0, sx0), lo = -Infinity, hi = Infinity, O = ms.filter(function (i) { return !sets.n.has(i); }).map(function (j) { return { j: j, a: angleOf(C, centre(j)) }; });
@@ -1104,7 +1141,7 @@ import { livePose } from './live.js';
     KEY = 'atlas-circles'; THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; ARROW = 11; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
     PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
     escFor = false; sel = -1; hov = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; kKey = null; kRun = null; aaMemo = [null, null]; antMemo = [null, null]; antKeep = new Map(); antKeepOf = null; ownKey = null; ownSet = new Map(); blk = null; note = '';
-    paintFix.push(marks); snapFix.push(snap); moveFix.push(dropped); livePose.push(slidePose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep);
+    paintFix.push(marks); snapFix.push(snap); moveFix.push(dropped); livePose.push(slidePose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep); madeFix.push(taken);
     bendLocks.push(function (id) { return owned().has(id); });
     keyTake.push(keyed);
     railed.push(function (id) { return active() && list().some(function (c) { return c.m.indexOf(id) >= 0; }); });   // a circle's member: no Put on line or Take off line

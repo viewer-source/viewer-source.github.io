@@ -1846,6 +1846,7 @@
     var PROC = /^(omitted |uncertain )?process$/, cnt = {}, all = 0, top = null;
     if (!/^(compartment|complex|submap)$/.test(cls)) Object.keys(S.glyph).forEach(function (id) {
       var c = (S.glyph[id].el.getAttribute('class') || '').replace(/ multimer$/, ''), b = S.glyph[id].box, k = b[2] + ',' + b[3];
+      if (cls === 'simple chemical' && Math.abs(b[2] - b[3]) > 0.5) return;   // a new metabolite a circle, made wider only by a resize: only the map's circles give their size
       if (PROC.test(cls) ? PROC.test(c) : same[id]) { all++; cnt[k] = (cnt[k] || 0) + 1; if (!top || cnt[k] > cnt[top]) top = k; }
     });
     var own = top && (cnt[top] > 1 || all === 1) ? top.split(',').map(Number) : null;
