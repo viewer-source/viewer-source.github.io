@@ -629,6 +629,14 @@
               var k = attrOf2(tag, "key");
               return k != null && kmap[k] != null ? attrSet(tag, "key", kmap[k]) : tag;
             });
+            s = retag(s, /<y:Property(?=[\s>\/])[^>]*>/, function(tag) {
+              if (attrOf2(tag, "name") !== "com.yworks.sbgn.style.bead") return tag;
+              var q = (attrOf2(tag, "value") || "").trim().split(/\s+/);
+              if (q.length < 2 || ids[q[0]] == null || ids[q[1]] == null) return tag;
+              q[0] = ids[q[0]];
+              q[1] = ids[q[1]];
+              return attrSet(tag, "value", q.join(" "));
+            });
             s = retag(s, /<[^>!?]*\s(?:refid|iconData)\s*=[^>]*>/, function(tag) {
               ["refid", "iconData"].forEach(function(a) {
                 var r = attrOf2(tag, a);

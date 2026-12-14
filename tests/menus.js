@@ -81,7 +81,7 @@ function viewerHunks() {
   for (var ls of [['#m2-list .m2-map:not(.m2-on):not(.m2-binned) >> nth=3', 'list-map'], ['#m2-list .m2-group:not(.m2-bin) >> nth=1', 'list-group'], ['#m2-list .m2-binned >> nth=0', 'list-deleted-map']]) {
     var le = await page.$(ls[0]); if (!le) continue; await le.scrollIntoViewIfNeeded(); await page.waitForTimeout(200); var lr = await le.boundingBox(); if (!lr) continue;
     await page.keyboard.press('Escape'); await page.mouse.click(lr.x + 20, lr.y + lr.height / 2, { button: 'right' }); await page.waitForTimeout(250);
-    var lm = await page.evaluate(function () { var m = document.querySelector('.m2-cx'); return m && Array.prototype.map.call(m.children, function (c) { return c.classList.contains('m2-sep') ? '|' : c.textContent.trim(); }); });
+    var lm = await page.evaluate(function () { var m = document.querySelector('.m2-cx'); return m && Array.prototype.map.call(m.children, function (c) { return c.classList.contains('m2-sep') ? '|' : (c.querySelector('button') || c).childNodes[0].nodeValue.trim(); }); });   // a submenu's own name, not its arrow
     if (lm) seen[ls[1] + ' :: ' + lm.join(' / ')] = { id: ls[1], rows: lm, from: 'the list' };
   }
   await page.keyboard.press('Escape');
