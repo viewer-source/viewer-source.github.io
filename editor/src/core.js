@@ -1072,9 +1072,9 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     function realizerOf(el) { return GE.realizerOf(el); }   // the node's own yEd realizer (of a group: the one shown)
     // after a move of nodes (a drag, the keys): each function given the nodes moved (their indices) puts what it keeps in
     // place (a terminal back onto its submap's border, create.js), in the same undo step
-    var moveFix, parseFix, keyTake, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed;
+    var moveFix, parseFix, keyTake, paintFix, snapFix, bendGuideFix, commitFix, madeFix, bendLocks, ownSels, railed;
     function __run15() {   // run at start, in order (__start)
-    moveFix = [], parseFix = [], paintFix = [], snapFix = [], commitFix = [], madeFix = [], bendLocks = []; ownSels = []; railed = [];   // railed: a node a part keeps on its own line (a circle's member, circles.js), offered neither Put on line nor Take off line
+    moveFix = [], parseFix = [], paintFix = [], snapFix = [], bendGuideFix = [], commitFix = [], madeFix = [], bendLocks = []; ownSels = []; railed = [];   // railed: a node a part keeps on its own line (a circle's member, circles.js), offered neither Put on line nor Take off line
       // ownSels: a part's own element selected (a circle, circles.js), the map's block in the Edit window hidden (create.js palShow)
       // bendLocks: a part's lines whose bend points are its own (circles.js), neither drawn nor taken by a press   // parseFix: after the nodes are read, a format's part adds what moves with what (create.js terminals)
     keyTake = [];
@@ -1376,6 +1376,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var all = ports(k), B = all[j];
       [beyond(k, j - 1, all)[0], beyond(k, j + 1, all)[0]].forEach(function (q) { if (Math.abs(q[0] - B[0]) < 0.01 || Math.abs(q[1] - B[1]) < 0.01) out.push([B, q]); });
       out = out.concat(joinGuides(bp, B));
+      bendGuideFix.forEach(function (f) { out = out.concat(f(bp, B) || []); });   // a part's own guides (circles.js: a radial line)
       return out.length ? out : null;
     }
     // a bend point moved by the keys stops where one of its segments turns level or upright, when the step would carry it
@@ -4099,7 +4100,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
           if (drag.p != null) snap(drag);
           else if (drag.n != null && !e.altKey && !e.ctrlKey) snapNode(drag);
           if (gridSet.snap && !e.altKey && !e.ctrlKey) onGrid(drag);
-          if (drag.n != null) snapFix.forEach(function (f) { f(drag, e); });   // a part's own snapping, last (circles.js: onto a circle)
+          if (drag.n != null || drag.p != null) snapFix.forEach(function (f) { f(drag, e); });   // a part's own snapping, last (circles.js: onto a circle, a radial line)
           beadSlide(drag);
           if (drag.alone && !full()) tether(drag);
           easeMv(drag, P);
@@ -4370,4 +4371,4 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

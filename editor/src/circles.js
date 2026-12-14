@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { madeFix, GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, drag as nDrag, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
+import { madeFix, bendGuideFix, ports, GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, drag as nDrag, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
 import { sbJs } from './engines.js';
 import { link, tool } from './create.js';
 import { livePose } from './live.js';
@@ -706,6 +706,121 @@ import { livePose } from './live.js';
       snapAt = best; d.easy = true;   // held on a circle: its jumps eased (core.js easeMv)
       if (mem) railed1 = { i: i, k: best };   // a member sliding on its rail: posed turned round the circle's centre with it (slidePose)
     }
+    // ---- radial guides (book/radial-guides.html): a node, or a bend point next to a line's end, joined to a member of a
+    // circle snaps onto the radial line (through the circle's centre) through that line's end on the member, so the line
+    // meets the rail square: at a process its centre for a modifier, its antenna tip for a consumption or production; at a
+    // molecule its centre. Only the half from the centre through the member, outside or inside the rail. Two nodes joined
+    // to one process on a circle (ATP in, ADP out) snap to each other's mirror across the process's radial line, the same
+    // distance from the process and the rail. 6 px on screen; a level or upright guide holding as well takes the crossing;
+    // Alt or Ctrl, none. Nothing is written but the place.
+    function memberC(j, L) {   // the circle node j sits on as a member, or null
+      var id = nodes2[j].id;
+      for (var k = 0; k < L.length; k++) if (L[k].m.indexOf(id) >= 0 && onRail(circleOf(L[k]), j, L[k])) return circleOf(L[k]);
+      return null;
+    }
+    function endOn(k, end, L) {   // { C, E, j }: line k's end at a circle's member, the point its radial line runs through
+      var e = edges2[k], j = end ? e.t : e.s;
+      if (j == null || (mv && mv.n.has(j)) || (shared.poseNow && shared.poseNow[j])) return null;   // a process posed on its line during the drag: its place not settled
+      var C = memberC(j, L);
+      if (!C) return null;
+      var r = isProc(j) ? hubEnd(k, end) : null, P = r === 'in' || r === 'out' ? ports(k) : null;
+      return { C: C, E: P ? P[end ? P.length - 1 : 0] : centre(j), j: j };
+    }
+    function radialPick(raw, cands, T) {   // the nearest radial line within T of raw: { q, u, o }
+      var best = null;
+      cands.forEach(function (o) {
+        var u = [o.E[0] - o.C[0], o.E[1] - o.C[1]], l = Math.hypot(u[0], u[1]);
+        if (l < 1e-6) return;
+        u = [u[0] / l, u[1] / l];
+        var v = [raw[0] - o.C[0], raw[1] - o.C[1]], al = v[0] * u[0] + v[1] * u[1], off = Math.abs(v[0] * u[1] - v[1] * u[0]);
+        if (al <= 0 || off > T || (best && off >= best.off)) return;
+        best = { q: [o.C[0] + u[0] * al, o.C[1] + u[1] * al], u: u, o: o, off: off };
+      });
+      return best;
+    }
+    function crossAxis(b, cur, d, T) {   // the radial line's crossing with a level or upright guide already holding, near its own snap
+      var C = b.o.C, u = b.u, out = null;
+      if (d.gx && d.gy) return null;   // both axes held: a crossing with one would move the node off the other's guide
+      if (d.gx && Math.abs(u[0]) > 0.05) { var t = (cur[0] - C[0]) / u[0], Q = [cur[0], C[1] + u[1] * t]; if (t > 0 && Math.hypot(Q[0] - b.q[0], Q[1] - b.q[1]) <= T) out = { Q: Q, ax: 'x' }; }
+      if (!out && d.gy && Math.abs(u[1]) > 0.05) { var t2 = (cur[1] - C[1]) / u[1], Q2 = [C[0] + u[0] * t2, cur[1]]; if (t2 > 0 && Math.hypot(Q2[0] - b.q[0], Q2[1] - b.q[1]) <= T) out = { Q: Q2, ax: 'y' }; }
+      return out;
+    }
+    function spoke(C, u, at) { var al = (at[0] - C[0]) * u[0] + (at[1] - C[1]) * u[1] + 32; return [[C[0], C[1]], [C[0] + u[0] * al, C[1] + u[1] * al]]; }   // the radial line drawn: from the centre to past the point
+    function radial(d, e) {
+      if (!active() || e.altKey || e.ctrlKey || snapAt >= 0 || !mv) return;
+      var L = list(), P = at(e), T = 6 / V.z, raw, cur, base, cands = [], mir = [];
+      if (d.n != null) {
+        if (!mv.n || mv.n.size !== 1 || !mv.n.has(d.n)) return;
+        var i = d.n, b = boxOf(i);
+        base = [b[0] + b[2] / 2, b[1] + b[3] / 2];
+        edges2.forEach(function (q, k) {
+          if (q.pts.length || q.s === q.t) return;   // a straight line only: one with bend points takes its guide at the bend point
+          [0, 1].forEach(function (end) {
+            if ((end ? q.s : q.t) !== i) return;
+            var o = endOn(k, end, L);
+            if (!o || o.j === i) return;
+            cands.push(o);
+            if (!isProc(o.j)) return;
+            edges2.forEach(function (q2) {   // the process's other partners off the circle: the mirror places
+              var m = q2.s === o.j ? q2.t : q2.t === o.j ? q2.s : null;
+              if (m == null || m === i || mv.n.has(m) || memberC(m, L) || nodes2[m].comp) return;
+              var Pc = centre(o.j), u = [Pc[0] - o.C[0], Pc[1] - o.C[1]], l = Math.hypot(u[0], u[1]);
+              if (l < 1e-6) return;
+              u = [u[0] / l, u[1] / l];
+              var c = centre(m), v = [c[0] - o.C[0], c[1] - o.C[1]], al = v[0] * u[0] + v[1] * u[1];
+              mir.push({ M: [o.C[0] + 2 * al * u[0] - v[0], o.C[1] + 2 * al * u[1] - v[1]], c: c, u: u, o: o });
+            });
+          });
+        });
+      } else if (d.p != null) {
+        var k0 = -1, j0 = -1;
+        edges2.forEach(function (q, k) { var a = q.pts.indexOf(d.p); if (a >= 0) { k0 = k; j0 = a; } });
+        if (k0 < 0 || mv.n.size) return;
+        var q0 = edges2[k0];
+        if (q0.s == null || q0.t == null) return;   // a line with an open end: no ports to read (as core.js snap)
+        if (j0 === 0) { var o0 = endOn(k0, 0, L); if (o0) cands.push(o0); }
+        if (j0 === q0.pts.length - 1) { var o1 = endOn(k0, 1, L); if (o1) cands.push(o1); }
+        base = [num(points[d.p], 'x'), num(points[d.p], 'y')];
+      } else return;
+      if (!cands.length) return;
+      raw = [base[0] + P[0] - d.x, base[1] + P[1] - d.y]; cur = [base[0] + d.dx, base[1] + d.dy];
+      var to = null, guides = [], lines = [], keepAx = null;
+      mir.forEach(function (m) { var g = Math.hypot(raw[0] - m.M[0], raw[1] - m.M[1]); if (g <= T && (!to || g < to.g)) to = { at: m.M, g: g, m: m }; });
+      if (to) {
+        var mm = to.m;
+        lines.push(spoke(mm.o.C, mm.u, to.at), [to.at, mm.c]);
+        guides.push([mm.o.E, to.at]);
+        to = to.at;
+      } else {
+        var bst = radialPick(raw, cands, T);
+        if (!bst) return;
+        var cx = crossAxis(bst, cur, d, T);
+        to = cx ? cx.Q : bst.q; keepAx = cx && cx.ax;
+        lines.push(spoke(bst.o.C, bst.u, to));
+        guides.push([bst.o.E, to]);
+      }
+      d.dx = Math.round((to[0] - base[0]) * 100) / 100; d.dy = Math.round((to[1] - base[1]) * 100) / 100;
+      if (!keepAx) { d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = []; d.gx = d.gy = false; }
+      d.lines = (d.lines || []).concat(lines); d.guides = (d.guides || []).concat(guides);
+    }
+    // the radial line of a bend point moved by the keys (core.js bendGuides): shown while it lies on it, no snapping
+    function radialKeys(bp, B) {
+      if (!active()) return null;
+      var L = list(), k0 = -1, j0 = -1, out = [];
+      edges2.forEach(function (q, k) { var a = q.pts.indexOf(bp); if (a >= 0) { k0 = k; j0 = a; } });
+      if (k0 < 0) return null;
+      [[0, 0], [edges2[k0].pts.length - 1, 1]].forEach(function (pe) {
+        if (j0 !== pe[0]) return;
+        var o = endOn(k0, pe[1], L);
+        if (!o) return;
+        var u = [o.E[0] - o.C[0], o.E[1] - o.C[1]], l = Math.hypot(u[0], u[1]);
+        if (l < 1e-6) return;
+        u = [u[0] / l, u[1] / l];
+        var v = [B[0] - o.C[0], B[1] - o.C[1]];
+        if (v[0] * u[0] + v[1] * u[1] > 0 && Math.abs(v[0] * u[1] - v[1] * u[0]) < 0.01) out.push(spoke(o.C, u, B), [o.E, B]);
+      });
+      return out;
+    }
     // ---- stops on the rail (notes/make-a-circle/stops.md): where a member dragged along its circle is pulled (the keys
     // take none). The middle between its two neighbours (equal room on both sides, the one-member form of the even
     // spread) and the crossings of the circle its centre runs on with the level and upright lines through the centre of
@@ -1228,7 +1343,7 @@ import { livePose } from './live.js';
     KEY = 'atlas-circles'; THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; ARROW = 11; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
     PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
     escFor = false; sel = -1; hov = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; kKey = null; kRun = null; aaMemo = [null, null]; antMemo = [null, null]; antKeep = new Map(); antKeepOf = null; ownKey = null; ownSet = new Map(); blk = null; note = '';
-    paintFix.push(marks); snapFix.push(snap); moveFix.push(dropped); livePose.push(slidePose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep); madeFix.push(taken);
+    paintFix.push(marks); snapFix.push(snap); snapFix.push(radial); bendGuideFix.push(radialKeys); moveFix.push(dropped); livePose.push(slidePose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep); madeFix.push(taken);
     bendLocks.push(function (id) { return owned().has(id); });
     keyTake.push(keyed);
     railed.push(function (id) { return active() && list().some(function (c) { return c.m.indexOf(id) >= 0; }); });   // a circle's member: no Put on line or Take off line

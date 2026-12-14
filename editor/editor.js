@@ -23267,13 +23267,14 @@
   var keyTake;
   var paintFix;
   var snapFix;
+  var bendGuideFix;
   var commitFix;
   var madeFix;
   var bendLocks;
   var ownSels;
   var railed;
   function __run155() {
-    moveFix = [], parseFix = [], paintFix = [], snapFix = [], commitFix = [], madeFix = [], bendLocks = [];
+    moveFix = [], parseFix = [], paintFix = [], snapFix = [], bendGuideFix = [], commitFix = [], madeFix = [], bendLocks = [];
     ownSels = [];
     railed = [];
     keyTake = [];
@@ -23726,6 +23727,9 @@
       if (Math.abs(q[0] - B[0]) < 0.01 || Math.abs(q[1] - B[1]) < 0.01) out.push([B, q]);
     });
     out = out.concat(joinGuides(bp, B));
+    bendGuideFix.forEach(function(f) {
+      out = out.concat(f(bp, B) || []);
+    });
     return out.length ? out : null;
   }
   function keyAlign(bp, d, ms) {
@@ -27562,7 +27566,7 @@
           if (drag.p != null) snap(drag);
           else if (drag.n != null && !e.altKey && !e.ctrlKey) snapNode(drag);
           if (gridSet.snap && !e.altKey && !e.ctrlKey) onGrid(drag);
-          if (drag.n != null) snapFix.forEach(function(f) {
+          if (drag.n != null || drag.p != null) snapFix.forEach(function(f) {
             f(drag, e);
           });
           beadSlide(drag);
@@ -29311,6 +29315,154 @@
     d.easy = true;
     if (mem) railed1 = { i, k: best };
   }
+  function memberC(j, L) {
+    var id = nodes2[j].id;
+    for (var k = 0; k < L.length; k++) if (L[k].m.indexOf(id) >= 0 && onRail(circleOf(L[k]), j, L[k])) return circleOf(L[k]);
+    return null;
+  }
+  function endOn(k, end, L) {
+    var e = edges2[k], j = end ? e.t : e.s;
+    if (j == null || mv && mv.n.has(j) || shared.poseNow && shared.poseNow[j]) return null;
+    var C = memberC(j, L);
+    if (!C) return null;
+    var r = isProc(j) ? hubEnd(k, end) : null, P = r === "in" || r === "out" ? ports(k) : null;
+    return { C, E: P ? P[end ? P.length - 1 : 0] : centre(j), j };
+  }
+  function radialPick(raw, cands, T) {
+    var best = null;
+    cands.forEach(function(o) {
+      var u = [o.E[0] - o.C[0], o.E[1] - o.C[1]], l = Math.hypot(u[0], u[1]);
+      if (l < 1e-6) return;
+      u = [u[0] / l, u[1] / l];
+      var v = [raw[0] - o.C[0], raw[1] - o.C[1]], al = v[0] * u[0] + v[1] * u[1], off2 = Math.abs(v[0] * u[1] - v[1] * u[0]);
+      if (al <= 0 || off2 > T || best && off2 >= best.off) return;
+      best = { q: [o.C[0] + u[0] * al, o.C[1] + u[1] * al], u, o, off: off2 };
+    });
+    return best;
+  }
+  function crossAxis(b, cur, d, T) {
+    var C = b.o.C, u = b.u, out = null;
+    if (d.gx && d.gy) return null;
+    if (d.gx && Math.abs(u[0]) > 0.05) {
+      var t = (cur[0] - C[0]) / u[0], Q = [cur[0], C[1] + u[1] * t];
+      if (t > 0 && Math.hypot(Q[0] - b.q[0], Q[1] - b.q[1]) <= T) out = { Q, ax: "x" };
+    }
+    if (!out && d.gy && Math.abs(u[1]) > 0.05) {
+      var t2 = (cur[1] - C[1]) / u[1], Q2 = [C[0] + u[0] * t2, cur[1]];
+      if (t2 > 0 && Math.hypot(Q2[0] - b.q[0], Q2[1] - b.q[1]) <= T) out = { Q: Q2, ax: "y" };
+    }
+    return out;
+  }
+  function spoke(C, u, at2) {
+    var al = (at2[0] - C[0]) * u[0] + (at2[1] - C[1]) * u[1] + 32;
+    return [[C[0], C[1]], [C[0] + u[0] * al, C[1] + u[1] * al]];
+  }
+  function radial(d, e) {
+    if (!active() || e.altKey || e.ctrlKey || snapAt >= 0 || !mv) return;
+    var L = list2(), P = at(e), T = 6 / V.z, raw, cur, base, cands = [], mir = [];
+    if (d.n != null) {
+      if (!mv.n || mv.n.size !== 1 || !mv.n.has(d.n)) return;
+      var i = d.n, b = boxOf(i);
+      base = [b[0] + b[2] / 2, b[1] + b[3] / 2];
+      edges2.forEach(function(q, k) {
+        if (q.pts.length || q.s === q.t) return;
+        [0, 1].forEach(function(end) {
+          if ((end ? q.s : q.t) !== i) return;
+          var o = endOn(k, end, L);
+          if (!o || o.j === i) return;
+          cands.push(o);
+          if (!isProc(o.j)) return;
+          edges2.forEach(function(q2) {
+            var m = q2.s === o.j ? q2.t : q2.t === o.j ? q2.s : null;
+            if (m == null || m === i || mv.n.has(m) || memberC(m, L) || nodes2[m].comp) return;
+            var Pc = centre(o.j), u = [Pc[0] - o.C[0], Pc[1] - o.C[1]], l = Math.hypot(u[0], u[1]);
+            if (l < 1e-6) return;
+            u = [u[0] / l, u[1] / l];
+            var c = centre(m), v = [c[0] - o.C[0], c[1] - o.C[1]], al = v[0] * u[0] + v[1] * u[1];
+            mir.push({ M: [o.C[0] + 2 * al * u[0] - v[0], o.C[1] + 2 * al * u[1] - v[1]], c, u, o });
+          });
+        });
+      });
+    } else if (d.p != null) {
+      var k0 = -1, j0 = -1;
+      edges2.forEach(function(q, k) {
+        var a = q.pts.indexOf(d.p);
+        if (a >= 0) {
+          k0 = k;
+          j0 = a;
+        }
+      });
+      if (k0 < 0 || mv.n.size) return;
+      var q0 = edges2[k0];
+      if (q0.s == null || q0.t == null) return;
+      if (j0 === 0) {
+        var o0 = endOn(k0, 0, L);
+        if (o0) cands.push(o0);
+      }
+      if (j0 === q0.pts.length - 1) {
+        var o1 = endOn(k0, 1, L);
+        if (o1) cands.push(o1);
+      }
+      base = [num(points[d.p], "x"), num(points[d.p], "y")];
+    } else return;
+    if (!cands.length) return;
+    raw = [base[0] + P[0] - d.x, base[1] + P[1] - d.y];
+    cur = [base[0] + d.dx, base[1] + d.dy];
+    var to = null, guides = [], lines2 = [], keepAx = null;
+    mir.forEach(function(m) {
+      var g = Math.hypot(raw[0] - m.M[0], raw[1] - m.M[1]);
+      if (g <= T && (!to || g < to.g)) to = { at: m.M, g, m };
+    });
+    if (to) {
+      var mm = to.m;
+      lines2.push(spoke(mm.o.C, mm.u, to.at), [to.at, mm.c]);
+      guides.push([mm.o.E, to.at]);
+      to = to.at;
+    } else {
+      var bst = radialPick(raw, cands, T);
+      if (!bst) return;
+      var cx = crossAxis(bst, cur, d, T);
+      to = cx ? cx.Q : bst.q;
+      keepAx = cx && cx.ax;
+      lines2.push(spoke(bst.o.C, bst.u, to));
+      guides.push([bst.o.E, to]);
+    }
+    d.dx = Math.round((to[0] - base[0]) * 100) / 100;
+    d.dy = Math.round((to[1] - base[1]) * 100) / 100;
+    if (!keepAx) {
+      d.guides = [];
+      d.lines = [];
+      d.marks = [];
+      d.ext = [];
+      d.crosses = [];
+      d.gx = d.gy = false;
+    }
+    d.lines = (d.lines || []).concat(lines2);
+    d.guides = (d.guides || []).concat(guides);
+  }
+  function radialKeys(bp, B) {
+    if (!active()) return null;
+    var L = list2(), k0 = -1, j0 = -1, out = [];
+    edges2.forEach(function(q, k) {
+      var a = q.pts.indexOf(bp);
+      if (a >= 0) {
+        k0 = k;
+        j0 = a;
+      }
+    });
+    if (k0 < 0) return null;
+    [[0, 0], [edges2[k0].pts.length - 1, 1]].forEach(function(pe) {
+      if (j0 !== pe[0]) return;
+      var o = endOn(k0, pe[1], L);
+      if (!o) return;
+      var u = [o.E[0] - o.C[0], o.E[1] - o.C[1]], l = Math.hypot(u[0], u[1]);
+      if (l < 1e-6) return;
+      u = [u[0] / l, u[1] / l];
+      var v = [B[0] - o.C[0], B[1] - o.C[1]];
+      if (v[0] * u[0] + v[1] * u[1] > 0 && Math.abs(v[0] * u[1] - v[1] * u[0]) < 0.01) out.push(spoke(o.C, u, B), [o.E, B]);
+    });
+    return out;
+  }
   function railR(C, i, phi) {
     return isProc(i) ? Math.sqrt(Math.max(0, C[2] * C[2] - Math.pow(along2(i, phi == null ? angleOf(C, centre(i)) : phi) / 2, 2))) : C[2];
   }
@@ -30156,6 +30308,8 @@
     note3 = "";
     paintFix.push(marks);
     snapFix.push(snap2);
+    snapFix.push(radial);
+    bendGuideFix.push(radialKeys);
     moveFix.push(dropped);
     livePose.push(slidePose);
     parseFix.push(follow2);
