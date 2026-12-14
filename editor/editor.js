@@ -2519,6 +2519,7 @@
       },
       // several lines' colour, width or cardinality (linesSet)
       off: sbOff,
+      nameFixed: procName,
       clip: { fmt: "sbgn", name: "SBGN-ML", out: sbClipOut, put: sbClipIn, why: sbClipWhy },
       // copy and paste (create.js, notes/copy-paste.md)
       look: function(i) {
@@ -2629,6 +2630,7 @@
     if (k === "way") return !TAGS.test(c);
     if (k === "shape") return c !== "compartment";
     if (TAGS.test(c)) return !/^(label|font|tcol|bold|w|h|fill|line|width)$/.test(k);
+    if (k === "label" && procName(i)) return false;
     if (k === "label" || k === "font" || k === "tcol" || k === "bold") return !sbJs.NAMED.test(c);
     if (k === "multimer") return !hasMulti(c.replace(/ multimer$/, ""));
     if (k === "ant") return !hubGroup(i) || sbAnts()[nodes2[i].id] == null;
@@ -2964,6 +2966,9 @@
     keepMapChoice("cols", "custom");
     styleRow();
     sbColsRow();
+  }
+  function procName(i) {
+    return hubGroup(i) === "process" && !/^(\?|\\\\|\/\/)?$/.test(nameOf(i).trim());
   }
   function hubGroup(i) {
     var c = i != null && nodes2[i] ? sbClasses()[nodes2[i].id] || "" : "";
@@ -19386,6 +19391,10 @@
       var pk = f.previousElementSibling;
       if (r[2] === "colour" && document.activeElement !== pk && pk.value !== (pNow[r[0]] || "#ffffff")) pk.value = pNow[r[0]] || "#ffffff";
     });
+    var fx = !!(pf.nameFixed && pf.nameFixed(i)), fl = field("label");
+    fl.readOnly = fx;
+    if (fx && fl.value !== fl.value.trim()) fl.value = fl.value.trim();
+    fl.closest("tr").title = fx ? "The name the file gives this process, kept as it is. Settings, Display, Show names on processes draws it on the map" : "";
   }
   var mLook;
   function __run47() {

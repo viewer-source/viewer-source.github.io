@@ -2681,6 +2681,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         var pk = f.previousElementSibling;
         if (r[2] === 'colour' && document.activeElement !== pk && pk.value !== (pNow[r[0]] || '#ffffff')) pk.value = pNow[r[0]] || '#ffffff';   // not under a choice being made
       });
+      var fx = !!(pf.nameFixed && pf.nameFixed(i)), fl = field('label');   // a name shown, not typed (a process's, PF_SB)
+      fl.readOnly = fx; if (fx && fl.value !== fl.value.trim()) fl.value = fl.value.trim();   // the converter's label text padded for its box
+      fl.closest('tr').title = fx ? 'The name the file gives this process, kept as it is. Settings, Display, Show names on processes draws it on the map' : '';
     }
     // Several nodes selected (Select all of this kind, an area, Shift with clicks): the rows every one has, Label and Set as
     // default never; a row whose value is the same for all shows it, one that differs is an empty grey field

@@ -408,3 +408,12 @@ the arrow head at tip, pointing away from prev; returns (svg, how far the line s
 - enters its target. An arc from a port lying inside the node at its other end runs along the stick
 - instead, from the glyph to that node's outline, so a product keeps its arrowhead (the stick stops there too,
 - stick_end); nested nodes as before
+
+## Process names
+
+A process's own sign stays drawn: the omitted process's `\\` and the uncertain process's `?` (its label in the GraphML,
+`PROCESS_SIGN`). Any other text on a process is a name (Reactome writes each reaction's name as a label on its
+process glyph, 40 of 40 in R-HSA-70326), which SBGN does not draw on a process and which piled up over the lines. It is
+drawn inside `<g class="sbgn-pname" display="none">`: kept in the file and in the drawing's text, its box counted as
+before so nothing moves, hidden unless the page's rule shows it (Settings, Display, Show names on processes; the class
+m2-pn, `.m2-pn .sbgn-pname{display:inline}`, the way the generic process and clone markers are switched).

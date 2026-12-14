@@ -15,6 +15,7 @@
     'NucleicAcidFeature', 'StateVariable', 'UnitOfInformation', 'UnspecifiedEntity', 'PerturbingAgent', 'Tag', TERMINATOR]);
   var SHAPES = new Set(['rectangle', 'roundrectangle', 'ellipse']);
   var COMPARTMENT_R = 16, SBGN_COMPARTMENT = 'sbgnCompartment';   // an SBGN-ML compartment's corner (a yEd group node read from SBGN-ML); a yEd file's own round rectangle keeps yEd's 4 (rules.md, outline)
+  var PROCESS_SIGN = /^(\?|\\\\|\/\/)$/;   // the omitted process's \\ and the uncertain process's ? (drawn); any other text on a process is its name
   var HUBS = new Set(['Process', 'Operator']), ANTENNA = 10, BEAD_ANT = 10 /* the editor's antenna, sbgn_edit ANT */, EQUIV = '\u2261';   // ports: rules.md, Header
   var STYLE_PROPS = new Set(['radius', 'radiusX', 'radiusY', 'mcount', 'inverse', 'orientation', 'bead']);
   // an Activity Flow activity (node property SBGN class biological activity) on one of these: a rectangle, its entity the
@@ -961,6 +962,8 @@
       if (!box) { if (get(lab, 'iconData') || pyStrip(itertext(lab))) refuse(where, 'label without a position'); return; }
       var ax = box[0], ay = box[1], lw = box[2], lh = box[3];
       self.boxes.push([ax, ay, lw, lh]);
+      var pn = k === 'Process' && !get(lab, 'iconData') && get(lab, 'hasText') !== 'false' && !PROCESS_SIGN.test(pyStrip(itertext(lab)) || '?');   // a process's name (not its sign): kept, drawn hidden (rules.md, Process names)
+      var s0 = s.length;
       s += labelBox(lab, ax, ay, lw, lh);
       var res = act && !act.done && get(lab, 'iconData') && has(self.res, get(lab, 'iconData')) ? self.res[get(lab, 'iconData')] : null, rg = res && iter(res, Y, ['GenericNode'])[0];
       if (rg && kindOf(rg, where) === 'UnitOfInformation') {   // the activity's unit, with its text, where the icon is
@@ -974,6 +977,7 @@
           : fill && x <= ax + 2 && ax + 2 <= x + w && y <= ay + lh / 2 && ay + lh / 2 <= y + h ? rl : parent;
         s += textLines(lab, ax, ay, lw, lh, where, on);
       }
+      if (pn) s = s.slice(0, s0) + '<g class="sbgn-pname" display="none">' + s.slice(s0) + '</g>';
     });
     if (act && !act.done) {   // a unit with no text: where the file had it (SBGN unit at, its centre on the box), else the editor's place
       var at = act.at.split(/\s+/).map(Number), c0 = (at.length === 2 || at.length === 4) && at.every(isFinite) ? [x + w / 2 + at[0] * w, y + h / 2 + at[1] * h] : null;

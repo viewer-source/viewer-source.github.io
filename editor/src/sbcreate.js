@@ -26,7 +26,7 @@ import { liveOff, sizeOff } from './live.js';
       line: { colour: sbLineColour, set: sbLineSet, width: function (k) { return sbJs.widthOf(sbEdgeEl(k)); }, setWidth: sbLineWidth, ports: true,   // a line's colour, width and its ports' rows (edgeShow, edgeSet)
         count: sbCount, setCount: function (k, v) { return sbLineTo(k, sbJs.recount(shared.text, edges2[k].id, v)); },   // a consumption's or production's cardinality
         many: sbLinesSet },   // several lines' colour, width or cardinality (linesSet)
-      off: sbOff,
+      off: sbOff, nameFixed: procName,
       clip: { fmt: 'sbgn', name: 'SBGN-ML', out: sbClipOut, put: sbClipIn, why: sbClipWhy },   // copy and paste (create.js, notes/copy-paste.md)
       look: function (i) {
         var r = realizerOf(nodes2[i].el), o = sbJs.lookOf(r), wf = field('way');
@@ -94,6 +94,7 @@ import { liveOff, sizeOff } from './live.js';
       if (k === 'way') return !TAGS.test(c);
       if (k === 'shape') return c !== 'compartment';   // a compartment's outline, Rectangle or Oval
       if (TAGS.test(c)) return !/^(label|font|tcol|bold|w|h|fill|line|width)$/.test(k);   // Font size as every named glyph (NAMED has tag and terminal)
+      if (k === 'label' && procName(i)) return false;   // a process's name its file gives (Reactome's), shown, not typed (nameFixed)
       if (k === 'label' || k === 'font' || k === 'tcol' || k === 'bold') return !sbJs.NAMED.test(c);   // a name's size, colour and bold where there is a name
       if (k === 'multimer') return !hasMulti(c.replace(/ multimer$/, ''));
       if (k === 'ant') return !hubGroup(i) || sbAnts()[nodes2[i].id] == null;   // a process's or gate's antenna, once it has ports
@@ -300,6 +301,10 @@ import { liveOff, sizeOff } from './live.js';
       if (!keepLook(DEF_KEY, all)) return;
       keepMapChoice('style', 'custom'); keepMapChoice('cols', 'custom'); styleRow(); sbColsRow();
     }
+    // a process's name (Reactome writes each reaction's name on its process): drawn hidden unless Settings, Display, Show
+    // names on processes (yrender rules.md, Process names), shown in Properties' Label row, read only: the writers keep it
+    // as the file has it, and a process's name is not one the editor changes (sbgn_edit write: names of NAMED classes only)
+    function procName(i) { return hubGroup(i) === 'process' && !/^(\?|\\\\|\/\/)?$/.test(nameOf(i).trim()); }
     function hubGroup(i) {
       var c = i != null && nodes2[i] ? sbClasses()[nodes2[i].id] || '' : '';
       return HUB_KINDS.process.indexOf(c) >= 0 ? 'process' : HUB_KINDS.gate.indexOf(c) >= 0 ? 'gate' : null;
