@@ -29219,7 +29219,7 @@
     var R = Math.sqrt(uc * uc + vc * vc + (suu + svv) / n);
     return isFinite(R) && R > 0 ? [uc + mx, vc + my, R] : null;
   }
-  function rmin(ms, A) {
+  function rmin(ms, A, own2) {
     var r = 0, round = 0;
     ms.forEach(function(i, j) {
       var b = boxOf(i), c = Math.abs(Math.cos(A[j])), s = Math.abs(Math.sin(A[j]));
@@ -29227,7 +29227,7 @@
       if (isProc(i)) r = Math.max(r, chord(i, A[j]) / (2 * Math.sin(THETA)));
       round += b[2] * s + b[3] * c + 21;
     });
-    return Math.ceil(Math.max(r, round / (2 * Math.PI)));
+    return Math.ceil(own2 ? r : Math.max(r, round / (2 * Math.PI)));
   }
   function ext(C, i, phi, sg) {
     var R = C[2];
@@ -29366,7 +29366,7 @@
     return [c.x, c.y, c.r];
   }
   function riderList(ms, O) {
-    var mem = {}, onAny = {}, ix = idx(), to = {}, bad = {}, out = [];
+    var mem = {}, onAny = {}, ix = idx(), adj = {}, seen2 = {}, out = [];
     ms.forEach(function(i) {
       mem[i] = 1;
     });
@@ -29377,46 +29377,89 @@
     });
     edges2.forEach(function(e) {
       [[e.s, e.t], [e.t, e.s]].forEach(function(q) {
-        var n = q[0], o = q[1];
-        if (n == null || mem[n] || onAny[n]) return;
-        if (o == null || o === n || !mem[o] || to[n] != null && to[n] !== o) bad[n] = 1;
-        else to[n] = o;
+        var n = q[0];
+        if (n != null && !mem[n] && !onAny[n]) (adj[n] || (adj[n] = [])).push(q[1]);
       });
     });
-    Object.keys(to).forEach(function(k) {
-      var n = +k, m = to[n], p0 = centre(m), q = centre(n);
-      if (!bad[n] && placeable(n) && !nodes2[n].kids.length && Math.hypot(q[0] - p0[0], q[1] - p0[1]) <= 2 * O[2]) out.push({ n, m });
+    Object.keys(adj).forEach(function(k) {
+      var s = +k;
+      if (seen2[s]) return;
+      var part = [], to = {}, bad = false, st = [s];
+      seen2[s] = 1;
+      while (st.length) {
+        var n = st.pop();
+        part.push(n);
+        adj[n].forEach(function(o) {
+          if (o === n) return;
+          if (o == null || onAny[o] && !mem[o]) bad = true;
+          else if (mem[o]) to[o] = 1;
+          else if (!seen2[o]) {
+            seen2[o] = 1;
+            st.push(o);
+          }
+        });
+      }
+      var M = Object.keys(to).map(Number);
+      if (bad || part.length > 8 || !M.length || M.length > 2 || !part.every(function(n2) {
+        return placeable(n2) && !nodes2[n2].kids.length;
+      })) return;
+      if (M.length === 2 && (part.length > 1 || isProc(part[0]))) return;
+      var near2 = part.every(function(n2) {
+        var q = centre(n2);
+        return M.every(function(m) {
+          var p0 = centre(m);
+          return Math.hypot(q[0] - p0[0], q[1] - p0[1]) <= 2 * O[2];
+        });
+      });
+      if (near2) part.forEach(function(n2) {
+        out.push({ n: n2, m: M });
+      });
     });
     return out;
   }
-  function riders(ms, nb, O, R, noPts) {
+  function riders(ms, nb, O, R, noPts, turn2) {
     var pts = {};
+    var go = function(m, p) {
+      if (!nb[m]) return p;
+      var p0 = centre(m), c1 = [nb[m][0] + nb[m][2] / 2, nb[m][1] + nb[m][3] / 2], t = turn2 && turn2[m] || 0, x = p[0] - p0[0], y = p[1] - p0[1], co = Math.cos(t), si = Math.sin(t);
+      return [c1[0] + x * co - y * si, c1[1] + x * si + y * co];
+    };
+    var with1 = function(M, p) {
+      var s = [0, 0];
+      M.forEach(function(m) {
+        var q = go(m, p);
+        s[0] += q[0] / M.length;
+        s[1] += q[1] / M.length;
+      });
+      return s;
+    };
     (R || riderList(ms, O)).forEach(function(r) {
-      var n = r.n, m = r.m;
-      if (!nb[m]) return;
-      var p0 = centre(m), dx = nb[m][0] + nb[m][2] / 2 - p0[0], dy = nb[m][1] + nb[m][3] / 2 - p0[1];
-      if (Math.abs(dx) + Math.abs(dy) < 1e-6) return;
+      var n = r.n, M = [].concat(r.m), q = centre(n), q1 = with1(M, q);
+      if (Math.abs(q1[0] - q[0]) + Math.abs(q1[1] - q[1]) < 1e-6 && !M.some(function(m) {
+        return turn2 && turn2[m];
+      })) return;
       var b = boxOf(n);
-      nb[n] = [b[0] + dx, b[1] + dy, b[2], b[3]].map(function(v) {
+      nb[n] = [q1[0] - b[2] / 2, q1[1] - b[3] / 2, b[2], b[3]].map(function(v) {
         return +fmt(v);
       });
       if (!noPts) edges2.forEach(function(e) {
         if (e.s === n || e.t === n) e.pts.forEach(function(p) {
-          pts[p] = [fmt(num(points[p], "x") + dx), fmt(num(points[p], "y") + dy)];
+          var z = with1(M, [num(points[p], "x"), num(points[p], "y")]);
+          pts[p] = [fmt(z[0]), fmt(z[1])];
         });
       });
     });
     return pts;
   }
-  function settle3(c, C, O, At) {
+  function settle3(c, C, O, At, how) {
     busy++;
     try {
-      settle1(c, C, O, At);
+      settle1(c, C, O, At, how);
     } finally {
       busy--;
     }
   }
-  function settle1(c, C, O, At) {
+  function settle1(c, C, O, At, how) {
     var ix = idx(), ms = c.m.map(function(id) {
       return ix[id];
     }).filter(function(i) {
@@ -29437,14 +29480,21 @@
       var a = At[nodes2[i].id];
       if (a != null) A[j] = a;
     });
-    var nb = {};
+    var nb = {}, stay = how && how.stay || {}, turn2 = null;
     ms.forEach(function(i, j) {
       var b = boxOf(i), p = spot2(C, i, A[j]);
-      nb[i] = [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]].map(function(v) {
+      nb[i] = (stay[nodes2[i].id] ? b : [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]]).map(function(v) {
         return +fmt(v);
       });
     });
-    var pts = riders(ms, nb, O || C);
+    if (how && how.turn) {
+      turn2 = {};
+      ms.forEach(function(i) {
+        var t = how.turn[nodes2[i].id];
+        if (t) turn2[i] = t;
+      });
+    }
+    var pts = riders(ms, nb, O || C, null, false, turn2);
     if (Object.keys(pts).length) setText(import_graphml_edit.default.place(shared.text, [], pts));
     setBoxes(nb);
     if (shared.text.indexOf("style.bead") >= 0 && sbJs.beadIds) {
@@ -29765,37 +29815,233 @@
     }
     return found;
   }
+  function wrapPi(a) {
+    return Math.atan2(Math.sin(a), Math.cos(a));
+  }
+  function wrapUp(a) {
+    var T = 2 * Math.PI;
+    return (a % T + T) % T;
+  }
+  function wayOf(ms, C) {
+    if (ms.length < 3) return 0;
+    var A = ms.map(function(i) {
+      return angleOf(C, centre(i));
+    }), d = A.map(function(a, j) {
+      return wrapPi(A[(j + 1) % A.length] - a);
+    });
+    if (d.every(function(x) {
+      return x > 1e-6;
+    })) return 1;
+    if (d.every(function(x) {
+      return x < -1e-6;
+    })) return -1;
+    return 0;
+  }
+  function spreadOf(P) {
+    var cx = 0, cy = 0;
+    P.forEach(function(p) {
+      cx += p[0] / P.length;
+      cy += p[1] / P.length;
+    });
+    var mx = 0, mean = 0;
+    P.forEach(function(p) {
+      var d = Math.hypot(p[0] - cx, p[1] - cy);
+      mx = Math.max(mx, d);
+      mean += d / P.length;
+    });
+    return { c: [cx, cy], max: mx, mean };
+  }
+  function push2(order, A0, fix, C, sg) {
+    var n = order.length, A = A0.slice();
+    for (var r = 0; r < 5; r++) {
+      var ok = true;
+      for (var j = 0; j < n; j++) {
+        var j2 = (j + 1) % n, gg = wrapUp(sg * (A[j2] - A[j])), i1 = order[j], i2 = order[j2];
+        if (gg > 0 && roomy2(C, i1, A[j], i2, A[j2], sg, gg)) continue;
+        ok = false;
+        if (r === 4) return null;
+        if (fix[j] && fix[j2]) return null;
+        var lo = gg, hi = Math.max(gg, 1e-3);
+        while (hi < 2 * Math.PI && !roomy2(C, i1, A[j], i2, A[j2] + sg * (hi - gg), sg, hi)) hi *= 1.5;
+        if (hi >= 2 * Math.PI) return null;
+        for (var b = 0; b < 30; b++) {
+          var mid = (lo + hi) / 2;
+          if (roomy2(C, i1, A[j], i2, A[j2] + sg * (mid - gg), sg, mid)) hi = mid;
+          else lo = mid;
+        }
+        var d = hi - gg + 1e-4;
+        if (fix[j]) A[j2] += sg * d;
+        else if (fix[j2]) A[j] -= sg * d;
+        else {
+          A[j] -= sg * d / 2;
+          A[j2] += sg * d / 2;
+        }
+      }
+      var tot = 0;
+      for (var k = 0; k < n; k++) {
+        var g = wrapUp(sg * (A[(k + 1) % n] - A[k]));
+        if (g <= 0) return null;
+        tot += g;
+      }
+      if (Math.abs(tot - 2 * Math.PI) > 1e-6) return null;
+      if (ok) return A;
+    }
+    return null;
+  }
+  function placeIn(order, free2) {
+    var n = order.length, mols = order.filter(function(i) {
+      return !isProc(i);
+    }), all = order.map(centre), sp = spreadOf(all);
+    if (sp.max < 1) return null;
+    var P = mols.length >= 3 ? mols.map(centre) : [], F, sp2;
+    if (!P.length) {
+      var F0 = fit(all);
+      order.forEach(function(i) {
+        P = P.concat(isProc(i) && F0 ? onPts(F0, i, 0, free2) : [centre(i)]);
+      });
+    }
+    F = fit(P);
+    sp2 = spreadOf(P);
+    if (!F || F[2] > 2 * sp2.max) F = [sp2.c[0], sp2.c[1], sp2.mean];
+    if (!(F[2] > 0)) return null;
+    var round = order.every(function(i) {
+      return onIt(F, i);
+    });
+    var C = round || !gridSet.snap ? F.slice() : [Math.round(F[0] / gridSet.step) * gridSet.step, Math.round(F[1] / gridSet.step) * gridSet.step, F[2]];
+    var sg = wayOf(order, C) || (mols.length >= 3 ? wayOf(mols, C) : 0);
+    if (!sg) return null;
+    var A = order.map(function(i) {
+      return angleOf(C, centre(i));
+    }), fix = order.map(function() {
+      return false;
+    }), M = [];
+    order.forEach(function(i, j) {
+      if (!isProc(i)) M.push(j);
+    });
+    if (!M.length) return null;
+    var taken2 = {};
+    for (var q = 0; q < M.length; q++) {
+      var j0 = M[q], j1 = M[(q + 1) % M.length], g = M.length === 1 ? 2 * Math.PI : wrapUp(sg * (A[j1] - A[j0])), run = [];
+      for (var k = (j0 + 1) % n; k !== j1; k = (k + 1) % n) run.push(k);
+      if (!run.length) continue;
+      if (round) continue;
+      if (free2) {
+        run.forEach(function(k3, t2) {
+          A[k3] = A[j0] + sg * g * (t2 + 1) / (run.length + 1);
+        });
+        continue;
+      }
+      var last = 0;
+      for (var t = 0; t < run.length; t++) {
+        var k2 = run[t], best = -1, bd = Infinity;
+        PLACES3.forEach(function(pl, pk) {
+          if (taken2[pk]) return;
+          var w = wrapUp(sg * (pl - A[j0]));
+          if (w <= last + 1e-6 || w >= g - 1e-6) return;
+          var d = Math.abs(wrapPi(pl - angleOf(C, centre(order[k2]))));
+          if (d < bd) {
+            bd = d;
+            best = pk;
+          }
+        });
+        if (best < 0) return null;
+        taken2[best] = 1;
+        last = wrapUp(sg * (PLACES3[best] - A[j0]));
+        A[k2] = PLACES3[best];
+        fix[k2] = true;
+      }
+    }
+    if (!free2) order.forEach(function(i, j) {
+      if (isProc(i)) fix[j] = true;
+    });
+    C[2] = Math.max(C[2], rmin(order, A, true));
+    var A1 = push2(order, A, fix, C, sg);
+    if (!A1) {
+      var R2 = Math.max(C[2], pairMin(order, A));
+      if (R2 > 2 * Math.max(C[2], rmin(order, A))) return null;
+      C[2] = R2;
+      A1 = push2(order, A, fix, C, sg);
+      if (!A1) return null;
+    }
+    A = A1;
+    var at2 = {}, stay = {};
+    order.forEach(function(i, j) {
+      var id = nodes2[i].id;
+      at2[id] = A[j];
+      var q2 = spot2(C, i, A[j]), o = centre(i);
+      if (Math.hypot(q2[0] - o[0], q2[1] - o[1]) < 0.01) stay[id] = 1;
+    });
+    return { C: C.map(function(v) {
+      return +fmt(v);
+    }), at: at2, stay };
+  }
+  function placeEven(order, free2) {
+    var cs = order.map(centre), sp = spreadOf(cs), one = sp.max < 1;
+    var A = angles(order, free2), sg = one ? 1 : wayOf(order, sp.c) || 0;
+    if (!sg) {
+      var w = 0;
+      order.forEach(function(i, j) {
+        w += wrapPi(angleOf(sp.c, centre(order[(j + 1) % order.length])) - angleOf(sp.c, centre(i)));
+      });
+      sg = w < 0 ? -1 : 1;
+    }
+    if (sg < 0) A = A.map(function(a) {
+      return Math.PI - a;
+    });
+    var r0 = Math.max(rmin(order, A), pairMin(order, A)), C = onGridC([Math.round(sp.c[0]), Math.round(sp.c[1]), Math.max(r0, Math.round(sp.mean))], r0);
+    var cost = function(dl2) {
+      var s = 0;
+      order.forEach(function(i, j) {
+        var p = spot2(C, i, A[j] + dl2), q = cs[j];
+        s += Math.hypot(p[0] - q[0], p[1] - q[1]);
+      });
+      return s;
+    };
+    var dl = 0;
+    if (!one) {
+      var steps = !free2 && order.some(isProc) ? [0, 1, 2, 3].map(function(k) {
+        return k * Math.PI / 2;
+      }) : Array.apply(null, Array(360)).map(function(x, k) {
+        return k * Math.PI / 180;
+      });
+      var bc = Infinity;
+      steps.forEach(function(s) {
+        var v = cost(s);
+        if (v < bc - 1e-9) {
+          bc = v;
+          dl = s;
+        }
+      });
+      if (steps.length > 4) for (var f = -10; f <= 10; f++) {
+        var s2 = dl + f * Math.PI / 1800, v2 = cost(s2);
+        if (v2 < bc - 1e-9) {
+          bc = v2;
+          dl = s2;
+        }
+      }
+    }
+    A = A.map(function(a) {
+      return a + dl;
+    });
+    var r1 = Math.max(rmin(order, A), pairMin(order, A));
+    if (r1 > C[2]) C = onGridC([C[0], C[1], r1], r1);
+    var at2 = {}, turn2 = {};
+    order.forEach(function(i, j) {
+      var id = nodes2[i].id;
+      at2[id] = A[j];
+      if (!one) turn2[id] = wrapPi(A[j] - angleOf(C, cs[j]));
+    });
+    return { C, at: at2, turn: turn2 };
+  }
   function make() {
     var free2 = !!(V.beads && V.circles), order = loopFor(shared.selN.slice(), free2);
     if (!order) return;
-    var A = angles(order, free2), cs = order.map(centre), cx = 0, cy = 0;
-    cs.forEach(function(p) {
-      cx += p[0] / cs.length;
-      cy += p[1] / cs.length;
-    });
-    var mean = 0;
-    cs.forEach(function(p) {
-      mean += Math.hypot(p[0] - cx, p[1] - cy) / cs.length;
-    });
-    var r0 = Math.max(rmin(order, A), free2 ? pairMin(order, A) : 0), C = onGridC([Math.round(cx), Math.round(cy), Math.max(r0, Math.round(mean))], r0);
+    var how = placeIn(order, free2) || placeEven(order, free2), C = how.C;
     var c = { id: "", x: C[0], y: C[1], r: C[2], m: order.map(function(i) {
       return nodes2[i].id;
     }) }, ids = c.m.slice();
     commit(null, { name: "made a circle", sel: ids, parsed: true, write: function() {
-      var nb = {};
-      busy++;
-      order.forEach(function(i, j) {
-        var b = boxOf(i), p = spot2(C, i, A[j]);
-        nb[i] = [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]].map(function(v) {
-          return +fmt(v);
-        });
-      });
-      try {
-        setBoxes(nb);
-        settle3(c, C, C);
-      } finally {
-        busy--;
-      }
+      settle3(c, C, null, how.at, how);
       var L = list2();
       L.forEach(function(o) {
         o.m = o.m.filter(function(id) {

@@ -20,29 +20,31 @@
 //      processes at any angle: the process slides, its square turned with it during the drag and after;
 //   7f. such a drag cancelled by Esc, then the arrow keys: both moved as one;
 //   8. pulled onto a stop (7 px for a pointer move of 3): shown eased, positions between over a few frames, at the stop;
-//   6. Snap to grid on (step 8): a circle made has its centre on the grid and its diameter a whole number of steps;
-//      moved by a drag, still so; a diameter typed (285) kept through a move, the centre on the grid.
+//   6. Snap to grid on (step 8): a circle made on a ring already round is left where it is (forgiving.md, A7, before
+//      the grid; tests/circle-inplace.js, grid, for a drawing not round); moved by a drag, the centre on the grid; a diameter typed (285) kept through a move, the centre on the grid.
 // Nothing is saved (no token). No script error.
 //   node tests/circle-stops.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
 var OM = require('./lib/open-map.js'), room = require('./lib/circle-room.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
-// the loop of circle-keys.js (three molecules S0..S2, three processes), and process X at (520, 218) consuming S1 (Make a
-// circle puts S1 upper right, at -45 degrees: X's level line crosses its free arc about 6 degrees from it)
+// the loop of circle-keys.js (three molecules S0..S2, three processes), and process X at (520, 218) consuming S1; drawn
+// where Make a circle in place keeps it (notes/make-a-circle/forgiving.md, A): S1 upper right, at -45 degrees (X's level
+// line crosses its free arc about 6 degrees from it), the processes at the top, right and bottom places
+var MA = [180, -45, 45], PA = [-90, 0, 90];
 function MAP(lbl) {
   var n = 3, r = 130, at = function (deg) { var a = deg * Math.PI / 180; return [300 + r * Math.cos(a), 300 + r * Math.sin(a)]; }, f = function (v) { return v.toFixed(2); }, s = '';
   for (var i = 0; i < n; i++) {
-    var m = at(360 * i / n), p = at(360 * (i + 0.5) / n);
+    var m = at(MA[i]), p = at(PA[i]);
     s += '<glyph id="m' + i + '" class="simple chemical"><label text="' + lbl + i + '"/><bbox x="' + f(m[0] - 15) + '" y="' + f(m[1] - 15) + '" w="30" h="30"/></glyph>\n';
     s += '<glyph id="p' + i + '" class="process" orientation="horizontal"><bbox x="' + f(p[0] - 10) + '" y="' + f(p[1] - 10) + '" w="20" h="20"/><port id="p' + i + '.1" x="' + f(p[0] - 20) + '" y="' + f(p[1]) + '"/><port id="p' + i + '.2" x="' + f(p[0] + 20) + '" y="' + f(p[1]) + '"/></glyph>\n';
   }
   for (var j = 0; j < n; j++) {
-    var a = at(360 * j / n), q = at(360 * (j + 0.5) / n), b = at(360 * (j + 1) / n);
+    var a = at(MA[j]), q = at(PA[j]), b = at(MA[(j + 1) % n]);
     s += '<arc id="c' + j + '" class="consumption" source="m' + j + '" target="p' + j + '.1"><start x="' + f(a[0]) + '" y="' + f(a[1]) + '"/><end x="' + f(q[0] - 20) + '" y="' + f(q[1]) + '"/></arc>\n';
     s += '<arc id="r' + j + '" class="production" source="p' + j + '.2" target="m' + ((j + 1) % n) + '"><start x="' + f(q[0] + 20) + '" y="' + f(q[1]) + '"/><end x="' + f(b[0]) + '" y="' + f(b[1]) + '"/></arc>\n';
   }
   s += '<glyph id="x" class="process" orientation="horizontal"><bbox x="510" y="208" w="20" h="20"/><port id="x.1" x="500" y="218"/><port id="x.2" x="540" y="218"/></glyph>\n';
-  var m1 = at(120);
+  var m1 = at(MA[1]);
   s += '<arc id="cx" class="consumption" source="m1" target="x.1"><start x="' + f(m1[0]) + '" y="' + f(m1[1]) + '"/><end x="500" y="218"/></arc>\n';
   return '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map id="m" language="process description">\n' + s + '</map></sbgn>\n';
 }
@@ -366,12 +368,12 @@ function MAP(lbl) {
   await open('stops-grid.sbgn', MAP('G'), '"G2"');
   await tick('m2-set-ring', true); await tick('m2-set-bead', false);
   var c6 = await make(), on8 = function (v) { return Math.abs(v / 8 - Math.round(v / 8)) < 1e-6; };
-  ok('6. made with Snap to grid: centre on the grid, diameter whole steps (' + [c6.x, c6.y, 2 * c6.r].join(', ') + ')', on8(c6.x) && on8(c6.y) && on8(2 * c6.r));
+  ok('6. made with Snap to grid on a ring already round: left where it is, not put on the grid (' + [c6.x, c6.y, 2 * c6.r].join(', ') + ')', Math.abs(c6.x - 300) < 0.1 && Math.abs(c6.y - 300) < 0.1 && Math.abs(2 * c6.r - 260) < 0.1);
   var R6 = await ring();
   await page.mouse.click(R6.c[0], R6.c[1]); await page.waitForTimeout(500);
   await page.mouse.move(R6.c[0], R6.c[1]); await page.mouse.down(); await page.mouse.move(R6.c[0] + 23, R6.c[1] + 17, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(1500);
   var c7 = (await circles())[0];
-  ok('6. moved: still on the grid (' + [c7.x, c7.y, 2 * c7.r].join(', ') + '), moved', on8(c7.x) && on8(c7.y) && on8(2 * c7.r) && (c7.x !== c6.x || c7.y !== c6.y));
+  ok('6. moved: the centre on the grid, the diameter kept (' + [c7.x, c7.y, 2 * c7.r].join(', ') + '), moved', on8(c7.x) && on8(c7.y) && c7.r === c6.r && (c7.x !== c6.x || c7.y !== c6.y));
   var R7 = await ring();
   await page.mouse.click(R7.c[0], R7.c[1]); await page.waitForTimeout(500);
   await page.fill('#m2-ed-cdiam', '285'); await page.press('#m2-ed-cdiam', 'Enter'); await page.waitForTimeout(1500);

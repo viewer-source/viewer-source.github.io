@@ -103,7 +103,7 @@ function LOOP(n, r, lbl) {
   var make = async function (on) {   // everything selected, Make a circle on the first molecule's right-click
     await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
     var e0 = await nodeAt(on || 'm0'); await page.mouse.click(e0[0], e0[1], { button: 'right' }); await page.waitForTimeout(400);
-    await page.click('.m2-cx >> text="Make a circle"'); await page.waitForTimeout(1500);
+    if (await page.$('.m2-cx >> text="Make a circle"')) { await page.click('.m2-cx >> text="Make a circle"'); await page.waitForTimeout(1500); }   // not offered where it makes no circle
     await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.waitForTimeout(400);
     return (await circles())[0];
   };
