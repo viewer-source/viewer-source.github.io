@@ -269,7 +269,7 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   R = await ring();
   if (!R.sel) { await page.mouse.click(R.c[0], R.c[1]); await page.waitForTimeout(600); }
   R = await ring(); var selItems = await menuAt([R.c[0], R.c[1]]);
-  ok('the selected circle\'s right-click: Remove circle, keep nodes', selItems.some(function (x) { return x.indexOf('Remove circle, keep nodes') === 0; }) && !selItems.some(function (x) { return x.indexOf('Delete') === 0; }), JSON.stringify(selItems));
+  ok('the selected circle\'s right-click: Remove circle', selItems.some(function (x) { return x.indexOf('Remove circle') === 0; }) && !selItems.some(function (x) { return x.indexOf('Delete') === 0; }), JSON.stringify(selItems));
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   R = await ring();
   if (!R.sel) { await page.mouse.click(R.c[0], R.c[1]); await page.waitForTimeout(600); }

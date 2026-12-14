@@ -254,12 +254,13 @@ import { livePose } from './live.js';
 
     // ---- writing: every member put on circle C (at its angle from the old centre O; a process at its nearest free
     // place), the processes' ports set, the lines between neighbouring members laid along it; into the step under way
-    function settle(c, C, O) { busy++; try { settle1(c, C, O); } finally { busy--; } }
-    function settle1(c, C, O) {
+    function settle(c, C, O, At) { busy++; try { settle1(c, C, O, At); } finally { busy--; } }
+    function settle1(c, C, O, At) {   // At: member id -> its angle, in place of its angle from O (Distribute nodes evenly)
       var ix = idx(), ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
       if (!ms.length) return;
       var A = ms.map(function (i) { return angleOf(O || C, centre(i)); }), taken = {};
       if (!anyAng(c)) ms.forEach(function (i, j) { if (!isProc(i)) return; var k = nearPlace(A[j], taken); if (k < 0) return; taken[k] = 1; A[j] = PLACES[k]; });
+      if (At) ms.forEach(function (i, j) { var a = At[nodes2[i].id]; if (a != null) A[j] = a; });
       var nb = {};
       ms.forEach(function (i, j) { var b = boxOf(i), p = spot(C, i, A[j]); nb[i] = [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]].map(function (v) { return +fmt(v); }); });
       var pts = riders(ms, nb, O || C);   // an enzyme beside its process moves with it, its lines' bend points too
@@ -1103,6 +1104,77 @@ import { livePose } from './live.js';
       } });
       sel = -1; paint();
     }
+    // ---- Distribute nodes evenly (book/distribute-evenly.html): equal room between neighbours, measured along the circle
+    // from where one member's shape leaves it to where the next one's meets it, the order round the circle kept. Anchors keep
+    // their place and the others are spread in each stretch between two anchors: a process of a circle keeping to the four
+    // places; a member lined up with a node off the circle joined to it (its centre in that node's row or column); with
+    // members selected (only), every member not selected. With no anchor the member nearest the top stays.
+    function anchored(c, i, only) {
+      if (isProc(i) && !anyAng(c)) return true;
+      if (only) return only.indexOf(i) < 0;
+      var ci = centre(i), ix = idx(), mem = {};
+      c.m.forEach(function (id) { if (ix[id] != null) mem[ix[id]] = 1; });
+      return edges2.some(function (e) {
+        var j = e.s === i ? e.t : e.t === i ? e.s : null;
+        if (j == null || j === i || mem[j] || nodes2[j].comp) return false;
+        var q = centre(j);
+        return Math.abs(q[0] - ci[0]) < 0.5 || Math.abs(q[1] - ci[1]) < 0.5;
+      });
+    }
+    // the angles on circle C (same centre as c's): member id -> angle for those that move; null when none can move;
+    // tight: true when some neighbours would lack room (the circle then grown by the caller)
+    function evenAngles(c, C, only) {
+      var TAU = 2 * Math.PI, ms = memberIdx(c);
+      if (ms.length < 2) return null;
+      var o = ms.map(function (i) { return { i: i, a: angleOf(C, centre(i)), fix: anchored(c, i, only) }; }).sort(function (p, q) { return p.a - q.a; });
+      if (!o.some(function (p) { return p.fix; })) {
+        var top = o.reduce(function (b, p) { var d = function (x) { return Math.abs(Math.atan2(Math.sin(x.a + Math.PI / 2), Math.cos(x.a + Math.PI / 2))); }; return d(p) < d(b) ? p : b; });
+        top.fix = true;
+      }
+      if (o.every(function (p) { return p.fix; })) return null;
+      o.forEach(function (p) { p.w = p.a; });
+      var n = o.length, R = C[2];
+      o.forEach(function (P, k) {
+        if (!P.fix) return;
+        var mv = [], q = (k + 1) % n;
+        while (!o[q].fix) { mv.push(o[q]); q = (q + 1) % n; }
+        if (!mv.length) return;
+        var Q = o[q], span = ((Q.a - P.a) % TAU + TAU) % TAU;
+        if (span < 1e-9) span = TAU;   // one anchor: the stretch runs round to it
+        for (var it = 0; it < 6; it++) {   // the extents along the circle depend on the angles: a few rounds settle them
+          var e0 = ext(C, P.i, P.a, 1), tot = e0 + ext(C, Q.i, Q.a, -1);
+          mv.forEach(function (m) { tot += ext(C, m.i, m.w, -1) + ext(C, m.i, m.w, 1); });
+          var gap = (span * R - tot) / (mv.length + 1), pos = P.a * R + e0;
+          mv.forEach(function (m) { pos += gap + ext(C, m.i, m.w, -1); m.w = pos / R; pos += ext(C, m.i, m.w, 1); });
+        }
+      });
+      var out = {}, moved = false, tight = false;
+      o.forEach(function (p, k) {
+        var q = o[(k + 1) % n], g = ((q.w - p.w) % TAU + TAU) % TAU;
+        if ((!p.fix || !q.fix) && !roomy(C, p.i, p.w, q.i, q.w, 1, g)) tight = true;   // two anchors side by side are left as they are
+        if (!p.fix) { out[nodes2[p.i].id] = p.w; if (Math.abs(Math.atan2(Math.sin(p.w - p.a), Math.cos(p.w - p.a))) * R > 0.5) moved = true; }
+      });
+      return { at: out, moved: moved, tight: tight };
+    }
+    // k: the circle's index; only: the members to move (indices), else every member not an anchor. One undo step; nothing
+    // when nothing moves
+    function distribute(k, only) {
+      var L = list(), c = L[k];
+      if (!c) return;
+      var C0 = circleOf(c), R = C0[2], res = null;
+      for (var g = 0; g < 40; g++) { res = evenAngles(c, [C0[0], C0[1], R], only); if (!res || !res.tight) break; R *= 1.05; }
+      if (!res || (!res.moved && R === C0[2])) return;
+      var C = [C0[0], C0[1], Math.round(R * 100) / 100];
+      commit(null, { name: 'distributed evenly', parsed: true, keepSel: true, write: function () { settle(c, C, C0, res.at); save(L); } });
+      paint();
+    }
+    // the members selected with the one right-clicked (i), all on one circle: that circle's index and the members, else null
+    function evenSel(i) {
+      var ix = idx(), L = list(), id = nodes2[i].id, k = L.findIndex(function (c) { return c.m.indexOf(id) >= 0; });
+      if (k < 0 || shared.selN.indexOf(i) < 0) return null;
+      var on = shared.selN.filter(function (j) { return L[k].m.indexOf(nodes2[j].id) >= 0; });
+      return on.length >= 2 && on.length === shared.selN.length ? { k: k, ms: on } : null;
+    }
     // Take off the circle, a member's right-click: as a Shift drag off it that does not move it (dropped), one undo step:
     // it leaves the circle, its circle lines plain and straight, a process level or upright again, the circle kept
     function takeOff(i) {
@@ -1165,13 +1237,15 @@ import { livePose } from './live.js';
       if (!active() || !rclick) return null;
       var lc = lineCircle(rclick);
       if (lc >= 0 && lc !== sel) { shared.selN = []; shared.selE = []; shared.selP = []; sel = lc; note = ''; paint(); }   // shown selected, as a click there selects it, so its menu's Remove circle names what it takes
-      if (ownAt(rclick)) return { del: remove, delName: 'Remove circle, keep nodes' };
+      if (ownAt(rclick)) { var k0 = sel, ev = list()[k0] && memberIdx(list()[k0]).length >= 2 ? function () { distribute(k0); } : null; return { del: remove, delName: 'Remove circle', even: ev }; }
       var h = hit(rclick), q = {};
       if (h && h.n != null && h.p == null && list().some(function (c) { return c.m.indexOf(nodes2[h.n].id) >= 0; })) { var n0 = h.n; q.off = function () { takeOff(n0); }; }   // a member: Take off the circle, Circles ticked or not (as Delete)
+      var es = q.off && evenSel(h.n);
+      if (es) q.even = function () { distribute(es.k, es.ms); };   // several members of one circle selected: only they are spread (Circles ticked or not, as Take off the circle)
       if (!V.circles) return q.off ? q : null;   // Make a circle and Add circle with Settings, Proposed extensions, Circles ticked; a circle on the map stays selectable and deletable
       if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2 && loopFor(shared.selN.slice(), !!(V.beads && V.circles))) q.make = make;   // offered only where it makes a circle
       if (!q.off && !q.make && emptyClick() && !edgeAt(rclick)) { var P = rclick.slice(); return { add: function () { add(P); } }; }
-      return q.off || q.make ? q : null;
+      return q.off || q.make || q.even ? q : null;
     };
     window.m2EditCircles = function () { return active() ? list() : []; };   // the tests read the circles kept
     window.m2EditCirclesKey = function () { return mapKey(); };   // and the name an earlier version kept them by in this browser

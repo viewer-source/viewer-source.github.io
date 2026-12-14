@@ -20621,7 +20621,7 @@
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
         ["Right click on a node of a selection: Make a circle (Settings, Circles)", "the selected nodes joined in one loop put on a circle: molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes. With Process on its line ticked too: every member at its own angle, each process turned with the circle, any number of processes", "SBGN-ML, GraphML"],
-        ["Right click on empty space: Add circle (Settings, Circles)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it, when Process on its line is ticked too), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside moves it with them, Delete (its right-click: Remove circle, keep nodes) removes it and keeps the nodes where they are, its lines straight; a member's right-click: Take off the circle", "SBGN-ML, GraphML"],
+        ["Right click on empty space: Add circle (Settings, Circles)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it, when Process on its line is ticked too), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside moves it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; Distribute nodes evenly on its right-click spreads its members with equal room between them (processes at the four places and members lined up with a node off the circle stay; several members selected: only they move); a member's right-click: Take off the circle", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on a process: Put on line (Settings, Process on its line)", "the process on the straight line between its two neighbours, turned with it; dragged, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
@@ -28430,15 +28430,15 @@
     });
     return pts;
   }
-  function settle3(c, C, O) {
+  function settle3(c, C, O, At) {
     busy++;
     try {
-      settle1(c, C, O);
+      settle1(c, C, O, At);
     } finally {
       busy--;
     }
   }
-  function settle1(c, C, O) {
+  function settle1(c, C, O, At) {
     var ix = idx(), ms = c.m.map(function(id) {
       return ix[id];
     }).filter(function(i) {
@@ -28454,6 +28454,10 @@
       if (k < 0) return;
       taken2[k] = 1;
       A[j] = PLACES3[k];
+    });
+    if (At) ms.forEach(function(i, j) {
+      var a = At[nodes2[i].id];
+      if (a != null) A[j] = a;
     });
     var nb = {};
     ms.forEach(function(i, j) {
@@ -29836,6 +29840,107 @@
     sel = -1;
     paint();
   }
+  function anchored(c, i, only) {
+    if (isProc(i) && !anyAng(c)) return true;
+    if (only) return only.indexOf(i) < 0;
+    var ci = centre(i), ix = idx(), mem = {};
+    c.m.forEach(function(id) {
+      if (ix[id] != null) mem[ix[id]] = 1;
+    });
+    return edges2.some(function(e) {
+      var j = e.s === i ? e.t : e.t === i ? e.s : null;
+      if (j == null || j === i || mem[j] || nodes2[j].comp) return false;
+      var q = centre(j);
+      return Math.abs(q[0] - ci[0]) < 0.5 || Math.abs(q[1] - ci[1]) < 0.5;
+    });
+  }
+  function evenAngles(c, C, only) {
+    var TAU = 2 * Math.PI, ms = memberIdx(c);
+    if (ms.length < 2) return null;
+    var o = ms.map(function(i) {
+      return { i, a: angleOf(C, centre(i)), fix: anchored(c, i, only) };
+    }).sort(function(p, q) {
+      return p.a - q.a;
+    });
+    if (!o.some(function(p) {
+      return p.fix;
+    })) {
+      var top = o.reduce(function(b, p) {
+        var d = function(x) {
+          return Math.abs(Math.atan2(Math.sin(x.a + Math.PI / 2), Math.cos(x.a + Math.PI / 2)));
+        };
+        return d(p) < d(b) ? p : b;
+      });
+      top.fix = true;
+    }
+    if (o.every(function(p) {
+      return p.fix;
+    })) return null;
+    o.forEach(function(p) {
+      p.w = p.a;
+    });
+    var n = o.length, R = C[2];
+    o.forEach(function(P, k) {
+      if (!P.fix) return;
+      var mv2 = [], q = (k + 1) % n;
+      while (!o[q].fix) {
+        mv2.push(o[q]);
+        q = (q + 1) % n;
+      }
+      if (!mv2.length) return;
+      var Q = o[q], span = ((Q.a - P.a) % TAU + TAU) % TAU;
+      if (span < 1e-9) span = TAU;
+      for (var it = 0; it < 6; it++) {
+        var e0 = ext(C, P.i, P.a, 1), tot = e0 + ext(C, Q.i, Q.a, -1);
+        mv2.forEach(function(m) {
+          tot += ext(C, m.i, m.w, -1) + ext(C, m.i, m.w, 1);
+        });
+        var gap = (span * R - tot) / (mv2.length + 1), pos = P.a * R + e0;
+        mv2.forEach(function(m) {
+          pos += gap + ext(C, m.i, m.w, -1);
+          m.w = pos / R;
+          pos += ext(C, m.i, m.w, 1);
+        });
+      }
+    });
+    var out = {}, moved = false, tight = false;
+    o.forEach(function(p, k) {
+      var q = o[(k + 1) % n], g = ((q.w - p.w) % TAU + TAU) % TAU;
+      if ((!p.fix || !q.fix) && !roomy2(C, p.i, p.w, q.i, q.w, 1, g)) tight = true;
+      if (!p.fix) {
+        out[nodes2[p.i].id] = p.w;
+        if (Math.abs(Math.atan2(Math.sin(p.w - p.a), Math.cos(p.w - p.a))) * R > 0.5) moved = true;
+      }
+    });
+    return { at: out, moved, tight };
+  }
+  function distribute(k, only) {
+    var L = list2(), c = L[k];
+    if (!c) return;
+    var C0 = circleOf(c), R = C0[2], res = null;
+    for (var g = 0; g < 40; g++) {
+      res = evenAngles(c, [C0[0], C0[1], R], only);
+      if (!res || !res.tight) break;
+      R *= 1.05;
+    }
+    if (!res || !res.moved && R === C0[2]) return;
+    var C = [C0[0], C0[1], Math.round(R * 100) / 100];
+    commit(null, { name: "distributed evenly", parsed: true, keepSel: true, write: function() {
+      settle3(c, C, C0, res.at);
+      save2(L);
+    } });
+    paint();
+  }
+  function evenSel(i) {
+    var ix = idx(), L = list2(), id = nodes2[i].id, k = L.findIndex(function(c) {
+      return c.m.indexOf(id) >= 0;
+    });
+    if (k < 0 || shared.selN.indexOf(i) < 0) return null;
+    var on2 = shared.selN.filter(function(j) {
+      return L[k].m.indexOf(nodes2[j].id) >= 0;
+    });
+    return on2.length >= 2 && on2.length === shared.selN.length ? { k, ms: on2 } : null;
+  }
   function takeOff(i) {
     var L = list2(), id = nodes2[i].id, k = L.findIndex(function(c2) {
       return c2.m.indexOf(id) >= 0;
@@ -29980,7 +30085,12 @@
         note3 = "";
         paint();
       }
-      if (ownAt(rclick)) return { del: remove, delName: "Remove circle, keep nodes" };
+      if (ownAt(rclick)) {
+        var k0 = sel, ev = list2()[k0] && memberIdx(list2()[k0]).length >= 2 ? function() {
+          distribute(k0);
+        } : null;
+        return { del: remove, delName: "Remove circle", even: ev };
+      }
       var h = hit(rclick), q = {};
       if (h && h.n != null && h.p == null && list2().some(function(c) {
         return c.m.indexOf(nodes2[h.n].id) >= 0;
@@ -29990,6 +30100,10 @@
           takeOff(n0);
         };
       }
+      var es = q.off && evenSel(h.n);
+      if (es) q.even = function() {
+        distribute(es.k, es.ms);
+      };
       if (!V.circles) return q.off ? q : null;
       if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2 && loopFor(shared.selN.slice(), !!(V.beads && V.circles))) q.make = make;
       if (!q.off && !q.make && emptyClick() && !edgeAt(rclick)) {
@@ -29998,7 +30112,7 @@
           add(P);
         } };
       }
-      return q.off || q.make ? q : null;
+      return q.off || q.make || q.even ? q : null;
     };
     window.m2EditCircles = function() {
       return active() ? list2() : [];
