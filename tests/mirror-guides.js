@@ -15,6 +15,9 @@
 //   7. ADP of the third the same from ADP of the first;
 //   8. ATP of the third where the process beside the line would put it: no guide of kind next;
 //   9. the side participant of the process beside the line: no guide of kind next (its process is on no line);
+//   on a copy of the urea cycle with its processes on their lines (proposal-urea-cycle.sbgn), GOT and its turned process:
+//   11. GOT 2 units beside the line square to the process's line through its centre: onto it, kind axis-turned;
+//   12. a real drag of GOT to the same place: on that line after the drop, a guide shown during the drag;
 // Nothing is saved (no token). No script error.
 //   node tests/mirror-guides.js [base address] [viewer folder: its editor served in place of the page's] --data=<the site's data, cloned>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os');
@@ -143,6 +146,29 @@ async function drag(page, from, to, alt) {
   ok('8. no place from the process beside the line (kinds ' + (r8.y.join(' ') || 'none') + ')', r8.y.indexOf('next') < 0);
   var r9 = await snapAt(page, 'sp4', 0, 0);
   ok('9. the process beside the line gives its own participant no such guide (kinds ' + (r9.x.concat(r9.y).join(' ') || 'none') + ')', r9.x.concat(r9.y).indexOf('next') < 0);
+  // ---- a turned process: its cross axis
+  var f4 = path.join(dir, 'axis-turned-test.sbgn');
+  fs.copyFileSync(path.join(data, 'maps/proposal-urea-cycle.sbgn'), f4);
+  page = await open(b, f4);
+  var got = await boxOf(page, 'epGOT'), r0 = await snapAt(page, 'epGOT', 0, 0);
+  var r10 = null, O, nn;
+  for (var t = -3; t <= 3 && !r10; t++) {   // find the axis from a place near it: its line comes back with the snap
+    var q = await snapAt(page, 'epGOT', 0, t * 8);
+    if (q.turned) q.turned.forEach(function (l) { if (l.axis) { r10 = q; O = l.R; nn = l.dir; } });
+  }
+  if (!r10) { ok('11. the cross axis of GOT\'s turned process offered somewhere near GOT', false); }
+  else {
+    var uu = [nn[1], -nn[0]], v = [got[0] - O[0], got[1] - O[1]], bn = v[0] * nn[0] + v[1] * nn[1];
+    var T4 = [O[0] + bn * nn[0] + 2 * uu[0], O[1] + bn * nn[1] + 2 * uu[1]];   // 2 units off the axis, along the process's line
+    var r11 = await snapAt(page, 'epGOT', T4[0] - got[0], T4[1] - got[1]);
+    var at11 = [got[0] + r11.dx, got[1] + r11.dy], off11 = (at11[0] - O[0]) * uu[0] + (at11[1] - O[1]) * uu[1];
+    ok('11. GOT onto the line square to its turned process (' + off11.toFixed(3) + ' off it, kinds ' + r11.y.join(' ') + ')', Math.abs(off11) < 0.05 && r11.y.indexOf('axis-turned') >= 0);
+    var gA = await scrOf(page, 'epGOT'), gB = await scrOf(page, 'glu'), mG = await boxOf(page, 'glu'), sg = (gB[0] - gA[0]) / (mG[0] - got[0]);
+    await page.keyboard.press('Escape'); await page.mouse.click(gA[0], gA[1]); await page.waitForTimeout(400);
+    var shown4 = await drag(page, gA, [gA[0] + (T4[0] - got[0]) * sg, gA[1] + (T4[1] - got[1]) * sg]);
+    var g1 = await boxOf(page, 'epGOT'), off12 = (g1[0] - O[0]) * uu[0] + (g1[1] - O[1]) * uu[1];
+    ok('12. GOT dropped beside that line: on it (' + off12.toFixed(3) + ' off), a guide shown (' + shown4 + ')', Math.abs(off12) < 0.05 && shown4 > 0);
+  }
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   process.exit(bad ? 1 : 0);

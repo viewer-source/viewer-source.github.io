@@ -27721,7 +27721,9 @@
       var kind = function(q) {
         return q.arc != null ? "arc" : q.c ? "centre" : q.s ? "side" : q.mid || q.rep ? "gap" : q.mir ? "mirror" + q.mir.side : q.ofs ? "next" : "?";
       };
-      return { dx: d.dx, dy: d.dy, x: (d.wx || []).map(kind), y: (d.wy || []).map(kind).concat(d.slant ? ["mirror-turned"] : []), turned: d.slant || null };
+      return { dx: d.dx, dy: d.dy, x: (d.wx || []).map(kind), y: (d.wy || []).map(kind).concat(d.slant ? d.slant.map(function(q) {
+        return q.axis ? "axis-turned" : "mirror-turned";
+      }) : []), turned: d.slant || null };
     };
     window.m2EditSel = function() {
       return shared.selN.map(function(i) {
@@ -28010,7 +28012,8 @@
     used.forEach(function(q) {
       var t = (at2[0] - q.R[0]) * q.dir[0] + (at2[1] - q.R[1]) * q.dir[1], s = t >= 0 ? 1 : -1;
       d.lines.push([[q.R[0] - s * E * q.dir[0], q.R[1] - s * E * q.dir[1]], [q.R[0] + (t + s * E) * q.dir[0], q.R[1] + (t + s * E) * q.dir[1]]]);
-      d.crosses.push(q.c, q.R);
+      d.crosses.push(q.c);
+      if (!q.axis) d.crosses.push(q.R);
     });
   }
   function lineOfReactions(j, F) {
@@ -28182,6 +28185,7 @@
       if (!F2) return;
       if (!levelFrame(F2)) {
         slant = slant.concat(mirrorLines(d.n, j, F2, true));
+        slant.push({ R: F2.O, dir: F2.n, ax: "a", side: 0, c: F2.O, m: j, axis: true });
         return;
       }
       var hz = Math.abs(F2.u[0]) > 0.5;
@@ -28230,7 +28234,7 @@
       if (!mp.w2 || mp.w2.ax !== "y") d.wy = [];
       d.gx = d.gy = true;
       d.slant = mp.used.map(function(q) {
-        return { R: q.R, dir: q.dir, c: q.c, m: nodes2[q.m].id };
+        return { R: q.R, dir: q.dir, c: q.c, m: nodes2[q.m].id, axis: !!q.axis };
       });
     }
     mv.dx = d.dx;

@@ -3824,7 +3824,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       shared.selN = [i]; mv = moving();
       try { snapNode(d); } finally { shared.selN = s0; mv = m0; snapMemo = null; }
       var kind = function (q) { return q.arc != null ? 'arc' : q.c ? 'centre' : q.s ? 'side' : q.mid || q.rep ? 'gap' : q.mir ? 'mirror' + q.mir.side : q.ofs ? 'next' : '?'; };
-      return { dx: d.dx, dy: d.dy, x: (d.wx || []).map(kind), y: (d.wy || []).map(kind).concat(d.slant ? ['mirror-turned'] : []), turned: d.slant || null };
+      return { dx: d.dx, dy: d.dy, x: (d.wx || []).map(kind), y: (d.wy || []).map(kind).concat(d.slant ? d.slant.map(function (q) { return q.axis ? 'axis-turned' : 'mirror-turned'; }) : []), turned: d.slant || null };
     };
     window.m2EditSel = function () { return shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }).sort(); };   // the nodes selected, by id, read by the tests (tests/clip-select.js)
     window.m2EditTurn = function () {   // the right-click menu's Turn process over a process or logic gate
@@ -4044,7 +4044,8 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       used.forEach(function (q) {
         var t = (at[0] - q.R[0]) * q.dir[0] + (at[1] - q.R[1]) * q.dir[1], s = t >= 0 ? 1 : -1;
         d.lines.push([[q.R[0] - s * E * q.dir[0], q.R[1] - s * E * q.dir[1]], [q.R[0] + (t + s * E) * q.dir[0], q.R[1] + (t + s * E) * q.dir[1]]]);
-        d.crosses.push(q.c, q.R);
+        d.crosses.push(q.c);
+        if (!q.axis) d.crosses.push(q.R);   // the cross axis: one cross, at the process's centre
       });
     }
     // ---- the same place as in the next reaction (book/mirror-guides.md, C): processes joined through a shared molecule,
@@ -4184,7 +4185,11 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         if (onCircleN(j)) return;   // a circle's process: circles.js radial, before the rail's equal gap
         var F = procFrame(j);
         if (!F) return;
-        if (!levelFrame(F)) { slant = slant.concat(mirrorLines(d.n, j, F, true)); return; }
+        if (!levelFrame(F)) {   // its partners' mirrored and own places, and the cross axis itself (a level process's upright centre line, turned)
+          slant = slant.concat(mirrorLines(d.n, j, F, true));
+          slant.push({ R: F.O, dir: F.n, ax: 'a', side: 0, c: F.O, m: j, axis: true });
+          return;
+        }
         var hz = Math.abs(F.u[0]) > 0.5;
         mirrorLines(d.n, j, F, false).forEach(function (q) {
           var ax = (q.ax === 'a') === hz ? 'x' : 'y';
@@ -4207,7 +4212,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         d.dx = Math.round((mp.at[0] - b0[0] - b0[2] / 2) * 100) / 100; d.dy = Math.round((mp.at[1] - b0[1] - b0[3] / 2) * 100) / 100;
         if (!mp.w2 || mp.w2.ax !== 'x') d.wx = [];
         if (!mp.w2 || mp.w2.ax !== 'y') d.wy = [];
-        d.gx = d.gy = true; d.slant = mp.used.map(function (q) { return { R: q.R, dir: q.dir, c: q.c, m: nodes2[q.m].id }; });
+        d.gx = d.gy = true; d.slant = mp.used.map(function (q) { return { R: q.R, dir: q.dir, c: q.c, m: nodes2[q.m].id, axis: !!q.axis }; });
       }
       // what is shown, at the place reached
       mv.dx = d.dx; mv.dy = d.dy;
