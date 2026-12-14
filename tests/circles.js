@@ -1,7 +1,9 @@
 // Circles in the editor (circles.js; sbgn_edit circle with a given circle), on a small SBGN-ML map written here: ERK and
 // ERK-P joined by two processes (phosphorylation by MEK, dephosphorylation by DUSP6), opened by Add map from file:
 //   0. Settings, Proposed extensions, Circles unticked: no Make a circle on the right-click; then ticked for the rest;
-//      ERK and its phosphorylation alone selected (no loop among them): no Make a circle offered
+//      ERK and its phosphorylation alone selected (no loop among them): no Make a circle offered; ERK, the phosphorylation
+//      and ERK-P selected (the dephosphorylation left out, the one node that closes the loop): offered, and chosen takes the
+//      four, the dephosphorylation selected with them; undone
 //   1. all selected, the right-click on ERK offers Make a circle; chosen: one circle kept, its four members ERK, the two
 //      processes and ERK-P (the enzymes left out), the molecules' centres and the processes' side middles on it, its
 //      radius at least the smallest (50), the processes level, the four lines on the circle's side drawn as curves; drawn
@@ -130,6 +132,21 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   items = await menuAt(pe);
   ok('0. no loop among the selected: no Make a circle', JSON.stringify(two) === '["erk","p1"]' && items.length > 0 && items.indexOf('Make a circle') < 0, JSON.stringify(items) + ' ' + JSON.stringify(two));
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  var pk = await nodeAt('erkp');
+  await page.keyboard.down('Shift'); await page.mouse.click(pk[0], pk[1]); await page.keyboard.up('Shift'); await page.waitForTimeout(500);
+  var three = await page.evaluate(function () { return window.m2EditSel ? window.m2EditSel() : null; });
+  items = await menuAt(pe);
+  ok('0. one node short of a loop: Make a circle offered', JSON.stringify(three) === '["erk","erkp","p1"]' && items.indexOf('Make a circle') >= 0, JSON.stringify(items) + ' ' + JSON.stringify(three));
+  if (items.indexOf('Make a circle') >= 0) {
+    var t00 = await now();
+    await click('Make a circle');
+    var C0 = await circles(), sel0 = await page.evaluate(function () { return window.m2EditSel(); });
+    ok('0. the circle takes the missing node: ERK, the processes, ERK-P', C0 && C0.length === 1 && C0[0].m.slice().sort().join() === 'erk,erkp,p1,p2', JSON.stringify(C0));
+    ok('0. the added node selected with the others', sel0.join() === 'erk,erkp,p1,p2', sel0.join());
+    await key('Control+z');
+    ok('0. undone: no circle, the file as it was', ((await circles()) || []).length === 0 && (await now()) === t00);
+  } else await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
 
   // 1. Make a circle
   await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);

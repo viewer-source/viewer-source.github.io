@@ -433,8 +433,31 @@ import { livePose } from './live.js';
       }
       return A;
     }
+    // the loop Make a circle takes from the selection: the selection's own, else the one a single node not selected closes
+    // (joined to two or more selected, the only such node that makes a loop holding it); null where neither. Tried only for
+    // up to 30 selected, so a right-click on a large selection stays one pass over the lines
+    function loopFor(sel0, free) {
+      var order = loopOf(sel0, free);
+      if (order || sel0.length > 30) return order;
+      var inSel = new Set(sel0), seen = {}, cand = [];
+      edges2.forEach(function (e) {
+        if (e.s == null || e.t == null || e.s === e.t) return;
+        [[e.s, e.t], [e.t, e.s]].forEach(function (st) {
+          if (inSel.has(st[0]) || !inSel.has(st[1]) || !placeable(st[0])) return;
+          var o = seen[st[0]] || (seen[st[0]] = {});
+          o[st[1]] = 1;
+          if (Object.keys(o).length === 2) cand.push(st[0]);
+        });
+      });
+      var found = null;
+      for (var k = 0; k < cand.length; k++) {
+        var o2 = loopOf(sel0.concat([cand[k]]), free);
+        if (o2 && o2.indexOf(cand[k]) >= 0) { if (found) return null; found = o2; }
+      }
+      return found;
+    }
     function make() {
-      var free = !!(V.beads && V.circles), order = loopOf(shared.selN.slice(), free);
+      var free = !!(V.beads && V.circles), order = loopFor(shared.selN.slice(), free);
       if (!order) return;
       var A = angles(order, free), cs = order.map(centre), cx = 0, cy = 0;
       cs.forEach(function (p) { cx += p[0] / cs.length; cy += p[1] / cs.length; });
@@ -1099,7 +1122,7 @@ import { livePose } from './live.js';
       escFor = false;
     });
     // the right-click menu (atlas-app.html): on the selected circle its own menu, Delete alone (as a background image's);
-    // with Settings, Proposed extensions, Circles ticked: Make a circle over a node of a selection holding one loop it can take, last of the node's changing items; Add circle on empty map space,
+    // with Settings, Proposed extensions, Circles ticked: Make a circle over a node of a selection holding one loop it can take, or one node short of it, last of the node's changing items; Add circle on empty map space,
     // beside Paste (both put something where the click was)
     window.m2EditRing = function () {
       if (!active() || !rclick) return null;
@@ -1109,7 +1132,7 @@ import { livePose } from './live.js';
       var h = hit(rclick), q = {};
       if (h && h.n != null && h.p == null && list().some(function (c) { return c.m.indexOf(nodes2[h.n].id) >= 0; })) { var n0 = h.n; q.off = function () { takeOff(n0); }; }   // a member: Take off the circle, Circles ticked or not (as Delete)
       if (!V.circles) return q.off ? q : null;   // Make a circle and Add circle with Settings, Proposed extensions, Circles ticked; a circle on the map stays selectable and deletable
-      if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2 && loopOf(shared.selN.slice(), !!(V.beads && V.circles))) q.make = make;   // offered only where it makes a circle
+      if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2 && loopFor(shared.selN.slice(), !!(V.beads && V.circles))) q.make = make;   // offered only where it makes a circle
       if (!q.off && !q.make && emptyClick() && !edgeAt(rclick)) { var P = rclick.slice(); return { add: function () { add(P); } }; }
       return q.off || q.make ? q : null;
     };

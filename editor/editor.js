@@ -28737,8 +28737,31 @@
     }
     return A;
   }
+  function loopFor(sel0, free2) {
+    var order = loopOf(sel0, free2);
+    if (order || sel0.length > 30) return order;
+    var inSel = new Set(sel0), seen2 = {}, cand = [];
+    edges2.forEach(function(e) {
+      if (e.s == null || e.t == null || e.s === e.t) return;
+      [[e.s, e.t], [e.t, e.s]].forEach(function(st) {
+        if (inSel.has(st[0]) || !inSel.has(st[1]) || !placeable(st[0])) return;
+        var o = seen2[st[0]] || (seen2[st[0]] = {});
+        o[st[1]] = 1;
+        if (Object.keys(o).length === 2) cand.push(st[0]);
+      });
+    });
+    var found = null;
+    for (var k = 0; k < cand.length; k++) {
+      var o2 = loopOf(sel0.concat([cand[k]]), free2);
+      if (o2 && o2.indexOf(cand[k]) >= 0) {
+        if (found) return null;
+        found = o2;
+      }
+    }
+    return found;
+  }
   function make() {
-    var free2 = !!(V.beads && V.circles), order = loopOf(shared.selN.slice(), free2);
+    var free2 = !!(V.beads && V.circles), order = loopFor(shared.selN.slice(), free2);
     if (!order) return;
     var A = angles(order, free2), cs = order.map(centre), cx = 0, cy = 0;
     cs.forEach(function(p) {
@@ -29892,7 +29915,7 @@
         };
       }
       if (!V.circles) return q.off ? q : null;
-      if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2 && loopOf(shared.selN.slice(), !!(V.beads && V.circles))) q.make = make;
+      if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2 && loopFor(shared.selN.slice(), !!(V.beads && V.circles))) q.make = make;
       if (!q.off && !q.make && emptyClick() && !edgeAt(rclick)) {
         var P = rclick.slice();
         return { add: function() {
