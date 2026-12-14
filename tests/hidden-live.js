@@ -9,6 +9,10 @@
 //   3b. Autophagy (CellDesigner): PI3P marked as lying wholly under MAP1LC3B (fragment 2-120); the item removes it
 //   4. an Activity Flow map from the 2018 PD2AF engine (SBGN-ML): its two stacked AND gates marked
 //   5. a map with nothing hidden (the test set's glycolysis SBGN-ML): no mark, no window
+//   6. an SBML map (edited for its layout alone, tests/sbml-cases/covered.xml): ATP under hexokinase marked, with no
+//      way to remove offered in the tip, the window or the menu, as nothing is removed there
+//   7. Reactome's Glucose metabolism (SBML): the three compartments of one unit Reactome keeps for compartments its
+//      diagram does not draw are not drawn, so nothing is marked
 // Nothing is saved (no token). No script error.
 //   node tests/hidden-live.js [base address] [--local] --data=<clone of the data repository>
 require('./lib/side-left.js');
@@ -16,6 +20,7 @@ var path = require('path'), fs = require('fs'), { chromium } = require('playwrig
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
 var OM = require('./lib/open-map.js'), MSG = require('./lib/messages.js');
 var base = args[0] || 'https://viewer-source.github.io/';
+var data = (process.argv.slice(2).find(function (a) { return a.slice(0, 7) === '--data='; }) || '').slice(7);   // the clone of the data repository (--data=)
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more !== undefined && !v ? '  ' + JSON.stringify(more) : '')); };
@@ -139,6 +144,38 @@ var base = args[0] || 'https://viewer-source.github.io/';
   await edit('testing-glycolysis-sbgn');
   ok('no place, no mark', (await places()).length === 0 && (await marks()) === 0);
   ok('no window on hidden elements (the list starts again with the page)', (await hidSaid()) === 0, (await MSG.list(page)).slice(-4));
+
+  console.log('-- 6. SBML, edited for its layout alone: marked, no way to remove offered (nothing is removed there)');
+  await page.goto('about:blank');
+  await OM.byFile(page, base, path.join(here, 'tests', 'sbml-cases', 'covered.xml'));
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
+  if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
+  await page.waitForFunction(function () { return !!window.m2EditNow() && !!window.m2EditHiddenNow; }, null, { timeout: 60000 });
+  await page.waitForTimeout(2500);
+  p = await places();
+  ok('ATP marked as wholly under hexokinase', p.length === 1 && p[0].name === 'ATP' && p[0].under === 'hexokinase' && p[0].shown, p);
+  w = await said(/lies under another, so nobody sees it/);
+  ok('the window says where, and no Remove hidden elements', w.length === 1 && !/Remove hidden elements/.test(w[0].text), w);
+  await page.keyboard.press('Escape');
+  spot = await screenOf(p[0] ? p[0].ids[0] : '');
+  if (spot) { await page.mouse.move(spot[0], spot[1]); await page.waitForTimeout(300); }
+  var tip = await page.evaluate(function () { var t = document.querySelector('.m2-hid-tip'); return t && !t.hidden ? t.textContent : null; });
+  ok('the tip names it, no right-click to remove', !!tip && /lies wholly under hexokinase\.$/.test(tip), tip);
+  if (spot) { await page.mouse.click(spot[0], spot[1], { button: 'right' }); await page.waitForTimeout(400); }
+  ok('no Remove hidden elements in the menu', !(await page.evaluate(function () { return Array.from(document.querySelectorAll('.m2-cx button')).some(function (x) { return /Remove hidden/.test(x.textContent); }); })));
+  await page.keyboard.press('Escape');
+
+  console.log('-- 7. Reactome Glucose metabolism (SBML): its compartments of one unit not drawn, nothing marked');
+  await page.goto('about:blank');
+  await OM.byFile(page, base, path.join(data, 'examples', 'sbml', 'reactome-R-HSA-70326-glucose-metabolism.sbml'));
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
+  if (!(await page.$('#m2-editwin:visible'))) await page.click('.m2-ri[data-win="edit"]');
+  await page.waitForFunction(function () { return !!window.m2EditNow() && !!window.m2EditHiddenNow; }, null, { timeout: 60000 });
+  await page.waitForTimeout(2500);
+  ok('no place marked', (await places()).length === 0, await places());
+  var ph = await page.evaluate(function () { return document.querySelectorAll('#m2-img [data-n^="layout_hidden_compartment"]').length; });
+  ok('the three one-unit compartments not drawn', ph === 0, ph);
+  ok('cytosol and the drawn compartments still there', await page.evaluate(function () { return Array.from(document.querySelectorAll('#m2-img [data-n]')).some(function (g) { return /cytosol/.test(g.textContent); }); }));
 
   ok('no script error', !errs.length, errs);
   await b.close();

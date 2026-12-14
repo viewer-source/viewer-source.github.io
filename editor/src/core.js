@@ -3275,7 +3275,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     // the right-click menu's item over a marked place (atlas-app.html, first in the editor's items): its hidden elements
     // selected, so the keys, a drag or Delete deal with them; nothing offered anywhere else
     window.m2EditHidden = function () {
-      if (!on || V.current !== map || !rclick) return null;
+      if (!on || V.current !== map || !rclick || !full()) return null;   // edited for its layout alone (SBML): nothing removed, nothing offered
       var q = hidAt(rclick);
       if (!q) return null;
       return [['Remove hidden elements', function () {   // what Delete does on them, the format's own deleting: one undo step
@@ -3305,7 +3305,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     function hidCheck() {
       if (!on || !shared.text || !nodes2 || !map) return null;
       var last = hidMemo && hidMemo.nodes === nodes2 ? hidMemo.r : null;   // a check of another element list has indexes of its own: never reused
-      if (last && hidMemo.text === shared.text && hidMemo.gN === gN) return last;
+      if (last && hidMemo.text === shared.text && hidMemo.gN === gN && hidMemo.lv === V.level) return last;   // the level changes the words
       if (drag || keyRun) return last;   // during a drag or a run of keys the last check stands, the next once it settles
       if (!gN || hidDrawn !== nodes2) return last;   // the drawing of this change not in yet (render is async): checked when it is
       if (!hidInfo || hidInfo.gN !== gN) {
@@ -3331,9 +3331,9 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var f = findHidden(items), places = [];
       f.stacks.forEach(function (g) { var front = g[g.length - 1]; places.push({ stack: true, at: front, hid: g.slice(0, -1).map(function (i) { return nodes2[i].id; }), name: items[front].name, key: 's' + g.map(function (i) { return nodes2[i].id; }).sort().join('|') }); });
       f.covered.forEach(function (p) { places.push({ stack: false, at: p[0], hid: [nodes2[p[0]].id], cov: nodes2[p[1]].id, name: items[p[0]].name, under: items[p[1]].name, key: 'c' + nodes2[p[0]].id + '|' + nodes2[p[1]].id }); });
-      var words = hiddenWords(f, function (i) { return items[i].name; });
+      var words = hiddenWords(f, function (i) { return items[i].name; }, !full());
       var r = { places: places, words: words };
-      hidMemo = { text: shared.text, gN: gN, nodes: nodes2, r: r };
+      hidMemo = { text: shared.text, gN: gN, nodes: nodes2, r: r, lv: V.level };
       hidLast[hidKey()] = words;
       // the places the opening found: marked while they last; a place made since by an edit is marked only when it is
       // stacked copies let go (nobody sees those, not even who made them); one covered by an edit waits for the next
@@ -3401,8 +3401,8 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var q = on && V.current === map && !drag && editing(e) ? hidAt(at(e)) : null;
       if (!q) { if (hidTip) hidTip.hidden = true; return; }
       if (!hidTip || !hidTip.isConnected) { hidTip = document.createElement('div'); hidTip.className = 'm2-hid-tip'; hidTip.setAttribute('role', 'tooltip'); document.body.appendChild(hidTip); }
-      hidTip.textContent = q.stack ? 'Copies of ' + (q.name || 'this element') + ' lie hidden under it. Right-click to remove them.'
-        : (q.name || 'An element') + ' lies wholly under ' + (q.under || 'another element') + '. Right-click to remove it.';
+      hidTip.textContent = q.stack ? 'Copies of ' + (q.name || 'this element') + ' lie hidden under it.' + (full() ? ' Right-click to remove them.' : '')
+        : (q.name || 'An element') + ' lies wholly under ' + (q.under || 'another element') + '.' + (full() ? ' Right-click to remove it.' : '');   // edited for its layout alone: no way to remove offered
       hidTip.hidden = false;
       var zz = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
       hidTip.style.left = (e.clientX + 14) / zz + 'px'; hidTip.style.top = (e.clientY + 16) / zz + 'px';

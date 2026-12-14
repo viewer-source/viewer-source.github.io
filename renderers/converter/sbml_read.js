@@ -10,7 +10,7 @@
 // Needs sbgnml_read.js (loaded before it in a page; required under Node).
 (function (root) {
   'use strict';
-  var VERSION = '3f76760';   // the converter's commit this copy was taken from
+  var VERSION = '5627755';   // the converter's commit this copy was taken from
   var SR = typeof module === 'object' && module.exports ? require('./sbgnml_read.js') : root.sbgnml_read;
   var P = SR.parts, colour = P.colour, urn = P.urn, keptLinks = P.keptLinks, pyFloat = P.pyFloat;
   var RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#', XMLNS = 'http://www.w3.org/2000/xmlns/';
@@ -325,6 +325,7 @@
     all(lay, 'compartmentGlyph').forEach(function (g) {
       var b = box(g), c = get(comp, attr(g, 'compartment'), null), i = attr(g, 'id');
       if (b === null || !b[2] || !b[3]) { skip(skipped, 'compartment glyph without a box', i); return; }
+      if (b[2] <= 1 && b[3] <= 1) { skip(skipped, 'compartment glyph of one unit, not drawn', i); return; }   // a place kept for a compartment the diagram does not draw (Reactome's 1 by 1 boxes)
       nodes.set(i, node({ id: i, kind: 'Compartment', box: b, labels: [tx(i) || (c ? name(c) : '')], data: c ? annotations(c) : {} }));
     });
     var comps = []; nodes.forEach(function (n) { comps.push(n); });

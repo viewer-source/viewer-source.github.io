@@ -21812,7 +21812,7 @@
     });
     return { stacks, covered };
   }
-  function hiddenWords(found, name2) {
+  function hiddenWords(found, name2, keep3) {
     var nS = found.stacks.length, nC = found.covered.length, n = nS + nC;
     if (!n) return null;
     var names = [];
@@ -21826,7 +21826,7 @@
       return a.indexOf(x) === i;
     });
     var list3 = names.length > 4 ? names.slice(0, 4).join(", ") + " and more" : join2(names), one = n === 1;
-    var text = (one ? "An element lies under another, so nobody sees it: " : "Some elements lie under others, so nobody sees them: ") + list3 + ".\n\n" + (one ? "It is" : "They are") + " still in the file and in what the map says. " + (one ? "The place is" : "Each place is") + " marked with red squares: right-click it and choose Remove hidden elements.";
+    var text = (one ? "An element lies under another, so nobody sees it: " : "Some elements lie under others, so nobody sees them: ") + list3 + ".\n\n" + (one ? "It is" : "They are") + " still in the file and in what the map says. " + (one ? "The place is" : "Each place is") + " marked with red squares" + (keep3 ? "." : ": right-click it and choose Remove hidden elements.");
     return { title: "Hidden elements on this map", text, short: "elements hidden under others (" + list3 + ")", places: n };
   }
   function join2(a) {
@@ -26957,7 +26957,7 @@
       if (hidTip) hidTip.hidden = true;
     });
     window.m2EditHidden = function() {
-      if (!on || V.current !== map || !rclick) return null;
+      if (!on || V.current !== map || !rclick || !full()) return null;
       var q = hidAt(rclick);
       if (!q) return null;
       return [["Remove hidden elements", function() {
@@ -27009,7 +27009,7 @@
   function hidCheck() {
     if (!on || !shared.text || !nodes2 || !map) return null;
     var last = hidMemo && hidMemo.nodes === nodes2 ? hidMemo.r : null;
-    if (last && hidMemo.text === shared.text && hidMemo.gN === gN) return last;
+    if (last && hidMemo.text === shared.text && hidMemo.gN === gN && hidMemo.lv === V.level) return last;
     if (drag || keyRun) return last;
     if (!gN || hidDrawn !== nodes2) return last;
     if (!hidInfo || hidInfo.gN !== gN) {
@@ -27062,9 +27062,9 @@
     });
     var words = hiddenWords(f, function(i) {
       return items2[i].name;
-    });
+    }, !full());
     var r = { places: places3, words };
-    hidMemo = { text: shared.text, gN, nodes: nodes2, r };
+    hidMemo = { text: shared.text, gN, nodes: nodes2, r, lv: V.level };
     hidLast[hidKey()] = words;
     if (!hidBase) {
       hidBase = {};
@@ -27181,7 +27181,7 @@
       hidTip.setAttribute("role", "tooltip");
       document.body.appendChild(hidTip);
     }
-    hidTip.textContent = q.stack ? "Copies of " + (q.name || "this element") + " lie hidden under it. Right-click to remove them." : (q.name || "An element") + " lies wholly under " + (q.under || "another element") + ". Right-click to remove it.";
+    hidTip.textContent = q.stack ? "Copies of " + (q.name || "this element") + " lie hidden under it." + (full() ? " Right-click to remove them." : "") : (q.name || "An element") + " lies wholly under " + (q.under || "another element") + "." + (full() ? " Right-click to remove it." : "");
     hidTip.hidden = false;
     var zz = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
     hidTip.style.left = (e.clientX + 14) / zz + "px";

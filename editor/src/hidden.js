@@ -65,7 +65,7 @@ export function findHidden(items) {
 }
 
 // the words said about what was found: name(i) gives an element's name as read on the map
-export function hiddenWords(found, name) {
+export function hiddenWords(found, name, keep) {   // keep: a map edited for its layout alone (SBML), where nothing is removed, so no way to remove is offered
   var nS = found.stacks.length, nC = found.covered.length, n = nS + nC;
   if (!n) return null;
   var names = [];
@@ -74,7 +74,7 @@ export function hiddenWords(found, name) {
   names = names.filter(function (x, i, a) { return a.indexOf(x) === i; });
   var list = names.length > 4 ? names.slice(0, 4).join(', ') + ' and more' : join(names), one = n === 1;
   var text = (one ? 'An element lies under another, so nobody sees it: ' : 'Some elements lie under others, so nobody sees them: ') + list + '.\n\n' +
-    (one ? 'It is' : 'They are') + ' still in the file and in what the map says. ' + (one ? 'The place is' : 'Each place is') + ' marked with red squares: right-click it and choose Remove hidden elements.';
+    (one ? 'It is' : 'They are') + ' still in the file and in what the map says. ' + (one ? 'The place is' : 'Each place is') + ' marked with red squares' + (keep ? '.' : ': right-click it and choose Remove hidden elements.');
   return { title: 'Hidden elements on this map', text: text, short: 'elements hidden under others (' + list + ')', places: n };
 }
 function join(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
