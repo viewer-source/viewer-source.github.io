@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { untouchedStart, boxOf, drag, edges2, f1, gE, gN, gridBlock, lastFor, lastSvg, nodes2, num, on, parse, placed, points, pt, rebase, setText, spotNo, undo, warn } from './core.js';
+import { noteSay, untouchedStart, boxOf, drag, edges2, f1, gE, gN, gridBlock, lastFor, lastSvg, nodes2, num, on, parse, placed, points, pt, rebase, setText, spotNo, undo, warn } from './core.js';
 import { bx, dropCopies, picOff, toPic } from './live.js';
 import { glyphMid } from './geometry.js';
 import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat, cdFront, cdGateOf, cdHow, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMoveSays, cdNameOf, cdOnLine, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen } from './cdcreate.js';
@@ -15,7 +15,7 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
     // by it and the map drawn by cdrender, each part in a group of its own; text is that GraphML, cd.now the file
     var cdp, cdJs, cdMk;
     function __run1() {   // run at start, in order (__start)
-    cdp = null, cdJs = null, cdMk = null, cdHoNow = null, cdAhead = null;
+    cdp = null, cdJs = null, cdMk = null, cdHoNow = null, cdAhead = null, cdLawHas = null;
     }
     // a CellDesigner map read with its holds (Settings, Proposed extensions, Process on its line, as it was when the map was opened for
     // editing): the edit points on the straight run round a reaction's square left out of the GraphML, written again by
@@ -424,6 +424,19 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
       cdRebuild(t, N.sh);
       return true;
     }
+    // a rate law left naming a species its reaction no longer has (a line's end moved to another species, a modifier or a
+    // species deleted: cd_make.lawGaps), said by the pointer once the step's file is made; the law is left as it is. was:
+    // the file the map held before this drawing (its opening's, or the last step's), so a drawing of the same file says
+    // nothing; an undo or a redo that takes a named species off a reaction says it too, as the map then has that gap
+    var cdLawHas;   // [the map opened (shared.cd), whether its file has a rate law]: read once per opening, as no edit writes a law
+    function cdLawSay(was, t) {
+      if (!cdMk || !cdMk.lawGaps || !was || was === t) return;
+      if (!cdLawHas || cdLawHas[0] !== shared.cd) cdLawHas = [shared.cd, was.indexOf('<kineticLaw') >= 0];
+      if (!cdLawHas[1]) return;
+      var s = '';
+      try { s = cdMk.lawSays(cdMk.lawGaps(was, t)); } catch (e) { s = ''; }
+      if (s) noteSay(s);
+    }
     // the map drawn now (core.js render, state.js F.redraw): the moves written into the file, drawn by cdrender, and the
     // GraphML made of it again; memo: the drawing made ahead unfitted, as the map before any change, used only on this Grid
     // size's block. [svg, warnings]
@@ -435,7 +448,9 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
         if (sh[0] || sh[1]) { var g = cdGraphml(q[1]); rebase(sh[0], sh[1]); q = cdDraw(q[1], g); }   // drawn out of negative places: the GraphML in the file's own places and the frame with them (as cdRebuild), else the next drawing would shift what the GraphML does not hold (free texts, backgrounds) again
         shared.cd.base = q[1];
       }
+      var was = shared.cd.now;
       shared.cd.now = q[1]; shared.cdBase = { now: q[1], text: q[2] };   // what the live drawing of a move starts from
+      if (!drag) cdLawSay(was, q[1]);
       if (q[2] !== shared.text && !drag) {   // the same map, its new bend points (a glyph moved) now its own
         var ids = shared.selN.map(function (i) { return nodes2[i].id; }), np = points.length;
         setText(q[2]); parse();

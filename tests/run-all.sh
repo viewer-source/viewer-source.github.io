@@ -73,5 +73,6 @@ t 6 node tests/port-grid.js
 t 6 node tests/sbgn-unique.js
 t 6 node tests/sbgn-tags.js
 t 6 node tests/sv-icon-number.js
+t 6 node tests/cd-rate-laws.js
 if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
 echo "All $ran tests passed${part:+ (part $part)}."

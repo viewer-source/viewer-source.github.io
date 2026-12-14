@@ -3573,7 +3573,7 @@
   var cdJs;
   var cdMk;
   function __run15() {
-    cdp = null, cdJs = null, cdMk = null, cdHoNow = null, cdAhead = null;
+    cdp = null, cdJs = null, cdMk = null, cdHoNow = null, cdAhead = null, cdLawHas = null;
   }
   var cdAhead;
   var cdHoNow;
@@ -4159,6 +4159,19 @@
     cdRebuild(t, N.sh);
     return true;
   }
+  var cdLawHas;
+  function cdLawSay(was, t) {
+    if (!cdMk || !cdMk.lawGaps || !was || was === t) return;
+    if (!cdLawHas || cdLawHas[0] !== shared.cd) cdLawHas = [shared.cd, was.indexOf("<kineticLaw") >= 0];
+    if (!cdLawHas[1]) return;
+    var s = "";
+    try {
+      s = cdMk.lawSays(cdMk.lawGaps(was, t));
+    } catch (e) {
+      s = "";
+    }
+    if (s) noteSay(s);
+  }
   function cdRedraw(memo) {
     var dm = memo && memo.cd && memo.base === shared.cd.base && memo.text === shared.text && memo.block === gridBlock() && !undo.length && !memo.miss ? memo : null;
     var q = dm ? dm.q : cdDraw(shared.cd.base, shared.text);
@@ -4171,8 +4184,10 @@
       }
       shared.cd.base = q[1];
     }
+    var was = shared.cd.now;
     shared.cd.now = q[1];
     shared.cdBase = { now: q[1], text: q[2] };
+    if (!drag) cdLawSay(was, q[1]);
     if (q[2] !== shared.text && !drag) {
       var ids = shared.selN.map(function(i) {
         return nodes2[i].id;

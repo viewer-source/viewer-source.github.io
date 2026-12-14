@@ -158,7 +158,7 @@
   function isReaction(t, id) { return !!span(t, '<reaction(?=\\s)[^>]*\\sid="' + q(id) + '"'); }
   function isGate(m) { return /^BOOLEAN_LOGIC_GATE_/.test(at(m.tag, 'type')); }
   function parts(t, rid) {   // a reaction's participants as its text has them, each { sp, tag }
-    var rs = rspan(t, rid), x = span(t, '<celldesigner:extension>', rs[0], rs[1]) || span(t, '<annotation[\\s>]', rs[0], rs[1]);   // CellDesigner 4.0's layout: the annotation itself
+    var rs = rspan(t, rid), x = span(t, '<celldesigner:extension[\\s>]', rs[0], rs[1]) || span(t, '<annotation[\\s>]', rs[0], rs[1]);   // CellDesigner 4.0's layout: the annotation itself
     return { id: rid, rs: rs, x: x, type: /<celldesigner:reactionType>([^<]*)</.exec(t.slice(rs[0], rs[1]))[1],
       br: all(t, '<celldesigner:baseReactant[\\s>/]', x), bp: all(t, '<celldesigner:baseProduct[\\s>/]', x),
       rl: all(t, '<celldesigner:reactantLink ', x), pl: all(t, '<celldesigner:productLink ', x),
@@ -224,7 +224,7 @@
   // made here is written with the wrapper and the wrapper taken off again (bare), so the file keeps one layout
   var olderMemo = [null, false];   // the last text asked about: a 4.0 file has no wrapper, so the test reads it all (37 ms on 60 MB)
   function older(t) {
-    if (olderMemo[0] !== t) olderMemo = [t, t.indexOf('<celldesigner:extension>') < 0 && t.indexOf('<celldesigner:modelDisplay') >= 0];
+    if (olderMemo[0] !== t) olderMemo = [t, !/<celldesigner:extension[\s>]/.test(t) && t.indexOf('<celldesigner:modelDisplay') >= 0];   // the wrapper as COPASI writes it too, with its namespace
     return olderMemo[1];
   }
   function extEnd(t) {
@@ -2201,6 +2201,66 @@
     return { text: t, ids: amap, tops: topIds, reactions: rnewIds, joined: joined, differ: differ };
   }
 
+  // ---- rate laws ----
+  // what each reaction's kineticLaw names against what the reaction has: { species: { id: name }, rx: { rid: { uses,
+  // parts, label } } }; uses: the names in the law's math (ci) less its own parameters, parts: the species of its
+  // reactants, products and modifiers, label: [base reactants' names, base products' names]. Only species ids count
+  var lawsMemo = [];   // the last two texts read: a step's file is the next step's file before
+  function laws(t) {
+    for (var k = 0; k < lawsMemo.length; k++) if (lawsMemo[k][0] === t) return lawsMemo[k][1];
+    var L = lawsOf(t); lawsMemo = [[t, L]].concat(lawsMemo.slice(0, 1));
+    return L;
+  }
+  function lawsOf(t) {
+    var sp = {}, rx = {}, m, re = /<species(?=\s)[^>]*>/g;
+    var nm = function (s) { return cdr.plainName(unesc(s || ''), true).replace(/_br_/g, ' '); };
+    while ((m = re.exec(t))) { var id = at(m[0], 'id'); if (id) sp[id] = nm(at(m[0], 'name') || id); }
+    var i = 0, o;
+    while ((o = t.indexOf('<reaction ', i)) >= 0) {
+      var e = t.indexOf('</reaction>', o), r = t.slice(o, e < 0 ? t.length : e), k0 = r.indexOf('<kineticLaw'), k1 = r.indexOf('</kineticLaw>');
+      i = e < 0 ? t.length : e;
+      if (k0 < 0) continue;
+      var law = r.slice(k0, k1 < 0 ? r.length : k1), own = {}, uses = {}, parts = {}, x;
+      var pr = /<(?:parameter|localParameter)(?=\s)[^>]*>/g; while ((x = pr.exec(law))) own[at(x[0], 'id')] = 1;
+      var ci = /<ci(?:\s[^>]*)?>\s*([^<\s]+)\s*<\/ci>/g; while ((x = ci.exec(law))) if (!own[x[1]]) uses[x[1]] = 1;
+      var rf = /<(?:speciesReference|modifierSpeciesReference)(?=\s)[^>]*>/g; while ((x = rf.exec(r))) parts[at(x[0], 'species')] = 1;
+      var base = function (tag, list) {
+        var b = [], y, rb = new RegExp('<celldesigner:' + tag + '(?=\\s)[^>]*>', 'g');
+        while ((y = rb.exec(r))) b.push(at(y[0], 'species'));
+        if (!b.length) { var l = span(r, '<' + list + '>'), rs = /<speciesReference(?=\s)[^>]*>/g; while (l && (y = rs.exec(r.slice(l[0], l[1])))) b.push(at(y[0], 'species')); }
+        return b;
+      };
+      rx[at(r.slice(0, r.indexOf('>') + 1), 'id')] = { uses: Object.keys(uses), parts: parts, label: [base('baseReactant', 'listOfReactants'), base('baseProduct', 'listOfProducts')] };
+    }
+    return { species: sp, rx: rx };
+  }
+  // the species a change left named by a rate law of a reaction that no longer has them (a line's end moved, a modifier
+  // or a species deleted): [{ reaction, label, names: [{ species, name, deleted }] }], only what the change added: a
+  // name the law used of a species that was its reaction's participant before and is not now, or a species there before
+  // and gone. Nothing for a text without rate laws
+  function lawGaps(before, after) {
+    if (after.indexOf('<kineticLaw') < 0 || before.indexOf('<kineticLaw') < 0) return [];
+    var B = laws(before), A = laws(after), out = [];
+    Object.keys(A.rx).forEach(function (rid) {
+      var a = A.rx[rid], b = B.rx[rid];
+      if (!b) return;
+      var names = a.uses.filter(function (s) { return B.species[s] && (!A.species[s] || b.parts[s] && !a.parts[s]); }).map(function (s) { return { species: s, name: B.species[s], deleted: !A.species[s] }; });
+      if (!names.length) return;
+      var nm = function (l) { return l.map(function (s) { return A.species[s] || s; }).join(' + '); };
+      out.push({ reaction: rid, label: nm(a.label[0]) + ' → ' + nm(a.label[1]), names: names });
+    });
+    return out;
+  }
+  // the note the editor shows for lawGaps' answer, '' for none
+  function lawSays(gaps) {
+    if (!gaps.length) return '';
+    var seen = {}, list = [];
+    gaps.forEach(function (g) { g.names.forEach(function (n) { if (!seen[n.species]) { seen[n.species] = 1; list.push(n.name + (n.deleted ? ', now deleted' : '')); } }); });
+    var and = list.length < 2 ? list[0] : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+    return gaps.length === 1 ? 'The rate law of ' + gaps[0].label + ' still uses ' + and + '; it was not changed.'
+      : 'The rate laws of ' + gaps.length + ' reactions still use ' + and + '; they were not changed.';
+  }
+
   var api = { sbgnKinds: sbgnKinds, cdOnlyKinds: cdOnlyKinds, clipOut: clipOut, clipIn: clipIn, refs: refs, setRefs: setRefs, idsOf: idsOf, setIds: setIds, picture: picture, pictureOf: pictureOf, backgrounds: backgrounds, background: background, backgroundSet: backgroundSet, backgroundRemove: backgroundRemove, freeTexts: freeTexts, freeText: freeText, freeTextSet: freeTextSet, freeTextRemove: freeTextRemove, freeTextFit: freeTextFit, LOOK: LOOK, COMP: COMP, lineColour: lineColour, recolourLine: recolourLine, lineWidth: lineWidth, rewidthLine: rewidthLine, stoichiometry: stoichiometry, restoich: restoich, participants: participants, PROCESS: PROCESS, REDUCED: REDUCED, stimStyle: stimStyle, MODS: MODS, NEED: NEED, about: about, aliasInfo: aliasInfo, classColour: classColour, compartmentColour: compartmentColour, classColours: classColours, classSize: classSize, empty: empty, species: newSpecies, compartment: compartment, rename: rename, namePlace: namePlace, nameAt: nameAt, nameInfo: nameInfo, retype: retype, remove: remove, reaction: reaction, reduced: reduced,
     reactant: reactant, product: product, modifier: modifier, reactionType: reactionType, reversible: reversible, linkInfo: linkInfo, linkLine: linkLine, modifierType: modifierType, removeLine: removeLine,
     gate: gate, gateInput: gateInput, gateInputRemove: gateInputRemove, gateType: gateType, residue: residue, residueState: residueState,
@@ -2209,5 +2269,6 @@
     var f = api[k];
     if (typeof f === 'function' && !/^[A-Z]/.test(k)) api[k] = function (t) { var r = f.apply(this, arguments); return typeof t === 'string' && older(t) ? bare(r) : r; };
   });
+  api.lawGaps = lawGaps; api.lawSays = lawSays;   // past the wrapper: they write nothing, and older() would read both texts again
   if (node) module.exports = api; else root.cd_make = api;
 })(typeof window !== 'undefined' ? window : globalThis);
