@@ -381,10 +381,14 @@ def read(path):
                 and y + h <= c.box[1] + c.box[3] and c.box[2] * c.box[3] > w * h]
         if n.kind != 'Compartment' and hold:
             n.parent = min(hold, key=lambda c: c.box[2] * c.box[3]).id
-    drawn_as = {}  # a species' id -> its first glyph
+    drawn_as, times = {}, {}  # a species' id -> its first glyph; how many glyphs draw it
     for n in nodes.values():
         if n.species:
             drawn_as.setdefault(n.species, n.id)
+            times[n.species] = times.get(n.species, 0) + 1
+    for n in nodes.values():  # a species drawn more than once: each of its glyphs with a clone marker (SBGN PD 2.3.3)
+        if n.species and times[n.species] > 1 and n.kind != 'EmptySet':
+            n.data['SBGN clone'] = 'yes'
     for g in all_(lay, 'reactionGlyph'):
         i, r = attr(g, 'id'), rx.get(attr(g, 'reaction'))
         pts, b = points(g), box(g)

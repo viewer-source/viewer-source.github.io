@@ -2412,9 +2412,9 @@
       },
       // the renderer its drawings are made by, once loaded
       asGraphml: function(t) {
-        return shared.sb ? sbGraphml(t, shared.sb.g0) : t;
+        return shared.sb ? sbGraphml(sbLaid(t), shared.sb.g0) : t;
       },
-      // the site's file as the editor's GraphML, from the open map's base
+      // the site's file as the editor's GraphML, from the open map's base (a model with no layout with its first layout, as it was opened)
       // the read-ahead: its edited copy (maps/sbgn-ml/...), the converter's GraphML it is edited from, drawn as SBGN; on
       // leaving, the text kept with its GraphML, so it is reopened on the very GraphML it was left with (keeper)
       ahead: {
@@ -2487,10 +2487,7 @@
     e.editBase = emptyBase();
     e.ownText = text;
     e.editPath = path;
-    if (isSbml(text())) {
-      e.layoutOnly = true;
-      e.noPublish = true;
-    }
+    if (isSbml(text())) e.layoutOnly = true;
     return e;
   }
 
@@ -11256,7 +11253,7 @@
     return !!m && (!!m.published || !!m.mine && !!mine[m.id] && !!mine[m.id].pub);
   }
   function canPublish(m) {
-    return !!m && !!m.priv && !m.binned && !m.noPublish && !!(repo() && token() && siteRepo()) && !V.oneRepo && !(V.grid.classList.contains("m2-editing") && V.chosen && V.chosen.id === m.id);
+    return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !(V.grid.classList.contains("m2-editing") && V.chosen && V.chosen.id === m.id);
   }
   function pubName0(m) {
     return m && m.publicName || "";
@@ -12883,11 +12880,10 @@
     });
   }
   function siteExt(t) {
-    var x = isCd(t) || sbOwnKind(t) ? extOfText(t) : /yworks\.com/.test(t.slice(0, 5e3)) ? ".graphml" : null;
-    return x === ".sbml" && V.publishAll ? null : x;
+    return isCd(t) || sbOwnKind(t) ? extOfText(t) : /yworks\.com/.test(t.slice(0, 5e3)) ? ".graphml" : null;
   }
   function siteWhy(t) {
-    return t && noLayout(t) || (t && extOfText(t) === ".sbml" ? "an SBML map, not kept on this website yet" : "not a GraphML, CellDesigner, SBGN-ML or SBML file");
+    return t && noLayout(t) || "not a GraphML, CellDesigner, SBGN-ML or SBML file";
   }
   function onSite(r, s, title) {
     r.site = s.id;

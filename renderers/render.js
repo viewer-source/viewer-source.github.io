@@ -8,6 +8,9 @@
 //                                 version (data-drawn), which the editor checks before taking the picture as its own
 //   {"kind":"sbgnml","src":path} -> {"graphml":...}                  (converter/sbgnml_read.js: an SBGN-ML file read into
 //                                 the GraphML the editor edits it as and yrender draws; the converter's reading, copied)
+//   {"kind":"sbml","src":path}   -> {"graphml":...}                  (converter/sbml_read.js: an SBML model read the same way,
+//                                 the browser's own reader; a model with no layout given the editor's first layout first,
+//                                 converter/sbml_first.js, as the editor opens it)
 //   {"kind":"names"}           -> {"names":[[text, written], ...], "sub", "sup"}  (cdrender.js NAME, SUB, SUP: CellDesigner's written names)
 //   anything that fails           -> {"error": message}
 // A CellDesigner map whose compartments, species or layer texts name a picture in their notes ('Glyph: glyphs/x.png',
@@ -18,6 +21,7 @@ var fs = require('fs'), path = require('path'), readline = require('readline');
 var DP = require('@xmldom/xmldom').DOMParser;
 var yr = require(path.join(__dirname, 'yrender', 'yrender.js')), cd = require(path.join(__dirname, 'converter', 'cdrender.js'));
 var sr = require(path.join(__dirname, 'converter', 'sbgnml_read.js')), se = require(path.join(__dirname, 'converter', 'sbgn_edit.js'));
+var sbr = require(path.join(__dirname, 'converter', 'sbml_read.js')), sbf = require(path.join(__dirname, 'converter', 'sbml_first.js'));
 var log = function (s) { process.stderr.write(s + '\n'); };
 function glyphs(src) {
   var file = function (f) { return fs.existsSync(f) && fs.statSync(f).isFile(); };
@@ -36,6 +40,11 @@ readline.createInterface({ input: process.stdin }).on('line', function (line) {
     if (job.kind === 'names') { process.stdout.write(JSON.stringify({ names: cd.NAME, sub: cd.SUB, sup: cd.SUP }) + '\n'); return; }
     var text = fs.readFileSync(job.src, 'utf8'), g = !!job.groups;
     if (job.kind === 'sbgnml') out = { graphml: se.circlesIn(text, se.beadsIn(text, sr.graphml(text, { DOMParser: DP }).text, { DOMParser: DP }), { DOMParser: DP }) };   // a process on its line and the circles as the file keeps them (sbgn_edit beadsIn, circlesIn)
+    else if (job.kind === 'sbml') {
+      if (!sbf.has(text)) text = sbf.add(text, { DOMParser: DP }).text;
+      var m = sbr.graphml(text, { DOMParser: DP });
+      if (m.text.indexOf('<node ') < 0) throw new Error('nothing in it can be drawn');   // as the editor refuses it (sbgn.js sbOwn)
+      out = { graphml: m.text }; }
     else if (job.kind === 'yed') {
       if (/"Circles"|style\.bead/.test(text)) text = se.roundForm(text, job.sbgn ? { DOMParser: DP } : { DOMParser: DP, beadEnds: 'outline' });   // a process on a circle or on its line turned back, as the editor shows it (the file holds it level: sbgn_edit flatForm)
       var r = yr.render(text, { classes: true, groups: g, sbgn: !!job.sbgn, DOMParser: DP }); out = { svg: g ? yr.stamp(r.svg) : r.svg, errors: r.errors }; }

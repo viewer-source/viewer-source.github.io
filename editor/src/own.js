@@ -1121,7 +1121,7 @@ import { ask, tell } from './say.js';
     // map of published/ is, but has no page of its own in the site repository: no Unpublish, rename or page write of
     // published/'s kind
     function isPub(m) { return !!m && (!!m.published || (!!m.mine && !!mine[m.id] && !!mine[m.id].pub)); }
-    function canPublish(m) { return !!m && !!m.priv && !m.binned && !m.noPublish && !!(repo() && token() && siteRepo()) && !V.oneRepo && !(V.grid.classList.contains('m2-editing') && V.chosen && V.chosen.id === m.id); }
+    function canPublish(m) { return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !(V.grid.classList.contains('m2-editing') && V.chosen && V.chosen.id === m.id); }
     function pubName0(m) { return (m && m.publicName) || ''; }
     function siteVersion(m) { return (V.publicVersions || []).filter(function (s) { return s.id === m.publicName; })[0] || null; }
     function slug(t) { return String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'map'; }
@@ -2010,10 +2010,9 @@ import { ask, tell } from './say.js';
     // opens connected, when a token is connected, and when it is edited. Its record keeps the site's id, the file's
     // path and sha, and the text GitHub has (saved), so editing saves there (core.js push) and withMine knows when the
     // build has it. The file kinds the site's build takes: a yEd GraphML, a CellDesigner file, an SBGN-ML map; an SBML
-    // model as maps/<id>.sbml, which the build does not draw, so only where the owner's maps are read from GitHub here
-    // (privRead), not on a site that draws every map (publish: all), where it would never come back
-    function siteExt(t) { var x = isCd(t) || sbOwnKind(t) ? extOfText(t) : /yworks\.com/.test(t.slice(0, 5000)) ? '.graphml' : null; return x === '.sbml' && V.publishAll ? null : x; }
-    function siteWhy(t) { return (t && noLayout(t)) || (t && extOfText(t) === '.sbml' ? 'an SBML map, not kept on this website yet' : 'not a GraphML, CellDesigner, SBGN-ML or SBML file'); }
+    // model as maps/<id>.sbml (maps/*.xml are read as CellDesigner)
+    function siteExt(t) { return isCd(t) || sbOwnKind(t) ? extOfText(t) : /yworks\.com/.test(t.slice(0, 5000)) ? '.graphml' : null; }
+    function siteWhy(t) { return (t && noLayout(t)) || 'not a GraphML, CellDesigner, SBGN-ML or SBML file'; }
     function onSite(r, s, title) { r.site = s.id; r.path = s.path; r.sha = s.sha; r.saved = s.text; r.siteTitle = title; return r; }
     // readers' maps put on the site (ext from siteExt: only what the build takes, any other file would stop it): each
     // file as maps/<id><ext> and its maps/<id>.md (title, group, order), all in one commit on main (the files' text in

@@ -1,5 +1,6 @@
 // Files from outside (notes/functional-consistency.md, Checks before a release, 0; the hub rule What a person outside
-// can do): files as other tools wrote them (Newt, CellDesigner, yEd, MINERVA, the SBGN website, libsbgn), each added
+// can do; the first five minutes of the book Strategy): files as other tools wrote them (Newt, CellDesigner, yEd, MINERVA,
+// the SBGN website, libsbgn, Reactome, SBML models from COPASI and SBMLNetwork and one with no layout), each added
 // on the live site through Add map from file with no token, as a person outside does, never through the build. Per
 // file: added or refused (and the words said), drawn, editing started, everything selected and moved by an arrow
 // key, the text the editor would save read back (m2EditNow): the move changes only numbers, never names, kinds or what
@@ -32,10 +33,15 @@ var LIST = [   // [file in the data repository, the tool that wrote it]
   ['test-maps/sbml/minerva-glycolysis-cardiac-celldesigner-original.xml', 'CellDesigner (on MINERVA)'],
   [T + 'maps/enos-graphml.graphml', 'yEd'],
   [T + 'maps/tag-graphml.graphml', 'yEd'],
+  ['test-maps/sbml/R-HSA-70326.sbml', 'Reactome export, SBML'],
+  ['examples/sbml/biomodels-BIOMD0000000965-lebeau1999.xml', 'SBML model drawn in COPASI'],
+  ['examples/sbml/sbmlnetwork-repressilator.xml', 'SBML model drawn by SBMLNetwork'],
+  ['test-maps/sbml-no-layout/biomodels-BIOMD0000000012-elowitz2000.xml', 'SBML model with no layout'],
 ];
 var list = args.length ? args.map(function (f) { return [f, path.extname(f)]; }) : LIST.map(function (l) { return [path.join(data, l[0]), l[1]]; });
 // what a move may change: numbers; the rest of the text (names, classes, ids, what is joined) must stay
 // (a byte-order mark at the start is dropped by the browser reading any file)
+function within(a, b) { var i = 0; for (var j = 0; i < a.length && j < b.length; j++) if (a[i] === b[j]) i++; return i === a.length; }   // every character of a kept, in order, in b
 function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]?\d+)?/gi, '#').replace(/\s+/g, ' '); }
 (async function () {
   var b = await chromium.launch(), rows = [];
@@ -93,6 +99,9 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
           // the shift out of negative places is the design and not said at all: a change of numbers only
           row.notes = (await M.list(page)).map(function (m) { return m.text; }).join(' | ');
           row.shiftOnly = !row.sameOnEntry && words(before) === words(orig);
+          // an SBML model with no layout opens with its first layout (book/sbml-first-edition.md): the layout and its
+          // package declaration added, every byte of the file kept in order, nothing else changed
+          row.laidOnly = !row.sameOnEntry && /<sbml[\s>]/.test(orig.slice(0, 5000)) && !/listOfLayouts/.test(orig) && /listOfLayouts/.test(before) && within(orig.replace(/^\uFEFF/, ''), before);
           await page.mouse.click(700, 450);
           await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+a');
           await page.keyboard.press('ArrowRight');
@@ -121,7 +130,7 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
   // short: not added, not editable, not moved, a move changing more than numbers, a change on entry the status did not
   // say, or an error on the page
   rows.forEach(function (r) { if (refusedOk[r.name]) r.expect = 'refused'; });
-  var bad = rows.filter(function (r) { if (r.expect === 'refused') return !/^refused: /.test(r.added || ''); return r.added !== 'added' || !r.edit || !r.moved || !r.moveOnlyNumbers || (!r.sameOnEntry && !r.status && !r.notes && !r.shiftOnly) || /Not drawn|Error/.test(r.status || '') || r.errors; }).length;
+  var bad = rows.filter(function (r) { if (r.expect === 'refused') return !/^refused: /.test(r.added || ''); return r.added !== 'added' || !r.edit || !r.moved || !r.moveOnlyNumbers || (!r.sameOnEntry && !r.status && !r.notes && !r.shiftOnly && !r.laidOnly) || /Not drawn|Error/.test(r.status || '') || r.errors; }).length;
   var nr = rows.filter(function (r) { return r.expect === 'refused'; }).length;
   console.log(bad ? bad + ' of ' + rows.length + ' files fall short' : 'all ' + (rows.length - nr) + ' files open, edit and keep their content' + (nr ? '; ' + nr + ' refused as decided' : ''));
   process.exit(bad ? 1 : 0);

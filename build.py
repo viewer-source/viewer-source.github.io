@@ -30,7 +30,9 @@
 #   into JavaScript: the file's own places and sizes) into GraphML and drawn by yrender.js, with its click data: downloads/<id>-sbgnml.svg and
 #   atlas-data/<id>-sbgnml.json, named in the entry's sbgn; the viewer shows it when Settings' Source is SBGN-ML.
 # maps/<id>.sbgn with its maps/<id>.md: an SBGN-ML map of its own in the group its entry names, drawn from the file as
-#   above and edited in place (edit_path maps/<id>.sbgn).
+#   above and edited in place (edit_path maps/<id>.sbgn). maps/<id>.sbml the same for an SBML model (the viewer keeps
+#   one there), read by renderers/converter/sbml_read.js (render.js sbml, the editor's first layout where the model has
+#   none), edited for its layout alone (layout_only); published as any map (Publish, published/).
 # The group SBGN-ML (the converter's output from GraphML): every map of the group GraphML, or whose page says twin: true
 #   (an example GraphML map, so a renamed group keeps its twins), written as
 #   SBGN-ML by the converter's copy (advanced: the drawing kept, nothing adjusted for Newt) into downloads/<name>-sbgn.sbgn
@@ -344,19 +346,15 @@ def drawn(name, nodes, extra=b''):
 
 def converted(src, name, body, keep=False, reader=None):
     # an SBGN-ML file read into GraphML (renderers/converter/sbgnml_read.js, the converter's reading copied, run by
-    # render.js; or a reader of the converter given, as the parked SBML group's), then drawn and read as a GraphML map
+    # render.js; reader 'sbml': an SBML model read by renderers/converter/sbml_read.js, with the editor's first layout
+    # where it has none), then drawn and read as a GraphML map
     # into downloads/<name>.svg: the drawing (drawn()) and its click data. A file the reader or the renderer cannot
     # take is said and left out, never stopping the build of the other maps. keep: the GraphML kept as
     # atlas-data/<name>.graphml, the file the editor edits the map as (renderers/converter/sbgn_edit.js)
     import contextlib, io, tempfile
     tmp = None
     try:
-        if reader is None:
-            text = render('sbgnml', src)['graphml']
-        else:
-            from mapconv import graphml as writer, report
-            with report.collect(), contextlib.redirect_stdout(io.StringIO()):
-                text = writer.write(reader.read(src))
+        text = render(reader or 'sbgnml', src)['graphml']
         with tempfile.NamedTemporaryFile('w', suffix='.graphml', delete=False, encoding='utf-8') as f:
             f.write(text)
         tmp = f.name
@@ -480,6 +478,13 @@ def entry_of(title, group, order, d, **more):
                  'downloads': [{'label': 'SBGN-ML', 'url': d['file']}, {'label': 'SVG', 'url': d['image']},
                                {'label': 'Newt', 'url': 'http://web.newteditor.org/?URL=' + SITE + d['file']}]},
                 **({'shapes': True} if d.get('shapes') else {}), **({'clones': True} if d.get('clones') else {}), **{k: d[k] for k in ('src', 'edit_path', 'edit_base', 'made_here') if k in d}, **more)
+
+
+def sbml_entry(e):
+    # an SBML map's entry: edited for its layout alone, its file downloaded as SBML, no Newt row (Newt opens SBGN-ML)
+    e['layout_only'] = True
+    e['downloads'] = [dict(e['downloads'][0], label='SBML'), e['downloads'][1]]
+    return e
 
 
 BINNED = None
@@ -616,6 +621,7 @@ def public_tests():
     return {l.split('#')[0].strip() for l in open(p, encoding='utf-8')} - {''}
 
 
+MAP_ENDINGS = ('.sbml', '.sbgn', '.xml', '.graphml')   # a map's file in maps/: of two files of one id the first here, the one the viewer's list takes (own.js rank)
 PUBLIC = 'public-maps'   # the public versions staged by --stage-public, never committed (.gitignore, _config.yml exclude)
 
 
@@ -646,7 +652,7 @@ def stage_public(data):
             print('warning: %s: a second map of this public name left off the site' % name)
             continue
         if at == 'live':   # edited on the website directly: public as it is now, each save on the site after its build
-            src = next((f for f in ('maps/%s%s' % (mid, e) for e in ('.sbgn', '.xml', '.graphml')) if os.path.exists(os.path.join(data, f))), None)
+            src = next((f for f in ('maps/%s%s' % (mid, e) for e in MAP_ENDINGS) if os.path.exists(os.path.join(data, f))), None)
             if not src:
                 print('warning: %s: no map file of it; left off the site' % name)
                 continue
@@ -656,7 +662,7 @@ def stage_public(data):
             if git('cat-file', '-e', at + '^{commit}').returncode:
                 git('fetch', '-q', '--depth', '1', 'origin', at)
             files = git('ls-tree', '--name-only', at, 'maps/').stdout.decode().split()
-            src = next((f for f in ('maps/%s%s' % (mid, e) for e in ('.sbgn', '.xml', '.graphml')) if f in files), None)   # of two files of one id the last of the build's order, as the viewer's list takes it
+            src = next((f for f in ('maps/%s%s' % (mid, e) for e in MAP_ENDINGS) if f in files), None)   # of two files of one id the last of the build's order, as the viewer's list takes it
             if not src:
                 print('warning: %s: its published commit was not found, or holds no map file of it; left off the site' % name)
                 continue
@@ -717,7 +723,7 @@ def published(search, taken, folder='published'):
     own = folder == PUBLIC
     for f in sorted(glob.glob(os.path.join(ROOT, folder, '*'))):
         mid, ext = os.path.splitext(os.path.basename(f))
-        if ext not in ('.graphml', '.xml', '.sbgn'):
+        if ext not in ('.graphml', '.xml', '.sbgn', '.sbml'):
             continue
         if mid in taken:
             print('warning: %s/%s left out: %s' % (folder, os.path.basename(f), 'another published file has its id' if mid in pub else 'a map of maps/ has its id'))
@@ -731,8 +737,8 @@ def published(search, taken, folder='published'):
             more['public_at'] = meta.get('published', '')
             if meta.get('map-id'):   # its short ID (stage_public), for the address and the line under its title
                 more.update(map_id=meta['map-id'], map_version=number(meta.get('map-id-version')), map_versions=meta.get('map-id-versions', ''))
-        if ext == '.sbgn':
-            d, nodes = converted(f, mid, body, keep=True)
+        if ext in ('.sbgn', '.sbml'):   # an SBML model: its layout alone edited, as the editor opens it (sbgn.js sbOwnEntry)
+            d, nodes = converted(f, mid, body, keep=True, reader='sbml' if ext == '.sbml' else None)
             if not d:
                 continue
             shutil.copy(f, os.path.join(ROOT, 'downloads', mid + ext))
@@ -740,7 +746,8 @@ def published(search, taken, folder='published'):
             d['edit_base'] = '/atlas-data/%s.graphml' % mid   # a public version too: a visitor edits it in the browser
             if not own:
                 d['edit_path'] = 'published/%s%s' % (mid, ext)
-            e = entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, **more)
+            e = sbml_entry(entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, **more)) if ext == '.sbml' else \
+                entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, **more)
         else:
             svg = os.path.join(ROOT, 'downloads', mid + '.svg')
             nodes = (graphml if ext == '.graphml' else celldesigner)(f, svg)
@@ -763,7 +770,7 @@ def private(out):
     # python3 build.py --private OUT (the book's Own sites, piece 4): on a site without publish: all, the click data of
     # the data repository's maps, which the build no longer draws onto the site, for the owner's view of them (own.js
     # privRead, which draws them in the browser and alone decides which file is a map). Every map file of maps/
-    # (.graphml, .xml but -sbml.xml, .sbgn) gets OUT/atlas-data/<id>.<sha>.json ({nodes, lines}, as drawn() writes
+    # (.graphml, .xml but -sbml.xml, .sbgn, .sbml) gets OUT/atlas-data/<id>.<sha>.json ({nodes, lines}, as drawn() writes
     # them; sha the file's git blob sha, so the page takes only the click data of the very file it drew; empty for a
     # file that cannot be drawn, so the page stops waiting for it). OUT is a clone of the data repository's branch
     # click-data (the workflow writes it back). A file already there for the same sha is kept, not drawn again, unless
@@ -783,7 +790,7 @@ def private(out):
         shutil.rmtree(ad, ignore_errors=True)   # drawn again, all of them
     os.makedirs(ad, exist_ok=True)
     files = sorted(f for f in glob.glob(os.path.join(ROOT, 'maps', '*'))
-                   if os.path.splitext(f)[1] in ('.graphml', '.xml', '.sbgn') and not f.endswith('-sbml.xml'))
+                   if os.path.splitext(f)[1] in ('.graphml', '.xml', '.sbgn', '.sbml') and not f.endswith('-sbml.xml'))
     want, drew, failed = set(), 0, 0
     tmp = tempfile.mkdtemp()
     try:
@@ -797,9 +804,9 @@ def private(out):
             svg, nodes = os.path.join(tmp, 'map.svg'), []
             try:
                 with contextlib.redirect_stdout(io.StringIO()):   # nothing of a private map in the public log
-                    if f.endswith('.sbgn'):   # as converted() reads one
+                    if f.endswith(('.sbgn', '.sbml')):   # as converted() reads one
                         g = os.path.join(tmp, 'map.graphml')
-                        open(g, 'w', encoding='utf-8').write(render('sbgnml', f)['graphml'])
+                        open(g, 'w', encoding='utf-8').write(render('sbml' if f.endswith('.sbml') else 'sbgnml', f)['graphml'])
                         nodes = graphml(g, svg, sbgn=True)
                     else:
                         nodes = (graphml if f.endswith('.graphml') else celldesigner)(f, svg)
@@ -891,23 +898,26 @@ def main():
         for eid, e, text in entries:
             write_entry(eid, e, text)
         print('%s: %s, %d clickable' % (mid, 'yEd' if ext == '.graphml' else 'CellDesigner', len(nodes)))
-    for f in tests_only(sorted(glob.glob(os.path.join(ROOT, 'maps', '*.sbgn'))), data):   # an SBGN-ML map of its own: drawn from its file, edited in place
-        mid = os.path.basename(f)[:-5]
+    # an SBGN-ML map of its own: drawn from its file, edited in place; an SBML model the same, its layout alone. Of two
+    # files of one id the later here wins (foo.sbml after foo.sbgn), as in the viewer's list (own.js rank)
+    for f in tests_only(sorted(glob.glob(os.path.join(ROOT, 'maps', '*.sbgn')) + glob.glob(os.path.join(ROOT, 'maps', '*.sbml'))), data):
+        mid, ext = os.path.splitext(os.path.basename(f))
         db.current = mid
         meta, body = entry(mid)
-        d, nodes = converted(f, mid, body, keep=True)
+        d, nodes = converted(f, mid, body, keep=True, reader='sbml' if ext == '.sbml' else None)
         if not d:
             continue
-        shutil.copy(f, os.path.join(ROOT, 'downloads', mid + '.sbgn'))
-        d['file'], d['src'] = '/downloads/%s.sbgn' % mid, blob_sha(f)
-        d['edit_path'], d['edit_base'] = 'maps/%s.sbgn' % mid, '/atlas-data/%s.graphml' % mid
+        shutil.copy(f, os.path.join(ROOT, 'downloads', mid + ext))
+        d['file'], d['src'] = '/downloads/%s%s' % (mid, ext), blob_sha(f)
+        d['edit_path'], d['edit_base'] = 'maps/%s%s' % (mid, ext), '/atlas-data/%s.graphml' % mid
         if re.search(r'<map\s[^>]*id="viewer-new-map"', open(f, encoding='utf-8').read(3000)):   # made with New map: the list may copy it (a copy of editor/src/sbgn.js madeHere and NEW_ID, its master)
             d['made_here'] = True
         search += search_entries(mid, nodes)
         title = meta.get('title', mid)
-        write_entry(mid, entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, topic=meta.get('topic', title), written=meta.get('written', ''),
-                                  **({'deleted': meta['deleted']} if meta.get('deleted') else {}), **({} if data else {'tag': 'public'})), body)
-        print('%s: SBGN-ML, %d clickable' % (mid, len(nodes)))
+        e = entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, topic=meta.get('topic', title), written=meta.get('written', ''),
+                     **({'deleted': meta['deleted']} if meta.get('deleted') else {}), **({} if data else {'tag': 'public'}))
+        write_entry(mid, sbml_entry(e) if ext == '.sbml' else e, body)
+        print('%s: %s, %d clickable' % (mid, 'SBML' if ext == '.sbml' else 'SBGN-ML', len(nodes)))
     for f in sorted(glob.glob(os.path.join(ROOT, 'maps', 'sbgn-ml', '*.sbgn'))) if data else []:   # an edited copy whose GraphML map went
         if os.path.basename(f)[:-5] not in sids:
             print('warning: %s belongs to no map of the group GraphML, not drawn' % os.path.relpath(f, ROOT))

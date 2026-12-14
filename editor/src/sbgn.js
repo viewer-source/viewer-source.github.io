@@ -267,7 +267,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
           }).catch(function (e) { throw new Error(sbWhy(e)); });
         },
         renderer: function () { return window.yrender || null; },   // the renderer its drawings are made by, once loaded
-        asGraphml: function (t) { return shared.sb ? sbGraphml(t, shared.sb.g0) : t; },   // the site's file as the editor's GraphML, from the open map's base
+        asGraphml: function (t) { return shared.sb ? sbGraphml(sbLaid(t), shared.sb.g0) : t; },   // the site's file as the editor's GraphML, from the open map's base (a model with no layout with its first layout, as it was opened)
         // the read-ahead: its edited copy (maps/sbgn-ml/...), the converter's GraphML it is edited from, drawn as SBGN; on
         // leaving, the text kept with its GraphML, so it is reopened on the very GraphML it was left with (keeper)
         ahead: { load: sbpy, path: function (m) { return m.editPath; }, base: sbBase, graphml: sbGraphml, sbgn: true,
@@ -295,10 +295,10 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     // the site keeps it under (SBML as .sbml: the build reads maps/*.xml as CellDesigner), or null for another format
     function sbOwnKind(t) { return isSb(t) ? { label: 'SBGN-ML', ext: '.sbgn' } : isSbml(t) ? { label: 'SBML', ext: '.sbml' } : null; }
     // its entry's fields (own.js mineEntry, privEntry): edited from the GraphML sbOwn makes of its text, saved to path;
-    // an SBML model for its layout alone, and not published (the site's build does not draw SBML maps of its own)
+    // an SBML model for its layout alone
     function sbOwnEntry(e, text, path) {
       e.editBase = emptyBase(); e.ownText = text; e.editPath = path;
-      if (isSbml(text())) { e.layoutOnly = true; e.noPublish = true; }
+      if (isSbml(text())) e.layoutOnly = true;
       return e;
     }
     export { GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbFormat, sbClasses, sbOwnKind, sbOwnEntry };

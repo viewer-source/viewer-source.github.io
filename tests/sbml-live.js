@@ -8,7 +8,10 @@
 // 4. no script error.
 // The maps of the group SBML with layout (the data repository's test-maps/sbml, the build's sbml_group.py), drawn only
 // on a site with publish: all (build.py: the groups of test-maps are not drawn otherwise, as on the demo today); a map
-// not listed is not tested (an address of a map not listed opens another map): the test says so and stops with exit 2.
+// not listed is not tested (an address of a map not listed opens another map). Where they are not listed (the demo),
+// the demo's own groups SBML and SBML without a layout (examples/ of the data repository) are tested in their place: a
+// COPASI drawing, SBMLNetwork's repressilator, a MAPK cascade kept by PathwayDesigner and a model drawn by the first
+// layout; neither listed: the test says so and stops with exit 2.
 // SBML files added by Add map from file, as a person outside brings them: tests/sbml-files.js, which needs no build.
 //   node tests/sbml-live.js [base address]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
@@ -16,6 +19,8 @@ var { chromium } = require('playwright'), OM = require('./lib/open-map.js');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var MAPS = ['sbml-biomodels-biomd0000000899-ota2015', 'sbml-biomodels-biomd0000000786-lipniacki2004',
   'sbml-biomodels-model2101150001-corral2021', 'sbml-minerva-glycolysis-cardiac'];
+var DEMO = ['sbml-biomodels-biomd0000000965-lebeau1999', 'sbml-sbmlnetwork-repressilator', 'sbml-pathwaydesigner-kholodenko2000-mapk',
+  'sbml-first-biomodels-biomd0000000012-elowitz2000'];
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
   page.on('pageerror', function (e) { errs.push(e.message); });
@@ -25,6 +30,7 @@ var MAPS = ['sbml-biomodels-biomd0000000899-ota2015', 'sbml-biomodels-biomd00000
   await page.goto(base, { waitUntil: 'load' });
   var listed = await page.evaluate(function () { return fetch('/index.json?r=' + Math.random()).then(function (r) { return r.json(); }).then(function (l) { return l.map(function (x) { return x.id; }); }); });
   var gone = MAPS.filter(function (id) { return listed.indexOf(id) < 0; });
+  if (gone.length && DEMO.every(function (id) { return listed.indexOf(id) >= 0; })) { MAPS = DEMO; gone = []; console.log('the demo\'s SBML groups'); }
   if (gone.length) {
     console.log('not run: not listed on ' + base + ' (the group SBML is drawn only with publish: all): ' + gone.join(', '));
     await b.close(); process.exit(2);
@@ -62,7 +68,10 @@ var MAPS = ['sbml-biomodels-biomd0000000899-ota2015', 'sbml-biomodels-biomd00000
     }
     await page.click('#m2-ed-tidy-grid'); await page.waitForTimeout(3000);
     var t2 = await now();
-    ok('Snap the whole map to the grid: the file changed', t2 && t2 !== t0);
+    // a map drawn by the first layout is on the grid already (its last step is Snap): Snap puts the species moved by the
+    // keys back on its grid point, the file as opened
+    if (/^sbml-first-/.test(id)) ok('Snap the whole map to the grid: the moved species back on its grid point, the file as opened', t2 === t0);
+    else ok('Snap the whole map to the grid: the file changed', t2 && t2 !== t0);
     ok('only in numbers', t2 && strip(t2) === strip(t0));
     for (var u = 0; u < 4; u++) { await page.keyboard.press('Control+z'); await page.waitForTimeout(700); }
     ok('undone: the file as opened', (await now()) === t0);

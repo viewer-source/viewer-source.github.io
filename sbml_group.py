@@ -1,17 +1,18 @@
 # The group SBML with layout, an optional part of the build (build.py takes it when this file is there): the SBML files
 # of test-maps/sbml/ with sources.tsv (other people's and tools' files, unchanged), each drawn from its file's own
-# layout by the converter's SBML reader (renderers/converter/mapconv/sbml.py) and yrender, as SBGN-ML is drawn; its text
-# the source, address and licence. Edited for its layout alone (layout_only; renderers/converter/sbml_edit.js): the
+# layout by the viewer's SBML reader (renderers/converter/sbml_read.js, the converter's reading copied, through render.js)
+# and yrender, as SBGN-ML is drawn; its text the source, address and licence. Edited for its layout alone (layout_only; renderers/converter/sbml_edit.js): the
 # editor saves its edited copy to maps/sbml/<the file's name>, which is then drawn in its place (downloaded from
 # downloads/<id>.<ending>), the file in test-maps/ unchanged; atlas-data/<id>.graphml, the converter's GraphML of the
-# file drawn, is what the editor edits it as. A file without a layout or without species glyphs is said and left out.
+# file drawn, is what the editor edits it as. A file with nothing to draw is said and left out; one without a layout is
+# drawn from the editor's first layout (render.js sbml).
 # Files listed to compare with them (an SBGN-ML or CellDesigner file of the same map) are drawn beside them as their own
 # format is drawn, view only.
 # The group SBML (the demo's examples, drawn on every site the data repository is read for, publish: all or not): the
 # models of examples/sbml/ with its sources.tsv (title, source, address, licence, the tool that drew it), real models
 # carrying a layout of their own, unchanged, drawn and edited as above; the editor saves an edited copy to
 # maps/sbml-examples/<the file's name>. Its files are downloaded from downloads/, examples/ itself never published.
-# Removing this file and the reader leaves the viewer without SBML.
+# Removing this file removes these groups; the maps' own SBML files (maps/<id>.sbml) are build.py's.
 import csv, os, re, shutil
 
 
@@ -45,7 +46,6 @@ def no_layout(build):
 def group(build, folder, edits, name_, prefix, said_of, unchanged, prepare=None):
     # a group of examples/<folder>/ drawn as SBML, layout only: each file (or its edited copy in maps/<edits>/, the file
     # itself when that copy cannot be drawn) given to prepare (the file drawn: written to downloads/), else copied there
-    from mapconv import sbml
     base = os.path.join(build.ROOT, 'examples', folder)
     if not os.path.exists(os.path.join(base, 'sources.tsv')):
         return []
@@ -57,7 +57,7 @@ def group(build, folder, edits, name_, prefix, said_of, unchanged, prepare=None)
         down = os.path.join(build.ROOT, 'downloads', sid + ext)
         def draw(src, body):
             got = prepare(src, down) if prepare else src
-            return (build.converted(got, sid, body, keep=True, reader=sbml) if got else (None, None)), got
+            return (build.converted(got, sid, body, keep=True, reader='sbml') if got else (None, None)), got
         mine, orig = os.path.join(build.ROOT, 'maps', edits, r['file']), os.path.join(base, r['file'])
         edited = os.path.exists(mine)
         (d, nodes), src = draw(mine if edited else orig, said_of(r) + (' Edited in the viewer.' if edited else unchanged))
@@ -78,7 +78,6 @@ def group(build, folder, edits, name_, prefix, said_of, unchanged, prepare=None)
 
 
 def tests(build):
-    from mapconv import sbml
     base = os.path.join(build.ROOT, 'test-maps', 'sbml')
     if not os.path.exists(os.path.join(base, 'sources.tsv')):
         return []
@@ -105,12 +104,12 @@ def tests(build):
         edited = os.path.exists(mine)
         body = 'From %s (%s), %s. %s' % (r['source'], r['url'], r['licence'], 'Edited in the viewer; the original is in test-maps/.' if edited else 'Unchanged, drawn from its own layout.')
         src = mine if edited else os.path.join(base, r['file'])
-        d, nodes = build.converted(src, sid, body, keep=True, reader=sbml)
+        d, nodes = build.converted(src, sid, body, keep=True, reader='sbml')
         if not d and edited:   # an edited copy that cannot be drawn: the file itself, so the map stays
             print('warning: %s not drawn, the file in test-maps/ shown instead' % os.path.relpath(mine, build.ROOT))
             edited, src = False, os.path.join(base, r['file'])
             body = body.replace('Edited in the viewer; the original is in test-maps/.', 'Unchanged, drawn from its own layout.')
-            d, nodes = build.converted(src, sid, body, keep=True, reader=sbml)
+            d, nodes = build.converted(src, sid, body, keep=True, reader='sbml')
         if not d:
             continue
         if edited:
