@@ -2714,6 +2714,7 @@ import { ask, tell } from './say.js';
           if (!inGroup(g, true).length) { if (any) groupGo(g); else removeGroup(g); }
         });
       };
+      if (ms.length) nextOrStay(ms.map(function (m) { return m.id; }), ks);   // the map shown among them stays, in Deleted opened (its group has no map left)
       var fwd = Promise.resolve(ms.length ? binMany(ms) : null).then(function () { empty(ms.length); });
       listDid(function () {
         return fwd.then(function () {
@@ -2723,12 +2724,12 @@ import { ask, tell } from './say.js';
           V.refreshMine();
           return restoreKeys(ks);
         });
-      }, function () { fwd = Promise.resolve(ks.length ? binKeys(ks) : null).then(function () { empty(ks.length); }); return fwd; });
+      }, function () { fwd = Promise.resolve(ks.length ? binKeys(ks, true) : null).then(function () { empty(ks.length); }); return fwd; });
       return fwd;
     }
     // Cmd+Delete (Ctrl+Delete elsewhere; Delete or Backspace, the Mac's delete key) on the map shown, with the list in
     // sight, in edit mode too when nothing on the map is selected (editing ends first, binU): Delete map, as the list's menu offers it (on a group selected by its heading Delete group, on maps selected
-    // Delete N maps); the next map in the list shown first (the one before at the list's end), as a mailbox goes on to the next
+    // Delete N maps); the next map of its group shown first (the one above at the group's end; nextRow), as a mailbox goes on to the next
     // message. The key alone does nothing here, as in Finder: in edit mode it removes what is selected, so one key never
     // means both an object and the whole map. Not in a field, a menu, a name being given, or on a map in Deleted
     var DEL_KEY;
@@ -3145,31 +3146,40 @@ import { ask, tell } from './say.js';
       if (!edited(ks)) return;
       V.win = 'list'; V.railMark(); if (V.chosen) V.put(V.chosen); else stop();   // as the Edit window's stop, also with the Edit panel on the right
     }
-    // the map shown among the rows going into Deleted: the next row in the list (the one before at the list's end), as a
-    // mailbox goes on to the next message; null when the map shown stays. Asked before editing ends (leaveIf, which shows
-    // the edited map again by its working map), opened after it. The rows as drawn, so the next is the one under it on
-    // screen (a closed group's maps are not drawn)
+    // the map shown among the rows going into Deleted: the next map of its own group (the one below it, else the one
+    // above), as a mailbox goes on to the next message; the maps outside any group count as one group. Every row of the
+    // list counts, a closed group's too, so the result does not depend on which groups are open. null when the map shown
+    // stays: no other map in its group, or not among the rows deleted (shownGoes). Asked before editing ends (leaveIf,
+    // which shows the edited map again by its working map), opened after it
+    function shownGoes(rowIds) { var c = V.chosen, w = siteWork(c); return !!c && (rowIds.indexOf(c.id) >= 0 || !!(w && rowIds.indexOf(w.id) >= 0)); }
     function nextRow(rowIds) {
-      var c = V.chosen, w = siteWork(c);
-      if (!c || (rowIds.indexOf(c.id) < 0 && !(w && rowIds.indexOf(w.id) >= 0))) return null;
-      var bs = Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)')), rows = bs.map(function (b) { return b.dataset.id; });
-      var lit = bs.filter(function (b) { return b.classList.contains('m2-on'); }), here = rows.indexOf(c.id) >= 0 ? c.id : lit.length === 1 ? lit[0].dataset.id : null;   // a Website row edited: its working map shown, the row lit
-      var skip = rowIds.concat(here ? [here] : []), at = Math.max.apply(null, skip.map(function (id) { return rows.indexOf(id); }));
-      return at < 0 ? null : rows.slice(at + 1).concat(rows.slice(0, at).reverse()).filter(function (id) { return skip.indexOf(id) < 0; })[0] || null;
+      if (!shownGoes(rowIds)) return null;
+      var c = V.chosen, rows = V.listRows(), ids = rows.map(function (r) { return r[0]; });
+      var lit = document.querySelectorAll('#m2-list .m2-map.m2-on:not(.m2-binned)');
+      var here = ids.indexOf(c.id) >= 0 ? c.id : lit.length === 1 ? lit[0].dataset.id : null;   // a Website row edited: its working map shown, the row lit
+      var skip = rowIds.concat(here ? [here] : []), at = here ? ids.indexOf(here) : Math.max.apply(null, skip.map(function (id) { return ids.indexOf(id); }));
+      if (at < 0) return null;
+      var g = rows[at][1], same = function (r) { return r[1] === g && skip.indexOf(r[0]) < 0; };
+      var r = rows.slice(at + 1).filter(same)[0] || rows.slice(0, at).filter(same).pop();
+      return r ? r[0] : null;
     }
-    function binKeys(ks) {
-      var ms = ks.map(function (k) { return listCur(k.id, k.site); }).filter(function (m) { return m && !m.binned; }), next = nextRow(ms.map(function (m) { return m.id; }));
-      leaveIf(ks); if (next) V.go(next);
+    function nextOrStay(rowIds, ks) {   // the next map opened; else the map shown stays, in Deleted opened, its row lit there
+      var next = nextRow(rowIds), stays = !next && shownGoes(rowIds);
+      leaveIf(ks);
+      if (next) V.go(next); else if (stays) V.binShow();
+    }
+    function binKeys(ks, show) {   // show: a delete again (its redo), the map shown going as Delete map does
+      var ms = ks.map(function (k) { return listCur(k.id, k.site); }).filter(function (m) { return m && !m.binned; }), ids = ms.map(function (m) { return m.id; });
+      if (show) nextOrStay(ids, ks); else { var next = nextRow(ids); leaveIf(ks); if (next) V.go(next); }
       return ms.length ? binMany(ms) : null;
     }
     function restoreKeys(ks) { return Promise.all(ks.map(function (k) { var m = listCur(k.id, k.site); return m && m.binned ? restore(m) : null; })); }
     function binU(ms, many, rowIds) {   // rowIds: the rows deleted from, where not the maps' own (a Website row: webDelete)
-      var ks = ms.map(listKey), ed = edited(ks), next = nextRow(rowIds || ms.map(function (m) { return m.id; }));
-      leaveIf(ks);   // the map being edited: editing ends first (its waiting save sent), then it goes into Deleted
-      if (next) V.go(next);
+      var ks = ms.map(listKey), ed = edited(ks);
+      nextOrStay(rowIds || ms.map(function (m) { return m.id; }), ks);   // the map being edited: editing ends first (its waiting save sent), then it goes into Deleted
       // its last move kept in this browser and its folder first, so that write never lands after the move into Deleted
       var fwd = (ed ? keptFlush(ed) : Promise.resolve()).then(function () { return many ? binMany(ms) : bin(ms[0]); });
-      listDid(function () { return fwd.then(function () { return restoreKeys(ks); }); }, function () { return binKeys(ks); });
+      listDid(function () { return fwd.then(function () { return restoreKeys(ks); }); }, function () { return binKeys(ks, true); });
       return fwd;
     }
     function restoreU(m) {   // a twin by its GraphML map, as restore; a group of the reader's it brought back goes again with its undo

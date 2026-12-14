@@ -733,8 +733,6 @@ page, so its styles keep the base they were made on).
      closed url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 12 12%22%3E%3Cpath d=%22M3.5 1.5v9L9 6z%22 fill=%22%23888%22/%3E%3C/svg%3E') */
   .m2-group .m2-gx { position: absolute; right: 4px; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 12px; }
   .m2-bin-line { border-top: 1px solid var(--m2-line); margin: 10px 0 0; }
-  .m2-bin-new { animation: m2-bin-new 1.6s ease-out; }   /* a map just deleted: the heading lit once */
-  @keyframes m2-bin-new { from { background: rgba(255, 200, 0, .28); } to { background: transparent; } }
   .m2-binned .m2-when { margin-left: 6px; font-size: 12px; opacity: .7; }   /* a deleted map looks as any other, chosen too: only its date lighter */
   .m2-group.m2-shut .m2-gx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4 2l4 4-4 4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   /* the arrow: the only place a heading opens or closes (a click on the name selects the group), a light square under the pointer */
@@ -4431,7 +4429,7 @@ page, so its styles keep the base they were made on).
     else go(e.m);
   }
   var binOpen = false;   // Deleted's heading: closed on every page load
-  var binSeenOut = {};   // the maps out of Deleted at the list's last drawing: one of them in Deleted now was deleted here
+  var listRows = [];   // the rows of the list as last drawn, closed groups and a search aside: [id, group], in order (own.js nextRow)
   // the list's scroll kept over a reload of this tab, any mode: the builds after the reload put it back where it was
   // (no scroll to the chosen map) until the reader moves the list or another map is shown
   var listTop = (function () {
@@ -4697,6 +4695,7 @@ page, so its styles keep the base they were made on).
         if (window.ResizeObserver) new ResizeObserver(function () { spaceLine(sw); }).observe(sw);
       }
     }
+    listRows = live.map(function (m) { return [m.id, m.group || '']; });
     var shown = live.filter(function (m) { return !q || matchMap(q, m); });
     var mols = q ? findMols(q) : [];
     function heading(name, shut) {
@@ -4800,14 +4799,11 @@ page, so its styles keep the base they were made on).
     if (picked.length) { var inSight = pickRows().map(function (b) { return b.dataset.id; }); picked = picked.filter(function (id) { return inSight.indexOf(id) >= 0; }); }   // a group closed, a search: the selection is what is seen
     // Deleted (own.js: Delete map, Restore, Delete forever): under a line after every group, closed on each page load
     // (binOpen is never kept), its count in the heading; a date beside a name another deleted map has too. Shown
-    // only while it holds a map, so a first visit shows maps alone; a map deleted on this page (seen out of Deleted at
-    // the last drawing) lights the heading once, so the eye follows it there
+    // only while it holds a map, so a first visit shows maps alone
     var bin = q ? [] : maps.filter(function (m) { return m.binned; });
-    var binNew = bin.some(function (m) { return binSeenOut[m.id]; });
-    if (!q) { binSeenOut = {}; maps.forEach(function (m) { if (!m.binned) binSeenOut[m.id] = 1; }); }
     if (own && !q && !inSite && bin.length) {   // Deleted: one's own, in GitHub
       box.appendChild(el('div', 'm2-bin-line'));
-      var bh = el('button', 'm2-group m2-bin' + (binOpen ? '' : ' m2-shut') + (binNew ? ' m2-bin-new' : ''), 'Deleted (' + bin.length + ')');
+      var bh = el('button', 'm2-group m2-bin' + (binOpen ? '' : ' m2-shut'), 'Deleted (' + bin.length + ')');
       bh.type = 'button'; bh.setAttribute('data-bin', '1');
       foldArrow(bh, function () { binOpen = !binOpen; }, true);
       box.appendChild(bh);
@@ -6154,6 +6150,8 @@ page, so its styles keep the base they were made on).
     arrived: { get: function () { return arrived; } },
     placeMap: { get: function () { return placeMap; } },
     orderNow: { get: function () { return orderNow; } },
+    listRows: { get: function () { return function () { return listRows.slice(); }; } },   // [id, group] for every row of the list, in order
+    binShow: { get: function () { return function () { binOpen = true; }; } },   // Deleted opened, for the map shown that went into it
     orderPut: { get: function () { return orderPut; } },
     setMoved: { get: function () { return setMoved; } },
     movedOf: { get: function () { return movedOf; } },

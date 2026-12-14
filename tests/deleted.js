@@ -8,7 +8,8 @@
 //   3. The same site map deleted, the page opened without a token: not in the list at all.
 //   3b. A GraphML map in Deleted with its SBGN-ML twin (no page of its own): Restore on the twin restores the GraphML map.
 //   4. An older version's hidden site map (atlas-hidden-maps) moved into Deleted once with a token.
-//   5. Cmd+Delete (Ctrl+Delete elsewhere; Delete or Backspace) on the map shown: into Deleted, the next map shown; Delete or
+//   5. Cmd+Delete (Ctrl+Delete elsewhere; Delete or Backspace) on the map shown: into Deleted, the next map of its group shown
+//      (else the map stays, lit in Deleted opened); Delete or
 //      Backspace alone: kept, as in Finder; the menu's Delete map shows the key; on the map being edited too (menu and
 //      key, nothing selected on it): editing ends, the map in Deleted; not on a map that cannot be deleted (a site map
 //      without a token).
@@ -232,7 +233,10 @@ function viewerHunks() {
   var editing = await page.evaluate(function () { return !!document.querySelector('.m2-editing'); });
   if (editing) { await page.keyboard.press('e'); await page.waitForTimeout(1500); await list(); }
   await page.click('#m2-list .m2-map[data-id="' + k1 + '"]'); await page.waitForTimeout(1500);
-  var before = await ids(), at = before.indexOf(k1);
+  var sameGroup = await page.evaluate(function (k) {   // the rows of its own group, in order (the group is open: its rows drawn)
+    var r = document.querySelector('#m2-list .m2-map:not(.m2-binned)[data-id="' + k + '"]'), g = r.getAttribute('data-group') || '';
+    return Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)'), function (b) { return (b.getAttribute('data-group') || '') === g; }).map(function (b) { return b.dataset.id; });
+  }, k1), at = sameGroup.indexOf(k1);
   await page.keyboard.press('Delete'); await page.waitForTimeout(800);
   await page.keyboard.press('Backspace'); await page.waitForTimeout(800);
   ok('5. Delete or Backspace alone on the map shown: kept, as in Finder', (await ids()).indexOf(k1) >= 0 && (await hash()) === k1, await hash());
@@ -243,7 +247,8 @@ function viewerHunks() {
   await page.keyboard.press(mod + '+Backspace'); await page.waitForTimeout(1500);
   ok('5. ' + mod + '+Backspace on the map shown: in Deleted, out of the list', (await ids()).indexOf(k1) < 0 && /Deleted \(\d+\)/.test(await head()), await head());
   var lit = function () { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-on'); return c ? c.dataset.id : ''; }); };   // the row shown (an address can name a map otherwise than its row: a public name)
-  ok('5. the next map shown', (await lit()) === before[at + 1] || (await lit()) === before[at - 1], await lit());
+  var want = sameGroup[at + 1] || sameGroup[at - 1] || k1;   // the next map of its group, else the one above, else it stays (in Deleted, opened)
+  ok('5. the next map of its group shown, else the map stays lit in Deleted', (await lit()) === want && (want !== k1 || !!(await page.$('#m2-list .m2-map.m2-binned.m2-on[data-id="' + k1 + '"]'))), want + ' ' + (await lit()));
   var k2 = await lit();
   await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(1500);
   ok('5. ' + mod + '+Delete on a site map without a token: kept', !!k2 && (await ids()).indexOf(k2) >= 0 && (await lit()) === k2, k2 + ' ' + (await lit()));

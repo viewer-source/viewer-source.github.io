@@ -1,7 +1,7 @@
 // Delete group, Restore into the group a map came from, the build's own maps (no page of their own) deleted, Deleted hidden while empty.
 // GitHub is played by this script (page.route on api.github.com, a repository held in memory), as tests/deleted.js.
 //   1. Nothing deleted: no Deleted heading and no line above it (a first visit shows maps alone); the first delete (2)
-//      brings Deleted (1) in, closed and lit once.
+//      brings Deleted (1) in, closed, its heading not tinted.
 //   2. An SBGN-ML twin deleted on its own: maps/deleted.json says so, its GraphML map stays; the build listing it keeps it
 //      in Deleted; Restore takes its line out. Deleted forever: one commit, maps/deleted.json says forever.
 //   3. Delete group on a site group (AsthmaMap): every map's page says deleted:, the group gone, Deleted shows maps only;
@@ -132,8 +132,8 @@ function viewerHunks() {
   var t2 = await menuItems('#m2-list .m2-map[data-id="' + T + '"]');
   ok('2. Delete map offered on an SBGN-ML twin', t2.indexOf('Delete map') >= 0, t2.join(', '));
   await menu('#m2-list .m2-map[data-id="' + T + '"]', 'Delete map');
-  var lit2 = await page.$eval('#m2-list .m2-bin', function (h) { return h.classList.contains('m2-bin-new'); }).catch(function () { return false; });
-  ok('2. the first delete brings Deleted (1) in, closed and lit once', (await head()) === 'Deleted (1) shut' && lit2, (await head()) + ' lit ' + lit2);
+  var tint2 = await page.$eval('#m2-list .m2-bin', function (h) { return getComputedStyle(h).animationName; }).catch(function () { return 'none'; });
+  ok('2. the first delete brings Deleted (1) in, closed, its heading not tinted', (await head()) === 'Deleted (1) shut' && tint2 === 'none', (await head()) + ' animation ' + tint2);
   ok('2. maps/deleted.json: the twin in Deleted', !!(binFile()[T] && binFile()[T].deleted && binFile()[T].written), files['maps/deleted.json']);
   await openBin();
   ok('2. in Deleted, its GraphML map still listed', (await binned()).indexOf(T) >= 0 && (await ids()).indexOf('test-glycolysis-graphml') >= 0 && /glycolysis-graphml\.md/.test(Object.keys(files).join(' ')) && !/deleted:/.test(files['maps/test-glycolysis-graphml.md']));

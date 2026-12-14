@@ -14077,6 +14077,9 @@
         }
       });
     };
+    if (ms.length) nextOrStay(ms.map(function(m) {
+      return m.id;
+    }), ks);
     var fwd = Promise.resolve(ms.length ? binMany(ms) : null).then(function() {
       empty(ms.length);
     });
@@ -14094,7 +14097,7 @@
         return restoreKeys(ks);
       });
     }, function() {
-      fwd = Promise.resolve(ks.length ? binKeys(ks) : null).then(function() {
+      fwd = Promise.resolve(ks.length ? binKeys(ks, true) : null).then(function() {
         empty(ks.length);
       });
       return fwd;
@@ -14876,32 +14879,47 @@
     if (V.chosen) V.put(V.chosen);
     else stop();
   }
-  function nextRow(rowIds) {
+  function shownGoes(rowIds) {
     var c = V.chosen, w = siteWork(c);
-    if (!c || rowIds.indexOf(c.id) < 0 && !(w && rowIds.indexOf(w.id) >= 0)) return null;
-    var bs = Array.prototype.slice.call(document.querySelectorAll("#m2-list .m2-map:not(.m2-binned)")), rows = bs.map(function(b) {
-      return b.dataset.id;
-    });
-    var lit2 = bs.filter(function(b) {
-      return b.classList.contains("m2-on");
-    }), here2 = rows.indexOf(c.id) >= 0 ? c.id : lit2.length === 1 ? lit2[0].dataset.id : null;
-    var skip = rowIds.concat(here2 ? [here2] : []), at2 = Math.max.apply(null, skip.map(function(id) {
-      return rows.indexOf(id);
-    }));
-    return at2 < 0 ? null : rows.slice(at2 + 1).concat(rows.slice(0, at2).reverse()).filter(function(id) {
-      return skip.indexOf(id) < 0;
-    })[0] || null;
+    return !!c && (rowIds.indexOf(c.id) >= 0 || !!(w && rowIds.indexOf(w.id) >= 0));
   }
-  function binKeys(ks) {
+  function nextRow(rowIds) {
+    if (!shownGoes(rowIds)) return null;
+    var c = V.chosen, rows = V.listRows(), ids = rows.map(function(r2) {
+      return r2[0];
+    });
+    var lit2 = document.querySelectorAll("#m2-list .m2-map.m2-on:not(.m2-binned)");
+    var here2 = ids.indexOf(c.id) >= 0 ? c.id : lit2.length === 1 ? lit2[0].dataset.id : null;
+    var skip = rowIds.concat(here2 ? [here2] : []), at2 = here2 ? ids.indexOf(here2) : Math.max.apply(null, skip.map(function(id) {
+      return ids.indexOf(id);
+    }));
+    if (at2 < 0) return null;
+    var g = rows[at2][1], same2 = function(r2) {
+      return r2[1] === g && skip.indexOf(r2[0]) < 0;
+    };
+    var r = rows.slice(at2 + 1).filter(same2)[0] || rows.slice(0, at2).filter(same2).pop();
+    return r ? r[0] : null;
+  }
+  function nextOrStay(rowIds, ks) {
+    var next = nextRow(rowIds), stays = !next && shownGoes(rowIds);
+    leaveIf(ks);
+    if (next) V.go(next);
+    else if (stays) V.binShow();
+  }
+  function binKeys(ks, show) {
     var ms = ks.map(function(k) {
       return listCur(k.id, k.site);
     }).filter(function(m) {
       return m && !m.binned;
-    }), next = nextRow(ms.map(function(m) {
+    }), ids = ms.map(function(m) {
       return m.id;
-    }));
-    leaveIf(ks);
-    if (next) V.go(next);
+    });
+    if (show) nextOrStay(ids, ks);
+    else {
+      var next = nextRow(ids);
+      leaveIf(ks);
+      if (next) V.go(next);
+    }
     return ms.length ? binMany(ms) : null;
   }
   function restoreKeys(ks) {
@@ -14911,11 +14929,10 @@
     }));
   }
   function binU(ms, many, rowIds) {
-    var ks = ms.map(listKey), ed = edited(ks), next = nextRow(rowIds || ms.map(function(m) {
+    var ks = ms.map(listKey), ed = edited(ks);
+    nextOrStay(rowIds || ms.map(function(m) {
       return m.id;
-    }));
-    leaveIf(ks);
-    if (next) V.go(next);
+    }), ks);
     var fwd = (ed ? keptFlush(ed) : Promise.resolve()).then(function() {
       return many ? binMany(ms) : bin(ms[0]);
     });
@@ -14924,7 +14941,7 @@
         return restoreKeys(ks);
       });
     }, function() {
-      return binKeys(ks);
+      return binKeys(ks, true);
     });
     return fwd;
   }
