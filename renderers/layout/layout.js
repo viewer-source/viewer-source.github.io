@@ -4,7 +4,9 @@
 // Checked against the previous release (tests/layout-compare.js). The rules and their reasons are in complex_pack-rules.md,
 // snap_grid-rules.md and tidy-rules.md beside it, function by function, under the same names; comments here are short.
 //   browser: layout.tidy(text, what, ids, keepPorts, opt) -> [new text, how many attributes changed]   (as tidy.tidy;
-//            opt.grid and opt.route, JavaScript only: Snap map to grid's steps for nodes and bend points, 8 and 4 by default as snap_grid-rules.md)
+//            opt.grid and opt.route, JavaScript only: Snap map to grid's steps for nodes and bend points, 8 and 4 by default as snap_grid-rules.md;
+//            opt.hold: { nodes, lines } Snap map to grid leaves in place: the nodes, their ports and the lines' bend points;
+//            whatever lines up with a held node lines up with it where it is)
 //   node:    require('./layout.js').tidy(text, ..., { DOMParser })
 (function (root) {
   'use strict';
@@ -311,13 +313,13 @@
     })(kid(rootEl, GNS, 'graph'));
     return [us, unitOf];
   }
-  function collect(rootEl, centre, unitOf, link) {
+  function collect(rootEl, centre, unitOf, link, held) {
     var pts = [[], []], at = new Map(), k0 = 0;
     centre.forEach(function (c, u) { pts[0].push([c[0], 'node', u]); pts[1].push([c[1], 'node', u]); at.set(u, k0++); });
     var links = [[], []];
     iter(rootEl, GNS, ['edge']).forEach(function (e) {
       var p = descendant(e, YNS, 'Path');
-      if (!p) return;
+      if (!p || (held && held.has(get(e, 'id')))) return;   // a held line: left as it is
       var path = [];
       [[get(e, 'source'), 's'], [get(e, 'target'), 't']].forEach(function (q) {
         var end = q[0], a = q[1], u = unitOf.has(end) ? unitOf.get(end) : undefined;
@@ -373,8 +375,15 @@
     keyed.sort(function (a, b) { return a[1] - b[1]; });
     return keyed.map(function (q) { return q[0]; });
   }
-  function targets(values, groups, node, route) {
+  function targets(values, groups, node, route, fixed) {
     var res = new Map(), prev = null, moved = new Map();
+    var pin = function (gi) {   // a group holding a held node or port: at its value, the held nodes not moved
+      var fs = fixed ? gi.filter(function (i) { return fixed(values[i]); }) : [];
+      if (!fs.length) return false;
+      var t = pySum(fs.map(function (i) { return values[i][0]; })) / fs.length;
+      gi.forEach(function (i) { res.set(i, fixed(values[i]) ? values[i][0] : t); if (values[i][1] === 'node') moved.set(values[i][2], fixed(values[i]) ? 0 : t - values[i][0]); });
+      return true;
+    };
     var foreign = function (gi) {
       var own = new Set(gi.filter(function (i) { return values[i][1] === 'node'; }).map(function (i) { return values[i][2]; }));
       return gi.filter(function (i) { return values[i][1] === 'port' && !values[i][2][3] && !own.has(values[i][2][2]); });
@@ -382,13 +391,14 @@
     groups.forEach(function (gi) {
       var cs = gi.filter(function (i) { return values[i][1] === 'node'; }).map(function (i) { return values[i][0]; });
       if (!cs.length || foreign(gi).length) return;
+      if (pin(gi)) { var tp = res.get(gi[0]); if (prev === null || tp > prev) prev = tp; return; }
       var t = pyRound(pySum(cs) / cs.length / node, 0) * node;
       if (prev !== null && t <= prev) t = (floorDiv(prev, node) + 1) * node;
       gi.forEach(function (i) { res.set(i, t); if (values[i][1] === 'node') moved.set(values[i][2], t - values[i][0]); });
       prev = t;
     });
     groups.forEach(function (gi) {
-      if (res.has(gi[0])) return;
+      if (res.has(gi[0]) || pin(gi)) return;
       var fg = foreign(gi), from = fg.length ? fg : gi;
       var ps = from.filter(function (i) { return values[i][1] === 'port' && moved.has(values[i][2][2]); }).map(function (i) { return values[i][0] + moved.get(values[i][2][2]); });
       var cs = gi.filter(function (i) { return values[i][1] === 'node'; }).map(function (i) { return values[i][0]; });
@@ -411,19 +421,21 @@
     });
     return out.join(',');
   }
-  function onePass(rootEl, node, route, tol, link) {
+  function onePass(rootEl, node, route, tol, link, hold) {
     pack(rootEl);
     var u2 = units(rootEl), us = u2[0], unitOf = u2[1], centre = new Map();
     us.forEach(function (n, u) { var b = box(n); centre.set(u, [b[0] + b[2] / 2, b[1] + b[3] / 2, b[2], b[3]]); });
-    var c2 = collect(rootEl, centre, unitOf, link), pts = c2[0], lk = c2[1];
-    var T = [0, 1].map(function (k) { return targets(pts[k], lines(pts[k], tol, lk[k], link), node, route); });
+    var hn = new Set(hold && hold.nodes || []), hl = new Set(hold && hold.lines || []);
+    var c2 = collect(rootEl, centre, unitOf, link, hl), pts = c2[0], lk = c2[1];
+    var fixed = function (pv) { return hn.size > 0 && ((pv[1] === 'node' && hn.has(pv[2])) || (pv[1] === 'port' && hn.has(pv[2][2]))); };   // a held node and its ports: targets, never moved
+    var T = [0, 1].map(function (k) { return targets(pts[k], lines(pts[k], tol, lk[k], link), node, route, fixed); });
     var tx = T[0][0], mx = T[0][1], ty = T[1][0], my = T[1][1];
     us.forEach(function (n, u) { shift(n, mx.get(u), my.get(u)); });
     [[0, tx], [1, ty]].forEach(function (q) {
       var k = q[0], t = q[1];
       pts[k].forEach(function (pv, i) {
         if (pv[1] === 'bend') pv[2].setAttribute('xy'[k], R(t.get(i)));
-        else if (pv[1] === 'port' && pv[2][3]) {
+        else if (pv[1] === 'port' && pv[2][3] && !hn.has(pv[2][2])) {
           var p = pv[2][0], a = pv[2][1], u = pv[2][2], half = centre.get(u)[2 + k] / 2 - 0.5;
           p.setAttribute(a, R(Math.max(-half, Math.min(half, t.get(i) - centre.get(u)[k] - (k ? my : mx).get(u)))));
         }
@@ -441,11 +453,11 @@
     centre.forEach(function (c, u) { most = Math.max(most, Math.max(Math.abs(mx.get(u)), Math.abs(my.get(u)))); });
     return most;
   }
-  function snap(rootEl, grid, route) {   // grid: node centres on it (8 by default, the layout rules' step); route: bend
+  function snap(rootEl, grid, route, hold) {   // grid: node centres on it (8 by default, the layout rules' step); route: bend
     var most = 0.0, node = grid > 0 ? grid : 8.0, rt = route > 0 ? route : node / 2;   // points on it (half of grid by default); how close points count as one line (4, 12) stays the map's own
     for (var i = 0; i < 4; i++) {
       var before = numbers(rootEl);
-      most = Math.max(most, onePass(rootEl, node, rt, 4.0, 12.0));
+      most = Math.max(most, onePass(rootEl, node, rt, 4.0, 12.0, hold));
       if (numbers(rootEl) === before) break;
     }
     return most;
@@ -497,7 +509,7 @@
     var doc = new DP().parseFromString(text, 'application/xml'), rootEl = doc.documentElement;
     var els = [rootEl].concat(Array.prototype.slice.call(rootEl.getElementsByTagName('*')));
     var before = els.map(attrs);
-    if (what === 'grid') snap(rootEl, opt && opt.grid, opt && opt.route);
+    if (what === 'grid') snap(rootEl, opt && opt.grid, opt && opt.route, opt && opt.hold);
     else if (what === 'fit') fit(rootEl, ids && ids.resize, (ids && ids.moved) || []);
     else pack(rootEl);
     var after = els.map(attrs);

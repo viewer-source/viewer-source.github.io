@@ -17946,6 +17946,9 @@
         shared.svSel = { id: nodes2[q[0]].id, j: q[1] };
         svDelete();
       };
+      if (ownMenus.some(function(f) {
+        return f(rclick);
+      })) return null;
       var i = madeAt(rclick);
       if (i < 0 && !lineAt2(rclick)) i = innermost(rclick, function(n) {
         return emptyComp(n) || n.shape.kind === "Complex";
@@ -19345,7 +19348,7 @@
   }
   function lineBendable(k) {
     var el = lineEl(k);
-    return !!el && sbJs.bendable(el);
+    return !!el && sbJs.bendable(el) && !bendLocked(edges2[k].id);
   }
   function lineRounded(k) {
     var el = lineEl(k);
@@ -19660,8 +19663,10 @@
         return f(rclick);
       })) return null;
       var h = hit(rclick), k = h && h.e != null && !h.glyph ? h.e : -1;
-      if (k < 0 || !lineEl(k)) return null;
-      var ks = linesHere(k);
+      if (k < 0 || !lineEl(k) || bendLocked(edges2[k].id)) return null;
+      var ks = linesHere(k).filter(function(j) {
+        return edges2[j] && !bendLocked(edges2[j].id);
+      });
       if (ks.length < 2 && !hasBends(k)) return null;
       var ids = ks.map(function(j) {
         var el = lineEl(j);
@@ -19674,7 +19679,9 @@
     props.querySelector(".m2-ed-plall").addEventListener("click", function() {
       var k = propEdge(), pl = k >= 0 && lineFmt().line;
       if (!pl) return;
-      var w = hasBends(k) ? kindOf2(bendsWord(k)) : null, all = Object.keys(sbJs.bends(shared.text));
+      var w = hasBends(k) ? kindOf2(bendsWord(k)) : null, all = Object.keys(sbJs.bends(shared.text)).filter(function(id) {
+        return !bendLocked(id);
+      });
       var t2 = !w ? shared.text : w === "C" ? sbJs.recurve(shared.text, all, "C") : sbJs.rebend(shared.text, all, w === "R");
       if (pl.width && pl.setWidth) t2 = sbJs.rewidth(t2, sbJs.edgeIds(t2), sbJs.widthOf(lineEl(k)));
       if (t2 === shared.text) return;
@@ -23056,7 +23063,16 @@
       out.forEach(function(m) {
         t1 = N.moveInto(t1, [[m[0], null]]);
       });
-      var r = L.tidy(t1, what, ids || [], shared.F.engineCd, { grid: gridSet.step, route: lineStep() });
+      var R = what === "grid" && railed.length && rings() || [], hold = { nodes: [], lines: [] };
+      R.forEach(function(c) {
+        if (c && c.m) hold.nodes = hold.nodes.concat(c.m);
+      });
+      if (hold.nodes.length) hold.lines = edges2.filter(function(e) {
+        return bendLocked(e.id);
+      }).map(function(e) {
+        return e.id;
+      });
+      var r = L.tidy(t1, what, ids || [], shared.F.engineCd, { grid: gridSet.step, route: lineStep(), hold });
       if (r[1] < 0) return;
       if (!r[1]) return;
       var t2 = r[0];
@@ -27032,9 +27048,7 @@
       var i = h.n, gate = nodes2[i].shape.kind === "Operator", id = nodes2[i].id, SE = window.sbgn_edit;
       if (railed.some(function(f) {
         return f(id);
-      })) return { label: gate ? "Turn logic gate" : "Turn process", go: function() {
-        turn(i);
-      } };
+      })) return null;
       if (!gate && beadIds().indexOf(id) >= 0) return { label: "Take off line", go: function() {
         commit(SE.beadOff(shared.text, id, beadOpt()), { name: "take off line", sel: [id] });
       } };
@@ -27101,10 +27115,14 @@
     };
     window.m2EditAllBends = function() {
       if (!points.length || !emptyClick()) return null;
+      var held3 = lockedPts(), all = points.map(function(p, i) {
+        return i;
+      }).filter(function(i) {
+        return !held3.has(i);
+      });
+      if (!all.length) return null;
       return function() {
-        unbend(points.map(function(p, i) {
-          return i;
-        }));
+        unbend(all);
       };
     };
     ownMenus = [];
@@ -27149,6 +27167,7 @@
       var h = hit(rclick), P = rclick;
       if (!h || h.e == null || h.glyph) return null;
       var k = h.e;
+      if (bendLocked(edges2[k].id)) return null;
       if (shared.F.bendOn && !shared.F.bendOn(k, P)) return null;
       return function() {
         var nb = bend(k, P);
@@ -29607,7 +29626,7 @@
   }
   function ownAt(P) {
     var c = sel >= 0 && list2()[sel];
-    return !!(c && active() && P && inside2(c, P) && free(P));
+    return !!(active() && P && (c && inside2(c, P) && free(P) || lineCircle(P) >= 0));
   }
   function __run115() {
     KEY = "atlas-circles";
@@ -29682,6 +29701,15 @@
     });
     window.m2EditRing = function() {
       if (!active() || !rclick) return null;
+      var lc = lineCircle(rclick);
+      if (lc >= 0 && lc !== sel) {
+        shared.selN = [];
+        shared.selE = [];
+        shared.selP = [];
+        sel = lc;
+        note3 = "";
+        paint();
+      }
       if (ownAt(rclick)) return { del: remove };
       var h = hit(rclick);
       if (!V.circles) return null;

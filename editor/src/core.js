@@ -1022,7 +1022,10 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
           if (p != null && nodes2[p].comp && !placed(k) && overlap(boxOf(k), boxOf(p)) && !inBox(boxOf(k), boxOf(p))) out.push([n.id, nodes2[p].id]);
         });
         out.forEach(function (m) { t1 = N.moveInto(t1, [[m[0], null]]); });
-        var r = L.tidy(t1, what, ids || [], shared.F.engineCd, { grid: gridSet.step, route: lineStep() });   // Snap map to grid on Grid size, bend points on the line step
+        var R = what === 'grid' && railed.length && rings() || [], hold = { nodes: [], lines: [] };   // a circle's members and its own lines stay on it
+        R.forEach(function (c) { if (c && c.m) hold.nodes = hold.nodes.concat(c.m); });
+        if (hold.nodes.length) hold.lines = edges2.filter(function (e) { return bendLocked(e.id); }).map(function (e) { return e.id; });
+        var r = L.tidy(t1, what, ids || [], shared.F.engineCd, { grid: gridSet.step, route: lineStep(), hold: hold });   // Snap map to grid on Grid size, bend points on the line step
         if (r[1] < 0) return;   // nothing it applies to: nothing said
         if (!r[1]) return;   // nothing to change: nothing said
         var t2 = r[0];
@@ -3804,7 +3807,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var h = hit(rclick);
       if (!h || h.n == null || !nodes2[h.n].hub) return null;
       var i = h.n, gate = nodes2[i].shape.kind === 'Operator', id = nodes2[i].id, SE = window.sbgn_edit;
-      if (railed.some(function (f) { return f(id); })) return { label: gate ? 'Turn logic gate' : 'Turn process', go: function () { turn(i); } };   // a circle's member: the circle is its line
+      if (railed.some(function (f) { return f(id); })) return null;   // a circle's member: the circle sets its direction (a quarter turn took its lines off the circle until the next change laid them back)
       // a process on its line: Take off line in place of Turn process, offered with Process on its line unticked too, so it can be undone
       if (!gate && beadIds().indexOf(id) >= 0) return { label: 'Take off line', go: function () { commit(SE.beadOff(shared.text, id, beadOpt()), { name: 'take off line', sel: [id] }); } };
       var r = { label: gate ? 'Turn logic gate' : 'Turn process', go: function () { turn(i); } };
@@ -3831,8 +3834,8 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       } };
     };
     }
-    // a state variable or unit of information with its own menu under the right click: the line, bend point or
-    // process behind it offers nothing there
+    // a part's own menu under the right click (a state variable or unit of information, a circle or its own line, a
+    // CellDesigner background or free text): the line, bend point or process behind it offers nothing there
     function onOwnMenu() { return ownMenus.some(function (f) { return f(rclick); }); }
     function __run39() {   // run at start, in order (__start)
     window.m2EditBend = function () {
@@ -3859,7 +3862,9 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     window.m2EditOnObject = function () { return !!(on && V.current === map && shared.text && rclick) && !emptyClick(); };   // the right click on an item (a node, a line, inside a complex), so its menu holds that item's items only
     window.m2EditAllBends = function () {
       if (!points.length || !emptyClick()) return null;
-      return function () { unbend(points.map(function (p, i) { return i; })); };
+      var held = lockedPts(), all = points.map(function (p, i) { return i; }).filter(function (i) { return !held.has(i); });   // a circle's own lines keep the circle's points
+      if (!all.length) return null;
+      return function () { unbend(all); };
     };
     // the whole map's tools of the Edit window in the right-click menu too, on empty map space:
     // Snap map to grid, Repack all complexes (every complex, whatever is selected), and the
@@ -3899,6 +3904,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var h = hit(rclick), P = rclick;
       if (!h || h.e == null || h.glyph) return null;
       var k = h.e;
+      if (bendLocked(edges2[k].id)) return null;   // a line held by a part (a circle's): its points are the part's, a bend point put there is laid back at once
       if (shared.F.bendOn && !shared.F.bendOn(k, P)) return null;   // the format's own rule (CellDesigner read with its holds)
       return function () {
         var nb = bend(k, P);
@@ -4362,4 +4368,4 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

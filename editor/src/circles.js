@@ -965,7 +965,9 @@ import { livePose } from './live.js';
       if (hd) return hd[0] === hd[1] ? 'nwse-resize' : 'nesw-resize';
       return nothing && inside(c, P) ? 'move' : null;
     }
-    function ownAt(P) { var c = sel >= 0 && list()[sel]; return !!(c && active() && P && inside(c, P) && free(P)); }   // a right click on the selected circle: its own menu
+    // a right click on the selected circle, or on a circle's own line not itself selected (a click there selects the circle,
+    // the second click the line): the circle's own menu
+    function ownAt(P) { var c = sel >= 0 && list()[sel]; return !!(active() && P && ((c && inside(c, P) && free(P)) || lineCircle(P) >= 0)); }
 
     function __run1() {
     KEY = 'atlas-circles'; THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
@@ -993,6 +995,8 @@ import { livePose } from './live.js';
     // beside Paste (both put something where the click was)
     window.m2EditRing = function () {
       if (!active() || !rclick) return null;
+      var lc = lineCircle(rclick);
+      if (lc >= 0 && lc !== sel) { shared.selN = []; shared.selE = []; shared.selP = []; sel = lc; note = ''; paint(); }   // shown selected, as a click there selects it, so Delete names what it takes
       if (ownAt(rclick)) return { del: remove };
       var h = hit(rclick);
       if (!V.circles) return null;   // Make a circle and Add circle with Settings, Proposed extensions, Circles ticked; a circle on the map stays selectable and deletable

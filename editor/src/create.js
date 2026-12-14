@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, ownSels, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, srcEd, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
+import { bendLocked, twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, ownSels, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, srcEd, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO } from './sbgn.js';
 import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbNotation, sbNotationSet, sbCloneColour, sbLimits, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
@@ -1997,6 +1997,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (!delOn() || !rclick) return null;
       var q = palOn() ? svAt(rclick) : null;   // state variables are edited on SBGN-ML maps only
       if (q) return function () { shared.svSel = { id: nodes2[q[0]].id, j: q[1] }; svDelete(); };
+      if (ownMenus.some(function (f) { return f(rclick); })) return null;   // a part's own menu there (a circle, its own line included: circles.js m2EditRing gives its Delete)
       var i = madeAt(rclick);
       if (i < 0 && !lineAt(rclick)) i = innermost(rclick, function (n) { return emptyComp(n) || n.shape.kind === 'Complex'; });   // inside a complex off its members and off any line: the complex, deleted with them
       if (i >= 0) return function () { if (shared.selN.indexOf(i) >= 0) nodesDelete(shared.selN, shared.selP.length ? [] : shared.selE); else nodesDelete([i]); };   // over the selection: all of it (as the key)
@@ -2998,7 +2999,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     var PF_LINES;
     function lineFmt() { var f = propFmt(); return f || (bendsOn() ? PF_LINES : null); }
     function lineEl(k) { var el = edges2[k] && edges2[k].path; while (el && el.localName !== 'edge') el = el.parentNode; return el; }
-    function lineBendable(k) { var el = lineEl(k); return !!el && sbJs.bendable(el); }   // yEd's curved edges have no bend style
+    function lineBendable(k) { var el = lineEl(k); return !!el && sbJs.bendable(el) && !bendLocked(edges2[k].id); }   // yEd's curved edges have no bend style; a circle's own line has the circle's (core.js bendLocks)
     function lineRounded(k) { var el = lineEl(k); return !!el && sbJs.roundedOf(el); }
     function hasBends(k) { return !!edges2[k] && edges2[k].pts.length > 0; }   // a straight line has no bends to draw sharp, rounded or curved
     function linesHere(k) { return shared.selE.indexOf(k) >= 0 ? shared.selE.slice() : [k]; }   // a line's right-click acts on the lines selected with it, else on it alone
@@ -3199,8 +3200,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     window.m2EditCircle = function () {
       if (!bendsOn() || !rclick || ownMenus.some(function (f) { return f(rclick); })) return null;
       var h = hit(rclick), k = h && h.e != null && !h.glyph ? h.e : -1;
-      if (k < 0 || !lineEl(k)) return null;
-      var ks = linesHere(k);
+      if (k < 0 || !lineEl(k) || bendLocked(edges2[k].id)) return null;   // a circle's own line: on its circle already
+      var ks = linesHere(k).filter(function (j) { return edges2[j] && !bendLocked(edges2[j].id); });
       if (ks.length < 2 && !hasBends(k)) return null;   // one straight line: no circle through its ends and its middle
       var ids = ks.map(function (j) { var el = lineEl(j); return el && el.getAttribute('id'); }).filter(Boolean);
       return ['Lay along a circle', function () { if (!keepLines(sbJs.circle(shared.text, ids), ids, 'laid along a circle')) warn('No circle fits these lines.'); }];
@@ -3208,7 +3209,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     props.querySelector('.m2-ed-plall').addEventListener('click', function () {   // every line on the map takes this one's bends and, where Properties shows it, its width; one undo step
       var k = propEdge(), pl = k >= 0 && lineFmt().line;
       if (!pl) return;
-      var w = hasBends(k) ? kindOf(bendsWord(k)) : null, all = Object.keys(sbJs.bends(shared.text));   // a mixed line gives no one kind to all, a straight line none
+      var w = hasBends(k) ? kindOf(bendsWord(k)) : null, all = Object.keys(sbJs.bends(shared.text)).filter(function (id) { return !bendLocked(id); });   // a mixed line gives no one kind to all, a straight line none
       var t2 = !w ? shared.text : w === 'C' ? sbJs.recurve(shared.text, all, 'C') : sbJs.rebend(shared.text, all, w === 'R');
       if (pl.width && pl.setWidth) t2 = sbJs.rewidth(t2, sbJs.edgeIds(t2), sbJs.widthOf(lineEl(k)));
       if (t2 === shared.text) return;
