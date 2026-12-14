@@ -1459,9 +1459,9 @@ page, so its styles keep the base they were made on).
     draw();
   }
   // fits the map to the view, no space around it (as on the Colours page)
-  function fitZoom(x0) {
+  function fitZoom(x0, x1) {
     var s = size(current);
-    return Math.min((view.clientWidth - x0) / s.w, view.clientHeight / s.h);
+    return Math.min((view.clientWidth - x0 - x1) / s.w, view.clientHeight / s.h);
   }
   // the browser's own zoom (Cmd + / Cmd -). Browsers do not report it, but
   // the window's width in screen pixels over its width in page pixels gives
@@ -1502,15 +1502,15 @@ page, so its styles keep the base they were made on).
   var FIT_MAX = 1;
   function fit() {
     var s = size(current);
-    var x0 = freeLeft();
-    z = Math.min(fitZoom(x0), STANDARD * SIZE * FIT_MAX / bz);
-    tx = x0 + (view.clientWidth - x0 - s.w * z) / 2;
+    var x0 = freeLeft(), x1 = freeRight();
+    z = Math.min(fitZoom(x0, x1), STANDARD * SIZE * FIT_MAX / bz);
+    tx = x0 + (view.clientWidth - x0 - x1 - s.w * z) / 2;
     ty = (view.clientHeight - s.h * z) / 2; // centred
     moved = false;
     panelPlaced();
     draw();
   }
-  var centre = function () { var x0 = freeLeft(); return [x0 + (view.clientWidth - x0) / 2, view.clientHeight / 2]; };
+  var centre = function () { var x0 = freeLeft(), x1 = freeRight(); return [x0 + (view.clientWidth - x0 - x1) / 2, view.clientHeight / 2]; };
   document.getElementById('m2-in').addEventListener('click', function () { var c = centre(); zoomAt(z * 1.25, c[0], c[1]); });
   document.getElementById('m2-out').addEventListener('click', function () { var c = centre(); zoomAt(z / 1.25, c[0], c[1]); });
   function setMode(m) {
@@ -2881,7 +2881,7 @@ page, so its styles keep the base they were made on).
   function clearArea() { vband = null; if (area) { area = null; drawArea(); } }
   // the area fitted to the free part of the map window, a small margin round it, then ended (it has served)
   function zoomToArea(a) {
-    var k = scaleOf(current), x0 = freeLeft(), W = view.clientWidth - x0, H = view.clientHeight, M = 24;
+    var k = scaleOf(current), x0 = freeLeft(), W = view.clientWidth - x0 - freeRight(), H = view.clientHeight, M = 24;
     var w = a.w / k, h = a.h / k;
     if (!(w > 0 && h > 0)) return;
     z = Math.max(MIN, Math.min(MAX, Math.min((W - 2 * M) / w, (H - 2 * M) / h)));
@@ -3131,6 +3131,26 @@ page, so its styles keep the base they were made on).
     var start = g.left + (parseFloat(getComputedStyle(grid).paddingLeft) || 0) * k;
     var w = Math.max(LIST_W, listW);
     return Math.max(0, Math.min(view.clientWidth / 2, (start + w * k - v.left) / k));
+  }
+  // the room the panel on the right takes when it opens (annotations, and the Edit panel where it opens on the right),
+  // kept free when the viewer places a map, so the panel opens without covering it: with no panel open the map sits a
+  // little left of the window's middle. Beside the map, the panel's width less its column's width now (0 once open: the
+  // map window has narrowed); over the map (a narrower window, the floating card), the card's width and its margin.
+  // In the map window's pixels from its right edge; 0 with the panel on the left, on narrow windows (a sheet from the
+  // bottom) and with the map window alone in full screen
+  function freeRight() {
+    if (!sideBySide.matches || isFull() || eSide() === 'left' || !info) return 0;   // info: set further down the page's start
+    var k = pz(), cap = view.clientWidth / 2, gs = getComputedStyle(grid);
+    var iw = grid.classList.contains('m2-info-shut') ? 0 : parseFloat(gs.getPropertyValue('--m2-info-w')) || 240;
+    if (info.classList.contains('m2-over')) {
+      var ow = info.childNodes.length ? info.getBoundingClientRect().width / k : setting('info-float') ? iw : 260;
+      return Math.min(cap, Math.min(ow, view.clientWidth * 0.7) + 8);
+    }
+    if (info.parentNode !== grid) return 0;   // annotations in the list's panel
+    if (eRight() && eRight.open) return 0;   // editing on the right: its column is open
+    var w = Math.max(iw, eRight() ? parseFloat(grid.style.getPropertyValue('--m2-edit-w')) || 240 : 0);
+    var col = parseFloat((gs.gridTemplateColumns || '').split(' ')[2]) || 0;
+    return Math.max(0, Math.min(cap, w - col));
   }
   grid.classList.toggle('m2-rail-shut', railShut);
   setListWidth(listW, false);
