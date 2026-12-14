@@ -5370,6 +5370,7 @@
     return c;
   }
   function cdClipIn(c, dx, dy, refs2) {
+    if (c.own) return cdFtPaste(c, dx, dy);
     var r = null;
     var ok = cdApply(
       function(t, sh) {
@@ -6692,7 +6693,7 @@
         return null;
       }, copies: cdClipCopies, cuts: cdClipCuts, del: function(sel2) {
         return cdDelete(sel2, shared.selP.length ? [] : shared.selE);
-      } },
+      }, own: cdFtClip, ownDel: cdFtDelete },
       // copy and paste (create.js, notes/copy-paste.md)
       refs: { of: cdRefsOf, set: cdRefsSet },
       ids: { of: cdIdsOf, set: cdIdsSet },
@@ -7436,6 +7437,30 @@
       if (cdFt) cdFt.free = false;
       cdFtFit(ref);
     }]];
+  }
+  function cdFtClip(P) {
+    if (!cdFt || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || cdBg || P && !cdFtOwn(P)) return null;
+    var g = cdFtFind(cdFt.ref) || (cdFt.at === (shared.cd && shared.cd.now) ? cdFt.ref : null), sh = cdNow().sh;
+    if (!g || g.size == null) {
+      var w = g && cdMk.freeTexts(shared.cd.now).filter(function(x) {
+        return x.n === g.n;
+      })[0];
+      g = w || null;
+    }
+    if (!g) return null;
+    return { own: "text", fmt: "cd", said: "CellDesigner", words: g.words, size: g.size, paint: g.paint, box: [g.box[0] - sh[0], g.box[1] - sh[1], g.box[2], g.box[3]], glyphs: [], all: [] };
+  }
+  function cdFtPaste(c, dx, dy) {
+    var made2 = null;
+    var ok = cdApply(function(t, sh) {
+      var r = cdMk.freeText(t, { words: c.words, size: c.size, paint: c.paint, box: [c.box[0] + dx + sh[0], c.box[1] + dy + sh[1], c.box[2], c.box[3]].map(function(q) {
+        return Math.round(q * 100) / 100;
+      }) });
+      made2 = cdFtAfter(r.text, r.n);
+      return r.text;
+    }, [], null, "pasted");
+    if (made2) cdFtSelect(made2);
+    return !!ok;
   }
   function cdFtFit(ref) {
     cdFtDo(ref, function(t, n, g) {
@@ -18036,12 +18061,16 @@
   }
   function clipCopy(sel2) {
     var f = clipPart();
-    if (!f || !sel2.length) return false;
-    var keep3 = shared.selN;
-    shared.selN = sel2;
-    var ids = movedIds(moving());
-    shared.selN = keep3;
-    var c = ids.length ? f.out(ids) : null;
+    if (!f) return false;
+    var c = f.own && f.own();
+    if (!c) {
+      if (!sel2.length) return false;
+      var keep3 = shared.selN;
+      shared.selN = sel2;
+      var ids = movedIds(moving());
+      shared.selN = keep3;
+      c = ids.length ? f.out(ids) : null;
+    }
     if (!c) return false;
     clip = { c, from: clipMapId(), last: {}, sum: {} };
     if (!shared.F.ownFrame) clip.sum[clip.from] = shifted();
@@ -18051,7 +18080,8 @@
     var f = clipPart();
     if (!clipCopy(sel2)) return false;
     var r0 = shared.redo;
-    if (f.del) f.del(sel2);
+    if (clip.c.own && f.ownDel) f.ownDel();
+    else if (f.del) f.del(sel2);
     else nodesDelete(sel2, shared.selP.length ? [] : shared.selE);
     clip.cut = shared.redo !== r0;
     return true;
@@ -18116,13 +18146,14 @@
     }, true);
     window.m2EditClip = function() {
       if (!on || V.current !== map || !rclick || !clipPart()) return null;
-      var mac = /mac|iphone|ipad|ipod/i.test(navigator.userAgentData && navigator.userAgentData.platform || navigator.platform || navigator.userAgent);
-      var key = function(l) {
-        return '<span class="m2-cx-key">' + (mac ? "\u2318" : "Ctrl+") + l + "</span>";
-      };
-      if (ownMenus.some(function(f2) {
-        return f2(rclick);
-      })) return null;
+      var key = clipKey, f = clipPart();
+      if (ownMenus.some(function(o) {
+        return o(rclick);
+      })) return f.own && f.own(rclick) ? [["Cut", function() {
+        clipCut([]);
+      }, key("X")], ["Copy", function() {
+        clipCopy([]);
+      }, key("C")]] : null;
       var h = hit(rclick), i = h && h.n != null && h.p == null ? h.n : -1, out = [];
       var sel2 = function() {
         if (shared.selN.indexOf(i) < 0) {
@@ -18134,7 +18165,7 @@
         }
         return shared.selN;
       };
-      var f = clipPart(), n = i >= 0 && (!f.copies || f.copies(i)) ? nodes2[i] : null;
+      var n = i >= 0 && (!f.copies || f.copies(i)) ? nodes2[i] : null;
       var gone = n && (f.cuts ? f.cuts(i) : isMade(n) || emptyComp(n) || n.shape.kind === "Complex");
       if (n && gone) out.push(["Cut", function() {
         clipCut(sel2());
@@ -18147,6 +18178,10 @@
       }, key("V")]);
       return out.length ? out : null;
     };
+  }
+  function clipKey(l) {
+    var mac = /mac|iphone|ipad|ipod/i.test(navigator.userAgentData && navigator.userAgentData.platform || navigator.platform || navigator.userAgent);
+    return '<span class="m2-cx-key">' + (mac ? "\u2318" : "Ctrl+") + l + "</span>";
   }
   var palDrag;
   var GHOST;

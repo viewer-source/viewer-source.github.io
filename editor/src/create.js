@@ -2039,10 +2039,14 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function clipMapId() { return V.chosen ? V.chosen.id : null; }
     function clipCopy(sel) {   // sel: the nodes chosen; false when nothing could be copied
       var f = clipPart();
-      if (!f || !sel.length) return false;
-      var keep = shared.selN; shared.selN = sel;
-      var ids = movedIds(moving()); shared.selN = keep;
-      var c = ids.length ? f.out(ids) : null;
+      if (!f) return false;
+      var c = f.own && f.own();   // an object of the format's own selected instead of nodes (a CellDesigner free text)
+      if (!c) {
+        if (!sel.length) return false;
+        var keep = shared.selN; shared.selN = sel;
+        var ids = movedIds(moving()); shared.selN = keep;
+        c = ids.length ? f.out(ids) : null;
+      }
       if (!c) return false;
       clip = { c: c, from: clipMapId(), last: {}, sum: {} };
       if (!shared.F.ownFrame) clip.sum[clip.from] = shifted();   // the editor's places shifted since (a map moved out of negative places at a change): the copy follows
@@ -2052,7 +2056,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var f = clipPart();
       if (!clipCopy(sel)) return false;
       var r0 = shared.redo;   // every change made starts a new redo list (core.js remember): the same list, nothing was removed
-      if (f.del) f.del(sel); else nodesDelete(sel, shared.selP.length ? [] : shared.selE);
+      if (clip.c.own && f.ownDel) f.ownDel(); else if (f.del) f.del(sel); else nodesDelete(sel, shared.selP.length ? [] : shared.selE);
       clip.cut = shared.redo !== r0;   // a cut that removed nothing (a compartment with content, a node the format refuses to remove) is a copy: its paste goes one step off, as a copy's
       return true;
     }
@@ -2110,18 +2114,21 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // compartment while the copy can go in
     window.m2EditClip = function () {
       if (!on || V.current !== map || !rclick || !clipPart()) return null;
-      var mac = /mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent);
-      var key = function (l) { return '<span class="m2-cx-key">' + (mac ? '\u2318' : 'Ctrl+') + l + '</span>'; };
-      if (ownMenus.some(function (f) { return f(rclick); })) return null;
+      var key = clipKey, f = clipPart();
+      if (ownMenus.some(function (o) { return o(rclick); })) return f.own && f.own(rclick) ? [['Cut', function () { clipCut([]); }, key('X')], ['Copy', function () { clipCopy([]); }, key('C')]] : null;   // an object of the format's own under the pointer (a CellDesigner free text): Cut and Copy when the format copies it
       var h = hit(rclick), i = h && h.n != null && h.p == null ? h.n : -1, out = [];   // inside a compartment: the compartment
       var sel = function () { if (shared.selN.indexOf(i) < 0) { shared.selN = [i]; shared.selE = []; shared.selP = []; shared.part = null; paint(); } return shared.selN; };
-      var f = clipPart(), n = i >= 0 && (!f.copies || f.copies(i)) ? nodes2[i] : null;   // the format's part may keep some objects out (a CellDesigner reaction's square)
+      var n = i >= 0 && (!f.copies || f.copies(i)) ? nodes2[i] : null;   // the format's part may keep some objects out (a CellDesigner reaction's square)
       var gone = n && (f.cuts ? f.cuts(i) : isMade(n) || emptyComp(n) || n.shape.kind === 'Complex');   // Cut where Delete takes it (a compartment with content stays)
       if (n && gone) out.push(['Cut', function () { clipCut(sel()); }, key('X')]);
       if (n) out.push(['Copy', function () { clipCopy(sel()); }, key('C')]);
       if (emptyClick() && clip && !clipWhy()) out.push(['Paste', function () { clipPaste(); }, key('V')]);
       return out.length ? out : null;
     };
+    }
+    function clipKey(l) {   // a menu item's key: Cmd or Ctrl with the letter
+      var mac = /mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent);
+      return '<span class="m2-cx-key">' + (mac ? '\u2318' : 'Ctrl+') + l + '</span>';
     }
     // a sign dragged from the palette onto the map: the future node at its own size and the map's zoom
     // follows the pointer inside the map window only, so over the panel it is hidden behind it and slides in as it nears

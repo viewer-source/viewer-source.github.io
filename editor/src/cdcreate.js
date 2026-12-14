@@ -767,6 +767,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       return c;
     }
     function cdClipIn(c, dx, dy, refs) {   // refs: a top alias's compartment where it lands, by its id in the copy; false when nothing was pasted
+      if (c.own) return cdFtPaste(c, dx, dy);
       var r = null;
       var ok = cdApply(function (t, sh) { r = cdMk.clipIn(t, c, { dx: dx + sh[0] - c.sh[0], dy: dy + sh[1] - c.sh[1], refs: refs }); return r.text; },
         function () { return r ? r.tops : []; }, function () {   // a reaction selected lights its own lines; its modifiers' lines
@@ -1606,7 +1607,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     var PF_CD;
     function __run33() {   // run at start, in order (__start)
     PF_CD = { sizable: cdProp, size: cdSetSize, def: cdDef,
-      clip: { fmt: 'cd', name: 'CellDesigner', out: cdClipOut, put: cdClipIn, why: function () { return null; }, copies: cdClipCopies, cuts: cdClipCuts, del: function (sel) { return cdDelete(sel, shared.selP.length ? [] : shared.selE); } },   // copy and paste (create.js, notes/copy-paste.md)
+      clip: { fmt: 'cd', name: 'CellDesigner', out: cdClipOut, put: cdClipIn, why: function () { return null; }, copies: cdClipCopies, cuts: cdClipCuts, del: function (sel) { return cdDelete(sel, shared.selP.length ? [] : shared.selE); }, own: cdFtClip, ownDel: cdFtDelete },   // copy and paste (create.js, notes/copy-paste.md)
       refs: { of: cdRefsOf, set: cdRefsSet }, ids: { of: cdIdsOf, set: cdIdsSet },
       rx: { of: cdRxOf, set: cdReversible,   // a reaction's Reversible (propRx, create.js)
         counts: cdParts,   // its reactants' and products' numbers by name (rxCounts)
@@ -2015,6 +2016,23 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     function cdFtOwnItems() {
       var ref = cdFt.ref;
       return [['Edit text', function () { cdFtType(ref); }], ['Fit box to text', function () { if (cdFt) cdFt.free = false; cdFtFit(ref); }]];   // Delete after them (cdDeleteItem)
+    }
+    // copy and paste (create.js clipCopy, clipPaste): the text selected, nothing else, copied as its words, size, colour
+    // and box (the box in the editor's places, as a species' copy; MINERVA's own lines left, as a new text has its two
+    // clear ones); pasted as a new text on the layer Free text, one undo step, and selected. P: a right click, which
+    // offers Cut and Copy only over that text. glyphs and all empty: clipPaste's look for a compartment finds none
+    function cdFtClip(P) {
+      if (!cdFt || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || cdBg || (P && !cdFtOwn(P))) return null;
+      var g = cdFtFind(cdFt.ref) || (cdFt.at === (shared.cd && shared.cd.now) ? cdFt.ref : null), sh = cdNow().sh;   // just made: the text naming it not read yet (as cdFtMarks)
+      if (!g || g.size == null) { var w = g && cdMk.freeTexts(shared.cd.now).filter(function (x) { return x.n === g.n; })[0]; g = w || null; }
+      if (!g) return null;
+      return { own: 'text', fmt: 'cd', said: 'CellDesigner', words: g.words, size: g.size, paint: g.paint, box: [g.box[0] - sh[0], g.box[1] - sh[1], g.box[2], g.box[3]], glyphs: [], all: [] };
+    }
+    function cdFtPaste(c, dx, dy) {
+      var made = null;
+      var ok = cdApply(function (t, sh) { var r = cdMk.freeText(t, { words: c.words, size: c.size, paint: c.paint, box: [c.box[0] + dx + sh[0], c.box[1] + dy + sh[1], c.box[2], c.box[3]].map(function (q) { return Math.round(q * 100) / 100; }) }); made = cdFtAfter(r.text, r.n); return r.text; }, [], null, 'pasted');
+      if (made) cdFtSelect(made);
+      return !!ok;
     }
     function cdFtFit(ref) { cdFtDo(ref, function (t, n, g) { var f = cdMk.freeTextFit(g.words, g.size); return cdMk.freeTextSet(t, n, { box: [g.box[0], g.box[1], f[0], f[1]] }); }, cdFtAfter); }
     // its frame and eight handles while selected; let go when it is no longer on the map (an undo of its making, a delete)
