@@ -972,13 +972,22 @@ import { livePose } from './live.js';
         sel = k; note = ''; paint();
       }, 0);
     }
-    function remove() {   // its processes set free level or upright in the same step, their tips back on their axes
+    // its lines between neighbouring members straight (no bend points, sharp, a molecule's end at its centre) and its
+    // processes set free level or upright, their tips back on their axes, in the same step
+    function remove() {
       var L = list();
       if (sel < 0 || !L[sel]) return;
-      var C = circleOf(L[sel]), ms = memberIdx(L[sel]).filter(isProc);
+      var C = circleOf(L[sel]), all = memberIdx(L[sel]), ms = all.filter(isProc), ids = all.length ? lines(all, C) : [];
       L.splice(sel, 1);
-      if (!ms.length) change(L, 'circle deleted');
-      else commit(null, { name: 'circle deleted', parsed: true, keepSel: true, write: function () { busy++; try { levelEnds(ms, C); save(L); } finally { busy--; } } });
+      if (!ms.length && !ids.length) change(L, 'circle deleted');
+      else commit(null, { name: 'circle deleted', parsed: true, keepSel: true, write: function () {
+        busy++;
+        try {
+          if (ids.length) { setText(sbJs.rebend(shared.text, ids, false)); parse(); plainLines(ids); }
+          if (ms.length) levelEnds(ms, C);
+          save(L);
+        } finally { busy--; }
+      } });
       sel = -1; paint();
     }
     // Take off the circle, a member's right-click: as a Shift drag off it that does not move it (dropped), one undo step:

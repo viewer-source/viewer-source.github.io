@@ -9,7 +9,8 @@
 //   3. a click on free space inside the circle selects it (a band and handles); its corner handle dragged out: the circle
 //      larger, every member on it; dragged far in: the circle never under its smallest radius; one undo step each;
 //   4. the selected circle dragged by its inside: moved with its members, one undo step;
-//   5. Delete removes the circle, from the file too, nothing else changed, its antennas drawn straight; undone, back, bent;
+//   5. Delete removes the circle, from the file too, nothing else changed, its antennas drawn straight, its four lines
+//      straight with no bend point and no curve mark; undone, back, bent;
 //   6. Add circle on empty map space: a circle of radius 50, selected; MEK dragged near its rim lands on it and joins it;
 //      undone, MEK off it; redone, a member; the circle of one member moved and undone, back and drawn;
 //   7. ERK made wider in Properties while on a circle: the circle grown in the same step, ERK on it;
@@ -253,6 +254,9 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   var noEnds = function (t) { return t.replace(/\s*<extension>[\s\S]*?<\/extension>/, '').replace(/<(port|start|end) [^>]*\/>/g, '').replace(/(<arc [^>]*>)[\s\S]*?<\/arc>/g, '$1'); };   // the processes' tips back on their axes, so their lines leave the circle's own form (sides.md, rule 7)
   ok('from the file too, nothing else changed but the processes\' tips', !/<circle /.test(tdd) && noEnds(tdd) === noEnds(td), tdd.slice(0, 400));
   ok('no ring drawn', !(await ring()));
+  var B5 = await boxes();
+  var arcs5 = (tdd.match(/<arc [^>]*id="a[1-4]"[\s\S]*?<\/arc>/g) || []);
+  ok('its four lines straight: no bend points, no curve', arcs5.length === 4 && arcs5.every(function (a) { return !/<next |<point |curve=|rounded=/.test(a); }) && ['a1', 'a2', 'a3', 'a4'].every(function (a) { return B5.a[a] && B5.a[a].length === 2; }), JSON.stringify(arcs5.concat([B5.a])).slice(0, 600));
   var antPts = function () { return page.evaluate(function () { var q = document.querySelector('#m2-img [data-n="p1"] path'); return q ? (q.getAttribute('d').match(/[ML]/g) || []).length : -1; }); };
   ok('the antennas straight again, drawn without the circle (arcs.md)', (await antPts()) === 4, await antPts());
   await key('Control+z');
