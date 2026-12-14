@@ -4,7 +4,7 @@
 //   1. all selected, the right-click on ERK offers Make a circle; chosen: one circle kept, its four members ERK, the two
 //      processes and ERK-P (the enzymes left out), the molecules' centres and the processes' side middles on it, its
 //      radius at least the smallest (50), the processes level, the four lines on the circle's side drawn as curves; drawn
-//      while editing as a dashed ring, never in the map's drawing;
+//      while editing as a light grey ring only where its own lines leave it uncovered (none here), never in the map's drawing;
 //   2. undo: the file as it was; redo: as made;
 //   3. a click on free space inside the circle selects it (a band and handles); its corner handle dragged out: the circle
 //      larger, every member on it; dragged far in: the circle never under its smallest radius; one undo step each;
@@ -162,7 +162,7 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   var R = await ring();
   ok('the ring drawn while editing', !!R);
   ok('the ring not in the map drawing', !(await page.$('#m2-img circle.m2-ed-ring')));
-  ok('the ring grey and dashed (rail.md, rule 4)', await page.evaluate(function () { var s = getComputedStyle(document.querySelector('#m2-edit-layer .m2-ed-ring')); return s.stroke === 'rgb(180, 180, 180)' && s.strokeDasharray !== 'none'; }), await page.evaluate(function () { var s = getComputedStyle(document.querySelector('#m2-edit-layer .m2-ed-ring')); return s.stroke + ' / ' + s.strokeDasharray; }));
+  ok('the ring not drawn where its own lines run all round (rail.md, rule 4)', await page.evaluate(function () { var s = getComputedStyle(document.querySelector('#m2-edit-layer .m2-ed-ring')); return s.stroke === 'none' && !document.querySelector('#m2-edit-layer .m2-ed-ringgap'); }), await page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-ed-ringgap').length + ' stretches'; }));
   // rule 1: the circle's own lines. a1 selected: its ends' squares alone, no bend point's; a press on a bend point takes the line,
   // a drag of the line laid back along the circle (one undo step, or no change)
   var tA = await now(), mid = await page.evaluate(function () {
@@ -228,7 +228,22 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   ok('one undo step back', (await now()) === tm);
   await key('Control+Shift+z');
 
+  // 5a. Take off the circle on a member's right-click: one step, the circle kept without it, its lines straight; undone
+  var tOff = await now(), dItems = await menuAt(await nodeAt('erkp'));
+  ok('a member\'s right-click offers Take off the circle', dItems.indexOf('Take off the circle') >= 0, JSON.stringify(dItems));
+  if (dItems.indexOf('Take off the circle') >= 0) await click('Take off the circle'); else await page.keyboard.press('Escape');
+  var cOff = (await circles())[0];
+  ok('taken off: ERK-P no longer a member, the circle kept with the other three', cOff && cOff.m.indexOf('erkp') < 0 && cOff.m.length === 3, JSON.stringify(cOff));
+  ok('a stretch of the ring drawn where its lines left it', await page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-ed-ringgap').length >= 1; }));
+  await key('Control+z');
+  ok('undone in one step', (await now()) === tOff);
+
   // 5. Delete
+  R = await ring();
+  if (!R.sel) { await page.mouse.click(R.c[0], R.c[1]); await page.waitForTimeout(600); }
+  R = await ring(); var selItems = await menuAt([R.c[0], R.c[1]]);
+  ok('the selected circle\'s right-click: Remove circle, keep nodes', selItems.some(function (x) { return x.indexOf('Remove circle, keep nodes') === 0; }) && !selItems.some(function (x) { return x.indexOf('Delete') === 0; }), JSON.stringify(selItems));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   R = await ring();
   if (!R.sel) { await page.mouse.click(R.c[0], R.c[1]); await page.waitForTimeout(600); }
   var td = await now();
@@ -254,6 +269,7 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   ok('a circle of radius 50', a && a.r === 50 && a.m.length === 0, JSON.stringify(C));
   R = await ring();
   ok('selected', R && R.sel);
+  ok('an empty circle: the whole ring drawn', await page.evaluate(function () { return !!document.querySelector('#m2-edit-layer circle.m2-ed-ringgap'); }));
   await page.mouse.click(1300, 860); await page.waitForTimeout(300);
   R = await ring(); k = R.c[2] / a.r;
   mek = await nodeAt('mek'); await page.mouse.click(mek[0], mek[1]); await page.waitForTimeout(500);   // selected first: a drag on a node not selected moves the map

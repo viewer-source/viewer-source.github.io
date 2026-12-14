@@ -1,7 +1,7 @@
 // What the right-click and the map's tools offer on a circle, on the urea cycle on a circle (the test set's
 // circle-urea-cycle-sbgn: eight members), opened by Add map from file, Settings as a new browser has them:
 //   1. a right click on a circle's own line (ARG1's process to ornithine) not selected: the circle's menu, as a click there
-//      selects the circle: the circle shown selected, Delete alone, and Delete takes the circle, not the line (undone after);
+//      selects the circle: the circle shown selected, Remove circle, keep nodes alone, and it takes the circle, not the line (undone after);
 //   2. that line selected (two clicks): its own menu with no Add bend point, no Make bends rounded or sharp, no Lay along a
 //      circle (its points are the circle's, laid back at once), Delete kept; Properties shows no Bends and no Apply to all lines;
 //   3. a member process (ARG1's): no Turn process (the circle sets its direction); a process off the circle keeps its own;
@@ -47,11 +47,11 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   await page.mouse.click(P[0], P[1], { button: 'right' }); await page.waitForTimeout(400);
   var L = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-cx button'), function (b) { return b.textContent.trim(); }); });
   ok('1. a circle line not selected: the circle shown selected', await ringSel());
-  ok('1. its menu: Delete alone (with Save changes)', L.filter(function (t) { return t.indexOf('Save changes') !== 0; }).join() === 'DeleteDel', L.join(' / '));
-  await page.evaluate(function () { Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim().indexOf('Delete') === 0; }).click(); });
+  ok('1. its menu: Remove circle, keep nodes alone (with Save changes)', /^Remove circle, keep nodes(\u232B|Del)$/.test(L.filter(function (t) { return t.indexOf('Save changes') !== 0; }).join()), L.join(' / '));
+  await page.evaluate(function () { Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim().indexOf('Remove circle, keep nodes') === 0; }).click(); });
   await page.waitForTimeout(1200);
   var gone = await page.evaluate(function () { return { circles: window.m2EditCircles().length, line: /<arc id="a8"/.test(window.m2EditNow().text) }; });
-  ok('1. Delete took the circle and kept the line', gone.circles === 0 && gone.line, JSON.stringify(gone));
+  ok('1. Remove circle took the circle and kept the line', gone.circles === 0 && gone.line, JSON.stringify(gone));
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await page.waitForTimeout(1500);
   ok('1. undone: the circle back', (await page.evaluate(function () { return window.m2EditCircles().length; })) === 1);
   await away();

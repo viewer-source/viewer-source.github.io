@@ -20615,7 +20615,7 @@
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
         ["Right click on a node of a selection: Make a circle (Settings, Circles)", "the selected nodes joined in one loop put on a circle: molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes. With Process on its line ticked too: every member at its own angle, each process turned with the circle, any number of processes", "SBGN-ML, GraphML"],
-        ["Right click on empty space: Add circle (Settings, Circles)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it, when Process on its line is ticked too), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside moves it with them, Delete removes it", "SBGN-ML, GraphML"],
+        ["Right click on empty space: Add circle (Settings, Circles)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it, when Process on its line is ticked too), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside moves it with them, Delete (its right-click: Remove circle, keep nodes) removes it and keeps the nodes where they are; a member's right-click: Take off the circle", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on a process: Put on line (Settings, Process on its line)", "the process on the straight line between its two neighbours, turned with it; dragged, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
@@ -28050,6 +28050,7 @@
   var loose;
   var slid;
   var railed1;
+  var hov;
   function active() {
     return on && V.current === map && !!shared.text && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends() && !!shared.F.circles;
   }
@@ -28837,6 +28838,47 @@
     });
     if (ch) save2(L);
   }
+  function ringGaps(c, k, C, whole) {
+    var TAU = 2 * Math.PI, ix = idx(), ms = c.m.map(function(id) {
+      return ix[id];
+    }).filter(function(i) {
+      return i != null;
+    });
+    if (whole || !ms.length) return [[0, TAU]];
+    var own2 = owned(), joined2 = {};
+    edges2.forEach(function(e) {
+      if (own2.get(e.id) === k && e.s != null && e.t != null) {
+        joined2[e.s + "," + e.t] = joined2[e.t + "," + e.s] = 1;
+      }
+    });
+    var A = ms.map(function(i) {
+      return { i, a: angleOf(C, centre(i)) };
+    }).sort(function(p, q) {
+      return p.a - q.a;
+    });
+    var leave = function(i, a, dir) {
+      var b = boxOf(i), m = 2, inBox2 = function(t2) {
+        var x = C[0] + C[2] * Math.cos(a + dir * t2), y = C[1] + C[2] * Math.sin(a + dir * t2);
+        return x >= b[0] - m && x <= b[0] + b[2] + m && y >= b[1] - m && y <= b[1] + b[3] + m;
+      };
+      if (!inBox2(0)) return 0;
+      var lo = 0, hi = Math.PI / 2;
+      for (var n = 0; n < 24; n++) {
+        var t = (lo + hi) / 2;
+        if (inBox2(t)) lo = t;
+        else hi = t;
+      }
+      return hi;
+    };
+    var out = [];
+    A.forEach(function(p, j) {
+      var q = A[(j + 1) % A.length];
+      if (A.length > 1 && joined2[p.i + "," + q.i]) return;
+      var from = p.a + leave(p.i, p.a, 1), to = q.a + (j + 1 >= A.length ? TAU : 0) - leave(q.i, q.a, -1);
+      if (to - from > 1e-3) out.push([from, to]);
+    });
+    return out;
+  }
   function marks(out, over) {
     if (!active()) {
       if (sel >= 0) sel = -1;
@@ -28853,8 +28895,16 @@
     if (sel >= L.length) sel = -1;
     L.forEach(function(c, k) {
       var C = drag2 && drag2.k === k ? drag2.C : circleOf(c), X = sx(C[0]), Yc = sy(C[1]), R = C[2] * V.z;
-      if (k === sel || k === snapAt) over.push('<circle class="m2-ed-ringsel" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>');
+      if (k === sel || k === snapAt || k === hov) over.push('<circle class="' + (k === sel || k === snapAt ? "m2-ed-ringsel" : "m2-ed-ringhov") + '" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>');
       over.push('<circle class="m2-ed-ring" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');
+      ringGaps(c, k, C, drag2 && drag2.k === k).forEach(function(g) {
+        if (g[1] - g[0] >= 2 * Math.PI - 1e-6) {
+          over.push('<circle class="m2-ed-ringgap" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');
+          return;
+        }
+        var p0 = [X + R * Math.cos(g[0]), Yc + R * Math.sin(g[0])], p1 = [X + R * Math.cos(g[1]), Yc + R * Math.sin(g[1])];
+        over.push('<path class="m2-ed-ringgap" d="M' + f1(p0[0]) + " " + f1(p0[1]) + "A" + f1(R) + " " + f1(R) + " 0 " + (g[1] - g[0] > Math.PI ? 1 : 0) + " 1 " + f1(p1[0]) + " " + f1(p1[1]) + '"/>');
+      });
       if (k === sel) {
         var hs = Math.max(2, HANDLE * V.z), o = 3.3 * V.z, L0 = sx(C[0] - C[2]) - o, T0 = sy(C[1] - C[2]) - o, R0 = sx(C[0] + C[2]) + o, B0 = sy(C[1] + C[2]) + o;
         [[L0, T0], [R0, T0], [L0, B0], [R0, B0]].forEach(function(q) {
@@ -29605,6 +29655,30 @@
     sel = -1;
     paint();
   }
+  function takeOff(i) {
+    var L = list2(), id = nodes2[i].id, k = L.findIndex(function(c2) {
+      return c2.m.indexOf(id) >= 0;
+    });
+    if (k < 0) return;
+    var c = L[k], C = circleOf(c), own2 = owned(), ids = edges2.filter(function(e) {
+      return (e.s === i || e.t === i) && own2.get(e.id) === k;
+    }).map(function(e) {
+      return e.id;
+    });
+    c.m.splice(c.m.indexOf(id), 1);
+    commit(null, { name: "taken off the circle", parsed: true, keepSel: true, write: function() {
+      busy++;
+      try {
+        if (isProc(i)) levelEnds([i], C);
+        if (ids.length) plainLines(ids);
+        if (c.m.length) settle3(c, C, C);
+        save2(L);
+      } finally {
+        busy--;
+      }
+    } });
+    paint();
+  }
   function add(P) {
     var L = list2();
     var C = onGridC([Math.round(P[0]), Math.round(P[1]), ADD_R], ADD_R);
@@ -29617,6 +29691,18 @@
     paint();
   }
   function cursor(P, nothing) {
+    var h = -1;
+    if (active() && !drag2 && nothing) list2().some(function(c2, k) {
+      if (inside2(c2, P)) {
+        h = k;
+        return true;
+      }
+      return false;
+    });
+    if (h !== hov) {
+      hov = h;
+      paint();
+    }
     if (!active() || sel < 0 || drag2) return null;
     var c = list2()[sel];
     if (!c) return null;
@@ -29639,6 +29725,7 @@
     OFF = Math.PI / 720;
     escFor = false;
     sel = -1;
+    hov = -1;
     tap = null;
     drag2 = null;
     snapAt = -1;
@@ -29710,17 +29797,25 @@
         note3 = "";
         paint();
       }
-      if (ownAt(rclick)) return { del: remove };
-      var h = hit(rclick);
-      if (!V.circles) return null;
-      if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2) return { make };
-      if (emptyClick() && !edgeAt(rclick)) {
+      if (ownAt(rclick)) return { del: remove, delName: "Remove circle, keep nodes" };
+      var h = hit(rclick), q = {};
+      if (h && h.n != null && h.p == null && list2().some(function(c) {
+        return c.m.indexOf(nodes2[h.n].id) >= 0;
+      })) {
+        var n0 = h.n;
+        q.off = function() {
+          takeOff(n0);
+        };
+      }
+      if (!V.circles) return q.off ? q : null;
+      if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2) q.make = make;
+      if (!q.off && !q.make && emptyClick() && !edgeAt(rclick)) {
         var P = rclick.slice();
         return { add: function() {
           add(P);
         } };
       }
-      return null;
+      return q.off || q.make ? q : null;
     };
     window.m2EditCircles = function() {
       return active() ? list2() : [];
