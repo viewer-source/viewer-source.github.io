@@ -52,11 +52,14 @@ jobs:
           token: ${{ secrets.DATA_TOKEN }}
           path: .data
       # only the data's folders, never a file of the code; test-maps/ is published as it is (the demo's external
-      # examples), so only where every map is published (publish: all, build.py the one test of the line)
+      # examples), so only where every map is published (publish: all, build.py the one test of the line);
+      # examples/sbml/ always, drawn as the group SBML
       - if: steps.data.outputs.read
         run: |
           t=; python3 build.py --publish-all && t=test-maps
           for d in maps $t cache; do [ -d .data/$d ] && cp -r .data/$d .; done
+          # the demo's SBML examples (sbml_group.py, the group SBML), drawn on every site
+          [ -d .data/examples/sbml ] && mkdir -p examples && cp -r .data/examples/sbml examples/
           # the maps their owner published, each as it was at its published commit (build.py stage_public)
           [ -z "$t" ] && python3 build.py --stage-public .data
           rm -rf .data

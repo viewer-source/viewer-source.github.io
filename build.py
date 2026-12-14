@@ -48,7 +48,8 @@
 #   file in test-maps/ staying unchanged; atlas-data/<id>.graphml, the converter's GraphML of the file drawn, is what
 #   the editor edits it as (entry's edit_base; edit_path, where it saves).
 # Optional groups, each in a module of its own beside this file, taken when it is there (removing the module and its
-#   reader removes the group): sbml_group.py, the group SBML with layout.
+#   reader removes the group): sbml_group.py, the group SBML with layout, and the group SBML (examples/sbml/ of the
+#   data repository, the demo's SBML examples, drawn on every site that reads the data repository).
 # maps/extra/<id>/ (optional): more files for a map's download row, copied to downloads/ under their own names and
 #   labelled by ending (.graphml GraphML, .xml CellDesigner, .sbgn SBGN-ML, -sbml.xml SBML, .png PNG, .csv Annotation):
 #   the full set of the official site, for every map; a CellDesigner map gets the official GraphML, a GraphML map the official CellDesigner file.
@@ -457,8 +458,9 @@ def examples(lang='pd'):
     return out
 
 
-def optional(module):
-    # an optional group's maps: [(id, entry, search entries, text)], none when its module is not there
+def optional(module, part='maps'):
+    # an optional group's maps: [(id, entry, search entries, text)], none when its module is not there; part: the
+    # module's function to call (sbml_group's examples alone where the data repository's maps are not all published)
     import importlib
     try:
         group = importlib.import_module(module)
@@ -466,7 +468,7 @@ def optional(module):
         if e.name != module:
             raise
         return []
-    return group.maps(sys.modules[__name__])
+    return getattr(group, part)(sys.modules[__name__])
 
 
 def entry_of(title, group, order, d, **more):
@@ -909,7 +911,7 @@ def main():
     for f in sorted(glob.glob(os.path.join(ROOT, 'maps', 'sbgn-ml', '*.sbgn'))) if data else []:   # an edited copy whose GraphML map went
         if os.path.basename(f)[:-5] not in sids:
             print('warning: %s belongs to no map of the group GraphML, not drawn' % os.path.relpath(f, ROOT))
-    for sid, e, found, body in (examples() + examples('af') + optional('sbml_group')) if data else []:
+    for sid, e, found, body in (examples() + examples('af') + optional('sbml_group')) if data else optional('sbml_group', 'examples'):
         e = binned(sid, e)
         if e is None:
             continue
