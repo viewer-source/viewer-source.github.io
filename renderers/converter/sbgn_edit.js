@@ -2401,38 +2401,35 @@
   }
   // rule 4 for both formats: each circle kept while every member present sits on it within tol (1 by default) and every
   // line between neighbouring members (no member between them the shorter way round; a modifier at a process never
-  // counts) follows it within 3 units (ltol: a circle written with antennas of 10 on processes placed by their side middles
+  // counts; a line an earlier circle in the list owns, between two members both circles share, is that circle's alone) follows it within 3 units (ltol: a circle written with antennas of 10 on processes placed by their side middles
   // has its lines 1.1 to 1.5 off; the editor lays them back along it at the next change); a member gone is left out of its list. write(keep) gives the text with the circles kept
   // refind(C, tol): the ids sitting on circle C, for a file whose tool renumbered its elements (yEd numbers nodes n0, n1, ...
   // on save): used when members are gone and as many are found on the circle; a circle whose members are all gone dropped
   function keepFitting(L, tol, has, cls, box, turned, lines, write, t, refind) {
     tol = tol == null ? 1 : tol;
-    var TAU = 2 * Math.PI, keep = [], ch = false, ltol = Math.max(tol, 3);
+    var TAU = 2 * Math.PI, keep = [], ch = false, ltol = Math.max(tol, 3), taken = [];   // taken: the lines an earlier circle kept owns (a line between two members shared by two circles is the first one's, forgiving.md point 11)
     L.forEach(function (c) {
       var C = [c.x, c.y, c.r], ms = c.m.filter(has), off = function (p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]); };
       if (ms.length < c.m.length && refind) { var r = refind(C, tol); if (r.length === c.m.length) ms = r; }
       if (c.m.length && !ms.length) { ch = true; return; }
       if (ms.length !== c.m.length || ms.some(function (id, k) { return id !== c.m[k]; })) { c.m = ms; ch = true; }
       var fits = ms.every(function (id) { return onCircleOf(C, cls(id), box(id), tol, function (C2) { return turned(id, C2); }); });
-      if (fits) {
-        var A = {};
-        ms.forEach(function (id) { var b = box(id); A[id] = Math.atan2(b[1] + b[3] / 2 - C[1], b[0] + b[2] / 2 - C[0]); });
-        fits = lines.every(function (l) {
-          var s = l.s, g = l.g;
-          if (A[s] == null || A[g] == null || s === g || l.mod) return true;
-          var a0 = A[s], d = ((A[g] - a0) % TAU + TAU) % TAU, cw = d <= Math.PI, span = cw ? d : TAU - d;
-          var between = ms.some(function (j) { if (j === s || j === g) return false; var q = ((A[j] - a0) % TAU + TAU) % TAU; return cw ? q > 1e-6 && q < span - 1e-6 : q > TAU - span + 1e-6 && q < TAU - 1e-6; });
-          var P = between ? null : l.pts();
-          return between || !P || P.every(function (p) { return off(p) <= ltol; });
-        });
-      }
-      if (fits) { keep.push(c); return; }
+      var A = {}, own = [];
+      ms.forEach(function (id) { var b = box(id); A[id] = Math.atan2(b[1] + b[3] / 2 - C[1], b[0] + b[2] / 2 - C[0]); });
+      lines.forEach(function (l) {   // its own lines: between neighbouring members, none of an earlier circle's
+        var s = l.s, g = l.g;
+        if (A[s] == null || A[g] == null || s === g || l.mod || taken.indexOf(l) >= 0) return;
+        var a0 = A[s], d = ((A[g] - a0) % TAU + TAU) % TAU, cw = d <= Math.PI, span = cw ? d : TAU - d;
+        if (!ms.some(function (j) { if (j === s || j === g) return false; var q = ((A[j] - a0) % TAU + TAU) % TAU; return cw ? q > 1e-6 && q < span - 1e-6 : q > TAU - span + 1e-6 && q < TAU - 1e-6; })) own.push(l);
+      });
+      if (fits) fits = own.every(function (l) { var P = l.pts(); return !P || P.every(function (p) { return off(p) <= ltol; }); });
+      if (fits) { keep.push(c); taken = taken.concat(own); return; }
       // the file form (book/file-form.md): its members' centres on their rails, its lines straight; a member moved off
       // its rail in another tool let go; the circle kept while two members remain
       var on = ms.filter(function (id) { return railOff(C, cls(id), box(id)) <= RAIL_TOL; });
       if (on.length < 2) { ch = true; return; }
       if (on.length !== ms.length) { c.m = on; ch = true; }
-      keep.push(c);
+      keep.push(c); taken = taken.concat(own);
     });
     return ch ? write(keep) : t;
   }
@@ -2564,10 +2561,13 @@
     });
     return out;
   }
-  function ringsOfG(G, t, opt) {   // [{ c, C, ms: member ids present, ids: its own lines }]
+  function ringsOfG(G, t, opt) {   // [{ c, C, ms: member ids present, ids: its own lines }]; a line an earlier circle owns is not a later one's (a line between two shared members)
+    var taken = {};
     return graphmlCircles(t, opt).map(function (c) {
       var C = [c.x, c.y, c.r], ms = c.m.filter(function (id) { return !!G.node[id]; });
-      return { c: c, C: C, ms: ms, ids: ringLines(G, ms, C) };
+      var ids = ringLines(G, ms, C).filter(function (eid) { return !taken[eid]; });
+      ids.forEach(function (eid) { taken[eid] = 1; });
+      return { c: c, C: C, ms: ms, ids: ids };
     });
   }
   function endsSet(T, G, E) {   // E: edge id -> { sx, sy, tx, ty } the ends to write, each attribute once

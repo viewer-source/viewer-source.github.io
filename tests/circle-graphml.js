@@ -7,6 +7,9 @@
 //   3. a key named Circles already there (as yEd writes it back, under another id): used, no second key;
 //   4. graphmlCirclesCheck: kept as written; a member moved 3 off: let go; a line between neighbours made straight:
 //      kept (the file form, book/file-form.md); a member deleted: its id left out, the circle kept; a modifier into a process on the circle: not counted;
+//   8. two circles sharing m0 and m1 (forgiving.md C7, point 11): written and read back, kept on opening; put in the file
+//      form and turned back (flatForm, roundForm): the line a0 between the two shared members laid along the first
+//      circle, never the second.
 //   5. an empty map; yEd's xml:space kept; 6. the map shifted; 7. the file as yEd saved it, nodes renumbered.
 //   node tests/circle-graphml.js
 var path = require('path'), here = path.join(__dirname, '..');
@@ -66,5 +69,26 @@ if (fs.existsSync(yf)) {
   var gone7 = se.graphmlCirclesCheck(ys.replace(/(<node id="n1">[\s\S]*?<y:Geometry [^>]*?y=")([-\d.]+)/, function (m0, a, y) { return a + (parseFloat(y) + 10); }), null, opt);
   ok(se.graphmlCircles(gone7, opt).length === 0, '7. renumbered and one node moved off: no circle (no empty circle left)');
 } else ok(false, '7. ' + yf + ' missing');
+// 8. two circles sharing m0 and m1 (notes/make-a-circle/forgiving.md, C7 and point 11): the first circle the cycle, the
+// second through m0 and m1 with x and y outside it; the line a0 from m0 to m1 lies between two members of both and is the
+// first circle's alone
+var sharedMap = function () {
+  var C2 = [150, 150], g2 = function (id, p) { return '<glyph id="' + id + '" class="simple chemical"><label text="' + id + '"/><bbox x="' + (p[0] - 20) + '" y="' + (p[1] - 20) + '" w="40" h="40"/></glyph>\n'; };
+  var on2 = function (a) { return [C2[0] + R * Math.cos(a), C2[1] + R * Math.sin(a)]; }, X = on2(Math.PI), Yp = on2(-Math.PI / 2);
+  var arc2 = function (id, s, t, a0, a1) { var p = on2(a0), q = on2(a1); return '<arc id="' + id + '" class="production" source="' + s + '" target="' + t + '"><start x="' + p[0].toFixed(2) + '" y="' + p[1].toFixed(2) + '"/><end x="' + q[0].toFixed(2) + '" y="' + q[1].toFixed(2) + '"/></arc>\n'; };
+  var extra = g2('x', X) + g2('y', Yp) + arc2('b0', 'm1', 'y', -D, -Math.PI / 2 + D) + arc2('b1', 'y', 'x', -Math.PI / 2 - D, -Math.PI + D) + arc2('b2', 'x', 'm0', Math.PI - D, Math.PI / 2 + D);
+  return MAP.replace('  </map>', extra + '  </map>');
+};
+var SH = [{ id: 'circle1', x: 300, y: 300, r: R, m: ['m0', 'm1', 'm2', 'm3'] }, { id: 'circle2', x: 150, y: 150, r: R, m: ['m0', 'm1', 'x', 'y'] }];
+var onC = function (pts, c) { return pts.length > 2 && pts.every(function (p) { var d = Math.hypot(p[0] - c.x, p[1] - c.y); return d >= c.r - 1 && d <= c.r / Math.cos(Math.PI / 8) + 1; }); };   // Curve points: on it or where its tangents cross, just outside (yrender ringArc)
+var gs = sr.graphml(sharedMap(), opt).text;
+gs = se.circle(gs, ['a0', 'a1', 'a2', 'a3'], { C: [300, 300, R], DOMParser: DP }); gs = se.circle(gs, ['b0', 'b1', 'b2'], { C: [150, 150, R], DOMParser: DP });
+var gs2 = se.setGraphmlCircles(gs, SH, opt), gb = se.graphmlCircles(gs2, opt);
+ok(gb.length === 2 && gb[1].m.join() === 'm0,m1,x,y' && gb[0].m.indexOf('m0') >= 0, '8. two circles sharing m0 and m1: written and read back');
+ok(se.graphmlCirclesCheck(gs2, null, opt) === gs2, '8. checked on opening: both kept unchanged');
+var round = se.roundForm(se.flatForm(gs2, opt), opt);
+var a0g = (function () { var m = round.match(/<edge id="a0"[\s\S]*?<\/edge>/)[0], o = []; m.replace(/<y:Point x="([-\d.e]+)" y="([-\d.e]+)"\/>/g, function (z, x, y) { o.push([+x, +y]); }); return o; })();
+ok(onC(a0g, SH[0]) && !onC(a0g, SH[1]), '8. file form and back: the line a0 between the shared members along the first circle (' + a0g.length + ' points)');
+ok(se.graphmlCircles(se.graphmlCirclesCheck(round, null, opt), opt).length === 2, '8. turned back: both circles kept');
 console.log(fails ? fails + ' failed' : 'all passed');
 process.exit(fails ? 1 : 0);

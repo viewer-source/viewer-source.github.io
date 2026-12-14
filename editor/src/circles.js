@@ -313,7 +313,7 @@ import { livePose } from './live.js';
         c.m.forEach(function (id) { if (bd.indexOf(id) >= 0) { setText(sbJs.beadOff(shared.text, id)); parse(); } });
       }
       ix = idx(); ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
-      var list2 = [], ids = lines(ms, C);
+      var list2 = [], ids = lines(ms, C, c);
       ms.forEach(function (i, j) { if (isProc(i)) list2 = list2.concat(procEnds(i, A[j], C, ids)); });
       list2 = list2.concat(molEnds(ms, C, ids));
       if (list2.length) { setText(endsText(list2)); parse(); }
@@ -428,8 +428,24 @@ import { livePose } from './live.js';
       return by.size ? GE.ends(shared.text, by) : shared.text;
     }
     // the lines between neighbouring members (no other member on the shorter way between them), by id: a process's
-    // consumption and production, a line between two molecules; never a modifier
-    function lines(ms, C) {
+    // consumption and production, a line between two molecules; never a modifier. c: the circle they are for; a line an
+    // earlier circle of the list owns (between two members both share) is that one's alone (forgiving.md, point 11); a
+    // circle not yet in the list (Make a circle) comes after every one there
+    function lines(ms, C, c) {
+      var prior = priorLines(c);
+      return ringIds(ms, C).filter(function (id) { return !prior[id]; });
+    }
+    function priorLines(c) {
+      var L = list(), ix = idx(), out = {};
+      if (!c) return out;
+      for (var k = 0; k < L.length; k++) {
+        if (c && c.id && L[k].id === c.id) break;
+        var ms = L[k].m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
+        ringIds(ms, circleOf(L[k])).forEach(function (id) { out[id] = 1; });
+      }
+      return out;
+    }
+    function ringIds(ms, C) {
       var A = {}, out = [], TAU = 2 * Math.PI;
       ms.forEach(function (i) { A[i] = angleOf(C, centre(i)); });
       var flow = function (k, end, i) { if (!isProc(i)) return true; var r = hubEnd(k, end); return r === 'in' || r === 'out'; };   // at a process, only its consumption and production
@@ -639,24 +655,14 @@ import { livePose } from './live.js';
       }
       return null;
     }
-    function placeIn(order, free) {
-      var n = order.length, mols = order.filter(function (i) { return !isProc(i); }), all = order.map(centre), sp = spreadOf(all);
-      if (sp.max < 1) return null;   // all at one spot (pasted): the even spread
-      // the circle through the molecules (molecules first), else through every member (a process by its side middles)
-      var P = mols.length >= 3 ? mols.map(centre) : [], F, sp2;
-      if (!P.length) { var F0 = fit(all); order.forEach(function (i) { P = P.concat(isProc(i) && F0 ? onPts(F0, i, 0, free) : [centre(i)]); }); }
-      F = fit(P); sp2 = spreadOf(P);
-      if (!F || F[2] > 2 * sp2.max) F = [sp2.c[0], sp2.c[1], sp2.mean];   // a degenerate fit (nearly a row): centroid and mean distance (point 4)
-      if (!(F[2] > 0)) return null;
-      var round = order.every(function (i) { return onIt(F, i); });   // already round: left where it is (A7)
-      var C = round || !gridSet.snap ? F.slice() : [Math.round(F[0] / gridSet.step) * gridSet.step, Math.round(F[1] / gridSet.step) * gridSet.step, F[2]];
-      var sg = wayOf(order, C) || (mols.length >= 3 ? wayOf(mols, C) : 0);
-      if (!sg) return null;   // tangled: the even spread
-      var A = order.map(function (i) { return angleOf(C, centre(i)); }), fix = order.map(function () { return false; }), M = [];
+    // the processes in the middle of their gaps between molecules, several in one gap spread evenly in it (A3); at the
+    // four places the nearest free one inside the gap, kept in order (point 6); fix marks the processes so placed. The
+    // angles, or null (no free place inside a gap)
+    function gapsIn(order, A, C, sg, free, fix, round) {
+      var n = order.length, M = [];
+      A = A.slice();
       order.forEach(function (i, j) { if (!isProc(i)) M.push(j); });
       if (!M.length) return null;
-      // the processes in the middle of their gaps between molecules, several in one gap spread evenly in it (A3); at the
-      // four places the nearest free one inside the gap, kept in order (point 6)
       var taken = {};
       for (var q = 0; q < M.length; q++) {
         var j0 = M[q], j1 = M[(q + 1) % M.length], g = M.length === 1 ? 2 * Math.PI : wrapUp(sg * (A[j1] - A[j0])), run = [];
@@ -678,6 +684,24 @@ import { livePose } from './live.js';
           taken[best] = 1; last = wrapUp(sg * (PLACES[best] - A[j0])); A[k2] = PLACES[best]; fix[k2] = true;
         }
       }
+      return A;
+    }
+    function placeIn(order, free) {
+      var n = order.length, mols = order.filter(function (i) { return !isProc(i); }), all = order.map(centre), sp = spreadOf(all);
+      if (sp.max < 1) return null;   // all at one spot (pasted): the even spread
+      // the circle through the molecules (molecules first), else through every member (a process by its side middles)
+      var P = mols.length >= 3 ? mols.map(centre) : [], F, sp2;
+      if (!P.length) { var F0 = fit(all); order.forEach(function (i) { P = P.concat(isProc(i) && F0 ? onPts(F0, i, 0, free) : [centre(i)]); }); }
+      F = fit(P); sp2 = spreadOf(P);
+      if (!F || F[2] > 2 * sp2.max) F = [sp2.c[0], sp2.c[1], sp2.mean];   // a degenerate fit (nearly a row): centroid and mean distance (point 4)
+      if (!(F[2] > 0)) return null;
+      var round = order.every(function (i) { return onIt(F, i); });   // already round: left where it is (A7)
+      var C = round || !gridSet.snap ? F.slice() : [Math.round(F[0] / gridSet.step) * gridSet.step, Math.round(F[1] / gridSet.step) * gridSet.step, F[2]];
+      var sg = wayOf(order, C) || (mols.length >= 3 ? wayOf(mols, C) : 0);
+      if (!sg) return null;   // tangled: the even spread
+      var A = order.map(function (i) { return angleOf(C, centre(i)); }), fix = order.map(function () { return false; });
+      A = gapsIn(order, A, C, sg, free, fix, round);
+      if (!A) return null;
       if (!free) order.forEach(function (i, j) { if (isProc(i)) fix[j] = true; });   // at the four places a process does not slide
       C[2] = Math.max(C[2], rmin(order, A, true));   // never under the members' own floor (along their radii)
       var A1 = push(order, A, fix, C, sg);
@@ -721,16 +745,141 @@ import { livePose } from './live.js';
       order.forEach(function (i, j) { var id = nodes2[i].id; at[id] = A[j]; if (!one) turn[id] = wrapPi(A[j] - angleOf(C, cs[j])); });
       return { C: C, at: at, turn: turn };
     }
+    // ---- circles sharing nodes (forgiving.md, C): Make a circle never takes a node off another circle. A shared molecule
+    // stays where it is, a member of both; a shared process stays on its own circle only, the new circle open between its
+    // two neighbours there (C3). Offered with at most two shared molecules, each on one circle so far, and at least three
+    // members on no circle; the loop lying on one circle already: not offered (C4). Two shared molecules: on one circle,
+    // the loop's way between them only through that circle's processes (point 12).
+    // joinOf(order) -> { ms: the members in the loop's order, fix: the shared molecules, on: their circle } or null
+    function joinOf(order) {
+      var L = list(), on = order.map(function (i) { var id = nodes2[i].id, o = []; L.forEach(function (c, k) { if (c.m.indexOf(id) >= 0) o.push(k); }); return o; });
+      if (!on.some(function (o) { return o.length; })) return { ms: order, fix: [], on: [] };
+      if (L.some(function (c) { var n = 0; order.forEach(function (i) { if (c.m.indexOf(nodes2[i].id) >= 0) n++; }); return n === order.length; })) return null;   // the loop on a circle already
+      var ms = [], fix = [], ks = [];
+      order.forEach(function (i, j) {
+        if (!on[j].length) { ms.push(i); return; }
+        if (isProc(i)) return;   // C3: on its own circle only
+        if (on[j].length > 1) ks.push(-1);
+        ms.push(i); fix.push(i); ks.push(on[j][0]);
+      });
+      if (fix.length > 2 || ks.indexOf(-1) >= 0 || ms.length - fix.length < 3) return null;
+      if (fix.length === 2) {   // the way between them along their circle: through its processes alone, one way round
+        if (ks[0] !== ks[1]) return null;
+        var a = order.indexOf(fix[0]), b = order.indexOf(fix[1]), n = order.length;
+        var run = function (x, y) { var r = []; for (var j = (x + 1) % n; j !== y; j = (j + 1) % n) r.push(order[j]); return r; };
+        var along = function (r) { return r.every(function (i) { return isProc(i) && L[ks[0]].m.indexOf(nodes2[i].id) >= 0; }); };
+        if (!along(run(a, b)) && !along(run(b, a))) return null;
+      }
+      return { ms: ms, fix: fix, on: ks };
+    }
+    // the second crossing of two circles through point P, one centred at O, the other at C: P mirrored across their centres' line
+    function crossing(O, Cc, P) {
+      var d = [Cc[0] - O[0], Cc[1] - O[1]], l = d[0] * d[0] + d[1] * d[1] || 1, t = ((P[0] - O[0]) * d[0] + (P[1] - O[1]) * d[1]) / l, f = [O[0] + t * d[0], O[1] + t * d[1]];
+      return [2 * f[0] - P[0], 2 * f[1] - P[1]];
+    }
+    function inBox(b, p) { return p[0] >= b[0] - 1e-6 && p[0] <= b[0] + b[2] + 1e-6 && p[1] >= b[1] - 1e-6 && p[1] <= b[1] + b[3] + 1e-6; }
+    // the circle through the shared molecules (point 12) best fitting the other members' places Q: one shared molecule at
+    // P, its circle O: the centre at P + r v, v outside O's circle, turned off O's radius through P only as far as the
+    // second crossing stays in P's box; two at P1, P2: the centre on their bisector, on the side away from O
+    function joinCircle(J, Q) {
+      var P = J.fix.map(centre), O = circleOf(list()[J.on[0]]);
+      var cost = function (Cc) { var s = 0; Q.forEach(function (q) { var e = Math.hypot(q[0] - Cc[0], q[1] - Cc[1]) - Cc[2]; s += e * e; }); return s; };
+      var best1 = function (f, lo, hi) {   // the parameter in [lo, hi] giving the least cost of circle f(x)
+        var bx = lo, bc = Infinity;
+        for (var k = 0; k <= 60; k++) { var x = lo + (hi - lo) * k / 60, v = cost(f(x)); if (v < bc) { bc = v; bx = x; } }
+        var w = (hi - lo) / 60;
+        for (var g = 0; g < 40; g++) { var x1 = Math.max(lo, bx - w), x2 = Math.min(hi, bx + w), m1 = x1 + (x2 - x1) / 3, m2 = x2 - (x2 - x1) / 3; if (cost(f(m1)) < cost(f(m2))) x2 = m2; else x1 = m1; bx = (x1 + x2) / 2; w = (x2 - x1) / 2; }
+        return bx;
+      };
+      var sp = spreadOf(Q.concat(P)), big = Math.max(50, 4 * sp.max + 4 * O[2]);
+      if (P.length === 2) {
+        var m = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2], h = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) / 2;
+        if (h < 1e-6) return null;
+        var nrm = [-(P[1][1] - P[0][1]) / (2 * h), (P[1][0] - P[0][0]) / (2 * h)];
+        if ((m[0] - O[0]) * nrm[0] + (m[1] - O[1]) * nrm[1] < 0) nrm = [-nrm[0], -nrm[1]];   // away from the first circle
+        var f2 = function (t) { return [m[0] + t * nrm[0], m[1] + t * nrm[1], Math.hypot(h, t)]; };
+        return { f: f2, x: best1(f2, 0, big), grow: function (x, R) { return R <= h ? x : Math.max(x, Math.sqrt(R * R - h * h)); } };
+      }
+      var P0 = P[0], u = Math.atan2(P0[1] - O[1], P0[0] - O[0]), b = boxOf(J.fix[0]);
+      var at = function (th, r) { return [P0[0] + r * Math.cos(th), P0[1] + r * Math.sin(th), r]; };
+      var rOf = function (th) { return best1(function (r) { return at(th, r); }, 1, big); };
+      var okTh = function (th, r) { return Math.abs(wrapPi(th - u)) < Math.PI / 2 && inBox(b, crossing(O, at(th, r), P0)); };
+      var tb = u, cb = Infinity;
+      for (var k = -45; k <= 45; k++) { var th = u + k * Math.PI / 180, r = rOf(th); if (!okTh(th, r)) continue; var v = cost(at(th, r)); if (v < cb - 1e-9) { cb = v; tb = th; } }
+      var f1 = function (r) { return at(tb, r); };
+      return { f: f1, x: rOf(tb), th: tb, ok: function (Cc) { return okTh(tb, Cc[2]); }, grow: function (x, R) { return Math.max(x, R); } };
+    }
+    // a joined circle in place (A2, A3 with the shared molecules fixed): its members at their angles round it, the
+    // processes in their gaps, pushed apart for room, grown (up to twice) where pushing finds none; else the even
+    // spread turned so the one shared molecule sits where it is; null: not offered
+    function placeJoin(J, free) {
+      var order = J.ms, fixed = J.fix, rest = order.filter(function (i) { return fixed.indexOf(i) < 0; });
+      var mols = rest.filter(function (i) { return !isProc(i); }), Q = (mols.length + fixed.length >= 3 ? mols : rest).map(centre);
+      var K = joinCircle(J, Q);
+      if (!K) return null;
+      var tryAt = function (x) {
+        var C = K.f(x), A = order.map(function (i) { return angleOf(C, centre(i)); }), fix = order.map(function (i) { return fixed.indexOf(i) >= 0; });
+        var sg = wayOf(order, C) || (order.filter(function (i) { return !isProc(i); }).length >= 3 ? wayOf(order.filter(function (i) { return !isProc(i); }), C) : 0);
+        if (!sg) return null;
+        var A2 = gapsIn(order, A, C, sg, free, fix);
+        if (!A2) return null;
+        if (!free) order.forEach(function (i, j) { if (isProc(i)) fix[j] = true; });
+        var A3 = push(order, A2, fix, C, sg);
+        if (!A3) return null;
+        if (fixed.length === 2) {   // the open stretch between them on the first circle's side: no member there
+          var O = circleOf(list()[J.on[0]]), j1 = order.indexOf(fixed[0]), j2 = order.indexOf(fixed[1]), a1 = A3[j1], a2 = A3[j2];
+          var mid = function (x, y) { return x + wrapUp(sg * (y - x)) / 2 * sg; }, inner = function (x, y) { var q = mid(x, y); return Math.hypot(C[0] + C[2] * Math.cos(q) - O[0], C[1] + C[2] * Math.sin(q) - O[1]) < O[2]; };
+          var open = (j2 === (j1 + 1) % order.length) ? [a1, a2] : (j1 === (j2 + 1) % order.length) ? [a2, a1] : null;
+          if (!open || !inner(open[0], open[1])) return null;
+        }
+        return { C: C, A: A3 };
+      };
+      var need = rmin(order, order.map(function (i) { return angleOf(K.f(K.x), centre(i)); }), true), x0 = K.grow(K.x, need), res = null;
+      [1, 1.25, 1.5, 2].some(function (g) { var x = K.grow(x0, K.f(x0)[2] * g); if (K.ok && !K.ok(K.f(x))) return false; res = tryAt(x); return !!res; });
+      if (res) {
+        var at = {}, stay = {};
+        order.forEach(function (i, j) { var id = nodes2[i].id; at[id] = res.A[j]; var q = spot(res.C, i, res.A[j]), o = centre(i); if (fixed.indexOf(i) >= 0 || Math.hypot(q[0] - o[0], q[1] - o[1]) < 0.01) stay[id] = 1; });
+        return { C: res.C.map(function (v) { return +fmt(v); }), at: at, stay: stay };
+      }
+      if (fixed.length !== 1) return null;
+      // the even spread: today's angles, run the way the loop is drawn, turned so the shared molecule stays where it is
+      // (its circle's centre on the far side of it); at the four places by quarter turns, the one whose centre lies
+      // nearest the first circle's radius through it and keeps the second crossing in its box
+      var cs = order.map(centre), sp = spreadOf(cs), A = angles(order, free), sg = wayOf(order, sp.c) || 1, P0 = centre(fixed[0]), jf = order.indexOf(fixed[0]);
+      if (sg < 0) A = A.map(function (a) { return Math.PI - a; });
+      var O = circleOf(list()[J.on[0]]), u = Math.atan2(P0[1] - O[1], P0[0] - O[0]), b = boxOf(fixed[0]), best = null;
+      var steps = !free && order.some(isProc) ? [0, 1, 2, 3].map(function (k) { return k * Math.PI / 2; }) : [wrapPi(u + Math.PI - A[jf])];
+      steps.forEach(function (dl) {
+        var A1 = A.map(function (a) { return a + dl; }), r = Math.max(rmin(order, A1), pairMin(order, A1)), th = A1[jf] + Math.PI, C = [P0[0] + r * Math.cos(th), P0[1] + r * Math.sin(th), r];
+        if (Math.abs(wrapPi(th - u)) >= Math.PI / 2 || !inBox(b, crossing(O, C, P0))) return;
+        var cost = Math.abs(wrapPi(th - u));
+        if (!best || cost < best.cost - 1e-9) best = { cost: cost, A: A1, C: C };
+      });
+      if (!best) return null;
+      var at2 = {}, turn = {}, stay2 = {};
+      order.forEach(function (i, j) { var id = nodes2[i].id; at2[id] = best.A[j]; turn[id] = wrapPi(best.A[j] - angleOf(best.C, cs[j])); });
+      stay2[nodes2[fixed[0]].id] = 1;
+      return { C: best.C.map(function (v) { return +fmt(v); }), at: at2, turn: turn, stay: stay2 };
+    }
+    // the plan Make a circle follows for a loop: the members and how they are placed, or null where none is made (C4)
+    function planFor(order, free) {
+      var J = joinOf(order);
+      if (!J) return null;
+      if (!J.fix.length) { var ms = J.ms; return { ms: ms, how: placeIn(ms, free) || placeEven(ms, free) }; }
+      var how = placeJoin(J, free);
+      return how ? { ms: J.ms, how: how } : null;
+    }
     function make(kept) {   // kept: the loop found at the right-click (point 18), so the menu's preview and the circle agree
       var free = !!(V.beads && V.circles), order = kept ? kept.slice() : loopFor(shared.selN.slice(), free);
       lit = null;
       if (!order) return;
-      var how = placeIn(order, free) || placeEven(order, free), C = how.C;
-      var c = { id: '', x: C[0], y: C[1], r: C[2], m: order.map(function (i) { return nodes2[i].id; }) }, ids = c.m.slice();
+      var pl = planFor(order, free);
+      if (!pl) return;
+      var how = pl.how, C = how.C;
+      var c = { id: '', x: C[0], y: C[1], r: C[2], m: pl.ms.map(function (i) { return nodes2[i].id; }) }, ids = c.m.slice();
       commit(null, { name: 'made a circle', sel: ids, parsed: true, write: function () {
         settle(c, C, null, how.at, how);   // the riders measured from where the members are before they move
-        var L = list(); L.forEach(function (o) { o.m = o.m.filter(function (id) { return ids.indexOf(id) < 0; }); });   // a member of another circle leaves it, that circle kept (the file's undo brings its members back)
-        L.push(c); save(L);   // kept before the step's follow-ups read it (grow)
+        var L = list(); L.push(c); save(L);   // kept before the step's follow-ups read it (grow); no member taken off another circle (C1)
       } });
       sel = -1; paint();
     }
@@ -794,7 +943,7 @@ import { livePose } from './live.js';
       list().forEach(function (c, k) {
         var C = circleOf(c), ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
         if (!ms.length || !ms.every(function (i) { return onIt(C, i); })) return;
-        lines(ms, C).forEach(function (id) { ownSet.set(id, k); });
+        lines(ms, C, c).forEach(function (id) { ownSet.set(id, k); });
       });
       return ownSet;
     }
@@ -805,7 +954,7 @@ import { livePose } from './live.js';
         var C = circleOf(c), ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
         if (!ms.length || !ms.every(function (i) { return onRail(C, i, c); })) return;
         if (!ms.every(function (i) { return onIt(C, i); })) { settle(c, C, C); ch = true; ix = idx(); return; }   // a process's ends set level or upright by the edit: laid on the circle again, its lines with them
-        var ids = lines(ms, C);
+        var ids = lines(ms, C, c);
         if (!ids.length) return;
         var t2 = sbJs.circle(shared.text, ids, { C: C });
         if (t2 && t2 !== shared.text) { settle(c, C, C); ch = true; ix = idx(); }
@@ -1571,7 +1720,7 @@ import { livePose } from './live.js';
     function remove() {
       var L = list();
       if (sel < 0 || !L[sel]) return;
-      var C = circleOf(L[sel]), all = memberIdx(L[sel]), ms = all.filter(isProc), ids = all.length ? lines(all, C) : [];
+      var C = circleOf(L[sel]), all = memberIdx(L[sel]), ms = all.filter(isProc), ids = all.length ? lines(all, C, L[sel]) : [];   // its own lines alone made plain (a line a joined circle owns stays)
       L.splice(sel, 1);
       if (!ms.length && !ids.length) change(L, 'circle deleted');
       else commit(null, { name: 'circle deleted', parsed: true, keepSel: true, write: function () {
@@ -1649,22 +1798,33 @@ import { livePose } from './live.js';
       paint();
     }
     // the members selected with the one right-clicked (i), all on one circle: that circle's index and the members, else null
-    function evenSel(i) {
-      var ix = idx(), L = list(), id = nodes2[i].id, k = L.findIndex(function (c) { return c.m.indexOf(id) >= 0; });
-      if (k < 0 || shared.selN.indexOf(i) < 0) return null;
-      var on = shared.selN.filter(function (j) { return L[k].m.indexOf(nodes2[j].id) >= 0; });
-      return on.length >= 2 && on.length === shared.selN.length ? { k: k, ms: on } : null;
+    function evenSel(i) {   // a member shared by two circles: the one holding every member selected
+      var L = list(), id = nodes2[i].id;
+      if (shared.selN.indexOf(i) < 0) return null;
+      for (var k = 0; k < L.length; k++) {
+        if (L[k].m.indexOf(id) < 0) continue;
+        var on = shared.selN.filter(function (j) { return L[k].m.indexOf(nodes2[j].id) >= 0; });
+        if (on.length >= 2 && on.length === shared.selN.length) return { k: k, ms: on };
+      }
+      return null;
     }
     // Take off the circle, a member's right-click: as a Shift drag off it that does not move it (dropped), one undo step:
-    // it leaves the circle, its circle lines plain and straight, a process level or upright again, the circle kept
+    // it leaves the circle, its circle lines plain and straight, a process level or upright again, the circle kept; a
+    // member shared by two circles leaves both (forgiving.md, point 9)
     function takeOff(i) {
-      var L = list(), id = nodes2[i].id, k = L.findIndex(function (c) { return c.m.indexOf(id) >= 0; });
-      if (k < 0) return;
-      var c = L[k], C = circleOf(c), own = owned(), ids = edges2.filter(function (e) { return (e.s === i || e.t === i) && own.get(e.id) === k; }).map(function (e) { return e.id; });
-      c.m.splice(c.m.indexOf(id), 1);
+      var L = list(), id = nodes2[i].id, ks = [];
+      L.forEach(function (c, k) { if (c.m.indexOf(id) >= 0) ks.push(k); });
+      if (!ks.length) return;
+      var own = owned(), ids = edges2.filter(function (e) { return (e.s === i || e.t === i) && ks.indexOf(own.get(e.id)) >= 0; }).map(function (e) { return e.id; });
+      ks.forEach(function (k) { L[k].m.splice(L[k].m.indexOf(id), 1); });
       commit(null, { name: 'taken off the circle', parsed: true, keepSel: true, write: function () {
         busy++;
-        try { if (isProc(i)) levelEnds([i], C); if (ids.length) plainLines(ids); if (c.m.length) settle(c, C, C); save(L); } finally { busy--; }
+        try {
+          if (isProc(i)) levelEnds([i], circleOf(L[ks[0]]));
+          if (ids.length) plainLines(ids);
+          ks.forEach(function (k) { if (L[k].m.length) settle(L[k], circleOf(L[k]), circleOf(L[k])); });
+          save(L);
+        } finally { busy--; }
       } });
       paint();
     }
@@ -1724,6 +1884,7 @@ import { livePose } from './live.js';
       if (es) q.even = function () { distribute(es.k, es.ms); };   // several members of one circle selected: only they are spread (Circles ticked or not, as Take off the circle)
       if (!V.circles) return q.off ? q : null;   // Make a circle and Add circle with Settings, Proposed extensions, Circles ticked; a circle on the map stays selectable and deletable
       var lp = h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 ? loopFor(shared.selN.slice(), !!(V.beads && V.circles), h.n) : null;
+      if (lp && !planFor(lp, !!(V.beads && V.circles))) lp = null;   // a loop sharing nodes with circles where none can be made (C4)
       if (lp) {   // offered only where it makes a circle; the loop kept, lit on the map while the pointer is on the item (B5)
         q.make = function () { make(lp); };
         q.lit = function (show) {
@@ -1736,6 +1897,7 @@ import { livePose } from './live.js';
       return q.off || q.make || q.even ? q : null;
     };
     window.m2EditCircles = function () { return active() ? list() : []; };   // the tests read the circles kept
+    window.m2EditOwnLines = function () { var o = {}; owned().forEach(function (k, id) { o[id] = k; }); return o; };   // and each circle's own lines (line id -> circle index)
     window.m2EditCirclesKey = function () { return mapKey(); };   // and the name an earlier version kept them by in this browser
     }
     export function __start() { __run1(); }
