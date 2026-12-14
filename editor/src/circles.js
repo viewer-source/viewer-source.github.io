@@ -818,16 +818,88 @@ import { livePose } from './live.js';
         guides.push([mm.o.E, to.at]);
         to = to.at;
       } else {
-        var bst = radialPick(raw, cands, T);
-        if (!bst) return;
-        var cx = crossAxis(bst, cur, d, T);
-        to = cx ? cx.Q : bst.q; keepAx = cx && cx.ax;
-        lines.push(spoke(bst.o.C, bst.u, to));
-        guides.push([bst.o.E, to]);
+        var bst = radialPick(raw, cands, T), gp = d.n != null ? ringGap(d.n, bst ? bst.q : raw, cands, L, T) : null;
+        var cx = bst && !gp ? crossAxis(bst, cur, d, T) : null;   // an equal gap on the circle goes before a level or upright guide
+        if (!bst && !gp) return;
+        to = cx ? cx.Q : gp ? gp.at : bst.q; keepAx = cx && cx.ax;
+        if (bst) { lines.push(spoke(bst.o.C, bst.u, to)); guides.push([bst.o.E, to]); }
       }
       d.dx = Math.round((to[0] - base[0]) * 100) / 100; d.dy = Math.round((to[1] - base[1]) * 100) / 100;
       if (!keepAx) { d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = []; d.gx = d.gy = false; }
       d.lines = (d.lines || []).concat(lines); d.guides = (d.guides || []).concat(guides);
+      if (gp) { d.marks = (d.marks || []).concat(gp.marks); d.ext = (d.ext || []).concat(gp.ext); }
+    }
+    // ---- equal distance from a circle (book/circle-distance.html): a node joined to a member of a circle, dragged within
+    // 6 px on screen of the gap another node joined to that circle keeps to the rail, moves along the line from the
+    // circle's centre to that gap exactly. The gap runs from the rail to the node's nearest edge (outside) or farthest
+    // edge (inside); a gap inside matches one outside. Both gaps marked as the equal gap marks (core.js snapNode).
+    function reach(j, P, C) {   // { g, s, u }: node j's gap to circle C with its centre at P; s 1 outside, -1 inside; null across the rail
+      var b = boxOf(j), w = b[2], h = b[3], sh = nodes2[j].shape, k = sh.kind, pr = sh.props || {}, m = Math.min(w, h) / 2;
+      var dmin, dmax, umin, umax;
+      if (/^(EmptySet|Operator|UnspecifiedEntity|ellipse)$/.test(k)) {   // an ellipse: its outline sampled
+        dmin = Infinity; dmax = -1;
+        for (var a = 0; a < 96; a++) {
+          var t = a * Math.PI / 48, q = [P[0] + w / 2 * Math.cos(t) - C[0], P[1] + h / 2 * Math.sin(t) - C[1]], l = Math.hypot(q[0], q[1]);
+          if (l < dmin) { dmin = l; umin = q; }
+          if (l > dmax) { dmax = l; umax = q; }
+        }
+      } else {   // a box with rounded corners of radius r: the inner box's nearest point and farthest corner, r further
+        var r = k === 'SimpleChemical' || k === 'StateVariable' || k === 'com.yworks.flowchart.terminator' ? m : k === 'Macromolecule' ? Math.min(parseFloat(pr.radius || 12), m) : 0;
+        var ax = w / 2 - r, ay = h / 2 - r, q0 = [Math.max(P[0] - ax, Math.min(C[0], P[0] + ax)), Math.max(P[1] - ay, Math.min(C[1], P[1] + ay))];
+        var f0 = [P[0] + (C[0] < P[0] ? ax : -ax), P[1] + (C[1] < P[1] ? ay : -ay)];
+        umin = [q0[0] - C[0], q0[1] - C[1]]; dmin = Math.hypot(umin[0], umin[1]) - r;
+        umax = [f0[0] - C[0], f0[1] - C[1]]; dmax = Math.hypot(umax[0], umax[1]) + r;
+      }
+      var unit = function (v) { var l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+      if (dmin >= C[2]) return { g: dmin - C[2], s: 1, u: unit(umin) };
+      if (dmax <= C[2]) return { g: C[2] - dmax, s: -1, u: unit(umax) };
+      return null;
+    }
+    function ringGap(i, p, cands, L, T) {
+      var same = function (A, B) { return A[0] === B[0] && A[1] === B[1] && A[2] === B[2]; }, best = null;
+      cands.filter(function (o, n) { return !cands.slice(0, n).some(function (o2) { return same(o2.C, o.C); }); }).forEach(function (o) {   // each circle once
+        var C = o.C, mine = reach(i, p, C);
+        if (!mine) return;
+        var others = [];
+        edges2.forEach(function (q, k) {
+          [0, 1].forEach(function (end) {
+            var j = end ? q.s : q.t, e2 = endOn(k, end, L);
+            if (j == null || j === i || !e2 || !same(e2.C, C) || mv.n.has(j) || memberC(j, L) || nodes2[j].comp) return;
+            var g = reach(j, centre(j), C);
+            if (g) others.push({ j: j, P: centre(j), E: e2.E, r: g });
+          });
+        });
+        others.forEach(function (x) {
+          var dg = Math.abs(x.r.g - mine.g);
+          if (dg > T || (best && dg >= best.dg)) return;
+          best = { dg: dg, C: C, g: x.r.g, s: mine.s, o: o, others: others };
+        });
+      });
+      if (!best) return null;
+      var C = best.C, v = [p[0] - C[0], p[1] - C[1]], l = Math.hypot(v[0], v[1]);
+      if (l < 1e-6) return null;
+      v = [v[0] / l, v[1] / l];
+      var lo = best.s > 0 ? C[2] : 0, hi = best.s > 0 ? C[2] + best.g + Math.hypot(boxOf(i)[2], boxOf(i)[3]) + 10 : C[2], at = p;
+      for (var n = 0; n < 40; n++) {   // along the line from the centre: the gap grows outward outside the rail, inward inside it
+        var mid = (lo + hi) / 2, Q = [C[0] + v[0] * mid, C[1] + v[1] * mid], r = reach(i, Q, C);
+        var past = best.s > 0 ? r && r.s > 0 && r.g > best.g : !(r && r.s < 0 && r.g > best.g);
+        if (past) hi = mid; else lo = mid;
+        at = Q;
+      }
+      var marks = [], ext = [], mark = function (j, P, E, r) {   // beside the node, on the side away from its own line, 12 past it
+        if (r.g < 1) return;
+        var sd = [-r.u[1], r.u[0]];
+        if ((E[0] - P[0]) * sd[0] + (E[1] - P[1]) * sd[1] > 0) sd = [-sd[0], -sd[1]];
+        var b = boxOf(j), off = Math.abs(sd[0]) * b[2] / 2 + Math.abs(sd[1]) * b[3] / 2 + 12;   // 12: core.js GAP_OUT
+        var r0 = [C[0] + r.u[0] * C[2], C[1] + r.u[1] * C[2]], r1 = [C[0] + r.u[0] * (C[2] + r.s * r.g), C[1] + r.u[1] * (C[2] + r.s * r.g)];
+        var put = function (q, k) { return [q[0] + sd[0] * k, q[1] + sd[1] * k]; };
+        marks.push([put(r0, off), put(r1, off)]);
+        ext.push([r0, put(r0, off + 4)], [r1, put(r1, off + 4)]);
+      };
+      var mr = reach(i, at, C);
+      if (mr) mark(i, at, best.o.E, mr);
+      best.others.forEach(function (x) { if (Math.abs(x.r.g - best.g) < 0.5) mark(x.j, x.P, x.E, x.r); });
+      return { at: at, marks: marks, ext: ext };
     }
     // the radial line of a bend point moved by the keys (core.js bendGuides): shown while it lies on it, no snapping
     function radialKeys(bp, B) {

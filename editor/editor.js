@@ -27358,17 +27358,17 @@
         }).some(function(o) {
           var s0 = Math.max(o[w], lo2), e0 = Math.min(o[w] + o[w + 2], hi2);
           if (s0 >= e0) return false;
-          var reach = function(x) {
+          var reach2 = function(x) {
             cov.forEach(function(c) {
               if (c[0] <= x && c[1] > x) x = c[1];
             });
             return x;
           };
-          if (reach(s0) < e0) out.push([o, gap(o)]);
+          if (reach2(s0) < e0) out.push([o, gap(o)]);
           var k = 0;
           while (k < cov.length && cov[k][0] <= s0) k++;
           cov.splice(k, 0, [s0, e0]);
-          return reach(lo2) >= hi2;
+          return reach2(lo2) >= hi2;
         });
         return out;
       }
@@ -29455,13 +29455,15 @@
       guides.push([mm.o.E, to.at]);
       to = to.at;
     } else {
-      var bst = radialPick(raw, cands, T);
-      if (!bst) return;
-      var cx = crossAxis(bst, cur, d, T);
-      to = cx ? cx.Q : bst.q;
+      var bst = radialPick(raw, cands, T), gp = d.n != null ? ringGap(d.n, bst ? bst.q : raw, cands, L, T) : null;
+      var cx = bst && !gp ? crossAxis(bst, cur, d, T) : null;
+      if (!bst && !gp) return;
+      to = cx ? cx.Q : gp ? gp.at : bst.q;
       keepAx = cx && cx.ax;
-      lines2.push(spoke(bst.o.C, bst.u, to));
-      guides.push([bst.o.E, to]);
+      if (bst) {
+        lines2.push(spoke(bst.o.C, bst.u, to));
+        guides.push([bst.o.E, to]);
+      }
     }
     d.dx = Math.round((to[0] - base[0]) * 100) / 100;
     d.dy = Math.round((to[1] - base[1]) * 100) / 100;
@@ -29475,6 +29477,101 @@
     }
     d.lines = (d.lines || []).concat(lines2);
     d.guides = (d.guides || []).concat(guides);
+    if (gp) {
+      d.marks = (d.marks || []).concat(gp.marks);
+      d.ext = (d.ext || []).concat(gp.ext);
+    }
+  }
+  function reach(j, P, C) {
+    var b = boxOf(j), w = b[2], h = b[3], sh = nodes2[j].shape, k = sh.kind, pr = sh.props || {}, m = Math.min(w, h) / 2;
+    var dmin, dmax, umin, umax;
+    if (/^(EmptySet|Operator|UnspecifiedEntity|ellipse)$/.test(k)) {
+      dmin = Infinity;
+      dmax = -1;
+      for (var a = 0; a < 96; a++) {
+        var t = a * Math.PI / 48, q = [P[0] + w / 2 * Math.cos(t) - C[0], P[1] + h / 2 * Math.sin(t) - C[1]], l = Math.hypot(q[0], q[1]);
+        if (l < dmin) {
+          dmin = l;
+          umin = q;
+        }
+        if (l > dmax) {
+          dmax = l;
+          umax = q;
+        }
+      }
+    } else {
+      var r = k === "SimpleChemical" || k === "StateVariable" || k === "com.yworks.flowchart.terminator" ? m : k === "Macromolecule" ? Math.min(parseFloat(pr.radius || 12), m) : 0;
+      var ax = w / 2 - r, ay = h / 2 - r, q0 = [Math.max(P[0] - ax, Math.min(C[0], P[0] + ax)), Math.max(P[1] - ay, Math.min(C[1], P[1] + ay))];
+      var f0 = [P[0] + (C[0] < P[0] ? ax : -ax), P[1] + (C[1] < P[1] ? ay : -ay)];
+      umin = [q0[0] - C[0], q0[1] - C[1]];
+      dmin = Math.hypot(umin[0], umin[1]) - r;
+      umax = [f0[0] - C[0], f0[1] - C[1]];
+      dmax = Math.hypot(umax[0], umax[1]) + r;
+    }
+    var unit = function(v) {
+      var l2 = Math.hypot(v[0], v[1]) || 1;
+      return [v[0] / l2, v[1] / l2];
+    };
+    if (dmin >= C[2]) return { g: dmin - C[2], s: 1, u: unit(umin) };
+    if (dmax <= C[2]) return { g: C[2] - dmax, s: -1, u: unit(umax) };
+    return null;
+  }
+  function ringGap(i, p, cands, L, T) {
+    var same2 = function(A, B) {
+      return A[0] === B[0] && A[1] === B[1] && A[2] === B[2];
+    }, best = null;
+    cands.filter(function(o, n2) {
+      return !cands.slice(0, n2).some(function(o2) {
+        return same2(o2.C, o.C);
+      });
+    }).forEach(function(o) {
+      var C2 = o.C, mine2 = reach(i, p, C2);
+      if (!mine2) return;
+      var others = [];
+      edges2.forEach(function(q, k) {
+        [0, 1].forEach(function(end) {
+          var j = end ? q.s : q.t, e2 = endOn(k, end, L);
+          if (j == null || j === i || !e2 || !same2(e2.C, C2) || mv.n.has(j) || memberC(j, L) || nodes2[j].comp) return;
+          var g = reach(j, centre(j), C2);
+          if (g) others.push({ j, P: centre(j), E: e2.E, r: g });
+        });
+      });
+      others.forEach(function(x) {
+        var dg = Math.abs(x.r.g - mine2.g);
+        if (dg > T || best && dg >= best.dg) return;
+        best = { dg, C: C2, g: x.r.g, s: mine2.s, o, others };
+      });
+    });
+    if (!best) return null;
+    var C = best.C, v = [p[0] - C[0], p[1] - C[1]], l = Math.hypot(v[0], v[1]);
+    if (l < 1e-6) return null;
+    v = [v[0] / l, v[1] / l];
+    var lo = best.s > 0 ? C[2] : 0, hi = best.s > 0 ? C[2] + best.g + Math.hypot(boxOf(i)[2], boxOf(i)[3]) + 10 : C[2], at2 = p;
+    for (var n = 0; n < 40; n++) {
+      var mid = (lo + hi) / 2, Q = [C[0] + v[0] * mid, C[1] + v[1] * mid], r = reach(i, Q, C);
+      var past = best.s > 0 ? r && r.s > 0 && r.g > best.g : !(r && r.s < 0 && r.g > best.g);
+      if (past) hi = mid;
+      else lo = mid;
+      at2 = Q;
+    }
+    var marks2 = [], ext2 = [], mark2 = function(j, P, E, r2) {
+      if (r2.g < 1) return;
+      var sd = [-r2.u[1], r2.u[0]];
+      if ((E[0] - P[0]) * sd[0] + (E[1] - P[1]) * sd[1] > 0) sd = [-sd[0], -sd[1]];
+      var b = boxOf(j), off2 = Math.abs(sd[0]) * b[2] / 2 + Math.abs(sd[1]) * b[3] / 2 + 12;
+      var r0 = [C[0] + r2.u[0] * C[2], C[1] + r2.u[1] * C[2]], r1 = [C[0] + r2.u[0] * (C[2] + r2.s * r2.g), C[1] + r2.u[1] * (C[2] + r2.s * r2.g)];
+      var put2 = function(q, k) {
+        return [q[0] + sd[0] * k, q[1] + sd[1] * k];
+      };
+      marks2.push([put2(r0, off2), put2(r1, off2)]);
+      ext2.push([r0, put2(r0, off2 + 4)], [r1, put2(r1, off2 + 4)]);
+    };
+    var mr = reach(i, at2, C);
+    if (mr) mark2(i, at2, best.o.E, mr);
+    best.others.forEach(function(x) {
+      if (Math.abs(x.r.g - best.g) < 0.5) mark2(x.j, x.P, x.E, x.r);
+    });
+    return { at: at2, marks: marks2, ext: ext2 };
   }
   function radialKeys(bp, B) {
     if (!active()) return null;
