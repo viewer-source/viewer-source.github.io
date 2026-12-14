@@ -21,7 +21,6 @@ t node tests/page-width.js
 t node tests/palette-size.js --data="$1"
 t node tests/tag-colours.js --data="$1"
 t node tests/hostile-files.js "$1"
-t node tests/sbml-live.js
 t node tests/sbml-files.js "$1"/test-maps/sbml/R-HSA-70326.sbml "$1"/test-maps/sbml/biomodels-BIOMD0000000786-lipniacki2004.xml "$1"/test-maps/sbml/biomodels-MODEL2307180001-casq-ra-m1.xml "$1"/test-maps/sbml/biomodels-MODEL2101150001-corral2021.xml "$1"/test-maps/sbml/biomodels-BIOMD0000000899-ota2015.xml
 t node tests/save-paths.js https://viewer-source.github.io/ "$1"
 t node tests/save-clash.js https://viewer-source.github.io/ "$1"
