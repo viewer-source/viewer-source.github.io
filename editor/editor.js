@@ -28973,19 +28973,25 @@
       return i != null;
     });
     if (whole || !ms.length) return [[0, TAU]];
-    var own2 = owned(), joined2 = {};
+    var own2 = owned(), joined2 = {}, nd = drag && drag.n != null && mv && mv.n && mv.n.size === 1 ? drag : null;
+    if (nd && k === snapAt && ms.indexOf(nd.n) < 0) ms = ms.concat([nd.n]);
+    var liveBox = function(i) {
+      var b = boxOf(i);
+      return nd && i === nd.n ? [b[0] + (nd.dx || 0), b[1] + (nd.dy || 0), b[2], b[3]] : b;
+    };
     edges2.forEach(function(e) {
       if (own2.get(e.id) === k && e.s != null && e.t != null) {
         joined2[e.s + "," + e.t] = joined2[e.t + "," + e.s] = 1;
       }
     });
     var A = ms.map(function(i) {
-      return { i, a: angleOf(C, centre(i)) };
+      var b = liveBox(i);
+      return { i, a: angleOf(C, [b[0] + b[2] / 2, b[1] + b[3] / 2]) };
     }).sort(function(p, q) {
       return p.a - q.a;
     });
     var leave = function(i, a, dir) {
-      var b = boxOf(i), m = 2, inBox2 = function(t2) {
+      var b = liveBox(i), m = 2, inBox2 = function(t2) {
         var x = C[0] + C[2] * Math.cos(a + dir * t2), y = C[1] + C[2] * Math.sin(a + dir * t2);
         return x >= b[0] - m && x <= b[0] + b[2] + m && y >= b[1] - m && y <= b[1] + b[3] + m;
       };
@@ -29166,7 +29172,8 @@
     if (best < 0 || L[best].m.indexOf(id) < 0) letGo2();
     if (best < 0) return;
     var c = L[best], C = circleOf(c), phi = angleOf(C, p), mem = c.m.indexOf(id) >= 0, at4 = isProc(i) && !anyAng(c), st = null;
-    if (!at4 && (mem || isProc(i))) {
+    if (!mem && lineOn(c, best, i, phi)) return;
+    if (!at4) {
       phi = held2(c, i, phi, mem, mem ? d : null);
       if (phi == null) return;
     }
@@ -29252,6 +29259,24 @@
     return out.filter(function(q) {
       var h = held2(c, i, q.a, true, null);
       return h != null && Math.abs(Math.atan2(Math.sin(h - q.a), Math.cos(h - q.a))) < 1e-6;
+    });
+  }
+  function lineOn(c, k, i, phi) {
+    var C = circleOf(c), ix = idx(), TAU = 2 * Math.PI, o = [];
+    c.m.forEach(function(id) {
+      var j = ix[id];
+      if (j != null && j !== i) o.push({ j, a: angleOf(C, centre(j)) });
+    });
+    if (o.length < 2) return false;
+    var rel = function(a) {
+      return ((a - phi) % TAU + TAU) % TAU;
+    };
+    o.sort(function(p, q) {
+      return rel(p.a) - rel(q.a);
+    });
+    var nx = o[0].j, pv = o[o.length - 1].j, own2 = owned();
+    return edges2.some(function(e) {
+      return own2.get(e.id) === k && (e.s === nx && e.t === pv || e.s === pv && e.t === nx);
     });
   }
   function held2(c, i, phi, member, d) {
@@ -29396,7 +29421,7 @@
     loose = null;
     shared.loose = null;
     L.forEach(function(c, k) {
-      var on2 = k === heldOn || onRail(circleOf(c), i, c), was = c.m.indexOf(id) >= 0;
+      var was = c.m.indexOf(id) >= 0, on2 = k === heldOn || onRail(circleOf(c), i, c) && (was || !lineOn(c, k, i, angleOf(circleOf(c), centre(i))));
       if (on2 && placeable(i)) {
         if (!was) c.m.push(id);
         var ix = idx(), ms = c.m.map(function(o) {
@@ -29451,6 +29476,7 @@
     });
     if (best < 0) return;
     var c = L[best], C = circleOf(c), phi = angleOf(C, p);
+    if (lineOn(c, best, i, phi)) return;
     if (isProc(i) && !anyAng(c)) {
       var taken4 = {};
       c.m.forEach(function(o) {

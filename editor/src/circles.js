@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { madeFix, GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
+import { madeFix, GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, drag as nDrag, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
 import { sbJs } from './engines.js';
 import { link, tool } from './create.js';
 import { livePose } from './live.js';
@@ -565,11 +565,13 @@ import { livePose } from './live.js';
     function ringGaps(c, k, C, whole) {
       var TAU = 2 * Math.PI, ix = idx(), ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
       if (whole || !ms.length) return [[0, TAU]];
-      var own = owned(), joined = {};
+      var own = owned(), joined = {}, nd = nDrag && nDrag.n != null && mv && mv.n && mv.n.size === 1 ? nDrag : null;
+      if (nd && k === snapAt && ms.indexOf(nd.n) < 0) ms = ms.concat([nd.n]);   // a node caught on this circle: its gap made already, where it is shown
+      var liveBox = function (i) { var b = boxOf(i); return nd && i === nd.n ? [b[0] + (nd.dx || 0), b[1] + (nd.dy || 0), b[2], b[3]] : b; };   // a node dragged: where it is shown, not where the file has it, so the gap goes with it
       edges2.forEach(function (e) { if (own.get(e.id) === k && e.s != null && e.t != null) { joined[e.s + ',' + e.t] = joined[e.t + ',' + e.s] = 1; } });
-      var A = ms.map(function (i) { return { i: i, a: angleOf(C, centre(i)) }; }).sort(function (p, q) { return p.a - q.a; });
+      var A = ms.map(function (i) { var b = liveBox(i); return { i: i, a: angleOf(C, [b[0] + b[2] / 2, b[1] + b[3] / 2]) }; }).sort(function (p, q) { return p.a - q.a; });
       var leave = function (i, a, dir) {   // how far round from angle a the circle stays inside member i's box (2 past it)
-        var b = boxOf(i), m = 2, inBox = function (t) { var x = C[0] + C[2] * Math.cos(a + dir * t), y = C[1] + C[2] * Math.sin(a + dir * t); return x >= b[0] - m && x <= b[0] + b[2] + m && y >= b[1] - m && y <= b[1] + b[3] + m; };
+        var b = liveBox(i), m = 2, inBox = function (t) { var x = C[0] + C[2] * Math.cos(a + dir * t), y = C[1] + C[2] * Math.sin(a + dir * t); return x >= b[0] - m && x <= b[0] + b[2] + m && y >= b[1] - m && y <= b[1] + b[3] + m; };
         if (!inBox(0)) return 0;
         var lo = 0, hi = Math.PI / 2;
         for (var n = 0; n < 24; n++) { var t = (lo + hi) / 2; if (inBox(t)) lo = t; else hi = t; }
@@ -683,7 +685,8 @@ import { livePose } from './live.js';
       if (best < 0 || L[best].m.indexOf(id) < 0) letGo();
       if (best < 0) return;
       var c = L[best], C = circleOf(c), phi = angleOf(C, p), mem = c.m.indexOf(id) >= 0, at4 = isProc(i) && !anyAng(c), st = null;
-      if (!at4 && (mem || isProc(i))) { phi = held(c, i, phi, mem, mem ? d : null); if (phi == null) return; }   // within its own stretch: held before each neighbour (room)
+      if (!mem && lineOn(c, best, i, phi)) return;   // a stretch holding a line of the circle's own: no node joins there
+      if (!at4) { phi = held(c, i, phi, mem, mem ? d : null); if (phi == null) return; }   // within its own stretch: held before each neighbour (room); a node joining where it does not fit is not caught
       if (mem && !at4 && !nostop) {   // a member sliding on its rail: pulled onto its nearest stop within 8 px on screen
         var rr = railR(C, i, phi);
         (d.ring.st[best] || (d.ring.st[best] = stops(c, i))).forEach(function (q) { var g = Math.abs(Math.atan2(Math.sin(q.a - phi), Math.cos(q.a - phi))) * rr; if (g <= 8 / V.z && (!st || g < st.g)) st = { a: q.a, j: q.j, g: g }; });
@@ -737,6 +740,17 @@ import { livePose } from './live.js';
         });
       });
       return out.filter(function (q) { var h = held(c, i, q.a, true, null); return h != null && Math.abs(Math.atan2(Math.sin(h - q.a), Math.cos(h - q.a))) < 1e-6; });
+    }
+    // whether the stretch of circle c (k) round phi, between the two members it lies between, holds a line of the
+    // circle's own (as drawn: ringGaps leaves it out); i, the node coming in, not counted
+    function lineOn(c, k, i, phi) {
+      var C = circleOf(c), ix = idx(), TAU = 2 * Math.PI, o = [];
+      c.m.forEach(function (id) { var j = ix[id]; if (j != null && j !== i) o.push({ j: j, a: angleOf(C, centre(j)) }); });
+      if (o.length < 2) return false;
+      var rel = function (a) { return ((a - phi) % TAU + TAU) % TAU; };
+      o.sort(function (p, q) { return rel(p.a) - rel(q.a); });
+      var nx = o[0].j, pv = o[o.length - 1].j, own = owned();
+      return edges2.some(function (e) { return own.get(e.id) === k && ((e.s === nx && e.t === pv) || (e.s === pv && e.t === nx)); });
     }
     // a process at any angle on circle c at phi, held before its neighbours as close as room allows: a
     // member between the two it lies between (its slide stops before them), a process joining between those round phi;
@@ -817,7 +831,7 @@ import { livePose } from './live.js';
       var lg = loose, from = lg && lg.id === id && L.filter(function (c) { return c.id === lg.cid && c.m.indexOf(id) >= 0; })[0];   // the circle its let-go lines were laid along, while it is still a member
       loose = null; shared.loose = null;
       L.forEach(function (c, k) {
-        var on2 = k === heldOn || onRail(circleOf(c), i, c), was = c.m.indexOf(id) >= 0;
+        var was = c.m.indexOf(id) >= 0, on2 = k === heldOn || (onRail(circleOf(c), i, c) && (was || !lineOn(c, k, i, angleOf(circleOf(c), centre(i)))));   // a node let go on a stretch holding a line of the circle's own (Alt, no catch) does not join
         if (on2 && placeable(i)) {
           if (!was) c.m.push(id);
           var ix = idx(), ms = c.m.map(function (o) { return ix[o]; }).filter(function (j) { return j != null; });
@@ -848,6 +862,7 @@ import { livePose } from './live.js';
       L.forEach(function (c, k) { var C0 = circleOf(c), dd = Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - railR(C0, i, angleOf(C0, p))); if (dd <= 12 / V.z && dd < bd) { bd = dd; best = k; } });
       if (best < 0) return;
       var c = L[best], C = circleOf(c), phi = angleOf(C, p);
+      if (lineOn(c, best, i, phi)) return;   // a stretch holding a line of the circle's own: not joined (as a drag)
       if (isProc(i) && !anyAng(c)) {
         var taken4 = {};
         c.m.forEach(function (o) { var j = ix[o]; if (j != null && isProc(j)) taken4[nearPlace(angleOf(C, centre(j)))] = 1; });
