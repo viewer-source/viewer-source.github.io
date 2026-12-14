@@ -1632,7 +1632,7 @@
     if (o.box) {
       var B = o.box.map(num), bm = /<celldesigner:bounds [^>]*>/.exec(seg);
       if (bm) t = attrs(t, x.sp[0] + bm.index, [['x', B[0]], ['y', B[1]], ['w', B[2]], ['h', B[3]]]);
-      t = attrs(t, x.sp[0], [['x', B[0]], ['y', B[1]]]);
+      if (at(head(t, x.sp), 'x') != null) t = attrs(t, x.sp[0], [['x', B[0]], ['y', B[1]]]);   // the tag's own place only where the file writes one (a MINERVA export gives only the bounds)
     }
     return t;
   }
@@ -1714,7 +1714,7 @@
     if (o.box) {
       var B = o.box.map(num), bm = /<celldesigner:bounds [^>]*>/.exec(seg);
       if (bm) t = attrs(t, x.sp[0] + bm.index, [['x', B[0]], ['y', B[1]], ['w', B[2]], ['h', B[3]]]);
-      t = attrs(t, x.sp[0], [['x', B[0]], ['y', B[1]]]);
+      if (at(head(t, x.sp), 'x') != null) t = attrs(t, x.sp[0], [['x', B[0]], ['y', B[1]]]);   // the tag's own place only where the file writes one (a MINERVA export gives only the bounds)
       x = layerTexts(t)[n]; seg = t.slice(x.sp[0], x.sp[1]);
     }
     if (o.size != null) { var fm = /<celldesigner:font [^>]*>/.exec(seg); if (fm) { t = attrs(t, x.sp[0] + fm.index, [['size', num(o.size)]]); x = layerTexts(t)[n]; seg = t.slice(x.sp[0], x.sp[1]); } }
