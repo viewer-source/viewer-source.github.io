@@ -10,7 +10,7 @@
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = 'acda1da';   // the converter's commit this copy was taken from
+  var VERSION = '253c4dc';   // the converter's commit this copy was taken from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
@@ -32,6 +32,7 @@
   var HEAD = { consumption: null, 'logic arc': null, production: 'production', catalysis: 'catalysis', inhibition: 'inhibition',
     modulation: 'modulation', stimulation: 'stimulation', 'necessary stimulation': 'trigger',
     'positive influence': 'stimulation', 'negative influence': 'inhibition', 'unknown influence': 'modulation' };
+  var COUNT = { cardinality: 1, stoichiometry: 1 };   // an arc's count glyph: libSBGN's class, and the class Reactome's export gives it
   var ACTIVITY = { macromolecule: 'Macromolecule', 'nucleic acid feature': 'NucleicAcidFeature', 'simple chemical': 'SimpleChemical',
     'unspecified entity': 'UnspecifiedEntity', complex: 'Complex', perturbation: 'Phenotype' };
   var UNKNOWN = 'Unknown (a dashed arc)';
@@ -530,7 +531,7 @@
       if (bez !== null) pts = bez;
       var isFlux = cls === 'consumption' || cls === 'logic arc';
       var ends = [e0, e1].map(function (e) { return e ? [num(get(e, 'x')), num(get(e, 'y'))] : null; });
-      var cg = sKids(a, 'glyph').filter(function (g) { return get(g, 'class') === 'cardinality'; })[0];
+      var cg = sKids(a, 'glyph').filter(function (g) { return has(COUNT, get(g, 'class')); })[0];
       var card = cg ? sKid(cg, 'label') : null, cb = cg ? sKid(cg, 'bbox') : null, aid = get(a, 'id');
       var wv = weight.has(aid) ? weight.get(aid) : 1;
       var arc = { id: aid, source: s, target: t, head: head[cls], tail: false, dashed: textOf(a).indexOf(UNKNOWN) >= 0, points: pts,

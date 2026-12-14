@@ -419,7 +419,7 @@
     var n = Number(m[1]);
     return n === Math.floor(n) ? String(n) : repr(n);
   }
-  function arcCard(a) { return kids(a, 'glyph').filter(function (c) { return c.getAttribute('class') === 'cardinality'; })[0] || null; }
+  function arcCard(a) { return kids(a, 'glyph').filter(function (c) { return /^(cardinality|stoichiometry)$/.test(c.getAttribute('class')); })[0] || null; }   // stoichiometry: Reactome's class for it
   function arcCount(a) { var g = arcCard(a), l = g && kid(g, 'label'); return l ? countText(l.getAttribute('text')) : null; }
   function edgeLab(e) { return Array.prototype.filter.call(e.getElementsByTagNameNS(YNS, 'EdgeLabel'), function (l) { return CARD.test(ownText(l)); })[0] || null; }
   function isProcN(G, id) { var n = G.node[id]; return !!n && cfgOf(n.geo.parentNode) === 'Process'; }
@@ -563,7 +563,7 @@
   // write(): every arc's cardinality glyph as the GraphML's label says, the rest byte for byte; a glyph whose arc this save
   // moved (start, next or end changed from the file t0) placed again beside it
   function countsOut(t, gtext, opt, t0) {
-    if (gtext.indexOf('<y:EdgeLabel') < 0 && !/class="cardinality"/.test(t)) return t;
+    if (gtext.indexOf('<y:EdgeLabel') < 0 && !/class="(cardinality|stoichiometry)"/.test(t)) return t;
     var G = gml(gtext, opt), S = sbgn(t, opt), T = new Tags(t, S.doc), ids = {}, S0 = t0 && t0 !== t ? sbgn(t0, opt) : null;
     var route = function (a) { return a ? kids(a).filter(function (c) { return /^(start|next|end)$/.test(c.localName); }).map(function (c) { return c.getAttribute('x') + ',' + c.getAttribute('y'); }).join(' ') : null; };
     Array.prototype.forEach.call(S.doc.getElementsByTagName('*'), function (el) { var i = el.getAttribute && el.getAttribute('id'); if (i) ids[i] = 1; });

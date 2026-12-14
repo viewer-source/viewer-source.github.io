@@ -539,6 +539,8 @@ DRAWN_AS = {'association': 'Process', 'dissociation': 'Process', 'perturbing age
 HEAD = {'consumption': None, 'logic arc': None, 'production': 'production', 'catalysis': 'catalysis',
         'inhibition': 'inhibition', 'modulation': 'modulation', 'stimulation': 'stimulation',
         'necessary stimulation': 'trigger'}
+COUNT = ('cardinality', 'stoichiometry')  # an arc's count glyph: libSBGN's class (the one written), and the class
+# Reactome's export gives it
 # Activity Flow (L1V1.2, read only): an activity is drawn as the entity it comes
 # from, CellDesigner's way. Its unit of information's shape gives the glyph (none: a protein;
 # perturbation: phenotype, as in CellDesigner), its label (the molecule's name) stays a unit, and the
@@ -880,7 +882,7 @@ def read(path, which=0):
         flux = cls in ('consumption', 'logic arc')  # a port where an arc starts (a product, a gate's output) is kept, where
         # it ends only for these: a modifier aimed at a port ends on the glyph
         ends = [(num(e.get('x')), num(e.get('y'))) if e is not None else None for e in (a.find(S + 'start'), a.find(S + 'end'))]
-        cg = next((g for g in a.findall(S + 'glyph') if g.get('class') == 'cardinality'), None)
+        cg = next((g for g in a.findall(S + 'glyph') if g.get('class') in COUNT), None)
         card, cb = (cg.find(S + 'label'), cg.find(S + 'bbox')) if cg is not None else (None, None)
         arcs.append(Arc(id=a.get('id'), source=s, target=t, head=head[cls], dashed=UNKNOWN in text_of(a), points=pts,
                         count=count_text(card.get('text')) if card is not None and cls in ('consumption', 'production') else None,
