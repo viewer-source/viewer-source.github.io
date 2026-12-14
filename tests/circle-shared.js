@@ -14,6 +14,13 @@
 // Part 3: two shared molecules (m0 and m1, p0 between them on the first circle): the new circle through both, its other
 //   members outside the first circle, the stretch between m0 and m1 open; then not offered: the first circle's loop again,
 //   a loop through m0 (now on two circles), the chord step k0 from m0 to m1 (one member on no circle).
+// Parts 4 to 6 (piece 5; --only=gestures alone): gestures on joined circles (forgiving.md, points 9, 10, 13): the joint
+//   (oxaloacetate) dragged, moved by an arrow key (both circles moved with it, by the same), dragged with Shift (off both);
+//   the first circle's Diameter typed and the second circle moved (the other carried); oxaloacetate selected with two of
+//   the cycle and dragged (it stays, the others slide), every member of both selected and dragged (both move); two shared
+//   molecules: the first circle's Diameter (the second fitted through both), an arrow key on m0, Distribute evenly (m0
+//   and m1 kept), Remove circle on the first (the second keeps them and its lines). After each: every member on its
+//   circles, each circle's own lines as before, one undo step back byte for byte.
 // Nothing is saved (no token). No script error.
 //   node tests/circle-shared.js [base address] [viewer folder] --data=<clone of the site's data repository> [--only=<file>] [--shots=<folder>]
 var { chromium } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path');
@@ -104,7 +111,7 @@ var PARTS = [
 
   for (var pi = 0; pi < PARTS.length; pi++) {
     var P = PARTS[pi], tag = 'part ' + P.part + ' (' + P.f.replace(/^shared-/, '') + ')';
-    if (only && P.f.indexOf(only) < 0) continue;
+    if (only && (only === 'gestures' || P.f.indexOf(only) < 0)) continue;
     await openFile(path.join(DIR, P.f + '.sbgn'));
     await tick('m2-set-ring', true); await tick('m2-set-bead', !!P.bead);
     ok(tag + ': the first circle made', await makeOn(P.first, P.rc1));
@@ -162,6 +169,118 @@ var PARTS = [
     var L3 = await circles(), O3 = await ownLines();
     ok(tag + ': reopened: both circles kept with their members', L3.length === 2 && setEq(L3[0].m, c1.m) && setEq(L3[1].m, c2.m), JSON.stringify(L3.map(function (c) { return c.m; })));
     ok(tag + ': reopened: each circle\'s own lines as before', JSON.stringify(Object.keys(O3).sort().map(function (k) { return k + ':' + O3[k]; })) === JSON.stringify(Object.keys(O2).sort().map(function (k) { return k + ':' + O2[k]; })), JSON.stringify([O2, O3]));
+  }
+  // Parts 4 to 6 (piece 5): gestures on joined circles; after each: every member of both circles on it, each circle's own
+  // lines as before, one undo step back byte for byte
+  var toScr = async function (p, a, z) {   // map point p on screen, from two nodes a and z
+    var B = await boxes(), pa = cen(B[a]), pz = cen(B[z]), sa = await nodeAt(a), sz = await nodeAt(z);
+    return [0, 1].map(function (k) { return sa[k] + (p[k] - pa[k]) * (sz[k] - sa[k]) / (pz[k] - pa[k]); });
+  };
+  var state = async function () { return { L: await circles(), B: await boxes(), O: await ownLines(), t: await now() }; };
+  var checkAfter = async function (tag, S0, more) {   // more(S1): extra checks
+    var S1 = await state(), isP2 = await procs();
+    ok(tag + ': two circles, every member kept', S1.L.length === 2 && S1.L.every(function (c, k) { return setEq(c.m, S0.L[k].m); }), JSON.stringify(S1.L.map(function (c) { return c.m; })));
+    var offs = []; S1.L.forEach(function (c) { c.m.forEach(function (id) { if (!onIt(c, S1.B[id], isP2[id])) offs.push(id); }); });
+    ok(tag + ': every member on its circles', !offs.length, JSON.stringify(offs));
+    ok(tag + ': each circle\'s own lines as before', JSON.stringify(S1.O) === JSON.stringify(S0.O), JSON.stringify([S0.O, S1.O]));
+    if (more) await more(S1);
+    await key('Control+z');
+    ok(tag + ': one undo step, back byte for byte', (await now()) === S0.t);
+    return S1;
+  };
+  var moved = function (S0, S1, k) { return [S1.L[k].x - S0.L[k].x, S1.L[k].y - S0.L[k].y]; };
+  var dragBy = async function (id, d, shift) {
+    var p = await nodeAt(id);
+    await page.mouse.move(p[0], p[1]); await page.mouse.down();
+    if (shift) await page.keyboard.down('Shift');
+    await page.mouse.move(p[0] + d[0] / 2, p[1] + d[1] / 2, { steps: 5 }); await page.mouse.move(p[0] + d[0], p[1] + d[1], { steps: 5 }); await page.waitForTimeout(300);
+    await page.mouse.up(); if (shift) await page.keyboard.up('Shift'); await page.waitForTimeout(1800);
+  };
+  var pickCircle = async function (c, a, z) { var q = await toScr([c.x, c.y], a, z); await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(300); await page.mouse.click(q[0], q[1]); await page.waitForTimeout(500); return q; };
+  var pair = async function (f, first, rc1, second, rc, bead) {
+    await openFile(path.join(DIR, f + '.sbgn'));
+    await tick('m2-set-ring', true); await tick('m2-set-bead', !!bead);
+    var L0 = await circles();
+    if (L0.length === 2 && setEq(L0[0].m, first)) return true;   // the pair the parts above made, kept by the browser for this file
+    return (await makeOn(first, rc1)) && (await makeOn(second, rc)) && (await circles()).length === 2;
+  };
+  if (!only || only === 'gestures') {
+    // part 4: one shared molecule (oxaloacetate, the citric acid copy)
+    var t4 = 'part 4 (the joint, oxaloacetate)';
+    if (!(await pair('shared-citric-acid-pyruvate', CIT, 'oaa', PYR, 'pyr', true))) { ok(t4 + ': the two circles made', false); throw new Error('no pair'); }
+    var S0 = await state();
+    await select(['oaa']);
+    await dragBy('oaa', [40, 30]);
+    await checkAfter(t4 + ', dragged', S0, async function (S1) {
+      var a = moved(S0, S1, 0), z = moved(S0, S1, 1);
+      ok(t4 + ', dragged: both circles moved, by the same', Math.hypot(a[0], a[1]) > 5 && Math.hypot(a[0] - z[0], a[1] - z[1]) < 0.05, JSON.stringify([a, z]));
+      ok(t4 + ', dragged: oxaloacetate on both', S1.L.every(function (c) { return c.m.indexOf('oaa') >= 0; }));
+    });
+    await select(['oaa']); await key('ArrowRight');
+    await checkAfter(t4 + ', an arrow key', S0, async function (S1) {
+      var a = moved(S0, S1, 0), z = moved(S0, S1, 1);
+      ok(t4 + ', an arrow key: both circles moved right, by the same', a[0] > 0 && Math.abs(a[1]) < 0.05 && Math.hypot(a[0] - z[0], a[1] - z[1]) < 0.05, JSON.stringify([a, z]));
+    });
+    await select(['oaa']);
+    await dragBy('oaa', [0, 120], true);
+    var S4 = await state();
+    ok(t4 + ', Shift drag: off both circles', S4.L.length === 2 && S4.L.every(function (c) { return c.m.indexOf('oaa') < 0; }), JSON.stringify(S4.L.map(function (c) { return c.m; })));
+    await key('Control+z');
+    ok(t4 + ', Shift drag: one undo step, back byte for byte', (await now()) === S0.t);
+    await pickCircle(S0.L[0], 'cit', 'pyr');
+    await page.fill('#m2-ed-cdiam', String(Math.round(2 * S0.L[0].r) + 40)); await page.press('#m2-ed-cdiam', 'Enter'); await page.waitForTimeout(1800);
+    await checkAfter(t4 + ', the first circle\'s Diameter', S0, async function (S1) {
+      ok(t4 + ', the first circle\'s Diameter: the second carried, its size kept', Math.abs(S1.L[0].r - S0.L[0].r - 20) < 0.5 && Math.abs(S1.L[1].r - S0.L[1].r) < 0.05 && Math.hypot.apply(null, moved(S0, S1, 1)) > 5, JSON.stringify(S1.L));
+    });
+    var q = await pickCircle(S0.L[1], 'cit', 'pyr');
+    await page.mouse.move(q[0], q[1]); await page.mouse.down(); await page.mouse.move(q[0] - 30, q[1] + 25, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(1800);
+    await checkAfter(t4 + ', the second circle moved', S0, async function (S1) {
+      var a = moved(S0, S1, 0), z = moved(S0, S1, 1);
+      ok(t4 + ', the second circle moved: the first carried, by the same', Math.hypot(z[0], z[1]) > 5 && Math.hypot(a[0] - z[0], a[1] - z[1]) < 0.05, JSON.stringify([a, z]));
+    });
+    // part 5: several selected with the joint
+    var t5 = 'part 5 (several selected)';
+    await select(['oaa', 'cit', 'mal']);
+    await dragBy('cit', [25, 25]);
+    await checkAfter(t5 + ', oxaloacetate with two of the cycle', S0, async function (S1) {
+      ok(t5 + ': oxaloacetate stays', S1.B.oaa.every(function (v, k) { return Math.abs(v - S0.B.oaa[k]) < 0.01; }), JSON.stringify([S0.B.oaa, S1.B.oaa]));
+      ok(t5 + ': the others slid', ['cit', 'mal'].some(function (id) { return S1.B[id].some(function (v, k) { return Math.abs(v - S0.B[id][k]) > 1; }); }));
+    });
+    var allM = CIT.concat(PYR.filter(function (id) { return CIT.indexOf(id) < 0; }));
+    await select(allM);
+    await dragBy('cit', [30, 20]);
+    await checkAfter(t5 + ', every member of both selected', S0, async function (S1) {
+      var a = moved(S0, S1, 0), z = moved(S0, S1, 1);
+      ok(t5 + ', every member of both selected: both moved with the pointer, by the same (each fitted again through its members)', Math.hypot(a[0], a[1]) > 5 && Math.hypot(a[0] - z[0], a[1] - z[1]) < 0.5, JSON.stringify([a, z]));
+    });
+    // part 6: two shared molecules (m0 and m1)
+    var t6 = 'part 6 (two shared molecules)';
+    ok(t6 + ': the two circles made', await pair('shared-two-molecules', SQ, 'm2', UP, 'x'));
+    var S6 = await state();
+    await pickCircle(S6.L[0], 'm2', 'x');
+    await page.fill('#m2-ed-cdiam', String(Math.round(2 * S6.L[0].r) + 40)); await page.press('#m2-ed-cdiam', 'Enter'); await page.waitForTimeout(1800);
+    await checkAfter(t6 + ', the first circle\'s Diameter', S6, async function (S1) {
+      ok(t6 + ', the first circle\'s Diameter: m0 and m1 on both', S1.L.every(function (c) { return c.m.indexOf('m0') >= 0 && c.m.indexOf('m1') >= 0; }));
+    });
+    await select(['m0']); await key('ArrowDown');
+    await checkAfter(t6 + ', an arrow key on m0', S6, async function (S1) {
+      var a = moved(S6, S1, 0), z = moved(S6, S1, 1);
+      ok(t6 + ', an arrow key on m0: both circles moved down, by the same', a[1] > 0 && Math.hypot(a[0] - z[0], a[1] - z[1]) < 0.05, JSON.stringify([a, z]));
+    });
+    var q6 = await pickCircle(S6.L[0], 'm2', 'x');
+    await page.mouse.click(q6[0], q6[1], { button: 'right' }); await page.waitForTimeout(400);
+    var hasEven = !!(await page.$('.m2-cx >> text="Distribute nodes evenly"'));
+    if (hasEven) { await page.click('.m2-cx >> text="Distribute nodes evenly"'); await page.waitForTimeout(1800); } else await page.keyboard.press('Escape');
+    var S7 = await state();
+    ok(t6 + ', Distribute evenly on the first: m0 and m1 kept where they are', ['m0', 'm1'].every(function (id) { return S7.B[id].every(function (v, k) { return Math.abs(v - S6.B[id][k]) < 0.01; }); }));
+    if (S7.t !== S6.t) { await key('Control+z'); ok(t6 + ', Distribute evenly: one undo step, back byte for byte', (await now()) === S6.t); }
+    await pickCircle(S6.L[0], 'm2', 'x');
+    await page.mouse.click(q6[0], q6[1], { button: 'right' }); await page.waitForTimeout(400);
+    await page.click('.m2-cx >> text=/^Remove circle/'); await page.waitForTimeout(1800);
+    var S8 = await state();
+    ok(t6 + ', Remove circle on the first: the second keeps m0 and m1 and its own lines', S8.L.length === 1 && setEq(S8.L[0].m, S6.L[1].m) && Object.keys(S6.O).filter(function (id) { return S6.O[id] === 1; }).every(function (id) { return S8.O[id] === 0; }), JSON.stringify([S8.L, S8.O]));
+    await key('Control+z');
+    ok(t6 + ', Remove circle: one undo step, back byte for byte', (await now()) === S6.t);
   }
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-grid'); });
   ok('no script error', errs.length === 0, errs.join(' | '));

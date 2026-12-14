@@ -136,13 +136,18 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   await page.keyboard.down('Shift'); await page.mouse.click(pk[0], pk[1]); await page.keyboard.up('Shift'); await page.waitForTimeout(500);
   var three = await page.evaluate(function () { return window.m2EditSel ? window.m2EditSel() : null; });
   items = await menuAt(pe);
-  ok('0. one node short of a loop: Make a circle offered', JSON.stringify(three) === '["erk","erkp","p1"]' && items.indexOf('Make a circle') >= 0, JSON.stringify(items) + ' ' + JSON.stringify(three));
+  ok('0. one node short of a loop: no Make a circle (the loop from the selected nodes only)', JSON.stringify(three) === '["erk","erkp","p1"]' && items.length > 0 && items.indexOf('Make a circle') < 0, JSON.stringify(items) + ' ' + JSON.stringify(three));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  var pq2 = await nodeAt('p2');
+  await page.keyboard.down('Shift'); await page.mouse.click(pq2[0], pq2[1]); await page.keyboard.up('Shift'); await page.waitForTimeout(500);
+  items = await menuAt(pe);
+  ok('0. the whole loop selected: Make a circle offered', items.indexOf('Make a circle') >= 0, JSON.stringify(items));
   if (items.indexOf('Make a circle') >= 0) {
     var t00 = await now();
     await click('Make a circle');
     var C0 = await circles(), sel0 = await page.evaluate(function () { return window.m2EditSel(); });
-    ok('0. the circle takes the missing node: ERK, the processes, ERK-P', C0 && C0.length === 1 && C0[0].m.slice().sort().join() === 'erk,erkp,p1,p2', JSON.stringify(C0));
-    ok('0. the added node selected with the others', sel0.join() === 'erk,erkp,p1,p2', sel0.join());
+    ok('0. the circle: ERK, the processes, ERK-P', C0 && C0.length === 1 && C0[0].m.slice().sort().join() === 'erk,erkp,p1,p2', JSON.stringify(C0));
+    ok('0. its members selected', sel0.join() === 'erk,erkp,p1,p2', sel0.join());
     await key('Control+z');
     ok('0. undone: no circle, the file as it was', ((await circles()) || []).length === 0 && (await now()) === t00);
   } else await page.keyboard.press('Escape');
