@@ -17963,12 +17963,12 @@
     return [-0.5, 0.5 - (t - 2 * w - h) / h];
   }
   function keyDir(b, t, d) {
-    var w = b[2], h = b[3], P = perim(b), sideOf = function(u) {
+    var w = b[2], h = b[3], P = perim(b), sideOf2 = function(u) {
       u = (u % P + P) % P;
       return u < w ? 0 : u < w + h ? 1 : u < 2 * w + h ? 2 : 3;
     };
     var TAN = [[1, 0], [0, 1], [-1, 0], [0, -1]], OUT = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-    var sides = [sideOf(t), sideOf(t - 0.5), sideOf(t + 0.5)];
+    var sides = [sideOf2(t), sideOf2(t - 0.5), sideOf2(t + 0.5)];
     for (var k = 0; k < sides.length; k++) {
       var a = d[0] * TAN[sides[k]][0] + d[1] * TAN[sides[k]][1];
       if (a) return Math.sign(a);
@@ -28426,9 +28426,38 @@
       return (e.s === i && e.t === j || e.s === j && e.t === i) && (e.arr[0] !== "none" || e.arr[1] !== "none");
     }) ? ARROW : 0;
   }
+  function clear(i, j) {
+    var w = -1;
+    edges2.forEach(function(e, k) {
+      if (!(e.s === i && e.t === j || e.s === j && e.t === i)) return;
+      var v = e.arr[0] !== "none" || e.arr[1] !== "none" ? ARROW : 0;
+      [0, 1].forEach(function(end) {
+        var n = end ? e.t : e.s, r = isProc(n) ? hubEnd(k, end) : null;
+        if (r === "in" || r === "out") v += antOf(n);
+      });
+      w = Math.max(w, v);
+    });
+    return Math.max(0, w);
+  }
+  function gapOf(P, Q) {
+    var d = Infinity, seg = function(p, a, b) {
+      var ab = [b[0] - a[0], b[1] - a[1]], l = ab[0] * ab[0] + ab[1] * ab[1], t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / l)) : 0;
+      return Math.hypot(p[0] - a[0] - t * ab[0], p[1] - a[1] - t * ab[1]);
+    };
+    [[P, Q], [Q, P]].forEach(function(z) {
+      z[0].forEach(function(p) {
+        z[1].forEach(function(a, k) {
+          d = Math.min(d, seg(p, a, z[1][(k + 1) % z[1].length]));
+        });
+      });
+    });
+    return d;
+  }
   function roomy2(C, i, ai, j, aj, sg, g, n) {
     if (g <= 0) return false;
-    return g * C[2] - ext(C, i, ai, sg) - ext(C, j, aj, -sg) >= (n == null ? need(i, j) : n) - 0.05 && !overlap2(poly2(C, i, ai), poly2(C, j, aj));
+    if (g * C[2] - ext(C, i, ai, sg) - ext(C, j, aj, -sg) < (n == null ? need(i, j) : n) - 0.05) return false;
+    var P = poly2(C, i, ai), Q = poly2(C, j, aj), w = clear(i, j);
+    return !overlap2(P, Q) && (!w || gapOf(P, Q) >= w - 0.05);
   }
   function room(C, i, ref, pv, rp, nx, rn) {
     var edge = function(ok, good2, bad) {
@@ -28697,7 +28726,7 @@
     }
   }
   function molEnds(ms, C, ids) {
-    var out = [], on2 = {}, TAU = 2 * Math.PI;
+    var out = [], on2 = {};
     ms.forEach(function(i) {
       on2[i] = 1;
     });
@@ -28706,24 +28735,30 @@
       [0, 1].forEach(function(end) {
         var i = end ? e.t : e.s, o = end ? e.s : e.t;
         if (!on2[i] || isProc(i)) return;
-        var a = angleOf(C, centre(i)), d = ((angleOf(C, centre(o)) - a) % TAU + TAU) % TAU, sg = d <= Math.PI + 0.01 ? 1 : -1;
-        if (end) sg = d >= Math.PI - 0.01 ? -1 : 1;
-        var b = boxOf(i), inBox2 = function(t) {
-          var x2 = C[0] + C[2] * Math.cos(a + sg * t), y2 = C[1] + C[2] * Math.sin(a + sg * t);
-          return x2 >= b[0] && x2 <= b[0] + b[2] && y2 >= b[1] && y2 <= b[1] + b[3];
-        };
-        var lo = 0, hi = Math.PI / 2;
-        if (inBox2(hi)) return;
-        for (var n = 0; n < 30; n++) {
-          var mid = (lo + hi) / 2;
-          if (inBox2(mid)) lo = mid;
-          else hi = mid;
-        }
-        var c = centre(i), x = C[0] + C[2] * Math.cos(a + sg * hi), y = C[1] + C[2] * Math.sin(a + sg * hi);
-        out.push({ k, end, to: [x - c[0], y - c[1]] });
+        var a = angleOf(C, centre(i)), sg = sideOf(C, i, o, end);
+        var q = leaveAt(C, boxOf(i), a, sg), c = centre(i);
+        if (q) out.push({ k, end, to: [q[0] - c[0], q[1] - c[1]] });
       });
     });
     return out;
+  }
+  function sideOf(C, i, o, end) {
+    var TAU = 2 * Math.PI, d = ((angleOf(C, centre(o)) - angleOf(C, centre(i))) % TAU + TAU) % TAU;
+    return end ? d >= Math.PI - 0.01 ? -1 : 1 : d <= Math.PI + 0.01 ? 1 : -1;
+  }
+  function leaveAt(C, b, a, sg) {
+    var inBox2 = function(t) {
+      var x = C[0] + C[2] * Math.cos(a + sg * t), y = C[1] + C[2] * Math.sin(a + sg * t);
+      return x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
+    };
+    var lo = 0, hi = Math.PI / 2;
+    if (inBox2(hi)) return null;
+    for (var n = 0; n < 30; n++) {
+      var mid = (lo + hi) / 2;
+      if (inBox2(mid)) lo = mid;
+      else hi = mid;
+    }
+    return [C[0] + C[2] * Math.cos(a + sg * hi), C[1] + C[2] * Math.sin(a + sg * hi)];
   }
   function endsText(list22) {
     var all = Array.prototype.slice.call(doc.getElementsByTagNameNS(Y, "Path")), by = /* @__PURE__ */ new Map();
@@ -29131,7 +29166,8 @@
     if (sel >= L.length) sel = -1;
     L.forEach(function(c, k) {
       var C = drag2 && drag2.k === k ? drag2.C : circleOf(c), X = sx(C[0]), Yc = sy(C[1]), R = C[2] * V.z;
-      if (k === sel || k === snapAt || k === hov) over.push('<circle class="' + (k === sel || k === snapAt ? "m2-ed-ringsel" : "m2-ed-ringhov") + '" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>');
+      var caught2 = k === snapAt && !(railed1 && railed1.k === k);
+      if (k === sel || caught2 || k === hov) over.push('<circle class="' + (k === sel || caught2 ? "m2-ed-ringsel" : "m2-ed-ringhov") + '" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>');
       over.push('<circle class="m2-ed-ring" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');
       ringGaps(c, k, C, drag2 && drag2.k === k).forEach(function(g) {
         if (g[1] - g[0] >= 2 * Math.PI - 1e-6) {
@@ -29864,13 +29900,14 @@
     var o = { box: [b[0] + (sets.dx || 0), b[1] + (sets.dy || 0), b[2], b[3]], turn: 0 };
     if (isProc(i)) o.turn = t * 180 / Math.PI;
     else {
-      var own2 = owned(), co = Math.cos(t), si = Math.sin(t), ports2 = {}, any = false;
+      var own2 = owned(), co = Math.cos(t), si = Math.sin(t), ports2 = {}, any = false, b1 = o.box, a1 = angleOf(C, p1);
       edges2.forEach(function(e, k) {
         if (e.s !== i && e.t !== i || own2.get(e.id) !== R.k || !e.path) return;
         var a = e.s === i ? ["sx", "sy"] : ["tx", "ty"], q = a.map(function(x) {
           return parseFloat(e.path.getAttribute(x)) || 0;
         });
-        ports2[k] = [q[0] * co - q[1] * si, q[0] * si + q[1] * co];
+        var o2 = e.s === i ? e.t : e.s, w = o2 != null && o2 !== i ? leaveAt(C, b1, a1, sideOf(C, i, o2, e.t === i)) : null;
+        ports2[k] = w ? [w[0] - p1[0], w[1] - p1[1]] : [q[0] * co - q[1] * si, q[0] * si + q[1] * co];
         any = true;
       });
       if (!any) return;

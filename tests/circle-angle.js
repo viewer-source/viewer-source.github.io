@@ -220,8 +220,8 @@ function LOOP(n, r, lbl) {
   await drag(p0c, goal, d0, 16);
   var c5 = (await circles())[0], L5 = await look(c5, ALL3), g5 = wrap(L5.ang[nxt] - L5.ang[tp]); if (g5 < 0) g5 += 2 * Math.PI;
   var F5 = await file(), mm = function (k) { return { b: F5[k].b, p: F5[k].p, proc: /^p/.test(k) }; }, need = +nxt.slice(1) === (+tp.slice(1) + 1) % 3 ? 11 : 0;   // p_k's production ends at m_(k+1) in an arrowhead
-  var room = rm.gap(c5, mm(tp), mm(nxt)) - need;
-  ok('5. dragged past its neighbour: held before it as close as room allows (' + room.toFixed(2) + ' past the arrowhead room ' + need + '), still a member, still before it', c5.m.indexOf(tp) >= 0 && room >= -0.1 && room <= 0.6 && g5 < Math.PI, deg(g5).toFixed(1));
+  var room = rm.gap(c5, mm(tp), mm(nxt)) - need, off = rm.apart(mm(tp), mm(nxt)) - rm.want(mm(tp), mm(nxt), need);   // held by whichever binds first: the arc's arrowhead room or the shapes' clearance (stops.md, rules 9 and 10)
+  ok('5. dragged past its neighbour: held before it as close as room allows (' + room.toFixed(2) + ' past the arrowhead room ' + need + ' along the circle, ' + off.toFixed(2) + ' past the antenna and arrowhead off it), still a member, still before it', c5.m.indexOf(tp) >= 0 && room >= -0.1 && off >= -0.1 && Math.min(room, off) <= 0.6 && g5 < Math.PI, deg(g5).toFixed(1));
   await undo();
   ok('5. undone: as before', (await now()) === before);
   await pick();

@@ -171,10 +171,29 @@ import { livePose } from './live.js';
       });
     }
     function need(i, j) { return edges2.some(function (e) { return ((e.s === i && e.t === j) || (e.s === j && e.t === i)) && (e.arr[0] !== 'none' || e.arr[1] !== 'none'); }) ? ARROW : 0; }   // the room the line between them asks
+    // the clearance two members joined by a line keep off the circle too, shape to shape: each process's antenna on that
+    // line, and its arrowhead (stops.md, rule 10); 0 when no line joins them
+    function clear(i, j) {
+      var w = -1;
+      edges2.forEach(function (e, k) {
+        if (!((e.s === i && e.t === j) || (e.s === j && e.t === i))) return;
+        var v = (e.arr[0] !== 'none' || e.arr[1] !== 'none') ? ARROW : 0;
+        [0, 1].forEach(function (end) { var n = end ? e.t : e.s, r = isProc(n) ? hubEnd(k, end) : null; if (r === 'in' || r === 'out') v += antOf(n); });
+        w = Math.max(w, v);
+      });
+      return Math.max(0, w);
+    }
+    function gapOf(P, Q) {   // the distance between two convex shapes that do not overlap: the nearest corner to side, both ways
+      var d = Infinity, seg = function (p, a, b) { var ab = [b[0] - a[0], b[1] - a[1]], l = ab[0] * ab[0] + ab[1] * ab[1], t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / l)) : 0; return Math.hypot(p[0] - a[0] - t * ab[0], p[1] - a[1] - t * ab[1]); };
+      [[P, Q], [Q, P]].forEach(function (z) { z[0].forEach(function (p) { z[1].forEach(function (a, k) { d = Math.min(d, seg(p, a, z[1][(k + 1) % z[1].length])); }); }); });
+      return d;
+    }
     // member i at angle ai, member j at angle aj, j lying g radians on from i on side sg: room enough between them (n: need(i, j))
     function roomy(C, i, ai, j, aj, sg, g, n) {
       if (g <= 0) return false;
-      return g * C[2] - ext(C, i, ai, sg) - ext(C, j, aj, -sg) >= (n == null ? need(i, j) : n) - 0.05 && !overlap(poly(C, i, ai), poly(C, j, aj));
+      if (g * C[2] - ext(C, i, ai, sg) - ext(C, j, aj, -sg) < (n == null ? need(i, j) : n) - 0.05) return false;
+      var P = poly(C, i, ai), Q = poly(C, j, aj), w = clear(i, j);
+      return !overlap(P, Q) && (!w || gapOf(P, Q) >= w - 0.05);
     }
     // the slide w (radians from ref) member i may take on circle C between pv behind it and nx ahead ({ j, a }; rp and rn
     // their angles from ref, rp - 2 pi < 0 < rn): { lo, hi }, lo > hi when there is no room
@@ -351,24 +370,30 @@ import { livePose } from './live.js';
     // the ends at molecules of the lines laid (ids): where the circle leaves the molecule's box toward the line's other
     // end (the shorter way round), so the line starts on the circle at the box's border
     function molEnds(ms, C, ids) {
-      var out = [], on = {}, TAU = 2 * Math.PI;
+      var out = [], on = {};
       ms.forEach(function (i) { on[i] = 1; });
       edges2.forEach(function (e, k) {
         if (ids.indexOf(e.id) < 0) return;
         [0, 1].forEach(function (end) {
           var i = end ? e.t : e.s, o = end ? e.s : e.t;
           if (!on[i] || isProc(i)) return;
-          var a = angleOf(C, centre(i)), d = ((angleOf(C, centre(o)) - a) % TAU + TAU) % TAU, sg = d <= Math.PI + 0.01 ? 1 : -1;
-          if (end) sg = d >= Math.PI - 0.01 ? -1 : 1;   // a line coming in: from the side its source is on (half way round: the forward way, as sbgn_edit circle)
-          var b = boxOf(i), inBox = function (t) { var x = C[0] + C[2] * Math.cos(a + sg * t), y = C[1] + C[2] * Math.sin(a + sg * t); return x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3]; };
-          var lo = 0, hi = Math.PI / 2;
-          if (inBox(hi)) return;
-          for (var n = 0; n < 30; n++) { var mid = (lo + hi) / 2; if (inBox(mid)) lo = mid; else hi = mid; }
-          var c = centre(i), x = C[0] + C[2] * Math.cos(a + sg * hi), y = C[1] + C[2] * Math.sin(a + sg * hi);
-          out.push({ k: k, end: end, to: [x - c[0], y - c[1]] });
+          var a = angleOf(C, centre(i)), sg = sideOf(C, i, o, end);
+          var q = leaveAt(C, boxOf(i), a, sg), c = centre(i);
+          if (q) out.push({ k: k, end: end, to: [q[0] - c[0], q[1] - c[1]] });
         });
       });
       return out;
+    }
+    function sideOf(C, i, o, end) {   // the side (+1: the angle growing) a line of member i leaves it for o, its other end (end: the line comes in)
+      var TAU = 2 * Math.PI, d = ((angleOf(C, centre(o)) - angleOf(C, centre(i))) % TAU + TAU) % TAU;
+      return end ? (d >= Math.PI - 0.01 ? -1 : 1) : (d <= Math.PI + 0.01 ? 1 : -1);   // a line coming in: from the side its source is on (half way round: the forward way, as sbgn_edit circle)
+    }
+    function leaveAt(C, b, a, sg) {   // where circle C, from angle a on side sg, leaves box b; null when it stays in it a quarter turn
+      var inBox = function (t) { var x = C[0] + C[2] * Math.cos(a + sg * t), y = C[1] + C[2] * Math.sin(a + sg * t); return x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3]; };
+      var lo = 0, hi = Math.PI / 2;
+      if (inBox(hi)) return null;
+      for (var n = 0; n < 30; n++) { var mid = (lo + hi) / 2; if (inBox(mid)) lo = mid; else hi = mid; }
+      return [C[0] + C[2] * Math.cos(a + sg * hi), C[1] + C[2] * Math.sin(a + sg * hi)];
     }
     function endsText(list2) {   // the ends written (as core.js setPorts, without its undo step)
       var all = Array.prototype.slice.call(doc.getElementsByTagNameNS(Y, 'Path')), by = new Map();
@@ -594,7 +619,8 @@ import { livePose } from './live.js';
       if (sel >= L.length) sel = -1;
       L.forEach(function (c, k) {
         var C = drag && drag.k === k ? drag.C : circleOf(c), X = sx(C[0]), Yc = sy(C[1]), R = C[2] * V.z;
-        if (k === sel || k === snapAt || k === hov) over.push('<circle class="' + (k === sel || k === snapAt ? 'm2-ed-ringsel' : 'm2-ed-ringhov') + '" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>');
+        var caught = k === snapAt && !(railed1 && railed1.k === k);   // a node coming onto it, not a member sliding on it
+        if (k === sel || caught || k === hov) over.push('<circle class="' + (k === sel || caught ? 'm2-ed-ringsel' : 'm2-ed-ringhov') + '" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>');
         over.push('<circle class="m2-ed-ring" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');   // the whole circle, not drawn (its place, read by the tests)
         ringGaps(c, k, C, drag && drag.k === k).forEach(function (g) {   // drawn only where no line of its own and no member covers it
           if (g[1] - g[0] >= 2 * Math.PI - 1e-6) { over.push('<circle class="m2-ed-ringgap" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>'); return; }
@@ -1059,11 +1085,12 @@ import { livePose } from './live.js';
       var o = { box: [b[0] + (sets.dx || 0), b[1] + (sets.dy || 0), b[2], b[3]], turn: 0 };
       if (isProc(i)) o.turn = t * 180 / Math.PI;
       else {
-        var own = owned(), co = Math.cos(t), si = Math.sin(t), ports = {}, any = false;
+        var own = owned(), co = Math.cos(t), si = Math.sin(t), ports = {}, any = false, b1 = o.box, a1 = angleOf(C, p1);
         edges2.forEach(function (e, k) {
           if ((e.s !== i && e.t !== i) || own.get(e.id) !== R.k || !e.path) return;
           var a = e.s === i ? ['sx', 'sy'] : ['tx', 'ty'], q = a.map(function (x) { return parseFloat(e.path.getAttribute(x)) || 0; });
-          ports[k] = [q[0] * co - q[1] * si, q[0] * si + q[1] * co]; any = true;
+          var o2 = e.s === i ? e.t : e.s, w = o2 != null && o2 !== i ? leaveAt(C, b1, a1, sideOf(C, i, o2, e.t === i)) : null;   // where the circle leaves the box where the drag has it, as the drop's ends (molEnds): a turned end lies off it where the box meets the circle at another slant
+          ports[k] = w ? [w[0] - p1[0], w[1] - p1[1]] : [q[0] * co - q[1] * si, q[0] * si + q[1] * co]; any = true;
         });
         if (!any) return;
         o.ports = ports;
