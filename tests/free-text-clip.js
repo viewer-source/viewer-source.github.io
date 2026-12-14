@@ -41,7 +41,7 @@ var MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   var T0 = await texts(), t0 = await text(), ft = T0[T0.length - 1], G = await ghost();
   ok('a text made and selected', ft && /Pyruvate\nto acetyl-CoA/.test(ft.notes) && ft.size === 16 && ft.paint === 'ff2266aa' && !!G, JSON.stringify(ft));
   var L = await menu(G); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-  ok('its right click: Cut and Copy with their keys, then Edit text, Fit box to text, Delete', /^Cut(⌘|Ctrl\+)X,Copy(⌘|Ctrl\+)C,Edit text,Fit box to text,Delete/.test(L.filter(t => t.indexOf('Save changes') !== 0).join()), L.join(' / '));
+  ok('its right click: Cut and Copy with their keys, then Edit text, Fit box to text, Select all of this kind, Delete', /^Cut(⌘|Ctrl\+)X,Copy(⌘|Ctrl\+)C,Edit text,Fit box to text,Select all of this kind,Delete/.test(L.filter(t => t.indexOf('Save changes') !== 0).join()), L.join(' / '));
   G = await ghost(); if (!G) { await page.mouse.click(spot[0] + 5, spot[1] + 5); await page.waitForTimeout(300); }
   await page.keyboard.press(MOD + '+c'); await page.keyboard.press(MOD + '+v'); await page.waitForTimeout(1800);
   var T1 = await texts(), t1 = await text(), nw = T1[T1.length - 1];

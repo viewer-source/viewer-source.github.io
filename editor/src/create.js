@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { bendLocked, madeFix, twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, ownSels, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, srcEd, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
+import { ownDo, ownAny, bendLocked, madeFix, twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, ownSels, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, srcEd, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO } from './sbgn.js';
 import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbNotation, sbNotationSet, sbCloneColour, sbLimits, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
@@ -1098,7 +1098,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var key = kindKey(i);
       if (key == null) return;
       shared.selN = nodes2.map(function (n, k) { return kindKey(k) === key && !(shared.afSbgn && inComplex(k)) ? k : -1; }).filter(function (k) { return k >= 0; });   // not the members the SBGN AF view does not draw
-      shared.selP = []; shared.selE = []; shared.part = null; shared.svSel = null;
+      shared.selP = []; shared.selE = []; shared.part = null; shared.svSel = null; ownDo('clear');
       paint();
     }
     function nodeItems() {
@@ -2115,9 +2115,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     window.m2EditClip = function () {
       if (!on || V.current !== map || !rclick || !clipPart()) return null;
       var key = clipKey, f = clipPart();
-      if (ownMenus.some(function (o) { return o(rclick); })) return f.own && f.own(rclick) ? [['Cut', function () { clipCut([]); }, key('X')], ['Copy', function () { clipCopy([]); }, key('C')]] : null;   // an object of the format's own under the pointer (a CellDesigner free text): Cut and Copy when the format copies it
+      if (ownMenus.some(function (o) { return o(rclick); })) return f.own && f.own(rclick) ? [['Cut', function () { clipCut(shared.selN); }, key('X')], ['Copy', function () { clipCopy(shared.selN); }, key('C')]] : null;   // an object of the format's own under the pointer (a CellDesigner free text): Cut and Copy when the format copies it, of all that is selected with it
       var h = hit(rclick), i = h && h.n != null && h.p == null ? h.n : -1, out = [];   // inside a compartment: the compartment
-      var sel = function () { if (shared.selN.indexOf(i) < 0) { shared.selN = [i]; shared.selE = []; shared.selP = []; shared.part = null; paint(); } return shared.selN; };
+      var sel = function () { if (shared.selN.indexOf(i) < 0) { shared.selN = [i]; shared.selE = []; shared.selP = []; shared.part = null; ownDo('clear'); paint(); } return shared.selN; };
       var n = i >= 0 && (!f.copies || f.copies(i)) ? nodes2[i] : null;   // the format's part may keep some objects out (a CellDesigner reaction's square)
       var gone = n && (f.cuts ? f.cuts(i) : isMade(n) || emptyComp(n) || n.shape.kind === 'Complex');   // Cut where Delete takes it (a compartment with content stays)
       if (n && gone) out.push(['Cut', function () { clipCut(sel()); }, key('X')]);
@@ -2640,6 +2640,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function propsShow(all) { propsShow0(all); refsShow(); }   // the item's references or identifiers after its other rows
     function propsShow0(all) {   // all: every field shown again, the one focused too (Esc)
       var i = propNode(), k = propEdge(), r2 = function (v) { return String(Math.round(v * 100) / 100); }, ns = propNodes();
+      if (ownAny()) { props.hidden = true; return; }   // a format's own objects selected with the rest (CellDesigner's free texts): no row common to both
       props.querySelector('.m2-ed-prx').hidden = true; pcard.hidden = true; props.querySelector('.m2-ed-plall').hidden = true;   // Apply to all lines: a line's (edgeShow)
       if (ns.length > 1 || (ns.length && shared.selN.length > 1)) return propsMany(ns, all, r2);
       var rx = propRx();

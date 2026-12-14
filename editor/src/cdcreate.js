@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { noteSay, holds, roomy, asSpace, at, boxOf, pt, setText, ownMenus, ownCursors, changed, commit, cutShape, edgeAt, edges2, editing, f1, fmt, gridSet, grown, handleMarks, hit, keyFlush, lastFor, lastSvg, kindWindow, landMarks, lateItem, line, map, near, nodes2, on, paint, parse, ports, procPlaces, quiet, rclick, setBoxes, shapeD, subItem, sx, sy, toGrid, warn, x0, y0 } from './core.js';
+import { ownGroup, noteSay, holds, roomy, asSpace, at, boxOf, pt, setText, ownMenus, ownCursors, changed, commit, cutShape, edgeAt, edges2, editing, f1, fmt, gridSet, grown, handleMarks, hit, keyFlush, lastFor, lastSvg, kindWindow, landMarks, lateItem, line, map, near, nodes2, on, paint, parse, ports, procPlaces, quiet, rclick, setBoxes, shapeD, subItem, sx, sy, toGrid, warn, x0, y0 } from './core.js';
 import { bx, liveOff, sizeOff, unshift } from './live.js';
 import { cdHo, cdJs, cdMk, cdNow, cdPicKeep, cdPicUrl, cdRebuild, nodePlaces } from './celldesigner.js';
 import { glyphMid, nodeCentre } from './geometry.js';
@@ -710,7 +710,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     // product, a gate with its lines, a gate's input
     // Each thing is named by what it is, not by its number (removing a gate or its last input renumbers a reaction's
     // modifications): read again before each removal, and one gone with an earlier one skipped
-    function cdDelete(nodes, lines) {
+    function cdDelete(nodes, lines, texts) {   // texts: free texts selected with them (book/free-text.md, In a group selection)
       var al = [], jobs = [], ab = function (t, rid) { try { return cdMk.about(t, rid); } catch (e) { return null; } };
       var seen = {}, job = function (j) { var k = JSON.stringify(j); if (!seen[k]) { seen[k] = 1; jobs.push(j); } };
       var t0 = shared.cd.now;
@@ -732,8 +732,9 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         else if (m[2] === 'm' && A) job({ rid: rid, mod: A.mods[+m[3]], al: A.modAliases[+m[3]] });
         else if (A) job({ rid: rid, link: m[2], al: (m[2] === 'r' ? A.rl : A.pl)[+m[3]] });
       });
-      if (!al.length && !jobs.length) return false;
-      cdApply(function (t) {
+      var tx = texts || [];
+      if (!al.length && !jobs.length && !tx.length) return false;
+      var done = cdApply(function (t) {
         jobs.forEach(function (j) {
           var A = ab(t, j.rid);
           if (!A) return;   // gone with something removed before
@@ -743,14 +744,16 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
           t = cdMk.removeLine(t, j.rid);
         });
         if (al.length) t = cdMk.remove(t, al);
+        if (tx.length) t = cdFtTakeOut(t, tx);
         return t;
       });
+      if (done && tx.length) cdGrp = [];
       return true;
     }
     function __run18() {   // run at start, in order (__start)
     document.addEventListener('keydown', function (e) {
       if ((e.key !== 'Delete' && e.key !== 'Backspace') || !cdPal() || /input|textarea|select/i.test(document.activeElement.tagName)) return;
-      if ((shared.selN.length || (shared.selE.length && !shared.selP.length)) && cdDelete(shared.selN, shared.selE)) { e.preventDefault(); e.stopImmediatePropagation(); }   // an area's bend points go with their lines, as the menu's Delete
+      if ((shared.selN.length || (shared.selE.length && !shared.selP.length)) && cdDelete(shared.selN, shared.selE, cdGrpNow().slice())) { e.preventDefault(); e.stopImmediatePropagation(); }   // an area's bend points go with their lines, as the menu's Delete
     }, true);
     }
     // copy and paste (create.js clipCopy, clipPaste): the copy cut from the file as drawn
@@ -764,18 +767,20 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       var ed_ = function (b) { return [b[0] - sh[0], b[1] - sh[1], b[2], b[3]]; };
       c.box = ed_(c.box); c.glyphs.forEach(function (g) { g.box = ed_(g.box); });
       c.sh = sh; c.said = 'CellDesigner';   // its format, said where a map cannot take it (create.js clipWhy)
+      if (cdGrpNow().length) c.texts = cdGrpList();   // free texts selected with them, pasted the same step away
       return c;
     }
     function cdClipIn(c, dx, dy, refs) {   // refs: a top alias's compartment where it lands, by its id in the copy; false when nothing was pasted
       if (c.own) return cdFtPaste(c, dx, dy);
-      var r = null;
-      var ok = cdApply(function (t, sh) { r = cdMk.clipIn(t, c, { dx: dx + sh[0] - c.sh[0], dy: dy + sh[1] - c.sh[1], refs: refs }); return r.text; },
+      var r = null, ns = [], at_ = null;
+      var ok = cdApply(function (t, sh) { r = cdMk.clipIn(t, c, { dx: dx + sh[0] - c.sh[0], dy: dy + sh[1] - c.sh[1], refs: refs }); at_ = c.texts && c.texts.length ? cdFtPut(r.text, sh, c.texts, dx, dy, ns) : r.text; return at_; },
         function () { return r ? r.tops : []; }, function () {   // a reaction selected lights its own lines; its modifiers' lines
           // (inhibition, catalysis) selected too, so the whole paste shows selected and a drag on any of its lines moves it
           if (!r) return [];
           var mods = edges2.filter(function (q) { return /\|m\d+$/.test(q.id) && r.reactions.indexOf(q.id.replace(/\|m\d+$/, '')) >= 0; }).map(function (q) { return q.id; });
           return r.reactions.concat(mods);
         }, 'pasted');
+      cdFt = null; cdGrpMade(ok ? ns.map(function (n) { return cdFtAfter(at_, n); }).filter(Boolean) : []);   // the copy's texts selected with its nodes
       if (ok && r.differ.length) {
         var d = r.differ, names = d.length > 3 ? d.slice(0, 3).join(', ') + ' and ' + (d.length - 3) + ' more' : d.length > 1 ? d.slice(0, -1).join(', ') + ' and ' + d[d.length - 1] : d[0];
         warn('Pasted as new views of species already here: ' + names + '.');
@@ -794,8 +799,8 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       if (sq) return function () { shared.svSel = { id: nodes2[sq[0]].id, j: sq[1] }; svDelete(); };
       var h = hit(rclick);
       if (h && h.n != null && asSpace(h.n)) return null;   // inside a compartment with contents: empty space (core.js asSpace), never deleted with them
-      if (h && h.n != null) { var i = h.n; return function () { cdDelete(shared.selN.indexOf(i) >= 0 ? shared.selN : [i], shared.selN.indexOf(i) >= 0 ? shared.selE : []); }; }
-      if (h && h.e != null && h.p == null) { var k = h.e; return function () { var all = shared.selE.indexOf(k) >= 0; cdDelete(all ? shared.selN : [], all ? shared.selE : [k]); }; }   // over the selection: all of it
+      if (h && h.n != null) { var i = h.n; return function () { var all = shared.selN.indexOf(i) >= 0; cdDelete(all ? shared.selN : [i], all ? shared.selE : [], all ? cdGrpNow().slice() : []); }; }
+      if (h && h.e != null && h.p == null) { var k = h.e; return function () { var all = shared.selE.indexOf(k) >= 0; cdDelete(all ? shared.selN : [], all ? shared.selE : [k], all ? cdGrpNow().slice() : []); }; }   // over the selection: all of it
       return null;
     }
     // the right-click menu over a species, a line or a gate: its other kinds within the palette's
@@ -1607,7 +1612,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     var PF_CD;
     function __run33() {   // run at start, in order (__start)
     PF_CD = { sizable: cdProp, size: cdSetSize, def: cdDef,
-      clip: { fmt: 'cd', name: 'CellDesigner', out: cdClipOut, put: cdClipIn, why: function () { return null; }, copies: cdClipCopies, cuts: cdClipCuts, del: function (sel) { return cdDelete(sel, shared.selP.length ? [] : shared.selE); }, own: cdFtClip, ownDel: cdFtDelete },   // copy and paste (create.js, notes/copy-paste.md)
+      clip: { fmt: 'cd', name: 'CellDesigner', out: cdClipOut, put: cdClipIn, why: function () { return null; }, copies: cdClipCopies, cuts: cdClipCuts, del: function (sel) { return cdDelete(sel, shared.selP.length ? [] : shared.selE, cdGrpNow().slice()); }, own: cdFtClip, ownDel: cdFtDelete },   // copy and paste (create.js, notes/copy-paste.md)
       refs: { of: cdRefsOf, set: cdRefsSet }, ids: { of: cdIdsOf, set: cdIdsSet },
       rx: { of: cdRxOf, set: cdReversible,   // a reaction's Reversible (propRx, create.js)
         counts: cdParts,   // its reactants' and products' numbers by name (rxCounts)
@@ -1988,13 +1993,97 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       return fs.filter(function (g) { return g.words === ref.words && same(g.box); })[0] || fs.filter(function (g) { return g.n === ref.n && g.words === ref.words; })[0] || fs.filter(function (g) { return same(g.box); })[0] || null;
     }
     function cdFtRef(g) { return { n: g.n, box: g.box.slice(), words: g.words }; }
+    // free texts in a group selection (book/free-text.md, In a group selection): selected with nodes and lines, or several
+    // together, taken by an area, Select all, Shift with a click; moved, deleted, cut and copied with the rest (core.js
+    // ownGroup). cdFt stays the text selected alone, with its handles and rows. cdGrpAtNow: the file a change of the
+    // group's own was made on (its texts not read yet); cdGrpKey: the network's selection the group goes with (another
+    // one set elsewhere lets the group go); cdGrpLive: where core's drag of the selection takes it; cdGrpDragD: a drag of
+    // texts alone; cdGrpOff: where the drawn words stand off their file places after a move until the map is drawn again
+    var cdGrp, cdGrpHit, cdGrpOff, cdGrpAtNow, cdGrpKey, cdGrpFresh, cdGrpLive, cdGrpDragD, cdGrpT;
+    function cdR2(b) { return b.map(function (q) { return Math.round(q * 100) / 100; }); }
+    function cdNet() { return !!(shared.selN.length || shared.selE.length || shared.selP.length); }
+    function cdGrpAt(ref) { for (var j = 0; j < cdGrp.length; j++) if (cdGrp[j].n === ref.n) return j; return -1; }
+    function cdSelKey() { return shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }).join() + '|' + shared.selE.map(function (k) { return edges2[k] && edges2[k].id; }).join() + '|' + shared.selP.length; }
+    function cdGrpSeen() { cdGrpKey = cdSelKey(); cdGrpFresh = false; }
+    function cdGrpNow() {   // the group as on the map now: each text found again (cdFtFind), the gone ones let go
+      if (!cdGrp.length) return cdGrp;
+      if (!cdPal() || !on || V.current !== map) { cdGrp = []; return cdGrp; }
+      var fresh = cdGrpAtNow != null && cdGrpAtNow === (shared.cd && shared.cd.now);
+      if (!fresh) cdGrpAtNow = null;
+      for (var j = cdGrp.length - 1; j >= 0; j--) { var g = cdFtFind(cdGrp[j]); if (g) cdGrp[j] = cdFtRef(g); else if (!fresh) cdGrp.splice(j, 1); }
+      return cdGrp;
+    }
+    function cdGrpMade(refs) { cdGrp = refs; cdGrpAtNow = shared.cd && shared.cd.now; cdGrpFresh = true; }   // the group after a change of its own: followed until the new file is read, the selection it goes with taken at the next paint
+    function cdGrpNorm() {   // a text alone selected keeps its handles; with anything else, it is one of the group
+      if (cdFt && (cdGrp.length || cdNet())) { if (cdGrpAt(cdFt.ref) < 0) cdGrp.push(cdFt.ref); cdFt = null; }
+      if (!cdFt && !cdNet() && cdGrp.length === 1 && !cdGrpDragD) { var r = cdGrp[0]; cdGrp = []; cdFt = { ref: r, box: r.box.slice() }; }
+    }
+    function cdGrpSvg() { var g = document.querySelector('#m2-img g[data-ft]'); return g && g.ownerSVGElement; }
+    function cdFtShifted(t, refs, dx, dy) {   // the texts of refs moved by dx, dy in t (a box change renumbers nothing)
+      var fs = cdMk.freeTexts(t);
+      refs.forEach(function (r) { var g = fs.filter(function (x) { return x.n === r.n && x.words === r.words; })[0]; if (g && g.box) t = cdMk.freeTextSet(t, g.n, { box: cdR2([g.box[0] + dx, g.box[1] + dy, g.box[2], g.box[3]]) }); });
+      return t;
+    }
+    // the texts of the group moved by dx, dy in the file the map is drawn from, in the step core opened (core.js ownGroup
+    // move); the drawn words stay off by the move until the map is drawn again, and only while that file holds it (a move
+    // refused puts the file back)
+    function cdGrpMove(dx, dy) {
+      if (!shared.cd || !cdPal() || (!dx && !dy)) return;
+      var refs = cdGrpNow().slice();
+      if (!refs.length) return;
+      var t;
+      try { t = cdFtShifted(shared.cd.base, refs, dx, dy); } catch (e) { warn('Not done (' + (e && e.message || e) + ').'); return; }
+      shared.cd.base = t;
+      var svg = cdGrpSvg(), o = cdGrpOff && cdGrpOff.svg === svg ? cdGrpOff : { svg: svg, d: [0, 0] };
+      o.d = [o.d[0] + dx, o.d[1] + dy]; o.refs = refs.map(function (r) { return r.n; }); o.base = t; cdGrpOff = o;
+    }
+    function cdGrpShift(dx, dy) {   // the texts of a group with nothing else moved by dx, dy as one undo step
+      var refs = cdGrpNow().slice();
+      if (!refs.length) return;
+      cdApply(function (t) { return cdFtShifted(t, refs, dx, dy); }, []);
+      cdGrpMade(refs.map(function (r) { return { n: r.n, box: cdR2([r.box[0] + dx, r.box[1] + dy, r.box[2], r.box[3]]), words: r.words }; }));
+      paint();
+    }
+    // the texts of refs taken out of t (each found by its words and box, as a removal renumbers the ones after it)
+    function cdFtTakeOut(t, refs) {
+      refs.forEach(function (r) {
+        var g = cdMk.freeTexts(t).filter(function (x) { return x.words === r.words && x.box && x.box.every(function (v, k) { return Math.abs(v - r.box[k]) < 0.005; }); })[0];
+        if (g) t = cdMk.freeTextRemove(t, g.n, g);
+      });
+      return t;
+    }
+    function cdGrpOwn() { return !cdFt && !cdNet() && cdGrp.length > 1; }   // several texts selected, nothing else
+    function cdGrpGs() { var fs = cdFts(); return cdGrpNow().map(function (r) { return fs.filter(function (x) { return x.n === r.n; })[0]; }).filter(Boolean); }
+    // Font size or Text colour set for every text of the group, one undo step; a box fitted before is fitted again (as cdFtSet)
+    function cdGrpSet(o) {
+      var refs = cdGrpNow().slice();
+      cdApply(function (t) {
+        refs.forEach(function (r) {
+          var g = cdMk.freeTexts(t).filter(function (x) { return x.n === r.n && x.words === r.words; })[0], o2 = Object.assign({}, o);
+          if (!g) return;
+          if (o.size != null && cdFtFitted(g)) { var f = cdMk.freeTextFit(g.words, o.size); o2.box = [g.box[0], g.box[1], f[0], f[1]]; }
+          t = cdMk.freeTextSet(t, g.n, o2);
+        });
+        return t;
+      }, []);
+      cdGrpMade(refs);   // found again by number and words once the file is read
+      cdFtTabKey = null; paint();
+    }
+    function cdGrpList() {   // the group's texts as a copy keeps them: words, size, colour, box in the editor's places
+      var sh = cdNow().sh, fs = cdMk.freeTexts(shared.cd.now);
+      return cdGrpNow().map(function (r) { var g = fs.filter(function (x) { return x.n === r.n; })[0]; return g && g.box ? { words: g.words, size: g.size, paint: g.paint, box: [g.box[0] - sh[0], g.box[1] - sh[1], g.box[2], g.box[3]] } : null; }).filter(Boolean);
+    }
+    function cdFtPut(t, sh, list, dx, dy, made) {   // the copy's texts written on the layer Free text, dx, dy on; their numbers into made
+      list.forEach(function (c) { var r = cdMk.freeText(t, { words: c.words, size: c.size, paint: c.paint, box: cdR2([c.box[0] + dx + sh[0], c.box[1] + dy + sh[1], c.box[2], c.box[3]]) }); t = r.text; made.push(r.n); });
+      return t;
+    }
     function cdFtFree(P) { if (edgeAt(P, true) || svAt(P)) return false; var h = hit(P); return !h || (h.n != null && h.p == null && !!nodes2[h.n].comp); }   // nothing of the network there but a compartment's inside
     function cdFtAt(P) {   // the topmost text under P (the last in the file is drawn last), as a ref, or null
       if (!cdPal() || !on || V.current !== map || !P) return null;
       var F = cdBgP(P), fs = cdFts().filter(function (g) { return cdBgIn(g.box, F); }), g = fs[fs.length - 1];
       return g ? cdFtRef(g) : null;
     }
-    function cdFtSelect(ref) { shared.selN = []; shared.selE = []; shared.selP = []; shared.part = null; shared.svSel = null; cdBg = null; cdFt = ref ? { ref: ref, box: ref.box.slice(), at: shared.cd && shared.cd.now, free: !!(cdFt && cdFt.free && cdFt.ref.n === ref.n) } : null; paint(); }   // at: the text it was selected on (a change's own text may come after); free (Fit box to text unticked) kept while the same text stays selected
+    function cdFtSelect(ref) { shared.selN = []; shared.selE = []; shared.selP = []; shared.part = null; shared.svSel = null; cdBg = null; cdGrp = []; cdFt = ref ? { ref: ref, box: ref.box.slice(), at: shared.cd && shared.cd.now, free: !!(cdFt && cdFt.free && cdFt.ref.n === ref.n) } : null; paint(); }   // at: the text it was selected on (a change's own text may come after); free (Fit box to text unticked) kept while the same text stays selected
     function cdFtDo(ref, f, then) {   // one undo step on that text, if it is still there; then(t, n) gives the ref selected after it
       var after = null;
       var r = cdApply(function (t) { var g = cdFtFind(ref); if (!g) return t; var t2 = f(t, g.n, g); if (then && t2 !== t) after = then(t2, g.n); return t2; }, []);
@@ -2011,17 +2100,29 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         return cdMk.freeTextSet(t, n, o2);
       }, cdFtAfter);
     }
-    function cdFtDelete() { var ref = cdFt && cdFt.ref; cdFt = null; if (ref) cdFtDo(ref, cdMk.freeTextRemove); else paint(); }
-    function cdFtOwn(P) { return !!(cdFt && cdPal() && on && V.current === map && P && cdBgIn(cdFt.box, cdBgP(P)) && cdFtFree(P)); }   // a right click on the selected one, off the network
-    function cdFtOwnItems() {
-      var ref = cdFt.ref;
-      return [['Edit text', function () { cdFtType(ref); }], ['Fit box to text', function () { if (cdFt) cdFt.free = false; cdFtFit(ref); }]];   // Delete after them (cdDeleteItem)
+    function cdFtDelete() { if (cdGrpNow().length) { cdFt = null; cdDelete(shared.selN, shared.selE, cdGrp.slice()); return; } var ref = cdFt && cdFt.ref; cdFt = null; if (ref) cdFtDo(ref, cdMk.freeTextRemove); else paint(); }   // a group: all of it
+    function cdFtOwn(P) {   // a right click on the selected one, or on a text of the group, off the network
+      if (!cdPal() || !on || V.current !== map || !P || !cdFtFree(P)) return false;
+      if (cdFt) return cdBgIn(cdFt.box, cdBgP(P));
+      var r = cdGrpNow().length && cdFtAt(P); return !!r && cdGrpAt(r) >= 0;
     }
+    function cdFtOwnItems() {
+      var out = cdFt ? [['Edit text', function () { var r = cdFt && cdFt.ref; if (r) cdFtType(r); }], ['Fit box to text', function () { var r = cdFt && cdFt.ref; if (r) { cdFt.free = false; cdFtFit(r); } }]] : [];   // a text of a group: the group's Cut, Copy and Delete alone (create.js m2EditClip, cdDeleteItem)
+      out.tail = [['Select all of this kind', function () { cdFtAll(); }]];   // every free text, nothing else, in its own group above Delete (as a node's tail)
+      return out;   // Delete after them (cdDeleteItem)
+    }
+    function cdFtAll() { shared.selN = []; shared.selE = []; shared.selP = []; shared.part = null; shared.svSel = null; cdBg = null; cdFt = null; cdGrp = cdFts().map(cdFtRef); cdGrpSeen(); cdGrpNorm(); paint(); }
     // copy and paste (create.js clipCopy, clipPaste): the text selected, nothing else, copied as its words, size, colour
     // and box (the box in the editor's places, as a species' copy; MINERVA's own lines left, as a new text has its two
     // clear ones); pasted as a new text on the layer Free text, one undo step, and selected. P: a right click, which
     // offers Cut and Copy only over that text. glyphs and all empty: clipPaste's look for a compartment finds none
     function cdFtClip(P) {
+      if (!cdFt && cdGrpNow().length) {   // a group: with the network, its copy is the network's with the texts (cdClipOut); texts alone, their own
+        if (P && !cdFtOwn(P)) return null;
+        if (cdNet()) return P ? true : null;
+        var L = cdGrpList(), x0_ = Math.min.apply(null, L.map(function (c) { return c.box[0]; })), y0_ = Math.min.apply(null, L.map(function (c) { return c.box[1]; }));
+        return L.length ? { own: 'texts', fmt: 'cd', said: 'CellDesigner', list: L, box: [x0_, y0_, Math.max.apply(null, L.map(function (c) { return c.box[0] + c.box[2]; })) - x0_, Math.max.apply(null, L.map(function (c) { return c.box[1] + c.box[3]; })) - y0_], glyphs: [], all: [] } : null;
+      }
       if (!cdFt || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || cdBg || (P && !cdFtOwn(P))) return null;
       var g = cdFtFind(cdFt.ref) || (cdFt.at === (shared.cd && shared.cd.now) ? cdFt.ref : null), sh = cdNow().sh;   // just made: the text naming it not read yet (as cdFtMarks)
       if (!g || g.size == null) { var w = g && cdMk.freeTexts(shared.cd.now).filter(function (x) { return x.n === g.n; })[0]; g = w || null; }
@@ -2029,6 +2130,12 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       return { own: 'text', fmt: 'cd', said: 'CellDesigner', words: g.words, size: g.size, paint: g.paint, box: [g.box[0] - sh[0], g.box[1] - sh[1], g.box[2], g.box[3]], glyphs: [], all: [] };
     }
     function cdFtPaste(c, dx, dy) {
+      if (c.list) {   // several texts: all of them, selected as a group
+        var ns = [], at_ = null;
+        var ok2 = cdApply(function (t, sh) { var t2 = cdFtPut(t, sh, c.list, dx, dy, ns); at_ = t2; return t2; }, [], null, 'pasted');
+        if (ok2) { cdFtSelect(null); cdGrpMade(ns.map(function (n) { return cdFtAfter(at_, n); }).filter(Boolean)); cdGrpNorm(); paint(); }
+        return !!ok2;
+      }
       var made = null;
       var ok = cdApply(function (t, sh) { var r = cdMk.freeText(t, { words: c.words, size: c.size, paint: c.paint, box: [c.box[0] + dx + sh[0], c.box[1] + dy + sh[1], c.box[2], c.box[3]].map(function (q) { return Math.round(q * 100) / 100; }) }); made = cdFtAfter(r.text, r.n); return r.text; }, [], null, 'pasted');
       if (made) cdFtSelect(made);
@@ -2037,6 +2144,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     function cdFtFit(ref) { cdFtDo(ref, function (t, n, g) { var f = cdMk.freeTextFit(g.words, g.size); return cdMk.freeTextSet(t, n, { box: [g.box[0], g.box[1], f[0], f[1]] }); }, cdFtAfter); }
     // its frame and eight handles while selected; let go when it is no longer on the map (an undo of its making, a delete)
     function cdFtMarks(out) {
+      cdGrpMarks(out);
       if (!cdFt) return;
       if (shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || cdBg) { cdFt = null; return; }
       if (!cdFt.drag) {
@@ -2048,6 +2156,32 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       }
       var sh = cdBgSh(), b = [cdFt.box[0] - sh[0], cdFt.box[1] - sh[1], cdFt.box[2], cdFt.box[3]];
       out.push('<rect class="m2-ed-ghost" x="' + sx(b[0]) + '" y="' + sy(b[1]) + '" width="' + b[2] * V.z + '" height="' + b[3] * V.z + '"/>' + handleMarks(b, 'm2-ed-handle'));
+    }
+    // the group's texts: each its dashed frame, no handles; while the selection is dragged (cdGrpLive, cdGrpDragD) or after
+    // a move until the map is drawn again (cdGrpOff), the drawn words stand where the move takes them. The group goes when
+    // the network's selection is set by another way than its own (a palette make, an undo), as a text alone does
+    function cdGrpMarks(out) {
+      var svg = cdGrpSvg();
+      if (cdGrpOff && (cdGrpOff.svg !== svg || cdGrpOff.base !== (shared.cd && shared.cd.base))) cdGrpOff = null;   // drawn again, or the move put back
+      if (cdGrp.length && !cdGrpDragD && !cdGrpLive) {
+        var k = cdSelKey();
+        if (cdGrpFresh || cdGrpKey == null) cdGrpSeen(); else if (k !== cdGrpKey) cdGrp = [];
+      }
+      if (cdGrp.length && (shared.svSel || cdBg)) cdGrp = [];
+      var live = cdGrp.length ? cdGrpDragD || cdGrpLive : null, d = live || (cdGrpOff ? cdGrpOff.d : null);
+      if (svg && (d || cdGrpT)) {
+        var ns = live ? cdGrp.map(function (r) { return r.n; }) : cdGrpOff ? cdGrpOff.refs : [];
+        cdGrpT = false;
+        Array.prototype.forEach.call(svg.querySelectorAll('g[data-ft]'), function (g) {
+          if (d && ns.indexOf(+g.getAttribute('data-ft')) >= 0) { g.setAttribute('transform', 'translate(' + d[0] + ' ' + d[1] + ')'); cdGrpT = true; }
+          else if (g.hasAttribute('transform') && !(cdFt && cdFt.drag)) g.removeAttribute('transform');
+        });
+      }
+      if (!cdGrp.length) return;
+      if (!live) { cdGrpNow(); cdGrpNorm(); if (!cdGrp.length) return; }
+      var sh = cdBgSh(), m = live || [0, 0];   // the boxes as read from the file drawn: off by cdGrpOff with the words
+      if (!live && cdGrpOff) m = cdGrpOff.d;
+      cdGrp.forEach(function (r) { var b = [r.box[0] - sh[0] + m[0], r.box[1] - sh[1] + m[1], r.box[2], r.box[3]]; out.push('<rect class="m2-ed-ghost" x="' + sx(b[0]) + '" y="' + sy(b[1]) + '" width="' + b[2] * V.z + '" height="' + b[3] * V.z + '"/>'); });
     }
     function cdFtHandle(Pf) {
       var b = cdFt.box, tol = Math.max(5, 8 / V.z), o = 3.3, hx = -1, hy = -1;
@@ -2064,10 +2198,20 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     // (written on release when it moved, one undo step); a right press there selects it for its menu
     function cdFtDown(e) {
       if (!cdPal() || !V.view.contains(e.target) || !editing(e) || tool || link || shared.typing) return;
-      var P = at(e), Pf = cdBgP(P), hd = e.button === 0 && cdFt ? cdFtHandle(Pf) : null, ref = hd ? null : cdFtAt(P);
-      if (!hd && !(ref && cdFtFree(P))) { if (cdFt && e.button === 0) { cdFt = null; paint(); } return; }
-      if (e.button === 2) { if (!cdFt || cdFt.ref.n !== ref.n) cdFtSelect(ref); return; }
-      if (e.button !== 0 || e.shiftKey) return;
+      var P = at(e), Pf = cdBgP(P), hd = e.button === 0 && cdFt && !e.shiftKey ? cdFtHandle(Pf) : null, ref = hd ? null : cdFtAt(P);
+      cdGrpNow();
+      if (!hd && !(ref && cdFtFree(P))) { if (cdFt && e.button === 0) { if (!e.shiftKey) { cdFt = null; paint(); } } return; }   // with Shift, the text stays selected and joins what the press adds (ownGroup keep, area)
+      var inG = cdGrpAt(ref) >= 0;
+      if (e.button === 2) { if (!inG && (!cdFt || cdFt.ref.n !== ref.n)) cdFtSelect(ref); return; }   // a text of the group: the group's menu
+      if (e.button !== 0) return;
+      if (e.shiftKey) {   // Shift with a click on a text: added to the selection, or taken out
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (cdFt) { cdGrp.push(cdFt.ref); cdFt = null; }
+        var j = cdGrpAt(ref); if (j >= 0) cdGrp.splice(j, 1); else cdGrp.push(ref);
+        cdGrpSeen(); cdGrpNorm(); paint(); return;
+      }
+      if (inG && cdNet()) return;   // with the network: the press on the whole selection (core.js ownGroup press)
+      if (inG) { cdGrpDrag(e, P, ref); return; }
       e.preventDefault(); e.stopImmediatePropagation();
       if (!hd && (!cdFt || cdFt.ref.n !== ref.n)) cdFtSelect(ref);
       var b0 = cdFt.box.slice(), r0 = cdFt.ref, el = V.view, hx = hd ? hd[0] : -1, hy = hd ? hd[1] : -1;
@@ -2094,6 +2238,25 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         else paint();
       };
       el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    }
+    // a group of texts alone pressed on one of them: a drag moves them all (one undo step); a click with no move takes that
+    // one out; Esc puts them back, still selected
+    function cdGrpDrag(e, P, ref) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      var el = V.view, x0c = e.clientX, y0c = e.clientY, d = [0, 0];
+      try { el.setPointerCapture(e.pointerId); } catch (er) {}
+      cdGrpDragD = d;
+      var move = function (ev) { if (cdGrpDragD !== d) return; var Q = at(ev); d[0] = Q[0] - P[0]; d[1] = Q[1] - P[1]; paint(); };
+      var esc = function (ev) { if (ev.key !== 'Escape' || cdGrpDragD !== d) return; ev.preventDefault(); ev.stopImmediatePropagation(); cdGrpDragD = null; paint(); };
+      var up = function (ev) {
+        el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); window.removeEventListener('keydown', esc, true);
+        if (cdGrpDragD !== d) { paint(); return; }   // let go mid-drag (Esc)
+        cdGrpDragD = null;
+        if (ev.type === 'pointerup' && Math.hypot(ev.clientX - x0c, ev.clientY - y0c) < 4) { var j = cdGrpAt(ref); if (j >= 0) cdGrp.splice(j, 1); cdGrpNorm(); paint(); return; }
+        var r = cdR2(d);
+        if (r[0] || r[1]) cdGrpShift(r[0], r[1]); else paint();
+      };
+      el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); window.addEventListener('keydown', esc, true);
     }
     // its words typed in place: a field over its box in its size and colour, growing with the words as its box would; for a
     // new text (P, the editor's places) the field starts empty there
@@ -2156,15 +2319,27 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
           else if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') { e.target.blur(); e.preventDefault(); }
         });
         q('fttext').addEventListener('change', function (e) { var r = cur(), v = e.target.value.replace(/\r\n?/g, '\n').replace(/^\n+|\n+$/g, ''); if (r && v.trim()) cdFtSet(r, { words: v }); else cdFtRows(); });
-        q('ftsize').addEventListener('change', function (e) { var r = cur(), z = Math.round(parseFloat(e.target.value)); if (r && isFinite(z)) cdFtSet(r, { size: Math.min(Math.max(z, 8), 30) }); else { cdFtTabKey = null; cdFtRows(); } });   // outside 8 to 30: the nearest, silently
-        var colSet = function (v) { var r = cur(), m = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(String(v).trim()); if (r && m) cdFtSet(r, { paint: ((m[2] || 'ff') + m[1]).toLowerCase() }); else { cdFtTabKey = null; cdFtRows(); } };
+        q('ftsize').addEventListener('change', function (e) { var r = cur(), z = Math.round(parseFloat(e.target.value)); if ((r || cdGrpOwn()) && isFinite(z)) (r ? cdFtSet.bind(null, r) : cdGrpSet)({ size: Math.min(Math.max(z, 8), 30) }); else { cdFtTabKey = null; cdFtRows(); } });   // outside 8 to 30: the nearest, silently
+        var colSet = function (v) { var r = cur(), m = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(String(v).trim()); if ((r || cdGrpOwn()) && m) (r ? cdFtSet.bind(null, r) : cdGrpSet)({ paint: ((m[2] || 'ff') + m[1]).toLowerCase() }); else { cdFtTabKey = null; cdFtRows(); } };
         q('ftcol').addEventListener('change', function (e) { colSet(e.target.value); });
         cdFtTab.querySelector('input[type="color"]').addEventListener('change', function (e) { var a = /^#[0-9a-f]{6}([0-9a-f]{2})$/i.exec(q('ftcol').value); colSet(e.target.value + (a ? a[1] : '')); });   // the code's opacity kept
         var dim = function (k) { return function (e) { var r = cur(), x = parseFloat(e.target.value), g2 = r && cdFtFind(r); if (!g2 || !isFinite(x)) { cdFtTabKey = null; cdFtRows(); return; } var b = g2.box.slice(); b[k] = Math.round(Math.min(Math.max(x, 4), 5000) * 100) / 100; cdFt.free = true; cdFtDo(r, function (t, n) { return cdMk.freeTextSet(t, n, { box: b }); }, cdFtAfter); }; };
         q('ftw').addEventListener('change', dim(2)); q('fth').addEventListener('change', dim(3));
         q('ftfit').addEventListener('change', function (e) { var r = cur(); if (!r) return; cdFt.free = !e.target.checked; if (e.target.checked) cdFtFit(r); else { cdFtTabKey = null; cdFtRows(); } });
       }
-      cdFtTab.hidden = !g;
+      var many = !g && cdGrpOwn() ? cdGrpGs() : null;   // several texts alone: Font size and Text colour, a value they share shown
+      Array.prototype.forEach.call(cdFtTab.querySelectorAll('tr'), function (tr) { tr.hidden = !!many && ['ftsize', 'ftcol'].indexOf(tr.getAttribute('data-k')) < 0; });
+      cdFtTab.hidden = !g && !many;
+      if (many) {
+        var mk = [shared.cd.now, cdGrp.map(function (r) { return r.n; }).join()].join('|');
+        if (cdFtTabKey === mk) return;
+        cdFtTabKey = mk;
+        var one = function (f) { var v = many.map(f); return v.every(function (x) { return x === v[0]; }) ? v[0] : null; }, z = one(function (x) { return x.size; }), pc = one(function (x) { return x.paint; });
+        var Qm = function (k) { return cdFtTab.querySelector('#m2-ed-' + k); };
+        Qm('ftsize').value = z == null ? '' : z; Qm('ftcol').value = pc == null ? '' : ('#' + pc.slice(2) + (pc.slice(0, 2) === 'ff' ? '' : pc.slice(0, 2))).toUpperCase();
+        if (pc != null) cdFtTab.querySelector('input[type="color"]').value = '#' + pc.slice(2);
+        return;
+      }
       if (!g) { cdFtTabKey = null; return; }
       var fit = !cdFt.free && cdFtFitted(g), key = [shared.cd.now, g.n, fit].join('|');
       if (cdFtTabKey === key) return;
@@ -2217,12 +2392,18 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     }
     function __run65() {   // run at start, in order (__start)
-    SLIDE_END = 15; SLIDE_MID = 4;
+    SLIDE_END = 15; SLIDE_MID = 4; cdGrp = []; cdGrpHit = null; cdGrpOff = null; cdGrpAtNow = null; cdGrpKey = null; cdGrpFresh = false; cdGrpLive = null; cdGrpDragD = null; cdGrpT = false;
     window.addEventListener('pointerdown', cdSlideDown, true);
     window.addEventListener('pointerdown', cdFtDown, true);
     window.addEventListener('keydown', function (e) {   // Delete or Backspace removes it, the arrows move it (Shift: 10), each one undo step
-      if (!cdFt || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector('.m2-cx')) return;
+      if ((!cdFt && !cdGrp.length) || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector('.m2-cx')) return;
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); cdFtDelete(); return; }
+      if (!cdFt) {   // texts alone in a group: the arrows move them all
+        var dg = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+        if (!dg || e.metaKey || e.ctrlKey || e.altKey) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        var sg = e.shiftKey ? 10 : 1; cdGrpShift(dg[0] * sg, dg[1] * sg); return;
+      }
       var d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
       if (!d || e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault(); e.stopImmediatePropagation();
@@ -2231,7 +2412,19 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     }, true);
     var escFor;   // a menu, the help box, a palette tool or a line in hand when Esc came: that Esc is theirs
     window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var hb = document.getElementById('m2-ed-help-box'); escFor = !!document.querySelector('.m2-cx') || !!(hb && !hb.hidden) || !!tool || !!link; } }, true);
-    document.addEventListener('keydown', function (e) { if (cdFt && e.key === 'Escape' && !e.defaultPrevented && !escFor) { cdFt = null; paint(); } });   // Esc lets it go, once a menu or list open has taken its own
+    document.addEventListener('keydown', function (e) { if ((cdFt || cdGrp.length) && e.key === 'Escape' && !e.defaultPrevented && !escFor) { cdFt = null; cdGrp = []; paint(); } });   // Esc lets it go, once a menu or list open has taken its own
+    ownGroup.push({ any: function () { return cdGrp.length > 0 && !!cdPal(); }, clear: function () { cdGrp = []; cdFt = null; }, all: function () { cdFt = null; cdGrp = cdPal() && on && V.current === map ? cdFts().map(cdFtRef) : []; cdGrpSeen(); },
+      keep: function () { if (cdFt && cdNet()) { cdGrp.push(cdFt.ref); cdFt = null; } if (cdGrp.length) cdGrpSeen(); }, live: function (d) { cdGrpLive = d; },
+      area: function (a, c) {   // a text whose box the area holds wholly (its box in the editor's places)
+        if (!cdPal() || !on || V.current !== map) return;
+        if (cdFt) { cdGrp.push(cdFt.ref); cdFt = null; }   // a text alone selected before an area added with Shift
+        var sh = cdBgSh();
+        cdFts().forEach(function (g) { var b = [g.box[0] - sh[0], g.box[1] - sh[1], g.box[2], g.box[3]]; if (b[0] >= a[0] && b[1] >= a[1] && b[0] + b[2] <= c[0] && b[1] + b[3] <= c[1] && cdGrpAt(g) < 0) cdGrp.push(cdFtRef(g)); });
+        cdGrpSeen(); cdGrpNorm();
+      },
+      press: function (P) { if (!cdGrp.length || !cdNet()) return false; var r = cdFtAt(P); if (!r || !cdFtFree(P) || cdGrpAt(r) < 0) return false; cdGrpHit = r; return true; },
+      unpick: function () { var j = cdGrpHit ? cdGrpAt(cdGrpHit) : -1; if (j >= 0) cdGrp.splice(j, 1); cdGrpHit = null; },
+      move: cdGrpMove });
     ownMenus.push(cdFtOwn); ownCursors.push(cdFtCursor);
     }
     function cdDouble(k, x, ids) {

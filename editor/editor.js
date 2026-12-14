@@ -5325,7 +5325,7 @@
       return line2 ? [line2] : [];
     });
   }
-  function cdDelete(nodes, lines2) {
+  function cdDelete(nodes, lines2, texts) {
     var al = [], jobs = [], ab = function(t, rid) {
       try {
         return cdMk.about(t, rid);
@@ -5359,8 +5359,9 @@
       else if (m[2] === "m" && A) job({ rid, mod: A.mods[+m[3]], al: A.modAliases[+m[3]] });
       else if (A) job({ rid, link: m[2], al: (m[2] === "r" ? A.rl : A.pl)[+m[3]] });
     });
-    if (!al.length && !jobs.length) return false;
-    cdApply(function(t) {
+    var tx2 = texts || [];
+    if (!al.length && !jobs.length && !tx2.length) return false;
+    var done = cdApply(function(t) {
       jobs.forEach(function(j) {
         var A = ab(t, j.rid);
         if (!A) return;
@@ -5383,14 +5384,16 @@
         t = cdMk.removeLine(t, j.rid);
       });
       if (al.length) t = cdMk.remove(t, al);
+      if (tx2.length) t = cdFtTakeOut(t, tx2);
       return t;
     });
+    if (done && tx2.length) cdGrp = [];
     return true;
   }
   function __run18() {
     document.addEventListener("keydown", function(e) {
       if (e.key !== "Delete" && e.key !== "Backspace" || !cdPal() || /input|textarea|select/i.test(document.activeElement.tagName)) return;
-      if ((shared.selN.length || shared.selE.length && !shared.selP.length) && cdDelete(shared.selN, shared.selE)) {
+      if ((shared.selN.length || shared.selE.length && !shared.selP.length) && cdDelete(shared.selN, shared.selE, cdGrpNow().slice())) {
         e.preventDefault();
         e.stopImmediatePropagation();
       }
@@ -5408,15 +5411,17 @@
     });
     c.sh = sh;
     c.said = "CellDesigner";
+    if (cdGrpNow().length) c.texts = cdGrpList();
     return c;
   }
   function cdClipIn(c, dx, dy, refs2) {
     if (c.own) return cdFtPaste(c, dx, dy);
-    var r = null;
+    var r = null, ns = [], at_ = null;
     var ok = cdApply(
       function(t, sh) {
         r = cdMk.clipIn(t, c, { dx: dx + sh[0] - c.sh[0], dy: dy + sh[1] - c.sh[1], refs: refs2 });
-        return r.text;
+        at_ = c.texts && c.texts.length ? cdFtPut(r.text, sh, c.texts, dx, dy, ns) : r.text;
+        return at_;
       },
       function() {
         return r ? r.tops : [];
@@ -5432,6 +5437,10 @@
       },
       "pasted"
     );
+    cdFt = null;
+    cdGrpMade(ok ? ns.map(function(n) {
+      return cdFtAfter(at_, n);
+    }).filter(Boolean) : []);
     if (ok && r.differ.length) {
       var d = r.differ, names = d.length > 3 ? d.slice(0, 3).join(", ") + " and " + (d.length - 3) + " more" : d.length > 1 ? d.slice(0, -1).join(", ") + " and " + d[d.length - 1] : d[0];
       warn("Pasted as new views of species already here: " + names + ".");
@@ -5465,14 +5474,15 @@
     if (h && h.n != null) {
       var i = h.n;
       return function() {
-        cdDelete(shared.selN.indexOf(i) >= 0 ? shared.selN : [i], shared.selN.indexOf(i) >= 0 ? shared.selE : []);
+        var all = shared.selN.indexOf(i) >= 0;
+        cdDelete(all ? shared.selN : [i], all ? shared.selE : [], all ? cdGrpNow().slice() : []);
       };
     }
     if (h && h.e != null && h.p == null) {
       var k = h.e;
       return function() {
         var all = shared.selE.indexOf(k) >= 0;
-        cdDelete(all ? shared.selN : [], all ? shared.selE : [k]);
+        cdDelete(all ? shared.selN : [], all ? shared.selE : [k], all ? cdGrpNow().slice() : []);
       };
     }
     return null;
@@ -6733,7 +6743,7 @@
       clip: { fmt: "cd", name: "CellDesigner", out: cdClipOut, put: cdClipIn, why: function() {
         return null;
       }, copies: cdClipCopies, cuts: cdClipCuts, del: function(sel2) {
-        return cdDelete(sel2, shared.selP.length ? [] : shared.selE);
+        return cdDelete(sel2, shared.selP.length ? [] : shared.selE, cdGrpNow().slice());
       }, own: cdFtClip, ownDel: cdFtDelete },
       // copy and paste (create.js, notes/copy-paste.md)
       refs: { of: cdRefsOf, set: cdRefsSet },
@@ -7406,6 +7416,173 @@
   function cdFtRef(g) {
     return { n: g.n, box: g.box.slice(), words: g.words };
   }
+  var cdGrp;
+  var cdGrpHit;
+  var cdGrpOff;
+  var cdGrpAtNow;
+  var cdGrpKey;
+  var cdGrpFresh;
+  var cdGrpLive;
+  var cdGrpDragD;
+  var cdGrpT;
+  function cdR2(b) {
+    return b.map(function(q) {
+      return Math.round(q * 100) / 100;
+    });
+  }
+  function cdNet() {
+    return !!(shared.selN.length || shared.selE.length || shared.selP.length);
+  }
+  function cdGrpAt(ref) {
+    for (var j = 0; j < cdGrp.length; j++) if (cdGrp[j].n === ref.n) return j;
+    return -1;
+  }
+  function cdSelKey() {
+    return shared.selN.map(function(i) {
+      return nodes2[i] && nodes2[i].id;
+    }).join() + "|" + shared.selE.map(function(k) {
+      return edges2[k] && edges2[k].id;
+    }).join() + "|" + shared.selP.length;
+  }
+  function cdGrpSeen() {
+    cdGrpKey = cdSelKey();
+    cdGrpFresh = false;
+  }
+  function cdGrpNow() {
+    if (!cdGrp.length) return cdGrp;
+    if (!cdPal() || !on || V.current !== map) {
+      cdGrp = [];
+      return cdGrp;
+    }
+    var fresh2 = cdGrpAtNow != null && cdGrpAtNow === (shared.cd && shared.cd.now);
+    if (!fresh2) cdGrpAtNow = null;
+    for (var j = cdGrp.length - 1; j >= 0; j--) {
+      var g = cdFtFind(cdGrp[j]);
+      if (g) cdGrp[j] = cdFtRef(g);
+      else if (!fresh2) cdGrp.splice(j, 1);
+    }
+    return cdGrp;
+  }
+  function cdGrpMade(refs2) {
+    cdGrp = refs2;
+    cdGrpAtNow = shared.cd && shared.cd.now;
+    cdGrpFresh = true;
+  }
+  function cdGrpNorm() {
+    if (cdFt && (cdGrp.length || cdNet())) {
+      if (cdGrpAt(cdFt.ref) < 0) cdGrp.push(cdFt.ref);
+      cdFt = null;
+    }
+    if (!cdFt && !cdNet() && cdGrp.length === 1 && !cdGrpDragD) {
+      var r = cdGrp[0];
+      cdGrp = [];
+      cdFt = { ref: r, box: r.box.slice() };
+    }
+  }
+  function cdGrpSvg() {
+    var g = document.querySelector("#m2-img g[data-ft]");
+    return g && g.ownerSVGElement;
+  }
+  function cdFtShifted(t, refs2, dx, dy) {
+    var fs = cdMk.freeTexts(t);
+    refs2.forEach(function(r) {
+      var g = fs.filter(function(x) {
+        return x.n === r.n && x.words === r.words;
+      })[0];
+      if (g && g.box) t = cdMk.freeTextSet(t, g.n, { box: cdR2([g.box[0] + dx, g.box[1] + dy, g.box[2], g.box[3]]) });
+    });
+    return t;
+  }
+  function cdGrpMove(dx, dy) {
+    if (!shared.cd || !cdPal() || !dx && !dy) return;
+    var refs2 = cdGrpNow().slice();
+    if (!refs2.length) return;
+    var t;
+    try {
+      t = cdFtShifted(shared.cd.base, refs2, dx, dy);
+    } catch (e) {
+      warn("Not done (" + (e && e.message || e) + ").");
+      return;
+    }
+    shared.cd.base = t;
+    var svg = cdGrpSvg(), o = cdGrpOff && cdGrpOff.svg === svg ? cdGrpOff : { svg, d: [0, 0] };
+    o.d = [o.d[0] + dx, o.d[1] + dy];
+    o.refs = refs2.map(function(r) {
+      return r.n;
+    });
+    o.base = t;
+    cdGrpOff = o;
+  }
+  function cdGrpShift(dx, dy) {
+    var refs2 = cdGrpNow().slice();
+    if (!refs2.length) return;
+    cdApply(function(t) {
+      return cdFtShifted(t, refs2, dx, dy);
+    }, []);
+    cdGrpMade(refs2.map(function(r) {
+      return { n: r.n, box: cdR2([r.box[0] + dx, r.box[1] + dy, r.box[2], r.box[3]]), words: r.words };
+    }));
+    paint();
+  }
+  function cdFtTakeOut(t, refs2) {
+    refs2.forEach(function(r) {
+      var g = cdMk.freeTexts(t).filter(function(x) {
+        return x.words === r.words && x.box && x.box.every(function(v, k) {
+          return Math.abs(v - r.box[k]) < 5e-3;
+        });
+      })[0];
+      if (g) t = cdMk.freeTextRemove(t, g.n, g);
+    });
+    return t;
+  }
+  function cdGrpOwn() {
+    return !cdFt && !cdNet() && cdGrp.length > 1;
+  }
+  function cdGrpGs() {
+    var fs = cdFts();
+    return cdGrpNow().map(function(r) {
+      return fs.filter(function(x) {
+        return x.n === r.n;
+      })[0];
+    }).filter(Boolean);
+  }
+  function cdGrpSet(o) {
+    var refs2 = cdGrpNow().slice();
+    cdApply(function(t) {
+      refs2.forEach(function(r) {
+        var g = cdMk.freeTexts(t).filter(function(x) {
+          return x.n === r.n && x.words === r.words;
+        })[0], o2 = Object.assign({}, o);
+        if (!g) return;
+        if (o.size != null && cdFtFitted(g)) {
+          var f = cdMk.freeTextFit(g.words, o.size);
+          o2.box = [g.box[0], g.box[1], f[0], f[1]];
+        }
+        t = cdMk.freeTextSet(t, g.n, o2);
+      });
+      return t;
+    }, []);
+    cdGrpMade(refs2);
+    cdFtTabKey = null;
+    paint();
+  }
+  function cdGrpList() {
+    var sh = cdNow().sh, fs = cdMk.freeTexts(shared.cd.now);
+    return cdGrpNow().map(function(r) {
+      var g = fs.filter(function(x) {
+        return x.n === r.n;
+      })[0];
+      return g && g.box ? { words: g.words, size: g.size, paint: g.paint, box: [g.box[0] - sh[0], g.box[1] - sh[1], g.box[2], g.box[3]] } : null;
+    }).filter(Boolean);
+  }
+  function cdFtPut(t, sh, list3, dx, dy, made2) {
+    list3.forEach(function(c) {
+      var r = cdMk.freeText(t, { words: c.words, size: c.size, paint: c.paint, box: cdR2([c.box[0] + dx + sh[0], c.box[1] + dy + sh[1], c.box[2], c.box[3]]) });
+      t = r.text;
+      made2.push(r.n);
+    });
+    return t;
+  }
   function cdFtFree(P) {
     if (edgeAt(P, true) || svAt(P)) return false;
     var h = hit(P);
@@ -7425,6 +7602,7 @@
     shared.part = null;
     shared.svSel = null;
     cdBg = null;
+    cdGrp = [];
     cdFt = ref ? { ref, box: ref.box.slice(), at: shared.cd && shared.cd.now, free: !!(cdFt && cdFt.free && cdFt.ref.n === ref.n) } : null;
     paint();
   }
@@ -7462,24 +7640,66 @@
     }, cdFtAfter);
   }
   function cdFtDelete() {
+    if (cdGrpNow().length) {
+      cdFt = null;
+      cdDelete(shared.selN, shared.selE, cdGrp.slice());
+      return;
+    }
     var ref = cdFt && cdFt.ref;
     cdFt = null;
     if (ref) cdFtDo(ref, cdMk.freeTextRemove);
     else paint();
   }
   function cdFtOwn(P) {
-    return !!(cdFt && cdPal() && on && V.current === map && P && cdBgIn(cdFt.box, cdBgP(P)) && cdFtFree(P));
+    if (!cdPal() || !on || V.current !== map || !P || !cdFtFree(P)) return false;
+    if (cdFt) return cdBgIn(cdFt.box, cdBgP(P));
+    var r = cdGrpNow().length && cdFtAt(P);
+    return !!r && cdGrpAt(r) >= 0;
   }
   function cdFtOwnItems() {
-    var ref = cdFt.ref;
-    return [["Edit text", function() {
-      cdFtType(ref);
+    var out = cdFt ? [["Edit text", function() {
+      var r = cdFt && cdFt.ref;
+      if (r) cdFtType(r);
     }], ["Fit box to text", function() {
-      if (cdFt) cdFt.free = false;
-      cdFtFit(ref);
+      var r = cdFt && cdFt.ref;
+      if (r) {
+        cdFt.free = false;
+        cdFtFit(r);
+      }
+    }]] : [];
+    out.tail = [["Select all of this kind", function() {
+      cdFtAll();
     }]];
+    return out;
+  }
+  function cdFtAll() {
+    shared.selN = [];
+    shared.selE = [];
+    shared.selP = [];
+    shared.part = null;
+    shared.svSel = null;
+    cdBg = null;
+    cdFt = null;
+    cdGrp = cdFts().map(cdFtRef);
+    cdGrpSeen();
+    cdGrpNorm();
+    paint();
   }
   function cdFtClip(P) {
+    if (!cdFt && cdGrpNow().length) {
+      if (P && !cdFtOwn(P)) return null;
+      if (cdNet()) return P ? true : null;
+      var L = cdGrpList(), x0_ = Math.min.apply(null, L.map(function(c) {
+        return c.box[0];
+      })), y0_ = Math.min.apply(null, L.map(function(c) {
+        return c.box[1];
+      }));
+      return L.length ? { own: "texts", fmt: "cd", said: "CellDesigner", list: L, box: [x0_, y0_, Math.max.apply(null, L.map(function(c) {
+        return c.box[0] + c.box[2];
+      })) - x0_, Math.max.apply(null, L.map(function(c) {
+        return c.box[1] + c.box[3];
+      })) - y0_], glyphs: [], all: [] } : null;
+    }
     if (!cdFt || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || cdBg || P && !cdFtOwn(P)) return null;
     var g = cdFtFind(cdFt.ref) || (cdFt.at === (shared.cd && shared.cd.now) ? cdFt.ref : null), sh = cdNow().sh;
     if (!g || g.size == null) {
@@ -7492,6 +7712,23 @@
     return { own: "text", fmt: "cd", said: "CellDesigner", words: g.words, size: g.size, paint: g.paint, box: [g.box[0] - sh[0], g.box[1] - sh[1], g.box[2], g.box[3]], glyphs: [], all: [] };
   }
   function cdFtPaste(c, dx, dy) {
+    if (c.list) {
+      var ns = [], at_ = null;
+      var ok2 = cdApply(function(t, sh) {
+        var t2 = cdFtPut(t, sh, c.list, dx, dy, ns);
+        at_ = t2;
+        return t2;
+      }, [], null, "pasted");
+      if (ok2) {
+        cdFtSelect(null);
+        cdGrpMade(ns.map(function(n) {
+          return cdFtAfter(at_, n);
+        }).filter(Boolean));
+        cdGrpNorm();
+        paint();
+      }
+      return !!ok2;
+    }
     var made2 = null;
     var ok = cdApply(function(t, sh) {
       var r = cdMk.freeText(t, { words: c.words, size: c.size, paint: c.paint, box: [c.box[0] + dx + sh[0], c.box[1] + dy + sh[1], c.box[2], c.box[3]].map(function(q) {
@@ -7510,6 +7747,7 @@
     }, cdFtAfter);
   }
   function cdFtMarks(out) {
+    cdGrpMarks(out);
     if (!cdFt) return;
     if (shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || cdBg) {
       cdFt = null;
@@ -7528,6 +7766,41 @@
     }
     var sh = cdBgSh(), b = [cdFt.box[0] - sh[0], cdFt.box[1] - sh[1], cdFt.box[2], cdFt.box[3]];
     out.push('<rect class="m2-ed-ghost" x="' + sx(b[0]) + '" y="' + sy(b[1]) + '" width="' + b[2] * V.z + '" height="' + b[3] * V.z + '"/>' + handleMarks(b, "m2-ed-handle"));
+  }
+  function cdGrpMarks(out) {
+    var svg = cdGrpSvg();
+    if (cdGrpOff && (cdGrpOff.svg !== svg || cdGrpOff.base !== (shared.cd && shared.cd.base))) cdGrpOff = null;
+    if (cdGrp.length && !cdGrpDragD && !cdGrpLive) {
+      var k = cdSelKey();
+      if (cdGrpFresh || cdGrpKey == null) cdGrpSeen();
+      else if (k !== cdGrpKey) cdGrp = [];
+    }
+    if (cdGrp.length && (shared.svSel || cdBg)) cdGrp = [];
+    var live = cdGrp.length ? cdGrpDragD || cdGrpLive : null, d = live || (cdGrpOff ? cdGrpOff.d : null);
+    if (svg && (d || cdGrpT)) {
+      var ns = live ? cdGrp.map(function(r) {
+        return r.n;
+      }) : cdGrpOff ? cdGrpOff.refs : [];
+      cdGrpT = false;
+      Array.prototype.forEach.call(svg.querySelectorAll("g[data-ft]"), function(g) {
+        if (d && ns.indexOf(+g.getAttribute("data-ft")) >= 0) {
+          g.setAttribute("transform", "translate(" + d[0] + " " + d[1] + ")");
+          cdGrpT = true;
+        } else if (g.hasAttribute("transform") && !(cdFt && cdFt.drag)) g.removeAttribute("transform");
+      });
+    }
+    if (!cdGrp.length) return;
+    if (!live) {
+      cdGrpNow();
+      cdGrpNorm();
+      if (!cdGrp.length) return;
+    }
+    var sh = cdBgSh(), m = live || [0, 0];
+    if (!live && cdGrpOff) m = cdGrpOff.d;
+    cdGrp.forEach(function(r) {
+      var b = [r.box[0] - sh[0] + m[0], r.box[1] - sh[1] + m[1], r.box[2], r.box[3]];
+      out.push('<rect class="m2-ed-ghost" x="' + sx(b[0]) + '" y="' + sy(b[1]) + '" width="' + b[2] * V.z + '" height="' + b[3] * V.z + '"/>');
+    });
   }
   function cdFtHandle(Pf) {
     var b = cdFt.box, tol = Math.max(5, 8 / V.z), o = 3.3, hx = -1, hy = -1;
@@ -7549,19 +7822,43 @@
   }
   function cdFtDown(e) {
     if (!cdPal() || !V.view.contains(e.target) || !editing(e) || tool || link || shared.typing) return;
-    var P = at(e), Pf = cdBgP(P), hd = e.button === 0 && cdFt ? cdFtHandle(Pf) : null, ref = hd ? null : cdFtAt(P);
+    var P = at(e), Pf = cdBgP(P), hd = e.button === 0 && cdFt && !e.shiftKey ? cdFtHandle(Pf) : null, ref = hd ? null : cdFtAt(P);
+    cdGrpNow();
     if (!hd && !(ref && cdFtFree(P))) {
       if (cdFt && e.button === 0) {
-        cdFt = null;
-        paint();
+        if (!e.shiftKey) {
+          cdFt = null;
+          paint();
+        }
       }
       return;
     }
+    var inG = cdGrpAt(ref) >= 0;
     if (e.button === 2) {
-      if (!cdFt || cdFt.ref.n !== ref.n) cdFtSelect(ref);
+      if (!inG && (!cdFt || cdFt.ref.n !== ref.n)) cdFtSelect(ref);
       return;
     }
-    if (e.button !== 0 || e.shiftKey) return;
+    if (e.button !== 0) return;
+    if (e.shiftKey) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (cdFt) {
+        cdGrp.push(cdFt.ref);
+        cdFt = null;
+      }
+      var j = cdGrpAt(ref);
+      if (j >= 0) cdGrp.splice(j, 1);
+      else cdGrp.push(ref);
+      cdGrpSeen();
+      cdGrpNorm();
+      paint();
+      return;
+    }
+    if (inG && cdNet()) return;
+    if (inG) {
+      cdGrpDrag(e, P, ref);
+      return;
+    }
     e.preventDefault();
     e.stopImmediatePropagation();
     if (!hd && (!cdFt || cdFt.ref.n !== ref.n)) cdFtSelect(ref);
@@ -7616,6 +7913,55 @@
     el.addEventListener("pointermove", move2);
     el.addEventListener("pointerup", up2);
     el.addEventListener("pointercancel", up2);
+  }
+  function cdGrpDrag(e, P, ref) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var el = V.view, x0c = e.clientX, y0c = e.clientY, d = [0, 0];
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch (er) {
+    }
+    cdGrpDragD = d;
+    var move2 = function(ev) {
+      if (cdGrpDragD !== d) return;
+      var Q = at(ev);
+      d[0] = Q[0] - P[0];
+      d[1] = Q[1] - P[1];
+      paint();
+    };
+    var esc2 = function(ev) {
+      if (ev.key !== "Escape" || cdGrpDragD !== d) return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      cdGrpDragD = null;
+      paint();
+    };
+    var up2 = function(ev) {
+      el.removeEventListener("pointermove", move2);
+      el.removeEventListener("pointerup", up2);
+      el.removeEventListener("pointercancel", up2);
+      window.removeEventListener("keydown", esc2, true);
+      if (cdGrpDragD !== d) {
+        paint();
+        return;
+      }
+      cdGrpDragD = null;
+      if (ev.type === "pointerup" && Math.hypot(ev.clientX - x0c, ev.clientY - y0c) < 4) {
+        var j = cdGrpAt(ref);
+        if (j >= 0) cdGrp.splice(j, 1);
+        cdGrpNorm();
+        paint();
+        return;
+      }
+      var r = cdR2(d);
+      if (r[0] || r[1]) cdGrpShift(r[0], r[1]);
+      else paint();
+    };
+    el.addEventListener("pointermove", move2);
+    el.addEventListener("pointerup", up2);
+    el.addEventListener("pointercancel", up2);
+    window.addEventListener("keydown", esc2, true);
   }
   function cdFtType(ref, P) {
     if (shared.typing) shared.typing.done(true);
@@ -7729,8 +8075,8 @@
         else cdFtRows();
       });
       q("ftsize").addEventListener("change", function(e) {
-        var r = cur(), z = Math.round(parseFloat(e.target.value));
-        if (r && isFinite(z)) cdFtSet(r, { size: Math.min(Math.max(z, 8), 30) });
+        var r = cur(), z2 = Math.round(parseFloat(e.target.value));
+        if ((r || cdGrpOwn()) && isFinite(z2)) (r ? cdFtSet.bind(null, r) : cdGrpSet)({ size: Math.min(Math.max(z2, 8), 30) });
         else {
           cdFtTabKey = null;
           cdFtRows();
@@ -7738,7 +8084,7 @@
       });
       var colSet = function(v) {
         var r = cur(), m = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(String(v).trim());
-        if (r && m) cdFtSet(r, { paint: ((m[2] || "ff") + m[1]).toLowerCase() });
+        if ((r || cdGrpOwn()) && m) (r ? cdFtSet.bind(null, r) : cdGrpSet)({ paint: ((m[2] || "ff") + m[1]).toLowerCase() });
         else {
           cdFtTabKey = null;
           cdFtRows();
@@ -7780,7 +8126,35 @@
         }
       });
     }
-    cdFtTab.hidden = !g;
+    var many = !g && cdGrpOwn() ? cdGrpGs() : null;
+    Array.prototype.forEach.call(cdFtTab.querySelectorAll("tr"), function(tr) {
+      tr.hidden = !!many && ["ftsize", "ftcol"].indexOf(tr.getAttribute("data-k")) < 0;
+    });
+    cdFtTab.hidden = !g && !many;
+    if (many) {
+      var mk = [shared.cd.now, cdGrp.map(function(r) {
+        return r.n;
+      }).join()].join("|");
+      if (cdFtTabKey === mk) return;
+      cdFtTabKey = mk;
+      var one = function(f) {
+        var v = many.map(f);
+        return v.every(function(x) {
+          return x === v[0];
+        }) ? v[0] : null;
+      }, z = one(function(x) {
+        return x.size;
+      }), pc = one(function(x) {
+        return x.paint;
+      });
+      var Qm = function(k) {
+        return cdFtTab.querySelector("#m2-ed-" + k);
+      };
+      Qm("ftsize").value = z == null ? "" : z;
+      Qm("ftcol").value = pc == null ? "" : ("#" + pc.slice(2) + (pc.slice(0, 2) === "ff" ? "" : pc.slice(0, 2))).toUpperCase();
+      if (pc != null) cdFtTab.querySelector('input[type="color"]').value = "#" + pc.slice(2);
+      return;
+    }
     if (!g) {
       cdFtTabKey = null;
       return;
@@ -7871,14 +8245,32 @@
   function __run65() {
     SLIDE_END = 15;
     SLIDE_MID = 4;
+    cdGrp = [];
+    cdGrpHit = null;
+    cdGrpOff = null;
+    cdGrpAtNow = null;
+    cdGrpKey = null;
+    cdGrpFresh = false;
+    cdGrpLive = null;
+    cdGrpDragD = null;
+    cdGrpT = false;
     window.addEventListener("pointerdown", cdSlideDown, true);
     window.addEventListener("pointerdown", cdFtDown, true);
     window.addEventListener("keydown", function(e) {
-      if (!cdFt || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector(".m2-cx")) return;
+      if (!cdFt && !cdGrp.length || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector(".m2-cx")) return;
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         e.stopImmediatePropagation();
         cdFtDelete();
+        return;
+      }
+      if (!cdFt) {
+        var dg = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+        if (!dg || e.metaKey || e.ctrlKey || e.altKey) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        var sg = e.shiftKey ? 10 : 1;
+        cdGrpShift(dg[0] * sg, dg[1] * sg);
         return;
       }
       var d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
@@ -7900,10 +8292,62 @@
       }
     }, true);
     document.addEventListener("keydown", function(e) {
-      if (cdFt && e.key === "Escape" && !e.defaultPrevented && !escFor2) {
+      if ((cdFt || cdGrp.length) && e.key === "Escape" && !e.defaultPrevented && !escFor2) {
         cdFt = null;
+        cdGrp = [];
         paint();
       }
+    });
+    ownGroup.push({
+      any: function() {
+        return cdGrp.length > 0 && !!cdPal();
+      },
+      clear: function() {
+        cdGrp = [];
+        cdFt = null;
+      },
+      all: function() {
+        cdFt = null;
+        cdGrp = cdPal() && on && V.current === map ? cdFts().map(cdFtRef) : [];
+        cdGrpSeen();
+      },
+      keep: function() {
+        if (cdFt && cdNet()) {
+          cdGrp.push(cdFt.ref);
+          cdFt = null;
+        }
+        if (cdGrp.length) cdGrpSeen();
+      },
+      live: function(d) {
+        cdGrpLive = d;
+      },
+      area: function(a, c) {
+        if (!cdPal() || !on || V.current !== map) return;
+        if (cdFt) {
+          cdGrp.push(cdFt.ref);
+          cdFt = null;
+        }
+        var sh = cdBgSh();
+        cdFts().forEach(function(g) {
+          var b = [g.box[0] - sh[0], g.box[1] - sh[1], g.box[2], g.box[3]];
+          if (b[0] >= a[0] && b[1] >= a[1] && b[0] + b[2] <= c[0] && b[1] + b[3] <= c[1] && cdGrpAt(g) < 0) cdGrp.push(cdFtRef(g));
+        });
+        cdGrpSeen();
+        cdGrpNorm();
+      },
+      press: function(P) {
+        if (!cdGrp.length || !cdNet()) return false;
+        var r = cdFtAt(P);
+        if (!r || !cdFtFree(P) || cdGrpAt(r) < 0) return false;
+        cdGrpHit = r;
+        return true;
+      },
+      unpick: function() {
+        var j = cdGrpHit ? cdGrpAt(cdGrpHit) : -1;
+        if (j >= 0) cdGrp.splice(j, 1);
+        cdGrpHit = null;
+      },
+      move: cdGrpMove
     });
     ownMenus.push(cdFtOwn);
     ownCursors.push(cdFtCursor);
@@ -9109,14 +9553,14 @@
     gk.mine = upSet(groupsHere);
     return groupsHere;
   }
-  function ownGroup(name2) {
+  function ownGroup2(name2) {
     if (!name2 || !gk || gk.site.has(name2)) return false;
     if (gk.mine.has(name2)) return true;
     for (var u = gUp(name2); u; u = gUp(u)) if (gk.mine.has(u) && !gk.site.has(u)) return true;
     return false;
   }
   function knownGroup(name2) {
-    return !!name2 && (ownGroup(name2) || !!gk && (gk.site.has(name2) || gk.now.has(name2)));
+    return !!name2 && (ownGroup2(name2) || !!gk && (gk.site.has(name2) || gk.now.has(name2)));
   }
   function sameName(a, b) {
     return String(a).toLowerCase() === String(b).toLowerCase();
@@ -9205,7 +9649,7 @@
     });
   }
   function canRenameGroup(name2) {
-    return !!name2 && (ownGroup(name2) || V.isListed(name2));
+    return !!name2 && (ownGroup2(name2) || V.isListed(name2));
   }
   function cleanName(v) {
     return (v || "").replace(/["\\]/g, "").trim();
@@ -9243,7 +9687,7 @@
     (V.siteList || []).forEach(function(m) {
       var mv2 = V.movedOf(m.id), g = mv2 === null ? m.group || "" : mv2, n = fn(g);
       if (n === null) return;
-      var out = !ownGroup(g) && !ownGroup(n);
+      var out = !ownGroup2(g) && !ownGroup2(n);
       var page = gh2 && out && g === (m.group || "") && canRename(m, true);
       log2.moved[m.id] = mv2;
       V.setMoved(m.id, n);
@@ -9553,7 +9997,7 @@
     var gh2 = !!(repo() && token()), m = t.classList.contains("m2-map") ? V.byId[t.dataset.id] : null;
     if (m) return m.mine || gh2 ? m.group || "" : "";
     var g = t.dataset.group || "";
-    return g && (ownGroup(g) || gh2) ? g : "";
+    return g && (ownGroup2(g) || gh2) ? g : "";
   }
   var fileOff;
   function fileMark(g) {
@@ -9579,7 +10023,7 @@
   function listItems(e) {
     var t = e.target.closest(".m2-map, .m2-group, .m2-empty"), m = t && t.classList.contains("m2-map") ? V.byId[t.dataset.id] : null;
     var gh2 = !!(repo() && token()), tg = t && !t.classList.contains("m2-link-group") && t.dataset.group;
-    var g = fileGroupAt(e.target), onGroup = t && !m && ownGroup(g);
+    var g = fileGroupAt(e.target), onGroup = t && !m && ownGroup2(g);
     var into = m ? m.group || "" : tg && (knownGroup(tg) || t.classList.contains("m2-empty")) ? tg : "";
     var items2 = [["New SBGN-ML map", function() {
       listMade(function() {
@@ -9701,7 +10145,7 @@
     }]);
     if (mapItems.length) items2 = mapItems.concat([null], items2);
     items2.mapItems = mapItems.length;
-    var siteG = t && !m && tg && !ownGroup(tg) && !t.dataset.bin && canRenameGroup(tg) ? tg : null;
+    var siteG = t && !m && tg && !ownGroup2(tg) && !t.dataset.bin && canRenameGroup(tg) ? tg : null;
     var pj = t && !m && tg && !t.dataset.bin ? projectOf(tg) : null, whole = !pj || pj === tg;
     var packMs = t && !m && tg && !t.dataset.bin ? inSightGroup(tg, true).filter(function(q) {
       return !pj || projectOf(q.group) === pj;
@@ -9752,19 +10196,19 @@
       });
       disk = diskSync([id]);
       if (r.pub && r.site && g !== (m ? m.group || "" : "")) {
-        if (ownGroup(g)) V.setMoved(r.site, g);
+        if (ownGroup2(g)) V.setMoved(r.site, g);
         else sent = pubMove(r.site, g, k, before === true ? many || 1 : 0);
       }
     } else if (m && isPub(m)) {
       if (g !== (m.group || "")) {
         V.setMoved(id, g);
-        if (!ownGroup(g) && !m.publicAt && repo() && token() && siteRepo()) sent = pubMove(id, g, k, before === true ? many || 1 : 0);
+        if (!ownGroup2(g) && !m.publicAt && repo() && token() && siteRepo()) sent = pubMove(id, g, k, before === true ? many || 1 : 0);
       }
     } else if (m) {
       if (g !== (m.group || "")) {
-        if (repo() && token() && canRename(m, true) && !ownGroup(g)) g = g.replace(/["\\]/g, "");
+        if (repo() && token() && canRename(m, true) && !ownGroup2(g)) g = g.replace(/["\\]/g, "");
         V.setMoved(id, g);
-        if (repo() && token() && canRename(m, true) && !ownGroup(g)) sent = toSiteGroup(id, g, k, before === true ? many || 1 : 0).then(function() {
+        if (repo() && token() && canRename(m, true) && !ownGroup2(g)) sent = toSiteGroup(id, g, k, before === true ? many || 1 : 0).then(function() {
           return true;
         }, function(e) {
           if (!e || !e.noPage) tell((m.topic || m.title) + " moved in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
@@ -9774,7 +10218,7 @@
     } else return Promise.resolve();
     put(id, g, before);
     var moved = !!m && g !== (m.group || ""), n = m && mapName(m);
-    var keep3 = moved && nameTaken(n, g, fmtOf(m), id, m.tab), local2 = r ? !!(r.pub && ownGroup(g)) : !(canRename(m, !!(repo() && token())) && !ownGroup(g));
+    var keep3 = moved && nameTaken(n, g, fmtOf(m), id, m.tab), local2 = r ? !!(r.pub && ownGroup2(g)) : !(canRename(m, !!(repo() && token())) && !ownGroup2(g));
     return Promise.resolve(sent).then(function(ok) {
       if (keep3) {
         var done = nameTo(V.byId[id] || m, freeTitle(n, g, fmtOf(m), null, id, m.tab), local2 || ok === false);
@@ -13602,7 +14046,7 @@
       if (pg !== null && list3 && list3.offsetParent) {
         var gm = groupMaps(pg, !!(repo() && token()));
         V.pickSet([]);
-        if (gm.length || ownGroup(pg) && !inGroup(pg, true).length) {
+        if (gm.length || ownGroup2(pg) && !inGroup(pg, true).length) {
           e.preventDefault();
           deleteGroupU(pg, gm);
           return;
@@ -14499,7 +14943,7 @@
       var m = V.byId[id], s = (V.siteList || []).filter(function(x) {
         return x.id === id;
       })[0];
-      return { id, g: m ? m.group || "" : "", name: m ? mapName(m) : "", mv: V.movedOf(id), s: !mine[id] && s, page: !mine[id] && !!m && gh2 && canRename(m, true) && !ownGroup(g || "") };
+      return { id, g: m ? m.group || "" : "", name: m ? mapName(m) : "", mv: V.movedOf(id), s: !mine[id] && s, page: !mine[id] && !!m && gh2 && canRename(m, true) && !ownGroup2(g || "") };
     });
     var fwd = (ids.length > 1 ? moveMany(ids, g, before) : moveTo(ids[0], g, before)).then(function() {
       was.forEach(function(w) {
@@ -14517,7 +14961,7 @@
             if (!w.s) return moveTo(w.id, w.g);
             V.setMoved(w.id, w.page ? w.g : w.mv);
             if (w.page && (m.group || "") !== w.g) {
-              var o3 = w.pw && w.pw.order != null ? w.pw.order : w.s.order, set = { group: JSON.stringify((ownGroup(w.g) ? w.s.group || "" : w.g).replace(/["\\]/g, "")) };
+              var o3 = w.pw && w.pw.order != null ? w.pw.order : w.s.order, set = { group: JSON.stringify((ownGroup2(w.g) ? w.s.group || "" : w.g).replace(/["\\]/g, "")) };
               if (o3 != null) set.order = String(o3);
               if (w.s.example) set.example = "true";
               if (isPub(m)) {
@@ -14950,7 +15394,7 @@
       // order: every group the reader made, on the site or not, in their order
       withMine,
       addPaint,
-      isGroup: ownGroup,
+      isGroup: ownGroup2,
       movable,
       moveTo: function(id, g, before) {
         return moveU([id], g, before);
@@ -16657,6 +17101,7 @@
     shared.selE = [];
     shared.part = null;
     shared.svSel = null;
+    ownDo("clear");
     paint();
   }
   function nodeItems() {
@@ -18191,9 +18636,9 @@
       if (ownMenus.some(function(o) {
         return o(rclick);
       })) return f.own && f.own(rclick) ? [["Cut", function() {
-        clipCut([]);
+        clipCut(shared.selN);
       }, key("X")], ["Copy", function() {
-        clipCopy([]);
+        clipCopy(shared.selN);
       }, key("C")]] : null;
       var h = hit(rclick), i = h && h.n != null && h.p == null ? h.n : -1, out = [];
       var sel2 = function() {
@@ -18202,6 +18647,7 @@
           shared.selE = [];
           shared.selP = [];
           shared.part = null;
+          ownDo("clear");
           paint();
         }
         return shared.selN;
@@ -18837,6 +19283,10 @@
     var i = propNode(), k = propEdge(), r2 = function(v) {
       return String(Math.round(v * 100) / 100);
     }, ns = propNodes();
+    if (ownAny()) {
+      props.hidden = true;
+      return;
+    }
     props.querySelector(".m2-ed-prx").hidden = true;
     pcard.hidden = true;
     props.querySelector(".m2-ed-plall").hidden = true;
@@ -20724,7 +21174,7 @@
         ["A logic gate sign: click its inputs, then the reaction (NOT and ?: or drag from the input to it)", "places the gate by itself", "CellDesigner"],
         ["Image in Properties, or a PNG or SVG dropped on a compartment or species", "an image drawn in the box; Fit box to image on the right click", "CellDesigner"],
         ["Right click on empty map space, Add background image, or a PNG or SVG dropped there", "an image under the whole map: click to select, drag to move, handles to resize (Shift keeps proportions), Delete to remove", "CellDesigner"],
-        ["Text in the palette, then a click on the map and typing (Enter a new line, Esc to end)", "words anywhere, attached to nothing: drag to move, handles to resize, double click to type again, arrows to nudge, Delete to remove; Font size, Text colour and Fit box to text in the left panel", "CellDesigner"],
+        ["Text in the palette, then a click on the map and typing (Enter a new line, Esc to end)", "words anywhere, attached to nothing: drag to move, handles to resize, double click to type again, arrows to nudge, Delete to remove; Font size, Text colour and Fit box to text in the left panel. An area, Shift with a click and Cmd+A take texts with the rest, moved, deleted, cut and copied with it", "CellDesigner"],
         ["Properties with several glyphs or several lines selected", "the rows they share; a value that differs left empty, a value typed set for all of them in one undo step", "SBGN-ML, CellDesigner"],
         ["Set as default, in Properties", "the next ones of that kind made this size and look", "SBGN-ML, CellDesigner"],
         ["Colours, Original", "puts back the map\u2019s own colours after another choice", "SBGN-ML, CellDesigner"]
@@ -23273,10 +23723,12 @@
   var bendLocks;
   var ownSels;
   var railed;
+  var ownGroup;
   function __run155() {
     moveFix = [], parseFix = [], paintFix = [], snapFix = [], bendGuideFix = [], commitFix = [], madeFix = [], bendLocks = [];
     ownSels = [];
     railed = [];
+    ownGroup = [];
     keyTake = [];
   }
   function fixMoved(set, alone) {
@@ -26889,6 +27341,24 @@
   function several() {
     return shared.selN.length + shared.selE.length + shared.selP.length > 1;
   }
+  function ownDo(m, a, b) {
+    ownGroup.forEach(function(o) {
+      if (o[m]) o[m](a, b);
+    });
+  }
+  function ownAny() {
+    return ownGroup.some(function(o) {
+      return o.any();
+    });
+  }
+  function groupAny() {
+    var m = moving(false), a = shared.selN.find(function(i) {
+      return m.n.has(i);
+    });
+    if (a != null) return { n: a, grp: true, own: true };
+    if (shared.selE.length) return { e: shared.selE[0], grp: true, own: true };
+    return shared.selP.length ? { p: shared.selP[0], grp: true, own: true } : null;
+  }
   function groupPress(h) {
     if (!h || h.n != null && !h.glyph) return null;
     if (!several()) return null;
@@ -26985,6 +27455,9 @@
         V.view.focus({ preventScroll: true });
       };
       if (!alone && linkDown(e, P, h)) return;
+      if ((!h || h.n != null && h.p == null && h.e == null && nodes2[h.n].comp) && !e.shiftKey && ownGroup.some(function(o) {
+        return o.press && o.press(P);
+      })) h = groupAny() || h;
       if (!h) return tapped();
       var gp = !e.shiftKey && groupPress(h);
       if (gp) h = gp;
@@ -27032,7 +27505,8 @@
         sx0: e.clientX,
         sy0: e.clientY,
         alone,
-        away: { x0: 0, x1: 0, y0: 0, y1: 0 }
+        away: { x0: 0, x1: 0, y0: 0, y1: 0 },
+        own: !!h.own
       };
       if (h.e != null && !e.shiftKey && !h.grp) drag.grab = { k: h.e, P, sx: e.clientX, sy: e.clientY };
       mv = moving(alone);
@@ -27575,6 +28049,7 @@
           var aw = drag.away;
           if (aw) aw.x0 = Math.min(aw.x0, drag.dx), aw.x1 = Math.max(aw.x1, drag.dx), aw.y0 = Math.min(aw.y0, drag.dy), aw.y1 = Math.max(aw.y1, drag.dy);
           if (mv.n.size) liveFit();
+          ownDo("live", drag.made == null && !drag.keepE ? [drag.dx, drag.dy] : null);
         }
         paint();
         return;
@@ -27665,6 +28140,7 @@
         shared.selN = [];
         shared.selP = [];
         shared.selE = [];
+        ownDo("clear");
       }
       var a = [Math.min(bd.x, bd.x2), Math.min(bd.y, bd.y2)], c = [Math.max(bd.x, bd.x2), Math.max(bd.y, bd.y2)];
       nodes2.forEach(function(n, i) {
@@ -27677,6 +28153,7 @@
         var X = num(p, "x"), Y2 = num(p, "y");
         if (!heldB.has(i) && X >= a[0] && Y2 >= a[1] && X <= c[0] && Y2 <= c[1] && shared.selP.indexOf(i) < 0) shared.selP.push(i);
       });
+      ownDo("area", a, c);
       shared.part = null;
       paint();
       return;
@@ -27691,6 +28168,7 @@
         shared.selN = [];
         shared.selP = [];
         shared.selE = [];
+        ownDo("clear");
       }
       paint();
       return;
@@ -27699,10 +28177,12 @@
     if (t.shift) {
       if (li.indexOf(ki) >= 0) li.splice(li.indexOf(ki), 1);
       else li.push(ki);
+      ownDo("keep");
     } else {
       shared.selN = hs.n != null ? [ki] : [];
       shared.selP = hs.p != null ? [ki] : [];
       shared.selE = hs.e != null ? [ki] : [];
+      ownDo("clear");
     }
     paint();
   }
@@ -27742,6 +28222,7 @@
   }
   function dragCancel() {
     if (!drag && !band) return false;
+    ownDo("live", null);
     var d = drag;
     drag = null;
     band = null;
@@ -27809,6 +28290,7 @@
     });
   }
   function dragEnd(e) {
+    ownDo("live", null);
     var d = drag;
     drag = null;
     var sets = mv;
@@ -27876,6 +28358,11 @@
     }
     if (d.made == null && !d.keepE && d.sx0 != null && e.type === "pointerup" && Math.hypot(e.clientX - d.sx0, e.clientY - d.sy0) < 4) {
       unshift();
+      if (d.own) {
+        ownDo("unpick");
+        paint();
+        return;
+      }
       var out1 = function(list3, k) {
         var j = list3.indexOf(k);
         if (k != null && j >= 0) list3.splice(j, 1);
@@ -27894,6 +28381,7 @@
       remember(false);
       var near0 = linesAt2(sets.p);
       move(d.dx, d.dy, sets);
+      if (!d.keepE) ownDo("move", d.dx, d.dy);
       fixMoved(sets.n, d.alone);
       onNeighbour(sets.p, 0, near0);
       if (d.keepE) {
@@ -27977,6 +28465,7 @@
         shared.selE = edges2.map(function(x, k2) {
           return k2;
         });
+        ownDo("all");
         paint();
         return;
       }
@@ -27997,6 +28486,7 @@
         shared.selE = [];
         shared.part = null;
         keyGuides = null;
+        ownDo("clear");
         paint();
         return;
       }
@@ -28042,6 +28532,7 @@
       if (!keyRun) keyNear = linesAt2(ks.p);
       remember(true);
       move(d[0], d[1], ks);
+      if (!pt0) ownDo("move", d[0], d[1]);
       keyShift(ks, d[0], d[1]);
       keyGuides = bp != null ? bendGuides(bp) : null;
       paint();

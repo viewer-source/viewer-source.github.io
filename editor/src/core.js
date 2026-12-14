@@ -1072,10 +1072,14 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     function realizerOf(el) { return GE.realizerOf(el); }   // the node's own yEd realizer (of a group: the one shown)
     // after a move of nodes (a drag, the keys): each function given the nodes moved (their indices) puts what it keeps in
     // place (a terminal back onto its submap's border, create.js), in the same undo step
-    var moveFix, parseFix, keyTake, paintFix, snapFix, bendGuideFix, commitFix, madeFix, bendLocks, ownSels, railed;
+    var moveFix, parseFix, keyTake, paintFix, snapFix, bendGuideFix, commitFix, madeFix, bendLocks, ownSels, railed, ownGroup;
     function __run15() {   // run at start, in order (__start)
-    moveFix = [], parseFix = [], paintFix = [], snapFix = [], bendGuideFix = [], commitFix = [], madeFix = [], bendLocks = []; ownSels = []; railed = [];   // railed: a node a part keeps on its own line (a circle's member, circles.js), offered neither Put on line nor Take off line
+    moveFix = [], parseFix = [], paintFix = [], snapFix = [], bendGuideFix = [], commitFix = [], madeFix = [], bendLocks = []; ownSels = []; railed = []; ownGroup = [];   // railed: a node a part keeps on its own line (a circle's member, circles.js), offered neither Put on line nor Take off line
       // ownSels: a part's own element selected (a circle, circles.js), the map's block in the Edit window hidden (create.js palShow)
+      // ownGroup: a format's own objects selected beside the network (CellDesigner's free texts, cdcreate.js), each
+      // { any(), clear(), area(a, c), all(), press(P), unpick(), keep(), live(d), move(dx, dy) }: let go, taken by an area or
+      // Select all, a press on one of them moving the whole selection, kept when Shift adds to it, drawn where a drag takes
+      // the selection (d, null when none), moved with it in the same undo step
       // bendLocks: a part's lines whose bend points are its own (circles.js), neither drawn nor taken by a press   // parseFix: after the nodes are read, a format's part adds what moves with what (create.js terminals)
     keyTake = [];
     }   // an arrow key on the selection taken by a part of its own (create.js: a terminal round its submap): f(d, the key's event) true when taken
@@ -3597,6 +3601,14 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     // selected alone). One line selected alone keeps its own drag (a new bend, its points, its ends).
     // Returns the press to use in place of h, or null for the gestures as before (a node: as before already)
     function several() { return shared.selN.length + shared.selE.length + shared.selP.length > 1; }
+    function ownDo(m, a, b) { ownGroup.forEach(function (o) { if (o[m]) o[m](a, b); }); }
+    function ownAny() { return ownGroup.some(function (o) { return o.any(); }); }
+    function groupAny() {   // a press on a format's own object selected with the network: the press taken as on the selection
+      var m = moving(false), a = shared.selN.find(function (i) { return m.n.has(i); });
+      if (a != null) return { n: a, grp: true, own: true };
+      if (shared.selE.length) return { e: shared.selE[0], grp: true, own: true };
+      return shared.selP.length ? { p: shared.selP[0], grp: true, own: true } : null;
+    }
     function groupPress(h) {
       if (!h || (h.n != null && !h.glyph)) return null;
       if (!several()) return null;
@@ -3678,6 +3690,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         shared.tap = { h: h, shift: e.shiftKey, x: e.clientX, y: e.clientY }; V.view.focus({ preventScroll: true });
       };
       if (!alone && linkDown(e, P, h)) return;   // before nothing hit: a process's or gate's antennas start a line too
+      if ((!h || (h.n != null && h.p == null && h.e == null && nodes2[h.n].comp)) && !e.shiftKey && ownGroup.some(function (o) { return o.press && o.press(P); })) h = groupAny() || h;   // over empty space or a compartment's inside   // a format's own object selected with the rest (a free text): the whole selection pressed
       if (!h) return tapped();   // an arc's sign picked: a drag from an entity or a process draws it (create.js; a press off a node only where the format's part says the line stands for its process)
       var gp = !e.shiftKey && groupPress(h);   // several things selected: a press on any part moves them all
       if (gp) h = gp;
@@ -3706,7 +3719,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       V.view.setPointerCapture(e.pointerId); V.view.focus({ preventScroll: true });
       drag = { x: P[0], y: P[1], dx: 0, dy: 0, p: h.p != null && shared.selP.indexOf(h.p) >= 0 ? h.p : null, guides: [],
                n: h.n != null && shared.selN.indexOf(h.n) >= 0 ? h.n : null, e: h.e != null && shared.selE.indexOf(h.e) >= 0 ? h.e : null, keepE: keepE,
-               sx0: e.clientX, sy0: e.clientY, alone: alone, away: { x0: 0, x1: 0, y0: 0, y1: 0 } };
+               sx0: e.clientX, sy0: e.clientY, alone: alone, away: { x0: 0, x1: 0, y0: 0, y1: 0 }, own: !!h.own };
       // an arc grabbed anywhere and dragged makes a new bend point there (as yEd); a click selects it
       if (h.e != null && !e.shiftKey && !h.grp) drag.grab = { k: h.e, P: P, sx: e.clientX, sy: e.clientY };
       mv = moving(alone);
@@ -4106,6 +4119,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
           easeMv(drag, P);
           var aw = drag.away; if (aw) aw.x0 = Math.min(aw.x0, drag.dx), aw.x1 = Math.max(aw.x1, drag.dx), aw.y0 = Math.min(aw.y0, drag.dy), aw.y1 = Math.max(aw.y1, drag.dy);
           if (mv.n.size) liveFit();   // the holders round it grow with it (grown)
+          ownDo('live', drag.made == null && !drag.keepE ? [drag.dx, drag.dy] : null);   // a format's own objects selected follow the selection (not a bend point of a line)
         }
         paint();
         return;
@@ -4157,11 +4171,12 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       if (band) {
         var bd = band; band = null;
         if (e.type === 'pointerup' && Math.hypot(e.clientX - bd.cx, e.clientY - bd.cy) < 5) { click({ h: bd.h, shift: bd.add }); return; }   // a click (with Shift: adds or takes out)
-        if (!bd.add) { shared.selN = []; shared.selP = []; shared.selE = []; }
+        if (!bd.add) { shared.selN = []; shared.selP = []; shared.selE = []; ownDo('clear'); }
         var a = [Math.min(bd.x, bd.x2), Math.min(bd.y, bd.y2)], c = [Math.max(bd.x, bd.x2), Math.max(bd.y, bd.y2)];
         nodes2.forEach(function (n, i) { var b = boxOf(i); if (shared.F.square(n.id) != null) return; if (b[0] >= a[0] && b[1] >= a[1] && b[0] + b[2] <= c[0] && b[1] + b[3] <= c[1] && shared.selN.indexOf(i) < 0) shared.selN.push(i); });
         var heldB = lockedPts();   // a line held by a part (a circle's): its bend points not taken, as by a click (hit)
         points.forEach(function (p, i) { var X = num(p, 'x'), Y2 = num(p, 'y'); if (!heldB.has(i) && X >= a[0] && Y2 >= a[1] && X <= c[0] && Y2 <= c[1] && shared.selP.indexOf(i) < 0) shared.selP.push(i); });
+        ownDo('area', a, c);   // a format's own objects wholly inside (CellDesigner's free texts)
         shared.part = null; paint(); return;
       }
       dragEnd(e);
@@ -4169,10 +4184,10 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     function click(t) {   // a click taken on release: selects, clears, or with Shift adds or takes out
       var hs = t.h;
       shared.part = null;
-      if (!hs) { if (!t.shift) { shared.selN = []; shared.selP = []; shared.selE = []; } paint(); return; }
+      if (!hs) { if (!t.shift) { shared.selN = []; shared.selP = []; shared.selE = []; ownDo('clear'); } paint(); return; }
       var li = hs.p != null ? shared.selP : hs.e != null ? shared.selE : shared.selN, ki = hs.p != null ? hs.p : hs.e != null ? hs.e : hs.n;
-      if (t.shift) { if (li.indexOf(ki) >= 0) li.splice(li.indexOf(ki), 1); else li.push(ki); }
-      else { shared.selN = hs.n != null ? [ki] : []; shared.selP = hs.p != null ? [ki] : []; shared.selE = hs.e != null ? [ki] : []; }
+      if (t.shift) { if (li.indexOf(ki) >= 0) li.splice(li.indexOf(ki), 1); else li.push(ki); ownDo('keep'); }   // a format's own objects stay selected with it
+      else { shared.selN = hs.n != null ? [ki] : []; shared.selP = hs.p != null ? [ki] : []; shared.selE = hs.e != null ? [ki] : []; ownDo('clear'); }
       paint();
     }
     // a compartment or a complex given a new box (its handles dragged, or Width and Height typed): in Full what no longer
@@ -4189,6 +4204,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
     function dragCancel() {   // Esc while a drag runs (a move, a resize, a line's end, a bend point, an area): nothing changed, the release after does nothing
       if (!drag && !band) return false;
+      ownDo('live', null);
       var d = drag; drag = null; band = null; mv = null; shared.poseNow = null; shared.loose = null;
       if (d && d.made != null) { setText(unpush()); parse(); shared.selP = []; shared.selE = [d.made - 1]; }   // a bend point this drag made: gone again
       else if (d && d.keepE) { shared.selE = d.keepE; shared.selP = []; }
@@ -4229,6 +4245,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       edges2.forEach(function (q, k) { if (ids.indexOf(q.id) >= 0) shared.selE.push(k); });   // its line stays selected
     }
     function dragEnd(e) {   // the end of a drag of the selection, a port or a resize
+      ownDo('live', null);
       var d = drag; drag = null; var sets = mv; mv = null; shared.poseNow = null;   // the file holds the pose from here (the drawing keeps it until drawn again)   // the moved groups and live arcs stay until the map is drawn again
       if (!d.port && !d.rs) shared.frozen = true;   // the copies too: the file now has the new places, the picture not yet
       if (d.port) {   // dragged: the port set; a click: that end selected, the line staying lit, for the arrow keys
@@ -4259,12 +4276,13 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       // a bend point of an arc selected keeps its arc
       if (d.made == null && !d.keepE && d.sx0 != null && e.type === 'pointerup' && Math.hypot(e.clientX - d.sx0, e.clientY - d.sy0) < 4) {
         unshift();
+        if (d.own) { ownDo('unpick'); paint(); return; }   // pressed on a format's own object: that one let go
         var out1 = function (list, k) { var j = list.indexOf(k); if (k != null && j >= 0) list.splice(j, 1); };
         if (d.p != null) out1(shared.selP, d.p); else if (d.e != null) out1(shared.selE, d.e); else out1(shared.selN, d.n);
         paint(); return;
       }
       if (d.made != null) { move(d.dx, d.dy); onNeighbour(sets ? sets.p : new Set([d.p])); fitAfter(); }   // one step for undo: made and moved
-      else if (d.dx || d.dy) { remember(false); var near0 = linesAt(sets.p); move(d.dx, d.dy, sets); fixMoved(sets.n, d.alone); onNeighbour(sets.p, 0, near0); if (d.keepE) { shared.selE = d.keepE; shared.selP = []; } fitAfter(); }   // what the drag showed moving (with Shift, the selection by itself)
+      else if (d.dx || d.dy) { remember(false); var near0 = linesAt(sets.p); move(d.dx, d.dy, sets); if (!d.keepE) ownDo('move', d.dx, d.dy); fixMoved(sets.n, d.alone); onNeighbour(sets.p, 0, near0); if (d.keepE) { shared.selE = d.keepE; shared.selP = []; } fitAfter(); }   // what the drag showed moving (with Shift, the selection by itself)
       else { unshift(); if (d.keepE) { shared.selE = d.keepE; shared.selP = []; } }   // a click with a slight jitter: nothing moved, nothing stays hidden (else a smooth bend
       // turns sharp: the arcs drawn as plain lines while waiting for a redraw that a move of zero never asks for)
       paint();
@@ -4323,12 +4341,13 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         e.preventDefault(); shared.part = null; keyGuides = null; shared.selP = [];
         shared.selN = nodes2.map(function (n, i) { return i; }).filter(function (i) { return shared.F.square(nodes2[i].id) == null; });
         shared.selE = edges2.map(function (x, k2) { return k2; });
+        ownDo('all');   // a format's own objects too (CellDesigner's free texts)
         paint(); return;
       }
       if (mod && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'z' && !e.shiftKey) back(undo, shared.redo); else back(shared.redo, undo); return; }   // a newer setting was taken by own.js first
       // Escape does one thing: a window, menu, list, help box, tool or line in hand closed first (their own listeners), the selection after
       if (e.key === 'Escape' && dragCancel()) { e.preventDefault(); return; }   // a drag under way put back first, as yEd
-      if (e.key === 'Escape') { if (e.defaultPrevented || ddOpen || tool || link || (helpBox && !helpBox.hidden)) return; shared.selN = []; shared.selP = []; shared.selE = []; shared.part = null; keyGuides = null; paint(); return; }
+      if (e.key === 'Escape') { if (e.defaultPrevented || ddOpen || tool || link || (helpBox && !helpBox.hidden)) return; shared.selN = []; shared.selP = []; shared.selE = []; shared.part = null; keyGuides = null; ownDo('clear'); paint(); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && shared.selP.length && !shared.selN.length) { e.preventDefault(); unbend(shared.selP); return; }
       var step = e.shiftKey ? 10 : 1, d = { arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, -step], arrowdown: [0, step] }[k];
       if (!d) return;
@@ -4352,7 +4371,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         if (whyK) return;   // refused: nothing moves, nothing said
       }
       if (!keyRun) keyNear = linesAt(ks.p);   // the lines as the run of keys found them
-      remember(true); move(d[0], d[1], ks); keyShift(ks, d[0], d[1]); keyGuides = bp != null ? bendGuides(bp) : null; paint();
+      remember(true); move(d[0], d[1], ks); if (!pt0) ownDo('move', d[0], d[1]); keyShift(ks, d[0], d[1]); keyGuides = bp != null ? bendGuides(bp) : null; paint();
       var kids = movedIds(ks);
       keyRun = keyRun || [0, 0]; keyRun[0] += d[0]; keyRun[1] += d[1];   // the keys' move since the last settling
       keyDue = function () {   // what holds what settled as after a plain drag (regroup), the holders grown
@@ -4371,4 +4390,4 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { ownGroup, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
