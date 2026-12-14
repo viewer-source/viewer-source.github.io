@@ -14888,8 +14888,8 @@
     var c = V.chosen, rows = V.listRows(), ids = rows.map(function(r2) {
       return r2[0];
     });
-    var lit2 = document.querySelectorAll("#m2-list .m2-map.m2-on:not(.m2-binned)");
-    var here2 = ids.indexOf(c.id) >= 0 ? c.id : lit2.length === 1 ? lit2[0].dataset.id : null;
+    var lit3 = document.querySelectorAll("#m2-list .m2-map.m2-on:not(.m2-binned)");
+    var here2 = ids.indexOf(c.id) >= 0 ? c.id : lit3.length === 1 ? lit3[0].dataset.id : null;
     var skip = rowIds.concat(here2 ? [here2] : []), at2 = here2 ? ids.indexOf(here2) : Math.max.apply(null, skip.map(function(id) {
       return ids.indexOf(id);
     }));
@@ -21246,7 +21246,7 @@
         ["Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click", "a line\u2019s bends drawn sharp, rounded or curved, offered once it has bend points; the right click acts on the lines selected with it; Apply to all lines gives every line its bends and width (a straight line its width)", "SBGN-ML, GraphML"],
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
-        ["Right click on a node of a selection: Make a circle (Settings, Circles)", "the selected nodes joined in one loop put on a circle: molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes. With Process on its line ticked too: every member at its own angle, each process turned with the circle, any number of processes", "SBGN-ML, GraphML"],
+        ["Right click on a node of a selection: Make a circle (Settings, Circles)", "the loop through the selected nodes put on a circle (nodes not selected may close it; lit on the map while the pointer is on the item): molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes. With Process on its line ticked too: every member at its own angle, each process turned with the circle, any number of processes", "SBGN-ML, GraphML"],
         ["Right click on empty space: Add circle (Settings, Circles)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it, when Process on its line is ticked too), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside moves it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; Distribute nodes evenly on its right-click spreads its members with equal room between them (processes at the four places and members lined up with a node off the circle stay; several members selected: only they move); a member's right-click: Take off the circle", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
@@ -28997,6 +28997,7 @@
   var RING_FOLLOW;
   var PLACES3;
   var OFF;
+  var lit2;
   var escFor;
   var sel;
   var selKey;
@@ -29689,60 +29690,225 @@
     });
     return out;
   }
-  function loopOf(sel0, free2) {
-    var S = new Set(sel0.filter(placeable)), nb = {}, deg = function(i) {
-      var n = 0;
-      for (var j in nb[i]) n += nb[i][j];
-      return n;
-    };
-    S.forEach(function(i) {
-      nb[i] = {};
+  function repOf(i) {
+    for (var g = 0; g < 50 && nodes2[i].up != null && nodes2[nodes2[i].up] && !nodes2[nodes2[i].up].comp; g++) i = nodes2[i].up;
+    return i;
+  }
+  function isGate(i) {
+    return !!nodes2[i].hub && nodes2[i].shape.kind === "Operator";
+  }
+  var fgMemo;
+  function flowGraph() {
+    if (fgMemo && fgMemo[0] === shared.text && fgMemo[1] === nodes2) return fgMemo[2];
+    var E = [], adj = {}, ins = {};
+    edges2.forEach(function(e, k) {
+      if (e.s == null || e.t == null) return;
+      var a = repOf(e.s), b = repOf(e.t);
+      if (a === b || !placeable(a) || !placeable(b) || isGate(a) || isGate(b)) return;
+      var ra = isProc(e.s) ? hubEnd(k, 0) : "m", rb = isProc(e.t) ? hubEnd(k, 1) : "m", ab, ba;
+      if (ra !== "m" && ra !== "in" && ra !== "out" || rb !== "m" && rb !== "in") return;
+      if (ra === "out") {
+        ab = true;
+        ba = false;
+      } else if (ra === "in") {
+        ab = false;
+        ba = true;
+      } else if (rb === "in") {
+        ab = true;
+        ba = false;
+        if (isProc(e.t)) ins[e.t] = 1;
+      } else {
+        var h0 = e.arr && e.arr[0] !== "none", h1 = e.arr && e.arr[1] !== "none";
+        ab = h1 || !h0;
+        ba = h0 || !h1;
+      }
+      if (ra === "in") ins[e.s] = 1;
+      E.push({ a, b, k, ab, ba, pa: isProc(e.s) ? e.s : -1, pb: isProc(e.t) ? e.t : -1 });
     });
-    edges2.forEach(function(e) {
-      if (e.s != null && e.t != null && e.s !== e.t && S.has(e.s) && S.has(e.t)) {
-        nb[e.s][e.t] = (nb[e.s][e.t] || 0) + 1;
-        nb[e.t][e.s] = (nb[e.t][e.s] || 0) + 1;
+    E.forEach(function(x) {
+      if (x.pa >= 0 && !ins[x.pa] || x.pb >= 0 && !ins[x.pb]) {
+        x.ab = x.ba = true;
       }
     });
-    var gone = true;
-    while (gone) {
-      gone = false;
-      S.forEach(function(i) {
-        if (deg(i) < 2) {
-          S.delete(i);
-          Object.keys(nb[i]).forEach(function(j) {
-            delete nb[j][i];
-          });
-          gone = true;
-        }
+    E.forEach(function(x, j) {
+      (adj[x.a] = adj[x.a] || []).push(j);
+      (adj[x.b] = adj[x.b] || []).push(j);
+    });
+    var G2 = { E, adj };
+    fgMemo = [shared.text, nodes2, G2];
+    return G2;
+  }
+  function labelOf(i) {
+    var l = nodes2[i].el && nodes2[i].el.getElementsByTagNameNS(Y, "NodeLabel")[0];
+    return l ? l.textContent.trim() : "";
+  }
+  function loopsIn(G2, S, V2, one) {
+    var inS = {}, rank = {}, region = {}, nbs = function(i) {
+      var o = [];
+      (G2.adj[i] || []).forEach(function(j) {
+        var x = G2.E[j];
+        o.push([x.a === i ? x.b : x.a, "e" + j]);
       });
-    }
-    if (!S.size) return null;
-    var bad = false;
+      V2.forEach(function(v, j) {
+        if (v[0] === i) o.push([v[1], "v" + j]);
+        else if (v[1] === i) o.push([v[0], "v" + j]);
+      });
+      return o;
+    };
     S.forEach(function(i) {
-      if (deg(i) !== 2) bad = true;
+      inS[i] = 1;
+      region[i] = 1;
     });
-    if (bad) return null;
-    var first = S.values().next().value, order = [first], prev = null, cur = first;
-    for (; ; ) {
-      var nx = Object.keys(nb[cur]).map(Number).filter(function(j) {
-        return j !== prev;
-      })[0];
-      if (nx === first || nx == null) break;
-      order.push(nx);
-      prev = cur;
-      cur = nx;
-    }
-    if (order.length !== S.size) return null;
-    var fwd = 0;
-    order.forEach(function(i, j) {
-      var n2 = order[(j + 1) % order.length];
-      edges2.forEach(function(e) {
-        if (e.s === i && e.t === n2) fwd++;
-        else if (e.s === n2 && e.t === i) fwd--;
+    var front = S.slice(), size = S.length;
+    for (var d = 0; d < 3 && size <= 300; d++) {
+      var nx = [];
+      front.forEach(function(i) {
+        nbs(i).forEach(function(q) {
+          if (!region[q[0]]) {
+            region[q[0]] = 1;
+            size++;
+            nx.push(q[0]);
+          }
+        });
       });
+      front = nx;
+    }
+    if (size > 300) {
+      region = {};
+      S.forEach(function(i) {
+        region[i] = 1;
+        nbs(i).forEach(function(q) {
+          region[q[0]] = 1;
+        });
+      });
+    }
+    var ids = Object.keys(region).map(Number).sort(function(x, y) {
+      return (inS[y] || 0) - (inS[x] || 0) || x - y;
     });
-    if (fwd < 0) order.reverse();
+    ids.forEach(function(i, r) {
+      rank[i] = r;
+    });
+    var maxL = one ? 7 : 2 * S.length + 6, found = [], seen2 = {}, steps = 0;
+    S.slice().sort(function(x, y) {
+      return rank[x] - rank[y];
+    }).forEach(function(v) {
+      if (found.length >= 2e3 || steps > 2e5) return;
+      var path = [v], via = [], on2 = {}, uns = 0, run = 0;
+      on2[v] = 1;
+      (function walk2(i) {
+        if (found.length >= 2e3 || ++steps > 2e5) return;
+        var ns = nbs(i);
+        for (var t = 0; t < ns.length; t++) {
+          var u = ns[t][0], w = ns[t][1];
+          if (!region[u]) continue;
+          if (u === v) {
+            if (path.length < 2 || path.length === 2 && via[0] === w) continue;
+            if (path.length >= 3 && rank[path[1]] > rank[path[path.length - 1]]) continue;
+            var key = path.join(",");
+            if (path.length === 2) key = path.slice().sort().join(",");
+            if (!seen2[key]) {
+              seen2[key] = 1;
+              found.push({ order: path.slice(), via: via.concat([w]) });
+            }
+            continue;
+          }
+          if (on2[u] || rank[u] < rank[v] || path.length >= maxL) continue;
+          var s = !!inS[u];
+          if (!s && (run + 1 > 6 || uns + 1 > 6 + S.length)) continue;
+          path.push(u);
+          via.push(w);
+          on2[u] = 1;
+          var run0 = run;
+          run = s ? 0 : run + 1;
+          if (!s) uns++;
+          walk2(u);
+          path.pop();
+          via.pop();
+          delete on2[u];
+          run = run0;
+          if (!s) uns--;
+        }
+      })(v);
+    });
+    return found;
+  }
+  function loopFor(sel0, free2, rc) {
+    var G2 = flowGraph(), S = [], one;
+    sel0.forEach(function(i) {
+      var r = repOf(i);
+      if (placeable(r) && !isGate(r) && S.indexOf(r) < 0) S.push(r);
+    });
+    if (!S.length) return null;
+    S.sort(function(x, y) {
+      return x - y;
+    });
+    one = S.length === 1;
+    var rcR = rc != null ? repOf(rc) : -1, inS = {};
+    S.forEach(function(i) {
+      inS[i] = 1;
+    });
+    var dirOk = function(a, b, w) {
+      if (w[0] === "v") return true;
+      var x = G2.E[+w.slice(1)];
+      return x.a === a ? x.ab : x.ba;
+    };
+    var judge = function(L, needV) {
+      var out = [];
+      L.forEach(function(l) {
+        var o = l.order, n = o.length, sc = 0, fill = 0;
+        if (needV && !l.via.some(function(w) {
+          return w[0] === "v";
+        })) return;
+        o.forEach(function(i, j) {
+          if (inS[i]) sc++;
+          else if (inS[o[(j + n - 1) % n]] && inS[o[(j + 1) % n]]) fill++;
+        });
+        var un = n - sc, cnt = un - fill;
+        if (cnt > 6 || !one && cnt * 3 > n) return;
+        if (one && un > 6) return;
+        var fw = o.every(function(i, j) {
+          return dirOk(i, o[(j + 1) % n], l.via[j]);
+        }), bw = o.every(function(i, j) {
+          return dirOk(o[(j + 1) % n], i, l.via[j]);
+        });
+        if (one && !(fw || bw)) return;
+        out.push({ l, key: [-sc, un, o.indexOf(rcR) >= 0 ? 0 : 1, fw || bw ? 0 : 1, n], fw, bw });
+      });
+      out.sort(function(p, q) {
+        for (var t = 0; t < 5; t++) if (p.key[t] !== q.key[t]) return p.key[t] - q.key[t];
+        return 0;
+      });
+      if (!out.length) return null;
+      if (out.length > 1 && out[0].key.join() === out[1].key.join()) return "tie";
+      return out[0];
+    };
+    var best = judge(loopsIn(G2, S, [], one), false);
+    if (!best) {
+      var V2 = [];
+      S.forEach(function(a, j) {
+        if (isProc(a)) return;
+        var la = labelOf(a);
+        if (!la) return;
+        S.slice(j + 1).forEach(function(b) {
+          if (!isProc(b) && labelOf(b) === la && nodes2[b].shape.kind === nodes2[a].shape.kind) V2.push([a, b]);
+        });
+      });
+      if (V2.length) best = judge(loopsIn(G2, S, V2, one), true);
+    }
+    if (!best || best === "tie") return null;
+    var order = best.l.order.slice();
+    if (!best.fw && best.bw) order.reverse();
+    else if (!best.fw && !best.bw) {
+      var f = 0;
+      order.forEach(function(i, j) {
+        var n2 = order[(j + 1) % order.length];
+        G2.E.forEach(function(x) {
+          if (x.a === i && x.b === n2) f += (x.ab ? 1 : 0) - (x.ba ? 1 : 0);
+          else if (x.a === n2 && x.b === i) f += (x.ba ? 1 : 0) - (x.ab ? 1 : 0);
+        });
+      });
+      if (f < 0) order.reverse();
+    }
     if (!free2 && order.filter(isProc).length > 4) return null;
     return order;
   }
@@ -29791,29 +29957,6 @@
       }
     }
     return A;
-  }
-  function loopFor(sel0, free2) {
-    var order = loopOf(sel0, free2);
-    if (order || sel0.length > 30) return order;
-    var inSel = new Set(sel0), seen2 = {}, cand = [];
-    edges2.forEach(function(e) {
-      if (e.s == null || e.t == null || e.s === e.t) return;
-      [[e.s, e.t], [e.t, e.s]].forEach(function(st) {
-        if (inSel.has(st[0]) || !inSel.has(st[1]) || !placeable(st[0])) return;
-        var o = seen2[st[0]] || (seen2[st[0]] = {});
-        o[st[1]] = 1;
-        if (Object.keys(o).length === 2) cand.push(st[0]);
-      });
-    });
-    var found = null;
-    for (var k = 0; k < cand.length; k++) {
-      var o2 = loopOf(sel0.concat([cand[k]]), free2);
-      if (o2 && o2.indexOf(cand[k]) >= 0) {
-        if (found) return null;
-        found = o2;
-      }
-    }
-    return found;
   }
   function wrapPi(a) {
     return Math.atan2(Math.sin(a), Math.cos(a));
@@ -30033,8 +30176,9 @@
     });
     return { C, at: at2, turn: turn2 };
   }
-  function make() {
-    var free2 = !!(V.beads && V.circles), order = loopFor(shared.selN.slice(), free2);
+  function make(kept) {
+    var free2 = !!(V.beads && V.circles), order = kept ? kept.slice() : loopFor(shared.selN.slice(), free2);
+    lit2 = null;
     if (!order) return;
     var how = placeIn(order, free2) || placeEven(order, free2), C = how.C;
     var c = { id: "", x: C[0], y: C[1], r: C[2], m: order.map(function(i) {
@@ -30281,6 +30425,16 @@
       });
       if (drag2 && drag2.k === k && drag2.hd && drag2.Q) over.push('<text class="m2-ed-cdiam" x="' + f1(sx(drag2.Q[0]) + 14) + '" y="' + f1(sy(drag2.Q[1]) + 22) + '">' + Math.round(2 * C[2]) + "</text>");
     });
+    if (lit2 && !document.querySelector(".m2-cx")) lit2 = null;
+    if (lit2) {
+      var ix0 = idx();
+      lit2.forEach(function(id) {
+        var i = ix0[id];
+        if (i == null) return;
+        var bb = boxOf(i), o = 3;
+        over.push('<rect class="m2-ed-ringlit" data-n="' + id + '" x="' + f1(sx(bb[0]) - o) + '" y="' + f1(sy(bb[1]) - o) + '" width="' + f1(bb[2] * V.z + 2 * o) + '" height="' + f1(bb[3] * V.z + 2 * o) + '" rx="3" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>');
+      });
+    }
     propsMark(L);
   }
   var blk;
@@ -31537,6 +31691,8 @@
     PLACES3 = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
     OFF = Math.PI / 720;
     escFor = false;
+    lit2 = null;
+    fgMemo = null;
     sel = -1;
     hov = -1;
     tap = null;
@@ -31633,7 +31789,35 @@
         distribute(es.k, es.ms);
       };
       if (!V.circles) return q.off ? q : null;
-      if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2 && loopFor(shared.selN.slice(), !!(V.beads && V.circles))) q.make = make;
+      var lp = h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 ? loopFor(shared.selN.slice(), !!(V.beads && V.circles), h.n) : null;
+      if (lp) {
+        q.make = function() {
+          make(lp);
+        };
+        q.lit = function(show) {
+          lit2 = show ? lp.map(function(i) {
+            return nodes2[i].id;
+          }) : null;
+          paint();
+          if (show) {
+            var off2 = function() {
+              document.removeEventListener("keydown", off2, true);
+              window.removeEventListener("pointerdown", off2, true);
+              if (lit2) setTimeout(function() {
+                if (!document.querySelector(".m2-cx")) {
+                  lit2 = null;
+                  paint();
+                }
+              }, 0);
+            };
+            document.addEventListener("keydown", off2, true);
+            window.addEventListener("pointerdown", off2, true);
+          }
+        };
+        window.m2EditLoop = lp.map(function(i) {
+          return nodes2[i].id;
+        });
+      }
       if (!q.off && !q.make && emptyClick() && !edgeAt(rclick)) {
         var P = rclick.slice();
         return { add: function() {

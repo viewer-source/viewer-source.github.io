@@ -576,6 +576,7 @@ page, so its styles keep the base they were made on).
   #m2-edit-layer .m2-ed-ring { fill: none; stroke: none; pointer-events: none; }   /* a circle while editing (circles.js): its place only */
   #m2-edit-layer .m2-ed-ringgap { fill: none; stroke: #d0d0d0; stroke-width: 1; pointer-events: none; }   /* drawn, never in an image: light grey, solid, only where its own lines and members leave it uncovered */
   #m2-edit-layer .m2-ed-ringsel { fill: none; stroke: #9aa0a6; stroke-opacity: .3; pointer-events: none; }
+  #m2-edit-layer .m2-ed-ringlit { fill: none; stroke: #9aa0a6; stroke-opacity: .55; pointer-events: none; }   /* the loop Make a circle would take, while the pointer is on the item (circles.js) */
   #m2-edit-layer .m2-ed-ringhov { fill: none; stroke: #9aa0a6; stroke-opacity: .15; pointer-events: none; }   /* the pointer inside a circle not selected */
   #m2-edit-layer .m2-ed-cdiam { font: 12px Arial, sans-serif; fill: #5f6368; pointer-events: none; }   /* a circle's diameter by the pointer while its handle is dragged (circles.js) */
   #m2-edit-layer .m2-ed-band { fill: none; stroke: #9aa0a6; stroke-width: 1.5; }   /* the area being selected: a solid grey outline, no fill */
@@ -5709,7 +5710,10 @@ page, so its styles keep the base they were made on).
       if (packHere) item(box, 'Repack complex', packHere);
       if (ringQ && ringQ.off) item(box, 'Take off the circle', ringQ.off);   // a member of a circle: it leaves, the rest stays
       if (ringQ && ringQ.even) item(box, 'Distribute nodes evenly', ringQ.even);   // the members of a circle spread evenly round it (several selected: only they)
-      if (ringQ && ringQ.make) item(box, 'Make a circle', ringQ.make);   // last of the changing items: a layout of several nodes, rarely used
+      if (ringQ && ringQ.make) {   // last of the changing items: a layout of several nodes, rarely used
+        var mkB = item(box, 'Make a circle', ringQ.make);
+        if (ringQ.lit) { mkB.addEventListener('pointerenter', function () { ringQ.lit(true); }); mkB.addEventListener('pointerleave', function () { ringQ.lit(false); }); mkB.addEventListener('focus', function () { ringQ.lit(true); }); mkB.addEventListener('blur', function () { ringQ.lit(false); }); }   // the loop it takes lit on the map while the pointer or the keys are on it
+      }
       if (mac && mac.tail && mac.tail.length && box.lastChild && !box.lastChild.classList.contains('m2-sep')) sep(box);   // selection: a group of its own between changing and Delete
       if (mac && mac.tail) mac.tail.forEach(function (q) { item(box, q[0], q[1]); });
       if (del) { if (box.lastChild && !box.lastChild.classList.contains('m2-sep')) sep(box); item(box, ringQ && ringQ.del === del && ringQ.delName || 'Delete', del, '<span class="m2-cx-key">' + (/mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent) ? '\u232B' : 'Del') + '</span>'); }   // the line also after a submenu item; its key beside it, as Switch to edit's

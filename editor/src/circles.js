@@ -22,6 +22,7 @@ import { livePose } from './live.js';
     // there (the renderer turns its square with it); the four places are the case where the tangent is level or upright.
     var KEY, THETA, TOL, ADD_R, ANT, ARROW, RING_FOLLOW;   // set in __run1
     var PLACES, OFF;   // top, right, bottom, left: the circle level or upright there; OFF: how far from one a process counts as turned
+    var lit;   // the loop Make a circle would take, by node id, while the pointer is on the menu item (B5)
     var escFor, sel, selKey, tap, drag, snapAt, busy, loose, slid, railed1, hov;   // hov: the circle the pointer is inside, over free space (a faint band)   // busy: a circle's own writing under way, its readings not followed; loose: { id, ids, cid } a member dragged off its circle, its circle lines, its circle; slid: the members a mixed selection's drag slides on their circles, as last shown (slide)
     function active() { return on && V.current === map && !!shared.text && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends() && !!shared.F.circles; }
     function store() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }   // circles an earlier version kept in this browser, taken into the file (takeIn)
@@ -442,23 +443,129 @@ import { livePose } from './live.js';
       return out;
     }
 
-    // ---- Make a circle: the selected nodes joined in one loop by their lines, put on a new circle, one undo step
-    function loopOf(sel0, free) {   // the loop's nodes in order, or null where there is none to take (none, branches, two loops, over four processes); free: processes at any angle
-      // nb[i]: neighbour -> how many lines join them, so two nodes joined both ways are a loop of two
-      var S = new Set(sel0.filter(placeable)), nb = {}, deg = function (i) { var n = 0; for (var j in nb[i]) n += nb[i][j]; return n; };
-      S.forEach(function (i) { nb[i] = {}; });
-      edges2.forEach(function (e) { if (e.s != null && e.t != null && e.s !== e.t && S.has(e.s) && S.has(e.t)) { nb[e.s][e.t] = (nb[e.s][e.t] || 0) + 1; nb[e.t][e.s] = (nb[e.t][e.s] || 0) + 1; } });
-      var gone = true;
-      while (gone) { gone = false; S.forEach(function (i) { if (deg(i) < 2) { S.delete(i); Object.keys(nb[i]).forEach(function (j) { delete nb[j][i]; }); gone = true; } }); }
-      if (!S.size) return null;
-      var bad = false; S.forEach(function (i) { if (deg(i) !== 2) bad = true; });
-      if (bad) return null;
-      var first = S.values().next().value, order = [first], prev = null, cur = first;
-      for (;;) { var nx = Object.keys(nb[cur]).map(Number).filter(function (j) { return j !== prev; })[0]; if (nx === first || nx == null) break; order.push(nx); prev = cur; cur = nx; }
-      if (order.length !== S.size) return null;
-      var fwd = 0;   // the flow's way round: lines from each node to the next
-      order.forEach(function (i, j) { var n2 = order[(j + 1) % order.length]; edges2.forEach(function (e) { if (e.s === i && e.t === n2) fwd++; else if (e.s === n2 && e.t === i) fwd--; }); });
-      if (fwd < 0) order.reverse();
+    // ---- Make a circle finds the loop (notes/make-a-circle/forgiving.md, B): looked for in the flow lines through the
+    // selected nodes, not only among them; one Make a circle makes one circle. Flow lines only (point 2): a process's
+    // consumption and production, a line between two molecules; never a modifier, never a logic arc, so a logic gate is
+    // never taken. A node inside a complex counts as its complex, its lines as the complex's (point 17).
+    function repOf(i) { for (var g = 0; g < 50 && nodes2[i].up != null && nodes2[nodes2[i].up] && !nodes2[nodes2[i].up].comp; g++) i = nodes2[i].up; return i; }
+    function isGate(i) { return !!nodes2[i].hub && nodes2[i].shape.kind === 'Operator'; }
+    // the flow graph, once per text: E [{ a, b, k, ab, ba }] (ab: the flow may run a to b), adj: node -> indexes into E,
+    // sorted, so the search runs the same way every time (point 18)
+    var fgMemo;   // set in __run1
+    function flowGraph() {
+      if (fgMemo && fgMemo[0] === shared.text && fgMemo[1] === nodes2) return fgMemo[2];
+      var E = [], adj = {}, ins = {};
+      edges2.forEach(function (e, k) {
+        if (e.s == null || e.t == null) return;
+        var a = repOf(e.s), b = repOf(e.t);
+        if (a === b || !placeable(a) || !placeable(b) || isGate(a) || isGate(b)) return;
+        var ra = isProc(e.s) ? hubEnd(k, 0) : 'm', rb = isProc(e.t) ? hubEnd(k, 1) : 'm', ab, ba;
+        if ((ra !== 'm' && ra !== 'in' && ra !== 'out') || (rb !== 'm' && rb !== 'in')) return;   // a modifier: no flow
+        if (ra === 'out') { ab = true; ba = false; }   // a production
+        else if (ra === 'in') { ab = false; ba = true; }   // a consumption drawn from the process
+        else if (rb === 'in') { ab = true; ba = false; if (isProc(e.t)) ins[e.t] = 1; }   // a consumption
+        else { var h0 = e.arr && e.arr[0] !== 'none', h1 = e.arr && e.arr[1] !== 'none'; ab = h1 || !h0; ba = h0 || !h1; }   // two molecules: by the arrowheads, both ways with none or two
+        if (ra === 'in') ins[e.s] = 1;
+        E.push({ a: a, b: b, k: k, ab: ab, ba: ba, pa: isProc(e.s) ? e.s : -1, pb: isProc(e.t) ? e.t : -1 });
+      });
+      E.forEach(function (x) { if ((x.pa >= 0 && !ins[x.pa]) || (x.pb >= 0 && !ins[x.pb])) { x.ab = x.ba = true; } });   // a reversible step (productions only): either way
+      E.forEach(function (x, j) { (adj[x.a] = adj[x.a] || []).push(j); (adj[x.b] = adj[x.b] || []).push(j); });
+      var G = { E: E, adj: adj };
+      fgMemo = [shared.text, nodes2, G];
+      return G;
+    }
+    function labelOf(i) { var l = nodes2[i].el && nodes2[i].el.getElementsByTagNameNS(Y, 'NodeLabel')[0]; return l ? l.textContent.trim() : ''; }
+    // the loops through the selection S (node indexes, reps), in the flow graph G plus links V2 (the clone pairs' joins,
+    // B7: [a, b]); each loop's nodes in order, found once; bounded by counts (B6), never by time
+    function loopsIn(G, S, V2, one) {
+      var inS = {}, rank = {}, region = {}, nbs = function (i) { var o = []; (G.adj[i] || []).forEach(function (j) { var x = G.E[j]; o.push([x.a === i ? x.b : x.a, 'e' + j]); }); V2.forEach(function (v, j) { if (v[0] === i) o.push([v[1], 'v' + j]); else if (v[1] === i) o.push([v[0], 'v' + j]); }); return o; };
+      S.forEach(function (i) { inS[i] = 1; region[i] = 1; });
+      var front = S.slice(), size = S.length;
+      for (var d = 0; d < 3 && size <= 300; d++) {   // the nodes within 3 lines of a selected node, at most 300
+        var nx = [];
+        front.forEach(function (i) { nbs(i).forEach(function (q) { if (!region[q[0]]) { region[q[0]] = 1; size++; nx.push(q[0]); } }); });
+        front = nx;
+      }
+      if (size > 300) { region = {}; S.forEach(function (i) { region[i] = 1; nbs(i).forEach(function (q) { region[q[0]] = 1; }); }); }   // more: the selected nodes and their direct neighbours only
+      var ids = Object.keys(region).map(Number).sort(function (x, y) { return (inS[y] || 0) - (inS[x] || 0) || x - y; });
+      ids.forEach(function (i, r) { rank[i] = r; });
+      var maxL = one ? 7 : 2 * S.length + 6, found = [], seen = {}, steps = 0;
+      S.slice().sort(function (x, y) { return rank[x] - rank[y]; }).forEach(function (v) {
+        if (found.length >= 2000 || steps > 200000) return;
+        var path = [v], via = [], on = {}, uns = 0, run = 0;
+        on[v] = 1;
+        (function walk(i) {
+          if (found.length >= 2000 || ++steps > 200000) return;
+          var ns = nbs(i);
+          for (var t = 0; t < ns.length; t++) {
+            var u = ns[t][0], w = ns[t][1];
+            if (!region[u]) continue;
+            if (u === v) {   // closed
+              if (path.length < 2 || (path.length === 2 && via[0] === w)) continue;
+              if (path.length >= 3 && rank[path[1]] > rank[path[path.length - 1]]) continue;   // each loop once: the other way round skipped
+              var key = path.join(',');
+              if (path.length === 2) key = path.slice().sort().join(',');
+              if (!seen[key]) { seen[key] = 1; found.push({ order: path.slice(), via: via.concat([w]) }); }
+              continue;
+            }
+            if (on[u] || rank[u] < rank[v] || path.length >= maxL) continue;
+            var s = !!inS[u];
+            if (!s && (run + 1 > 6 || uns + 1 > 6 + S.length)) continue;
+            path.push(u); via.push(w); on[u] = 1; var run0 = run; run = s ? 0 : run + 1; if (!s) uns++;
+            walk(u);
+            path.pop(); via.pop(); delete on[u]; run = run0; if (!s) uns--;
+          }
+        })(v);
+      });
+      return found;
+    }
+    // the loop Make a circle takes (B2): most selected nodes on it; fewest not selected added; holding the right-clicked
+    // node; running one way round; shortest. Nodes not selected at most 6 and a third of the loop, a node between two
+    // selected neighbours not counted (a selection of only the molecules, or only the processes, takes the steps or
+    // molecules between them). A selection of one: the shortest loop running one way round through it, the only such.
+    // A tie on all five: none. Then null where over four processes need the four places (point 3)
+    function loopFor(sel0, free, rc) {
+      var G = flowGraph(), S = [], one;
+      sel0.forEach(function (i) { var r = repOf(i); if (placeable(r) && !isGate(r) && S.indexOf(r) < 0) S.push(r); });
+      if (!S.length) return null;
+      S.sort(function (x, y) { return x - y; });
+      one = S.length === 1;
+      var rcR = rc != null ? repOf(rc) : -1, inS = {}; S.forEach(function (i) { inS[i] = 1; });
+      var dirOk = function (a, b, w) {   // the flow may run a to b on link w
+        if (w[0] === 'v') return true;
+        var x = G.E[+w.slice(1)]; return x.a === a ? x.ab : x.ba;
+      };
+      var judge = function (L, needV) {
+        var out = [];
+        L.forEach(function (l) {
+          var o = l.order, n = o.length, sc = 0, fill = 0;
+          if (needV && !l.via.some(function (w) { return w[0] === 'v'; })) return;
+          o.forEach(function (i, j) { if (inS[i]) sc++; else if (inS[o[(j + n - 1) % n]] && inS[o[(j + 1) % n]]) fill++; });
+          var un = n - sc, cnt = un - fill;
+          if (cnt > 6 || (!one && cnt * 3 > n)) return;
+          if (one && un > 6) return;
+          var fw = o.every(function (i, j) { return dirOk(i, o[(j + 1) % n], l.via[j]); }), bw = o.every(function (i, j) { return dirOk(o[(j + 1) % n], i, l.via[j]); });
+          if (one && !(fw || bw)) return;
+          out.push({ l: l, key: [-sc, un, o.indexOf(rcR) >= 0 ? 0 : 1, fw || bw ? 0 : 1, n], fw: fw, bw: bw });
+        });
+        out.sort(function (p, q) { for (var t = 0; t < 5; t++) if (p.key[t] !== q.key[t]) return p.key[t] - q.key[t]; return 0; });
+        if (!out.length) return null;
+        if (out.length > 1 && out[0].key.join() === out[1].key.join()) return 'tie';
+        return out[0];
+      };
+      var best = judge(loopsIn(G, S, [], one), false);
+      if (!best) {   // two glyphs of one molecule both selected close a loop no lines close (B7): side by side, an open stretch between
+        var V2 = [];
+        S.forEach(function (a, j) { if (isProc(a)) return; var la = labelOf(a); if (!la) return; S.slice(j + 1).forEach(function (b) { if (!isProc(b) && labelOf(b) === la && nodes2[b].shape.kind === nodes2[a].shape.kind) V2.push([a, b]); }); });
+        if (V2.length) best = judge(loopsIn(G, S, V2, one), true);
+      }
+      if (!best || best === 'tie') return null;
+      var order = best.l.order.slice();
+      if (!best.fw && best.bw) order.reverse();   // the flow's way round
+      else if (!best.fw && !best.bw) {   // mixed: the way most of its lines run
+        var f = 0; order.forEach(function (i, j) { var n2 = order[(j + 1) % order.length]; G.E.forEach(function (x) { if (x.a === i && x.b === n2) f += (x.ab ? 1 : 0) - (x.ba ? 1 : 0); else if (x.a === n2 && x.b === i) f += (x.ba ? 1 : 0) - (x.ab ? 1 : 0); }); });
+        if (f < 0) order.reverse();
+      }
       if (!free && order.filter(isProc).length > 4) return null;
       return order;
     }
@@ -484,29 +591,6 @@ import { livePose } from './live.js';
         for (var t = 0; t < n; t++) { var j = (s + t) % n; A[j] = a; a += 2 * Math.PI * w[j] / tot; }
       }
       return A;
-    }
-    // the loop Make a circle takes from the selection: the selection's own, else the one a single node not selected closes
-    // (joined to two or more selected, the only such node that makes a loop holding it); null where neither. Tried only for
-    // up to 30 selected, so a right-click on a large selection stays one pass over the lines
-    function loopFor(sel0, free) {
-      var order = loopOf(sel0, free);
-      if (order || sel0.length > 30) return order;
-      var inSel = new Set(sel0), seen = {}, cand = [];
-      edges2.forEach(function (e) {
-        if (e.s == null || e.t == null || e.s === e.t) return;
-        [[e.s, e.t], [e.t, e.s]].forEach(function (st) {
-          if (inSel.has(st[0]) || !inSel.has(st[1]) || !placeable(st[0])) return;
-          var o = seen[st[0]] || (seen[st[0]] = {});
-          o[st[1]] = 1;
-          if (Object.keys(o).length === 2) cand.push(st[0]);
-        });
-      });
-      var found = null;
-      for (var k = 0; k < cand.length; k++) {
-        var o2 = loopOf(sel0.concat([cand[k]]), free);
-        if (o2 && o2.indexOf(cand[k]) >= 0) { if (found) return null; found = o2; }
-      }
-      return found;
     }
     // ---- Make a circle in place (notes/make-a-circle/forgiving.md, A): the circle fitted through where the loop lies, the
     // molecules kept at their angles and taken along their radii onto it, the processes in the middle of their gaps (at
@@ -637,8 +721,9 @@ import { livePose } from './live.js';
       order.forEach(function (i, j) { var id = nodes2[i].id; at[id] = A[j]; if (!one) turn[id] = wrapPi(A[j] - angleOf(C, cs[j])); });
       return { C: C, at: at, turn: turn };
     }
-    function make() {
-      var free = !!(V.beads && V.circles), order = loopFor(shared.selN.slice(), free);
+    function make(kept) {   // kept: the loop found at the right-click (point 18), so the menu's preview and the circle agree
+      var free = !!(V.beads && V.circles), order = kept ? kept.slice() : loopFor(shared.selN.slice(), free);
+      lit = null;
       if (!order) return;
       var how = placeIn(order, free) || placeEven(order, free), C = how.C;
       var c = { id: '', x: C[0], y: C[1], r: C[2], m: order.map(function (i) { return nodes2[i].id; }) }, ids = c.m.slice();
@@ -779,6 +864,8 @@ import { livePose } from './live.js';
         if (drag && drag.k === k && drag.ghosts) drag.ghosts.forEach(function (b) { over.push('<rect class="m2-ed-ghost" x="' + f1(sx(b[0])) + '" y="' + f1(sy(b[1])) + '" width="' + f1(b[2] * V.z) + '" height="' + f1(b[3] * V.z) + '"/>'); });
         if (drag && drag.k === k && drag.hd && drag.Q) over.push('<text class="m2-ed-cdiam" x="' + f1(sx(drag.Q[0]) + 14) + '" y="' + f1(sy(drag.Q[1]) + 22) + '">' + Math.round(2 * C[2]) + '</text>');   // the diameter by the pointer
       });
+      if (lit && !document.querySelector('.m2-cx')) lit = null;   // the menu gone: nothing lit
+      if (lit) { var ix0 = idx(); lit.forEach(function (id) { var i = ix0[id]; if (i == null) return; var bb = boxOf(i), o = 3; over.push('<rect class="m2-ed-ringlit" data-n="' + id + '" x="' + f1(sx(bb[0]) - o) + '" y="' + f1(sy(bb[1]) - o) + '" width="' + f1(bb[2] * V.z + 2 * o) + '" height="' + f1(bb[3] * V.z + 2 * o) + '" rx="3" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>'); }); }
       propsMark(L);
     }
     // Properties of the selected circle (point 2): its own block after the editor's Properties, in its markup, so the
@@ -1605,7 +1692,7 @@ import { livePose } from './live.js';
     function __run1() {
     KEY = 'atlas-circles'; THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; ARROW = 11; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
     PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
-    escFor = false; sel = -1; hov = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; kKey = null; kRun = null; aaMemo = [null, null]; antMemo = [null, null]; antKeep = new Map(); antKeepOf = null; ownKey = null; ownSet = new Map(); blk = null; note = '';
+    escFor = false; lit = null; fgMemo = null; sel = -1; hov = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; kKey = null; kRun = null; aaMemo = [null, null]; antMemo = [null, null]; antKeep = new Map(); antKeepOf = null; ownKey = null; ownSet = new Map(); blk = null; note = '';
     paintFix.push(marks); snapFix.push(snap); snapFix.push(radial); bendGuideFix.push(radialKeys); moveFix.push(dropped); livePose.push(slidePose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep); madeFix.push(taken);
     bendLocks.push(function (id) { return owned().has(id); });
     keyTake.push(keyed);
@@ -1624,7 +1711,7 @@ import { livePose } from './live.js';
       escFor = false;
     });
     // the right-click menu (atlas-app.html): on the selected circle its own menu, Delete alone (as a background image's);
-    // with Settings, Proposed extensions, Circles ticked: Make a circle over a node of a selection holding one loop it can take, or one node short of it, last of the node's changing items; Add circle on empty map space,
+    // with Settings, Proposed extensions, Circles ticked: Make a circle over a node of a selection where a loop through it is found (loopFor), last of the node's changing items; Add circle on empty map space,
     // beside Paste (both put something where the click was)
     window.m2EditRing = function () {
       if (!active() || !rclick) return null;
@@ -1636,7 +1723,15 @@ import { livePose } from './live.js';
       var es = q.off && evenSel(h.n);
       if (es) q.even = function () { distribute(es.k, es.ms); };   // several members of one circle selected: only they are spread (Circles ticked or not, as Take off the circle)
       if (!V.circles) return q.off ? q : null;   // Make a circle and Add circle with Settings, Proposed extensions, Circles ticked; a circle on the map stays selectable and deletable
-      if (h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 && shared.selN.length >= 2 && loopFor(shared.selN.slice(), !!(V.beads && V.circles))) q.make = make;   // offered only where it makes a circle
+      var lp = h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 ? loopFor(shared.selN.slice(), !!(V.beads && V.circles), h.n) : null;
+      if (lp) {   // offered only where it makes a circle; the loop kept, lit on the map while the pointer is on the item (B5)
+        q.make = function () { make(lp); };
+        q.lit = function (show) {
+          lit = show ? lp.map(function (i) { return nodes2[i].id; }) : null; paint();
+          if (show) { var off = function () { document.removeEventListener('keydown', off, true); window.removeEventListener('pointerdown', off, true); if (lit) setTimeout(function () { if (!document.querySelector('.m2-cx')) { lit = null; paint(); } }, 0); }; document.addEventListener('keydown', off, true); window.addEventListener('pointerdown', off, true); }   // the menu closed by a key or a click elsewhere: nothing lit
+        };
+        window.m2EditLoop = lp.map(function (i) { return nodes2[i].id; });   // the tests read the loop found
+      }
       if (!q.off && !q.make && emptyClick() && !edgeAt(rclick)) { var P = rclick.slice(); return { add: function () { add(P); } }; }
       return q.off || q.make || q.even ? q : null;
     };
