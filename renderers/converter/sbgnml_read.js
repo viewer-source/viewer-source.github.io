@@ -804,6 +804,8 @@
     return doc.documentElement ? sKids(doc.documentElement, 'map').map(function (m) { return get(m, 'id') || ''; }) : [];
   }
 
-  var api = { graphml: graphml, maps: maps, VERSION: VERSION };
+  // what sbml_read.js takes from here, as the converter's sbml.py takes it from sbgnml.py, annotation.py and graphml.py
+  var parts = { write: write, colour: colour, urn: urn, keptLinks: keptLinks, pyFloat: pyFloat, repr: repr };
+  var api = { graphml: graphml, maps: maps, VERSION: VERSION, parts: parts };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.sbgnml_read = api;
 })(typeof self !== 'undefined' ? self : this);
