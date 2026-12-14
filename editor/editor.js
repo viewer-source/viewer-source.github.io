@@ -17399,7 +17399,7 @@
     return out;
   }
   function iconSpread(mv2, fixed, w0, h0, w, h, S) {
-    var meet = function(a, sa, c, sc) {
+    var meet2 = function(a, sa, c, sc) {
       return Math.abs(a[0] - c[0]) < (sa[0] + sc[0]) / 2 + 2 - 1e-6 && Math.abs(a[1] - c[1]) < (sa[1] + sc[1]) / 2 + 2 - 1e-6;
     };
     var sides = { b: [], r: [], l: [], t: [] }, out = mv2.map(function(q) {
@@ -17421,7 +17421,7 @@
       }).filter(Boolean));
       var slots = sideSlots(L, S).filter(function(d) {
         return !o.some(function(f) {
-          return meet(at2(d), [S - 2, S - 2], f.p, f.s);
+          return meet2(at2(d), [S - 2, S - 2], f.p, f.s);
         });
       });
       if (slots.length < ks.length) return;
@@ -17435,9 +17435,9 @@
       })).map(at2);
       var ok = ord.every(function(k, j) {
         return !o.some(function(f) {
-          return meet(res[j], mv2[k].s, f.p, f.s);
+          return meet2(res[j], mv2[k].s, f.p, f.s);
         }) && ord.every(function(k2, j2) {
-          return j2 === j || !meet(res[j], mv2[k].s, res[j2], mv2[k2].s);
+          return j2 === j || !meet2(res[j], mv2[k].s, res[j2], mv2[k2].s);
         });
       });
       if (ok) ord.forEach(function(k, j) {
@@ -27686,6 +27686,26 @@
     window.m2EditNow = function() {
       return on && site && site.id && shared.text ? { id: site.id, text: src(), ed: srcEd(), svg: shownSvg(), file: name } : null;
     };
+    window.m2EditSnapAt = function(id, dx, dy) {
+      var i = nodes2.findIndex(function(n) {
+        return n.id === id;
+      });
+      if (!on || i < 0 || drag) return null;
+      var s0 = shared.selN, m0 = mv, d = { n: i, dx, dy };
+      shared.selN = [i];
+      mv = moving();
+      try {
+        snapNode(d);
+      } finally {
+        shared.selN = s0;
+        mv = m0;
+        snapMemo = null;
+      }
+      var kind = function(q) {
+        return q.arc != null ? "arc" : q.c ? "centre" : q.s ? "side" : q.mid || q.rep ? "gap" : q.mir ? "mirror" + q.mir.side : q.ofs ? "next" : "?";
+      };
+      return { dx: d.dx, dy: d.dy, x: (d.wx || []).map(kind), y: (d.wy || []).map(kind).concat(d.slant ? ["mirror-turned"] : []), turned: d.slant || null };
+    };
     window.m2EditSel = function() {
       return shared.selN.map(function(i) {
         return nodes2[i] && nodes2[i].id;
@@ -27835,6 +27855,214 @@
     GAP_OUT = 12;
     CLOSE = 40;
   }
+  function isProcN(j) {
+    var n = nodes2[j];
+    return !!n && (!!n.hub && n.shape.kind !== "Operator" || !!shared.F.square && shared.F.square(n.id) != null);
+  }
+  function centreN(j) {
+    var b = boxOf(j);
+    return [b[0] + b[2] / 2, b[1] + b[3] / 2];
+  }
+  function partnersOf(j) {
+    var out = [];
+    edges2.forEach(function(e) {
+      var m = e.s === j ? e.t : e.t === j ? e.s : null;
+      if (m != null && m !== j && out.indexOf(m) < 0 && !nodes2[m].hub && !isProcN(m) && !nodes2[m].comp) out.push(m);
+    });
+    return out;
+  }
+  var snapMemo;
+  function onCircleN(j) {
+    if (snapMemo && j in snapMemo.circ) return snapMemo.circ[j];
+    var on2 = railed.some(function(f) {
+      return f(nodes2[j].id);
+    });
+    if (snapMemo) snapMemo.circ[j] = on2;
+    return on2;
+  }
+  function procsOf(i) {
+    var out = [];
+    edges2.forEach(function(e) {
+      var j = e.s === i ? e.t : e.t === i ? e.s : null;
+      if (j == null || j === i || out.indexOf(j) >= 0 || !isProcN(j) || mv.n.has(j) || shared.poseNow && shared.poseNow[j]) return;
+      var q = !nodes2[j].hub && shared.procs.find(function(r) {
+        return r.g === j;
+      });
+      if (q && (edges2[q.a].s === i || edges2[q.b].t === i || mv.n.has(edges2[q.a].s) || mv.n.has(edges2[q.b].t))) return;
+      out.push(j);
+    });
+    return out;
+  }
+  function procAxis(j) {
+    var u = null;
+    if (nodes2[j].hub) {
+      var P = window.yrender && hubPorts()[nodes2[j].id];
+      if (P) u = [P[1][0] - P[0][0], P[1][1] - P[0][1]];
+    } else {
+      var q = shared.procs.find(function(r) {
+        return r.g === j;
+      });
+      if (q && edges2[q.a].s != null && edges2[q.b].t != null) {
+        var A = ports(q.a), Z = ports(q.b);
+        u = [Z[1][0] - A[A.length - 2][0], Z[1][1] - A[A.length - 2][1]];
+      }
+    }
+    var L = u ? Math.hypot(u[0], u[1]) : 0;
+    return L > 0.5 ? [u[0] / L, u[1] / L] : null;
+  }
+  function procFrame(j, u) {
+    u = u || procAxis(j);
+    return u ? { O: centreN(j), u, n: [-u[1], u[0]] } : null;
+  }
+  function levelFrame(F) {
+    return Math.abs(F.u[0]) > 0.999 || Math.abs(F.u[1]) > 0.999;
+  }
+  function mirrorLines(i, j, F, all, skip) {
+    var out = [];
+    partnersOf(j).forEach(function(m) {
+      if (m === i || mv.n.has(m) || skip && skip(m) || !inSight(m)) return;
+      var c = centreN(m), v = [c[0] - F.O[0], c[1] - F.O[1]], a = v[0] * F.u[0] + v[1] * F.u[1], b = v[0] * F.n[0] + v[1] * F.n[1];
+      var at2 = function(a2, b2) {
+        return [F.O[0] + a2 * F.u[0] + b2 * F.n[0], F.O[1] + a2 * F.u[1] + b2 * F.n[1]];
+      };
+      if (Math.abs(a) >= 1) {
+        var R1 = at2(-a, b);
+        out.push({ R: R1, dir: F.n, ax: "a", side: 1, c, m });
+        if (all) out.push({ R: R1, dir: F.u, ax: "b", side: 1, c, m });
+      }
+      if (Math.abs(b) >= 1) {
+        var R2 = at2(a, -b);
+        out.push({ R: R2, dir: F.u, ax: "b", side: 2, c, m });
+        if (all) out.push({ R: R2, dir: F.n, ax: "a", side: 2, c, m });
+      }
+    });
+    return out;
+  }
+  function inSight(j) {
+    var o = boxOf(j), v0, v1;
+    if (snapMemo) {
+      v0 = snapMemo.v0;
+      v1 = snapMemo.v1;
+    } else {
+      var r = V.view.getBoundingClientRect();
+      v0 = [-V.tx / V.z + x0, -V.ty / V.z + y0];
+      v1 = [(r.width / V.pz() - V.tx) / V.z + x0, (r.height / V.pz() - V.ty) / V.z + y0];
+    }
+    return !(o[0] > v1[0] || o[1] > v1[1] || o[0] + o[2] < v0[0] || o[1] + o[3] < v0[1]);
+  }
+  function lineOff(q, p) {
+    return Math.abs((p[0] - q.R[0]) * q.dir[1] - (p[1] - q.R[1]) * q.dir[0]);
+  }
+  function onLine(q, p) {
+    var t = (p[0] - q.R[0]) * q.dir[0] + (p[1] - q.R[1]) * q.dir[1];
+    return [q.R[0] + q.dir[0] * t, q.R[1] + q.dir[1] * t];
+  }
+  function meet(q, r) {
+    var den = q.dir[0] * r.dir[1] - q.dir[1] * r.dir[0];
+    if (Math.abs(den) < 0.05) return null;
+    var t = ((r.R[0] - q.R[0]) * r.dir[1] - (r.R[1] - q.R[1]) * r.dir[0]) / den;
+    return [q.R[0] + q.dir[0] * t, q.R[1] + q.dir[1] * t];
+  }
+  function mirrorPick(raw, lines2, T, more) {
+    var best = {};
+    lines2.forEach(function(q) {
+      var o = lineOff(q, raw), b = best[q.ax];
+      if (o <= T && (!b || o < b.o - 0.01 || Math.abs(o - b.o) <= 0.01 && q.side < b.q.side)) best[q.ax] = { q, o };
+    });
+    var A = best.a && best.a.q, Z = best.b && best.b.q;
+    if (A && Z) {
+      var X = meet(A, Z);
+      if (X && Math.hypot(X[0] - raw[0], X[1] - raw[1]) <= 2 * T) return { at: X, used: [A, Z] };
+    }
+    var L = A && Z ? best.a.o <= best.b.o ? A : Z : A || Z;
+    if (!L) return null;
+    var at2 = onLine(L, raw), w2 = null;
+    (more || []).some(function(r) {
+      var X2 = meet(L, r);
+      if (X2 && Math.hypot(X2[0] - at2[0], X2[1] - at2[1]) <= T) {
+        at2 = X2;
+        w2 = r;
+        return true;
+      }
+      return false;
+    });
+    return { at: at2, used: [L], w2 };
+  }
+  function mirrorShow(d, used, at2) {
+    var E = CLOSE / 2;
+    used.forEach(function(q) {
+      var t = (at2[0] - q.R[0]) * q.dir[0] + (at2[1] - q.R[1]) * q.dir[1], s = t >= 0 ? 1 : -1;
+      d.lines.push([[q.R[0] - s * E * q.dir[0], q.R[1] - s * E * q.dir[1]], [q.R[0] + (t + s * E) * q.dir[0], q.R[1] + (t + s * E) * q.dir[1]]]);
+      d.crosses.push(q.c, q.R);
+    });
+  }
+  function lineOfReactions(j, F) {
+    var out = [{ j, a: 0, F }], todo = [j], seen2 = {};
+    seen2[j] = 1;
+    while (todo.length) {
+      partnersOf(todo.pop()).forEach(function(m) {
+        edges2.forEach(function(e) {
+          var k = e.s === m ? e.t : e.t === m ? e.s : null;
+          if (k == null || seen2[k]) return;
+          seen2[k] = 1;
+          if (!isProcN(k) || onCircleN(k)) return;
+          var u = procAxis(k);
+          if (!u || Math.abs(u[0] * F.u[0] + u[1] * F.u[1]) < 0.999) return;
+          var v = [centreN(k)[0] - F.O[0], centreN(k)[1] - F.O[1]];
+          if (Math.abs(v[0] * F.n[0] + v[1] * F.n[1]) > 2) return;
+          out.push({ j: k, a: v[0] * F.u[0] + v[1] * F.u[1], F: procFrame(k, u) });
+          todo.push(k);
+        });
+      });
+    }
+    return out;
+  }
+  function nextPlaces(i) {
+    var out = [];
+    procsOf(i).forEach(function(j) {
+      var F = procFrame(j);
+      if (!F || !levelFrame(F) || onCircleN(j)) return;
+      var line2 = lineOfReactions(j, F);
+      if (line2.length < 2) return;
+      var cnt = {};
+      line2.forEach(function(o) {
+        partnersOf(o.j).forEach(function(m) {
+          cnt[m] = (cnt[m] || 0) + 1;
+        });
+      });
+      if (cnt[i] > 1) return;
+      var sides = function(o) {
+        return partnersOf(o.j).filter(function(m) {
+          if (m === i || cnt[m] > 1 || mv.n.has(m) || !inSight(m)) return false;
+          var v = [centreN(m)[0] - o.F.O[0], centreN(m)[1] - o.F.O[1]];
+          return Math.abs(v[0] * o.F.n[0] + v[1] * o.F.n[1]) >= 1;
+        });
+      };
+      var ax = Math.abs(F.u[0]) > 0.5 ? "x" : "y", h = ax === "x" ? 0 : 1;
+      [-1, 1].forEach(function(sd) {
+        var near2 = line2.filter(function(o) {
+          return o.a * sd > 0 && sides(o).length;
+        }).sort(function(p, q) {
+          return Math.abs(p.a) - Math.abs(q.a);
+        })[0];
+        if (near2) sides(near2).forEach(function(m) {
+          var c = centreN(m), a = c[h] - near2.F.O[h];
+          if (Math.abs(a) < 1) return;
+          out.push({ ax, to: F.O[h] + a, O: F.O, Q: near2.F.O, s: c, sb: boxOf(m) });
+        });
+      });
+    });
+    return out;
+  }
+  function offMark(d, O, c, b, ax) {
+    var h = ax === "x" ? 0 : 1, w = 1 - h, sd = c[w] >= O[w] ? 1 : -1, at2 = sd > 0 ? b[w] + b[w + 2] + GAP_OUT : b[w] - GAP_OUT;
+    var pt2 = function(al, ac) {
+      return h === 0 ? [al, ac] : [ac, al];
+    };
+    if (Math.abs(c[h] - O[h]) < 1) return;
+    d.marks.push([pt2(O[h], at2), pt2(c[h], at2)]);
+    d.ext.push([pt2(O[h], O[w]), pt2(O[h], at2 + 4 * sd)], [pt2(c[h], sd > 0 ? b[w] + b[w + 2] : b[w]), pt2(c[h], at2 + 4 * sd)]);
+  }
   function snapNode(d) {
     d.guides = [];
     d.lines = [];
@@ -27846,6 +28074,8 @@
       if (n.inside.indexOf(d.n) >= 0) up2.add(i);
     });
     var r = V.view.getBoundingClientRect(), v0 = [-V.tx / V.z + x0, -V.ty / V.z + y0], v1 = [(r.width / V.pz() - V.tx) / V.z + x0, (r.height / V.pz() - V.ty) / V.z + y0];
+    snapMemo = { circ: {}, v0, v1 };
+    d.slant = null;
     var B = [b0[0] + d.dx, b0[1] + d.dy, b0[2], b0[3]];
     function add2(ax, cur, to, rank, why) {
       var c = to - cur;
@@ -27928,6 +28158,24 @@
         });
       });
     });
+    var slant = [];
+    procsOf(d.n).forEach(function(j) {
+      if (onCircleN(j)) return;
+      var F2 = procFrame(j);
+      if (!F2) return;
+      if (!levelFrame(F2)) {
+        slant = slant.concat(mirrorLines(d.n, j, F2, true));
+        return;
+      }
+      var hz = Math.abs(F2.u[0]) > 0.5;
+      mirrorLines(d.n, j, F2, false).forEach(function(q) {
+        var ax = q.ax === "a" === hz ? "x" : "y";
+        add2(ax, ax === "x" ? cx : cy, q.R[ax === "x" ? 0 : 1], q.side === 1 ? 2 : 2.5, { mir: q });
+      });
+    });
+    nextPlaces(d.n).forEach(function(o) {
+      add2(o.ax, o.ax === "x" ? cx : cy, o.to, 4, { ofs: o });
+    });
     add2("x", d.dx, 0, 5, null);
     add2("y", d.dy, 0, 5, null);
     ["x", "y"].forEach(function(ax) {
@@ -27957,6 +28205,17 @@
         return q.why;
       });
     });
+    var mp = slant.length ? mirrorPick([cx, cy], slant, T, d.gx !== d.gy ? [{ R: [b0[0] + b0[2] / 2 + d.dx, b0[1] + b0[3] / 2 + d.dy], dir: d.gx ? [0, 1] : [1, 0], ax: d.gx ? "x" : "y" }] : []) : null;
+    if (mp) {
+      d.dx = Math.round((mp.at[0] - b0[0] - b0[2] / 2) * 100) / 100;
+      d.dy = Math.round((mp.at[1] - b0[1] - b0[3] / 2) * 100) / 100;
+      if (!mp.w2 || mp.w2.ax !== "x") d.wx = [];
+      if (!mp.w2 || mp.w2.ax !== "y") d.wy = [];
+      d.gx = d.gy = true;
+      d.slant = mp.used.map(function(q) {
+        return { R: q.R, dir: q.dir, c: q.c, m: nodes2[q.m].id };
+      });
+    }
     mv.dx = d.dx;
     mv.dy = d.dy;
     var F = [b0[0] + d.dx, b0[1] + d.dy, b0[2], b0[3]], E = CLOSE / 2;
@@ -27970,6 +28229,15 @@
         if (q.arc != null) {
           var P = ports(q.arc);
           d.guides.push([P[q.end], P[q.to]]);
+          return;
+        }
+        if (q.mir) {
+          mirrorShow(d, [q.mir], [F[0] + F[2] / 2, F[1] + F[3] / 2]);
+          return;
+        }
+        if (q.ofs) {
+          offMark(d, q.ofs.Q, q.ofs.s, q.ofs.sb, ax);
+          offMark(d, q.ofs.O, [F[0] + F[2] / 2, F[1] + F[3] / 2], F, ax);
           return;
         }
         var o = q.c || q.s;
@@ -28027,6 +28295,7 @@
       });
       if (gaps.length) mark2(gaps, k > 0 && mid(F) > mean / k + 0.5);
     });
+    if (mp) mirrorShow(d, mp.used, [F[0] + F[2] / 2, F[1] + F[3] / 2]);
   }
   function onGrid(d) {
     var X, Y2, st;
@@ -28096,6 +28365,7 @@
               mv = moving();
             }
           }
+          if (drag.sx0 != null && Math.hypot(e.clientX - drag.sx0, e.clientY - drag.sy0) >= 4) drag.went = true;
           drag.dx = Math.round(P[0] - drag.x);
           drag.dy = Math.round(P[1] - drag.y);
           drag.gx = drag.gy = false;
@@ -28295,6 +28565,7 @@
     band = null;
     mv = null;
     shared.poseNow = null;
+    snapMemo = null;
     shared.loose = null;
     if (d && d.made != null) {
       setText(unpush());
@@ -28363,6 +28634,7 @@
     var sets = mv;
     mv = null;
     shared.poseNow = null;
+    snapMemo = null;
     if (!d.port && !d.rs) shared.frozen = true;
     if (d.port) {
       if (d.port.n2 != null) reconnect(d.port);
@@ -28423,7 +28695,7 @@
       paint();
       return;
     }
-    if (d.made == null && !d.keepE && d.sx0 != null && e.type === "pointerup" && Math.hypot(e.clientX - d.sx0, e.clientY - d.sy0) < 4) {
+    if (d.made == null && !d.keepE && d.sx0 != null && !d.went && e.type === "pointerup" && Math.hypot(e.clientX - d.sx0, e.clientY - d.sy0) < 4) {
       unshift();
       if (d.own) {
         ownDo("unpick");
@@ -29953,27 +30225,30 @@
   }
   function radial(d, e) {
     if (!active() || e.altKey || e.ctrlKey || snapAt >= 0 || !mv) return;
-    var L = list2(), P = at(e), T = 6 / V.z, raw, cur, base, cands = [], mir = [];
+    var L = list2(), P = at(e), T = 6 / V.z, raw, cur, base, cands = [], mir = [], seenP = [];
     if (d.n != null) {
       if (!mv.n || mv.n.size !== 1 || !mv.n.has(d.n)) return;
       var i = d.n, b = boxOf(i);
       base = [b[0] + b[2] / 2, b[1] + b[3] / 2];
       edges2.forEach(function(q, k) {
-        if (q.pts.length || q.s === q.t) return;
+        if (q.s === q.t) return;
         [0, 1].forEach(function(end) {
           if ((end ? q.s : q.t) !== i) return;
           var o = endOn(k, end, L);
           if (!o || o.j === i) return;
-          cands.push(o);
-          if (!isProc(o.j)) return;
-          edges2.forEach(function(q2) {
-            var m = q2.s === o.j ? q2.t : q2.t === o.j ? q2.s : null;
-            if (m == null || m === i || mv.n.has(m) || memberC(m, L) || nodes2[m].comp) return;
-            var Pc = centre(o.j), u = [Pc[0] - o.C[0], Pc[1] - o.C[1]], l = Math.hypot(u[0], u[1]);
-            if (l < 1e-6) return;
-            u = [u[0] / l, u[1] / l];
-            var c = centre(m), v = [c[0] - o.C[0], c[1] - o.C[1]], al = v[0] * u[0] + v[1] * u[1];
-            mir.push({ M: [o.C[0] + 2 * al * u[0] - v[0], o.C[1] + 2 * al * u[1] - v[1]], c, u, o });
+          if (!q.pts.length) cands.push(o);
+          if (!isProc(o.j) || seenP.indexOf(o.j) >= 0) return;
+          seenP.push(o.j);
+          var Pc = centre(o.j), u = [Pc[0] - o.C[0], Pc[1] - o.C[1]], l = Math.hypot(u[0], u[1]);
+          if (l < 1e-6) return;
+          u = [u[0] / l, u[1] / l];
+          mirrorLines(i, o.j, { O: Pc, u: [-u[1], u[0]], n: u }, false, function(m) {
+            return !!memberC(m, L);
+          }).forEach(function(q2) {
+            if (q2.ax === "a") {
+              q2.C = o.C;
+              mir.push(q2);
+            }
           });
         });
       });
@@ -29999,19 +30274,31 @@
       }
       base = [num(points[d.p], "x"), num(points[d.p], "y")];
     } else return;
-    if (!cands.length) return;
+    if (!cands.length && !mir.length) return;
     raw = [base[0] + P[0] - d.x, base[1] + P[1] - d.y];
     cur = [base[0] + d.dx, base[1] + d.dy];
-    var to = null, guides = [], lines2 = [], keepAx = null;
-    mir.forEach(function(m) {
-      var g = Math.hypot(raw[0] - m.M[0], raw[1] - m.M[1]);
-      if (g <= T && (!to || g < to.g)) to = { at: m.M, g, m };
-    });
-    if (to) {
-      var mm = to.m;
-      lines2.push(spoke(mm.o.C, mm.u, to.at), [to.at, mm.c]);
-      guides.push([mm.o.E, to.at]);
-      to = to.at;
+    var to = null, guides = [], lines2 = [], keepAx = null, mp = null;
+    if (mir.length) {
+      mp = mirrorPick(raw, mir, T, []);
+      if (mp) {
+        var q1 = mp.used[0], C1 = q1.C, r1 = Math.hypot(q1.c[0] - C1[0], q1.c[1] - C1[1]), w = [q1.R[0] - C1[0], q1.R[1] - C1[1]];
+        var bq = w[0] * q1.dir[0] + w[1] * q1.dir[1], dq = bq * bq - (w[0] * w[0] + w[1] * w[1] - r1 * r1);
+        if (dq >= 0) {
+          var t0 = (mp.at[0] - q1.R[0]) * q1.dir[0] + (mp.at[1] - q1.R[1]) * q1.dir[1], ts = [-bq - Math.sqrt(dq), -bq + Math.sqrt(dq)], tt = Math.abs(ts[0] - t0) < Math.abs(ts[1] - t0) ? ts[0] : ts[1];
+          if (Math.abs(tt - t0) <= T) {
+            mp.at = [q1.R[0] + q1.dir[0] * tt, q1.R[1] + q1.dir[1] * tt];
+            mp.full = true;
+          }
+        }
+        if (!mp.full && d.gx !== d.gy) {
+          var hq = { R: cur, dir: d.gx ? [0, 1] : [1, 0], ax: d.gx ? "x" : "y" }, X = mirrorPick(raw, [q1], T, [hq]);
+          if (X && X.w2) mp = X;
+        }
+      }
+    }
+    if (mp) {
+      to = mp.at;
+      keepAx = mp.w2 && mp.w2.ax || null;
     } else {
       var bst = radialPick(raw, cands, T), gp = d.n != null ? ringGap(d.n, bst ? bst.q : raw, cands, L, T) : null;
       var cx = bst && !gp ? crossAxis(bst, cur, d, T) : null;
@@ -30035,6 +30322,10 @@
     }
     d.lines = (d.lines || []).concat(lines2);
     d.guides = (d.guides || []).concat(guides);
+    if (mp) {
+      d.crosses = d.crosses || [];
+      mirrorShow(d, mp.used, to);
+    }
     if (gp) {
       d.marks = (d.marks || []).concat(gp.marks);
       d.ext = (d.ext || []).concat(gp.ext);

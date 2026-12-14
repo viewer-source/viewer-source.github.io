@@ -3817,6 +3817,15 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     // else Download CellDesigner XML gives the site's file without the moves just made)
     function __run38() {   // run at start, in order (__start)
     window.m2EditNow = function () { return on && site && site.id && shared.text ? { id: site.id, text: src(), ed: srcEd(), svg: shownSvg(), file: name } : null; };   // ed: the file as the editor holds it (turned processes turned), for the tests
+    window.m2EditSnapAt = function (id, dx, dy) {   // the guides a drag of node id by dx, dy (map units) snaps to, by kind, without moving it (tests/mirror-guides.js, tools/measure/guide-firing.js)
+      var i = nodes2.findIndex(function (n) { return n.id === id; });
+      if (!on || i < 0 || drag) return null;
+      var s0 = shared.selN, m0 = mv, d = { n: i, dx: dx, dy: dy };
+      shared.selN = [i]; mv = moving();
+      try { snapNode(d); } finally { shared.selN = s0; mv = m0; snapMemo = null; }
+      var kind = function (q) { return q.arc != null ? 'arc' : q.c ? 'centre' : q.s ? 'side' : q.mid || q.rep ? 'gap' : q.mir ? 'mirror' + q.mir.side : q.ofs ? 'next' : '?'; };
+      return { dx: d.dx, dy: d.dy, x: (d.wx || []).map(kind), y: (d.wy || []).map(kind).concat(d.slant ? ['mirror-turned'] : []), turned: d.slant || null };
+    };
     window.m2EditSel = function () { return shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }).sort(); };   // the nodes selected, by id, read by the tests (tests/clip-select.js)
     window.m2EditTurn = function () {   // the right-click menu's Turn process over a process or logic gate
       if (!on || V.current !== map || !rclick || !window.yrender || onOwnMenu()) return null;
@@ -3940,11 +3949,171 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     GAP_OUT = 12;   // equal gap marks this far beside the nodes (map units)
     CLOSE = 40;
     }   // opposite sides snap only within this gap (map units), and lines reach this far past the nodes
+    // ---- mirror guides (book/mirror-guides.md): a node joined to a process snaps to the mirrored place of another
+    // partner of the same process, in the process's own frame (its main axis through its ports, the cross axis square to
+    // it through its centre; on a circle the cross axis is the radial line, circles.js radial). Each direction on its own:
+    // as far along the main axis on the other side (input opposite output), as far from the main axis on the other side
+    // (two inputs above and below the line). The partners of the process only, never another process's axis.
+    function isProcN(j) { var n = nodes2[j]; return !!n && ((!!n.hub && n.shape.kind !== 'Operator') || (!!shared.F.square && shared.F.square(n.id) != null)); }
+    function centreN(j) { var b = boxOf(j); return [b[0] + b[2] / 2, b[1] + b[3] / 2]; }
+    function partnersOf(j) {   // the nodes joined to process j by a line, neither processes, gates nor compartments
+      var out = [];
+      edges2.forEach(function (e) {
+        var m = e.s === j ? e.t : e.t === j ? e.s : null;
+        if (m != null && m !== j && out.indexOf(m) < 0 && !nodes2[m].hub && !isProcN(m) && !nodes2[m].comp) out.push(m);
+      });
+      return out;
+    }
+    var snapMemo;   // per move, set by snapNode: the circle members found and the part of the map in sight
+    function onCircleN(j) {   // a circle's member: circles.js gives its guides
+      if (snapMemo && j in snapMemo.circ) return snapMemo.circ[j];
+      var on = railed.some(function (f) { return f(nodes2[j].id); });
+      if (snapMemo) snapMemo.circ[j] = on;
+      return on;
+    }
+    function procsOf(i) {   // the processes node i is joined to by a line, staying where they are while it is dragged
+      var out = [];
+      edges2.forEach(function (e) {
+        var j = e.s === i ? e.t : e.t === i ? e.s : null;
+        if (j == null || j === i || out.indexOf(j) >= 0 || !isProcN(j) || mv.n.has(j) || (shared.poseNow && shared.poseNow[j])) return;   // posed on its line during the drag: its frame not settled
+        var q = !nodes2[j].hub && shared.procs.find(function (r) { return r.g === j; });
+        if (q && (edges2[q.a].s === i || edges2[q.b].t === i || mv.n.has(edges2[q.a].s) || mv.n.has(edges2[q.b].t))) return;   // a glyph midway on its reaction's main line (CellDesigner) moves with its main reactant and product
+        out.push(j);
+      });
+      return out;
+    }
+    function procAxis(j) {   // the unit vector of process j's main axis, port one to port two (a glyph midway on its line: that line's way there), or null
+      var u = null;
+      if (nodes2[j].hub) { var P = window.yrender && hubPorts()[nodes2[j].id]; if (P) u = [P[1][0] - P[0][0], P[1][1] - P[0][1]]; }
+      else {
+        var q = shared.procs.find(function (r) { return r.g === j; });
+        if (q && edges2[q.a].s != null && edges2[q.b].t != null) { var A = ports(q.a), Z = ports(q.b); u = [Z[1][0] - A[A.length - 2][0], Z[1][1] - A[A.length - 2][1]]; }
+      }
+      var L = u ? Math.hypot(u[0], u[1]) : 0;
+      return L > 0.5 ? [u[0] / L, u[1] / L] : null;
+    }
+    function procFrame(j, u) { u = u || procAxis(j); return u ? { O: centreN(j), u: u, n: [-u[1], u[0]] } : null; }
+    function levelFrame(F) { return Math.abs(F.u[0]) > 0.999 || Math.abs(F.u[1]) > 0.999; }
+    // the lines through the mirrored places of process j's partners (node i dragged, frame F): { R the mirrored place, dir
+    // the line's way, ax 'a' (a place along the main axis) or 'b' (a distance from it), side 1 mirrored across the cross
+    // axis, 2 across the main axis, c and m the partner's centre and index }; all: also the partner's own place along and off the axis (in a
+    // level or upright frame the centre lines give those already); skip: partners left out
+    function mirrorLines(i, j, F, all, skip) {
+      var out = [];
+      partnersOf(j).forEach(function (m) {
+        if (m === i || mv.n.has(m) || (skip && skip(m)) || !inSight(m)) return;
+        var c = centreN(m), v = [c[0] - F.O[0], c[1] - F.O[1]], a = v[0] * F.u[0] + v[1] * F.u[1], b = v[0] * F.n[0] + v[1] * F.n[1];
+        var at = function (a2, b2) { return [F.O[0] + a2 * F.u[0] + b2 * F.n[0], F.O[1] + a2 * F.u[1] + b2 * F.n[1]]; };
+        if (Math.abs(a) >= 1) { var R1 = at(-a, b); out.push({ R: R1, dir: F.n, ax: 'a', side: 1, c: c, m: m }); if (all) out.push({ R: R1, dir: F.u, ax: 'b', side: 1, c: c, m: m }); }
+        if (Math.abs(b) >= 1) { var R2 = at(a, -b); out.push({ R: R2, dir: F.u, ax: 'b', side: 2, c: c, m: m }); if (all) out.push({ R: R2, dir: F.n, ax: 'a', side: 2, c: c, m: m }); }
+      });
+      return out;
+    }
+    function inSight(j) {   // node j at least partly on screen
+      var o = boxOf(j), v0, v1;
+      if (snapMemo) { v0 = snapMemo.v0; v1 = snapMemo.v1; }
+      else { var r = V.view.getBoundingClientRect(); v0 = [-V.tx / V.z + x0, -V.ty / V.z + y0]; v1 = [(r.width / V.pz() - V.tx) / V.z + x0, (r.height / V.pz() - V.ty) / V.z + y0]; }
+      return !(o[0] > v1[0] || o[1] > v1[1] || o[0] + o[2] < v0[0] || o[1] + o[3] < v0[1]);
+    }
+    function lineOff(q, p) { return Math.abs((p[0] - q.R[0]) * q.dir[1] - (p[1] - q.R[1]) * q.dir[0]); }
+    function onLine(q, p) { var t = (p[0] - q.R[0]) * q.dir[0] + (p[1] - q.R[1]) * q.dir[1]; return [q.R[0] + q.dir[0] * t, q.R[1] + q.dir[1] * t]; }
+    function meet(q, r) {   // where lines q and r cross, null when nearly parallel
+      var den = q.dir[0] * r.dir[1] - q.dir[1] * r.dir[0];
+      if (Math.abs(den) < 0.05) return null;
+      var t = ((r.R[0] - q.R[0]) * r.dir[1] - (r.R[1] - q.R[1]) * r.dir[0]) / den;
+      return [q.R[0] + q.dir[0] * t, q.R[1] + q.dir[1] * t];
+    }
+    // the place on the mirror lines for a node whose centre the pointer has at raw: a line of each direction within T, their
+    // crossing; else the nearest line, where it crosses one of more (a level or upright guide holding) within T, else the point on it nearest raw. { at, used: the mirror lines, w2: the line of more crossed } or null
+    function mirrorPick(raw, lines, T, more) {
+      var best = {};
+      lines.forEach(function (q) {
+        var o = lineOff(q, raw), b = best[q.ax];
+        if (o <= T && (!b || o < b.o - 0.01 || (Math.abs(o - b.o) <= 0.01 && q.side < b.q.side))) best[q.ax] = { q: q, o: o };   // across the cross axis first
+      });
+      var A = best.a && best.a.q, Z = best.b && best.b.q;
+      if (A && Z) { var X = meet(A, Z); if (X && Math.hypot(X[0] - raw[0], X[1] - raw[1]) <= 2 * T) return { at: X, used: [A, Z] }; }
+      var L = A && Z ? (best.a.o <= best.b.o ? A : Z) : A || Z;
+      if (!L) return null;
+      var at = onLine(L, raw), w2 = null;
+      (more || []).some(function (r) { var X2 = meet(L, r); if (X2 && Math.hypot(X2[0] - at[0], X2[1] - at[1]) <= T) { at = X2; w2 = r; return true; } return false; });
+      return { at: at, used: [L], w2: w2 };
+    }
+    function mirrorShow(d, used, at) {   // each mirror line used drawn from before its mirrored place to past the node, a cross at the partner and at its mirrored place
+      var E = CLOSE / 2;
+      used.forEach(function (q) {
+        var t = (at[0] - q.R[0]) * q.dir[0] + (at[1] - q.R[1]) * q.dir[1], s = t >= 0 ? 1 : -1;
+        d.lines.push([[q.R[0] - s * E * q.dir[0], q.R[1] - s * E * q.dir[1]], [q.R[0] + (t + s * E) * q.dir[0], q.R[1] + (t + s * E) * q.dir[1]]]);
+        d.crosses.push(q.c, q.R);
+      });
+    }
+    // ---- the same place as in the next reaction (book/mirror-guides.md, C): processes joined through a shared molecule,
+    // their main axes level or upright on one line (as glycolysis drawn top to bottom), are a line of reactions. A side
+    // participant of one (off the line, joined to no other process of it) snaps to the place along the line that a side
+    // participant of the nearest process on each side with one has from that process. Its distance from the line is
+    // then the centre line with that participant, already a guide.
+    function lineOfReactions(j, F) {   // the processes on process j's line: [{ j, a: its place along j's main axis, F: its frame }]
+      var out = [{ j: j, a: 0, F: F }], todo = [j], seen = {};
+      seen[j] = 1;
+      while (todo.length) {
+        partnersOf(todo.pop()).forEach(function (m) {
+          edges2.forEach(function (e) {
+            var k = e.s === m ? e.t : e.t === m ? e.s : null;
+            if (k == null || seen[k]) return;
+            seen[k] = 1;   // each process tried once
+            if (!isProcN(k) || onCircleN(k)) return;
+            var u = procAxis(k);
+            if (!u || Math.abs(u[0] * F.u[0] + u[1] * F.u[1]) < 0.999) return;
+            var v = [centreN(k)[0] - F.O[0], centreN(k)[1] - F.O[1]];
+            if (Math.abs(v[0] * F.n[0] + v[1] * F.n[1]) > 2) return;   // its main axis on the same line, within 2 units
+            out.push({ j: k, a: v[0] * F.u[0] + v[1] * F.u[1], F: procFrame(k, u) }); todo.push(k);
+          });
+        });
+      }
+      return out;
+    }
+    function nextPlaces(i) {   // C's places for node i: { ax, to: its centre on that axis, O: its process's centre, Q: the other process's, s and sb: that participant's centre and box }
+      var out = [];
+      procsOf(i).forEach(function (j) {
+        var F = procFrame(j);
+        if (!F || !levelFrame(F) || onCircleN(j)) return;
+        var line = lineOfReactions(j, F);
+        if (line.length < 2) return;
+        var cnt = {};
+        line.forEach(function (o) { partnersOf(o.j).forEach(function (m) { cnt[m] = (cnt[m] || 0) + 1; }); });
+        if (cnt[i] > 1) return;   // the node is on the line itself
+        var sides = function (o) {
+          return partnersOf(o.j).filter(function (m) {
+            if (m === i || cnt[m] > 1 || mv.n.has(m) || !inSight(m)) return false;
+            var v = [centreN(m)[0] - o.F.O[0], centreN(m)[1] - o.F.O[1]];
+            return Math.abs(v[0] * o.F.n[0] + v[1] * o.F.n[1]) >= 1;   // off the line
+          });
+        };
+        var ax = Math.abs(F.u[0]) > 0.5 ? 'x' : 'y', h = ax === 'x' ? 0 : 1;
+        [-1, 1].forEach(function (sd) {
+          var near = line.filter(function (o) { return o.a * sd > 0 && sides(o).length; }).sort(function (p, q) { return Math.abs(p.a) - Math.abs(q.a); })[0];
+          if (near) sides(near).forEach(function (m) {
+            var c = centreN(m), a = c[h] - near.F.O[h];   // the plain offset: the two processes' port order may differ
+            if (Math.abs(a) < 1) return;   // beside its process: the centre line with the process already
+            out.push({ ax: ax, to: F.O[h] + a, O: F.O, Q: near.F.O, s: c, sb: boxOf(m) });
+          });
+        });
+      });
+      return out;
+    }
+    function offMark(d, O, c, b, ax) {   // an equal gap's mark from a process's centre O to a participant's centre c along ax, beside the participant (box b)
+      var h = ax === 'x' ? 0 : 1, w = 1 - h, sd = c[w] >= O[w] ? 1 : -1, at = sd > 0 ? b[w] + b[w + 2] + GAP_OUT : b[w] - GAP_OUT;
+      var pt2 = function (al, ac) { return h === 0 ? [al, ac] : [ac, al]; };
+      if (Math.abs(c[h] - O[h]) < 1) return;
+      d.marks.push([pt2(O[h], at), pt2(c[h], at)]);
+      d.ext.push([pt2(O[h], O[w]), pt2(O[h], at + 4 * sd)], [pt2(c[h], sd > 0 ? b[w] + b[w + 2] : b[w]), pt2(c[h], at + 4 * sd)]);
+    }
     function snapNode(d) {
       d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = [];
       var T = 6 / V.z, b0 = boxOf(d.n), cand = { x: [], y: [] }, moved = mv.n, up = new Set();
       nodes2.forEach(function (n, i) { if (n.inside.indexOf(d.n) >= 0) up.add(i); });   // its own compartments: no guide
       var r = V.view.getBoundingClientRect(), v0 = [-V.tx / V.z + x0, -V.ty / V.z + y0], v1 = [(r.width / V.pz() - V.tx) / V.z + x0, (r.height / V.pz() - V.ty) / V.z + y0];
+      snapMemo = { circ: {}, v0: v0, v1: v1 }; d.slant = null;
       var B = [b0[0] + d.dx, b0[1] + d.dy, b0[2], b0[3]];
       function add(ax, cur, to, rank, why) { var c = to - cur; if (Math.abs(c) <= T) cand[ax].push({ c: c, rank: rank, why: why }); }
       mv.dx = d.dx; mv.dy = d.dy;
@@ -4008,6 +4177,22 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
           });
         });
       });
+      // (6) mirror guides (B): a level or upright process's two directions as x and y places; a turned one (on its line
+      // at an angle, a slanted CellDesigner reaction) by its lines after the axes, as on a circle
+      var slant = [];
+      procsOf(d.n).forEach(function (j) {
+        if (onCircleN(j)) return;   // a circle's process: circles.js radial, before the rail's equal gap
+        var F = procFrame(j);
+        if (!F) return;
+        if (!levelFrame(F)) { slant = slant.concat(mirrorLines(d.n, j, F, true)); return; }
+        var hz = Math.abs(F.u[0]) > 0.5;
+        mirrorLines(d.n, j, F, false).forEach(function (q) {
+          var ax = (q.ax === 'a') === hz ? 'x' : 'y';
+          add(ax, ax === 'x' ? cx : cy, q.R[ax === 'x' ? 0 : 1], q.side === 1 ? 2 : 2.5, { mir: q });
+        });
+      });
+      // (7) the same place as in the next reaction (C)
+      nextPlaces(d.n).forEach(function (o) { add(o.ax, o.ax === 'x' ? cx : cy, o.to, 4, { ofs: o }); });
       add('x', d.dx, 0, 5, null); add('y', d.dy, 0, 5, null);   // (5) dragged straight: the start's x or y kept
       ['x', 'y'].forEach(function (ax) {
         var l = cand[ax];
@@ -4017,6 +4202,13 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         if (ax === 'x') { d.dx += pick.c; d.gx = true; } else { d.dy += pick.c; d.gy = true; }
         d['w' + ax] = l.filter(function (q) { return Math.abs(q.c - pick.c) < 0.01 && q.why; }).map(function (q) { return q.why; });
       });
+      var mp = slant.length ? mirrorPick([cx, cy], slant, T, d.gx !== d.gy ? [{ R: [b0[0] + b0[2] / 2 + d.dx, b0[1] + b0[3] / 2 + d.dy], dir: d.gx ? [0, 1] : [1, 0], ax: d.gx ? 'x' : 'y' }] : []) : null;
+      if (mp) {   // a turned process's mirror: before the axes' own guides, a level or upright one holding kept where the two cross
+        d.dx = Math.round((mp.at[0] - b0[0] - b0[2] / 2) * 100) / 100; d.dy = Math.round((mp.at[1] - b0[1] - b0[3] / 2) * 100) / 100;
+        if (!mp.w2 || mp.w2.ax !== 'x') d.wx = [];
+        if (!mp.w2 || mp.w2.ax !== 'y') d.wy = [];
+        d.gx = d.gy = true; d.slant = mp.used.map(function (q) { return { R: q.R, dir: q.dir, c: q.c, m: nodes2[q.m].id }; });
+      }
       // what is shown, at the place reached
       mv.dx = d.dx; mv.dy = d.dy;
       var F = [b0[0] + d.dx, b0[1] + d.dy, b0[2], b0[3]], E = CLOSE / 2;
@@ -4026,6 +4218,8 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         var gaps = [], rep = [];
         (d['w' + ax] || []).forEach(function (q) {
           if (q.arc != null) { var P = ports(q.arc); d.guides.push([P[q.end], P[q.to]]); return; }
+          if (q.mir) { mirrorShow(d, [q.mir], [F[0] + F[2] / 2, F[1] + F[3] / 2]); return; }
+          if (q.ofs) { offMark(d, q.ofs.Q, q.ofs.s, q.ofs.sb, ax); offMark(d, q.ofs.O, [F[0] + F[2] / 2, F[1] + F[3] / 2], F, ax); return; }
           var o = q.c || q.s;
           if (o) {
             var at = q.c ? o[h] + o[h + 2] / 2 : o[h] + o[h + 2] * q.at, a = Math.min(o[w], F[w]) - E, c = Math.max(o[w] + o[w + 2], F[w] + F[w + 2]) + E;
@@ -4059,6 +4253,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         gaps.forEach(function (g) { g.forEach(function (o) { if (o !== F) { mean += mid(o); k++; } }); });
         if (gaps.length) mark(gaps, k > 0 && mid(F) > mean / k + 0.5);
       });
+      if (mp) mirrorShow(d, mp.used, [F[0] + F[2] / 2, F[1] + F[3] / 2]);
     }
     function onGrid(d) {   // snap to the grid, an axis a guide has not taken: the node pressed by its centre on Grid size, a
       // bend point (alone, or the first of an arc dragged) on the line step where the format has a line grid (not F.fixedEnds; else
@@ -4107,6 +4302,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         else {
           if (drag.grab) { var nb = bend(drag.grab.k, drag.grab.P); drag.grab = null;
             if (nb) { drag.x = nb.at[0]; drag.y = nb.at[1]; drag.p = nb.p; drag.e = null; drag.made = drag.made || nb.k; shared.selN = []; shared.selE = []; shared.selP = [nb.p]; mv = moving(); } }
+          if (drag.sx0 != null && Math.hypot(e.clientX - drag.sx0, e.clientY - drag.sy0) >= 4) drag.went = true;   // a drag out and back is still a drag
           drag.dx = Math.round(P[0] - drag.x); drag.dy = Math.round(P[1] - drag.y);
           drag.gx = drag.gy = false;
           drag.guides = []; drag.lines = []; drag.marks = []; drag.ext = []; drag.crosses = [];
@@ -4205,7 +4401,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     function dragCancel() {   // Esc while a drag runs (a move, a resize, a line's end, a bend point, an area): nothing changed, the release after does nothing
       if (!drag && !band) return false;
       ownDo('live', null);
-      var d = drag; drag = null; band = null; mv = null; shared.poseNow = null; shared.loose = null;
+      var d = drag; drag = null; band = null; mv = null; shared.poseNow = null; snapMemo = null; shared.loose = null;
       if (d && d.made != null) { setText(unpush()); parse(); shared.selP = []; shared.selE = [d.made - 1]; }   // a bend point this drag made: gone again
       else if (d && d.keepE) { shared.selE = d.keepE; shared.selP = []; }
       unshift(); sizeOff(); if (d && d.made != null) render(); paint();   // the file unchanged otherwise: the drawing as it was is enough
@@ -4246,7 +4442,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
     function dragEnd(e) {   // the end of a drag of the selection, a port or a resize
       ownDo('live', null);
-      var d = drag; drag = null; var sets = mv; mv = null; shared.poseNow = null;   // the file holds the pose from here (the drawing keeps it until drawn again)   // the moved groups and live arcs stay until the map is drawn again
+      var d = drag; drag = null; var sets = mv; mv = null; shared.poseNow = null; snapMemo = null;   // the file holds the pose from here (the drawing keeps it until drawn again)   // the moved groups and live arcs stay until the map is drawn again
       if (!d.port && !d.rs) shared.frozen = true;   // the copies too: the file now has the new places, the picture not yet
       if (d.port) {   // dragged: the port set; a click: that end selected, the line staying lit, for the arrow keys
         if (d.port.n2 != null) reconnect(d.port);
@@ -4272,9 +4468,9 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       if (d.made != null && Math.abs(d.dx) < 0.01 && Math.abs(d.dy) < 0.01) {   // a new bend dragged back to where it was made (a snap may leave a hair): none made
         setText(unpush()); parse(); shared.selP = []; shared.selE = [d.made - 1]; unshift(); paint(); return;
       }
-      // a second click on what is selected, with no drag (under 4 px on screen): it is deselected;
-      // a bend point of an arc selected keeps its arc
-      if (d.made == null && !d.keepE && d.sx0 != null && e.type === 'pointerup' && Math.hypot(e.clientX - d.sx0, e.clientY - d.sy0) < 4) {
+      // a second click on what is selected, with no drag (the pointer never 4 px on screen from where it was pressed): it is
+      // deselected; a bend point of an arc selected keeps its arc
+      if (d.made == null && !d.keepE && d.sx0 != null && !d.went && e.type === 'pointerup' && Math.hypot(e.clientX - d.sx0, e.clientY - d.sy0) < 4) {
         unshift();
         if (d.own) { ownDo('unpick'); paint(); return; }   // pressed on a format's own object: that one let go
         var out1 = function (list, k) { var j = list.indexOf(k); if (k != null && j >= 0) list.splice(j, 1); };
@@ -4390,4 +4586,4 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { layout, ownGroup, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { mirrorLines, mirrorPick, mirrorShow, layout, ownGroup, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

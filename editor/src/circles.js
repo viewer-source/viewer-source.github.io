@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { madeFix, bendGuideFix, ports, GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, drag as nDrag, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
+import { mirrorLines, mirrorPick, mirrorShow, madeFix, bendGuideFix, ports, GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, drag as nDrag, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
 import { sbJs } from './engines.js';
 import { link, tool } from './create.js';
 import { livePose } from './live.js';
@@ -736,8 +736,9 @@ import { livePose } from './live.js';
     // circle snaps onto the radial line (through the circle's centre) through that line's end on the member, so the line
     // meets the rail square: at a process its centre for a modifier, its antenna tip for a consumption or production; at a
     // molecule its centre. Only the half from the centre through the member, outside or inside the rail. Two nodes joined
-    // to one process on a circle (ATP in, ADP out) snap to each other's mirror across the process's radial line, the same
-    // distance from the process and the rail. 6 px on screen; a level or upright guide holding as well takes the crossing;
+    // to one process on a circle (ATP in, ADP out) snap to each other's mirror across the process's radial line (core.js
+    // mirrorLines, the radial line its cross axis): a line, as far round the rail on the other side; on it, as far from the
+    // circle's centre as the other, the full mirror. The mirror before the rail's equal gap. 6 px on screen; a level or upright guide holding as well takes the crossing;
     // Alt or Ctrl, none. Nothing is written but the place.
     function memberC(j, L) {   // the circle node j sits on as a member, or null
       var id = nodes2[j].id;
@@ -774,28 +775,28 @@ import { livePose } from './live.js';
     function spoke(C, u, at) { var al = (at[0] - C[0]) * u[0] + (at[1] - C[1]) * u[1] + 32; return [[C[0], C[1]], [C[0] + u[0] * al, C[1] + u[1] * al]]; }   // the radial line drawn: from the centre to past the point
     function radial(d, e) {
       if (!active() || e.altKey || e.ctrlKey || snapAt >= 0 || !mv) return;
-      var L = list(), P = at(e), T = 6 / V.z, raw, cur, base, cands = [], mir = [];
+      var L = list(), P = at(e), T = 6 / V.z, raw, cur, base, cands = [], mir = [], seenP = [];
       if (d.n != null) {
         if (!mv.n || mv.n.size !== 1 || !mv.n.has(d.n)) return;
         var i = d.n, b = boxOf(i);
         base = [b[0] + b[2] / 2, b[1] + b[3] / 2];
         edges2.forEach(function (q, k) {
-          if (q.pts.length || q.s === q.t) return;   // a straight line only: one with bend points takes its guide at the bend point
+          if (q.s === q.t) return;
           [0, 1].forEach(function (end) {
             if ((end ? q.s : q.t) !== i) return;
             var o = endOn(k, end, L);
             if (!o || o.j === i) return;
-            cands.push(o);
-            if (!isProc(o.j)) return;
-            edges2.forEach(function (q2) {   // the process's other partners off the circle: the mirror places
-              var m = q2.s === o.j ? q2.t : q2.t === o.j ? q2.s : null;
-              if (m == null || m === i || mv.n.has(m) || memberC(m, L) || nodes2[m].comp) return;
-              var Pc = centre(o.j), u = [Pc[0] - o.C[0], Pc[1] - o.C[1]], l = Math.hypot(u[0], u[1]);
-              if (l < 1e-6) return;
-              u = [u[0] / l, u[1] / l];
-              var c = centre(m), v = [c[0] - o.C[0], c[1] - o.C[1]], al = v[0] * u[0] + v[1] * u[1];
-              mir.push({ M: [o.C[0] + 2 * al * u[0] - v[0], o.C[1] + 2 * al * u[1] - v[1]], c: c, u: u, o: o });
-            });
+            if (!q.pts.length) cands.push(o);   // the radial line for a straight line only: one with bend points takes it at the bend point
+            if (!isProc(o.j) || seenP.indexOf(o.j) >= 0) return;
+            seenP.push(o.j);
+            // the mirror guides in the process's own frame (core.js mirrorLines): the radial line its cross axis, the
+            // tangent its main axis; its partners off the circle only
+            var Pc = centre(o.j), u = [Pc[0] - o.C[0], Pc[1] - o.C[1]], l = Math.hypot(u[0], u[1]);
+            if (l < 1e-6) return;
+            u = [u[0] / l, u[1] / l];
+            // the place along the rail only: on a circle the main axis is the rail, and the distance from it the rail's
+            // equal gap (ringGap), offered when no mirror line is within reach
+            mirrorLines(i, o.j, { O: Pc, u: [-u[1], u[0]], n: u }, false, function (m) { return !!memberC(m, L); }).forEach(function (q) { if (q.ax === 'a') { q.C = o.C; mir.push(q); } });
           });
         });
       } else if (d.p != null) {
@@ -808,15 +809,23 @@ import { livePose } from './live.js';
         if (j0 === q0.pts.length - 1) { var o1 = endOn(k0, 1, L); if (o1) cands.push(o1); }
         base = [num(points[d.p], 'x'), num(points[d.p], 'y')];
       } else return;
-      if (!cands.length) return;
+      if (!cands.length && !mir.length) return;
       raw = [base[0] + P[0] - d.x, base[1] + P[1] - d.y]; cur = [base[0] + d.dx, base[1] + d.dy];
-      var to = null, guides = [], lines = [], keepAx = null;
-      mir.forEach(function (m) { var g = Math.hypot(raw[0] - m.M[0], raw[1] - m.M[1]); if (g <= T && (!to || g < to.g)) to = { at: m.M, g: g, m: m }; });
-      if (to) {
-        var mm = to.m;
-        lines.push(spoke(mm.o.C, mm.u, to.at), [to.at, mm.c]);
-        guides.push([mm.o.E, to.at]);
-        to = to.at;
+      var to = null, guides = [], lines = [], keepAx = null, mp = null;
+      if (mir.length) {   // the mirror first: the full mirror on its line, else where a level or upright guide holding crosses it, else on the line
+        mp = mirrorPick(raw, mir, T, []);
+        if (mp) {   // the full mirror: on the line, as far from the circle's centre as the partner, within T
+          var q1 = mp.used[0], C1 = q1.C, r1 = Math.hypot(q1.c[0] - C1[0], q1.c[1] - C1[1]), w = [q1.R[0] - C1[0], q1.R[1] - C1[1]];
+          var bq = w[0] * q1.dir[0] + w[1] * q1.dir[1], dq = bq * bq - (w[0] * w[0] + w[1] * w[1] - r1 * r1);
+          if (dq >= 0) {
+            var t0 = (mp.at[0] - q1.R[0]) * q1.dir[0] + (mp.at[1] - q1.R[1]) * q1.dir[1], ts = [-bq - Math.sqrt(dq), -bq + Math.sqrt(dq)], tt = Math.abs(ts[0] - t0) < Math.abs(ts[1] - t0) ? ts[0] : ts[1];
+            if (Math.abs(tt - t0) <= T) { mp.at = [q1.R[0] + q1.dir[0] * tt, q1.R[1] + q1.dir[1] * tt]; mp.full = true; }
+          }
+          if (!mp.full && d.gx !== d.gy) { var hq = { R: cur, dir: d.gx ? [0, 1] : [1, 0], ax: d.gx ? 'x' : 'y' }, X = mirrorPick(raw, [q1], T, [hq]); if (X && X.w2) mp = X; }   // a level or upright guide holding: their crossing
+        }
+      }
+      if (mp) {
+        to = mp.at; keepAx = mp.w2 && mp.w2.ax || null;
       } else {
         var bst = radialPick(raw, cands, T), gp = d.n != null ? ringGap(d.n, bst ? bst.q : raw, cands, L, T) : null;
         var cx = bst && !gp ? crossAxis(bst, cur, d, T) : null;   // an equal gap on the circle goes before a level or upright guide
@@ -827,6 +836,7 @@ import { livePose } from './live.js';
       d.dx = Math.round((to[0] - base[0]) * 100) / 100; d.dy = Math.round((to[1] - base[1]) * 100) / 100;
       if (!keepAx) { d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = []; d.gx = d.gy = false; }
       d.lines = (d.lines || []).concat(lines); d.guides = (d.guides || []).concat(guides);
+      if (mp) { d.crosses = d.crosses || []; mirrorShow(d, mp.used, to); }
       if (gp) { d.marks = (d.marks || []).concat(gp.marks); d.ext = (d.ext || []).concat(gp.ext); }
     }
     // ---- equal distance from a circle (book/circle-distance.html): a node joined to a member of a circle, dragged within
