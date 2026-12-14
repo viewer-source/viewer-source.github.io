@@ -39,7 +39,7 @@ def no_layout(build):
         except (subprocess.SubprocessError, OSError) as e:
             print('warning: %s: no first layout (%s)' % (os.path.basename(src), e))
             return None
-    said = lambda r: "%s. From %s (%s), %s. No layout of its own: drawn by the editor's first layout." % (r['about'], r['source'], r['url'], r['licence'])
+    said = lambda r: "%s. From %s (%s), %s. No layout of its own: laid out by the editor's first layout, as on opening the file, with nothing done by hand." % (r['about'], r['source'], r['url'], r['licence'])
     return group(build, 'sbml-no-layout', 'sbml-no-layout', 'SBML without a layout', 'sbml-first-', said, '', laid)
 
 
