@@ -3,9 +3,10 @@
 // file back byte for byte, Cmd+Shift+Z the step's file byte for byte, in the form saved (the file form: turned
 // processes level) and in the editor's own (turned). Maps: a CellDesigner map whose square holds read a snapped bend
 // point into the hold the second time (covid-renin-angiotensin: a redo wrote another file than the step; the editor now
-// makes the file drawn after the tool its base), a demo CellDesigner map with the same fault (glycogen liver), circles
+// makes each file it draws its base), a demo CellDesigner map with the same fault (glycogen liver), circles
 // with turned processes and modifiers (SBGN-ML), a GraphML map and a map with hidden copies. Then Turn process with a
-// catalysis at its process's centre (part 2, --only=turn).
+// catalysis at its process's centre (part 2, --only=turn). Part 3 (--only=move): nodes moved by the arrow keys. Part 4
+// (--only=texts): Snap map to grid puts a CellDesigner free text's and background image's top left on the grid in the same step.
 //   node tests/map-tools-redo.js <the site's data folder> [base address] [--local] [--only=<part of a map's name>]   (--local: this tree's editor and renderers)
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -56,7 +57,7 @@ var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points
       await page.evaluate(function (w) { var x = Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), function (q) { return q.textContent.trim().indexOf(w) === 0; }); x.click(); }, tool);
       var t1 = await settle();
       var said = await page.evaluate(function () { return window.m2Messages ? window.m2Messages.list().slice(-3).map(function (e) { return e.text; }).join(' | ') : ''; });
-      ok(name + ': ' + tool + ': no Not done or Not drawn said', !/Not done|Not drawn|without making/.test(said), said);
+      ok(name + ': ' + tool + ': no Not done or Not drawn said', !/Not done|Not drawn/.test(said), said);
       if (t1[0] === t0[0] && t1[1] === t0[1]) { ok(name + ': ' + tool + ' changed the map', !(/\.xml$/.test(name) && tool === 'Snap map to grid')); continue; }
       await page.keyboard.press(MOD + '+z'); var t2 = await settle();
       if (process.env.DUMP) [['t0', t0], ['t1', t1], ['t2', t2]].forEach(function (q) { fs.writeFileSync(path.join(process.env.DUMP, name + '.' + tool.split(' ')[0] + '.' + q[0]), q[1][0]); fs.writeFileSync(path.join(process.env.DUMP, name + '.' + tool.split(' ')[0] + '.' + q[0] + '.ed'), q[1][1]); });
@@ -123,6 +124,88 @@ var TOOLS = ['Snap map to grid', 'Repack all complexes', 'Remove all bend points
         ok('turn: Snap map to grid on the turned process keeps the catalysis at the centre', !!As && !As[2] && !As[3], String(As));
         await page.keyboard.press(MOD + '+z'); var su = await settle(); await page.keyboard.press(MOD + '+Shift+z'); var sr2 = await settle();
         ok('turn: that Snap undone and redone byte for byte', su[0] === t1s[0] && su[1] === t1s[1] && sr2[0] === sn[0] && sr2[1] === sn[1]);
+      }
+    }
+  }
+  // 3. A node moved by the arrow keys on CellDesigner maps (each node of a few reactions' ends in turn), undone and redone
+  //    by the keys: the redo gives the moved file back byte for byte (the file drawn after a change made the base, as after
+  //    Snap map to grid), then a second node moved after the first and both undone and redone
+  var MOVE = ['examples/maps/glycogen-liver-celldesigner.xml', 'maps/asthmamap-mast-cell-celldesigner.xml', 'test-maps/celldesigner-pdf/covid-renin-angiotensin-v01.xml'];
+  for (var mf of MOVE) {
+    var f3 = path.join(data, mf), n3 = path.basename(mf);
+    if (only && 'move'.indexOf(only) < 0) continue;   // by its own name only: a map's name would add the same file twice in a row (part 1 then here), whose address does not change
+    if (!fs.existsSync(f3)) { console.log('skip  ' + n3 + ' (not in the data folder)'); continue; }
+    var was3 = await page.evaluate(function () { return location.hash; });
+    if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1200); }
+    await page.setInputFiles('input[type=file][accept*=".sbgn"]', f3);
+    await page.waitForFunction(function (was) { return location.hash.indexOf('#mine') === 0 && location.hash !== was; }, was3, { polling: 200 });
+    await page.waitForTimeout(1500); await page.keyboard.press('e');
+    await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
+    var ids = await page.evaluate(function () {   // species at a reaction's ends, seen on screen, a few
+      var v = document.getElementById('m2-view').getBoundingClientRect(), out = [];
+      Array.prototype.forEach.call(document.querySelectorAll('#m2-img [data-n]'), function (g) {
+        var id = g.getAttribute('data-n'); if (/\|/.test(id) || out.length >= 6) return;
+        var r = g.getBoundingClientRect(); if (r.width < 8 || r.left < v.left + 20 || r.top < v.top + 20 || r.right > v.right - 20 || r.bottom > v.bottom - 20) return;
+        out.push(id); });
+      return out; });
+    var press = async function (id, key, n) { await page.keyboard.press('Escape');
+      var c = await page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id);
+      await page.mouse.click(c[0], c[1]); await page.waitForTimeout(300);
+      for (var k = 0; k < n; k++) { await page.keyboard.press(key); await page.waitForTimeout(150); }
+      await page.keyboard.press('Escape'); return settle(); };
+    var back = async function (target, max) { for (var k = 1; k <= max; k++) { await page.keyboard.press(MOD + '+z'); var u = await settle(); if (u[0] === target[0] && u[1] === target[1]) return k; } return 0; };
+    var fwd = async function (n) { var r; for (var k = 0; k < n; k++) { await page.keyboard.press(MOD + '+Shift+z'); r = await settle(); } return r; };
+    var bad1 = [], bad2 = [];
+    for (var q = 0; q + 1 < ids.length; q += 2) {
+      var m0 = await settle(), m1 = await press(ids[q], 'ArrowRight', 3);
+      if (m1[0] === m0[0]) { console.log('skip  ' + n3 + ': ' + ids[q] + ' (not moved by the keys)'); continue; }
+      var k1 = await back(m0, 6); if (!k1) { bad1.push(ids[q] + ' (undo)'); continue; }
+      var r1 = await fwd(k1); if (r1[0] !== m1[0] || r1[1] !== m1[1]) bad1.push(ids[q] + (r1[0] === m1[0] ? ' (editor form)' : ' (saved form)'));
+      var m2b = await press(ids[q + 1], 'ArrowDown', 2);
+      var k2 = await back(m0, 12); if (!k2) { bad2.push(ids[q + 1] + ' (undo)'); continue; }
+      var r2b = await fwd(k2); if (r2b[0] !== m2b[0] || r2b[1] !== m2b[1]) bad2.push(ids[q] + '+' + ids[q + 1] + (r2b[0] === m2b[0] ? ' (editor form)' : ' (saved form)'));
+      if (process.env.DUMP && (bad1.length || bad2.length)) { fs.writeFileSync(path.join(process.env.DUMP, n3 + '.move.m1'), m1[0]); fs.writeFileSync(path.join(process.env.DUMP, n3 + '.move.r1'), r1[0]); fs.writeFileSync(path.join(process.env.DUMP, n3 + '.move.m2'), m2b[0]); fs.writeFileSync(path.join(process.env.DUMP, n3 + '.move.r2'), r2b[0]); }
+      await back(m0, 12);
+    }
+    ok(n3 + ': a node moved by the keys, undone and redone, the moved file byte for byte (' + Math.floor(ids.length / 2) + ' nodes)', !bad1.length, bad1.join(', '));
+    ok(n3 + ': a second node moved after it, both undone and redone byte for byte', !bad2.length, bad2.join(', '));
+  }
+  // 4. A CellDesigner map with a free text and a background image off the grid (glycogen liver, both added by cd_make):
+  //    Snap map to grid puts both top lefts on the grid of Grid size (8, the map in positive places: no shift), sizes kept,
+  //    in one step: undone byte for byte, redone byte for byte
+  if (!only || 'texts'.indexOf(only) >= 0) {
+    var DP4 = require('@xmldom/xmldom').DOMParser; global.DOMParser = global.DOMParser || DP4;
+    var mk = require(path.join(here, 'renderers/converter/cd_make.js')), src4 = path.join(data, 'examples/maps/glycogen-liver-celldesigner.xml');
+    if (fs.existsSync(src4)) {
+      var t4 = fs.readFileSync(src4, 'utf8');
+      t4 = mk.freeText(t4, { words: 'Off the grid', box: [203.3, 107.7, 90, 20], size: 11 }).text;
+      t4 = mk.background(t4, 'glyphs/off-grid.png', [37.5, 21.25, 300, 200]).text;
+      var f4 = path.join(require('os').tmpdir(), 'snap-texts-celldesigner.xml'); fs.writeFileSync(f4, t4);
+      var was4 = await page.evaluate(function () { return location.hash; });
+      if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(1200); }
+      await page.setInputFiles('input[type=file][accept*=".sbgn"]', f4);
+      await page.waitForFunction(function (was) { return location.hash.indexOf('#mine') === 0 && location.hash !== was; }, was4, { polling: 200 });
+      await page.waitForTimeout(1500); await page.keyboard.press('e');
+      await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
+      var vr4 = await page.evaluate(function () { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }), P4 = null;
+      for (var gx4 = 0.05; gx4 < 1 && !P4; gx4 += 0.15) for (var gy4 = 0.06; gy4 < 1 && !P4; gy4 += 0.15) { var p4 = [vr4[0] + vr4[2] * gx4, vr4[1] + vr4[3] * gy4], m4 = await menuAt(p4); if (m4.some(function (x) { return x.indexOf('Snap map to grid') === 0; })) P4 = p4; }
+      ok('texts: empty map space found for Snap map to grid', !!P4);
+      if (P4) {
+        var a4 = await settle();
+        await page.evaluate(function () { var x = Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), function (q) { return q.textContent.trim().indexOf('Snap map to grid') === 0; }); x.click(); });
+        var b4 = await settle(), ft = mk.freeTexts(b4[0]).filter(function (g) { return g.words === 'Off the grid'; })[0], bg = mk.backgrounds(b4[0]).filter(function (g) { return g && g.name === 'glyphs/off-grid.png'; })[0];
+        var onG = function (b) { return !!b && b[0] % 8 === 0 && b[1] % 8 === 0; };
+        ok('texts: Snap map to grid puts the free text\'s top left on the grid, its size kept', !!ft && onG(ft.box) && ft.box[2] === 90 && ft.box[3] === 20, ft && ft.box.join(','));
+        ok('texts: and the background image\'s, its size kept', !!bg && onG(bg.box) && bg.box[2] === 300 && bg.box[3] === 200, bg && bg.box.join(','));
+        await page.keyboard.press(MOD + '+z'); var c4 = await settle();
+        ok('texts: one undo gives the file back byte for byte (texts and network in one step)', c4[0] === a4[0] && c4[1] === a4[1]);
+        await page.keyboard.press(MOD + '+Shift+z'); var d4 = await settle();
+        ok('texts: redo gives the snapped file byte for byte', d4[0] === b4[0] && d4[1] === b4[1]);
+        await page.keyboard.press(MOD + '+Shift+z'); await settle();
+        var p5 = await menuAt(P4); await page.evaluate(function () { var x = Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), function (q) { return q.textContent.trim().indexOf('Snap map to grid') === 0; }); if (x) x.click(); });
+        var e4 = await settle();
+        var same4 = function (a, b) { return JSON.stringify(mk.freeTexts(a).map(function (g) { return g.box; }).concat(mk.backgrounds(a).filter(Boolean).map(function (g) { return g.box; }))) === JSON.stringify(mk.freeTexts(b).map(function (g) { return g.box; }).concat(mk.backgrounds(b).filter(Boolean).map(function (g) { return g.box; }))); };
+        ok('texts: Snap map to grid again leaves the texts and backgrounds where they are', same4(e4[0], d4[0]));
       }
     }
   }

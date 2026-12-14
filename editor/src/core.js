@@ -1026,11 +1026,12 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         R.forEach(function (c) { if (c && c.m) hold.nodes = hold.nodes.concat(c.m); });
         if (hold.nodes.length) hold.lines = edges2.filter(function (e) { return bendLocked(e.id); }).map(function (e) { return e.id; });
         var r = L.tidy(t1, what, ids || [], shared.F.engineCd, { grid: gridSet.step, route: lineStep(), hold: hold });   // Snap map to grid on Grid size, bend points on the line step
-        if (r[1] < 0) return;   // nothing it applies to: nothing said
-        if (!r[1]) return;   // nothing to change: nothing said
-        var t2 = r[0];
+        var own = what === 'grid' && shared.F.snapOwn ? shared.F.snapOwn(gridSet.step) : null;   // the format's objects outside the network (CellDesigner: free texts, background images) put on the grid in the same step
+        if (r[1] <= 0 && !own) return;   // nothing it applies to, or nothing to change: nothing said
+        var t2 = r[1] > 0 ? r[0] : t1;
         out.slice().reverse().forEach(function (m) { t2 = N.moveInto(t2, [m]); });
         if (!same) remember(false);
+        if (own) own();
         var keepSel = same ? shared.selN.map(function (i) { return nodes2[i].id; }) : [];
         setText(t2); parse(); shared.selN = []; shared.selP = []; shared.selE = []; shared.dirty = true;
         if (keepSel.length) nodes2.forEach(function (n, k) { if (keepSel.indexOf(n.id) >= 0) shared.selN.push(k); });
@@ -1040,12 +1041,6 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
           refit(out.map(function (m) { return m[0]; }));
         }
         if (what === 'grid') onNeighbour(new Set(points.map(function (p, i) { return i; })), 0.5);   // two bend points snapped onto one place, or onto the line's end: one kept
-        if (shared.F.laidOut) {   // the format's file written once from the whole map's new places and made its base (CellDesigner): its redo and later changes start from that file
-          var ks = shared.selN.map(function (i) { return nodes2[i].id; });
-          try { shared.F.laidOut(); } catch (e) { warn('Drawn without making the file its base (' + (e && e.message || e) + ').'); }   // the step stays, drawn as before
-          parse(); shared.selN = [];
-          nodes2.forEach(function (n, k) { if (ks.indexOf(n.id) >= 0) shared.selN.push(k); });
-        }
         render(); paint(); changed();
       }).catch(function (e) { warn('Not done (' + (e && e.message ? e.message.split('\n').slice(-2).join(' ') : e) + ').'); });
     }

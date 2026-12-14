@@ -155,8 +155,6 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
     }
     // a changed file made the map's base, its GraphML made again (the caller parses it): that GraphML is in the drawn file's
     // places, so the editor's places move by the drawing's shift, and the frame with them (rebase): nothing moves on screen
-    // (laidOut: after Snap map to grid or Repack, so a redo writes the step's file again byte for byte: its square holds
-    // read from the original file a second time could take a snapped bend point, now on its straight line, into the hold)
     function cdRebuild(t, sh) { var g = cdGraphml(t); shared.cd.base = t; setText(g); rebase(sh[0], sh[1]); }   // the GraphML first: a fault there leaves base and text as they were
     function cdGraphml(t) {
       var g = cdKnown(t);
@@ -432,6 +430,11 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
     function cdRedraw(memo) {
       var dm = memo && memo.cd && memo.base === shared.cd.base && memo.text === shared.text && memo.block === gridBlock() && !undo.length && !memo.miss ? memo : null;
       var q = dm ? dm.q : cdDraw(shared.cd.base, shared.text);
+      if (!drag) {   // the file drawn made the base: the next drawing (a redo, a later change) reads its square holds and places, not an older file's, so a redo writes the step's file again byte for byte
+        var sh = cdShift(q[0]);
+        if (sh[0] || sh[1]) { var g = cdGraphml(q[1]); rebase(sh[0], sh[1]); q = cdDraw(q[1], g); }   // drawn out of negative places: the GraphML in the file's own places and the frame with them (as cdRebuild), else the next drawing would shift what the GraphML does not hold (free texts, backgrounds) again
+        shared.cd.base = q[1];
+      }
       shared.cd.now = q[1]; shared.cdBase = { now: q[1], text: q[2] };   // what the live drawing of a move starts from
       if (q[2] !== shared.text && !drag) {   // the same map, its new bend points (a glyph moved) now its own
         var ids = shared.selN.map(function (i) { return nodes2[i].id; }), np = points.length;
@@ -440,6 +443,18 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
         if (points.length !== np) { shared.selP = []; shared.selE = []; }
       }
       return [q[0], []];
+    }
+    // Snap map to grid on a CellDesigner map (core.js layTool, state.js F.snapOwn): each free text's and background image's
+    // top left on the grid, the box's size kept; their boxes are in the file's places, the grid in the drawing's (the file's
+    // less the drawing's shift). Null when every one is on it already
+    function cdSnapOwn(step) {
+      if (!cdMk || !cdMk.freeTexts || !(step > 0)) return null;
+      var t = shared.cd.base, sh = cdNow().sh, ch = [];
+      var on = function (v, s) { return Math.round((Math.round((v - s) / step) * step + s) * 100) / 100; };
+      var put = function (g, set) { if (!g.box) return; var x = on(g.box[0], sh[0]), y = on(g.box[1], sh[1]); if (Math.abs(x - g.box[0]) >= 0.005 || Math.abs(y - g.box[1]) >= 0.005) ch.push([set, g.n, [x, y, g.box[2], g.box[3]]]); };
+      try { cdMk.freeTexts(t).forEach(function (g) { if (g) put(g, cdMk.freeTextSet); }); cdMk.backgrounds(t).forEach(function (g) { if (g) put(g, cdMk.backgroundSet); }); } catch (e) { return null; }
+      if (!ch.length) return null;
+      return function () { var u = shared.cd.base; ch.forEach(function (c) { u = c[0](u, c[1], { box: c[2] }); }); shared.cd.base = u; };
     }
     // why a file read as CellDesigner cannot be drawn, in a reader's words (the reader's own error, in the converter's
     // Python wording, says nothing to a person): a model of SBML Level 3, which CellDesigner never writes; a drawing whose
@@ -457,7 +472,7 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
     }
     // CellDesigner's format object (state.js formats): the file is kept beside the GraphML edited, the moves written in
     function cdFormat() {
-      return { name: 'cd', load: cdpy, engineCd: true, now: function () { return shared.cd.now; }, ownFrame: true, live: function () { return liveCd; }, cardDown: cdCardDown, mainLines: true, afView: false, stacks: false, insets: false, magenta: true, opened: cdOpened, drawn: cdSessionSoon, redraw: cdRedraw, lit: cdLit, endTo: cdEndTo, undoKeep: function () { return { g: shared.text, b: shared.cd.base }; }, laidOut: function () { var N = cdNow(); cdRebuild(N.t, N.sh); }, undoPut: function (t) { shared.cd.base = t.b; return t.g; }, pasteNo: function (c) { return c && c.fmt !== 'cd' ? 'Not pasted. Paste it into a map of the same format (' + c.said + ' to CellDesigner comes later).' : 'Not pasted. Untick Settings, Editing, Layout only to paste (Layout only changes the drawing alone).'; }, leave: cdLeave, nestReady: function () { return !!cdJs && !!cdJs.nestCheck; }, nestWhy: function (moves) { return cdJs && cdJs.nestCheck ? cdJs.nestCheck(shared.cd.now, moves, { doc: cdDoc(shared.cd.now) }) : null; }, modLine: function (id) { return /\|m\d+$/.test(id); }, ownLine: function (id) { return /\|(a|b|r\d+|p\d+)$/.test(id); }, fileType: { description: 'CellDesigner', accept: { 'application/xml': ['.xml'] } }, join: cdJoin(), line: cdLine(), sv: cdSv(), square: function (id) { var m = /^(.*)\|proc$/.exec(id); return m ? m[1] : null; }, drawnLine: cdDrawnLine, beside: function () { return shared.cd.now; },
+      return { name: 'cd', load: cdpy, engineCd: true, now: function () { return shared.cd.now; }, ownFrame: true, live: function () { return liveCd; }, cardDown: cdCardDown, mainLines: true, afView: false, stacks: false, insets: false, magenta: true, opened: cdOpened, drawn: cdSessionSoon, redraw: cdRedraw, lit: cdLit, endTo: cdEndTo, undoKeep: function () { return { g: shared.text, b: shared.cd.base }; }, undoPut: function (t) { shared.cd.base = t.b; return t.g; }, snapOwn: cdSnapOwn, pasteNo: function (c) { return c && c.fmt !== 'cd' ? 'Not pasted. Paste it into a map of the same format (' + c.said + ' to CellDesigner comes later).' : 'Not pasted. Untick Settings, Editing, Layout only to paste (Layout only changes the drawing alone).'; }, leave: cdLeave, nestReady: function () { return !!cdJs && !!cdJs.nestCheck; }, nestWhy: function (moves) { return cdJs && cdJs.nestCheck ? cdJs.nestCheck(shared.cd.now, moves, { doc: cdDoc(shared.cd.now) }) : null; }, modLine: function (id) { return /\|m\d+$/.test(id); }, ownLine: function (id) { return /\|(a|b|r\d+|p\d+)$/.test(id); }, fileType: { description: 'CellDesigner', accept: { 'application/xml': ['.xml'] } }, join: cdJoin(), line: cdLine(), sv: cdSv(), square: function (id) { var m = /^(.*)\|proc$/.exec(id); return m ? m[1] : null; }, drawnLine: cdDrawnLine, beside: function () { return shared.cd.now; },
         // a line's end at one of a node's places only, as a CellDesigner file keeps a species' line: places that follow each
         // node's size and so meet no line grid, its bend points lined up by the guides alone (state.js fixedEnds)
         fixedEnds: true, places: nodePlaces,

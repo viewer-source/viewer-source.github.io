@@ -1,4 +1,4 @@
-// Snap map to grid on a CellDesigner map, as the editor runs it (core.js layTool, celldesigner.js laidOut): the file drawn
+// Snap map to grid on a CellDesigner map, as the editor runs it (core.js layTool; celldesigner.js cdRedraw makes the drawn file the base): the file drawn
 // from the snapped GraphML becomes the map's base and its GraphML is made again from it; drawn again from that base and
 // GraphML, the file must stay the same byte for byte (what a redo, a later move and an undo draw; every connection point
 // kept: after Snap resizes a complex, a point between the five, ENE, must not be written back as the nearest side, E).

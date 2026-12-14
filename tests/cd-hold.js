@@ -7,6 +7,12 @@
 // 3. on the test file (a straight line, the square held at 0.3 by two points): slides to 0.5, 0.8 and 0.3 + 2 units off
 //    the middle, an end moved, a bend point added on the run, each written and read back
 // 4. a reaction with an added product: a slide writes two points, the square where it was slid
+// 5. every file's map moved whole (each node and bend point by the same step, as Select all and an arrow key): only
+//    numbers change in its reactions, a hold kept as it was (rcd_ANTIOXIDANT_RESPONSE, a MINERVA file: re73's run takes in
+//    its product's end, and the move wrote its hold again with one point more)
+// 6. one node moved to x = -500 and the map drawn three times as the editor chains its drawings (celldesigner.js cdRedraw:
+//    the file drawn made the base; drawn out of negative places, the GraphML made in the file's own places): the layers
+//    (free texts, backgrounds) and the reactions the same from the first drawing to the third
 var fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), ed = require(path.join(here, 'renderers/converter/cd_edit.js'));
 var DP = require('@xmldom/xmldom').DOMParser, o = { DOMParser: DP }, H = { DOMParser: DP, holds: true };
@@ -120,5 +126,43 @@ if (pick) {
   var tL = slide(pick[0], pick[1], 0.3), rL = rxs(tL)[pick[1]];
   ok(holdsOf(rL) === 2 && Math.abs(frac(rL)[0] - 0.3) < 0.01, pick[1] + ' with an added line, slid to 0.3: two points (' + holdsOf(rL) + ', ' + frac(rL)[0].toFixed(3) + ')');
 }
+
+// 5: the whole map moved by one step: only numbers change in any reaction
+var num = /-?\d+(\.\d+)?([eE]-?\d+)?/g, words = function (x) { return x.replace(num, '#'); }, moves = 0;
+seen.forEach(function (t) {
+  var g; try { g = ed.graphml(t, null, H); } catch (e) { return; }   // a file the editor does not open
+  g = g.replace(/(<y:Geometry [^>]*?\bx=")([-\d.eE]+)("[^>]*?\by=")([-\d.eE]+)/g, function (m, a, x, b, y) { return a + (+x + 10) + b + (+y + 6); })
+    .replace(/(<y:Point x=")([-\d.eE]+)(" y=")([-\d.eE]+)/g, function (m, a, x, b, y) { return a + (+x + 10) + b + (+y + 6); });
+  var w; try { w = ed.place(t, g, H)[0]; } catch (e) { return; }
+  moves++;
+  var A = {}, B = {}, bad = [];
+  t.replace(/<reaction [^>]*id="([^"]+)"[\s\S]*?<\/reaction>/g, function (m, id) { A[id] = m; });
+  w.replace(/<reaction [^>]*id="([^"]+)"[\s\S]*?<\/reaction>/g, function (m, id) { B[id] = m; });
+  Object.keys(A).forEach(function (id) { if (B[id] && words(A[id]) !== words(B[id])) bad.push(id); });
+  var nm = (/<model [^>]*id="([^"]*)"/.exec(t) || [])[1] || '?';
+  ok(!bad.length, 'moved whole (' + nm + '): only numbers change in its reactions, changed beyond: ' + bad.slice(0, 5).join(' '));
+});
+console.log(moves + ' maps moved whole');
+
+// 6: drawn out of negative places, three times as cdRedraw chains them
+var HF = { DOMParser: DP, holds: true, fit: true }, chained = 0, drift = [];
+seen.forEach(function (t) {
+  try {
+    var g = ed.graphml(t, null, HF), m = /<node id="([^"|]+)"><data key="d6"><y:GenericNode[^>]*><y:Geometry x="([-\d.eE]+)"/.exec(g);
+    if (!m) return;
+    var base = t, text = g.replace(m[0], m[0].replace('x="' + m[2] + '"', 'x="-500"')), out = [];
+    for (var k = 0; k < 3; k++) {
+      var p = ed.place(base, text, HF);
+      if (p[1][0] || p[1][1]) { text = ed.graphml(p[0], null, HF); p = ed.place(p[0], text, HF); }
+      text = ed.graphml(p[0], p[1], HF); base = p[0]; out.push(p[0]);
+    }
+    chained++;
+    var lay = /<celldesigner:listOfLayers>[\s\S]*?<\/celldesigner:listOfLayers>/, R0 = {}, R2 = {};
+    out[0].replace(/<reaction [^>]*id="([^"]+)"[\s\S]*?<\/reaction>/g, function (x, id) { R0[id] = x; });
+    out[2].replace(/<reaction [^>]*id="([^"]+)"[\s\S]*?<\/reaction>/g, function (x, id) { R2[id] = x; });
+    if ((lay.exec(out[0]) || [''])[0] !== (lay.exec(out[2]) || [''])[0] || Object.keys(R0).some(function (id) { return R0[id] !== R2[id]; })) drift.push((/<model [^>]*id="([^"]*)"/.exec(t) || [])[1] || '?');
+  } catch (e) { /* a file the editor does not open */ }
+});
+ok(!drift.length, 'drawn out of negative places three times: layers and reactions the same (' + chained + ' maps), drifting: ' + drift.slice(0, 5).join(' '));
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -4109,6 +4109,15 @@
   function cdRedraw(memo) {
     var dm = memo && memo.cd && memo.base === shared.cd.base && memo.text === shared.text && memo.block === gridBlock() && !undo.length && !memo.miss ? memo : null;
     var q = dm ? dm.q : cdDraw(shared.cd.base, shared.text);
+    if (!drag) {
+      var sh = cdShift(q[0]);
+      if (sh[0] || sh[1]) {
+        var g = cdGraphml(q[1]);
+        rebase(sh[0], sh[1]);
+        q = cdDraw(q[1], g);
+      }
+      shared.cd.base = q[1];
+    }
     shared.cd.now = q[1];
     shared.cdBase = { now: q[1], text: q[2] };
     if (q[2] !== shared.text && !drag) {
@@ -4130,6 +4139,36 @@
       }
     }
     return [q[0], []];
+  }
+  function cdSnapOwn(step2) {
+    if (!cdMk || !cdMk.freeTexts || !(step2 > 0)) return null;
+    var t = shared.cd.base, sh = cdNow().sh, ch = [];
+    var on2 = function(v, s) {
+      return Math.round((Math.round((v - s) / step2) * step2 + s) * 100) / 100;
+    };
+    var put2 = function(g, set) {
+      if (!g.box) return;
+      var x = on2(g.box[0], sh[0]), y = on2(g.box[1], sh[1]);
+      if (Math.abs(x - g.box[0]) >= 5e-3 || Math.abs(y - g.box[1]) >= 5e-3) ch.push([set, g.n, [x, y, g.box[2], g.box[3]]]);
+    };
+    try {
+      cdMk.freeTexts(t).forEach(function(g) {
+        if (g) put2(g, cdMk.freeTextSet);
+      });
+      cdMk.backgrounds(t).forEach(function(g) {
+        if (g) put2(g, cdMk.backgroundSet);
+      });
+    } catch (e) {
+      return null;
+    }
+    if (!ch.length) return null;
+    return function() {
+      var u = shared.cd.base;
+      ch.forEach(function(c) {
+        u = c[0](u, c[1], { box: c[2] });
+      });
+      shared.cd.base = u;
+    };
   }
   function cdWhy(t, e) {
     var m = String(e && e.message || e), head = t.slice(0, 3e3);
@@ -4167,14 +4206,11 @@
       undoKeep: function() {
         return { g: shared.text, b: shared.cd.base };
       },
-      laidOut: function() {
-        var N = cdNow();
-        cdRebuild(N.t, N.sh);
-      },
       undoPut: function(t) {
         shared.cd.base = t.b;
         return t.g;
       },
+      snapOwn: cdSnapOwn,
       pasteNo: function(c) {
         return c && c.fmt !== "cd" ? "Not pasted. Paste it into a map of the same format (" + c.said + " to CellDesigner comes later)." : "Not pasted. Untick Settings, Editing, Layout only to paste (Layout only changes the drawing alone).";
       },
@@ -23135,13 +23171,14 @@
         return e.id;
       });
       var r = L.tidy(t1, what, ids || [], shared.F.engineCd, { grid: gridSet.step, route: lineStep(), hold });
-      if (r[1] < 0) return;
-      if (!r[1]) return;
-      var t2 = r[0];
+      var own2 = what === "grid" && shared.F.snapOwn ? shared.F.snapOwn(gridSet.step) : null;
+      if (r[1] <= 0 && !own2) return;
+      var t2 = r[1] > 0 ? r[0] : t1;
       out.slice().reverse().forEach(function(m) {
         t2 = N.moveInto(t2, [m]);
       });
       if (!same2) remember(false);
+      if (own2) own2();
       var keepSel2 = same2 ? shared.selN.map(function(i) {
         return nodes2[i].id;
       }) : [];
@@ -23173,21 +23210,6 @@
       if (what === "grid") onNeighbour(new Set(points.map(function(p, i) {
         return i;
       })), 0.5);
-      if (shared.F.laidOut) {
-        var ks = shared.selN.map(function(i) {
-          return nodes2[i].id;
-        });
-        try {
-          shared.F.laidOut();
-        } catch (e) {
-          warn("Drawn without making the file its base (" + (e && e.message || e) + ").");
-        }
-        parse();
-        shared.selN = [];
-        nodes2.forEach(function(n, k) {
-          if (ks.indexOf(n.id) >= 0) shared.selN.push(k);
-        });
-      }
       render();
       paint();
       changed();

@@ -723,8 +723,9 @@
   }
   // the main line's edit points of a reaction read with its hold (graphml's holds): ba and bb the points before and after
   // the run (the GraphML's |a and |b), its square at o.at (its node's centre, null when not given) in a frame shifted by
-  // o.sh from the file read (o). [the edit points, the square's segment]. Unchanged run and square: the hold as the
-  // file has it. Else the square at its new place (moved), at its place on the old run (the run cut by a new bend point
+  // o.sh from the file read (o). [the edit points, the square's segment]. Unchanged run and square, or both moved by the
+  // same step (the reaction moved whole: its nodes and points selected together): the hold as the file has it, moved by
+  // that step. Else the square at its new place (moved), at its place on the old run (the run cut by a new bend point
   // or an end moved in along it), else at its fraction of the run, 15 from the run's ends; written with the fewest points:
   // none within HOLD_MID of the middle, two either side (HOLD_FAR, 3 from the run's ends) when an added reactant or product
   // joins the square's segment (at 3/8 and 5/8 of it), else one
@@ -732,8 +733,12 @@
   function holdPts(d, r, o, ba, bb) {
     var sh = o.sh || [0, 0], un = function (p) { return [p[0] - sh[0], p[1] - sh[1]]; };
     var o0 = o.line[o.run[0]], o1 = o.line[o.run[1]], moved = !!o.at && !near(un(o.at), o.sq, 1e-3);
-    var kept = ba.concat(o.bends.slice(o.run[0], o.run[1] - 1), bb), kl = cut(d, r, kept), n = o.run[1] - o.run[0];
-    if (!moved && near(un(kl[ba.length]), o0, 1e-6) && near(un(kl[ba.length + n]), o1, 1e-6)) return [kept, ba.length + o.k - o.run[0]];   // the hold as it was
+    var n = o.run[1] - o.run[0], hold = o.bends.slice(o.run[0], o.run[1] - 1), k0 = cut(d, r, ba.concat(hold, bb));
+    var endIn = o.run[0] > 0 ? [k0[ba.length], o0] : o.run[1] < o.line.length - 1 ? [k0[ba.length + n], o1] : [r.A, o.A];   // a run end the GraphML gives (an edit point before or after the hold), else the reactant's anchor
+    var dl = moved ? [un(o.at)[0] - o.sq[0], un(o.at)[1] - o.sq[1]] : [un(endIn[0])[0] - endIn[1][0], un(endIn[0])[1] - endIn[1][1]];   // the step the reaction moved by, if whole
+    var by = function (p) { return [p[0] + dl[0], p[1] + dl[1]]; }, tol = Math.abs(dl[0]) + Math.abs(dl[1]) > 1e-9 ? 1e-3 : 1e-6;
+    var kept = ba.concat(hold.map(by), bb), kl = cut(d, r, kept);
+    if (near(un(kl[ba.length]), by(o0), tol) && near(un(kl[ba.length + n]), by(o1), tol)) return [kept, ba.length + o.k - o.run[0]];   // the hold as it was, or moved whole with its run
     var line = cut(d, r, ba.concat(bb)), R0 = line[ba.length], R1 = line[ba.length + 1];
     var D = [R1[0] - R0[0], R1[1] - R0[1]], L = Math.hypot(D[0], D[1]);
     if (L < 1e-6) return [ba.concat(bb), ba.length];
