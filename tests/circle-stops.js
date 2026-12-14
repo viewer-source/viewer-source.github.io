@@ -6,7 +6,8 @@
 //   2. dragged to 3 px past the middle between its neighbours: pulled there, equal room on both sides (within 0.05);
 //   3. dragged where no stop is within 8 px: it stays where the pointer has it (within 1 degree);
 //   4. Alt held at the crossing: no pull;
-//   3b. dragged past its neighbour: held before it (21 by held()'s measure, 20 to 26 edge to edge along the arc);
+//   3b. dragged past its neighbour: held before it as close as room allows (rule 9: edge to edge along the arc, an
+//       arrowhead's room, 11, where the line between them has one, none where it has none);
 //   4b. dragged far off without Shift: held on the circle;
 //   5. dragged off the circle with Shift: during the drag its two circle lines drawn straight (copies with one segment); at the
 //      drop no longer a member, those lines written with no bend point, the antennas on them by their first segment
@@ -24,7 +25,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/circle-stops.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
-var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
+var OM = require('./lib/open-map.js'), room = require('./lib/circle-room.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 // the loop of circle-keys.js (three molecules S0..S2, three processes), and process X at (520, 218) consuming S1 (Make a
 // circle puts S1 upper right, at -45 degrees: X's level line crosses its free arc about 6 degrees from it)
@@ -172,8 +173,13 @@ function MAP(lbl) {
   var gapsOf = function (c, F, id) {   // the room before and after member id along the circle, edge to edge
     var A = {}; c.m.forEach(function (k) { A[k] = angOf(c, cen(F[k])); });
     var rel = function (k) { var w = wrap(A[k] - A[id]); return w <= 0 ? w + 2 * Math.PI : w; }, o = c.m.filter(function (k) { return k !== id; }).sort(function (p, q) { return rel(p) - rel(q); });
-    var hx = function (k) { return /^p/.test(k) ? 20 : 15; }, nx = o[0], pv = o[o.length - 1];
-    return [(2 * Math.PI - rel(pv)) * c.r - hx(pv) - hx(id), rel(nx) * c.r - hx(nx) - hx(id)]; };
+    var m = function (k) { return { b: F[k].b, p: F[k].p, proc: /^p/.test(k) }; }, nx = o[0], pv = o[o.length - 1];
+    return [room.gap(c, m(pv), m(id)), room.gap(c, m(id), m(nx))]; };
+  var headOf = function (c, F, id) {   // the arrowhead room each of those two lines asks (p_k's production ends at m_(k+1) in one)
+    var A = {}; c.m.forEach(function (k) { A[k] = angOf(c, cen(F[k])); });
+    var rel = function (k) { var w = wrap(A[k] - A[id]); return w <= 0 ? w + 2 * Math.PI : w; }, o = c.m.filter(function (k) { return k !== id; }).sort(function (p, q) { return rel(p) - rel(q); });
+    var h = function (u, v) { var p = /^p/.test(u) ? u : /^p/.test(v) ? v : null, q = p === u ? v : u; return p && /^m/.test(q) && +q.slice(1) === (+p.slice(1) + 1) % 3 ? 11 : 0; };
+    return [h(o[o.length - 1], id), h(id, o[0])]; };
   // node id dragged (pressed at its drawn centre) so that its centre lands at map point p, then moved d screen px
   // along the tangent there; mid: called while the button is held
   var dragTo = async function (c, id, p, d, alt, mid) {
@@ -220,11 +226,12 @@ function MAP(lbl) {
   await dragTo(c, 'm1', pf, 0);
   var w3 = await where(c, 'm1');
   ok('3. between stops: where the pointer has it (' + ((w3.a - afree) * 180 / Math.PI).toFixed(2) + ' degrees off), on the circle', Math.abs(wrap(w3.a - afree)) < Math.PI / 180 && w3.off <= 0.05);
-  // 3b. dragged past its neighbour: held 21 before it, never past
+  // 3b. dragged past its neighbour: held before it as close as room allows (rule 9), never past
   var apast = amid + (g2[1] + 60) / c.r, pp = [c.x + c.r * Math.cos(apast), c.y + c.r * Math.sin(apast)];
   await dragTo(c, 'm1', pp, 0);
   var g3b = gapsOf(c, (await file()), 'm1');
-  ok('3b. dragged past its neighbour: held before it (room ' + g3b.map(function (v) { return v.toFixed(1); }).join(' and ') + ')', Math.min(g3b[0], g3b[1]) >= 20 && Math.min(g3b[0], g3b[1]) <= 26, JSON.stringify(g3b));
+  var h3b = headOf(c, (await file()), 'm1'), p3b = [g3b[0] - h3b[0], g3b[1] - h3b[1]];
+  ok('3b. dragged past its neighbour: held before it, as close as room allows (room ' + g3b.map(function (v) { return v.toFixed(1); }).join(' and ') + ', arrowheads ' + h3b.join(' and ') + ')', Math.min(p3b[0], p3b[1]) >= -0.1 && Math.min(p3b[0], p3b[1]) <= 0.6, JSON.stringify(p3b));
   await undo();
 
   // 4. Alt: no pull
@@ -297,7 +304,8 @@ function MAP(lbl) {
   ok('7. one undo: the file as before', (await now()) === t7);
   await multi(['m1', 'x'], [-400 * T7[0], -400 * T7[1]]);
   var F7c = await file(), c7c = (await circles())[0], gp7 = gapsOf(c7c, F7c, 'm1');
-  ok('7b. dragged far along: S1 held before its neighbour (room ' + gp7.map(function (v) { return v.toFixed(1); }) + ')', c7c.m.indexOf('m1') >= 0 && Math.min(gp7[0], gp7[1]) >= 19.5 && Math.min(gp7[0], gp7[1]) <= 27);
+  var hp7 = headOf(c7c, F7c, 'm1'), q7 = [gp7[0] - hp7[0], gp7[1] - hp7[1]];
+  ok('7b. dragged far along: S1 held before its neighbour, as close as room allows (room ' + gp7.map(function (v) { return v.toFixed(1); }) + ', arrowheads ' + hp7.join(' and ') + ')', c7c.m.indexOf('m1') >= 0 && Math.min(q7[0], q7[1]) >= -0.1 && Math.min(q7[0], q7[1]) <= 0.6, JSON.stringify(q7));
   await undo();
   await multi(['m1', 'x'], [-25 * T7[0], -25 * T7[1]], null, true);
   var F7d = await file(), dm7 = [cen(F7d.m1)[0] - cen(F7.m1)[0], cen(F7d.m1)[1] - cen(F7.m1)[1]], dx7d = [cen(F7d.x)[0] - x7[0], cen(F7d.x)[1] - x7[1]];

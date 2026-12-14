@@ -770,7 +770,7 @@
         function inBox2(b, c) {
           return c[0] <= b[0] && c[1] <= b[1] && b[0] + b[2] <= c[0] + c[2] && b[1] + b[3] <= c[1] + c[3];
         }
-        function overlap2(b, c) {
+        function overlap3(b, c) {
           return b[0] < c[0] + c[2] && c[0] < b[0] + b[2] && b[1] < c[1] + c[3] && c[1] < b[1] + b[3];
         }
         function make2(M) {
@@ -840,13 +840,13 @@
                   return (v - io[j] + far[j] >= PAD ? PAD : Math.min(PAD, v - io[j])) + io[j];
                 });
                 w = [e[0] - pad[0], e[1] - pad[1], e[2] + pad[2], e[3] + pad[3]];
-              } else if (overlap2(s0, c0) && moving2(k) && !nodes[k].comp && drawnOut(k, p, s0, c0, B0)) {
+              } else if (overlap3(s0, c0) && moving2(k) && !nodes[k].comp && drawnOut(k, p, s0, c0, B0)) {
                 var m0 = [s0[0] + s0[2] / 2 - c0[0], s0[1] + s0[3] / 2 - c0[1], c0[0] + c0[2] - s0[0] - s0[2] / 2, c0[1] + c0[3] - s0[1] - s0[3] / 2].map(function(v, j) {
                   return v + far[j] >= 1 ? 1 : v;
                 });
                 var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2;
                 w = [cx - m0[0], cy - m0[1], cx + m0[2], cy + m0[3]];
-              } else if (overlap2(s0, c0)) w = [b[0] + b[2] - 1, b[1] + b[3] - 1, b[0] + 1, b[1] + 1];
+              } else if (overlap3(s0, c0)) w = [b[0] + b[2] - 1, b[1] + b[3] - 1, b[0] + 1, b[1] + 1];
               else return;
               var x02 = Math.min(c[0], w[0]), y02 = Math.min(c[1], w[1]), x1 = Math.max(c[0] + c[2], w[2]), y1 = Math.max(c[1] + c[3], w[3]);
               if (Math.abs(x02 - c[0]) < 0.01 && Math.abs(y02 - c[1]) < 0.01 && Math.abs(x1 - c[0] - c[2]) < 0.01 && Math.abs(y1 - c[1] - c[3]) < 0.01) return;
@@ -885,7 +885,7 @@
                 if (!inBox2(b, B(p))) out.set(i, away2(i, b, not));
                 return;
               }
-              if (p != null && (how === "plain" ? true : how === "alone" ? overlap2(b, B(p)) : inBox2(b, B(p)))) {
+              if (p != null && (how === "plain" ? true : how === "alone" ? overlap3(b, B(p)) : inBox2(b, B(p)))) {
                 t = holder2(b, not, B);
                 if (t == null || t === p || !under2(t, p) || fixed(i) || inBox2(B0(i), B0(t))) return;
               } else if (p == null) {
@@ -899,7 +899,7 @@
               if (how !== "plain") n.kids.forEach(function(k) {
                 if (set.has(k) || out.has(k)) return;
                 var kb = B(k);
-                if (n.comp ? !overlap2(kb, b) && overlap2(kb, b0) : !inBox2(kb, b) && inBox2(kb, b0)) out.set(k, away2(k, kb, notIn(k)));
+                if (n.comp ? !overlap3(kb, b) && overlap3(kb, b0) : !inBox2(kb, b) && inBox2(kb, b0)) out.set(k, away2(k, kb, notIn(k)));
               });
               if (!n.comp) return;
               var nu = out.has(i) ? out.get(i) : n.up;
@@ -915,7 +915,7 @@
             });
             return out;
           }
-          function roomy2(i, b, s, b0) {
+          function roomy3(i, b, s, b0) {
             var n = nodes[i], x02 = Infinity, y02 = Infinity, x1 = -Infinity, y1 = -Infinity;
             var rm = cxRoom(n);
             n.kids.forEach(function(k) {
@@ -937,7 +937,7 @@
             var x02 = e[0], y02 = e[1], x1 = e[2], y1 = e[3];
             nodes[i].kids.forEach(function(k) {
               var q = boxOf2(k);
-              if (!overlap2(q, b0)) return;
+              if (!overlap3(q, b0)) return;
               x02 = Math.min(x02, q[0] + q[2] - 1);
               y02 = Math.min(y02, q[1] + q[3] - 1);
               x1 = Math.max(x1, q[0] + 1);
@@ -949,7 +949,7 @@
             placed: cdOwn,
             keepMembers,
             inBox: inBox2,
-            overlap: overlap2,
+            overlap: overlap3,
             under: under2,
             notIn,
             inComplex: inComplex2,
@@ -959,7 +959,7 @@
             grown: grown2,
             drawnOut,
             cxRoom,
-            roomy: roomy2
+            roomy: roomy3
           };
         }
         function moved(M, moves) {
@@ -1027,7 +1027,7 @@
             return [M.nodes[m[0]].id, m[1] == null ? null : M.nodes[m[1]].id];
           }), boxes };
         }
-        var api2 = { inBox: inBox2, overlap: overlap2, make: make2, moved, settle: settle4 };
+        var api2 = { inBox: inBox2, overlap: overlap3, make: make2, moved, settle: settle4 };
         if (typeof module !== "undefined" && module.exports) module.exports = api2;
         else root.holding = api2;
       })(typeof self !== "undefined" ? self : exports);
@@ -4792,8 +4792,8 @@
   function cdGateClick(P) {
     var kind = CD_GATE[tool.kind], i = linkEnd(P, -1), r = i >= 0 ? cdRole(i) : null;
     if (!shared.cdGate || shared.cdGate.kind !== kind) shared.cdGate = { kind, inputs: [] };
-    var need = cdMk.NEED[kind];
-    if (shared.cdGate.inputs.length < need) {
+    var need2 = cdMk.NEED[kind];
+    if (shared.cdGate.inputs.length < need2) {
       if (r !== "epn" || shared.cdGate.inputs.indexOf(nodes2[i].id) >= 0) return;
       shared.cdGate.inputs.push(nodes2[i].id);
       paint();
@@ -4852,8 +4852,8 @@
   }
   function cdGateOk(i) {
     if (i < 0) return false;
-    var r = cdRole(i), need = cdMk.NEED[CD_GATE[tool.kind]], got = shared.cdGate && shared.cdGate.kind === CD_GATE[tool.kind] ? shared.cdGate.inputs : [];
-    if (got.length < need) return r === "epn" && got.indexOf(nodes2[i].id) < 0;
+    var r = cdRole(i), need2 = cdMk.NEED[CD_GATE[tool.kind]], got = shared.cdGate && shared.cdGate.kind === CD_GATE[tool.kind] ? shared.cdGate.inputs : [];
+    if (got.length < need2) return r === "epn" && got.indexOf(nodes2[i].id) < 0;
     return r === "proc" || r === "epn" && !cdStrict();
   }
   function cdGateLand(i, P) {
@@ -4877,8 +4877,8 @@
     });
   }
   function cdGateLand0(k, P) {
-    var need = cdMk.NEED[CD_GATE[tool.kind]], got = shared.cdGate && shared.cdGate.kind === CD_GATE[tool.kind] ? shared.cdGate.inputs.length : 0;
-    return got >= need ? cdGateLand(k, P) : null;
+    var need2 = cdMk.NEED[CD_GATE[tool.kind]], got = shared.cdGate && shared.cdGate.kind === CD_GATE[tool.kind] ? shared.cdGate.inputs.length : 0;
+    return got >= need2 ? cdGateLand(k, P) : null;
   }
   function __run142() {
     V.view.addEventListener("pointerleave", function() {
@@ -8660,7 +8660,7 @@
     return { data, gone: [] };
   }
   function packPlan(maps) {
-    var paths = {}, need = {}, order = [];
+    var paths = {}, need2 = {}, order = [];
     maps.forEach(function(m) {
       var f = formatName(m.text);
       if (f !== "CellDesigner") throw new Error(m.title + " is " + (f || /<graphml[\s>]/.test(m.text.slice(0, 3e3)) && "GraphML" || "not CellDesigner") + ", and only CellDesigner maps go into it");
@@ -8670,9 +8670,9 @@
       picturesOn(m.text).pics.forEach(function(p) {
         var g = p.glyph;
         if (!/^glyphs\/[^/]+\.png$/i.test(g)) throw new Error(g + " in " + m.title + ": MINERVA reads images as glyphs/<name>.png");
-        var n = need[g];
+        var n = need2[g];
         if (!n) {
-          n = need[g] = { name: g, box: null, mixed: false, maps: [] };
+          n = need2[g] = { name: g, box: null, mixed: false, maps: [] };
           order.push(n);
         }
         if (n.maps.indexOf(m.title) < 0) n.maps.push(m.title);
@@ -9833,8 +9833,8 @@
   function freeFile(name2) {
     var files = Object.keys(mine).map(function(k2) {
       return mine[k2].file;
-    }), ext = (name2.match(/\.[^.]+$/) || [""])[0], base = name2.slice(0, name2.length - ext.length), f = name2;
-    for (var k = 2; files.indexOf(f) >= 0; k++) f = base + "-" + k + ext;
+    }), ext2 = (name2.match(/\.[^.]+$/) || [""])[0], base = name2.slice(0, name2.length - ext2.length), f = name2;
+    for (var k = 2; files.indexOf(f) >= 0; k++) f = base + "-" + k + ext2;
     return f;
   }
   function textNow(m) {
@@ -9968,20 +9968,20 @@
     var slug2 = function(v) {
       return v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "map";
     };
-    var ext = r0 ? (r0.file.match(/\.[^.]+$/) || [".xml"])[0] : cdMap(m) ? ".xml" : sbMap(m) ? ".sbgn" : ".graphml";
-    var file = freeFile(slug2(title) + ext);
+    var ext2 = r0 ? (r0.file.match(/\.[^.]+$/) || [".xml"])[0] : cdMap(m) ? ".xml" : sbMap(m) ? ".sbgn" : ".graphml";
+    var file = freeFile(slug2(title) + ext2);
     var gh2 = !!(repo() && token());
     return mineIn.then(function() {
       return t ? t() : textNow(m);
     }).then(function(t2) {
       if (fmtOfText(t2) !== fmt2) {
         title = freeTitle(name2, group, fmtOfText(t2));
-        ext = isCd(t2) ? ".xml" : isSb(t2) ? ".sbgn" : ".graphml";
-        file = freeFile(slug2(title) + ext);
+        ext2 = isCd(t2) ? ".xml" : isSb(t2) ? ".sbgn" : ".graphml";
+        file = freeFile(slug2(title) + ext2);
       }
       if (gh2) {
-        ext = siteExt(t2);
-        if (!ext) throw new Error(siteWhy(t2));
+        ext2 = siteExt(t2);
+        if (!ext2) throw new Error(siteWhy(t2));
       }
       var made3 = r0 && t2 === r0.text ? Promise.resolve({ svg: r0.svg, width: r0.width, height: r0.height }) : drawText(t2);
       return made3.then(function(d) {
@@ -9990,7 +9990,7 @@
           toFolder(r.id, r.file, r.text);
           return r;
         });
-        return toSite(title, ext, t2, group, siteOrder(group)).then(function(s) {
+        return toSite(title, ext2, t2, group, siteOrder(group)).then(function(s) {
           return minePut(onSite(r, s, title)).then(function() {
             return r;
           });
@@ -10590,10 +10590,10 @@
       return r.file;
     });
     var title = "Unnamed map", file;
-    var ext = fmt2 === "cd" ? ".xml" : ".sbgn", text;
+    var ext2 = fmt2 === "cd" ? ".xml" : ".sbgn", text;
     for (var k = 2; nameTaken(title, group, F); k++) title = "Unnamed map " + k;
-    file = title.toLowerCase().replace(/ /g, "-") + ext;
-    for (k = 2; files.indexOf(file) >= 0; k++) file = title.toLowerCase().replace(/ /g, "-") + "-" + k + ext;
+    file = title.toLowerCase().replace(/ /g, "-") + ext2;
+    for (k = 2; files.indexOf(file) >= 0; k++) file = title.toLowerCase().replace(/ /g, "-") + "-" + k + ext2;
     var nv = V.notation ? V.notation.val : {}, ch = (nv.bind ? ' association="on"' : "") + (nv.clone ? ' clones="on"' : "");
     if (fmt2 !== "cd") text = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3">\n  <map id="' + NEW_ID + '" language="process description">\n' + (ch ? '    <extension><drawing xmlns="https://viewer-source.github.io/ns/drawing"' + ch + "/></extension>\n" : "") + "  </map>\n</sbgn>\n";
     return mineIn.then(function() {
@@ -10604,7 +10604,7 @@
       return drawText(text);
     }).then(function(d) {
       var r = { id: newId(), title, file, text, svg: d.svg, width: d.width, height: d.height, at: Date.now(), src: textHash(text), hidden: false, group: group || "" };
-      var up2 = repo() && token() ? toSite(title, ext, text, r.group, siteOrder(r.group)).then(function(s) {
+      var up2 = repo() && token() ? toSite(title, ext2, text, r.group, siteOrder(r.group)).then(function(s) {
         onSite(r, s, title);
       }, function() {
       }) : null;
@@ -11289,14 +11289,14 @@
       }).then(function(t) {
         var drawn = f.drawn ? Promise.resolve(f.drawn) : drawText(t, null, "adding");
         if (gh2) return drawn.then(function(d) {
-          var ext = siteExt(t), title = freeTitle(f.name.replace(/\.(graphml|xml|sbgn|nwt)$/i, ""), group || "", fmtOfText(t), out.filter(function(o) {
+          var ext2 = siteExt(t), title = freeTitle(f.name.replace(/\.(graphml|xml|sbgn|nwt)$/i, ""), group || "", fmtOfText(t), out.filter(function(o) {
             return fmtOfText(o.t) === fmtOfText(t);
           }).map(function(o) {
             return o.title;
           }));
-          if (!ext) throw new Error(siteWhy(t));
-          if (proj && ext !== ".xml") throw new Error("not a CellDesigner map");
-          out.push({ f, d, t, ext, title });
+          if (!ext2) throw new Error(siteWhy(t));
+          if (proj && ext2 !== ".xml") throw new Error("not a CellDesigner map");
+          out.push({ f, d, t, ext: ext2, title });
           b.done++;
           if (b.shown) addPaint();
         });
@@ -11497,18 +11497,18 @@
       var d = new Uint8Array(a), png = d.length > 8 && d[0] === 137 && d[1] === 80 && d[2] === 78 && d[3] === 71;
       var svg = !png && /<svg[\s>]/i.test(new TextDecoder().decode(d.subarray(0, 65536)));
       if (!png && !svg) throw new Error(f.name + " is not a PNG or SVG");
-      var stem2 = f.name.replace(/\.[^.]*$/, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|-+$/g, "") || "image", ext = png ? ".png" : ".svg", other = png ? ".svg" : ".png";
+      var stem2 = f.name.replace(/\.[^.]*$/, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|-+$/g, "") || "image", ext2 = png ? ".png" : ".svg", other = png ? ".svg" : ".png";
       var gh2 = repo() && token(), look = gh2 ? siteGlyphs() : localGlyphs();
       return bytesSha(d).then(function(sha) {
         var free2 = function(k) {
           var s = "glyphs/" + (k < 2 ? stem2 : stem2 + "-" + k);
-          return Promise.all([look(s + ext), look(s + other)]).then(function(r) {
+          return Promise.all([look(s + ext2), look(s + other)]).then(function(r) {
             return (!r[0] || r[0] === sha) && !r[1] ? { s, there: r[0] === sha } : free2(k < 2 ? 2 : k + 1);
           });
         };
         return free2(1);
       }).then(function(n) {
-        var file = n.s + ext;
+        var file = n.s + ext2;
         held[file] = d;
         return (n.there ? Promise.resolve() : picStore(file, d, gh2)).then(function() {
           return { note: n.s + ".png", file, type: png ? "image/png" : "image/svg+xml", bytes: d };
@@ -12403,8 +12403,8 @@
     };
     return send(items2);
   }
-  function toSite(title, ext, text, group, order) {
-    return toSiteMany([{ title, ext, text, group, order }]).then(function(a) {
+  function toSite(title, ext2, text, group, order) {
+    return toSiteMany([{ title, ext: ext2, text, group, order }]).then(function(a) {
       if (a[0].err) throw a[0].err;
       return a[0];
     });
@@ -12429,9 +12429,9 @@
         var r = mine[id];
         if (!r || r.hidden || r.from) return null;
         if (r.site) return r;
-        var ext = siteExt(r.text), title = r.title.replace(/\.(graphml|xml|sbgn|nwt)$/i, "");
-        if (!ext) throw new Error(siteWhy(r.text));
-        return toSite(title, ext, r.text, r.group || "", siteOrder(r.group || "")).then(function(s) {
+        var ext2 = siteExt(r.text), title = r.title.replace(/\.(graphml|xml|sbgn|nwt)$/i, "");
+        if (!ext2) throw new Error(siteWhy(r.text));
+        return toSite(title, ext2, r.text, r.group || "", siteOrder(r.group || "")).then(function(s) {
           if (!mine[id]) return null;
           var n = onSite(Object.assign({}, mine[id]), s, title);
           if (n.hidden) siteBin(s.id, true).catch(function() {
@@ -14498,12 +14498,12 @@
     });
     return o;
   }
-  function privEntry(id, ext, c) {
+  function privEntry(id, ext2, c) {
     var u = privURLs[id], k = c.sha + c.mdSha;
     if (!u || u.k !== k) {
       if (u) privLetGo(u);
       var svg = URL.createObjectURL(new Blob([c.svg], { type: "image/svg+xml" })), text = URL.createObjectURL(new Blob([c.text], { type: "application/xml" }));
-      u = privURLs[id] = { k, raw: [svg, text], svg: svg + "#/" + id + ".svg", text: text + "#/" + id + ext };
+      u = privURLs[id] = { k, raw: [svg, text], svg: svg + "#/" + id + ".svg", text: text + "#/" + id + ext2 };
     }
     if (c.click && u.ck !== c.click.sha) {
       var ck = URL.createObjectURL(new Blob([c.click.text], { type: "application/json" }));
@@ -14518,7 +14518,7 @@
       u.ck = c.click.sha;
       u.click = ck + "#/" + id + ".json";
     }
-    var meta = c.meta, title = meta.title || id, cdm = ext === ".xml", sbm = ext === ".sbgn";
+    var meta = c.meta, title = meta.title || id, cdm = ext2 === ".xml", sbm = ext2 === ".sbgn";
     var e = {
       id,
       title,
@@ -14610,11 +14610,11 @@
         return rank[x2] - rank[y] || (a.name < b.name ? -1 : 1);
       });
       var checks = [], got = {}, todo = maps.filter(function(f) {
-        var ext = f.name.match(/\.[^.]+$/)[0], id = f.name.slice(0, -ext.length), c = had[id], mdSha = md[id] || "";
-        f.ext = ext;
+        var ext2 = f.name.match(/\.[^.]+$/)[0], id = f.name.slice(0, -ext2.length), c = had[id], mdSha = md[id] || "";
+        f.ext = ext2;
         f.id = id;
         f.mdSha = mdSha;
-        if (c && c.sha === f.sha && c.mdSha === mdSha && c.ext === ext) {
+        if (c && c.sha === f.sha && c.mdSha === mdSha && c.ext === ext2) {
           got[f.path] = c;
           return c.checked ? false : (checks.push(f), false);
         }
@@ -16981,17 +16981,17 @@
     var i = macroAt(P);
     if (i < 0) i = complexAt(P);
     if (i < 0) return;
-    var k = svK(i), room = svRoom(i, [18 * k, 18 * k], null), was = boxOf(i);
+    var k = svK(i), room2 = svRoom(i, [18 * k, 18 * k], null), was = boxOf(i);
     var id = nodes2[i].id, j = svList(i).filter(function(h) {
       return h[3] === SV;
     }).length;
     commit(null, { name: "state variable added", sel: [id], quiet: true, reparse: true, write: function() {
-      if (room.box) svGrowTo(id, room.box);
-      setText(sbJs.state(shared.text, id, "", room.r[0], room.r[1]));
+      if (room2.box) svGrowTo(id, room2.box);
+      setText(sbJs.state(shared.text, id, "", room2.r[0], room2.r[1]));
     }, then: function() {
-      if (room.box) svHold(id, was);
+      if (room2.box) svHold(id, was);
       svCopies(id).forEach(function(c) {
-        svAddTo(c, room.r, "");
+        svAddTo(c, room2.r, "");
       });
     } });
     shared.selN = [];
@@ -18366,8 +18366,8 @@
     if (ra === "tag" || rb === "tag") {
       var why = "A tag is joined to an entity by an equivalence arc.";
       if ((ra === "tag" ? rb : ra) !== "epn" || want && want !== "consumption" && want !== "logic arc") return { no: why };
-      var room = tagRoom(ra === "tag" ? a : b, ra === "tag" ? b : a, -1);
-      if (room) return { no: room };
+      var room2 = tagRoom(ra === "tag" ? a : b, ra === "tag" ? b : a, -1);
+      if (room2) return { no: room2 };
       return has(a, b, "none") || has(b, a, "none") ? { no: "This equivalence arc is there already." } : { cls: "equivalence arc" };
     }
     if (ra === "pheno" && rb === "proc" && !sbgnStrict()) ra = "epn";
@@ -20342,8 +20342,8 @@
     };
   }
   function withBends(str, R) {
-    var tk = str.match(/[MLQCZ]|-?[\d.]+(?:e-?\d+)?/gi) || [], poly2 = !/[A-Z]/i.test(str);
-    if (poly2) {
+    var tk = str.match(/[MLQCZ]|-?[\d.]+(?:e-?\d+)?/gi) || [], poly3 = !/[A-Z]/i.test(str);
+    if (poly3) {
       var q = ["M"];
       tk.forEach(function(x, i2) {
         if (i2 > 0 && i2 % 2 === 0) q.push("L");
@@ -20382,7 +20382,7 @@
     add2.forEach(function(x) {
       tk.splice(x[0], 0, "L", String(x[2][0]), String(x[2][1]));
     });
-    if (poly2) return tk.filter(function(x) {
+    if (poly3) return tk.filter(function(x) {
       return !/^[ML]$/.test(x);
     }).reduce(function(s, x, i2) {
       return s + (i2 % 2 ? "," : i2 ? " " : "") + x;
@@ -23332,12 +23332,12 @@
         y1 = Math.max(y1, e[3]);
       });
       if (x02 === Infinity) return;
-      var need = [x02 - b[0], y02 - b[1] - n.lab.t, b[0] + b[2] - x1, b[1] + b[3] - y1 - n.lab.b].map(function(v, j) {
+      var need2 = [x02 - b[0], y02 - b[1] - n.lab.t, b[0] + b[2] - x1, b[1] + b[3] - y1 - n.lab.b].map(function(v, j) {
         return v - n.ins[j];
       });
       var ins = n.ins.map(function(v, j) {
-        return need[j] < 0 ? Math.max(v + need[j], 0) : null;
-      }), bins = need.map(function(v) {
+        return need2[j] < 0 ? Math.max(v + need2[j], 0) : null;
+      }), bins = need2.map(function(v) {
         return Math.max(v, 0);
       });
       insetsOf(n.id, ins, bins);
@@ -28037,6 +28037,7 @@
   var TOL;
   var ADD_R;
   var ANT;
+  var ARROW;
   var RING_FOLLOW;
   var PLACES3;
   var OFF;
@@ -28262,6 +28263,73 @@
     });
     return Math.ceil(Math.max(r, round / (2 * Math.PI)));
   }
+  function ext(C, i, phi, sg) {
+    var R = C[2];
+    if (isProc(i)) return R * Math.asin(Math.min(1, along2(i, phi) / 2 / R)) + antOf(i);
+    var b = boxOf(i), c = spot2(C, i, phi), inBox2 = function(t) {
+      var x = C[0] + R * Math.cos(phi + sg * t), y = C[1] + R * Math.sin(phi + sg * t);
+      return Math.abs(x - c[0]) <= b[2] / 2 && Math.abs(y - c[1]) <= b[3] / 2;
+    };
+    var lo = 0, hi = Math.PI / 2;
+    if (inBox2(hi)) return R * hi;
+    for (var n = 0; n < 30; n++) {
+      var mid = (lo + hi) / 2;
+      if (inBox2(mid)) lo = mid;
+      else hi = mid;
+    }
+    return R * hi;
+  }
+  function poly2(C, i, phi) {
+    var b = boxOf(i), c = spot2(C, i, phi);
+    if (!isProc(i)) return [[c[0] - b[2] / 2, c[1] - b[3] / 2], [c[0] + b[2] / 2, c[1] - b[3] / 2], [c[0] + b[2] / 2, c[1] + b[3] / 2], [c[0] - b[2] / 2, c[1] + b[3] / 2]];
+    var t = along2(i, phi) / 2, n = (along2(i, phi) === b[2] ? b[3] : b[2]) / 2, T = [-Math.sin(phi), Math.cos(phi)], N = [Math.cos(phi), Math.sin(phi)];
+    return [[-t, -n], [t, -n], [t, n], [-t, n]].map(function(q) {
+      return [c[0] + q[0] * T[0] + q[1] * N[0], c[1] + q[0] * T[1] + q[1] * N[1]];
+    });
+  }
+  function overlap2(P, Q) {
+    return [P, Q].every(function(S) {
+      return S.every(function(p, k) {
+        var q = S[(k + 1) % S.length], ax = [q[1] - p[1], p[0] - q[0]], l = Math.hypot(ax[0], ax[1]) || 1;
+        var pr = function(Z) {
+          var v = Z.map(function(z) {
+            return (z[0] * ax[0] + z[1] * ax[1]) / l;
+          });
+          return [Math.min.apply(null, v), Math.max.apply(null, v)];
+        };
+        var a = pr(P), b = pr(Q);
+        return Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 0.05;
+      });
+    });
+  }
+  function need(i, j) {
+    return edges2.some(function(e) {
+      return (e.s === i && e.t === j || e.s === j && e.t === i) && (e.arr[0] !== "none" || e.arr[1] !== "none");
+    }) ? ARROW : 0;
+  }
+  function roomy2(C, i, ai, j, aj, sg, g, n) {
+    if (g <= 0) return false;
+    return g * C[2] - ext(C, i, ai, sg) - ext(C, j, aj, -sg) >= (n == null ? need(i, j) : n) - 0.05 && !overlap2(poly2(C, i, ai), poly2(C, j, aj));
+  }
+  function room(C, i, ref, pv, rp, nx, rn) {
+    var edge = function(ok, good2, bad) {
+      if (!ok(good2)) return null;
+      for (var n = 0; n < 40; n++) {
+        var m = (good2 + bad) / 2;
+        if (ok(m)) good2 = m;
+        else bad = m;
+      }
+      return good2;
+    };
+    var nn = need(i, nx.j), np = pv.j === nx.j ? nn : need(i, pv.j);
+    var hi = edge(function(w) {
+      return roomy2(C, i, ref + w, nx.j, nx.a, 1, rn - w, nn);
+    }, Math.max(rp, rn - Math.PI), rn);
+    var lo = edge(function(w) {
+      return roomy2(C, i, ref + w, pv.j, pv.a, -1, w - rp, np);
+    }, Math.min(rn, rp + Math.PI), rp);
+    return hi == null || lo == null ? { lo: 1, hi: 0 } : { lo, hi };
+  }
   function half(i, phi) {
     if (isProc(i)) return chord(i, phi);
     var b = boxOf(i);
@@ -28276,7 +28344,18 @@
     }), r = 0;
     o.forEach(function(p, j) {
       var q = o[(j + 1) % o.length], g = j + 1 < o.length ? q.a - p.a : q.a + TAU - p.a;
-      if (g > 1e-6) r = Math.max(r, (half(p.i, p.a) + half(q.i, q.a) + 21) / g);
+      if (g <= 1e-6) return;
+      var n = need(p.i, q.i), ok = function(R) {
+        return roomy2([0, 0, R], p.i, p.a, q.i, q.a, 1, g, n);
+      }, lo = 1, hi = Math.max(2, (half(p.i, p.a) + half(q.i, q.a) + 21) / g);
+      for (var n = 0; n < 60 && !ok(hi); n++) hi *= 2;
+      if (ok(lo)) return;
+      for (var m = 0; m < 40; m++) {
+        var mid = (lo + hi) / 2;
+        if (ok(mid)) hi = mid;
+        else lo = mid;
+      }
+      r = Math.max(r, hi);
     });
     return Math.ceil(r);
   }
@@ -28784,9 +28863,9 @@
       if (!ms.length) return;
       var A = ms.map(function(i) {
         return angleOf(circleOf(c), centre(i));
-      }), need = rmin(ms, A);
-      if (need > c.r + 0.01) {
-        settle3(c, [c.x, c.y, need], circleOf(c));
+      }), need2 = rmin(ms, A);
+      if (need2 > c.r + 0.01) {
+        settle3(c, [c.x, c.y, need2], circleOf(c));
         ch = true;
       }
     });
@@ -29097,7 +29176,7 @@
         return rel(p.a) - rel(q.a);
       });
       var nx = o[0], pv = o[o.length - 1];
-      out.push({ a: a + (rel(pv.a) - TAU + rel(nx.a)) / 2 + (half(pv.j, pv.a) - half(nx.j, nx.a)) / (2 * c.r) });
+      out.push({ a: a + (rel(pv.a) - TAU + rel(nx.a)) / 2 + (ext(C, pv.j, pv.a, 1) - ext(C, nx.j, nx.a, -1)) / (2 * c.r) });
     }
     var seen2 = {};
     edges2.forEach(function(e) {
@@ -29141,7 +29220,7 @@
       return rel(p.a) - rel(q.a);
     });
     var nx = o[0], pv = o[o.length - 1];
-    var lo = rel(pv.a) - TAU + (half(i, phi) + half(pv.j, pv.a) + 21) / c.r, hi = rel(nx.a) - (half(i, phi) + half(nx.j, nx.a) + 21) / c.r;
+    var rm = room(C, i, ref, pv, rel(pv.a) - TAU, nx, rel(nx.a)), lo = rm.lo, hi = rm.hi;
     if (lo > hi) return member ? ref : null;
     var x = Math.atan2(Math.sin(phi - ref), Math.cos(phi - ref)), w = [x, x - TAU, x + TAU].filter(function(v) {
       return v >= lo && v <= hi;
@@ -29276,10 +29355,10 @@
         }).filter(function(j) {
           return j != null;
         });
-        var need = rmin(ms, ms.map(function(j) {
+        var need2 = rmin(ms, ms.map(function(j) {
           return angleOf(circleOf(c), centre(j));
         }));
-        settle3(c, [c.x, c.y, Math.max(c.r, need)], circleOf(c));
+        settle3(c, [c.x, c.y, Math.max(c.r, need2)], circleOf(c));
         shared.dirty = true;
         ch = true;
       } else if (was) {
@@ -29346,8 +29425,9 @@
         var o = O.slice().sort(function(p, q) {
           return rel(p.a) - rel(q.a);
         }), nx = o[0], pv = o[o.length - 1];
-        lo = Math.max(lo, rel(pv.a) - TAU + (half(i, A[i]) + half(pv.j, pv.a) + 21) / c.r);
-        hi = Math.min(hi, rel(nx.a) - (half(i, A[i]) + half(nx.j, nx.a) + 21) / c.r);
+        var rm = room(C, i, A[i], pv, rel(pv.a) - TAU, nx, rel(nx.a));
+        lo = Math.max(lo, rm.lo);
+        hi = Math.min(hi, rm.hi);
       });
       var w0 = w;
       w = lo > hi ? 0 : Math.max(lo, Math.min(hi, w));
@@ -29357,7 +29437,8 @@
       });
       var roomAt = function(i, q) {
         return O.every(function(o) {
-          return Math.abs(Math.atan2(Math.sin(o.a - PLACES3[q]), Math.cos(o.a - PLACES3[q]))) * c.r >= half(i, PLACES3[q]) + half(o.j, o.a) + 21 - 0.5;
+          var g = Math.atan2(Math.sin(o.a - PLACES3[q]), Math.cos(o.a - PLACES3[q]));
+          return roomy2(C, i, PLACES3[q], o.j, o.a, g < 0 ? -1 : 1, Math.abs(g));
         });
       };
       S.forEach(function(i) {
@@ -29725,6 +29806,7 @@
     TOL = 2;
     ADD_R = 50;
     ANT = 10;
+    ARROW = 11;
     RING_FOLLOW = Math.PI / 12;
     PLACES3 = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
     OFF = Math.PI / 720;

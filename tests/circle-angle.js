@@ -10,7 +10,8 @@
 //   2. a turned process selected: eight handles turned with it;
 //   3. its right-click: no Put on line, no Take off line;
 //   4. dragged along the circle: it slides, its ports on the circle, its square turned with it; one undo step;
-//   5. dragged on past its neighbour: held 21 or more before it, still a member; on past the half turn: held there still;
+//   5. dragged on past its neighbour: held before it as close as room allows (stops.md, rule 9), still a member; on past
+//      the half turn: held there still;
 //   6. dragged 80 px off: without Shift still a member on the circle; with Shift not a member, its ports level or upright, drawn level; undone: a member again, turned;
 //   7. the circle resized (Diameter typed): every member keeps its angle;
 //   8. the circle deleted: its processes free, their ports level or upright, drawn level; undone: turned again;
@@ -20,7 +21,7 @@
 // Nothing is saved (no token). No script error.
 //   node tests/circle-angle.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
-var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
+var OM = require('./lib/open-map.js'), rm = require('./lib/circle-room.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 // a loop of n simple chemicals and n processes round (300, 300), molecule i at angle 360 i / n, process i half way on
 function LOOP(n, r, lbl) {
@@ -218,8 +219,9 @@ function LOOP(n, r, lbl) {
   await pick();
   await drag(p0c, goal, d0, 16);
   var c5 = (await circles())[0], L5 = await look(c5, ALL3), g5 = wrap(L5.ang[nxt] - L5.ang[tp]); if (g5 < 0) g5 += 2 * Math.PI;
-  var room = g5 * c5.r - 20 - 15;
-  ok('5. dragged past its neighbour: held 21 or more before it (' + room.toFixed(2) + '), still a member, still before it', c5.m.indexOf(tp) >= 0 && room >= 20.9 && g5 < Math.PI, deg(g5).toFixed(1));
+  var F5 = await file(), mm = function (k) { return { b: F5[k].b, p: F5[k].p, proc: /^p/.test(k) }; }, need = +nxt.slice(1) === (+tp.slice(1) + 1) % 3 ? 11 : 0;   // p_k's production ends at m_(k+1) in an arrowhead
+  var room = rm.gap(c5, mm(tp), mm(nxt)) - need;
+  ok('5. dragged past its neighbour: held before it as close as room allows (' + room.toFixed(2) + ' past the arrowhead room ' + need + '), still a member, still before it', c5.m.indexOf(tp) >= 0 && room >= -0.1 && room <= 0.6 && g5 < Math.PI, deg(g5).toFixed(1));
   await undo();
   ok('5. undone: as before', (await now()) === before);
   await pick();

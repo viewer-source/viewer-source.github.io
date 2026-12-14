@@ -20,7 +20,7 @@ import { livePose } from './live.js';
     // A process at any angle (notes/make-a-circle/angle.md): with Settings, Proposed extensions, Circles and Process on its
     // line both ticked, or on a circle already holding one, a process keeps its own angle, its tips along the tangent
     // there (the renderer turns its square with it); the four places are the case where the tangent is level or upright.
-    var KEY, THETA, TOL, ADD_R, ANT, RING_FOLLOW;   // set in __run1
+    var KEY, THETA, TOL, ADD_R, ANT, ARROW, RING_FOLLOW;   // set in __run1
     var PLACES, OFF;   // top, right, bottom, left: the circle level or upright there; OFF: how far from one a process counts as turned
     var escFor, sel, selKey, tap, drag, snapAt, busy, loose, slid, railed1, hov;   // hov: the circle the pointer is inside, over free space (a faint band)   // busy: a circle's own writing under way, its readings not followed; loose: { id, ids, cid } a member dragged off its circle, its circle lines, its circle; slid: the members a mixed selection's drag slides on their circles, as last shown (slide)
     function active() { return on && V.current === map && !!shared.text && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends() && !!shared.F.circles; }
@@ -138,15 +138,68 @@ import { livePose } from './live.js';
       });
       return Math.ceil(Math.max(r, round / (2 * Math.PI)));
     }
-    // the smallest radius each pair of neighbours (in angle order) allows: their half extents along the circle and 21
-    // between them over the angle between them (book/make-a-circle-4.html, point 4); 0 for fewer than two members
+    // how close two members may come along their circle (notes/make-a-circle/stops.md, rule 9): the line between them
+    // keeps room for its arrowhead (ARROW) where it has one, none where it has none, measured on the circle between where
+    // each shape leaves it (a molecule's box border, a process's antenna tip); and the two shapes never overlap off it
+    function ext(C, i, phi, sg) {   // the arc from member i's angle phi to where its shape leaves circle C, on side sg (+1: the angle growing)
+      var R = C[2];
+      if (isProc(i)) return R * Math.asin(Math.min(1, along(i, phi) / 2 / R)) + antOf(i);
+      var b = boxOf(i), c = spot(C, i, phi), inBox = function (t) { var x = C[0] + R * Math.cos(phi + sg * t), y = C[1] + R * Math.sin(phi + sg * t); return Math.abs(x - c[0]) <= b[2] / 2 && Math.abs(y - c[1]) <= b[3] / 2; };
+      var lo = 0, hi = Math.PI / 2;
+      if (inBox(hi)) return R * hi;
+      for (var n = 0; n < 30; n++) { var mid = (lo + hi) / 2; if (inBox(mid)) lo = mid; else hi = mid; }
+      return R * hi;
+    }
+    function poly(C, i, phi) {   // member i's shape at phi: a molecule's box, a process's square turned with the tangent
+      var b = boxOf(i), c = spot(C, i, phi);
+      if (!isProc(i)) return [[c[0] - b[2] / 2, c[1] - b[3] / 2], [c[0] + b[2] / 2, c[1] - b[3] / 2], [c[0] + b[2] / 2, c[1] + b[3] / 2], [c[0] - b[2] / 2, c[1] + b[3] / 2]];
+      var t = along(i, phi) / 2, n = (along(i, phi) === b[2] ? b[3] : b[2]) / 2, T = [-Math.sin(phi), Math.cos(phi)], N = [Math.cos(phi), Math.sin(phi)];
+      return [[-t, -n], [t, -n], [t, n], [-t, n]].map(function (q) { return [c[0] + q[0] * T[0] + q[1] * N[0], c[1] + q[0] * T[1] + q[1] * N[1]]; });
+    }
+    function overlap(P, Q) {   // two convex shapes overlapping by more than 0.05 (touching allowed)
+      return [P, Q].every(function (S) {
+        return S.every(function (p, k) {
+          var q = S[(k + 1) % S.length], ax = [q[1] - p[1], p[0] - q[0]], l = Math.hypot(ax[0], ax[1]) || 1;
+          var pr = function (Z) { var v = Z.map(function (z) { return (z[0] * ax[0] + z[1] * ax[1]) / l; }); return [Math.min.apply(null, v), Math.max.apply(null, v)]; };
+          var a = pr(P), b = pr(Q);
+          return Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 0.05;
+        });
+      });
+    }
+    function need(i, j) { return edges2.some(function (e) { return ((e.s === i && e.t === j) || (e.s === j && e.t === i)) && (e.arr[0] !== 'none' || e.arr[1] !== 'none'); }) ? ARROW : 0; }   // the room the line between them asks
+    // member i at angle ai, member j at angle aj, j lying g radians on from i on side sg: room enough between them (n: need(i, j))
+    function roomy(C, i, ai, j, aj, sg, g, n) {
+      if (g <= 0) return false;
+      return g * C[2] - ext(C, i, ai, sg) - ext(C, j, aj, -sg) >= (n == null ? need(i, j) : n) - 0.05 && !overlap(poly(C, i, ai), poly(C, j, aj));
+    }
+    // the slide w (radians from ref) member i may take on circle C between pv behind it and nx ahead ({ j, a }; rp and rn
+    // their angles from ref, rp - 2 pi < 0 < rn): { lo, hi }, lo > hi when there is no room
+    function room(C, i, ref, pv, rp, nx, rn) {
+      var edge = function (ok, good, bad) {   // the last w that is ok, from good toward bad
+        if (!ok(good)) return null;
+        for (var n = 0; n < 40; n++) { var m = (good + bad) / 2; if (ok(m)) good = m; else bad = m; }
+        return good;
+      };
+      var nn = need(i, nx.j), np = pv.j === nx.j ? nn : need(i, pv.j);   // each search starts where i is farthest from the neighbour it tests (with one other member, opposite it)
+      var hi = edge(function (w) { return roomy(C, i, ref + w, nx.j, nx.a, 1, rn - w, nn); }, Math.max(rp, rn - Math.PI), rn);
+      var lo = edge(function (w) { return roomy(C, i, ref + w, pv.j, pv.a, -1, w - rp, np); }, Math.min(rn, rp + Math.PI), rp);
+      return hi == null || lo == null ? { lo: 1, hi: 0 } : { lo: lo, hi: hi };
+    }
+    // the smallest radius each pair of neighbours (in angle order) allows, by roomy (centre at 0: the measure needs none),
+    // the search started from half's estimate; 0 for fewer than two members. half: a member's extent along the circle by
+    // its box (the spread Make a circle gives)
     function half(i, phi) { if (isProc(i)) return chord(i, phi); var b = boxOf(i); return b[2] / 2 * Math.abs(Math.sin(phi)) + b[3] / 2 * Math.abs(Math.cos(phi)); }
     function pairMin(ms, A) {
       if (ms.length < 2) return 0;
       var TAU = 2 * Math.PI, o = ms.map(function (i, j) { return { i: i, a: (A[j] % TAU + TAU) % TAU }; }).sort(function (p, q) { return p.a - q.a; }), r = 0;
       o.forEach(function (p, j) {
         var q = o[(j + 1) % o.length], g = j + 1 < o.length ? q.a - p.a : q.a + TAU - p.a;
-        if (g > 1e-6) r = Math.max(r, (half(p.i, p.a) + half(q.i, q.a) + 21) / g);
+        if (g <= 1e-6) return;
+        var n = need(p.i, q.i), ok = function (R) { return roomy([0, 0, R], p.i, p.a, q.i, q.a, 1, g, n); }, lo = 1, hi = Math.max(2, (half(p.i, p.a) + half(q.i, q.a) + 21) / g);
+        for (var n = 0; n < 60 && !ok(hi); n++) hi *= 2;
+        if (ok(lo)) return;
+        for (var m = 0; m < 40; m++) { var mid = (lo + hi) / 2; if (ok(mid)) hi = mid; else lo = mid; }
+        r = Math.max(r, hi);
       });
       return Math.ceil(r);
     }
@@ -371,7 +424,7 @@ import { livePose } from './live.js';
       return A;
     }
     // processes at any angle: every member at its own angle in the loop's order, each with its share of the circle by its
-    // extent along it and 21 between neighbours (the floor per pair), the first process at the top
+    // extent along it and 21 between neighbours (the spacing Make a circle gives, an arrowhead and 10 of line), the first process at the top
     function spread(order) {
       var n = order.length, s = Math.max(0, order.findIndex(isProc)), a0 = order.some(isProc) ? -Math.PI / 2 : Math.PI, A = order.map(function (i, j) { return a0 + ((j - s + n) % n) * 2 * Math.PI / n; });
       for (var it = 0; it < 4; it++) {   // the extents along the circle depend on the angles: a few rounds settle them
@@ -601,7 +654,7 @@ import { livePose } from './live.js';
       if (best < 0 || L[best].m.indexOf(id) < 0) letGo();
       if (best < 0) return;
       var c = L[best], C = circleOf(c), phi = angleOf(C, p), mem = c.m.indexOf(id) >= 0, at4 = isProc(i) && !anyAng(c), st = null;
-      if (!at4 && (mem || isProc(i))) { phi = held(c, i, phi, mem, mem ? d : null); if (phi == null) return; }   // within its own stretch: held 21 before each neighbour
+      if (!at4 && (mem || isProc(i))) { phi = held(c, i, phi, mem, mem ? d : null); if (phi == null) return; }   // within its own stretch: held before each neighbour (room)
       if (mem && !at4 && !nostop) {   // a member sliding on its rail: pulled onto its nearest stop within 8 px on screen
         var rr = railR(C, i, phi);
         (d.ring.st[best] || (d.ring.st[best] = stops(c, i))).forEach(function (q) { var g = Math.abs(Math.atan2(Math.sin(q.a - phi), Math.cos(q.a - phi))) * rr; if (g <= 8 / V.z && (!st || g < st.g)) st = { a: q.a, j: q.j, g: g }; });
@@ -634,7 +687,7 @@ import { livePose } from './live.js';
         var rel = function (x) { var w = ((x - a) % TAU + TAU) % TAU; return w < 1e-9 ? TAU : w; };
         o.sort(function (p, q) { return rel(p.a) - rel(q.a); });
         var nx = o[0], pv = o[o.length - 1];
-        out.push({ a: a + (rel(pv.a) - TAU + rel(nx.a)) / 2 + (half(pv.j, pv.a) - half(nx.j, nx.a)) / (2 * c.r) });
+        out.push({ a: a + (rel(pv.a) - TAU + rel(nx.a)) / 2 + (ext(C, pv.j, pv.a, 1) - ext(C, nx.j, nx.a, -1)) / (2 * c.r) });
       }
       var seen = {};
       edges2.forEach(function (e) {
@@ -656,7 +709,7 @@ import { livePose } from './live.js';
       });
       return out.filter(function (q) { var h = held(c, i, q.a, true, null); return h != null && Math.abs(Math.atan2(Math.sin(h - q.a), Math.cos(h - q.a))) < 1e-6; });
     }
-    // a process at any angle on circle c at phi, held 21 along the circle before its neighbours (the floor per pair): a
+    // a process at any angle on circle c at phi, held before its neighbours as close as room allows: a
     // member between the two it lies between (its slide stops before them), a process joining between those round phi;
     // null when there is no room. d: the drag, which keeps where the slide was last held, so a pointer gone on round past
     // the half turn stays at the end it reached
@@ -667,7 +720,7 @@ import { livePose } from './live.js';
       var rel = function (a) { var d = ((a - ref) % TAU + TAU) % TAU; return d < 1e-9 ? TAU : d; };
       o.sort(function (p, q) { return rel(p.a) - rel(q.a); });
       var nx = o[0], pv = o[o.length - 1];
-      var lo = rel(pv.a) - TAU + (half(i, phi) + half(pv.j, pv.a) + 21) / c.r, hi = rel(nx.a) - (half(i, phi) + half(nx.j, nx.a) + 21) / c.r;
+      var rm = room(C, i, ref, pv, rel(pv.a) - TAU, nx, rel(nx.a)), lo = rm.lo, hi = rm.hi;
       if (lo > hi) return member ? ref : null;
       var x = Math.atan2(Math.sin(phi - ref), Math.cos(phi - ref)), w = [x, x - TAU, x + TAU].filter(function (v) { return v >= lo && v <= hi; })[0];   // the free arc may reach past a half turn
       if (w == null) { var last = d && d.ringW != null ? d.ringW : x; w = Math.abs(last - lo) <= Math.abs(last - hi) ? lo : hi; }   // outside it: the end it was last nearer
@@ -676,7 +729,7 @@ import { livePose } from './live.js';
     }
     // ---- the arrow keys on a member selected alone (notes/make-a-circle/keys.md): it slides along its circle, never off it.
     // The arrow read against the tangent there (along it: that way; across it: clockwise inward, anticlockwise outward),
-    // a held key keeping its first way; 1 of arc a press, Shift 10; held 21 before its neighbours; a process of a circle
+    // a held key keeping its first way; 1 of arc a press, Shift 10; held before its neighbours (room); a process of a circle
     // at the four places goes to the next free place. Written as a drop (settle), presses in a row one undo step
     var kKey, kRun;   // set in __run1: kKey { id, key, dir } of the key held; kRun { id, b0, t }: the run of presses since what holds the member was settled
     function ringDir(a, u) {   // +1 clockwise (the angle growing, y down), -1 anticlockwise
@@ -756,8 +809,8 @@ import { livePose } from './live.js';
     }
 
     // ---- a selection of several nodes dragged (stops.md, rule 8): the members of a circle not wholly selected slide on it
-    // together, turned round its centre by the selection's own turn there (the mean of each member's), held 21 before the
-    // members left behind; a process of a circle at the four places goes to the free place nearest, not held (as the keys). The rest moves with
+    // together, turned round its centre by the selection's own turn there (the mean of each member's), held before the
+    // members left behind (room); a process of a circle at the four places goes to the free place nearest, not held (as the keys). The rest moves with
     // the pointer; a circle wholly selected moves with it (follow). Shift at the start (the selection by itself): all as one
     // slide(sets, alone): per circle { k, C, ms: [index], box, turn (degrees), rest (the box before), id: each by index }, or null
     function slide(sets, alone) {
@@ -774,13 +827,13 @@ import { livePose } from './live.js';
         S.forEach(function (i) {   // held's rule for each, against the members left behind
           var rel = function (a) { var d = ((a - A[i]) % TAU + TAU) % TAU; return d < 1e-9 ? TAU : d; };
           var o = O.slice().sort(function (p, q) { return rel(p.a) - rel(q.a); }), nx = o[0], pv = o[o.length - 1];
-          lo = Math.max(lo, rel(pv.a) - TAU + (half(i, A[i]) + half(pv.j, pv.a) + 21) / c.r);
-          hi = Math.min(hi, rel(nx.a) - (half(i, A[i]) + half(nx.j, nx.a) + 21) / c.r);
+          var rm = room(C, i, A[i], pv, rel(pv.a) - TAU, nx, rel(nx.a));
+          lo = Math.max(lo, rm.lo); hi = Math.min(hi, rm.hi);
         });
         var w0 = w; w = lo > hi ? 0 : Math.max(lo, Math.min(hi, w));   // w0: unheld, for a process going to a free place
         var at4 = !anyAng(c), taken = {}, r = { k: k, C: C, ms: S, box: {}, turn: {}, rest: {}, id: {} };
         if (at4) ms.forEach(function (j) { if (!sets.n.has(j) && isProc(j)) taken[nearPlace(angleOf(C, centre(j)))] = 1; });
-        var roomAt = function (i, q) { return O.every(function (o) { return Math.abs(Math.atan2(Math.sin(o.a - PLACES[q]), Math.cos(o.a - PLACES[q]))) * c.r >= half(i, PLACES[q]) + half(o.j, o.a) + 21 - 0.5; }); };   // a place a member left behind leaves room at
+        var roomAt = function (i, q) { return O.every(function (o) { var g = Math.atan2(Math.sin(o.a - PLACES[q]), Math.cos(o.a - PLACES[q])); return roomy(C, i, PLACES[q], o.j, o.a, g < 0 ? -1 : 1, Math.abs(g)); }); };   // a place a member left behind leaves room at
         S.forEach(function (i) {
           var phi = A[i] + w, b = boxOf(i), turn = isProc(i) ? w : 0;
           r.rest[i] = b; r.id[i] = nodes2[i].id;
@@ -1025,7 +1078,7 @@ import { livePose } from './live.js';
     function ownAt(P) { var c = sel >= 0 && list()[sel]; return !!(active() && P && ((c && inside(c, P) && free(P)) || lineCircle(P) >= 0)); }
 
     function __run1() {
-    KEY = 'atlas-circles'; THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
+    KEY = 'atlas-circles'; THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; ARROW = 11; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
     PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
     escFor = false; sel = -1; hov = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; kKey = null; kRun = null; aaMemo = [null, null]; antMemo = [null, null]; antKeep = new Map(); antKeepOf = null; ownKey = null; ownSet = new Map(); blk = null; note = '';
     paintFix.push(marks); snapFix.push(snap); moveFix.push(dropped); livePose.push(slidePose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep);

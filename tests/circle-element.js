@@ -9,7 +9,8 @@
 //   4. a node joined to one member only (MEK, DUSP6 beside their processes) moves with it on a resize and on a move of
 //      the circle, its line's bend point with it; a node joined to two members (Y) stays;
 //   5. while a corner handle is dragged, the diameter is written by the pointer;
-//   6. the floor per pair of neighbours: two members 20 degrees apart hold a circle at radius 173 (the page's case); a
+//   6. the floor per pair of neighbours (stops.md, rule 9): two members 60 by 30, 20 degrees apart, no line between them,
+//      hold a circle at radius 88, where their boxes would start to overlap; a
 //      circle already tighter is kept as it is and held at its own size.
 // Nothing is saved (no token). No script error.
 //   node tests/circle-element.js [base address] [viewer folder: its editor and renderers served in place of the page's]
@@ -194,28 +195,28 @@ function PAIR(r) {
   ok('6. the circle of three read from the file', C && C.length === 1 && C[0].m.join() === 'a,b,c', JSON.stringify(C));
   R = await ring(); await page.mouse.click(R.c[0], R.c[1]); await page.waitForTimeout(800);
   P = await props();
-  ok('6. selected by a click inside, Smallest 346 (radius 173, A and B 20 degrees apart)', (await ring()).sel && P.min === 346, JSON.stringify(P));
+  ok('6. selected by a click inside, Smallest 176 (radius 88, A and B 20 degrees apart: their boxes would overlap below it)', (await ring()).sel && P.min === 176, JSON.stringify(P));
   await type(100);
   c = (await circles())[0]; B1 = await boxes();
-  ok('6. held at radius 173', Math.abs(c.r - 173) < 0.01, c.r);
-  var ab = Math.hypot(cen(B1.g.a)[0] - cen(B1.g.b)[0], cen(B1.g.a)[1] - cen(B1.g.b)[1]);
-  ok('6. A and B apart, room for a line between them', ab > 40, ab);
-  await open('pair-tight.sbgn', PAIR(150));
+  ok('6. held at radius 88', Math.abs(c.r - 88) < 0.01, c.r);
+  var ab = [Math.abs(cen(B1.g.a)[0] - cen(B1.g.b)[0]) - 60, Math.abs(cen(B1.g.a)[1] - cen(B1.g.b)[1]) - 30];
+  ok('6. A and B not overlapping (no line between them: they may touch)', Math.max(ab[0], ab[1]) >= -0.05, JSON.stringify(ab));
+  await open('pair-tight.sbgn', PAIR(80));
   C = await circles();
-  ok('6. a circle already tighter kept as the file has it', C && C.length === 1 && Math.abs(C[0].r - 150) < 0.01, JSON.stringify(C));
+  ok('6. a circle already tighter kept as the file has it', C && C.length === 1 && Math.abs(C[0].r - 80) < 0.01, JSON.stringify(C));
   R = await ring(); await page.mouse.click(R.c[0], R.c[1]); await page.waitForTimeout(800);
   P = await props();
-  ok('6. its smallest its own size', P.min === 300, JSON.stringify(P));
-  await type(240);
-  ok('6. held there', Math.abs((await circles())[0].r - 150) < 0.01, JSON.stringify(await circles()));
+  ok('6. its smallest its own size', P.min === 160, JSON.stringify(P));
+  await type(120);
+  ok('6. held there', Math.abs((await circles())[0].r - 80) < 0.01, JSON.stringify(await circles()));
   await type(500);
-  await open('pair-odd.sbgn', PAIR(150.37));
+  await open('pair-odd.sbgn', PAIR(80.37));
   R = await ring(); await page.mouse.click(R.c[0], R.c[1]); await page.waitForTimeout(800);
   P = await props(); var cr = (await circles())[0];
-  ok('6. a radius with decimals: its smallest its own size, never above it', P.min === 300.74 && Math.abs(cr.r - 150.37) < 0.01, JSON.stringify([P, cr]));
+  ok('6. a radius with decimals: its smallest its own size, never above it', P.min === 160.74 && Math.abs(cr.r - 80.37) < 0.01, JSON.stringify([P, cr]));
   R = await ring(); k = R.c[2] / cr.r; h = [R.c[0] + R.c[2] + 3.3 * k, R.c[1] + R.c[2] + 3.3 * k];
   await page.mouse.move(h[0], h[1]); await page.mouse.down(); await page.mouse.move(h[0] - 1, h[1] - 1, { steps: 2 }); await page.mouse.up(); await page.waitForTimeout(1500);
-  ok('6. a handle pressed and barely moved inward: not grown', (await circles())[0].r <= 150.37 + 0.01, JSON.stringify(await circles()));
+  ok('6. a handle pressed and barely moved inward: not grown', (await circles())[0].r <= 80.37 + 0.01, JSON.stringify(await circles()));
   await open('pair-tight2.sbgn', PAIR(150));
   R = await ring(); await page.mouse.click(R.c[0], R.c[1]); await page.waitForTimeout(800);
   await type(500);

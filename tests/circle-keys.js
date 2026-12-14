@@ -3,16 +3,19 @@
 //   1. Circles ticked alone, a loop of three molecules and three processes made a circle: a molecule selected alone,
 //      Down (along the tangent at its place) moves it 1 of arc that way, Shift+Down 10, Up 1 back, Right (across the
 //      tangent, outward) 1 anticlockwise; it stays on the circle, the circle unchanged;
-//   2. Shift+Down pressed on: it stops 21 or more before its neighbour, the members' order unchanged, still on the
+//   2. Shift+Down pressed on: it stops at its neighbour, as close as room allows (stops.md, rule 9: an arrowhead's
+//      room where the line between them has one, none where it has none, along the circle), the order unchanged, still on the
 //      circle; one undo puts it back where the run started;
 //   3. a process at one of the four places whose next free place lies past a molecule: nothing moves, either way;
 //   4. Process on its line ticked too: a process at any angle slides 10 of arc by Shift and an arrow, its two ports on
 //      the circle within 0.05, still a member;
-//   5. two nodes selected: the keys move them as before, the circle not kept to.
+//   5. two nodes selected: the keys move them as before, the circle not kept to;
+//   6. a circle of two members (its one neighbour on both sides): a member slides by the keys, and stops at the other
+//      as close as their boxes allow (no line between them).
 // Nothing is saved (no token). No script error.
 //   node tests/circle-keys.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
-var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
+var OM = require('./lib/open-map.js'), room = require('./lib/circle-room.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 // a loop of n simple chemicals and n processes round (300, 300), molecule i at angle 360 i / n, process i half way on
 function LOOP(n, r, lbl) {
@@ -154,8 +157,14 @@ function LOOP(n, r, lbl) {
   var A = {}; c3.m.forEach(function (id) { A[id] = angOf(c3, cen(F2[id])); });
   var ord0 = c.m.slice().sort(function (p, q) { return (wrap(A[p] - A['m0']) + 2 * Math.PI) % (2 * Math.PI) - (wrap(A[q] - A['m0']) + 2 * Math.PI) % (2 * Math.PI); });
   var minGap = Infinity;
-  ord0.forEach(function (id, j) { var nx = ord0[(j + 1) % ord0.length], g = wrap(A[nx] - A[id]); if (g < 0) g += 2 * Math.PI; var hx = function (k) { return /^p/.test(k) ? 20 : 15; }; minGap = Math.min(minGap, g * c3.r - hx(id) - hx(nx)); });
-  ok('2. pressed on: stopped 21 or more before its neighbour (least gap ' + minGap.toFixed(2) + '), on the circle, the circle unchanged', minGap >= 20.9 && w2.off <= 0.05 && same(c3, c) && Math.abs(arc(c, a0, w2.a)) > 10, JSON.stringify([arc(c, a0, w2.a), w2.off]));
+  var head = function (u, v) { var p = /^p/.test(u) ? u : v, m = p === u ? v : u; return +m.slice(1) === (+p.slice(1) + 1) % 3 ? 11 : 0; };   // p_k's production ends at m_(k+1) in an arrowhead; a consumption has none
+  var slid = 0;
+  ord0.forEach(function (id, j) {
+    var nx = ord0[(j + 1) % ord0.length], m = function (k) { var g = F2[k]; return { b: g.b, p: g.p, proc: /^p/.test(k) }; }, g = room.gap(c3, m(id), m(nx)) - head(id, nx);
+    minGap = Math.min(minGap, g);
+    if (id === 'm1' || nx === 'm1') slid = Math.max(slid, -Math.abs(g));
+  });
+  ok('2. pressed on: stopped at its neighbour with room for an arrowhead where the line has one, none where it has none (least room past that ' + minGap.toFixed(2) + '), on the circle, the circle unchanged', minGap >= -0.1 && slid >= -0.6 && w2.off <= 0.05 && same(c3, c) && Math.abs(arc(c, a0, w2.a)) > 10, JSON.stringify([arc(c, a0, w2.a), w2.off, slid]));
   await undo();
   var w3 = await where(c, 'm1');
   ok('2. one undo: back where the run started', Math.abs(wrap(w3.a - a0)) < 1e-4 && (await now()) === before, (wrap(w3.a - a0)).toString());
@@ -187,6 +196,26 @@ function LOOP(n, r, lbl) {
   await press('ArrowRight', 3);
   var b6 = await file();
   ok('5. two nodes selected: moved 3 to the right as before', Math.abs(b6.m0.b[0] - b5.m0.b[0] - 3) < 0.01 && Math.abs(b6.m1.b[0] - b5.m1.b[0] - 3) < 0.01, JSON.stringify([b5.m0.b, b6.m0.b]));
+
+  // 6. a circle of two members (one neighbour, on both sides): the keys still slide a member, and it stops at the other
+  var TWO = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map id="m" language="process description">\n' +
+    '<extension><drawing xmlns="https://viewer-source.github.io/ns/drawing"><circle id="circle1" cx="300" cy="300" r="100" members="t0 t1"/></drawing></extension>\n' +
+    '<glyph id="t0" class="simple chemical"><label text="T0"/><bbox x="185" y="285" w="30" h="30"/></glyph>\n' +
+    '<glyph id="t1" class="simple chemical"><label text="T1"/><bbox x="385" y="285" w="30" h="30"/></glyph>\n</map></sbgn>\n';
+  await open('keys-two.sbgn', TWO, '"T1"');
+  var c6 = (await circles())[0];
+  await pickN('t0');
+  var a6 = (await where(c6, 't0')).a;
+  await press('Shift+ArrowDown');
+  var w6 = await where(c6, 't0');
+  ok('6. a circle of two: Shift+ArrowDown slides a member 10 of arc (moved ' + Math.abs(arc(c6, a6, w6.a)).toFixed(3) + '), on the circle', Math.abs(Math.abs(arc(c6, a6, w6.a)) - 10) < 0.05 && w6.off <= 0.05);
+  for (var q6 = 0; q6 < 40; q6++) {   // on the way it went (the angle falling), each press by the arrow along the tangent there
+    var a6q = (await where(c6, 't0')).a, d6 = [Math.sin(a6q), -Math.cos(a6q)];
+    await press('Shift+' + (Math.abs(d6[0]) > Math.abs(d6[1]) ? (d6[0] > 0 ? 'ArrowRight' : 'ArrowLeft') : (d6[1] > 0 ? 'ArrowDown' : 'ArrowUp')), 1, 60);
+  }
+  var F6 = await file(), m6 = function (k) { return { b: F6[k].b, p: [], proc: false }; }, c6b = (await circles())[0], w6b = await where(c6b, 't0');
+  var g6 = room.gap(c6b, m6('t1'), m6('t0'));   // t0 came down to t1 from the angle's growing side
+  ok('6. pressed on: stopped at the other member, no line between them, so as close as their boxes allow (room ' + g6.toFixed(2) + '), still both members', g6 >= -0.1 && g6 <= 0.6 && c6b.m.length === 2 && w6b.off <= 0.05, JSON.stringify(c6b));
 
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
