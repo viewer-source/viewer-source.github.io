@@ -7,7 +7,9 @@
 // B. with a token (GitHub played by tests/lib/gh-mock.js): the file sent as maps/<id>.sbml, its text unchanged; a move
 //    saved into that same file, only in numbers; after a reload read back from GitHub (own.js privRead) and opened as
 //    saved, layout only; no Publish on its right-click (the build draws no SBML map of its own);
-// C. a model with no layout (the first model given, its layout taken out) refused, with the reason under its name.
+// C. a model with no layout (a file given with none, and the first model given with its layout taken out) added and
+//    opened with a first layout (book/sbml-first-layout.html): the file's text whole inside what is edited, a layout
+//    added; A and B run on it as on any file, saved with its layout.
 //   node tests/sbml-files.js <files ...> [--base=address] [--local]    (--local: the working tree's editor and renderers)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright');
@@ -15,6 +17,7 @@ var args = process.argv.slice(2), local = args.indexOf('--local') >= 0, base = '
 args = args.filter(function (a) { var m = a.match(/^--base=(.+)$/); if (m) base = m[1]; return a !== '--local' && !m; });
 var here = path.join(__dirname, '..'), bad = 0, errs = [];
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
+var within = function (a, b) { var i = 0; a = a.replace(/^\ufeff/, ''); for (var j = 0; i < a.length && j < b.length; j++) if (a[i] === b[j]) i++; return i === a.length; };   // every byte of a kept, in order, in b
 var words = function (t) { return t.replace(/^﻿/, '').replace(/-?\d+(\.\d+)?([eE][-+]?\d+)?/g, '#').replace(/<([\w.-]+:)?boundingBox><([\w.-]+:)?position [^>]*\/><([\w.-]+:)?dimensions [^>]*\/><\/([\w.-]+:)?boundingBox>/g, '').replace(/\s+/g, ' '); };
 async function page(b, token) {
   var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), p = await ctx.newPage();
@@ -68,12 +71,12 @@ var fmtTag = function (p) { return p.evaluate(function () { var r = document.que
     console.log('-- ' + name + (cd ? ' (CellDesigner)' : lay ? '' : ' (no layout)'));
     // A. this browser
     var A = await page(b, false), got = await add(A.p, copy);
-    if (!lay) { ok('C. a model with no layout refused, with its reason', /^refused: .*no layout/.test(got), got); await A.ctx.close(); continue; }
     ok('A. added', got === 'added', got);
     if (got !== 'added') { await A.ctx.close(); continue; }
     ok('A. its row says ' + (cd ? 'CellDesigner' : 'SBML'), new RegExp(cd ? 'CellDesigner|\\.xml' : 'SBML|\\.sbml|\\.xml').test(await fmtTag(A.p)), await fmtTag(A.p));
     var t0 = await edit(A.p);
-    ok('A. editing starts on the file as added', t0 === orig.replace(/^﻿/, '') || words(t0) === words(orig));
+    if (lay) ok('A. editing starts on the file as added', t0 === orig.replace(/^﻿/, '') || words(t0) === words(orig));
+    else ok('C. opened with a first layout: the file whole in it, a layout added', !!t0 && t0 !== orig && within(orig, t0) && /listOfLayouts/.test(t0), t0 ? t0.length + ' against ' + orig.length : 'not opened');
     ok('A. ' + (cd ? 'the palette shown (CellDesigner)' : 'no palette (layout only)'), (await palette(A.p)) === cd);
     if (!(await nudge(A.p))) { ok('A. a node in view', false); await A.ctx.close(); continue; }
     var t1 = await now(A.p);
@@ -98,7 +101,7 @@ var fmtTag = function (p) { return p.evaluate(function () { var r = document.que
       if (tb && await nudge(B.p)) {
         await B.p.keyboard.press('Meta+s').catch(function () {}); await B.p.waitForTimeout(6000);
         var tb1 = await now(B.p), saved = S.files[sent[0]];
-        ok('B. the move saved into the same file, only in numbers', saved === tb1 && saved !== orig && words(saved) === words(orig), [saved === tb1, saved !== orig, words(saved) === words(orig)].join(' ') + ' ' + S.puts.slice(-3).join(' '));
+        ok('B. the move saved into the same file, ' + (lay ? 'only in numbers' : 'with its first layout'), saved === tb1 && saved !== orig && (lay ? words(saved) === words(orig) : within(orig, saved) && /listOfLayouts/.test(saved)), [saved === tb1, saved !== orig, words(saved) === words(orig)].join(' ') + ' ' + S.puts.slice(-3).join(' '));
       } else ok('B. editing started with a node in view', false);
       await B.p.keyboard.press('Escape');
       await B.p.click('.m2-ri[data-win="list"]').catch(function () {}); await B.p.waitForTimeout(800);
@@ -119,13 +122,13 @@ var fmtTag = function (p) { return p.evaluate(function () { var r = document.que
     }
     await B.ctx.close();
   }
-  // C. the first SBML model with a layout, its layout taken out, added: refused with its reason
+  // C. the first SBML model with a layout, its layout taken out, added: opened with a first layout
   var src = files.filter(function (f) { var t = fs.readFileSync(f, 'utf8'); return /listOfLayouts/.test(t) && !/celldesigner/.test(t); })[0];
   if (src) {
-    var nd = fs.mkdtempSync(path.join(os.tmpdir(), 'sbml-')), nf = path.join(nd, 'no-layout-' + path.basename(src));
-    fs.writeFileSync(nf, fs.readFileSync(src, 'utf8').replace(/<([\w.-]+:)?listOfLayouts[\s\S]*?<\/([\w.-]+:)?listOfLayouts>/g, ''));
-    var C = await page(b, false), gotC = await add(C.p, nf);
-    ok('C. a model with no layout (' + path.basename(src) + ' without it) refused, with its reason', /^refused: .*no layout/.test(gotC), gotC);
+    var nd = fs.mkdtempSync(path.join(os.tmpdir(), 'sbml-')), nf = path.join(nd, 'no-layout-' + path.basename(src)), nt = fs.readFileSync(src, 'utf8').replace(/<([\w.-]+:)?listOfLayouts[\s\S]*?<\/([\w.-]+:)?listOfLayouts>/g, '');
+    fs.writeFileSync(nf, nt);
+    var C = await page(b, false), gotC = await add(C.p, nf), tc = gotC === 'added' ? await edit(C.p) : null;
+    ok('C. a model with no layout (' + path.basename(src) + ' without it) opened with a first layout', gotC === 'added' && !!tc && within(nt, tc) && /listOfLayouts/.test(tc), gotC);
     await C.ctx.close();
   }
   ok('no script error', !errs.length, errs.slice(0, 3).join(' | '));

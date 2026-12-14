@@ -1639,11 +1639,11 @@
   function __run1() {
     sbp = null, sbJs = null;
   }
-  function sbScript(name2) {
+  function sbScript(name2, dir) {
     return new Promise(function(res, rej) {
       if (window[name2]) return res();
       var s = document.createElement("script");
-      s.src = V.renderers + "converter/" + name2 + ".js" + V.build;
+      s.src = V.renderers + (dir || "converter/") + name2 + ".js" + V.build;
       s.onload = res;
       s.onerror = function() {
         rej(name2 + " not found");
@@ -2045,7 +2045,7 @@
     if (e.ownText) return sbpy().then(function() {
       return sbReader(e.ownText());
     }).then(function() {
-      return sbOwn(e.ownText());
+      return sbOwn(sbLaid(e.ownText()));
     });
     return fetch(e.editBase + V.ver(e), { priority: low ? "low" : "auto" }).then(function(r) {
       if (!r.ok) throw r.status;
@@ -2057,7 +2057,7 @@
   var sbmlP;
   function sbReader(t) {
     var sbml = isSbml(t);
-    if (madeHere(t) || (sbml ? window.sbml_read : window.sbgnml_read)) return Promise.resolve();
+    if (madeHere(t) || (sbml ? window.sbml_read && window.sbml_first : window.sbgnml_read)) return Promise.resolve();
     readerP = readerP || sbScript("sbgnml_read");
     readerP.catch(function() {
       readerP = null;
@@ -2065,11 +2065,30 @@
     if (!sbml) return readerP;
     sbmlP = sbmlP || readerP.then(function() {
       return sbScript("sbml_read");
+    }).then(function() {
+      return Promise.all([layout(), sbScript("first_layout", "layout/")]).then(function() {
+        return sbScript("sbml_first");
+      }).catch(function(e) {
+        console.warn(e);
+      });
     });
     sbmlP.catch(function() {
       sbmlP = null;
     });
     return sbmlP;
+  }
+  var laidMemo;
+  function sbLaid(t) {
+    if (!isSbml(t) || !window.sbml_first || window.sbml_first.has(t)) return t;
+    var hit2 = laidMemo.filter(function(m) {
+      return m[0] === t;
+    })[0];
+    if (!hit2) {
+      hit2 = [t, window.sbml_first.add(t).text];
+      laidMemo.unshift(hit2);
+      laidMemo.length = Math.min(laidMemo.length, 4);
+    }
+    return hit2[1];
   }
   function sbOwn(t) {
     if (madeHere(t)) return EMPTY_BASE;
@@ -2096,6 +2115,7 @@
   function __run32() {
     sbMemo = [];
     ownMemo = null;
+    laidMemo = [];
   }
   function sbGraphml(t, base) {
     for (var i = 0; i < sbMemo.length; i++) if (sbMemo[i][0] === t && sbMemo[i][1] === base) return sbMemo[i][2];
@@ -2349,9 +2369,11 @@
       open: function(t, g0, still) {
         var t0 = t, members = [];
         return sbpy().then(function() {
-          var mo = { text: t, said: [] };
+          return isSbml(t) ? sbReader(t) : null;
+        }).then(function() {
+          var t1 = sbLaid(t), mo = { text: t1, said: [] };
           try {
-            if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t);
+            if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t1);
           } catch (e) {
           }
           members = mo.said;
@@ -2379,6 +2401,7 @@
         return sbpy().then(function() {
           return g0 ? null : sbReader(t);
         }).then(function() {
+          if (!g0) t = sbLaid(t);
           return window.yrender.stamp(window.yrender.render(turnBack(sbGraphml(t, g0 || sbOwn(t))), { classes: true, groups: true, sbgn: true }).svg);
         }).catch(function(e) {
           throw new Error(sbWhy(e));

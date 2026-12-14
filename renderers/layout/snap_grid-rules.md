@@ -51,6 +51,8 @@ a line holding a node centre goes onto the node grid (at its centres' mean), lin
 
 ## snap
 
+the reach (tol 4, link 12) is the map's own for Snap map to grid; a first layout (first_layout.js) asks for 10 and 24 once, as a spread's nodes are seldom within 4 px of a line, then 4 and 12 as Snap map to grid
+
 passes until nothing moves (one pass is not stable, a second run can still move points by up to 4 px: bend lines on the route grid 4 px from a node line chain into it, and lines following a border port land off the grid; on the 21 official maps and the examples two passes always settle)
 
 ## numbers

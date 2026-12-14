@@ -1,0 +1,53 @@
+// The first layout (book/sbml-first-layout.html; renderers/converter/sbml_first.js, renderers/layout/first_layout.js)
+// on SBML models without a layout, without a browser: for each file, every species placed, no two boxes overlapping
+// (species glyphs, processes, sources and sinks), the same file giving the same text twice, every byte of the file kept
+// in order, and the result read by sbml_read as a file with a layout. Crossings of the straight lines and the time are
+// printed, not judged.
+//   node tests/first-layout.js <folder or files ...>    (the data repository's test-maps/sbml-no-layout)
+var fs = require('fs'), path = require('path');
+var DP = require('@xmldom/xmldom').DOMParser, opt = { DOMParser: DP };
+var here = path.join(__dirname, '..');
+var SF = require(path.join(here, 'renderers/converter/sbml_first.js')), SR = require(path.join(here, 'renderers/converter/sbml_read.js'));
+var files = [];
+process.argv.slice(2).forEach(function (a) {
+  if (fs.statSync(a).isDirectory()) fs.readdirSync(a).sort().forEach(function (f) { if (/\.(xml|sbml)$/.test(f)) files.push(path.join(a, f)); });
+  else files.push(a);
+});
+var bad = 0, ok = function (what, v, more) { if (!v) bad++; if (!v) console.log('WRONG ' + what + (more ? '  ' + more : '')); return v; };
+function within(a, b) { var i = 0; for (var j = 0; i < a.length && j < b.length; j++) if (a[i] === b[j]) i++; return i === a.length; }
+function crossings(P) {
+  var at = {}; P.glyphs.concat(P.sinks).forEach(function (g) { at[g.id] = g; });
+  var pr = {}; P.processes.forEach(function (p) { pr[p.reaction] = p; });
+  var c = function (b) { return [b.x + b.w / 2, b.y + b.h / 2]; }, segs = [];
+  P.lines.forEach(function (l) { var a = at[l.glyph], b = l.from ? at[l.from] : pr[l.reaction]; if (a && b) segs.push([c(a), c(b), a, b]); });
+  P.sinks.forEach(function (k) { if (pr[k.reaction]) segs.push([c(k), c(pr[k.reaction]), k, pr[k.reaction]]); });
+  var o = function (p, q, r) { return Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); }, n = 0;
+  for (var i = 0; i < segs.length; i++) for (var j = i + 1; j < segs.length; j++) {
+    var s = segs[i], t = segs[j];
+    if (s[2] === t[2] || s[2] === t[3] || s[3] === t[2] || s[3] === t[3]) continue;
+    if (o(s[0], s[1], t[0]) * o(s[0], s[1], t[1]) < 0 && o(t[0], t[1], s[0]) * o(t[0], t[1], s[1]) < 0) n++;
+  }
+  return n;
+}
+files.forEach(function (f) {
+  var name = path.basename(f), t = fs.readFileSync(f, 'utf8').replace(/^﻿/, ''), t0 = Date.now(), r;
+  if (SF.has(t)) { console.log('-- ' + name + ': has a layout (or is not SBML), left out'); return; }
+  try { r = SF.add(t, opt); } catch (e) { ok(name + ': laid out', false, e.message); return; }
+  var ms = Date.now() - t0, P = r.placed, M = SF.model(t, opt);
+  var boxes = P.glyphs.concat(P.processes, P.sinks), over = 0;
+  for (var i = 0; i < boxes.length; i++) for (var j = i + 1; j < boxes.length; j++) { var a = boxes[i], b = boxes[j]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) over++; }
+  var drawn = new Set(P.glyphs.map(function (g) { return g.species; })), missing = M.species.filter(function (s) { return !drawn.has(s.id); });
+  var g = null, readErr = '';
+  try { g = SR.graphml(r.text, opt); } catch (e) { readErr = e.message; }
+  var left = g ? g.messages.filter(function (m) { return m[0] === 'left out'; }).map(function (m) { return m[1]; }) : [];
+  var tag = name.replace(/\.[^.]+$/, '');
+  var all = [ok(tag + ': every species placed', !missing.length, missing.slice(0, 5).map(function (s) { return s.id; }).join(' ')),
+    ok(tag + ': no two boxes overlapping', !over, over + ' pairs'),
+    ok(tag + ': the same text twice', SF.add(t, opt).text === r.text),
+    ok(tag + ': every byte of the file kept', within(t, r.text)),
+    ok(tag + ': read back as a file with a layout, nothing left out', !!g && !left.length, readErr || left.join('; '))].every(Boolean);
+  console.log((all ? 'ok    ' : '      ') + tag + ': ' + M.species.length + ' species, ' + P.glyphs.length + ' glyphs (' + P.glyphs.filter(function (x) { return x.copy; }).length + ' copies), ' +
+    P.processes.length + ' processes, ' + P.sinks.length + ' sources and sinks, ' + P.compartments.length + ' compartments; ' + crossings(P) + ' crossings; ' + ms + ' ms');
+});
+console.log(bad ? bad + ' wrong' : 'all right');
+process.exit(bad ? 1 : 0);

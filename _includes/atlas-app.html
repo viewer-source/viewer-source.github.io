@@ -5407,7 +5407,7 @@ page, so its styles keep the base they were made on).
     get1(EDITOR + 'editor.js' + BUILD);
     // the scripts the editor loads as it goes (engines.js, drawing.js, celldesigner.js, core.js); the rest is in editor.js
     ['yrender/yrender.js', 'converter/cdrender.js', 'converter/cd_edit.js', 'converter/cd_make.js', 'converter/sbgn_edit.js',
-     'converter/sbml_edit.js', 'converter/sbgnml_read.js', 'converter/sbml_read.js', 'layout/layout.js'].forEach(function (f) { get1(RENDERERS + f + BUILD); });
+     'converter/sbml_edit.js', 'converter/sbgnml_read.js', 'converter/sbml_read.js', 'converter/sbml_first.js', 'layout/layout.js', 'layout/first_layout.js'].forEach(function (f) { get1(RENDERERS + f + BUILD); });
   }
   if (document.readyState === 'complete') setTimeout(offStart, 0); else window.addEventListener('load', function () { setTimeout(offStart, 0); });
   // ---------- the right-click menu over the map (--m2-context: 1) ----------

@@ -20,31 +20,58 @@ def maps(build):
 
 
 def examples(build):
+    # the group SBML: models of examples/sbml/ with a layout of their own (sources.tsv: file, title, about, source, url,
+    # licence, tool), drawn from it; edited copies in maps/sbml-examples/
+    said = lambda r: '%s. From %s (%s), %s. Drawn in %s.' % (r['about'], r['source'], r['url'], r['licence'], r['tool'])
+    return group(build, 'sbml', 'sbml-examples', 'SBML', 'sbml-', said, ' Unchanged, drawn from its own layout.') + no_layout(build)
+
+
+def no_layout(build):
+    # the group SBML without a layout: models of examples/sbml-no-layout/ (sources.tsv: file, title, about, source, url,
+    # licence) with no drawing of their own, each given the editor's first layout (renderers/converter/sbml_first.js, run
+    # by node) and drawn from it; what is downloaded and edited is the file with that layout, as the editor saves it
+    import subprocess
+    def laid(src, out):
+        try:
+            subprocess.run(['node', os.path.join(build.ROOT, 'renderers', 'converter', 'sbml_first.js'), src, out], check=True, timeout=300)
+            return out
+        except (subprocess.SubprocessError, OSError) as e:
+            print('warning: %s: no first layout (%s)' % (os.path.basename(src), e))
+            return None
+    said = lambda r: "%s. From %s (%s), %s. No layout of its own: drawn by the editor's first layout." % (r['about'], r['source'], r['url'], r['licence'])
+    return group(build, 'sbml-no-layout', 'sbml-no-layout', 'SBML without a layout', 'sbml-first-', said, '', laid)
+
+
+def group(build, folder, edits, name_, prefix, said_of, unchanged, prepare=None):
+    # a group of examples/<folder>/ drawn as SBML, layout only: each file (or its edited copy in maps/<edits>/, the file
+    # itself when that copy cannot be drawn) given to prepare (the file drawn: written to downloads/), else copied there
     from mapconv import sbml
-    base = os.path.join(build.ROOT, 'examples', 'sbml')
+    base = os.path.join(build.ROOT, 'examples', folder)
     if not os.path.exists(os.path.join(base, 'sources.tsv')):
         return []
     out = []
     for k, r in enumerate(csv.DictReader(open(os.path.join(base, 'sources.tsv'), encoding='utf-8'), delimiter='\t')):
         name, ext = os.path.splitext(r['file'])
-        sid = 'sbml-' + re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
+        sid = prefix + re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
         build.db.current = sid
-        mine = os.path.join(build.ROOT, 'maps', 'sbml-examples', r['file'])
+        down = os.path.join(build.ROOT, 'downloads', sid + ext)
+        def draw(src, body):
+            got = prepare(src, down) if prepare else src
+            return (build.converted(got, sid, body, keep=True, reader=sbml) if got else (None, None)), got
+        mine, orig = os.path.join(build.ROOT, 'maps', edits, r['file']), os.path.join(base, r['file'])
         edited = os.path.exists(mine)
-        said = '%s. From %s (%s), %s. Drawn in %s.' % (r['about'], r['source'], r['url'], r['licence'], r['tool'])
-        body = said + (' Edited in the viewer.' if edited else ' Unchanged, drawn from its own layout.')
-        src = mine if edited else os.path.join(base, r['file'])
-        d, nodes = build.converted(src, sid, body, keep=True, reader=sbml)
+        (d, nodes), src = draw(mine if edited else orig, said_of(r) + (' Edited in the viewer.' if edited else unchanged))
         if not d and edited:   # an edited copy that cannot be drawn: the file itself, so the map stays
             print('warning: %s not drawn, the file in examples/ shown instead' % os.path.relpath(mine, build.ROOT))
-            src, body = os.path.join(base, r['file']), said + ' Unchanged, drawn from its own layout.'
-            d, nodes = build.converted(src, sid, body, keep=True, reader=sbml)
+            (d, nodes), src = draw(orig, said_of(r) + unchanged)
         if not d:
             continue
-        shutil.copy(src, os.path.join(build.ROOT, 'downloads', sid + ext))
-        d['file'], d['src'] = '/downloads/' + sid + ext, build.blob_sha(src)
-        d['edit_path'], d['edit_base'] = 'maps/sbml-examples/' + r['file'], '/atlas-data/%s.graphml' % sid
-        e = build.entry_of(r['title'], 'SBML', k, d, layout_only=True)
+        if not prepare:
+            shutil.copy(src, down)
+        body = said_of(r) + (' Edited in the viewer.' if src == mine else unchanged)
+        d['file'], d['src'] = '/downloads/' + sid + ext, build.blob_sha(down)
+        d['edit_path'], d['edit_base'] = 'maps/%s/%s' % (edits, r['file']), '/atlas-data/%s.graphml' % sid
+        e = build.entry_of(r['title'], name_, k, d, layout_only=True)
         e['downloads'] = [dict(e['downloads'][0], label='SBML'), e['downloads'][1]]   # no Newt row: Newt opens SBGN-ML
         out.append((sid, e, build.search_entries(sid, nodes), body))
     return out

@@ -1,0 +1,364 @@
+// first_layout: a first drawing for a model that comes with none (an SBML file without a layout), from the model alone.
+// Plain data in, places out: no page, no file format (the SBML part, renderers/converter/sbml_first.js, reads the file
+// and writes the places back as a layout). The same file serves both editors.
+//   place(model, opt) -> { glyphs, processes, sinks, lines, compartments, width, height }
+//     model.species:   [{ id, name, compartment, ids: ['CHEBI:15422', 'M_atp_c', ...] (what the species is), w, h }]
+//     model.reactions: [{ id, reactants: [{ species, ref }], products: [...], modifiers: [...] }]   (Process Description)
+//     model.influences: [{ id, source, target, sign }]   (Activity Flow: a line from species to species, no process)
+//     model.compartments: [{ id, outside }]
+//     opt.layout, opt.DOMParser: layout.js and a DOMParser, for the aligning pass (left out when not given)
+//   glyphs: [{ id, species, x, y, w, h, copy }]  boxes by their top left corner; a common molecule has one copy per use
+//   processes: [{ reaction, x, y, w, h }]
+//   sinks: [{ id, reaction, role, x, y, w, h }]  a source (role 'substrate') or sink ('product') of a reaction with no
+//                                                reactant or no product
+//   lines: [{ reaction, glyph, role, ref }]      role: substrate, product, modifier; for an influence, reaction is its id
+//   compartments: [{ id, x, y, w, h }]           only where two compartments or more hold species and every species
+//                                                lies in its own compartment's box (else none, compartmentsLeftOut: how many)
+// Steps: common molecules apart; stress majorisation (Gansner, Koren and North 2004) from a classical scaling start
+// (pivot MDS, Brandes and Pich 2006), each part of the network apart, packed in rows; turned to lie wide; overlaps
+// pushed apart; the aligning pass of layout.js at a wide reach, overlaps again, then layout.js's grid as Snap map to grid.
+// Deterministic: the same model gives the same places.
+(function (root) {
+  'use strict';
+
+  // ---- the common molecules: drawn once per reaction where two reactions or more use them ----
+  // Built from Reactome's trivial molecules (graph-importer trivialMolecules.txt), Escher's cofactors (Builder.jsx) and
+  // a MetExplore side-compound list; ChEBI identifiers with their charge forms. Keys are matched against a species'
+  // ChEBI identifiers, then its id and name made plain (plainName).
+  var COMMON = [
+    ['H2O', '15377', ['h2o', 'water']],
+    ['H+', '15378 24636', ['h', 'h+', 'proton', 'hydron', 'hydrogenion']],
+    ['ATP', '15422 30616', ['atp', 'adenosinetriphosphate', 'adenosine5triphosphate']],
+    ['ADP', '16761 456216', ['adp', 'adenosinediphosphate', 'adenosine5diphosphate']],
+    ['AMP', '16027 456215', ['amp', 'adenosinemonophosphate', 'adenosine5monophosphate']],
+    ['NAD+', '15846 57540', ['nad', 'nad+', 'nicotinamideadeninedinucleotide']],
+    ['NADH', '16908 57945', ['nadh']],
+    ['NADP+', '18009 58349', ['nadp', 'nadp+']],
+    ['NADPH', '16474 57783 13392', ['nadph']],
+    ['Phosphate', '18367 43474 26078 35780', ['pi', 'phosphate', 'orthophosphate', 'hpo4', 'hydrogenphosphate']],
+    ['Diphosphate', '29888 18361 33019', ['ppi', 'diphosphate', 'pyrophosphate']],
+    ['CoA', '15346 57287', ['coa', 'coenzymea', 'coash']],
+    ['O2', '15379', ['o2', 'oxygen', 'dioxygen']],
+    ['CO2', '16526', ['co2', 'carbondioxide']],
+    ['GTP', '15996 37565', ['gtp']],
+    ['GDP', '17552 58189', ['gdp']],
+    ['UDP', '17659 58223', ['udp']],
+    ['FAD', '16238 57692', ['fad']],
+    ['NH4+', '28938 16134', ['nh4', 'nh4+', 'nh3', 'ammonium', 'ammonia']],
+    ['FADH2', '17877 58307', ['fadh2']],
+    ['UTP', '15713 46398', ['utp']],
+    ['UMP', '16695', ['ump']],
+    ['GMP', '17345', ['gmp']],
+    ['H2O2', '16240', ['h2o2', 'hydrogenperoxide']],
+    ['HCO3-', '17544', ['hco3', 'hco3-', 'bicarbonate', 'hydrogencarbonate']],
+    ['OH-', '16234', ['oh', 'oh-', 'oh1', 'hydroxide']],
+    ['PAP', '17985', ['pap', 'adenosine35bisphosphate']],
+    ['Superoxide', '18421', ['o2-', 'o2s', 'superoxide']],
+    ['dATP', '16284', ['datp']],
+    ['dADP', '16174', ['dadp']]
+  ];
+  var BY_CHEBI = {}, BY_NAME = {};
+  COMMON.forEach(function (c) {
+    c[1].split(' ').forEach(function (n) { BY_CHEBI['CHEBI:' + n] = c[0]; });
+    c[2].forEach(function (n) { BY_NAME[n] = c[0]; });
+  });
+  // a name or id made plain: a compartment in brackets or a compartment ending taken off, case, spaces and signs aside
+  function plainName(s) {
+    s = String(s || '').toLowerCase().trim();
+    s = s.replace(/\s*[[(][^\])]*[\])]\s*$/, '');   // 'ATP [cytosol]', 'NADH (mito)'
+    s = s.replace(/^[ms]_/, '').replace(/_(c|m|e|p|x|r|n|g|l|v|h|i|s|cyt|cyto|mit|mito|ext|nuc)\d*$/, '');   // M_atp_c, atp_c
+    return s.replace(/[\s_,'’-]/g, '');
+  }
+  function commonOf(sp) {
+    var ids = sp.ids || [];
+    for (var i = 0; i < ids.length; i++) if (BY_CHEBI[String(ids[i]).toUpperCase()]) return BY_CHEBI[String(ids[i]).toUpperCase()];
+    var a = plainName(sp.id), b = plainName(sp.name);
+    return BY_NAME[a] || BY_NAME[b] || (b.slice(-1) === '+' ? BY_NAME[b.slice(0, -1)] : null) || null;
+  }
+
+  // ---- the network laid out: nodes (species glyphs, processes, sources and sinks) and the lines between them ----
+  var PROC = 16, SINK = 20, UNIT = 80;   // a process's side; a source or sink's; the length of one line
+
+  function network(model) {
+    var species = model.species || [], reactions = model.reactions || [], uses = {};
+    var byId = {}; species.forEach(function (s) { byId[s.id] = s; uses[s.id] = 0; });
+    reactions.forEach(function (r) {
+      var seen = {};
+      ['reactants', 'products', 'modifiers'].forEach(function (k) { (r[k] || []).forEach(function (e) { if (byId[e.species] && !seen[e.species]) { seen[e.species] = 1; uses[e.species]++; } }); });
+    });
+    var common = {};
+    species.forEach(function (s) { var c = commonOf(s); if (c && uses[s.id] > 1) common[s.id] = c; });
+    var nodes = [], lines = [], taken = {}, first = {};
+    function nid(base) { var k = base, n = 1; while (taken[k]) k = base + '_' + (++n); taken[k] = 1; return k; }
+    function add(n) { n.i = nodes.length; nodes.push(n); return n; }
+    species.forEach(function (s) {   // every species once, a common one as its first copy
+      first[s.id] = add({ id: nid('fl_' + s.id), kind: 'species', species: s.id, w: s.w || 80, h: s.h || 30, compartment: s.compartment, copy: false, used: false });
+    });
+    var edges = [];
+    function edge(a, b, len) { edges.push([a.i, b.i, len]); }
+    reactions.forEach(function (r) {
+      var p = add({ id: 'r:' + r.id, kind: 'process', reaction: r.id, w: PROC, h: PROC, ins: [], outs: [] });
+      var comps = {};
+      [['reactants', 'substrate'], ['products', 'product'], ['modifiers', 'modifier']].forEach(function (q) {
+        (r[q[0]] || []).forEach(function (e) {
+          var s = byId[e.species]; if (!s) return;
+          var g = first[s.id];
+          if (common[s.id]) {   // one copy per use; its first use takes the species' own glyph
+            if (g.used) g = add({ id: nid('fl_' + s.id), kind: 'species', species: s.id, w: g.w, h: g.h, compartment: s.compartment, copy: true });
+            g.used = true;
+          }
+          comps[s.compartment] = 1;
+          lines.push({ reaction: r.id, glyph: g.id, role: q[1], ref: e.ref || null });
+          edge(g, p, common[s.id] ? 0.7 : 1);
+          if (q[1] === 'substrate') p.ins.push(g.i); else if (q[1] === 'product') p.outs.push(g.i);
+        });
+      });
+      var cs = Object.keys(comps); p.compartment = cs.length === 1 ? cs[0] : null;
+      [['substrate', p.ins], ['product', p.outs]].forEach(function (q) {   // nothing consumed or nothing produced: a source or sink
+        if (q[1].length) return;
+        var k = add({ id: nid('fl_sink_' + r.id), kind: 'sink', reaction: r.id, role: q[0], w: SINK, h: SINK, compartment: p.compartment });
+        edge(k, p, 0.7);
+        (q[0] === 'substrate' ? p.ins : p.outs).push(k.i);
+      });
+    });
+    (model.influences || []).forEach(function (f) {
+      var a = first[f.source], b = first[f.target];
+      if (!a || !b || a === b) return;
+      edge(a, b, 1.5);
+      lines.push({ reaction: f.id, glyph: b.id, from: a.id, role: f.sign || 'influence' });
+    });
+    return { nodes: nodes, edges: edges, lines: lines };
+  }
+
+  // ---- stress majorisation, one part of the network at a time ----
+  function distances(n, adj, src) {   // shortest paths by line lengths (Dijkstra on a small binary heap)
+    var d = new Float64Array(n).fill(Infinity), heap = [[0, src]];
+    d[src] = 0;
+    while (heap.length) {
+      var top = heap[0], last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        for (var i = 0; ;) { var l = 2 * i + 1, r = l + 1, m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; var t = heap[i]; heap[i] = heap[m]; heap[m] = t; i = m; }
+      }
+      var du = top[0], u = top[1];
+      if (du > d[u]) continue;
+      for (var k = 0; k < adj[u].length; k++) {
+        var v = adj[u][k][0], nd = du + adj[u][k][1];
+        if (nd < d[v]) {
+          d[v] = nd; heap.push([nd, v]);
+          for (var j = heap.length - 1; j > 0;) { var p = (j - 1) >> 1; if (heap[p][0] <= heap[j][0]) break; var t2 = heap[p]; heap[p] = heap[j]; heap[j] = t2; j = p; }
+        }
+      }
+    }
+    return d;
+  }
+  function stress(part, adj, compOf) {   // part: node indices; returns [x, y] in units of one line
+    var n = part.length, at = new Map();
+    part.forEach(function (v, i) { at.set(v, i); });
+    var ladj = part.map(function (v) { return adj[v].filter(function (e) { return at.has(e[0]); }).map(function (e) { return [at.get(e[0]), e[1]]; }); });
+    var D = new Float64Array(n * n);
+    for (var i = 0; i < n; i++) { var di = distances(n, ladj, i); for (var j = 0; j < n; j++) D[i * n + j] = di[j]; }
+    var comp = part.map(compOf);   // nodes of two compartments held a little further apart, so each compartment keeps together
+    for (i = 0; i < n; i++) for (j = 0; j < n; j++) if (comp[i] && comp[j] && comp[i] !== comp[j]) D[i * n + j] *= 1.3;
+    var x = new Float64Array(n), y = new Float64Array(n);
+    if (n === 1) return [x, y];
+    if (n === 2) { x[1] = D[1]; return [x, y]; }
+    // pivot MDS: k pivots chosen far apart, the double-centred distances to them, two leading directions
+    var k = Math.min(50, n), piv = [0], near = new Float64Array(n).fill(Infinity);
+    while (piv.length < k) {
+      var p = piv[piv.length - 1], best = -1, far = -1;
+      for (var a = 0; a < n; a++) { near[a] = Math.min(near[a], D[p * n + a]); if (near[a] > far) { far = near[a]; best = a; } }
+      if (far <= 0) break;
+      piv.push(best);
+    }
+    k = piv.length;
+    var C = new Float64Array(n * k), colMean = new Float64Array(k), rowMean = new Float64Array(n), all = 0;
+    for (var r = 0; r < n; r++) for (var c = 0; c < k; c++) { var v2 = D[piv[c] * n + r]; v2 *= v2; C[r * k + c] = v2; colMean[c] += v2 / n; rowMean[r] += v2 / k; all += v2 / (n * k); }
+    for (r = 0; r < n; r++) for (c = 0; c < k; c++) C[r * k + c] = -0.5 * (C[r * k + c] - colMean[c] - rowMean[r] + all);
+    function power(out, other) {   // a leading direction of C C^T by power iteration, kept apart from other
+      var b = new Float64Array(n);
+      for (var i3 = 0; i3 < n; i3++) b[i3] = ((i3 * 7919) % 101) / 101 - 0.5;   // a fixed start
+      for (var it = 0; it < 100; it++) {
+        var t = new Float64Array(k), nb = new Float64Array(n);
+        for (var i4 = 0; i4 < n; i4++) for (var c2 = 0; c2 < k; c2++) t[c2] += C[i4 * k + c2] * b[i4];
+        for (i4 = 0; i4 < n; i4++) { var s = 0; for (c2 = 0; c2 < k; c2++) s += C[i4 * k + c2] * t[c2]; nb[i4] = s; }
+        if (other) { var dot = 0; for (i4 = 0; i4 < n; i4++) dot += nb[i4] * other[i4]; for (i4 = 0; i4 < n; i4++) nb[i4] -= dot * other[i4]; }
+        var len = 0; for (i4 = 0; i4 < n; i4++) len += nb[i4] * nb[i4]; len = Math.sqrt(len) || 1;
+        for (i4 = 0; i4 < n; i4++) b[i4] = nb[i4] / len;
+      }
+      for (var i5 = 0; i5 < n; i5++) out[i5] = b[i5];
+      return b;
+    }
+    var e1 = power(new Float64Array(n), null), e2 = power(new Float64Array(n), e1);
+    for (i = 0; i < n; i++) { x[i] = e1[i]; y[i] = e2[i]; }
+    // scaled so the mean line has its length, then majorised: each node moved to the weighted mean its distances ask for
+    var sd = 0, sg = 0;
+    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) { var dd = D[i * n + j]; if (!isFinite(dd)) continue; sd += Math.hypot(x[i] - x[j], y[i] - y[j]) / dd; sg += 1; }
+    var sc = sd ? sg / sd : 1;
+    for (i = 0; i < n; i++) { x[i] *= sc; y[i] *= sc; }
+    var rounds = Math.max(30, Math.min(300, Math.floor(3e7 / (n * n))));   // a large network stops sooner: its start is close already
+    for (var round = 0; round < rounds; round++) {
+      var moved = 0;
+      for (i = 0; i < n; i++) {
+        var nx = 0, ny = 0, ws = 0, xi = x[i], yi = y[i], row = i * n;
+        for (j = 0; j < n; j++) {
+          if (j === i) continue;
+          var dij = D[row + j], w = 1 / (dij * dij), dx = xi - x[j], dy = yi - y[j], dist = Math.sqrt(dx * dx + dy * dy) || 1e-9;
+          nx += w * (x[j] + dij * dx / dist); ny += w * (y[j] + dij * dy / dist); ws += w;
+        }
+        nx /= ws; ny /= ws;
+        moved += Math.abs(nx - xi) + Math.abs(ny - yi);
+        x[i] = nx; y[i] = ny;
+      }
+      if (moved / n < 0.002) break;
+    }
+    return [x, y];
+  }
+  function lieWide(x, y) {   // turned so the longest spread lies across, the first node to the left
+    var n = x.length, mx = 0, my = 0;
+    for (var i = 0; i < n; i++) { mx += x[i] / n; my += y[i] / n; }
+    var a = 0, b = 0, c = 0;
+    for (i = 0; i < n; i++) { var dx = x[i] - mx, dy = y[i] - my; a += dx * dx; b += dx * dy; c += dy * dy; }
+    var t = 0.5 * Math.atan2(2 * b, a - c), co = Math.cos(t), si = Math.sin(t);
+    for (i = 0; i < n; i++) { var u = x[i] - mx, v = y[i] - my; x[i] = u * co + v * si; y[i] = -u * si + v * co; }
+    if (n > 1 && x[0] > 0) for (i = 0; i < n; i++) x[i] = -x[i];
+  }
+
+  // ---- boxes kept apart ----
+  function apart(nodes, gap, rounds) {   // each overlapping pair pushed apart along the axis it overlaps less on
+    for (var r = 0; r < rounds; r++) {
+      var cell = 160, grid = new Map(), any = false;
+      nodes.forEach(function (n, i) {
+        var x0 = Math.floor((n.x - n.w / 2) / cell), x1 = Math.floor((n.x + n.w / 2) / cell), y0 = Math.floor((n.y - n.h / 2) / cell), y1 = Math.floor((n.y + n.h / 2) / cell);
+        for (var a = x0; a <= x1; a++) for (var b = y0; b <= y1; b++) { var k = a + ',' + b; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); }
+      });
+      var done = new Set();
+      grid.forEach(function (list) {
+        for (var p = 0; p < list.length; p++) for (var q = p + 1; q < list.length; q++) {
+          var i = Math.min(list[p], list[q]), j = Math.max(list[p], list[q]), key = i * 1e6 + j;
+          if (done.has(key)) continue;
+          done.add(key);
+          var A = nodes[i], B = nodes[j];
+          var ox = (A.w + B.w) / 2 + gap - Math.abs(A.x - B.x), oy = (A.h + B.h) / 2 + gap - Math.abs(A.y - B.y);
+          if (ox <= 0 || oy <= 0) continue;
+          any = true;
+          var wa = A.kind === 'process' ? 0.3 : B.kind === 'process' ? 0.7 : 0.5;   // a process stays nearer its place
+          if (ox < oy) { var sx = A.x < B.x || (A.x === B.x && i < j) ? -1 : 1; A.x += sx * ox * (1 - wa); B.x -= sx * ox * wa; }
+          else { var sy = A.y < B.y || (A.y === B.y && i < j) ? -1 : 1; A.y += sy * oy * (1 - wa); B.y -= sy * oy * wa; }
+        }
+      });
+      if (!any) return r;
+    }
+    return rounds;
+  }
+
+  // ---- the aligning pass: layout.js's tidy on a GraphML of the places ----
+  function align(net, opt, tol, link) {
+    var o = ['<?xml version="1.0" encoding="UTF-8"?><graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:y="http://www.yworks.com/xml/graphml"><key id="d0" for="node" yfiles.type="nodegraphics"/><key id="d1" for="edge" yfiles.type="edgegraphics"/><graph id="G" edgedefault="directed">'];
+    net.nodes.forEach(function (n, i) { o.push('<node id="n' + i + '"><data key="d0"><y:ShapeNode><y:Geometry x="' + (n.x - n.w / 2) + '" y="' + (n.y - n.h / 2) + '" width="' + n.w + '" height="' + n.h + '"/></y:ShapeNode></data></node>'); });
+    net.edges.forEach(function (e, i) { o.push('<edge id="e' + i + '" source="n' + e[0] + '" target="n' + e[1] + '"><data key="d1"><y:PolyLineEdge><y:Path sx="0" sy="0" tx="0" ty="0"/></y:PolyLineEdge></data></edge>'); });
+    o.push('</graph></graphml>');
+    var out = opt.layout.tidy(o.join(''), 'grid', [], false, { DOMParser: opt.DOMParser, tol: tol, link: link })[0];
+    var re = /<node id="n(\d+)"><data key="d0"><y:ShapeNode><y:Geometry x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g, m;
+    while ((m = re.exec(out))) { var n = net.nodes[+m[1]]; n.x = +m[2] + +m[4] / 2; n.y = +m[3] + +m[5] / 2; }
+  }
+
+  function place(model, opt) {
+    opt = opt || {};
+    var net = network(model), nodes = net.nodes, n = nodes.length;
+    var adj = nodes.map(function () { return []; });
+    net.edges.forEach(function (e) { if (e[0] === e[1]) return; adj[e[0]].push([e[1], e[2]]); adj[e[1]].push([e[0], e[2]]); });
+    var seen = new Int32Array(n).fill(-1), parts = [];
+    for (var s = 0; s < n; s++) {
+      if (seen[s] >= 0) continue;
+      var q = [s]; seen[s] = parts.length;
+      for (var h = 0; h < q.length; h++) adj[q[h]].forEach(function (e) { if (seen[e[0]] < 0) { seen[e[0]] = parts.length; q.push(e[0]); } });
+      parts.push(q.sort(function (a, b) { return a - b; }));
+    }
+    var laid = parts.map(function (P) {
+      var xy = stress(P, adj, function (v) { return nodes[v].compartment || null; }), x = xy[0], y = xy[1];
+      if (P.length > 2) lieWide(x, y);
+      P.forEach(function (v, i) { nodes[v].x = x[i] * UNIT; nodes[v].y = y[i] * UNIT; });
+      var part = P.map(function (v) { return nodes[v]; });
+      for (var grow = 0; grow < 8 && apart(part, 12, 60) === 60; grow++) {   // still overlapping: the part spread wider, apart again
+        var gx = 0, gy = 0; part.forEach(function (m) { gx += m.x / part.length; gy += m.y / part.length; });
+        part.forEach(function (m) { m.x = gx + (m.x - gx) * 1.25; m.y = gy + (m.y - gy) * 1.25; });
+      }
+      var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      part.forEach(function (m) { x0 = Math.min(x0, m.x - m.w / 2); y0 = Math.min(y0, m.y - m.h / 2); x1 = Math.max(x1, m.x + m.w / 2); y1 = Math.max(y1, m.y + m.h / 2); });
+      return { nodes: part, x0: x0, y0: y0, w: x1 - x0, h: y1 - y0 };
+    });
+    // the parts packed in rows, the largest first; single species together at the end
+    laid.sort(function (a, b) { return b.nodes.length - a.nodes.length || a.nodes[0].i - b.nodes[0].i; });
+    var GAP = 48, rowW = Math.max(900, laid.length ? laid[0].w : 0), cx = 0, cy = 0, rowH = 0;
+    laid.forEach(function (c) {
+      if (cx && cx + c.w > rowW) { cx = 0; cy += rowH + GAP; rowH = 0; }
+      c.nodes.forEach(function (m) { m.x += cx - c.x0; m.y += cy - c.y0; });
+      cx += c.w + GAP; rowH = Math.max(rowH, c.h);
+    });
+    if (opt.layout && opt.DOMParser) {
+      align(net, opt, 10, 24);
+      apart(nodes, 12, 200);
+      align(net, opt, 4, 12);
+      var before = nodes.map(function (m) { return [m.x, m.y]; });   // the grid's straightening can move a node by 12 px: apart once more,
+      apart(nodes, 8, 200);   // the gap wide enough that putting a moved box back on the grid cannot make it overlap
+      nodes.forEach(function (m, i) {
+        if (m.x !== before[i][0]) m.x = Math.round(m.x / 8) * 8;   // centres on the grid, as Snap puts them
+        if (m.y !== before[i][1]) m.y = Math.round(m.y / 8) * 8;
+      });
+    }
+    // the drawing from 40, 40
+    var mx = Infinity, my = Infinity;
+    nodes.forEach(function (m) { mx = Math.min(mx, m.x - m.w / 2); my = Math.min(my, m.y - m.h / 2); });
+    var dx = 40 - mx, dy = 40 - my;
+    if (opt.layout) { dx = Math.round(dx / 8) * 8; dy = Math.round(dy / 8) * 8; }   // whole grid steps, so the grid holds
+    nodes.forEach(function (m) { m.x += dx; m.y += dy; });
+    var r2 = function (v) { return Math.round(v * 100) / 100; };
+    var box = function (m) { return { x: r2(m.x - m.w / 2), y: r2(m.y - m.h / 2), w: m.w, h: m.h }; };
+    var out = { glyphs: [], processes: [], sinks: [], lines: net.lines, compartments: [] };
+    nodes.forEach(function (m) {
+      var b = box(m);
+      if (m.kind === 'species') out.glyphs.push(Object.assign({ id: m.id, species: m.species, copy: m.copy }, b));
+      else if (m.kind === 'sink') out.sinks.push(Object.assign({ id: m.id, reaction: m.reaction, role: m.role }, b));
+      else {
+        out.processes.push(Object.assign({ reaction: m.reaction }, b));
+      }
+    });
+    // compartments: boxes round what they hold, the inner ones first, where two or more hold species
+    var comps = model.compartments || [], held = {};
+    nodes.forEach(function (m) { if (m.kind === 'species' && m.compartment) held[m.compartment] = 1; });
+    if (Object.keys(held).length > 1) {
+      var inside = {}, depth = function (c) { var d = 0, seen2 = {}; while (c && inside[c] && !seen2[c]) { seen2[c] = 1; c = inside[c]; d++; } return d; };
+      comps.forEach(function (c) { if (c.outside) inside[c.id] = c.outside; });
+      var boxes = {};
+      nodes.forEach(function (m) {
+        if (m.kind === 'process' || !m.compartment) return;
+        var b = boxes[m.compartment] || (boxes[m.compartment] = [Infinity, Infinity, -Infinity, -Infinity]);
+        b[0] = Math.min(b[0], m.x - m.w / 2); b[1] = Math.min(b[1], m.y - m.h / 2); b[2] = Math.max(b[2], m.x + m.w / 2); b[3] = Math.max(b[3], m.y + m.h / 2);
+      });
+      comps.slice().sort(function (a, b) { return depth(b.id) - depth(a.id); }).forEach(function (c) {
+        var b = boxes[c.id]; if (!b) return;
+        var pad = 24; b = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad]; boxes[c.id] = b;
+        var o = inside[c.id];
+        if (o) { var ob = boxes[o] || (boxes[o] = [Infinity, Infinity, -Infinity, -Infinity]); ob[0] = Math.min(ob[0], b[0]); ob[1] = Math.min(ob[1], b[1]); ob[2] = Math.max(ob[2], b[2]); ob[3] = Math.max(ob[3], b[3]); }
+        out.compartments.push({ id: c.id, x: r2(b[0]), y: r2(b[1]), w: r2(b[2] - b[0]), h: r2(b[3] - b[1]) });
+      });
+      // kept only where every species lies in its own compartment's box (the smallest box round its centre), as a
+      // reader takes the box round a glyph for its compartment; else no compartment drawn rather than a wrong one
+      var byId = {}; nodes.forEach(function (m) { byId[m.id] = m; });
+      var wrong = out.glyphs.filter(function (g) {
+        var sp = byId[g.id], cx = g.x + g.w / 2, cy = g.y + g.h / 2, best = null;
+        out.compartments.forEach(function (c) { if (c.x <= cx && cx <= c.x + c.w && c.y <= cy && cy <= c.y + c.h && (!best || c.w * c.h < best.w * best.h)) best = c; });
+        return !sp.compartment || !best || best.id !== sp.compartment;
+      }).length;
+      if (wrong) { out.compartmentsLeftOut = out.compartments.length; out.compartments = []; }
+    }
+    var X = 0, Y = 0;
+    out.glyphs.concat(out.processes, out.sinks, out.compartments).forEach(function (b) { X = Math.max(X, b.x + b.w); Y = Math.max(Y, b.y + b.h); });
+    out.width = Math.ceil(X + 40); out.height = Math.ceil(Y + 40);
+    return out;
+  }
+
+  var api = { place: place, commonOf: commonOf };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.first_layout = api;
+})(typeof window !== 'undefined' ? window : globalThis);

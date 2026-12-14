@@ -10,11 +10,11 @@ import { yr } from './drawing.js';
     function __run1() {   // run at start, in order (__start)
     sbp = null, sbJs = null;   // the engines loading, loaded
     }
-    function sbScript(name) {
+    function sbScript(name, dir) {   // dir: the renderers' folder, converter/ unless named
       return new Promise(function (res, rej) {
         if (window[name]) return res();
         var s = document.createElement('script');
-        s.src = V.renderers + 'converter/' + name + '.js' + V.build; s.onload = res; s.onerror = function () { rej(name + ' not found'); };
+        s.src = V.renderers + (dir || 'converter/') + name + '.js' + V.build; s.onload = res; s.onerror = function () { rej(name + ' not found'); };
         document.head.appendChild(s);
       });
     }

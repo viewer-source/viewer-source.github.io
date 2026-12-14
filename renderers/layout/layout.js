@@ -5,6 +5,8 @@
 // snap_grid-rules.md and tidy-rules.md beside it, function by function, under the same names; comments here are short.
 //   browser: layout.tidy(text, what, ids, keepPorts, opt) -> [new text, how many attributes changed]   (as tidy.tidy;
 //            opt.grid and opt.route, JavaScript only: Snap map to grid's steps for nodes and bend points, 8 and 4 by default as snap_grid-rules.md;
+//            opt.tol, opt.link: how close points count as one line and how far off straight a segment is straightened (4 and 12
+//            by default, Snap map to grid's; a first layout uses more);
 //            opt.hold: { nodes, lines } Snap map to grid leaves in place: the nodes, their ports and the lines' bend points;
 //            whatever lines up with a held node lines up with it where it is)
 //   node:    require('./layout.js').tidy(text, ..., { DOMParser })
@@ -453,11 +455,12 @@
     centre.forEach(function (c, u) { most = Math.max(most, Math.max(Math.abs(mx.get(u)), Math.abs(my.get(u)))); });
     return most;
   }
-  function snap(rootEl, grid, route, hold) {   // grid: node centres on it (8 by default, the layout rules' step); route: bend
+  function snap(rootEl, grid, route, hold, tol, link) {   // grid: node centres on it (8 by default, the layout rules' step); route: bend
     var most = 0.0, node = grid > 0 ? grid : 8.0, rt = route > 0 ? route : node / 2;   // points on it (half of grid by default); how close points count as one line (4, 12) stays the map's own
+    var tl = tol > 0 ? tol : 4.0, lk = link > 0 ? link : 12.0;   // a first layout's wider reach (first_layout.js: 10, 24)
     for (var i = 0; i < 4; i++) {
       var before = numbers(rootEl);
-      most = Math.max(most, onePass(rootEl, node, rt, 4.0, 12.0, hold));
+      most = Math.max(most, onePass(rootEl, node, rt, tl, lk, hold));
       if (numbers(rootEl) === before) break;
     }
     return most;
@@ -509,7 +512,7 @@
     var doc = new DP().parseFromString(text, 'application/xml'), rootEl = doc.documentElement;
     var els = [rootEl].concat(Array.prototype.slice.call(rootEl.getElementsByTagName('*')));
     var before = els.map(attrs);
-    if (what === 'grid') snap(rootEl, opt && opt.grid, opt && opt.route, opt && opt.hold);
+    if (what === 'grid') snap(rootEl, opt && opt.grid, opt && opt.route, opt && opt.hold, opt && opt.tol, opt && opt.link);
     else if (what === 'fit') fit(rootEl, ids && ids.resize, (ids && ids.moved) || []);
     else pack(rootEl);
     var after = els.map(attrs);

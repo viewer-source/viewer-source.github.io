@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { drag, paint, parse, render, setText, src, warn } from './core.js';
+import { drag, layout, paint, parse, render, setText, src, warn } from './core.js';
 import { liveY, yr } from './drawing.js';
 import { sbJs, sbScript, sbpy } from './engines.js';
 
@@ -39,7 +39,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     // the converter's GraphML of a map, as the build kept it (fetched once per version); a reader's own map's made here
     function sbBase(m, low) {
       var e = m.site || m;
-      if (e.ownText) return sbpy().then(function () { return sbReader(e.ownText()); }).then(function () { return sbOwn(e.ownText()); });
+      if (e.ownText) return sbpy().then(function () { return sbReader(e.ownText()); }).then(function () { return sbOwn(sbLaid(e.ownText())); });
       return fetch(e.editBase + V.ver(e), { priority: low ? 'low' : 'auto' }).then(function (r) { if (!r.ok) throw r.status; return r.text(); });
     }
     // the GraphML a reader's own SBGN-ML text is edited as: the empty base for a map made here, else the converter's
@@ -50,13 +50,24 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     var ownMemo, readerP, sbmlP;
     function sbReader(t) {
       var sbml = isSbml(t);
-      if (madeHere(t) || (sbml ? window.sbml_read : window.sbgnml_read)) return Promise.resolve();
+      if (madeHere(t) || (sbml ? window.sbml_read && window.sbml_first : window.sbgnml_read)) return Promise.resolve();
       readerP = readerP || sbScript('sbgnml_read');
       readerP.catch(function () { readerP = null; });
       if (!sbml) return readerP;
-      sbmlP = sbmlP || readerP.then(function () { return sbScript('sbml_read'); });
+      sbmlP = sbmlP || readerP.then(function () { return sbScript('sbml_read'); }).then(function () {   // and what lays out a model with no layout: missing, a file with a layout still opens
+        return Promise.all([layout(), sbScript('first_layout', 'layout/')]).then(function () { return sbScript('sbml_first'); }).catch(function (e) { console.warn(e); });
+      });
       sbmlP.catch(function () { sbmlP = null; });
       return sbmlP;
+    }
+    // an SBML model with no layout of its own: its text with a first layout added (sbml_first.js), the text it is
+    // opened, drawn and edited as; written at the next save, as the opening's other changes
+    var laidMemo;   // [[text, its text laid out], ...], the last few
+    function sbLaid(t) {
+      if (!isSbml(t) || !window.sbml_first || window.sbml_first.has(t)) return t;
+      var hit = laidMemo.filter(function (m) { return m[0] === t; })[0];
+      if (!hit) { hit = [t, window.sbml_first.add(t).text]; laidMemo.unshift(hit); laidMemo.length = Math.min(laidMemo.length, 4); }
+      return hit[1];
     }
     function sbOwn(t) {
       if (madeHere(t)) return EMPTY_BASE;
@@ -75,7 +86,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     }
     var sbMemo;
     function __run3() {   // run at start, in order (__start)
-    sbMemo = []; ownMemo = null;
+    sbMemo = []; ownMemo = null; laidMemo = [];
     }   // [SBGN-ML text, the GraphML it was made from, its GraphML], the last few: one text gives another GraphML from another base (else the empty base's would be served for the build's)
     function sbGraphml(t, base) {
       for (var i = 0; i < sbMemo.length; i++) if (sbMemo[i][0] === t && sbMemo[i][1] === base) return sbMemo[i][2];
@@ -227,9 +238,9 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         // cannot be is said now, not at the first save
         open: function (t, g0, still) {
           var t0 = t, members = [];
-          return sbpy().then(function () {
-            var mo = { text: t, said: [] };   // lines at complex members put right (membersOut); a file it cannot read as it is
-            try { if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t); } catch (e) {}
+          return sbpy().then(function () { return isSbml(t) ? sbReader(t) : null; }).then(function () {
+            var t1 = sbLaid(t), mo = { text: t1, said: [] };   // a first layout for a model with none; lines at complex members put right (membersOut); a file it cannot read as it is
+            try { if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t1); } catch (e) {}
             members = mo.said;
             var tin = mo.text;
             if (tin === t) return g0;
@@ -251,6 +262,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         drawOwn: function (t, g0) {
           if (!viaGraphml(t)) return null;
           return sbpy().then(function () { return g0 ? null : sbReader(t); }).then(function () {
+            if (!g0) t = sbLaid(t);
             return window.yrender.stamp(window.yrender.render(turnBack(sbGraphml(t, g0 || sbOwn(t))), { classes: true, groups: true, sbgn: true }).svg);
           }).catch(function (e) { throw new Error(sbWhy(e)); });
         },

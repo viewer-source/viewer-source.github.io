@@ -10,7 +10,7 @@
 // Needs sbgnml_read.js (loaded before it in a page; required under Node).
 (function (root) {
   'use strict';
-  var VERSION = '253c4dc';   // the converter's commit this copy was taken from
+  var VERSION = '8b193af';   // the converter's commit this copy was taken from
   var SR = typeof module === 'object' && module.exports ? require('./sbgnml_read.js') : root.sbgnml_read;
   var P = SR.parts, colour = P.colour, urn = P.urn, keptLinks = P.keptLinks, pyFloat = P.pyFloat;
   var RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#', XMLNS = 'http://www.w3.org/2000/xmlns/';
@@ -391,8 +391,11 @@
       var hold = cx.filter(function (c) { return c !== n && c.box[0] <= x && c.box[1] <= y && x + w <= c.box[0] + c.box[2] && y + h <= c.box[1] + c.box[3] && c.box[2] * c.box[3] > w * h; });
       if (n.kind !== 'Compartment' && hold.length) n.parent = minBy(hold, function (c) { return c.box[2] * c.box[3]; }).id;
     });
-    var drawnAs = new Map();   // a species' id -> its first glyph
-    nodes.forEach(function (n) { if (n.species && !drawnAs.has(n.species)) drawnAs.set(n.species, n.id); });
+    var drawnAs = new Map(), times = new Map();   // a species' id -> its first glyph; how many glyphs draw it
+    nodes.forEach(function (n) { if (n.species) { if (!drawnAs.has(n.species)) drawnAs.set(n.species, n.id); times.set(n.species, (times.get(n.species) || 0) + 1); } });
+    nodes.forEach(function (n) {   // a species drawn more than once: each of its glyphs with a clone marker (SBGN PD 2.3.3)
+      if (n.species && times.get(n.species) > 1 && n.kind !== 'EmptySet') n.data['SBGN clone'] = 'yes';
+    });
     var modHead = function (term, role) { return has(MODIFIER, term) && term !== '0000019' ? MODIFIER[term] : has(MODIFIER, role) ? MODIFIER[role] : 'modulation'; };
     all(lay, 'reactionGlyph').forEach(function (g) {
       var i = attr(g, 'id'), r = get(rx, attr(g, 'reaction'), null), pts = points(g), b = box(g), x, y;
