@@ -1,7 +1,8 @@
 // Radial guides on a circle (book/radial-guides.html), on a copy of the folate cycle with ATP into MTHFR's process and
 // ADP out of it, opened by Add map from file:
 //   1. MTHFR (catalysis of a process on the circle) dropped 3 px beside the radial line through the process's centre:
-//      on that line after the drop, a grey line shown during the drag;
+//      on that line after the drop, a grey line shown during the drag, running from about 20 across the rail to about
+//      20 past the node, never to the circle's centre;
 //   2. the same with Alt held: no snap, left 3 px off;
 //   3. ATP (consumption into the process's antenna tip) dropped 3 px beside the radial line through that tip: on it;
 //   4. ADP dropped 3 px from ATP's mirror across the process's radial line: on the mirror, the same distance from the
@@ -60,12 +61,21 @@ if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.
     await page.mouse.move(from[0], from[1]); await page.mouse.down();
     for (var k = 1; k <= 20; k++) { await page.mouse.move(from[0] + (to[0] - from[0]) * k / 20, from[1] + (to[1] - from[1]) * k / 20); await page.waitForTimeout(25); }
     await page.waitForTimeout(250);
-    var lines = await page.evaluate(function () { return document.querySelectorAll('#m2-edit-layer .m2-ed-snapline').length; });
+    var lines = await page.evaluate(function () {
+      var out = [];
+      document.querySelectorAll('#m2-edit-layer .m2-ed-snapline').forEach(function (e) {   // each path's two ends on the screen
+        var m = e.getScreenCTM(), L = e.getTotalLength(), a = e.getPointAtLength(0), b = e.getPointAtLength(L);
+        out.push([[m.a * a.x + m.c * a.y + m.e, m.b * a.x + m.d * a.y + m.f], [m.a * b.x + m.c * b.y + m.e, m.b * b.x + m.d * b.y + m.f]]);
+      });
+      return out;
+    });
+    seen = lines;
     await page.mouse.up();
     if (alt) await page.keyboard.up('Alt');
     await page.waitForTimeout(1200);
     return lines;
   };
+  var seen = [];
   var click = async function (p) { await page.mouse.click(p[0], p[1]); await page.waitForTimeout(400); };
   var R = M.r;
   // 1. MTHFR onto the process's radial line
@@ -74,7 +84,13 @@ if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.
   var t1 = on(u2, R + 90, 3 / 1);
   var shown = await drag(m0, t1);
   var m1 = await box('mthfr');
-  ok('1. MTHFR on the radial line through its process (' + off(m1, u2).toFixed(2) + ' px off), a guide shown (' + shown + ')', off(m1, u2) < 1 && shown > 0);
+  ok('1. MTHFR on the radial line through its process (' + off(m1, u2).toFixed(2) + ' px off), a guide shown (' + shown.length + ')', off(m1, u2) < 1 && shown.length > 0);
+  // the radial guide: the line along u2; its near end about 20 units across the rail, its far end about 20 past the node
+  var sp = seen.filter(function (g) { return off(g[0], u2) < 1.5 && off(g[1], u2) < 1.5; })[0];
+  var dist = function (p) { return (p[0] - C[0]) * u2[0] + (p[1] - C[1]) * u2[1]; };
+  var lo = sp ? Math.min(dist(sp[0]), dist(sp[1])) : 0, hi = sp ? Math.max(dist(sp[0]), dist(sp[1])) : 0, mf = dist(m1), pf = dist(p2);
+  ok('1b. the radial guide stops short of the centre (' + (lo / M.s).toFixed(1) + ' from it, the process ' + (pf / M.s).toFixed(1) + '), runs ' + ((hi - mf) / M.s).toFixed(1) + ' past MTHFR',
+    sp && lo > pf - 40 * M.s && lo < pf && Math.abs((hi - mf) / M.s - 20) < 2);
   // 2. Alt: no snap
   var t2 = on(u2, R + 120, 3);
   await drag(await cen('mthfr'), t2, true);

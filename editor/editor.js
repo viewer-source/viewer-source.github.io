@@ -30219,9 +30219,13 @@
     }
     return out;
   }
-  function spoke(C, u, at2) {
-    var al = (at2[0] - C[0]) * u[0] + (at2[1] - C[1]) * u[1] + 32;
-    return [[C[0], C[1]], [C[0] + u[0] * al, C[1] + u[1] * al]];
+  function spoke(C, u, E, at2) {
+    var e = (E[0] - C[0]) * u[0] + (E[1] - C[1]) * u[1], s = (at2[0] - C[0]) * u[0] + (at2[1] - C[1]) * u[1], w = s >= e ? 1 : -1;
+    var a = e - w * 20, b = s + w * 20;
+    if (Math.abs(b - a) < 60) b = a + w * 60;
+    a = Math.max(a, 0);
+    b = Math.max(b, 0);
+    return [[C[0] + u[0] * a, C[1] + u[1] * a], [C[0] + u[0] * b, C[1] + u[1] * b]];
   }
   function radial(d, e) {
     if (!active() || e.altKey || e.ctrlKey || snapAt >= 0 || !mv) return;
@@ -30306,7 +30310,7 @@
       to = cx ? cx.Q : gp ? gp.at : bst.q;
       keepAx = cx && cx.ax;
       if (bst) {
-        lines2.push(spoke(bst.o.C, bst.u, to));
+        lines2.push(spoke(bst.o.C, bst.u, bst.o.E, to));
         guides.push([bst.o.E, to]);
       }
     }
@@ -30441,7 +30445,7 @@
       if (l < 1e-6) return;
       u = [u[0] / l, u[1] / l];
       var v = [B[0] - o.C[0], B[1] - o.C[1]];
-      if (v[0] * u[0] + v[1] * u[1] > 0 && Math.abs(v[0] * u[1] - v[1] * u[0]) < 0.01) out.push(spoke(o.C, u, B), [o.E, B]);
+      if (v[0] * u[0] + v[1] * u[1] > 0 && Math.abs(v[0] * u[1] - v[1] * u[0]) < 0.01) out.push(spoke(o.C, u, o.E, B), [o.E, B]);
     });
     return out;
   }

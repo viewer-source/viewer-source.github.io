@@ -772,7 +772,16 @@ import { livePose } from './live.js';
       if (!out && d.gy && Math.abs(u[1]) > 0.05) { var t2 = (cur[1] - C[1]) / u[1], Q2 = [C[0] + u[0] * t2, cur[1]]; if (t2 > 0 && Math.hypot(Q2[0] - b.q[0], Q2[1] - b.q[1]) <= T) out = { Q: Q2, ax: 'y' }; }
       return out;
     }
-    function spoke(C, u, at) { var al = (at[0] - C[0]) * u[0] + (at[1] - C[1]) * u[1] + 32; return [[C[0], C[1]], [C[0] + u[0] * al, C[1] + u[1] * al]]; }   // the radial line drawn: from the centre to past the point
+    // the radial line drawn: from 20 across the rail at the member's end E to 20 past the point (core.js mirrorShow's
+    // CLOSE / 2), at least 60 long, grown on the point's side; never past the centre. The centre only gives the direction,
+    // so a large circle shows no line across its inside.
+    function spoke(C, u, E, at) {
+      var e = (E[0] - C[0]) * u[0] + (E[1] - C[1]) * u[1], s = (at[0] - C[0]) * u[0] + (at[1] - C[1]) * u[1], w = s >= e ? 1 : -1;
+      var a = e - w * 20, b = s + w * 20;
+      if (Math.abs(b - a) < 60) b = a + w * 60;
+      a = Math.max(a, 0); b = Math.max(b, 0);
+      return [[C[0] + u[0] * a, C[1] + u[1] * a], [C[0] + u[0] * b, C[1] + u[1] * b]];
+    }
     function radial(d, e) {
       if (!active() || e.altKey || e.ctrlKey || snapAt >= 0 || !mv) return;
       var L = list(), P = at(e), T = 6 / V.z, raw, cur, base, cands = [], mir = [], seenP = [];
@@ -831,7 +840,7 @@ import { livePose } from './live.js';
         var cx = bst && !gp ? crossAxis(bst, cur, d, T) : null;   // an equal gap on the circle goes before a level or upright guide
         if (!bst && !gp) return;
         to = cx ? cx.Q : gp ? gp.at : bst.q; keepAx = cx && cx.ax;
-        if (bst) { lines.push(spoke(bst.o.C, bst.u, to)); guides.push([bst.o.E, to]); }
+        if (bst) { lines.push(spoke(bst.o.C, bst.u, bst.o.E, to)); guides.push([bst.o.E, to]); }
       }
       d.dx = Math.round((to[0] - base[0]) * 100) / 100; d.dy = Math.round((to[1] - base[1]) * 100) / 100;
       if (!keepAx) { d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = []; d.gx = d.gy = false; }
@@ -925,7 +934,7 @@ import { livePose } from './live.js';
         if (l < 1e-6) return;
         u = [u[0] / l, u[1] / l];
         var v = [B[0] - o.C[0], B[1] - o.C[1]];
-        if (v[0] * u[0] + v[1] * u[1] > 0 && Math.abs(v[0] * u[1] - v[1] * u[0]) < 0.01) out.push(spoke(o.C, u, B), [o.E, B]);
+        if (v[0] * u[0] + v[1] * u[1] > 0 && Math.abs(v[0] * u[1] - v[1] * u[0]) < 0.01) out.push(spoke(o.C, u, o.E, B), [o.E, B]);
       });
       return out;
     }
