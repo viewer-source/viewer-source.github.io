@@ -28,9 +28,11 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     }
     function madeHere(t) { return new RegExp('<map\\s[^>]*id="' + NEW_ID + '"').test(t.slice(0, 3000)); }
     function isSb(t) { return /<([\w.-]+:)?sbgn[\s>]/.test(t.slice(0, 3000)); }
-    // an SBML file with a layout, edited the same way, layout only, through renderers/converter/sbml_edit.js (the map's
-    // entry has layoutOnly); edOf: the converter part for a text, sbml_edit for SBML, sbgn_edit for the rest
-    function isSbml(t) { t = t || ''; return /<sbml[\s>]/.test(t.slice(0, 3000)) && t.indexOf('listOfLayouts') >= 0 && t.slice(0, 200000).indexOf('celldesigner') < 0; }
+    // an SBML file, edited the same way, layout only, through renderers/converter/sbml_edit.js (the map's entry has
+    // layoutOnly), read by renderers/converter/sbml_read.js (sbOwn: a model with no layout refused with its words); an
+    // <sbml> root that names CellDesigner anywhere is CellDesigner's (celldesigner.js isCd), whatever layout it also
+    // has (BioModels' Ota 2015). edOf: the converter part for a text, sbml_edit for SBML, sbgn_edit for the rest
+    function isSbml(t) { t = t || ''; return /<sbml[\s>]/.test(t.slice(0, 3000)) && t.indexOf('celldesigner') < 0; }
     function viaGraphml(t) { return isSb(t) || isSbml(t); }
     function edOf(t) { return isSbml(t) && window.sbml_edit ? window.sbml_edit : sbJs; }
     function sbMap(m) { return !!(m && !m.shownAs && (m.site || m).editBase); }   // shown from another file (Settings' Source): not this one
@@ -44,18 +46,24 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     // GraphML of the text (sbgnml_read, its JavaScript copy; sbgn_edit.graphml(t, it) is it), the last one kept
     // (sbReader loads the reader first, only for such a text, again after a failed load). A file of which nothing can be
     // drawn (an Entity Relationship map) is refused with what was left out; an empty map is taken
-    var ownMemo, readerP;
+    // An SBML text is read by sbml_read (loaded after sbgnml_read, which it uses), its GraphML the converter's of it
+    var ownMemo, readerP, sbmlP;
     function sbReader(t) {
-      if (madeHere(t) || window.sbgnml_read) return Promise.resolve();
+      var sbml = isSbml(t);
+      if (madeHere(t) || (sbml ? window.sbml_read : window.sbgnml_read)) return Promise.resolve();
       readerP = readerP || sbScript('sbgnml_read');
       readerP.catch(function () { readerP = null; });
-      return readerP;
+      if (!sbml) return readerP;
+      sbmlP = sbmlP || readerP.then(function () { return sbScript('sbml_read'); });
+      sbmlP.catch(function () { sbmlP = null; });
+      return sbmlP;
     }
     function sbOwn(t) {
       if (madeHere(t)) return EMPTY_BASE;
-      if (!window.sbgnml_read) throw new Error('the SBGN-ML reader did not load. Reload the page.');
+      var sbml = isSbml(t), R = sbml ? window.sbml_read : window.sbgnml_read;
+      if (!R) throw new Error('the ' + (sbml ? 'SBML' : 'SBGN-ML') + ' reader did not load. Reload the page.');
       if (!ownMemo || ownMemo[0] !== t) {
-        var r = window.sbgnml_read.graphml(t);
+        var r = R.graphml(t);
         if (r.text.indexOf('<node ') < 0 && r.messages.some(function (x) { return x[0] === 'left out'; })) {   // glyphs, none drawable (an empty map is taken)
           if (/<([\w.-]+:)?map\s[^>]*language\s*=\s*["']entity relationship/.test(t.slice(0, 5000))) throw new Error('an Entity Relationship map, not read yet');
           var gone = r.messages.filter(function (x) { return x[0] === 'left out'; }).map(function (x) { return x[1].replace(/: (\d+) left out \(.*$/, ' ($1)'); });
@@ -79,7 +87,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     function sbNow() {   // a write that fails is said, and the last text written stands (never the file without its moves silently)
       if (!shared.sbLast || shared.sbLast[0] !== shared.text || shared.sbLast[2] !== shared.sb) {
         try { shared.sbLast = [shared.text, edOf(shared.sb.base).write(shared.sb.base, shared.text), shared.sb]; }
-        catch (e) { warn('Not written to the SBGN-ML file (' + (e && e.message || e) + '). The last saved version is kept.'); return shared.sbLast && shared.sbLast[2] === shared.sb ? shared.sbLast[1] : shared.sb.base; }
+        catch (e) { warn('Not written to the ' + (isSbml(shared.sb.base) ? 'SBML' : 'SBGN-ML') + ' file (' + (e && e.message || e) + '). The last saved version is kept.'); return shared.sbLast && shared.sbLast[2] === shared.sb ? shared.sbLast[1] : shared.sb.base; }
       }
       return shared.sbLast[1];
     }
@@ -202,7 +210,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
       return m;
     }
     function sbFormat() {
-      return { name: 'sb', load: yr, engineCd: false, now: sbFile, nowEd: sbNow, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, sbgnLook: true, stacks: true, insets: true, fileType: { description: 'SBGN-ML', accept: { 'application/xml': ['.sbgn', '.nwt'] } }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
+      return { name: 'sb', load: yr, engineCd: false, now: sbFile, nowEd: sbNow, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, sbgnLook: true, stacks: true, insets: true, get fileType() { return shared.sb && isSbml(shared.sb.base) ? { description: 'SBML', accept: { 'application/xml': ['.sbml', '.xml'] } } : { description: 'SBGN-ML', accept: { 'application/xml': ['.sbgn', '.nwt'] } }; }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
         ports: sbNow,   // the file whose ports give a process's in and out sides (sbgn_edit revSides), for Put on line as for Make reversible
         beads: function () { return !!shared.sb && isSb(shared.sb.base || ''); },   // a process put on its line (Settings, Process on its line; core.js m2EditTurn), kept in its glyph's extension (sbgn_edit beadsOut); not an SBML layout's
         bends: function () { return !!shared.sb && isSb(shared.sb.base || ''); },   // a line's bends, kept in the arc's extension (sbgn_edit bendsOut); not an SBML layout's
@@ -238,10 +246,10 @@ import { sbJs, sbScript, sbpy } from './engines.js';
             return { g: g, t: t, t0: t0, said: said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };   // sbLast kept for src()
           });
         },
-        // a reader's own map drawn for the list (core.js drawText): SBGN-ML only (not SBML), from the empty base if made here,
-        // else read by sbgnml_read; g0: a site map's build GraphML
+        // a reader's own map drawn for the list (core.js drawText): SBGN-ML from the empty base if made here, else read by
+        // sbgnml_read; SBML read by sbml_read; g0: a site map's build GraphML
         drawOwn: function (t, g0) {
-          if (!isSb(t)) return null;
+          if (!viaGraphml(t)) return null;
           return sbpy().then(function () { return g0 ? null : sbReader(t); }).then(function () {
             return window.yrender.stamp(window.yrender.render(turnBack(sbGraphml(t, g0 || sbOwn(t))), { classes: true, groups: true, sbgn: true }).svg);
           }).catch(function (e) { throw new Error(sbWhy(e)); });
@@ -271,4 +279,14 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         parsing: function (how) { sbKind(how); },   // before the GraphML is read: a change that turned the file followed
         g0: function () { return shared.sb ? shared.sb.g0 : null; } };   // the GraphML the map was opened on (a site map's: the build's)
     }
-    export { GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbFormat, sbClasses };
+    // A reader's own file this part edits (Add map from file, a folder, GitHub's maps/): its format's name and the ending
+    // the site keeps it under (SBML as .sbml: the build reads maps/*.xml as CellDesigner), or null for another format
+    function sbOwnKind(t) { return isSb(t) ? { label: 'SBGN-ML', ext: '.sbgn' } : isSbml(t) ? { label: 'SBML', ext: '.sbml' } : null; }
+    // its entry's fields (own.js mineEntry, privEntry): edited from the GraphML sbOwn makes of its text, saved to path;
+    // an SBML model for its layout alone, and not published (the site's build does not draw SBML maps of its own)
+    function sbOwnEntry(e, text, path) {
+      e.editBase = emptyBase(); e.ownText = text; e.editPath = path;
+      if (isSbml(text())) { e.layoutOnly = true; e.noPublish = true; }
+      return e;
+    }
+    export { GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbFormat, sbClasses, sbOwnKind, sbOwnEntry };

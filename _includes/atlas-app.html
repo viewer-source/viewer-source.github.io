@@ -5391,7 +5391,7 @@ page, so its styles keep the base they were made on).
     get1(EDITOR + 'editor.js' + BUILD);
     // the scripts the editor loads as it goes (engines.js, drawing.js, celldesigner.js, core.js); the rest is in editor.js
     ['yrender/yrender.js', 'converter/cdrender.js', 'converter/cd_edit.js', 'converter/cd_make.js', 'converter/sbgn_edit.js',
-     'converter/sbml_edit.js', 'converter/sbgnml_read.js', 'layout/layout.js'].forEach(function (f) { get1(RENDERERS + f + BUILD); });
+     'converter/sbml_edit.js', 'converter/sbgnml_read.js', 'converter/sbml_read.js', 'layout/layout.js'].forEach(function (f) { get1(RENDERERS + f + BUILD); });
   }
   if (document.readyState === 'complete') setTimeout(offStart, 0); else window.addEventListener('load', function () { setTimeout(offStart, 0); });
   // ---------- the right-click menu over the map (--m2-context: 1) ----------
@@ -5530,8 +5530,8 @@ page, so its styles keep the base they were made on).
     // the format of the file on screen, from its root element: an SBGN-ML map's edited copy may keep a .xml name (by
     // the name alone an SBGN-ML map offers Download CellDesigner XML)
     function fileKind(sh) {
-      var head = sh.text.slice(0, 2000);
-      return /<(\w+:)?graphml[\s>]/.test(head) ? 'GraphML' : /<(\w+:)?sbgn[\s>]/.test(head) ? 'SBGN-ML' : /\.graphml$/i.test(sh.file) ? 'GraphML' : 'CellDesigner XML';
+      var head = sh.text.slice(0, 3000);
+      return /<(\w+:)?graphml[\s>]/.test(head) ? 'GraphML' : /<(\w+:)?sbgn[\s>]/.test(head) ? 'SBGN-ML' : /<sbml[\s>]/.test(head) && sh.text.indexOf('celldesigner') < 0 ? 'SBML' : /\.graphml$/i.test(sh.file) ? 'GraphML' : 'CellDesigner XML';
     }
     keepDl = function (m) {   // the bar's Download: the map's file as on screen
       var sh = shown(m), f = sh && sh.text && (fileName(sh.file) || fileName((m.downloads || [])[0] && m.downloads[0].url));

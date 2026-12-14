@@ -789,7 +789,7 @@
         }
         function make2(M) {
           var nodes = M.nodes, boxOf2 = M.box;
-          var extOf2 = function(k, b) {
+          var extOf3 = function(k, b) {
             return M.ext ? M.ext(k, b) : [b[0], b[1], b[0] + b[2], b[1] + b[3]];
           };
           function under2(i, a) {
@@ -839,8 +839,8 @@
             var hold = function(k) {
               var p = nodes[k].up;
               if (p == null || moving2(p)) return;
-              var n = nodes[p], c = box3(p), b = box3(k), w, e = extOf2(k, b);
-              var s0 = B0(k), c0 = B0(p), e0 = extOf2(k, s0);
+              var n = nodes[p], c = box3(p), b = box3(k), w, e = extOf3(k, b);
+              var s0 = B0(k), c0 = B0(p), e0 = extOf3(k, s0);
               var far = away2 && moving2(k) ? [away2.x1, away2.y1, -away2.x0, -away2.y0] : [0, 0, 0, 0];
               if (n.shape.kind === "Complex") {
                 var g0 = [e0[0] - c0[0], e0[1] - c0[1], c0[0] + c0[2] - e0[2], c0[1] + c0[3] - e0[3]];
@@ -933,7 +933,7 @@
             var n = nodes[i], x02 = Infinity, y02 = Infinity, x1 = -Infinity, y1 = -Infinity;
             var rm = cxRoom(n);
             n.kids.forEach(function(k) {
-              var e = extOf2(k, boxOf2(k));
+              var e = extOf3(k, boxOf2(k));
               x02 = Math.min(x02, e[0] - rm[0]);
               y02 = Math.min(y02, e[1] - rm[1]);
               x1 = Math.max(x1, e[2] + rm[2]);
@@ -2029,7 +2029,7 @@
   }
   function isSbml(t) {
     t = t || "";
-    return /<sbml[\s>]/.test(t.slice(0, 3e3)) && t.indexOf("listOfLayouts") >= 0 && t.slice(0, 2e5).indexOf("celldesigner") < 0;
+    return /<sbml[\s>]/.test(t.slice(0, 3e3)) && t.indexOf("celldesigner") < 0;
   }
   function viaGraphml(t) {
     return isSb(t) || isSbml(t);
@@ -2054,19 +2054,29 @@
   }
   var ownMemo;
   var readerP;
+  var sbmlP;
   function sbReader(t) {
-    if (madeHere(t) || window.sbgnml_read) return Promise.resolve();
+    var sbml = isSbml(t);
+    if (madeHere(t) || (sbml ? window.sbml_read : window.sbgnml_read)) return Promise.resolve();
     readerP = readerP || sbScript("sbgnml_read");
     readerP.catch(function() {
       readerP = null;
     });
-    return readerP;
+    if (!sbml) return readerP;
+    sbmlP = sbmlP || readerP.then(function() {
+      return sbScript("sbml_read");
+    });
+    sbmlP.catch(function() {
+      sbmlP = null;
+    });
+    return sbmlP;
   }
   function sbOwn(t) {
     if (madeHere(t)) return EMPTY_BASE;
-    if (!window.sbgnml_read) throw new Error("the SBGN-ML reader did not load. Reload the page.");
+    var sbml = isSbml(t), R = sbml ? window.sbml_read : window.sbgnml_read;
+    if (!R) throw new Error("the " + (sbml ? "SBML" : "SBGN-ML") + " reader did not load. Reload the page.");
     if (!ownMemo || ownMemo[0] !== t) {
-      var r = window.sbgnml_read.graphml(t);
+      var r = R.graphml(t);
       if (r.text.indexOf("<node ") < 0 && r.messages.some(function(x) {
         return x[0] === "left out";
       })) {
@@ -2102,7 +2112,7 @@
       try {
         shared.sbLast = [shared.text, edOf(shared.sb.base).write(shared.sb.base, shared.text), shared.sb];
       } catch (e) {
-        warn("Not written to the SBGN-ML file (" + (e && e.message || e) + "). The last saved version is kept.");
+        warn("Not written to the " + (isSbml(shared.sb.base) ? "SBML" : "SBGN-ML") + " file (" + (e && e.message || e) + "). The last saved version is kept.");
         return shared.sbLast && shared.sbLast[2] === shared.sb ? shared.sbLast[1] : shared.sb.base;
       }
     }
@@ -2284,7 +2294,9 @@
       sbgnLook: true,
       stacks: true,
       insets: true,
-      fileType: { description: "SBGN-ML", accept: { "application/xml": [".sbgn", ".nwt"] } },
+      get fileType() {
+        return shared.sb && isSbml(shared.sb.base) ? { description: "SBML", accept: { "application/xml": [".sbml", ".xml"] } } : { description: "SBGN-ML", accept: { "application/xml": [".sbgn", ".nwt"] } };
+      },
       stackComp: function(t, id) {
         return sbJs && sbJs.stack ? sbJs.stack(t, id) : t;
       },
@@ -2360,10 +2372,10 @@
           return { g, t, t0, said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };
         });
       },
-      // a reader's own map drawn for the list (core.js drawText): SBGN-ML only (not SBML), from the empty base if made here,
-      // else read by sbgnml_read; g0: a site map's build GraphML
+      // a reader's own map drawn for the list (core.js drawText): SBGN-ML from the empty base if made here, else read by
+      // sbgnml_read; SBML read by sbml_read; g0: a site map's build GraphML
       drawOwn: function(t, g0) {
-        if (!isSb(t)) return null;
+        if (!viaGraphml(t)) return null;
         return sbpy().then(function() {
           return g0 ? null : sbReader(t);
         }).then(function() {
@@ -2444,6 +2456,19 @@
         return shared.sb ? shared.sb.g0 : null;
       }
     };
+  }
+  function sbOwnKind(t) {
+    return isSb(t) ? { label: "SBGN-ML", ext: ".sbgn" } : isSbml(t) ? { label: "SBML", ext: ".sbml" } : null;
+  }
+  function sbOwnEntry(e, text, path) {
+    e.editBase = emptyBase();
+    e.ownText = text;
+    e.editPath = path;
+    if (isSbml(text())) {
+      e.layoutOnly = true;
+      e.noPublish = true;
+    }
+    return e;
   }
 
   // editor/src/sbcreate.js
@@ -4176,7 +4201,7 @@
     if (!/^(AttributeError|KeyError|TypeError|ValueError|IndexError|Error)\b/.test(m) && !/NoneType|not subscriptable|index out of range/.test(m)) return m;
     var v = /<celldesigner:modelVersion>\s*([0-3]\.[^<\s]*)/.exec(head);
     if (v) return "a CellDesigner " + v[1] + " file, which this viewer cannot read yet: open it in CellDesigner 4.4, answer Yes to its File conversion needed, save it, and add the saved file";
-    if (/<sbml\b[^>]*\blevel="3"/.test(head)) return "an SBML file (not opened here yet)";
+    if (/<sbml\b[^>]*\blevel="3"/.test(head)) return "an SBML Level 3 file that names CellDesigner, read as a CellDesigner map, whose drawing could not be read";
     if (/^KeyError/.test(m)) return "its drawing names species the model no longer has";
     return "its drawing could not be read";
   }
@@ -10284,13 +10309,19 @@
     })];
   }
   function canCopy(m) {
-    return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m) && (!sbMap(m) || /^(maps|published)\/[^/]+\.sbgn$/.test(m.editPath || "")));
+    return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m) && (!sbMap(m) || /^(maps|published)\/[^/]+\.(sbgn|sbml)$/.test(m.editPath || "")));
   }
   function fmtOf(m) {
     return (((m.site || m).downloads || [])[0] || {}).label || "";
   }
   function fmtOfText(t) {
-    return isCd(t) ? "CellDesigner" : isSb(t) ? "SBGN-ML" : "GraphML";
+    return isCd(t) ? "CellDesigner" : (sbOwnKind(t) || { label: "GraphML" }).label;
+  }
+  function extOfText(t) {
+    return isCd(t) ? ".xml" : (sbOwnKind(t) || { ext: ".graphml" }).ext;
+  }
+  function extOf(fmt2) {
+    return { "CellDesigner": ".xml", "SBGN-ML": ".sbgn", "SBML": ".sbml" }[fmt2] || ".graphml";
   }
   function mapName(m) {
     return m.mine ? m.title : m.topic || m.title;
@@ -10494,7 +10525,7 @@
     var slug2 = function(v) {
       return v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "map";
     };
-    var ext2 = r0 ? (r0.file.match(/\.[^.]+$/) || [".xml"])[0] : cdMap(m) ? ".xml" : sbMap(m) ? ".sbgn" : ".graphml";
+    var ext2 = r0 ? (r0.file.match(/\.[^.]+$/) || [".xml"])[0] : extOf(fmt2);
     var file = freeFile(slug2(title) + ext2);
     var gh2 = !!(repo() && token());
     return mineIn.then(function() {
@@ -10502,7 +10533,7 @@
     }).then(function(t2) {
       if (fmtOfText(t2) !== fmt2) {
         title = freeTitle(name2, group, fmtOfText(t2));
-        ext2 = isCd(t2) ? ".xml" : isSb(t2) ? ".sbgn" : ".graphml";
+        ext2 = extOfText(t2);
         file = freeFile(slug2(title) + ext2);
       }
       if (gh2) {
@@ -10707,7 +10738,7 @@
       }
       u = mineURLs[r.id] = { at: r.at, svg: URL.createObjectURL(new Blob([r.svg], { type: "image/svg+xml" })), text: URL.createObjectURL(new Blob([r.text], { type: "application/xml" })) };
     }
-    var cdm = isCd(r.text), sbm = !cdm && isSb(r.text);
+    var fmt2 = fmtOfText(r.text), cdm = fmt2 === "CellDesigner";
     var e = {
       id: r.id,
       title: r.title,
@@ -10722,15 +10753,11 @@
       image: u.svg,
       colours: true,
       legend: cdm ? "celldesigner" : "sbgn",
-      downloads: [{ label: cdm ? "CellDesigner" : sbm ? "SBGN-ML" : "GraphML", url: u.text }]
+      downloads: [{ label: fmt2, url: u.text }]
     };
-    if (sbm) {
-      e.editBase = emptyBase();
-      e.ownText = function() {
-        return r.text;
-      };
-      e.editPath = r.file;
-    }
+    if (sbOwnKind(r.text)) sbOwnEntry(e, function() {
+      return r.text;
+    }, r.file);
     e.clickOwn = function() {
       if (!u.nodes) u.nodes = new Promise(function(res) {
         setTimeout(res, 200);
@@ -11186,7 +11213,7 @@
     return !!m && (!!m.published || !!m.mine && !!mine[m.id] && !!mine[m.id].pub);
   }
   function canPublish(m) {
-    return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !(V.grid.classList.contains("m2-editing") && V.chosen && V.chosen.id === m.id);
+    return !!m && !!m.priv && !m.binned && !m.noPublish && !!(repo() && token() && siteRepo()) && !V.oneRepo && !(V.grid.classList.contains("m2-editing") && V.chosen && V.chosen.id === m.id);
   }
   function pubName0(m) {
     return m && m.publicName || "";
@@ -11689,7 +11716,7 @@
     var back2 = !id && old && old.text !== text && old.src === h;
     var r = {
       id: old ? old.id : newId(),
-      title: old ? old.title : freeTitle(name2.replace(/\.(graphml|xml|sbgn|nwt)$/i, ""), group || "", fmtOfText(text)),
+      title: old ? old.title : freeTitle(name2.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ""), group || "", fmtOfText(text)),
       file: old ? old.file : name2,
       text: back2 ? old.text : text,
       svg: back2 ? old.svg : d.svg,
@@ -11752,7 +11779,7 @@
         row.setAttribute("data-group", g);
         row.title = r.why ? r.name + " not added (" + r.why + "). Click to dismiss." : "Adding " + r.name;
         if (!r.why) row.appendChild(Object.assign(document.createElement("span"), { className: "m2-spin" }));
-        row.appendChild(Object.assign(document.createElement("span"), { className: "m2-name", textContent: r.name.replace(/\.(graphml|xml|sbgn|nwt)$/i, "") }));
+        row.appendChild(Object.assign(document.createElement("span"), { className: "m2-name", textContent: r.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, "") }));
         if (r.why) {
           row.appendChild(Object.assign(document.createElement("span"), { className: "m2-wait-why", textContent: r.why }));
           row.addEventListener("click", function() {
@@ -11770,7 +11797,7 @@
   function addFiles(list3, group, proj) {
     list3 = Array.prototype.slice.call(list3);
     var picked = list3.filter(function(f) {
-      return /\.(graphml|xml|sbgn|nwt)$/i.test(f.name) || !proj && /\.zip$/i.test(f.name);
+      return /\.(graphml|xml|sbgn|nwt|sbml)$/i.test(f.name) || !proj && /\.zip$/i.test(f.name);
     });
     if (!picked.length) return Promise.resolve();
     var gh2 = repo() && token(), last = null, top = null, out = [];
@@ -11815,7 +11842,7 @@
       }).then(function(t) {
         var drawn = f.drawn ? Promise.resolve(f.drawn) : drawText(t, null, "adding");
         if (gh2) return drawn.then(function(d) {
-          var ext2 = siteExt(t), title = freeTitle(f.name.replace(/\.(graphml|xml|sbgn|nwt)$/i, ""), group || "", fmtOfText(t), out.filter(function(o) {
+          var ext2 = siteExt(t), title = freeTitle(f.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ""), group || "", fmtOfText(t), out.filter(function(o) {
             return fmtOfText(o.t) === fmtOfText(t);
           }).map(function(o) {
             return o.title;
@@ -12776,7 +12803,7 @@
     picker = document.createElement("input");
     picker.type = "file";
     picker.multiple = true;
-    picker.accept = ".graphml,.xml,.sbgn,.nwt,.zip";
+    picker.accept = ".graphml,.xml,.sbgn,.nwt,.sbml,.zip";
     picker.hidden = true;
     picker.addEventListener("change", function() {
       var l = Array.prototype.slice.call(picker.files), to = addTo;
@@ -12813,10 +12840,11 @@
     });
   }
   function siteExt(t) {
-    return isCd(t) ? ".xml" : isSb(t) ? ".sbgn" : /yworks\.com/.test(t.slice(0, 5e3)) ? ".graphml" : null;
+    var x = isCd(t) || sbOwnKind(t) ? extOfText(t) : /yworks\.com/.test(t.slice(0, 5e3)) ? ".graphml" : null;
+    return x === ".sbml" && V.publishAll ? null : x;
   }
   function siteWhy(t) {
-    return t && noLayout(t) || "not a GraphML, CellDesigner or SBGN-ML file";
+    return t && noLayout(t) || (t && extOfText(t) === ".sbml" ? "an SBML map, not kept on this website yet" : "not a GraphML, CellDesigner, SBGN-ML or SBML file");
   }
   function onSite(r, s, title) {
     r.site = s.id;
@@ -12955,7 +12983,7 @@
         var r = mine[id];
         if (!r || r.hidden || r.from) return null;
         if (r.site) return r;
-        var ext2 = siteExt(r.text), title = r.title.replace(/\.(graphml|xml|sbgn|nwt)$/i, "");
+        var ext2 = siteExt(r.text), title = r.title.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, "");
         if (!ext2) throw new Error(siteWhy(r.text));
         return toSite(title, ext2, r.text, r.group || "", siteOrder(r.group || "")).then(function(s) {
           if (!mine[id]) return null;
@@ -15044,7 +15072,7 @@
       u.ck = c.click.sha;
       u.click = ck + "#/" + id + ".json";
     }
-    var meta = c.meta, title = meta.title || id, cdm = ext2 === ".xml", sbm = ext2 === ".sbgn";
+    var meta = c.meta, title = meta.title || id, cdm = ext2 === ".xml", fmt2 = cdm ? "CellDesigner" : ext2 === ".sbgn" ? "SBGN-ML" : ext2 === ".sbml" ? "SBML" : "GraphML";
     var e = {
       id,
       title,
@@ -15065,7 +15093,7 @@
       written: meta.written || "",
       colours: true,
       legend: cdm ? "celldesigner" : "sbgn",
-      downloads: [{ label: cdm ? "CellDesigner" : sbm ? "SBGN-ML" : "GraphML", url: u.text }],
+      downloads: [{ label: fmt2, url: u.text }],
       priv: true
     };
     if (c.click) e.annotation = u.click;
@@ -15084,13 +15112,9 @@
       e.mapVersion = parseInt(meta["map-id-version"], 10) || 0;
       e.mapVersions = meta["map-id-versions"] || "";
     }
-    if (sbm) {
-      e.editBase = emptyBase();
-      e.ownText = function() {
-        return c.text;
-      };
-      e.editPath = "maps/" + id + ".sbgn";
-    }
+    if (sbOwnKind(c.text)) sbOwnEntry(e, function() {
+      return c.text;
+    }, "maps/" + id + ext2);
     return e;
   }
   function privRead() {
@@ -15121,7 +15145,7 @@
       privShow(ks, false, 0);
     });
     var p = privRun = Promise.all([list3, kept, clicks]).then(function(x) {
-      var files = Array.isArray(x[0]) ? x[0] : [], had = x[1] && x[1].maps || {}, now = {}, md = {}, news = false, rank = { ".graphml": 0, ".xml": 1, ".sbgn": 2 };
+      var files = Array.isArray(x[0]) ? x[0] : [], had = x[1] && x[1].maps || {}, now = {}, md = {}, news = false, rank = { ".graphml": 0, ".xml": 1, ".sbgn": 2, ".sbml": 3 };
       var cl = {};
       (Array.isArray(x[2]) ? x[2] : []).forEach(function(f) {
         if (f.type === "file") cl[f.name] = f.sha;
@@ -15130,7 +15154,7 @@
         if (/\.md$/.test(f.name)) md[f.name.slice(0, -3)] = f.sha;
       });
       var maps = files.filter(function(f) {
-        return f.type === "file" && /\.(graphml|xml|sbgn)$/.test(f.name) && !/-sbml\.xml$/.test(f.name);
+        return f.type === "file" && /\.(graphml|xml|sbgn|sbml)$/.test(f.name) && !/-sbml\.xml$/.test(f.name);
       }).sort(function(a, b) {
         var x2 = a.name.match(/\.[^.]+$/)[0], y = b.name.match(/\.[^.]+$/)[0];
         return rank[x2] - rank[y] || (a.name < b.name ? -1 : 1);
@@ -15332,9 +15356,9 @@
     });
   }
   function privSaved(path, sha, text, drawn) {
-    var lv = /^maps\/([^/]+)\.(graphml|xml|sbgn)$/.exec(path);
+    var lv = /^maps\/([^/]+)\.(graphml|xml|sbgn|sbml)$/.exec(path);
     if (lv && V.liveOnSave && V.liveOnSave(lv[1])) goLive(V.byId[lv[1]]);
-    var m = /^maps\/([^/]+)(\.(graphml|xml|sbgn))$/.exec(path), c0 = m && privShown && privNow && privNow[m[1]];
+    var m = /^maps\/([^/]+)(\.(graphml|xml|sbgn|sbml))$/.exec(path), c0 = m && privShown && privNow && privNow[m[1]];
     privSince = privWrote = Date.now();
     if (!c0 || c0.ext !== m[2] || !drawn || privRun) return privSoon();
     var now = Object.assign({}, privNow), c = now[m[1]] = Object.assign({}, c0, { sha, text, svg: drawn.svg, width: drawn.width, height: drawn.height });
@@ -23162,7 +23186,7 @@
           });
         }).then(function(hs) {
           return hs.filter(function(h) {
-            return h.kind === "file" && /\.(graphml|xml|sbgn|nwt)$/i.test(h.name);
+            return h.kind === "file" && /\.(graphml|xml|sbgn|nwt|sbml)$/i.test(h.name);
           }).reduce(function(q, h) {
             return q.then(function() {
               var id = ours[h.path], top = h.path === h.name;
@@ -23256,7 +23280,7 @@
   }
   function drawText(t, g0, keep3) {
     var F = formatOfText(t), made2 = F && F.drawOwn(t, g0, keep3);
-    if (!made2) return Promise.reject(new Error("not a GraphML, CellDesigner or SBGN-ML file"));
+    if (!made2) return Promise.reject(new Error("not a GraphML, CellDesigner, SBGN-ML or SBML file"));
     return made2.then(function(svg) {
       var w = svg.match(/ width="([\d.]+)" height="([\d.]+)"/);
       if (!w) throw new Error("not a map this viewer can draw");
@@ -23844,7 +23868,7 @@
   var hmOf;
   function hm() {
     if (hmOf && hmOf.nodes === nodes2 && hmOf.cd === shared.F.engineCd) return hmOf.H;
-    var M = { nodes: nodes2, box: boxOf, ext: extOf, cd: shared.F.engineCd, get pad() {
+    var M = { nodes: nodes2, box: boxOf, ext: extOf2, cd: shared.F.engineCd, get pad() {
       return pads().comp;
     }, get cx() {
       return pads().cx;
@@ -23857,7 +23881,7 @@
   function grown(ks, B, B0, moving2, away2) {
     return hm().grown(ks, B, B0, moving2, away2);
   }
-  function extOf(k, b) {
+  function extOf2(k, b) {
     var L = window.layout, g = boxOf(k);
     if (!L || !L.extent) return [b[0], b[1], b[0] + b[2], b[1] + b[3]];
     var e = L.extent(nodes2[k].el);
@@ -23878,7 +23902,7 @@
       if (before && wholeMove(u, before)) return;
       n.kids.forEach(function(k) {
         if (!inBox(boxOf(k), b)) return;
-        var e = extOf(k, boxOf(k));
+        var e = extOf2(k, boxOf(k));
         x02 = Math.min(x02, e[0]);
         y02 = Math.min(y02, e[1]);
         x1 = Math.max(x1, e[2]);

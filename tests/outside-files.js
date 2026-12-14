@@ -26,10 +26,10 @@ var LIST = [   // [file in the data repository, the tool that wrote it]
   [S + 'pd/sbgn-website/downloads/examples/insulin-like_growth_factor_signaling_withSubmap_mapk_cascade.sbgn', 'SBGN website'],
   [S + 'pd/newt-unstable/glycolysis.sbgn', 'Newt (.sbgn)'],
   [T + 'test-maps/sbgn-ml/af/libsbgn/test-files/AF/AF_Reference_Card.sbgn', 'libsbgn, AF'],
-  ['parked/sbml/minerva-from-reactome-raf.sbgn', 'MINERVA export'],
+  ['test-maps/sbml/minerva-from-reactome-raf.sbgn', 'MINERVA export'],
   [T + 'maps/f001-glycolysis.xml', 'CellDesigner'],
   [T + 'maps/enos-celldesigner.xml', 'CellDesigner'],
-  ['parked/sbml/minerva-glycolysis-cardiac-celldesigner-original.xml', 'CellDesigner (on MINERVA)'],
+  ['test-maps/sbml/minerva-glycolysis-cardiac-celldesigner-original.xml', 'CellDesigner (on MINERVA)'],
   [T + 'maps/enos-graphml.graphml', 'yEd'],
   [T + 'maps/tag-graphml.graphml', 'yEd'],
 ];
@@ -43,8 +43,8 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
     var f = list[i][0], tool = list[i][1], name = path.basename(f), row = { name: name, tool: tool };
     rows.push(row);
     if (!fs.existsSync(f)) { row.added = 'no file'; continue; }
-    // a file the picker offers: .graphml, .xml, .sbgn; a Newt file (.nwt) cannot be picked at all, so it is tried renamed
-    var ext = path.extname(f).toLowerCase(), pickable = /^\.(graphml|xml|sbgn)$/.test(ext);
+    // a file the picker offers: .graphml, .xml, .sbgn, .sbml; a Newt file (.nwt) cannot be picked at all, so it is tried renamed
+    var ext = path.extname(f).toLowerCase(), pickable = /^\.(graphml|xml|sbgn|sbml)$/.test(ext);
     row.pickable = pickable;
     var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'outside-')), copy = path.join(dir, pickable ? name : name.replace(/\.[^.]+$/, '') + '.sbgn');
     fs.copyFileSync(f, copy);

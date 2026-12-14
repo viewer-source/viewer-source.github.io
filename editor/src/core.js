@@ -711,7 +711,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
               }).catch(function () {});
             }, Promise.resolve()).then(function () { return hs; });
           }).then(function (hs) {
-            return hs.filter(function (h) { return h.kind === 'file' && /\.(graphml|xml|sbgn|nwt)$/i.test(h.name); }).reduce(function (q, h) {
+            return hs.filter(function (h) { return h.kind === 'file' && /\.(graphml|xml|sbgn|nwt|sbml)$/i.test(h.name); }).reduce(function (q, h) {
               return q.then(function () {
                 var id = ours[h.path], top = h.path === h.name;   // top: a file of the folder itself, else of a folder inside it (its group)
                 var no = id && id.indexOf('skip:') === 0 ? f.files[id] : null;   // read before and not a map (an .xml of another kind): read again only once it changes
@@ -789,7 +789,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     // a reader's own map drawn for the list of own maps: as the build draws, with the role classes
     function drawText(t, g0, keep) {   // a reader's map, GraphML, CellDesigner or SBGN-ML, drawn its format's way (drawOwn); g0: a site SBGN-ML map's build GraphML; keep: 'adding' when the map is shown next
       var F = formatOfText(t), made = F && F.drawOwn(t, g0, keep);   // grouped: the editor's own drawing, taken as it is on entering edit (adopt)
-      if (!made) return Promise.reject(new Error('not a GraphML, CellDesigner or SBGN-ML file'));
+      if (!made) return Promise.reject(new Error('not a GraphML, CellDesigner, SBGN-ML or SBML file'));
       return made.then(function (svg) {
         var w = svg.match(/ width="([\d.]+)" height="([\d.]+)"/);
         if (!w) throw new Error('not a map this viewer can draw');

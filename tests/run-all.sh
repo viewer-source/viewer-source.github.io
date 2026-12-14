@@ -39,7 +39,7 @@ t 4 node tests/cd-square.js
 t 4 node tests/cd-pdf-places.js
 t 4 node tests/cd-metaid.js
 t 3 node tests/sbgn-edit.js python3
-t 4 node tests/sbml-edit.js parked/sbml
+t 4 node tests/sbml-edit.js test-maps/sbml
 t 4 node tests/sbml-edit.js tests/sbml-cases
 t 4 node tests/sbgn-reconnect.js python3
 t 2 node tests/sbgn-create.js python3

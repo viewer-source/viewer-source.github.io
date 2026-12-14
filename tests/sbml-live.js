@@ -6,9 +6,9 @@
 // 3. Snap the whole map to the grid: the file still differs only in numbers (a point box put in for a reaction that had
 //    none excepted), and undo gives the file back as it was opened;
 // 4. no script error.
-// A map not listed on the site is not tested (an address of a map not listed opens another map): while the group SBML
-// is parked, the demo does not list it, so the test says so and stops with exit 2; run it on a build with the group
-// back (test-maps/sbml).
+// The maps of the group SBML with layout (the data repository's test-maps/sbml, the build's sbml_group.py); a map the
+// site does not list fails the test (an address of a map not listed opens another map). SBML files added by Add map from
+// file, as a person outside brings them: tests/sbml-files.js.
 //   node tests/sbml-live.js [base address]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), OM = require('./lib/open-map.js');
@@ -25,8 +25,8 @@ var MAPS = ['sbml-biomodels-biomd0000000899-ota2015', 'sbml-biomodels-biomd00000
   var listed = await page.evaluate(function () { return fetch('/index.json?r=' + Math.random()).then(function (r) { return r.json(); }).then(function (l) { return l.map(function (x) { return x.id; }); }); });
   var gone = MAPS.filter(function (id) { return listed.indexOf(id) < 0; });
   if (gone.length) {
-    console.log('not run: not listed on ' + base + ' (the group SBML parked): ' + gone.join(', '));
-    await b.close(); process.exit(2);
+    console.log('WRONG not listed on ' + base + ': ' + gone.join(', '));
+    await b.close(); process.exit(1);
   }
   for (var id of MAPS) {
     console.log('-- ' + id);

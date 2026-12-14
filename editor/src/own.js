@@ -1,8 +1,8 @@
 import { formatOfMap, shared, V } from './state.js';
 import { dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
-import { cdMap, cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
+import { cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
-import { NEW_ID, emptyBase, isSb, sbMap } from './sbgn.js';
+import { NEW_ID, sbMap, sbOwnEntry, sbOwnKind } from './sbgn.js';
 import { keepAsked, keepGate, opsAll, opsDone, opsHas, opsKeep } from './outbox.js';
 import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntries, packPlan, pngSize, settleGlyphs, svgPixels, unzip, zip } from './minerva.js';
 import { ask, tell } from './say.js';
@@ -538,12 +538,14 @@ import { ask, tell } from './say.js';
     // the original, opened at once (no name field: one command at a time, as Finder's Duplicate). Of a reader's own map, or of the site's
     // GraphML or CellDesigner map as it is now (the edits this page holds, else GitHub's version, else the site's);
     // with a token every copy goes to the site, as Add map does
-    function canCopy(m) { return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m) && (!sbMap(m) || /^(maps|published)\/[^/]+\.sbgn$/.test(m.editPath || ''))); }   // an SBGN-ML map of the site's own (maps/<id>.sbgn, published/<id>.sbgn), not one of its groups'
+    function canCopy(m) { return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m) && (!sbMap(m) || /^(maps|published)\/[^/]+\.(sbgn|sbml)$/.test(m.editPath || ''))); }   // an SBGN-ML or SBML map of the site's own (maps/<id>.sbgn or .sbml, published/<id>.sbgn), not one of its groups'
     // Names as in Finder, the format being the extension the list shows: two maps may share a name unless they are in
     // the same group and of the same format. A name taken there is refused when typed (Rename map); a name the viewer
     // makes (Make a copy, New map, Add map from file), or a clash a move or a Restore brings, takes (1), (2), ... after it
     function fmtOf(m) { return (((m.site || m).downloads || [])[0] || {}).label || ''; }   // its own file's, also while Source shows its SBGN-ML
-    function fmtOfText(t) { return isCd(t) ? 'CellDesigner' : isSb(t) ? 'SBGN-ML' : 'GraphML'; }
+    function fmtOfText(t) { return isCd(t) ? 'CellDesigner' : (sbOwnKind(t) || { label: 'GraphML' }).label; }
+    function extOfText(t) { return isCd(t) ? '.xml' : (sbOwnKind(t) || { ext: '.graphml' }).ext; }
+    function extOf(fmt) { return { 'CellDesigner': '.xml', 'SBGN-ML': '.sbgn', 'SBML': '.sbml' }[fmt] || '.graphml'; }   // a format's name (fmtOf) to the ending a new file of it takes
     function mapName(m) { return m.mine ? m.title : m.topic || m.title; }
     function bare(v) { return String(v || '').replace(/["\\]/g, '').trim(); }   // as a site page keeps a name
     function nameTaken(name, group, fmt, id, tab) {   // another map of this name (and tab, as the list shows them) and format in the group, Deleted left out
@@ -672,11 +674,11 @@ import { ask, tell } from './say.js';
     function copyOf(m, t, name, go, made) {
       var id = m.id, r0 = m.mine ? mine[id] : null, group = m.group || '', fmt = fmtOf(m), title = freeTitle(name, group, fmt), next = after(id);   // next: read before the copy is in the list
       var slug = function (v) { return v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'map'; };   // a name of no letters a to z (another script, signs): never an empty file name
-      var ext = r0 ? (r0.file.match(/\.[^.]+$/) || ['.xml'])[0] : cdMap(m) ? '.xml' : sbMap(m) ? '.sbgn' : '.graphml';
+      var ext = r0 ? (r0.file.match(/\.[^.]+$/) || ['.xml'])[0] : extOf(fmt);
       var file = freeFile(slug(title) + ext);
       var gh = !!(repo() && token());
       return mineIn.then(function () { return t ? t() : textNow(m); }).then(function (t) {
-        if (fmtOfText(t) !== fmt) { title = freeTitle(name, group, fmtOfText(t)); ext = isCd(t) ? '.xml' : isSb(t) ? '.sbgn' : '.graphml'; file = freeFile(slug(title) + ext); }
+        if (fmtOfText(t) !== fmt) { title = freeTitle(name, group, fmtOfText(t)); ext = extOfText(t); file = freeFile(slug(title) + ext); }
         if (gh) { ext = siteExt(t); if (!ext) throw new Error(siteWhy(t)); }
         var made = r0 && t === r0.text ? Promise.resolve({ svg: r0.svg, width: r0.width, height: r0.height }) : drawText(t);
         return made.then(function (d) {
@@ -801,13 +803,13 @@ import { ask, tell } from './say.js';
         if (u) { letGo(u.svg); letGo(u.text); }
         u = mineURLs[r.id] = { at: r.at, svg: URL.createObjectURL(new Blob([r.svg], { type: 'image/svg+xml' })), text: URL.createObjectURL(new Blob([r.text], { type: 'application/xml' })) };
       }
-      var cdm = isCd(r.text), sbm = !cdm && isSb(r.text);
+      var fmt = fmtOfText(r.text), cdm = fmt === 'CellDesigner';
       var e = { id: r.id, title: r.title, group: knownGroup(r.group) ? r.group : '', topic: r.id, mine: true, file: r.file, width: r.width, height: r.height, scale: 1, v: String(r.at),
-        image: u.svg, colours: true, legend: cdm ? 'celldesigner' : 'sbgn', downloads: [{ label: cdm ? 'CellDesigner' : sbm ? 'SBGN-ML' : 'GraphML', url: u.text }] };
+        image: u.svg, colours: true, legend: cdm ? 'celldesigner' : 'sbgn', downloads: [{ label: fmt, url: u.text }] };
       // scale 1: its picture is the editor's drawing, one unit a pixel (the viewer's default 1.5 is the build's pictures), so it
       // opens at the size the editor draws it and is fitted on the size it keeps
       // colours: its picture drawn with the role classes (drawText, core.js), so Settings' Map colours (File, Default) apply
-      if (sbm) { e.editBase = emptyBase(); e.ownText = function () { return r.text; }; e.editPath = r.file; }   // edited as a site's SBGN-ML map, from the GraphML sbOwn makes of its text (sbgn.js)
+      if (sbOwnKind(r.text)) sbOwnEntry(e, function () { return r.text; }, r.file);   // edited as a site's SBGN-ML map, from the GraphML sbOwn makes of its text (sbgn.js); SBML too, its layout alone
       e.clickOwn = function () { if (!u.nodes) u.nodes = new Promise(function (res) { setTimeout(res, 200); }).then(function () { return clickOf(r.svg); }).catch(function (err) { u.nodes = null; throw err; }); return u.nodes; };   // no build's click data: its molecules read from its drawing once per version, after the map is shown, in steps (Recon 2's 9,000: about 1 s in all)
       if (r.pub) { e.tag = 'public'; e.published = true; }   // a map of published/ written again, on its way to the site (Unpublish undone)
       return e;
@@ -1119,7 +1121,7 @@ import { ask, tell } from './say.js';
     // map of published/ is, but has no page of its own in the site repository: no Unpublish, rename or page write of
     // published/'s kind
     function isPub(m) { return !!m && (!!m.published || (!!m.mine && !!mine[m.id] && !!mine[m.id].pub)); }
-    function canPublish(m) { return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !(V.grid.classList.contains('m2-editing') && V.chosen && V.chosen.id === m.id); }
+    function canPublish(m) { return !!m && !!m.priv && !m.binned && !m.noPublish && !!(repo() && token() && siteRepo()) && !V.oneRepo && !(V.grid.classList.contains('m2-editing') && V.chosen && V.chosen.id === m.id); }
     function pubName0(m) { return (m && m.publicName) || ''; }
     function siteVersion(m) { return (V.publicVersions || []).filter(function (s) { return s.id === m.publicName; })[0] || null; }
     function slug(t) { return String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'map'; }
@@ -1424,7 +1426,7 @@ import { ask, tell } from './say.js';
     function mineAdd(name, text, d, id, group) {   // group: the reader's group it was added into (undefined: where it was, else at the top)
       var h = textHash(text), old = id ? mine[id] : mineMatch(name, text, h);
       var back = !id && old && old.text !== text && old.src === h;   // the file as first added, the map since edited: the edits kept (an older map, matched by name alone, takes the new file)
-      var r = { id: old ? old.id : newId(), title: old ? old.title : freeTitle(name.replace(/\.(graphml|xml|sbgn|nwt)$/i, ''), group || '', fmtOfText(text)),
+      var r = { id: old ? old.id : newId(), title: old ? old.title : freeTitle(name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ''), group || '', fmtOfText(text)),
         file: old ? old.file : name, text: back ? old.text : text, svg: back ? old.svg : d.svg, width: back ? old.width : d.width, height: back ? old.height : d.height,
         at: back ? old.at : Date.now(), src: old ? old.src || (id ? undefined : h) : h, hidden: false, group: group !== undefined ? group : old && old.group || '' };
       if (old && old.site) ['site', 'path', 'sha', 'saved', 'siteTitle'].forEach(function (k) { r[k] = old[k]; });   // on GitHub already: its file there, its new text sent once connected
@@ -1465,7 +1467,7 @@ import { ask, tell } from './say.js';
           row.setAttribute('data-group', g);   // a file dropped on it goes into its group
           row.title = r.why ? r.name + ' not added (' + r.why + '). Click to dismiss.' : 'Adding ' + r.name;
           if (!r.why) row.appendChild(Object.assign(document.createElement('span'), { className: 'm2-spin' }));
-          row.appendChild(Object.assign(document.createElement('span'), { className: 'm2-name', textContent: r.name.replace(/\.(graphml|xml|sbgn|nwt)$/i, '') }));
+          row.appendChild(Object.assign(document.createElement('span'), { className: 'm2-name', textContent: r.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, '') }));
           if (r.why) {
             row.appendChild(Object.assign(document.createElement('span'), { className: 'm2-wait-why', textContent: r.why }));
             row.addEventListener('click', function () { var i = b.rows.indexOf(r); if (i >= 0) b.rows.splice(i, 1); addPaint(); });
@@ -1477,7 +1479,7 @@ import { ask, tell } from './say.js';
     }
     function addFiles(list, group, proj) {   // a reader's files, drawn and kept; group: Add map or a drop on a group of theirs; proj: a MINERVA project's maps (openZip)
       list = Array.prototype.slice.call(list);   // the picker's list empties when it is reset
-      var picked = list.filter(function (f) { return /\.(graphml|xml|sbgn|nwt)$/i.test(f.name) || (!proj && /\.zip$/i.test(f.name)); });
+      var picked = list.filter(function (f) { return /\.(graphml|xml|sbgn|nwt|sbml)$/i.test(f.name) || (!proj && /\.zip$/i.test(f.name)); });
       if (!picked.length) return Promise.resolve();
       var gh = repo() && token(), last = null, top = null, out = [];   // with a token: all drawn first, then sent in one commit; top: a project's top level
       var b = { group: group || '', rows: picked.map(function (f) { return { name: f.name, f: f }; }), n: picked.length, done: 0, shown: false };
@@ -1492,7 +1494,7 @@ import { ask, tell } from './say.js';
         return p.then(function () { return f.text(); }).then(function (t) {
           var drawn = f.drawn ? Promise.resolve(f.drawn) : drawText(t, null, 'adding');   // a project's maps drawn already (openZip)
           if (gh) return drawn.then(function (d) {   // with a token: to the site, shown from here until built
-            var ext = siteExt(t), title = freeTitle(f.name.replace(/\.(graphml|xml|sbgn|nwt)$/i, ''), group || '', fmtOfText(t), out.filter(function (o) { return fmtOfText(o.t) === fmtOfText(t); }).map(function (o) { return o.title; }));
+            var ext = siteExt(t), title = freeTitle(f.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ''), group || '', fmtOfText(t), out.filter(function (o) { return fmtOfText(o.t) === fmtOfText(t); }).map(function (o) { return o.title; }));
             if (!ext) throw new Error(siteWhy(t));
             if (proj && ext !== '.xml') throw new Error('not a CellDesigner map');
             out.push({ f: f, d: d, t: t, ext: ext, title: title });
@@ -1983,7 +1985,7 @@ import { ask, tell } from './say.js';
     var picker;
     function __run16() {   // run at start, in order (__start)
     picker = document.createElement('input');
-    picker.type = 'file'; picker.multiple = true; picker.accept = '.graphml,.xml,.sbgn,.nwt,.zip'; picker.hidden = true;
+    picker.type = 'file'; picker.multiple = true; picker.accept = '.graphml,.xml,.sbgn,.nwt,.sbml,.zip'; picker.hidden = true;
     picker.addEventListener('change', function () { var l = Array.prototype.slice.call(picker.files), to = addTo; listMade(function () { return addFiles(l, to); }); picker.value = ''; });
     document.body.appendChild(picker);
     document.addEventListener('dragover', function (e) {
@@ -2007,9 +2009,11 @@ import { ask, tell } from './say.js';
     // map of theirs still only in this browser (made before connecting, or its sending failed) is sent when the page
     // opens connected, when a token is connected, and when it is edited. Its record keeps the site's id, the file's
     // path and sha, and the text GitHub has (saved), so editing saves there (core.js push) and withMine knows when the
-    // build has it. The file kinds the site's build takes: a yEd GraphML, a CellDesigner file, an SBGN-ML map
-    function siteExt(t) { return isCd(t) ? '.xml' : isSb(t) ? '.sbgn' : /yworks\.com/.test(t.slice(0, 5000)) ? '.graphml' : null; }
-    function siteWhy(t) { return (t && noLayout(t)) || 'not a GraphML, CellDesigner or SBGN-ML file'; }
+    // build has it. The file kinds the site's build takes: a yEd GraphML, a CellDesigner file, an SBGN-ML map; an SBML
+    // model as maps/<id>.sbml, which the build does not draw, so only where the owner's maps are read from GitHub here
+    // (privRead), not on a site that draws every map (publish: all), where it would never come back
+    function siteExt(t) { var x = isCd(t) || sbOwnKind(t) ? extOfText(t) : /yworks\.com/.test(t.slice(0, 5000)) ? '.graphml' : null; return x === '.sbml' && V.publishAll ? null : x; }
+    function siteWhy(t) { return (t && noLayout(t)) || (t && extOfText(t) === '.sbml' ? 'an SBML map, not kept on this website yet' : 'not a GraphML, CellDesigner, SBGN-ML or SBML file'); }
     function onSite(r, s, title) { r.site = s.id; r.path = s.path; r.sha = s.sha; r.saved = s.text; r.siteTitle = title; return r; }
     // readers' maps put on the site (ext from siteExt: only what the build takes, any other file would stop it): each
     // file as maps/<id><ext> and its maps/<id>.md (title, group, order), all in one commit on main (the files' text in
@@ -2087,7 +2091,7 @@ import { ask, tell } from './say.js';
           var r = mine[id];
           if (!r || r.hidden || r.from) return null;   // a folder copy: back to its own file by moveBack, never a new map
           if (r.site) return r;
-          var ext = siteExt(r.text), title = r.title.replace(/\.(graphml|xml|sbgn|nwt)$/i, '');
+          var ext = siteExt(r.text), title = r.title.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, '');
           if (!ext) throw new Error(siteWhy(r.text));
           return toSite(title, ext, r.text, r.group || '', siteOrder(r.group || '')).then(function (s) {
             if (!mine[id]) return null;
@@ -3272,10 +3276,10 @@ import { ask, tell } from './say.js';
         if (u.ckRaw) { privLetGo({ raw: [u.ckRaw] }); u.raw = u.raw.filter(function (x) { return x !== u.ckRaw; }); }
         u.raw.push(ck); u.ckRaw = ck; u.ck = c.click.sha; u.click = ck + '#/' + id + '.json';
       }
-      var meta = c.meta, title = meta.title || id, cdm = ext === '.xml', sbm = ext === '.sbgn';
+      var meta = c.meta, title = meta.title || id, cdm = ext === '.xml', fmt = cdm ? 'CellDesigner' : ext === '.sbgn' ? 'SBGN-ML' : ext === '.sbml' ? 'SBML' : 'GraphML';
       var e = { id: id, title: title, topic: 'topic' in meta ? meta.topic : title, tab: '', page: '', group: meta.group || '', order: parseInt(meta.order, 10) || 0, kind: 'map', draft: false, tag: '',
         image: u.svg, width: c.width, height: c.height, scale: 1, v: c.sha.slice(0, 8) + c.mdSha.slice(0, 8) + (c.click ? c.click.sha.slice(0, 6) : ''), src: c.sha, written: meta.written || '', colours: true, legend: cdm ? 'celldesigner' : 'sbgn',
-        downloads: [{ label: cdm ? 'CellDesigner' : sbm ? 'SBGN-ML' : 'GraphML', url: u.text }], priv: true };
+        downloads: [{ label: fmt, url: u.text }], priv: true };
       // scale 1 and colours: its picture is the editor's drawing with the role classes, as a reader's own map's (mineEntry)
       if (c.click) e.annotation = u.click;
       if (meta.deleted) e.deleted = meta.deleted;
@@ -3283,7 +3287,7 @@ import { ask, tell } from './say.js';
       e.drawnText = function () { return c.text; };   // the text drawn, sha c.sha (markOnGh)
       if (meta.public && (meta.published === 'live' || /^[0-9a-f]{40}$/.test(meta.published || ''))) { e.publicName = meta.public; e.publishedAt = meta.published; e.tag = 'public'; }   // published (markU): its public name and the commit drawn for visitors
       if (/^[0-9a-hjkmnp-tv-z]{6}$/.test(meta['map-id'] || '')) { e.mapId = meta['map-id']; e.mapVersion = parseInt(meta['map-id-version'], 10) || 0; e.mapVersions = meta['map-id-versions'] || ''; }   // its short ID (idNext), kept through Unpublish
-      if (sbm) { e.editBase = emptyBase(); e.ownText = function () { return c.text; }; e.editPath = 'maps/' + id + '.sbgn'; }   // edited from the GraphML of its own text, saved into its file (sbgn.js)
+      if (sbOwnKind(c.text)) sbOwnEntry(e, function () { return c.text; }, 'maps/' + id + ext);   // edited from the GraphML of its own text, saved into its file (sbgn.js)
       return e;
     }
     function privRead() {   // the data repository's maps into the list; the run under way given to a second caller
@@ -3303,13 +3307,13 @@ import { ask, tell } from './say.js';
         privShow(ks, false, 0);
       });
       var p = privRun = Promise.all([list, kept, clicks]).then(function (x) {
-        var files = Array.isArray(x[0]) ? x[0] : [], had = (x[1] && x[1].maps) || {}, now = {}, md = {}, news = false, rank = { '.graphml': 0, '.xml': 1, '.sbgn': 2 };
+        var files = Array.isArray(x[0]) ? x[0] : [], had = (x[1] && x[1].maps) || {}, now = {}, md = {}, news = false, rank = { '.graphml': 0, '.xml': 1, '.sbgn': 2, '.sbml': 3 };
         var cl = {};
         (Array.isArray(x[2]) ? x[2] : []).forEach(function (f) { if (f.type === 'file') cl[f.name] = f.sha; });
         files.forEach(function (f) { if (/\.md$/.test(f.name)) md[f.name.slice(0, -3)] = f.sha; });
-        // in the build's order (its GraphML maps, CellDesigner maps, then SBGN-ML maps), so of two files of one id the
+        // in the build's order (its GraphML maps, CellDesigner maps, then SBGN-ML maps; SBML maps, which it does not draw, last), so of two files of one id the
         // later is taken, as the build writes its entry last
-        var maps = files.filter(function (f) { return f.type === 'file' && /\.(graphml|xml|sbgn)$/.test(f.name) && !/-sbml\.xml$/.test(f.name); })
+        var maps = files.filter(function (f) { return f.type === 'file' && /\.(graphml|xml|sbgn|sbml)$/.test(f.name) && !/-sbml\.xml$/.test(f.name); })
           .sort(function (a, b) { var x = a.name.match(/\.[^.]+$/)[0], y = b.name.match(/\.[^.]+$/)[0]; return rank[x] - rank[y] || (a.name < b.name ? -1 : 1); });
         var checks = [], got = {}, todo = maps.filter(function (f) {
           var ext = f.name.match(/\.[^.]+$/)[0], id = f.name.slice(0, -ext.length), c = had[id], mdSha = md[id] || '';
@@ -3422,9 +3426,9 @@ import { ask, tell } from './say.js';
     // the one open, or changed since) or a map not in the list: the whole list read again (privSoon). Its click data is
     // the new version's, written by the build the save started (privClicks)
     function privSaved(path, sha, text, drawn) {
-      var lv = /^maps\/([^/]+)\.(graphml|xml|sbgn)$/.exec(path);
+      var lv = /^maps\/([^/]+)\.(graphml|xml|sbgn|sbml)$/.exec(path);
       if (lv && V.liveOnSave && V.liveOnSave(lv[1])) goLive(V.byId[lv[1]]);   // edited as a website row: public as saved from now on
-      var m = /^maps\/([^/]+)(\.(graphml|xml|sbgn))$/.exec(path), c0 = m && privShown && privNow && privNow[m[1]];
+      var m = /^maps\/([^/]+)(\.(graphml|xml|sbgn|sbml))$/.exec(path), c0 = m && privShown && privNow && privNow[m[1]];
       privSince = privWrote = Date.now();
       if (!c0 || c0.ext !== m[2] || !drawn || privRun) return privSoon();
       var now = Object.assign({}, privNow), c = now[m[1]] = Object.assign({}, c0, { sha: sha, text: text, svg: drawn.svg, width: drawn.width, height: drawn.height });
