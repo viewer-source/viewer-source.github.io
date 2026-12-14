@@ -2922,6 +2922,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     // point P in the frame of node i's box turned by u, so a turned square's handles are found as a level one's
     function unturn(P, b, u) { var cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, dx = P[0] - cx, dy = P[1] - cy; return [cx + dx * u[0] + dy * u[1], cy - dx * u[1] + dy * u[0]]; }
     function beadOpt() { return shared.F.beads && shared.F.beads() === 'outline' ? { beadEnds: 'outline' } : undefined; }
+    function beadIoOpt() { var o = beadOpt(); return shared.F.ports ? Object.assign({ sbgn: shared.F.ports() }, o) : o; }   // a process not yet on its line: its sides by the file's own ports where the format keeps them, as Make reversible reads them
     // a process on its line dragged alone slides along it, its centre held where its line is seen on both sides of it,
     // the middle a soft stop (within 4 units); no guide or grid takes it. With anything else moved it moves as any node
     function beadSlide(d) {
@@ -3813,8 +3814,8 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var r = { label: gate ? 'Turn logic gate' : 'Turn process', go: function () { turn(i); } };
       // Put on line (Settings, Process on its line): a process with one line in and one out, else one of each among the lines selected
       if (!gate && V.beads && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {
-        var es = shared.selE.map(function (k) { return edges2[k].id; }), pr = SE.beadPair(shared.text, id, es, beadOpt());
-        if (!pr && !SE.beadCan(shared.text, id, beadOpt())) return r;   // no line in and out to put it on: not offered (an association, a dissociation, a process with one side only)
+        var es = shared.selE.map(function (k) { return edges2[k].id; }), io = beadIoOpt(), pr = SE.beadPair(shared.text, id, es, io);
+        if (!pr && !SE.beadCan(shared.text, id, io)) return r;   // no line in and out to put it on: not offered (an association, a dissociation, a process with one side only)
         r.bead = { label: 'Put on line', why: pr ? '' : 'Select one line in and one out', go: function () { if (pr) commit(SE.beadOn(shared.text, id, pr.kin, pr.kout, beadOpt()), { name: 'put on line', sel: [id], selE: es }); } };
       }
       return r;

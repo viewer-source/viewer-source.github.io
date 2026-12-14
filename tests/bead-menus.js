@@ -11,6 +11,13 @@
 //   6. the node at one end deleted: the mark gone, Turn process offered again; undone: back on its line;
 //   7. copied with its two neighbours (an area dragged with Shift) and pasted: the copy on its own line, by its own two lines
 //      (before: a free process); copied alone and pasted: a free process, no mark left in the file.
+//   8. sides, on small maps made here and run by the page's sbgn_edit and graphml_edit: a reversible process's third production
+//      toward its line in goes to the in tip, also when its ends lie at the centre or a residue off it (before: the out tip); an
+//      process off its line with an end a residue off the centre still offers Make irreversible and Put on line; an
+//      irreversible process's extra production drawn on the in side goes to the out tip (before: the in tip); a mark naming a
+//      production as the line in of an irreversible process frees it (before: kept, drawn with an inward arrow); Make
+//      irreversible on its line turns its line in, not its line out, and it stays on its line (before: freed); a GraphML
+//      process copied alone keeps no mark and no empty style properties (before: the mark kept).
 // Nothing is saved (no token). No script error.
 //   node tests/bead-menus.js [base address] [viewer folder: its editor, renderers and page served in place of the site's] --data=<the site's data, cloned>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -67,19 +74,19 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   var toScreen = function (P) { return page.evaluate(function (P) {
     var g = document.querySelector('#m2-img [data-e]') || document.querySelector('#m2-img [data-n]'), m = g.getScreenCTM();   // as the drawing places its lines
     return [m.a * P[0] + m.c * P[1] + m.e, m.b * P[0] + m.d * P[1] + m.f]; }, P); };
-  // a process with one line in and one out, wholly on screen, whose line is long enough to slide on: [id, kin, kout]
-  var pick = function () { return page.evaluate(function () {
+  // a process with one line in and one out, wholly on screen (with its two neighbours when near), whose line is long enough to slide on: [id, kin, kout]
+  var pick = function (near) { return page.evaluate(function (near) {
     var SE = window.sbgn_edit, s = window.m2EditState(), g = null; Object.keys(s).forEach(function (k) { if (s[k] && typeof s[k].text === 'string') g = s[k].text; });
-    var d = new DOMParser().parseFromString(g, 'text/xml'), best = null;
+    var d = new DOMParser().parseFromString(g, 'text/xml'), best = null, E = {};
+    Array.prototype.forEach.call(d.getElementsByTagName('edge'), function (e) { E[e.getAttribute('id')] = [e.getAttribute('source'), e.getAttribute('target')]; });
+    var inView = function (id) { var el = document.querySelector('#m2-img [data-n="' + id + '"]'); if (!el) return false; var bb = el.getBoundingClientRect(); return bb.left > 420 && bb.right < 1050 && bb.top > 150 && bb.bottom < 750 && bb.width > 6; };
     Array.prototype.forEach.call(d.getElementsByTagName('node'), function (n) {
-      var id = n.getAttribute('id'), pr = SE.beadPair(g, id, []);
-      if (!pr || best) return;
-      var r = SE.beadRail(SE.beadOn(g, id, pr.kin, pr.kout), id), el = document.querySelector('#m2-img [data-n="' + id + '"]');
-      if (!r || !el || Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]) < 30) return;
-      var bb = el.getBoundingClientRect();
-      if (bb.left > 420 && bb.right < 1050 && bb.top > 150 && bb.bottom < 750 && bb.width > 6) best = [id, pr.kin, pr.kout];
+      var id = n.getAttribute('id'), pr = !best && SE.beadPair(g, id, []);
+      if (!pr) return;
+      var r = SE.beadRail(SE.beadOn(g, id, pr.kin, pr.kout), id), far = [pr.kin, pr.kout].map(function (k) { return E[k][0] === id ? E[k][1] : E[k][0]; });
+      if (r && Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]) >= 30 && inView(id) && (!near || far.every(inView))) best = [id, pr.kin, pr.kout];
     });
-    return best; }); };
+    return best; }, !!near); };
   var drawn = function (id) { return page.evaluate(function (id) { var e = document.querySelector('#m2-img [data-n="' + id + '"]'); if (!e) return null; var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };   // a node's middle as drawn on screen
   var rail = function (g, id) { return page.evaluate(function (a) { return window.sbgn_edit.beadRail(a[0], a[1]); }, [g, id]); };
   var off = function (r, c) { var ab = [r.b[0] - r.a[0], r.b[1] - r.a[1]], L = Math.hypot(ab[0], ab[1]); return Math.abs((c[0] - r.a[0]) * ab[1] - (c[1] - r.a[1]) * ab[0]) / L; };
@@ -102,18 +109,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   var run = async function (ref, gml) {
   var F = gml ? 'GraphML: ' : 'SBGN-ML: ', MARK = gml ? /style\.bead/ : /bead="[^"]+"/, END = gml ? '</node>' : '</glyph>';
   await start(true); await open(ref);
-  var P = await page.evaluate(function () {   // as bead-live's pick, its two neighbours on screen too (clicked and dragged round in 6 and 7)
-    var SE = window.sbgn_edit, s = window.m2EditState(), g = null; Object.keys(s).forEach(function (k) { if (s[k] && typeof s[k].text === 'string') g = s[k].text; });
-    var d = new DOMParser().parseFromString(g, 'text/xml'), best = null, E = {};
-    Array.prototype.forEach.call(d.getElementsByTagName('edge'), function (e) { E[e.getAttribute('id')] = [e.getAttribute('source'), e.getAttribute('target')]; });
-    var inView = function (id) { var el = document.querySelector('#m2-img [data-n="' + id + '"]'); if (!el) return false; var bb = el.getBoundingClientRect(); return bb.left > 420 && bb.right < 1050 && bb.top > 150 && bb.bottom < 750 && bb.width > 6; };
-    Array.prototype.forEach.call(d.getElementsByTagName('node'), function (n) {
-      var id = n.getAttribute('id'), pr = !best && SE.beadPair(g, id, []);
-      if (!pr) return;
-      var r = SE.beadRail(SE.beadOn(g, id, pr.kin, pr.kout), id), far = [pr.kin, pr.kout].map(function (k) { return E[k][0] === id ? E[k][1] : E[k][0]; });
-      if (r && Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]) >= 30 && inView(id) && far.every(inView)) best = [id, pr.kin, pr.kout];
-    });
-    return best; }) || await pick();   // none so: one wholly on screen
+  var P = await pick(true) || await pick();   // its two neighbours on screen too (clicked and dragged round in 6 and 7), else one wholly on screen
   ok(F + 'a process with one line in and one out found on screen', !!P);
   if (!P) { await page.close(); return; }
   var pos = async function (id) { var g = await G(), r = await rail(g, id), c = await centre(g, id); return r && c ? { off: off(r, c), along: along(r, c) } : null; };
@@ -203,6 +199,42 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   };
   await run('testing-glycolysis-sbgn', false);
   await run('asthmamap-mast-cell-graphml', true);
+  // 8. (on a GraphML map, whose page holds graphml_edit too)
+  await start(true); await open('asthmamap-mast-cell-graphml');
+  if (!(await page.evaluate(function () { return !!window.graphml_edit; }))) await page.addScriptTag(local ? { content: fs.readFileSync(path.join(local, 'renderers/converter/graphml_edit.js'), 'utf8') } : { url: base.split('#')[0].replace(/\/?$/, '/') + 'renderers/converter/graphml_edit.js' });   // bundled into the editor, so loaded beside it as the site serves it
+  var r8 = await page.evaluate(function (M) {
+    var SE = window.sbgn_edit, GE = window.graphml_edit;
+    var node = function (id, cfg, x, y, w) { return '<node id="' + id + '"><data key="ng"><y:GenericNode configuration="com.yworks.sbgn.' + cfg + '"><y:Geometry height="' + w + '" width="' + w + '" x="' + x + '" y="' + y + '"/><y:Fill color="#FFFFFF" transparent="false"/><y:BorderStyle color="#000000" type="line" width="1.0"/></y:GenericNode></data></node>'; };
+    var edge = function (id, s, t, o, head) { return '<edge id="' + id + '" source="' + s + '" target="' + t + '"><data key="eg"><y:PolyLineEdge><y:Path sx="' + o[0] + '" sy="' + o[1] + '" tx="' + o[2] + '" ty="' + o[3] + '"/><y:LineStyle color="#000000" type="line" width="1.0"/><y:Arrows source="none" target="' + (head || 'none') + '"/><y:BendStyle smoothed="false"/></y:PolyLineEdge></data></edge>'; };
+    var doc = function (es, three) { return '<?xml version="1.0" encoding="UTF-8"?>\n<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:y="http://www.yworks.com/xml/graphml"><key for="node" id="ng" yfiles.type="nodegraphics"/><key for="edge" id="eg" yfiles.type="edgegraphics"/><graph edgedefault="directed" id="G">' + node('P', 'Process', 91, 91, 18) + node('A', 'SimpleChemical', 0, 90, 20) + node('B', 'SimpleChemical', 200, 90, 20) + (three ? node('C', 'SimpleChemical', 0, 150, 20) : '') + es.join('') + '</graph></graphml>'; };
+    var sx = function (t, id) { var m = new RegExp('<edge id="' + id + '"[\\s\\S]*?<y:Path sx="([^"]*)"').exec(t); return m ? +m[1] : null; };
+    var path0 = function (t, id, v) { return t.replace(new RegExp('(<edge id="' + id + '"[\\s\\S]*?<y:Path )[^>]*>'), '$1sx="' + v + '" sy="0.0" tx="0.0" ty="0.0"/>'); };
+    var o = {};
+    var rv = doc([edge('pa', 'P', 'A', [0, 0, 0, 0], 'delta'), edge('pb', 'P', 'B', [0, 0, 0, 0], 'delta'), edge('pc', 'P', 'C', [0, 0, 0, 0], 'delta')], true);
+    var on = SE.beadOn(rv, 'P', 'pa', 'pb'); o.revCentre = sx(on, 'pc');
+    o.revResidue = sx(SE.beadsFit(path0(path0(on, 'pb', '0.00001'), 'pc', '0.00001'), null), 'pc');
+    var rs = doc([edge('pa', 'P', 'A', [0, 0.3, 0, 0], 'delta'), edge('pb', 'P', 'B', [0, 0, 0, 0], 'delta')]), rr = SE.reversibility(rs, 'P');
+    o.offResidue = !!rr && rr.rev === 1 && SE.beadCan(rs, 'P');
+    var ir = doc([edge('ap', 'A', 'P', [0, 0, -18, 0]), edge('pb', 'P', 'B', [18, 0, 0, 0], 'delta'), edge('pc', 'P', 'C', [-18, 0, 0, 0], 'delta')], true);
+    o.irrExtra = sx(SE.beadOn(ir, 'P', 'ap', 'pb'), 'pc');
+    var stale = ir.replace('<y:GenericNode configuration="com.yworks.sbgn.Process">', '<y:GenericNode configuration="com.yworks.sbgn.Process"><y:StyleProperties><y:Property class="java.lang.String" name="' + M + '" value="pc pb 0.5"/></y:StyleProperties>');
+    o.staleKept = !!SE.beadOf(SE.beadsFit(stale, null), 'P');
+    var two = SE.beadOn(doc([edge('pa', 'P', 'A', [-19, 0, 0, 0], 'delta'), edge('pb', 'P', 'B', [19, 0, 0, 0], 'delta')]), 'P', 'pa', 'pb');
+    var irr = SE.beadsFit(SE.reversible(two, 'P', false, ['n1']), null), b = SE.beadOf(irr, 'P');
+    o.irrBead = b && b.kin === 'n1' && b.kout === 'pb';
+    var one = SE.beadOn(doc([edge('ap', 'A', 'P', [0, 0, -18, 0]), edge('pb', 'P', 'B', [18, 0, 0, 0], 'delta')]), 'P', 'ap', 'pb');
+    var r = GE.clipIn(one, GE.clipOut(one, ['P']), { dx: 10, dy: 10 }), at = r.text.indexOf('<node id="' + r.ids.P + '"'), piece = r.text.slice(at, r.text.indexOf('</node>', at));
+    o.pasteMark = piece.indexOf(M) >= 0; o.pasteStyle = piece.indexOf('StyleProperties') >= 0;
+    return o;
+  }, 'com.yworks.sbgn.style.bead');
+  ok('8. a reversible process: its third production toward its line in at the in tip, ends at the centre', r8.revCentre < 0, r8.revCentre);
+  ok('8. the same with its ends a residue off the centre', r8.revResidue < 0, r8.revResidue);
+  ok('8. off its line, an end a residue off the centre: Make irreversible and Put on line still offered', r8.offResidue);
+  ok('8. an irreversible process: its extra production on the in side goes to the out tip', r8.irrExtra > 0, r8.irrExtra);
+  ok('8. a mark naming a production as the line in of an irreversible process: freed', !r8.staleKept);
+  ok('8. Make irreversible on its line: its line in turned, still on its line', r8.irrBead);
+  ok('8. a GraphML process copied alone: no mark, no empty style properties', !r8.pasteMark && !r8.pasteStyle, JSON.stringify(r8));
+  await page.close();
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok'); process.exit(bad ? 1 : 0);

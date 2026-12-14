@@ -396,12 +396,14 @@
         return tag;
       });
       s = retag(s, /<data(?=[\s>\/])[^>]*>/, function (tag) { var k = attrOf(tag, 'key'); return k != null && kmap[k] != null ? attrSet(tag, 'key', kmap[k]) : tag; });
-      s = retag(s, /<y:Property(?=[\s>\/])[^>]*>/, function (tag) {   // a process on its line: its two lines by their new ids (copied without them, the next fit frees it)
+      var cut = false;
+      s = retag(s, /<y:Property(?=[\s>\/])[^>]*>/, function (tag) {   // a process on its line: its two lines by their new ids, else the mark goes (copied without them, a free process)
         if (attrOf(tag, 'name') !== 'com.yworks.sbgn.style.bead') return tag;
         var q = (attrOf(tag, 'value') || '').trim().split(/\s+/);
-        if (q.length < 2 || ids[q[0]] == null || ids[q[1]] == null) return tag;
+        if (q.length < 2 || ids[q[0]] == null || ids[q[1]] == null) { if (!/\/>$/.test(tag)) return tag; cut = true; return '\u0000'; }
         q[0] = ids[q[0]]; q[1] = ids[q[1]]; return attrSet(tag, 'value', q.join(' '));
       });
+      if (cut) s = s.replace(/\n?[ \t]*\u0000/g, '').replace(/\n?[ \t]*<y:StyleProperties>\s*<\/y:StyleProperties>/g, '');   // with its line, and its style properties when they held nothing else
       s = retag(s, /<[^>!?]*\s(?:refid|iconData)\s*=[^>]*>/, function (tag) { ['refid', 'iconData'].forEach(function (a) { var r = attrOf(tag, a); if (r != null && rmap[r] != null) tag = attrSet(tag, a, rmap[r]); }); return tag; });
       return shift(s, o.dx || 0, o.dy || 0);
     };

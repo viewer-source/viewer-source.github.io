@@ -3247,7 +3247,7 @@
   // puts antennas (the nearer of horizontal or vertical, side / 2 + the antenna out: antFor); [in, out]
   function isGate(G, id) { return /\.Operator$/.test(G.node[id].geo.parentNode.getAttribute('configuration') || ''); }
   function hubPorts(G, pid, toward, asIn, S, opt) {   // S: the SBGN-ML file read, for its ports; opt.ant: the antenna for ports worked out
-    var n = G.node[pid], b = n.box, c = centre(b), pin = null, pout = null, nz = function (x, y) { return Math.abs(x) > 1e-9 || Math.abs(y) > 1e-9; };
+    var n = G.node[pid], b = n.box, c = centre(b), pin = null, pout = null, near = opt && opt.near || 1e-9, nz = function (x, y) { return Math.abs(x) > near || Math.abs(y) > near; };   // opt.near: an end this close to the centre read as at it
     Object.keys(G.edge).forEach(function (k) {
       var e = G.edge[k], h = headOf(e);
       if (e.t === pid && h === 'none' && nz(e.off[2], e.off[3]) && !pin) pin = [e.off[2], e.off[3]];
@@ -3371,18 +3371,27 @@
   // a gate's. The new arcs carry the line's colour, width and dash, not the file arc's notes or annotation. ids: one new edge id for each arc turned (the
   // old ids marked deleted for write()). reversibility(g, id) -> null for no process, else { can: the consumptions
   // Make reversible would turn, rev: the productions on the port-in side Make irreversible would turn back }
-  function revSides(G, pid, opt) {   // [consumptions, productions on the port-in side, productions]
-    var n = G.node[pid], c = centre(n.box), es = Object.keys(G.edge).map(function (k) { return G.edge[k]; });
+  function fluxAt(G, pid) {   // [consumptions, productions] of process pid: its lines from and to entities, never a gate's or another process's
+    var es = Object.keys(G.edge).map(function (k) { return G.edge[k]; });
     var ent = function (x) { return G.node[x] && !/\.(Process|Operator)$/.test(G.node[x].geo.parentNode.getAttribute('configuration') || ''); };   // an entity, not a gate or another process
-    var cons = es.filter(function (e) { return e.t === pid && headOf(e) === 'none' && ent(e.s); });
-    var prods = es.filter(function (e) { return e.s === pid && headOf(e) === ARROW.production && ent(e.t); });
+    return [es.filter(function (e) { return e.t === pid && headOf(e) === 'none' && ent(e.s); }), es.filter(function (e) { return e.s === pid && headOf(e) === ARROW.production && ent(e.t); })];
+  }
+  // the port-in side: on its line, its line in; off it, the file's own ports (.1), else the ports its ends give. b: the
+  // process's place on its line (undefined: the mark its file holds; null: read as off its line)
+  function revSides(G, pid, opt, b) {   // [consumptions, productions on the port-in side, productions]
+    var n = G.node[pid], c = centre(n.box), fl = fluxAt(G, pid), cons = fl[0], prods = fl[1];
     if (!prods.length) return [[], [], prods];   // no production: turning its consumptions would draw the reaction backwards
     if (cons.length || prods.length < 2) return [cons, [], prods];
-    var dir = function (e) { return Math.abs(e.off[0]) > 1e-9 || Math.abs(e.off[1]) > 1e-9 ? [e.off[0], e.off[1]] : (function (f) { return [f[0] - c[0], f[1] - c[1]]; })(e.pts.length ? e.pts[0] : centre(G.node[e.t].box)); };
-    var S = opt && opt.sbgn ? sbgn(opt.sbgn, opt) : null, f = S && S.glyph[pid], fp = f ? kids(f.el, 'port') : [], pin;
-    if (fp.length >= 2) { var fc = centre(f.box), q1 = xy(fp[0]); pin = [q1[0] - fc[0], q1[1] - fc[1]]; }   // the file's own ports: its first (.1) is in, SBGN-ML's way
-    else { var pp = hubPorts(G, pid, null, true, S); pin = pp[0] || (function (d) { return [-d[0], -d[1]]; })(dir(prods[0])); }
-    var ins = prods.filter(function (e) { var d = dir(e); return d[0] * pin[0] + d[1] * pin[1] > 0; });
+    var dir = function (e) { return Math.hypot(e.off[0], e.off[1]) > 0.5 ? [e.off[0], e.off[1]] : (function (f) { return [f[0] - c[0], f[1] - c[1]]; })(e.pts.length ? e.pts[0] : centre(G.node[e.t].box)); };   // an end within half a unit of the centre (a residue, a yEd file's centre) read by where the line goes
+    if (b === undefined) b = beadOfR(n.geo.parentNode);
+    var tr = b ? beadTrack(G, pid, b) : null, S = !tr && opt && opt.sbgn ? sbgn(opt.sbgn, opt) : null, f = S && S.glyph[pid], fp = f ? kids(f.el, 'port') : [], pin;
+    if (tr) pin = [-tr.u[0], -tr.u[1]];   // on its line: the side of its line in
+    else if (fp.length >= 2) { var fc = centre(f.box), q1 = xy(fp[0]); pin = [q1[0] - fc[0], q1[1] - fc[1]]; }   // the file's own ports: its first (.1) is in, SBGN-ML's way
+    else { var pp = hubPorts(G, pid, null, true, S, { near: 0.5 }); pin = pp[0] || (function (d) { return [-d[0], -d[1]]; })(dir(prods[0])); }
+    var ins = prods.filter(function (e) {
+      if (tr) { var id = e.el.getAttribute('id'); if (id === b.kin) return true; if (id === b.kout) return false; }
+      var d = dir(e); return d[0] * pin[0] + d[1] * pin[1] > 1e-3 * Math.hypot(d[0], d[1]) * Math.hypot(pin[0], pin[1]);   // across the axis: out
+    });
     return [cons, ins.length < prods.length ? ins : [], prods];
   }
   function reversibility(t, pid, opt) {
@@ -3401,7 +3410,7 @@
     var bd = beadOfR(G.node[pid].geo.parentNode), was = turn.map(function (e) { return e.el.getAttribute('id'); });
     t = arcRemove(t, was, opt);
     t = edgesIn(t, gml(t, opt), list);
-    if (bd) {   // on its line: its line in or out turned is the new arc
+    if (bd && (was.indexOf(bd.kin) >= 0 || was.indexOf(bd.kout) >= 0)) {   // on its line: its line in or out turned is the new arc
       var nid = function (id) { var k = was.indexOf(id); return k >= 0 ? ids[k] : id; }, G2 = gml(t, opt), T2 = new Tags(t, G2.doc);
       setBead(T2, G2.node[pid].geo.parentNode, { kin: nid(bd.kin), kout: nid(bd.kout), f: bd.f });
       t = T2.text();
@@ -4520,7 +4529,7 @@
       ids[i] = n; used[n] = 1;
     });
     Array.prototype.slice.call(W.documentElement.getElementsByTagName('*')).forEach(function (e) {   // a process on its line: its mark names the copy's two lines, else it goes (pasted without them, the copy is a free process)
-      var v = e.getAttribute('bead'), q = v != null ? v.trim().split(/\s+/) : null;
+      var v = e.namespaceURI === DRAWING && e.localName === 'drawing' ? e.getAttribute('bead') : null, q = v != null ? v.trim().split(/\s+/) : null;   // only the drawing record's mark (beadDrawings)
       if (!q) return;
       if (q.length >= 2 && ids[q[0]] != null && ids[q[1]] != null) { q[0] = ids[q[0]]; q[1] = ids[q[1]]; e.setAttribute('bead', q.join(' ')); return; }
       e.removeAttribute('bead');
@@ -4645,7 +4654,8 @@
     var ei = G.edge[b.kin], eo = G.edge[b.kout];
     if (!ei || !eo || b.kin === b.kout || !beadable(G, pid)) return null;
     var inEnd = ei.t === pid, outEnd = eo.t === pid;
-    if ((!inEnd && ei.s !== pid) || (!outEnd && eo.s !== pid) || arcRole(G, ei, pid, inEnd) === 'mod' || arcRole(G, eo, pid, outEnd) !== 'out') return null;   // a reversible process's line in is a production
+    if ((!inEnd && ei.s !== pid) || (!outEnd && eo.s !== pid) || arcRole(G, ei, pid, inEnd) === 'mod' || arcRole(G, eo, pid, outEnd) !== 'out') return null;
+    if (arcRole(G, ei, pid, inEnd) === 'out') { var fl = fluxAt(G, pid); if (fl[0].length || fl[1].length < 2 || fl[1].indexOf(ei) < 0) return null; }   // a production as its line in only for a reversible process (no consumption, productions both ways)
     var far = function (e, atEnd) {   // the point beyond the process on arc e, and the node when it is that node's end
       if (e.pts.length) return { P: atEnd ? e.pts[e.pts.length - 1] : e.pts[0], n: null };
       var n = G.node[atEnd ? e.s : e.t];
@@ -4683,25 +4693,21 @@
     var o = offAt(e, atEnd), d = Math.hypot(o[0], o[1]);
     return d > 0.5 ? (role === 'in' ? [-o[0] / d, -o[1] / d] : [o[0] / d, o[1] / d]) : null;
   }
+  // the side of the process each end of pid is on ('in', 'out', 'mod'): its line in and out by the bead b (null: not on
+  // its line), a production on the port-in side of a reversible process 'in' (revSides: by its line's axis on a line,
+  // else by its ports), else by its role
+  function beadSides(G, pid, b, opt) {
+    var rin = revSides(G, pid, opt, b || null)[1];
+    return arcsAt(G, pid).map(function (a) {
+      a.side = a.role === 'mod' ? 'mod' : b && a.id === b.kin ? 'in' : b && a.id === b.kout ? 'out' : a.role === 'out' && rin.indexOf(a.e) >= 0 ? 'in' : a.role;
+      return a;
+    });
+  }
   // the process put along u at centre c (null: where it is): its box, every consumption and production at the tips (on the
   // level box's outline with opt.beadEnds 'outline'), a
   // modulation's end turned round the centre by as much as the process turned
-  // the side of the process each end of pid is on ('in', 'out', 'mod'): its line in and out by the bead b, a production
-  // by where it leaves against the line out (a reversible process's productions on both sides), else by its role
-  function beadSides(G, pid, b) {
-    var A = arcsAt(G, pid), ko = b ? A.filter(function (a) { return a.id === b.kout; })[0] : null, ref = ko ? offAt(ko.e, ko.atEnd) : null;
-    if (ref && Math.hypot(ref[0], ref[1]) <= 0.5) ref = null;
-    A.forEach(function (a) {
-      if (a.role === 'mod') a.side = 'mod';
-      else if (b && a.id === b.kin) a.side = 'in';
-      else if (b && a.id === b.kout) a.side = 'out';
-      else if (a.role === 'out' && ref) { var o = offAt(a.e, a.atEnd); a.side = o[0] * ref[0] + o[1] * ref[1] < 0 ? 'in' : 'out'; }
-      else a.side = a.role;
-    });
-    return A;
-  }
   function beadSet(T, G, pid, u, c, opt, b) {
-    var n = G.node[pid], w = n.box[2], h = n.box[3], ends = beadSides(G, pid, b), u0 = null;
+    var n = G.node[pid], w = n.box[2], h = n.box[3], ends = beadSides(G, pid, b, opt), u0 = null;
     var R = opt && opt.beadEnds === 'outline' ? outlineAt(w, h, u) : beadReach(G, pid, opt);   // the ends at the tips, or on the level box's outline
     ends.some(function (a) { return a.side !== 'mod' && (u0 = axisOf(a.e, a.atEnd, a.side)); });
     var dth = u0 ? Math.atan2(u[1], u[0]) - Math.atan2(u0[1], u0[0]) : 0, cs = Math.cos(dth), sn = Math.sin(dth);
@@ -4717,14 +4723,10 @@
     beadSet(T, G, pid, tr.u, [tr.S[0] + tr.u[0] * s, tr.S[1] + tr.u[1] * s], opt, b);
   }
   function beadOf(t, pid, opt) { if (t.indexOf(BEAD) < 0) return null; var G = gml(t, opt); return G.node[pid] ? beadOfR(G.node[pid].geo.parentNode) : null; }
-  function beadIO(G, pid, opt) {   // the ends of a process not yet on its line, each with its side: a reversible one's productions on its port-in side are its lines in
-    var rin = revSides(G, pid, opt)[1];
-    return arcsAt(G, pid).map(function (a) { a.side = a.role === 'out' && rin.indexOf(a.e) >= 0 ? 'in' : a.role; return a; });
-  }
   function beadPair(t, pid, ids, opt) {
     var G = gml(t, opt);
     if (!beadable(G, pid)) return null;
-    var A = beadIO(G, pid, opt), ins = A.filter(function (a) { return a.side === 'in'; }), outs = A.filter(function (a) { return a.side === 'out'; });
+    var A = beadSides(G, pid, null, opt), ins = A.filter(function (a) { return a.side === 'in'; }), outs = A.filter(function (a) { return a.side === 'out'; });
     var pick = function (L) { if (L.length === 1) return L[0].id; var s = L.filter(function (a) { return (ids || []).indexOf(a.id) >= 0; }); return s.length === 1 ? s[0].id : null; };
     var b = { kin: pick(ins), kout: pick(outs), f: 0.5 };
     return b.kin && b.kout && beadTrack(G, pid, b) ? { kin: b.kin, kout: b.kout } : null;
@@ -4734,7 +4736,7 @@
   function beadCan(t, pid, opt) {
     var G = gml(t, opt);
     if (!beadable(G, pid)) return false;
-    var A = beadIO(G, pid, opt);
+    var A = beadSides(G, pid, null, opt);
     return A.some(function (i) { return i.side === 'in' && A.some(function (o) { return o.side === 'out' && !!beadTrack(G, pid, { kin: i.id, kout: o.id, f: 0.5 }); }); });
   }
   function beadOn(t, pid, kin, kout, opt) {
@@ -4750,7 +4752,7 @@
     var G = gml(t, opt), n = G.node[pid], b = n && beadOfR(n.geo.parentNode);
     if (!b) return t;
     var T = new Tags(t, G.doc), u0 = null;
-    beadSides(G, pid, b).some(function (a) { return a.side !== 'mod' && (u0 = axisOf(a.e, a.atEnd, a.side)); });
+    beadSides(G, pid, b, opt).some(function (a) { return a.side !== 'mod' && (u0 = axisOf(a.e, a.atEnd, a.side)); });
     setBead(T, n.geo.parentNode, null);
     var free = opt && opt.beadEnds ? Object.assign({}, opt, { beadEnds: null }) : opt;   // a free process's ends at its tips again
     if (u0) beadSet(T, G, pid, Math.abs(u0[0]) >= Math.abs(u0[1]) ? [u0[0] >= 0 ? 1 : -1, 0] : [0, u0[1] >= 0 ? 1 : -1], null, free, b);

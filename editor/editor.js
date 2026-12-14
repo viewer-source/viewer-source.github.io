@@ -629,14 +629,20 @@
               var k = attrOf2(tag, "key");
               return k != null && kmap[k] != null ? attrSet(tag, "key", kmap[k]) : tag;
             });
+            var cut3 = false;
             s = retag(s, /<y:Property(?=[\s>\/])[^>]*>/, function(tag) {
               if (attrOf2(tag, "name") !== "com.yworks.sbgn.style.bead") return tag;
               var q = (attrOf2(tag, "value") || "").trim().split(/\s+/);
-              if (q.length < 2 || ids[q[0]] == null || ids[q[1]] == null) return tag;
+              if (q.length < 2 || ids[q[0]] == null || ids[q[1]] == null) {
+                if (!/\/>$/.test(tag)) return tag;
+                cut3 = true;
+                return "\0";
+              }
               q[0] = ids[q[0]];
               q[1] = ids[q[1]];
               return attrSet(tag, "value", q.join(" "));
             });
+            if (cut3) s = s.replace(/\n?[ \t]*\u0000/g, "").replace(/\n?[ \t]*<y:StyleProperties>\s*<\/y:StyleProperties>/g, "");
             s = retag(s, /<[^>!?]*\s(?:refid|iconData)\s*=[^>]*>/, function(tag) {
               ["refid", "iconData"].forEach(function(a) {
                 var r = attrOf2(tag, a);
@@ -2288,6 +2294,8 @@
       beside: function() {
         return null;
       },
+      ports: sbNow,
+      // the file whose ports give a process's in and out sides (sbgn_edit revSides), for Put on line as for Make reversible
       beads: function() {
         return !!shared.sb && isSb(shared.sb.base || "");
       },
@@ -25856,6 +25864,10 @@
   function beadOpt() {
     return shared.F.beads && shared.F.beads() === "outline" ? { beadEnds: "outline" } : void 0;
   }
+  function beadIoOpt() {
+    var o = beadOpt();
+    return shared.F.ports ? Object.assign({ sbgn: shared.F.ports() }, o) : o;
+  }
   function beadSlide(d) {
     if (d.n == null || !mv || mv.n.size !== 1 || !mv.n.has(d.n) || mv.p.size) return;
     if (d.rail === void 0) d.rail = beadIds().indexOf(nodes2[d.n].id) >= 0 ? window.sbgn_edit.beadRail(shared.text, nodes2[d.n].id, beadOpt()) : null;
@@ -27073,8 +27085,8 @@
       if (!gate && V.beads && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {
         var es = shared.selE.map(function(k) {
           return edges2[k].id;
-        }), pr = SE.beadPair(shared.text, id, es, beadOpt());
-        if (!pr && !SE.beadCan(shared.text, id, beadOpt())) return r;
+        }), io = beadIoOpt(), pr = SE.beadPair(shared.text, id, es, io);
+        if (!pr && !SE.beadCan(shared.text, id, io)) return r;
         r.bead = { label: "Put on line", why: pr ? "" : "Select one line in and one out", go: function() {
           if (pr) commit(SE.beadOn(shared.text, id, pr.kin, pr.kout, beadOpt()), { name: "put on line", sel: [id], selE: es });
         } };

@@ -36,6 +36,13 @@ function viewerHunks() {
     var page = await b.newPage({ viewport: { width: 1600, height: 1000 } });
     page.on('pageerror', function (e) { errs.push(e.message); });
     await page.addInitScript(function () { try { localStorage.setItem('atlas-edit-level', 'full'); } catch (e) {} });
+    await page.addInitScript(function () {   // a menu row's own name: its first words, never a submenu's arrow or key; a row whose first child is an element read whole
+      window.m2RowName = function (c) {
+        if (c.classList.contains('m2-sep')) return '|';
+        var b = c.querySelector('button') || c, t = Array.prototype.filter.call(b.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim(); })[0];
+        return t ? t.nodeValue.trim() : b.textContent.trim();
+      };
+    });
     if (local) {
       await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
       await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
@@ -54,7 +61,7 @@ function viewerHunks() {
     await page.keyboard.press('Escape'); await page.mouse.click(x, y, Object.assign({ button: 'right' }, opts || {})); await page.waitForTimeout(150);
     return page.evaluate(function (cd) {
       var m = document.querySelector('.m2-cx:not(.m2-me-card)'); if (!m) return null;
-      var rows = Array.prototype.map.call(m.children, function (c) { return c.classList.contains('m2-sep') ? '|' : c.classList.contains('m2-cx-head') ? null : (c.querySelector('button') || c).childNodes[0].nodeValue.trim(); }).filter(function (x) { return x !== null; });
+      var rows = Array.prototype.map.call(m.children, function (c) { return c.classList.contains('m2-cx-head') ? null : window.m2RowName(c); }).filter(function (x) { return x !== null; });
       var ed = document.querySelector('.m2.m2-editing, .m2-editing') ? true : false;
       return { rows: rows, id: window.m2Menus.which(m, ed, cd) };
     }, !!page.mapShown && page.mapShown.format === 'CellDesigner');   // the format of the map shown, never of the address
@@ -81,7 +88,7 @@ function viewerHunks() {
   for (var ls of [['#m2-list .m2-map:not(.m2-on):not(.m2-binned) >> nth=3', 'list-map'], ['#m2-list .m2-group:not(.m2-bin) >> nth=1', 'list-group'], ['#m2-list .m2-binned >> nth=0', 'list-deleted-map']]) {
     var le = await page.$(ls[0]); if (!le) continue; await le.scrollIntoViewIfNeeded(); await page.waitForTimeout(200); var lr = await le.boundingBox(); if (!lr) continue;
     await page.keyboard.press('Escape'); await page.mouse.click(lr.x + 20, lr.y + lr.height / 2, { button: 'right' }); await page.waitForTimeout(250);
-    var lm = await page.evaluate(function () { var m = document.querySelector('.m2-cx'); return m && Array.prototype.map.call(m.children, function (c) { return c.classList.contains('m2-sep') ? '|' : (c.querySelector('button') || c).childNodes[0].nodeValue.trim(); }); });   // a submenu's own name, not its arrow
+    var lm = await page.evaluate(function () { var m = document.querySelector('.m2-cx'); return m && Array.prototype.map.call(m.children, window.m2RowName); });
     if (lm) seen[ls[1] + ' :: ' + lm.join(' / ')] = { id: ls[1], rows: lm, from: 'the list' };
   }
   await page.keyboard.press('Escape');
