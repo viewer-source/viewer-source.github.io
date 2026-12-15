@@ -30594,7 +30594,8 @@
     var out = [];
     A.forEach(function(p, j) {
       var q = A[(j + 1) % A.length];
-      if (A.length > 1 && joined2[p.i + "," + q.i]) return;
+      var span = q.a + (j + 1 >= A.length ? TAU : 0) - p.a;
+      if (A.length > 1 && joined2[p.i + "," + q.i] && span <= Math.PI + 1e-9) return;
       var from = p.a + leave(p.i, p.a, 1), to = q.a + (j + 1 >= A.length ? TAU : 0) - leave(q.i, q.a, -1);
       if (to - from > 1e-3) out.push([from, to]);
     });
@@ -31335,6 +31336,7 @@
       return rel(p.a) - rel(q.a);
     });
     var nx = o[0].j, pv = o[o.length - 1].j, own2 = owned();
+    if (rel(o[0].a) + TAU - rel(o[o.length - 1].a) > Math.PI + 1e-9) return false;
     return edges2.some(function(e) {
       return own2.get(e.id) === k && (e.s === nx && e.t === pv || e.s === pv && e.t === nx);
     });
