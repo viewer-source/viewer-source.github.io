@@ -751,9 +751,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       var L = list(), on = order.map(function (i) { var id = nodes2[i].id, o = []; L.forEach(function (c, k) { if (c.m.indexOf(id) >= 0) o.push(k); }); return o; });
       if (!on.some(function (o) { return o.length; })) return { ms: order, fix: [], on: [] };
       if (L.some(function (c) { var n = 0; order.forEach(function (i) { if (c.m.indexOf(nodes2[i].id) >= 0) n++; }); return n === order.length; })) return null;   // the loop on a circle already
-      var touch = []; on.forEach(function (o) { o.forEach(function (k) { if (touch.indexOf(k) < 0) touch.push(k); }); });
-      if (touch.length > 1 || mainOf(touch[0], L) >= 0) return null;   // joined to a main only (main-circle.md N1): not a loop touching two circles (two joined circles share no item), nor one joined to a joined circle
-      // the items on that circle make one run along the loop (circles-spaces.md, rules 6 and 7): its two ends are the
+      // the items on circles make one run along the loop (circles-spaces.md, rules 6 and 7): its two ends are the
       // crossing items, members of both (a molecule crossing at its centre, a process at the port its outside neighbour's
       // line meets; one process alone at both its ports); the items between them stay the first circle's alone
       var n = order.length, onM = order.map(function (i, j) { return on[j].length > 0; }), starts = [];
@@ -761,6 +759,14 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (starts.length !== 1) return null;
       var s0 = starts[0], e0 = s0;
       while (onM[(e0 + 1) % n]) e0 = (e0 + 1) % n;
+      // joined to a main only (main-circle.md N1): the run on one circle that is no joined circle; its ends on that circle
+      // alone (two joined circles share no item); an item between them may be a crossing item of another joined circle
+      // of the same main (malate, the glyoxylate circle's, on the methylcitrate cycle's stretch)
+      var run = []; for (var j0 = s0; ; j0 = (j0 + 1) % n) { run.push(j0); if (j0 === e0) break; }
+      var mk = on[s0].filter(function (k) { return mainOf(k, L) < 0 && run.every(function (j) { return on[j].indexOf(k) >= 0; }); });
+      if (mk.length !== 1) return null;
+      mk = mk[0];
+      if (on[s0].length > 1 || on[e0].length > 1 || run.some(function (j) { return on[j].some(function (k) { return k !== mk && mainOf(k, L) !== mk; }); })) return null;
       var first = order[s0], last = order[e0], prev = order[(s0 - 1 + n) % n], next = order[(e0 + 1) % n];
       var fix = first === last ? [first] : [first, last], pts = [];
       var portTo = function (i, o) { var t = {}; t[o] = 1; var r = rolesTo(i, t); return r['in'] ? 'in' : r.out ? 'out' : null; };
@@ -771,7 +777,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       });
       var ms = order.filter(function (i, j) { return !onM[j] || fix.indexOf(i) >= 0; });
       if (pts.length < 1 || pts.length > 2 || ms.length - fix.length < 3) return null;
-      return { ms: ms, fix: fix, on: [on[s0][0]], pts: pts };
+      return { ms: ms, fix: fix, on: [mk], pts: pts };
     }
     // the second crossing of two circles through point P, one centred at O, the other at C: P mirrored across their centres' line
     function crossing(O, Cc, P) {

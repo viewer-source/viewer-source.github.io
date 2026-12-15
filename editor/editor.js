@@ -30226,13 +30226,6 @@
       });
       return n2 === order.length;
     })) return null;
-    var touch = [];
-    on2.forEach(function(o) {
-      o.forEach(function(k) {
-        if (touch.indexOf(k) < 0) touch.push(k);
-      });
-    });
-    if (touch.length > 1 || mainOf(touch[0], L) >= 0) return null;
     var n = order.length, onM = order.map(function(i, j) {
       return on2[j].length > 0;
     }), starts = [];
@@ -30242,6 +30235,23 @@
     if (starts.length !== 1) return null;
     var s0 = starts[0], e0 = s0;
     while (onM[(e0 + 1) % n]) e0 = (e0 + 1) % n;
+    var run = [];
+    for (var j0 = s0; ; j0 = (j0 + 1) % n) {
+      run.push(j0);
+      if (j0 === e0) break;
+    }
+    var mk = on2[s0].filter(function(k) {
+      return mainOf(k, L) < 0 && run.every(function(j) {
+        return on2[j].indexOf(k) >= 0;
+      });
+    });
+    if (mk.length !== 1) return null;
+    mk = mk[0];
+    if (on2[s0].length > 1 || on2[e0].length > 1 || run.some(function(j) {
+      return on2[j].some(function(k) {
+        return k !== mk && mainOf(k, L) !== mk;
+      });
+    })) return null;
     var first = order[s0], last = order[e0], prev = order[(s0 - 1 + n) % n], next = order[(e0 + 1) % n];
     var fix = first === last ? [first] : [first, last], pts = [];
     var portTo = function(i, o) {
@@ -30265,7 +30275,7 @@
       return !onM[j] || fix.indexOf(i) >= 0;
     });
     if (pts.length < 1 || pts.length > 2 || ms.length - fix.length < 3) return null;
-    return { ms, fix, on: [on2[s0][0]], pts };
+    return { ms, fix, on: [mk], pts };
   }
   function crossing(O, Cc, P) {
     var d = [Cc[0] - O[0], Cc[1] - O[1]], l = d[0] * d[0] + d[1] * d[1] || 1, t = ((P[0] - O[0]) * d[0] + (P[1] - O[1]) * d[1]) / l, f = [O[0] + t * d[0], O[1] + t * d[1]];

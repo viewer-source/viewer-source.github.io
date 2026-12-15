@@ -24,8 +24,15 @@
 //   circle not under its floor. Shift drag of m0: the second circle removed. The first circle's Diameter typed: the
 //   second fitted again through m0 and m1 where they went. The second circle moved and its Diameter typed: the first
 //   circle, m0 and m1 where they were, the second still through both.
+// Part 4 (N1, two joined circles crossing): main-two-joined-tca (the base map of the demo's citric acid, glyoxylate
+//   and methylcitrate cycles): the citric acid cycle made, the glyoxylate loop joined at isocitrate and malate, then
+//   the methylcitrate loop joined at oxaloacetate and succinate, offered though its stretch on the main passes malate
+//   (the glyoxylate circle's crossing item, staying the main's). The two joined circles share no member. Malate slid
+//   along the main by an arrow key: the glyoxylate circle fitted again, the methylcitrate circle where it was;
+//   succinate by an arrow key: the methylcitrate circle fitted again, the glyoxylate circle where it was; the main
+//   moved: both carried. Every member on its circles, one undo step each.
 // Nothing is saved (no token). No script error.
-//   node tests/circle-main.js [base address] [viewer folder] --data=<clone of the site's data repository> [--only=1|2|3]
+//   node tests/circle-main.js [base address] [viewer folder] --data=<clone of the site's data repository> [--only=1|2|3|4]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
@@ -267,6 +274,37 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     ok(t2 + ', B moved: A and D where they were, m1 where it was', !same(U0.L[1], back(U4.L[1]), 1) && same(U0.L[0], back(U4.L[0])) && same(U0.L[2], back(U4.L[2])) && near(cen(U0.B.m1), [cen(U4.B.m1)[0] - g[0], cen(U4.B.m1)[1] - g[1]], 0.01), JSON.stringify([g, U0.L, U4.L]));
     ok(t2 + ', B moved: every member on its circles', !allOn(U4, isP2).length, JSON.stringify(allOn(U4, isP2)));
     await undo(t2 + ', B moved', U0);
+  }
+  if (!only || only === '4') {
+    var t4 = 'part 4 (N1, two joined circles crossing)';
+    var TCA = ['oaa', 'pCS', 'cit', 'pACN', 'icit', 'pIDH', 'akg', 'pOGDH', 'sca', 'pSCS', 'suc', 'pSDH', 'fum', 'pFUM', 'mal', 'pMDH'];
+    var GLX = ['icit', 'pICL', 'glx', 'pMS', 'mal', 'pMDH', 'oaa', 'pCS', 'cit', 'pACN'];
+    var MCC = ['oaa', 'pPRPC', 'mcit', 'pPRPD', 'mcac', 'pACNB', 'micit', 'pPRPB', 'suc', 'pSDH', 'fum', 'pFUM', 'mal', 'pMDH'];
+    await openFile(path.join(DIR, 'main-two-joined-tca.sbgn'));
+    await tick('m2-set-ring', true); await tick('m2-set-bead', true);
+    ok(t4 + ': the citric acid cycle made', await makeOn(TCA, 'akg'));
+    ok(t4 + ': the glyoxylate loop, joined at isocitrate and malate, made', await makeOn(GLX, 'glx'));
+    ok(t4 + ': the methylcitrate loop, joined at oxaloacetate and succinate past malate, offered', await makeOn(MCC, 'mcac'));
+    var W0 = await state(), isP4 = await procs();
+    ok(t4 + ': three circles, the two joined ones sharing no member', W0.L.length === 3 && !W0.L[1].m.some(function (id) { return W0.L[2].m.indexOf(id) >= 0; }) && ['icit', 'mal'].every(function (id) { return W0.L[1].m.indexOf(id) >= 0; }) && ['oaa', 'suc'].every(function (id) { return W0.L[2].m.indexOf(id) >= 0; }) && W0.L[2].m.indexOf('mal') < 0, JSON.stringify(W0.L.map(function (c) { return c.m; })));
+    if (W0.L.length !== 3) throw new Error('no third circle');
+    ok(t4 + ': every member on its circles', !allOn(W0, isP4).length, JSON.stringify(allOn(W0, isP4)));
+    var tg = function (id) { var p = cen(W0.B[id]), c = W0.L[0], v = [p[0] - c.x, p[1] - c.y]; return [-v[1], v[0]]; }, arrow = function (t) { return Math.abs(t[0]) > Math.abs(t[1]) ? (t[0] > 0 ? 'ArrowRight' : 'ArrowLeft') : (t[1] > 0 ? 'ArrowDown' : 'ArrowUp'); };
+    var slide = async function (id, moved, kept) {
+      await select([id]); await key(arrow(tg(id))); await key(arrow(tg(id)));
+      var S = await state();
+      ok(t4 + ', ' + id + ' by an arrow key: the main where it was, the circle through it fitted again, the other where it was', same(W0.L[0], S.L[0]) && !near(cen(W0.B[id]), cen(S.B[id]), 0.3) && !same(W0.L[moved], S.L[moved], 0.05) && same(W0.L[kept], S.L[kept]), JSON.stringify([W0.L, S.L]));
+      ok(t4 + ', ' + id + ' by an arrow key: every member on its circles', !allOn(S, isP4).length, JSON.stringify(allOn(S, isP4)));
+      await key('Control+z'); await key('Control+z');
+      ok(t4 + ', ' + id + ': two undo steps, back byte for byte', (await now()) === W0.t);
+    };
+    await slide('mal', 1, 2);
+    await slide('suc', 2, 1);
+    await moveCircle(W0.L[0], 'akg', 'mcac', [30, 20]);
+    var W3 = await state();
+    ok(t4 + ', the main moved: both joined circles carried with their sizes', !same(W0.L[0], W3.L[0], 1) && [1, 2].every(function (k) { return !same(W0.L[k], W3.L[k], 1) && Math.abs(W0.L[k].r - W3.L[k].r) < 0.05; }), JSON.stringify([W0.L, W3.L]));
+    ok(t4 + ', the main moved: every member on its circles', !allOn(W3, isP4).length, JSON.stringify(allOn(W3, isP4)));
+    await undo(t4 + ', the main moved', W0);
   }
   if (!only || only === '3') {
     var t3 = 'part 3 (N3, joined at m0 and m1)', UPM = ['x', 'y'];
