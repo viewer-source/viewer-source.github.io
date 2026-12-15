@@ -229,11 +229,12 @@ import { svList, svParts } from './create.js';
       if (!arc || arc.length < 2) return null;
       var TAU = 2 * Math.PI, last = arc[arc.length - 1], c = Ls.filter(function (q) { return Math.abs(Math.hypot(arc[0][0] - q.x, arc[0][1] - q.y) - q.r) < 0.5 && Math.abs(Math.hypot(last[0] - q.x, last[1] - q.y) - q.r) < 0.5; })[0];
       if (!c) return null;
-      var ang = function (q) { return Math.atan2(q[1] - c.y, q[0] - c.x); }, d0 = 0;
+      var sh = shared.ringShift && c.id && shared.ringShift[c.id], cn = sh ? { x: c.x + sh[0], y: c.y + sh[1], r: c.r } : c;   // a circle carried by the drag (circles.js depPose): the line drawn on it where it is shown
+      var ang = function (q) { return Math.atan2(q[1] - c.y, q[0] - c.x); }, angN = function (q) { return Math.atan2(q[1] - cn.y, q[0] - cn.x); }, d0 = 0;
       for (var i = 1; i < arc.length; i++) { var t = ang(arc[i]) - ang(arc[i - 1]); d0 += Math.atan2(Math.sin(t), Math.cos(t)); }   // the sweep at rest, its sign the way round
-      var sg = d0 < 0 ? -1 : 1, b0 = ang(rn[0]), bw = (((ang(rn[rn.length - 1]) - b0) * sg) % TAU + TAU) % TAU;   // the sweep now, the same way round
+      var sg = d0 < 0 ? -1 : 1, b0 = angN(rn[0]), bw = (((angN(rn[rn.length - 1]) - b0) * sg) % TAU + TAU) % TAU;   // the sweep now, the same way round
       if (Math.abs(d0) * c.r < 1e-6 || bw * c.r < 1e-6) return null;
-      return { c: c, sg: sg, a0: ang(arc[0]), d0: Math.abs(d0), b0: b0, bw: bw, ang: ang };
+      return { c: c, cn: cn, sg: sg, a0: ang(arc[0]), d0: Math.abs(d0), b0: b0, bw: bw, ang: ang };
     }
     // its one point while a drag runs (drawing.js yLines): on the circle midway along the line as it is now, so the
     // renderer draws it along the circle the way it ran at rest, whatever bend points the file holds (none on the rail)
@@ -241,7 +242,7 @@ import { svList, svParts } from './create.js';
       var R = ringWay(k, pp);
       if (!R) return null;
       var a = R.b0 + R.sg * R.bw / 2;
-      return [R.c.x + R.c.r * Math.cos(a), R.c.y + R.c.r * Math.sin(a)];
+      return [R.cn.x + R.cn.r * Math.cos(a), R.cn.y + R.cn.r * Math.sin(a)];
     }
     // a point of its drawing at rest taken along the circle (fullLines, where the renderer does not draw the drag): within
     // E of each end, along the circle, a point turns round the centre with its end (an arrowhead or an end's mark keeps
@@ -254,7 +255,7 @@ import { svList, svParts } from './create.js';
         var t = (((R.ang(p) - R.a0) * R.sg) % TAU + TAU) % TAU, w = Math.hypot(p[0] - c.x, p[1] - c.y);
         if (t > R.d0 && t - R.d0 > (TAU - R.d0) / 2) t -= TAU;   // past the start, not past the end
         var x = t * c.r, x1 = x <= E ? x : x >= Lo - E ? Ln - (Lo - x) : E + (x - E) * (Ln - 2 * E) / (Lo - 2 * E), a = R.b0 + R.sg * x1 / c.r;
-        return [c.x + w * Math.cos(a), c.y + w * Math.sin(a)];
+        return [R.cn.x + w * Math.cos(a), R.cn.y + w * Math.sin(a)];
       };
     }
     function follow(o, n) {

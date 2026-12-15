@@ -13,10 +13,12 @@
 //   cycle, the two rails crossing again only inside oxaloacetate's box.
 // Part 3: two shared molecules (m0 and m1, p0 between them on the first circle): the second loop not offered (one shared
 //   molecule at most); nor the first circle's loop again, nor the chord step k0 from m0 to m1 (one member on no circle).
-// Parts 4 and 5 (piece 5; --only=gestures alone): gestures on joined circles (forgiving.md, points 9, 10, 13): the joint
-//   (oxaloacetate) dragged, moved by an arrow key (both circles moved with it, by the same), dragged with Shift (off both);
-//   the first circle's Diameter typed and the second circle moved (the other carried); oxaloacetate selected with two of
-//   the cycle and dragged (it stays, the others slide), every member of both selected and dragged (both move). After
+// Parts 4 and 5 (--only=gestures alone): gestures on joined circles (main-circle.md N2 to N6; forgiving.md, point 10):
+//   the joint (oxaloacetate) dragged and moved by an arrow key: it slides along the cycle, the cycle unmoved, the
+//   pyruvate circle moved by its shift with its size; dragged with Shift: off the cycle, the pyruvate circle removed; the
+//   cycle's Diameter typed: the pyruvate circle carried, its size kept; the pyruvate circle moved, and its Diameter typed:
+//   the cycle and oxaloacetate where they were, the pyruvate circle through oxaloacetate; oxaloacetate selected with two
+//   of the cycle and dragged (it stays, the others slide), every member of both selected and dragged (both move). After
 //   each: every member on its circles, each circle's own lines as before, one undo step back byte for byte.
 // Nothing is saved (no token). No script error.
 //   node tests/circle-shared.js [base address] [viewer folder] --data=<clone of the site's data repository> [--only=<file>] [--shots=<folder>]
@@ -196,35 +198,41 @@ var PARTS = [
     // part 4: one shared molecule (oxaloacetate, the citric acid copy)
     var t4 = 'part 4 (the joint, oxaloacetate)';
     if (!(await pair('shared-citric-acid-pyruvate', CIT, 'oaa', PYR, 'pyr', true))) { ok(t4 + ': the two circles made', false); throw new Error('no pair'); }
-    var S0 = await state();
+    var S0 = await state(), same = function (c0, c1) { return Math.abs(c0.x - c1.x) < 0.01 && Math.abs(c0.y - c1.y) < 0.01 && Math.abs(c0.r - c1.r) < 0.01; };
+    var oShift = function (S1) { var a = cen(S0.B.oaa), z = cen(S1.B.oaa); return [z[0] - a[0], z[1] - a[1]]; };
+    var carried = function (S1) { var w = oShift(S1), z = moved(S0, S1, 1); return Math.hypot(w[0], w[1]) > 0.3 && Math.hypot(z[0] - w[0], z[1] - w[1]) < 0.5 && Math.abs(S1.L[1].r - S0.L[1].r) < 0.01; };
     await select(['oaa']);
     await dragBy('oaa', [40, 30]);
     await checkAfter(t4 + ', dragged', S0, async function (S1) {
-      var a = moved(S0, S1, 0), z = moved(S0, S1, 1);
-      ok(t4 + ', dragged: both circles moved, by the same', Math.hypot(a[0], a[1]) > 5 && Math.hypot(a[0] - z[0], a[1] - z[1]) < 0.05, JSON.stringify([a, z]));
+      ok(t4 + ', dragged: the cycle unmoved, oxaloacetate slid on it', same(S0.L[0], S1.L[0]) && Math.hypot.apply(null, oShift(S1)) > 5, JSON.stringify([S1.L[0], oShift(S1)]));
+      ok(t4 + ', dragged: the pyruvate circle moved by oxaloacetate\'s shift, its size kept', carried(S1), JSON.stringify([oShift(S1), S1.L[1]]));
       ok(t4 + ', dragged: oxaloacetate on both', S1.L.every(function (c) { return c.m.indexOf('oaa') >= 0; }));
     });
     await select(['oaa']); await key('ArrowRight');
     await checkAfter(t4 + ', an arrow key', S0, async function (S1) {
-      var a = moved(S0, S1, 0), z = moved(S0, S1, 1);
-      ok(t4 + ', an arrow key: both circles moved right, by the same', a[0] > 0 && Math.abs(a[1]) < 0.05 && Math.hypot(a[0] - z[0], a[1] - z[1]) < 0.05, JSON.stringify([a, z]));
+      ok(t4 + ', an arrow key: the cycle unmoved, the pyruvate circle moved by oxaloacetate\'s shift', same(S0.L[0], S1.L[0]) && carried(S1), JSON.stringify([oShift(S1), S1.L]));
     });
     await select(['oaa']);
     await dragBy('oaa', [0, 120], true);
     var S4 = await state();
-    ok(t4 + ', Shift drag: off both circles', S4.L.length === 2 && S4.L.every(function (c) { return c.m.indexOf('oaa') < 0; }), JSON.stringify(S4.L.map(function (c) { return c.m; })));
+    ok(t4 + ', Shift drag: off the cycle, the pyruvate circle removed', S4.L.length === 1 && S4.L[0].m.indexOf('oaa') < 0 && S4.L[0].m.indexOf('cit') >= 0, JSON.stringify(S4.L.map(function (c) { return c.m; })));
     await key('Control+z');
     ok(t4 + ', Shift drag: one undo step, back byte for byte', (await now()) === S0.t);
     await pickCircle(S0.L[0], 'cit', 'pyr');
     await page.fill('#m2-ed-cdiam', String(Math.round(2 * S0.L[0].r) + 40)); await page.press('#m2-ed-cdiam', 'Enter'); await page.waitForTimeout(1800);
     await checkAfter(t4 + ', the first circle\'s Diameter', S0, async function (S1) {
-      ok(t4 + ', the first circle\'s Diameter: the second carried, its size kept', Math.abs(S1.L[0].r - S0.L[0].r - 20) < 0.5 && Math.abs(S1.L[1].r - S0.L[1].r) < 0.05 && Math.hypot.apply(null, moved(S0, S1, 1)) > 5, JSON.stringify(S1.L));
+      ok(t4 + ', the first circle\'s Diameter: the second carried, its size kept', Math.abs(S1.L[0].r - S0.L[0].r - 20) < 0.5 && carried(S1), JSON.stringify(S1.L));
     });
+    var rOk = function (S1) { var p = cen(S1.B.oaa); return Math.abs(Math.hypot(p[0] - S1.L[1].x, p[1] - S1.L[1].y) - S1.L[1].r) <= TOL; };
     var q = await pickCircle(S0.L[1], 'cit', 'pyr');
     await page.mouse.move(q[0], q[1]); await page.mouse.down(); await page.mouse.move(q[0] - 30, q[1] + 25, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(1800);
     await checkAfter(t4 + ', the second circle moved', S0, async function (S1) {
-      var a = moved(S0, S1, 0), z = moved(S0, S1, 1);
-      ok(t4 + ', the second circle moved: the first carried, by the same', Math.hypot(z[0], z[1]) > 5 && Math.hypot(a[0] - z[0], a[1] - z[1]) < 0.05, JSON.stringify([a, z]));
+      ok(t4 + ', the second circle moved: it moved, the cycle and oxaloacetate where they were, it still through oxaloacetate', Math.hypot.apply(null, moved(S0, S1, 1)) > 5 && same(S0.L[0], S1.L[0]) && Math.hypot.apply(null, oShift(S1)) < 0.01 && rOk(S1), JSON.stringify(S1.L));
+    });
+    await pickCircle(S0.L[1], 'cit', 'pyr');
+    await page.fill('#m2-ed-cdiam', String(Math.round(2 * S0.L[1].r) + 40)); await page.press('#m2-ed-cdiam', 'Enter'); await page.waitForTimeout(1800);
+    await checkAfter(t4 + ', the second circle\'s Diameter', S0, async function (S1) {
+      ok(t4 + ', the second circle\'s Diameter: grown, the cycle and oxaloacetate where they were', Math.abs(S1.L[1].r - S0.L[1].r - 20) < 0.5 && same(S0.L[0], S1.L[0]) && Math.hypot.apply(null, oShift(S1)) < 0.01 && rOk(S1), JSON.stringify(S1.L));
     });
     // part 5: several selected with the joint
     var t5 = 'part 5 (several selected)';
