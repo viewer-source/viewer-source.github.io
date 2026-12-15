@@ -3975,6 +3975,14 @@ page, so its styles keep the base they were made on).
   function saveOrder() { try { localStorage.setItem(orderKey, JSON.stringify(order)); } catch (e) {} }
   function orderNow() { return JSON.stringify(order); }
   function orderPut(t) { order = JSON.parse(t); saveOrder(); maps = arrange(maps); buildList(document.getElementById('m2-search').value); }   // an order taken back (the list's undo)
+  function orderSwap(from, to) {   // a reader's map now on the site under another id (own.js withMine): the site's entry takes the record's place in the order
+    var hit = false;
+    Object.keys(order.maps || {}).forEach(function (g) {
+      var ids = order.maps[g]; if (ids.indexOf(from) < 0) return;
+      ids = ids.filter(function (x) { return x !== to; }); ids[ids.indexOf(from)] = to; order.maps[g] = ids; hit = true;
+    });
+    if (hit) saveOrder();
+  }
   // A site map put in another group (own.js moveTo), kept in this browser per page ({ id: group }) whatever the
   // reordering mode; dropped once the site's list gives the map that group (a move written to the site, built)
   var regroupKey = 'atlas-moved:' + location.pathname, regrouped = {};
@@ -6153,6 +6161,7 @@ page, so its styles keep the base they were made on).
     keepRisk: { get: function () { return function (m) { return keepsHere() && atRisk(m && byId[m.id] || m); }; } },   // changes kept in this browser only
     arrived: { get: function () { return arrived; } },
     placeMap: { get: function () { return placeMap; } },
+    orderSwap: { get: function () { return orderSwap; } },
     orderNow: { get: function () { return orderNow; } },
     listRows: { get: function () { return function () { return listRows.slice(); }; } },   // [id, group] for every row of the list, in order
     binShow: { get: function () { return function () { binOpen = true; }; } },   // Deleted opened, for the map shown that went into it

@@ -834,7 +834,7 @@ import { ask, tell } from './say.js';
         if (!s) return;
         var waits = (on && site && site.id === k) || (r.saved != null && r.text !== r.saved);
         if (waits || (r.sha && s.src && s.src !== r.sha && Date.now() - r.at < 3600000)) { held[r.site] = 1; return; }
-        V.arrived[k] = r.site; delete mine[k]; delete mineURLs[k]; mineFlag();
+        V.arrived[k] = r.site; V.orderSwap(k, r.site); delete mine[k]; delete mineURLs[k]; mineFlag();
         V.draftDo('readwrite', function (st) { return st.delete(k); }, 'mine').catch(function () {});
         if (location.hash.slice(1) === k) setTimeout(function () { if (location.hash.slice(1) === k && V.byId[r.site]) V.go(r.site); }, 0);   // shown: the site's map in its place
       });
@@ -2309,7 +2309,7 @@ import { ask, tell } from './say.js';
               if (c) c = Object.assign({}, c, { sent: undefined });
               var cols = c ? JSON.stringify(c) : null, colsWas = fr.cols ? JSON.stringify(JSON.parse(fr.cols)) : null;
               var named = r.title === fr.title, grouped = (r.group || '') === fr.group, colsSame = !cols || cols === colsWas;
-              if (t === fr.saved && named && grouped && colsSame) { V.arrived[k] = fr.site; back++; origDrop(k); return dropCopy(k); }   // unchanged: the site's map in its place
+              if (t === fr.saved && named && grouped && colsSame) { V.arrived[k] = fr.site; V.orderSwap(k, fr.site); back++; origDrop(k); return dropCopy(k); }   // unchanged: the site's map in its place
               return (t === fr.saved ? Promise.resolve(fr.sha) : putOn(fr.path, t, fr.sha).then(function (sha) {
                 return sha === null ? joinBack(fr, t).then(function (x) {   // joined: GitHub's changes in the copy, drawn too
                   t = x.text; join = x.j ? { k: k, j: x.j, other: x.other } : null;

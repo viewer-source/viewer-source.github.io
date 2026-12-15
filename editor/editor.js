@@ -10852,6 +10852,7 @@
         return;
       }
       V.arrived[k] = r.site;
+      V.orderSwap(k, r.site);
       delete mine[k];
       delete mineURLs[k];
       mineFlag();
@@ -13402,6 +13403,7 @@
             var named = r.title === fr.title, grouped = (r.group || "") === fr.group, colsSame = !cols || cols === colsWas;
             if (t === fr.saved && named && grouped && colsSame) {
               V.arrived[k] = fr.site;
+              V.orderSwap(k, fr.site);
               back2++;
               origDrop(k);
               return dropCopy(k);
