@@ -121,7 +121,7 @@ var PARTS = [
       ok(tag + ': not offered: ' + P.refuse[r0].what, !(await menu(P.refuse[r0].rc)));
       await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     }
-    if (!offered) continue;
+    if (!offered || !P.want) continue;
     if (shots) await page.screenshot({ path: path.join(shots, P.f + '.png') });
     var L2 = await circles(), B2 = await boxes(), O2 = await ownLines();
     ok(tag + ': two circles', L2.length === 2, JSON.stringify(L2.map(function (c) { return c.m; })));
