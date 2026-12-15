@@ -436,7 +436,7 @@ page, so its styles keep the base they were made on).
   .m2-set-webro[hidden], .m2-set-msgs[hidden], .m2-set-rm[hidden] { display: none; }
   .m2-safari .m2-set-tick { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; color: var(--m2-muted); }
   .m2-cdsv label span { flex: 0 0 88px; color: var(--m2-text-soft); }
-  .m2-cdsv input, .m2-cdsv select { flex: 1 1 auto; min-width: 0; font: inherit; padding: 2px 4px; border: 1px solid var(--m2-line); border-radius: 4px; background: var(--m2-bg); color: inherit; }
+  .m2-cdsv input, .m2-cdsv select { flex: 1 1 auto; min-width: 0; font: inherit; padding: 2px 4px; border: 1px solid var(--m2-line); border-radius: 4px; background-color: var(--m2-bg); color: inherit; }
   .m2-cdsv, .m2-cdsv:focus, .m2-cdsv input:focus, .m2-cdsv select:focus, .m2-cdsv button:focus { outline: none; box-shadow: none; }   /* quiet: no focus ring or highlight */
   .m2-cdsv input:focus, .m2-cdsv select:focus { border-color: #888; }
   .m2-cdsv ::selection { background: #ddd; color: inherit; }
@@ -462,7 +462,7 @@ page, so its styles keep the base they were made on).
     border: 1px solid var(--m2-frame); border-radius: 4px; background: var(--m2-bg); color: var(--m2-ed-value); font: inherit; -moz-appearance: textfield; }
   #m2-editwin .m2-ed-ptab input[type="number"], #m2-editwin .m2-ed-ptab input.m2-ed-card, #m2-editwin .m2-ed-pc input[type="text"] { width: 64px; }   /* a number or a hex colour needs no more */
   #m2-editwin .m2-ed-ptab input:focus { outline: none; border-color: #70757a; }
-  #m2-editwin .m2-ed-ptab select { box-sizing: border-box; height: 22px; margin: 0; padding: 0 2px; border: 1px solid var(--m2-frame); border-radius: 4px; background: var(--m2-bg); color: var(--m2-ed-value); font: inherit; }   /* a choice in a row (a tag's Orientation): a field as the others, quiet */
+  #m2-editwin .m2-ed-ptab select { box-sizing: border-box; height: 22px; margin: 0; padding: 0 20px 0 4px; border: 1px solid var(--m2-frame); border-radius: 4px; background-color: var(--m2-bg); color: var(--m2-ed-value); font: inherit; }   /* a choice in a row (a tag's Orientation): a field as the others, quiet */
   #m2-editwin .m2-ed-ptab select:focus, #m2-editwin .m2-ed-ptab select:focus-visible { outline: none; border-color: #70757a; }
   #m2-editwin .m2-ed-ptab select:disabled { border-color: transparent; background: transparent; color: #9aa0a6; opacity: 1; }
   #m2-editwin .m2-ed-ptab input:disabled { border-color: transparent; background: transparent; color: #9aa0a6; }   /* shown, not typed: a line's end at a process's or gate's port */
@@ -644,11 +644,15 @@ page, so its styles keep the base they were made on).
   #m2-setwin .m2-set-tick-rec input { margin-top: calc((1lh - 12px) / 2); }
   #m2-setwin .m2-set-itip, #m2-setwin .m2-set-itip:hover { display: inline; padding: 0; border: 0; background: none; color: #80868b; font: inherit; line-height: 1; vertical-align: -0.125em; cursor: pointer; }
   #m2-setwin .m2-set-itip svg { display: block; width: 1em; height: 1em; }
-  #m2-setwin .m2-set-pad select { width: 5.5em; min-width: 56px;   /* one width, so the two boxes line up on the right */
-    font: inherit; padding: 1px 2px; border: 1px solid var(--m2-button, #ccc); border-radius: var(--m2-radius-button, 3px); background: var(--m2-bg); color: var(--m2-ed-value); }
+  #m2-setwin .m2-set-pad select { width: 6.8em; min-width: 56px;   /* one width, so the two boxes line up on the right; 6.8em: Default whole beside the arrow's room */
+    font: inherit; padding: 1px 20px 1px 4px; border: 1px solid var(--m2-button, #ccc); border-radius: var(--m2-radius-button, 3px); background-color: var(--m2-bg); color: var(--m2-ed-value); }
   #m2-setwin .m2-set-pad select:focus { outline: none; }   /* no focus ring: a choice is made and the list closes, nothing stays marked */
   #m2-setwin .m2-set-not .m2-set-pad select { width: 9.6em; }   /* the presets' names */
   #m2-setwin .m2-set-addr select { width: 9.6em; }   /* ID and name, the width of Preset's box */
+  /* Every drop-down's arrow, Grid size's in the Edit window, 10 by 6, grey,
+     centred in the 20 px of room each box keeps on its right; Settings, the Edit window and the right-click windows (a residue's
+     state, a unit's prefix). One rule for all of them; a box's own rule that sets padding keeps 20 px on the right */
+  #m2-setwin select, #m2-editwin select, .m2-cx select { -webkit-appearance: none; appearance: none; padding-right: 20px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2380868b' stroke-width='1.2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: 10px 6px; background-position: right 5px center; }
   #m2-setwin .m2-set-nhead { display: flex; justify-content: flex-end; max-width: 320px; margin: 0 0 4px; font-size: 11px; color: var(--m2-muted); }
   #m2-setwin .m2-set-nrow { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; max-width: 320px; margin: 0 0 8px; }
   #m2-setwin .m2-set-nrow .m2-set-tick { margin: 0; flex: 1; align-items: flex-start; }
