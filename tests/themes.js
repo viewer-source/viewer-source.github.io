@@ -10,7 +10,7 @@ var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var MAP = 'testing-glycolysis-sbgn',   // from the test set: its address in this browser given by OM.resolve
     SVGMAP = 'test-colour-glycolysis-sbgn',   // a site SBGN-ML map, for the SVG download
-    BLUE = 'rgb(65, 131, 196)', GREY = 'rgb(113, 119, 124)', LINEN = 'rgb(245, 244, 241)', WHITE = 'rgb(255, 255, 255)';
+    BLUE = 'rgb(65, 131, 196)', LGREY = 'rgb(245, 246, 248)', GREY = 'rgb(113, 119, 124)', LINEN = 'rgb(245, 244, 241)', WHITE = 'rgb(255, 255, 255)';
 function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer changed since HEAD
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];
   d.split(/\n(?=@@ )/).slice(1).forEach(function (h) {
@@ -73,7 +73,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with Default, Linen and Grey', opts.join() === 'Default,Linen,Grey', opts.join());
+  ok('Settings, Display: Theme, a drop-down with Default, Linen, Grey and Light grey', opts.join() === 'Default,Linen,Grey,Light grey', opts.join());
   ok('Default chosen, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'default' && (await theme()) === null);
   ok('Default: the chosen map in the accent blue', (await chosenBg()) === BLUE, await chosenBg());
   ok('Default: the list\'s column the page\'s own white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0, await bg('.m2-nav'));
@@ -107,6 +107,13 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Grey: the panels white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0 && ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-info')) >= 0, await bg('.m2-nav'));
   var blG = await blues();
   ok('Grey: no accent blue left outside the map', blG.length === 0, blG.slice(0, 5).join(' '));
+
+  console.log('-- Light grey');
+  await page.selectOption('#m2-set-theme', 'light-grey'); await page.waitForTimeout(400);
+  ok('Light grey: the chosen map in the accent blue', (await theme()) === 'light-grey' && (await chosenBg()) === BLUE, await chosenBg());
+  ok('Light grey: the list\'s column and the annotation panel light grey', (await bg('.m2-nav')) === LGREY && (await bg('.m2-info')) === LGREY, await bg('.m2-nav') + ' ' + await bg('.m2-info'));
+  ok('Light grey: the map window white', (await bg('#m2-view')) === WHITE, await bg('#m2-view'));
+  ok('Light grey: the Theme drop-down white on the panel', (await bg('#m2-set-theme')) === WHITE, await bg('#m2-set-theme'));
   await page.selectOption('#m2-set-theme', 'linen'); await page.waitForTimeout(300);
 
   console.log('-- reload, undo, redo');
