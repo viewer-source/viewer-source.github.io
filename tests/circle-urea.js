@@ -12,8 +12,10 @@
 //   member on its circle, the shunt circle through both ports: ASS1 dragged up along the urea circle (during the drag, at
 //   each of three steps, the urea ring where it was, the shunt ring moved, every shunt molecule drawn on it; after the
 //   drop the urea circle unmoved, the shunt circle grown as the ports part); ASL dragged left; ASS1 moved by an arrow
-//   key; the urea circle's Diameter typed; the shunt circle moved (the urea circle, ASS1 and ASL where they were); Shift
-//   drag of ASS1: off the urea circle, the shunt circle removed.
+//   key; the urea circle's Diameter typed; the shunt circle moved (the urea circle, ASS1 and ASL where they were);
+//   fumarate and malate selected and dragged together (both slid along the shunt circle, which stays); the urea circle
+//   removed (the shunt circle kept with its own seven members, all on it; ASS1 and ASL let go); Shift drag of ASS1: off
+//   the urea circle, the shunt circle removed.
 // The file as saved opened again: both circles kept with their members, each circle's own lines as before.
 // Nothing is saved (no token). No script error.
 //   node tests/circle-urea.js [base address] [viewer folder] --data=<clone of the site's data repository>
@@ -191,6 +193,17 @@ var WANT = ['pASS', 'pASL', 'fum', 'pFH', 'mal', 'pMDH', 'oaa', 'pGOT', 'asp'], 
     var still = ['pASS', 'pASL', 'as'].every(function (id) { return S1.B[id].every(function (v, k) { return Math.abs(v - S0.B[id][k]) < 0.01; }); });
     ok(t + ', the shunt circle moved: it moved, the urea circle, ASS1, ASL and argininosuccinate where they were', !same(S0.L[1], S1.L[1], 1) && same(S0.L[0], S1.L[0]) && still, JSON.stringify(S1.L));
   });
+  // fumarate and malate selected and dragged together: they slide along the shunt circle, ASS1 and ASL held
+  await select(['fum', 'mal']); await dragBy('fum', [20, 20]);
+  await after(t + ', fumarate and malate dragged together', async function (S1) {
+    ok(t + ', fumarate and malate dragged together: both moved, the shunt circle where it was', !near(cen(S1.B.fum), cen(S0.B.fum), 3) && !near(cen(S1.B.mal), cen(S0.B.mal), 3) && same(S0.L[1], S1.L[1]), JSON.stringify([cen(S1.B.fum), cen(S1.B.mal), S1.L[1]]));
+  });
+  // the urea circle removed: the shunt circle kept with its own members, all on it; ASS1 and ASL, set level, let go
+  await pickCircle(S0.L[0]); await key('Delete');
+  var S5 = await state();
+  ok(t + ', the urea circle removed: the shunt circle kept with its own members', S5.L.length === 1 && setEq(S5.L[0].m, MOLS.concat(['pFH', 'pMDH', 'pGOT'])), JSON.stringify(S5.L.map(function (c) { return c.m; })));
+  ok(t + ', the urea circle removed: every member on the shunt circle', S5.L.length === 1 && S5.L[0].m.every(function (id) { return onIt(S5.L[0], S5.B[id], isP[id]); }), JSON.stringify(S5.L));
+  await undo(t + ', the urea circle removed', S0);
   // Shift drag of ASS1: off the urea circle, the shunt circle removed
   await select(['pASS']); await dragBy('pASS', [80, 0], true);
   var S4 = await state();

@@ -29549,9 +29549,9 @@
     if (!ms.length) return;
     var A = ms.map(function(i) {
       return angleOf(O || C, centre(i));
-    }), taken2 = {};
+    }), taken2 = {}, sh = sharedIn(c);
     if (!anyAng(c)) ms.forEach(function(i, j) {
-      if (!isProc(i)) return;
+      if (!isProc(i) || sh[nodes2[i].id]) return;
       var k = nearPlace(A[j], taken2);
       if (k < 0) return;
       taken2[k] = 1;
@@ -29561,7 +29561,7 @@
       var a = At[nodes2[i].id];
       if (a != null) A[j] = a;
     });
-    var nb = {}, stay = Object.assign({}, how && how.stay || {}, sharedIn(c)), turn2 = null;
+    var nb = {}, stay = Object.assign({}, how && how.stay || {}, sh), turn2 = null;
     ms.forEach(function(i, j) {
       var b = boxOf(i), p = spot2(C, i, A[j]);
       nb[i] = (stay[nodes2[i].id] ? b : [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]]).map(function(v) {
@@ -30561,7 +30561,7 @@
       });
       var P = [], Px = [], tan = anyAng(c);
       ms.forEach(function(id) {
-        var i = ix[id], q = sh[id] && isProc(i) ? portsNow(i) : null, rs = q ? rolesTo(i, own2) : null, o = q ? Object.keys(q).filter(function(r) {
+        var i = ix[id], q = sh[id] && isProc(i) ? portsNow(i, own2) : null, rs = q ? rolesTo(i, own2) : null, o = q ? Object.keys(q).filter(function(r) {
           return rs[r];
         }).map(function(r) {
           return q[r];
@@ -30911,23 +30911,27 @@
     });
     return rs;
   }
-  function portsNow(i) {
-    var p = centre(i), o = {};
+  function portsNow(i, to) {
+    var p = centre(i), o = {}, by = {};
     edges2.forEach(function(e, q) {
       [0, 1].forEach(function(end) {
         if ((end ? e.t : e.s) !== i || !e.path) return;
-        var r = hubEnd(q, end);
-        if ((r === "in" || r === "out") && !o[r]) o[r] = [p[0] + (num(e.path, end ? "tx" : "sx") || 0), p[1] + (num(e.path, end ? "ty" : "sy") || 0)];
+        var r = hubEnd(q, end), mine2 = !!(to && to[end ? e.s : e.t]);
+        if ((r === "in" || r === "out") && (!o[r] || mine2 && !by[r])) {
+          o[r] = [p[0] + (num(e.path, end ? "tx" : "sx") || 0), p[1] + (num(e.path, end ? "ty" : "sy") || 0)];
+          by[r] = mine2;
+        }
       });
     });
     return o;
   }
   function onAs(c, C, i, rail, sh) {
     if (!sh[nodes2[i].id] || !isProc(i)) return rail ? onRail(C, i, c) : onIt(C, i);
-    var own2 = {}, P = portsNow(i);
+    var own2 = {}, P;
     memberIdx(c).forEach(function(j) {
       if (!sh[nodes2[j].id]) own2[j] = 1;
     });
+    P = portsNow(i, own2);
     var rs = rolesTo(i, own2);
     return ["in", "out"].every(function(r) {
       return !rs[r] || P[r] && off(C, P[r]) <= Math.max(TOL, 1);
@@ -31099,7 +31103,7 @@
       }), st: {} };
     }
     var own2 = d.ring.own, mine2 = d.ring.mine;
-    var letGo2 = function() {
+    var letGo3 = function() {
       if (mine2.length) {
         loose = { id, ids: mine2, cid: L[own2.get(mine2[0])].id };
         shared.loose = looseEnds(i, mine2, own2, L, p);
@@ -31125,7 +31129,7 @@
         best = k;
       }
     });
-    if (best < 0 || L[best].m.indexOf(id) < 0) letGo2();
+    if (best < 0 || L[best].m.indexOf(id) < 0) letGo3();
     if (best < 0) return;
     var c = L[best], C = circleOf(c), phi = angleOf(C, p), mem = c.m.indexOf(id) >= 0, at4 = isProc(i) && !anyAng(c), st = null;
     if (!mem && lineOn(c, best, i, phi)) return;
@@ -31795,9 +31799,9 @@
         return sets.n.has(i) && H2.indexOf(i) < 0;
       });
       if (!S.length && !H2.length || S.length === ms.length) return;
-      var C = circleOf(c);
+      var C = circleOf(c), sh = sharedIn(c, L);
       if (!ms.every(function(i) {
-        return onRail(C, i, c);
+        return onAs(c, C, i, true, sh);
       })) return;
       var A = {}, sx0 = 0, sy0 = 0;
       S.forEach(function(i) {
@@ -32290,11 +32294,14 @@
     if (sel < 0 || !L[sel]) return;
     var c = L[sel], all = memberIdx(c), ids = all.length ? lines(all, circleOf(c), c) : [];
     L.splice(sel, 1);
-    if (!all.some(isProc) && !ids.length) change(L, "circle deleted");
-    else commit(null, { name: "circle deleted", parsed: true, keepSel: true, write: function() {
+    if (!all.some(isProc) && !ids.length) {
+      letGo2(c, L);
+      change(L, "circle deleted");
+    } else commit(null, { name: "circle deleted", parsed: true, keepSel: true, write: function() {
       busy++;
       try {
         unmake(c);
+        letGo2(c, L);
         save2(L);
       } finally {
         busy--;
@@ -32302,6 +32309,16 @@
     } });
     sel = -1;
     paint();
+  }
+  function letGo2(c, L) {
+    var ix = idx();
+    for (var k = L.length - 1; k >= 0; k--) {
+      var d = L[k], C = circleOf(d), sh = sharedIn(d, L);
+      d.m = d.m.filter(function(id) {
+        return c.m.indexOf(id) < 0 || sh[id] || ix[id] == null || onRail(C, ix[id], d);
+      });
+      if (d.m.length < 2) L.splice(k, 1);
+    }
   }
   function anchored(c, i, only) {
     if (isProc(i) && !anyAng(c)) return true;

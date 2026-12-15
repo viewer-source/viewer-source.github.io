@@ -2413,8 +2413,7 @@
       if (ms.length < c.m.length && refind) { var r = refind(C, tol); if (r.length === c.m.length) ms = r; }
       if (c.m.length && !ms.length) { ch = true; return; }
       if (ms.length !== c.m.length || ms.some(function (id, k) { return id !== c.m[k]; })) { c.m = ms; ch = true; }
-      var prior = Object.assign({}, before);
-      c.m.forEach(function (id) { before[id] = 1; });
+      var prior = Object.assign({}, before), mark = function () { c.m.forEach(function (id) { before[id] = 1; }); };   // only a circle kept holds its members for later ones
       var fits = ms.filter(function (id) { return !prior[id]; }).every(function (id) { return onCircleOf(C, cls(id), box(id), tol, function (C2) { return turned(id, C2); }); });
       var A = {}, own = [];
       ms.forEach(function (id) { var b = box(id); A[id] = Math.atan2(b[1] + b[3] / 2 - C[1], b[0] + b[2] / 2 - C[0]); });
@@ -2425,13 +2424,13 @@
         if (!ms.some(function (j) { if (j === s || j === g) return false; var q = ((A[j] - a0) % TAU + TAU) % TAU; return cw ? q > 1e-6 && q < span - 1e-6 : q > TAU - span + 1e-6 && q < TAU - 1e-6; })) own.push(l);
       });
       if (fits) fits = own.every(function (l) { var P = l.pts(); return !P || P.every(function (p) { return off(p) <= ltol; }); });
-      if (fits) { keep.push(c); taken = taken.concat(own); return; }
+      if (fits) { keep.push(c); taken = taken.concat(own); mark(); return; }
       // the file form (book/file-form.md): its members' centres on their rails, its lines straight; a member moved off
       // its rail in another tool let go; the circle kept while two members remain
       var on = ms.filter(function (id) { return prior[id] || railOff(C, cls(id), box(id)) <= RAIL_TOL; });
       if (on.length < 2) { ch = true; return; }
       if (on.length !== ms.length) { c.m = on; ch = true; }
-      keep.push(c); taken = taken.concat(own);
+      keep.push(c); taken = taken.concat(own); mark();
     });
     return ch ? write(keep) : t;
   }

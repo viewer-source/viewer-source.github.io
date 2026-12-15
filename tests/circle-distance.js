@@ -1,4 +1,4 @@
-// Equal distance from a circle (book/circle-distance.html), on a copy of the folate cycle with ATP and NAD+ into MTHFR's
+// Equal distance from a circle (book/circle-distance.html), on a copy of the folate cycle (test-maps/kept-for-tests) with ATP and NAD+ into MTHFR's
 // process (ATP 120 from the rail, NAD+ 20, both outside, off their radial lines) and ADP out of it, opened by Add map
 // from file:
 //   1. ADP dropped 3 px beyond ATP's gap, elsewhere round the circle: at ATP's gap, the gaps marked during the drag;
@@ -6,14 +6,14 @@
 //   3. ADP dropped inside the circle 3 px short of NAD+'s gap: at that gap inside (a gap inside matches one outside);
 //   4. ADP dropped 3 px beside its radial line and 3 px beyond ATP's gap: on the radial line, at ATP's gap.
 // Nothing is saved (no token). No script error.
-//   node tests/circle-radial.js [base address] [viewer folder: its editor served in place of the page's] --data=<the site's data, cloned>
+//   node tests/circle-distance.js [base address] [viewer folder: its editor served in place of the page's] --data=<the site's data, cloned>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var dataArg = process.argv.find(function (a) { return /^--data=/.test(a); }), data = dataArg ? dataArg.slice(7) : null;
 if (!data) { console.error('--data=<the site\'s data, cloned> needed'); process.exit(2); }
 (async function () {
-  var src = fs.readFileSync(path.join(data, 'maps/circle-folate-cycle.sbgn'), 'utf8');
+  var src = fs.readFileSync(path.join(data, 'test-maps/kept-for-tests/circle-folate-cycle-distance.sbgn'), 'utf8');
   var add = '<glyph id="atp" class="simple chemical"><label text="ATP"/><bbox x="614.98" y="291.36" w="40" h="40"/></glyph>\n'
     + '<glyph id="nad" class="simple chemical"><label text="NAD+"/><bbox x="513.73" y="241.18" w="40" h="40"/></glyph>\n'
     + '<arc id="cnad" class="consumption" source="nad" target="p2.1"><start x="533.73" y="261.18"/><end x="467.435" y="347.979"/></arc>\n'

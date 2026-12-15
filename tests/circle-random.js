@@ -7,9 +7,9 @@
 // later ones meet earlier ones (shared molecules, shared processes, refusals). After each Make a circle:
 //   one circle more; every earlier circle as it was (members, centre, radius; C1: no member taken off another circle);
 //   the loop the menu kept is all selected (the loop from the selected nodes only) and the new circle's members are of
-//   that loop; every member of the new circle on it (a process shared with an earlier circle on that one, the new circle through its port); members that moved overlap no
-//   other member of it; one main circle and at most one joined circle (main-circle.md N1: a circle shares members with
-//   one other at most, two members at most); no node on an earlier circle moved; a node that moved and is no member is a rider (on no
+//   that loop; every member of the new circle on it (a shared process by its crossing ports: book/circles-spaces.md,
+//   rules 6 and 7); members that moved overlap no other member of it; one main circle and at most one joined circle
+//   (main-circle.md N1: a circle shares members with one other at most, two members at most); no node on an earlier circle moved; a node that moved and is no member is a rider (on no
 //   circle, reached from a member through nodes on no circle, within one diameter of it before the move); a rider
 //   joined to one member alone keeps its distance to it (moved with it, or turned about it); the earlier circles' own
 //   lines still theirs (a shift of the whole map out of negative places, core.js noNegative, taken out first); undone, back byte for byte; redone, the same file. Every fifth run: the same nodes selected in
@@ -114,6 +114,18 @@ var pick = function (a) { return a[Math.floor(rnd() * a.length)]; };
     var phi = Math.atan2(p[1] - c.y, p[0] - c.x), s = (Math.abs(Math.sin(phi)) >= Math.abs(Math.cos(phi)) ? bx[2] : bx[3]) / 2;
     return Math.abs(d - Math.sqrt(Math.max(0, c.r * c.r - s * s))) <= TOL || Math.abs(d - c.r) <= TOL;
   };
+  var portEnds = function () { return page.evaluate(function () {   // the ends of the lines at each process's ports: id -> [{ o: the other glyph, x, y }]
+    var d = new DOMParser().parseFromString(window.m2EditNow().ed, 'text/xml'), port = {}, out = {};
+    Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) { if (g.parentNode.localName !== 'map') return; var id = g.getAttribute('id'); port[id] = id; Array.prototype.forEach.call(g.getElementsByTagNameNS('*', 'glyph'), function (h) { port[h.getAttribute('id')] = id; }); });
+    Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) { Array.prototype.forEach.call(g.getElementsByTagNameNS('*', 'port'), function (q) { port[q.getAttribute('id')] = '@' + g.getAttribute('id'); }); });
+    var pt = function (a, n) { var e = Array.prototype.filter.call(a.children, function (c) { return c.localName === n; })[0]; return e ? [parseFloat(e.getAttribute('x')), parseFloat(e.getAttribute('y'))] : null; };
+    Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'arc'), function (a) {
+      var s = port[a.getAttribute('source')], t = port[a.getAttribute('target')];
+      if (s && s[0] === '@') { var P = pt(a, 'start'); (out[s.slice(1)] = out[s.slice(1)] || []).push({ o: t, x: P[0], y: P[1] }); }
+      if (t && t[0] === '@') { var Q = pt(a, 'end'); (out[t.slice(1)] = out[t.slice(1)] || []).push({ o: s, x: Q[0], y: Q[1] }); }
+    });
+    return out;
+  }); };
   var same = function (a, z) { return a.every(function (v, k) { return Math.abs(v - z[k]) <= 0.01; }); };
   var overlap = function (a, z) { return a[0] + 1 < z[0] + z[2] && z[0] + 1 < a[0] + a[2] && a[1] + 1 < z[1] + z[3] && z[1] + 1 < a[1] + a[3]; };
   // a selection drawn from the seed: a loop found by a walk (with or without extras), a ball round one node, or a walk
@@ -177,7 +189,11 @@ var pick = function (a) { return a[Math.floor(rnd() * a.length)]; };
       L0.forEach(function (c) { c.m.forEach(function (id) { onOld[id] = 1; }); });
       ok('the loop kept is all selected', loop && loop.every(function (id) { return S.sel.indexOf(id) >= 0; }), JSON.stringify(loop));
       ok('the new circle\'s members are of that loop', loop && nc.m.every(function (id) { return loop.indexOf(id) >= 0; }) && nc.m.length >= 2, JSON.stringify([nc.m, loop]));
-      var off = nc.m.filter(function (id) { return G1[id] && !(onOld[id] && G1[id].p) && !onIt(nc, G1[id].b, G1[id].p); });   // a process shared with an earlier circle sits on that one, the new circle through its port (book/circles-spaces.md, rules 6 and 7)
+      var PE = await portEnds(), off = nc.m.filter(function (id) {   // a shared process (an earlier circle's member) by its crossing ports, the ends of the new circle's own lines at it (circles-spaces.md, rules 6 and 7)
+        if (!G1[id]) return false;
+        if (G1[id].p && onOld[id]) return !(PE[id] || []).filter(function (e) { return nc.m.indexOf(e.o) >= 0 && !onOld[e.o]; }).every(function (e) { return Math.abs(Math.hypot(e.x - nc.x, e.y - nc.y) - nc.r) <= TOL; });
+        return !onIt(nc, G1[id].b, G1[id].p);
+      });
       ok('every member on the new circle', !off.length, JSON.stringify(off));
       var touch = L1.map(function (c, k) { return L1.filter(function (d, j) { return j !== k && d.m.some(function (id) { return c.m.indexOf(id) >= 0; }); }).length; });
       ok('one main circle and at most one joined circle (each circle shares members with one other at most, at two at most)', touch.every(function (n) { return n <= 1; }) && L1.every(function (c, k) { return L1.every(function (d, j) { return j === k || d.m.filter(function (id) { return c.m.indexOf(id) >= 0; }).length <= 2; }); }), JSON.stringify(touch));

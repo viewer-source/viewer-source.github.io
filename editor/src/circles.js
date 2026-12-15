@@ -331,10 +331,10 @@ import { livePose, poseNodes, unshift } from './live.js';
     function settle1(c, C, O, At, how) {
       var ix = idx(), ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
       if (!ms.length) return;
-      var A = ms.map(function (i) { return angleOf(O || C, centre(i)); }), taken = {};
-      if (!anyAng(c)) ms.forEach(function (i, j) { if (!isProc(i)) return; var k = nearPlace(A[j], taken); if (k < 0) return; taken[k] = 1; A[j] = PLACES[k]; });
+      var A = ms.map(function (i) { return angleOf(O || C, centre(i)); }), taken = {}, sh = sharedIn(c);
+      if (!anyAng(c)) ms.forEach(function (i, j) { if (!isProc(i) || sh[nodes2[i].id]) return; var k = nearPlace(A[j], taken); if (k < 0) return; taken[k] = 1; A[j] = PLACES[k]; });   // a crossing process is its main's: it takes no place here
       if (At) ms.forEach(function (i, j) { var a = At[nodes2[i].id]; if (a != null) A[j] = a; });
-      var nb = {}, stay = Object.assign({}, (how && how.stay) || {}, sharedIn(c)), turn = null;   // a member of an earlier circle (a crossing item) stays: it is its main's
+      var nb = {}, stay = Object.assign({}, (how && how.stay) || {}, sh), turn = null;   // a member of an earlier circle (a crossing item) stays: it is its main's
       ms.forEach(function (i, j) { var b = boxOf(i), p = spot(C, i, A[j]); nb[i] = (stay[nodes2[i].id] ? b : [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]]).map(function (v) { return +fmt(v); }); });
       if (how && how.turn) { turn = {}; ms.forEach(function (i) { var t = how.turn[nodes2[i].id]; if (t) turn[i] = t; }); }
       var mv = {}, any = false;   // members moved: the dependents joined through them carried (carryOn)
@@ -810,10 +810,10 @@ import { livePose, poseNodes, unshift } from './live.js';
       var f1 = function (r) { return at(tb, r); };
       return { f: f1, x: rOf(tb), th: tb, ok: function (Cc) { return okTh(tb, Cc[2]); }, grow: function (x, R) { return Math.max(x, R); } };
     }
-    // a joined circle in place (A2, A3 with the shared molecules fixed): its members at their angles round it, the
-    // processes in their gaps, pushed apart for room, grown (up to twice) where pushing finds none; two shared molecules:
-    // neighbours on it, the stretch between them on the first circle's side (its open stretch); else the even spread
-    // turned so the one shared molecule sits where it is; null: not offered
+    // a joined circle in place (A2, A3 with the crossing items fixed): one shared process goes to placeCross; else its
+    // members at their angles round it, the processes in their gaps, pushed apart for room, grown (up to twice) where
+    // pushing finds none; two crossing points whose members' angles do not run one way round it: placeCross; one shared
+    // molecule: the even spread turned so it sits where it is; null: not offered
     function placeJoin(J, free) {
       if (J.fix.length === 1 && isProc(J.fix[0])) return placeCross(J, free);
       var order = J.ms, fixed = J.fix, rest = order.filter(function (i) { return fixed.indexOf(i) < 0; });
@@ -934,7 +934,7 @@ import { livePose, poseNodes, unshift } from './live.js';
         if (ms.every(function (id) { return onC(circleOf(c), id, c); })) return;
         var own = {}; ms.forEach(function (id) { if (!sh[id]) own[ix[id]] = 1; });
         var P = [], Px = [], tan = anyAng(c); ms.forEach(function (id) {   // Px: the points a member sits on exactly, a molecule's centre and a shared process's crossing ports (the ports its own members' lines meet); P: those and the other processes' side middles, the form written
-          var i = ix[id], q = sh[id] && isProc(i) ? portsNow(i) : null, rs = q ? rolesTo(i, own) : null, o = q ? Object.keys(q).filter(function (r) { return rs[r]; }).map(function (r) { return q[r]; }) : onPts(circleOf(c), i, 0, tan);
+          var i = ix[id], q = sh[id] && isProc(i) ? portsNow(i, own) : null, rs = q ? rolesTo(i, own) : null, o = q ? Object.keys(q).filter(function (r) { return rs[r]; }).map(function (r) { return q[r]; }) : onPts(circleOf(c), i, 0, tan);
           P = P.concat(o); if (q || !isProc(i)) Px = Px.concat(o);
         });
         var okF = function (F) { return F && ms.every(function (id) { return onAs(c, F, ix[id], false, sh); }); }, F = Px.length >= 3 ? fit(Px) : null;
@@ -1155,18 +1155,25 @@ import { livePose, poseNodes, unshift } from './live.js';
       edges2.forEach(function (e, q) { [0, 1].forEach(function (end) { if ((end ? e.t : e.s) !== i) return; var o = end ? e.s : e.t, r = hubEnd(q, end); if (o != null && to[o] && (r === 'in' || r === 'out')) rs[r] = 1; }); });
       return rs;
     }
-    // process i's ports as its lines' ends have them: { in, out } (a role with no line: none)
-    function portsNow(i) {
-      var p = centre(i), o = {};
-      edges2.forEach(function (e, q) { [0, 1].forEach(function (end) { if ((end ? e.t : e.s) !== i || !e.path) return; var r = hubEnd(q, end); if ((r === 'in' || r === 'out') && !o[r]) o[r] = [p[0] + (num(e.path, end ? 'tx' : 'sx') || 0), p[1] + (num(e.path, end ? 'ty' : 'sy') || 0)]; }); });
+    // process i's ports as its lines' ends have them: { in, out } (a role with no line: none); to (index -> 1): read on a
+    // line to one of those nodes first (a crossing port is where the second circle's own line meets it, a port with two
+    // lines may have two ends)
+    function portsNow(i, to) {
+      var p = centre(i), o = {}, by = {};
+      edges2.forEach(function (e, q) { [0, 1].forEach(function (end) {
+        if ((end ? e.t : e.s) !== i || !e.path) return;
+        var r = hubEnd(q, end), mine = !!(to && to[end ? e.s : e.t]);
+        if ((r === 'in' || r === 'out') && (!o[r] || (mine && !by[r]))) { o[r] = [p[0] + (num(e.path, end ? 'tx' : 'sx') || 0), p[1] + (num(e.path, end ? 'ty' : 'sy') || 0)]; by[r] = mine; }
+      }); });
       return o;
     }
     // member i of circle c on C: a shared process (its main's) by its crossing ports on C, any other member on its rail
     // (rail) or on C (onIt); sh: sharedIn(c)
     function onAs(c, C, i, rail, sh) {
       if (!sh[nodes2[i].id] || !isProc(i)) return rail ? onRail(C, i, c) : onIt(C, i);
-      var own = {}, P = portsNow(i);
+      var own = {}, P;
       memberIdx(c).forEach(function (j) { if (!sh[nodes2[j].id]) own[j] = 1; });
+      P = portsNow(i, own);
       var rs = rolesTo(i, own);
       return ['in', 'out'].every(function (r) { return !rs[r] || (P[r] && off(C, P[r]) <= Math.max(TOL, 1)); });
     }
@@ -1733,8 +1740,8 @@ import { livePose, poseNodes, unshift } from './live.js';
       L.forEach(function (c, k) {
         var ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; }), H = ms.filter(function (i) { return sets.n.has(i) && hold(i); }), S = ms.filter(function (i) { return sets.n.has(i) && H.indexOf(i) < 0; });
         if ((!S.length && !H.length) || S.length === ms.length) return;
-        var C = circleOf(c);
-        if (!ms.every(function (i) { return onRail(C, i, c); })) return;
+        var C = circleOf(c), sh = sharedIn(c, L);
+        if (!ms.every(function (i) { return onAs(c, C, i, true, sh); })) return;   // a shared process on a second circle by its crossing ports
         var A = {}, sx0 = 0, sy0 = 0;
         S.forEach(function (i) { var p = centre(i), t; A[i] = angleOf(C, p); t = angleOf(C, [p[0] + sets.dx, p[1] + sets.dy]) - A[i]; sx0 += Math.cos(t); sy0 += Math.sin(t); });
         var w = Math.atan2(sy0, sx0), lo = -Infinity, hi = Infinity, O = ms.filter(function (i) { return S.indexOf(i) < 0; }).map(function (j) { return { j: j, a: angleOf(C, centre(j)) }; });
@@ -2065,12 +2072,23 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (sel < 0 || !L[sel]) return;
       var c = L[sel], all = memberIdx(c), ids = all.length ? lines(all, circleOf(c), c) : [];   // its own lines alone made plain (a line a joined circle owns stays)
       L.splice(sel, 1);
-      if (!all.some(isProc) && !ids.length) change(L, 'circle deleted');
+      if (!all.some(isProc) && !ids.length) { letGo(c, L); change(L, 'circle deleted'); }
       else commit(null, { name: 'circle deleted', parsed: true, keepSel: true, write: function () {
         busy++;
-        try { unmake(c); save(L); } finally { busy--; }
+        try { unmake(c); letGo(c, L); save(L); } finally { busy--; }
       } });
       sel = -1; paint();
+    }
+    // a circle joined to the removed c keeps a member it shared only while that member stays on it: a shared process,
+    // set level by unmake, is on it by its ports no more and is let go (as on opening: a member off its rail); a circle
+    // left with fewer than two members goes
+    function letGo(c, L) {
+      var ix = idx();
+      for (var k = L.length - 1; k >= 0; k--) {
+        var d = L[k], C = circleOf(d), sh = sharedIn(d, L);
+        d.m = d.m.filter(function (id) { return c.m.indexOf(id) < 0 || sh[id] || ix[id] == null || onRail(C, ix[id], d); });
+        if (d.m.length < 2) L.splice(k, 1);
+      }
     }
     // ---- Distribute nodes evenly (book/distribute-evenly.html): equal room between neighbours, measured along the circle
     // from where one member's shape leaves it to where the next one's meets it, the order round the circle kept. Anchors keep
