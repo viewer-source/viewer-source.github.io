@@ -1,16 +1,16 @@
 // One main circle and one joined circle (notes/make-a-circle/main-circle.md, N1 to N7, piece 1: the joint in one place),
 // on the scenario maps of the site's data repository (test-maps/circles-forgiving/main-*, written by
 // tools/circles-forgiving/make_cases.py), each opened by Add map from file.
-// Part 1: the owner's methionine and folate pair as saved (main-methionine-folate, as in the owner's recording): the
-//   folate circle joined to the methionine circle at MTR's step, a process on the methionine circle only, its two lines
-//   to the folate circle bent along it. MTR dragged along the methionine circle: during the drag, at each of three
-//   steps, the methionine ring where it was and the folate ring moved by MTR's shift, every molecule of the folate circle
-//   drawn on the folate ring (two circles moving, never an oval); after the drop: the methionine circle unmoved, the
-//   folate circle moved by MTR's shift with its size, its lines to MTR moved with it, every member on its circle, one
-//   undo step back byte for byte. The same by an arrow key. Shift drag of MTR and Take off the circle on it: MTR off the
-//   methionine circle, the folate circle removed (its members kept, its lines straight), one undo step. The methionine
-//   circle moved: the folate circle carried by MTR's shift, its size kept. The folate circle moved: the methionine
-//   circle and MTR where they were.
+// Part 1: the owner's methionine and folate pair as saved (main-methionine-folate, as in the owner's recording, MTR on
+//   the methionine circle only): the two circles independent (book/circles-spaces.md, rule 4), MTR dragged leaves the
+//   folate circle where it is. The folate circle removed and made again with MTR in the selection: MTR a member of both,
+//   where it was, the folate circle through its two ports (rules 6 and 7), its centre outside the methionine circle.
+//   MTR dragged along the methionine circle: during the drag, at each of three steps, the methionine ring where it was,
+//   the folate ring moved with its size, every folate molecule drawn on it; after the drop the folate circle through
+//   both ports, its size kept (rule 8), one undo step back byte for byte. The same by an arrow key. Shift drag of MTR and
+//   Take off the circle on it: MTR off the methionine circle, the folate circle removed (its members kept, its lines
+//   straight). The methionine circle moved: the folate circle carried by MTR's shift. The folate circle moved outward:
+//   the methionine circle and MTR where they were, the folate circle still through both ports.
 // Part 2 (N1): main-three-loops: loop A made, loop B joined to it at m1 made; loop C, joined to B at x, not offered
 //   (nothing joins the second circle); loop D, joined to A at m3, not offered (A has its one joined circle).
 // Part 3 (N3, piece 2): shared-two-molecules: the first circle made, the second joined to it at m0 and m1 (p0 between
@@ -146,37 +146,56 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
   await page.goto(base, { waitUntil: 'load' });
 
   if (!only || only === '1') {
-    var t = 'part 1 (MTR, the methionine and folate pair)', FOLM = ['thf', 'mlthf', 'mthf'];
+    var t = 'part 1 (MTR, the methionine and folate pair)', FOLM = ['thf', 'mlthf', 'mthf'], FOL = ['mthf', 'pMTR', 'thf', 'pSHMT', 'mlthf', 'pMTHFR'];
     await openFile(path.join(DIR, 'main-methionine-folate.sbgn'));
     await tick('m2-set-ring', true);
-    var S0 = await state(), isP = await procs();
-    ok(t + ': two circles read, the methionine one first', S0.L.length === 2 && S0.L[0].m.indexOf('pMTR') >= 0 && S0.L[1].m.indexOf('pMTR') < 0, JSON.stringify(S0.L.map(function (c) { return c.m; })));
-    if (S0.L.length !== 2) throw new Error('no pair');
-    var bend0 = { a9: await bends('a9'), a10: await bends('a10') };
-    // 1. MTR dragged up along the methionine circle
+    var Sa = await state(), isP = await procs();
+    ok(t + ': two circles read, MTR on the methionine one only', Sa.L.length === 2 && Sa.L[0].m.indexOf('pMTR') >= 0 && Sa.L[1].m.indexOf('pMTR') < 0, JSON.stringify(Sa.L.map(function (c) { return c.m; })));
+    if (Sa.L.length !== 2) throw new Error('no pair');
+    // 0. independent (circles-spaces.md, rule 4): MTR beside the folate circle joins nothing; dragged, the folate circle stays
+    await select(['pMTR']); await dragBy('pMTR', [0, -40]);
+    var Sb = await state();
+    ok(t + ', MTR beside the folate circle dragged: the folate circle where it was', Sb.L.length === 2 && same(Sa.L[1], Sb.L[1]), JSON.stringify(Sb.L));
+    await undo(t + ', MTR beside the folate circle dragged', Sa);
+    // the folate circle removed, then made again with MTR in the selection: MTR a member of both (rules 6 and 7)
+    await pickCircle(Sa.L[1], 'hcy', 'thf'); await key('Delete');
+    ok(t + ': the folate circle removed', (await circles()).length === 1);
+    ok(t + ': Make a circle on the folate loop with MTR offered', await makeOn(FOL, 'thf'));
+    var S0 = await state(), cm = S0.L[1];
+    ok(t + ', made: MTR a member of both circles', S0.L.length === 2 && S0.L[0].m.indexOf('pMTR') >= 0 && !!cm && cm.m.indexOf('pMTR') >= 0, JSON.stringify(S0.L.map(function (c) { return c.m; })));
+    if (S0.L.length !== 2) throw new Error('not made');
+    ok(t + ', made: MTR where it was, on the methionine circle', near(cen(Sa.B.pMTR), cen(S0.B.pMTR), 0.01) && same(Sa.L[0], S0.L[0]));
+    // the crossing points: MTR's two ports, the ends of 5-methyl-THF's line in and THF's line out
+    var ends = function (S) { var g = function (id, w) { var m = new RegExp('<arc id="' + id + '"[\\s\\S]*?<' + w + ' x="([^"]+)" y="([^"]+)"').exec(S.t); return m ? [parseFloat(m[1]), parseFloat(m[2])] : null; }; return { in: g('a9', 'end'), out: g('a10', 'start') }; };
+    var offC = function (c, p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r); };
+    var through = function (S) { var E = ends(S); return !!E.in && !!E.out && offC(S.L[1], E.in) <= 1 && offC(S.L[1], E.out) <= 1 && offC(S.L[0], E.in) <= 1 && offC(S.L[0], E.out) <= 1; };
+    var allOn2 = function (S) { var offs = []; S.L.forEach(function (c, k) { c.m.forEach(function (id) { if (k === 1 && id === 'pMTR') return; if (!onIt(c, S.B[id], isP[id])) offs.push(id); }); }); return offs; };
+    ok(t + ', made: the folate circle through MTR\'s two ports, each on both circles', through(S0), JSON.stringify([ends(S0), S0.L]));
+    ok(t + ', made: every other member on its circle', !allOn2(S0).length, JSON.stringify(allOn2(S0)));
+    var c1 = S0.L[0];
+    ok(t + ', made: the folate circle\'s centre outside the methionine circle', Math.hypot(cm.x - c1.x, cm.y - c1.y) > c1.r, JSON.stringify(S0.L));
+    // 1. MTR dragged up along the methionine circle: the folate circle goes round with it, its size kept (rule 8)
     await select(['pMTR']);
     await dragSteps('pMTR', [0, -70], FOLM, async function (s, R0, R, P0, P) {
-      var w = [P.pMTR[0] - P0.pMTR[0], P.pMTR[1] - P0.pMTR[1]], rf = R[1], off = FOLM.filter(function (id) { return Math.abs(Math.hypot(P[id][0] - rf[0], P[id][1] - rf[1]) - rf[2]) > 3; });
+      var off = FOLM.filter(function (id) { return Math.abs(Math.hypot(P[id][0] - R[1][0], P[id][1] - R[1][1]) - R[1][2]) > 3; });
       ok(t + ', drag step ' + s + ': the methionine ring where it was', near(R[0], R0[0], 1) && Math.abs(R[0][2] - R0[0][2]) < 1, JSON.stringify([R0[0], R[0]]));
-      ok(t + ', drag step ' + s + ': the folate ring moved by MTR\'s shift, its size kept', Math.hypot(w[0], w[1]) > 3 && near([R[1][0] - R0[1][0], R[1][1] - R0[1][1]], w, 2) && Math.abs(R[1][2] - R0[1][2]) < 1, JSON.stringify([w, R0[1], R[1]]));
+      ok(t + ', drag step ' + s + ': the folate ring moved, its size kept', !near(R[1], R0[1], 1) && Math.abs(R[1][2] - R0[1][2]) < 1, JSON.stringify([R0[1], R[1]]));
       ok(t + ', drag step ' + s + ': every folate molecule drawn on the folate ring', !off.length, JSON.stringify(off));
     });
     var S1 = await state(), w1 = shiftOf(S0.B, S1.B, 'pMTR');
     ok(t + ', dragged: MTR moved along the methionine circle', Math.hypot(w1[0], w1[1]) > 5 && onIt(S1.L[0], S1.B.pMTR, true), JSON.stringify(w1));
     ok(t + ', dragged: the methionine circle unmoved', same(S0.L[0], S1.L[0]), JSON.stringify([S0.L[0], S1.L[0]]));
-    ok(t + ', dragged: the folate circle moved by MTR\'s shift, its size kept', near([S1.L[1].x - S0.L[1].x, S1.L[1].y - S0.L[1].y], w1, 0.5) && Math.abs(S1.L[1].r - S0.L[1].r) < 0.01, JSON.stringify([w1, S0.L[1], S1.L[1]]));
-    ok(t + ', dragged: every member on its circle', !allOn(S1, isP).length, JSON.stringify(allOn(S1, isP)));
-    var b9 = await bends('a9'), b10 = await bends('a10'), bm = function (z, a) { return !!z && !!a && z.length === a.length && a.every(function (q, k) { return near([z[k][0] - q[0], z[k][1] - q[1]], w1, 0.5); }); };
-    ok(t + ', dragged: its lines to MTR moved with the folate circle', bm(b9, bend0.a9) && bm(b10, bend0.a10), JSON.stringify([bend0, b9, b10]));
+    ok(t + ', dragged: the folate circle moved, its size kept, through MTR\'s two ports', !same(S0.L[1], S1.L[1], 1) && Math.abs(S1.L[1].r - S0.L[1].r) < 0.5 && through(S1), JSON.stringify([ends(S1), S0.L[1], S1.L[1]]));
+    ok(t + ', dragged: every other member on its circle', !allOn2(S1).length, JSON.stringify(allOn2(S1)));
     await undo(t + ', dragged', S0);
     // 2. an arrow key
     await select(['pMTR']); await key('ArrowUp');
     var S2 = await state(), w2 = shiftOf(S0.B, S2.B, 'pMTR');
     ok(t + ', an arrow key: MTR moved, the methionine circle unmoved', Math.hypot(w2[0], w2[1]) > 0.5 && same(S0.L[0], S2.L[0]), JSON.stringify([w2, S2.L[0]]));
-    ok(t + ', an arrow key: the folate circle moved by MTR\'s shift', near([S2.L[1].x - S0.L[1].x, S2.L[1].y - S0.L[1].y], w2, 0.5) && Math.abs(S2.L[1].r - S0.L[1].r) < 0.01, JSON.stringify([w2, S2.L[1]]));
-    ok(t + ', an arrow key: every member on its circle', !allOn(S2, isP).length, JSON.stringify(allOn(S2, isP)));
+    ok(t + ', an arrow key: the folate circle through MTR\'s two ports, its size kept', through(S2) && Math.abs(S2.L[1].r - S0.L[1].r) < 0.5, JSON.stringify([ends(S2), S2.L[1]]));
+    ok(t + ', an arrow key: every other member on its circle', !allOn2(S2).length, JSON.stringify(allOn2(S2)));
     await undo(t + ', an arrow key', S0);
-    // 3. Shift drag, and Take off the circle: the folate circle removed (N4)
+    // 3. Shift drag, and Take off the circle: MTR off the methionine circle, the folate circle removed (rule 8)
     var removed = async function (tag) {
       var S = await state(), a9 = await bends('a9');
       ok(tag + ': MTR off the methionine circle, the folate circle removed', S.L.length === 1 && S.L[0].m.indexOf('pMTR') < 0 && S.L[0].m.indexOf('met') >= 0, JSON.stringify(S.L.map(function (c) { return c.m; })));
@@ -187,17 +206,25 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     await removed(t + ', Shift drag');
     ok(t + ', Take off the circle offered on MTR', await offMenu('pMTR'));
     await removed(t + ', Take off the circle');
-    // 4. the methionine circle moved: the folate circle carried (N6)
+    // 4. the methionine circle moved: the folate circle carried, its size kept
     await moveCircle(S0.L[0], 'hcy', 'thf', [-30, 25]);
     var S4 = await state(), w4 = shiftOf(S0.B, S4.B, 'pMTR');
-    ok(t + ', the methionine circle moved: the folate circle carried by MTR\'s shift, its size kept', Math.hypot(w4[0], w4[1]) > 5 && near([S4.L[1].x - S0.L[1].x, S4.L[1].y - S0.L[1].y], w4, 0.5) && Math.abs(S4.L[1].r - S0.L[1].r) < 0.01, JSON.stringify([w4, S4.L]));
-    ok(t + ', the methionine circle moved: every member on its circle', !allOn(S4, isP).length, JSON.stringify(allOn(S4, isP)));
+    ok(t + ', the methionine circle moved: the folate circle carried by MTR\'s shift, its size kept', Math.hypot(w4[0], w4[1]) > 5 && near([S4.L[1].x - S0.L[1].x, S4.L[1].y - S0.L[1].y], w4, 0.5) && Math.abs(S4.L[1].r - S0.L[1].r) < 0.5 && through(S4), JSON.stringify([w4, S4.L]));
+    ok(t + ', the methionine circle moved: every other member on its circle', !allOn2(S4).length, JSON.stringify(allOn2(S4)));
     await undo(t + ', the methionine circle moved', S0);
-    // 5. the folate circle moved: the methionine circle and MTR where they were (N5)
-    await moveCircle(S0.L[1], 'hcy', 'thf', [30, -20]);
+    // 5. the folate circle moved outward (two crossing points leave it that one way): the methionine circle and MTR where
+    // they were, the folate circle larger and still through the ports
+    var du = [S0.L[1].x - S0.L[0].x, S0.L[1].y - S0.L[0].y], dl = Math.hypot(du[0], du[1]);   // its one free way with two crossing points: along the line from the methionine centre
+    var grab = null;   // a free spot inside it (its centre may hold an enzyme riding with its process): selected when its band shows
+    for (var f of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3], [0.5, 0.2], [-0.5, -0.2]]) {
+      var q5 = await toScr([S0.L[1].x + f[0] * S0.L[1].r, S0.L[1].y + f[1] * S0.L[1].r], 'hcy', 'thf'); await clear(); await page.mouse.click(q5[0], q5[1]); await page.waitForTimeout(400);
+      if (await page.$('.m2-ed-ringsel')) { grab = q5; break; }
+    }
+    ok(t + ': the folate circle selected by a click inside it', !!grab);
+    if (grab) { await page.mouse.move(grab[0], grab[1]); await page.mouse.down(); await page.mouse.move(grab[0] + 40 * du[0] / dl, grab[1] + 40 * du[1] / dl, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(1800); }
     var S5 = await state();
-    ok(t + ', the folate circle moved: it moved, the methionine circle and MTR where they were', !same(S0.L[1], S5.L[1], 1) && same(S0.L[0], S5.L[0]) && near(cen(S0.B.pMTR), cen(S5.B.pMTR), 0.01), JSON.stringify(S5.L));
-    ok(t + ', the folate circle moved: every member on its circle', !allOn(S5, isP).length, JSON.stringify(allOn(S5, isP)));
+    ok(t + ', the folate circle moved outward: it moved, the methionine circle and MTR where they were', !same(S0.L[1], S5.L[1], 1) && same(S0.L[0], S5.L[0]) && near(cen(S0.B.pMTR), cen(S5.B.pMTR), 0.01), JSON.stringify([S0.L[1], S5.L]));
+    ok(t + ', the folate circle moved: still through MTR\'s two ports, every other member on its circle', through(S5) && !allOn2(S5).length, JSON.stringify([ends(S5), allOn2(S5)]));
     await undo(t + ', the folate circle moved', S0);
   }
   if (!only || only === '2') {

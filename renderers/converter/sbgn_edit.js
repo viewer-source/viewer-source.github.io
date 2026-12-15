@@ -2407,13 +2407,15 @@
   // on save): used when members are gone and as many are found on the circle; a circle whose members are all gone dropped
   function keepFitting(L, tol, has, cls, box, turned, lines, write, t, refind) {
     tol = tol == null ? 1 : tol;
-    var TAU = 2 * Math.PI, keep = [], ch = false, ltol = Math.max(tol, 3), taken = [];   // taken: the lines an earlier circle kept owns (a line between two members shared by two circles is the first one's, forgiving.md point 11)
+    var TAU = 2 * Math.PI, keep = [], ch = false, ltol = Math.max(tol, 3), taken = [], before = {};   // before: the members of earlier circles (a crossing item is its main's: book/circles-spaces.md, rule 6), not checked again on a later one   // taken: the lines an earlier circle kept owns (a line between two members shared by two circles is the first one's, forgiving.md point 11)
     L.forEach(function (c) {
       var C = [c.x, c.y, c.r], ms = c.m.filter(has), off = function (p) { return Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - C[2]); };
       if (ms.length < c.m.length && refind) { var r = refind(C, tol); if (r.length === c.m.length) ms = r; }
       if (c.m.length && !ms.length) { ch = true; return; }
       if (ms.length !== c.m.length || ms.some(function (id, k) { return id !== c.m[k]; })) { c.m = ms; ch = true; }
-      var fits = ms.every(function (id) { return onCircleOf(C, cls(id), box(id), tol, function (C2) { return turned(id, C2); }); });
+      var prior = Object.assign({}, before);
+      c.m.forEach(function (id) { before[id] = 1; });
+      var fits = ms.filter(function (id) { return !prior[id]; }).every(function (id) { return onCircleOf(C, cls(id), box(id), tol, function (C2) { return turned(id, C2); }); });
       var A = {}, own = [];
       ms.forEach(function (id) { var b = box(id); A[id] = Math.atan2(b[1] + b[3] / 2 - C[1], b[0] + b[2] / 2 - C[0]); });
       lines.forEach(function (l) {   // its own lines: between neighbouring members, none of an earlier circle's
@@ -2426,7 +2428,7 @@
       if (fits) { keep.push(c); taken = taken.concat(own); return; }
       // the file form (book/file-form.md): its members' centres on their rails, its lines straight; a member moved off
       // its rail in another tool let go; the circle kept while two members remain
-      var on = ms.filter(function (id) { return railOff(C, cls(id), box(id)) <= RAIL_TOL; });
+      var on = ms.filter(function (id) { return prior[id] || railOff(C, cls(id), box(id)) <= RAIL_TOL; });
       if (on.length < 2) { ch = true; return; }
       if (on.length !== ms.length) { c.m = on; ch = true; }
       keep.push(c); taken = taken.concat(own);
@@ -2562,11 +2564,12 @@
     return out;
   }
   function ringsOfG(G, t, opt) {   // [{ c, C, ms: member ids present, ids: its own lines }]; a line an earlier circle owns is not a later one's (a line between two shared members)
-    var taken = {};
+    var taken = {}, before = {};
     return graphmlCircles(t, opt).map(function (c) {
-      var C = [c.x, c.y, c.r], ms = c.m.filter(function (id) { return !!G.node[id]; });
-      var ids = ringLines(G, ms, C).filter(function (eid) { return !taken[eid]; });
+      var C = [c.x, c.y, c.r], all = c.m.filter(function (id) { return !!G.node[id]; }), ms = all.filter(function (id) { return !before[id]; });   // ms: its own; a member of an earlier circle (a crossing item) is that one's (book/circles-spaces.md, rule 6)
+      var ids = ringLines(G, all, C).filter(function (eid) { return !taken[eid]; });
       ids.forEach(function (eid) { taken[eid] = 1; });
+      all.forEach(function (id) { before[id] = 1; });
       return { c: c, C: C, ms: ms, ids: ids };
     });
   }

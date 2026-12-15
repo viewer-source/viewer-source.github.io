@@ -153,7 +153,6 @@ export var LIFETIMES = {
     cdPend: none,        // a CellDesigner structural state or unit of information shown before it is in the file, written once it has a value: { id, kind, angle } (cdcreate.js)
     movedFrom: none,     // by node id, the box before a drag of a node a part placed itself at the drop (circles.js slideDrop), for what holds it (core.js dragEnd)
     ringAs: none,        // by circle id, the joined circle as a joint's drag shows it ([x, y, r]: moved, or fitted again through two joints), its ring and own lines drawn there (circles.js depPose, live.js ringWay)
-    ptShift: none,       // by bend point index, the same shift for the joined circle's lines to a joint process (circles.js depPose, core.js pt)
     loose: none          // the lines a part lets go of during a drag (a Map by id), drawn straight, each with its ends' ports or null (circles.js looseEnds: a member dragged off its circle)
   },
   drawing: {

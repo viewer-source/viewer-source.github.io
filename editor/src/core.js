@@ -1372,7 +1372,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     function holds(i) { return !!nodes2[i].comp || nodes2[i].kids.length > 0; }
     // a complex resized by its handles, held where its members still fit (holding.js roomy)
     function roomy(i, b, s, b0) { return hm().roomy(i, b, s, b0); }
-    function pt(pi) { var p = points[pi], o = mv && mv.p.has(pi), q = mv && shared.ptShift && shared.ptShift[pi]; return [num(p, 'x') + (o ? mv.dx : 0) + (q ? q[0] : 0), num(p, 'y') + (o ? mv.dy : 0) + (q ? q[1] : 0)]; }   // ptShift: a bend point carried with a circle during a drag (circles.js depPose)
+    function pt(pi) { var p = points[pi], o = mv && mv.p.has(pi); return [num(p, 'x') + (o ? mv.dx : 0), num(p, 'y') + (o ? mv.dy : 0)]; }
     // the grey guides of a bend point moved by the keys (as in a drag, to see when a segment is level or
     // upright): one bend point selected alone, a segment drawn while it is exactly level or upright; no snapping, the
     // keys move by whole steps

@@ -2,15 +2,17 @@
 // scenario maps of the site's data repository (test-maps/circles-forgiving/shared-*, written by
 // tools/circles-forgiving/make_cases.py), each opened by Add map from file; the first circle made by Make a circle, then
 // the second. For each second circle:
-//   offered; its members as expected (a shared process left out, C3); the first circle's members all kept (no member
+//   offered; its members as expected (a shared process a member of both, book/circles-spaces.md rules 6 and 7, its ports
+//   on both circles); the first circle's members all kept (no member
 //   taken off another circle, C1); nothing on the first circle moved; every member of the new circle on it (a molecule's
 //   centre, a process's centre on its rail); each circle's own lines its own (no line of the first circle taken by the
 //   second); undone, back byte for byte; the file as saved opened again: both circles kept with the same members, the
 //   same lines their own.
-// Part 1: the methionine and folate cycles sharing MTR's step: the folate circle open where MTR sits on the methionine one.
+// Part 1: the methionine and folate cycles sharing MTR's step: the folate circle through MTR's two ports.
 // Part 2: the owner's second circle on a copy of proposal-citric-acid-cycle (pyruvate, PDH, acetyl-CoA, CS, oxaloacetate,
-//   PC), the cycle made round first: oxaloacetate shared and not moved, CS left on the cycle, the new circle outside the
-//   cycle, the two rails crossing again only inside oxaloacetate's box.
+//   PC), the cycle made round first: oxaloacetate shared and not moved, CS, a process at the end of the run on the
+//   cycle, left on the cycle for now (book/circles-spaces.md, piece 3), the new circle outside the cycle, the two rails
+//   crossing again only inside oxaloacetate's box.
 // Part 3: two shared molecules (m0 and m1, p0 between them on the first circle; main-circle.md N1, N3): the new circle
 //   through both, its other members outside the first circle, the stretch between m0 and m1 open; then not offered: the
 //   first circle's loop again, a loop through m0 (the first circle has its joined circle), the chord step k0 from m0 to
@@ -35,7 +37,7 @@ var MET = ['sah', 'pAHCY', 'hcy', 'pMTR', 'met', 'pMAT', 'sam', 'pMT'], FOL = ['
 var CIT = ['oaa', 'p0', 'cit', 'p1', 'icit', 'p2', 'akg', 'p3', 'sca', 'p4', 'suc', 'p5', 'fum', 'p6', 'mal', 'p7'], PYR = ['pyr', 'pPDH', 'accoa', 'p0', 'oaa', 'pPC'];
 var SQ = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], UP = ['m1', 'q0', 'x', 'q1', 'y', 'q2', 'm0', 'p0'];
 var PARTS = [
-  { part: 1, f: 'shared-methionine-folate', first: MET, rc1: 'met', sel: FOL, rc: 'thf', want: ['chthf', 'thf', 'pSHMT', 'mthf', 'pMTHFR'], fixed: [] },
+  { part: 1, f: 'shared-methionine-folate', first: MET, rc1: 'met', sel: FOL, rc: 'thf', want: ['chthf', 'pMTR', 'thf', 'pSHMT', 'mthf', 'pMTHFR'], fixed: [], port: 'pMTR' },
   { part: 2, f: 'shared-citric-acid-pyruvate', first: CIT, rc1: 'oaa', sel: PYR, rc: 'pyr', want: ['pyr', 'pPDH', 'accoa', 'oaa', 'pPC'], fixed: ['oaa'], bead: true },
   { part: 3, f: 'shared-two-molecules', first: SQ, rc1: 'm2', sel: UP, rc: 'x', want: ['m1', 'q0', 'x', 'q1', 'y', 'q2', 'm0'], fixed: ['m0', 'm1'],
     refuse: [{ sel: SQ, rc: 'm2', what: 'the first circle\'s loop again' }, { sel: ['m0', 's0', 'z', 's1', 'w', 's2', 'm3', 'p3'], rc: 'z', what: 'a loop through m0 (the first circle has its joined circle)' },
@@ -127,18 +129,26 @@ var PARTS = [
     ok(tag + ': two circles', L2.length === 2, JSON.stringify(L2.map(function (c) { return c.m; })));
     if (L2.length !== 2) continue;
     var c1 = L2[0], c2 = L2[1];
-    ok(tag + ': the new circle\'s members as expected (a shared process left out)', setEq(c2.m, P.want), JSON.stringify(c2.m));
+    ok(tag + ': the new circle\'s members as expected (a shared process a member of both)', setEq(c2.m, P.want), JSON.stringify(c2.m));
     ok(tag + ': the first circle keeps every member', setEq(c1.m, L1[0].m), JSON.stringify(c1.m));
     ok(tag + ': the first circle as it was (centre, radius)', Math.abs(c1.x - L1[0].x) < 1e-6 && Math.abs(c1.y - L1[0].y) < 1e-6 && Math.abs(c1.r - L1[0].r) < 1e-6);
     var moved = c1.m.filter(function (id) { return B2[id].some(function (v, k) { return Math.abs(v - B1[id][k]) > 1e-6; }); });
     ok(tag + ': nothing on the first circle moved', !moved.length, JSON.stringify(moved));
-    var offC = c2.m.filter(function (id) { return !onIt(c2, B2[id], isP[id]); });
-    ok(tag + ': every member on the new circle', !offC.length, JSON.stringify(offC));
+    var offC = c2.m.filter(function (id) { return id !== P.port && !onIt(c2, B2[id], isP[id]); });
+    ok(tag + ': every member on the new circle (a shared process by its ports, below)', !offC.length, JSON.stringify(offC));
+    if (P.port) {   // the shared process: a crossing point at the port its line from the new circle's own member meets, on both circles (book/circles-spaces.md, rules 6 and 7)
+      var tr = await ownLines(), T = await now(), ports = [];
+      var re = /<arc id="([^"]+)" class="(consumption|production)" source="([^"]+)" target="([^"]+)">[\s\S]*?<start x="([^"]+)" y="([^"]+)"[\s\S]*?<end x="([^"]+)" y="([^"]+)"/g, mm;
+      while ((mm = re.exec(T))) { var sid = mm[3].split('.')[0], tid = mm[4].split('.')[0]; if (sid === P.port && c2.m.indexOf(tid) >= 0 && c1.m.indexOf(tid) < 0) ports.push([+mm[5], +mm[6]]); if (tid === P.port && c2.m.indexOf(sid) >= 0 && c1.m.indexOf(sid) < 0) ports.push([+mm[7], +mm[8]]); }
+      var offP = function (c, q) { return Math.abs(Math.hypot(q[0] - c.x, q[1] - c.y) - c.r); };
+      ok(tag + ': ' + P.port + '\'s ports at the new circle\'s lines on both circles', ports.length >= 1 && ports.every(function (q) { return offP(c1, q) <= 1 && offP(c2, q) <= 1; }), JSON.stringify(ports));
+      ok(tag + ': ' + P.port + ' where it was', B2[P.port].every(function (v, k) { return Math.abs(v - B1[P.port][k]) < 1e-6; }));
+    }
     var keep1 = Object.keys(O1).every(function (id) { return O2[id] === 0; });
     ok(tag + ': the first circle\'s own lines still its own', keep1 && Object.keys(O2).filter(function (id) { return O2[id] === 0; }).length === Object.keys(O1).length, JSON.stringify([O1, O2]));
     ok(tag + ': the new circle has lines of its own', Object.keys(O2).some(function (id) { return O2[id] === 1; }));
     var O = [c1.x, c1.y], Cn = [c2.x, c2.y];
-    if (P.fixed.length === 1) {
+    if (P.fixed.length === 1 && !P.port) {
       var m = B2[P.fixed[0]], pc = cen(m), X = crossing(O, Cn, pc);
       ok(tag + ': the new centre outside the first circle', Math.hypot(Cn[0] - O[0], Cn[1] - O[1]) > c1.r);
       ok(tag + ': the rails cross again only inside ' + P.fixed[0] + '\'s box', X[0] >= m[0] - 0.01 && X[0] <= m[0] + m[2] + 0.01 && X[1] >= m[1] - 0.01 && X[1] <= m[1] + m[3] + 0.01, JSON.stringify([X, m]));
@@ -180,7 +190,7 @@ var PARTS = [
   var checkAfter = async function (tag, S0, more) {   // more(S1): extra checks
     var S1 = await state(), isP2 = await procs();
     ok(tag + ': two circles, every member kept', S1.L.length === 2 && S1.L.every(function (c, k) { return setEq(c.m, S0.L[k].m); }), JSON.stringify(S1.L.map(function (c) { return c.m; })));
-    var offs = []; S1.L.forEach(function (c) { c.m.forEach(function (id) { if (!onIt(c, S1.B[id], isP2[id])) offs.push(id); }); });
+    var offs = []; S1.L.forEach(function (c, k) { c.m.forEach(function (id) { if (k && isP2[id] && S1.L[0].m.indexOf(id) >= 0) return; if (!onIt(c, S1.B[id], isP2[id])) offs.push(id); }); });   // a shared process is the first circle's
     ok(tag + ': every member on its circles', !offs.length, JSON.stringify(offs));
     ok(tag + ': each circle\'s own lines as before', JSON.stringify(S1.O) === JSON.stringify(S0.O), JSON.stringify([S0.O, S1.O]));
     if (more) await more(S1);
