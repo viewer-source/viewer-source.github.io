@@ -14,7 +14,7 @@
 //   8. The same addresses in the site's Default style (Website and GitHub), the one a visitor opens.
 //   9. A map shown without Publish (book Map identity, Decided: every map shown has an ID, given by
 //      tools/map-ids/give.py): its page's map-id alone shows as ID <ID>, no version; its first Publish keeps that ID,
-//      version 1; a visitor's #<ID> opens it, the line the ID alone, #<ID>.2 says there is no version 2.
+//      version 1, and its undo leaves the ID alone; a visitor's #<ID> opens it, the line the ID alone, #<ID>.2 says there is no version 2.
 //   No script error.
 //   [PAGE=<a built page with the working tree's atlas-app.html>] node tests/map-ids.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -167,6 +167,9 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   ok('9. its address the ID with the name\'s words', (await hash(page)) === '#' + SID + '/shown-map', await hash(page));
   await pick(page, ID3, 'Publish'); await settle(page);
   ok('9. its first Publish keeps the ID, version 1', bare('map-id', ID3) === SID && bare('map-id-version', ID3) === '1' && /^1 /.test(bare('map-id-versions', ID3) || ''), D.files['maps/' + ID3 + '.md']);
+  await (await row(page, ID3)).click(); await page.waitForTimeout(500);
+  await page.keyboard.press('Control+z'); await settle(page);
+  ok('9. that Publish undone: the ID alone again, no version lines', bare('map-id', ID3) === SID && bare('map-id-version', ID3) === null && bare('map-id-versions', ID3) === null && bare('public', ID3) === null, D.files['maps/' + ID3 + '.md']);
   await page.context().close();
 
   // 6. a visitor

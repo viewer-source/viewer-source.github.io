@@ -1176,6 +1176,7 @@ import { ask, tell } from './say.js';
     }
     function idBack(m) {   // the ID lines as they were before a Publish: set back, or dropped where there were none
       var h = idNow(m);
+      if (h && !h.v) return { set: { 'map-id': JSON.stringify(h.id) }, drop: ['map-id-version', 'map-id-versions'], h: h };   // an ID given when the map was first shown, before any Publish: the ID alone
       return h ? { set: { 'map-id': JSON.stringify(h.id), 'map-id-version': String(h.v), 'map-id-versions': JSON.stringify(h.vs) }, h: h } : { drop: ['map-id', 'map-id-version', 'map-id-versions'], h: null };
     }
     function markU(m, what) {
@@ -1213,7 +1214,7 @@ import { ask, tell } from './say.js';
         pubGiven = pubGiven || {};
         if (spec.set && spec.set.published === JSON.stringify('live')) liveNow[id] = 1; else delete liveNow[id];   // fixed at a commit, or off the site: no longer following the map (isLive)
         if (spec.set && spec.set.public) pubGiven[id] = name; else delete pubGiven[id];
-        if (nx) { idGiven = idGiven || {}; if (spec.set && spec.set['map-id']) idGiven[id] = { id: JSON.parse(spec.set['map-id']), v: +spec.set['map-id-version'], vs: JSON.parse(spec.set['map-id-versions']) }; else delete idGiven[id]; }   // the ID as written, for the next Publish before the list reads it back
+        if (nx) { idGiven = idGiven || {}; if (spec.set && spec.set['map-id']) idGiven[id] = { id: JSON.parse(spec.set['map-id']), v: +spec.set['map-id-version'] || 0, vs: spec.set['map-id-versions'] ? JSON.parse(spec.set['map-id-versions']) : '' }; else delete idGiven[id]; }   // the ID as written, for the next Publish before the list reads it back
         return siteFront(id, spec, message).then(function () { privSoon(); if (!privRun) privRead(); });
       };
       var at = null, e;

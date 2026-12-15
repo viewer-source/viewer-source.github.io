@@ -11340,6 +11340,7 @@
   }
   function idBack(m) {
     var h = idNow(m);
+    if (h && !h.v) return { set: { "map-id": JSON.stringify(h.id) }, drop: ["map-id-version", "map-id-versions"], h };
     return h ? { set: { "map-id": JSON.stringify(h.id), "map-id-version": String(h.v), "map-id-versions": JSON.stringify(h.vs) }, h } : { drop: ["map-id", "map-id-version", "map-id-versions"], h: null };
   }
   function markU(m, what) {
@@ -11391,7 +11392,7 @@
       else delete pubGiven[id];
       if (nx) {
         idGiven = idGiven || {};
-        if (spec.set && spec.set["map-id"]) idGiven[id] = { id: JSON.parse(spec.set["map-id"]), v: +spec.set["map-id-version"], vs: JSON.parse(spec.set["map-id-versions"]) };
+        if (spec.set && spec.set["map-id"]) idGiven[id] = { id: JSON.parse(spec.set["map-id"]), v: +spec.set["map-id-version"] || 0, vs: spec.set["map-id-versions"] ? JSON.parse(spec.set["map-id-versions"]) : "" };
         else delete idGiven[id];
       }
       return siteFront(id, spec, message).then(function() {
