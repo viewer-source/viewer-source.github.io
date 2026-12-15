@@ -154,6 +154,11 @@ import { sbJs } from './engines.js';
       var go = function () { try { if (on && !mv && !shared.keyed && window.yrender && window.yrender.live && t === shared.text) ySession(t); } catch (x) {} };
       if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 300);
     }
+    function R2(as) {   // the circles with those the drag shows elsewhere (shared.ringAs: id -> [x, y, r]) put there; null when none is
+      var R = rings();
+      if (!R || !R.some(function (c) { return c.id && as[c.id]; })) return null;
+      return R.map(function (c) { var a = c.id && as[c.id]; return a ? Object.assign({}, c, { x: a[0], y: a[1], r: a[2] }) : c; });
+    }
     function yLines(ks, pp) {
       if (!gE || shared.afSbgn || !lastFor || lastFor[3] || !window.yrender || !window.yrender.live || (pp && pp.n2 != null)) return false;
       var t = lastFor[0], out;   // the text of the drawing on screen
@@ -184,7 +189,8 @@ import { sbJs } from './engines.js';
           if (mine) { var j = pp.end ? 2 : 0; q[j] = pp.to[0]; q[j + 1] = pp.to[1]; }
           paths[e.id] = { pts: pts, port: q };
         });
-        out = yLive.s.draw(boxes, paths, Array.from(ks, function (k) { return edges2[k].id; }), ways);
+        var as = shared.ringAs, C = as && R2(as);   // a circle the drag shows carried or fitted again (circles.js depPose): its own lines drawn as arcs of it there
+        out = yLive.s.draw(boxes, paths, Array.from(ks, function (k) { return edges2[k].id; }), ways, C);
       } catch (x) { out = null; }
       if (!out) return false;
       dropCopies();

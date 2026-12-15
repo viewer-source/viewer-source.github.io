@@ -1271,8 +1271,11 @@
       kids(p, Y, 'Point').forEach(function (q) { p.removeChild(q); });
       pts.forEach(function (q) { var e = doc.createElementNS(Y, 'y:Point'); e.setAttribute('x', String(q[0])); e.setAttribute('y', String(q[1])); p.appendChild(e); });
     }
-    function draw(boxes, paths, ask, ways) {
+    var rings0 = m.ringsOf, ringsK = null;   // the circles as read; a drag may draw them where it shows them (circles)
+    function draw(boxes, paths, ask, ways, circles) {
       setG();
+      var rk = circles ? JSON.stringify(circles) : null;
+      if (rk !== ringsK) { if (circles) m.rings(circles); else m.ringsOf = rings0; ringsK = rk; }
       var reread = new Set(), OR = SBGN + 'style.orientation';
       ways = ways || {};
       Object.keys(keptW).forEach(function (n) {   // a way set before and not now: put back as read

@@ -1872,6 +1872,16 @@
     if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2e3 });
     else setTimeout(go, 300);
   }
+  function R2(as) {
+    var R = rings();
+    if (!R || !R.some(function(c) {
+      return c.id && as[c.id];
+    })) return null;
+    return R.map(function(c) {
+      var a = c.id && as[c.id];
+      return a ? Object.assign({}, c, { x: a[0], y: a[1], r: a[2] }) : c;
+    });
+  }
   function yLines(ks, pp) {
     if (!gE || shared.afSbgn || !lastFor || lastFor[3] || !window.yrender || !window.yrender.live || pp && pp.n2 != null) return false;
     var t = lastFor[0], out;
@@ -1927,9 +1937,10 @@
         }
         paths[e.id] = { pts, port: q };
       });
+      var as = shared.ringAs, C = as && R2(as);
       out = yLive.s.draw(boxes, paths, Array.from(ks, function(k) {
         return edges2[k].id;
-      }), ways);
+      }), ways, C);
     } catch (x) {
       out = null;
     }
@@ -19697,8 +19708,8 @@
       var R = annNow(), at2 = R && R.at;
       if (Date.now() - enterAt < 200) return;
       setTimeout(function() {
-        var R2 = annNow();
-        if (document.activeElement !== pdb && Date.now() - pressAt > 500 && R2 && R2.at === at2 && at2 === prefsFor) refsAdd();
+        var R22 = annNow();
+        if (document.activeElement !== pdb && Date.now() - pressAt > 500 && R22 && R22.at === at2 && at2 === prefsFor) refsAdd();
       }, 0);
     });
     prefs.querySelector(".m2-ed-padd").addEventListener("focusout", function() {
@@ -27974,9 +27985,9 @@
         if (all) out.push({ R: R1, dir: F.u, ax: "b", side: 1, c, m });
       }
       if (Math.abs(b) >= 1) {
-        var R2 = at2(a, -b);
-        out.push({ R: R2, dir: F.u, ax: "b", side: 2, c, m });
-        if (all) out.push({ R: R2, dir: F.n, ax: "a", side: 2, c, m });
+        var R22 = at2(a, -b);
+        out.push({ R: R22, dir: F.u, ax: "b", side: 2, c, m });
+        if (all) out.push({ R: R22, dir: F.n, ax: "a", side: 2, c, m });
       }
     });
     return out;
@@ -30107,9 +30118,9 @@
     C[2] = Math.max(C[2], rmin(order, A, true));
     var A1 = push2(order, A, fix, C, sg);
     if (!A1) {
-      var R2 = Math.max(C[2], pairMin(order, A));
-      if (R2 > 2 * Math.max(C[2], rmin(order, A))) return null;
-      C[2] = R2;
+      var R22 = Math.max(C[2], pairMin(order, A));
+      if (R22 > 2 * Math.max(C[2], rmin(order, A))) return null;
+      C[2] = R22;
       A1 = push2(order, A, fix, C, sg);
       if (!A1) return null;
     }
@@ -31868,6 +31879,12 @@
           var t = isProc(j) && D.ms.indexOf(j) >= 0 ? wrapPi(F.At[nodes2[j].id] - angleOf(circleOf(c), centre(j))) * 180 / Math.PI : 0;
           out[j] = { box: nb[j], turn: t };
         });
+        D.ms.forEach(function(j) {
+          if (!isProc(j) && out[j] && !sets.n.has(j)) {
+            var P = molPorts(j, D.k, out[j].box, F.C, circleOf(c));
+            if (P) out[j].ports = P;
+          }
+        });
         shared.ringAs[c.id] = F.C;
         return;
       }
@@ -31880,6 +31897,18 @@
       });
       shared.ringAs[c.id] = [c.x + s[0], c.y + s[1], c.r];
     });
+  }
+  function molPorts(j, k, b1, C, O) {
+    var own2 = owned(), p1 = [b1[0] + b1[2] / 2, b1[1] + b1[3] / 2], a1 = angleOf(C, p1), ports2 = {}, any = false;
+    edges2.forEach(function(e, q) {
+      if (e.s !== j && e.t !== j || own2.get(e.id) !== k) return;
+      var o2 = e.s === j ? e.t : e.s, w = o2 != null && o2 !== j ? leaveAt(C, b1, a1, sideOf(O, j, o2, e.t === j)) : null;
+      if (w) {
+        ports2[q] = [w[0] - p1[0], w[1] - p1[1]];
+        any = true;
+      }
+    });
+    return any ? ports2 : null;
   }
   function railPose(R, sets, out) {
     var i = R.i, c = list2()[R.k];

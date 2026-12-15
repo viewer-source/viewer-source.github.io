@@ -1778,12 +1778,24 @@ import { livePose } from './live.js';
           D.ms.forEach(function (j) { var b = boxOf(j), q = spot(F.C, j, F.At[nodes2[j].id]); nb[j] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]]; });
           riders(D.ms, nb, circleOf(c), D.rd, true);
           Object.keys(nb).forEach(function (j) { j = +j; if (out[j] || sets.n.has(j)) return; var t = isProc(j) && D.ms.indexOf(j) >= 0 ? wrapPi(F.At[nodes2[j].id] - angleOf(circleOf(c), centre(j))) * 180 / Math.PI : 0; out[j] = { box: nb[j], turn: t }; });
+          D.ms.forEach(function (j) { if (!isProc(j) && out[j] && !sets.n.has(j)) { var P = molPorts(j, D.k, out[j].box, F.C, circleOf(c)); if (P) out[j].ports = P; } });   // its circle lines' ends where the fitted circle leaves its box, as the drop's (molEnds), so they are drawn as arcs of it
           shared.ringAs[c.id] = F.C;
           return;
         }
         D.ms.concat(D.rd.map(function (r) { return r.n; })).forEach(function (j) { if (out[j] || sets.n.has(j)) return; var b = boxOf(j); out[j] = { box: [b[0] + s[0], b[1] + s[1], b[2], b[3]], turn: 0 }; });
         shared.ringAs[c.id] = [c.x + s[0], c.y + s[1], c.r];
       });
+    }
+    // the ends of molecule j's own lines of circle k (circle O at rest) with its box at b1 on circle C: where C leaves the
+    // box on each line's side (molEnds), as offsets from its centre by line index; null when it has none
+    function molPorts(j, k, b1, C, O) {
+      var own = owned(), p1 = [b1[0] + b1[2] / 2, b1[1] + b1[3] / 2], a1 = angleOf(C, p1), ports = {}, any = false;
+      edges2.forEach(function (e, q) {
+        if ((e.s !== j && e.t !== j) || own.get(e.id) !== k) return;
+        var o2 = e.s === j ? e.t : e.s, w = o2 != null && o2 !== j ? leaveAt(C, b1, a1, sideOf(O, j, o2, e.t === j)) : null;
+        if (w) { ports[q] = [w[0] - p1[0], w[1] - p1[1]]; any = true; }
+      });
+      return any ? ports : null;
     }
     // a member dragged alone along its circle (snap): shown as the drop puts it, its centre on the circle where the drag
     // has it and everything at it turned round the circle's centre by its turn along the circle, so its circle lines end
