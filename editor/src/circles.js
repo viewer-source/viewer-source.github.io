@@ -22,36 +22,34 @@ import { livePose } from './live.js';
     // there (the renderer turns its square with it); the four places are the case where the tangent is level or upright.
     var THETA, TOL, ADD_R, ANT, ARROW, RING_FOLLOW;   // set in __run1
     var PLACES, OFF;   // top, right, bottom, left: the circle level or upright there; OFF: how far from one a process counts as turned
-    var carry, jslide, depMemo;   // carry: joined circles to move with a shared member a settle moved (point 13), taken in save; jslide: { id, k, b0 } a shared member sliding on its main k, b0 its box at rest; depMemo: its dependents' members and riders, once a drag
+    var carry, jslide, depMemo;   // carry: joined circles to move with a shared member a settle moved (point 13), taken in save; jslide: { id, k, b0 } a shared member sliding on its main k, b0 its box at rest; depMemo: its dependents' members, riders and joints, once a drag
     var lit;   // the loop Make a circle would take, by node id, while the pointer is on the menu item (B5)
     var escFor, sel, selKey, tap, drag, snapAt, busy, loose, slid, railed1, hov;   // hov: the circle the pointer is inside, over free space (a faint band)   // busy: a circle's own writing under way, its readings not followed; loose: { id, ids, cid } a member dragged off its circle, its circle lines, its circle; slid: the members a mixed selection's drag slides on their circles, as last shown (slide)
     function active() { return on && V.current === map && !!shared.text && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends() && !!shared.F.circles; }
     function mapKey() { return (site && site.id) || name || (map && map.id); }   // as core.js hidKey: map.id is 'edit' for every map
     function list() { return shared.F.circles.read(); }
     function save(L) { carryOn(L); L.forEach(function (c) { if (!c.id) c.id = freeId(L); }); shared.F.circles.write(L, setText); }
-    // the dependents joined through a member a settle moved, carried in the same step (point 13; main-circle.md N2, N6),
-    // each once: through one moved member moved by its shift, through two fitted through both new places at its radius
-    // (larger if they need it), the moved members held there, the others at their angles (two members shared: a node
-    // dropped where two rails cross, a file). Only circles after the one moved in the list (its dependents): a main never
-    // moves from its dependent (N5)
+    // the dependents joined through a member a settle moved, carried in the same step (point 13; main-circle.md N2, N3, N6),
+    // each once: joined at one member, moved by its shift; at two, fitted again through both (refit), the one not moved
+    // where it is. Only circles after the one moved in the list (its dependents): a main never moves from its dependent (N5)
     function carryOn(L) {
-      var done = {};
+      var done = {}, ix = idx();
       while (carry.length) {
         var q = carry.shift(), kq = L.findIndex(function (c) { return c.id === q.from; }); done[q.from] = 1;
         L.forEach(function (c2, k2) {
           if (done[c2.id] || kq < 0 || k2 <= kq) return;
-          var J = jointsOf(k2, L), M = J.m === kq ? J.ids.filter(function (id) { return q.mv[id]; }) : [], C2 = circleOf(c2), Cn, At = {};
+          var J = jointsOf(k2, L), M = J.m === kq ? J.ids.filter(function (id) { return q.mv[id]; }) : [], C2 = circleOf(c2);
           if (!M.length) return;
           done[c2.id] = 1;
-          var a0 = q.mv[M[0]][0], a1 = q.mv[M[0]][1];
-          if (M.length === 1) Cn = [C2[0] + a1[0] - a0[0], C2[1] + a1[1] - a0[1], C2[2]];
-          else {
-            var b0 = q.mv[M[1]][0], b1 = q.mv[M[1]][1], d = Math.hypot(b1[0] - a1[0], b1[1] - a1[1]) / 2, r = Math.max(C2[2], d + 0.5), h = Math.sqrt(r * r - d * d);
-            var u = [(a1[1] - b1[1]) / (2 * d || 1), (b1[0] - a1[0]) / (2 * d || 1)], sg = (b0[0] - a0[0]) * (C2[1] - a0[1]) - (b0[1] - a0[1]) * (C2[0] - a0[0]) < 0 ? -1 : 1;   // the old centre's side of the chord kept
-            if ((b1[0] - a1[0]) * u[1] - (b1[1] - a1[1]) * u[0] < 0 !== sg < 0) u = [-u[0], -u[1]];
-            Cn = [(a1[0] + b1[0]) / 2 + h * u[0], (a1[1] + b1[1]) / 2 + h * u[1], r];
+          if (J.ids.length === 2 && J.ids.every(function (id) { return ix[id] != null; })) {
+            var P = {}, N = {};
+            J.ids.forEach(function (id) { var o = centre(ix[id]); P[id] = q.mv[id] ? q.mv[id][0] : o; N[id] = q.mv[id] ? q.mv[id][1] : o; });
+            var F = refit(c2, P, N, floorOf(c2));
+            if (F) settle(c2, F.C, C2, F.At);
+            return;
           }
-          M.forEach(function (id) { At[id] = angleOf(Cn, q.mv[id][1]); });
+          var a0 = q.mv[M[0]][0], a1 = q.mv[M[0]][1], Cn = [C2[0] + a1[0] - a0[0], C2[1] + a1[1] - a0[1], C2[2]], At = {};
+          At[M[0]] = angleOf(Cn, a1);
           settle(c2, Cn, C2, At);
         });
       }
@@ -737,9 +735,11 @@ import { livePose } from './live.js';
     }
     // ---- circles sharing nodes (forgiving.md, C): Make a circle never takes a node off another circle. A shared molecule
     // stays where it is, a member of both; a shared process stays on its own circle only, the new circle open between its
-    // two neighbours there (C3). Offered with at most one shared molecule, on one circle so far, and at least three
-    // members on no circle; the loop lying on one circle already: not offered (C4).
-    // joinOf(order) -> { ms: the members in the loop's order, fix: the shared molecule, on: its circle } or null
+    // two neighbours there (C3). Offered with at most two shared molecules, on one circle so far, and at least three
+    // members on no circle; the loop lying on one circle already: not offered (C4). Two shared molecules (main-circle.md
+    // N1, N3): the loop's way between them along that circle only through its processes, the shared stretch, open on the
+    // new circle.
+    // joinOf(order) -> { ms: the members in the loop's order, fix: the shared molecules, on: their circle } or null
     function joinOf(order) {
       var L = list(), on = order.map(function (i) { var id = nodes2[i].id, o = []; L.forEach(function (c, k) { if (c.m.indexOf(id) >= 0) o.push(k); }); return o; });
       if (!on.some(function (o) { return o.length; })) return { ms: order, fix: [], on: [] };
@@ -752,7 +752,13 @@ import { livePose } from './live.js';
         if (isProc(i)) return;   // C3: on its own circle only
         ms.push(i); fix.push(i); ks.push(on[j][0]);
       });
-      if (fix.length > 1 || ms.length - fix.length < 3) return null;
+      if (fix.length > 2 || ms.length - fix.length < 3) return null;
+      if (fix.length === 2) {   // the way between them along their circle: through its processes alone, one way round
+        var a = order.indexOf(fix[0]), b = order.indexOf(fix[1]), n = order.length;
+        var run = function (x, y) { var r = []; for (var j = (x + 1) % n; j !== y; j = (j + 1) % n) r.push(order[j]); return r; };
+        var along = function (r) { return r.length > 0 && r.every(function (i) { return isProc(i) && L[ks[0]].m.indexOf(nodes2[i].id) >= 0; }); };
+        if (!along(run(a, b)) && !along(run(b, a))) return null;
+      }
       return { ms: ms, fix: fix, on: ks };
     }
     // the second crossing of two circles through point P, one centred at O, the other at C: P mirrored across their centres' line
@@ -761,9 +767,9 @@ import { livePose } from './live.js';
       return [2 * f[0] - P[0], 2 * f[1] - P[1]];
     }
     function inBox(b, p) { return p[0] >= b[0] - 1e-6 && p[0] <= b[0] + b[2] + 1e-6 && p[1] >= b[1] - 1e-6 && p[1] <= b[1] + b[3] + 1e-6; }
-    // the circle through the shared molecule best fitting the other members' places Q: the molecule at P, its circle O:
-    // the centre at P + r v, v outside O's circle, turned off O's radius through P only as far as the second crossing
-    // stays in P's box
+    // the circle through the shared molecules best fitting the other members' places Q: one at P, its circle O: the
+    // centre at P + r v, v outside O's circle, turned off O's radius through P only as far as the second crossing stays
+    // in P's box; two at P1, P2: the centre on their bisector, on the side away from O
     function joinCircle(J, Q) {
       var P = J.fix.map(centre), O = circleOf(list()[J.on[0]]);
       var cost = function (Cc) { var s = 0; Q.forEach(function (q) { var e = Math.hypot(q[0] - Cc[0], q[1] - Cc[1]) - Cc[2]; s += e * e; }); return s; };
@@ -775,6 +781,14 @@ import { livePose } from './live.js';
         return bx;
       };
       var sp = spreadOf(Q.concat(P)), big = Math.max(50, 4 * sp.max + 4 * O[2]);
+      if (P.length === 2) {
+        var m = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2], h = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) / 2;
+        if (h < 1e-6) return null;
+        var nrm = [-(P[1][1] - P[0][1]) / (2 * h), (P[1][0] - P[0][0]) / (2 * h)];
+        if ((m[0] - O[0]) * nrm[0] + (m[1] - O[1]) * nrm[1] < 0) nrm = [-nrm[0], -nrm[1]];   // away from the first circle
+        var f2 = function (t) { return [m[0] + t * nrm[0], m[1] + t * nrm[1], Math.hypot(h, t)]; };
+        return { f: f2, x: best1(f2, 0, big), ok: function () { return true; }, grow: function (x, R) { return R <= h ? x : Math.max(x, Math.sqrt(R * R - h * h)); } };
+      }
       var P0 = P[0], u = Math.atan2(P0[1] - O[1], P0[0] - O[0]), b = boxOf(J.fix[0]);
       var at = function (th, r) { return [P0[0] + r * Math.cos(th), P0[1] + r * Math.sin(th), r]; };
       var rOf = function (th) { return best1(function (r) { return at(th, r); }, 1, big); };
@@ -784,9 +798,10 @@ import { livePose } from './live.js';
       var f1 = function (r) { return at(tb, r); };
       return { f: f1, x: rOf(tb), th: tb, ok: function (Cc) { return okTh(tb, Cc[2]); }, grow: function (x, R) { return Math.max(x, R); } };
     }
-    // a joined circle in place (A2, A3 with the shared molecule fixed): its members at their angles round it, the
-    // processes in their gaps, pushed apart for room, grown (up to twice) where pushing finds none; else the even
-    // spread turned so the one shared molecule sits where it is; null: not offered
+    // a joined circle in place (A2, A3 with the shared molecules fixed): its members at their angles round it, the
+    // processes in their gaps, pushed apart for room, grown (up to twice) where pushing finds none; two shared molecules:
+    // neighbours on it, the stretch between them on the first circle's side (its open stretch); else the even spread
+    // turned so the one shared molecule sits where it is; null: not offered
     function placeJoin(J, free) {
       var order = J.ms, fixed = J.fix, rest = order.filter(function (i) { return fixed.indexOf(i) < 0; });
       var mols = rest.filter(function (i) { return !isProc(i); }), Q = (mols.length + fixed.length >= 3 ? mols : rest).map(centre);
@@ -801,6 +816,12 @@ import { livePose } from './live.js';
         if (!free) order.forEach(function (i, j) { if (isProc(i)) fix[j] = true; });
         var A3 = push(order, A2, fix, C, sg);
         if (!A3) return null;
+        if (fixed.length === 2) {   // the open stretch between them on the first circle's side: no member there
+          var O = circleOf(list()[J.on[0]]), j1 = order.indexOf(fixed[0]), j2 = order.indexOf(fixed[1]), a1 = A3[j1], a2 = A3[j2];
+          var mid = function (x, y) { return x + wrapUp(sg * (y - x)) / 2 * sg; }, inner = function (x, y) { var q = mid(x, y); return Math.hypot(C[0] + C[2] * Math.cos(q) - O[0], C[1] + C[2] * Math.sin(q) - O[1]) < O[2]; };
+          var open = (j2 === (j1 + 1) % order.length) ? [a1, a2] : (j1 === (j2 + 1) % order.length) ? [a2, a1] : null;
+          if (!open || !inner(open[0], open[1])) return null;
+        }
         return { C: C, A: A3 };
       };
       var need = rmin(order, order.map(function (i) { return angleOf(K.f(K.x), centre(i)); }), true), x0 = K.grow(K.x, need), res = null;
@@ -810,6 +831,7 @@ import { livePose } from './live.js';
         order.forEach(function (i, j) { var id = nodes2[i].id; at[id] = res.A[j]; var q = spot(res.C, i, res.A[j]), o = centre(i); if (fixed.indexOf(i) >= 0 || Math.hypot(q[0] - o[0], q[1] - o[1]) < 0.01) stay[id] = 1; });
         return { C: res.C.map(function (v) { return +fmt(v); }), at: at, stay: stay };
       }
+      if (fixed.length !== 1) return null;
       // the even spread: today's angles, run the way the loop is drawn, turned so the shared molecule stays where it is
       // (its circle's centre on the far side of it); at the four places by quarter turns, the one whose centre lies
       // nearest the first circle's radius through it and keeps the second crossing in its box
@@ -958,8 +980,8 @@ import { livePose } from './live.js';
       var L = list();
       if (sel >= L.length) sel = -1;
       L.forEach(function (c, k) {
-        var sh = (drag && drag.shift && drag.shift[c.id]) || (nDrag && mv && shared.ringShift && shared.ringShift[c.id]);   // a dependent shown carried (depGhosts, depPose)
-        var C = drag && drag.k === k ? drag.C : sh ? [c.x + sh[0], c.y + sh[1], c.r] : circleOf(c), X = sx(C[0]), Yc = sy(C[1]), R = C[2] * V.z;
+        var sh = (drag && drag.as && drag.as[c.id]) || (nDrag && mv && shared.ringAs && shared.ringAs[c.id]);   // a dependent shown carried or fitted again (depGhosts, depPose)
+        var C = drag && drag.k === k ? drag.C : sh || circleOf(c), X = sx(C[0]), Yc = sy(C[1]), R = C[2] * V.z;
         var caught = k === snapAt && !(railed1 && railed1.k === k);   // a node coming onto it, not a member sliding on it
         if (k === sel || caught || k === hov) over.push('<circle class="' + (k === sel || caught ? 'm2-ed-ringsel' : 'm2-ed-ringhov') + '" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>');
         over.push('<circle class="m2-ed-ring" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');   // the whole circle, not drawn (its place, read by the tests)
@@ -1058,17 +1080,80 @@ import { livePose } from './live.js';
       return none;
     }
     function mainOf(k, L) { return jointsOf(k, L).m; }
-    // keepJoint(k, L, C, moved) -> { C, At }: circle k asked to become C, as its joint allows; At: the joint's angle on it
+    // keepJoint(k, L, C, moved) -> { C, At }: circle k asked to become C, as its joints allow; At: the joints' angles on it.
+    // Two joints (N3, N5): its centre on their bisector, on its side; moved, the point of it nearest the centre asked,
+    // the radius the distance to them; resized, the radius asked; never under its floor
     function keepJoint(k, L, C, moved) {
       var m = mainOf(k, L), c = L[k];
       if (m < 0) return { C: C, At: null };
-      var ids = c.m.filter(function (id) { return L[m].m.indexOf(id) >= 0; }), j = idx()[ids[0]];
-      if (ids.length !== 1 || j == null) return { C: C, At: null };   // joined at a process beside it (its lines follow their members, settle1), or at two members (an older file): as asked
-      var P = centre(j), fl = floorOf(c), u = moved ? [C[0] - P[0], C[1] - P[1]] : [c.x - P[0], c.y - P[1]], d = Math.hypot(u[0], u[1]);
-      if (d < 1e-6) { u = [c.x - P[0], c.y - P[1]]; d = Math.hypot(u[0], u[1]) || 1; }
-      var r = Math.max(fl, moved ? d : C[2]), Cn = [P[0] + u[0] / d * r, P[1] + u[1] / d * r, r].map(function (v) { return +fmt(v); }), At = {};
-      At[ids[0]] = angleOf(Cn, P);
+      var ix = idx(), ids = c.m.filter(function (id) { return L[m].m.indexOf(id) >= 0; }), At = {};
+      if (!ids.length || ids.length > 2 || ids.some(function (id) { return ix[id] == null; })) return { C: C, At: null };   // joined at a process beside it (its lines follow their members, settle1): as asked
+      var fl = floorOf(c), Cn;
+      if (ids.length === 2) {
+        var P1 = centre(ix[ids[0]]), P2 = centre(ix[ids[1]]), mid = [(P1[0] + P2[0]) / 2, (P1[1] + P2[1]) / 2], h = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) / 2;
+        if (h < 1e-6) return { C: C, At: null };
+        var n = [-(P2[1] - P1[1]) / (2 * h), (P2[0] - P1[0]) / (2 * h)];
+        if ((c.x - mid[0]) * n[0] + (c.y - mid[1]) * n[1] < 0) n = [-n[0], -n[1]];   // its own side of the chord
+        var t0 = Math.sqrt(Math.max(0, fl * fl - h * h)), t = moved ? (C[0] - mid[0]) * n[0] + (C[1] - mid[1]) * n[1] : Math.sqrt(Math.max(0, C[2] * C[2] - h * h));
+        t = Math.max(t0, t);
+        Cn = [mid[0] + t * n[0], mid[1] + t * n[1], Math.hypot(h, t)];
+      } else {
+        var P = centre(ix[ids[0]]), u = moved ? [C[0] - P[0], C[1] - P[1]] : [c.x - P[0], c.y - P[1]], d = Math.hypot(u[0], u[1]);
+        if (d < 1e-6) { u = [c.x - P[0], c.y - P[1]]; d = Math.hypot(u[0], u[1]) || 1; }
+        var r = Math.max(fl, moved ? d : C[2]);
+        Cn = [P[0] + u[0] / d * r, P[1] + u[1] / d * r, r];
+      }
+      Cn = Cn.map(function (v) { return +fmt(v); });
+      ids.forEach(function (id) { At[id] = angleOf(Cn, centre(ix[id])); });
       return { C: Cn, At: At };
+    }
+    // a dependent c joined at two members fitted again through them (main-circle.md N3), the ends moved from P to N
+    // (member id -> centre): turned and scaled with the chord between them, the centre on its side, so it grows as they
+    // part and shrinks as they near; under its floor fl the circle of radius fl through both (held: the end that moved
+    // stops there, floorHold). -> { C, At: every member's angle, its other members turned with the chord (a process at
+    // the four places at the nearest free one), held, sc: the chord's scale } or null
+    function refit(c, P, N, fl) {
+      var ids = Object.keys(P), a0 = P[ids[0]], b0 = P[ids[1]], a1 = N[ids[0]], b1 = N[ids[1]];
+      var v0 = [b0[0] - a0[0], b0[1] - a0[1]], v1 = [b1[0] - a1[0], b1[1] - a1[1]], l0 = Math.hypot(v0[0], v0[1]), l1 = Math.hypot(v1[0], v1[1]);
+      if (l0 < 1e-6 || l1 < 1e-6) return null;
+      var sc = l1 / l0, t = Math.atan2(v1[1], v1[0]) - Math.atan2(v0[1], v0[0]), co = Math.cos(t) * sc, si = Math.sin(t) * sc, w = [c.x - a0[0], c.y - a0[1]];
+      var C = [a1[0] + w[0] * co - w[1] * si, a1[1] + w[0] * si + w[1] * co, c.r * sc], held = C[2] < fl - 0.01;
+      if (held) {
+        var m = [(a1[0] + b1[0]) / 2, (a1[1] + b1[1]) / 2], h = l1 / 2, n = [-v1[1] / l1, v1[0] / l1];
+        if ((C[0] - m[0]) * n[0] + (C[1] - m[1]) * n[1] < 0) n = [-n[0], -n[1]];
+        var r = Math.max(fl, h), e = Math.sqrt(Math.max(0, r * r - h * h));
+        C = [m[0] + e * n[0], m[1] + e * n[1], r];
+      }
+      C = C.map(function (v) { return +fmt(v); });
+      var ix = idx(), O = circleOf(c), At = {}, taken = {}, fr = anyAng(c);
+      c.m.forEach(function (id) {
+        var i = ix[id];
+        if (i == null) return;
+        if (N[id]) { At[id] = angleOf(C, N[id]); return; }
+        var a = angleOf(O, centre(i)) + t;
+        if (isProc(i) && !fr) { var q = nearPlace(a, taken); if (q >= 0) { taken[q] = 1; a = PLACES[q]; } }
+        At[id] = a;
+      });
+      return { C: C, At: At, held: held, sc: sc };
+    }
+    // circle c's refit with its joint id moved to p (the other end where it is), or null when c is not joined at two
+    function refitAt(c, J, id, p) {
+      if (J.ids.length !== 2 || J.ids.indexOf(id) < 0) return null;
+      var ix = idx(), P = {}, N = {};
+      if (J.ids.some(function (o) { return ix[o] == null; })) return null;
+      J.ids.forEach(function (o) { P[o] = centre(ix[o]); N[o] = o === id ? p : P[o]; });
+      return refit(c, P, N, floorOf(c));
+    }
+    // member i, a joint of main k, slid on it from angle a0 towards a1: held where a dependent joined at two would go under
+    // its floor (main-circle.md N3: the end stops, as a member before a neighbour); one under it already (a file) may only grow
+    function floorHold(k, i, a0, a1) {
+      var L = list(), C = circleOf(L[k]), id = nodes2[i].id, Js = depsAt(id, k, L).map(function (j) { return { c: L[j], J: jointsOf(j, L) }; }).filter(function (q) { return q.J.ids.length === 2; });
+      if (!Js.length) return a1;
+      var ok = function (a) { var p = spot(C, i, a); return Js.every(function (q) { var F = refitAt(q.c, q.J, id, p); return !F || !F.held || F.sc >= 1 - 1e-9; }); };
+      if (ok(a1)) return a1;
+      var d = wrapPi(a1 - a0), lo = 0, hi = 1;
+      for (var g = 0; g < 30; g++) { var md = (lo + hi) / 2; if (ok(a0 + md * d)) lo = md; else hi = md; }
+      return a0 + lo * d;
     }
     // a shared member moved on its main c from p0 (a slide, a key): its dependents carried by its shift (save's carryOn), as
     // the one entry from c
@@ -1080,15 +1165,16 @@ import { livePose } from './live.js';
       if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < 0.01) return;
       mv[id] = [p0, p1]; carry.push({ from: c.id, mv: mv });
     }
-    // the lines from a member of c to a process on another circle that is no member of c (a joint at a process): { k, m }
+    // the lines from a member of c to a process on another circle that is no member of c (a joint at a process): { k, m };
+    // not a line of that circle between two of its members (a shared stretch's lines, main-circle.md N3: the main's own)
     function bridges(c, ms) {
       var mem = {}, on = {}, ix = idx(), out = [];
       ms.forEach(function (i) { mem[i] = 1; });
-      list().forEach(function (o) { if (o.id !== c.id) o.m.forEach(function (id) { if (ix[id] != null) on[ix[id]] = 1; }); });
+      list().forEach(function (o, k) { if (o.id !== c.id) o.m.forEach(function (id) { if (ix[id] != null) (on[ix[id]] || (on[ix[id]] = [])).push(k); }); });
       edges2.forEach(function (e, k) {
         if (!e.pts.length) return;
         var m = mem[e.s] ? e.s : mem[e.t] ? e.t : null, o = m === e.s ? e.t : e.s;
-        if (m != null && o != null && !mem[o] && on[o] && isProc(o)) out.push({ k: k, m: m });
+        if (m != null && o != null && !mem[o] && on[o] && isProc(o) && !(on[m] || []).some(function (q) { return on[o].indexOf(q) >= 0; })) out.push({ k: k, m: m });
       });
       return out;
     }
@@ -1134,6 +1220,7 @@ import { livePose } from './live.js';
         (d.ring.st[best] || (d.ring.st[best] = stops(c, i))).forEach(function (q) { var g = Math.abs(Math.atan2(Math.sin(q.a - phi), Math.cos(q.a - phi))) * rr; if (g <= 8 / V.z && (!st || g < st.g)) st = { a: q.a, j: q.j, g: g }; });
         if (st) phi = st.a;
       }
+      if (jslide && mem) phi = floorHold(best, i, angleOf(C, centre(i)), phi);   // a joint of a circle joined at two: held at that circle's floor (N3)
       if (at4) {
         var ix = idx(), taken = {};
         c.m.forEach(function (o) { var j = ix[o]; if (j == null || j === i || !isProc(j)) return; taken[nearPlace(angleOf(C, centre(j)))] = 1; });
@@ -1444,6 +1531,7 @@ import { livePose } from './live.js';
         var order = PLACES.map(function (q, m) { return { m: m, w: (((q - a) * dir) % TAU + TAU) % TAU }; }).filter(function (o) { return o.w > 1e-6 && !taken[o.m]; }).sort(function (p, q) { return p.w - q.w; });
         if (order.length) { var q2 = PLACES[order[0].m], h = held(c, i, q2, true, null); if (h != null && Math.abs((((h - a) * dir) % TAU + TAU) % TAU - order[0].w) < 1e-6) to = q2; }   // reached that way round, not past a neighbour the other way
       } else to = held(c, i, a + dir * step / c.r, true, null);
+      if (to != null && depsAt(n.id, k, L).length) to = floorHold(k, i, a, to);   // a joint of a circle joined at two: held at its floor (N3)
       if (to == null || dir * Math.atan2(Math.sin(to - a), Math.cos(to - a)) < 1e-9) return true;   // no room that way (or held back the other way, a member left nearer than the floor by a drag): nothing moves
       var b = boxOf(i), p = spot(C, i, to), nb = {}, id = n.id, eids = shared.selE.map(function (k2) { return edges2[k2].id; });
       if (!kRun || kRun.id !== id) { if (kRun) { clearTimeout(kRun.t); holders(kRun); } kRun = { id: id, b0: b, t: 0 }; }   // where the run of presses started, for what holds it once the keys stop
@@ -1471,7 +1559,7 @@ import { livePose } from './live.js';
     // after the drop (core.js fixMoved, in the move's step): a node on a circle joins it (or stays), its lines laid along
     // it and a process's ports set; a member dropped off it leaves, its lines kept as they are
     function dropped(set, alone) {
-      var heldOn = snapAt, JS = jslide; snapAt = -1; jslide = null; depMemo = null; shared.ringShift = null; shared.ptShift = null;   // the circle the drag held it on (snap): on it whatever its ends, which settle turns
+      var heldOn = snapAt, JS = jslide; snapAt = -1; jslide = null; depMemo = null; shared.ringAs = null; shared.ptShift = null;   // the circle the drag held it on (snap): on it whatever its ends, which settle turns
       if (set.size > 1) { slideDrop(set, alone); return; }
       slid = null;
       if (!active() || set.size !== 1) return;
@@ -1585,32 +1673,43 @@ import { livePose } from './live.js';
     }
     // the drag (live.js livePose): each sliding member shown where the drop puts it, a process turned with it; kept for the drop
     function slidePose(sets, alone, out, rs) {
-      shared.ringShift = null; shared.ptShift = null;
+      shared.ringAs = null; shared.ptShift = null;
       if (rs) return;
       var S = slide(sets, alone);
       slid = S && { S: S, d: [sets.dx, sets.dy], n: sets.n };   // n: the drag's own moved set, so only its drop takes it (not a later key run)
       if (S) S.forEach(function (r) { r.ms.forEach(function (i) { out[i] = { box: r.box[i], turn: r.turn[i] }; }); });
       else if (railed1 && sets && sets.n && sets.n.size === 1 && sets.n.has(railed1.i)) { railPose(railed1, sets, out); depPose(railed1, sets, out); }
     }
-    // a shared member sliding on its main (snap, jslide): its dependents shown moving with it by its shift, their members and
-    // riders moved, their rings and own lines drawn on the circles moved (shared.ringShift: circle id -> shift; live.js
-    // ringWay), so two circles move and none is drawn as an oval (main-circle.md N2)
+    // a shared member sliding on its main (snap, jslide): its dependents shown as the drop leaves them, their members and
+    // riders posed, their rings and own lines drawn on the circles as shown (shared.ringAs: circle id -> [x, y, r];
+    // live.js ringWay), so two circles move and none is drawn as an oval (main-circle.md N2, N3): joined at it alone,
+    // moved by its shift; joined at two, fitted again through both (refit)
     function depPose(R, sets, out) {
       if (!jslide || idx()[jslide.id] !== R.i) return;
       var s = [sets.dx || 0, sets.dy || 0], L = list(), ks = depsAt(jslide.id, jslide.k, L);
       if (!ks.length || Math.abs(s[0]) + Math.abs(s[1]) < 1e-9) return;
       if (!depMemo || depMemo.id !== jslide.id) {
-        var ms = [], rd = [], pp = [];
-        ks.forEach(function (k) {
-          var all = memberIdx(L[k]), m = all.filter(function (j) { return j !== R.i; });
-          ms = ms.concat(m); rd = rd.concat(riderList(all, circleOf(L[k])).map(function (r) { return r.n; }));
+        depMemo = { id: jslide.id, ds: ks.map(function (k) {
+          var all = memberIdx(L[k]), pp = [];
           bridges(L[k], all).forEach(function (q) { pp = pp.concat(edges2[q.k].pts); });   // its lines to the joint at a process: their bend points with it
-        });
-        depMemo = { id: jslide.id, ns: ms.concat(rd), pp: pp };
+          return { k: k, J: jointsOf(k, L), ms: all.filter(function (j) { return j !== R.i; }), rd: riderList(all, circleOf(L[k])), pp: pp };
+        }) };
       }
-      depMemo.ns.forEach(function (j) { if (out[j] || sets.n.has(j)) return; var b = boxOf(j); out[j] = { box: [b[0] + s[0], b[1] + s[1], b[2], b[3]], turn: 0 }; });
-      shared.ringShift = {}; ks.forEach(function (k) { shared.ringShift[L[k].id] = s; });
-      if (depMemo.pp.length) { shared.ptShift = {}; depMemo.pp.forEach(function (p) { shared.ptShift[p] = s; }); }
+      var p0 = centre(R.i), p1 = [p0[0] + s[0], p0[1] + s[1]];
+      shared.ringAs = {}; shared.ptShift = null;
+      depMemo.ds.forEach(function (D) {
+        var c = L[D.k], F = refitAt(c, D.J, jslide.id, p1), nb = {}, ix = idx();
+        if (F) {
+          D.ms.forEach(function (j) { var b = boxOf(j), q = spot(F.C, j, F.At[nodes2[j].id]); nb[j] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]]; });
+          riders(D.ms, nb, circleOf(c), D.rd, true);
+          Object.keys(nb).forEach(function (j) { j = +j; if (out[j] || sets.n.has(j)) return; var t = isProc(j) && D.ms.indexOf(j) >= 0 ? wrapPi(F.At[nodes2[j].id] - angleOf(circleOf(c), centre(j))) * 180 / Math.PI : 0; out[j] = { box: nb[j], turn: t }; });
+          shared.ringAs[c.id] = F.C;
+          return;
+        }
+        D.ms.concat(D.rd.map(function (r) { return r.n; })).forEach(function (j) { if (out[j] || sets.n.has(j)) return; var b = boxOf(j); out[j] = { box: [b[0] + s[0], b[1] + s[1], b[2], b[3]], turn: 0 }; });
+        shared.ringAs[c.id] = [c.x + s[0], c.y + s[1], c.r];
+        if (D.pp.length) { shared.ptShift = shared.ptShift || {}; D.pp.forEach(function (p) { shared.ptShift[p] = s; }); }
+      });
     }
     // a member dragged alone along its circle (snap): shown as the drop puts it, its centre on the circle where the drag
     // has it and everything at it turned round the circle's centre by its turn along the circle, so its circle lines end
@@ -1724,17 +1823,28 @@ import { livePose } from './live.js';
       riders(ms, nb, circleOf(c), R, true);
       return Object.keys(nb).map(function (k) { return nb[k]; });
     }
-    // a main dragged or resized: each dependent joined at one member shown carried by that member's shift (main-circle.md
-    // N6), its members as outlines and its ring moved (drag.shift: circle id -> shift, marks)
+    // a main dragged or resized: each dependent shown as it follows (main-circle.md N6): joined at one member, carried by
+    // that member's shift; at two, fitted again through both (refit); its members as outlines and its ring where it goes
+    // (drag.as: circle id -> [x, y, r], marks)
     function depGhosts(k, L, dr) {
-      dr.shift = null;
+      dr.as = null;
       var c = L[k], ix = idx();
       L.forEach(function (c2, k2) {
-        var J = k2 > k ? jointsOf(k2, L) : null, j = J && ix[J.ids[0]];
-        if (!J || J.m !== k || J.ids.length !== 1 || j == null) return;
-        var p0 = centre(j), q = spot(dr.C, j, angleOf(circleOf(c), p0)), s = [q[0] - p0[0], q[1] - p0[1]];
-        (dr.shift || (dr.shift = {}))[c2.id] = s;
-        memberIdx(c2).forEach(function (i) { if (i === j) return; var b = boxOf(i); (dr.ghosts || (dr.ghosts = [])).push([b[0] + s[0], b[1] + s[1], b[2], b[3]]); });
+        var J = k2 > k ? jointsOf(k2, L) : null;
+        if (!J || J.m !== k || !J.ids.length || J.ids.length > 2 || J.ids.some(function (id) { return ix[id] == null; })) return;
+        var P = {}, N = {};
+        J.ids.forEach(function (id) { var p0 = centre(ix[id]); P[id] = p0; N[id] = spot(dr.C, ix[id], angleOf(circleOf(c), p0)); });
+        var j = ix[J.ids[0]], ms = memberIdx(c2).filter(function (i) { return !N[nodes2[i].id]; }), G = dr.ghosts || (dr.ghosts = []);
+        if (J.ids.length === 2) {
+          var F = refit(c2, P, N, floorOf(c2));
+          if (!F) return;
+          (dr.as || (dr.as = {}))[c2.id] = F.C;
+          ms.forEach(function (i) { var b = boxOf(i), q = spot(F.C, i, F.At[nodes2[i].id]); G.push([q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]]); });
+          return;
+        }
+        var p0 = P[J.ids[0]], s = [N[J.ids[0]][0] - p0[0], N[J.ids[0]][1] - p0[1]];
+        (dr.as || (dr.as = {}))[c2.id] = [c2.x + s[0], c2.y + s[1], c2.r];
+        ms.forEach(function (i) { var b = boxOf(i); G.push([b[0] + s[0], b[1] + s[1], b[2], b[3]]); });
       });
     }
     // the circle whose own line is under P (point 1): the first click on such a line takes the circle; -1 when none, or

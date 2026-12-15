@@ -13,8 +13,17 @@
 //   circle and MTR where they were.
 // Part 2 (N1): main-three-loops: loop A made, loop B joined to it at m1 made; loop C, joined to B at x, not offered
 //   (nothing joins the second circle); loop D, joined to A at m3, not offered (A has its one joined circle).
+// Part 3 (N3, piece 2): shared-two-molecules: the first circle made, the second joined to it at m0 and m1 (p0 between
+//   them on the first only). m0 dragged along the first circle away from m1, then towards it: during the drag, at each
+//   of three steps, the first ring where it was and the second drawn round, m0, m1 and its molecules on it; after the
+//   drop the first circle unmoved, the second through m0 and m1, grown as they part and shrunk as they near, its radius
+//   scaled with the chord between them; one undo step. The same by an arrow key. The second circle's Diameter typed
+//   under its floor (held at the smallest), then m0 dragged towards m1: m0 held (the chord not shorter), the second
+//   circle not under its floor. Shift drag of m0: the second circle removed. The first circle's Diameter typed: the
+//   second fitted again through m0 and m1 where they went. The second circle moved and its Diameter typed: the first
+//   circle, m0 and m1 where they were, the second still through both.
 // Nothing is saved (no token). No script error.
-//   node tests/circle-main.js [base address] [viewer folder] --data=<clone of the site's data repository> [--only=1|2]
+//   node tests/circle-main.js [base address] [viewer folder] --data=<clone of the site's data repository> [--only=1|2|3]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
@@ -22,6 +31,7 @@ var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] 
 if (!data) throw new Error('give --data=<clone of the site\'s data repository> (its scenario maps)');
 var only = (process.argv.filter(function (a) { return /^--only=/.test(a); })[0] || '').slice(7);
 var TOL = 2;
+var SQ = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], UP = ['m1', 'q0', 'x', 'q1', 'y', 'q2', 'm0', 'p0'];
 var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 'q1', 'y', 'q2'], C3 = ['x', 'r0', 'u', 'r1', 'v', 'r2'], D = ['m3', 's0', 'z', 's1', 'w', 's2'];
 
 (async function () {
@@ -200,6 +210,78 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     ok(t2 + ': loop C, joined to B at x, not offered', !(await makeOn(C3, 'u')));
     ok(t2 + ': loop D, joined to A at m3, not offered', !(await makeOn(D, 'z')));
     ok(t2 + ': still two circles', (await circles()).length === 2);
+  }
+  if (!only || only === '3') {
+    var t3 = 'part 3 (N3, joined at m0 and m1)', UPM = ['x', 'y'];
+    await openFile(path.join(DIR, 'shared-two-molecules.sbgn'));
+    await tick('m2-set-ring', true); await tick('m2-set-bead', false);
+    var L0 = await circles();
+    if (!(L0.length === 2 && L0[0].m.indexOf('m2') >= 0)) { ok(t3 + ': the first circle made', await makeOn(SQ, 'm2')); ok(t3 + ': the second circle, through m0 and m1, made', await makeOn(UP, 'x')); }
+    var T0 = await state(), isP3 = await procs();
+    ok(t3 + ': two circles, m0 and m1 on both, p0 on the first only', T0.L.length === 2 && ['m0', 'm1'].every(function (id) { return T0.L.every(function (c) { return c.m.indexOf(id) >= 0; }); }) && T0.L[1].m.indexOf('p0') < 0, JSON.stringify(T0.L.map(function (c) { return c.m; })));
+    if (T0.L.length !== 2) throw new Error('no pair');
+    var chord = function (S) { return Math.hypot.apply(null, shiftOf(S.B, S.B, 'm0').map(function (v, k) { return cen(S.B.m1)[k] - cen(S.B.m0)[k]; })); };
+    var through = function (S) { return ['m0', 'm1'].every(function (id) { var p = cen(S.B[id]); return Math.abs(Math.hypot(p[0] - S.L[1].x, p[1] - S.L[1].y) - S.L[1].r) <= TOL; }); };
+    var scaled = function (S) { return Math.abs(S.L[1].r / T0.L[1].r - chord(S) / chord(T0)) < 0.01; };
+    var u = await (async function () { var a = await nodeAt('m0'), z = await nodeAt('m1'), l = Math.hypot(z[0] - a[0], z[1] - a[1]); return [(z[0] - a[0]) / l, (z[1] - a[1]) / l]; })();
+    var slid = async function (tag, d, grows) {   // m0 dragged by d (screen px), the drawing read at three steps
+      await select(['m0']);
+      await dragSteps('m0', d, UPM.concat(['m1']), async function (s, R0, R, P0, P) {
+        var r2 = R[1], off = UPM.concat(['m0', 'm1']).filter(function (id) { return Math.abs(Math.hypot(P[id][0] - r2[0], P[id][1] - r2[1]) - r2[2]) > 3; });
+        ok(tag + ', drag step ' + s + ': the first ring where it was', near(R[0], R0[0], 1) && Math.abs(R[0][2] - R0[0][2]) < 1, JSON.stringify([R0[0], R[0]]));
+        ok(tag + ', drag step ' + s + ': m0, m1, x and y drawn on the second ring', !off.length, JSON.stringify([off, r2, P]));
+      });
+      var S = await state();
+      ok(tag + ': m0 moved along the first circle, the first circle unmoved', !near(cen(S.B.m0), cen(T0.B.m0), 3) && onIt(S.L[0], S.B.m0, false) && same(T0.L[0], S.L[0]), JSON.stringify([S.L[0], S.B.m0]));
+      ok(tag + ': the second circle through m0 and m1, ' + (grows ? 'grown' : 'shrunk') + ' with the chord', through(S) && (grows ? S.L[1].r > T0.L[1].r + 0.5 : S.L[1].r < T0.L[1].r - 0.5) && scaled(S), JSON.stringify([chord(T0), chord(S), T0.L[1], S.L[1]]));
+      ok(tag + ': every member on its circles', !allOn(S, isP3).length, JSON.stringify(allOn(S, isP3)));
+      await undo(tag, T0);
+    };
+    await slid(t3 + ', m0 dragged away from m1', [-30 * u[0], -30 * u[1]], true);
+    await slid(t3 + ', m0 dragged towards m1', [12 * u[0], 12 * u[1]], false);
+    // an arrow key
+    var kk = Math.abs(u[0]) > Math.abs(u[1]) ? (u[0] > 0 ? 'ArrowLeft' : 'ArrowRight') : (u[1] > 0 ? 'ArrowUp' : 'ArrowDown');   // away from m1
+    await select(['m0']); await key(kk);
+    var T2 = await state();
+    ok(t3 + ', an arrow key: m0 moved, the first circle unmoved', !near(cen(T2.B.m0), cen(T0.B.m0), 0.3) && same(T0.L[0], T2.L[0]), JSON.stringify([T2.B.m0, T2.L[0]]));
+    ok(t3 + ', an arrow key: the second circle through m0 and m1, scaled with the chord', through(T2) && scaled(T2), JSON.stringify([chord(T0), chord(T2), T2.L[1]]));
+    ok(t3 + ', an arrow key: every member on its circles', !allOn(T2, isP3).length, JSON.stringify(allOn(T2, isP3)));
+    await undo(t3 + ', an arrow key', T0);
+    // at its floor: m0 held
+    await pickCircle(T0.L[1], 'x', 'm2');
+    await page.fill('#m2-ed-cdiam', '10'); await page.press('#m2-ed-cdiam', 'Enter'); await page.waitForTimeout(1800);
+    var TF = await state();
+    ok(t3 + ', the second circle\'s Diameter under its floor: held at the smallest, the first circle, m0 and m1 where they were', TF.L[1].r < T0.L[1].r - 1 && same(T0.L[0], TF.L[0]) && near(cen(TF.B.m0), cen(T0.B.m0), 0.01) && near(cen(TF.B.m1), cen(T0.B.m1), 0.01) && through(TF), JSON.stringify(TF.L));
+    await clear(); await select(['m0']); await dragBy('m0', [12 * u[0], 12 * u[1]]);
+    var TG = await state();
+    ok(t3 + ', at its floor, m0 dragged towards m1: m0 held, the second circle not under its floor', chord(TG) >= chord(TF) - 0.5 && TG.L[1].r >= TF.L[1].r - 0.5 && through(TG) && !allOn(TG, isP3).length, JSON.stringify([chord(TF), chord(TG), TF.L[1], TG.L[1]]));
+    if (TG.t !== TF.t) await key('Control+z');
+    await undo(t3 + ', the second circle\'s Diameter', T0);
+    // Shift drag of m0: the second circle removed (N4)
+    await select(['m0']); await dragBy('m0', [0, 120], true);
+    var TS = await state();
+    ok(t3 + ', Shift drag of m0: off the first circle, the second circle removed', TS.L.length === 1 && TS.L[0].m.indexOf('m0') < 0 && TS.L[0].m.indexOf('m2') >= 0, JSON.stringify(TS.L.map(function (c) { return c.m; })));
+    await undo(t3 + ', Shift drag of m0', T0);
+    // the first circle's Diameter: the second fitted again through m0 and m1 (N6)
+    await pickCircle(T0.L[0], 'x', 'm2');
+    await page.fill('#m2-ed-cdiam', String(Math.round(2 * T0.L[0].r) + 40)); await page.press('#m2-ed-cdiam', 'Enter'); await page.waitForTimeout(1800);
+    var TD = await state();
+    ok(t3 + ', the first circle\'s Diameter: grown, the second through m0 and m1 where they went, scaled with the chord', Math.abs(TD.L[0].r - T0.L[0].r - 20) < 0.5 && !near(cen(TD.B.m0), cen(T0.B.m0), 1) && through(TD) && scaled(TD), JSON.stringify([TD.L, chord(T0), chord(TD)]));
+    ok(t3 + ', the first circle\'s Diameter: every member on its circles', !allOn(TD, isP3).length, JSON.stringify(allOn(TD, isP3)));
+    await undo(t3 + ', the first circle\'s Diameter', T0);
+    // the second circle moved, and its Diameter: the first circle, m0 and m1 where they were (N5)
+    var kept = function (S) { return same(T0.L[0], S.L[0]) && near(cen(S.B.m0), cen(T0.B.m0), 0.01) && near(cen(S.B.m1), cen(T0.B.m1), 0.01) && through(S); };
+    await moveCircle(T0.L[1], 'x', 'm2', [25, -20]);
+    var TM = await state();
+    ok(t3 + ', the second circle moved: it moved, the first circle, m0 and m1 where they were, it still through both', !same(T0.L[1], TM.L[1], 1) && kept(TM), JSON.stringify(TM.L));
+    ok(t3 + ', the second circle moved: every member on its circles', !allOn(TM, isP3).length, JSON.stringify(allOn(TM, isP3)));
+    await undo(t3 + ', the second circle moved', T0);
+    await pickCircle(T0.L[1], 'x', 'm2');
+    await page.fill('#m2-ed-cdiam', String(Math.round(2 * T0.L[1].r) + 40)); await page.press('#m2-ed-cdiam', 'Enter'); await page.waitForTimeout(1800);
+    var TR = await state();
+    ok(t3 + ', the second circle\'s Diameter: grown, the first circle, m0 and m1 where they were', Math.abs(TR.L[1].r - T0.L[1].r - 20) < 0.5 && kept(TR), JSON.stringify(TR.L));
+    ok(t3 + ', the second circle\'s Diameter: every member on its circles', !allOn(TR, isP3).length, JSON.stringify(allOn(TR, isP3)));
+    await undo(t3 + ', the second circle\'s Diameter', T0);
   }
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-grid'); });
   ok('no script error', errs.length === 0, errs.join(' | '));

@@ -1540,8 +1540,8 @@
       // a CellDesigner structural state or unit of information shown before it is in the file, written once it has a value: { id, kind, angle } (cdcreate.js)
       movedFrom: none,
       // by node id, the box before a drag of a node a part placed itself at the drop (circles.js slideDrop), for what holds it (core.js dragEnd)
-      ringShift: none,
-      // by circle id, the shift a joint's drag gives its joined circle, its ring and own lines drawn moved (circles.js depPose, live.js ringWay)
+      ringAs: none,
+      // by circle id, the joined circle as a joint's drag shows it ([x, y, r]: moved, or fitted again through two joints), its ring and own lines drawn there (circles.js depPose, live.js ringWay)
       ptShift: none,
       // by bend point index, the same shift for the joined circle's lines to a joint process (circles.js depPose, core.js pt)
       loose: none
@@ -20901,7 +20901,7 @@
       return Math.abs(Math.hypot(arc[0][0] - q.x, arc[0][1] - q.y) - q.r) < 0.5 && Math.abs(Math.hypot(last[0] - q.x, last[1] - q.y) - q.r) < 0.5;
     })[0];
     if (!c) return null;
-    var sh = shared.ringShift && c.id && shared.ringShift[c.id], cn = sh ? { x: c.x + sh[0], y: c.y + sh[1], r: c.r } : c;
+    var sa = shared.ringAs && c.id && shared.ringAs[c.id], cn = sa ? { x: sa[0], y: sa[1], r: sa[2] } : c;
     var ang = function(q) {
       return Math.atan2(q[1] - c.y, q[0] - c.x);
     }, angN = function(q) {
@@ -20924,12 +20924,12 @@
   function followRing(k, pp) {
     var R = ringWay(k, pp);
     if (!R) return null;
-    var TAU = 2 * Math.PI, c = R.c, Lo = R.d0 * c.r, Ln = R.bw * c.r, E = Math.min(60, 0.49 * Math.min(Lo, Ln));
+    var TAU = 2 * Math.PI, c = R.c, Lo = R.d0 * c.r, Ln = R.bw * R.cn.r, E = Math.min(60, 0.49 * Math.min(Lo, Ln)), k1 = R.cn.r / c.r;
     return function(p) {
       var t = ((R.ang(p) - R.a0) * R.sg % TAU + TAU) % TAU, w = Math.hypot(p[0] - c.x, p[1] - c.y);
       if (t > R.d0 && t - R.d0 > (TAU - R.d0) / 2) t -= TAU;
-      var x = t * c.r, x1 = x <= E ? x : x >= Lo - E ? Ln - (Lo - x) : E + (x - E) * (Ln - 2 * E) / (Lo - 2 * E), a = R.b0 + R.sg * x1 / c.r;
-      return [R.cn.x + w * Math.cos(a), R.cn.y + w * Math.sin(a)];
+      var x = t * c.r, x1 = x <= E ? x : x >= Lo - E ? Ln - (Lo - x) : E + (x - E) * (Ln - 2 * E) / (Lo - 2 * E), a = R.b0 + R.sg * x1 / R.cn.r;
+      return [R.cn.x + w * k1 * Math.cos(a), R.cn.y + w * k1 * Math.sin(a)];
     };
   }
   function follow(o, n) {
@@ -29039,7 +29039,7 @@
     shared.F.circles.write(L, setText);
   }
   function carryOn(L) {
-    var done = {};
+    var done = {}, ix = idx();
     while (carry.length) {
       var q = carry.shift(), kq = L.findIndex(function(c) {
         return c.id === q.from;
@@ -29049,20 +29049,24 @@
         if (done[c2.id] || kq < 0 || k2 <= kq) return;
         var J = jointsOf(k2, L), M = J.m === kq ? J.ids.filter(function(id) {
           return q.mv[id];
-        }) : [], C2 = circleOf(c2), Cn, At = {};
+        }) : [], C2 = circleOf(c2);
         if (!M.length) return;
         done[c2.id] = 1;
-        var a0 = q.mv[M[0]][0], a1 = q.mv[M[0]][1];
-        if (M.length === 1) Cn = [C2[0] + a1[0] - a0[0], C2[1] + a1[1] - a0[1], C2[2]];
-        else {
-          var b0 = q.mv[M[1]][0], b1 = q.mv[M[1]][1], d = Math.hypot(b1[0] - a1[0], b1[1] - a1[1]) / 2, r = Math.max(C2[2], d + 0.5), h = Math.sqrt(r * r - d * d);
-          var u = [(a1[1] - b1[1]) / (2 * d || 1), (b1[0] - a1[0]) / (2 * d || 1)], sg = (b0[0] - a0[0]) * (C2[1] - a0[1]) - (b0[1] - a0[1]) * (C2[0] - a0[0]) < 0 ? -1 : 1;
-          if ((b1[0] - a1[0]) * u[1] - (b1[1] - a1[1]) * u[0] < 0 !== sg < 0) u = [-u[0], -u[1]];
-          Cn = [(a1[0] + b1[0]) / 2 + h * u[0], (a1[1] + b1[1]) / 2 + h * u[1], r];
+        if (J.ids.length === 2 && J.ids.every(function(id) {
+          return ix[id] != null;
+        })) {
+          var P = {}, N = {};
+          J.ids.forEach(function(id) {
+            var o = centre(ix[id]);
+            P[id] = q.mv[id] ? q.mv[id][0] : o;
+            N[id] = q.mv[id] ? q.mv[id][1] : o;
+          });
+          var F = refit2(c2, P, N, floorOf(c2));
+          if (F) settle3(c2, F.C, C2, F.At);
+          return;
         }
-        M.forEach(function(id) {
-          At[id] = angleOf(Cn, q.mv[id][1]);
-        });
+        var a0 = q.mv[M[0]][0], a1 = q.mv[M[0]][1], Cn = [C2[0] + a1[0] - a0[0], C2[1] + a1[1] - a0[1], C2[2]], At = {};
+        At[M[0]] = angleOf(Cn, a1);
         settle3(c2, Cn, C2, At);
       });
     }
@@ -30181,11 +30185,11 @@
       return o.length;
     })) return { ms: order, fix: [], on: [] };
     if (L.some(function(c) {
-      var n = 0;
+      var n2 = 0;
       order.forEach(function(i) {
-        if (c.m.indexOf(nodes2[i].id) >= 0) n++;
+        if (c.m.indexOf(nodes2[i].id) >= 0) n2++;
       });
-      return n === order.length;
+      return n2 === order.length;
     })) return null;
     var touch = [];
     on2.forEach(function(o) {
@@ -30207,7 +30211,21 @@
       fix.push(i);
       ks.push(on2[j][0]);
     });
-    if (fix.length > 1 || ms.length - fix.length < 3) return null;
+    if (fix.length > 2 || ms.length - fix.length < 3) return null;
+    if (fix.length === 2) {
+      var a = order.indexOf(fix[0]), b = order.indexOf(fix[1]), n = order.length;
+      var run = function(x, y) {
+        var r = [];
+        for (var j = (x + 1) % n; j !== y; j = (j + 1) % n) r.push(order[j]);
+        return r;
+      };
+      var along3 = function(r) {
+        return r.length > 0 && r.every(function(i) {
+          return isProc(i) && L[ks[0]].m.indexOf(nodes2[i].id) >= 0;
+        });
+      };
+      if (!along3(run(a, b)) && !along3(run(b, a))) return null;
+    }
     return { ms, fix, on: ks };
   }
   function crossing(O, Cc, P) {
@@ -30247,6 +30265,20 @@
       return bx2;
     };
     var sp = spreadOf(Q.concat(P)), big = Math.max(50, 4 * sp.max + 4 * O[2]);
+    if (P.length === 2) {
+      var m = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2], h = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) / 2;
+      if (h < 1e-6) return null;
+      var nrm = [-(P[1][1] - P[0][1]) / (2 * h), (P[1][0] - P[0][0]) / (2 * h)];
+      if ((m[0] - O[0]) * nrm[0] + (m[1] - O[1]) * nrm[1] < 0) nrm = [-nrm[0], -nrm[1]];
+      var f2 = function(t) {
+        return [m[0] + t * nrm[0], m[1] + t * nrm[1], Math.hypot(h, t)];
+      };
+      return { f: f2, x: best1(f2, 0, big), ok: function() {
+        return true;
+      }, grow: function(x, R) {
+        return R <= h ? x : Math.max(x, Math.sqrt(R * R - h * h));
+      } };
+    }
     var P0 = P[0], u = Math.atan2(P0[1] - O[1], P0[0] - O[0]), b = boxOf(J.fix[0]);
     var at2 = function(th2, r2) {
       return [P0[0] + r2 * Math.cos(th2), P0[1] + r2 * Math.sin(th2), r2];
@@ -30306,6 +30338,17 @@
       });
       var A3 = push2(order, A22, fix, C, sg2);
       if (!A3) return null;
+      if (fixed.length === 2) {
+        var O2 = circleOf(list2()[J.on[0]]), j1 = order.indexOf(fixed[0]), j2 = order.indexOf(fixed[1]), a1 = A3[j1], a2 = A3[j2];
+        var mid = function(x2, y) {
+          return x2 + wrapUp(sg2 * (y - x2)) / 2 * sg2;
+        }, inner = function(x2, y) {
+          var q = mid(x2, y);
+          return Math.hypot(C[0] + C[2] * Math.cos(q) - O2[0], C[1] + C[2] * Math.sin(q) - O2[1]) < O2[2];
+        };
+        var open = j2 === (j1 + 1) % order.length ? [a1, a2] : j1 === (j2 + 1) % order.length ? [a2, a1] : null;
+        if (!open || !inner(open[0], open[1])) return null;
+      }
       return { C, A: A3 };
     };
     var need2 = rmin(order, order.map(function(i) {
@@ -30329,6 +30372,7 @@
         return +fmt(v);
       }), at: at2, stay };
     }
+    if (fixed.length !== 1) return null;
     var cs = order.map(centre), sp = spreadOf(cs), A = angles(order, free2), sg = wayOf(order, sp.c) || 1, P0 = centre(fixed[0]), jf = order.indexOf(fixed[0]);
     if (sg < 0) A = A.map(function(a) {
       return Math.PI - a;
@@ -30567,8 +30611,8 @@
     var L = list2();
     if (sel >= L.length) sel = -1;
     L.forEach(function(c, k) {
-      var sh = drag2 && drag2.shift && drag2.shift[c.id] || drag && mv && shared.ringShift && shared.ringShift[c.id];
-      var C = drag2 && drag2.k === k ? drag2.C : sh ? [c.x + sh[0], c.y + sh[1], c.r] : circleOf(c), X = sx(C[0]), Yc = sy(C[1]), R = C[2] * V.z;
+      var sh = drag2 && drag2.as && drag2.as[c.id] || drag && mv && shared.ringAs && shared.ringAs[c.id];
+      var C = drag2 && drag2.k === k ? drag2.C : sh || circleOf(c), X = sx(C[0]), Yc = sy(C[1]), R = C[2] * V.z;
       var caught2 = k === snapAt && !(railed1 && railed1.k === k);
       if (k === sel || caught2 || k === hov) over.push('<circle class="' + (k === sel || caught2 ? "m2-ed-ringsel" : "m2-ed-ringhov") + '" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>');
       over.push('<circle class="m2-ed-ring" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');
@@ -30716,20 +30760,107 @@
   function keepJoint(k, L, C, moved) {
     var m = mainOf(k, L), c = L[k];
     if (m < 0) return { C, At: null };
-    var ids = c.m.filter(function(id) {
+    var ix = idx(), ids = c.m.filter(function(id) {
       return L[m].m.indexOf(id) >= 0;
-    }), j = idx()[ids[0]];
-    if (ids.length !== 1 || j == null) return { C, At: null };
-    var P = centre(j), fl = floorOf(c), u = moved ? [C[0] - P[0], C[1] - P[1]] : [c.x - P[0], c.y - P[1]], d = Math.hypot(u[0], u[1]);
-    if (d < 1e-6) {
-      u = [c.x - P[0], c.y - P[1]];
-      d = Math.hypot(u[0], u[1]) || 1;
-    }
-    var r = Math.max(fl, moved ? d : C[2]), Cn = [P[0] + u[0] / d * r, P[1] + u[1] / d * r, r].map(function(v) {
-      return +fmt(v);
     }), At = {};
-    At[ids[0]] = angleOf(Cn, P);
+    if (!ids.length || ids.length > 2 || ids.some(function(id) {
+      return ix[id] == null;
+    })) return { C, At: null };
+    var fl = floorOf(c), Cn;
+    if (ids.length === 2) {
+      var P1 = centre(ix[ids[0]]), P2 = centre(ix[ids[1]]), mid = [(P1[0] + P2[0]) / 2, (P1[1] + P2[1]) / 2], h = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) / 2;
+      if (h < 1e-6) return { C, At: null };
+      var n = [-(P2[1] - P1[1]) / (2 * h), (P2[0] - P1[0]) / (2 * h)];
+      if ((c.x - mid[0]) * n[0] + (c.y - mid[1]) * n[1] < 0) n = [-n[0], -n[1]];
+      var t0 = Math.sqrt(Math.max(0, fl * fl - h * h)), t = moved ? (C[0] - mid[0]) * n[0] + (C[1] - mid[1]) * n[1] : Math.sqrt(Math.max(0, C[2] * C[2] - h * h));
+      t = Math.max(t0, t);
+      Cn = [mid[0] + t * n[0], mid[1] + t * n[1], Math.hypot(h, t)];
+    } else {
+      var P = centre(ix[ids[0]]), u = moved ? [C[0] - P[0], C[1] - P[1]] : [c.x - P[0], c.y - P[1]], d = Math.hypot(u[0], u[1]);
+      if (d < 1e-6) {
+        u = [c.x - P[0], c.y - P[1]];
+        d = Math.hypot(u[0], u[1]) || 1;
+      }
+      var r = Math.max(fl, moved ? d : C[2]);
+      Cn = [P[0] + u[0] / d * r, P[1] + u[1] / d * r, r];
+    }
+    Cn = Cn.map(function(v) {
+      return +fmt(v);
+    });
+    ids.forEach(function(id) {
+      At[id] = angleOf(Cn, centre(ix[id]));
+    });
     return { C: Cn, At };
+  }
+  function refit2(c, P, N, fl) {
+    var ids = Object.keys(P), a0 = P[ids[0]], b0 = P[ids[1]], a1 = N[ids[0]], b1 = N[ids[1]];
+    var v0 = [b0[0] - a0[0], b0[1] - a0[1]], v1 = [b1[0] - a1[0], b1[1] - a1[1]], l0 = Math.hypot(v0[0], v0[1]), l1 = Math.hypot(v1[0], v1[1]);
+    if (l0 < 1e-6 || l1 < 1e-6) return null;
+    var sc = l1 / l0, t = Math.atan2(v1[1], v1[0]) - Math.atan2(v0[1], v0[0]), co = Math.cos(t) * sc, si = Math.sin(t) * sc, w = [c.x - a0[0], c.y - a0[1]];
+    var C = [a1[0] + w[0] * co - w[1] * si, a1[1] + w[0] * si + w[1] * co, c.r * sc], held3 = C[2] < fl - 0.01;
+    if (held3) {
+      var m = [(a1[0] + b1[0]) / 2, (a1[1] + b1[1]) / 2], h = l1 / 2, n = [-v1[1] / l1, v1[0] / l1];
+      if ((C[0] - m[0]) * n[0] + (C[1] - m[1]) * n[1] < 0) n = [-n[0], -n[1]];
+      var r = Math.max(fl, h), e = Math.sqrt(Math.max(0, r * r - h * h));
+      C = [m[0] + e * n[0], m[1] + e * n[1], r];
+    }
+    C = C.map(function(v) {
+      return +fmt(v);
+    });
+    var ix = idx(), O = circleOf(c), At = {}, taken2 = {}, fr = anyAng(c);
+    c.m.forEach(function(id) {
+      var i = ix[id];
+      if (i == null) return;
+      if (N[id]) {
+        At[id] = angleOf(C, N[id]);
+        return;
+      }
+      var a = angleOf(O, centre(i)) + t;
+      if (isProc(i) && !fr) {
+        var q = nearPlace(a, taken2);
+        if (q >= 0) {
+          taken2[q] = 1;
+          a = PLACES3[q];
+        }
+      }
+      At[id] = a;
+    });
+    return { C, At, held: held3, sc };
+  }
+  function refitAt(c, J, id, p) {
+    if (J.ids.length !== 2 || J.ids.indexOf(id) < 0) return null;
+    var ix = idx(), P = {}, N = {};
+    if (J.ids.some(function(o) {
+      return ix[o] == null;
+    })) return null;
+    J.ids.forEach(function(o) {
+      P[o] = centre(ix[o]);
+      N[o] = o === id ? p : P[o];
+    });
+    return refit2(c, P, N, floorOf(c));
+  }
+  function floorHold(k, i, a0, a1) {
+    var L = list2(), C = circleOf(L[k]), id = nodes2[i].id, Js = depsAt(id, k, L).map(function(j) {
+      return { c: L[j], J: jointsOf(j, L) };
+    }).filter(function(q) {
+      return q.J.ids.length === 2;
+    });
+    if (!Js.length) return a1;
+    var ok = function(a) {
+      var p = spot2(C, i, a);
+      return Js.every(function(q) {
+        var F = refitAt(q.c, q.J, id, p);
+        return !F || !F.held || F.sc >= 1 - 1e-9;
+      });
+    };
+    if (ok(a1)) return a1;
+    var d = wrapPi(a1 - a0), lo = 0, hi = 1;
+    for (var g = 0; g < 30; g++) {
+      var md = (lo + hi) / 2;
+      if (ok(a0 + md * d)) lo = md;
+      else hi = md;
+    }
+    return a0 + lo * d;
   }
   function carryJoint(c, id, p0) {
     var j = idx()[id];
@@ -30747,15 +30878,17 @@
     ms.forEach(function(i) {
       mem[i] = 1;
     });
-    list2().forEach(function(o) {
+    list2().forEach(function(o, k) {
       if (o.id !== c.id) o.m.forEach(function(id) {
-        if (ix[id] != null) on2[ix[id]] = 1;
+        if (ix[id] != null) (on2[ix[id]] || (on2[ix[id]] = [])).push(k);
       });
     });
     edges2.forEach(function(e, k) {
       if (!e.pts.length) return;
       var m = mem[e.s] ? e.s : mem[e.t] ? e.t : null, o = m === e.s ? e.t : e.s;
-      if (m != null && o != null && !mem[o] && on2[o] && isProc(o)) out.push({ k, m });
+      if (m != null && o != null && !mem[o] && on2[o] && isProc(o) && !(on2[m] || []).some(function(q) {
+        return on2[o].indexOf(q) >= 0;
+      })) out.push({ k, m });
     });
     return out;
   }
@@ -30840,6 +30973,7 @@
       });
       if (st) phi = st.a;
     }
+    if (jslide && mem) phi = floorHold(best, i, angleOf(C, centre(i)), phi);
     if (at4) {
       var ix = idx(), taken2 = {};
       c.m.forEach(function(o) {
@@ -31269,6 +31403,7 @@
         if (h != null && Math.abs(((h - a) * dir % TAU + TAU) % TAU - order[0].w) < 1e-6) to = q2;
       }
     } else to = held2(c, i, a + dir * step2 / c.r, true, null);
+    if (to != null && depsAt(n.id, k, L).length) to = floorHold(k, i, a, to);
     if (to == null || dir * Math.atan2(Math.sin(to - a), Math.cos(to - a)) < 1e-9) return true;
     var b = boxOf(i), p = spot2(C, i, to), nb = {}, id = n.id, eids = shared.selE.map(function(k2) {
       return edges2[k2].id;
@@ -31335,7 +31470,7 @@
     snapAt = -1;
     jslide = null;
     depMemo = null;
-    shared.ringShift = null;
+    shared.ringAs = null;
     shared.ptShift = null;
     if (set.size > 1) {
       slideDrop(set, alone);
@@ -31567,7 +31702,7 @@
     return out.length ? out : null;
   }
   function slidePose(sets, alone, out, rs) {
-    shared.ringShift = null;
+    shared.ringAs = null;
     shared.ptShift = null;
     if (rs) return;
     var S = slide(sets, alone);
@@ -31587,36 +31722,51 @@
     var s = [sets.dx || 0, sets.dy || 0], L = list2(), ks = depsAt(jslide.id, jslide.k, L);
     if (!ks.length || Math.abs(s[0]) + Math.abs(s[1]) < 1e-9) return;
     if (!depMemo || depMemo.id !== jslide.id) {
-      var ms = [], rd = [], pp = [];
-      ks.forEach(function(k) {
-        var all = memberIdx(L[k]), m = all.filter(function(j) {
-          return j !== R.i;
-        });
-        ms = ms.concat(m);
-        rd = rd.concat(riderList(all, circleOf(L[k])).map(function(r) {
-          return r.n;
-        }));
+      depMemo = { id: jslide.id, ds: ks.map(function(k) {
+        var all = memberIdx(L[k]), pp = [];
         bridges(L[k], all).forEach(function(q) {
           pp = pp.concat(edges2[q.k].pts);
         });
-      });
-      depMemo = { id: jslide.id, ns: ms.concat(rd), pp };
+        return { k, J: jointsOf(k, L), ms: all.filter(function(j) {
+          return j !== R.i;
+        }), rd: riderList(all, circleOf(L[k])), pp };
+      }) };
     }
-    depMemo.ns.forEach(function(j) {
-      if (out[j] || sets.n.has(j)) return;
-      var b = boxOf(j);
-      out[j] = { box: [b[0] + s[0], b[1] + s[1], b[2], b[3]], turn: 0 };
-    });
-    shared.ringShift = {};
-    ks.forEach(function(k) {
-      shared.ringShift[L[k].id] = s;
-    });
-    if (depMemo.pp.length) {
-      shared.ptShift = {};
-      depMemo.pp.forEach(function(p) {
-        shared.ptShift[p] = s;
+    var p0 = centre(R.i), p1 = [p0[0] + s[0], p0[1] + s[1]];
+    shared.ringAs = {};
+    shared.ptShift = null;
+    depMemo.ds.forEach(function(D) {
+      var c = L[D.k], F = refitAt(c, D.J, jslide.id, p1), nb = {}, ix = idx();
+      if (F) {
+        D.ms.forEach(function(j) {
+          var b = boxOf(j), q = spot2(F.C, j, F.At[nodes2[j].id]);
+          nb[j] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]];
+        });
+        riders(D.ms, nb, circleOf(c), D.rd, true);
+        Object.keys(nb).forEach(function(j) {
+          j = +j;
+          if (out[j] || sets.n.has(j)) return;
+          var t = isProc(j) && D.ms.indexOf(j) >= 0 ? wrapPi(F.At[nodes2[j].id] - angleOf(circleOf(c), centre(j))) * 180 / Math.PI : 0;
+          out[j] = { box: nb[j], turn: t };
+        });
+        shared.ringAs[c.id] = F.C;
+        return;
+      }
+      D.ms.concat(D.rd.map(function(r) {
+        return r.n;
+      })).forEach(function(j) {
+        if (out[j] || sets.n.has(j)) return;
+        var b = boxOf(j);
+        out[j] = { box: [b[0] + s[0], b[1] + s[1], b[2], b[3]], turn: 0 };
       });
-    }
+      shared.ringAs[c.id] = [c.x + s[0], c.y + s[1], c.r];
+      if (D.pp.length) {
+        shared.ptShift = shared.ptShift || {};
+        D.pp.forEach(function(p) {
+          shared.ptShift[p] = s;
+        });
+      }
+    });
   }
   function railPose(R, sets, out) {
     var i = R.i, c = list2()[R.k];
@@ -31778,17 +31928,37 @@
     });
   }
   function depGhosts(k, L, dr) {
-    dr.shift = null;
+    dr.as = null;
     var c = L[k], ix = idx();
     L.forEach(function(c2, k2) {
-      var J = k2 > k ? jointsOf(k2, L) : null, j = J && ix[J.ids[0]];
-      if (!J || J.m !== k || J.ids.length !== 1 || j == null) return;
-      var p0 = centre(j), q = spot2(dr.C, j, angleOf(circleOf(c), p0)), s = [q[0] - p0[0], q[1] - p0[1]];
-      (dr.shift || (dr.shift = {}))[c2.id] = s;
-      memberIdx(c2).forEach(function(i) {
-        if (i === j) return;
+      var J = k2 > k ? jointsOf(k2, L) : null;
+      if (!J || J.m !== k || !J.ids.length || J.ids.length > 2 || J.ids.some(function(id) {
+        return ix[id] == null;
+      })) return;
+      var P = {}, N = {};
+      J.ids.forEach(function(id) {
+        var p02 = centre(ix[id]);
+        P[id] = p02;
+        N[id] = spot2(dr.C, ix[id], angleOf(circleOf(c), p02));
+      });
+      var j = ix[J.ids[0]], ms = memberIdx(c2).filter(function(i) {
+        return !N[nodes2[i].id];
+      }), G2 = dr.ghosts || (dr.ghosts = []);
+      if (J.ids.length === 2) {
+        var F = refit2(c2, P, N, floorOf(c2));
+        if (!F) return;
+        (dr.as || (dr.as = {}))[c2.id] = F.C;
+        ms.forEach(function(i) {
+          var b = boxOf(i), q = spot2(F.C, i, F.At[nodes2[i].id]);
+          G2.push([q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]]);
+        });
+        return;
+      }
+      var p0 = P[J.ids[0]], s = [N[J.ids[0]][0] - p0[0], N[J.ids[0]][1] - p0[1]];
+      (dr.as || (dr.as = {}))[c2.id] = [c2.x + s[0], c2.y + s[1], c2.r];
+      ms.forEach(function(i) {
         var b = boxOf(i);
-        (dr.ghosts || (dr.ghosts = [])).push([b[0] + s[0], b[1] + s[1], b[2], b[3]]);
+        G2.push([b[0] + s[0], b[1] + s[1], b[2], b[3]]);
       });
     });
   }

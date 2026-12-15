@@ -229,7 +229,7 @@ import { svList, svParts } from './create.js';
       if (!arc || arc.length < 2) return null;
       var TAU = 2 * Math.PI, last = arc[arc.length - 1], c = Ls.filter(function (q) { return Math.abs(Math.hypot(arc[0][0] - q.x, arc[0][1] - q.y) - q.r) < 0.5 && Math.abs(Math.hypot(last[0] - q.x, last[1] - q.y) - q.r) < 0.5; })[0];
       if (!c) return null;
-      var sh = shared.ringShift && c.id && shared.ringShift[c.id], cn = sh ? { x: c.x + sh[0], y: c.y + sh[1], r: c.r } : c;   // a circle carried by the drag (circles.js depPose): the line drawn on it where it is shown
+      var sa = shared.ringAs && c.id && shared.ringAs[c.id], cn = sa ? { x: sa[0], y: sa[1], r: sa[2] } : c;   // a circle carried or fitted again by the drag (circles.js depPose): the line drawn on it where it is shown
       var ang = function (q) { return Math.atan2(q[1] - c.y, q[0] - c.x); }, angN = function (q) { return Math.atan2(q[1] - cn.y, q[0] - cn.x); }, d0 = 0;
       for (var i = 1; i < arc.length; i++) { var t = ang(arc[i]) - ang(arc[i - 1]); d0 += Math.atan2(Math.sin(t), Math.cos(t)); }   // the sweep at rest, its sign the way round
       var sg = d0 < 0 ? -1 : 1, b0 = angN(rn[0]), bw = (((angN(rn[rn.length - 1]) - b0) * sg) % TAU + TAU) % TAU;   // the sweep now, the same way round
@@ -250,12 +250,12 @@ import { svList, svParts } from './create.js';
     function followRing(k, pp) {
       var R = ringWay(k, pp);
       if (!R) return null;
-      var TAU = 2 * Math.PI, c = R.c, Lo = R.d0 * c.r, Ln = R.bw * c.r, E = Math.min(60, 0.49 * Math.min(Lo, Ln));
+      var TAU = 2 * Math.PI, c = R.c, Lo = R.d0 * c.r, Ln = R.bw * R.cn.r, E = Math.min(60, 0.49 * Math.min(Lo, Ln)), k1 = R.cn.r / c.r;   // k1: the circle as shown against at rest (a dependent fitted again)
       return function (p) {
         var t = (((R.ang(p) - R.a0) * R.sg) % TAU + TAU) % TAU, w = Math.hypot(p[0] - c.x, p[1] - c.y);
         if (t > R.d0 && t - R.d0 > (TAU - R.d0) / 2) t -= TAU;   // past the start, not past the end
-        var x = t * c.r, x1 = x <= E ? x : x >= Lo - E ? Ln - (Lo - x) : E + (x - E) * (Ln - 2 * E) / (Lo - 2 * E), a = R.b0 + R.sg * x1 / c.r;
-        return [R.cn.x + w * Math.cos(a), R.cn.y + w * Math.sin(a)];
+        var x = t * c.r, x1 = x <= E ? x : x >= Lo - E ? Ln - (Lo - x) : E + (x - E) * (Ln - 2 * E) / (Lo - 2 * E), a = R.b0 + R.sg * x1 / R.cn.r;
+        return [R.cn.x + w * k1 * Math.cos(a), R.cn.y + w * k1 * Math.sin(a)];
       };
     }
     function follow(o, n) {

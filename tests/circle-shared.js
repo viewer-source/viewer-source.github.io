@@ -11,8 +11,10 @@
 // Part 2: the owner's second circle on a copy of proposal-citric-acid-cycle (pyruvate, PDH, acetyl-CoA, CS, oxaloacetate,
 //   PC), the cycle made round first: oxaloacetate shared and not moved, CS left on the cycle, the new circle outside the
 //   cycle, the two rails crossing again only inside oxaloacetate's box.
-// Part 3: two shared molecules (m0 and m1, p0 between them on the first circle): the second loop not offered (one shared
-//   molecule at most); nor the first circle's loop again, nor the chord step k0 from m0 to m1 (one member on no circle).
+// Part 3: two shared molecules (m0 and m1, p0 between them on the first circle; main-circle.md N1, N3): the new circle
+//   through both, its other members outside the first circle, the stretch between m0 and m1 open; then not offered: the
+//   first circle's loop again, a loop through m0 (the first circle has its joined circle), the chord step k0 from m0 to
+//   m1 (one member on no circle). Its gestures: tests/circle-main.js part 3.
 // Parts 4 and 5 (--only=gestures alone): gestures on joined circles (main-circle.md N2 to N6; forgiving.md, point 10):
 //   the joint (oxaloacetate) dragged and moved by an arrow key: it slides along the cycle, the cycle unmoved, the
 //   pyruvate circle moved by its shift with its size; dragged with Shift: off the cycle, the pyruvate circle removed; the
@@ -35,8 +37,9 @@ var SQ = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], UP = ['m1', 'q0', 'x'
 var PARTS = [
   { part: 1, f: 'shared-methionine-folate', first: MET, rc1: 'met', sel: FOL, rc: 'thf', want: ['chthf', 'thf', 'pSHMT', 'mthf', 'pMTHFR'], fixed: [] },
   { part: 2, f: 'shared-citric-acid-pyruvate', first: CIT, rc1: 'oaa', sel: PYR, rc: 'pyr', want: ['pyr', 'pPDH', 'accoa', 'oaa', 'pPC'], fixed: ['oaa'], bead: true },
-  { part: 3, f: 'shared-two-molecules', first: SQ, rc1: 'm2', sel: UP, rc: 'x', want: null,
-    refuse: [{ sel: SQ, rc: 'm2', what: 'the first circle\'s loop again' }, { sel: ['m0', 'k0', 'm1', 'p0'], rc: 'k0', what: 'the chord step k0 (one member on no circle)' }] }
+  { part: 3, f: 'shared-two-molecules', first: SQ, rc1: 'm2', sel: UP, rc: 'x', want: ['m1', 'q0', 'x', 'q1', 'y', 'q2', 'm0'], fixed: ['m0', 'm1'],
+    refuse: [{ sel: SQ, rc: 'm2', what: 'the first circle\'s loop again' }, { sel: ['m0', 's0', 'z', 's1', 'w', 's2', 'm3', 'p3'], rc: 'z', what: 'a loop through m0 (the first circle has its joined circle)' },
+      { sel: ['m0', 'k0', 'm1', 'p0'], rc: 'k0', what: 'the chord step k0 (one member on no circle)' }] }
 ];
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
@@ -117,12 +120,7 @@ var PARTS = [
     ok(tag + ': one circle of the first loop', L1.length === 1 && setEq(L1[0].m, P.first), JSON.stringify(L1.map(function (c) { return c.m; })));
     var t1 = await now();
     var offered = await makeOn(P.sel, P.rc);
-    ok(tag + (P.want ? ': Make a circle offered for the second loop' : ': not offered for the second loop'), !!P.want === offered);
-    if (!P.want) for (var r0 = 0; r0 < P.refuse.length; r0++) {
-      await select(P.refuse[r0].sel);
-      ok(tag + ': not offered: ' + P.refuse[r0].what, !(await menu(P.refuse[r0].rc)));
-      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-    }
+    ok(tag + ': Make a circle offered for the second loop', offered);
     if (!offered || !P.want) continue;
     if (shots) await page.screenshot({ path: path.join(shots, P.f + '.png') });
     var L2 = await circles(), B2 = await boxes(), O2 = await ownLines();
@@ -145,12 +143,24 @@ var PARTS = [
       ok(tag + ': the new centre outside the first circle', Math.hypot(Cn[0] - O[0], Cn[1] - O[1]) > c1.r);
       ok(tag + ': the rails cross again only inside ' + P.fixed[0] + '\'s box', X[0] >= m[0] - 0.01 && X[0] <= m[0] + m[2] + 0.01 && X[1] >= m[1] - 0.01 && X[1] <= m[1] + m[3] + 0.01, JSON.stringify([X, m]));
     }
+    if (P.fixed.length === 2) {
+      var through = P.fixed.every(function (id) { var q = cen(B2[id]); return Math.abs(Math.hypot(q[0] - Cn[0], q[1] - Cn[1]) - c2.r) <= TOL; });
+      ok(tag + ': the new circle through both shared molecules', through);
+      var inside = c2.m.filter(function (id) { if (P.fixed.indexOf(id) >= 0) return false; var q = cen(B2[id]); return Math.hypot(q[0] - O[0], q[1] - O[1]) < c1.r; });
+      ok(tag + ': its other members outside the first circle', !inside.length, JSON.stringify(inside));
+    }
     var saved = await now();
     // undo: back byte for byte
     await key('Control+z');
     ok(tag + ': undone, back byte for byte', (await now()) === t1 && (await circles()).length === 1);
     await key('Control+y');
     ok(tag + ': redone, the same file', (await now()) === saved);
+    for (var r = 0; r < (P.refuse || []).length; r++) {
+      var q = P.refuse[r];
+      await select(q.sel);
+      ok(tag + ': not offered: ' + q.what, !(await menu(q.rc)), JSON.stringify(await page.evaluate(function () { return window.m2EditLoop; })));
+      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    }
     // the file as saved, opened again
     var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circle-shared-')), file = path.join(dir, P.f + '-saved.sbgn');
     fs.writeFileSync(file, saved);
