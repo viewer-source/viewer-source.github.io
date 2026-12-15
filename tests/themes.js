@@ -1,5 +1,5 @@
 // Themes (Settings, Display, Theme; notes/themes.md): Default keeps the look's own colours; Linen gives the accent
-// #71777c and the panels beside the map #f5f4f1, while the map window, fields, buttons and what floats over the page
+// #71777c and the panels beside the map #faf9f7, while the map window, fields, buttons and what floats over the page
 // stay white. Tests from the design: the choice offered, the colours in both themes, no accent blue left in Linen, the
 // light square of a palette sign seen against the panel, the choice kept over a reload and set before the page is
 // painted, undo and redo of it, the right-click menu white, the SVG download the same in both themes.
@@ -10,7 +10,7 @@ var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var MAP = 'testing-glycolysis-sbgn',   // from the test set: its address in this browser given by OM.resolve
     SVGMAP = 'test-colour-glycolysis-sbgn',   // a site SBGN-ML map, for the SVG download
-    BLUE = 'rgb(65, 131, 196)', LGREY = 'rgb(245, 246, 248)', GREY = 'rgb(113, 119, 124)', LINEN = 'rgb(245, 244, 241)', WHITE = 'rgb(255, 255, 255)';
+    BLUE = 'rgb(65, 131, 196)', LGREY = 'rgb(250, 251, 252)', GREY = 'rgb(113, 119, 124)', LINEN = 'rgb(250, 249, 247)', WHITE = 'rgb(255, 255, 255)';
 function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer changed since HEAD
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];
   d.split(/\n(?=@@ )/).slice(1).forEach(function (h) {
