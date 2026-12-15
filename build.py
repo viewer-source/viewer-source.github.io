@@ -674,7 +674,7 @@ def stage_public(data):
         # its short ID (map_ids: yes; book File names and map IDs), read from the page as it is
         # now: Publish writes it with published:, so the newest page names the version drawn
         ids = ''
-        if re.match(r'^[0-9a-hjkmnp-tv-z]{6}$', meta.get('map-id', '')) and re.match(r'^[1-9][0-9]*$', meta.get('map-id-version', '')):
+        if re.match(ID_FORM, meta.get('map-id', '')) and re.match(r'^[1-9][0-9]*$', meta.get('map-id-version', '')):
             ids = 'map-id: %s\nmap-id-version: %s\nmap-id-versions: %s\n' % (q(meta['map-id']), meta['map-id-version'], q(re.sub(r'[^0-9A-Za-z ,.:-]', '', meta.get('map-id-versions', ''))))
         open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)
         # the pictures a CellDesigner map names in its notes ('Glyph: glyphs/x.png', render.js glyphs()), each with the SVG
@@ -712,6 +712,18 @@ def number(v):
         return 0
 
 
+ID_FORM = r'^[0-9a-hjkmnp-tv-z]{6}$'   # six characters of Crockford's base32, small letters (own.js mapIdFor)
+
+
+def ids_of(meta):
+    # a map's short ID from its page (map-id, and map-id-version and map-id-versions once published), as entry fields;
+    # nothing where it has none. Every map shown on a site with map_ids: yes has one, given when it is first shown there
+    # (Publish, or tools/map-ids/give.py for a map shown without Publish); the version only from a Publish
+    if not re.match(ID_FORM, meta.get('map-id', '')):
+        return {}
+    return {'map_id': meta['map-id'], 'map_version': number(meta.get('map-id-version')), 'map_versions': meta.get('map-id-versions', '')}
+
+
 def published(search, taken, folder='published'):
     pub = set()
     # published/ of the site repository: the maps kept there (the examples a new site starts with):
@@ -735,8 +747,7 @@ def published(search, taken, folder='published'):
         more = {'topic': meta.get('topic', title), 'published': True, 'tag': 'public', 'written': meta.get('written', '')}
         if own:   # its map's ID stays out of the public index: the owner's list knows it by its public name (this entry's id)
             more['public_at'] = meta.get('published', '')
-            if meta.get('map-id'):   # its short ID (stage_public), for the address and the line under its title
-                more.update(map_id=meta['map-id'], map_version=number(meta.get('map-id-version')), map_versions=meta.get('map-id-versions', ''))
+            more.update(ids_of(meta))   # its short ID (stage_public), for the address and the line under its title
         if ext in ('.sbgn', '.sbml'):   # an SBML model: its layout alone edited, as the editor opens it (sbgn.js sbOwnEntry)
             d, nodes = converted(f, mid, body, keep=True, reader='sbml' if ext == '.sbml' else None)
             if not d:
@@ -873,6 +884,7 @@ def main():
             fm['deleted'] = meta['deleted']
         if meta.get('example') == 'true':
             fm['example'] = True
+        fm.update(ids_of(meta))
         fm['downloads'] += extra(mid, meta)
         sb = sorted(glob.glob(os.path.join(ROOT, 'maps', 'extra', mid, '*.sbgn')))
         if sb:
@@ -893,6 +905,7 @@ def main():
             sids.add(sid)
             own, found = sbgn_map(src, mid, fm, body)
             if own:
+                own[1].update(ids_of({'map-id': meta.get('twin-map-id', '')}))   # the twin is a map of its own: its ID kept in the GraphML map's page
                 entries.append((own[0], binned(own[0], own[1]), own[2]))
                 search += found
         for eid, e, text in entries:
@@ -915,7 +928,7 @@ def main():
         search += search_entries(mid, nodes)
         title = meta.get('title', mid)
         e = entry_of(title, meta.get('group', ''), int(meta.get('order', 0)), d, topic=meta.get('topic', title), written=meta.get('written', ''),
-                     **({'deleted': meta['deleted']} if meta.get('deleted') else {}), **({} if data else {'tag': 'public'}))
+                     **({'deleted': meta['deleted']} if meta.get('deleted') else {}), **({} if data else {'tag': 'public'}), **ids_of(meta))
         write_entry(mid, sbml_entry(e) if ext == '.sbml' else e, body)
         print('%s: %s, %d clickable' % (mid, 'SBML' if ext == '.sbml' else 'SBGN-ML', len(nodes)))
     for f in sorted(glob.glob(os.path.join(ROOT, 'maps', 'sbgn-ml', '*.sbgn'))) if data else []:   # an edited copy whose GraphML map went
@@ -932,6 +945,10 @@ def main():
     published(search, taken)
     if not data:
         published(search, taken, PUBLIC)
+    if config_is('map_ids', 'yes'):   # every map shown has an ID: one without is said by count (the run's log is public)
+        bare = [f for f in glob.glob(os.path.join(ROOT, '_maps', '*.md')) if '\nmap_id: ' not in open(f, encoding='utf-8').read().split('\n---\n')[0]]
+        if bare:
+            print('warning: %d map(s) shown with no ID; tools/map-ids/give.py in the working repository gives them one' % len(bare))
     db.save()
     json.dump(search, open(os.path.join(ROOT, 'atlas-data', 'search.json'), 'w', encoding='utf-8'),
               ensure_ascii=False, separators=(',', ':'))

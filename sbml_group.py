@@ -22,14 +22,14 @@ def maps(build):
 
 def examples(build):
     # the group SBML: models of examples/sbml/ with a layout of their own (sources.tsv: file, title, about, source, url,
-    # licence, tool), drawn from it; edited copies in maps/sbml-examples/
+    # licence, tool, map-id), drawn from it; edited copies in maps/sbml-examples/
     said = lambda r: '%s. From %s (%s), %s. Drawn in %s.' % (r['about'], r['source'], r['url'], r['licence'], r['tool'])
     return group(build, 'sbml', 'sbml-examples', 'SBML', 'sbml-', said, ' Unchanged, drawn from its own layout.') + no_layout(build)
 
 
 def no_layout(build):
     # the group SBML without a layout: models of examples/sbml-no-layout/ (sources.tsv: file, title, about, source, url,
-    # licence) with no drawing of their own, each given the editor's first layout (renderers/converter/sbml_first.js, run
+    # licence, map-id) with no drawing of their own, each given the editor's first layout (renderers/converter/sbml_first.js, run
     # by node) and drawn from it; what is downloaded and edited is the file with that layout, as the editor saves it
     import subprocess
     def laid(src, out):
@@ -71,7 +71,7 @@ def group(build, folder, edits, name_, prefix, said_of, unchanged, prepare=None)
         body = said_of(r) + (' Edited in the viewer.' if src == mine else unchanged)
         d['file'], d['src'] = '/downloads/' + sid + ext, build.blob_sha(down)
         d['edit_path'], d['edit_base'] = 'maps/%s/%s' % (edits, r['file']), '/atlas-data/%s.graphml' % sid
-        e = build.entry_of(r['title'], name_, k, d, layout_only=True)
+        e = build.entry_of(r['title'], name_, k, d, layout_only=True, **build.ids_of(r))   # its short ID: sources.tsv's column map-id, the row its page
         e['downloads'] = [dict(e['downloads'][0], label='SBML'), e['downloads'][1]]   # no Newt row: Newt opens SBGN-ML
         out.append((sid, e, build.search_entries(sid, nodes), body))
     return out

@@ -790,7 +790,7 @@ page, so its styles keep the base they were made on).
   .m2-on .m2-n { color: var(--m2-on-accent); }
 
   #m2-title { font-size: 22px; margin: 20px 0 0; }
-  #m2-mapid { margin: 4px 0 0; font-size: 13px; color: var(--m2-muted); }   /* a published map's short ID (map_ids: yes), under its title */
+  #m2-mapid { margin: 4px 0 0; font-size: 13px; color: var(--m2-muted); }   /* a map's short ID (map_ids: yes), under its title */
   #m2-mapid b { font-weight: 500; color: var(--m2-text-soft); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
   #m2-mapid button { margin: 0 0 0 6px; padding: 0 6px; height: 20px; font: inherit; font-size: 12px; color: var(--m2-text-soft); background: none; border: 1px solid var(--m2-frame); border-radius: 4px; cursor: pointer; }
   #m2-mapid button:hover { border-color: #70757a; color: var(--m2-text); }
@@ -4998,7 +4998,7 @@ page, so its styles keep the base they were made on).
     fillMenu(dl, document.getElementById('m2-extwin'), 'ext');
     railFill();
   }
-  // a published map's short ID under its title (map_ids: yes), with a button copying it with its version; a version
+  // a map's short ID under its title (map_ids: yes; every map shown has one), with a button copying it with its version; a version
   // asked for that the site does not keep, or an ID no map of the site has, said there
   function idLine(m) {
     var p = document.getElementById('m2-mapid'), a = idAsked && idAsked.at === m.id ? idAsked : null;
@@ -5007,16 +5007,16 @@ page, so its styles keep the base they were made on).
     var tc = getComputedStyle(document.getElementById('m2-title')); p.style.paddingLeft = tc.paddingLeft; p.style.paddingRight = tc.paddingRight;   // under the title's first letter, whatever padding the style gives it
     if (a && !a.found) { p.textContent = 'No map with ID ' + a.id + '.'; p.hidden = false; return; }
     if (!m.mapId) return;
-    var v = m.mapVersion || 1, full = m.mapId + '.' + v;
+    var v = m.mapVersion || 0, full = m.mapId + (v ? '.' + v : '');   // a map shown without Publish: its ID alone, no version
     p.appendChild(document.createTextNode('ID ')); p.appendChild(el('b', null, full));
     var b = p.appendChild(el('button', null, 'Copy'));
-    b.type = 'button'; b.title = 'Copy ' + full + ', this version\'s ID';
+    b.type = 'button'; b.title = 'Copy ' + full + (v ? ', this version\'s ID' : '');
     b.addEventListener('click', function () {
       var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(full).then(done, function () {}); 
     });
     if (a && a.v && a.v !== v) {
-      p.appendChild(el('span', 'm2-mapid-v', (a.v > v ? 'No version ' + a.v + '. ' : 'Version ' + a.v + ' is not kept. ') + 'Showing version ' + v + '.'));
+      p.appendChild(el('span', 'm2-mapid-v', !v ? 'No version ' + a.v + '.' : (a.v > v ? 'No version ' + a.v + '. ' : 'Version ' + a.v + ' is not kept. ') + 'Showing version ' + v + '.'));
     }
     p.hidden = false;
   }
@@ -5134,8 +5134,9 @@ page, so its styles keep the base they were made on).
   // ONE_REPO: repositories: one in _config.yml, a site of one repository (setup 1): its maps in its own maps/, all
   // public (not site.maps: that is the collection of the maps' pages)
   var ONE_REPO = !CLOSED && {{ site.repositories | jsonify }} === 'one';
-  // map_ids: yes in _config.yml (the demo; book File names and map IDs): Publish gives a
-  // published map a short ID, which opens it (#cxnegq, #cxnegq/<name words>, #cxnegq.3) and shows under its title
+  // map_ids: yes in _config.yml (the demo; book Map identity): every map shown has a short ID, given when it is first
+  // shown (Publish, or the working repository's tools/map-ids/give.py), which opens it (#cxnegq, #cxnegq/<name words>,
+  // #cxnegq.3) and shows under its title
   var MAP_IDS = !CLOSED && {{ site.map_ids | jsonify }} === true;   // YAML reads yes as true
   var PUBLISH_ALL = !!CLOSED || ONE_REPO || {{ site.publish | jsonify }} === 'all', privList = [], privIn = PUBLISH_ALL || !(function () { try { return localStorage.getItem('atlas-edit-token'); } catch (e) { return null; } })();
   // the owner's list waits for their private maps (setPrivate), at most 3 s, so a reload never shows the list without them

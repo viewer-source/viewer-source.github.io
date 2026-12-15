@@ -12,6 +12,9 @@
 //      not kept and which is shown; #<ID>.9 that there is none; an ID no map has said so.
 //   7. Settings' Address: ID alone gives #<ID>, Name the public name; kept after a reload.
 //   8. The same addresses in the site's Default style (Website and GitHub), the one a visitor opens.
+//   9. A map shown without Publish (book Map identity, Decided: every map shown has an ID, given by
+//      tools/map-ids/give.py): its page's map-id alone shows as ID <ID>, no version; its first Publish keeps that ID,
+//      version 1; a visitor's #<ID> opens it, the line the ID alone, #<ID>.2 says there is no version 2.
 //   No script error.
 //   [PAGE=<a built page with the working tree's atlas-app.html>] node tests/map-ids.js [base address] [viewer folder: its editor served in place of the site's]
 var { chromium } = require('playwright'), crypto = require('crypto');
@@ -19,7 +22,7 @@ var msgs = require('./lib/messages.js');
 var Q = '?style=default-edit';   // Default Edit: hidden in the picker, the sites' own list
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], fs = require('fs'), path = require('path');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
-var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, extra) { return '---\ntitle: "' + title + '"\ntopic: "' + title + '"\ngroup: "Publish test"\norder: 1\n' + (extra || '') + '---\nText.\n'; };
+var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SID = 'q9shwn', page0 = function (title, extra) { return '---\ntitle: "' + title + '"\ntopic: "' + title + '"\ngroup: "Publish test"\norder: 1\n' + (extra || '') + '---\nText.\n'; };
 (async function () {
   var b = await chromium.launch(), errs = [], dialogs = [], bad = 0, sayWin = !!process.env.SAY, sayNo = false, veils = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
@@ -30,6 +33,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   var commit = function (msg) { var sha = crypto.createHash('sha1').update('c' + D.commits.length + msg).digest('hex'); D.commits.push(sha); D.at[sha] = Object.assign({}, D.files); return sha; };
   D.files['maps/' + ID + '.xml'] = text; D.files['maps/' + ID + '.md'] = page0('Publish test map', 'map-id-trial: yes\n');   // a line of the trial's pages, dropped at the first Publish
   D.files['maps/' + ID2 + '.xml'] = text; D.files['maps/' + ID2 + '.md'] = page0('Test glycolysis');   // a second map, for the names (10)
+  D.files['maps/' + ID3 + '.xml'] = text; D.files['maps/' + ID3 + '.md'] = page0('Shown map', 'map-id: "' + SID + '"\n');   // a map shown without Publish (9)
   commit('start');
   var head = function () { return D.commits[D.commits.length - 1]; };
   var mk = async function (tok) {
@@ -156,6 +160,13 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   await (await row(page, ID2)).click(); await page.waitForTimeout(500);
   await page.keyboard.press('Control+z'); await settle(page);
   ok('5. its first Publish undone: no ID lines left', bare('public', ID2) === null && bare('map-id', ID2) === null && bare('map-id-version', ID2) === null && bare('map-id-versions', ID2) === null && bare('map-id-trial', ID2) === null, D.files['maps/' + ID2 + '.md']);
+  // 9. a map shown without Publish: its ID alone, then version 1 at its first Publish
+  await load(page);
+  await (await row(page, ID3)).click(); await page.waitForTimeout(1500);
+  ok('9. the owner\'s view: the ID alone under the title', (await under(page)) === 'ID ' + SID + 'Copy', await under(page));
+  ok('9. its address the ID with the name\'s words', (await hash(page)) === '#' + SID + '/shown-map', await hash(page));
+  await pick(page, ID3, 'Publish'); await settle(page);
+  ok('9. its first Publish keeps the ID, version 1', bare('map-id', ID3) === SID && bare('map-id-version', ID3) === '1' && /^1 /.test(bare('map-id-versions', ID3) || ''), D.files['maps/' + ID3 + '.md']);
   await page.context().close();
 
   // 6. a visitor
@@ -202,6 +213,13 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   ok('8. Default style: Address: ID alone', (await hash(page)) === '#' + MID, await hash(page));
   await page.evaluate(function () { localStorage.removeItem('atlas-addr'); });
   Q = Q0;
+  // 9. a visitor: a map shown without Publish (no version)
+  extra = [Object.assign({}, tpl, { id: 'shown-test', title: 'Shown map', topic: 'Shown map', group: 'Publish test', tag: 'public', editPath: '', mapId: SID, mapVersion: 0, mapVersions: '' })];
+  await load(page, SID);
+  ok('9. a visitor: #<ID> opens it, the address the ID with the name\'s words', (await on(page)) === 'shown-test' && (await hash(page)) === '#' + SID + '/shown-map', (await on(page)) + ' ' + (await hash(page)));
+  ok('9. a visitor: the ID alone under the title', (await under(page)) === 'ID ' + SID + 'Copy', await under(page));
+  await load(page, SID + '.2');
+  ok('9. a visitor: a version asked for: there is none', (await on(page)) === 'shown-test' && (await under(page)) === 'ID ' + SID + 'CopyNo version 2.', await under(page));
   extra = [];
 
   ok('no script error', !errs.length, errs.join(' | '));
