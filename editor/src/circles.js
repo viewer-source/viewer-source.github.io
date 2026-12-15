@@ -754,8 +754,6 @@ import { livePose } from './live.js';
       if (starts.length !== 1) return null;
       var s0 = starts[0], e0 = s0;
       while (onM[(e0 + 1) % n]) e0 = (e0 + 1) % n;
-      while (s0 !== e0 && isProc(order[s0])) s0 = (s0 + 1) % n;   // a process at an end of a longer run stays its own circle's for now (piece 3 of circles-spaces.md: the urea shunt)
-      while (s0 !== e0 && isProc(order[e0])) e0 = (e0 - 1 + n) % n;
       var first = order[s0], last = order[e0], prev = order[(s0 - 1 + n) % n], next = order[(e0 + 1) % n];
       var fix = first === last ? [first] : [first, last], pts = [];
       var portTo = function (i, o) { var t = {}; t[o] = 1; var r = rolesTo(i, t); return r['in'] ? 'in' : r.out ? 'out' : null; };
@@ -841,6 +839,7 @@ import { livePose } from './live.js';
         order.forEach(function (i, j) { var id = nodes2[i].id; at[id] = res.A[j]; var q = spot(res.C, i, res.A[j]), o = centre(i); if (fixed.indexOf(i) >= 0 || Math.hypot(q[0] - o[0], q[1] - o[1]) < 0.01) stay[id] = 1; });
         return { C: res.C.map(function (v) { return +fmt(v); }), at: at, stay: stay };
       }
+      if (J.pts.length === 2) return placeCross(J, free);   // two crossing points: the rest round the far side
       if (fixed.length !== 1 || J.pts.length !== 1) return null;
       // the even spread: today's angles, run the way the loop is drawn, turned so the shared molecule stays where it is
       // (its circle's centre on the far side of it); at the four places by quarter turns, the one whose centre lies
@@ -861,23 +860,25 @@ import { livePose } from './live.js';
       stay2[nodes2[fixed[0]].id] = 1;
       return { C: best.C.map(function (v) { return +fmt(v); }), at: at2, turn: turn, stay: stay2 };
     }
-    // a joined circle crossing its main at one shared process's two ports (circles-spaces.md, rules 6 and 7): its centre on
-    // the main's radius through the ports' middle, outside it, through both ports; the process where it is, the other
+    // a joined circle through its two crossing points on its main (circles-spaces.md, rules 6 and 7): one shared process's
+    // two ports, or the points of two crossing items neighbours in the loop (a molecule's centre, a process's port). Its
+    // centre on the main's radius through the points' middle, outside it; the crossing items where they are, the other
     // members round the rest of the circle in the loop's order, its processes at the free level and upright places where
     // they fit, else at their even angles; the radius about the other members' spread, grown (up to twice) for room
     function placeCross(J, free) {
-      var order = J.ms, n = order.length, jf = order.indexOf(J.fix[0]), P1 = J.pts[0], P2 = J.pts[1];
-      if (J.pts.length !== 2 || jf < 0) return null;
+      var order = J.ms, n = order.length, f1 = order.indexOf(J.fix[0]), f2 = order.indexOf(J.fix[J.fix.length - 1]), two = f1 !== f2, P1 = J.pts[0], P2 = J.pts[1];
+      if (J.pts.length !== 2 || f1 < 0 || f2 < 0 || (two && f2 !== (f1 + 1) % n)) return null;
       var O = circleOf(list()[J.on[0]]), mid = [(P1[0] + P2[0]) / 2, (P1[1] + P2[1]) / 2], h = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) / 2;
       var u = [mid[0] - O[0], mid[1] - O[1]], lu = Math.hypot(u[0], u[1]);
       if (lu < 1e-6 || h < 1e-6) return null;
       u = [u[0] / lu, u[1] / lu];
-      var rest = order.filter(function (i, j) { return j !== jf; }), r0 = Math.max(spreadOf(rest.map(centre)).mean, 2 * h, 40), res = null;
+      var isF = function (j) { return j === f1 || j === f2; }, m = two ? n - 1 : n;   // m: the gaps round the rest of the circle
+      var rest = order.filter(function (i, j) { return !isF(j); }), r0 = Math.max(spreadOf(rest.map(centre)).mean, 2 * h, 40), res = null;
       var tryAt = function (r, even) {
         var t = Math.sqrt(Math.max(0, r * r - h * h)), C = [mid[0] + t * u[0], mid[1] + t * u[1], r], a0 = angleOf(C, mid), b = Math.asin(Math.min(1, h / r));
-        var sg = wrapPi(angleOf(C, P2) - a0) >= 0 ? 1 : -1, A = new Array(n), fix = order.map(function (i, j) { return j === jf; });   // P2: the port the loop leaves by
-        A[jf] = a0;
-        for (var k = 1; k < n; k++) A[(jf + k) % n] = a0 + sg * (b + (2 * Math.PI - 2 * b) * k / n);
+        var sg = wrapPi(angleOf(C, P2) - a0) >= 0 ? 1 : -1, A = new Array(n), fix = order.map(function (i, j) { return isF(j); });   // P2: the point the loop leaves by
+        A[f1] = two ? a0 - sg * b : a0; A[f2] = two ? a0 + sg * b : a0;
+        for (var k = 1; k <= n - (two ? 2 : 1); k++) A[(f2 + k) % n] = a0 + sg * (b + (2 * Math.PI - 2 * b) * k / m);
         if (!free && !even) { A = gapsIn(order, A, C, sg, false, fix); if (!A) return null; order.forEach(function (i, j) { if (isProc(i)) fix[j] = true; }); }
         if (rmin(order, A, true) > r + 0.01) return null;
         var A3 = push(order, A, fix, C, sg);
@@ -887,7 +888,7 @@ import { livePose } from './live.js';
       if (!res) return null;
       var at = {}, stay = {};
       order.forEach(function (i, j) { at[nodes2[i].id] = res.A[j]; });
-      stay[nodes2[J.fix[0]].id] = 1;
+      J.fix.forEach(function (i) { stay[nodes2[i].id] = 1; });
       return { C: res.C.map(function (v) { return +fmt(v); }), at: at, stay: stay };
     }
     // the plan Make a circle follows for a loop: the members and how they are placed, or null where none is made (C4)
@@ -924,9 +925,14 @@ import { livePose } from './live.js';
         var ms = c.m.filter(function (id) { return ix[id] != null; }), sh = sharedIn(c, L), onC = function (C, id, c) { return onAs(c, C, ix[id], true, sh); };
         if (ms.length !== c.m.length) { c.m = ms; ch = true; }
         if (ms.every(function (id) { return onC(circleOf(c), id, c); })) return;
-        var P = [], tan = anyAng(c); ms.forEach(function (id) { var i = ix[id], q = sh[id] && isProc(i) ? portsNow(i) : null; P = P.concat(q ? Object.keys(q).map(function (r) { return q[r]; }) : onPts(circleOf(c), i, 0, tan)); });   // a process's side middles, the form written; a shared one's ports
-        var F = fit(P);
-        if (F && ms.every(function (id) { return onAs(c, F, ix[id], false, sh); })) {
+        var own = {}; ms.forEach(function (id) { if (!sh[id]) own[ix[id]] = 1; });
+        var P = [], Px = [], tan = anyAng(c); ms.forEach(function (id) {   // Px: the points a member sits on exactly, a molecule's centre and a shared process's crossing ports (the ports its own members' lines meet); P: those and the other processes' side middles, the form written
+          var i = ix[id], q = sh[id] && isProc(i) ? portsNow(i) : null, rs = q ? rolesTo(i, own) : null, o = q ? Object.keys(q).filter(function (r) { return rs[r]; }).map(function (r) { return q[r]; }) : onPts(circleOf(c), i, 0, tan);
+          P = P.concat(o); if (q || !isProc(i)) Px = Px.concat(o);
+        });
+        var okF = function (F) { return F && ms.every(function (id) { return onAs(c, F, ix[id], false, sh); }); }, F = Px.length >= 3 ? fit(Px) : null;
+        if (!okF(F)) F = fit(P);
+        if (okF(F)) {
           c.x = +F[0].toFixed(2); c.y = +F[1].toFixed(2); c.r = +F[2].toFixed(2); ch = true;
           return;
         }

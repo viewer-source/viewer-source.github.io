@@ -30230,8 +30230,6 @@
     if (starts.length !== 1) return null;
     var s0 = starts[0], e0 = s0;
     while (onM[(e0 + 1) % n]) e0 = (e0 + 1) % n;
-    while (s0 !== e0 && isProc(order[s0])) s0 = (s0 + 1) % n;
-    while (s0 !== e0 && isProc(order[e0])) e0 = (e0 - 1 + n) % n;
     var first = order[s0], last = order[e0], prev = order[(s0 - 1 + n) % n], next = order[(e0 + 1) % n];
     var fix = first === last ? [first] : [first, last], pts = [];
     var portTo = function(i, o) {
@@ -30417,6 +30415,7 @@
         return +fmt(v);
       }), at: at2, stay };
     }
+    if (J.pts.length === 2) return placeCross(J, free2);
     if (fixed.length !== 1 || J.pts.length !== 1) return null;
     var cs = order.map(centre), sp = spreadOf(cs), A = angles(order, free2), sg = wayOf(order, sp.c) || 1, P0 = centre(fixed[0]), jf = order.indexOf(fixed[0]);
     if (sg < 0) A = A.map(function(a) {
@@ -30447,22 +30446,26 @@
     }), at: at22, turn: turn2, stay: stay2 };
   }
   function placeCross(J, free2) {
-    var order = J.ms, n = order.length, jf = order.indexOf(J.fix[0]), P1 = J.pts[0], P2 = J.pts[1];
-    if (J.pts.length !== 2 || jf < 0) return null;
+    var order = J.ms, n = order.length, f12 = order.indexOf(J.fix[0]), f2 = order.indexOf(J.fix[J.fix.length - 1]), two2 = f12 !== f2, P1 = J.pts[0], P2 = J.pts[1];
+    if (J.pts.length !== 2 || f12 < 0 || f2 < 0 || two2 && f2 !== (f12 + 1) % n) return null;
     var O = circleOf(list2()[J.on[0]]), mid = [(P1[0] + P2[0]) / 2, (P1[1] + P2[1]) / 2], h = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) / 2;
     var u = [mid[0] - O[0], mid[1] - O[1]], lu = Math.hypot(u[0], u[1]);
     if (lu < 1e-6 || h < 1e-6) return null;
     u = [u[0] / lu, u[1] / lu];
+    var isF = function(j) {
+      return j === f12 || j === f2;
+    }, m = two2 ? n - 1 : n;
     var rest = order.filter(function(i, j) {
-      return j !== jf;
+      return !isF(j);
     }), r0 = Math.max(spreadOf(rest.map(centre)).mean, 2 * h, 40), res = null;
     var tryAt = function(r, even) {
       var t = Math.sqrt(Math.max(0, r * r - h * h)), C = [mid[0] + t * u[0], mid[1] + t * u[1], r], a0 = angleOf(C, mid), b = Math.asin(Math.min(1, h / r));
       var sg = wrapPi(angleOf(C, P2) - a0) >= 0 ? 1 : -1, A = new Array(n), fix = order.map(function(i, j) {
-        return j === jf;
+        return isF(j);
       });
-      A[jf] = a0;
-      for (var k = 1; k < n; k++) A[(jf + k) % n] = a0 + sg * (b + (2 * Math.PI - 2 * b) * k / n);
+      A[f12] = two2 ? a0 - sg * b : a0;
+      A[f2] = two2 ? a0 + sg * b : a0;
+      for (var k = 1; k <= n - (two2 ? 2 : 1); k++) A[(f2 + k) % n] = a0 + sg * (b + (2 * Math.PI - 2 * b) * k / m);
       if (!free2 && !even) {
         A = gapsIn(order, A, C, sg, false, fix);
         if (!A) return null;
@@ -30485,7 +30488,9 @@
     order.forEach(function(i, j) {
       at2[nodes2[i].id] = res.A[j];
     });
-    stay[nodes2[J.fix[0]].id] = 1;
+    J.fix.forEach(function(i) {
+      stay[nodes2[i].id] = 1;
+    });
     return { C: res.C.map(function(v) {
       return +fmt(v);
     }), at: at2, stay };
@@ -30536,17 +30541,27 @@
       if (ms.every(function(id) {
         return onC(circleOf(c), id, c);
       })) return;
-      var P = [], tan = anyAng(c);
+      var own2 = {};
       ms.forEach(function(id) {
-        var i = ix[id], q = sh[id] && isProc(i) ? portsNow(i) : null;
-        P = P.concat(q ? Object.keys(q).map(function(r) {
-          return q[r];
-        }) : onPts(circleOf(c), i, 0, tan));
+        if (!sh[id]) own2[ix[id]] = 1;
       });
-      var F = fit(P);
-      if (F && ms.every(function(id) {
-        return onAs(c, F, ix[id], false, sh);
-      })) {
+      var P = [], Px = [], tan = anyAng(c);
+      ms.forEach(function(id) {
+        var i = ix[id], q = sh[id] && isProc(i) ? portsNow(i) : null, rs = q ? rolesTo(i, own2) : null, o = q ? Object.keys(q).filter(function(r) {
+          return rs[r];
+        }).map(function(r) {
+          return q[r];
+        }) : onPts(circleOf(c), i, 0, tan);
+        P = P.concat(o);
+        if (q || !isProc(i)) Px = Px.concat(o);
+      });
+      var okF = function(F2) {
+        return F2 && ms.every(function(id) {
+          return onAs(c, F2, ix[id], false, sh);
+        });
+      }, F = Px.length >= 3 ? fit(Px) : null;
+      if (!okF(F)) F = fit(P);
+      if (okF(F)) {
         c.x = +F[0].toFixed(2);
         c.y = +F[1].toFixed(2);
         c.r = +F[2].toFixed(2);
