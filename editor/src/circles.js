@@ -20,13 +20,12 @@ import { livePose } from './live.js';
     // A process at any angle (notes/make-a-circle/angle.md): with Settings, Proposed extensions, Circles and Process on its
     // line both ticked, or on a circle already holding one, a process keeps its own angle, its tips along the tangent
     // there (the renderer turns its square with it); the four places are the case where the tangent is level or upright.
-    var KEY, THETA, TOL, ADD_R, ANT, ARROW, RING_FOLLOW;   // set in __run1
+    var THETA, TOL, ADD_R, ANT, ARROW, RING_FOLLOW;   // set in __run1
     var PLACES, OFF;   // top, right, bottom, left: the circle level or upright there; OFF: how far from one a process counts as turned
     var carry, jslide, depMemo;   // carry: joined circles to move with a shared member a settle moved (point 13), taken in save; jslide: { id, k, b0 } a shared member sliding on its main k, b0 its box at rest; depMemo: its dependents' members and riders, once a drag
     var lit;   // the loop Make a circle would take, by node id, while the pointer is on the menu item (B5)
     var escFor, sel, selKey, tap, drag, snapAt, busy, loose, slid, railed1, hov;   // hov: the circle the pointer is inside, over free space (a faint band)   // busy: a circle's own writing under way, its readings not followed; loose: { id, ids, cid } a member dragged off its circle, its circle lines, its circle; slid: the members a mixed selection's drag slides on their circles, as last shown (slide)
     function active() { return on && V.current === map && !!shared.text && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends() && !!shared.F.circles; }
-    function store() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }   // circles an earlier version kept in this browser, taken into the file (takeIn)
     function mapKey() { return (site && site.id) || name || (map && map.id); }   // as core.js hidKey: map.id is 'edit' for every map
     function list() { return shared.F.circles.read(); }
     function save(L) { carryOn(L); L.forEach(function (c) { if (!c.id) c.id = freeId(L); }); shared.F.circles.write(L, setText); }
@@ -877,17 +876,6 @@ import { livePose } from './live.js';
       L = L.filter(function (c) { return gone.indexOf(c) < 0; });
       if (ch) save(L);
     }
-    // circles an earlier version kept in this browser for the map (localStorage): taken into the file once, when editing
-    // of the map starts, as a step of its own; only those with a member in this map (another file of the same name has others)
-    function takeIn() {
-      var k = mapKey(), o = store();
-      if (!k || !o[k] || busy || !active()) return;
-      var ix = idx(), add = o[k].filter(function (c) { return !c.off && c.m.some(function (id) { return ix[id] != null; }); })
-        .map(function (c) { return { id: '', x: c.x, y: c.y, r: c.r, m: c.m.filter(function (id) { return ix[id] != null; }) }; });
-      delete o[k];
-      try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
-      if (add.length) change(list().concat(add), 'circles taken in');
-    }
     // a member made larger: its circle grown to the new smallest radius, in the same step (commit); a main grown carries its
     // dependent before the dependent is looked at (list order), a dependent grows round its joint (keepJoint)
     function grow() {
@@ -965,7 +953,7 @@ import { livePose } from './live.js';
     }
     function marks(out, over) {
       if (!active()) { if (sel >= 0) sel = -1; propsMark([]); return; }
-      if (selKey !== mapKey()) { sel = -1; selKey = mapKey(); setTimeout(takeIn, 0); }   // another map: nothing of the last one selected
+      if (selKey !== mapKey()) { sel = -1; selKey = mapKey(); }   // another map: nothing of the last one selected
       if (sel >= 0 && (shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel)) sel = -1;   // something else selected: let go
       var L = list();
       if (sel >= L.length) sel = -1;
@@ -1946,7 +1934,7 @@ import { livePose } from './live.js';
     function ownAt(P) { var c = sel >= 0 && list()[sel]; return !!(active() && P && ((c && inside(c, P) && free(P)) || lineCircle(P) >= 0)); }
 
     function __run1() {
-    KEY = 'atlas-circles'; THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; ARROW = 11; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
+    THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; ARROW = 11; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
     PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
     escFor = false; lit = null; fgMemo = null; sel = -1; hov = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; carry = []; jslide = null; depMemo = null; kKey = null; kRun = null; aaMemo = [null, null]; antMemo = [null, null]; antKeep = new Map(); antKeepOf = null; ownKey = null; ownSet = new Map(); blk = null; note = '';
     paintFix.push(marks); snapFix.push(snap); snapFix.push(radial); bendGuideFix.push(radialKeys); moveFix.push(dropped); livePose.push(slidePose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep); madeFix.push(taken);
@@ -1995,6 +1983,5 @@ import { livePose } from './live.js';
     };
     window.m2EditCircles = function () { return active() ? list() : []; };   // the tests read the circles kept
     window.m2EditOwnLines = function () { var o = {}; owned().forEach(function (k, id) { o[id] = k; }); return o; };   // and each circle's own lines (line id -> circle index)
-    window.m2EditCirclesKey = function () { return mapKey(); };   // and the name an earlier version kept them by in this browser
     }
     export function __start() { __run1(); }

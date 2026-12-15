@@ -25,9 +25,7 @@
 //      there; opened with ERK moved 5 off: no circle, the drawing as the file has it. Since book/file-form.md: what is saved
 //      holds the four lines straight (the editor's own text the curves); opened again, turned back and saved byte for byte;
 //      with ERK moved 5 off, ERK let go and the circle kept with the other three.
-//  11. a circle an earlier version kept in this browser: taken into the file once editing starts, a step of its own;
-//      another file's left alone
-//  10. the same loop as GraphML: Make a circle keeps the circle as the graph's property Circles (nothing in this browser),
+//  10. the same loop as GraphML: Make a circle keeps the circle as the graph's property Circles,
 //      undone and redone with the file; opened again: there, saved byte for byte; opened with ERK moved 5 off: ERK let go.
 // Nothing is saved (no token). No script error.
 //   node tests/circles.js [base address] [viewer folder: its editor and renderers served in place of the page's]
@@ -394,7 +392,6 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   var tg = await now(), Cg = await circles(), dat = (tg.match(/<data key="d\d+">(circle1 [^<]*)<\/data>/) || [])[1] || '';
   ok('10. Make a circle on GraphML: one circle of four', Cg.length === 1 && Cg[0].m.length === 4, JSON.stringify(Cg));
   ok('10. in the file as the graph\'s property Circles', /<key attr.name="Circles" attr.type="string" for="graph"/.test(tg) && dat.split(' ').length === 8, dat);
-  ok('10. nothing kept in this browser for it', await page.evaluate(function () { return !/erk-loop/.test(localStorage.getItem('atlas-circles') || ''); }));
   await key('Control+z');
   ok('10. undo: the property gone with it', !/attr.name="Circles"/.test(await now()) && (await circles()).length === 0);
   await key('Control+Shift+z');
@@ -407,29 +404,6 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   var offG = tgF.replace(/(<node id="erk"[\s\S]*?<y:Geometry [^>]*?x=")([-\d.]+)/, function (m0, a, x) { return a + (parseFloat(x) + 5); });   // toward the centre, as 9
   G10 = await reopenG('erk-loop-moved.graphml', offG);
   ok('10. opened with ERK moved 5 off: ERK let go, the circle kept with the other three', offG !== tgF && G10.length === 1 && G10[0].m.indexOf('erk') < 0 && G10[0].m.length === 3, JSON.stringify(G10));
-
-  // 11. a circle an earlier version kept in this browser (localStorage atlas-circles, by the map's name): taken into the
-  //     file once editing of the map starts, a step of its own (undone: gone from the file), the browser's entry cleared;
-  //     one whose members are none of this map's (another file of the same name) is not taken
-  var bare = tg.replace(/\s*<data key="d\d+">circle1[^<]*<\/data>/, '').replace(/\s*<key attr.name="Circles"[^>]*\/>/, '');
-  var idA = (await OM.byFile(page, base, (function () { var f = path.join(dir, 'erk-loop-kept.graphml'); fs.writeFileSync(f, bare); return f; })())).id;
-  await OM.byAddress(page, base, idA);
-  if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && /<graphml/.test(n.text) && n.text.indexOf('DUSP6') >= 0 && !/attr.name="Circles"/.test(n.text); }, null, { timeout: 60000 }); await page.waitForTimeout(2000);
-  var keyA = await page.evaluate(function () { return window.m2EditCirclesKey(); });
-  await page.evaluate(function (a) { var o = {}; o[a[0]] = [{ id: 'circle1', x: a[1].x, y: a[1].y, r: a[1].r, m: a[1].m }]; o['other-map'] = [{ id: 'circle1', x: 1, y: 1, r: 50, m: ['zz'] }]; localStorage.setItem('atlas-circles', JSON.stringify(o)); }, [keyA, Cg[0]]);
-  await reopenG('erk-loop-other.graphml', GM);   // another map, then back: as a page that loads with the entry already there
-  await OM.byAddress(page, base, idA);
-  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 }); await page.waitForTimeout(3000);
-  if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
-  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && /attr.name="Circles"/.test(n.text); }, null, { timeout: 30000 }).catch(function () {});
-  var C11 = await circles(), st = await page.evaluate(function () { return JSON.parse(localStorage.getItem('atlas-circles') || '{}'); });
-  ok('11. the browser\'s circle taken into the file', C11.length === 1 && C11[0].m.join() === Cg[0].m.join() && /attr.name="Circles"/.test(await now()), JSON.stringify(C11));
-  ok('11. its entry cleared, another map\'s left', !st[keyA] && !!st['other-map'], JSON.stringify(Object.keys(st)));
-  await page.mouse.click(700, 450); await page.waitForTimeout(300);
-  await key('Control+z');
-  ok('11. undone: out of the file again', !/attr.name="Circles"/.test(await now()) && (await circles()).length === 0);
 
   ok('no script error', errs.length === 0, errs.join(' | '));
   await b.close();

@@ -8720,10 +8720,10 @@
     });
     return opsP;
   }
-  function tx(mode, f, store2) {
-    return (store2 === "ops" ? opsDb() : db()).then(function(d) {
+  function tx(mode, f, store) {
+    return (store === "ops" ? opsDb() : db()).then(function(d) {
       return new Promise(function(res, rej) {
-        var t = d.transaction(store2 || "saves", mode), q = f(t.objectStore(store2 || "saves"));
+        var t = d.transaction(store || "saves", mode), q = f(t.objectStore(store || "saves"));
         t.oncomplete = function() {
           res(q && q.result);
         };
@@ -28999,7 +28999,6 @@
   }
 
   // editor/src/circles.js
-  var KEY;
   var THETA;
   var TOL;
   var ADD_R;
@@ -29025,13 +29024,6 @@
   var hov;
   function active() {
     return on && V.current === map && !!shared.text && !!sbJs && !!shared.F && !!shared.F.bends && shared.F.bends() && !!shared.F.circles;
-  }
-  function store() {
-    try {
-      return JSON.parse(localStorage.getItem(KEY) || "{}");
-    } catch (e) {
-      return {};
-    }
   }
   function mapKey() {
     return site && site.id || name || map && map.id;
@@ -30443,25 +30435,6 @@
     });
     if (ch) save2(L);
   }
-  function takeIn() {
-    var k = mapKey(), o = store();
-    if (!k || !o[k] || busy || !active()) return;
-    var ix = idx(), add2 = o[k].filter(function(c) {
-      return !c.off && c.m.some(function(id) {
-        return ix[id] != null;
-      });
-    }).map(function(c) {
-      return { id: "", x: c.x, y: c.y, r: c.r, m: c.m.filter(function(id) {
-        return ix[id] != null;
-      }) };
-    });
-    delete o[k];
-    try {
-      localStorage.setItem(KEY, JSON.stringify(o));
-    } catch (e) {
-    }
-    if (add2.length) change(list2().concat(add2), "circles taken in");
-  }
   function grow() {
     if (!active()) return;
     var L = list2(), ch = false;
@@ -30589,7 +30562,6 @@
     if (selKey !== mapKey()) {
       sel = -1;
       selKey = mapKey();
-      setTimeout(takeIn, 0);
     }
     if (sel >= 0 && (shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel)) sel = -1;
     var L = list2();
@@ -32098,7 +32070,6 @@
     return !!(active() && P && (c && inside2(c, P) && free(P) || lineCircle(P) >= 0));
   }
   function __run115() {
-    KEY = "atlas-circles";
     THETA = 12 * Math.PI / 180;
     TOL = 2;
     ADD_R = 50;
@@ -32257,9 +32228,6 @@
         o[id] = k;
       });
       return o;
-    };
-    window.m2EditCirclesKey = function() {
-      return mapKey();
     };
   }
   function __start12() {
