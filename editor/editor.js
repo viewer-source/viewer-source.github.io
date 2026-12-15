@@ -29377,7 +29377,7 @@
       var n = need(p.i, q.i), ok = function(R) {
         return roomy2([0, 0, R], p.i, p.a, q.i, q.a, 1, g, n);
       }, lo = 1, hi = Math.max(2, (half(p.i, p.a) + half(q.i, q.a) + 21) / g);
-      for (var n = 0; n < 60 && !ok(hi); n++) hi *= 2;
+      for (var t = 0; t < 60 && !ok(hi); t++) hi *= 2;
       if (ok(lo)) return;
       for (var m = 0; m < 40; m++) {
         var mid = (lo + hi) / 2;
@@ -30510,21 +30510,32 @@
   function grow() {
     if (!active()) return;
     var L = list2(), ix = idx(), ch = false;
-    L.forEach(function(c) {
-      var ms = c.m.map(function(id) {
-        return ix[id];
-      }).filter(function(i) {
-        return i != null;
+    for (var round = 0; round < 3; round++) {
+      var any = false, held3 = {};
+      L.forEach(function(c) {
+        if (held3[c.id]) return;
+        var ms = c.m.map(function(id) {
+          return ix[id];
+        }).filter(function(i) {
+          return i != null;
+        });
+        if (!ms.length) return;
+        var A = ms.map(function(i) {
+          return angleOf(circleOf(c), centre(i));
+        }), need2 = rmin(ms, A);
+        if (need2 > c.r + 0.01) {
+          settle3(c, [c.x, c.y, need2], circleOf(c));
+          ch = any = true;
+          L.forEach(function(c2) {
+            if (c2 !== c && c2.m.some(function(id) {
+              return c.m.indexOf(id) >= 0;
+            })) held3[c2.id] = 1;
+          });
+        }
       });
-      if (!ms.length) return;
-      var A = ms.map(function(i) {
-        return angleOf(circleOf(c), centre(i));
-      }), need2 = rmin(ms, A);
-      if (need2 > c.r + 0.01) {
-        settle3(c, [c.x, c.y, need2], circleOf(c));
-        ch = true;
-      }
-    });
+      if (!any) break;
+      carryOn(L);
+    }
     if (ch) save2(L);
   }
   var ownKey;
@@ -30782,10 +30793,14 @@
     };
     var p = [b[0] + b[2] / 2 + P[0] - d.x, b[1] + b[3] / 2 + P[1] - d.y];
     if (d.ring.shift0 == null) d.ring.shift0 = e.shiftKey;
-    if (d.ring.home == null) d.ring.home = L.findIndex(function(c2) {
-      return c2.m.indexOf(id) >= 0 && onRail(circleOf(c2), i, c2);
-    });
+    if (d.ring.home == null) {
+      d.ring.home = L.findIndex(function(c2) {
+        return c2.m.indexOf(id) >= 0 && onRail(circleOf(c2), i, c2);
+      });
+      joint = null;
+    }
     var free2 = e.shiftKey || !!d.alone || d.ring.shift0, nostop = e.altKey || e.ctrlKey;
+    if (free2) joint = null;
     if (!free2 && d.ring.home >= 0) {
       var ks = jointOf(id, L);
       if (ks) {
@@ -32127,13 +32142,14 @@
       };
       if (!V.circles) return q.off ? q : null;
       var lp = h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 ? loopFor(shared.selN.slice(), !!(V.beads && V.circles)) : null;
-      if (lp && !planFor(lp, !!(V.beads && V.circles))) lp = null;
+      var pl = lp && planFor(lp, !!(V.beads && V.circles));
+      if (!pl) lp = null;
       if (lp) {
         q.make = function() {
           make(lp);
         };
         q.lit = function(show) {
-          lit2 = show ? lp.map(function(i) {
+          lit2 = show ? pl.ms.map(function(i) {
             return nodes2[i].id;
           }) : null;
           paint();

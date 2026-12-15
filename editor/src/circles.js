@@ -245,7 +245,7 @@ import { livePose } from './live.js';
         var q = o[(j + 1) % o.length], g = j + 1 < o.length ? q.a - p.a : q.a + TAU - p.a;
         if (g <= 1e-6) return;
         var n = need(p.i, q.i), ok = function (R) { return roomy([0, 0, R], p.i, p.a, q.i, q.a, 1, g, n); }, lo = 1, hi = Math.max(2, (half(p.i, p.a) + half(q.i, q.a) + 21) / g);
-        for (var n = 0; n < 60 && !ok(hi); n++) hi *= 2;
+        for (var t = 0; t < 60 && !ok(hi); t++) hi *= 2;
         if (ok(lo)) return;
         for (var m = 0; m < 40; m++) { var mid = (lo + hi) / 2; if (ok(mid)) hi = mid; else lo = mid; }
         r = Math.max(r, hi);
@@ -487,8 +487,8 @@ import { livePose } from './live.js';
       return out;
     }
 
-    // ---- Make a circle finds the loop (notes/make-a-circle/forgiving.md, B): looked for in the flow lines through the
-    // selected nodes, not only among them; one Make a circle makes one circle. Flow lines only (point 2): a process's
+    // ---- Make a circle finds the loop (notes/make-a-circle/forgiving.md, B): looked for in the flow lines among the
+    // selected nodes alone; one Make a circle makes one circle. Flow lines only (point 2): a process's
     // consumption and production, a line between two molecules; never a modifier, never a logic arc, so a logic gate is
     // never taken. A node inside a complex counts as its complex, its lines as the complex's (point 17).
     function repOf(i) { for (var g = 0; g < 50 && nodes2[i].up != null && nodes2[nodes2[i].up] && !nodes2[nodes2[i].up].comp; g++) i = nodes2[i].up; return i; }
@@ -923,12 +923,21 @@ import { livePose } from './live.js';
     function grow() {
       if (!active()) return;
       var L = list(), ix = idx(), ch = false;
-      L.forEach(function (c) {
-        var ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
-        if (!ms.length) return;
-        var A = ms.map(function (i) { return angleOf(circleOf(c), centre(i)); }), need = rmin(ms, A);
-        if (need > c.r + 0.01) { settle(c, [c.x, c.y, need], circleOf(c)); ch = true; }
-      });
+      for (var round = 0; round < 3; round++) {   // a circle joined to one grown is carried first, then grown in the next round if it still needs it (point 13)
+        var any = false, held = {};
+        L.forEach(function (c) {
+          if (held[c.id]) return;
+          var ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
+          if (!ms.length) return;
+          var A = ms.map(function (i) { return angleOf(circleOf(c), centre(i)); }), need = rmin(ms, A);
+          if (need > c.r + 0.01) {
+            settle(c, [c.x, c.y, need], circleOf(c)); ch = any = true;
+            L.forEach(function (c2) { if (c2 !== c && c2.m.some(function (id) { return c.m.indexOf(id) >= 0; })) held[c2.id] = 1; });
+          }
+        });
+        if (!any) break;
+        carryOn(L);
+      }
       if (ch) save(L);
     }
 
@@ -1081,8 +1090,9 @@ import { livePose } from './live.js';
       var letGo = function () { if (mine.length) { loose = { id: id, ids: mine, cid: L[own.get(mine[0])].id }; shared.loose = looseEnds(i, mine, own, L, p); } };   // dragged off its circle: its circle lines drawn plain to it (core.js line), written so at the drop
       var p = [b[0] + b[2] / 2 + P[0] - d.x, b[1] + b[3] / 2 + P[1] - d.y];   // where the pointer has it, before the guides and the grid
       if (d.ring.shift0 == null) d.ring.shift0 = e.shiftKey;   // Shift at the drag's first move (d.alone is not set for every node)
-      if (d.ring.home == null) d.ring.home = L.findIndex(function (c) { return c.m.indexOf(id) >= 0 && onRail(circleOf(c), i, c); });   // its circle, once a drag
+      if (d.ring.home == null) { d.ring.home = L.findIndex(function (c) { return c.m.indexOf(id) >= 0 && onRail(circleOf(c), i, c); }); joint = null; }   // its circle, once a drag; a joint left by a drag that ended with no drop (Esc, no move) is not this one's
       var free = e.shiftKey || !!d.alone || d.ring.shift0, nostop = e.altKey || e.ctrlKey;   // Shift: off the rail, as out of a complex; Alt or Ctrl: no stops, the rail kept
+      if (free) joint = null;   // Shift pressed during the drag of a joint: off both circles at the drop, not moving them
       if (!free && d.ring.home >= 0) {   // a shared member, the joint: moved freely, its circles with it at the drop (point 9)
         var ks = jointOf(id, L);
         if (ks) {
@@ -1906,7 +1916,7 @@ import { livePose } from './live.js';
       escFor = false;
     });
     // the right-click menu (atlas-app.html): on the selected circle its own menu, Delete alone (as a background image's);
-    // with Settings, Proposed extensions, Circles ticked: Make a circle over a node of a selection where a loop through it is found (loopFor), last of the node's changing items; Add circle on empty map space,
+    // with Settings, Proposed extensions, Circles ticked: Make a circle over a node of a selection where a loop among the selected nodes is found (loopFor), last of the node's changing items; Add circle on empty map space,
     // beside Paste (both put something where the click was)
     window.m2EditRing = function () {
       if (!active() || !rclick) return null;
@@ -1919,11 +1929,12 @@ import { livePose } from './live.js';
       if (es) q.even = function () { distribute(es.k, es.ms); };   // several members of one circle selected: only they are spread (Circles ticked or not, as Take off the circle)
       if (!V.circles) return q.off ? q : null;   // Make a circle and Add circle with Settings, Proposed extensions, Circles ticked; a circle on the map stays selectable and deletable
       var lp = h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 ? loopFor(shared.selN.slice(), !!(V.beads && V.circles)) : null;
-      if (lp && !planFor(lp, !!(V.beads && V.circles))) lp = null;   // a loop sharing nodes with circles where none can be made (C4)
+      var pl = lp && planFor(lp, !!(V.beads && V.circles));
+      if (!pl) lp = null;   // a loop sharing nodes with circles where none can be made (C4)
       if (lp) {   // offered only where it makes a circle; the loop kept, lit on the map while the pointer is on the item (B5)
         q.make = function () { make(lp); };
         q.lit = function (show) {
-          lit = show ? lp.map(function (i) { return nodes2[i].id; }) : null; paint();
+          lit = show ? pl.ms.map(function (i) { return nodes2[i].id; }) : null; paint();   // the members to be made: a shared process left out (C3)
           if (show) { var off = function () { document.removeEventListener('keydown', off, true); window.removeEventListener('pointerdown', off, true); if (lit) setTimeout(function () { if (!document.querySelector('.m2-cx')) { lit = null; paint(); } }, 0); }; document.addEventListener('keydown', off, true); window.addEventListener('pointerdown', off, true); }   // the menu closed by a key or a click elsewhere: nothing lit
         };
         window.m2EditLoop = lp.map(function (i) { return nodes2[i].id; });   // the tests read the loop found
