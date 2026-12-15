@@ -8,8 +8,10 @@
 var fs = require('fs'), path = require('path'), here = path.join(__dirname, '..');
 var se = require(path.join(here, 'renderers/converter/sbgn_edit.js')), sr = require(path.join(here, 'renderers/converter/sbgnml_read.js'));
 var DP = require('@xmldom/xmldom').DOMParser, opt = { DOMParser: DP };
-// maps redrawn from a paper's figure, whose processes stand at the figure's slant: kept as the figure has them
-var KNOWN = { 'sample-erk-u0126-pd.sbgn': 1, 'sample-lloret-fibril-organization.sbgn': 1 };
+// maps redrawn from a paper's figure, whose processes stand at the figure's slant, and maps taken from Reactome's
+// diagram, whose lines leave a level process at Reactome's angles: kept as their source has them
+var KNOWN = { 'sample-erk-u0126-pd.sbgn': 1, 'sample-lloret-fibril-organization.sbgn': 1,
+  'circle-glucose-metabolism.sbgn': 1, 'circle-glucose-metabolism-sequential.sbgn': 1 };
 var dirs = process.argv.slice(2);
 if (!dirs.length) { console.log('give one or more folders of maps'); process.exit(2); }
 var fails = 0, seen = 0, procs = 0;
@@ -54,7 +56,7 @@ dirs.forEach(function (dir) {
     procs += Object.keys(P).length;
     var ids = Object.keys(bad), name = path.basename(f);
     if (!ids.length) return;
-    if (KNOWN[name]) { console.log('known ' + name + ': ' + ids.length + ' processes at the figure\'s slant'); return; }
+    if (KNOWN[name]) { console.log('known ' + name + ': ' + ids.length + ' processes at their source\'s slant'); return; }
     fails++;
     console.log('FAIL ' + path.relative(process.cwd(), f) + ': level square, lines at a slant: ' + ids.join(' '));
   });

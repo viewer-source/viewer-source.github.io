@@ -309,6 +309,8 @@ def read(path):
         b, c = box(g), comp.get(attr(g, 'compartment'))
         if b is None or not b[2] or not b[3]:
             skipped.setdefault('compartment glyph without a box', []).append(attr(g, 'id')); continue
+        if b[2] <= 1 and b[3] <= 1:   # a place kept for a compartment the diagram does not draw (Reactome's 1 by 1 boxes)
+            skipped.setdefault('compartment glyph of one unit, not drawn', []).append(attr(g, 'id')); continue
         nodes[attr(g, 'id')] = Node(id=attr(g, 'id'), kind='Compartment', box=b,
                                     labels=[text.get(attr(g, 'id')) or (c.get('name') or c.get('id') if c is not None else '')],
                                     data=annotations(c) if c is not None else {})
