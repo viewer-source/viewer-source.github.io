@@ -98,10 +98,10 @@ page, so its styles keep the base they were made on).
      the style's. Default sets none. The map window, the
      map, fields and buttons stay white in every theme, what floats over the page takes --m2-pop; the editor's marks on the map
      (the selection's blue, CellDesigner's magenta) and links keep their colours. */
-  html[data-theme="linen"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: #faf9f7; --m2-sw-bg: #faf9f7; --m2-soft: #edebe7; --m2-pop: #faf9f7;
+  html[data-theme="linen"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: #faf9f7; --m2-sw-bg: #faf9f7; --m2-soft: #edebe7; --m2-pop: #faf9f7; --m2-tip: #71777c; --m2-tip-edge: #71777c;
     --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
-  html[data-theme="grey"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: transparent; --m2-soft: #f1f3f4; --m2-pop: #fff;   /* Linen's grey on white */
+  html[data-theme="grey"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: transparent; --m2-soft: #f1f3f4; --m2-pop: #fff; --m2-tip: #71777c; --m2-tip-edge: #71777c;   /* Linen's grey on white */
     --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
   html[data-theme="fog"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #f8f8f8; --m2-sw-bg: #f8f8f8; --m2-soft: #e9e9e9; --m2-pop: #f8f8f8;   /* Default's blue, neutral grey panels and pop-ups; the square a step darker so it shows on them */
@@ -690,7 +690,7 @@ page, so its styles keep the base they were made on).
   /* under the pointer: --m2-hover (none by default) */
   .m2-item:hover { background: var(--m2-hover); }
   /* the page's own hover (listTip), for every title: rounded, a step softer than the browser's tooltip */
-  #m2-tip { position: fixed; z-index: 10000; max-width: 260px; box-sizing: border-box; padding: 6px 10px; background: #555; color: #f3f3f3; border: 1px solid #606060; border-radius: 8px; font: 13px/18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; white-space: normal; overflow-wrap: anywhere; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .08s; }
+  #m2-tip { position: fixed; z-index: 10000; max-width: 260px; box-sizing: border-box; padding: 6px 10px; background: var(--m2-tip, #555); color: #f3f3f3; border: 1px solid var(--m2-tip-edge, #606060); border-radius: 8px; font: 13px/18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; white-space: normal; overflow-wrap: anywhere; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .08s; }
   #m2-tip.m2-on { opacity: 1; visibility: visible; }
   a.m2-link { text-decoration: none; }   /* a link entry (another page), drawn as a map's entry */
   .m2-item.m2-on { background: var(--m2-accent); color: var(--m2-on-accent); }
