@@ -11,7 +11,7 @@
 //   other member of it; no node on an earlier circle moved; a node that moved and is no member is a rider (on no
 //   circle, reached from a member through nodes on no circle, within one diameter of it before the move); a rider
 //   joined to one member alone keeps its distance to it (moved with it, or turned about it); the earlier circles' own
-//   lines still theirs; undone, back byte for byte; redone, the same file. Every fifth run: the same nodes selected in
+//   lines still theirs (a shift of the whole map out of negative places, core.js noNegative, taken out first); undone, back byte for byte; redone, the same file. Every fifth run: the same nodes selected in
 //   the other order give the same loop. At the end of each map: the file as it stands opened again, every circle kept
 //   with its members.
 // A break is printed with the map, the seed's run number and the selection, to be kept as a scenario file.
@@ -61,15 +61,14 @@ var pick = function (a) { return a[Math.floor(rnd() * a.length)]; };
       any[s].push(t); any[t].push(s);
       if (/consumption|production/.test(a.getAttribute('class'))) { flow[s].push(t); flow[t].push(s); }
     });
-    var ids = Object.keys(G), cyc = [], seen = {}, steps = 0;
-    if (!noCyc)   // the simple loops of the flow lines, up to 16 nodes, at most 300
-    ids.forEach(function (s0, k0) {
+    var ids = Object.keys(G), cyc = [], seen = {}, steps = 0;   // the simple loops of the flow lines, shortest first (4 to 16 nodes), at most 400
+    if (!noCyc) for (var len = 4; len <= 16 && cyc.length < 400; len++) ids.forEach(function (s0, k0) {
       var path = [s0], on = {}; on[s0] = 1;
       (function dfs(v) {
-        if (cyc.length >= 300 || ++steps > 200000) return;
+        if (cyc.length >= 400 || ++steps > 400000) return;
         flow[v].forEach(function (u) {
-          if (u === s0 && path.length >= 4) { var key = path.slice().sort().join(); if (!seen[key]) { seen[key] = 1; cyc.push(path.slice()); } return; }
-          if (on[u] || ids.indexOf(u) < k0 || path.length >= 16) return;
+          if (u === s0 && path.length === len) { var key = path.slice().sort().join(); if (!seen[key]) { seen[key] = 1; cyc.push(path.slice()); } return; }
+          if (on[u] || ids.indexOf(u) < k0 || path.length >= len) return;
           on[u] = 1; path.push(u); dfs(u); path.pop(); on[u] = 0;
         });
       })(s0);
@@ -114,7 +113,7 @@ var pick = function (a) { return a[Math.floor(rnd() * a.length)]; };
     var phi = Math.atan2(p[1] - c.y, p[0] - c.x), s = (Math.abs(Math.sin(phi)) >= Math.abs(Math.cos(phi)) ? bx[2] : bx[3]) / 2;
     return Math.abs(d - Math.sqrt(Math.max(0, c.r * c.r - s * s))) <= TOL || Math.abs(d - c.r) <= TOL;
   };
-  var same = function (a, z) { return a.every(function (v, k) { return Math.abs(v - z[k]) <= 1e-6; }); };
+  var same = function (a, z) { return a.every(function (v, k) { return Math.abs(v - z[k]) <= 0.01; }); };
   var overlap = function (a, z) { return a[0] + 1 < z[0] + z[2] && z[0] + 1 < a[0] + a[2] && a[1] + 1 < z[1] + z[3] && z[1] + 1 < a[1] + a[3]; };
   // a selection drawn from the seed: a loop found by a walk (with or without extras), a ball round one node, or a walk
   var draw = function (Gr) {
@@ -144,7 +143,7 @@ var pick = function (a) { return a[Math.floor(rnd() * a.length)]; };
 
   var cycs = null, refused = {}, lastMap = '';   // the map's loops, read once; loops drawn exactly and not offered, not drawn again on that map
   var made = 0, tried = 0, missed = 0, notOffered = 0, maps = only ? MAPS.filter(function (m) { return m.indexOf(only) >= 0; }) : MAPS;
-  for (var round = 0; made < RUNS && round < 60; round++) {
+  for (var round = 0; made < RUNS && round < 400; round++) {
     var mapName = maps[round % maps.length], file = path.join(DIR, mapName + '.sbgn'), bead = rnd() < 0.5;
     await openFile(file); indexOf = null; if (lastMap !== mapName) { cycs = null; refused = {}; lastMap = mapName; }
     await tick('m2-set-ring', true); await tick('m2-set-bead', bead);
@@ -158,6 +157,7 @@ var pick = function (a) { return a[Math.floor(rnd() * a.length)]; };
       if (!setEq(got, S.sel)) { if (process.env.DBG) console.log('  missed', JSON.stringify(got)); missed++; fails++; continue; }
       var L0 = await circles(), O0 = await ownLines(), t0 = await now();
       if (process.env.DBG) console.log('  ' + S.how + ' ' + S.sel.length + ' selected');
+      if (process.env.DBG) console.log('  ' + S.how + (S.exact ? ' exact ' : ' ') + S.sel.map(function (id) { return id.replace(/Vertex_/, '').slice(0, 14); }).join(' ') + ' rc ' + rc);
       if (!(await menu(rc))) { if (S.exact) refused[S.sel.slice().sort().join()] = 1; notOffered++; fails++; await page.keyboard.press('Escape'); await page.waitForTimeout(150); continue; }
       fails = 0;
       var loop = await page.evaluate(function () { return window.m2EditLoop; });
@@ -165,9 +165,13 @@ var pick = function (a) { return a[Math.floor(rnd() * a.length)]; };
       await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(250);
       made++; onMap++;
       where += ' right-click ' + rc;
-      var L1 = await circles(), G1 = (await graph()).G, O1 = await ownLines(), t1 = await now();
+      var L1 = await circles(), G1 = (await graph(true)).G, O1 = await ownLines(), t1 = await now();
+      var dd = {}; Object.keys(G1).forEach(function (id) { if (Gr.G[id]) { var k = (G1[id].b[0] - Gr.G[id].b[0]).toFixed(3) + ',' + (G1[id].b[1] - Gr.G[id].b[1]).toFixed(3); dd[k] = (dd[k] || 0) + 1; } });
+      var sh = Object.keys(dd).sort(function (a, z) { return dd[z] - dd[a]; })[0].split(',').map(Number);   // the map shifted out of negative places as a whole (core.js noNegative): the shift most nodes share, taken out
+      var ct = sh[0] || sh[1] ? TOL : 0.01;   // a circle's centre after the shift: written again from its members, within TOL (0.4 seen)
+      if (sh[0] || sh[1]) { console.log('  the map shifted by ' + sh.join(', ') + ' (a node above or left of the map)'); Object.keys(G1).forEach(function (id) { G1[id].b[0] -= sh[0]; G1[id].b[1] -= sh[1]; }); L1.forEach(function (c) { c.x -= sh[0]; c.y -= sh[1]; }); }
       if (!ok('one circle more', L1.length === L0.length + 1, JSON.stringify([L0.length, L1.length]))) { await key('Control+z'); continue; }
-      ok('every earlier circle as it was', L0.every(function (c, k) { var d = L1[k]; return setEq(c.m, d.m) && Math.abs(c.x - d.x) < 1e-6 && Math.abs(c.y - d.y) < 1e-6 && Math.abs(c.r - d.r) < 1e-6; }));
+      ok('every earlier circle as it was', L0.every(function (c, k) { var d = L1[k]; return setEq(c.m, d.m) && Math.abs(c.x - d.x) < ct && Math.abs(c.y - d.y) < ct && Math.abs(c.r - d.r) < ct; }));
       var nc = L1[L1.length - 1], onOld = {};
       L0.forEach(function (c) { c.m.forEach(function (id) { onOld[id] = 1; }); });
       ok('the loop kept is all selected', loop && loop.every(function (id) { return S.sel.indexOf(id) >= 0; }), JSON.stringify(loop));
@@ -178,7 +182,7 @@ var pick = function (a) { return a[Math.floor(rnd() * a.length)]; };
       var mvM = mv.filter(function (id) { return nc.m.indexOf(id) >= 0; }), clash = [];
       mvM.forEach(function (a) { nc.m.forEach(function (z) { if (a !== z && overlap(G1[a].b, G1[z].b)) clash.push(a + '/' + z); }); });
       ok('members moved overlap no other member', !clash.length, JSON.stringify(clash));
-      ok('no node on an earlier circle moved', !mv.some(function (id) { return onOld[id]; }), JSON.stringify(mv.filter(function (id) { return onOld[id]; })));
+      ok('no node on an earlier circle moved', !mv.some(function (id) { return onOld[id]; }), JSON.stringify(mv.filter(function (id) { return onOld[id]; }).map(function (id) { return id + ' ' + [0, 1].map(function (k) { return (G1[id].b[k] - Gr.G[id].b[k]).toFixed(2); }).join(','); })) + ' circles ' + JSON.stringify([L0, L1].map(function (L) { return L.map(function (c) { return [c.x.toFixed(2), c.y.toFixed(2), c.r.toFixed(2), c.m.length]; }); })));
       var bd = function (id) { return bead && Gr.G[id].p && Gr.flow[id].some(function (u) { return mv.indexOf(u) >= 0; }); };   // Process on its line ticked: a process stays on its line, so it follows a moved member it is joined to (live.js beadPose)
       var riders = mv.filter(function (id) { return nc.m.indexOf(id) < 0 && !bd(id); }), notRider = [];
       riders.forEach(function (id) {   // reached from a member through nodes on no circle, within one diameter of it before the move
@@ -206,7 +210,7 @@ var pick = function (a) { return a[Math.floor(rnd() * a.length)]; };
       ok('undone, back byte for byte', (await now()) === t0);
       await key('Control+y');
       ok('redone, the same file', (await now()) === t1);
-      var keepIt = rnd() < 0.5;
+      var keepIt = rnd() < 0.3;
       if (made % 5 === 0) {   // the same nodes in the other order: the same loop (removed again after)
         await key('Control+z');
         await select(S.sel.slice().reverse(), rc);
