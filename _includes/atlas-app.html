@@ -23,7 +23,7 @@ page, so its styles keep the base they were made on).
   window.m2Shown = function () { document.documentElement.classList.remove('m2-hold'); };
   setTimeout(window.m2Shown, 1000);
   // the theme (Settings, Display) set before anything is painted, so the page never shows another theme's colours first
-  try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) {}
+  try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'neutral') { m2Th = 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Neutral became Fog */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) {}
   // --zoom (style.scss) undoes the page's zoom for window-based sizes (calc(100vw / var(--zoom))). Engines differ: Chrome
   // draws 100vw zoomed like everything else, so the stylesheet's 0.9 is right; Safari draws it at the window's full
   // width, where 0.9 made the page a ninth wider than the window. Measured here against the page's own width, both in
@@ -58,6 +58,7 @@ page, so its styles keep the base they were made on).
     --m2-line: #ccc;             /* edges of search, panel, cards, menus */
     --m2-frame: #ddd;            /* the edge of the map window */
     --m2-bg: #fff;               /* map window, panel, cards, buttons */
+    --m2-pop: #fff;              /* what floats over the page: right-click menus, pop-ups, ask windows, the floating annotation panel; a theme with tinted panels gives them its panel colour */
     --m2-side: transparent;      /* the panels beside the map (the list's column, the Edit window, the annotations): the page's own */
     --m2-soft: #f1f3f4;          /* the light square of a sign button under the pointer or on, in a panel */
     --m2-control-bg: #fffffff0;  /* the zoom buttons over the map */
@@ -95,18 +96,15 @@ page, so its styles keep the base they were made on).
      on html outweighs the tokens set on :root by a look or a style, so a theme gives every colour token, text and edges
      too, and reads the same over a dark style; a colour a style writes on an element itself (the mimic styles) stays
      the style's. Default sets none. The map window, the
-     map and what floats over the page (menus, pop-ups, cards) stay white in every theme; the editor's marks on the map
+     map, fields and buttons stay white in every theme, what floats over the page takes --m2-pop; the editor's marks on the map
      (the selection's blue, CellDesigner's magenta) and links keep their colours. */
-  html[data-theme="linen"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: #faf9f7; --m2-sw-bg: #faf9f7; --m2-soft: #edebe7;
+  html[data-theme="linen"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: #faf9f7; --m2-sw-bg: #faf9f7; --m2-soft: #edebe7; --m2-pop: #faf9f7;
     --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
-  html[data-theme="grey"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: transparent; --m2-soft: #f1f3f4;   /* Linen's grey on white */
+  html[data-theme="grey"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: transparent; --m2-soft: #f1f3f4; --m2-pop: #fff;   /* Linen's grey on white */
     --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
-  html[data-theme="fog"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #fafbfc; --m2-sw-bg: #fafbfc; --m2-soft: #e9ecef;   /* Default's blue, light grey panels; the square a step darker so it shows on them */
-    --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
-    --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
-  html[data-theme="neutral"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #f8f8f8; --m2-sw-bg: #f8f8f8; --m2-soft: #e9e9e9;   /* Fog with a neutral grey, no cast; the square the same step below the panel */
+  html[data-theme="fog"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #f8f8f8; --m2-sw-bg: #f8f8f8; --m2-soft: #e9e9e9; --m2-pop: #f8f8f8;   /* Default's blue, neutral grey panels and pop-ups; the square a step darker so it shows on them */
     --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
   .m2-nav, #m2-epanel, .m2-info:not(.m2-over) { background: var(--m2-side); }
@@ -192,7 +190,7 @@ page, so its styles keep the base they were made on).
     .m2 .m2-info.m2-over.m2-sheet { position: fixed; z-index: 20; left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none;
       height: var(--m2-sheet-h, 40vh); max-height: none; box-sizing: border-box; padding: 0 16px 16px; border: 1px solid var(--m2-line); border-bottom: 0;
       border-radius: 12px 12px 0 0; box-shadow: 0 -2px 10px #0002; overscroll-behavior: contain; animation: none; }
-    .m2-sheet .m2-info-head { position: sticky; top: 0; z-index: 1; margin: 0 -16px 8px; padding: 18px 16px 8px; background: var(--m2-bg); touch-action: none; cursor: ns-resize; }
+    .m2-sheet .m2-info-head { position: sticky; top: 0; z-index: 1; margin: 0 -16px 8px; padding: 18px 16px 8px; background: var(--m2-pop); touch-action: none; cursor: ns-resize; }
     .m2-sheet .m2-info-head::before { content: ''; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: #d0d0d0; }
     .m2-sheet .m2-info-close { padding: 8px; margin: -8px -8px -8px 0; }
   }
@@ -523,7 +521,7 @@ page, so its styles keep the base they were made on).
   #m2-ed-help-box[hidden] { display: none; }
   /* Gestures and keys (the ? at the top of Settings, or the ? key): a large window beside the left panel, level with that ? (tipsPlace), over everything; Esc, × or a click elsewhere close it */
   #m2-tips { position: fixed; z-index: 70; top: 16px; left: 50%; transform: translateX(-50%); width: 760px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; overscroll-behavior: contain;
-    box-sizing: border-box; padding: 14px 18px 16px; background: var(--m2-bg); color: var(--m2-text-soft); border: 1px solid var(--m2-line); border-radius: 8px; box-shadow: 0 6px 24px #0003; font-size: 13px; line-height: 1.45; }
+    box-sizing: border-box; padding: 14px 18px 16px; background: var(--m2-pop); color: var(--m2-text-soft); border: 1px solid var(--m2-line); border-radius: 8px; box-shadow: 0 6px 24px #0003; font-size: 13px; line-height: 1.45; }
   #m2-tips[hidden] { display: none; }
   #m2-setwin .m2-set-gest { margin: 14px 0 4px; }
   #m2-tips h3 { margin: 0 32px 8px 0; font-size: 16px; font-weight: normal; color: var(--m2-text); }
@@ -877,7 +875,7 @@ page, so its styles keep the base they were made on).
   .m2-editing #m2-hl { display: none !important; }
   #m2-pin { position: absolute; left: 0; top: 0; width: 24px; height: 32px; margin: -32px 0 0 -12px; pointer-events: none; display: none; filter: drop-shadow(0 1px 1px #0005); }
   .m2-info { grid-column: 3; font-size: 14px; line-height: 1.45; color: var(--m2-text-soft); max-height: calc(100vh / var(--zoom, 1) - 140px); overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
-  .m2-info.m2-over { position: absolute; z-index: 2; top: 36px; right: 8px; bottom: 8px; width: min(260px, 70%); max-height: none; padding: 10px 12px; background: var(--m2-bg); border: 1px solid var(--m2-line); border-radius: var(--m2-radius); box-shadow: 0 2px 8px #0002; cursor: auto; user-select: text; }
+  .m2-info.m2-over { position: absolute; z-index: 2; top: 36px; right: 8px; bottom: 8px; width: min(260px, 70%); max-height: none; padding: 10px 12px; background: var(--m2-pop); border: 1px solid var(--m2-line); border-radius: var(--m2-radius); box-shadow: 0 2px 8px #0002; cursor: auto; user-select: text; }
   .m2-info:empty { display: none; }
   /* --m2-info-float: 1: the panel as a card over the map, the list's width (its own --m2-info-w),
      sliding in from the right when it opens; switching molecules keeps it still */
@@ -928,8 +926,8 @@ page, so its styles keep the base they were made on).
   /* the info window of every circled i (.m2-itip, its text in data-info): a small window under the sign, the right-click
      menu's frame, 240 px wide as the panels; a click elsewhere or Esc closes it, a click inside keeps it (its text can be
      selected), a second click on the sign closes it */
-  .m2-ipop { position: fixed; z-index: 1001; box-sizing: border-box; width: 240px; max-width: calc(100vw / var(--zoom, 1) - 8px); padding: 8px 12px; background: var(--m2-bg); border: 1px solid var(--m2-line); border-radius: var(--m2-radius-button); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); font-size: 13px; line-height: 1.45; color: var(--m2-text-soft); text-align: left; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; cursor: auto; }
-  .m2-cx { position: fixed; z-index: 50; min-width: 190px; max-width: 280px; background: var(--m2-bg); border: 1px solid var(--m2-line); border-radius: var(--m2-radius-button); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); padding: 4px 0; font-size: 14px; line-height: 20px; }
+  .m2-ipop { position: fixed; z-index: 1001; box-sizing: border-box; width: 240px; max-width: calc(100vw / var(--zoom, 1) - 8px); padding: 8px 12px; background: var(--m2-pop); border: 1px solid var(--m2-line); border-radius: var(--m2-radius-button); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); font-size: 13px; line-height: 1.45; color: var(--m2-text-soft); text-align: left; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; cursor: auto; }
+  .m2-cx { position: fixed; z-index: 50; min-width: 190px; max-width: 280px; background: var(--m2-pop); border: 1px solid var(--m2-line); border-radius: var(--m2-radius-button); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); padding: 4px 0; font-size: 14px; line-height: 20px; }
   .m2-cx button, .m2-cx a { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; box-sizing: border-box; padding: 4px 12px; border: 0; background: none; font: inherit; color: var(--m2-text); text-align: left; text-decoration: none; cursor: pointer; }
   .m2-cx:not(.m2-cx-still) button:hover, .m2-cx:not(.m2-cx-still) a:hover, .m2-cx button:focus-visible, .m2-cx a:focus-visible, .m2-cx .m2-cx-open > button { background: var(--m2-accent); color: var(--m2-on-accent); outline: none; }
   .m2-cx svg { width: 13px; height: 13px; flex: none; }
@@ -955,11 +953,11 @@ page, so its styles keep the base they were made on).
   .m2-mdot { position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; }   /* at the corner, clear of the icon's middle: a press on Edit stays Edit */
   .m2-mdot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--m2-error); box-shadow: 0 0 0 2px var(--m2-bg); }
   .m2-mdot[hidden] { display: none; }
-  .m2-mnote { position: fixed; z-index: 1001; max-width: 320px; padding: 5px 9px; font-size: 13px; line-height: 1.4; color: var(--m2-error); background: var(--m2-bg); border: 1px solid var(--m2-line); border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); pointer-events: none; overflow-wrap: anywhere; }
+  .m2-mnote { position: fixed; z-index: 1001; max-width: 320px; padding: 5px 9px; font-size: 13px; line-height: 1.4; color: var(--m2-error); background: var(--m2-pop); border: 1px solid var(--m2-line); border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); pointer-events: none; overflow-wrap: anywhere; }
   .m2-mnote.m2-mnote-plain { color: var(--m2-text); }
   .m2-mnote[hidden], .m2-set-folder[hidden] { display: none; }
   .m2-say { max-height: 80vh; overflow-y: auto; }
-  .m2-ask { width: min(420px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px 22px 16px; background: var(--m2-bg); color: var(--m2-text); border: 1px solid var(--m2-line); border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, .18); font-size: 14px; line-height: 1.45; }
+  .m2-ask { width: min(420px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px 22px 16px; background: var(--m2-pop); color: var(--m2-text); border: 1px solid var(--m2-line); border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, .18); font-size: 14px; line-height: 1.45; }
   .m2-ask h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; }
   .m2-ask p { margin: 0 0 10px; }
   .m2-ask-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
@@ -997,7 +995,7 @@ page, so its styles keep the base they were made on).
   .m2-ask-done p { margin: 10px 0 0; }
   .m2-ask-ok { display: block; margin: 14px auto 4px; padding: 5px 22px; font: inherit; border: 1px solid var(--m2-line); border-radius: 4px; background: var(--m2-bg); color: var(--m2-text); cursor: pointer; }
   .m2-ask-ok:hover, .m2-ask-ok:focus-visible { background: var(--m2-soft); }
-  .m2-me { width: min(1040px, calc(100vw - 32px)); height: min(680px, calc(100vh - 32px)); display: flex; flex-direction: column; background: var(--m2-bg); color: var(--m2-text); border: 1px solid var(--m2-line); border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, .18); font-size: 14px; overflow: hidden; }
+  .m2-me { width: min(1040px, calc(100vw - 32px)); height: min(680px, calc(100vh - 32px)); display: flex; flex-direction: column; background: var(--m2-pop); color: var(--m2-text); border: 1px solid var(--m2-line); border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, .18); font-size: 14px; overflow: hidden; }
   .m2-me-top { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--m2-line); }
   .m2-me-title { font-weight: 500; }
   .m2-me-x { border: 0; background: none; font-size: 20px; line-height: 1; color: var(--m2-muted); cursor: pointer; padding: 2px 6px; }
@@ -1005,7 +1003,7 @@ page, so its styles keep the base they were made on).
   .m2-me-nav { width: 240px; flex: none; overflow-y: auto; border-right: 1px solid var(--m2-line); padding: 6px 0; }
   .m2-me-h { margin: 10px 16px 4px; font-size: 12px; color: var(--m2-muted); }
   .m2-me-pickmenu { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 4px 16px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--m2-text); text-align: left; cursor: pointer; }
-  .m2-me-pickmenu:hover { background: #f1f3f4; }
+  .m2-me-pickmenu:hover { background: var(--m2-soft); }
   .m2-me-pickmenu.m2-on { background: var(--m2-accent); color: var(--m2-on-accent); }
   .m2-me-dot { font-size: 8px; margin-right: 6px; }
   .m2-me-mname { display: flex; flex-direction: column; min-width: 0; }
@@ -1018,7 +1016,7 @@ page, so its styles keep the base they were made on).
   .m2-me-name { margin: 0 0 10px; font-size: 12px; color: var(--m2-muted); }
   .m2-cx.m2-me-card { position: relative; z-index: auto; max-width: none; width: 240px; box-sizing: border-box; }
   .m2-me-row { padding: 4px 12px; cursor: grab; user-select: none; -webkit-user-select: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; touch-action: none; }
-  .m2-me-main .m2-me-row:hover { background: #f1f3f4; }
+  .m2-me-main .m2-me-row:hover { background: var(--m2-soft); }
   .m2-me-row.m2-me-pick, .m2-me-main .m2-me-row.m2-me-pick:hover { background: var(--m2-accent); color: var(--m2-on-accent); }
   .m2-cx .m2-sep.m2-me-line { margin: 0; padding: 4px 0; border: 0; background: linear-gradient(var(--m2-line), var(--m2-line)) center / 100% 1px no-repeat; cursor: grab; touch-action: none; }
   .m2-me-drag { box-shadow: 0 2px 8px rgba(0, 0, 0, .2); cursor: grabbing; position: relative; z-index: 1; background: var(--m2-bg); }
@@ -1696,7 +1694,7 @@ page, so its styles keep the base they were made on).
   }
   // Theme (Settings, Display): the colours of the panels and buttons (the html[data-theme] blocks in the style above),
   // kept in the browser (atlas-theme, none for Default) and set in the page's head before it is painted
-  var THEMES = [['default', 'Default'], ['linen', 'Linen'], ['grey', 'Grey'], ['fog', 'Fog'], ['neutral', 'Neutral']];
+  var THEMES = [['default', 'Default'], ['linen', 'Linen'], ['grey', 'Grey'], ['fog', 'Fog']];
   function themeNow() { var v = document.documentElement.getAttribute('data-theme'); return THEMES.some(function (x) { return x[0] === v; }) ? v : 'default'; }
   function setTheme(v) {
     var was = themeNow();
