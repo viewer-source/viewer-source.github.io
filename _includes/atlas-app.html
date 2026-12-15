@@ -23,7 +23,7 @@ page, so its styles keep the base they were made on).
   window.m2Shown = function () { document.documentElement.classList.remove('m2-hold'); };
   setTimeout(window.m2Shown, 1000);
   // the theme (Settings, Display) set before anything is painted, so the page never shows another theme's colours first
-  try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'neutral') { m2Th = 'pathwaydesigner'; localStorage.setItem('atlas-theme', m2Th); }   /* Neutral became PathwayDesigner */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) {}
+  try { var m2Th = localStorage.getItem('atlas-theme'); if (m2Th === 'neutral' || m2Th === 'fog-new') { m2Th = m2Th === 'neutral' ? 'pathwaydesigner' : 'fog'; localStorage.setItem('atlas-theme', m2Th); }   /* Neutral became PathwayDesigner, the second Fog is Fog */ if (m2Th) document.documentElement.setAttribute('data-theme', m2Th); } catch (e) {}
   // --zoom (style.scss) undoes the page's zoom for window-based sizes (calc(100vw / var(--zoom))). Engines differ: Chrome
   // draws 100vw zoomed like everything else, so the stylesheet's 0.9 is right; Safari draws it at the window's full
   // width, where 0.9 made the page a ninth wider than the window. Measured here against the page's own width, both in
@@ -104,10 +104,7 @@ page, so its styles keep the base they were made on).
   html[data-theme="grey"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: transparent; --m2-soft: #f1f3f4; --m2-pop: #fff; --m2-tip: #71777c; --m2-tip-edge: #71777c;   /* Linen's grey on white */
     --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
-  html[data-theme="fog"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #fafbfc; --m2-sw-bg: #fafbfc; --m2-soft: #e9ecef; --m2-pop: #fff;   /* Fog (old): Default's blue, light grey panels with a cool cast; the square a step darker so it shows on them */
-    --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
-    --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
-  html[data-theme="fog-new"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #f8f8f8; --m2-sw-bg: #f8f8f8; --m2-soft: #e9e9e9; --m2-pop: #f8f8f8;   /* Fog: Default's blue, neutral grey panels and pop-ups; the square a step darker so it shows on them */
+  html[data-theme="fog"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #f8f8f8; --m2-sw-bg: #f8f8f8; --m2-soft: #e9e9e9; --m2-pop: #f8f8f8;   /* Fog: Default's blue, neutral grey panels and pop-ups; the square a step darker so it shows on them */
     --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
   html[data-theme="pathwaydesigner"] { --m2-accent: #90d1ff; --m2-on-accent: #00537d; --m2-side: #f8f8f8; --m2-sw-bg: #f8f8f8; --m2-soft: #dcdcdc; --m2-pop: #f8f8f8;   /* PathwayDesigner's look (egui's light theme): neutral grey panels and pop-ups, the selection light blue with dark blue text, hover grey 220, light tooltips */
@@ -1701,7 +1698,7 @@ page, so its styles keep the base they were made on).
   }
   // Theme (Settings, Display): the colours of the panels and buttons (the html[data-theme] blocks in the style above),
   // kept in the browser (atlas-theme, none for Default) and set in the page's head before it is painted
-  var THEMES = [['default', 'Default'], ['linen', 'Linen'], ['grey', 'Grey'], ['fog', 'Fog (old)'], ['fog-new', 'Fog'], ['pathwaydesigner', 'PathwayDesigner']];
+  var THEMES = [['default', 'Default'], ['linen', 'Linen'], ['grey', 'Grey'], ['fog', 'Fog'], ['pathwaydesigner', 'PathwayDesigner']];
   function themeNow() { var v = document.documentElement.getAttribute('data-theme'); return THEMES.some(function (x) { return x[0] === v; }) ? v : 'default'; }
   function setTheme(v) {
     var was = themeNow();
