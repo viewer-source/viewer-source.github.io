@@ -297,11 +297,17 @@ import { livePose } from './live.js';
       });
       return out;
     }
-    function riders(ms, nb, O, R, noPts, turn) {
+    function riders(ms, nb, O, R, noPts, turn, C) {
       var pts = {};
       var go = function (m, p) {   // where point p goes with member m
         if (!nb[m]) return p;
-        var p0 = centre(m), c1 = [nb[m][0] + nb[m][2] / 2, nb[m][1] + nb[m][3] / 2], t = (turn && turn[m]) || 0, x = p[0] - p0[0], y = p[1] - p0[1], co = Math.cos(t), si = Math.sin(t);
+        var p0 = centre(m), c1 = [nb[m][0] + nb[m][2] / 2, nb[m][1] + nb[m][3] / 2];
+        if (C && !(turn && turn[m])) {
+          if (Math.abs(c1[0] - p0[0]) + Math.abs(c1[1] - p0[1]) < 1e-6) return p;   // a member left where it is (a crossing item, its main's): its riders too   // one picture with the circle: its angle along the ring turned as its member's, its distance from the ring kept
+          var a = angleOf(O, p) + angleOf(C, c1) - angleOf(O, p0), d = Math.hypot(p[0] - O[0], p[1] - O[1]) - O[2] + C[2];
+          return [C[0] + d * Math.cos(a), C[1] + d * Math.sin(a)];
+        }
+        var t = (turn && turn[m]) || 0, x = p[0] - p0[0], y = p[1] - p0[1], co = Math.cos(t), si = Math.sin(t);
         return [c1[0] + x * co - y * si, c1[1] + x * si + y * co];
       };
       var with1 = function (M, p) { var s = [0, 0]; M.forEach(function (m) { var q = go(m, p); s[0] += q[0] / M.length; s[1] += q[1] / M.length; }); return s; };
@@ -333,7 +339,7 @@ import { livePose } from './live.js';
       var mv = {}, any = false;   // members moved: the dependents joined through them carried (carryOn)
       ms.forEach(function (i) { var id = nodes2[i].id, p0 = centre(i), p1 = [nb[i][0] + nb[i][2] / 2, nb[i][1] + nb[i][3] / 2]; if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 0.01) { mv[id] = [p0, p1, isProc(i) ? portsNow(i) : null]; any = true; } });
       if (any) carry.push({ from: c.id, mv: mv });
-      var pts = riders(ms, nb, O || C, null, false, turn);   // an enzyme beside its process moves with it, its lines' bend points too (measured from where the members were)
+      var pts = riders(ms, nb, O || C, null, false, turn, how ? null : C);   // a circle moved, turned or fitted again: its riders as one picture with it (circles-spaces.md, rule 9); one being made: each with its member's shift   // an enzyme beside its process moves with it, its lines' bend points too (measured from where the members were)
       if (Object.keys(pts).length) setText(GE.place(shared.text, [], pts));
       setBoxes(nb);
       if (shared.text.indexOf('style.bead') >= 0 && sbJs.beadIds) {   // a member also on its line (an older file): the circle wins, the line's record dropped
@@ -1782,7 +1788,7 @@ import { livePose } from './live.js';
         var c = L[D.k], M = circleOf(L[jslide.k]), F = refitAt(c, D.X, jslide.id, M, angleOf(M, p1), jslide.k), nb = {}, ix = idx();
         if (F) {
           D.ms.forEach(function (j) { var b = boxOf(j), q = spot(F.C, j, F.At[nodes2[j].id]); nb[j] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]]; });
-          riders(D.ms, nb, circleOf(c), D.rd, true);
+          riders(D.ms, nb, circleOf(c), D.rd, true, null, F.C);
           Object.keys(nb).forEach(function (j) { j = +j; if (out[j] || sets.n.has(j)) return; var t = isProc(j) && D.ms.indexOf(j) >= 0 ? wrapPi(F.At[nodes2[j].id] - angleOf(circleOf(c), centre(j))) * 180 / Math.PI : 0; out[j] = { box: nb[j], turn: t }; });
           D.ms.forEach(function (j) { if (!isProc(j) && out[j] && !sets.n.has(j)) { var P = molPorts(j, D.k, out[j].box, F.C, circleOf(c)); if (P) out[j].ports = P; } });   // its circle lines' ends where the fitted circle leaves its box, as the drop's (molEnds), so they are drawn as arcs of it
           shared.ringAs[c.id] = F.C;
@@ -1912,7 +1918,7 @@ import { livePose } from './live.js';
         var b = boxOf(i), q = spot(C, i, phi);
         nb[i] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]];
       });
-      riders(ms, nb, circleOf(c), R, true);
+      riders(ms, nb, circleOf(c), R, true, null, C);
       return Object.keys(nb).map(function (k) { return nb[k]; });
     }
     // a main dragged or resized: each dependent shown as it follows (main-circle.md N6): joined at one member, carried by

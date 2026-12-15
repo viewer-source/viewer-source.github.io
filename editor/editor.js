@@ -29484,11 +29484,17 @@
     });
     return out;
   }
-  function riders(ms, nb, O, R, noPts, turn2) {
+  function riders(ms, nb, O, R, noPts, turn2, C) {
     var pts = {};
     var go = function(m, p) {
       if (!nb[m]) return p;
-      var p0 = centre(m), c1 = [nb[m][0] + nb[m][2] / 2, nb[m][1] + nb[m][3] / 2], t = turn2 && turn2[m] || 0, x = p[0] - p0[0], y = p[1] - p0[1], co = Math.cos(t), si = Math.sin(t);
+      var p0 = centre(m), c1 = [nb[m][0] + nb[m][2] / 2, nb[m][1] + nb[m][3] / 2];
+      if (C && !(turn2 && turn2[m])) {
+        if (Math.abs(c1[0] - p0[0]) + Math.abs(c1[1] - p0[1]) < 1e-6) return p;
+        var a = angleOf(O, p) + angleOf(C, c1) - angleOf(O, p0), d = Math.hypot(p[0] - O[0], p[1] - O[1]) - O[2] + C[2];
+        return [C[0] + d * Math.cos(a), C[1] + d * Math.sin(a)];
+      }
+      var t = turn2 && turn2[m] || 0, x = p[0] - p0[0], y = p[1] - p0[1], co = Math.cos(t), si = Math.sin(t);
       return [c1[0] + x * co - y * si, c1[1] + x * si + y * co];
     };
     var with1 = function(M, p) {
@@ -29570,7 +29576,7 @@
       }
     });
     if (any) carry.push({ from: c.id, mv: mv2 });
-    var pts = riders(ms, nb, O || C, null, false, turn2);
+    var pts = riders(ms, nb, O || C, null, false, turn2, how ? null : C);
     if (Object.keys(pts).length) setText(import_graphml_edit.default.place(shared.text, [], pts));
     setBoxes(nb);
     if (shared.text.indexOf("style.bead") >= 0 && sbJs.beadIds) {
@@ -31887,7 +31893,7 @@
           var b = boxOf(j), q = spot2(F.C, j, F.At[nodes2[j].id]);
           nb[j] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]];
         });
-        riders(D.ms, nb, circleOf(c), D.rd, true);
+        riders(D.ms, nb, circleOf(c), D.rd, true, null, F.C);
         Object.keys(nb).forEach(function(j) {
           j = +j;
           if (out[j] || sets.n.has(j)) return;
@@ -32079,7 +32085,7 @@
       var b = boxOf(i), q = spot2(C, i, phi);
       nb[i] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]];
     });
-    riders(ms, nb, circleOf(c), R, true);
+    riders(ms, nb, circleOf(c), R, true, null, C);
     return Object.keys(nb).map(function(k) {
       return nb[k];
     });
