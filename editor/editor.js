@@ -32107,6 +32107,20 @@
       }
     });
   }
+  function poseShared(L, ring, out) {
+    L.forEach(function(c2, k2) {
+      var C = ring[c2.id], sh = C && sharedIn(c2, L), ix = idx();
+      if (!C) return;
+      Object.keys(sh).forEach(function(id) {
+        var j = ix[id];
+        if (j == null || isProc(j)) return;
+        var b = out[j] ? out[j].box : boxOf(j), P = molPorts(j, k2, b, C, circleOf(c2));
+        if (!P) return;
+        if (!out[j]) out[j] = { box: b, turn: 0 };
+        out[j].ports = Object.assign(out[j].ports || {}, P);
+      });
+    });
+  }
   function circPose(sets, alone, out) {
     if (cpose) Object.keys(cpose).forEach(function(j) {
       if (!out[j]) out[j] = cpose[j];
@@ -32223,11 +32237,12 @@
         poseCircle(k, c, circleOf(c), drag2.C, J.At, ms.filter(function(i) {
           return !sh0[nodes2[i].id];
         }), rs, drag2.pose);
+        var shown2 = Object.assign({}, drag2.as || {});
+        shown2[c.id] = drag2.C;
+        poseShared(L, shown2, drag2.pose);
         cpose = drag2.pose;
-        if (poseNodes()) {
-          shared.ringAs = Object.assign({}, drag2.as || {});
-          shared.ringAs[c.id] = drag2.C;
-        } else cpose = null;
+        if (poseNodes()) shared.ringAs = shown2;
+        else cpose = null;
         paint();
       };
       var up2 = function() {

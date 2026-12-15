@@ -1931,6 +1931,23 @@ import { livePose, poseNodes, unshift } from './live.js';
         if (!isProc(j) && T[j] != null) { var P = molPorts(j, k, nb[j], C, O); if (P) out[j].ports = P; }
       });
     }
+    // a molecule shared with an earlier circle stays where it is while a circle it joins is shown elsewhere (ring: circle id
+    // -> [x, y, r], the circles as shown), but that circle's own lines at it end where the circle shown leaves its box, as
+    // settle puts them at the drop: those ports posed, with its box as posed or at rest
+    function poseShared(L, ring, out) {
+      L.forEach(function (c2, k2) {
+        var C = ring[c2.id], sh = C && sharedIn(c2, L), ix = idx();
+        if (!C) return;
+        Object.keys(sh).forEach(function (id) {
+          var j = ix[id];
+          if (j == null || isProc(j)) return;
+          var b = out[j] ? out[j].box : boxOf(j), P = molPorts(j, k2, b, C, circleOf(c2));
+          if (!P) return;
+          if (!out[j]) out[j] = { box: b, turn: 0 };
+          out[j].ports = Object.assign(out[j].ports || {}, P);
+        });
+      });
+    }
     function circPose(sets, alone, out) { if (cpose) Object.keys(cpose).forEach(function (j) { if (!out[j]) out[j] = cpose[j]; }); }
     function ghosts(c, C, ms, R, At) {   // where the members and the nodes riding with them go, as outlines, while the circle is dragged (At: a joint's angle, keepJoint)
       var A = ms.map(function (i) { return angleOf(circleOf(c), centre(i)); }), taken = {}, nb = {}, fr = anyAng(c);
@@ -2008,8 +2025,10 @@ import { livePose, poseNodes, unshift } from './live.js';
           depGhosts(k, L, drag);
           var sh0 = sharedIn(c, L);   // its own members shown where the drop puts them, their lines drawn as arcs of the circle there (rule 5)
           poseCircle(k, c, circleOf(c), drag.C, J.At, ms.filter(function (i) { return !sh0[nodes2[i].id]; }), rs, drag.pose);
+          var shown = Object.assign({}, drag.as || {}); shown[c.id] = drag.C;
+          poseShared(L, shown, drag.pose);   // its lines at a molecule it shares with its main end on it as shown
           cpose = drag.pose;
-          if (poseNodes()) { shared.ringAs = Object.assign({}, drag.as || {}); shared.ringAs[c.id] = drag.C; }   // after the poses (slidePose clears it)
+          if (poseNodes()) shared.ringAs = shown;   // after the poses (slidePose clears it)
           else cpose = null;
           paint();
         };

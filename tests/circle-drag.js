@@ -14,6 +14,8 @@
 // against SHMT's (within 1 degree) and their distance from the ring (within 1.5); drawn so at each step (above). On a
 // copy where glycine also feeds another reaction (drag-methionine-folate-crossing-linked: a line to CTH's process),
 // glycine stays where it is and serine is still carried.
+// A circle joined at two shared molecules (the citrulline-NO circle on the urea circle's citrulline and arginine)
+// resized and moved, and its main resized: drawn at each step as its drop (below).
 // Nothing is saved (no token). No script error.
 //   node tests/circle-drag.js [base address] [viewer folder] --data=<clone of the site's data repository>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -21,7 +23,8 @@ var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(funct
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 var data = (process.argv.filter(function (a) { return /^--data=/.test(a); })[0] || '').slice(7);
 if (!data) throw new Error('give --data=<clone of the site\'s data repository> (its scenario maps)');
-var FILE = path.join(data, 'test-maps', 'circles-forgiving', 'drag-methionine-folate-crossing.sbgn'), LINKED = FILE.replace(/\.sbgn$/, '-linked.sbgn');
+var FILE = path.join(data, 'test-maps', 'circles-forgiving', 'drag-methionine-folate-crossing.sbgn'), LINKED = FILE.replace(/\.sbgn$/, '-linked.sbgn')
+var UREA = path.join(data, 'test-maps', 'circles-forgiving', 'drag-urea-citrulline-no.sbgn');
 
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
@@ -164,6 +167,39 @@ var FILE = path.join(data, 'test-maps', 'circles-forgiving', 'drag-methionine-fo
   await carried('linked copy, MTR dragged', G0, C0, ['ser1']);
   var C1 = await boxes();
   ok('linked copy, MTR dragged: glycine, linked to another reaction, where it was', Math.hypot(C1.gly[0] - C0.gly[0], C1.gly[1] - C0.gly[1]) < 0.01 && Math.hypot(C1.pSHMT[0] - C0.pSHMT[0], C1.pSHMT[1] - C0.pSHMT[1]) > 5, JSON.stringify([C0.gly, C1.gly]));
+  // a circle joined at two shared molecules (test-maps/circles-forgiving/drag-urea-citrulline-no, a copy of the demo map
+  // circle-urea-citrulline-no: the citrulline-NO circle through citrulline and arginine, the urea circle's): the second
+  // circle resized and moved, the urea circle resized, each held at two steps; at each the drawing compared with the
+  // drop there (its lines at citrulline and arginine end where the circle shown leaves their boxes), one undo step
+  await page.keyboard.press('Escape');
+  var id3 = (await OM.byFile(page, base, UREA)).id;
+  await OM.byAddress(page, base, id3);
+  await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && /pNOS1/.test(n.ed); }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
+  var U0 = await now(), ringsNow = function () { return page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-ed-ring'), function (el) { var r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width / 2]; }); }); };
+  var uways = [['the citrulline-NO circle resized', 1, 'handle', [24, -24]], ['the citrulline-NO circle moved', 1, 'inside', [16, 10]], ['the urea circle resized', 0, 'handle', [-20, -20]]];
+  for (var w3 = 0; w3 < uways.length; w3++) {
+    for (var s3 = 1; s3 <= 2; s3++) {
+      var tu = uways[w3][0] + ', step ' + s3, du = uways[w3][3], RU = (await ringsNow())[uways[w3][1]];
+      await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(200);
+      var cu = [RU[0] + (uways[w3][1] ? 0.3 : -0.3) * RU[2], RU[1] + 0.25 * RU[2]];   // free space inside the circle
+      await page.mouse.click(cu[0], cu[1]); await page.waitForTimeout(500);
+      if (uways[w3][2] === 'handle') {
+        var hs = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-ed-handle'), function (el) { var r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); });
+        cu = hs[uways[w3][1] ? 1 : 0];   // the top right corner of the second circle, the top left of the urea circle
+      }
+      await page.mouse.move(cu[0], cu[1]); await page.mouse.down();
+      for (var k3 = 1; k3 <= s3; k3++) { await page.mouse.move(cu[0] + du[0] * k3, cu[1] + du[1] * k3, { steps: 3 }); await page.waitForTimeout(80); }
+      await page.waitForTimeout(400);
+      var D4 = await drawing();
+      await page.mouse.up(); await page.waitForTimeout(1800);
+      var E4 = await drawing();
+      ok(tu + ': dropped, the map changed', (await now()) !== U0);
+      compare(tu, D4, E4);
+      await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
+      await page.keyboard.press('Control+z'); await page.waitForTimeout(1500);
+      ok(tu + ': one undo step, back byte for byte', (await now()) === U0);
+    }
+  }
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');
