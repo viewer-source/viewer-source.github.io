@@ -6,6 +6,9 @@
 // read with the button held (the rings, every node's drawn centre, every line's drawn points), then the button let go
 // there and the drawing read again: the rings within 1.5 px, every node within 1.5 px, every line's points within 3 px
 // of the dropped line's (both ways). Then one undo step, back byte for byte. The same up and down the circle.
+// The folate circle itself dragged (selected by a click inside it, then pressed and moved): moved out, in, and across, held at three steps each, quick moves; at each the drawing compared
+// with the drop there as above (the dashed ring with the drawn arcs and members), no dashed ring drawn across a
+// member's box, one undo step.
 // Riders move as one picture with their circle (book/circles-spaces.md, rule 9): after
 // each drop, serine and glycine on SHMT (no link outside the folate circle) keep their angle along the folate ring
 // against SHMT's (within 1 degree) and their distance from the ring (within 1.5); drawn so at each step (above). On a
@@ -113,6 +116,39 @@ var FILE = path.join(data, 'test-maps', 'circles-forgiving', 'drag-methionine-fo
       await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
       await page.keyboard.press('Control+z'); await page.waitForTimeout(1500);
       ok(tag + ': one undo step, back byte for byte', (await now()) === T0);
+    }
+  }
+  // the folate circle itself dragged
+  var ringAt = async function () { var R = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-ed-ring'), function (el) { var r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width / 2]; }); }); return R[1]; };
+  var crossed = function () { return page.evaluate(function () {   // members' drawn boxes a dashed stretch of a ring runs through (2 px in from each side)
+    var bad = [], img = document.getElementById('m2-img');
+    var boxes = Array.prototype.filter.call(img.querySelectorAll('[data-n]'), function (el) { for (var x = el; x && x !== img; x = x.parentNode) if (x.style && x.style.display === 'none') return false; return true; }).map(function (el) { var r = el.getBoundingClientRect(); return [el.getAttribute('data-n'), r]; });
+    document.querySelectorAll('.m2-ed-ringgap').forEach(function (g) {
+      var L = g.getTotalLength(), M = g.getScreenCTM();
+      for (var k = 0; k <= 200; k++) { var q = g.getPointAtLength(L * k / 200), x = M.a * q.x + M.c * q.y + M.e, y = M.b * q.x + M.d * q.y + M.f;
+        boxes.forEach(function (b) { var r = b[1]; if (r.width < 60 && x > r.left + 2 && x < r.right - 2 && y > r.top + 2 && y < r.bottom - 2 && bad.indexOf(b[0]) < 0) bad.push(b[0]); }); }
+    });
+    return bad;
+  }); };
+  var cways = [['out', [14, -10]], ['in', [-10, 7]], ['across', [10, 14]]];
+  for (var w2 = 0; w2 < cways.length; w2++) {
+    for (var s2 = 1; s2 <= 3; s2++) {
+      var tg = 'the folate circle dragged ' + cways[w2][0] + ', step ' + s2, dd = cways[w2][1], R0 = await ringAt();
+      await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(200);
+      var cp = [R0[0] + 0.25 * R0[2], R0[1] + 0.2 * R0[2]];   // free space inside the circle
+      await page.mouse.click(cp[0], cp[1]); await page.waitForTimeout(500);
+      await page.mouse.move(cp[0], cp[1]); await page.mouse.down();
+      for (var k2 = 1; k2 <= s2; k2++) { await page.mouse.move(cp[0] + dd[0] * k2, cp[1] + dd[1] * k2, { steps: 2 }); await page.waitForTimeout(60); }
+      await page.waitForTimeout(400);
+      var D3 = await drawing(), X3 = await crossed();
+      await page.mouse.up(); await page.waitForTimeout(1800);
+      var E3 = await drawing(), T3 = await now();
+      ok(tg + ': dropped, the map changed', T3 !== T0);
+      compare(tg, D3, E3);
+      ok(tg + ': no dashed ring drawn across a member during the drag', !X3.length, JSON.stringify(X3));
+      await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
+      await page.keyboard.press('Control+z'); await page.waitForTimeout(1500);
+      ok(tg + ': one undo step, back byte for byte', (await now()) === T0);
     }
   }
   // a rider linked to another reaction stays

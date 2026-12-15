@@ -465,6 +465,15 @@ import { svList, svParts } from './create.js';
       posed({ n: new Set(), p: new Set(), dx: 0, dy: 0 }, { i: i, box: box });
       if (shared.poseNow) shared.sizePosed = true;
     }
+    // nodes posed with nothing moved by the drag itself (a circle dragged: its members, riders and lines shown as its
+    // drop puts them, circles.js circPose): true when something is posed
+    function poseNodes() {
+      poseBack();
+      if (!gN) return false;
+      shared.live = shared.live || new Set();
+      posed({ n: new Set(), p: new Set(), dx: 0, dy: 0 });
+      return !!shared.poseNow;
+    }
     function sizeOff() {   // the node drawn as the renderer drew it, its terminals posed during the resize too
       if (shared.sizePosed) { shared.sizePosed = false; unshift(); }
       if (!shared.sizeRec) return;
@@ -473,4 +482,4 @@ import { svList, svParts } from './create.js';
     }
 
     export function __start() { __run2(); }   // the part's statements, in their order
-    export { bx, dropCopies, ringMid, keyShift, liveFit, liveLines, liveOff, livePose, picOff, posePort, poseSize, restBox, restPt, shift, sizeLive, sizeOff, toPic, unshift };
+    export { bx, dropCopies, ringMid, keyShift, liveFit, liveLines, liveOff, livePose, picOff, poseNodes, posePort, poseSize, restBox, restPt, shift, sizeLive, sizeOff, toPic, unshift };

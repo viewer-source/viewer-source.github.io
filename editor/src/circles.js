@@ -2,7 +2,7 @@ import { shared, V } from './state.js';
 import { mirrorLines, mirrorPick, mirrorShow, madeFix, bendGuideFix, ports, GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, drag as nDrag, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
 import { sbJs } from './engines.js';
 import { link, tool } from './create.js';
-import { livePose } from './live.js';
+import { livePose, poseNodes, unshift } from './live.js';
 
     // ---------- circles (book/make-a-circle-2.html; notes/make-a-circle/design.md) ----------
     // A circle is a centre, a radius and its members (node ids). On an SBGN-ML map it is kept in the file, in the map's
@@ -22,6 +22,7 @@ import { livePose } from './live.js';
     // there (the renderer turns its square with it); the four places are the case where the tangent is level or upright.
     var THETA, TOL, ADD_R, ANT, ARROW, RING_FOLLOW;   // set in __run1
     var PLACES, OFF;   // top, right, bottom, left: the circle level or upright there; OFF: how far from one a process counts as turned
+    var cpose;   // a circle being dragged: its members and riders, and its dependents', as its drop puts them (circPose)
     var carry, jslide, depMemo;   // carry: joined circles to move with a shared member a settle moved (point 13), taken in save; jslide: { id, k, b0 } a shared member sliding on its main k, b0 its box at rest; depMemo: its dependents' members, riders and joints, once a drag
     var lit;   // the loop Make a circle would take, by node id, while the pointer is on the menu item (B5)
     var escFor, sel, selKey, tap, drag, snapAt, busy, loose, slid, railed1, hov;   // hov: the circle the pointer is inside, over free space (a faint band)   // busy: a circle's own writing under way, its readings not followed; loose: { id, ids, cid } a member dragged off its circle, its circle lines, its circle; slid: the members a mixed selection's drag slides on their circles, as last shown (slide)
@@ -1007,7 +1008,7 @@ import { livePose } from './live.js';
       if (whole || !ms.length) return [[0, TAU]];
       var own = owned(), joined = {}, nd = nDrag && nDrag.n != null && mv && mv.n && mv.n.size === 1 ? nDrag : null;
       if (nd && k === snapAt && ms.indexOf(nd.n) < 0) ms = ms.concat([nd.n]);   // a node caught on this circle: its gap made already, where it is shown
-      var liveBox = function (i) { var b = boxOf(i); return nd && i === nd.n ? [b[0] + (nd.dx || 0), b[1] + (nd.dy || 0), b[2], b[3]] : b; };   // a node dragged: where it is shown, not where the file has it, so the gap goes with it
+      var pz = shared.poseNow, liveBox = function (i) { var b = boxOf(i); return pz && pz[i] ? pz[i].box : nd && i === nd.n ? [b[0] + (nd.dx || 0), b[1] + (nd.dy || 0), b[2], b[3]] : b; };   // a node dragged or posed: where it is shown, not where the file has it, so the gap goes with it   // a node dragged: where it is shown, not where the file has it, so the gap goes with it
       edges2.forEach(function (e) { if (own.get(e.id) === k && e.s != null && e.t != null) { joined[e.s + ',' + e.t] = joined[e.t + ',' + e.s] = 1; } });
       var A = ms.map(function (i) { var b = liveBox(i); return { i: i, a: angleOf(C, [b[0] + b[2] / 2, b[1] + b[3] / 2]) }; }).sort(function (p, q) { return p.a - q.a; });
       var leave = function (i, a, dir) {   // how far round from angle a the circle stays inside member i's box (2 past it)
@@ -1039,7 +1040,8 @@ import { livePose } from './live.js';
         var caught = k === snapAt && !(railed1 && railed1.k === k);   // a node coming onto it, not a member sliding on it
         if (k === sel || caught || k === hov) over.push('<circle class="' + (k === sel || caught ? 'm2-ed-ringsel' : 'm2-ed-ringhov') + '" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>');
         over.push('<circle class="m2-ed-ring" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');   // the whole circle, not drawn (its place, read by the tests)
-        ringGaps(c, k, C, (drag && drag.k === k) || !!sh).forEach(function (g) {   // drawn only where no line of its own and no member covers it
+        var pz = shared.poseNow, shown = !!pz && c.m.some(function (id) { var i = idx()[id]; return i != null && !!pz[i]; });   // its members posed where the circle is shown: its gaps between them there
+        ringGaps(c, k, C, ((drag && drag.k === k) || !!sh) && !shown).forEach(function (g) {   // drawn only where no line of its own and no member covers it
           if (g[1] - g[0] >= 2 * Math.PI - 1e-6) { over.push('<circle class="m2-ed-ringgap" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>'); return; }
           var p0 = [X + R * Math.cos(g[0]), Yc + R * Math.sin(g[0])], p1 = [X + R * Math.cos(g[1]), Yc + R * Math.sin(g[1])];
           over.push('<path class="m2-ed-ringgap" d="M' + f1(p0[0]) + ' ' + f1(p0[1]) + 'A' + f1(R) + ' ' + f1(R) + ' 0 ' + (g[1] - g[0] > Math.PI ? 1 : 0) + ' 1 ' + f1(p1[0]) + ' ' + f1(p1[1]) + '"/>');
@@ -1048,7 +1050,7 @@ import { livePose } from './live.js';
           var hs = Math.max(2, HANDLE * V.z), o = 3.3 * V.z, L0 = sx(C[0] - C[2]) - o, T0 = sy(C[1] - C[2]) - o, R0 = sx(C[0] + C[2]) + o, B0 = sy(C[1] + C[2]) + o;
           [[L0, T0], [R0, T0], [L0, B0], [R0, B0]].forEach(function (q) { over.push('<rect class="m2-ed-handle" x="' + f1(q[0] - hs / 2) + '" y="' + f1(q[1] - hs / 2) + '" width="' + f1(hs) + '" height="' + f1(hs) + '"/>'); });
         }
-        if (drag && drag.k === k && drag.ghosts) drag.ghosts.forEach(function (b) { over.push('<rect class="m2-ed-ghost" x="' + f1(sx(b[0])) + '" y="' + f1(sy(b[1])) + '" width="' + f1(b[2] * V.z) + '" height="' + f1(b[3] * V.z) + '"/>'); });
+        if (drag && drag.k === k && drag.ghosts && !cpose) drag.ghosts.forEach(function (b) { over.push('<rect class="m2-ed-ghost" x="' + f1(sx(b[0])) + '" y="' + f1(sy(b[1])) + '" width="' + f1(b[2] * V.z) + '" height="' + f1(b[3] * V.z) + '"/>'); });
         if (drag && drag.k === k && drag.hd && drag.Q) over.push('<text class="m2-ed-cdiam" x="' + f1(sx(drag.Q[0]) + 14) + '" y="' + f1(sy(drag.Q[1]) + 22) + '">' + Math.round(2 * C[2]) + '</text>');   // the diameter by the pointer
       });
       if (lit && !document.querySelector('.m2-cx')) lit = null;   // the menu gone: nothing lit
@@ -1910,6 +1912,26 @@ import { livePose } from './live.js';
       return hx >= 0 && hy >= 0 && hx !== 1 && hy !== 1 ? [hx, hy] : null;   // the corners only
     }
     function memberIdx(c) { var ix = idx(); return c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; }); }
+    // circle k (c, at rest O) shown on C as settle will place it (At: angles kept, keepJoint, refit): each member at its
+    // angle (a process at its nearest free place where the circle's processes keep to them) turned with it, a molecule's
+    // circle lines ending where C leaves its box, its riders as one picture with it (rule 9); into out by node index
+    function poseCircle(k, c, O, C, At, ms, R, out) {
+      var nb = {}, T = {}, taken = {}, fr = anyAng(c);
+      ms.forEach(function (i) {
+        var phi = At && At[nodes2[i].id] != null ? At[nodes2[i].id] : angleOf(O, centre(i));
+        if (isProc(i) && !fr) { var q = nearPlace(phi, taken); if (q >= 0) { taken[q] = 1; phi = PLACES[q]; } }
+        var b = boxOf(i), p = spot(C, i, phi);
+        nb[i] = [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]]; T[i] = phi;
+      });
+      riders(ms, nb, O, R, true, null, C);
+      Object.keys(nb).forEach(function (j) {
+        j = +j;
+        if (out[j]) return;
+        out[j] = { box: nb[j], turn: isProc(j) && T[j] != null ? wrapPi(T[j] - angleOf(O, centre(j))) * 180 / Math.PI : 0 };
+        if (!isProc(j) && T[j] != null) { var P = molPorts(j, k, nb[j], C, O); if (P) out[j].ports = P; }
+      });
+    }
+    function circPose(sets, alone, out) { if (cpose) Object.keys(cpose).forEach(function (j) { if (!out[j]) out[j] = cpose[j]; }); }
     function ghosts(c, C, ms, R, At) {   // where the members and the nodes riding with them go, as outlines, while the circle is dragged (At: a joint's angle, keepJoint)
       var A = ms.map(function (i) { return angleOf(circleOf(c), centre(i)); }), taken = {}, nb = {}, fr = anyAng(c);
       ms.forEach(function (i, j) {
@@ -1939,11 +1961,13 @@ import { livePose } from './live.js';
           if (!F) return;
           (dr.as || (dr.as = {}))[c2.id] = F.C;
           ms.forEach(function (i) { var b = boxOf(i), q = spot(F.C, i, F.At[nodes2[i].id]); G.push([q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]]); });
+          if (dr.pose) poseCircle(k2, c2, circleOf(c2), F.C, F.At, ms, dr.rd[k2] || (dr.rd[k2] = riderList(memberIdx(c2), circleOf(c2))), dr.pose);
           return;
         }
         var p0 = P[X[0].key], s = [N[X[0].key][0] - p0[0], N[X[0].key][1] - p0[1]];
         (dr.as || (dr.as = {}))[c2.id] = [c2.x + s[0], c2.y + s[1], c2.r];
         ms.forEach(function (i) { var b = boxOf(i); G.push([b[0] + s[0], b[1] + s[1], b[2], b[3]]); });
+        if (dr.pose) poseCircle(k2, c2, circleOf(c2), dr.as[c2.id], null, ms, dr.rd[k2] || (dr.rd[k2] = riderList(memberIdx(c2), circleOf(c2))), dr.pose);
       });
     }
     // the circle whose own line is under P (point 1): the first click on such a line takes the circle; -1 when none, or
@@ -1970,7 +1994,7 @@ import { livePose } from './live.js';
         }
         e.preventDefault(); e.stopImmediatePropagation();
         var el = V.view, k = sel, d0 = Math.hypot(P[0] - c.x, P[1] - c.y), ms = memberIdx(c), floor = floorOf(c), rs = null;
-        drag = { k: k, C: circleOf(c), ghosts: null, hd: !!hd, Q: null };
+        drag = { k: k, C: circleOf(c), ghosts: null, hd: !!hd, Q: null, rd: {} };
         try { el.setPointerCapture(e.pointerId); } catch (er) {}
         var move = function (ev) {
           var Q = at(ev);
@@ -1980,12 +2004,19 @@ import { livePose } from './live.js';
           else { var G0 = onGridC([Math.round(c.x + Q[0] - P[0]), Math.round(c.y + Q[1] - P[1]), c.r], floor, fr); drag.C = [G0[0], G0[1], c.r]; }   // moved: its diameter as it is (a typed one stays)
           var J = keepJoint(k, L, drag.C, !hd); drag.C = J.C;   // a dependent: its joint kept (main-circle.md N5)
           drag.ghosts = ms.length ? ghosts(c, drag.C, ms, rs || (rs = riderList(ms, circleOf(c))), J.At) : null;
+          drag.pose = {};
           depGhosts(k, L, drag);
+          var sh0 = sharedIn(c, L);   // its own members shown where the drop puts them, their lines drawn as arcs of the circle there (rule 5)
+          poseCircle(k, c, circleOf(c), drag.C, J.At, ms.filter(function (i) { return !sh0[nodes2[i].id]; }), rs, drag.pose);
+          cpose = drag.pose;
+          if (poseNodes()) { shared.ringAs = Object.assign({}, drag.as || {}); shared.ringAs[c.id] = drag.C; }   // after the poses (slidePose clears it)
+          else cpose = null;
           paint();
         };
         var up = function () {
           el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
           var C = drag.C; drag = null; note = '';
+          if (cpose) { cpose = null; shared.ringAs = null; unshift(); }
           resizeTo(k, C, hd ? 'circle resized' : 'circle moved');
         };
         el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
@@ -2145,8 +2176,8 @@ import { livePose } from './live.js';
     function __run1() {
     THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; ARROW = 11; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
     PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
-    escFor = false; lit = null; fgMemo = null; sel = -1; hov = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; carry = []; jslide = null; depMemo = null; kKey = null; kRun = null; aaMemo = [null, null]; antMemo = [null, null]; antKeep = new Map(); antKeepOf = null; ownKey = null; ownSet = new Map(); blk = null; note = '';
-    paintFix.push(marks); snapFix.push(snap); snapFix.push(radial); bendGuideFix.push(radialKeys); moveFix.push(dropped); livePose.push(slidePose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep); madeFix.push(taken);
+    escFor = false; lit = null; fgMemo = null; sel = -1; hov = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; carry = []; jslide = null; depMemo = null; cpose = null; kKey = null; kRun = null; aaMemo = [null, null]; antMemo = [null, null]; antKeep = new Map(); antKeepOf = null; ownKey = null; ownSet = new Map(); blk = null; note = '';
+    paintFix.push(marks); snapFix.push(snap); snapFix.push(radial); bendGuideFix.push(radialKeys); moveFix.push(dropped); livePose.push(slidePose); livePose.push(circPose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep); madeFix.push(taken);
     bendLocks.push(function (id) { return owned().has(id); });
     keyTake.push(keyed);
     railed.push(function (id) { return active() && list().some(function (c) { return c.m.indexOf(id) >= 0; }); });   // a circle's member: no Put on line or Take off line

@@ -21225,6 +21225,13 @@
     posed({ n: /* @__PURE__ */ new Set(), p: /* @__PURE__ */ new Set(), dx: 0, dy: 0 }, { i, box: box3 });
     if (shared.poseNow) shared.sizePosed = true;
   }
+  function poseNodes() {
+    poseBack();
+    if (!gN) return false;
+    shared.live = shared.live || /* @__PURE__ */ new Set();
+    posed({ n: /* @__PURE__ */ new Set(), p: /* @__PURE__ */ new Set(), dx: 0, dy: 0 });
+    return !!shared.poseNow;
+  }
   function sizeOff() {
     if (shared.sizePosed) {
       shared.sizePosed = false;
@@ -29035,6 +29042,7 @@
   var RING_FOLLOW;
   var PLACES3;
   var OFF;
+  var cpose;
   var carry;
   var jslide;
   var depMemo;
@@ -30674,9 +30682,9 @@
     if (whole || !ms.length) return [[0, TAU]];
     var own2 = owned(), joined2 = {}, nd = drag && drag.n != null && mv && mv.n && mv.n.size === 1 ? drag : null;
     if (nd && k === snapAt && ms.indexOf(nd.n) < 0) ms = ms.concat([nd.n]);
-    var liveBox = function(i) {
+    var pz = shared.poseNow, liveBox = function(i) {
       var b = boxOf(i);
-      return nd && i === nd.n ? [b[0] + (nd.dx || 0), b[1] + (nd.dy || 0), b[2], b[3]] : b;
+      return pz && pz[i] ? pz[i].box : nd && i === nd.n ? [b[0] + (nd.dx || 0), b[1] + (nd.dy || 0), b[2], b[3]] : b;
     };
     edges2.forEach(function(e) {
       if (own2.get(e.id) === k && e.s != null && e.t != null) {
@@ -30732,7 +30740,11 @@
       var caught2 = k === snapAt && !(railed1 && railed1.k === k);
       if (k === sel || caught2 || k === hov) over.push('<circle class="' + (k === sel || caught2 ? "m2-ed-ringsel" : "m2-ed-ringhov") + '" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>');
       over.push('<circle class="m2-ed-ring" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');
-      ringGaps(c, k, C, drag2 && drag2.k === k || !!sh).forEach(function(g) {
+      var pz = shared.poseNow, shown2 = !!pz && c.m.some(function(id) {
+        var i = idx()[id];
+        return i != null && !!pz[i];
+      });
+      ringGaps(c, k, C, (drag2 && drag2.k === k || !!sh) && !shown2).forEach(function(g) {
         if (g[1] - g[0] >= 2 * Math.PI - 1e-6) {
           over.push('<circle class="m2-ed-ringgap" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');
           return;
@@ -30746,7 +30758,7 @@
           over.push('<rect class="m2-ed-handle" x="' + f1(q[0] - hs / 2) + '" y="' + f1(q[1] - hs / 2) + '" width="' + f1(hs) + '" height="' + f1(hs) + '"/>');
         });
       }
-      if (drag2 && drag2.k === k && drag2.ghosts) drag2.ghosts.forEach(function(b) {
+      if (drag2 && drag2.k === k && drag2.ghosts && !cpose) drag2.ghosts.forEach(function(b) {
         over.push('<rect class="m2-ed-ghost" x="' + f1(sx(b[0])) + '" y="' + f1(sy(b[1])) + '" width="' + f1(b[2] * V.z) + '" height="' + f1(b[3] * V.z) + '"/>');
       });
       if (drag2 && drag2.k === k && drag2.hd && drag2.Q) over.push('<text class="m2-ed-cdiam" x="' + f1(sx(drag2.Q[0]) + 14) + '" y="' + f1(sy(drag2.Q[1]) + 22) + '">' + Math.round(2 * C[2]) + "</text>");
@@ -32069,6 +32081,37 @@
       return i != null;
     });
   }
+  function poseCircle(k, c, O, C, At, ms, R, out) {
+    var nb = {}, T = {}, taken2 = {}, fr = anyAng(c);
+    ms.forEach(function(i) {
+      var phi = At && At[nodes2[i].id] != null ? At[nodes2[i].id] : angleOf(O, centre(i));
+      if (isProc(i) && !fr) {
+        var q = nearPlace(phi, taken2);
+        if (q >= 0) {
+          taken2[q] = 1;
+          phi = PLACES3[q];
+        }
+      }
+      var b = boxOf(i), p = spot2(C, i, phi);
+      nb[i] = [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]];
+      T[i] = phi;
+    });
+    riders(ms, nb, O, R, true, null, C);
+    Object.keys(nb).forEach(function(j) {
+      j = +j;
+      if (out[j]) return;
+      out[j] = { box: nb[j], turn: isProc(j) && T[j] != null ? wrapPi(T[j] - angleOf(O, centre(j))) * 180 / Math.PI : 0 };
+      if (!isProc(j) && T[j] != null) {
+        var P = molPorts(j, k, nb[j], C, O);
+        if (P) out[j].ports = P;
+      }
+    });
+  }
+  function circPose(sets, alone, out) {
+    if (cpose) Object.keys(cpose).forEach(function(j) {
+      if (!out[j]) out[j] = cpose[j];
+    });
+  }
   function ghosts(c, C, ms, R, At) {
     var A = ms.map(function(i) {
       return angleOf(circleOf(c), centre(i));
@@ -32116,6 +32159,7 @@
           var b = boxOf(i), q = spot2(F.C, i, F.At[nodes2[i].id]);
           G2.push([q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]]);
         });
+        if (dr.pose) poseCircle(k2, c2, circleOf(c2), F.C, F.At, ms, dr.rd[k2] || (dr.rd[k2] = riderList(memberIdx(c2), circleOf(c2))), dr.pose);
         return;
       }
       var p0 = P[X[0].key], s = [N[X[0].key][0] - p0[0], N[X[0].key][1] - p0[1]];
@@ -32124,6 +32168,7 @@
         var b = boxOf(i);
         G2.push([b[0] + s[0], b[1] + s[1], b[2], b[3]]);
       });
+      if (dr.pose) poseCircle(k2, c2, circleOf(c2), dr.as[c2.id], null, ms, dr.rd[k2] || (dr.rd[k2] = riderList(memberIdx(c2), circleOf(c2))), dr.pose);
     });
   }
   function lineCircle(P) {
@@ -32155,7 +32200,7 @@
       e.preventDefault();
       e.stopImmediatePropagation();
       var el = V.view, k = sel, d0 = Math.hypot(P[0] - c.x, P[1] - c.y), ms = memberIdx(c), floor = floorOf(c), rs = null;
-      drag2 = { k, C: circleOf(c), ghosts: null, hd: !!hd, Q: null };
+      drag2 = { k, C: circleOf(c), ghosts: null, hd: !!hd, Q: null, rd: {} };
       try {
         el.setPointerCapture(e.pointerId);
       } catch (er) {
@@ -32172,7 +32217,17 @@
         var J = keepJoint(k, L, drag2.C, !hd);
         drag2.C = J.C;
         drag2.ghosts = ms.length ? ghosts(c, drag2.C, ms, rs || (rs = riderList(ms, circleOf(c))), J.At) : null;
+        drag2.pose = {};
         depGhosts(k, L, drag2);
+        var sh0 = sharedIn(c, L);
+        poseCircle(k, c, circleOf(c), drag2.C, J.At, ms.filter(function(i) {
+          return !sh0[nodes2[i].id];
+        }), rs, drag2.pose);
+        cpose = drag2.pose;
+        if (poseNodes()) {
+          shared.ringAs = Object.assign({}, drag2.as || {});
+          shared.ringAs[c.id] = drag2.C;
+        } else cpose = null;
         paint();
       };
       var up2 = function() {
@@ -32182,6 +32237,11 @@
         var C = drag2.C;
         drag2 = null;
         note3 = "";
+        if (cpose) {
+          cpose = null;
+          shared.ringAs = null;
+          unshift();
+        }
         resizeTo(k, C, hd ? "circle resized" : "circle moved");
       };
       el.addEventListener("pointermove", move2);
@@ -32427,6 +32487,7 @@
     carry = [];
     jslide = null;
     depMemo = null;
+    cpose = null;
     kKey = null;
     kRun = null;
     aaMemo = [null, null];
@@ -32443,6 +32504,7 @@
     bendGuideFix.push(radialKeys);
     moveFix.push(dropped);
     livePose.push(slidePose);
+    livePose.push(circPose);
     parseFix.push(follow2);
     parseFix.push(keepAnts);
     commitFix.push(grow);

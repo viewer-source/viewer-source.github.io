@@ -6,9 +6,12 @@
 //      block in the Edit window's type size and its two text colours; gone when the line is selected;
 //   3. a diameter typed and Enter: the circle that size, one undo step; a diameter under the smallest: held at the
 //      smallest, said under the field;
-//   4. a node joined to one member only (MEK, DUSP6 beside their processes) moves with it on a resize and on a move of
-//      the circle, its line's bend point with it; a node joined to two members (Y) stays;
-//   5. while a corner handle is dragged, the diameter is written by the pointer;
+//   4. a node joined to one member only (MEK, DUSP6 beside their processes) moves with the circle as one picture on a
+//      resize (book/circles-spaces.md, rule 9: its angle along the ring as its process's, its distance from the ring
+//      kept, its line's bend point the same way) and with its process on a move of the circle; a node joined to two
+//      members (Y) stays;
+//   5. while a corner handle is dragged, the diameter is written by the pointer, and the members and the nodes riding
+//      with them are drawn where the release puts them (no outlines);
 //   6. the floor per pair of neighbours (stops.md, rule 9): two members 60 by 30, 20 degrees apart, no line between them,
 //      hold a circle at radius 88, where their boxes would start to overlap; a
 //      circle already tighter is kept as it is and held at its own size.
@@ -145,10 +148,16 @@ function PAIR(r) {
   var c1 = (await circles())[0], B1 = await boxes();
   ok('3. a diameter typed: the circle that size', Math.abs(c1.r - (Math.round(2 * c.r) + 100) / 2) < 0.01, JSON.stringify([c.r, c1.r]));
   ok('3. still selected, Diameter shown', (await ring()).sel && (await props()).d === Math.round(2 * c1.r));
-  ok('4. MEK moved with its process', same(shift(B0, B1, 'mek'), shift(B0, B1, 'p1')) && Math.hypot.apply(null, shift(B0, B1, 'p1')) > 10, JSON.stringify([shift(B0, B1, 'mek'), shift(B0, B1, 'p1')]));
-  ok('4. DUSP6 moved with its process', same(shift(B0, B1, 'dusp'), shift(B0, B1, 'p2')), JSON.stringify([shift(B0, B1, 'dusp'), shift(B0, B1, 'p2')]));
-  var sp = shift(B0, B1, 'p1'), bp0 = B0.a.a5[1], bp1 = B1.a.a5[1];
-  ok('4. its line\'s bend point with it', B1.a.a5.length === 3 && same([bp1[0] - bp0[0], bp1[1] - bp0[1]], sp), JSON.stringify([B0.a.a5, B1.a.a5]));
+  var cn = function (b) { return [b[0] + b[2] / 2, b[1] + b[3] / 2]; };
+  var picture = function (p, m0, m1) {   // point p riding with a member from m0 to m1 as the circle goes from c to c1 (rule 9)
+    var an = function (C, q) { return Math.atan2(q[1] - C.y, q[0] - C.x); }, a = an(c, p) + an(c1, m1) - an(c, m0), d = Math.hypot(p[0] - c.x, p[1] - c.y) - c.r + c1.r;
+    return [c1.x + d * Math.cos(a), c1.y + d * Math.sin(a)];
+  };
+  var near2 = function (u, v) { return Math.hypot(u[0] - v[0], u[1] - v[1]) <= 0.05; };
+  ok('4. MEK carried with the circle as one picture', Math.hypot.apply(null, shift(B0, B1, 'p1')) > 10 && near2(cn(B1.g.mek), picture(cn(B0.g.mek), cn(B0.g.p1), cn(B1.g.p1))), JSON.stringify([cn(B1.g.mek), picture(cn(B0.g.mek), cn(B0.g.p1), cn(B1.g.p1))]));
+  ok('4. DUSP6 carried with the circle as one picture', near2(cn(B1.g.dusp), picture(cn(B0.g.dusp), cn(B0.g.p2), cn(B1.g.p2))), JSON.stringify([cn(B1.g.dusp), picture(cn(B0.g.dusp), cn(B0.g.p2), cn(B1.g.p2))]));
+  var bp0 = B0.a.a5[1], bp1 = B1.a.a5[1], bq = picture(bp0, cn(B0.g.p1), cn(B1.g.p1));
+  ok('4. its line\'s bend point with it', B1.a.a5.length === 3 && Math.hypot(bp1[0] - bq[0], bp1[1] - bq[1]) <= 0.05, JSON.stringify([B0.a.a5, B1.a.a5, bq]));
   var whole = [c1.x - c.x, c1.y - c.y];   // the centre stays: its move is the map's own shift (the drawing kept off negative places)
   ok('4. Y, joined to two members, stays', same(shift(B0, B1, 'y'), whole), JSON.stringify([shift(B0, B1, 'y'), whole]));
   await key('Control+z');
@@ -183,10 +192,14 @@ function PAIR(r) {
   await page.mouse.move(h[0], h[1]); await page.mouse.down(); await page.mouse.move(h[0] + 30, h[1] + 30, { steps: 6 });
   var tx = await page.evaluate(function () { var t = document.querySelector('#m2-edit-layer .m2-ed-cdiam'); return t ? t.textContent : null; });
   var gh = await page.$$eval('#m2-edit-layer .m2-ed-ghost', function (l) { return l.length; });
+  var drawnN = function () { return page.evaluate(function () { var o = {}, img = document.getElementById('m2-img'); img.querySelectorAll('[data-n]').forEach(function (el) { for (var x = el; x && x !== img; x = x.parentNode) if (x.style && x.style.display === 'none') return; var r = el.getBoundingClientRect(); o[el.getAttribute('data-n')] = [r.left + r.width / 2, r.top + r.height / 2]; }); return o; }); };
+  var Dn = await drawnN(), Bh = await boxes();
   await page.mouse.up(); await page.waitForTimeout(1500);
+  var En = await drawnN(), Bh1 = await boxes(), mvd = Object.keys(Bh1.g).filter(function (id) { return Math.hypot.apply(null, shift(Bh, Bh1, id)) > 1; });
+  var off5 = mvd.filter(function (id) { return !Dn[id] || !En[id] || Math.hypot(Dn[id][0] - En[id][0], Dn[id][1] - En[id][1]) > 1.5; });
   var c3 = (await circles())[0];
   ok('5. the diameter by the pointer, as set on release', tx != null && +tx === Math.round(2 * c3.r), JSON.stringify([tx, c3.r]));
-  ok('5. outlines of the members and the nodes riding with them (6)', gh === 6, gh);
+  ok('5. the members and the nodes riding with them (6) drawn where the release puts them, no outlines', mvd.length === 6 && !off5.length && gh === 0, JSON.stringify([mvd, off5, gh]));
   ok('5. gone after the release', !(await page.$('#m2-edit-layer .m2-ed-cdiam')));
 
   // 6. the floor per pair of neighbours
