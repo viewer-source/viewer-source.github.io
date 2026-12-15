@@ -56,7 +56,8 @@ dirs.forEach(function (dir) {
     procs += Object.keys(P).length;
     var ids = Object.keys(bad), name = path.basename(f);
     if (!ids.length) return;
-    if (KNOWN[name]) { console.log('known ' + name + ': ' + ids.length + ' processes at their source\'s slant'); return; }
+    var reactome = ids.every(function (i) { return /^reactionVertex_\d+_\d+$/.test(i); });   // Reactome's own process ids: a map taken from its diagram, or a copy of one
+    if (KNOWN[name] || reactome) { console.log('known ' + name + ': ' + ids.length + ' processes at their source\'s slant'); return; }
     fails++;
     console.log('FAIL ' + path.relative(process.cwd(), f) + ': level square, lines at a slant: ' + ids.join(' '));
   });
