@@ -29804,20 +29804,12 @@
     fgMemo = [shared.text, nodes2, G2];
     return G2;
   }
-  function labelOf(i) {
-    var l = nodes2[i].el && nodes2[i].el.getElementsByTagNameNS(Y, "NodeLabel")[0];
-    return l ? l.textContent.trim() : "";
-  }
-  function loopsIn(G2, S, V2) {
+  function loopsIn(G2, S) {
     var inS = {}, rank = {}, nbs = function(i) {
       var o = [];
       (G2.adj[i] || []).forEach(function(j) {
         var x = G2.E[j];
-        o.push([x.a === i ? x.b : x.a, "e" + j]);
-      });
-      V2.forEach(function(v, j) {
-        if (v[0] === i) o.push([v[1], "v" + j]);
-        else if (v[1] === i) o.push([v[0], "v" + j]);
+        o.push([x.a === i ? x.b : x.a, j]);
       });
       return o;
     };
@@ -29870,36 +29862,15 @@
       return x - y;
     });
     var dirOk = function(a, b, w) {
-      if (w[0] === "v") return true;
-      var x = G2.E[+w.slice(1)];
+      var x = G2.E[w];
       return x.a === a ? x.ab : x.ba;
     };
-    var judge = function(L, needV) {
-      if (needV) L = L.filter(function(l) {
-        return l.via.some(function(w) {
-          return w[0] === "v";
-        });
-      });
-      L.sort(function(p, q) {
-        return q.order.length - p.order.length;
-      });
-      if (!L.length || L.length > 1 && L[0].order.length === L[1].order.length) return null;
-      return L[0];
-    };
-    var best = judge(loopsIn(G2, S, []), false);
-    if (!best) {
-      var V2 = [];
-      S.forEach(function(a, j) {
-        if (isProc(a)) return;
-        var la = labelOf(a);
-        if (!la) return;
-        S.slice(j + 1).forEach(function(b) {
-          if (!isProc(b) && labelOf(b) === la && nodes2[b].shape.kind === nodes2[a].shape.kind) V2.push([a, b]);
-        });
-      });
-      if (V2.length) best = judge(loopsIn(G2, S, V2), true);
-    }
-    if (!best) return null;
+    var L = loopsIn(G2, S);
+    L.sort(function(p, q) {
+      return q.order.length - p.order.length;
+    });
+    if (!L.length || L.length > 1 && L[0].order.length === L[1].order.length) return null;
+    var best = L[0];
     var order = best.order.slice(), fw = order.every(function(i, j) {
       return dirOk(i, order[(j + 1) % order.length], best.via[j]);
     }), bw = order.every(function(i, j) {
@@ -30203,11 +30174,11 @@
       return o.length;
     })) return { ms: order, fix: [], on: [] };
     if (L.some(function(c) {
-      var n2 = 0;
+      var n = 0;
       order.forEach(function(i) {
-        if (c.m.indexOf(nodes2[i].id) >= 0) n2++;
+        if (c.m.indexOf(nodes2[i].id) >= 0) n++;
       });
-      return n2 === order.length;
+      return n === order.length;
     })) return null;
     var ms = [], fix = [], ks = [];
     order.forEach(function(i, j) {
@@ -30221,22 +30192,7 @@
       fix.push(i);
       ks.push(on2[j][0]);
     });
-    if (fix.length > 2 || ks.indexOf(-1) >= 0 || ms.length - fix.length < 3) return null;
-    if (fix.length === 2) {
-      if (ks[0] !== ks[1]) return null;
-      var a = order.indexOf(fix[0]), b = order.indexOf(fix[1]), n = order.length;
-      var run = function(x, y) {
-        var r = [];
-        for (var j = (x + 1) % n; j !== y; j = (j + 1) % n) r.push(order[j]);
-        return r;
-      };
-      var along3 = function(r) {
-        return r.every(function(i) {
-          return isProc(i) && L[ks[0]].m.indexOf(nodes2[i].id) >= 0;
-        });
-      };
-      if (!along3(run(a, b)) && !along3(run(b, a))) return null;
-    }
+    if (fix.length > 1 || ks.indexOf(-1) >= 0 || ms.length - fix.length < 3) return null;
     return { ms, fix, on: ks };
   }
   function crossing(O, Cc, P) {
@@ -30276,18 +30232,6 @@
       return bx2;
     };
     var sp = spreadOf(Q.concat(P)), big = Math.max(50, 4 * sp.max + 4 * O[2]);
-    if (P.length === 2) {
-      var m = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2], h = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) / 2;
-      if (h < 1e-6) return null;
-      var nrm = [-(P[1][1] - P[0][1]) / (2 * h), (P[1][0] - P[0][0]) / (2 * h)];
-      if ((m[0] - O[0]) * nrm[0] + (m[1] - O[1]) * nrm[1] < 0) nrm = [-nrm[0], -nrm[1]];
-      var f2 = function(t) {
-        return [m[0] + t * nrm[0], m[1] + t * nrm[1], Math.hypot(h, t)];
-      };
-      return { f: f2, x: best1(f2, 0, big), grow: function(x, R) {
-        return R <= h ? x : Math.max(x, Math.sqrt(R * R - h * h));
-      } };
-    }
     var P0 = P[0], u = Math.atan2(P0[1] - O[1], P0[0] - O[0]), b = boxOf(J.fix[0]);
     var at2 = function(th2, r2) {
       return [P0[0] + r2 * Math.cos(th2), P0[1] + r2 * Math.sin(th2), r2];
@@ -30347,17 +30291,6 @@
       });
       var A3 = push2(order, A22, fix, C, sg2);
       if (!A3) return null;
-      if (fixed.length === 2) {
-        var O2 = circleOf(list2()[J.on[0]]), j1 = order.indexOf(fixed[0]), j2 = order.indexOf(fixed[1]), a1 = A3[j1], a2 = A3[j2];
-        var mid = function(x2, y) {
-          return x2 + wrapUp(sg2 * (y - x2)) / 2 * sg2;
-        }, inner = function(x2, y) {
-          var q = mid(x2, y);
-          return Math.hypot(C[0] + C[2] * Math.cos(q) - O2[0], C[1] + C[2] * Math.sin(q) - O2[1]) < O2[2];
-        };
-        var open = j2 === (j1 + 1) % order.length ? [a1, a2] : j1 === (j2 + 1) % order.length ? [a2, a1] : null;
-        if (!open || !inner(open[0], open[1])) return null;
-      }
       return { C, A: A3 };
     };
     var need2 = rmin(order, order.map(function(i) {
@@ -30365,7 +30298,7 @@
     }), true), x02 = K.grow(K.x, need2), res = null;
     [1, 1.25, 1.5, 2].some(function(g) {
       var x = K.grow(x02, K.f(x02)[2] * g);
-      if (K.ok && !K.ok(K.f(x))) return false;
+      if (!K.ok(K.f(x))) return false;
       res = tryAt(x);
       return !!res;
     });
@@ -30381,7 +30314,6 @@
         return +fmt(v);
       }), at: at2, stay };
     }
-    if (fixed.length !== 1) return null;
     var cs = order.map(centre), sp = spreadOf(cs), A = angles(order, free2), sg = wayOf(order, sp.c) || 1, P0 = centre(fixed[0]), jf = order.indexOf(fixed[0]);
     if (sg < 0) A = A.map(function(a) {
       return Math.PI - a;

@@ -11,16 +11,13 @@
 // Part 2: the owner's second circle on a copy of proposal-citric-acid-cycle (pyruvate, PDH, acetyl-CoA, CS, oxaloacetate,
 //   PC), the cycle made round first: oxaloacetate shared and not moved, CS left on the cycle, the new circle outside the
 //   cycle, the two rails crossing again only inside oxaloacetate's box.
-// Part 3: two shared molecules (m0 and m1, p0 between them on the first circle): the new circle through both, its other
-//   members outside the first circle, the stretch between m0 and m1 open; then not offered: the first circle's loop again,
-//   a loop through m0 (now on two circles), the chord step k0 from m0 to m1 (one member on no circle).
-// Parts 4 to 6 (piece 5; --only=gestures alone): gestures on joined circles (forgiving.md, points 9, 10, 13): the joint
+// Part 3: two shared molecules (m0 and m1, p0 between them on the first circle): the second loop not offered (one shared
+//   molecule at most); nor the first circle's loop again, nor the chord step k0 from m0 to m1 (one member on no circle).
+// Parts 4 and 5 (piece 5; --only=gestures alone): gestures on joined circles (forgiving.md, points 9, 10, 13): the joint
 //   (oxaloacetate) dragged, moved by an arrow key (both circles moved with it, by the same), dragged with Shift (off both);
 //   the first circle's Diameter typed and the second circle moved (the other carried); oxaloacetate selected with two of
-//   the cycle and dragged (it stays, the others slide), every member of both selected and dragged (both move); two shared
-//   molecules: the first circle's Diameter (the second fitted through both), an arrow key on m0, Distribute evenly (m0
-//   and m1 kept), Remove circle on the first (the second keeps them and its lines). After each: every member on its
-//   circles, each circle's own lines as before, one undo step back byte for byte.
+//   the cycle and dragged (it stays, the others slide), every member of both selected and dragged (both move). After
+//   each: every member on its circles, each circle's own lines as before, one undo step back byte for byte.
 // Nothing is saved (no token). No script error.
 //   node tests/circle-shared.js [base address] [viewer folder] --data=<clone of the site's data repository> [--only=<file>] [--shots=<folder>]
 var { chromium } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path');
@@ -36,9 +33,8 @@ var SQ = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], UP = ['m1', 'q0', 'x'
 var PARTS = [
   { part: 1, f: 'shared-methionine-folate', first: MET, rc1: 'met', sel: FOL, rc: 'thf', want: ['chthf', 'thf', 'pSHMT', 'mthf', 'pMTHFR'], fixed: [] },
   { part: 2, f: 'shared-citric-acid-pyruvate', first: CIT, rc1: 'oaa', sel: PYR, rc: 'pyr', want: ['pyr', 'pPDH', 'accoa', 'oaa', 'pPC'], fixed: ['oaa'], bead: true },
-  { part: 3, f: 'shared-two-molecules', first: SQ, rc1: 'm2', sel: UP, rc: 'x', want: ['m1', 'q0', 'x', 'q1', 'y', 'q2', 'm0'], fixed: ['m0', 'm1'],
-    refuse: [{ sel: SQ, rc: 'm2', what: 'the first circle\'s loop again' }, { sel: ['m0', 's0', 'z', 's1', 'w', 's2', 'm3', 'p3'], rc: 'z', what: 'a loop through m0, now on two circles' },
-      { sel: ['m0', 'k0', 'm1', 'p0'], rc: 'k0', what: 'the chord step k0 (one member on no circle)' }] }
+  { part: 3, f: 'shared-two-molecules', first: SQ, rc1: 'm2', sel: UP, rc: 'x', want: null,
+    refuse: [{ sel: SQ, rc: 'm2', what: 'the first circle\'s loop again' }, { sel: ['m0', 'k0', 'm1', 'p0'], rc: 'k0', what: 'the chord step k0 (one member on no circle)' }] }
 ];
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
@@ -119,7 +115,12 @@ var PARTS = [
     ok(tag + ': one circle of the first loop', L1.length === 1 && setEq(L1[0].m, P.first), JSON.stringify(L1.map(function (c) { return c.m; })));
     var t1 = await now();
     var offered = await makeOn(P.sel, P.rc);
-    ok(tag + ': Make a circle offered for the second loop', offered);
+    ok(tag + (P.want ? ': Make a circle offered for the second loop' : ': not offered for the second loop'), !!P.want === offered);
+    if (!P.want) for (var r0 = 0; r0 < P.refuse.length; r0++) {
+      await select(P.refuse[r0].sel);
+      ok(tag + ': not offered: ' + P.refuse[r0].what, !(await menu(P.refuse[r0].rc)));
+      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    }
     if (!offered) continue;
     if (shots) await page.screenshot({ path: path.join(shots, P.f + '.png') });
     var L2 = await circles(), B2 = await boxes(), O2 = await ownLines();
@@ -142,25 +143,12 @@ var PARTS = [
       ok(tag + ': the new centre outside the first circle', Math.hypot(Cn[0] - O[0], Cn[1] - O[1]) > c1.r);
       ok(tag + ': the rails cross again only inside ' + P.fixed[0] + '\'s box', X[0] >= m[0] - 0.01 && X[0] <= m[0] + m[2] + 0.01 && X[1] >= m[1] - 0.01 && X[1] <= m[1] + m[3] + 0.01, JSON.stringify([X, m]));
     }
-    if (P.fixed.length === 2) {
-      var through = P.fixed.every(function (id) { var q = cen(B2[id]); return Math.abs(Math.hypot(q[0] - Cn[0], q[1] - Cn[1]) - c2.r) <= TOL; });
-      ok(tag + ': the new circle through both shared molecules', through);
-      var inside = c2.m.filter(function (id) { if (P.fixed.indexOf(id) >= 0) return false; var q = cen(B2[id]); return Math.hypot(q[0] - O[0], q[1] - O[1]) < c1.r; });
-      ok(tag + ': its other members outside the first circle', !inside.length, JSON.stringify(inside));
-    }
     var saved = await now();
     // undo: back byte for byte
     await key('Control+z');
     ok(tag + ': undone, back byte for byte', (await now()) === t1 && (await circles()).length === 1);
     await key('Control+y');
     ok(tag + ': redone, the same file', (await now()) === saved);
-    for (var r = 0; r < (P.refuse || []).length; r++) {
-      var q = P.refuse[r];
-      await select(q.sel);
-      var off2 = await menu(q.rc);
-      ok(tag + ': not offered: ' + q.what, !off2, JSON.stringify(await page.evaluate(function () { return window.m2EditLoop; })));
-      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-    }
     // the file as saved, opened again
     var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circle-shared-')), file = path.join(dir, P.f + '-saved.sbgn');
     fs.writeFileSync(file, saved);
@@ -170,7 +158,7 @@ var PARTS = [
     ok(tag + ': reopened: both circles kept with their members', L3.length === 2 && setEq(L3[0].m, c1.m) && setEq(L3[1].m, c2.m), JSON.stringify(L3.map(function (c) { return c.m; })));
     ok(tag + ': reopened: each circle\'s own lines as before', JSON.stringify(Object.keys(O3).sort().map(function (k) { return k + ':' + O3[k]; })) === JSON.stringify(Object.keys(O2).sort().map(function (k) { return k + ':' + O2[k]; })), JSON.stringify([O2, O3]));
   }
-  // Parts 4 to 6 (piece 5): gestures on joined circles; after each: every member of both circles on it, each circle's own
+  // Parts 4 and 5 (piece 5): gestures on joined circles; after each: every member of both circles on it, each circle's own
   // lines as before, one undo step back byte for byte
   var toScr = async function (p, a, z) {   // map point p on screen, from two nodes a and z
     var B = await boxes(), pa = cen(B[a]), pz = cen(B[z]), sa = await nodeAt(a), sz = await nodeAt(z);
@@ -253,34 +241,6 @@ var PARTS = [
       var a = moved(S0, S1, 0), z = moved(S0, S1, 1);
       ok(t5 + ', every member of both selected: both moved with the pointer, by the same (each fitted again through its members)', Math.hypot(a[0], a[1]) > 5 && Math.hypot(a[0] - z[0], a[1] - z[1]) < 0.5, JSON.stringify([a, z]));
     });
-    // part 6: two shared molecules (m0 and m1)
-    var t6 = 'part 6 (two shared molecules)';
-    ok(t6 + ': the two circles made', await pair('shared-two-molecules', SQ, 'm2', UP, 'x'));
-    var S6 = await state();
-    await pickCircle(S6.L[0], 'm2', 'x');
-    await page.fill('#m2-ed-cdiam', String(Math.round(2 * S6.L[0].r) + 40)); await page.press('#m2-ed-cdiam', 'Enter'); await page.waitForTimeout(1800);
-    await checkAfter(t6 + ', the first circle\'s Diameter', S6, async function (S1) {
-      ok(t6 + ', the first circle\'s Diameter: m0 and m1 on both', S1.L.every(function (c) { return c.m.indexOf('m0') >= 0 && c.m.indexOf('m1') >= 0; }));
-    });
-    await select(['m0']); await key('ArrowDown');
-    await checkAfter(t6 + ', an arrow key on m0', S6, async function (S1) {
-      var a = moved(S6, S1, 0), z = moved(S6, S1, 1);
-      ok(t6 + ', an arrow key on m0: both circles moved down, by the same', a[1] > 0 && Math.hypot(a[0] - z[0], a[1] - z[1]) < 0.05, JSON.stringify([a, z]));
-    });
-    var q6 = await pickCircle(S6.L[0], 'm2', 'x');
-    await page.mouse.click(q6[0], q6[1], { button: 'right' }); await page.waitForTimeout(400);
-    var hasEven = !!(await page.$('.m2-cx >> text="Distribute nodes evenly"'));
-    if (hasEven) { await page.click('.m2-cx >> text="Distribute nodes evenly"'); await page.waitForTimeout(1800); } else await page.keyboard.press('Escape');
-    var S7 = await state();
-    ok(t6 + ', Distribute evenly on the first: m0 and m1 kept where they are', ['m0', 'm1'].every(function (id) { return S7.B[id].every(function (v, k) { return Math.abs(v - S6.B[id][k]) < 0.01; }); }));
-    if (S7.t !== S6.t) { await key('Control+z'); ok(t6 + ', Distribute evenly: one undo step, back byte for byte', (await now()) === S6.t); }
-    await pickCircle(S6.L[0], 'm2', 'x');
-    await page.mouse.click(q6[0], q6[1], { button: 'right' }); await page.waitForTimeout(400);
-    await page.click('.m2-cx >> text=/^Remove circle/'); await page.waitForTimeout(1800);
-    var S8 = await state();
-    ok(t6 + ', Remove circle on the first: the second keeps m0 and m1 and its own lines', S8.L.length === 1 && setEq(S8.L[0].m, S6.L[1].m) && Object.keys(S6.O).filter(function (id) { return S6.O[id] === 1; }).every(function (id) { return S8.O[id] === 0; }), JSON.stringify([S8.L, S8.O]));
-    await key('Control+z');
-    ok(t6 + ', Remove circle: one undo step, back byte for byte', (await now()) === S6.t);
   }
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-grid'); });
   ok('no script error', errs.length === 0, errs.join(' | '));

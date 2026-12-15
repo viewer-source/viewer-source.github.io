@@ -32,7 +32,7 @@ import { livePose } from './live.js';
     function save(L) { carryOn(L); L.forEach(function (c) { if (!c.id) c.id = freeId(L); }); shared.F.circles.write(L, setText); }
     // the circles joined through a member a settle moved, carried in the same step (point 13), each once: through one moved
     // member moved by its shift, through two fitted through both new places at its radius (larger if they need it), the
-    // moved members held there, the others at their angles
+    // moved members held there, the others at their angles (two members shared: a node dropped where two rails cross, a file)
     function carryOn(L) {
       var done = {};
       while (carry.length) {
@@ -518,11 +518,10 @@ import { livePose } from './live.js';
       fgMemo = [shared.text, nodes2, G];
       return G;
     }
-    function labelOf(i) { var l = nodes2[i].el && nodes2[i].el.getElementsByTagNameNS(Y, 'NodeLabel')[0]; return l ? l.textContent.trim() : ''; }
-    // the loops among the selected nodes S (node indexes, reps) alone, in the flow graph G plus links V2 (the clone pairs'
-    // joins, B7: [a, b]); each loop's nodes in order, found once; bounded by counts (B6), never by time
-    function loopsIn(G, S, V2) {
-      var inS = {}, rank = {}, nbs = function (i) { var o = []; (G.adj[i] || []).forEach(function (j) { var x = G.E[j]; o.push([x.a === i ? x.b : x.a, 'e' + j]); }); V2.forEach(function (v, j) { if (v[0] === i) o.push([v[1], 'v' + j]); else if (v[1] === i) o.push([v[0], 'v' + j]); }); return o; };
+    // the loops among the selected nodes S (node indexes, reps) alone, in the flow graph G; each loop's nodes in order,
+    // found once; bounded by counts (B6), never by time
+    function loopsIn(G, S) {
+      var inS = {}, rank = {}, nbs = function (i) { var o = []; (G.adj[i] || []).forEach(function (j) { var x = G.E[j]; o.push([x.a === i ? x.b : x.a, j]); }); return o; };
       S.forEach(function (i, r) { inS[i] = 1; rank[i] = r; });
       var found = [], seen = {}, steps = 0;
       S.forEach(function (v) {
@@ -559,23 +558,11 @@ import { livePose } from './live.js';
       sel0.forEach(function (i) { var r = repOf(i); if (placeable(r) && !isGate(r) && S.indexOf(r) < 0) S.push(r); });
       if (S.length < 2) return null;
       S.sort(function (x, y) { return x - y; });
-      var dirOk = function (a, b, w) {   // the flow may run a to b on link w
-        if (w[0] === 'v') return true;
-        var x = G.E[+w.slice(1)]; return x.a === a ? x.ab : x.ba;
-      };
-      var judge = function (L, needV) {
-        if (needV) L = L.filter(function (l) { return l.via.some(function (w) { return w[0] === 'v'; }); });
-        L.sort(function (p, q) { return q.order.length - p.order.length; });
-        if (!L.length || (L.length > 1 && L[0].order.length === L[1].order.length)) return null;
-        return L[0];
-      };
-      var best = judge(loopsIn(G, S, []), false);
-      if (!best) {   // two glyphs of one molecule both selected close a loop no lines close (B7): side by side, an open stretch between
-        var V2 = [];
-        S.forEach(function (a, j) { if (isProc(a)) return; var la = labelOf(a); if (!la) return; S.slice(j + 1).forEach(function (b) { if (!isProc(b) && labelOf(b) === la && nodes2[b].shape.kind === nodes2[a].shape.kind) V2.push([a, b]); }); });
-        if (V2.length) best = judge(loopsIn(G, S, V2), true);
-      }
-      if (!best) return null;
+      var dirOk = function (a, b, w) { var x = G.E[w]; return x.a === a ? x.ab : x.ba; };   // the flow may run a to b on line w
+      var L = loopsIn(G, S);
+      L.sort(function (p, q) { return q.order.length - p.order.length; });
+      if (!L.length || (L.length > 1 && L[0].order.length === L[1].order.length)) return null;
+      var best = L[0];
       var order = best.order.slice(), fw = order.every(function (i, j) { return dirOk(i, order[(j + 1) % order.length], best.via[j]); }), bw = order.every(function (i, j) { return dirOk(order[(j + 1) % order.length], i, best.via[j]); });
       if (!fw && bw) order.reverse();   // the flow's way round
       else if (!fw && !bw) {   // mixed: the way most of its lines run
@@ -747,10 +734,9 @@ import { livePose } from './live.js';
     }
     // ---- circles sharing nodes (forgiving.md, C): Make a circle never takes a node off another circle. A shared molecule
     // stays where it is, a member of both; a shared process stays on its own circle only, the new circle open between its
-    // two neighbours there (C3). Offered with at most two shared molecules, each on one circle so far, and at least three
-    // members on no circle; the loop lying on one circle already: not offered (C4). Two shared molecules: on one circle,
-    // the loop's way between them only through that circle's processes (point 12).
-    // joinOf(order) -> { ms: the members in the loop's order, fix: the shared molecules, on: their circle } or null
+    // two neighbours there (C3). Offered with at most one shared molecule, on one circle so far, and at least three
+    // members on no circle; the loop lying on one circle already: not offered (C4).
+    // joinOf(order) -> { ms: the members in the loop's order, fix: the shared molecule, on: its circle } or null
     function joinOf(order) {
       var L = list(), on = order.map(function (i) { var id = nodes2[i].id, o = []; L.forEach(function (c, k) { if (c.m.indexOf(id) >= 0) o.push(k); }); return o; });
       if (!on.some(function (o) { return o.length; })) return { ms: order, fix: [], on: [] };
@@ -762,14 +748,7 @@ import { livePose } from './live.js';
         if (on[j].length > 1) ks.push(-1);
         ms.push(i); fix.push(i); ks.push(on[j][0]);
       });
-      if (fix.length > 2 || ks.indexOf(-1) >= 0 || ms.length - fix.length < 3) return null;
-      if (fix.length === 2) {   // the way between them along their circle: through its processes alone, one way round
-        if (ks[0] !== ks[1]) return null;
-        var a = order.indexOf(fix[0]), b = order.indexOf(fix[1]), n = order.length;
-        var run = function (x, y) { var r = []; for (var j = (x + 1) % n; j !== y; j = (j + 1) % n) r.push(order[j]); return r; };
-        var along = function (r) { return r.every(function (i) { return isProc(i) && L[ks[0]].m.indexOf(nodes2[i].id) >= 0; }); };
-        if (!along(run(a, b)) && !along(run(b, a))) return null;
-      }
+      if (fix.length > 1 || ks.indexOf(-1) >= 0 || ms.length - fix.length < 3) return null;
       return { ms: ms, fix: fix, on: ks };
     }
     // the second crossing of two circles through point P, one centred at O, the other at C: P mirrored across their centres' line
@@ -778,9 +757,9 @@ import { livePose } from './live.js';
       return [2 * f[0] - P[0], 2 * f[1] - P[1]];
     }
     function inBox(b, p) { return p[0] >= b[0] - 1e-6 && p[0] <= b[0] + b[2] + 1e-6 && p[1] >= b[1] - 1e-6 && p[1] <= b[1] + b[3] + 1e-6; }
-    // the circle through the shared molecules (point 12) best fitting the other members' places Q: one shared molecule at
-    // P, its circle O: the centre at P + r v, v outside O's circle, turned off O's radius through P only as far as the
-    // second crossing stays in P's box; two at P1, P2: the centre on their bisector, on the side away from O
+    // the circle through the shared molecule best fitting the other members' places Q: the molecule at P, its circle O:
+    // the centre at P + r v, v outside O's circle, turned off O's radius through P only as far as the second crossing
+    // stays in P's box
     function joinCircle(J, Q) {
       var P = J.fix.map(centre), O = circleOf(list()[J.on[0]]);
       var cost = function (Cc) { var s = 0; Q.forEach(function (q) { var e = Math.hypot(q[0] - Cc[0], q[1] - Cc[1]) - Cc[2]; s += e * e; }); return s; };
@@ -792,14 +771,6 @@ import { livePose } from './live.js';
         return bx;
       };
       var sp = spreadOf(Q.concat(P)), big = Math.max(50, 4 * sp.max + 4 * O[2]);
-      if (P.length === 2) {
-        var m = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2], h = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) / 2;
-        if (h < 1e-6) return null;
-        var nrm = [-(P[1][1] - P[0][1]) / (2 * h), (P[1][0] - P[0][0]) / (2 * h)];
-        if ((m[0] - O[0]) * nrm[0] + (m[1] - O[1]) * nrm[1] < 0) nrm = [-nrm[0], -nrm[1]];   // away from the first circle
-        var f2 = function (t) { return [m[0] + t * nrm[0], m[1] + t * nrm[1], Math.hypot(h, t)]; };
-        return { f: f2, x: best1(f2, 0, big), grow: function (x, R) { return R <= h ? x : Math.max(x, Math.sqrt(R * R - h * h)); } };
-      }
       var P0 = P[0], u = Math.atan2(P0[1] - O[1], P0[0] - O[0]), b = boxOf(J.fix[0]);
       var at = function (th, r) { return [P0[0] + r * Math.cos(th), P0[1] + r * Math.sin(th), r]; };
       var rOf = function (th) { return best1(function (r) { return at(th, r); }, 1, big); };
@@ -809,7 +780,7 @@ import { livePose } from './live.js';
       var f1 = function (r) { return at(tb, r); };
       return { f: f1, x: rOf(tb), th: tb, ok: function (Cc) { return okTh(tb, Cc[2]); }, grow: function (x, R) { return Math.max(x, R); } };
     }
-    // a joined circle in place (A2, A3 with the shared molecules fixed): its members at their angles round it, the
+    // a joined circle in place (A2, A3 with the shared molecule fixed): its members at their angles round it, the
     // processes in their gaps, pushed apart for room, grown (up to twice) where pushing finds none; else the even
     // spread turned so the one shared molecule sits where it is; null: not offered
     function placeJoin(J, free) {
@@ -826,22 +797,15 @@ import { livePose } from './live.js';
         if (!free) order.forEach(function (i, j) { if (isProc(i)) fix[j] = true; });
         var A3 = push(order, A2, fix, C, sg);
         if (!A3) return null;
-        if (fixed.length === 2) {   // the open stretch between them on the first circle's side: no member there
-          var O = circleOf(list()[J.on[0]]), j1 = order.indexOf(fixed[0]), j2 = order.indexOf(fixed[1]), a1 = A3[j1], a2 = A3[j2];
-          var mid = function (x, y) { return x + wrapUp(sg * (y - x)) / 2 * sg; }, inner = function (x, y) { var q = mid(x, y); return Math.hypot(C[0] + C[2] * Math.cos(q) - O[0], C[1] + C[2] * Math.sin(q) - O[1]) < O[2]; };
-          var open = (j2 === (j1 + 1) % order.length) ? [a1, a2] : (j1 === (j2 + 1) % order.length) ? [a2, a1] : null;
-          if (!open || !inner(open[0], open[1])) return null;
-        }
         return { C: C, A: A3 };
       };
       var need = rmin(order, order.map(function (i) { return angleOf(K.f(K.x), centre(i)); }), true), x0 = K.grow(K.x, need), res = null;
-      [1, 1.25, 1.5, 2].some(function (g) { var x = K.grow(x0, K.f(x0)[2] * g); if (K.ok && !K.ok(K.f(x))) return false; res = tryAt(x); return !!res; });
+      [1, 1.25, 1.5, 2].some(function (g) { var x = K.grow(x0, K.f(x0)[2] * g); if (!K.ok(K.f(x))) return false; res = tryAt(x); return !!res; });
       if (res) {
         var at = {}, stay = {};
         order.forEach(function (i, j) { var id = nodes2[i].id; at[id] = res.A[j]; var q = spot(res.C, i, res.A[j]), o = centre(i); if (fixed.indexOf(i) >= 0 || Math.hypot(q[0] - o[0], q[1] - o[1]) < 0.01) stay[id] = 1; });
         return { C: res.C.map(function (v) { return +fmt(v); }), at: at, stay: stay };
       }
-      if (fixed.length !== 1) return null;
       // the even spread: today's angles, run the way the loop is drawn, turned so the shared molecule stays where it is
       // (its circle's centre on the far side of it); at the four places by quarter turns, the one whose centre lies
       // nearest the first circle's radius through it and keeps the second crossing in its box

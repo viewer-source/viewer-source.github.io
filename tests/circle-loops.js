@@ -10,7 +10,7 @@
 // molecules, only the processes, one node alone (not offered: no node not selected added); two loops apart (the one
 // with more selected nodes; a tie not offered, the right-click not deciding); two loops sharing a stretch (each taken
 // when its nodes are selected); a reversible step; a loop closed only by a modifier, or only through a logic gate (not
-// offered); a cycle drawn as a row with the same molecule at both ends (the clone pair, side by side); a member inside a
+// offered); a cycle drawn as a row with the same molecule at both ends (the clone pair: no loop of lines, not offered); a member inside a
 // complex (the complex taken); five processes (not offered at the four places, offered with Process on its line); a
 // selection of 40 nodes (Ctrl+A); and the owner's glucose metabolism map (Reactome R-HSA-70326, a copy): glycolysis and
 // gluconeogenesis between the same metabolites, two loops of four selected a tie, a full tie not offered.
@@ -42,7 +42,7 @@ var CASES = [
   { f: 'loops-reversible', sel: LOOP8, rc: 'm0', want: LOOP8 },
   { f: 'loops-modifier-only', sel: ['m0', 'p0', 'm1'], rc: 'm0', want: null },
   { f: 'loops-logic-gate', sel: ['g0', 'and', 'pg'], rc: 'g0', want: null },
-  { f: 'loops-clone-pair', sel: ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm0b'], rc: 'm0', want: ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm0b'] },
+  { f: 'loops-clone-pair', sel: ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm0b'], rc: 'm0', want: null, tag: 'no loop of lines' },
   { f: 'loops-complex', sel: ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], rc: 'm0', want: ['m0', 'p0', 'cx', 'p1', 'm2', 'p2', 'm3', 'p3'] },
   { f: 'loops-over-four', all: true, rc: 'm0', want: null, tag: 'four places' },
   { f: 'loops-over-four', all: true, rc: 'm0', want: R10, bead: true, tag: 'Process on its line' },
