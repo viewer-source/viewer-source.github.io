@@ -1343,20 +1343,24 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       if (y1 - y0 < 30) { if (/t/.test(s)) y0 = y1 - 30; else y1 = y0 + 30; }
       return [x0, y0, x1 - x0, y1 - y0];
     }
+    // a node of one measure, its width always its height: a process or a logic gate (SBGN draws them as a square or a
+    // circle, never stretched), a CellDesigner ion (a circle in its box)
+    function oneMeasure(i) { var n = nodes2[i]; return !!n && (!!n.hub || n.shape.props.circle === '1'); }
     function sized(d, P, free) {   // the box of a node resized by its handles (not a compartment): the sides dragged move, the
       // others stay; its width and height in multiples of Grid size (free: Alt or Ctrl held, any size), one step at least
       var b = d.rs.b0, s = d.rs.s, st = gridSet.step, dx = P[0] - d.x, dy = P[1] - d.y, u = d.rs.u;
       var size = function (v) { return free ? Math.max(4, Math.round(v * 100) / 100) : Math.max(st, Math.round(v / st) * st); };
+      var one = oneMeasure(d.rs.c);
       if (u) {   // a process on its line: the drag read along its turned sides, the square grown round its centre, which its line holds
         var ax = dx * u[0] + dy * u[1], ay = -dx * u[1] + dy * u[0];
         var w2 = /[lr]/.test(s) ? size(b[2] + 2 * (/l/.test(s) ? -ax : ax)) : b[2], h2 = /[tb]/.test(s) ? size(b[3] + 2 * (/t/.test(s) ? -ay : ay)) : b[3];
+        if (one) w2 = h2 = /[lr]/.test(s) && /[tb]/.test(s) ? Math.max(w2, h2) : /[lr]/.test(s) ? w2 : h2;   // one measure: the side dragged sets both
         return [b[0] + (b[2] - w2) / 2, b[1] + (b[3] - h2) / 2, w2, h2];
       }
       var w = /[lr]/.test(s) ? size(b[2] + (/l/.test(s) ? -dx : dx)) : b[2], h = /[tb]/.test(s) ? size(b[3] + (/t/.test(s) ? -dy : dy)) : b[3];
-      // circle: a node that is one measure (a CellDesigner ion), kept square, the side dragged setting both, a side
-      // handle growing it about the other axis's middle
-      var round = nodes2[d.rs.c] && nodes2[d.rs.c].shape.props.circle === '1';
-      if (round) {
+      // a node of one measure (oneMeasure: a process, a gate, a CellDesigner ion), kept square, the side dragged setting
+      // both, a side handle growing it about the other axis's middle
+      if (one) {
         var m = /[lr]/.test(s) && /[tb]/.test(s) ? Math.max(w, h) : /[lr]/.test(s) ? w : h;
         var nx = /l/.test(s) ? b[0] + b[2] - m : /r/.test(s) ? b[0] : b[0] + (b[2] - m) / 2, ny = /t/.test(s) ? b[1] + b[3] - m : /b/.test(s) ? b[1] : b[1] + (b[3] - m) / 2;
         return [nx, ny, m, m];
@@ -4591,4 +4595,4 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { mirrorLines, mirrorPick, mirrorShow, layout, ownGroup, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { mirrorLines, mirrorPick, mirrorShow, layout, ownGroup, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, untouchedStart, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };

@@ -59,7 +59,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   // a process
   await select(PR);
   var rp = await rows();
-  ok('a process: Width, Height, Fill colour, Border colour, Border width, Antenna', JSON.stringify(rp) === JSON.stringify(['w', 'h', 'fill', 'line', 'width', 'ant']), JSON.stringify(rp));   // its size and antenna: tests/antenna.js
+  ok('a process: Size, Fill colour, Border colour, Border width, Antenna', JSON.stringify(rp) === JSON.stringify(['w', 'fill', 'line', 'width', 'ant']), JSON.stringify(rp));   // its size (one measure: tests/process-square.js) and antenna: tests/antenna.js
   await type('line', '#0066cc');
   ok('its border colour written', has(await now(), PR, 'stroke', '#0066CC'), styled(await now(), PR));
 

@@ -58,7 +58,7 @@ function hubs(s) {   // { id: { cls, w, h, ant, font } } of the processes and ga
   // 1. one process: its rows and buttons
   await pick(p);
   var r = await rows();
-  ok('a process shows Width, Height and Antenna', ['w', 'h', 'ant'].every(function (k) { return r.indexOf(k) >= 0; }), r.join(','));
+  ok('a process shows Size (no Height) and Antenna', ['w', 'ant'].every(function (k) { return r.indexOf(k) >= 0; }) && r.indexOf('h') < 0, r.join(','));
   ok('Antenna shows its length', (await page.inputValue('#m2-ed-ant')) === String(H0[p].ant), await page.inputValue('#m2-ed-ant'));
   ok('Set as default, Apply to all of this kind and Standard size shown', (await shown('.m2-ed-pdef')) && (await shown('.m2-ed-pall')) && (await shown('.m2-ed-pstd')));
   // 2. Antenna typed: that process only, undone in one step
@@ -84,7 +84,7 @@ function hubs(s) {   // { id: { cls, w, h, ant, font } } of the processes and ga
   // 6. Standard size, a gate: 24, antenna 10, letters 10
   var g = gates.filter(function (i) { return H0[i].ant != null; })[0] || gates[0];
   await pick(g); r = await rows();
-  ok('a gate shows Width and Height', ['w', 'h'].every(function (k) { return r.indexOf(k) >= 0; }), r.join(','));
+  ok('a gate shows Size (no Height)', r.indexOf('w') >= 0 && r.indexOf('h') < 0, r.join(','));
   await page.click('.m2-ed-pstd'); await page.waitForTimeout(1500); H = await now();
   ok('Standard size: the gate 24 by 24, letters 10', H[g].w === 24 && H[g].h === 24 && H[g].font === 10, JSON.stringify(H[g]));
   ok('Standard size: the gate’s antenna 10 (where it has ports)', H0[g].ant == null || H[g].ant === 10, JSON.stringify(H[g]));

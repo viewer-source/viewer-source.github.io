@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { ownDo, ownAny, bendLocked, madeFix, twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, ownSels, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, srcEd, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
+import { ownDo, ownAny, bendLocked, madeFix, twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, ownSels, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, srcEd, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO } from './sbgn.js';
 import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbNotation, sbNotationSet, sbCloneColour, sbLimits, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
@@ -2637,6 +2637,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // the rows a glyph has by its class: Label where sbgn_edit keeps a name (NAMED), Multimer where it writes one (MULTI); Set as default for the kinds the palette makes in a kept look
     function hasMulti(c) { return sbJs.MULTI.test(c); }   // a kind with a multimer (sbgn_edit MULTI): Properties' Multimer row and the menu's Make multimer
     function lookKey(cls, unit) { return cls === 'biological activity' ? cls + ':' + (unit || '') : cls; }   // Set as default's kind: the glyph's class, an activity's by its unit
+    // nodes of one measure only (a process, a gate: oneMeasure, core.js): Width named Size and Height not shown, the one
+    // field setting both
+    function sizeWord(ns) { var lb = props.querySelector('label[for="m2-ed-w"]'); if (lb) lb.textContent = ns.length && ns.every(oneMeasure) ? 'Size' : 'Width'; }
     function propsShow(all) { propsShow0(all); refsShow(); }   // the item's references or identifiers after its other rows
     function propsShow0(all) {   // all: every field shown again, the one focused too (Esc)
       var i = propNode(), k = propEdge(), r2 = function (v) { return String(Math.round(v * 100) / 100); }, ns = propNodes();
@@ -2667,7 +2670,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var pf = propFmt(), b = bx(i);
       pNow = pf.look(i);
       if (!pNow) { props.hidden = true; return; }
-      Array.prototype.forEach.call(props.querySelectorAll('.m2-ed-pnode tr[data-k]'), function (tr) { tr.hidden = (/^[wh]$/.test(tr.dataset.k) && !sizable(i)) || pf.off(tr.dataset.k, i); });
+      Array.prototype.forEach.call(props.querySelectorAll('.m2-ed-pnode tr[data-k]'), function (tr) { tr.hidden = (/^[wh]$/.test(tr.dataset.k) && !sizable(i)) || (tr.dataset.k === 'h' && oneMeasure(i)) || pf.off(tr.dataset.k, i); });
+      sizeWord([i]);
       props.querySelector('.m2-ed-pdef').hidden = !pf.def || pf.off('def', i);   // the part may keep it from a kind (CellDesigner: species only)
       props.querySelector('.m2-ed-pall').hidden = props.querySelector('.m2-ed-pstd').hidden = !pf.hub || !pf.hub(i);   // a process or gate (the part's answer: SBGN-ML's hubGroup)
       if (rx) { props.querySelector('.m2-ed-prx').hidden = false; var fr2 = field('rev'); if (all || document.activeElement !== fr2) fr2.checked = rx.on; rxCounts(rx, all); }   // an SBGN-ML process: Reversible after its own rows
@@ -2704,7 +2708,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       props.querySelector('.m2-ed-pstd').hidden = !pf.hub || !ns.every(pf.hub);   // several processes or gates: Standard size for all of them
       ROWS.forEach(function (r) {
         var tr = props.querySelector('.m2-ed-pnode tr[data-k="' + r[0] + '"]'), f = field(r[0]);
-        tr.hidden = r[0] === 'label' || ns.some(function (i, j) { pNow = Ls[j]; return (/^[wh]$/.test(r[0]) && (!sizable(i) || holds(i))) || pf.off(r[0], i); });   // a holder's size alone (holderSize)
+        tr.hidden = r[0] === 'label' || ns.some(function (i, j) { pNow = Ls[j]; return (/^[wh]$/.test(r[0]) && (!sizable(i) || holds(i))) || pf.off(r[0], i); })   // a holder's size alone (holderSize)
+          || (r[0] === 'h' && ns.every(oneMeasure));
+        if (r[0] === 'w') sizeWord(ns);
         // the Image row on several selected nodes, to put one image on all of them: one image on all, its name and Remove (off all); none on any, Upload (on all); different ones, "mixed",
         // Upload (one image on all) and Remove (off all). Each one undo step (the part's buttons act on the whole selection)
         if (r[2] === 'pic') {
@@ -2735,9 +2741,10 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         v = Math.min(Math.max(v, 1), 5000);   // outside 1 to 5000: the nearest, silently (a graph editor's fields; a compartment 30 below)
         var pairs = ns.map(function (i) {
           var b = boxOf(i), w = nodes2[i].comp ? Math.max(v, 30) : v, nb = b.slice(); nb[2 + k] = w; nb[k] = b[k] + b[2 + k] / 2 - w / 2;   // its centre kept; a compartment 30 at least (as its handles: room for its two lines)
+          if (oneMeasure(i)) { nb[3 - k] = w; nb[1 - k] = b[1 - k] + b[3 - k] / 2 - w / 2; }   // one measure: the other side the same
           if (holds(i) && !nodes2[i].comp) nb = roomy(i, nb, k ? 'tb' : 'lr', b);   // a complex never smaller than its members need, as its handles
           return [i, nb];
-        }).filter(function (q) { return Math.abs(q[1][2 + k] - boxOf(q[0])[2 + k]) >= 0.005; });
+        }).filter(function (q) { var b = boxOf(q[0]); return Math.abs(q[1][2] - b[2]) >= 0.005 || Math.abs(q[1][3] - b[3]) >= 0.005; });
         if (!pairs.length) { propsShow(true); return; }
         // a holder (a compartment, a complex with members) as its handles resize it: what it holds kept, let go or taken in
         // (holderSize, core.js); alone, so each its own step

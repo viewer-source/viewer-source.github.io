@@ -19362,6 +19362,10 @@
   function lookKey(cls, unit) {
     return cls === "biological activity" ? cls + ":" + (unit || "") : cls;
   }
+  function sizeWord(ns) {
+    var lb = props.querySelector('label[for="m2-ed-w"]');
+    if (lb) lb.textContent = ns.length && ns.every(oneMeasure) ? "Size" : "Width";
+  }
   function propsShow(all) {
     propsShow0(all);
     refsShow();
@@ -19419,8 +19423,9 @@
       return;
     }
     Array.prototype.forEach.call(props.querySelectorAll(".m2-ed-pnode tr[data-k]"), function(tr) {
-      tr.hidden = /^[wh]$/.test(tr.dataset.k) && !sizable(i) || pf.off(tr.dataset.k, i);
+      tr.hidden = /^[wh]$/.test(tr.dataset.k) && !sizable(i) || tr.dataset.k === "h" && oneMeasure(i) || pf.off(tr.dataset.k, i);
     });
+    sizeWord([i]);
     props.querySelector(".m2-ed-pdef").hidden = !pf.def || pf.off("def", i);
     props.querySelector(".m2-ed-pall").hidden = props.querySelector(".m2-ed-pstd").hidden = !pf.hub || !pf.hub(i);
     if (rx2) {
@@ -19488,7 +19493,8 @@
       tr.hidden = r[0] === "label" || ns.some(function(i, j) {
         pNow = Ls[j];
         return /^[wh]$/.test(r[0]) && (!sizable(i) || holds(i)) || pf.off(r[0], i);
-      });
+      }) || r[0] === "h" && ns.every(oneMeasure);
+      if (r[0] === "w") sizeWord(ns);
       if (r[2] === "pic") {
         if (tr.hidden) return;
         var ps = Ls.map(function(L) {
@@ -19537,10 +19543,15 @@
           var b = boxOf(i), w = nodes2[i].comp ? Math.max(v, 30) : v, nb = b.slice();
           nb[2 + k] = w;
           nb[k] = b[k] + b[2 + k] / 2 - w / 2;
+          if (oneMeasure(i)) {
+            nb[3 - k] = w;
+            nb[1 - k] = b[1 - k] + b[3 - k] / 2 - w / 2;
+          }
           if (holds(i) && !nodes2[i].comp) nb = roomy(i, nb, k ? "tb" : "lr", b);
           return [i, nb];
         }).filter(function(q) {
-          return Math.abs(q[1][2 + k] - boxOf(q[0])[2 + k]) >= 5e-3;
+          var b = boxOf(q[0]);
+          return Math.abs(q[1][2] - b[2]) >= 5e-3 || Math.abs(q[1][3] - b[3]) >= 5e-3;
         });
         if (!pairs.length) {
           propsShow(true);
@@ -24225,19 +24236,24 @@
     }
     return [x02, y02, x1 - x02, y1 - y02];
   }
+  function oneMeasure(i) {
+    var n = nodes2[i];
+    return !!n && (!!n.hub || n.shape.props.circle === "1");
+  }
   function sized(d, P, free2) {
     var b = d.rs.b0, s = d.rs.s, st = gridSet.step, dx = P[0] - d.x, dy = P[1] - d.y, u = d.rs.u;
     var size = function(v) {
       return free2 ? Math.max(4, Math.round(v * 100) / 100) : Math.max(st, Math.round(v / st) * st);
     };
+    var one = oneMeasure(d.rs.c);
     if (u) {
       var ax = dx * u[0] + dy * u[1], ay = -dx * u[1] + dy * u[0];
       var w2 = /[lr]/.test(s) ? size(b[2] + 2 * (/l/.test(s) ? -ax : ax)) : b[2], h2 = /[tb]/.test(s) ? size(b[3] + 2 * (/t/.test(s) ? -ay : ay)) : b[3];
+      if (one) w2 = h2 = /[lr]/.test(s) && /[tb]/.test(s) ? Math.max(w2, h2) : /[lr]/.test(s) ? w2 : h2;
       return [b[0] + (b[2] - w2) / 2, b[1] + (b[3] - h2) / 2, w2, h2];
     }
     var w = /[lr]/.test(s) ? size(b[2] + (/l/.test(s) ? -dx : dx)) : b[2], h = /[tb]/.test(s) ? size(b[3] + (/t/.test(s) ? -dy : dy)) : b[3];
-    var round = nodes2[d.rs.c] && nodes2[d.rs.c].shape.props.circle === "1";
-    if (round) {
+    if (one) {
       var m = /[lr]/.test(s) && /[tb]/.test(s) ? Math.max(w, h) : /[lr]/.test(s) ? w : h;
       var nx = /l/.test(s) ? b[0] + b[2] - m : /r/.test(s) ? b[0] : b[0] + (b[2] - m) / 2, ny = /t/.test(s) ? b[1] + b[3] - m : /b/.test(s) ? b[1] : b[1] + (b[3] - m) / 2;
       return [nx, ny, m, m];
