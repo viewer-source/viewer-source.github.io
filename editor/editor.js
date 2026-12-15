@@ -10353,7 +10353,7 @@
     })];
   }
   function canCopy(m) {
-    return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m) && (!sbMap(m) || /^(maps|published)\/[^/]+\.(sbgn|sbml)$/.test(m.editPath || "")));
+    return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m));
   }
   function fmtOf(m) {
     return (((m.site || m).downloads || [])[0] || {}).label || "";

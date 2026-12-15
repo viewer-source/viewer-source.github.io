@@ -5,6 +5,8 @@
 //   2. Make a copy of it: Copy of <name>, the row right under the original, the copy opened (the address its id), no
 //      name field open.
 //   3. Make a copy of a site map (GraphML): Copy of <its name>, right under the original, opened.
+//   3b. The same for a map of the site's example groups in SBML (Glucose metabolism) and SBGN-ML (an SBGN sample): the
+//      item offered, the copy opened, its text the format of the original.
 //   4. A reader's own map dragged by its name onto a map of a site group: in that group; after a reload too.
 //   5. A site map (not a published copy; 5b a published copy, kept in this browser without a token) dragged by its name onto a map of another
 //      group: in that group; after a reload too (kept in this browser).
@@ -83,6 +85,21 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('3. a site map copied: Copy of <its name>, opened', cp2 !== sm[0] && ((await o.row(cp2)) || [])[0] === 'Copy of ' + sm[2], cp2 + ' ' + JSON.stringify(await o.row(cp2)));
   ok('3. right under the original', I.indexOf(cp2) === I.indexOf(sm[0]) + 1, I.indexOf(sm[0]) + ' ' + I.indexOf(cp2));
   await o.toList();
+  for (var ex of [['sbml-reactome-r-hsa-70326-glucose-metabolism', '<sbml'], ['mapk-cascade-orthogonal', '<sbgn']]) {
+    var row = await o.row(ex[0]);
+    if (!row) { ok('3b. ' + ex[0] + ' in the list', false); continue; }
+    var MX = await o.menuOf('#m2-list .m2-map[data-id="' + ex[0] + '"]');
+    ok('3b. ' + ex[0] + ': Make a copy offered', MX.indexOf('Make a copy') >= 0, MX.join(' / '));
+    if (MX.indexOf('Make a copy') < 0) continue;
+    await page.keyboard.press('Escape');
+    await o.menu('#m2-list .m2-map[data-id="' + ex[0] + '"]', 'Make a copy');
+    await page.waitForTimeout(3000);
+    var cx = await o.hash(); I = await o.ids();
+    ok('3b. ' + ex[0] + ' copied: Copy of <its name>, opened, right under it', cx !== ex[0] && ((await o.row(cx)) || [])[0] === 'Copy of ' + row[0] && I.indexOf(cx) === I.indexOf(ex[0]) + 1, cx + ' ' + JSON.stringify(await o.row(cx)));
+    var tx = await page.evaluate(function (id) { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onerror = function () { res(null); }; q.onsuccess = function () { try { var g = q.result.transaction('mine').objectStore('mine').getAll(); g.onsuccess = function () { var r = g.result.filter(function (x) { return x.id === id; })[0]; res(r ? String(r.text || '').slice(0, 400) : null); }; g.onerror = function () { res(null); }; } catch (e) { res('err ' + e.message); } }; }); }, cx);
+    ok('3b. ' + ex[0] + ': the copy\'s text is ' + ex[1], !!tx && tx.indexOf(ex[1]) >= 0, String(tx).slice(0, 120));
+    await o.toList();
+  }
   // 4. the own map dragged onto a site map of a site group
   S = await site(page);
   var tgt = S.filter(function (x) { return x[1] && x[1] !== sm[1]; })[0];

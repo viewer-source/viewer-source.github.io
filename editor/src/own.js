@@ -2,7 +2,7 @@ import { formatOfMap, shared, V } from './state.js';
 import { dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
-import { NEW_ID, sbMap, sbOwnEntry, sbOwnKind } from './sbgn.js';
+import { NEW_ID, sbOwnEntry, sbOwnKind } from './sbgn.js';
 import { keepAsked, keepGate, opsAll, opsDone, opsHas, opsKeep } from './outbox.js';
 import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntries, packPlan, pngSize, settleGlyphs, svgPixels, unzip, zip } from './minerva.js';
 import { ask, tell } from './say.js';
@@ -538,7 +538,7 @@ import { ask, tell } from './say.js';
     // the original, opened at once (no name field: one command at a time, as Finder's Duplicate). Of a reader's own map, or of the site's
     // GraphML or CellDesigner map as it is now (the edits this page holds, else GitHub's version, else the site's);
     // with a token every copy goes to the site, as Add map does
-    function canCopy(m) { return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m) && (!sbMap(m) || /^(maps|published)\/[^/]+\.(sbgn|sbml)$/.test(m.editPath || ''))); }   // an SBGN-ML or SBML map of the site's own (maps/<id>.sbgn or .sbml, published/<id>.sbgn), not one of its groups'
+    function canCopy(m) { return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m)); }   // a reader's own map, or any site map drawn from its own file (its text read from the site, as textNow does)
     // Names as in Finder, the format being the extension the list shows: two maps may share a name unless they are in
     // the same group and of the same format. A name taken there is refused when typed (Rename map); a name the viewer
     // makes (Make a copy, New map, Add map from file), or a clash a move or a Restore brings, takes (1), (2), ... after it
