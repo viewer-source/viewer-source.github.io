@@ -8,8 +8,8 @@
 //   one circle more; every earlier circle as it was (members, centre, radius; C1: no member taken off another circle);
 //   the loop the menu kept is all selected (the loop from the selected nodes only) and the new circle's members are of
 //   that loop; every member of the new circle on it (a shared process by its crossing ports: book/circles-spaces.md,
-//   rules 6 and 7); members that moved overlap no other member of it; one main circle and at most one joined circle
-//   (main-circle.md N1: a circle shares members with one other at most, two members at most); no node on an earlier circle moved; a node that moved and is no member is a rider (on no
+//   rules 6 and 7); members that moved overlap no other member of it; a main and its joined circles (main-circle.md N1:
+//   a circle shares members with one earlier circle at most, a joined circle with no later one, two members at most); no node on an earlier circle moved; a node that moved and is no member is a rider (on no
 //   circle, reached from a member through nodes on no circle, within one diameter of it before the move); a rider
 //   joined to one member alone keeps its distance to it (moved with it, or turned about it); the earlier circles' own
 //   lines still theirs (a shift of the whole map out of negative places, core.js noNegative, taken out first); undone, back byte for byte; redone, the same file. Every fifth run: the same nodes selected in
@@ -195,8 +195,8 @@ var pick = function (a) { return a[Math.floor(rnd() * a.length)]; };
         return !onIt(nc, G1[id].b, G1[id].p);
       });
       ok('every member on the new circle', !off.length, JSON.stringify(off));
-      var touch = L1.map(function (c, k) { return L1.filter(function (d, j) { return j !== k && d.m.some(function (id) { return c.m.indexOf(id) >= 0; }); }).length; });
-      ok('one main circle and at most one joined circle (each circle shares members with one other at most, at two at most)', touch.every(function (n) { return n <= 1; }) && L1.every(function (c, k) { return L1.every(function (d, j) { return j === k || d.m.filter(function (id) { return c.m.indexOf(id) >= 0; }).length <= 2; }); }), JSON.stringify(touch));
+      var shares = function (c, d) { return d.m.some(function (id) { return c.m.indexOf(id) >= 0; }); }, ups = L1.map(function (c, k) { return L1.filter(function (d, j) { return j < k && shares(c, d); }).length; }), downs = L1.map(function (c, k) { return L1.filter(function (d, j) { return j > k && shares(c, d); }).length; });
+      ok('a main and its joined circles (each circle shares members with one earlier circle at most, a joined circle with no later one, two circles at two members at most)', ups.every(function (n, k) { return n <= 1 && !(n && downs[k]); }) && L1.every(function (c, k) { return L1.every(function (d, j) { return j === k || d.m.filter(function (id) { return c.m.indexOf(id) >= 0; }).length <= 2; }); }), JSON.stringify([ups, downs]));
       var mv = Object.keys(G1).filter(function (id) { return Gr.G[id] && !same(Gr.G[id].b, G1[id].b); });
       var mvM = mv.filter(function (id) { return nc.m.indexOf(id) >= 0; }), clash = [];
       mvM.forEach(function (a) { nc.m.forEach(function (z) { if (a !== z && overlap(G1[a].b, G1[z].b)) clash.push(a + '/' + z); }); });

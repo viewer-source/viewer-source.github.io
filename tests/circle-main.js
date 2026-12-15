@@ -12,7 +12,9 @@
 //   straight). The methionine circle moved: the folate circle carried by MTR's shift. The folate circle moved outward:
 //   the methionine circle and MTR where they were, the folate circle still through both ports.
 // Part 2 (N1): main-three-loops: loop A made, loop B joined to it at m1 made; loop C, joined to B at x, not offered
-//   (nothing joins the second circle); loop D, joined to A at m3, not offered (A has its one joined circle).
+//   (nothing joins a joined circle); loop D, joined to A at m3, offered (a main takes several joined circles, each on
+//   its own). m1 dragged along A: B carried, D where it was; m3 by an arrow key: D carried, B where it was; A moved:
+//   B and D carried by their joints; B moved: A and D where they were. Every member on its circles, one undo step each.
 // Part 3 (N3, piece 2): shared-two-molecules: the first circle made, the second joined to it at m0 and m1 (p0 between
 //   them on the first only). m0 dragged along the first circle away from m1, then towards it: during the drag, at each
 //   of three steps, the first ring where it was and the second drawn round, m0, m1 and its molecules on it; after the
@@ -235,8 +237,36 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     ok(t2 + ': loop B, joined to A at m1, offered', await makeOn(B, 'x'));
     ok(t2 + ': two circles', (await circles()).length === 2);
     ok(t2 + ': loop C, joined to B at x, not offered', !(await makeOn(C3, 'u')));
-    ok(t2 + ': loop D, joined to A at m3, not offered', !(await makeOn(D, 'z')));
-    ok(t2 + ': still two circles', (await circles()).length === 2);
+    ok(t2 + ': loop D, joined to A at m3, offered', await makeOn(D, 'z'));
+    var U0 = await state(), isP2 = await procs();
+    ok(t2 + ': three circles, B and D each sharing one member with A only', U0.L.length === 3 && U0.L[1].m.indexOf('m1') >= 0 && U0.L[2].m.indexOf('m3') >= 0 && !U0.L[1].m.some(function (id) { return U0.L[2].m.indexOf(id) >= 0; }), JSON.stringify(U0.L.map(function (c) { return c.m; })));
+    if (U0.L.length !== 3) throw new Error('no third circle');
+    ok(t2 + ': every member on its circles', !allOn(U0, isP2).length, JSON.stringify(allOn(U0, isP2)));
+    var tang = function (S, id) { var p = cen(S.B[id]), c = S.L[0], v = [p[0] - c.x, p[1] - c.y], l = Math.hypot(v[0], v[1]); return [-v[1] / l, v[0] / l]; };
+    var mv1 = tang(U0, 'm1'), z1 = await nodeAt('m0'), z2 = await nodeAt('m2'), sc = Math.hypot(z2[0] - z1[0], z2[1] - z1[1]) / Math.hypot.apply(null, shiftOf(U0.B, U0.B, 'm0').map(function (v, k) { return cen(U0.B.m2)[k] - cen(U0.B.m0)[k]; }));
+    await select(['m1']); await dragBy('m1', [14 * sc * mv1[0], 14 * sc * mv1[1]]);
+    var U1 = await state();
+    ok(t2 + ', m1 dragged along A: A where it was, m1 moved on it', same(U0.L[0], U1.L[0]) && !near(cen(U0.B.m1), cen(U1.B.m1), 2) && onIt(U1.L[0], U1.B.m1, false), JSON.stringify([U0.L[0], U1.L[0], U1.B.m1]));
+    ok(t2 + ', m1 dragged along A: B carried with its size, D where it was', !same(U0.L[1], U1.L[1], 1) && Math.abs(U0.L[1].r - U1.L[1].r) < 0.05 && same(U0.L[2], U1.L[2]) && near(cen(U0.B.z), cen(U1.B.z), 0.01), JSON.stringify([U0.L, U1.L]));
+    ok(t2 + ', m1 dragged along A: every member on its circles', !allOn(U1, isP2).length, JSON.stringify(allOn(U1, isP2)));
+    await undo(t2 + ', m1 dragged along A', U0);
+    var t3d = tang(U0, 'm3'), kk = Math.abs(t3d[0]) > Math.abs(t3d[1]) ? (t3d[0] > 0 ? 'ArrowRight' : 'ArrowLeft') : (t3d[1] > 0 ? 'ArrowDown' : 'ArrowUp');
+    await select(['m3']); await key(kk);
+    var U2 = await state();
+    ok(t2 + ', m3 by an arrow key: A where it was, D carried, B where it was', same(U0.L[0], U2.L[0]) && !same(U0.L[2], U2.L[2], 0.1) && same(U0.L[1], U2.L[1]) && near(cen(U0.B.x), cen(U2.B.x), 0.01), JSON.stringify([U0.L, U2.L]));
+    ok(t2 + ', m3 by an arrow key: every member on its circles', !allOn(U2, isP2).length, JSON.stringify(allOn(U2, isP2)));
+    await undo(t2 + ', m3 by an arrow key', U0);
+    await moveCircle(U0.L[0], 'x', 'z', [40, 25]);
+    var U3 = await state();
+    ok(t2 + ', A moved: B and D carried with their sizes', !same(U0.L[0], U3.L[0], 1) && [1, 2].every(function (k) { return !same(U0.L[k], U3.L[k], 1) && Math.abs(U0.L[k].r - U3.L[k].r) < 0.05; }), JSON.stringify([U0.L, U3.L]));
+    ok(t2 + ', A moved: every member on its circles', !allOn(U3, isP2).length, JSON.stringify(allOn(U3, isP2)));
+    await undo(t2 + ', A moved', U0);
+    await moveCircle(U0.L[1], 'x', 'z', [30, -20]);
+    var U4 = await state();
+    var g = shiftOf(U0.B, U4.B, 'u'), back = function (c) { return { x: c.x - g[0], y: c.y - g[1], r: c.r }; };   // u, on no circle: the map's own shift when a member goes past its top or left edge
+    ok(t2 + ', B moved: A and D where they were, m1 where it was', !same(U0.L[1], back(U4.L[1]), 1) && same(U0.L[0], back(U4.L[0])) && same(U0.L[2], back(U4.L[2])) && near(cen(U0.B.m1), [cen(U4.B.m1)[0] - g[0], cen(U4.B.m1)[1] - g[1]], 0.01), JSON.stringify([g, U0.L, U4.L]));
+    ok(t2 + ', B moved: every member on its circles', !allOn(U4, isP2).length, JSON.stringify(allOn(U4, isP2)));
+    await undo(t2 + ', B moved', U0);
   }
   if (!only || only === '3') {
     var t3 = 'part 3 (N3, joined at m0 and m1)', UPM = ['x', 'y'];

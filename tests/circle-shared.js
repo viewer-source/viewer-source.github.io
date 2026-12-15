@@ -15,7 +15,7 @@
 //   acetyl-CoA's line ends, its centre outside the cycle.
 // Part 3: two shared molecules (m0 and m1, p0 between them on the first circle; main-circle.md N1, N3): the new circle
 //   through both, its other members outside the first circle, the stretch between m0 and m1 open; then not offered: the
-//   first circle's loop again, a loop through m0 (the first circle has its joined circle), the chord step k0 from m0 to
+//   first circle's loop again, a loop through m0 (on the joined circle too: two joined circles share no item), the chord step k0 from m0 to
 //   m1 (one member on no circle). Its gestures: tests/circle-main.js part 3.
 // Parts 4 and 5 (--only=gestures alone): gestures on joined circles (main-circle.md N2 to N6; forgiving.md, point 10;
 //   circles-spaces.md rule 8): oxaloacetate dragged and moved by an arrow key: it slides along the cycle, the cycle
@@ -41,7 +41,7 @@ var PARTS = [
   { part: 1, f: 'shared-methionine-folate', first: MET, rc1: 'met', sel: FOL, rc: 'thf', want: ['chthf', 'pMTR', 'thf', 'pSHMT', 'mthf', 'pMTHFR'], fixed: [], port: 'pMTR' },
   { part: 2, f: 'shared-citric-acid-pyruvate', first: CIT, rc1: 'oaa', sel: PYR, rc: 'pyr', want: ['pyr', 'pPDH', 'accoa', 'p0', 'oaa', 'pPC'], fixed: ['oaa'], port: 'p0', bead: true },
   { part: 3, f: 'shared-two-molecules', first: SQ, rc1: 'm2', sel: UP, rc: 'x', want: ['m1', 'q0', 'x', 'q1', 'y', 'q2', 'm0'], fixed: ['m0', 'm1'],
-    refuse: [{ sel: SQ, rc: 'm2', what: 'the first circle\'s loop again' }, { sel: ['m0', 's0', 'z', 's1', 'w', 's2', 'm3', 'p3'], rc: 'z', what: 'a loop through m0 (the first circle has its joined circle)' },
+    refuse: [{ sel: SQ, rc: 'm2', what: 'the first circle\'s loop again' }, { sel: ['m0', 's0', 'z', 's1', 'w', 's2', 'm3', 'p3'], rc: 'z', what: 'a loop through m0 (on the joined circle too: two joined circles share no item)' },
       { sel: ['m0', 'k0', 'm1', 'p0'], rc: 'k0', what: 'the chord step k0 (one member on no circle)' }] }
 ];
 (async function () {

@@ -752,7 +752,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (!on.some(function (o) { return o.length; })) return { ms: order, fix: [], on: [] };
       if (L.some(function (c) { var n = 0; order.forEach(function (i) { if (c.m.indexOf(nodes2[i].id) >= 0) n++; }); return n === order.length; })) return null;   // the loop on a circle already
       var touch = []; on.forEach(function (o) { o.forEach(function (k) { if (touch.indexOf(k) < 0) touch.push(k); }); });
-      if (touch.length > 1 || mainOf(touch[0], L) >= 0 || L.some(function (c, k) { return k > touch[0] && mainOf(k, L) === touch[0]; })) return null;   // one main and at most one joined circle (main-circle.md N1): the loop touching two circles, a circle joined already, or one with a joined circle
+      if (touch.length > 1 || mainOf(touch[0], L) >= 0) return null;   // joined to a main only (main-circle.md N1): not a loop touching two circles (two joined circles share no item), nor one joined to a joined circle
       // the items on that circle make one run along the loop (circles-spaces.md, rules 6 and 7): its two ends are the
       // crossing items, members of both (a molecule crossing at its centre, a process at the port its outside neighbour's
       // line meets; one process alone at both its ports); the items between them stay the first circle's alone
@@ -1110,7 +1110,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       commit(null, { name: what, parsed: true, keepSel: true, write: function () { settle(c, C, O, J.At); save(L); } });   // kept before the step's follow-ups read it (grow)
       sel = k; paint();
     }
-    // ---- one main circle and one joined circle (notes/make-a-circle/main-circle.md, N1 to N7). Of two circles sharing a
+    // ---- one main circle and its joined circles (notes/make-a-circle/main-circle.md, N1 to N7). Of two circles sharing a
     // member, the one earlier in the list is the main, the other its dependent. A dependent changed by a gesture of its own
     // (moved, resized, Diameter, grown) keeps its joint where it is (N5): moved, its centre follows and its size is the
     // distance to the joint; resized, its centre on the line from the joint through its centre. Never under its floor.

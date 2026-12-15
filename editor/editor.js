@@ -30232,9 +30232,7 @@
         if (touch.indexOf(k) < 0) touch.push(k);
       });
     });
-    if (touch.length > 1 || mainOf(touch[0], L) >= 0 || L.some(function(c, k) {
-      return k > touch[0] && mainOf(k, L) === touch[0];
-    })) return null;
+    if (touch.length > 1 || mainOf(touch[0], L) >= 0) return null;
     var n = order.length, onM = order.map(function(i, j) {
       return on2[j].length > 0;
     }), starts = [];
