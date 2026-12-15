@@ -31218,8 +31218,59 @@
     b = Math.max(b, 0);
     return [[C[0] + u[0] * a, C[1] + u[1] * a], [C[0] + u[0] * b, C[1] + u[1] * b]];
   }
+  function ringRadial(d) {
+    if (d.n == null || !railed1 || railed1.i !== d.n || railed1.k !== snapAt) return;
+    var L = list2(), i = d.n, c = L[snapAt], C = circleOf(c), T = 6 / V.z, b = boxOf(i);
+    var cur = [b[0] + b[2] / 2 + d.dx, b[1] + b[3] / 2 + d.dy], a0 = angleOf(C, cur), best = null;
+    var diff = function(p, q) {
+      return Math.abs(Math.atan2(Math.sin(p - q), Math.cos(p - q)));
+    };
+    edges2.forEach(function(q, k) {
+      if (q.s === q.t || q.pts.length) return;
+      [0, 1].forEach(function(end) {
+        if ((end ? q.s : q.t) !== i) return;
+        var o = endOn(k, end, L);
+        if (!o || o.j === i || o.C[0] === C[0] && o.C[1] === C[1] && o.C[2] === C[2]) return;
+        var u = [o.E[0] - o.C[0], o.E[1] - o.C[1]], l = Math.hypot(u[0], u[1]);
+        if (l < 1e-6) return;
+        u = [u[0] / l, u[1] / l];
+        var w = [o.C[0] - C[0], o.C[1] - C[1]], bq = w[0] * u[0] + w[1] * u[1];
+        [1, -1].forEach(function(sg) {
+          var a = a0, rr2 = railR(C, i, a), t = null;
+          for (var n = 0; n < 2; n++) {
+            var dq = bq * bq - (w[0] * w[0] + w[1] * w[1] - rr2 * rr2);
+            if (dq < 0) {
+              t = null;
+              break;
+            }
+            t = -bq + sg * Math.sqrt(dq);
+            a = angleOf(C, [o.C[0] + u[0] * t, o.C[1] + u[1] * t]);
+            rr2 = railR(C, i, a);
+          }
+          if (t == null || t <= 0) return;
+          var g = diff(a, a0) * rr2;
+          if (g <= T && (!best || g < best.g)) best = { a, g, o, u };
+        });
+      });
+    });
+    if (!best) return;
+    var h = held2(c, i, best.a, true, null);
+    if (h == null || diff(h, best.a) > 1e-6) return;
+    var to = spot2(C, i, best.a);
+    d.dx = Math.round((to[0] - b[0] - b[2] / 2) * 100) / 100;
+    d.dy = Math.round((to[1] - b[1] - b[3] / 2) * 100) / 100;
+    d.guides = [[best.o.E, to]];
+    d.lines = [spoke(best.o.C, best.u, best.o.E, to)];
+    d.marks = [];
+    d.ext = [];
+    d.crosses = [];
+  }
   function radial(d, e) {
-    if (!active() || e.altKey || e.ctrlKey || snapAt >= 0 || !mv) return;
+    if (!active() || e.altKey || e.ctrlKey || !mv) return;
+    if (snapAt >= 0) {
+      ringRadial(d);
+      return;
+    }
     var L = list2(), P = at(e), T = 6 / V.z, raw, cur, base, cands = [], mir = [], seenP = [];
     if (d.n != null) {
       if (!mv.n || mv.n.size !== 1 || !mv.n.has(d.n)) return;
