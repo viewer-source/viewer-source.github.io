@@ -1799,7 +1799,7 @@ page, so its styles keep the base they were made on).
     ['sbgn', 'cdc', 'independent'], ['sbgn', 'bind', 'independent'], ['sbgn', 'prot', 'independent'],   // association and the protein's unit are SBGN
     ['cdc', 'sbgn', 'independent'], ['cdc', 'rn', 'independent'], ['cdc', 'bind', 'independent'], ['cdc', 'clone', 'independent'], ['cdc', 'prot', 'independent'],
     ['cdc', 'bead', 'undecided'], ['cdc', 'ring', 'undecided'],   // until a map with each, saved CellDesigner compatible, is opened in CellDesigner
-    ['sbgn', 'clones', 'undecided'], ['cdc', 'clones', 'independent']   // the edit panel's Show clone markers, the map's own (clone above: what a new map starts with)
+    ['sbgn', 'clones', 'independent'], ['cdc', 'clones', 'independent']   // the edit panel's Show clone markers, the map's own (clone above: what a new map starts with); turned off, the map is free to
   ];
   window.m2PairsTable = function () { return PAIRS.map(function (p) { return p.slice(); }); };   // read by tests/pairs.js
   function pairs(target, st) {   // what the table says of target where the whens in st hold: { hide, pale, refuse, set }
