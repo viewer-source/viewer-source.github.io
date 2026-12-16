@@ -842,7 +842,8 @@
   };
   // a process on its line (its style property bead) with both ports given: its square turned along port one to port two
   // round its centre, its outline with it (where lines and antennas stop); a text in it (the uncertain process's
-  // question mark) stays level
+  // question mark) stays level, the omitted process's two strokes turn with the square (they are lines of the glyph)
+  var OMIT_SIGN = />\\\\<\/text>$/;
   function outlineAt(w, h, u) { var ax = Math.abs(u[0]) > 1e-9 ? w / 2 / Math.abs(u[0]) : Infinity, ay = Math.abs(u[1]) > 1e-9 ? h / 2 / Math.abs(u[1]) : Infinity; return Math.min(ax, ay); }   // centre to where u leaves the box
   // quarter: a process on a circle, turned only by the part of its tips' angle past the nearest quarter (an eighth at most),
   // so the four level and upright places draw as a free process; the way it is turned, a unit vector, or null
@@ -857,7 +858,7 @@
     n.polys0 = n.polys0 || n.polys;
     n.polys = n.polys0.map(function (poly) { return poly.map(rot); });
     var m = /^(<g data-n="[^"]*"[^>]*>)([\s\S]*)(<\/g>)$/.exec(n.svg), head = m ? m[1] : '', body = m ? m[2] : n.svg, tail = m ? m[3] : '', texts = [];
-    body = body.replace(/<text[\s\S]*?<\/text>/g, function (x) { texts.push(x); return ''; });
+    body = body.replace(/<text[\s\S]*?<\/text>/g, function (x) { if (OMIT_SIGN.test(x)) return x; texts.push(x); return ''; });   // the omitted process's strokes are its glyph's lines, turned with it
     n.svg = head + '<g transform="rotate(' + num(a * 180 / Math.PI) + ' ' + num(cx) + ' ' + num(cy) + ')">' + body + '</g>' + texts.join('') + tail;
     return [cs, sn];
   }

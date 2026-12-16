@@ -20865,6 +20865,7 @@
       var c0 = [b[0] + b[2] / 2 - o[0], b[1] + b[3] / 2 - o[1]], c1 = [p.box[0] + p.box[2] / 2 - o[0], p.box[1] + p.box[3] / 2 - o[1]];
       g.setAttribute("transform", "translate(" + f1(c1[0]) + " " + f1(c1[1]) + ") rotate(" + p.turn + ") translate(" + f1(-c0[0]) + " " + f1(-c0[1]) + ")");
       if (p.turn) g.querySelectorAll("text").forEach(function(el) {
+        if (el.textContent === "\\\\") return;
         var was = el.getAttribute("transform");
         shared.poseText.set(el, was);
         el.setAttribute("transform", "rotate(" + -p.turn + " " + f1(c0[0]) + " " + f1(c0[1]) + ")" + (was ? " " + was : ""));
