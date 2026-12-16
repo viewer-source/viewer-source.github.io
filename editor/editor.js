@@ -2529,7 +2529,9 @@
       },
       rx: { of: sbRxOf, set: function(pid, on2) {
         return sbReversible(pid, on2, true);
-      }, withNode: true },
+      }, withNode: true, all: sbRxAll, setAll: function(pids, on2) {
+        return sbReversibleAll(pids, on2, true);
+      } },
       refs: { of: sbRefsOf, set: sbRefsSet },
       // a process's references (Properties, References)
       ids: { of: sbIdsOf, set: sbIdsSet },
@@ -2732,6 +2734,51 @@
     for (var j = 0; j < n; j++) ids.push(freeId("arc_", ids));
     var t2 = sbJs.reversible(shared.text, pid, on2, ids, { sbgn: srcEd() });
     return commit(t2, { name: "reversible", ids: [pid], sel: keepNode ? [pid] : [], selE: keepNode ? [] : ids, quiet: true });
+  }
+  function sbReversibleAll(pids, on2, keepNode) {
+    var t = shared.text, ids = [], opt = { sbgn: srcEd() }, done = [];
+    pids.forEach(function(pid) {
+      var rv = sbJs.reversibility(t, pid, opt), n = rv ? on2 ? rv.can : rv.rev : 0, mine2 = [];
+      if (!n) return;
+      for (var j = 0; j < n; j++) {
+        var q = freeId("arc_", ids);
+        ids.push(q);
+        mine2.push(q);
+      }
+      var t2 = sbJs.reversible(t, pid, on2, mine2, opt);
+      if (t2 !== t) {
+        t = t2;
+        done.push(pid);
+      }
+    });
+    if (!done.length) return false;
+    return commit(t, { name: "reversible", ids: done, sel: keepNode ? pids : [], selE: keepNode ? [] : ids, quiet: true });
+  }
+  var sbRxAllSeen;
+  function __run6b() {
+    sbRxAllSeen = [null, null];
+  }
+  function sbRxAll() {
+    if (shared.selN.length < 2 || shared.selE.length || shared.selP.length || shared.svSel) return null;
+    var ids = shared.selN.map(function(i) {
+      return nodes2[i] && nodes2[i].id;
+    }), key = ids.join(",") + "\0" + shared.text;
+    if (sbRxAllSeen[0] === key) return sbRxAllSeen[1];
+    var cls = sbClasses(), out = [], opt = { sbgn: srcEd() };
+    var ok = ids.every(function(id) {
+      if (!id || sbJs.PROCESSES.indexOf(cls[id] || "") < 0) return false;
+      var rv = null;
+      try {
+        rv = sbJs.reversibility(shared.text, id, opt);
+      } catch (e) {
+        rv = null;
+      }
+      if (!rv || !(rv.can || rv.rev)) return false;
+      out.push({ rid: id, on: rv.rev > 0 });
+      return true;
+    });
+    sbRxAllSeen = [key, ok ? out : null];
+    return sbRxAllSeen[1];
   }
   function sbRxOf() {
     if (shared.selN.length !== 1 || shared.selE.length || shared.selP.length || shared.svSel) return null;
@@ -3471,6 +3518,7 @@
     __run33();
     __run4();
     __run52();
+    __run6b();
     __run62();
     __run72();
     __run8();
@@ -5698,8 +5746,14 @@
         } };
       }), done);
     })]] : [];
+    var all = cdRxAll(), rids = all && all.some(function(q) {
+      return q.rid === rid;
+    }) ? all.map(function(q) {
+      return q.rid;
+    }) : null;
     out.push([ab.reversible ? "Make irreversible" : "Make reversible", function() {
-      cdReversible(rid, !ab.reversible);
+      if (rids) PF_CD.rx.setAll(rids, !ab.reversible);
+      else cdReversible(rid, !ab.reversible);
     }]);
     out.late = true;
     return out;
@@ -5739,6 +5793,50 @@
       cdRxSeen = [key, ab ? ab.reversible : null];
     }
     return cdRxSeen[1] === null ? null : { rid, on: cdRxSeen[1] };
+  }
+  var cdRxAllSeen;
+  function __run20b() {
+    cdRxAllSeen = [null, null];
+  }
+  function cdRxAll() {
+    if (!shared.cd || shared.selP.length || shared.svSel || !shared.selE.length && !shared.selN.length) return null;
+    var key = shared.selE.join(",") + "/" + shared.selN.join(",") + "\0" + shared.cd.now;
+    if (cdRxAllSeen[0] === key) return cdRxAllSeen[1];
+    var rids = [], main = {}, ok = true;
+    var add2 = function(m, isMain) {
+      if (!m) {
+        ok = false;
+        return;
+      }
+      if (rids.indexOf(m[1]) < 0) rids.push(m[1]);
+      if (isMain) main[m[1]] = true;
+    };
+    shared.selE.forEach(function(k) {
+      var m = edges2[k] && edges2[k].id.match(/^(.*)\|(a|b|r\d+|p\d+)$/);
+      add2(m, m && /^[ab]$/.test(m[2]));
+    });
+    shared.selN.forEach(function(i) {
+      add2(nodes2[i] && nodes2[i].id.match(/^(.*)\|proc$/), true);
+    });
+    var out = null;
+    if (ok && rids.length > 1 && rids.every(function(r) {
+      return main[r];
+    })) {
+      out = rids.map(function(rid) {
+        var ab = null;
+        try {
+          ab = cdMk.about(shared.cd.now, rid);
+        } catch (e) {
+          ab = null;
+        }
+        return ab && ab.reversible !== null ? { rid, on: !!ab.reversible } : null;
+      });
+      if (out.some(function(q) {
+        return !q;
+      })) out = null;
+    }
+    cdRxAllSeen = [key, out];
+    return out;
   }
   var cdNm;
   var cdCardDrag;
@@ -6830,6 +6928,16 @@
         of: cdRxOf,
         set: cdReversible,
         // a reaction's Reversible (propRx, create.js)
+        all: cdRxAll,
+        setAll: function(rids, on2) {
+          return cdApply(function(t) {
+            rids.forEach(function(rid) {
+              t = cdMk.reversible(t, rid, on2);
+            });
+            return t;
+          }, [], rids);
+        },
+        // several reactions at once, one step
         counts: cdParts,
         // its reactants' and products' numbers by name (rxCounts)
         setCount: function(rid, line2, v) {
@@ -8489,6 +8597,7 @@
     __run18();
     __run19();
     __run20();
+    __run20b();
     __run21();
     __run222();
     __run232();
@@ -17331,8 +17440,12 @@
         }).filter(Boolean), done);
       })]);
       var rv = sbJs.reversibility(shared.text, pid, { sbgn: srcEd() });
+      var rvAll = shared.selN.indexOf(k) >= 0 ? PF_SB.rx.all() : null;
       if (rv && (rv.can || rv.rev)) pit.push([rv.rev ? "Make irreversible" : "Make reversible", function() {
-        sbReversible(pid, !rv.rev, false);
+        if (rvAll) PF_SB.rx.setAll(rvAll.map(function(q) {
+          return q.rid;
+        }), !rv.rev);
+        else sbReversible(pid, !rv.rev, false);
       }]);
       return pit;
     }
@@ -19390,7 +19503,12 @@
     props.querySelector(".m2-ed-prx").hidden = true;
     pcard.hidden = true;
     props.querySelector(".m2-ed-plall").hidden = true;
-    if (ns.length > 1 || ns.length && shared.selN.length > 1) return propsMany(ns, all, r2);
+    field("rev").indeterminate = false;
+    if (ns.length > 1 || ns.length && shared.selN.length > 1) {
+      propsMany(ns, all, r2);
+      rxMany(all);
+      return;
+    }
     var rx2 = propRx();
     if (rx2 && !propFmt().rx.withNode) {
       props.hidden = false;
@@ -19409,7 +19527,11 @@
       return;
     }
     var ks = propEdges();
-    if (ks.length) return linesShow(ks, all);
+    if (ks.length) {
+      linesShow(ks, all);
+      rxMany(all);
+      return;
+    }
     Array.prototype.forEach.call(props.querySelectorAll(".m2-mixed"), function(tr) {
       tr.classList.remove("m2-mixed");
     });
@@ -19620,6 +19742,22 @@
   function propRx() {
     var f = propFmt();
     return f && f.rx ? f.rx.of() : null;
+  }
+  function propRxAll() {
+    var f = propFmt();
+    return f && f.rx && f.rx.all ? f.rx.all() : null;
+  }
+  function rxMany(all) {
+    var rs = props.hidden ? null : propRxAll(), f = field("rev");
+    if (!rs) return;
+    props.querySelector(".m2-ed-prx").hidden = false;
+    if (!all && document.activeElement === f) return;
+    var n = rs.filter(function(r) {
+      return r.on;
+    }).length;
+    f.indeterminate = n > 0 && n < rs.length;
+    f.checked = n === rs.length;
+    f.closest("tr").classList.toggle("m2-mixed", f.indeterminate);
   }
   var pcard;
   var pcardKey;
@@ -19984,7 +20122,13 @@
     });
     field("rev").addEventListener("change", function(e) {
       e.target.blur();
-      var r = propRx();
+      var r = propRx(), rs = r ? null : propRxAll();
+      if (rs) {
+        if (!propFmt().rx.setAll(rs.map(function(q) {
+          return q.rid;
+        }), e.target.checked)) propsShow(true);
+        return;
+      }
       if (!r || !propFmt().rx.set(r.rid, e.target.checked)) propsShow(true);
     });
   }

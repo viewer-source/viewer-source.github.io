@@ -20,7 +20,7 @@ import { liveOff, sizeOff } from './live.js';
     cardMemo = [null, null];   // [text, the cardinalities' boxes by line id] (cardAll)
     // Properties of an SBGN-ML glyph or line, as PF_CD is a CellDesigner map's (create.js propFmt)
     PF_SB = { sizable: sbSizable, size: sbSetSize, node: sbNode, set: sbSet, def: sbDef, ends: sbEnds, hub: function (i) { return !!hubGroup(i); },
-      rx: { of: sbRxOf, set: function (pid, on) { return sbReversible(pid, on, true); }, withNode: true },
+      rx: { of: sbRxOf, set: function (pid, on) { return sbReversible(pid, on, true); }, withNode: true, all: sbRxAll, setAll: function (pids, on) { return sbReversibleAll(pids, on, true); } },
       refs: { of: sbRefsOf, set: sbRefsSet },   // a process's references (Properties, References)
       ids: { of: sbIdsOf, set: sbIdsSet },   // an entity's or a compartment's identifiers (Properties, Identifiers)
       line: { colour: sbLineColour, set: sbLineSet, width: function (k) { return sbJs.widthOf(sbEdgeEl(k)); }, setWidth: sbLineWidth, ports: true,   // a line's colour, width and its ports' rows (edgeShow, edgeSet)
@@ -141,6 +141,41 @@ import { liveOff, sizeOff } from './live.js';
       for (var j = 0; j < n; j++) ids.push(freeId('arc_', ids));
       var t2 = sbJs.reversible(shared.text, pid, on, ids, { sbgn: srcEd() });
       return commit(t2, { name: 'reversible', ids: [pid], sel: keepNode ? [pid] : [], selE: keepNode ? [] : ids, quiet: true });
+    }
+    // several processes made reversible or irreversible in one undo step (Properties' Reversible on a selection of
+    // processes, a process's right-click within it): those already so left as they are; keepNode: the processes selected
+    // again, else the turned lines
+    function sbReversibleAll(pids, on, keepNode) {
+      var t = shared.text, ids = [], opt = { sbgn: srcEd() }, done = [];
+      pids.forEach(function (pid) {
+        var rv = sbJs.reversibility(t, pid, opt), n = rv ? (on ? rv.can : rv.rev) : 0, mine = [];
+        if (!n) return;
+        for (var j = 0; j < n; j++) { var q = freeId('arc_', ids); ids.push(q); mine.push(q); }
+        var t2 = sbJs.reversible(t, pid, on, mine, opt);
+        if (t2 !== t) { t = t2; done.push(pid); }
+      });
+      if (!done.length) return false;
+      return commit(t, { name: 'reversible', ids: done, sel: keepNode ? pids : [], selE: keepNode ? [] : ids, quiet: true });
+    }
+    // the processes selected together, nothing else, each one that may be reversible: [{ rid, on }], else null (one
+    // process alone is sbRxOf's); read once per selection and text, as Properties runs with every paint
+    var sbRxAllSeen;
+    function __run6b() {   // run at start, in order (__start)
+    sbRxAllSeen = [null, null];
+    }
+    function sbRxAll() {
+      if (shared.selN.length < 2 || shared.selE.length || shared.selP.length || shared.svSel) return null;
+      var ids = shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }), key = ids.join(',') + '\u0000' + shared.text;
+      if (sbRxAllSeen[0] === key) return sbRxAllSeen[1];
+      var cls = sbClasses(), out = [], opt = { sbgn: srcEd() };
+      var ok = ids.every(function (id) {
+        if (!id || sbJs.PROCESSES.indexOf(cls[id] || '') < 0) return false;
+        var rv = null; try { rv = sbJs.reversibility(shared.text, id, opt); } catch (e) { rv = null; }
+        if (!rv || !(rv.can || rv.rev)) return false;
+        out.push({ rid: id, on: rv.rev > 0 }); return true;
+      });
+      sbRxAllSeen = [key, ok ? out : null];
+      return sbRxAllSeen[1];
     }
     function sbRxOf() {
       if (shared.selN.length !== 1 || shared.selE.length || shared.selP.length || shared.svSel) return null;
@@ -593,5 +628,5 @@ import { liveOff, sizeOff } from './live.js';
       if (b2 === sb.base && t2 === shared.text) return false;   // nothing changed: no undo step
       return commit(t2, { name: 'clone marker colour', write: function () { sb.base = b2; shared.sbLast = null; setText(t2); } });
     }
-    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); }   // the part's statements, in their order
+    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6b(); __run6(); __run7(); __run8(); }   // the part's statements, in their order
     export { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText, sbNotation, sbNotationSet, sbCloneColour, sbLimits };

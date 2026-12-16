@@ -1189,7 +1189,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         // turned into productions from the same port (productions on both sides, SBGN's reversible process), or those on
         // the port-in side turned back (sbgn_edit.reversible); one undo step, the turned lines selected
         var rv = sbJs.reversibility(shared.text, pid, { sbgn: srcEd() });
-        if (rv && (rv.can || rv.rev)) pit.push([rv.rev ? 'Make irreversible' : 'Make reversible', function () { sbReversible(pid, !rv.rev, false); }]);
+        // on a process among several processes selected: all of them, as Properties' tick box (sbReversibleAll)
+        var rvAll = shared.selN.indexOf(k) >= 0 ? PF_SB.rx.all() : null;
+        if (rv && (rv.can || rv.rev)) pit.push([rv.rev ? 'Make irreversible' : 'Make reversible', function () { if (rvAll) PF_SB.rx.setAll(rvAll.map(function (q) { return q.rid; }), !rv.rev); else sbReversible(pid, !rv.rev, false); }]);
         return pit;
       }
       // a compartment's name in one of its nine places: Place name
@@ -2645,7 +2647,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var i = propNode(), k = propEdge(), r2 = function (v) { return String(Math.round(v * 100) / 100); }, ns = propNodes();
       if (ownAny()) { props.hidden = true; return; }   // a format's own objects selected with the rest (CellDesigner's free texts): no row common to both
       props.querySelector('.m2-ed-prx').hidden = true; pcard.hidden = true; props.querySelector('.m2-ed-plall').hidden = true;   // Apply to all lines: a line's (edgeShow)
-      if (ns.length > 1 || (ns.length && shared.selN.length > 1)) return propsMany(ns, all, r2);
+      field('rev').indeterminate = false;
+      if (ns.length > 1 || (ns.length && shared.selN.length > 1)) { propsMany(ns, all, r2); rxMany(all); return; }
       var rx = propRx();
       if (rx && !propFmt().rx.withNode) {   // one reaction: its Reversible tick box alone (a CellDesigner reaction; an SBGN-ML process shows it under its own rows, below)
         props.hidden = false;
@@ -2659,7 +2662,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         return;
       }
       var ks = propEdges();
-      if (ks.length) return linesShow(ks, all);
+      if (ks.length) { linesShow(ks, all); rxMany(all); return; }
       Array.prototype.forEach.call(props.querySelectorAll('.m2-mixed'), function (tr) { tr.classList.remove('m2-mixed'); });
       props.querySelector('#m2-ed-multimer').indeterminate = props.querySelector('#m2-ed-bold').indeterminate = false;
       ROWS.forEach(function (r) { if (r[2] !== 'check') field(r[0]).placeholder = r[0] === 'fill' ? 'none' : ''; });
@@ -2782,6 +2785,19 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     eFor = null; eForAll = null;
     }
     function propRx() { var f = propFmt(); return f && f.rx ? f.rx.of() : null; }   // the reaction Properties is for ({ rid, on }), else null
+    // several reactions selected (CellDesigner's, SBGN-ML's processes), each one that may be reversible: [{ rid, on }],
+    // else null. Properties shows their Reversible tick box after the rows they share: ticked when all are, empty when
+    // none, neither when they differ; ticked or cleared, all of them in one undo step
+    function propRxAll() { var f = propFmt(); return f && f.rx && f.rx.all ? f.rx.all() : null; }
+    function rxMany(all) {
+      var rs = props.hidden ? null : propRxAll(), f = field('rev');
+      if (!rs) return;
+      props.querySelector('.m2-ed-prx').hidden = false;
+      if (!all && document.activeElement === f) return;
+      var n = rs.filter(function (r) { return r.on; }).length;
+      f.indeterminate = n > 0 && n < rs.length; f.checked = n === rs.length;
+      f.closest('tr').classList.toggle('m2-mixed', f.indeterminate);
+    }
     // a reaction's Cardinality, one row per reactant and product by its name (a whole reaction selected: its main line
     // selects all of it), where its part lists them (PF_CD.rx.counts: [{ line, name, value }])
     var pcard, pcardKey;
@@ -2999,7 +3015,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     });
     field('rev').addEventListener('change', function (e) {
       e.target.blur();   // the editor's keys (undo) work at once
-      var r = propRx();
+      var r = propRx(), rs = r ? null : propRxAll();
+      if (rs) { if (!propFmt().rx.setAll(rs.map(function (q) { return q.rid; }), e.target.checked)) propsShow(true); return; }   // several: all of them
       if (!r || !propFmt().rx.set(r.rid, e.target.checked)) propsShow(true);   // not written: the box shows the file again
     });
     }

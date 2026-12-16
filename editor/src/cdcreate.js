@@ -892,7 +892,8 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       var out = set ? [['Change identity', subItem(function (r, done) {
         return kindWindow(r, set.map(function (q) { return { name: q[1], own: q[0] === ab.type, go: function () { cdApply(function (t) { return cdMk.reactionType(t, rid, q[0]); }, [], [rid]); } }; }), done);
       })]] : [];
-      out.push([ab.reversible ? 'Make irreversible' : 'Make reversible', function () { cdReversible(rid, !ab.reversible); }]);
+      var all = cdRxAll(), rids = all && all.some(function (q) { return q.rid === rid; }) ? all.map(function (q) { return q.rid; }) : null;   // a reaction among several selected: all of them, one step
+      out.push([ab.reversible ? 'Make irreversible' : 'Make reversible', function () { if (rids) PF_CD.rx.setAll(rids, !ab.reversible); else cdReversible(rid, !ab.reversible); }]);
       out.late = true;   // rarely used: after the common items, above Delete
       return out;
     }
@@ -913,6 +914,28 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       var key = rid + '\u0000' + shared.cd.now;
       if (cdRxSeen[0] !== key) { var ab = null; try { ab = cdMk.about(shared.cd.now, rid); } catch (e) { ab = null; } cdRxSeen = [key, ab ? ab.reversible : null]; }
       return cdRxSeen[1] === null ? null : { rid: rid, on: cdRxSeen[1] };
+    }
+    // the reactions selected together, two or more, each whole (its main line or its square among what is selected) and
+    // each one that may be reversible: [{ rid, on }], else null (one reaction is cdRxOf's)
+    var cdRxAllSeen;
+    function __run20b() {   // run at start, in order (__start)
+    cdRxAllSeen = [null, null];
+    }
+    function cdRxAll() {
+      if (!shared.cd || shared.selP.length || shared.svSel || (!shared.selE.length && !shared.selN.length)) return null;
+      var key = shared.selE.join(',') + '/' + shared.selN.join(',') + '\u0000' + shared.cd.now;
+      if (cdRxAllSeen[0] === key) return cdRxAllSeen[1];
+      var rids = [], main = {}, ok = true;
+      var add = function (m, isMain) { if (!m) { ok = false; return; } if (rids.indexOf(m[1]) < 0) rids.push(m[1]); if (isMain) main[m[1]] = true; };
+      shared.selE.forEach(function (k) { var m = edges2[k] && edges2[k].id.match(/^(.*)\|(a|b|r\d+|p\d+)$/); add(m, m && /^[ab]$/.test(m[2])); });
+      shared.selN.forEach(function (i) { add(nodes2[i] && nodes2[i].id.match(/^(.*)\|proc$/), true); });
+      var out = null;
+      if (ok && rids.length > 1 && rids.every(function (r) { return main[r]; })) {
+        out = rids.map(function (rid) { var ab = null; try { ab = cdMk.about(shared.cd.now, rid); } catch (e) { ab = null; } return ab && ab.reversible !== null ? { rid: rid, on: !!ab.reversible } : null; });
+        if (out.some(function (q) { return !q; })) out = null;
+      }
+      cdRxAllSeen = [key, out];
+      return out;
     }
     // a compartment's name dragged by itself (its drawn text pressed, also in Layout only: the drawing alone): it follows the pointer from one
     // of nine places to the next (cdrender NAME_PLACES, namePoint: just inside the inner line), the nearest to where the
@@ -1615,6 +1638,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       clip: { fmt: 'cd', name: 'CellDesigner', out: cdClipOut, put: cdClipIn, why: function () { return null; }, copies: cdClipCopies, cuts: cdClipCuts, del: function (sel) { return cdDelete(sel, shared.selP.length ? [] : shared.selE, cdGrpNow().slice()); }, own: cdFtClip, ownDel: cdFtDelete },   // copy and paste (create.js, notes/copy-paste.md)
       refs: { of: cdRefsOf, set: cdRefsSet }, ids: { of: cdIdsOf, set: cdIdsSet },
       rx: { of: cdRxOf, set: cdReversible,   // a reaction's Reversible (propRx, create.js)
+        all: cdRxAll, setAll: function (rids, on) { return cdApply(function (t) { rids.forEach(function (rid) { t = cdMk.reversible(t, rid, on); }); return t; }, [], rids); },   // several reactions at once, one step
         counts: cdParts,   // its reactants' and products' numbers by name (rxCounts)
         setCount: function (rid, line, v) { return cdApply(function (t) { return cdMk.restoich(t, line, v); }, [], [rid]); } },
       // a line's colour and width (edgeShow, edgeSet): a modifier's, an added reactant's or product's own, else its
@@ -2466,5 +2490,5 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       return { w: s[0], h: s[1], svg: '<svg width="100%" height="100%" viewBox="0 0 ' + s[0] + ' ' + s[1] + '" overflow="visible">' + (back || '') + shape + '</svg>' };
     }
 
-    export function __start() { __run1(); __run2(); __run3(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); __run63(); __run64(); __run33(); __run65(); }   // the part's statements, in their order
+    export function __start() { __run1(); __run2(); __run3(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run20b(); __run21(); __run22(); __run23(); __run24(); __run25(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); __run63(); __run64(); __run33(); __run65(); }   // the part's statements, in their order
     export { CD_DEF_KEY, CD_GATE, cdBgItems, cdCardDown, cdCheck, cdClick, cdClsOf, cdDeleteItem, cdDragGate, cdFeat, cdFill, cdFront, cdGateMarks, cdGateOf, cdGhost, cdHow, cdInfo, cdItems, cdKind, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMake, cdMoveSays, cdNameDown, cdNameOf, cdOnLine, cdOpenSbgn, cdOverMarks, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen, PF_CD };
