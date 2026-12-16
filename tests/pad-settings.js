@@ -1,6 +1,6 @@
 // Paddings in Settings, Editing (atlas-app.html PAD_KEY, the two lists; core.js pads, cxRoom, grown), on the root page:
-// the lists Compartments (0 to 64 in steps of 4, 12 shown by default) and Complexes (repack, then 0 to 32, repack shown by
-// default); the circled i after Complexes gives what Repack leaves, read from layout.js room, once editing runs. On
+// the lists Compartments (0 to 64 in steps of 4, 12 shown by default) and Complexes (Repack, then 0 to 32, Repack shown by
+// default); Complexes' hover gives what Repack leaves in numbers, as layout.js room has them (its fallback CX_ROOM must match). On
 // Testing Glycolysis (SBGN-ML) and Glycolysis (CellDesigner): a complex dropped from the palette and a protein dropped
 // into it; the protein pushed right and up by the arrow keys keeps As Repack's room to the complex (the sides and top
 // from layout.js room; the complexes' names are at the bottom); Complexes set to 24 in Settings, the protein moved away
@@ -35,11 +35,15 @@ var MAPS = [['test-glycolysis-sbgn', 'complex', 'macromolecule', 'compartment', 
     var lists = await page.evaluate(function () { var o = function (id) { var s = document.getElementById(id); return [s.value, Array.prototype.map.call(s.options, function (x) { return x.value; }).join(',')]; }; return [o('m2-set-pad-comp'), o('m2-set-pad-cx')]; });
     ok(h + ': Compartments 12 shown, 0 to 64 in steps of 4', lists[0][0] === '12' && lists[0][1] === '0,4,8,12,16,24,32,48,64', JSON.stringify(lists[0]));
     ok(h + ': Complexes repack shown, then 0 to 32', lists[1][0] === 'repack' && lists[1][1] === 'repack,0,4,8,12,16,24,32', JSON.stringify(lists[1]));
+    var pre = await page.$eval('#m2-set-pad-cx', function (x) { var l = x.closest('label'); return l.getAttribute('data-t') || l.getAttribute('title'); });
+    ok(h + ': Complexes\' hover has the numbers before editing starts', /Repack, the default: \d+ left/.test(pre) && / \d+ from the members/.test(pre), pre);
+    var shownRp = await page.$eval('#m2-set-pad-cx', function (x) { return x.options[x.selectedIndex].textContent; });
+    ok(h + ': Complexes shows Repack with a capital', shownRp === 'Repack', shownRp);
     await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin button[data-make="' + M[1] + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(3000);
     var room = await page.evaluate(function () { return window.layout && window.layout.room; });
-    var info = await page.$eval('#m2-set-pad-cxinfo', function (x) { return x.dataset.info; });
-    ok(h + ': the circled i gives what Repack leaves, from layout.js', !!room && info.indexOf('Now: ') >= 0 && info.indexOf('top ' + room.top) >= 0 && info.indexOf('bottom ' + room.bottom) >= 0, info + ' ' + JSON.stringify(room));
+    var info = await page.$eval('#m2-set-pad-cx', function (x) { var l = x.closest('label'); return l.getAttribute('data-t') || l.getAttribute('title'); });
+    ok(h + ': Complexes\' hover gives what Repack leaves, as layout.js has it', !!room && info.indexOf('Repack, the default: ') >= 0 && info.indexOf(room.top + ' top') >= 0 && info.indexOf(room.left + ' left') >= 0 && info.indexOf(' ' + room.named + ' from the members') >= 0, info + ' ' + JSON.stringify(room));
     var view = await page.$eval('#m2-view', function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
     var X = view[2] - 260, Y = view[3] - 170;
     var C = await drop(M[1], X, Y), P = C && await drop(M[2], X, Y);
