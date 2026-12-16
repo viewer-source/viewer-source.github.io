@@ -759,14 +759,14 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (starts.length !== 1) return null;
       var s0 = starts[0], e0 = s0;
       while (onM[(e0 + 1) % n]) e0 = (e0 + 1) % n;
-      // joined to a main only (main-circle.md N1): the run on one circle that is no joined circle; its ends on that circle
-      // alone (two joined circles share no item); an item between them may be a crossing item of another joined circle
-      // of the same main (malate, the glyoxylate circle's, on the methylcitrate cycle's stretch)
+      // joined to a main only (main-circle.md N1): the run on one circle that is no joined circle; any item of it, its ends
+      // included, may be a crossing item of another joined circle of the same main (malate, the glyoxylate circle's, on the
+      // methylcitrate cycle's stretch; succinate, an end of both the methylcitrate and the GABA circles)
       var run = []; for (var j0 = s0; ; j0 = (j0 + 1) % n) { run.push(j0); if (j0 === e0) break; }
       var mk = on[s0].filter(function (k) { return mainOf(k, L) < 0 && run.every(function (j) { return on[j].indexOf(k) >= 0; }); });
       if (mk.length !== 1) return null;
       mk = mk[0];
-      if (on[s0].length > 1 || on[e0].length > 1 || run.some(function (j) { return on[j].some(function (k) { return k !== mk && mainOf(k, L) !== mk; }); })) return null;
+      if (run.some(function (j) { return on[j].some(function (k) { return k !== mk && mainOf(k, L) !== mk; }); })) return null;
       var first = order[s0], last = order[e0], prev = order[(s0 - 1 + n) % n], next = order[(e0 + 1) % n];
       var fix = first === last ? [first] : [first, last], pts = [];
       var portTo = function (i, o) { var t = {}; t[o] = 1; var r = rolesTo(i, t); return r['in'] ? 'in' : r.out ? 'out' : null; };

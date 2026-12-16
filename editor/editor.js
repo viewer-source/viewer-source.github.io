@@ -30247,7 +30247,7 @@
     });
     if (mk.length !== 1) return null;
     mk = mk[0];
-    if (on2[s0].length > 1 || on2[e0].length > 1 || run.some(function(j) {
+    if (run.some(function(j) {
       return on2[j].some(function(k) {
         return k !== mk && mainOf(k, L) !== mk;
       });
