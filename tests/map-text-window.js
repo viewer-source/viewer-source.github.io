@@ -1,5 +1,5 @@
 // Map description (Settings, Display): Below the map (the default) keeps the name, ID and text under the map with no (i)
-// among the icons; Floating panel moves them into a window over the map, opened by the (i), closed by Esc or the cross; it stays open while
+// among the icons; Floating panel moves them into a window over the map, opened by the (i), closed by Esc, the cross or a press outside it; it stays open while
 // a map is chosen in the list, its text following; the choice is kept on reloading, undone by Cmd+Z, and back to Below the map puts them back.
 //   node tests/map-text-window.js [page address]
 require('./lib/side-left.js');
@@ -47,14 +47,27 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(200);
   await page.click('#m2-tw-close'); await page.waitForTimeout(200);
   ok('the cross closes it', !(await winOpen()));
+  await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(200);
+  var out = await page.evaluate(function () { var r = document.getElementById('m2-rail').getBoundingClientRect(); return [r.left + r.width / 2, r.bottom + 40]; });
+  await page.mouse.click(out[0], out[1]); await page.waitForTimeout(200);
+  ok('a press on empty space outside closes it', !(await winOpen()), JSON.stringify(out));
+  await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(200);
+  await page.click('#m2-rail .m2-ri[data-win="set"]'); await page.waitForTimeout(200);
+  ok('a press on another icon closes it', !(await winOpen()));
+  await page.click('#m2-rail .m2-ri[data-win="set"]').catch(function () {}); await page.waitForTimeout(200);
+  await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(200);
+  await page.click('#m2-textwin .m2-tw-body'); await page.waitForTimeout(200);
+  ok('a press inside it keeps it open', await winOpen());
+  await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(200);
+  ok('its (i) still closes it', !(await winOpen()));
   var title0 = await page.$eval('#m2-title', function (e) { return e.textContent; });
   await page.click('#m2-rail .m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(300);
   await page.evaluate(function () { var items = [].slice.call(document.querySelectorAll('.m2-item')); var o = items.filter(function (x) { return !x.classList.contains('m2-on') && x.offsetParent; })[0]; o && o.click(); });
   await page.waitForFunction(function (t0) { return document.getElementById('m2-title').textContent !== t0; }, title0, { timeout: 30000 }).catch(function () {});
+  if (!(await page.evaluate(function () { return [].some.call(document.querySelectorAll('.m2-item'), function (x) { return !!x.offsetParent; }); }))) { await page.click('#m2-rail .m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(300); }
   await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(200);
-  await page.click('#m2-rail .m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(300);
   title0 = await page.$eval('#m2-title', function (e) { return e.textContent; });
-  await page.evaluate(function () { var o = [].slice.call(document.querySelectorAll('.m2-item')).filter(function (x) { return !x.classList.contains('m2-on') && x.offsetParent; })[0]; o && o.click(); });
+  await page.evaluate(function () { var o = [].slice.call(document.querySelectorAll('.m2-item')).filter(function (x) { return !x.classList.contains('m2-on') && x.offsetParent; })[0]; o && o.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); o && o.click(); });
   await page.waitForFunction(function (t0) { return document.getElementById('m2-title').textContent !== t0; }, title0, { timeout: 30000 }).catch(function () {});
   ok('a map chosen in the list with the window open: the window stays open', await winOpen());
   ok('another map: the window\'s text follows it', (await page.$eval('#m2-title', function (e) { return e.textContent; })) !== title0 && (await where()) === 'window');

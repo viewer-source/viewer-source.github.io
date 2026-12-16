@@ -3787,6 +3787,14 @@ page, so its styles keep the base they were made on).
   document.getElementById('m2-set-mtext').value = MTEXT;
   if (MTEXT === 'window') { mtextPlace(); window.dispatchEvent(new Event('resize')); }
   document.getElementById('m2-tw-close').addEventListener('click', function () { textWin(false); });
+  // a press anywhere outside closes it, as a popover; not on its (i), which toggles it, nor on a map in the list, whose
+  // text it then shows
+  document.addEventListener('pointerdown', function (e) {
+    if (!twBox.classList.contains('m2-open') || e.button > 0) return;
+    var t = e.target;
+    if (!t || !t.closest || twBox.contains(t) || t.closest('#m2-rail .m2-ri[data-win="text"], #m2-list .m2-map')) return;
+    textWin(false);
+  }, true);
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && twBox.classList.contains('m2-open')) { textWin(false); e.stopImmediatePropagation(); }
   }, true);
