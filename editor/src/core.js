@@ -888,7 +888,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     // the three versions of a map joined (merge.js): { text, real } where real is a clash to say (both changed the same
     // item, or the versions could not be joined: the reader's then, whole); a missing base (a file made by the first save) joins nothing
     function joined(base, ours, theirs) {
-      var m = base == null ? { text: ours, broken: 'no version to start from' } : merge3(base, ours, theirs);
+      var m = base == null ? { text: ours, broken: 'no version to start from' } : merge3(base, ours, theirs, shared.joinFits);   // joinFits: the formats' own steps after a join (sbgn.js)
       return { text: m.text, real: !!m.broken || m.clashes > 0, broken: m.broken };
     }
     // the other side of a clash kept, silently, as '<map> (other version)' under the map where it can be copied (own.js

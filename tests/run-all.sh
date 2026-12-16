@@ -66,6 +66,7 @@ t 6 node tests/clip-cd.js --data=.
 t 6 node tests/sbgn-identity.js maps/extra/glycogen-muscle-graphml/glycogen-muscle-graphml.sbgn
 t 6 node tests/grid-size.js
 t 6 node tests/merge.js .
+t 6 node tests/merge-line-ends.js
 t 6 node tests/corner-ports.js --data=.
 t 6 node tests/cd-name-markup.js
 t 6 node tests/cd-name-places.js

@@ -14,11 +14,14 @@
 // Gives { text, clashes, moved, broken }: clashes, the items both changed (mine kept); moved, those whose positions
 // alone differed; broken, why the versions could not be joined (text is then mine): a file that does not read as XML,
 // an id used twice, an item left with no place, or a reference (an attribute or a text naming an id) to an item no
-// longer there. Imports nothing; core.js joins with it (outbox sends, the open editor's save).
-export function merge3(base, ours, theirs) {
+// longer there. fits: what a format adds after the join, each given { R, O, T, side } (the result read, the two
+// versions, the side each item came from) and giving edits [{ s, e, str }] to the result's text (sbjoin.js: SBGN-ML
+// line ends put back on glyphs taken from the other side). Imports nothing; core.js joins with it (outbox sends, the open
+// editor's save).
+export function merge3(base, ours, theirs, fits) {
   if (ours === theirs || theirs === base) return { text: ours, clashes: 0, moved: 0, broken: null };
   if (ours === base) return { text: theirs, clashes: 0, moved: 0, broken: null };
-  try { return join(read(base), read(ours), read(theirs)); }
+  try { return join(read(base), read(ours), read(theirs), fits); }
   catch (e) { return { text: ours, clashes: 0, moved: 0, broken: String(e && e.message ? e.message : e) }; }
 }
 
@@ -153,7 +156,7 @@ function shifter(F) {   // the start tag of el at the head of s, of theirs, brou
   };
 }
 
-function join(B, O, T) {
+function join(B, O, T, fits) {
   var Fo = frame(O, B), Ft = frame(T, B), Fot = frame(O, T), V = { o: O, t: T, shift: shifter(Fot) }, keys = {}, side = {}, clashes = 0, moved = 0;
   [B, O, T].forEach(function (v) { Object.keys(v.items).forEach(function (k) { keys[k] = 1; }); });
   Object.keys(keys).forEach(function (k) {
@@ -177,6 +180,10 @@ function join(B, O, T) {
   });
   var text = cut(V, side, under, placed, V[side['']].doc, side['']);
   Object.keys(side).forEach(function (k) { if (k && side[k] && !placed[k]) throw new Error('the item ' + k + ' has no place left'); });
+  (fits || []).forEach(function (f) {   // edits that do not overlap, applied from the end
+    var R = read(text), ed = f({ R: R, O: O, T: T, side: side }).sort(function (a, b) { return b.s - a.s; });
+    ed.forEach(function (x) { text = text.slice(0, x.s) + x.str + text.slice(x.e); });
+  });
   refs(text, [B, O, T]);
   return { text: text, clashes: clashes, moved: moved, broken: null };
 }

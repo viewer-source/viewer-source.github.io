@@ -2,6 +2,7 @@ import { shared, V } from './state.js';
 import { commit, drag, layout, paint, parse, render, setText, src, srcEd, warn } from './core.js';
 import { liveY, yr } from './drawing.js';
 import { sbJs, sbScript, sbpy } from './engines.js';
+import { sbJoinEnds } from './sbjoin.js';
 
     // ---------- the SBGN-ML part (editor/src/sbgn.js) ----------
     // An SBGN-ML map edited as the GraphML the converter makes of it (as a GraphML map, layout only):
@@ -12,6 +13,9 @@ import { sbJs, sbScript, sbpy } from './engines.js';
     // A map of the site saves its edited copy to its editPath (maps/sbgn-ml/...), the file it came from left unchanged.
     var EMPTY_BASE, baseURL;
     function __run1() {   // run at start, in order (__start)
+    // a join of versions (core.js joined, merge.js) puts a line's end back on its glyph when the two came from different sides
+    shared.joinFits = shared.joinFits || [];
+    if (shared.joinFits.indexOf(sbJoinEnds) < 0) shared.joinFits.push(sbJoinEnds);
     // a map made here (New map, own.js): drawn and edited from the converter's GraphML of an empty map, sbgn_edit.graphml
     // making every glyph drawn since (the same drawing as the converter's, checked on every kind the palette makes); its
     // map id says so. Another editor's file (Add map from file, a folder, a tool) is edited from the converter's GraphML

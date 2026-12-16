@@ -1492,6 +1492,8 @@
       // AF's SBGN view: follows the palette's look (create.js palLook); stop() draws the map plainly
       vetoes: list,
       // the checks every change passes (create.js), each called with no argument before it and with that result after (core.js commit)
+      joinFits: list,
+      // the formats' own steps after a join of versions (merge.js fits; sbgn.js: line ends on their glyphs)
       cdBgOn: none
       // whether a background image is selected (cdcreate.js), asked by Cmd+Delete (own.js)
     },
@@ -2012,10 +2014,91 @@
     __run3();
   }
 
+  // editor/src/sbjoin.js
+  function sbJoinEnds(J) {
+    var R = J.R, local2 = function(el) {
+      return el.tag.split(":").pop();
+    };
+    if (!R.root || local2(R.root) !== "sbgn") return [];
+    var V2 = { o: J.O, t: J.T }, ids = /* @__PURE__ */ new Map();
+    var byId = function(v) {
+      if (!ids.has(v)) {
+        var m = {};
+        Object.keys(v.byPath).forEach(function(p) {
+          var e = v.byPath[p];
+          if (e.key && e.at.id != null && !m[e.at.id]) m[e.at.id] = e;
+        });
+        ids.set(v, m);
+      }
+      return ids.get(v);
+    };
+    var kid = function(el, tag) {
+      return el.kids.filter(function(c) {
+        return local2(c) === tag;
+      })[0] || null;
+    };
+    var xy = function(el) {
+      var x = parseFloat(el.at.x), y = parseFloat(el.at.y);
+      return x === x && y === y ? [x, y] : null;
+    };
+    var mid = function(g) {
+      var b = kid(g, "bbox");
+      if (!b) return null;
+      var p = xy(b), w = parseFloat(b.at.w) || 0, h = parseFloat(b.at.h) || 0;
+      return p && [p[0] + w / 2, p[1] + h / 2];
+    };
+    var at2 = function(v, id) {
+      var e = byId(v)[id];
+      return !e ? null : local2(e) === "port" ? xy(e) : local2(e) === "glyph" ? mid(e) : null;
+    };
+    var fix = {}, edits2 = [], num2 = function(v) {
+      return String(+v.toFixed(3));
+    };
+    var put2 = function(el, p) {
+      var tag = R.text.slice(el.s, el.oe);
+      edits2.push({ s: el.s, e: el.oe, str: tag.replace(/(\s)(x|y)(\s*=\s*)(["'])[^"']*\4/g, function(m, sp, ax, eq, q) {
+        return sp + ax + eq + q + num2(ax === "x" ? p[0] : p[1]) + q;
+      }) });
+    };
+    var follow3 = function(el, w, id, here2) {
+      var q = xy(el), wv = V2[w], k = byId(R)[id], own2 = byId(wv)[id];
+      if (!q || !k || !own2 || J.side[k.key] === w && !here2) return null;
+      var a = at2(wv, id), b = here2 || at2(R, id), ew = byId(wv)[el.at.id != null ? el.at.id : el.up.at.id];
+      if (!a || !b || !ew) return null;
+      var e0 = local2(el) === "port" ? xy(ew) : xy(kid(ew, local2(el)));
+      if (!e0) return null;
+      var p = [b[0] + e0[0] - a[0], b[1] + e0[1] - a[1]];
+      return Math.abs(p[0] - q[0]) > 0.01 || Math.abs(p[1] - q[1]) > 0.01 ? p : null;
+    };
+    var items2 = byId(R);
+    Object.keys(items2).forEach(function(id) {
+      var e = items2[id], w = J.side[e.key], g = e.up;
+      if (local2(e) !== "port" || !w || !g || g.at.id == null) return;
+      var p = follow3(e, w, g.at.id);
+      if (p) {
+        fix[id] = p;
+        put2(e, p);
+      }
+    });
+    Object.keys(items2).forEach(function(id) {
+      var e = items2[id], w = J.side[e.key];
+      if (local2(e) !== "arc" || !w) return;
+      [["start", "source"], ["end", "target"]].forEach(function(q) {
+        var pt2 = kid(e, q[0]), ref = e.at[q[1]];
+        if (!pt2 || ref == null) return;
+        var p = follow3(pt2, w, ref, fix[ref]);
+        if (p) put2(pt2, p);
+      });
+    });
+    return edits2;
+  }
+
   // editor/src/sbgn.js
   var EMPTY_BASE;
   var baseURL;
   function __run13() {
+    shared.joinFits = shared.joinFits || [];
+    if (shared.joinFits.indexOf(sbJoinEnds) < 0) shared.joinFits.push(sbJoinEnds);
     EMPTY_BASE = `<?xml version='1.0' encoding='UTF-8'?>
 <graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:y="http://www.yworks.com/xml/graphml">
   <key for="node" id="ng" yfiles.type="nodegraphics"/>
@@ -21785,11 +21868,11 @@
   }
 
   // editor/src/merge.js
-  function merge3(base, ours, theirs) {
+  function merge3(base, ours, theirs, fits) {
     if (ours === theirs || theirs === base) return { text: ours, clashes: 0, moved: 0, broken: null };
     if (ours === base) return { text: theirs, clashes: 0, moved: 0, broken: null };
     try {
-      return join(read(base), read(ours), read(theirs));
+      return join(read(base), read(ours), read(theirs), fits);
     } catch (e) {
       return { text: ours, clashes: 0, moved: 0, broken: String(e && e.message ? e.message : e) };
     }
@@ -22015,7 +22098,7 @@
       }) + s.slice(gt);
     };
   }
-  function join(B, O, T) {
+  function join(B, O, T, fits) {
     var Fo = frame(O, B), Ft = frame(T, B), Fot = frame(O, T), V2 = { o: O, t: T, shift: shifter(Fot) }, keys = {}, side = {}, clashes = 0, moved = 0;
     [B, O, T].forEach(function(v) {
       Object.keys(v.items).forEach(function(k) {
@@ -22044,6 +22127,14 @@
     var text = cut2(V2, side, under2, placed2, V2[side[""]].doc, side[""]);
     Object.keys(side).forEach(function(k) {
       if (k && side[k] && !placed2[k]) throw new Error("the item " + k + " has no place left");
+    });
+    (fits || []).forEach(function(f) {
+      var R = read(text), ed = f({ R, O, T, side }).sort(function(a, b) {
+        return b.s - a.s;
+      });
+      ed.forEach(function(x) {
+        text = text.slice(0, x.s) + x.str + text.slice(x.e);
+      });
     });
     refs(text, [B, O, T]);
     return { text, clashes, moved, broken: null };
@@ -23925,7 +24016,7 @@
     });
   }
   function joined(base, ours, theirs) {
-    var m = base == null ? { text: ours, broken: "no version to start from" } : merge3(base, ours, theirs);
+    var m = base == null ? { text: ours, broken: "no version to start from" } : merge3(base, ours, theirs, shared.joinFits);
     return { text: m.text, real: !!m.broken || m.clashes > 0, broken: m.broken };
   }
   function otherKept(id, n, j, other) {
