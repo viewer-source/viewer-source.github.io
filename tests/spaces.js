@@ -26,6 +26,7 @@
 //      new name at once and keeps its address; Cmd+Z gives the name back; a visitor gets no rename. Run before 16.
 //  18. A Website row's Make a copy, Move to and Delete map (book/website-editing.md): each done on its working map,
 //      its public version following the map, the row at once; each undone by Cmd+Z.
+//  19. A search keeps the tabs in sight and reads the tab chosen; the other tab clicked repeats it there. Run after 3.
 //  16. The GitHub tab emptied by deleting its last map: the tabs stay, GitHub chosen, Deleted in sight; Cmd+Z brings it back
 //      there.
 //   No script error.
@@ -161,6 +162,16 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('3. GitHub: both private maps, not the public version', (await count(page, ID)) === 1 && (await count(page, ID2)) === 1 && (await count(page, PN)) === 0, [await count(page, ID), await count(page, ID2), await count(page, PN)].join(' '));
   ok('3. GitHub: no Deleted while nothing is deleted', !(await page.$('#m2-list .m2-bin')));
   ok('3. no tag on any row, each its extension', (await marks(page)) === 0 && (await exts(page)) === 0, (await marks(page)) + ' ' + (await exts(page)));
+
+  // 19. a search keeps the tabs: it reads the tab in sight, the other tab repeats it
+  var srch = function (v) { return page.evaluate(function (v) { var s = document.getElementById('m2-search'); s.value = v; s.dispatchEvent(new Event('input', { bubbles: true })); }, v); };
+  await srch('Space test'); await page.waitForTimeout(1500);
+  ok('19. searching in GitHub: the tabs in sight, GitHub on', (await sw(page)) === 'Website GitHub*', await sw(page));
+  ok('19. searching in GitHub: its two maps only', (await count(page, ID)) === 1 && (await count(page, ID2)) === 1 && (await count(page, PN)) === 0, [await count(page, ID), await count(page, ID2), await count(page, PN)].join(' '));
+  await page.click('#m2-list .m2-spaces button:has-text("Website")'); await page.waitForTimeout(3000);
+  ok('19. Website clicked while searching: the search kept, Website on', (await page.$eval('#m2-search', function (x) { return x.value; })) === 'Space test' && (await sw(page)) === 'Website* GitHub', await sw(page));
+  ok('19. searching in Website: the public versions, no private map', (await count(page, PN)) === 1 && (await count(page, ID)) === 0 && (await count(page, ID2)) === 0, [await count(page, PN), await count(page, ID), await count(page, ID2)].join(' '));
+  await srch(''); await page.waitForTimeout(500);
 
   // 4. addresses
   await load(page, ID);

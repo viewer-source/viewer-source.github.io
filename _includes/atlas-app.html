@@ -4789,7 +4789,7 @@ page, so its styles keep the base they were made on).
         live.forEach(function (m, i) { var g = m.group || ''; if (!(g in gAt)) gAt[g] = i; });
         live = treeSort(live.map(function (m, i) { return [gAt[m.group || ''], m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; }).map(function (r) { return r[3]; }));
       }
-      if (!q) {
+      {   // also while searching: the search reads the tab in sight, the other tab repeats it
         var sw = el('div', 'm2-spaces m2-space-sw');   // the two spaces as tabs on a line
         sw.setAttribute('role', 'tablist');
         spaceOrder([['site', 'Website'], ['mine', 'GitHub']]).forEach(function (s) {
