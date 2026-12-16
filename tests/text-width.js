@@ -1,7 +1,7 @@
 // The map's name, ID and description below the map at one width: the map column's with the list and the panel on the
 // right at their usual widths. With both there they line up with the map window (its left edge, and its right edge with the
-// panel open); the panel shut, opened or dragged wider (360 px) leaves their width as it is; the list dragged wider moves
-// them right with the map, never past the page's right edge. On regulation-of-glycogen-metabolism-muscle; no script error.
+// panel open); the panel shut, opened or dragged wider (360 px) and the list dragged wider (420 px) leave their place and
+// width on the page as they are. On regulation-of-glycogen-metabolism-muscle; no script error.
 //   node tests/text-width.js [base address] [viewer folder: its page's hunks applied to the page served]
 var { chromium } = require('playwright'), cp = require('child_process');
 var argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
@@ -41,7 +41,8 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   ok('panel dragged to 360 px: the same place and width', near(wide.text[0], open.text[0]) && near(wide.text[1], open.text[1]), JSON.stringify(wide.text));
   await page.evaluate(function () { var g = document.querySelector('.m2'); g.style.removeProperty('--m2-info-w'); g.style.setProperty('--m2-list-w', '420px'); }); await page.waitForTimeout(600);
   var list = await at();
-  ok('list dragged wider: starts with the map window, the same width or short of the page edge', near(list.text[0], list.view[0]) && list.text[1] <= list.page && (near(list.text[1] - list.text[0], open.text[1] - open.text[0]) || list.text[1] >= list.page - 12), JSON.stringify([list.text, list.view, list.page]));
+  ok('list dragged to 420 px: the same place and width', near(list.text[0], open.text[0]) && near(list.text[1], open.text[1]), JSON.stringify(list.text));
+  ok('the text centred on the page', Math.abs((open.text[0] + open.text[1]) / 2 - open.page / 2) <= 12, JSON.stringify([open.text, open.page]));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close(); console.log(bad ? bad + ' WRONG' : 'all ok'); process.exit(bad ? 1 : 0);
 })();
