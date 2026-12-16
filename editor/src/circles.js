@@ -1,7 +1,7 @@
 import { shared, V } from './state.js';
 import { mirrorLines, mirrorPick, mirrorShow, madeFix, bendGuideFix, ports, GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, drag as nDrag, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
 import { sbJs } from './engines.js';
-import { link, tool } from './create.js';
+import { link, noteSays, tool } from './create.js';
 import { livePose, poseNodes, unshift } from './live.js';
 
     // ---------- circles (book/make-a-circle-2.html; notes/make-a-circle/design.md) ----------
@@ -2314,7 +2314,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (h && h.n != null && h.p == null && list().some(function (c) { return c.m.indexOf(nodes2[h.n].id) >= 0; })) { var n0 = h.n; q.off = function () { takeOff(n0); }; }   // a member: Take off the circle, Circles ticked or not (as Delete)
       var es = q.off && evenSel(h.n);
       if (es) q.even = function () { distribute(es.k, es.ms); };   // several members of one circle selected: only they are spread (Circles ticked or not, as Take off the circle)
-      if (!V.circles) return q.off ? q : null;   // Make a circle and Add circle with Settings, Proposed extensions, Circles ticked; a circle on the map stays selectable and deletable
+      if (!V.circles || noteSays('ring').refuse) return q.off ? q : null;   // Make a circle and Add circle with Settings, Proposed extensions, Circles ticked, not under Strict SBGN (the table of pairs); a circle on the map stays selectable and deletable
       var lp = h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 ? loopFor(shared.selN.slice(), !!(V.beads && V.circles)) : null;
       var pl = lp && planFor(lp, !!(V.beads && V.circles));
       if (!pl) lp = null;   // a loop sharing nodes with circles where none can be made (C4)

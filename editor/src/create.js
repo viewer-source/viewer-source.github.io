@@ -212,14 +212,24 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // holds on every map. A page without it (an older page with this editor): every choice shown, as before Notation
     var NT0;
     function nt() { return V.notation || NT0 || (NT0 = { show: { cdc: true, sbgn: true, rn: true, prot: true, bind: true, clone: true, fan: true }, val: { sbgn: false, rn: true, prot: false, bind: false, clone: false }, preset: 'All allowed' }); }
-    function strictWhy() { return nt().show.sbgn ? 'Strict SBGN is ticked in the palette' : 'Strict SBGN is on in Settings'; }
+    function strictWhy() { return within().sbgn ? 'Strict SBGN is set in Settings, Work within' : nt().show.sbgn ? 'Strict SBGN is ticked in the palette' : 'Strict SBGN is on in Settings'; }
     function redWhy() { return nt().show.rn ? 'Process Description only is ticked in the panel' : 'Process Description only is on in Settings'; }
     // Strict SBGN, unticked by default (per map in this browser, `sbgn`): ticked, what is drawn from then on keeps to the
     // SBGN PD specification alone (notation.js, the set strict): no reduced notation (its tick box shown pale, its own tick
     // kept), no proposed demerging links, a process's one catalysis and one necessary stimulation, an empty set's one line,
     // nothing from a phenotype; unticked, the specification and what CellDesigner allows beyond it (a phenotype a
     // reaction's reactant or modifier). What the map holds is never changed by it
-    function sbgnStrict() { return palLangNow() === 'pd' && (nt().show.sbgn ? mapStrict() : nt().val.sbgn); }
+    function sbgnStrict() { return palLangNow() === 'pd' && (within().sbgn || (nt().show.sbgn ? mapStrict() : nt().val.sbgn)); }
+    // Settings, Work within (atlas-app.html, V.within): limits new drawing keeps to on every map, the file's own choices
+    // unchanged. A page without it: none
+    function within() { return V.within || {}; }
+    // Settings that depend on each other (atlas-app.html, V.pairs, the table of pairs): what the table says of a target
+    // (rn, sbgn, cdc, fan, bead, ring) on the map open, { hide, pale, refuse, set }. A page without it: nothing
+    function noteSays(target) {
+      if (!V.pairs) return {};
+      var w = within(), fanOff = !V.fanout;
+      return V.pairs(target, { sbgn: sbgnStrict(), cdc: compat(), af: palLangNow() !== 'pd', fanOff: fanOff, fanNone: fanOff && !mapFans(), withinSbgn: !!w.sbgn, withinCdc: !!w.cdc });
+    }
     function palLangNow() { return palSet.lang === 'af' ? 'af' : 'pd'; }
     // the views (SBGN or CellDesigner) only where the map is pure Activity Flow or still empty (the AF SBGN view has no
     // process); elsewhere the reduced notation view, no switch shown
@@ -308,7 +318,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     EXTENDED = { tag: 1, delay: 1 };
     CDC_KEY = 'atlas-cd-compatible';
     }
-    function compat() { try { return localStorage.getItem(CDC_KEY) === 'on'; } catch (e) { return false; } }
+    function compat() { if (within().cdc) return true; try { return localStorage.getItem(CDC_KEY) === 'on'; } catch (e) { return false; } }   // Work within CellDesigner compatible holds it
     function palSet0(set) { return compat() ? set.map(function (g) { return [g[0], g[1].filter(function (q) { return !EXTENDED[q[0]]; }), g[2]]; }) : set; }
     // the tick box's state lives in the file: on opening, ticked when the map's protein activities all
     // carry the protein's unit, unticked when none or some do; read again after every change where they all agree (an
@@ -539,29 +549,39 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       Array.prototype.forEach.call(pal.querySelectorAll('[data-look]'), function (b) { b.setAttribute('aria-checked', String(b.dataset.look === look)); });
       pal.querySelector('.m2-ed-plook').hidden = !palLooks();
       var hy = pal.querySelector('.m2-ed-pstrict'), hyc = hy.querySelector('input'), sg = pal.querySelector('.m2-ed-psbgn'), sgc = sg.querySelector('input');
-      var N = nt();
-      hy.hidden = lang !== 'pd' || !N.show.rn; sg.hidden = lang !== 'pd' || !N.show.sbgn;
+      var N = nt(), Prn = noteSays('rn'), Psg = noteSays('sbgn');
+      hy.hidden = !!Prn.hide || !N.show.rn; sg.hidden = !!Psg.hide || !N.show.sbgn;
       cdInfo(hy, false);   // its SBGN texts back after a CellDesigner map
       if (sgc.checked !== sbgnStrict()) sgc.checked = sbgnStrict();
+      palHeld(sg, Psg);
       var pdo = mapPdo();   // Process Description only: its own tick, kept while Strict SBGN puts it in force
       if (hyc.checked !== pdo) hyc.checked = pdo;
-      hyc.disabled = sbgnStrict(); hy.classList.toggle('m2-ed-poff', sbgnStrict());
+      hyc.disabled = !!Prn.pale; hy.classList.toggle('m2-ed-poff', !!Prn.pale);
       var pb = pal.querySelector('.m2-ed-pprot'), pbc = pb.querySelector('input');
       pb.hidden = !palViews() || !N.show.prot;   // only on an Activity Flow map or an empty one (proteinBoxes leaves a map turned PD as it is)
       if (palViews()) { var pf = protFile(); if (pf != null) protOn = pf; k = palKey(); }
       if (pbc.checked !== protOn) pbc.checked = protOn;
       var pfn = pal.querySelector('.m2-ed-pfan'), pfc = pfn.querySelector('input');
-      pfn.hidden = !N.show.fan || compat() || !(V.fanout || mapFans());   // Settings' tick off: shown only on a map that already has a gate with several lines out; CellDesigner holds none
+      var Pfan = noteSays('fan');
+      pfn.hidden = !N.show.fan || !!Pfan.hide;
       if (pfc.checked !== !!V.fanout) pfc.checked = !!V.fanout;
-      pfc.disabled = sbgnStrict(); pfn.classList.toggle('m2-ed-poff', sbgnStrict());   // out of use under Strict SBGN, its own tick kept
+      pfc.disabled = !!Pfan.pale; pfn.classList.toggle('m2-ed-poff', !!Pfan.pale);   // its own tick kept
       pal.querySelector('.m2-ed-pfoldv').textContent = N.preset;   // the fold's button: Settings' preset
       sbNotation(pal);
       var cc = pal.querySelector('.m2-ed-pcdc'), ccb = cc.querySelector('input'); cc.hidden = !N.show.cdc;   // hidden on a CellDesigner map (cdFill)
       if (ccb.checked !== compat()) ccb.checked = compat();
+      palHeld(cc, noteSays('cdc'));
       if (shared.palShown === k + compat()) return;
       shared.palShown = k + compat();
       if (tool && !palOk(tool.kind)) tool = null;   // a sign in hand that this set lacks (e.g. a delay kept after the map turned PD)
       palSignsEl.innerHTML = palSigns(palSet0(PALS[k])); palBlocks();
+    }
+    // a limit Work within holds (the table's set): the map's own tick shown ticked and pale, its hover saying where it is set;
+    // the file's own choice unchanged
+    function palHeld(row, P) {
+      var c = row.querySelector('input'), l = row.querySelector('label');
+      if (l.dataset.tip == null) l.dataset.tip = l.title;
+      c.disabled = !!P.set; row.classList.toggle('m2-ed-poff', !!P.set); l.title = P.set ? V.withinTip : l.dataset.tip;
     }
     function palLook() {   // the map drawn in the SBGN view while AF's SBGN view is chosen and the map has no process (drawing.js afSbgn)
       var want = palOn() && palLookNow() === 'sbgn';
@@ -2260,7 +2280,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // Settings' Proposed tick box Demerging arcs: an AND or OR gate may have several lines out (never a NOT
     // gate, a delay or an equivalence)
     function fans(g) {
-      if (!V.fanout || sbgnStrict() || compat() || nodes2[g].eq) return false;   // Strict SBGN: the specification's one line out; CellDesigner's gate has one too
+      if (noteSays('fan').refuse || nodes2[g].eq) return false;   // the table of pairs: Settings' tick off, Strict SBGN, CellDesigner compatible
       var l = nodes2[g].el.getElementsByTagNameNS(Y, 'NodeLabel')[0], w = l ? l.textContent.trim().toUpperCase() : '';
       return w === 'AND' || w === 'OR';
     }
@@ -3384,4 +3404,4 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
-    export { ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };
+    export { noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };

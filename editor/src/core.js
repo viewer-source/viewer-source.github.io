@@ -5,7 +5,7 @@ import { bx, keyShift, liveFit, liveLines, liveOff, posePort, poseSize, shift, s
 import { AF_KINDS, drawGraphml, noNegative, ringKey, rings, shiftedAhead, viewGraphml } from './drawing.js';
 import { beyond, glyphArcs, glyphPort, joinAt, joinGuides, joinSolve, nodeCentre } from './geometry.js';
 import { sbpy } from './engines.js';
-import { cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
+import { noteSays, cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
 import { help, helpBox } from './help.js';
 import { merge3 } from './merge.js';
 import { findHidden, hiddenWords } from './hidden.js';
@@ -3797,7 +3797,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       if (!gate && beadIds().indexOf(id) >= 0) return { label: 'Take off line', go: function () { commit(SE.beadOff(shared.text, id, beadOpt()), { name: 'take off line', sel: [id] }); } };
       var r = { label: gate ? 'Turn logic gate' : 'Turn process', go: function () { turn(i); } };
       // Put on line (Settings, Process on its line): a process with one line in and one out, else one of each among the lines selected
-      if (!gate && V.beads && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {
+      if (!gate && V.beads && !noteSays('bead').refuse && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {   // not under Strict SBGN (the table of pairs)
         var es = shared.selE.map(function (k) { return edges2[k].id; }), io = beadIoOpt(), pr = SE.beadPair(shared.text, id, es, io);
         if (!pr && !SE.beadCan(shared.text, id, io)) return r;   // no line in and out to put it on: not offered (an association, a dissociation, a process with one side only)
         r.bead = { label: 'Put on line', why: pr ? '' : 'Select one line in and one out', go: function () { if (pr) commit(SE.beadOn(shared.text, id, pr.kin, pr.kout, beadOpt()), { name: 'put on line', sel: [id], selE: es }); } };

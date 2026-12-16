@@ -15966,13 +15966,21 @@
     return V.notation || NT0 || (NT0 = { show: { cdc: true, sbgn: true, rn: true, prot: true, bind: true, clone: true, fan: true }, val: { sbgn: false, rn: true, prot: false, bind: false, clone: false }, preset: "All allowed" });
   }
   function strictWhy() {
-    return nt().show.sbgn ? "Strict SBGN is ticked in the palette" : "Strict SBGN is on in Settings";
+    return within().sbgn ? "Strict SBGN is set in Settings, Work within" : nt().show.sbgn ? "Strict SBGN is ticked in the palette" : "Strict SBGN is on in Settings";
   }
   function redWhy() {
     return nt().show.rn ? "Process Description only is ticked in the panel" : "Process Description only is on in Settings";
   }
   function sbgnStrict() {
-    return palLangNow() === "pd" && (nt().show.sbgn ? mapStrict() : nt().val.sbgn);
+    return palLangNow() === "pd" && (within().sbgn || (nt().show.sbgn ? mapStrict() : nt().val.sbgn));
+  }
+  function within() {
+    return V.within || {};
+  }
+  function noteSays(target) {
+    if (!V.pairs) return {};
+    var w = within(), fanOff = !V.fanout;
+    return V.pairs(target, { sbgn: sbgnStrict(), cdc: compat(), af: palLangNow() !== "pd", fanOff, fanNone: fanOff && !mapFans(), withinSbgn: !!w.sbgn, withinCdc: !!w.cdc });
   }
   function palLangNow() {
     return palSet.lang === "af" ? "af" : "pd";
@@ -16045,6 +16053,7 @@
     CDC_KEY = "atlas-cd-compatible";
   }
   function compat() {
+    if (within().cdc) return true;
     try {
       return localStorage.getItem(CDC_KEY) === "on";
     } catch (e) {
@@ -16397,15 +16406,16 @@
     });
     pal.querySelector(".m2-ed-plook").hidden = !palLooks();
     var hy = pal.querySelector(".m2-ed-pstrict"), hyc = hy.querySelector("input"), sg = pal.querySelector(".m2-ed-psbgn"), sgc = sg.querySelector("input");
-    var N = nt();
-    hy.hidden = lang !== "pd" || !N.show.rn;
-    sg.hidden = lang !== "pd" || !N.show.sbgn;
+    var N = nt(), Prn = noteSays("rn"), Psg = noteSays("sbgn");
+    hy.hidden = !!Prn.hide || !N.show.rn;
+    sg.hidden = !!Psg.hide || !N.show.sbgn;
     cdInfo(hy, false);
     if (sgc.checked !== sbgnStrict()) sgc.checked = sbgnStrict();
+    palHeld(sg, Psg);
     var pdo = mapPdo();
     if (hyc.checked !== pdo) hyc.checked = pdo;
-    hyc.disabled = sbgnStrict();
-    hy.classList.toggle("m2-ed-poff", sbgnStrict());
+    hyc.disabled = !!Prn.pale;
+    hy.classList.toggle("m2-ed-poff", !!Prn.pale);
     var pb = pal.querySelector(".m2-ed-pprot"), pbc = pb.querySelector("input");
     pb.hidden = !palViews() || !N.show.prot;
     if (palViews()) {
@@ -16415,20 +16425,29 @@
     }
     if (pbc.checked !== protOn) pbc.checked = protOn;
     var pfn = pal.querySelector(".m2-ed-pfan"), pfc = pfn.querySelector("input");
-    pfn.hidden = !N.show.fan || compat() || !(V.fanout || mapFans());
+    var Pfan = noteSays("fan");
+    pfn.hidden = !N.show.fan || !!Pfan.hide;
     if (pfc.checked !== !!V.fanout) pfc.checked = !!V.fanout;
-    pfc.disabled = sbgnStrict();
-    pfn.classList.toggle("m2-ed-poff", sbgnStrict());
+    pfc.disabled = !!Pfan.pale;
+    pfn.classList.toggle("m2-ed-poff", !!Pfan.pale);
     pal.querySelector(".m2-ed-pfoldv").textContent = N.preset;
     sbNotation(pal);
     var cc = pal.querySelector(".m2-ed-pcdc"), ccb = cc.querySelector("input");
     cc.hidden = !N.show.cdc;
     if (ccb.checked !== compat()) ccb.checked = compat();
+    palHeld(cc, noteSays("cdc"));
     if (shared.palShown === k + compat()) return;
     shared.palShown = k + compat();
     if (tool && !palOk(tool.kind)) tool = null;
     palSignsEl.innerHTML = palSigns(palSet0(PALS[k]));
     palBlocks();
+  }
+  function palHeld(row, P) {
+    var c = row.querySelector("input"), l = row.querySelector("label");
+    if (l.dataset.tip == null) l.dataset.tip = l.title;
+    c.disabled = !!P.set;
+    row.classList.toggle("m2-ed-poff", !!P.set);
+    l.title = P.set ? V.withinTip : l.dataset.tip;
   }
   function palLook() {
     var want = palOn() && palLookNow() === "sbgn";
@@ -19031,7 +19050,7 @@
     return h;
   }
   function fans(g) {
-    if (!V.fanout || sbgnStrict() || compat() || nodes2[g].eq) return false;
+    if (noteSays("fan").refuse || nodes2[g].eq) return false;
     var l = nodes2[g].el.getElementsByTagNameNS(Y, "NodeLabel")[0], w = l ? l.textContent.trim().toUpperCase() : "";
     return w === "AND" || w === "OR";
   }
@@ -27920,7 +27939,7 @@
       var r = { label: gate ? "Turn logic gate" : "Turn process", go: function() {
         turn(i);
       } };
-      if (!gate && V.beads && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {
+      if (!gate && V.beads && !noteSays("bead").refuse && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {
         var es = shared.selE.map(function(k) {
           return edges2[k].id;
         }), io = beadIoOpt(), pr = SE.beadPair(shared.text, id, es, io);
@@ -32824,7 +32843,7 @@
       if (es) q.even = function() {
         distribute(es.k, es.ms);
       };
-      if (!V.circles) return q.off ? q : null;
+      if (!V.circles || noteSays("ring").refuse) return q.off ? q : null;
       var lp = h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 ? loopFor(shared.selN.slice(), !!(V.beads && V.circles)) : null;
       var pl = lp && planFor(lp, !!(V.beads && V.circles));
       if (!pl) lp = null;
