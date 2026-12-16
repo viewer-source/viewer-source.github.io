@@ -59,8 +59,10 @@ var TIP = 'Set in Settings, Environment';
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var kept = function (k) { return page.evaluate(function (k) { return localStorage.getItem(k); }, k); };
   var within = async function (v) {   // Environment chosen in Settings (its window left closed, so the edit window stays)
-    v = { '': 'Default', sbgn: 'Strict SBGN / Learning', cdc: 'CellDesigner compatible', both: 'CellDesigner compatible and Strict SBGN' }[v];
+    var two = v === 'both';   // no preset for both limits: Strict SBGN / Learning, then the limit CellDesigner compatible ticked (Custom)
+    v = { '': 'Default', sbgn: 'Strict SBGN / Learning', cdc: 'CellDesigner compatible', both: 'Strict SBGN / Learning' }[v];
     await page.evaluate(function (v) { var s = document.getElementById('m2-set-within'); s.value = v; s.dispatchEvent(new Event('change')); }, v);
+    if (two) await page.evaluate(function () { var c = document.querySelector('#m2-setwin input[data-w="cdc"]'); if (!c.checked) c.click(); });
     await page.waitForTimeout(800);
   };
   var back = async function () {};

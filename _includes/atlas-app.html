@@ -1853,8 +1853,7 @@ page, so its styles keep the base they were made on).
     ['Default', '', { rn: 1, bind: 0, clone: 0 }],   // what a browser starts with: nothing limited, new maps without association or clone markers
     ['All allowed', '', { rn: 1, bind: 1, clone: 1 }],   // nothing limited, new maps with every choice on
     ['CellDesigner compatible', 'cdc', { rn: 1, bind: 1, clone: 0 }],
-    ['Strict SBGN / Learning', 'sbgn', { rn: 0, bind: 1, clone: 1 }],
-    ['CellDesigner compatible and Strict SBGN', 'both', { rn: 0, bind: 1, clone: 1 }]
+    ['Strict SBGN / Learning', 'sbgn', { rn: 0, bind: 1, clone: 1 }]   // both limits ticked by hand: Custom
   ];
   var noteMemo = null;   // { val, preset, within } as kept, read once per change (the editor asks at every paint)
   function noteNow() { if (!noteMemo) { noteMemo = noteGet(); noteMemo.preset = presetNow(); noteMemo.within = withinNow(); } return noteMemo; }

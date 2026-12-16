@@ -68,7 +68,7 @@ var TIP = 'Set in Settings, Environment';
   ok('2. Limits: Strict SBGN, CellDesigner compatible', S.limits.join() === 'sbgn,cdc', S.limits.join());
   ok('2. New maps start with: Process Description only, Association and dissociation, Clone markers', S.rows.join() === 'rn,bind,clone', S.rows.join());
   ok('2. the heads say which way a tick goes; no On CellDesigner maps', S.heads.join('|') === 'Environment (what you can draw)|Limits (a tick takes something away)|New maps start with (a tick means the map has it)', S.heads.join('|'));
-  ok('2. Environment: Default, All allowed, CellDesigner compatible, Strict SBGN / Learning, both; Default now', S.presets.join('|') === 'Default|All allowed|CellDesigner compatible|Strict SBGN / Learning|CellDesigner compatible and Strict SBGN' && S.preset === 'Default', JSON.stringify(S));
+  ok('2. Environment: Default, All allowed, CellDesigner compatible, Strict SBGN / Learning (both limits: Custom); Default now', S.presets.join('|') === 'Default|All allowed|CellDesigner compatible|Strict SBGN / Learning' && S.preset === 'Default', JSON.stringify(S));
 
   // 3. a preset fills every tick, one undo step each; a tick by hand: Custom
   var preset = async function (v) { await page.evaluate(function (v) { var s = document.getElementById('m2-set-within'); s.value = v; s.dispatchEvent(new Event('change')); }, v); await page.waitForTimeout(600); };
