@@ -4530,6 +4530,7 @@ page, so its styles keep the base they were made on).
     (index || []).forEach(function (e) {
       var r = matchMol(q, e);
       if (!r || !byId[e.m] || !!e.s !== !!byId[e.m].shownAs) return;   // the entries of the click data shown: the map's own, or its SBGN-ML's (s)
+      if (!inSight(byId[e.m])) return;   // as the list's own rows: the tab in sight only, a hidden group's maps (Tests) left out
       var g = mols[e.k];
       if (!g) { g = mols[e.k] = { label: e.l, r: r.r, name: r.name, hits: [] }; list.push(g); }
       else if (r.r < g.r) { g.r = r.r; g.name = r.name; }
