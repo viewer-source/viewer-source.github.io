@@ -280,7 +280,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       '<div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', 'CellDesigner compatible', INFO.cdc) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked, a modulation or a logic gate\u2019s output ends on a process only. Unticked (the default), it may also end on an entity (reduced notation)."><input type="checkbox"><span>Process Description only</span></label>', 'Process Description only', INFO.strict) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-pfan" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, an AND or OR gate may have several lines out."><input type="checkbox"><span>Demerging arcs</span></label>', 'Demerging arcs', INFO.fan) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-pfan" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, an AND or OR gate may have several lines out."><input type="checkbox"><span>Demerging arcs (experimental)</span></label>', 'Demerging arcs', INFO.fan) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-ppre"><span>Notation in Settings</span><button type="button" class="m2-ed-pset" title="Settings, Notation" aria-label="Settings, Notation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>' + '</div>' +
       '<div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector('.m2-ed-psigns');
@@ -550,7 +550,10 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       pb.hidden = !palViews() || !N.show.prot;   // only on an Activity Flow map or an empty one (proteinBoxes leaves a map turned PD as it is)
       if (palViews()) { var pf = protFile(); if (pf != null) protOn = pf; k = palKey(); }
       if (pbc.checked !== protOn) pbc.checked = protOn;
-      var pfn = pal.querySelector('.m2-ed-pfan'), pfc = pfn.querySelector('input'); pfn.hidden = !N.show.fan; if (pfc.checked !== !!V.fanout) pfc.checked = !!V.fanout;
+      var pfn = pal.querySelector('.m2-ed-pfan'), pfc = pfn.querySelector('input');
+      pfn.hidden = !N.show.fan || compat() || !(V.fanout || mapFans());   // Settings' tick off: shown only on a map that already has a gate with several lines out; CellDesigner holds none
+      if (pfc.checked !== !!V.fanout) pfc.checked = !!V.fanout;
+      pfc.disabled = sbgnStrict(); pfn.classList.toggle('m2-ed-poff', sbgnStrict());   // out of use under Strict SBGN, its own tick kept
       pal.querySelector('.m2-ed-pfoldv').textContent = N.preset;   // the fold's button: Settings' preset
       sbNotation(pal);
       var cc = pal.querySelector('.m2-ed-pcdc'), ccb = cc.querySelector('input'); cc.hidden = !N.show.cdc;   // hidden on a CellDesigner map (cdFill)
@@ -2257,9 +2260,18 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // Settings' Proposed tick box Demerging arcs: an AND or OR gate may have several lines out (never a NOT
     // gate, a delay or an equivalence)
     function fans(g) {
-      if (!V.fanout || sbgnStrict() || nodes2[g].eq) return false;   // Strict SBGN: the specification's one line out
+      if (!V.fanout || sbgnStrict() || compat() || nodes2[g].eq) return false;   // Strict SBGN: the specification's one line out; CellDesigner's gate has one too
       var l = nodes2[g].el.getElementsByTagNameNS(Y, 'NodeLabel')[0], w = l ? l.textContent.trim().toUpperCase() : '';
       return w === 'AND' || w === 'OR';
+    }
+    var fanMemo;   // whether the map has an AND or OR gate with several lines out, read once per map text (asked at every paint)
+    function mapFans() {
+      if (!fanMemo || fanMemo[0] !== shared.text) {
+        var n = {};
+        edges2.forEach(function (q) { if (roleOf(q.s) === 'gate') n[q.s] = (n[q.s] || 0) + 1; });
+        fanMemo = [shared.text, Object.keys(n).some(function (g) { return n[g] > 1; })];
+      }
+      return fanMemo[1];
     }
     // ---------- the rules table (notation.js), asked by drawing (linkKind) and dragging (core.js takes) alike ----------
     // A line of class cls from node s to node t is put to the table in the notation's terms: each node's kind (ntKind), the

@@ -1904,6 +1904,8 @@ page, so its styles keep the base they were made on).
     });
     var rn = document.querySelector('#m2-setwin input[data-n="rn"]');
     rn.disabled = n.val.sbgn; rn.closest('.m2-set-nrow').classList.toggle('m2-set-npale', n.val.sbgn);   // out of use while Strict SBGN is ticked, its own tick kept
+    var fo = document.getElementById('m2-set-fanout'), foOff = n.val.sbgn || noteVal('cdc', n);
+    fo.disabled = foOff; fo.closest('.m2-set-nrow').classList.toggle('m2-set-npale', foOff);   // Demerging arcs: out of use under Strict SBGN or CellDesigner compatible, its own tick kept
   }
   function noteDo(act) { var was = lsSnap(N_KEYS); act(); lsDid(was, noteRead); noteRead(); }
   function notePreset(name) {
