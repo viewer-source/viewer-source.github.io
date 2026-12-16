@@ -280,7 +280,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       '<div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', 'CellDesigner compatible', INFO.cdc) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked, a modulation or a logic gate\u2019s output ends on a process only. Unticked (the default), it may also end on an entity (reduced notation)."><input type="checkbox"><span>Process Description only</span></label>', 'Process Description only', INFO.strict) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-pfan" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, an AND or OR gate may have several lines out."><input type="checkbox"><span>Demerge links</span></label>', 'Demerge links', INFO.fan) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-pfan" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, an AND or OR gate may have several lines out."><input type="checkbox"><span>Demerging arcs</span></label>', 'Demerging arcs', INFO.fan) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-ppre"><span>Notation in Settings</span><button type="button" class="m2-ed-pset" title="Settings, Notation" aria-label="Settings, Notation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>' + '</div>' +
       '<div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector('.m2-ed-psigns');
@@ -2252,7 +2252,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (h && h.no && want === 'catalysis' && tool.sticky && (g = linkKind(a, b, P, 'stimulation')) && !g.no) return g;
       return h;
     }
-    // Settings' Proposed tick box Demerge links: an AND or OR gate may have several lines out (never a NOT
+    // Settings' Proposed tick box Demerging arcs: an AND or OR gate may have several lines out (never a NOT
     // gate, a delay or an equivalence)
     function fans(g) {
       if (!V.fanout || sbgnStrict() || nodes2[g].eq) return false;   // Strict SBGN: the specification's one line out

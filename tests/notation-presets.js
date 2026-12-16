@@ -88,9 +88,9 @@ function viewerHunks() {
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(600);
   var s0 = await set(), p0 = await shown();
   ok('1. Settings, Notation: preset All allowed, six ticks, seven eyes, four headings', s0.preset === 'All allowed' && Object.keys(s0.rows).length === 6 && Object.keys(s0.eyes).length === 7 && s0.heads === 'Limits|New maps start with|Proposed extensions|On CellDesigner maps', s0);
-  ok('1. All allowed: every eye open, no limit ticked, Demerge links ticked, Process Description only named so', Object.keys(s0.eyes).every(function (k) { return s0.eyes[k]; }) && !s0.rows.cdc && !s0.rows.sbgn && !s0.rows.rn && s0.fan && s0.pdo === 'Process Description only', s0);
+  ok('1. All allowed: every eye open, no limit ticked, Demerging arcs ticked, Process Description only named so', Object.keys(s0.eyes).every(function (k) { return s0.eyes[k]; }) && !s0.rows.cdc && !s0.rows.sbgn && !s0.rows.rn && s0.fan && s0.pdo === 'Process Description only', s0);
   ok('1. All allowed, the default: Process on its line and Circles ticked', s0.bead && s0.ring, s0);
-  ok('2. the panel: every notation tick, Demerge links, no Show sites; the fold names All allowed', p0.pcdc && p0.psbgn && p0.pstrict && p0.pbind && p0.pclone && p0.pfan && !p0.psites && p0.fold === 'All allowed', p0);
+  ok('2. the panel: every notation tick, Demerging arcs, no Show sites; the fold names All allowed', p0.pcdc && p0.psbgn && p0.pstrict && p0.pbind && p0.pclone && p0.pfan && !p0.psites && p0.fold === 'All allowed', p0);
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(300);
   await page.click('.m2-ed-pfoldb'); await page.waitForTimeout(300);
   var fc = await page.evaluate(function () { return document.querySelector('.m2-ed-pfoldin').hidden && document.querySelector('.m2-ed-pfoldb').getAttribute('aria-expanded') === 'false' && !localStorage.getItem('atlas-ed-notation-open'); });
@@ -105,10 +105,10 @@ function viewerHunks() {
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(400);
   await choose('Learning SBGN');
   var s1 = await set(), p1 = await shown();
-  ok('3. Learning SBGN: every eye crossed; Strict SBGN, Process Description only, association, clone markers, the unit on; Demerge links off', Object.keys(s1.eyes).every(function (k) { return !s1.eyes[k]; }) && s1.rows.sbgn && s1.rows.rn && s1.rows.bind && s1.rows.clone && s1.rows.prot && s1.cdsbgn && !s1.fan, s1);
+  ok('3. Learning SBGN: every eye crossed; Strict SBGN, Process Description only, association, clone markers, the unit on; Demerging arcs off', Object.keys(s1.eyes).every(function (k) { return !s1.eyes[k]; }) && s1.rows.sbgn && s1.rows.rn && s1.rows.bind && s1.rows.clone && s1.rows.prot && s1.cdsbgn && !s1.fan, s1);
   ok('3. Learning SBGN: Process on its line and Circles off, kept so', !s1.bead && !s1.ring && await page.evaluate(function () { return localStorage.getItem('atlas-proposed-bead') === 'off' && localStorage.getItem('atlas-proposed-circle') === 'off'; }), s1);
   ok('3. Learning SBGN panel: no tick, the fold names Learning SBGN', !p1.pcdc && !p1.psbgn && !p1.pstrict && !p1.pbind && !p1.pclone && !p1.pfan && p1.fold === 'Learning SBGN', p1);
-  ok('3. kept: Replace on, Demerge links off', await page.evaluate(function () { return localStorage.getItem('atlas-cd-sbgn-open') === 'on' && localStorage.getItem('atlas-proposed-fanout') === 'off'; }));
+  ok('3. kept: Replace on, Demerging arcs off', await page.evaluate(function () { return localStorage.getItem('atlas-cd-sbgn-open') === 'on' && localStorage.getItem('atlas-proposed-fanout') === 'off'; }));
   await undo();
   var s2 = await set(), p2 = await shown();
   ok('4. Cmd+Z: All allowed again, one step', s2.preset === 'All allowed' && s2.bead && s2.ring && JSON.stringify(s2.rows) === JSON.stringify(s0.rows) && JSON.stringify(p2) === JSON.stringify(p0), { s: s2, p: p2 });
@@ -125,7 +125,7 @@ function viewerHunks() {
   await choose('All allowed');
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(400); await page.click('.m2-ed-pfan input'); await page.waitForTimeout(400); await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(400);
   var s6 = await set();
-  ok('8. the panel tick sets Settings, Demerge links (off, Custom)', !s6.fan && s6.preset === 'Custom' && await page.evaluate(function () { return localStorage.getItem('atlas-proposed-fanout') === 'off'; }), s6);
+  ok('8. the panel tick sets Settings, Demerging arcs (off, Custom)', !s6.fan && s6.preset === 'Custom' && await page.evaluate(function () { return localStorage.getItem('atlas-proposed-fanout') === 'off'; }), s6);
   await choose('All allowed');
   await page.click('#m2-set-ring'); await page.waitForTimeout(300);
   var s6b = await set();
