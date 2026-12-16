@@ -1,13 +1,13 @@
 // Map text (Settings, Display): Under the map (the default) keeps the name, ID and text under the map with no (i)
-// among the icons; In a window moves them into a window over the map, opened by the (i), closed by Esc, the cross or
-// a click outside; the choice is kept on reloading, undone by Cmd+Z, and back to Under the map puts them back.
+// among the icons; In a window moves them into a window over the map, opened by the (i), closed by Esc or the cross; it stays open while
+// a map is chosen in the list, its text following; the choice is kept on reloading, undone by Cmd+Z, and back to Under the map puts them back.
 //   node tests/map-text-window.js [page address]
 require('./lib/side-left.js');
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];
 var NOISE = require('./lib/noise.js');
 var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn';
 (async function () {
-  var b = await engine.launch(), bad = 0, errs = [];
+  var textW = 0, b = await engine.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   var page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
   page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
@@ -33,12 +33,16 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   ok('the (i) opens the window', await winOpen());
   var t = await page.evaluate(function () { return [document.getElementById('m2-title').textContent, document.querySelector('#m2-textwin').getBoundingClientRect().width, document.querySelector('#m2-textwin .m2-tw-box').getBoundingClientRect().width]; });
   ok('the window holds the map\'s name', t[0].length > 0, t[0]);
-  ok('the window is wide (860 px at the page\'s size)', Math.abs(t[2] - 860 * (await page.evaluate(function () { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zoom')) || 1; }))) < 4 || (t[2] >= 700 && t[2] <= 870), String(t[2]));
+  var g = await page.evaluate(function () {
+    var v = document.getElementById('m2-view').getBoundingClientRect(), w = document.getElementById('m2-textwin').getBoundingClientRect(), x = document.getElementById('m2-text').getBoundingClientRect();
+    return { vl: v.left, vr: v.right, vt: v.top, vb: v.bottom, wl: w.left, wr: w.right, wt: w.top, wb: w.bottom, tw: x.width, bg: getComputedStyle(document.getElementById('m2-textwin')).backgroundColor };
+  });
+  ok('the window covers the map window\'s height', Math.abs(g.wt - g.vt) < 2 && Math.abs(g.wb - g.vb) < 2, JSON.stringify(g));
+  ok('the window reaches past the map window\'s sides', g.wl < g.vl && g.wr > g.vr && g.vl - g.wl < 24, JSON.stringify(g));
+  ok('nothing greyed behind it', g.bg === 'rgba(0, 0, 0, 0)' || g.bg === 'transparent', g.bg);
+  textW = g.tw;
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   ok('Esc closes it', !(await winOpen()));
-  await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(200);
-  await page.mouse.click(20, 880); await page.waitForTimeout(200);
-  ok('a click outside closes it', !(await winOpen()));
   await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(200);
   await page.click('#m2-tw-close'); await page.waitForTimeout(200);
   ok('the cross closes it', !(await winOpen()));
@@ -46,6 +50,12 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   await page.click('#m2-rail .m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(300);
   await page.evaluate(function () { var items = [].slice.call(document.querySelectorAll('.m2-item')); var o = items.filter(function (x) { return !x.classList.contains('m2-on') && x.offsetParent; })[0]; o && o.click(); });
   await page.waitForFunction(function (t0) { return document.getElementById('m2-title').textContent !== t0; }, title0, { timeout: 30000 }).catch(function () {});
+  await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(200);
+  await page.click('#m2-rail .m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(300);
+  title0 = await page.$eval('#m2-title', function (e) { return e.textContent; });
+  await page.evaluate(function () { var o = [].slice.call(document.querySelectorAll('.m2-item')).filter(function (x) { return !x.classList.contains('m2-on') && x.offsetParent; })[0]; o && o.click(); });
+  await page.waitForFunction(function (t0) { return document.getElementById('m2-title').textContent !== t0; }, title0, { timeout: 30000 }).catch(function () {});
+  ok('a map chosen in the list with the window open: the window stays open', await winOpen());
   ok('another map: the window\'s text follows it', (await page.$eval('#m2-title', function (e) { return e.textContent; })) !== title0 && (await where()) === 'window');
   await load();
   ok('kept on reloading: the text in the window, the (i) shown', (await where()) === 'window' && (await iShown()));
@@ -54,6 +64,8 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   await page.selectOption('#m2-set-mtext', 'below'); await page.waitForTimeout(400);
   ok('Under the map again: the text under the map, no (i)', (await where()) === 'below' && !(await iShown()));
   var order = await page.evaluate(function () { var d = document.getElementById('m2-downloads'); return [d.nextElementSibling.id, d.nextElementSibling.nextElementSibling.id, d.nextElementSibling.nextElementSibling.nextElementSibling.id].join(','); });
+  var tw0 = await page.$eval('#m2-text', function (e) { return e.getBoundingClientRect().width; });
+  ok('the text as wide in the window as under the map', Math.abs(tw0 - textW) < 6, tw0 + ' under, ' + textW + ' in the window');
   ok('the name, ID and text back in their order after the downloads', order === 'm2-title,m2-mapid,m2-text', order);
   await page.mouse.click(700, 400); await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await page.waitForTimeout(400);
   ok('Cmd+Z undoes the choice: back in the window', (await where()) === 'window', await where());
