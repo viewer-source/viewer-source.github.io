@@ -2,7 +2,7 @@ import { formatOfMap, shared, V } from './state.js';
 import { dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
-import { NEW_ID, sbOwnEntry, sbOwnKind } from './sbgn.js';
+import { NEW_ID, sbOwnEntry, sbOwnKind, sbUpAuto } from './sbgn.js';
 import { keepAsked, keepGate, opsAll, opsDone, opsHas, opsKeep } from './outbox.js';
 import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntries, packPlan, pngSize, settleGlyphs, svgPixels, unzip, zip } from './minerva.js';
 import { ask, tell } from './say.js';
@@ -1492,7 +1492,7 @@ import { ask, tell } from './say.js';
       var why = function (f, e) { var r = rowOf(f), w = e && e.message ? e.message : String(e); if (r) r.why = w; else b.rows.push({ name: f.name, f: f, why: w }); };
       return picked.reduce(function (p, f) {
         if (/\.zip$/i.test(f.name) && !f.zipPath) return p.then(function () { return openZip(f); }).then(function () { gone(f); b.done++; }, function (e) { why(f, e); b.done++; });   // a group of its own, added on its own
-        return p.then(function () { return f.text(); }).then(function (t) {
+        return p.then(function () { return f.text(); }).then(sbUpAuto).then(function (t) {
           var drawn = f.drawn ? Promise.resolve(f.drawn) : drawText(t, null, 'adding');   // a project's maps drawn already (openZip)
           if (gh) return drawn.then(function (d) {   // with a token: to the site, shown from here until built
             var ext = siteExt(t), title = freeTitle(f.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ''), group || '', fmtOfText(t), out.filter(function (o) { return fmtOfText(o.t) === fmtOfText(t); }).map(function (o) { return o.title; }));

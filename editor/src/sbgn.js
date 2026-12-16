@@ -209,6 +209,25 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         }
       };
     }
+    // An SBGN-ML Process Description file added that uses association and dissociation but writes no choice in the
+    // viewer's drawing extension (another tool's file): where its glyphs read as on (sbgn_edit choices: more than half of its bindings drawn as
+    // them), the choice is written and the rule decides every process,
+    // its own included, so the map is automatic from the start and reading and editing show the same. A file that the
+    // rule leaves as it is comes in unchanged
+    function sbUpAuto(t) {
+      var empty = '<sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map language="process description"></map></sbgn>';
+      if (!/<([\w.-]+:)?sbgn[\s>]/.test(t) || !/class\s*=\s*["'](association|dissociation)["']/.test(t)) return t;
+      return sbpy().then(function (E) {
+        try {
+          if (!E || (E.isAf && E.isAf(t))) return t;
+          var c = E.choices(t), t1 = t, said = function (k) { return new RegExp('<([\\w.-]+:)?drawing\\s[^>]*\\s' + k + '\\s*=').test(t); };
+          if (c.association && !said('association')) t1 = E.setChoice(t1, 'association', 'on');
+          if (t1 === t) return t;
+          var t2 = E.binding(empty, t1);   // against an empty map: every process decided by the rule (clone markers as the file has them)
+          return t2 === t1 ? t : t2;
+        } catch (e) { return t; }   // the file as it came
+      }, function () { return t; });
+    }
     export function __start() { __run1(); __run2(); __run3(); __run5(); __run6(); __run7(); }   // the part's statements, in their order
     // SBGN-ML's format object (state.js formats): the file written from the one opened with the moves of the GraphML
     // why an SBGN-ML file cannot be drawn, in a reader's words: the reader's own errors keep the converter's Python
@@ -301,4 +320,4 @@ import { sbJs, sbScript, sbpy } from './engines.js';
       if (isSbml(text())) e.layoutOnly = true;
       return e;
     }
-    export { GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbFormat, sbClasses, sbOwnKind, sbOwnEntry };
+    export { sbUpAuto, GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbFormat, sbClasses, sbOwnKind, sbOwnEntry };

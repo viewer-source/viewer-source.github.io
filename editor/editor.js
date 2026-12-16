@@ -2298,6 +2298,26 @@
       }
     };
   }
+  function sbUpAuto(t) {
+    var empty = '<sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map language="process description"></map></sbgn>';
+    if (!/<([\w.-]+:)?sbgn[\s>]/.test(t) || !/class\s*=\s*["'](association|dissociation)["']/.test(t)) return t;
+    return sbpy().then(function(E) {
+      try {
+        if (!E || E.isAf && E.isAf(t)) return t;
+        var c = E.choices(t), t1 = t, said = function(k) {
+          return new RegExp("<([\\w.-]+:)?drawing\\s[^>]*\\s" + k + "\\s*=").test(t);
+        };
+        if (c.association && !said("association")) t1 = E.setChoice(t1, "association", "on");
+        if (t1 === t) return t;
+        var t2 = E.binding(empty, t1);
+        return t2 === t1 ? t : t2;
+      } catch (e) {
+        return t;
+      }
+    }, function() {
+      return t;
+    });
+  }
   function __start3() {
     __run13();
     __run22();
@@ -11992,7 +12012,7 @@
       });
       return p.then(function() {
         return f.text();
-      }).then(function(t) {
+      }).then(sbUpAuto).then(function(t) {
         var drawn = f.drawn ? Promise.resolve(f.drawn) : drawText(t, null, "adding");
         if (gh2) return drawn.then(function(d) {
           var ext2 = siteExt(t), title = freeTitle(f.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ""), group || "", fmtOfText(t), out.filter(function(o) {
