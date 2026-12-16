@@ -1,11 +1,11 @@
-// Settings, Editing, Proposed: Demerging arcs (an AND or OR gate with several lines out). On Testing
-// Glycolysis SBGN-ML: unticked (the default), an AND gate's second line out is refused; ticked, it is made, and the
+// Settings, Proposed extensions: Demerging arcs (an AND or OR gate with several lines out). On a listed SBGN-ML PD
+// map: unticked (set so at the start; ticked is the default since All allowed), an AND gate's second line out is refused; ticked, it is made, and the
 // SBGN-ML text holds both arcs from the gate; a NOT gate keeps one line out either way; unticked again, the lines the
 // map holds stay. The tick box is undone by Cmd+Z as every setting. Nothing is saved (no token).
 //   node tests/fanout.js [address]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
-var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn';
+var url = process.argv[2] || 'https://viewer-source.github.io/#camkii-shuttle-pd-orthogonal';
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
@@ -28,7 +28,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
     var v = await page.isChecked('#m2-set-fanout'); await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(800); return v;
   };
   await page.goto(url, { waitUntil: 'load' });
-  await page.evaluate(function () { localStorage.removeItem('atlas-proposed-fanout'); localStorage.removeItem('atlas-cd-compatible'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
+  await page.evaluate(function () { localStorage.setItem('atlas-proposed-fanout', 'off'); localStorage.removeItem('atlas-cd-compatible'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="and"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(2000);
