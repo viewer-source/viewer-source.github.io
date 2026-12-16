@@ -155,7 +155,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   ok('C no offline line', !/^Offline/.test(await line()), await line());
   ok('C clouds gone', !(await cloud(GLY)) && !(await cloud(MUS)));
   if (process.env.DEBUG) console.log('   C line: ' + (await line()) + ' / ed ' + (await M.waiting(page)));
-  ok('C said once as sent', /from your last visit sent to GitHub/.test(await line()), await line());
+  ok('C nothing said on sending (a routine outcome)', !/sent to GitHub/.test(await line()), await line());
   ok('C still renamed in the list', (await nameOf(GLY)).indexOf('Glycolysis X') >= 0);
 
   console.log('# D: a group renamed offline');
@@ -211,8 +211,10 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   S.net = 'down'; S.dialogs.length = 0;
   await menu(listSel(MUS), 'Rename map'); await typeIn('Muscle renamed');
   delete f['maps/' + MUS + '.md'];   // its page gone on GitHub meanwhile
+  var g0 = (await M.list(page)).length;
   S.net = 'up'; await online();
-  ok('G said once', S.dialogs.length === 1 && /Not changed on GitHub/.test(S.dialogs[0]), S.dialogs.join(' || '));
+  var gSaid = (await M.list(page)).slice(g0).filter(function (e) { return /Not changed on GitHub/.test(e.text); });
+  ok('G said once, as a note, no pop-up', gSaid.length === 1 && gSaid[0].where === 'note' && !S.dialogs.length, JSON.stringify(gSaid) + ' / ' + S.dialogs.join(' || '));
   ok('G let go', !(await ops()).length, (await ops()).join(' '));
   ok('G the list back', (await nameOf(MUS)).indexOf('Muscle renamed') < 0, await nameOf(MUS));
 
@@ -263,16 +265,20 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   var hasEx = !!(await page.$('.m2-cx button:text-is("Restore example maps")'));
   if (!hasEx) { await page.keyboard.press('Escape'); ok('K Restore example maps offered on the list', false); }
   else {
+    var k0 = (await M.list(page)).length;
     await page.click('.m2-cx button:text-is("Restore example maps")'); await page.waitForTimeout(2500);
-    ok('K Restore example maps: said once that it was not done', S.dialogs.length === 1 && /not restored/.test(S.dialogs[0]), S.dialogs.join(' || '));
+    var kSaid = (await M.list(page)).slice(k0).filter(function (e) { return /not restored/.test(e.text); });
+    ok('K Restore example maps: said once that it was not done, as a note', kSaid.length === 1 && kSaid[0].where === 'note' && !S.dialogs.length, JSON.stringify(kSaid) + ' / ' + S.dialogs.join(' || '));
     ok('K Restore example maps: nothing kept to send later', !(await ops()).length, (await ops()).join(' '));
   }
   S.dialogs.length = 0;
   var unread = 'test-pdh-graphml';
   if (await shown(unread)) {
+    var c0 = (await M.list(page)).length;
     await menu(listSel(unread), 'Make a copy'); await page.waitForTimeout(3000);
     if (process.env.DEBUG) console.log('   K copy: ' + S.dialogs.join(' || ') + ' / ops ' + (await ops()).join(' '));
-    ok('K Make a copy of a site map not read: said once that no copy was made', S.dialogs.length === 1 && /No copy made/.test(S.dialogs[0]), S.dialogs.join(' || '));
+    var cSaid = (await M.list(page)).slice(c0).filter(function (e) { return /No copy made/.test(e.text); });
+    ok('K Make a copy of a site map not read: said once that no copy was made, as a note', cSaid.length === 1 && cSaid[0].where === 'note' && !S.dialogs.length, JSON.stringify(cSaid) + ' / ' + S.dialogs.join(' || '));
     ok('K Make a copy: nothing kept to send later', !(await ops()).length, (await ops()).join(' '));
   } else console.log('skip  K Make a copy: ' + unread + ' not in the list');
   S.net = 'up';

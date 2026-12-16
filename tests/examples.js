@@ -12,7 +12,8 @@
 //   node tests/examples.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
-require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
+require('./lib/show-hidden.js');
+var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
@@ -172,7 +173,8 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   await page.click('.m2-cx button:text-is("Restore example maps")'); await page.waitForTimeout(800);
   ok('5. within a second, GitHub not answered yet: the example back in the list', (await ids()).indexOf('test-srebp-celldesigner') >= 0);
   await page.waitForTimeout(16000);   // two slow tree reads, one after the other
-  ok('5. GitHub refused: said, and the example back in Deleted', alerts.some(function (a) { return /not restored/.test(a); }) && (await ids()).indexOf('test-srebp-celldesigner') < 0, alerts.join(' | '));
+  var said5 = (await M.list(page)).map(function (e) { return e.text; });
+  ok('5. GitHub refused: said, and the example back in Deleted', said5.some(function (a) { return /not restored/.test(a); }) && !alerts.length && (await ids()).indexOf('test-srebp-celldesigner') < 0, said5.concat(alerts).join(' | '));
   slow = 0; refuse = false;
 
   // 6. a site group renamed, then the examples restored

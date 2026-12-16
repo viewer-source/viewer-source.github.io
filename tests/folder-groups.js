@@ -175,12 +175,12 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   // 8. a name taken in the folder: refused, nothing changed
   await put({ 'Project/fg-a.xml': '<notes>the reader\'s own file</notes>', 'Crate/keep.txt': 'kept' });
   await menu(MP('fg-a'), ['Move to', 'Project']);
-  var st8 = said.join(' / '), d8 = await disk();
+  var st8 = said.concat((await M.list(page)).map(function (e) { return e.text; })).join(' / '), d8 = await disk();
   ok('8a. fg-a to Project (a file fg-a.xml there): refused, said', (await groupOf('fg-a')) === 'Box' && has(d8, 'Box/fg-a.xml') && /fg-a.xml not moved/.test(st8), st8 + ' | ' + d8.join(' '));
   var txt = await page.evaluate(function () { return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('fg-maps'); }).then(function (d) { return d.getDirectoryHandle('Project'); }).then(function (d) { return d.getFileHandle('fg-a.xml'); }).then(function (h) { return h.getFile(); }).then(function (f) { return f.text(); }); });
   ok('8b. the reader\'s file left as it was', /reader's own/.test(txt), txt.slice(0, 80));
   await menu(G('Box'), ['Rename group']); await named('Crate');
-  var st8c = said.join(' / ');
+  var st8c = said.concat((await M.list(page)).map(function (e) { return e.text; })).join(' / ');
   ok('8c. Box renamed Crate where a folder Crate is: refused, said', !!(await page.$(G('Box'))) && has(await disk(), 'Box/fg-a.xml') && has(await disk(), 'Crate/keep.txt') && /Crate not moved/.test(st8c), (await heads()).join('|') + ' | ' + st8c);
 
   // 9. a new map in a group

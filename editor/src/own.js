@@ -5,7 +5,7 @@ import { noLayout } from './graphml.js';
 import { NEW_ID, sbOwnEntry, sbOwnKind, sbUpAuto } from './sbgn.js';
 import { keepAsked, keepGate, opsAll, opsDone, opsHas, opsKeep } from './outbox.js';
 import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntries, packPlan, pngSize, settleGlyphs, svgPixels, unzip, zip } from './minerva.js';
-import { ask, tell } from './say.js';
+import { ask } from './say.js';
 
     // ---------- the reader's own storage (editor/src/own.js) ----------
     // What a reader without a GitHub token keeps (three layers: this browser, a folder on the computer,
@@ -225,12 +225,12 @@ import { ask, tell } from './say.js';
       V.refreshMine();
       return p;
     }
-    function pubsTo(pubs) { Object.keys(pubs).forEach(function (g) { pubGroupTo(pubs[g], g).catch(function (e) { tell(pubSay(e, 'Published maps not moved to ' + (g || 'the top') + ' on the website')); }); }); }
+    function pubsTo(pubs) { Object.keys(pubs).forEach(function (g) { pubGroupTo(pubs[g], g).catch(function (e) { warn(pubSay(e, 'Published maps not moved to ' + (g || 'the top') + ' on the website')); }); }); }
     function pagesTo(list, ex) {   // [[id, group]]: their pages given those groups, one commit (ex: ids marked example again)
       if (!list.length) return Promise.resolve();
       var ids = list.map(function (x) { return x[0]; }), gs = {};
       list.forEach(function (x) { gs[x[0]] = x[1]; });
-      return opSend('group', { ids: ids, g: list[0][1], gs: gs, ex: ex || null }, ids).catch(function (e) { tell('Groups changed in this browser only. Not on GitHub (' + (e && e.message ? e.message : e) + ').'); });
+      return opSend('group', { ids: ids, g: list[0][1], gs: gs, ex: ex || null }, ids).catch(function (e) { warn('Groups changed in this browser only. Not on GitHub (' + (e && e.message ? e.message : e) + ').'); });
     }
     function siteGroupTo(ids, g, ex, gs) {   // maps/<id>.md of every map given: group g (gs: each its own), example: dropped; one commit on the pages as
       // the commit read has them (a page gone meanwhile left out), three tries
@@ -486,7 +486,7 @@ import { ask, tell } from './say.js';
           if (repo() && token() && canRename(m, true) && !ownGroup(g)) g = g.replace(/["\\]/g, '');
           V.setMoved(id, g);
           if (repo() && token() && canRename(m, true) && !ownGroup(g)) sent = toSiteGroup(id, g, k, before === true ? many || 1 : 0).then(function () { return true; }, function (e) {
-            if (!e || !e.noPage) tell((m.topic || m.title) + ' moved in this browser only. Not on GitHub (' + (e && e.message ? e.message : e) + ').');
+            if (!e || !e.noPage) warn((m.topic || m.title) + ' moved in this browser only. Not on GitHub (' + (e && e.message ? e.message : e) + ').');
             return false;
           });
         }
@@ -570,7 +570,7 @@ import { ask, tell } from './say.js';
         if (r.site && !(r.pub && local)) {   // its page on the site too, the list's name over the site's until the build has it
           var sid = r.site, was0 = renamed[sid] ? renamed[sid].was : r.siteTitle || shown;
           renamed[sid] = { was: was0, to: v };
-          var sent = (r.pub ? pubName(sid, v) : toSiteName(sid, shown, v)).catch(function (e) { delete renamed[sid]; tell(r.pub ? pubSay(e, shown + ' renamed in this browser only. Not on the website') : shown + ' renamed in this browser only. Not on GitHub (' + (e && e.message ? e.message : e) + ').'); });
+          var sent = (r.pub ? pubName(sid, v) : toSiteName(sid, shown, v)).catch(function (e) { delete renamed[sid]; warn(r.pub ? pubSay(e, shown + ' renamed in this browser only. Not on the website') : shown + ' renamed in this browser only. Not on GitHub (' + (e && e.message ? e.message : e) + ').'); });
         }
         if (V.current && V.current.id === m.id) {   // the map on screen, and the editor's own name of it
           document.getElementById('m2-title').textContent = v;
@@ -584,7 +584,7 @@ import { ask, tell } from './say.js';
         var was = renamed[m.id] ? renamed[m.id].was : shown;
         renamed[m.id] = { was: was, to: v };
         var pub = isPub(m);
-        return (pub ? pubName(m.id, v) : toSiteName(m.id, shown, v)).catch(function (e) { delete renamed[m.id]; V.refreshMine(); tell(pub ? pubSay(e, shown + ' not renamed') : shown + ' not renamed (' + (e && e.message ? e.message : e) + ').'); });
+        return (pub ? pubName(m.id, v) : toSiteName(m.id, shown, v)).catch(function (e) { delete renamed[m.id]; V.refreshMine(); warn(pub ? pubSay(e, shown + ' not renamed') : shown + ' not renamed (' + (e && e.message ? e.message : e) + ').'); });
       }
     }
     function freeFile(name) {   // a file name no map of the reader's has (-2, -3, ... before the extension)
@@ -622,14 +622,14 @@ import { ask, tell } from './say.js';
     }
     function backUndo(done) {   // editing of one of them ends first, as backRun's does: the draft is put back under no editor
       var ed = V.grid.classList.contains('m2-editing') && V.chosen && done.some(function (x) { return x.id === V.chosen.id; }), st = document.getElementById('m2-ed-stop');
-      if (ed && (!st || st.hidden)) { tell('Not undone while the map is being edited. Leave editing, then undo.'); return Promise.resolve(); }
+      if (ed && (!st || st.hidden)) { warn('Not undone while the map is being edited. Leave editing, then undo.'); return Promise.resolve(); }
       if (ed) st.click();
       return new Promise(function (res) { setTimeout(res, ed ? 300 : 0); }).then(function () {
         return Promise.all(done.map(function (x) {
           var c = V.byId[x.copy]; if (c) erase([c]);
           return draftPut(x.id, Object.assign({}, x.d)).then(function () { return folderMove(x.id, false); });
         }));
-      }).catch(function (e) { tell('Back to the website\'s version not undone (' + (e && e.message ? e.message : e) + ').'); }).then(function () {
+      }).catch(function (e) { warn('Back to the website\'s version not undone (' + (e && e.message ? e.message : e) + ').'); }).then(function () {
         V.refreshMine();
         var c = V.current && V.byId[V.current.id];
         if (c && done.some(function (x) { return x.id === c.id; }) && !V.grid.classList.contains('m2-editing')) V.put(c, true);   // shown with its changes again
@@ -652,7 +652,7 @@ import { ask, tell } from './say.js';
               .then(function (r) { done.push({ id: m.id, d: d, copy: r.id }); var c = V.byId[r.id]; return c ? bin(c, true) : null; })
               .then(function () { return folderMove(m.id, true); })   // the map's edited file in the folder to its Deleted too: the folder holds no changed file under the website map's name
               .then(function () { return unkeep(m.id); });
-          }).catch(function (e) { tell(mapName(m) + ' not set back to the website\'s version (' + (e && e.message ? e.message : e) + ').'); });
+          }).catch(function (e) { warn(mapName(m) + ' not set back to the website\'s version (' + (e && e.message ? e.message : e) + ').'); });
         }, Promise.resolve());
       }).then(function () {
         V.refreshMine();
@@ -664,7 +664,7 @@ import { ask, tell } from './say.js';
       if (naming) naming(true);
       var m = V.byId[id]; if (!m || !canCopy(m)) return;
       var r0 = m.mine ? mine[id] : null;
-      return copyOf(m, null, 'Copy of ' + (r0 ? r0.title : m.topic || m.title), true).catch(function (e) { tell('No copy made (' + (e && e.message ? e.message : e) + ').'); });
+      return copyOf(m, null, 'Copy of ' + (r0 ? r0.title : m.topic || m.title), true).catch(function (e) { warn('No copy made (' + (e && e.message ? e.message : e) + ').'); });
     }
     // a map of the reader's made from map m, right under it in its group, in every way maps are kept (GitHub with a token,
     // else this browser and the folder): its text, t() (no t: m's text now), named name (made free in the group); go (or
@@ -892,7 +892,7 @@ import { ask, tell } from './say.js';
         }).catch(function (e) {
           examplesPut(was);
           var k = listPast.indexOf(step); if (k >= 0) listPast.splice(k, 1);   // nothing restored: no step left to undo
-          tell('Example maps not restored (' + (e && e.message ? e.message : e) + ').');
+          warn('Example maps not restored (' + (e && e.message ? e.message : e) + ').');
         });
       }
       step.undo = function () {
@@ -900,8 +900,8 @@ import { ask, tell } from './say.js';
           if (!gh || !done) { examplesPut(was); return; }
           return examplesBack(done).then(function (kept) {
             examplesPut(was);
-            if (kept.length) tell('Restore undone, except for maps changed since: ' + kept.join(', ') + '.');
-          }, function (e) { tell('Restore not undone (' + (e && e.message ? e.message : e) + '). Your earlier edits are in the map\'s history on GitHub.'); });
+            if (kept.length) warn('Restore undone, except for maps changed since: ' + kept.join(', ') + '.');
+          }, function (e) { warn('Restore not undone (' + (e && e.message ? e.message : e) + '). Your earlier edits are in the map\'s history on GitHub.'); });
         });
       };
       step.redo = function () { done = null; fwd = run(); return fwd; };
@@ -1086,7 +1086,7 @@ import { ask, tell } from './say.js';
             if (++tries < 100 && location.hash === '#' + r.id) setTimeout(edit, 50);   // not once another map is chosen
           })();
         });
-      }).catch(function (e) { tell('New map not made (' + (e && e.message ? e.message : e) + ').'); })
+      }).catch(function (e) { warn('New map not made (' + (e && e.message ? e.message : e) + ').'); })
         .then(function () { making = false; });
     }
     // a map's name typed in place (any map):
@@ -1200,7 +1200,7 @@ import { ask, tell } from './say.js';
       m.publishedAt = 'live'; liveNow[id] = 1;   // liveNow: the list's next rows know it before the private maps are read again (isLive)
       if (c) c.meta = Object.assign({}, meta0, { public: name, published: 'live' });   // the kept row too: privSaved's fast path rebuilds the row from it, which would find the map not live at the next save
       return siteFront(id, { set: { public: JSON.stringify(name), published: JSON.stringify('live') } }, 'Map edited on the website in the viewer')
-        .catch(function (e) { if (e === WAIT) return; m.publishedAt = was; delete liveNow[id]; if (c) c.meta = meta0; m.liveRefused = true; V.refreshMine(); tell(pubSay(e, 'The website does not follow this map', true)); });   // a Website row renamed shows the build's name again   // the bar's notice gone with it (its next look)
+        .catch(function (e) { if (e === WAIT) return; m.publishedAt = was; delete liveNow[id]; if (c) c.meta = meta0; m.liveRefused = true; V.refreshMine(); warn(pubSay(e, 'The website does not follow this map', true)); });   // a Website row renamed shows the build's name again   // the bar's notice gone with it (its next look)
     }
     function markGo(m, what, id, name, was, nx) {   // the map's state taken when the question is answered; nx: the ID lines this Publish writes (idNext)
       var ib = nx ? idBack(m) : null;
@@ -1220,7 +1220,7 @@ import { ask, tell } from './say.js';
       var at = null, e;
       var queued = function () { if (opsIds().indexOf(id) >= 0) throw new Error('its latest changes are not on GitHub yet. Try again in a moment'); };   // a rename or move of it still in the list's outbox: the commit taken now would publish its name and group before it
       var fwd = (what === 'unpublish' ? write(off, msg) : Promise.resolve().then(queued).then(siteHead).then(function (h) { at = h; return markOnGh(m, h); }).then(function () { return write(lines(at, nx), msg); }))
-        .catch(function (err) { if (err === WAIT) return; listPast.splice(listPast.indexOf(e) >>> 0, 1); tell(pubSay(err, what === 'unpublish' ? 'Not unpublished' : 'Not published', true)); throw err; });   // WAIT: kept in the outbox, sent later, the step kept
+        .catch(function (err) { if (err === WAIT) return; listPast.splice(listPast.indexOf(e) >>> 0, 1); warn(pubSay(err, what === 'unpublish' ? 'Not unpublished' : 'Not published', true)); throw err; });   // WAIT: kept in the outbox, sent later, the step kept
       var back = function () { return what === 'publish' ? write(off, 'Map unpublished in the viewer') : write(lines(was, ib), what === 'changes' ? 'Published version put back in the viewer' : 'Map published again in the viewer'); };
       var again = function () { return what === 'unpublish' ? write(off, msg) : write(lines(at, nx), msg); };
       e = { undo: function () { return fwd.then(back).catch(pubFail('Not undone', true)); }, redo: function () { return again().catch(pubFail('Not redone', true)); } };
@@ -1239,7 +1239,7 @@ import { ask, tell } from './say.js';
       };
       return go();
     }
-    function pubFail(what, data) { return function (e) { if (e !== WAIT) tell(pubSay(e, what, data)); }; }   // an undo or redo refused: said (the list's steps swallow a throw)
+    function pubFail(what, data) { return function (e) { if (e !== WAIT) warn(pubSay(e, what, data)); }; }   // an undo or redo refused: said (the list's steps swallow a throw)
     function pubSay(e, what, data) { return what + ' (' + (e && (e.status === 401 || e.status === 403 || e.status === 404) ? 'the token cannot write to ' + (data ? repo() : siteRepo()) + '). Connect a token with Contents: Read and write.' : (e && e.message ? e.message : e) + ').'); }
     // a map of published/ written again (Unpublish undone): w { id, ext, title, group, order, text, md: its page as it
     // was, else one made of the fields }; the record of it shown from this browser until the build has it
@@ -1299,7 +1299,7 @@ import { ask, tell } from './say.js';
     function pubMove(sid, g, k, top) {   // its page: its group and its order there (as toSiteGroup), the refusal said
       var at = top ? siteFirst(g) - top + (k | 0) : siteOrder(g) + (k | 0);
       return pubFront(sid, { group: JSON.stringify(g.replace(/["\\]/g, '')), order: String(at) }, 'Published map moved in the viewer').then(function (was) { pageWas[sid] = was; return true; }, function (e) {
-        tell(pubSay(e, 'Published map not moved to ' + (g || 'No group') + ' on the website')); return false;
+        warn(pubSay(e, 'Published map not moved to ' + (g || 'No group') + ' on the website')); return false;
       });
     }
     function pubName(sid, v) {   // its page: its name (title and topic)
@@ -1325,7 +1325,7 @@ import { ask, tell } from './say.js';
     function unpublishU(m) {   // a map of published/: no confirm; undone by Cmd+Z, its files written again with the text it had
       var p = pubOf(m), w = null;
       var page = siteApi('/contents/published/' + p.sid + '.md?ref=main', { headers: { Accept: 'application/vnd.github.raw' } }).then(function (r) { return r.ok ? r.text() : null; }, function () { return null; });   // its page with the text under the map, written back as it was
-      var fwd = Promise.all([textNow(m), page]).then(function (x) { w = { id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, text: x[0], md: x[1] }; return unpublish(p); }).catch(function (err) { listPast.splice(listPast.indexOf(e) >>> 0, 1); tell(pubSay(err, 'Not unpublished')); throw err; });
+      var fwd = Promise.all([textNow(m), page]).then(function (x) { w = { id: p.sid, rec: null, ext: p.ext, title: p.title, group: p.group, order: p.order, text: x[0], md: x[1] }; return unpublish(p); }).catch(function (err) { listPast.splice(listPast.indexOf(e) >>> 0, 1); warn(pubSay(err, 'Not unpublished')); throw err; });
       // the undo's record (w.rec) is the one the redo takes away, so a redo leaves no row behind
       var e = { undo: function () { return fwd.then(function () { return pubWrite(w); }).catch(pubFail('Not published again')); },
         redo: function () { return unpublish(Object.assign({}, p, { rec: w.rec })).catch(pubFail('Not unpublished')); } };
@@ -1365,9 +1365,9 @@ import { ask, tell } from './say.js';
           pubGiven = pubGiven || {}; pubGiven[sid] = name; liveNow[sid] = 1;
           return siteFront(sid, { set: { public: JSON.stringify(name), published: JSON.stringify('live') } }, 'Map copied on the website in the viewer')
             .then(function () { privSoon(); if (!privRun) privRead(); })
-            .catch(function (e) { if (e === WAIT) return; delete pubGiven[sid]; delete liveNow[sid]; tell(pubSay(e, 'The copy is not on the website', true)); });
+            .catch(function (e) { if (e === WAIT) return; delete pubGiven[sid]; delete liveNow[sid]; warn(pubSay(e, 'The copy is not on the website', true)); });
         });
-      }).catch(function (e) { tell('No copy made (' + (e && e.message ? e.message : e) + ').'); });
+      }).catch(function (e) { warn('No copy made (' + (e && e.message ? e.message : e) + ').'); });
     }
     // Delete map in Website: its working map into Deleted (a map in Deleted is never on the website: build.py
     // stage_public), its row gone at once, the next row shown; Cmd+Z brings both back
@@ -1979,8 +1979,8 @@ import { ask, tell } from './say.js';
         setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
         packing = false;
         if (whole && name && packedGroups.indexOf(name) < 0) { packedGroups.push(name); packedSaved(); mgMemo = null; V.refreshMine(); }   // the group packed (its top level and every map inside it)
-        if (said.length) tell('MINERVA zip downloaded, with these changes:\n\n' + said.join('\n'));
-      }, function (e) { packing = false; var r = String(e && e.message ? e.message : e); tell('MINERVA zip not downloaded' + (/\.$/.test(r) ? ': ' + r : ' (' + r + ').')); })
+        if (said.length) warn('MINERVA zip downloaded, with these changes:\n\n' + said.join('\n'));
+      }, function (e) { packing = false; var r = String(e && e.message ? e.message : e); warn('MINERVA zip not downloaded' + (/\.$/.test(r) ? ': ' + r : ' (' + r + ').')); })
         .catch(function (e) { packing = false; warn('MINERVA zip downloaded, but something failed after it (' + (e && e.message ? e.message : e) + ').'); });
     }
     var picker;
@@ -2521,7 +2521,7 @@ import { ask, tell } from './say.js';
       }).then(function () {
         opsStuckNow = out.stuck; idsMemo = null;
         if (out.stuck) { opsHold(); sendFailed(out.stuck); }
-        if (failed.length) { V.refreshMine(); tell('Not changed on GitHub: ' + failed.join(', ') + '. The list shows the GitHub version.'); }
+        if (failed.length) { V.refreshMine(); warn('Not changed on GitHub: ' + failed.join(', ') + '. The list shows the GitHub version.'); }
         return out;
       }, function () { return out; });
       roundRun = roundRun.then(function (x) { roundRun = null; return x; });
@@ -2760,7 +2760,7 @@ import { ask, tell } from './say.js';
     });
     }
     function bin(m, quiet) {   // quiet: the list drawn again by the caller, once for several
-      var say = function (e) { tell((m.mine ? m.title : m.topic) + ' not deleted (' + (e && e.message ? e.message : e) + ').'); }, sent = null;
+      var say = function (e) { warn((m.mine ? m.title : m.topic) + ' not deleted (' + (e && e.message ? e.message : e) + ').'); }, sent = null;
       if (m.mine) {
         var r = mine[m.id]; if (!r) return;
         r.hidden = true; r.deleted = Date.now(); minePut(r).catch(function () {});
@@ -2781,7 +2781,7 @@ import { ask, tell } from './say.js';
       m = parentOf(m);
       goneBack(m.mine ? (mine[m.id] || {}).group : V.movedOf(m.id) || m.group);   // its group of the reader's, deleted with it (the record keeps it, the list shows none while it is gone): back first, so the name is looked up there
       var name = mapName(m), to = nameTaken(name, m.group, fmtOf(m), m.id, m.tab) ? freeTitle(name, m.group, fmtOf(m), null, m.id, m.tab) : null;
-      var say = function (e) { tell((m.mine ? m.title : m.topic) + ' not restored (' + (e && e.message ? e.message : e) + ').'); };
+      var say = function (e) { warn((m.mine ? m.title : m.topic) + ' not restored (' + (e && e.message ? e.message : e) + ').'); };
       if (m.mine) {
         var r = mine[m.id]; if (!r) return;
         r.hidden = false; delete r.deleted; if (to) r.title = to;
@@ -2938,7 +2938,7 @@ import { ask, tell } from './say.js';
     function hasFile(f, p) { return subDir(f.dir, gUp(p)).then(function (d) { return d.getFileHandle(gLeaf(p)); }).then(function () { return true; }, function () { return false; }); }
     function hasDir(f, p) { return subDir(f.dir, p).then(function () { return true; }, function () { return false; }); }
     function diskNo(name, g) { return name + ' not moved: ' + (g ? 'the folder ' + g : 'the folder') + ' already has ' + (/\.[^.]+$/.test(name) ? 'a file' : 'a folder') + ' of that name.'; }
-    function diskGate(no, go) { if (!diskUsed()) return go(); return no().then(function (x) { if (x) { tell(x); return false; } return go(); }); }   // a move the folder refuses: said, and the list left as it is
+    function diskGate(no, go) { if (!diskUsed()) return go(); return no().then(function (x) { if (x) { warn(x); return false; } return go(); }); }   // a move the folder refuses: said, and the list left as it is
     function mapsNo(ids, g) {   // the maps' files into group g's folder: the refusal of the first that cannot go, else ''
       return diskOn().then(function (f) {
         if (!f) return '';
@@ -3089,7 +3089,7 @@ import { ask, tell } from './say.js';
       opSend('erase', { ids: site, gone: gone }, site).catch(function (e) {
         site.forEach(function (id) { delete hiddenGone[id]; });
         V.refreshMine();
-        tell('Not deleted forever (' + (e && e.message ? e.message : e) + '). The map stays in Deleted.');
+        warn('Not deleted forever (' + (e && e.message ? e.message : e) + '). The map stays in Deleted.');
       });
     }
     // the site's maps an older version hid in this browser (Remove map) moved into Deleted once, with a token
@@ -3225,7 +3225,7 @@ import { ask, tell } from './say.js';
                 var o = w.pw && w.pw.order != null ? w.pw.order : w.s.order, set = { group: JSON.stringify((ownGroup(w.g) ? w.s.group || '' : w.g).replace(/["\\]/g, '')) };
                 if (o != null) set.order = String(o);
                 if (w.s.example) set.example = 'true';
-                if (isPub(m)) { delete set.example; return pubFront(w.id, set, 'Published map moved back in the viewer').catch(function (e) { tell(pubSay(e, 'Published map not moved back on the website')); }); }
+                if (isPub(m)) { delete set.example; return pubFront(w.id, set, 'Published map moved back in the viewer').catch(function (e) { warn(pubSay(e, 'Published map not moved back on the website')); }); }
                 return siteFront(w.id, { set: set }, 'Map moved back in the viewer').catch(function () {});
               }
             }).then(function () {   // its name back, where the move gave it one: in this browser if that one is kept here

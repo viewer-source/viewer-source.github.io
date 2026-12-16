@@ -75,7 +75,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   var row = function (id, binned) { return page.$('#m2-list .m2-map' + (binned ? '.m2-binned' : ':not(.m2-binned)') + '[data-id="' + id + '"]').then(function (x) { return !!x; }); };
-  var said = function () { return page.$$eval('.m2-say', function (l) { return l.map(function (x) { return x.textContent; }).join(' / '); }); };
+  var said = function () { return page.evaluate(function () { return (window.m2Messages ? window.m2Messages.list() : []).map(function (e) { return e.text; }).join(' / '); }); };   // every message, wherever shown (msgs.js)
 
   // 1.
   ok('1. the file with no page in the list', await row('bare-one'));

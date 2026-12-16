@@ -9540,13 +9540,6 @@
       yes.focus();
     });
   }
-  function tell(text, title) {
-    if (native()) {
-      alert(text);
-      return Promise.resolve(true);
-    }
-    return win({ title, text });
-  }
   function ask(o) {
     if (native()) return Promise.resolve(confirm(o.text));
     return win({ title: o.title, text: o.text, yes: o.yes, no: o.no || "Cancel" });
@@ -9944,7 +9937,7 @@
   function pubsTo(pubs) {
     Object.keys(pubs).forEach(function(g) {
       pubGroupTo(pubs[g], g).catch(function(e) {
-        tell(pubSay(e, "Published maps not moved to " + (g || "the top") + " on the website"));
+        warn(pubSay(e, "Published maps not moved to " + (g || "the top") + " on the website"));
       });
     });
   }
@@ -9957,7 +9950,7 @@
       gs[x[0]] = x[1];
     });
     return opSend("group", { ids, g: list3[0][1], gs, ex: ex || null }, ids).catch(function(e) {
-      tell("Groups changed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
+      warn("Groups changed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
     });
   }
   function siteGroupTo(ids, g, ex, gs) {
@@ -10407,7 +10400,7 @@
         if (repo() && token() && canRename(m, true) && !ownGroup2(g)) sent = toSiteGroup(id, g, k, before === true ? many || 1 : 0).then(function() {
           return true;
         }, function(e) {
-          if (!e || !e.noPage) tell((m.topic || m.title) + " moved in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
+          if (!e || !e.noPage) warn((m.topic || m.title) + " moved in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
           return false;
         });
       }
@@ -10532,7 +10525,7 @@
         renamed[sid] = { was: was0, to: v };
         var sent = (r.pub ? pubName(sid, v) : toSiteName(sid, shown2, v)).catch(function(e) {
           delete renamed[sid];
-          tell(r.pub ? pubSay(e, shown2 + " renamed in this browser only. Not on the website") : shown2 + " renamed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
+          warn(r.pub ? pubSay(e, shown2 + " renamed in this browser only. Not on the website") : shown2 + " renamed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
         });
       }
       if (V.current && V.current.id === m.id) {
@@ -10554,7 +10547,7 @@
       return (pub ? pubName(m.id, v) : toSiteName(m.id, shown2, v)).catch(function(e) {
         delete renamed[m.id];
         V.refreshMine();
-        tell(pub ? pubSay(e, shown2 + " not renamed") : shown2 + " not renamed (" + (e && e.message ? e.message : e) + ").");
+        warn(pub ? pubSay(e, shown2 + " not renamed") : shown2 + " not renamed (" + (e && e.message ? e.message : e) + ").");
       });
     }
   }
@@ -10610,7 +10603,7 @@
       return x.id === V.chosen.id;
     }), st = document.getElementById("m2-ed-stop");
     if (ed && (!st || st.hidden)) {
-      tell("Not undone while the map is being edited. Leave editing, then undo.");
+      warn("Not undone while the map is being edited. Leave editing, then undo.");
       return Promise.resolve();
     }
     if (ed) st.click();
@@ -10625,7 +10618,7 @@
         });
       }));
     }).catch(function(e) {
-      tell("Back to the website's version not undone (" + (e && e.message ? e.message : e) + ").");
+      warn("Back to the website's version not undone (" + (e && e.message ? e.message : e) + ").");
     }).then(function() {
       V.refreshMine();
       var c = V.current && V.byId[V.current.id];
@@ -10671,7 +10664,7 @@
             return unkeep(m.id);
           });
         }).catch(function(e) {
-          tell(mapName(m) + " not set back to the website's version (" + (e && e.message ? e.message : e) + ").");
+          warn(mapName(m) + " not set back to the website's version (" + (e && e.message ? e.message : e) + ").");
         });
       }, Promise.resolve());
     }).then(function() {
@@ -10688,7 +10681,7 @@
     if (!m || !canCopy(m)) return;
     var r0 = m.mine ? mine[id] : null;
     return copyOf(m, null, "Copy of " + (r0 ? r0.title : m.topic || m.title), true).catch(function(e) {
-      tell("No copy made (" + (e && e.message ? e.message : e) + ").");
+      warn("No copy made (" + (e && e.message ? e.message : e) + ").");
     });
   }
   function copyOf(m, t, name2, go, made2) {
@@ -11055,7 +11048,7 @@
         examplesPut(was);
         var k = listPast.indexOf(step2);
         if (k >= 0) listPast.splice(k, 1);
-        tell("Example maps not restored (" + (e && e.message ? e.message : e) + ").");
+        warn("Example maps not restored (" + (e && e.message ? e.message : e) + ").");
       });
     }
     step2.undo = function() {
@@ -11066,9 +11059,9 @@
         }
         return examplesBack(done).then(function(kept) {
           examplesPut(was);
-          if (kept.length) tell("Restore undone, except for maps changed since: " + kept.join(", ") + ".");
+          if (kept.length) warn("Restore undone, except for maps changed since: " + kept.join(", ") + ".");
         }, function(e) {
-          tell("Restore not undone (" + (e && e.message ? e.message : e) + "). Your earlier edits are in the map's history on GitHub.");
+          warn("Restore not undone (" + (e && e.message ? e.message : e) + "). Your earlier edits are in the map's history on GitHub.");
         });
       });
     };
@@ -11350,7 +11343,7 @@
         })();
       });
     }).catch(function(e) {
-      tell("New map not made (" + (e && e.message ? e.message : e) + ").");
+      warn("New map not made (" + (e && e.message ? e.message : e) + ").");
     }).then(function() {
       making = false;
     });
@@ -11500,7 +11493,7 @@
       if (c) c.meta = meta0;
       m.liveRefused = true;
       V.refreshMine();
-      tell(pubSay(e, "The website does not follow this map", true));
+      warn(pubSay(e, "The website does not follow this map", true));
     });
   }
   function markGo(m, what, id, name2, was, nx) {
@@ -11539,7 +11532,7 @@
     })).catch(function(err) {
       if (err === WAIT) return;
       listPast.splice(listPast.indexOf(e) >>> 0, 1);
-      tell(pubSay(err, what === "unpublish" ? "Not unpublished" : "Not published", true));
+      warn(pubSay(err, what === "unpublish" ? "Not unpublished" : "Not published", true));
       throw err;
     });
     var back2 = function() {
@@ -11584,7 +11577,7 @@
   }
   function pubFail(what, data) {
     return function(e) {
-      if (e !== WAIT) tell(pubSay(e, what, data));
+      if (e !== WAIT) warn(pubSay(e, what, data));
     };
   }
   function pubSay(e, what, data) {
@@ -11675,7 +11668,7 @@
       pageWas[sid] = was;
       return true;
     }, function(e) {
-      tell(pubSay(e, "Published map not moved to " + (g || "No group") + " on the website"));
+      warn(pubSay(e, "Published map not moved to " + (g || "No group") + " on the website"));
       return false;
     });
   }
@@ -11728,7 +11721,7 @@
       return unpublish(p);
     }).catch(function(err) {
       listPast.splice(listPast.indexOf(e) >>> 0, 1);
-      tell(pubSay(err, "Not unpublished"));
+      warn(pubSay(err, "Not unpublished"));
       throw err;
     });
     var e = {
@@ -11802,11 +11795,11 @@
           if (e === WAIT) return;
           delete pubGiven[sid];
           delete liveNow[sid];
-          tell(pubSay(e, "The copy is not on the website", true));
+          warn(pubSay(e, "The copy is not on the website", true));
         });
       });
     }).catch(function(e) {
-      tell("No copy made (" + (e && e.message ? e.message : e) + ").");
+      warn("No copy made (" + (e && e.message ? e.message : e) + ").");
     });
   }
   function webDelete(m) {
@@ -12961,11 +12954,11 @@
         mgMemo = null;
         V.refreshMine();
       }
-      if (said.length) tell("MINERVA zip downloaded, with these changes:\n\n" + said.join("\n"));
+      if (said.length) warn("MINERVA zip downloaded, with these changes:\n\n" + said.join("\n"));
     }, function(e) {
       packing = false;
       var r = String(e && e.message ? e.message : e);
-      tell("MINERVA zip not downloaded" + (/\.$/.test(r) ? ": " + r : " (" + r + ")."));
+      warn("MINERVA zip not downloaded" + (/\.$/.test(r) ? ": " + r : " (" + r + ")."));
     }).catch(function(e) {
       packing = false;
       warn("MINERVA zip downloaded, but something failed after it (" + (e && e.message ? e.message : e) + ").");
@@ -13870,7 +13863,7 @@
       }
       if (failed.length) {
         V.refreshMine();
-        tell("Not changed on GitHub: " + failed.join(", ") + ". The list shows the GitHub version.");
+        warn("Not changed on GitHub: " + failed.join(", ") + ". The list shows the GitHub version.");
       }
       return out;
     }, function() {
@@ -14283,7 +14276,7 @@
   }
   function bin(m, quiet2) {
     var say2 = function(e) {
-      tell((m.mine ? m.title : m.topic) + " not deleted (" + (e && e.message ? e.message : e) + ").");
+      warn((m.mine ? m.title : m.topic) + " not deleted (" + (e && e.message ? e.message : e) + ").");
     }, sent = null;
     if (m.mine) {
       var r = mine[m.id];
@@ -14317,7 +14310,7 @@
     goneBack(m.mine ? (mine[m.id] || {}).group : V.movedOf(m.id) || m.group);
     var name2 = mapName(m), to = nameTaken(name2, m.group, fmtOf(m), m.id, m.tab) ? freeTitle(name2, m.group, fmtOf(m), null, m.id, m.tab) : null;
     var say2 = function(e) {
-      tell((m.mine ? m.title : m.topic) + " not restored (" + (e && e.message ? e.message : e) + ").");
+      warn((m.mine ? m.title : m.topic) + " not restored (" + (e && e.message ? e.message : e) + ").");
     };
     if (m.mine) {
       var r = mine[m.id];
@@ -14632,7 +14625,7 @@
     if (!diskUsed()) return go();
     return no2().then(function(x) {
       if (x) {
-        tell(x);
+        warn(x);
         return false;
       }
       return go();
@@ -14924,7 +14917,7 @@
         delete hiddenGone[id];
       });
       V.refreshMine();
-      tell("Not deleted forever (" + (e && e.message ? e.message : e) + "). The map stays in Deleted.");
+      warn("Not deleted forever (" + (e && e.message ? e.message : e) + "). The map stays in Deleted.");
     });
   }
   function binMigrate() {
@@ -15185,7 +15178,7 @@
               if (isPub(m)) {
                 delete set.example;
                 return pubFront(w.id, set, "Published map moved back in the viewer").catch(function(e) {
-                  tell(pubSay(e, "Published map not moved back on the website"));
+                  warn(pubSay(e, "Published map not moved back on the website"));
                 });
               }
               return siteFront(w.id, { set }, "Map moved back in the viewer").catch(function() {
@@ -22211,8 +22204,11 @@
       [/^Saved, but the website is not updated/, "win", "build"],
       [/^Something went wrong/, "win", "fault"],
       [/ is still being built|^Default not kept/, "note"],
+      // the list's outcomes where information can be lost: edits not back after an undo of Restore example maps, a MINERVA zip
+      // missing what the map holds
+      [/^Restore (not )?undone|^MINERVA zip downloaded, with these changes/, "win"],
       [/ cannot be edited| is not in this browser\. Open it once online|did not load|^Not drawn|^Map not read (from GitHub|again)|has unsaved changes/, "win"],
-      [/^Not saved|^Not on GitHub|^Not moved in the folder|not saved to the folder|not kept in this browser|not moved with its map|colours kept in this browser only|(renamed|moved) in this browser only|[Nn]ot written to the SBGN-ML file/, "mark", "save"],
+      [/^Not saved|^Not on GitHub|^Not moved in the folder|not saved to the folder|not kept in this browser|not moved with its map|colours kept in this browser only|(renamed|moved|changed) in this browser only|[Nn]ot written to the SBGN-ML file/, "mark", "save"],
       [/./, "note"]
     ];
   }
@@ -23172,7 +23168,6 @@
                 return back2.indexOf(k) < 0;
               });
               if (says.length) passSay(says.join(" "), true);
-              else if (back2.length) passSay("Changes to " + back2.length + (back2.length > 1 ? " maps" : " map") + " from your last visit sent to GitHub.");
             });
           });
         });
@@ -26131,7 +26126,7 @@
       var bar = wait.querySelector(".m2-ask-bar i"), line2 = wait.querySelector(".m2-ask-say");
       bar.style.width = "0";
       line2.textContent = "";
-      var tell2 = function(t) {
+      var tell = function(t) {
         var m = /^Copying (\d+) of (\d+)/.exec(t);
         if (m) {
           bar.style.width = 100 * (+m[1] - 1) / +m[2] + "%";
@@ -26150,7 +26145,7 @@
       var res;
       return Promise.resolve(saveTimer ? push() : saving).catch(function() {
       }).then(function() {
-        return moveOut(dir, tell2);
+        return moveOut(dir, tell);
       }).then(function(r) {
         res = r;
         disconnect();

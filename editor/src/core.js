@@ -427,7 +427,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
                 x.back.forEach(function (id) { if (back.indexOf(keyOf(id)) < 0) back.push(keyOf(id)); });
                 lastVisit = lastVisit.filter(function (k) { return back.indexOf(k) < 0; });
                 if (says.length) passSay(says.join(' '), true);   // both changed the same item (merge.js): said until the next change
-                else if (back.length) passSay('Changes to ' + back.length + (back.length > 1 ? ' maps' : ' map') + ' from your last visit sent to GitHub.');
+                // changes from the last visit sent: nothing said, the list's clouds going say it
               });
             });
           });

@@ -156,7 +156,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   ok('C GitHub has both moves made offline', f[FILE] === k2.text);
   ok('C nothing waits', !Object.keys(await box()).length);
   ok('C the cloud gone', !(await cloud()));
-  ok('C one passing line: sent from the last visit', /^Changes to 1 map from your last visit sent to GitHub\.$/.test(await listLine()), await listLine());
+  ok('C nothing said on sending (a routine outcome)', !/sent to GitHub/.test(await listLine()), await listLine());
   await page.waitForTimeout(7000);
   ok('C the line gone after a few seconds', !(await listLine()), await listLine());
   ok('C no pop-up, no red (the browser\'s own leave question on the reload is wanted)', !S.dialogs.filter(function (d) { return !/^beforeunload/.test(d); }).length && !(await status()), S.dialogs.join(' | ') + ' ' + (await status()));
