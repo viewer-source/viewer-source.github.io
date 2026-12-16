@@ -1,5 +1,6 @@
-// Layout only (Settings, Editing): a compartment's name place and its order change only the drawing, so they are there
-// as in Full editing:
+// A compartment's name place and its order change only the drawing, so they are offered at both editing levels (the
+// layout level now only on a page with edit="layout" or an SBML map; Settings has no Layout only, so
+// this runs at full level):
 // 1. SBGN-ML: a right click inside a compartment gives Place name, its places in a list beside the menu (its own
 //    greyed); one chosen moves the name (the text changes), Cmd+Z
 //    takes it back
@@ -19,7 +20,6 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
     page.errs = []; page.setDefaultTimeout(60000);
     page.on('pageerror', function (e) { page.errs.push(e.message); });
     page.on('dialog', function (d) { d.dismiss().catch(function () {}); });
-    await page.addInitScript(function (l) { try { localStorage.setItem('atlas-edit-level', l); } catch (e) {} }, process.env.LEVEL || 'layout');
     if (local) await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
     if (local) await page.route(/\/renderers\/(converter|yrender|layout)\/[^?]+\.(js|py)/, function (r) {   // the working tree's renderers and writers too
       var m = new URL(r.request().url()).pathname.match(/\/renderers\/(.+)$/), fp = path.join(here, 'renderers', m[1]);
@@ -54,7 +54,7 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
     its = await menu(page); at = [nb[0] + dx, nb[1] + dy];
   }
   var place = its.some(function (t) { return /^Place name/.test(t); });
-  ok('1. SBGN-ML, Layout only: Place name inside a compartment', place, JSON.stringify(its));
+  ok('1. SBGN-ML: Place name inside a compartment', place, JSON.stringify(its));
   ok('1. ... no place listed in the menu itself', !its.some(function (t) { return /^(Name at|Top |Bottom |Middle |Centre$)/.test(t); }), JSON.stringify(its));
   if (place) {
     var t0 = await text(page);
@@ -84,7 +84,7 @@ var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'h
     await page.mouse.up(); await page.waitForTimeout(1500);
     var c1 = await text(page);
     var l0 = c0.split(/(?=<)/), l1 = c1.split(/(?=<)/), diff = l1.filter(function (l, i) { return l !== l0[i]; });
-    ok('2. CellDesigner, Layout only: the name dragged by itself moves the name only', c1 !== c0 && l0.length === l1.length && diff.every(function (l) { return /namePoint/.test(l); }), diff.slice(0, 3).join(' ').slice(0, 300));
+    ok('2. CellDesigner: the name dragged by itself moves the name only', c1 !== c0 && l0.length === l1.length && diff.every(function (l) { return /namePoint/.test(l); }), diff.slice(0, 3).join(' ').slice(0, 300));
     await page.keyboard.press('ControlOrMeta+z'); await page.waitForTimeout(1500);
     ok('2. ... Cmd+Z takes it back', (await text(page)) === c0);
   }

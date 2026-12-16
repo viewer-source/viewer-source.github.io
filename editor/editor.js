@@ -2392,7 +2392,7 @@
         return t.g;
       },
       pasteNo: function(c) {
-        return shared.sb && !isSb(shared.sb.base) ? "Not pasted (an SBML map takes layout changes only)." : c && c.fmt !== "sbgn" ? "Not pasted. Paste it into a map of the same format (" + c.said + " to SBGN-ML comes later)." : "Not pasted. Untick Settings, Editing, Layout only to paste (Layout only changes the drawing alone).";
+        return shared.sb && !isSb(shared.sb.base) ? "Not pasted (an SBML map takes layout changes only)." : c && c.fmt !== "sbgn" ? "Not pasted. Paste it into a map of the same format (" + c.said + " to SBGN-ML comes later)." : "Not pasted (this page edits the layout only).";
       },
       // why no paste (create.js clipWhy); the paste itself: sbcreate.js
       asRead: true,
@@ -4352,7 +4352,7 @@
       },
       snapOwn: cdSnapOwn,
       pasteNo: function(c) {
-        return c && c.fmt !== "cd" ? "Not pasted. Paste it into a map of the same format (" + c.said + " to CellDesigner comes later)." : "Not pasted. Untick Settings, Editing, Layout only to paste (Layout only changes the drawing alone).";
+        return c && c.fmt !== "cd" ? "Not pasted. Paste it into a map of the same format (" + c.said + " to CellDesigner comes later)." : "Not pasted (this page edits the layout only).";
       },
       leave: cdLeave,
       nestReady: function() {
@@ -8653,7 +8653,7 @@
     return {
       name: "graphml",
       pasteNo: function(c) {
-        return c && c.fmt !== "graphml" ? "Not pasted. Paste it into a map of the same format (" + c.said + " to GraphML comes later)." : "Not pasted. Untick Settings, Editing, Layout only to paste (Layout only changes the drawing alone).";
+        return c && c.fmt !== "graphml" ? "Not pasted. Paste it into a map of the same format (" + c.said + " to GraphML comes later)." : "Not pasted (this page edits the layout only).";
       },
       textClip: true,
       load: yr,
@@ -11746,13 +11746,13 @@
   }
   function canRename(m, gh2) {
     var w = siteWork(m);
-    if (w) return !!gh2 && !V.webRo && !w.binned && canRename(w, gh2);
+    if (w) return !!gh2 && !w.binned && canRename(w, gh2);
     if (isPub(m)) return !m.publicAt && !!gh2 && !!siteRepo() && !m.binned;
     return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh2) : !!gh2 && !/^maps\/sbgn-ml\//.test(m.editPath || ""));
   }
   function webOk(m) {
     var w = siteWork(m);
-    return w && !w.binned && !V.webRo && !!(repo() && token() && siteRepo()) && !V.oneRepo ? w : null;
+    return w && !w.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo ? w : null;
   }
   function webItems(m, x, y) {
     var w = webOk(m), top = [], last = [];
@@ -16814,9 +16814,6 @@
       var b = e.target.closest("button[data-make]");
       if (b) palTake(b.dataset.make, true);
     });
-    document.addEventListener("click", function(e) {
-      if (e.target.closest && e.target.closest("#m2-set-edit")) setTimeout(palShow, 0);
-    }, true);
     document.addEventListener("keydown", function(e) {
       if (tool && e.key === "Escape" && !e.defaultPrevented && !link) palTake(null);
     }, true);

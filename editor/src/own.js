@@ -1334,13 +1334,13 @@ import { ask } from './say.js';
     }
     function canDelete(m, gh) { return !!m && !m.shownAs && !isPub(m) && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh); }   // every map in sight, with a token the site's too (one with no page of its own: maps/deleted.json)
     // a Website row (a published map's public version, Website and GitHub): renamed by its working map, as an edit made
-    // in Website (book/website-editing.md), so not with Website maps not editable
+    // in Website (book/website-editing.md)
     function siteWork(m) { return m && V.workOf ? V.workOf(m) : null; }
-    function canRename(m, gh) { var w = siteWork(m); if (w) return !!gh && !V.webRo && !w.binned && canRename(w, gh); if (isPub(m)) return !m.publicAt && !!gh && !!siteRepo() && !m.binned; return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh && !/^maps\/sbgn-ml\//.test(m.editPath || '')); }   // one on its way to the site: in its page there too
+    function canRename(m, gh) { var w = siteWork(m); if (w) return !!gh && !w.binned && canRename(w, gh); if (isPub(m)) return !m.publicAt && !!gh && !!siteRepo() && !m.binned; return !!m && !m.shownAs && (m.mine ? !!mine[m.id] && (!mine[m.id].site || !!gh) : !!gh && !/^maps\/sbgn-ml\//.test(m.editPath || '')); }   // one on its way to the site: in its page there too
     // A Website row's own items (book/website-editing.md, the folder's actions): each done on its working map as an edit
     // made in Website, its public version following the map from then on (goLive), so visitors see it after the build,
-    // the row at once (the viewer's siteVers). Not for visitors, nor with Website maps not editable
-    function webOk(m) { var w = siteWork(m); return w && !w.binned && !V.webRo && !!(repo() && token() && siteRepo()) && !V.oneRepo ? w : null; }
+    // the row at once (the viewer's siteVers). Not for visitors
+    function webOk(m) { var w = siteWork(m); return w && !w.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo ? w : null; }
     function webItems(m, x, y) {
       var w = webOk(m), top = [], last = [];
       if (!w) return { top: top, last: last };

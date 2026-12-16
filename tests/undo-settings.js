@@ -1,5 +1,5 @@
 // Undo of settings: Cmd+Z and Cmd+Shift+Z, and the Edit window's Undo and Redo, take back and
-// give again a change of Grid size, Grid, Snap, Settings' rows (Layout only, Drag selects an area, Paddings, File
+// give again a change of Grid size, Grid, Snap, Settings' rows (Drag selects an area, Paddings, File
 // extensions), the palette's Reduced notation tick box; with a map's change and a setting's mixed, in the order made.
 // Outside editing too (the list's undo when its last change is older). No token: with one the list shows Website and
 // GitHub as tabs, and the Website tab offers no Add group.
@@ -144,11 +144,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
     } else ok('the list menu offers file extensions', false);
   } else ok('the list menu offers Add group', false);
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
-  var lay0 = await page.$eval('#m2-set-edit', function (x) { return x.checked; });
-  if (await page.$eval('#m2-set-edit', function (x) { return !!x.offsetParent; })) {
-    await page.click('#m2-set-edit'); await page.waitForTimeout(300);
-    await key(); ok('Cmd+Z: Layout only as it was', (await page.$eval('#m2-set-edit', function (x) { return x.checked; })) === lay0);
-  }
+  ok('Settings has no Layout only', !(await page.$('#m2-set-edit')));
   // Map size (a slider: one step from its start to where it is let go), Source (its buttons and the S key), shapes
   var lsIs = async function (k, v, what) { ok(what, (await ls(k)) === v, String(await ls(k))); };
   var sz0 = await ls('atlas-map-size');

@@ -20,11 +20,10 @@
 //  13. An SBGN-ML map's public version in Website: the Edit tab shown (judged by its working map); E edits it there.
 //  14. Each tab opens on the map last shown there, also after a reload.
 //  15. A website map edited directly (book/website-editing.md): the bar while editing, no Update the website, the public
-//      version following each save, Website maps not editable sending E to GitHub.
+//      version following each save; Settings has no Website maps not editable.
 //  17. A Website row renamed (a double-click, or Rename map on its right-click), as an edit made in Website: its working
 //      map's page takes the name, its public version follows the map from then on (published: live), the row shows the
-//      new name at once and keeps its address; Cmd+Z gives the name back; a visitor, and Website maps not editable,
-//      get no rename. Run before 16.
+//      new name at once and keeps its address; Cmd+Z gives the name back; a visitor gets no rename. Run before 16.
 //  18. A Website row's Make a copy, Move to and Delete map (book/website-editing.md): each done on its working map,
 //      its public version following the map, the row at once; each undone by Cmd+Z.
 //  16. The GitHub tab emptied by deleting its last map: the tabs stay, GitHub chosen, Deleted in sight; Cmd+Z brings it back
@@ -285,22 +284,10 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('15. editing ended: no bar', (await bar()) === '', await bar());
   rm = await menuOf(page, PN);
   ok('15. after the first save: still no Update the website', rm.indexOf('Update the website') < 0, rm.join(' / '));
-  // the setting Website maps not editable: E in Website opens the map in GitHub
+  // Website maps not editable removed: no such tick in Settings for the owner
   await list(page); await page.click('.m2-ri[data-win="set"]').catch(function () {}); await page.waitForTimeout(500);
-  var seen = await page.isVisible('#m2-set-webro');
-  await page.evaluate(function () { var c = document.getElementById('m2-set-webro'); if (!c.checked) c.click(); });
-  await page.evaluate(function () { sessionStorage.removeItem('atlas-site-held'); });   // a map edited in Website earlier in this tab is shown as edited there; a fresh start
-  await load(page, PN);
-  await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page); await page.waitForTimeout(2000);
-  ok('15. Website maps not editable: shown to the owner; E opens the map in GitHub, editing', seen && (await on(page)) === ID && (await sw(page)) === 'Website GitHub*' && await page.evaluate(function () { return document.querySelector('.m2-editing') !== null; }), seen + ' ' + (await on(page)) + ' ' + (await sw(page)));
-  // 17 (with the setting still on): no rename in Website
-  await load(page, ID3 + '@site');
-  M = await menuOf(page, ID3 + '@site');
-  var tip17 = await page.$eval('#m2-list .m2-map[data-id="' + ID3 + '@site"]', function (x) { return x.getAttribute('data-tip') || ''; });
-  await page.dblclick('#m2-list .m2-map[data-id="' + ID3 + '@site"]'); await page.waitForTimeout(500);
-  var noField = !(await page.$('#m2-list input.m2-map-edit'));
-  ok('17. Website maps not editable: no Rename map, Make a copy, Move to or Delete map, no double-click rename', !M.some(function (x) { return /^(Rename map|Make a copy|Move to\u25B6|Delete map)$/.test(x); }) && !/Double-click to rename/.test(tip17) && noField, M.join(' / ') + ' | ' + tip17 + ' | field ' + !noField);
-  await page.evaluate(function () { localStorage.removeItem('atlas-website-ro'); });
+  ok('15. Settings has no Website maps not editable', !(await page.$('#m2-set-webro')) && !/Website maps not editable/.test(await page.$eval('#m2-setwin', function (x) { return x.textContent; })));
+  await page.evaluate(function () { sessionStorage.removeItem('atlas-site-held'); });
   // 17. a Website row renamed: ID3 (published at a commit, under its own ID) by a double-click
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control', NEW3 = 'Space test same renamed', front3 = function () { return D.files['maps/' + ID3 + '.md']; };
   var name = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-name', function (x) { return x.textContent; }).catch(function () { return '(no row)'; }); };

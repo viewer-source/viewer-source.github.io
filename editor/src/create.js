@@ -769,7 +769,6 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var b = e.target.closest('button[data-make]');
       if (b) palTake(b.dataset.make, true);
     });
-    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#m2-set-edit')) setTimeout(palShow, 0); }, true);   // Settings, Editing changed
     document.addEventListener('keydown', function (e) { if (tool && e.key === 'Escape' && !e.defaultPrevented && !link) palTake(null); }, true);   // a line being drawn goes first (Escape does one thing per press)
 
     // the map clicked with something in hand: a press only noted, so a drag still moves the map; the click is taken on release
