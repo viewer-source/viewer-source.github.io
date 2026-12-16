@@ -1,6 +1,6 @@
 // A process on its line (Process on its line, experimental; core.js m2EditTurn, beadSlide, beadIds; sbgn_edit beadOn, beadOff,
 // beadsFit, beadsOut; yrender turn), on Testing Glycolysis SBGN-ML and the AsthmaMap mast cell GraphML of the test set:
-//   1. Environment Strict SBGN: the right-click on a process with one line in and one out offers Turn process, no Put on line;
+//   1. the map's own Strict SBGN: the right-click on a process with one line in and one out offers Turn process, no Put on line;
 //   2. All allowed: Put on line offered; chosen, the process stands on the straight line between its two
 //      neighbours, turned with it (SBGN-ML: its glyph's drawing bead="..."; GraphML: the style property, its two lines
 //      ending on its level box's outline), one undo step;
@@ -37,7 +37,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
         r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
     }
     await page.goto(base, { waitUntil: 'load' });
-    await page.evaluate(function (exp) { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); if (!exp) localStorage.setItem('atlas-work-within', 'sbgn'); }, exp);
+    await page.evaluate(function (exp) { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); if (!exp) localStorage.setItem('atlas-ed-notation-open', 'on'); }, exp);
     await page.reload({ waitUntil: 'load' });   // the settings as the page reads them on opening
   };
   var open = async function (ref) {
@@ -97,6 +97,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   for (var fmt of ['sbgn', 'graphml']) {
     var F = fmt === 'sbgn' ? 'SBGN-ML: ' : 'GraphML: ', ref = fmt === 'sbgn' ? 'testing-glycolysis-sbgn' : 'asthmamap-mast-cell-graphml';
     await start(false); await open(ref);
+    await page.evaluate(function () { var c = document.querySelector('#m2-editwin .m2-ed-psbgn input'); if (c && !c.checked) c.click(); }); await page.waitForTimeout(800);   // the map's own Strict SBGN (Settings' would not hold here: this map already breaks it)
     var P = await pick();
     ok(F + 'a process with one line in and one out found on screen', !!P);
     if (!P) { await page.close(); continue; }

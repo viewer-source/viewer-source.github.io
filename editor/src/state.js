@@ -128,6 +128,7 @@ export var LIFETIMES = {
     ghDir: none,         // when the data repository's folder was last listed (core.js, own.js)
     switching: no,       // editing ends because another map was chosen
     afSbgn: no,          // AF's SBGN view: follows the palette's look (create.js palLook); stop() draws the map plainly
+    vetoes: list,        // the checks every change passes (create.js), each called with no argument before it and with that result after (core.js commit)
     cdBgOn: none         // whether a background image is selected (cdcreate.js), asked by Cmd+Delete (own.js)
   },
   map: {

@@ -1490,6 +1490,8 @@
       // editing ends because another map was chosen
       afSbgn: no,
       // AF's SBGN view: follows the palette's look (create.js palLook); stop() draws the map plainly
+      vetoes: list,
+      // the checks every change passes (create.js), each called with no argument before it and with that result after (core.js commit)
       cdBgOn: none
       // whether a background image is selected (cdcreate.js), asked by Cmd+Delete (own.js)
     },
@@ -15970,7 +15972,7 @@
     return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false }, preset: "All allowed" });
   }
   function strictWhy() {
-    return within().sbgn ? "Strict SBGN is set in Settings, Environment" : "Strict SBGN is ticked in the palette";
+    return within().sbgn && !mapStrict() ? "Strict SBGN is set in Settings, Environment" : "Strict SBGN is ticked in the palette";
   }
   function redWhy() {
     return "Process Description only is ticked in the panel";
@@ -15979,7 +15981,59 @@
     return palLangNow() === "pd" && (within().sbgn || mapStrict());
   }
   function within() {
-    return V.within || {};
+    var w = V.within || {}, b = w.sbgn || w.cdc ? mapBreaks() : {};
+    return { sbgn: !!w.sbgn && !b.sbgn, cdc: !!w.cdc && !b.cdc };
+  }
+  var brMemo;
+  function mapBreaks() {
+    if (!shared.text || !shared.F || shared.F.line) return {};
+    if (brMemo && brMemo[0] === shared.text) return brMemo[1];
+    var b = { sbgn: false, cdc: false }, outs = {};
+    brMemo = [shared.text, {}];
+    try {
+      if (shared.F.circles && shared.F.circles.read().length) b.sbgn = true;
+    } catch (e) {
+    }
+    try {
+      if (shared.text.indexOf("style.bead") >= 0 && sbJs && sbJs.beadIds && sbJs.beadIds(shared.text).length) b.sbgn = true;
+    } catch (e) {
+    }
+    nodes2.forEach(function(n, i) {
+      if (roleOf(i) === "tag") b.cdc = true;
+      var k = ntKind(i);
+      if (k && k.kind === "gate" && k.cls === "delay") b.cdc = true;
+    });
+    edges2.forEach(function(e, j) {
+      var ks = ntKind(e.s), kt = ntKind(e.t);
+      if (ks && ks.kind === "gate") {
+        outs[e.s] = (outs[e.s] || 0) + 1;
+        if (outs[e.s] > 1) {
+          b.sbgn = true;
+          b.cdc = true;
+        }
+      }
+      if (b.sbgn || !ks || !kt || !edges2[j]) return;
+      var cls = moveCls(j, e.s, e.t), chk = ntCheck(cls, e.s, e.t, j), noGate = function(c) {
+        return c === "gateOneOut" ? null : chk(c);
+      };
+      var free2 = import_notation2.default.allowed(cls, ks, kt, { sets: ["pd", "reduced", "fanout"], check: noGate });
+      if (!free2 && import_notation2.default.allowed(cls, ks, kt, { sets: ["pd", "strict"], check: noGate })) b.sbgn = true;
+    });
+    brMemo = [shared.text, b];
+    return b;
+  }
+  function __run652() {
+    window.m2EditBreaks = function() {
+      brMemo = null;
+      return mapBreaks();
+    };
+    shared.vetoes = [function(pre) {
+      if (!arguments.length) return mapBreaks();
+      var now = mapBreaks(), w = V.within || {};
+      if ((w.sbgn || mapStrict()) && palLangNow() === "pd" && pre && !pre.sbgn && now.sbgn) return "Not under Strict SBGN: this change adds what SBGN Process Description does not allow, so it was undone.";
+      if ((w.cdc || palSet.cdc === true) && pre && !pre.cdc && now.cdc) return "Not under CellDesigner compatible: this change adds what CellDesigner cannot hold, so it was undone.";
+      return null;
+    }];
   }
   function noteSays(target) {
     if (!V.pairs) return {};
@@ -16407,7 +16461,7 @@
     sg.hidden = !!Psg.hide;
     cdInfo(hy, false);
     if (sgc.checked !== sbgnStrict()) sgc.checked = sbgnStrict();
-    palHeld(sg, Psg);
+    palHeld(sg, Psg, "sbgn");
     var pdo = mapPdo();
     if (hyc.checked !== pdo) hyc.checked = pdo;
     hyc.disabled = !!Prn.pale;
@@ -16425,7 +16479,7 @@
     var cc = pal.querySelector(".m2-ed-pcdc"), ccb = cc.querySelector("input");
     cc.hidden = false;
     if (ccb.checked !== compat()) ccb.checked = compat();
-    palHeld(cc, noteSays("cdc"));
+    palHeld(cc, noteSays("cdc"), "cdc");
     var fanNo = !!noteSays("fan").refuse;
     if (shared.palShown === k + compat() + fanNo) return;
     shared.palShown = k + compat() + fanNo;
@@ -16433,12 +16487,12 @@
     palSignsEl.innerHTML = palSigns(palSet0(PALS[k]));
     palBlocks();
   }
-  function palHeld(row, P) {
-    var c = row.querySelector("input"), l = row.querySelector("label");
+  function palHeld(row, P, key) {
+    var c = row.querySelector("input"), l = row.querySelector("label"), lifted = !P.set && !!(V.within || {})[key] && !within()[key];
     if (l.dataset.tip == null) l.dataset.tip = l.title;
     c.disabled = !!P.set;
     row.classList.toggle("m2-ed-poff", !!P.set);
-    l.title = P.set ? V.withinTip : l.dataset.tip;
+    l.title = P.set ? V.withinTip : lifted ? "Set in Settings, Environment, and not in force here: this map already holds what it does not allow" : l.dataset.tip;
   }
   function palLook() {
     var want = palOn() && palLookNow() === "sbgn";
@@ -17359,7 +17413,7 @@
       var afN = afKind();
       if (now) return lateItem(["Change identity", subItem(function(r, done) {
         return kindWindow(r, PAL_PD[4][1].filter(function(q) {
-          return MODK[q[0]] && !(q[0] === "catalysis" && (afN || ruleSays("catalysis", ed.s, ed.t, h.e)));
+          return MODK[q[0]] && !((q[0] === "catalysis" || q[0] === "necessary stimulation") && q[0] !== now && (afN && q[0] === "catalysis" || ruleSays(q[0], ed.s, ed.t, h.e)));
         }).map(function(q) {
           var c = q[0], af = afN && sbJs.AF_ARC[c];
           return { name: af ? af[0].toUpperCase() + af.slice(1) : q[1], own: c === now, go: function() {
@@ -19056,7 +19110,7 @@
     }).join(" ");
   }
   function ntSets() {
-    return (palLangNow() === "af" ? ["af"] : hybOn() ? ["pd", "reduced"] : ["pd"]).concat(["fanout"], sbgnStrict() ? ["strict"] : []);
+    return (palLangNow() === "af" ? ["af"] : hybOn() ? ["pd", "reduced"] : ["pd"]).concat(noteSays("fan").refuse ? [] : ["fanout"], sbgnStrict() ? ["strict"] : []);
   }
   var revMemo;
   function reversibleNow(id) {
@@ -20766,6 +20820,7 @@
     __run38();
     __run633();
     __run643();
+    __run652();
     __run39();
     __run40();
     __run41();
@@ -24732,6 +24787,9 @@
   function commit(t2, o) {
     o = o || {};
     if (!o.write && t2 === shared.text) return false;
+    var vet = shared.vetoes || [], pre = vet.map(function(f) {
+      return f();
+    }), redo0 = shared.redo;
     remember(!!o.merge);
     if (o.write) o.write();
     else setText(t2);
@@ -24741,6 +24799,17 @@
     commitFix.forEach(function(f) {
       f(o);
     });
+    var no2 = null;
+    vet.some(function(f, i) {
+      no2 = f(pre[i]);
+      return !!no2;
+    });
+    if (no2) {
+      back(undo, shared.redo);
+      shared.redo = redo0;
+      warn(no2);
+      return false;
+    }
     if (o.sel || o.selE) {
       var n = o.sel || [], e = o.selE || [];
       shared.selN = [];

@@ -194,10 +194,14 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   var backP = { left: [gr.box[0] + gr.box[2], gr.box[1] + gr.box[3] / 2], right: [gr.box[0], gr.box[1] + gr.box[3] / 2], up: [gr.box[0] + gr.box[2] / 2, gr.box[1] + gr.box[3]], down: [gr.box[0] + gr.box[2] / 2, gr.box[1]] }[gr.way];
   ok('a line from outside meets the terminal\u2019s back', !!em && Math.hypot(+em[1] - backP[0], +em[2] - backP[1]) < 1, JSON.stringify([em && [em[1], em[2]], backP, gr]));
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
-  // CellDesigner compatible ticked: no Tag (Environment CellDesigner compatible, read as the panel opens)
+  // Settings' limit CellDesigner compatible on a map that holds tags: not in force here, Tag still offered; the map's own
+  // CellDesigner compatible ticked: no Tag
   await page.evaluate(function () { localStorage.setItem('atlas-work-within', 'cdc'); });
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(300); await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(1500);
-  ok('CellDesigner compatible ticked: no Tag in the palette', !(await page.isVisible('#m2-editwin button[data-make="tag"]')));
+  ok('Settings\u2019 CellDesigner compatible, the map holding tags: Tag still in the palette', await page.isVisible('#m2-editwin button[data-make="tag"]'));
+  await page.evaluate(function () { localStorage.removeItem('atlas-work-within'); var c = document.querySelector('#m2-editwin .m2-ed-pcdc input'); if (c && !c.checked) c.click(); });
+  await page.waitForTimeout(1200);
+  ok('the map\u2019s own CellDesigner compatible ticked: no Tag in the palette', !(await page.isVisible('#m2-editwin button[data-make="tag"]')));
   ok('the map holds what was made (tags kept)', /class="terminal"/.test(await now()) && !/undefined/.test(await now()));
   ok('no script error', errs.length === 0, errs.join(' | '));
   await page.evaluate(function () { localStorage.removeItem('atlas-work-within'); });

@@ -1555,12 +1555,15 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     function commit(t2, o) {
       o = o || {};
       if (!o.write && t2 === shared.text) return false;
+      var vet = shared.vetoes || [], pre = vet.map(function (f) { return f(); }), redo0 = shared.redo;   // a check on every change (create.js: a limit the map keeps)
       remember(!!o.merge);
       if (o.write) o.write(); else setText(t2);
       if (!o.parsed) parse();
       if (o.then) o.then();
       if (o.reparse) parse();
       commitFix.forEach(function (f) { f(o); });   // a part's own follow-up in the same step (circles.js: a circle grown for a member made larger)
+      var no = null; vet.some(function (f, i) { no = f(pre[i]); return !!no; });
+      if (no) { back(undo, shared.redo); shared.redo = redo0; warn(no); return false; }   // refused, whatever way the change came in: the map as it was, the redo list too
       if (o.sel || o.selE) {
         var n = o.sel || [], e = o.selE || [];
         shared.selN = []; shared.selP = []; shared.selE = []; shared.part = null;

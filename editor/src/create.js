@@ -212,7 +212,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // has no choice of its own. A page without it (an older page with this editor): none ticked
     var NT0;
     function nt() { return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false }, preset: 'All allowed' }); }
-    function strictWhy() { return within().sbgn ? 'Strict SBGN is set in Settings, Environment' : 'Strict SBGN is ticked in the palette'; }
+    function strictWhy() { return within().sbgn && !mapStrict() ? 'Strict SBGN is set in Settings, Environment' : 'Strict SBGN is ticked in the palette'; }
     function redWhy() { return 'Process Description only is ticked in the panel'; }
     // Strict SBGN, unticked by default (per map in this browser, `sbgn`): ticked, what is drawn from then on keeps to the
     // SBGN PD specification alone (notation.js, the set strict): no reduced notation (its tick box shown pale, its own tick
@@ -220,9 +220,50 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // nothing from a phenotype; unticked, the specification and what CellDesigner allows beyond it (a phenotype a
     // reaction's reactant or modifier). What the map holds is never changed by it
     function sbgnStrict() { return palLangNow() === 'pd' && (within().sbgn || mapStrict()); }
-    // Settings, Environment (atlas-app.html, V.within): limits new drawing keeps to on every map, the file's own choices
-    // unchanged. A page without it: none
-    function within() { return V.within || {}; }
+    // Settings, Environment (atlas-app.html, V.within): limits new drawing keeps to, the file's own choices unchanged; a
+    // limit the map open already breaks does not hold on it (the owner: a map that contradicts the setup removes those
+    // limits for itself), so what a map holds can be drawn more of. A page without it: none
+    function within() { var w = V.within || {}, b = (w.sbgn || w.cdc) ? mapBreaks() : {}; return { sbgn: !!w.sbgn && !b.sbgn, cdc: !!w.cdc && !b.cdc }; }
+    // what the map open holds beyond each limit, read from the map, nothing kept (once per map text): beyond Strict SBGN
+    // a line the SBGN Process Description rules refuse (reduced notation, what CellDesigner allows beyond the
+    // specification: notation.js, the set strict), a logic gate with several lines out, a process on its line, a circle;
+    // beyond CellDesigner compatible a logic gate with several lines out, a tag or a delay (EXTENDED)
+    var brMemo;
+    function mapBreaks() {
+      if (!shared.text || !shared.F || shared.F.line) return {};   // a CellDesigner map keeps its own palette (cdcreate.js)
+      if (brMemo && brMemo[0] === shared.text) return brMemo[1];
+      var b = { sbgn: false, cdc: false }, outs = {};
+      brMemo = [shared.text, {}];   // the checks' own reasons ask within() again while this runs
+      try { if (shared.F.circles && shared.F.circles.read().length) b.sbgn = true; } catch (e) {}
+      try { if (shared.text.indexOf('style.bead') >= 0 && sbJs && sbJs.beadIds && sbJs.beadIds(shared.text).length) b.sbgn = true; } catch (e) {}
+      nodes2.forEach(function (n, i) {
+        if (roleOf(i) === 'tag') b.cdc = true;
+        var k = ntKind(i); if (k && k.kind === 'gate' && k.cls === 'delay') b.cdc = true;
+      });
+      edges2.forEach(function (e, j) {
+        var ks = ntKind(e.s), kt = ntKind(e.t);
+        if (ks && ks.kind === 'gate') { outs[e.s] = (outs[e.s] || 0) + 1; if (outs[e.s] > 1) { b.sbgn = true; b.cdc = true; } }
+        if (b.sbgn || !ks || !kt || !edges2[j]) return;
+        var cls = moveCls(j, e.s, e.t), chk = ntCheck(cls, e.s, e.t, j), noGate = function (c) { return c === 'gateOneOut' ? null : chk(c); };
+        var free = NT.allowed(cls, ks, kt, { sets: ['pd', 'reduced', 'fanout'], check: noGate });   // what the editor draws with no limit
+        if (!free && NT.allowed(cls, ks, kt, { sets: ['pd', 'strict'], check: noGate })) b.sbgn = true;
+      });
+      brMemo = [shared.text, b];
+      return b;
+    }
+    function __run65() {   // run at start, in order (__start)
+    window.m2EditBreaks = function () { brMemo = null; return mapBreaks(); };   // the tests' look at what the map breaks
+    // every change, whatever way it comes in (drawing, a moved end, Change identity, paste, a menu item): one that makes a
+    // map that keeps a limit break it is undone at once, with the reason (core.js commit). A limit kept: Settings' limit or
+    // the map's own tick, on a map that did not break it before the change
+    shared.vetoes = [function (pre) {
+      if (!arguments.length) return mapBreaks();
+      var now = mapBreaks(), w = V.within || {};
+      if ((w.sbgn || mapStrict()) && palLangNow() === 'pd' && pre && !pre.sbgn && now.sbgn) return 'Not under Strict SBGN: this change adds what SBGN Process Description does not allow, so it was undone.';
+      if ((w.cdc || palSet.cdc === true) && pre && !pre.cdc && now.cdc) return 'Not under CellDesigner compatible: this change adds what CellDesigner cannot hold, so it was undone.';
+      return null;
+    }];
+    }
     // Settings that depend on each other (atlas-app.html, V.pairs, the table of pairs): what the table says of a target
     // (rn, sbgn, cdc, fan, bead, ring) on the map open, { hide, pale, refuse, set }. A page without it: nothing
     function noteSays(target) {
@@ -550,7 +591,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       hy.hidden = !!Prn.hide; sg.hidden = !!Psg.hide;
       cdInfo(hy, false);   // its SBGN texts back after a CellDesigner map
       if (sgc.checked !== sbgnStrict()) sgc.checked = sbgnStrict();
-      palHeld(sg, Psg);
+      palHeld(sg, Psg, 'sbgn');
       var pdo = mapPdo();   // Process Description only: its own tick, kept while Strict SBGN puts it in force
       if (hyc.checked !== pdo) hyc.checked = pdo;
       hyc.disabled = !!Prn.pale; hy.classList.toggle('m2-ed-poff', !!Prn.pale);
@@ -562,7 +603,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       sbNotation(pal);
       var cc = pal.querySelector('.m2-ed-pcdc'), ccb = cc.querySelector('input'); cc.hidden = false;   // hidden on a CellDesigner map (cdFill)
       if (ccb.checked !== compat()) ccb.checked = compat();
-      palHeld(cc, noteSays('cdc'));
+      palHeld(cc, noteSays('cdc'), 'cdc');
       var fanNo = !!noteSays('fan').refuse;   // the gates' hover names their several lines out where offered
       if (shared.palShown === k + compat() + fanNo) return;
       shared.palShown = k + compat() + fanNo;
@@ -571,10 +612,12 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     // a limit Environment holds (the table's set): the map's own tick shown ticked and pale, its hover saying where it is set;
     // the file's own choice unchanged
-    function palHeld(row, P) {
-      var c = row.querySelector('input'), l = row.querySelector('label');
+    // a limit set there that the map breaks: its own tick, the hover saying why the limit does not hold here
+    function palHeld(row, P, key) {
+      var c = row.querySelector('input'), l = row.querySelector('label'), lifted = !P.set && !!(V.within || {})[key] && !within()[key];
       if (l.dataset.tip == null) l.dataset.tip = l.title;
-      c.disabled = !!P.set; row.classList.toggle('m2-ed-poff', !!P.set); l.title = P.set ? V.withinTip : l.dataset.tip;
+      c.disabled = !!P.set; row.classList.toggle('m2-ed-poff', !!P.set);
+      l.title = P.set ? V.withinTip : lifted ? 'Set in Settings, Environment, and not in force here: this map already holds what it does not allow' : l.dataset.tip;
     }
     function palLook() {   // the map drawn in the SBGN view while AF's SBGN view is chosen and the map has no process (drawing.js afSbgn)
       var want = palOn() && palLookNow() === 'sbgn';
@@ -1124,7 +1167,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         var h = hit(P), ed = h && h.e != null && h.p == null ? edges2[h.e] : null, now = ed && Object.keys(MODK).filter(function (c) { return sbJs.ARROW[c] === ed.arr[1]; })[0];
         var afN = afKind();   // an AF map (the map, not the tab): its influences by AF's names, no catalysis there
         if (now) return lateItem(['Change identity', subItem(function (r, done) {   // its kinds by Change identity (core.js kindWindow), the palette's names
-          return kindWindow(r, PAL_PD[4][1].filter(function (q) { return MODK[q[0]] && !(q[0] === 'catalysis' && (afN || ruleSays('catalysis', ed.s, ed.t, h.e))); }).map(function (q) {
+          return kindWindow(r, PAL_PD[4][1].filter(function (q) { return MODK[q[0]] && !((q[0] === 'catalysis' || q[0] === 'necessary stimulation') && q[0] !== now && (afN && q[0] === 'catalysis' || ruleSays(q[0], ed.s, ed.t, h.e))); }).map(function (q) {
             var c = q[0], af = afN && sbJs.AF_ARC[c];
             return { name: af ? af[0].toUpperCase() + af.slice(1) : q[1], own: c === now, go: function () {
               var t2 = sbJs.arcKind(shared.text, ed.id, c);
@@ -2295,7 +2338,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (!unitMemo || unitMemo[0] !== shared.text) unitMemo = [shared.text, svIcons()];
       return svList(i, unitMemo[1]).filter(function (q) { return q[3] === 'UnitOfInformation'; }).map(function (q) { return q[0].trim(); }).join(' ');
     }
-    function ntSets() { return (palLangNow() === 'af' ? ['af'] : hybOn() ? ['pd', 'reduced'] : ['pd']).concat(['fanout'], sbgnStrict() ? ['strict'] : []); }
+    function ntSets() { return (palLangNow() === 'af' ? ['af'] : hybOn() ? ['pd', 'reduced'] : ['pd']).concat(noteSays('fan').refuse ? [] : ['fanout'], sbgnStrict() ? ['strict'] : []); }   // a gate's several lines out only where the limits allow them: drawing and a moved end alike
     var revMemo;   // a process's reversibility, read once per map text: a drag asks it on every pointer move
     function reversibleNow(id) {
       if (!revMemo || revMemo.t !== shared.text) revMemo = { t: shared.text, r: {} };
@@ -3386,5 +3429,5 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function stdScale() { var D = sbJs.defaults(srcEd(), null, 'process'); return D.w0 / sbJs.SIZE.process[0]; }   // the map's scale (sbgn_edit.defaults)
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
-    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
+    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run65(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
     export { noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };
