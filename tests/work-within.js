@@ -59,7 +59,7 @@ var TIP = 'Set in Settings, Environment';
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var kept = function (k) { return page.evaluate(function (k) { return localStorage.getItem(k); }, k); };
   var within = async function (v) {   // Environment chosen in Settings (its window left closed, so the edit window stays)
-    v = { '': 'All allowed', sbgn: 'Strict SBGN / Learning', cdc: 'CellDesigner compatible', both: 'CellDesigner compatible and Strict SBGN' }[v];
+    v = { '': 'Default', sbgn: 'Strict SBGN / Learning', cdc: 'CellDesigner compatible', both: 'CellDesigner compatible and Strict SBGN' }[v];
     await page.evaluate(function (v) { var s = document.getElementById('m2-set-within'); s.value = v; s.dispatchEvent(new Event('change')); }, v);
     await page.waitForTimeout(800);
   };
@@ -112,7 +112,7 @@ var TIP = 'Set in Settings, Environment';
   await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
   await page.keyboard.press('Control+z'); await page.waitForTimeout(1000);
   sg = await row('.m2-ed-psbgn');
-  ok('undone: Environment All allowed again', (await kept('atlas-work-within')) == null && (await page.$eval('#m2-set-within', function (s) { return s.value; })) === 'All allowed');
+  ok('undone: Environment Default again', (await kept('atlas-work-within')) == null && (await page.$eval('#m2-set-within', function (s) { return s.value; })) === 'Default');
   ok('undone: the panel’s Strict SBGN the map’s own again, unticked, in use', sg.shown && !sg.ticked && !sg.pale && sg.tip !== TIP, JSON.stringify(sg));
   if (spots.proc) ok('undone: Put on line offered again', has(await menuAt(spots.proc), 'Put on line (experimental)'));
 

@@ -3,8 +3,9 @@
 //      compatible becomes a limit; New maps start with Strict SBGN or CellDesigner compatible becomes a limit; the other
 //      values stay; the old keys removed;
 //   2. Settings, Notation: Environment (its presets), Limits (Strict SBGN, CellDesigner
-//      compatible), New maps start with (four rows); no On CellDesigner maps (removed), no Preset row, no eye, no Proposed extensions;
-//   3. a preset fills every tick, one undo step; a tick changed by hand: Custom, the limits as ticked;
+//      compatible), New maps start with (three rows, no Protein auxiliary unit); no On CellDesigner maps (removed), no Preset row, no eye, no Proposed extensions;
+//   3. a preset fills every tick, one undo step; a tick changed by hand: Custom; under Strict SBGN, Process Description
+//      only and Clone markers ticked and pale, still clickable: unticked, Strict SBGN goes with it, one undo step;
 //   4. the edit panel: no Demerging arcs row; CellDesigner compatible the map's own in this browser; Settings' limit
 //      CellDesigner compatible holds it, ticked and pale; undone by the keys;
 //   5. Demerging arcs, Put on line and Add circle offered, labelled (experimental); not under Strict SBGN.
@@ -65,17 +66,25 @@ var TIP = 'Set in Settings, Environment';
   });
   ok('2. no Preset row, no eye, no Proposed extensions ticks', !S.presetRow && S.eyes === 0 && S.ext === 0, JSON.stringify(S));
   ok('2. Limits: Strict SBGN, CellDesigner compatible', S.limits.join() === 'sbgn,cdc', S.limits.join());
-  ok('2. New maps start with: Process Description only, Protein auxiliary unit, Association and dissociation, Clone markers', S.rows.join() === 'rn,prot,bind,clone', S.rows.join());
-  ok('2. the heads: Environment (what you can draw), Limits, New maps start with; no On CellDesigner maps', S.heads.join('|') === 'Environment (what you can draw)|Limits|New maps start with', S.heads.join('|'));
-  ok('2. Environment: All allowed, CellDesigner compatible, Strict SBGN / Learning, both; All allowed now', S.presets.join('|') === 'All allowed|CellDesigner compatible|Strict SBGN / Learning|CellDesigner compatible and Strict SBGN' && S.preset === 'All allowed', JSON.stringify(S));
+  ok('2. New maps start with: Process Description only, Association and dissociation, Clone markers', S.rows.join() === 'rn,bind,clone', S.rows.join());
+  ok('2. the heads say which way a tick goes; no On CellDesigner maps', S.heads.join('|') === 'Environment (what you can draw)|Limits (a tick takes something away)|New maps start with (a tick means the map has it)', S.heads.join('|'));
+  ok('2. Environment: Default, All allowed, CellDesigner compatible, Strict SBGN / Learning, both; Default now', S.presets.join('|') === 'Default|All allowed|CellDesigner compatible|Strict SBGN / Learning|CellDesigner compatible and Strict SBGN' && S.preset === 'Default', JSON.stringify(S));
 
   // 3. a preset fills every tick, one undo step each; a tick by hand: Custom
   var preset = async function (v) { await page.evaluate(function (v) { var s = document.getElementById('m2-set-within'); s.value = v; s.dispatchEvent(new Event('change')); }, v); await page.waitForTimeout(600); };
   var state = function () { return page.evaluate(function () { return { within: localStorage.getItem('atlas-work-within'), val: (JSON.parse(localStorage.getItem('atlas-notation') || '{}').val) || {}, preset: document.getElementById('m2-set-within').value, ws: document.querySelector('#m2-setwin input[data-w="sbgn"]').checked, wc: document.querySelector('#m2-setwin input[data-w="cdc"]').checked }; }); };
   await preset('Strict SBGN / Learning'); var st = await state();
-  ok('3. Strict SBGN / Learning: the limit Strict SBGN ticked; a new map PD only, with the unit, association and clone markers', st.within === 'sbgn' && st.ws && !st.wc && !st.val.rn && st.val.prot && st.val.bind && st.val.clone && st.preset === 'Strict SBGN / Learning', JSON.stringify(st));
-  await page.evaluate(function () { document.querySelector('#m2-setwin input[data-n="clone"]').click(); }); await page.waitForTimeout(600); st = await state();
-  ok('3. Clone markers unticked by hand: Custom, the limit Strict SBGN kept', st.preset === 'Custom' && st.within === 'sbgn' && st.ws && !st.val.clone, JSON.stringify(st));
+  ok('3. Strict SBGN / Learning: the limit Strict SBGN ticked; a new map PD only, with association and clone markers', st.within === 'sbgn' && st.ws && !st.wc && !st.val.rn && st.val.bind && st.val.clone && st.preset === 'Strict SBGN / Learning', JSON.stringify(st));
+  var held = function (k) { return page.evaluate(function (k) { var i = document.querySelector('#m2-setwin input[data-n="' + k + '"]'), l = i.closest('label');
+    return { ticked: i.checked, disabled: i.disabled, pale: i.closest('.m2-set-nrow').classList.contains('m2-set-npale'), name: l.querySelector('span').textContent, tip: l.title }; }, k); };
+  var hc = await held('clone'), hr = await held('rn');
+  ok('3. under Strict SBGN: Clone markers and Process Description only ticked, pale, clickable, the reason in the name', hc.ticked && hc.pale && !hc.disabled && hc.name === 'Clone markers (required by Strict SBGN)' && hr.ticked && hr.pale && !hr.disabled && hr.name === 'Process Description only (part of Strict SBGN)' && /takes Strict SBGN off/.test(hc.tip), JSON.stringify([hc, hr]));
+  await page.evaluate(function () { document.querySelector('#m2-setwin input[data-n="clone"]').click(); }); await page.waitForTimeout(600); st = await state(); hc = await held('clone');
+  ok('3. Clone markers unticked: Strict SBGN taken off with it, Custom, the row plain again', st.preset === 'Custom' && st.within == null && !st.ws && !st.val.clone && !hc.pale && hc.name === 'Clone markers', JSON.stringify([st, hc]));
+  await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(800); st = await state();
+  ok('3. one undo: Strict SBGN / Learning again', st.within === 'sbgn' && st.val.clone && st.preset === 'Strict SBGN / Learning', JSON.stringify(st));
+  await preset('Default'); await page.evaluate(function () { document.querySelector('#m2-setwin input[data-w="sbgn"]').click(); }); await page.waitForTimeout(600); st = await state();
+  ok('3. Strict SBGN ticked by hand: what it holds set with it (PD only, clone markers), Custom', st.within === 'sbgn' && !st.val.rn && st.val.clone && !st.val.bind && st.preset === 'Custom', JSON.stringify(st));
   await page.evaluate(function () { document.querySelector('#m2-setwin input[data-w="cdc"]').click(); }); await page.waitForTimeout(600); st = await state();
   ok('3. the limit CellDesigner compatible ticked by hand: both limits, Custom', st.preset === 'Custom' && st.within === 'both' && st.ws && st.wc, JSON.stringify(st));
   await preset('CellDesigner compatible'); st = await state();
@@ -83,7 +92,9 @@ var TIP = 'Set in Settings, Environment';
   await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(800); st = await state();
   ok('3. undone: Custom again, both limits', st.within === 'both' && st.preset === 'Custom', JSON.stringify(st));
   await preset('All allowed'); st = await state();
-  ok('3. All allowed: no limit, nothing ticked', st.within == null && !st.ws && !st.wc && !st.val.clone && st.preset === 'All allowed', JSON.stringify(st));
+  ok('3. All allowed: no limit, new maps with association and clone markers', st.within == null && !st.ws && !st.wc && st.val.rn && st.val.bind && st.val.clone && st.preset === 'All allowed', JSON.stringify(st));
+  await preset('Default'); st = await state();
+  ok('3. Default: no limit, new maps without association or clone markers', st.within == null && !st.ws && !st.wc && st.val.rn && !st.val.bind && !st.val.clone && st.preset === 'Default', JSON.stringify(st));
 
   // 4. the edit panel on a map: no Demerging arcs row; CellDesigner compatible the map's own, in this browser
   var id = await OM.resolve(page, base, 'colour-glycolysis-sbgn'); await OM.byAddress(page, base, id);

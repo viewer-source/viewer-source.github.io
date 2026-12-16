@@ -211,7 +211,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // Settings, Notation, New maps start with (atlas-app.html, V.notation): the values a new map takes, and a map whose file
     // has no choice of its own. A page without it (an older page with this editor): none ticked
     var NT0;
-    function nt() { return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false }, preset: 'All allowed' }); }
+    function nt() { return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false }, preset: 'Default' }); }
     function strictWhy() { return within().sbgn && !mapStrict() ? 'Strict SBGN is set in Settings, Environment' : 'Strict SBGN is ticked in the palette'; }
     function redWhy() { return 'Process Description only is ticked in the panel'; }
     // Strict SBGN, unticked by default (per map in this browser, `sbgn`): ticked, what is drawn from then on keeps to the
