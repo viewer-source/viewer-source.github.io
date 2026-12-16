@@ -58,7 +58,7 @@ function viewerHunks() {
     await page.click('.m2-cx button:text-is("' + item + '")'); await page.waitForTimeout(1500);
   };
   var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
-  var row = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { var n = x.querySelector('.m2-name'), f = x.querySelector('.m2-fx'); return [n ? n.textContent : '', f ? f.textContent : '', x.dataset.group]; }).catch(function () { return null; }); };
+  var row = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { var n = x.querySelector('.m2-name'), f = x.querySelector('.m2-fx'); return [n ? n.textContent : '', f ? '.' + f.textContent : '', x.dataset.group]; }).catch(function () { return null; }); };
   var toList = async function () { await page.keyboard.press('Escape'); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800); if (await page.$('.m2-editing')) { await page.click('.m2-ri[data-win="edit"]').catch(function () {}); await page.waitForTimeout(800); await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800); } await list(); };
   await page.goto(base + '#test-acly-graphml', { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);

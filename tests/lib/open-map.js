@@ -9,7 +9,7 @@ async function shown(page) {
   return page.evaluate(function () {
     var e = document.querySelector('#m2-list .m2-item.m2-on'); if (!e) return null;
     var fx = e.querySelector('.m2-fx'), nm = e.querySelector('.m2-name');
-    return { id: e.getAttribute('data-id'), name: nm ? nm.textContent : e.textContent, ext: fx ? fx.textContent.trim() : '' };
+    return { id: e.getAttribute('data-id'), name: nm ? nm.textContent : e.textContent, ext: fx ? '.' + fx.textContent.trim().replace(/^\./, '') : '' };   // the list shows the kind without its dot
   }).then(function (s) { if (s) s.format = FORMAT[s.ext] || null; return s; });
 }
 // a site map by its address; throws when the list shows another map
