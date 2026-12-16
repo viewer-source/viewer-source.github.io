@@ -39,6 +39,7 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   });
   ok('the window covers the map window\'s height', Math.abs(g.wt - g.vt) < 2 && Math.abs(g.wb - g.vb) < 2, JSON.stringify(g));
   ok('the window inside the browser window, reaching past the map window\'s left side', g.wl < g.vl && g.wl >= 7 && g.wr <= 1400 - 7, JSON.stringify(g));
+  ok('the icons stay free of it', await page.evaluate(function () { var w = document.getElementById('m2-textwin').getBoundingClientRect().left; return [].every.call(document.querySelectorAll('#m2-rail .m2-ri'), function (b) { return !b.offsetParent || b.getBoundingClientRect().right <= w; }); }));
   ok('nothing greyed behind it', g.bg === 'rgba(0, 0, 0, 0)' || g.bg === 'transparent', g.bg);
   textW = g.tw;
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
@@ -65,7 +66,7 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   ok('Under the map again: the text under the map, no (i)', (await where()) === 'below' && !(await iShown()));
   var order = await page.evaluate(function () { var d = document.getElementById('m2-downloads'); return [d.nextElementSibling.id, d.nextElementSibling.nextElementSibling.id, d.nextElementSibling.nextElementSibling.nextElementSibling.id].join(','); });
   var tw0 = await page.$eval('#m2-text', function (e) { var c = getComputedStyle(e); return e.getBoundingClientRect().width * (e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) / e.clientWidth; });
-  ok('the text as wide in the window as under the map (inside its padding)', Math.abs(tw0 - textW) < 3, tw0 + ' under, ' + textW + ' in the window');
+  ok('the text as wide in the window as under the map (inside its padding), less what the screen\'s edge takes', textW <= tw0 + 3 && textW >= tw0 - 60, tw0 + ' under, ' + textW + ' in the window');
   ok('the name, ID and text back in their order after the downloads', order === 'm2-title,m2-mapid,m2-text', order);
   await page.mouse.click(700, 400); await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await page.waitForTimeout(400);
   ok('Cmd+Z undoes the choice: back in the window', (await where()) === 'window', await where());
