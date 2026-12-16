@@ -159,7 +159,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
   var mg = await menu(await centre(pick));
   ok('over a glyph: Cut, Copy at the top, a line under them', mg[0] === 'Cut' && mg[1] === 'Copy' && mg[2] === '|', mg.join(' / '));
   var e0 = await empty(), me = e0 ? await menu(e0) : [];
-  ok('on empty space: Paste at the top, Add circle beside it, a line under them', me[0] === 'Paste' && (me[1] === '|' || (me[1] === 'Add circle (experimental)' && me[2] === '|')), me.join(' / '));
+  ok('on empty space: Paste at the top, a line under it; Add circle near the end, never beside it', me[0] === 'Paste' && me[1] === '|' && me.indexOf('Add circle (experimental)') !== 1, me.join(' / '));
   // 5. another map, reached by the list (the clipboard kept)
   var id2 = await OM.resolve(page, base, MAP2);
   var go = async function (id) {   // another map in the same page (its address in the list's link), the clipboard kept
