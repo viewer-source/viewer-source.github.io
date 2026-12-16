@@ -1,6 +1,6 @@
-// Map description (Settings, Display): Under the map (the default) keeps the name, ID and text under the map with no (i)
-// among the icons; In a window moves them into a window over the map, opened by the (i), closed by Esc or the cross; it stays open while
-// a map is chosen in the list, its text following; the choice is kept on reloading, undone by Cmd+Z, and back to Under the map puts them back.
+// Map description (Settings, Display): Below the map (the default) keeps the name, ID and text under the map with no (i)
+// among the icons; Floating panel moves them into a window over the map, opened by the (i), closed by Esc or the cross; it stays open while
+// a map is chosen in the list, its text following; the choice is kept on reloading, undone by Cmd+Z, and back to Below the map puts them back.
 //   node tests/map-text-window.js [page address]
 require('./lib/side-left.js');
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];
@@ -24,11 +24,11 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   ok('the default: the text under the map', (await where()) === 'below');
   ok('the default: no (i) among the icons', !(await iShown()));
   await openSet();
-  ok('Settings shows Map description, Under the map', (await page.$eval('#m2-set-mtext', function (s) { return s.offsetParent ? s.value : 'hidden'; })) === 'below');
+  ok('Settings shows Map description, Below the map', (await page.$eval('#m2-set-mtext', function (s) { return s.offsetParent ? s.value : 'hidden'; })) === 'below');
   await page.selectOption('#m2-set-mtext', 'window'); await page.waitForTimeout(400);
-  ok('In a window: the text moved into the window', (await where()) === 'window');
-  ok('In a window: the (i) shows among the icons', await iShown());
-  ok('In a window: the window stays shut until asked', !(await winOpen()));
+  ok('Floating panel: the text moved into the window', (await where()) === 'window');
+  ok('Floating panel: the (i) shows among the icons', await iShown());
+  ok('Floating panel: the window stays shut until asked', !(await winOpen()));
   await page.click('#m2-rail .m2-ri[data-win="text"]'); await page.waitForTimeout(300);
   ok('the (i) opens the window', await winOpen());
   var t = await page.evaluate(function () { return [document.getElementById('m2-title').textContent, document.querySelector('#m2-textwin').getBoundingClientRect().width, document.querySelector('#m2-textwin .m2-tw-box').getBoundingClientRect().width]; });
@@ -61,9 +61,9 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   await load();
   ok('kept on reloading: the text in the window, the (i) shown', (await where()) === 'window' && (await iShown()));
   await openSet();
-  ok('Settings shows In a window after reloading', (await page.$eval('#m2-set-mtext', function (s) { return s.value; })) === 'window');
+  ok('Settings shows Floating panel after reloading', (await page.$eval('#m2-set-mtext', function (s) { return s.value; })) === 'window');
   await page.selectOption('#m2-set-mtext', 'below'); await page.waitForTimeout(400);
-  ok('Under the map again: the text under the map, no (i)', (await where()) === 'below' && !(await iShown()));
+  ok('Below the map again: the text under the map, no (i)', (await where()) === 'below' && !(await iShown()));
   var order = await page.evaluate(function () { var d = document.getElementById('m2-downloads'); return [d.nextElementSibling.id, d.nextElementSibling.nextElementSibling.id, d.nextElementSibling.nextElementSibling.nextElementSibling.id].join(','); });
   var tw0 = await page.$eval('#m2-text', function (e) { var c = getComputedStyle(e); return e.getBoundingClientRect().width * (e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) / e.clientWidth; });
   ok('the text as wide in the window as under the map (inside its padding), less what the screen\'s edge takes', textW <= tw0 + 3 && textW >= tw0 - 60, tw0 + ' under, ' + textW + ' in the window');

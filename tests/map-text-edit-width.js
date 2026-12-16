@@ -1,4 +1,4 @@
-// Map description In a window, with the Edit panel on the right: the window keeps one width with Edit on or off, the map's width
+// Map description Floating panel, with the Edit panel on the right: the window keeps one width with Edit on or off, the map's width
 // as it is with the panel open (with Edit off the map window is wider, and the text window followed it to the browser window's edge).
 // GitHub played by the script.
 //   node tests/map-text-edit-width.js <base address> <clone of the site's data repository> [--local]
