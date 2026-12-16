@@ -3742,13 +3742,21 @@ page, so its styles keep the base they were made on).
   var MTEXT = 'below', twBox = document.getElementById('m2-textwin'), twBody = twBox.querySelector('.m2-tw-body');
   try { if (localStorage.getItem('atlas-map-text') === 'window') MTEXT = 'window'; } catch (e) {}
   document.body.appendChild(twBox);   // under the body, as the Legend
-  // over the map window, its top and bottom; as wide as the text was under the map (with the Edit panel on the right, the map as it is with the panel open, so Edit on or off keeps one width) (the map's width, as the text's under it, less the
+  // over the map window, its top and bottom. Side by side: the text's fixed width and place below the map (twFixed). A narrow window: as wide as the text was under the map (with the Edit panel on the right, the map as it is with the panel open, so Edit on or off keeps one width) (the map's width, as the text's under it, less the
   // style's padding either side of the text there, twLess, read once from its style) with the body's 28 px and the 1 px border either side, centred on the map, never
   // more than 16 px past its sides (the icons stay free); where the browser window's edge leaves no room, narrower
   var twLess = 0;
   function twPlace() {
     if (!twBox.classList.contains('m2-open')) return;
     var r = view.getBoundingClientRect(), k = pz(), right = r.right;
+    var tw = twFixed();
+    if (tw) {   // side by side: the width and place the text has below the map (textWidth), so a panel opened, shut or dragged changes nothing
+      var w0 = (tw[0] + 58 - twLess) * k, l0 = tw[1] * k + (tw[0] * k - w0) / 2;
+      var wf = Math.min(w0, winW() - 16), lf = Math.max(8, Math.min(l0, winW() - 8 - wf));
+      twBox.style.left = lf / k + 'px'; twBox.style.top = r.top / k + 'px';
+      twBox.style.width = wf / k + 'px'; twBox.style.height = Math.max(200, Math.min(r.height, winH() - r.top - 8)) / k + 'px';
+      return;
+    }
     if (eRight()) {   // the same width with the Edit panel open or shut: the map's right side as it is with the panel's column open
       var gs = getComputedStyle(grid), ew = parseFloat(grid.style.getPropertyValue('--m2-edit-w')) || 240;
       right = Math.min(right, grid.getBoundingClientRect().right - (ew + (parseFloat(gs.columnGap) || 0)) * k);
@@ -3760,6 +3768,13 @@ page, so its styles keep the base they were made on).
     twBox.style.width = w / k + 'px'; twBox.style.height = Math.max(200, Math.min(r.height, winH() - r.top - 8)) / k + 'px';
   }
   window.addEventListener('resize', twPlace);
+  if (window.MutationObserver) new MutationObserver(twPlace).observe(view.parentNode, { attributes: true, attributeFilter: ['style'] });   // textWidth's numbers changed
+  // the text's width and left edge on the page below the map (textWidth's --m2-text-w and --m2-text-x, in CSS px), null in a narrow window
+  function twFixed() {
+    var main = view.parentNode, w = parseFloat(main.style.getPropertyValue('--m2-text-w'));
+    if (!w) return null;
+    return [w, main.getBoundingClientRect().left / pz() + (parseFloat(main.style.getPropertyValue('--m2-text-x')) || 0)];
+  }
   function textWin(open) {
     twBox.classList.toggle('m2-open', open);
     twPlace();

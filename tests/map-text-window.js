@@ -1,6 +1,6 @@
 // Map description (Settings, Display): Below the map (the default) keeps the name, ID and text under the map with no (i)
 // among the icons; Floating panel moves them into a window over the map, opened by the (i), closed by Esc, the cross or a press outside it; it stays open while
-// a map is chosen in the list, its text following; the choice is kept on reloading, undone by Cmd+Z, and back to Below the map puts them back.
+// a map is chosen in the list, its text following; the list and the right panel dragged leave its place and width; the choice is kept on reloading, undone by Cmd+Z, and back to Below the map puts them back.
 //   node tests/map-text-window.js [page address]
 require('./lib/side-left.js');
 var engine = require('playwright')[process.env.BROWSER || 'chromium'];
@@ -70,6 +70,12 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   await page.evaluate(function () { var o = [].slice.call(document.querySelectorAll('.m2-item')).filter(function (x) { return !x.classList.contains('m2-on') && x.offsetParent; })[0]; o && o.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); o && o.click(); });
   await page.waitForFunction(function (t0) { return document.getElementById('m2-title').textContent !== t0; }, title0, { timeout: 30000 }).catch(function () {});
   ok('a map chosen in the list with the window open: the window stays open', await winOpen());
+  var twAt = function () { return page.evaluate(function () { var r = document.getElementById('m2-textwin').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }); };
+  var tw0 = await twAt();
+  await page.evaluate(function () { var g = document.querySelector('.m2'); g.style.setProperty('--m2-list-w', '420px'); g.style.setProperty('--m2-info-w', '360px'); window.dispatchEvent(new Event('resize')); }); await page.waitForTimeout(500);
+  var tw1 = await twAt();
+  ok('the list and the right panel dragged wider: the window keeps its place and width', Math.abs(tw0[0] - tw1[0]) <= 2 && Math.abs(tw0[1] - tw1[1]) <= 2, JSON.stringify([tw0, tw1]));
+  await page.evaluate(function () { var g = document.querySelector('.m2'); g.style.removeProperty('--m2-list-w'); g.style.removeProperty('--m2-info-w'); window.dispatchEvent(new Event('resize')); }); await page.waitForTimeout(300);
   ok('another map: the window\'s text follows it', (await page.$eval('#m2-title', function (e) { return e.textContent; })) !== title0 && (await where()) === 'window');
   await load();
   ok('kept on reloading: the text in the window, the (i) shown', (await where()) === 'window' && (await iShown()));
