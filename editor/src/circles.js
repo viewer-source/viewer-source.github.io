@@ -784,11 +784,19 @@ import { livePose, poseNodes, unshift } from './live.js';
       var d = [Cc[0] - O[0], Cc[1] - O[1]], l = d[0] * d[0] + d[1] * d[1] || 1, t = ((P[0] - O[0]) * d[0] + (P[1] - O[1]) * d[1]) / l, f = [O[0] + t * d[0], O[1] + t * d[1]];
       return [2 * f[0] - P[0], 2 * f[1] - P[1]];
     }
+    // the loop's own members (rest) drawn inside the main circle, most of them: the joined circle is placed inside it
+    function innerOf(J, rest) {
+      var O = circleOf(list()[J.on[0]]), n = 0;
+      rest.forEach(function (i) { var p = centre(i); n += Math.hypot(p[0] - O[0], p[1] - O[1]) < O[2] ? 1 : -1; });
+      return n > 0;
+    }
     function inBox(b, p) { return p[0] >= b[0] - 1e-6 && p[0] <= b[0] + b[2] + 1e-6 && p[1] >= b[1] - 1e-6 && p[1] <= b[1] + b[3] + 1e-6; }
-    // the circle through the shared molecules best fitting the other members' places Q: one at P, its circle O: the
-    // centre at P + r v, v outside O's circle, turned off O's radius through P only as far as the second crossing stays
-    // in P's box; two at P1, P2: the centre on their bisector, on the side away from O
-    function joinCircle(J, Q) {
+    // the circle through the shared molecules best fitting the other members' places Q, on the side of the main they are
+    // drawn on (inner: inside it): one at P, its circle O: the centre at P + r v, v outward from O's circle (inward when
+    // inner, r under O's), turned off O's radius through P only as far as the second crossing stays in P's box; two at
+    // P1, P2: the centre on their bisector, never past O's centre on the members' side, so the members' arc stays the
+    // one outside O (inner: inside it), the longer arc tried first
+    function joinCircle(J, Q, inner) {
       var P = J.pts, O = circleOf(list()[J.on[0]]);
       var cost = function (Cc) { var s = 0; Q.forEach(function (q) { var e = Math.hypot(q[0] - Cc[0], q[1] - Cc[1]) - Cc[2]; s += e * e; }); return s; };
       var best1 = function (f, lo, hi) {   // the parameter in [lo, hi] giving the least cost of circle f(x)
@@ -803,14 +811,21 @@ import { livePose, poseNodes, unshift } from './live.js';
         var m = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2], h = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) / 2;
         if (h < 1e-6) return null;
         var nrm = [-(P[1][1] - P[0][1]) / (2 * h), (P[1][0] - P[0][0]) / (2 * h)];
-        if ((m[0] - O[0]) * nrm[0] + (m[1] - O[1]) * nrm[1] < 0) nrm = [-nrm[0], -nrm[1]];   // away from the first circle
+        if (((m[0] - O[0]) * nrm[0] + (m[1] - O[1]) * nrm[1] < 0) !== !!inner) nrm = [-nrm[0], -nrm[1]];   // towards the members' side: away from the first circle, or into it
         var f2 = function (t) { return [m[0] + t * nrm[0], m[1] + t * nrm[1], Math.hypot(h, t)]; };
-        return { f: f2, x: best1(f2, 0, big), ok: function () { return true; }, grow: function (x, R) { return R <= h ? x : Math.max(x, Math.sqrt(R * R - h * h)); } };
+        // t: the centre's place on the bisector, the members' arc the longer the greater t. Its bound D: the centre at O's
+        // projection on the bisector (past it the arc outside O and the arc inside swap): outer t > -D, inner t < D
+        var D = Math.abs((O[0] - m[0]) * nrm[0] + (O[1] - m[1]) * nrm[1]) * 0.98, lo = inner ? -big : -D, hi = inner ? D : big;
+        var x2 = best1(f2, 0, hi), xn = best1(f2, lo, 0);   // t >= 0: the members on the longer arc; t < 0 (the centre across the chord): the shorter one, kept only where it fits better
+        if (cost(f2(xn)) < cost(f2(x2)) - 1e-9) x2 = xn;
+        var ok2 = function (Cc) { var d = (Cc[0] - m[0]) * nrm[0] + (Cc[1] - m[1]) * nrm[1]; return d > lo - 1e-6 && d < hi + 1e-6; };
+        // grown for room: the members' arc made longer, a centre across the chord taken to the members' side
+        return { f: f2, x: x2, ok: ok2, grow: function (x, R) { if (R <= Math.hypot(h, x) + 1e-6) return x; var s = Math.sqrt(R * R - h * h); return x >= s || s > hi ? x : s; } };
       }
-      var P0 = P[0], u = Math.atan2(P0[1] - O[1], P0[0] - O[0]), b = boxOf(J.fix[0]);
+      var P0 = P[0], u = Math.atan2(P0[1] - O[1], P0[0] - O[0]) + (inner ? Math.PI : 0), b = boxOf(J.fix[0]);
       var at = function (th, r) { return [P0[0] + r * Math.cos(th), P0[1] + r * Math.sin(th), r]; };
-      var rOf = function (th) { return best1(function (r) { return at(th, r); }, 1, big); };
-      var okTh = function (th, r) { return Math.abs(wrapPi(th - u)) < Math.PI / 2 && inBox(b, crossing(O, at(th, r), P0)); };
+      var rOf = function (th) { return best1(function (r) { return at(th, r); }, 1, inner ? 0.98 * O[2] : big); };   // inner: under O's radius, else it holds O
+      var okTh = function (th, r) { return Math.abs(wrapPi(th - u)) < Math.PI / 2 && (!inner || r < O[2]) && inBox(b, crossing(O, at(th, r), P0)); };
       var tb = u, cb = Infinity;
       for (var k = -45; k <= 45; k++) { var th = u + k * Math.PI / 180, r = rOf(th); if (!okTh(th, r)) continue; var v = cost(at(th, r)); if (v < cb - 1e-9) { cb = v; tb = th; } }
       var f1 = function (r) { return at(tb, r); };
@@ -821,27 +836,35 @@ import { livePose, poseNodes, unshift } from './live.js';
     // pushing finds none; two crossing points whose members' angles do not run one way round it: placeCross; one shared
     // molecule: the even spread turned so it sits where it is; null: not offered
     function placeJoin(J, free) {
-      if (J.fix.length === 1 && isProc(J.fix[0])) return placeCross(J, free);
-      var order = J.ms, fixed = J.fix, rest = order.filter(function (i) { return fixed.indexOf(i) < 0; });
+      var order = J.ms, fixed = J.fix, rest = order.filter(function (i) { return fixed.indexOf(i) < 0; }), inner = innerOf(J, rest);
+      if (J.fix.length === 1 && isProc(J.fix[0])) return placeCross(J, free, inner);
       var mols = rest.filter(function (i) { return !isProc(i); }), Q = (mols.length + fixed.length >= 3 ? mols : rest).map(centre);
-      var K = joinCircle(J, Q);
+      var K = joinCircle(J, Q, inner);
       if (!K) return null;
       var posAt = function (i) { var k = fixed.indexOf(i); return k >= 0 && isProc(i) && J.pts.length === fixed.length ? J.pts[k] : centre(i); };   // a crossing process by its crossing point, on the new circle
-      var wayAt = function (A) { if (A.length < 3) return 0; var d = A.map(function (a, j) { return wrapPi(A[(j + 1) % A.length] - a); }); return d.every(function (v) { return v > 1e-6; }) ? 1 : d.every(function (v) { return v < -1e-6; }) ? -1 : 0; };
+      // the way the members run round C (js: the indexes read, in the loop's order); the step from one crossing item to the
+      // other, the open stretch, may be the long way round (members on a shorter arc: an inner circle's centre across the chord)
+      var wayAt = function (A, js) {
+        if (js.length < 3) return 0;
+        var d = [];
+        js.forEach(function (j, q) { var k = js[(q + 1) % js.length]; if (fixed.length === 2 && fixed.indexOf(order[j]) >= 0 && fixed.indexOf(order[k]) >= 0) return; d.push(wrapPi(A[k] - A[j])); });
+        var tot = d.reduce(function (p, v) { return p + Math.abs(v); }, 0);
+        return tot > 2 * Math.PI + 1e-6 ? 0 : d.every(function (v) { return v > 1e-6; }) ? 1 : d.every(function (v) { return v < -1e-6; }) ? -1 : 0;
+      };
       var tryAt = function (x) {
         var C = K.f(x), A = order.map(function (i) { return angleOf(C, posAt(i)); }), fix = order.map(function (i) { return fixed.indexOf(i) >= 0; });
-        var sg = wayAt(A) || wayAt(A.filter(function (a, j) { return !isProc(order[j]) || fix[j]; }));   // else by the molecules and the crossing points
+        var js = order.map(function (i, j) { return j; }), sg = wayAt(A, js) || wayAt(A, js.filter(function (j) { return !isProc(order[j]) || fix[j]; }));   // else by the molecules and the crossing points
         if (!sg) return null;
         var A2 = gapsIn(order, A, C, sg, free, fix);
         if (!A2) return null;
         if (!free) order.forEach(function (i, j) { if (isProc(i)) fix[j] = true; });
         var A3 = push(order, A2, fix, C, sg, order.map(function (i) { return fixed.indexOf(i) >= 0; }));
         if (!A3) return null;
-        if (fixed.length === 2 && J.pts.length === 2) {   // the open stretch between them on the first circle's side: no member there (one process: the process itself)
+        if (fixed.length === 2 && J.pts.length === 2) {   // the open stretch between them on the main's other side from the members: no member there (one process: the process itself)
           var O = circleOf(list()[J.on[0]]), j1 = order.indexOf(fixed[0]), j2 = order.indexOf(fixed[1]), a1 = A3[j1], a2 = A3[j2];
-          var mid = function (x, y) { return x + wrapUp(sg * (y - x)) / 2 * sg; }, inner = function (x, y) { var q = mid(x, y); return Math.hypot(C[0] + C[2] * Math.cos(q) - O[0], C[1] + C[2] * Math.sin(q) - O[1]) < O[2]; };
+          var mid = function (x, y) { return x + wrapUp(sg * (y - x)) / 2 * sg; }, inO = function (x, y) { var q = mid(x, y); return Math.hypot(C[0] + C[2] * Math.cos(q) - O[0], C[1] + C[2] * Math.sin(q) - O[1]) < O[2]; };
           var open = (j2 === (j1 + 1) % order.length) ? [a1, a2] : (j1 === (j2 + 1) % order.length) ? [a2, a1] : null;
-          if (!open || !inner(open[0], open[1])) return null;
+          if (!open || inO(open[0], open[1]) === inner) return null;
         }
         return { C: C, A: A3 };
       };
@@ -852,18 +875,18 @@ import { livePose, poseNodes, unshift } from './live.js';
         order.forEach(function (i, j) { var id = nodes2[i].id; at[id] = res.A[j]; var q = spot(res.C, i, res.A[j]), o = centre(i); if (fixed.indexOf(i) >= 0 || Math.hypot(q[0] - o[0], q[1] - o[1]) < 0.01) stay[id] = 1; });
         return { C: res.C.map(function (v) { return +fmt(v); }), at: at, stay: stay };
       }
-      if (J.pts.length === 2) return placeCross(J, free);   // two crossing points: the rest round the far side
+      if (J.pts.length === 2) return placeCross(J, free, inner);   // two crossing points: the rest round the members' side
       if (fixed.length !== 1 || J.pts.length !== 1) return null;
       // the even spread: today's angles, run the way the loop is drawn, turned so the shared molecule stays where it is
       // (its circle's centre on the far side of it); at the four places by quarter turns, the one whose centre lies
       // nearest the first circle's radius through it and keeps the second crossing in its box
       var cs = order.map(centre), sp = spreadOf(cs), A = angles(order, free), sg = wayOf(order, sp.c) || 1, P0 = centre(fixed[0]), jf = order.indexOf(fixed[0]);
       if (sg < 0) A = A.map(function (a) { return Math.PI - a; });
-      var O = circleOf(list()[J.on[0]]), u = Math.atan2(P0[1] - O[1], P0[0] - O[0]), b = boxOf(fixed[0]), best = null;
+      var O = circleOf(list()[J.on[0]]), u = Math.atan2(P0[1] - O[1], P0[0] - O[0]) + (inner ? Math.PI : 0), b = boxOf(fixed[0]), best = null;
       var steps = !free && order.some(isProc) ? [0, 1, 2, 3].map(function (k) { return k * Math.PI / 2; }) : [wrapPi(u + Math.PI - A[jf])];
       steps.forEach(function (dl) {
         var A1 = A.map(function (a) { return a + dl; }), r = Math.max(rmin(order, A1), pairMin(order, A1)), th = A1[jf] + Math.PI, C = [P0[0] + r * Math.cos(th), P0[1] + r * Math.sin(th), r];
-        if (Math.abs(wrapPi(th - u)) >= Math.PI / 2 || !inBox(b, crossing(O, C, P0))) return;
+        if (Math.abs(wrapPi(th - u)) >= Math.PI / 2 || (inner && r >= O[2]) || !inBox(b, crossing(O, C, P0))) return;
         var cost = Math.abs(wrapPi(th - u));
         if (!best || cost < best.cost - 1e-9) best = { cost: cost, A: A1, C: C };
       });
@@ -877,18 +900,20 @@ import { livePose, poseNodes, unshift } from './live.js';
     // two ports, or the points of two crossing items neighbours in the loop (a molecule's centre, a process's port). Its
     // centre on the main's radius through the points' middle, outside it; the crossing items where they are, the other
     // members round the rest of the circle in the loop's order, its processes at the free level and upright places where
-    // they fit, else at their even angles; the radius about the other members' spread, grown (up to twice) for room
-    function placeCross(J, free) {
+    // they fit, else at their even angles; the radius about the other members' spread, grown (up to twice) for room.
+    // inner: the members drawn inside the main, the centre on that radius inside it
+    function placeCross(J, free, inner) {
       var order = J.ms, n = order.length, f1 = order.indexOf(J.fix[0]), f2 = order.indexOf(J.fix[J.fix.length - 1]), two = f1 !== f2, P1 = J.pts[0], P2 = J.pts[1];
       if (J.pts.length !== 2 || f1 < 0 || f2 < 0 || (two && f2 !== (f1 + 1) % n)) return null;
       var O = circleOf(list()[J.on[0]]), mid = [(P1[0] + P2[0]) / 2, (P1[1] + P2[1]) / 2], h = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) / 2;
       var u = [mid[0] - O[0], mid[1] - O[1]], lu = Math.hypot(u[0], u[1]);
       if (lu < 1e-6 || h < 1e-6) return null;
-      u = [u[0] / lu, u[1] / lu];
+      u = inner ? [-u[0] / lu, -u[1] / lu] : [u[0] / lu, u[1] / lu];
       var isF = function (j) { return j === f1 || j === f2; }, m = two ? n - 1 : n;   // m: the gaps round the rest of the circle
       var rest = order.filter(function (i, j) { return !isF(j); }), r0 = Math.max(spreadOf(rest.map(centre)).mean, 2 * h, 40), res = null;
       var tryAt = function (r, even) {
         var t = Math.sqrt(Math.max(0, r * r - h * h)), C = [mid[0] + t * u[0], mid[1] + t * u[1], r], a0 = angleOf(C, mid), b = Math.asin(Math.min(1, h / r));
+        if (inner && t >= lu) return null;   // past the main's centre the arc inside it is the other one
         var sg = wrapPi(angleOf(C, P2) - a0) >= 0 ? 1 : -1, A = new Array(n), fix = order.map(function (i, j) { return isF(j); });   // P2: the point the loop leaves by
         A[f1] = two ? a0 - sg * b : a0; A[f2] = two ? a0 + sg * b : a0;
         for (var k = 1; k <= n - (two ? 2 : 1); k++) A[(f2 + k) % n] = a0 + sg * (b + (2 * Math.PI - 2 * b) * k / m);

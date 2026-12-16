@@ -30221,10 +30221,18 @@
     var d = [Cc[0] - O[0], Cc[1] - O[1]], l = d[0] * d[0] + d[1] * d[1] || 1, t = ((P[0] - O[0]) * d[0] + (P[1] - O[1]) * d[1]) / l, f = [O[0] + t * d[0], O[1] + t * d[1]];
     return [2 * f[0] - P[0], 2 * f[1] - P[1]];
   }
+  function innerOf(J, rest) {
+    var O = circleOf(list2()[J.on[0]]), n = 0;
+    rest.forEach(function(i) {
+      var p = centre(i);
+      n += Math.hypot(p[0] - O[0], p[1] - O[1]) < O[2] ? 1 : -1;
+    });
+    return n > 0;
+  }
   function inBox2(b, p) {
     return p[0] >= b[0] - 1e-6 && p[0] <= b[0] + b[2] + 1e-6 && p[1] >= b[1] - 1e-6 && p[1] <= b[1] + b[3] + 1e-6;
   }
-  function joinCircle(J, Q) {
+  function joinCircle(J, Q, inner) {
     var P = J.pts, O = circleOf(list2()[J.on[0]]);
     var cost = function(Cc) {
       var s = 0;
@@ -30234,22 +30242,22 @@
       });
       return s;
     };
-    var best1 = function(f, lo, hi) {
-      var bx2 = lo, bc = Infinity;
+    var best1 = function(f, lo2, hi2) {
+      var bx2 = lo2, bc = Infinity;
       for (var k2 = 0; k2 <= 60; k2++) {
-        var x = lo + (hi - lo) * k2 / 60, v2 = cost(f(x));
+        var x = lo2 + (hi2 - lo2) * k2 / 60, v2 = cost(f(x));
         if (v2 < bc) {
           bc = v2;
           bx2 = x;
         }
       }
-      var w = (hi - lo) / 60;
+      var w = (hi2 - lo2) / 60;
       for (var g = 0; g < 40; g++) {
-        var x1 = Math.max(lo, bx2 - w), x2 = Math.min(hi, bx2 + w), m1 = x1 + (x2 - x1) / 3, m2 = x2 - (x2 - x1) / 3;
-        if (cost(f(m1)) < cost(f(m2))) x2 = m2;
+        var x1 = Math.max(lo2, bx2 - w), x22 = Math.min(hi2, bx2 + w), m1 = x1 + (x22 - x1) / 3, m2 = x22 - (x22 - x1) / 3;
+        if (cost(f(m1)) < cost(f(m2))) x22 = m2;
         else x1 = m1;
-        bx2 = (x1 + x2) / 2;
-        w = (x2 - x1) / 2;
+        bx2 = (x1 + x22) / 2;
+        w = (x22 - x1) / 2;
       }
       return bx2;
     };
@@ -30258,27 +30266,34 @@
       var m = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2], h = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) / 2;
       if (h < 1e-6) return null;
       var nrm = [-(P[1][1] - P[0][1]) / (2 * h), (P[1][0] - P[0][0]) / (2 * h)];
-      if ((m[0] - O[0]) * nrm[0] + (m[1] - O[1]) * nrm[1] < 0) nrm = [-nrm[0], -nrm[1]];
+      if ((m[0] - O[0]) * nrm[0] + (m[1] - O[1]) * nrm[1] < 0 !== !!inner) nrm = [-nrm[0], -nrm[1]];
       var f2 = function(t) {
         return [m[0] + t * nrm[0], m[1] + t * nrm[1], Math.hypot(h, t)];
       };
-      return { f: f2, x: best1(f2, 0, big), ok: function() {
-        return true;
-      }, grow: function(x, R) {
-        return R <= h ? x : Math.max(x, Math.sqrt(R * R - h * h));
+      var D = Math.abs((O[0] - m[0]) * nrm[0] + (O[1] - m[1]) * nrm[1]) * 0.98, lo = inner ? -big : -D, hi = inner ? D : big;
+      var x2 = best1(f2, 0, hi), xn = best1(f2, lo, 0);
+      if (cost(f2(xn)) < cost(f2(x2)) - 1e-9) x2 = xn;
+      var ok2 = function(Cc) {
+        var d = (Cc[0] - m[0]) * nrm[0] + (Cc[1] - m[1]) * nrm[1];
+        return d > lo - 1e-6 && d < hi + 1e-6;
+      };
+      return { f: f2, x: x2, ok: ok2, grow: function(x, R) {
+        if (R <= Math.hypot(h, x) + 1e-6) return x;
+        var s = Math.sqrt(R * R - h * h);
+        return x >= s || s > hi ? x : s;
       } };
     }
-    var P0 = P[0], u = Math.atan2(P0[1] - O[1], P0[0] - O[0]), b = boxOf(J.fix[0]);
+    var P0 = P[0], u = Math.atan2(P0[1] - O[1], P0[0] - O[0]) + (inner ? Math.PI : 0), b = boxOf(J.fix[0]);
     var at2 = function(th2, r2) {
       return [P0[0] + r2 * Math.cos(th2), P0[1] + r2 * Math.sin(th2), r2];
     };
     var rOf = function(th2) {
       return best1(function(r2) {
         return at2(th2, r2);
-      }, 1, big);
+      }, 1, inner ? 0.98 * O[2] : big);
     };
     var okTh = function(th2, r2) {
-      return Math.abs(wrapPi(th2 - u)) < Math.PI / 2 && inBox2(b, crossing(O, at2(th2, r2), P0));
+      return Math.abs(wrapPi(th2 - u)) < Math.PI / 2 && (!inner || r2 < O[2]) && inBox2(b, crossing(O, at2(th2, r2), P0));
     };
     var tb = u, cb = Infinity;
     for (var k = -45; k <= 45; k++) {
@@ -30300,25 +30315,31 @@
     } };
   }
   function placeJoin(J, free2) {
-    if (J.fix.length === 1 && isProc(J.fix[0])) return placeCross(J, free2);
     var order = J.ms, fixed = J.fix, rest = order.filter(function(i) {
       return fixed.indexOf(i) < 0;
-    });
+    }), inner = innerOf(J, rest);
+    if (J.fix.length === 1 && isProc(J.fix[0])) return placeCross(J, free2, inner);
     var mols = rest.filter(function(i) {
       return !isProc(i);
     }), Q = (mols.length + fixed.length >= 3 ? mols : rest).map(centre);
-    var K = joinCircle(J, Q);
+    var K = joinCircle(J, Q, inner);
     if (!K) return null;
     var posAt = function(i) {
       var k = fixed.indexOf(i);
       return k >= 0 && isProc(i) && J.pts.length === fixed.length ? J.pts[k] : centre(i);
     };
-    var wayAt = function(A2) {
-      if (A2.length < 3) return 0;
-      var d = A2.map(function(a, j) {
-        return wrapPi(A2[(j + 1) % A2.length] - a);
+    var wayAt = function(A2, js) {
+      if (js.length < 3) return 0;
+      var d = [];
+      js.forEach(function(j, q) {
+        var k = js[(q + 1) % js.length];
+        if (fixed.length === 2 && fixed.indexOf(order[j]) >= 0 && fixed.indexOf(order[k]) >= 0) return;
+        d.push(wrapPi(A2[k] - A2[j]));
       });
-      return d.every(function(v) {
+      var tot = d.reduce(function(p, v) {
+        return p + Math.abs(v);
+      }, 0);
+      return tot > 2 * Math.PI + 1e-6 ? 0 : d.every(function(v) {
         return v > 1e-6;
       }) ? 1 : d.every(function(v) {
         return v < -1e-6;
@@ -30330,7 +30351,9 @@
       }), fix = order.map(function(i) {
         return fixed.indexOf(i) >= 0;
       });
-      var sg2 = wayAt(A2) || wayAt(A2.filter(function(a, j) {
+      var js = order.map(function(i, j) {
+        return j;
+      }), sg2 = wayAt(A2, js) || wayAt(A2, js.filter(function(j) {
         return !isProc(order[j]) || fix[j];
       }));
       if (!sg2) return null;
@@ -30347,12 +30370,12 @@
         var O2 = circleOf(list2()[J.on[0]]), j1 = order.indexOf(fixed[0]), j2 = order.indexOf(fixed[1]), a1 = A3[j1], a2 = A3[j2];
         var mid = function(x2, y) {
           return x2 + wrapUp(sg2 * (y - x2)) / 2 * sg2;
-        }, inner = function(x2, y) {
+        }, inO = function(x2, y) {
           var q = mid(x2, y);
           return Math.hypot(C[0] + C[2] * Math.cos(q) - O2[0], C[1] + C[2] * Math.sin(q) - O2[1]) < O2[2];
         };
         var open = j2 === (j1 + 1) % order.length ? [a1, a2] : j1 === (j2 + 1) % order.length ? [a2, a1] : null;
-        if (!open || !inner(open[0], open[1])) return null;
+        if (!open || inO(open[0], open[1]) === inner) return null;
       }
       return { C, A: A3 };
     };
@@ -30377,13 +30400,13 @@
         return +fmt(v);
       }), at: at2, stay };
     }
-    if (J.pts.length === 2) return placeCross(J, free2);
+    if (J.pts.length === 2) return placeCross(J, free2, inner);
     if (fixed.length !== 1 || J.pts.length !== 1) return null;
     var cs = order.map(centre), sp = spreadOf(cs), A = angles(order, free2), sg = wayOf(order, sp.c) || 1, P0 = centre(fixed[0]), jf = order.indexOf(fixed[0]);
     if (sg < 0) A = A.map(function(a) {
       return Math.PI - a;
     });
-    var O = circleOf(list2()[J.on[0]]), u = Math.atan2(P0[1] - O[1], P0[0] - O[0]), b = boxOf(fixed[0]), best = null;
+    var O = circleOf(list2()[J.on[0]]), u = Math.atan2(P0[1] - O[1], P0[0] - O[0]) + (inner ? Math.PI : 0), b = boxOf(fixed[0]), best = null;
     var steps = !free2 && order.some(isProc) ? [0, 1, 2, 3].map(function(k) {
       return k * Math.PI / 2;
     }) : [wrapPi(u + Math.PI - A[jf])];
@@ -30391,7 +30414,7 @@
       var A1 = A.map(function(a) {
         return a + dl;
       }), r = Math.max(rmin(order, A1), pairMin(order, A1)), th = A1[jf] + Math.PI, C = [P0[0] + r * Math.cos(th), P0[1] + r * Math.sin(th), r];
-      if (Math.abs(wrapPi(th - u)) >= Math.PI / 2 || !inBox2(b, crossing(O, C, P0))) return;
+      if (Math.abs(wrapPi(th - u)) >= Math.PI / 2 || inner && r >= O[2] || !inBox2(b, crossing(O, C, P0))) return;
       var cost = Math.abs(wrapPi(th - u));
       if (!best || cost < best.cost - 1e-9) best = { cost, A: A1, C };
     });
@@ -30407,13 +30430,13 @@
       return +fmt(v);
     }), at: at22, turn: turn2, stay: stay2 };
   }
-  function placeCross(J, free2) {
+  function placeCross(J, free2, inner) {
     var order = J.ms, n = order.length, f12 = order.indexOf(J.fix[0]), f2 = order.indexOf(J.fix[J.fix.length - 1]), two2 = f12 !== f2, P1 = J.pts[0], P2 = J.pts[1];
     if (J.pts.length !== 2 || f12 < 0 || f2 < 0 || two2 && f2 !== (f12 + 1) % n) return null;
     var O = circleOf(list2()[J.on[0]]), mid = [(P1[0] + P2[0]) / 2, (P1[1] + P2[1]) / 2], h = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) / 2;
     var u = [mid[0] - O[0], mid[1] - O[1]], lu = Math.hypot(u[0], u[1]);
     if (lu < 1e-6 || h < 1e-6) return null;
-    u = [u[0] / lu, u[1] / lu];
+    u = inner ? [-u[0] / lu, -u[1] / lu] : [u[0] / lu, u[1] / lu];
     var isF = function(j) {
       return j === f12 || j === f2;
     }, m = two2 ? n - 1 : n;
@@ -30422,6 +30445,7 @@
     }), r0 = Math.max(spreadOf(rest.map(centre)).mean, 2 * h, 40), res = null;
     var tryAt = function(r, even) {
       var t = Math.sqrt(Math.max(0, r * r - h * h)), C = [mid[0] + t * u[0], mid[1] + t * u[1], r], a0 = angleOf(C, mid), b = Math.asin(Math.min(1, h / r));
+      if (inner && t >= lu) return null;
       var sg = wrapPi(angleOf(C, P2) - a0) >= 0 ? 1 : -1, A = new Array(n), fix = order.map(function(i, j) {
         return isF(j);
       });
