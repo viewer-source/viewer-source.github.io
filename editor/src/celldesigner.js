@@ -1,8 +1,8 @@
 import { shared, V } from './state.js';
-import { noteSay, untouchedStart, boxOf, drag, edges2, f1, gE, gN, gridBlock, lastFor, lastSvg, nodes2, num, on, parse, placed, points, pt, rebase, setText, spotNo, undo, warn } from './core.js';
+import { noteSay, boxOf, drag, edges2, f1, gE, gN, gridBlock, lastFor, lastSvg, nodes2, num, on, parse, placed, points, pt, rebase, setText, spotNo, undo, warn } from './core.js';
 import { bx, dropCopies, picOff, toPic } from './live.js';
 import { glyphMid } from './geometry.js';
-import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat, cdFront, cdGateOf, cdHow, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMoveSays, cdNameOf, cdOnLine, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen } from './cdcreate.js';
+import { cdBgItems, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat, cdFront, cdGateOf, cdHow, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMoveSays, cdNameOf, cdOnLine, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen } from './cdcreate.js';
 
     // ---------- the CellDesigner part (editor/src/celldesigner.js) ----------
     // A CellDesigner map edited in CellDesigner's own model: the GraphML renderers/converter/cd_edit.js makes of it, the
@@ -325,10 +325,8 @@ import { cdBgItems, cdOpenSbgn, cdCardDown, cdCheck, cdClsOf, cdDragGate, cdFeat
     // a CellDesigner drawing's white canvas left out while editing (an unbounded space, as a
     // GraphML map; white hides the grid): the site's picture shown at the start is the same picture without it (an
     // editor's drawing is in the page, where a rule of the viewer hides it)
-    function cdOpened() {   // the canvas's white taken off; Settings, Editing, Replace CellDesigner-only glyphs once the engines are in
+    function cdOpened() {   // the canvas's white taken off
       plainCanvas();
-      var m = V.current;
-      shared.F.load().then(function () { return V.current === m && untouchedStart(); }).then(function (ok) { if (ok && V.current === m) cdOpenSbgn(); }, function () {});   // a failed load is said by load itself
     }
     function plainCanvas() {
       var el = V.img;

@@ -71,15 +71,15 @@ var TIP = 'Set in Settings, Environment';
 
   // 3. a preset fills every tick, one undo step each; a tick by hand: Custom
   var preset = async function (v) { await page.evaluate(function (v) { var s = document.getElementById('m2-set-within'); s.value = v; s.dispatchEvent(new Event('change')); }, v); await page.waitForTimeout(600); };
-  var state = function () { return page.evaluate(function () { return { within: localStorage.getItem('atlas-work-within'), val: (JSON.parse(localStorage.getItem('atlas-notation') || '{}').val) || {}, cdsbgn: localStorage.getItem('atlas-cd-sbgn-open'), preset: document.getElementById('m2-set-within').value, ws: document.querySelector('#m2-setwin input[data-w="sbgn"]').checked, wc: document.querySelector('#m2-setwin input[data-w="cdc"]').checked }; }); };
+  var state = function () { return page.evaluate(function () { return { within: localStorage.getItem('atlas-work-within'), val: (JSON.parse(localStorage.getItem('atlas-notation') || '{}').val) || {}, preset: document.getElementById('m2-set-within').value, ws: document.querySelector('#m2-setwin input[data-w="sbgn"]').checked, wc: document.querySelector('#m2-setwin input[data-w="cdc"]').checked }; }); };
   await preset('Strict SBGN / Learning'); var st = await state();
-  ok('3. Strict SBGN / Learning: the limit Strict SBGN ticked; a new map PD only, with the unit, association and clone markers', st.within === 'sbgn' && st.ws && !st.wc && !st.val.rn && st.val.prot && st.val.bind && st.val.clone && st.cdsbgn === 'on' && st.preset === 'Strict SBGN / Learning', JSON.stringify(st));
+  ok('3. Strict SBGN / Learning: the limit Strict SBGN ticked; a new map PD only, with the unit, association and clone markers', st.within === 'sbgn' && st.ws && !st.wc && !st.val.rn && st.val.prot && st.val.bind && st.val.clone && st.preset === 'Strict SBGN / Learning', JSON.stringify(st));
   await page.evaluate(function () { document.querySelector('#m2-setwin input[data-n="clone"]').click(); }); await page.waitForTimeout(600); st = await state();
   ok('3. Clone markers unticked by hand: Custom, the limit Strict SBGN kept', st.preset === 'Custom' && st.within === 'sbgn' && st.ws && !st.val.clone, JSON.stringify(st));
   await page.evaluate(function () { document.querySelector('#m2-setwin input[data-w="cdc"]').click(); }); await page.waitForTimeout(600); st = await state();
   ok('3. the limit CellDesigner compatible ticked by hand: both limits, Custom', st.preset === 'Custom' && st.within === 'both' && st.ws && st.wc, JSON.stringify(st));
   await preset('CellDesigner compatible'); st = await state();
-  ok('3. CellDesigner compatible: the limit CellDesigner compatible alone; a new map with association', st.within === 'cdc' && st.wc && !st.ws && st.val.bind && st.val.rn && !st.val.clone && st.cdsbgn == null && st.preset === 'CellDesigner compatible', JSON.stringify(st));
+  ok('3. CellDesigner compatible: the limit CellDesigner compatible alone; a new map with association', st.within === 'cdc' && st.wc && !st.ws && st.val.bind && st.val.rn && !st.val.clone && st.preset === 'CellDesigner compatible', JSON.stringify(st));
   await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(800); st = await state();
   ok('3. undone: Custom again, both limits', st.within === 'both' && st.preset === 'Custom', JSON.stringify(st));
   await preset('All allowed'); st = await state();

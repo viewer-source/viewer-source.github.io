@@ -150,7 +150,7 @@ export var LIFETIMES = {
   gesture: {
     tap: none,           // a press waiting to become a click
     typing: none,        // a name being typed on the map (create.js typeIn)
-    recheckP: none,      // the GitHub recheck of the map just opened for editing, while it runs (core.js recheck, untouchedStart)
+    recheckP: none,      // the GitHub recheck of the map just opened for editing, while it runs (core.js recheck)
     cdPend: none,        // a CellDesigner structural state or unit of information shown before it is in the file, written once it has a value: { id, kind, angle } (cdcreate.js)
     movedFrom: none,     // by node id, the box before a drag of a node a part placed itself at the drop (circles.js slideDrop), for what holds it (core.js dragEnd)
     ringAs: none,        // by circle id, the joined circle as a joint's drag shows it ([x, y, r]: moved, or fitted again through two joints), its ring and own lines drawn there (circles.js depPose, live.js ringWay)

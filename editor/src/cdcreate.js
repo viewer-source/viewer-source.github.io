@@ -1838,21 +1838,14 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       if (!cdPal()) return null;
       var items = [['Add background image…', function () { cdPicChoose(cdBgAdd); }]];
       // Replace with SBGN glyphs, shown while the map has a CellDesigner-only kind (receptor, ion channel, truncated
-      // protein, ion, drug): each written as SBGN's (cd_make sbgnKinds), one undo step, then said in a note
+      // protein, ion, drug): each written as SBGN's (cd_make sbgnKinds), one undo step
       if (cdMk.cdOnlyKinds(cdNow().t)) items.push(['Replace with SBGN glyphs', cdSbgnKinds]);
       return items;
     }
-    function cdSbgnKinds() {   // the item's action, also run on opening by Settings, Editing, Replace CellDesigner-only glyphs
-      var key = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent) ? 'Cmd' : 'Ctrl';
-      if (cdApply(function (t) { return cdMk.sbgnKinds(t).text; }, [], null, 'Replace with SBGN glyphs') !== false)
-        noteSay('Replaced CellDesigner-only glyphs with SBGN glyphs. ' + key + '+Z undoes it.');   // the person's own change: a plain note
+    function cdSbgnKinds() {   // the item's action: no note after it, the map itself shows the change
+      cdApply(function (t) { return cdMk.sbgnKinds(t).text; }, [], null, 'Replace with SBGN glyphs');
     }
-    // Settings, Editing, Replace CellDesigner-only glyphs ticked (V.cdSbgnOpen): editing a CellDesigner map that has a CellDesigner-only
-    // kind starts with Replace with SBGN glyphs, as the person's first change (one undo step, saved as any change); only in
-    // full editing, where the item is offered
-    function cdOpenSbgn() {
-      if (V.cdSbgnOpen && cdPal() && cdMk.cdOnlyKinds(cdNow().t)) cdSbgnKinds();
-    }
+
     function cdBgAdd(f) {   // kept, then put round the whole drawing and selected
       var m0 = map;
       var round_ = function () { var bs = nodes2.map(function (n, i) { return boxOf(i); }).filter(Boolean); return (bs.length ? bs.reduce(function (a, b) { var x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]); return [x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y]; }) : [0, 0, 800, 600]); };   // round the whole drawing, measured when written (keeping the image may take seconds, the map may change meanwhile)
@@ -2491,4 +2484,4 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run20b(); __run21(); __run22(); __run23(); __run24(); __run25(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); __run63(); __run64(); __run33(); __run65(); }   // the part's statements, in their order
-    export { CD_DEF_KEY, CD_GATE, cdBgItems, cdCardDown, cdCheck, cdClick, cdClsOf, cdDeleteItem, cdDragGate, cdFeat, cdFill, cdFront, cdGateMarks, cdGateOf, cdGhost, cdHow, cdInfo, cdItems, cdKind, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMake, cdMoveSays, cdNameDown, cdNameOf, cdOnLine, cdOpenSbgn, cdOverMarks, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen, PF_CD };
+    export { CD_DEF_KEY, CD_GATE, cdBgItems, cdCardDown, cdCheck, cdClick, cdClsOf, cdDeleteItem, cdDragGate, cdFeat, cdFill, cdFront, cdGateMarks, cdGateOf, cdGhost, cdHow, cdInfo, cdItems, cdKind, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMake, cdMoveSays, cdNameDown, cdNameOf, cdOnLine, cdOverMarks, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen, PF_CD };

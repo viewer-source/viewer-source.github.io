@@ -1537,7 +1537,7 @@
       typing: none,
       // a name being typed on the map (create.js typeIn)
       recheckP: none,
-      // the GitHub recheck of the map just opened for editing, while it runs (core.js recheck, untouchedStart)
+      // the GitHub recheck of the map just opened for editing, while it runs (core.js recheck)
       cdPend: none,
       // a CellDesigner structural state or unit of information shown before it is in the file, written once it has a value: { id, kind, angle } (cdcreate.js)
       movedFrom: none,
@@ -4065,13 +4065,6 @@
   }
   function cdOpened() {
     plainCanvas();
-    var m = V.current;
-    shared.F.load().then(function() {
-      return V.current === m && untouchedStart();
-    }).then(function(ok) {
-      if (ok && V.current === m) cdOpenSbgn();
-    }, function() {
-    });
   }
   function plainCanvas() {
     var el = V.img;
@@ -7323,14 +7316,9 @@
     return items2;
   }
   function cdSbgnKinds() {
-    var key = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent) ? "Cmd" : "Ctrl";
-    if (cdApply(function(t) {
+    cdApply(function(t) {
       return cdMk.sbgnKinds(t).text;
-    }, [], null, "Replace with SBGN glyphs") !== false)
-      noteSay("Replaced CellDesigner-only glyphs with SBGN glyphs. " + key + "+Z undoes it.");
-  }
-  function cdOpenSbgn() {
-    if (V.cdSbgnOpen && cdPal() && cdMk.cdOnlyKinds(cdNow().t)) cdSbgnKinds();
+    }, [], null, "Replace with SBGN glyphs");
   }
   function cdBgAdd(f) {
     var m0 = map;
@@ -23750,12 +23738,6 @@
       var why = sendWhy(e);
       if (why === "other") warn("Not on GitHub, kept in this browser (" + e + ").");
       else sendFailed(why);
-    });
-  }
-  function untouchedStart() {
-    return Promise.resolve(shared.recheckP).catch(function() {
-    }).then(settled).then(function() {
-      return on && !edits && !shared.dirty && !shared.typing && !undo.length && !shared.redo.length;
     });
   }
   function settled() {
