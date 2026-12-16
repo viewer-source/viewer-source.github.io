@@ -170,7 +170,7 @@ page, so its styles keep the base they were made on).
   .m2-edit-right.m2-win-edit:not(.m2-edit-off) #m2-epanel { display: block; }
   .m2-edit-right.m2-win-edit:not(.m2-edit-off) > .m2-info:not(.m2-over), .m2-edit-right.m2-win-edit:not(.m2-edit-off) #m2-split-r { display: none !important; }
   #m2-epanel #m2-editwin { display: block; max-height: none; overflow: visible; }   /* on the right the panel scrolls, sized to the map window's foot (listHeight); the cap above is the left place's */
-  #m2-epanel-in { position: sticky; top: 0; max-height: calc(100vh / var(--zoom, 1) - 60px); overflow-y: auto; overscroll-behavior: contain; }
+  #m2-epanel-in { max-height: calc(100vh / var(--zoom, 1) - 60px); overflow-y: auto; overscroll-behavior: contain; }   /* not pinned: it goes up with the map window when the page scrolls, as the list's column does */
   #m2-split-e { position: absolute; top: 0; left: calc(-1 * var(--m2-split)); width: var(--m2-split); height: 100%; cursor: col-resize; touch-action: none; z-index: 1; }
   #m2-split-e::after { content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 20px; margin: -10px 0 0 -2px;
     background: radial-gradient(circle, var(--m2-grip) 1.5px, transparent 2px) center / 4px 8px repeat-y; }
@@ -3099,10 +3099,9 @@ page, so its styles keep the base they were made on).
     split.style.height = Math.max(0, Math.floor((bottom - split.parentNode.getBoundingClientRect().top) / pz())) + 'px';
     // a floating list window (--m2-nav-float) as tall as the map window
     if (grid && grid.classList.contains('m2-nav-float')) grid.style.setProperty('--m2-float-h', Math.max(0, Math.floor((vb.bottom - grid.getBoundingClientRect().top) / pz())) + 'px');
-    // the Edit panel on the right ends with the map window, as the windows on the left do, never past the window's
-    // bottom (it stays in sight while the page scrolls)
+    // the Edit panel on the right ends with the map window, as the windows on the left do, and scrolls with the page
     var ein = document.getElementById('m2-epanel-in');
-    if (ein && ein.offsetParent) ein.style.maxHeight = Math.max(120, Math.floor((Math.min(vb.bottom, winH() - 8 * pz()) - ein.getBoundingClientRect().top) / pz())) + 'px';
+    if (ein && ein.offsetParent) ein.style.maxHeight = Math.max(120, Math.floor((vb.bottom - ein.getBoundingClientRect().top) / pz())) + 'px';
   }
   // the separator between the list and the map: dragged sideways it sets the list's width (under 60 px the list is
   // out of sight, the separator stays at the page's edge), a click on it then brings the list back, a double click
@@ -3376,7 +3375,7 @@ page, so its styles keep the base they were made on).
   railMark();
   window.addEventListener('resize', listHeight);
   document.addEventListener('scroll', function (e) { var t = e.target; if (!t || !t.classList) return; t.classList.add('m2-scrolling'); clearTimeout(t.m2ScrollT); t.m2ScrollT = setTimeout(function () { t.classList.remove('m2-scrolling'); }, 1000); }, { capture: true, passive: true });   // a panel's scrollbar thumb shown while it scrolls and a second after
-  window.addEventListener('scroll', function () { if (getComputedStyle(listBox).position === 'sticky' || document.getElementById('m2-epanel').offsetParent) listHeight(); }, { passive: true });
+  window.addEventListener('scroll', function () { if (getComputedStyle(listBox).position === 'sticky') listHeight(); }, { passive: true });
   if (window.ResizeObserver) {
     new ResizeObserver(listHeight).observe(view);
     new ResizeObserver(listHeight).observe(document.getElementById('m2-epanel'));   // the Edit panel on the right, opened or shut
