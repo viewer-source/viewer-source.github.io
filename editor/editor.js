@@ -15970,7 +15970,7 @@
     return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false }, preset: "All allowed" });
   }
   function strictWhy() {
-    return within().sbgn ? "Strict SBGN is set in Settings, Work within" : "Strict SBGN is ticked in the palette";
+    return within().sbgn ? "Strict SBGN is set in Settings, Environment" : "Strict SBGN is ticked in the palette";
   }
   function redWhy() {
     return "Process Description only is ticked in the panel";

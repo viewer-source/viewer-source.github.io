@@ -1,19 +1,19 @@
-// Settings, Notation, Work within, and the table of pairs (book/settings-logic.md, Environments; book/settings-dependencies.md):
+// Settings, Notation, Environment, and the table of pairs (book/settings-logic.md, Environments; book/settings-dependencies.md):
 //   1. All allowed: the edit panel's Strict SBGN and CellDesigner compatible are the map's own, in use; Put on line and
 //      Add circle offered;
-//   2. Work within Strict SBGN / Learning: the panel's Strict SBGN ticked and pale, its hover "Set in Settings, Work
+//   2. Environment Strict SBGN / Learning: the panel's Strict SBGN ticked and pale, its hover "Set in Settings, Work
 //      within", Process Description only pale; Settings' Strict SBGN ticked and pale; Put on line and Add circle not
 //      offered; the map's file keeps its own choice (no strict-sbgn written);
 //   3. undone by the keys: All allowed again, the panel's Strict SBGN the map's own, unticked, in use;
-//   4. Work within CellDesigner compatible: the panel's tick ticked and pale with the same hover, Settings' CellDesigner
+//   4. Environment CellDesigner compatible: the panel's tick ticked and pale with the same hover, Settings' CellDesigner
 //      compatible ticked and pale, the map's own choice not written;
-//   5. Work within both: both ticks held.
+//   5. Environment both: both ticks held.
 // On Testing Glycolysis SBGN-ML of the test set. Nothing is saved (no token). No script error.
 //   node tests/work-within.js [base address] [viewer folder: its editor, renderers and page served in place of the site's] --data=<clone of the data repository>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
-var TIP = 'Set in Settings, Work within';
+var TIP = 'Set in Settings, Environment';
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
@@ -31,7 +31,8 @@ var TIP = 'Set in Settings, Work within';
     await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
       var res = await r.fetch(), t = await res.text(), miss = 0;
       hunks.forEach(function (h) { if (t.indexOf(h[0]) >= 0) t = t.replace(h[0], function () { return h[1]; }); else miss++; });
-      var w = (fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8').match(/<label class="m2-set-pad"[^>]*>Work within<select id="m2-set-within">.*?<\/select><\/label>/) || [''])[0];
+      var w = (fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8').match(/<p class="m2-set-padk"[^>]*>Environment \(what you can draw\)<\/p><label class="m2-set-pad m2-set-env"[^>]*><select id="m2-set-within"[^>]*>.*?<\/select><\/label>/) || [''])[0];
+      if (w) t = t.replace(/<label class="m2-set-pad"[^>]*>Work within<select id="m2-set-within">.*?<\/select><\/label>/, function () { miss--; return w; });   // the released page's row before its rename
       if (t.indexOf('id="m2-set-within"') < 0 && w) { miss--; t = t.replace('<label class="m2-set-pad" title="A set of the choices below">Preset', function (m) { return w + m; }); }   // the Settings line as Jekyll gave it, which no hunk of the source matches
       if (miss) console.log('note: ' + miss + ' of ' + hunks.length + ' hunks of the page not applied');
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
@@ -54,7 +55,7 @@ var TIP = 'Set in Settings, Work within';
   }, sel); };
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var kept = function (k) { return page.evaluate(function (k) { return localStorage.getItem(k); }, k); };
-  var within = async function (v) {   // Work within chosen in Settings (its window left closed, so the edit window stays)
+  var within = async function (v) {   // Environment chosen in Settings (its window left closed, so the edit window stays)
     await page.evaluate(function (v) { var s = document.getElementById('m2-set-within'); s.value = v; s.dispatchEvent(new Event('change')); }, v);
     await page.waitForTimeout(800);
   };
@@ -88,11 +89,11 @@ var TIP = 'Set in Settings, Work within';
   if (spots.proc) ok('All allowed: Put on line offered on a process', has(await menuAt(spots.proc), 'Put on line (experimental)'));
   if (spots.empty) ok('All allowed: Add circle offered on empty space', has(await menuAt(spots.empty), 'Add circle (experimental)'));
 
-  // 2. Work within Strict SBGN / Learning
+  // 2. Environment Strict SBGN / Learning
   await within('sbgn');
-  ok('Settings: Work within kept in the browser', (await kept('atlas-work-within')) === 'sbgn');
+  ok('Settings: Environment kept in the browser', (await kept('atlas-work-within')) === 'sbgn');
   var ss = await setRow('#m2-setwin input[data-n="sbgn"]');
-  ok('Settings’ Strict SBGN ticked and pale, its hover naming Work within', ss.ticked && ss.pale && ss.tip === TIP, JSON.stringify(ss));
+  ok('Settings’ Strict SBGN ticked and pale, its hover naming Environment', ss.ticked && ss.pale && ss.tip === TIP, JSON.stringify(ss));
   ok('Settings’ Process Description only pale', (await setRow('#m2-setwin input[data-n="rn"]')).pale);
   await back();
   sg = await row('.m2-ed-psbgn');
@@ -107,14 +108,14 @@ var TIP = 'Set in Settings, Work within';
   await page.keyboard.press('Escape'); await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
   await page.keyboard.press('Control+z'); await page.waitForTimeout(1000);
   sg = await row('.m2-ed-psbgn');
-  ok('undone: Work within All allowed again', (await kept('atlas-work-within')) == null && (await page.$eval('#m2-set-within', function (s) { return s.value; })) === '');
+  ok('undone: Environment All allowed again', (await kept('atlas-work-within')) == null && (await page.$eval('#m2-set-within', function (s) { return s.value; })) === '');
   ok('undone: the panel’s Strict SBGN the map’s own again, unticked, in use', sg.shown && !sg.ticked && !sg.pale && sg.tip !== TIP, JSON.stringify(sg));
   if (spots.proc) ok('undone: Put on line offered again', has(await menuAt(spots.proc), 'Put on line (experimental)'));
 
-  // 4. Work within CellDesigner compatible
+  // 4. Environment CellDesigner compatible
   await within('cdc');
   var sc = await setRow('#m2-setwin input[data-n="cdc"]');
-  ok('Settings’ CellDesigner compatible ticked and pale, its hover naming Work within', sc.ticked && sc.pale && sc.tip === TIP, JSON.stringify(sc));
+  ok('Settings’ CellDesigner compatible ticked and pale, its hover naming Environment', sc.ticked && sc.pale && sc.tip === TIP, JSON.stringify(sc));
   ok('the map’s own choice not written', !/"cdc":true/.test((await kept('atlas-edit-palette')) || ''));
   await back();
   cc = await row('.m2-ed-pcdc');

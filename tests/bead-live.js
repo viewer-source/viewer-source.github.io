@@ -1,6 +1,6 @@
 // A process on its line (Process on its line, experimental; core.js m2EditTurn, beadSlide, beadIds; sbgn_edit beadOn, beadOff,
 // beadsFit, beadsOut; yrender turn), on Testing Glycolysis SBGN-ML and the AsthmaMap mast cell GraphML of the test set:
-//   1. Work within Strict SBGN: the right-click on a process with one line in and one out offers Turn process, no Put on line;
+//   1. Environment Strict SBGN: the right-click on a process with one line in and one out offers Turn process, no Put on line;
 //   2. All allowed: Put on line offered; chosen, the process stands on the straight line between its two
 //      neighbours, turned with it (SBGN-ML: its glyph's drawing bead="..."; GraphML: the style property, its two lines
 //      ending on its level box's outline), one undo step;

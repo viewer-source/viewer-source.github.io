@@ -1,6 +1,6 @@
 // Circles in the editor (circles.js; sbgn_edit circle with a given circle), on a small SBGN-ML map written here: ERK and
 // ERK-P joined by two processes (phosphorylation by MEK, dephosphorylation by DUSP6), opened by Add map from file:
-//   0. Work within Strict SBGN: no Make a circle on the right-click; then All allowed for the rest;
+//   0. Environment Strict SBGN: no Make a circle on the right-click; then All allowed for the rest;
 //      ERK and its phosphorylation alone selected (no loop among them): no Make a circle offered; ERK, the phosphorylation
 //      and ERK-P selected (the dephosphorylation left out, the one node that closes the loop): offered, and chosen takes the
 //      four, the dephosphorylation selected with them; undone

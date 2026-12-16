@@ -1,9 +1,9 @@
 // Settings, Notation after the eye (book/settings-logic.md, decisions 2 to 4; notes/settings-logic-build.md, piece 2):
 //   1. the keys kept before are read once: an eye crossed on a ticked Strict SBGN or on the browser's CellDesigner
-//      compatible becomes Work within; the values stay, CellDesigner compatible among them; the old keys removed;
-//   2. Settings, Notation: Work within, Preset, then New maps start with (six rows) and On CellDesigner maps; no eye,
+//      compatible becomes Environment; the values stay, CellDesigner compatible among them; the old keys removed;
+//   2. Settings, Notation: Environment, Preset, then New maps start with (six rows) and On CellDesigner maps; no eye,
 //      no Proposed extensions;
-//   3. a preset fills Work within and New maps start with, one undo step;
+//   3. a preset fills Environment and New maps start with, one undo step;
 //   4. the edit panel: no Demerging arcs row; CellDesigner compatible the map's own in this browser, a map with no choice
 //      of its own following New maps start with; undone by the keys;
 //   5. Demerging arcs, Put on line and Add circle offered, labelled (experimental); not under Strict SBGN.
@@ -12,7 +12,7 @@
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
-var TIP = 'Set in Settings, Work within';
+var TIP = 'Set in Settings, Environment';
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
@@ -30,7 +30,8 @@ var TIP = 'Set in Settings, Work within';
     await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
       var res = await r.fetch(), t = await res.text(), miss = 0;
       hunks.forEach(function (h) { if (t.indexOf(h[0]) >= 0) t = t.replace(h[0], function () { return h[1]; }); else miss++; });
-      var w = (fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8').match(/<label class="m2-set-pad"[^>]*>Work within<select id="m2-set-within">.*?<\/select><\/label>/) || [''])[0];
+      var w = (fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8').match(/<p class="m2-set-padk"[^>]*>Environment \(what you can draw\)<\/p><label class="m2-set-pad m2-set-env"[^>]*><select id="m2-set-within"[^>]*>.*?<\/select><\/label>/) || [''])[0];
+      if (w) t = t.replace(/<label class="m2-set-pad"[^>]*>Work within<select id="m2-set-within">.*?<\/select><\/label>/, function () { miss--; return w; });   // the released page's row before its rename
       if (t.indexOf('id="m2-set-within"') < 0 && w) { miss--; t = t.replace('<label class="m2-set-pad" title="A set of the choices below">Preset', function (m) { return w + m; }); }   // the Settings line as Jekyll gave it, which no hunk of the source matches
       var A = '<p class="m2-set-padk" title="When editing starts on a CellDesigner map">', src = fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8'), i0 = t.indexOf('<p class="m2-set-nhead">Panel</p>'), j0 = src.indexOf('<p class="m2-set-padk" title="Ticked, a new map has it');
       if (i0 >= 0 && j0 >= 0) { miss--; t = t.slice(0, i0) + src.slice(j0, src.indexOf(A, j0)) + t.slice(t.indexOf(A, i0)); }   // the Notation rows as Jekyll gave them, which no hunk of the source matches
@@ -46,13 +47,13 @@ var TIP = 'Set in Settings, Work within';
   });
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(1500);
   var ks = await page.evaluate(function () { return ['atlas-notation', 'atlas-work-within', 'atlas-cd-compatible', 'atlas-proposed-fanout', 'atlas-proposed-bead', 'atlas-proposed-circle'].map(function (k) { return localStorage.getItem(k); }); });
-  ok('1. read once: Work within both (each eye crossed on a ticked value)', ks[1] === 'both', JSON.stringify(ks));
+  ok('1. read once: Environment both (each eye crossed on a ticked value)', ks[1] === 'both', JSON.stringify(ks));
   ok('1. read once: the values kept, CellDesigner compatible among them, no eyes', ks[0] === JSON.stringify({ val: { sbgn: true, prot: true, cdc: true } }), ks[0]);
   ok('1. read once: the old keys removed', ks.slice(2).every(function (v) { return v == null; }), JSON.stringify(ks));
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-ed-notation-open', 'on'); });
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(1500);
 
-  // 2. Settings, Notation: Work within, Preset, New maps start with; no eye, no extensions' ticks
+  // 2. Settings, Notation: Environment, Preset, New maps start with; no eye, no extensions' ticks
   var S = await page.evaluate(function () {
     var not = document.querySelector('.m2-set-not');
     return { eyes: document.querySelectorAll('#m2-setwin .m2-set-eye').length, ext: ['m2-set-fanout', 'm2-set-bead', 'm2-set-ring'].filter(function (i) { return document.getElementById(i); }).length,
@@ -61,16 +62,16 @@ var TIP = 'Set in Settings, Work within';
   });
   ok('2. no eye, no Proposed extensions ticks', S.eyes === 0 && S.ext === 0, JSON.stringify(S));
   ok('2. New maps start with: Strict SBGN, Process Description only, CellDesigner compatible, Protein auxiliary unit, Association and dissociation, Clone markers', S.rows.join() === 'sbgn,rn,cdc,prot,bind,clone', S.rows.join());
-  ok('2. the heads: New maps start with, On CellDesigner maps', S.heads.join('|') === 'New maps start with|On CellDesigner maps', S.heads.join('|'));
+  ok('2. the heads: Environment (what you can draw), New maps start with, On CellDesigner maps', S.heads.join('|') === 'Environment (what you can draw)|New maps start with|On CellDesigner maps', S.heads.join('|'));
   ok('2. presets All allowed, Strict SBGN / Learning, CellDesigner; All allowed now', S.presets.join('|') === 'All allowed|Strict SBGN / Learning|CellDesigner' && S.preset === 'All allowed', JSON.stringify(S));
 
-  // 3. presets fill Work within and New maps start with, one undo step each
+  // 3. presets fill Environment and New maps start with, one undo step each
   var preset = async function (v) { await page.evaluate(function (v) { var s = document.getElementById('m2-set-preset'); s.value = v; s.dispatchEvent(new Event('change')); }, v); await page.waitForTimeout(600); };
   var state = function () { return page.evaluate(function () { return { within: localStorage.getItem('atlas-work-within'), val: (JSON.parse(localStorage.getItem('atlas-notation') || '{}').val) || {}, cdsbgn: localStorage.getItem('atlas-cd-sbgn-open'), preset: document.getElementById('m2-set-preset').value }; }); };
   await preset('Strict SBGN / Learning'); var st = await state();
-  ok('3. Strict SBGN / Learning: Work within Strict SBGN, a new map strict, PD only, with the unit, association and clone markers', st.within === 'sbgn' && st.val.sbgn && !st.val.rn && st.val.prot && st.val.bind && st.val.clone && !st.val.cdc && st.cdsbgn === 'on' && st.preset === 'Strict SBGN / Learning', JSON.stringify(st));
+  ok('3. Strict SBGN / Learning: Environment Strict SBGN, a new map strict, PD only, with the unit, association and clone markers', st.within === 'sbgn' && st.val.sbgn && !st.val.rn && st.val.prot && st.val.bind && st.val.clone && !st.val.cdc && st.cdsbgn === 'on' && st.preset === 'Strict SBGN / Learning', JSON.stringify(st));
   await preset('CellDesigner'); st = await state();
-  ok('3. CellDesigner: Work within CellDesigner compatible, a new map CellDesigner compatible with association', st.within === 'cdc' && st.val.cdc && st.val.bind && !st.val.sbgn && st.val.rn && !st.val.clone && st.cdsbgn == null && st.preset === 'CellDesigner', JSON.stringify(st));
+  ok('3. CellDesigner: Environment CellDesigner compatible, a new map CellDesigner compatible with association', st.within === 'cdc' && st.val.cdc && st.val.bind && !st.val.sbgn && st.val.rn && !st.val.clone && st.cdsbgn == null && st.preset === 'CellDesigner', JSON.stringify(st));
   await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(800); st = await state();
   ok('3. undone: Strict SBGN / Learning again', st.within === 'sbgn' && st.preset === 'Strict SBGN / Learning', JSON.stringify(st));
   await preset('All allowed'); st = await state();
@@ -91,7 +92,7 @@ var TIP = 'Set in Settings, Work within';
   }, sel); };
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var kept = function (k) { return page.evaluate(function (k) { return localStorage.getItem(k); }, k); };
-  var within = async function (v) {   // Work within chosen in Settings (its window left closed, so the edit window stays)
+  var within = async function (v) {   // Environment chosen in Settings (its window left closed, so the edit window stays)
     await page.evaluate(function (v) { var s = document.getElementById('m2-set-within'); s.value = v; s.dispatchEvent(new Event('change')); }, v);
     await page.waitForTimeout(800);
   };
@@ -138,7 +139,7 @@ var TIP = 'Set in Settings, Work within';
   if (spots.proc) ok('5. Put on line (experimental) offered on a process', has(await menuAt(spots.proc), 'Put on line (experimental)'));
   if (spots.empty) ok('5. Add circle (experimental) offered on empty space', has(await menuAt(spots.empty), 'Add circle (experimental)'));
   await page.evaluate(function () { var s = document.getElementById('m2-set-within'); s.value = 'sbgn'; s.dispatchEvent(new Event('change')); }); await page.waitForTimeout(900);
-  ok('5. Work within Strict SBGN: the AND gate’s hover without it', !/several lines out/.test(await andTip()), await andTip());
+  ok('5. Environment Strict SBGN: the AND gate’s hover without it', !/several lines out/.test(await andTip()), await andTip());
   if (spots.proc) ok('5. Strict SBGN: no Put on line', !(await menuAt(spots.proc)).some(function (q) { return /^Put on line/.test(q[0]); }));
   ok('no page errors', !errs.length, errs.join(' | '));
   await b.close();

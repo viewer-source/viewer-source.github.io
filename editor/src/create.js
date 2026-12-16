@@ -212,7 +212,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // has no choice of its own. A page without it (an older page with this editor): none ticked
     var NT0;
     function nt() { return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false }, preset: 'All allowed' }); }
-    function strictWhy() { return within().sbgn ? 'Strict SBGN is set in Settings, Work within' : 'Strict SBGN is ticked in the palette'; }
+    function strictWhy() { return within().sbgn ? 'Strict SBGN is set in Settings, Environment' : 'Strict SBGN is ticked in the palette'; }
     function redWhy() { return 'Process Description only is ticked in the panel'; }
     // Strict SBGN, unticked by default (per map in this browser, `sbgn`): ticked, what is drawn from then on keeps to the
     // SBGN PD specification alone (notation.js, the set strict): no reduced notation (its tick box shown pale, its own tick
@@ -220,7 +220,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // nothing from a phenotype; unticked, the specification and what CellDesigner allows beyond it (a phenotype a
     // reaction's reactant or modifier). What the map holds is never changed by it
     function sbgnStrict() { return palLangNow() === 'pd' && (within().sbgn || mapStrict()); }
-    // Settings, Work within (atlas-app.html, V.within): limits new drawing keeps to on every map, the file's own choices
+    // Settings, Environment (atlas-app.html, V.within): limits new drawing keeps to on every map, the file's own choices
     // unchanged. A page without it: none
     function within() { return V.within || {}; }
     // Settings that depend on each other (atlas-app.html, V.pairs, the table of pairs): what the table says of a target
@@ -315,7 +315,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function __run8() {   // run at start, in order (__start)
     EXTENDED = { tag: 1, delay: 1 };
     }
-    function compat() { return !!within().cdc || palSet.cdc === true; }   // Work within CellDesigner compatible holds it
+    function compat() { return !!within().cdc || palSet.cdc === true; }   // Environment CellDesigner compatible holds it
     function palSet0(set) { return compat() ? set.map(function (g) { return [g[0], g[1].filter(function (q) { return !EXTENDED[q[0]]; }), g[2]]; }) : set; }
     // the tick box's state lives in the file: on opening, ticked when the map's protein activities all
     // carry the protein's unit, unticked when none or some do; read again after every change where they all agree (an
@@ -569,7 +569,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (tool && !palOk(tool.kind)) tool = null;   // a sign in hand that this set lacks (e.g. a delay kept after the map turned PD)
       palSignsEl.innerHTML = palSigns(palSet0(PALS[k])); palBlocks();
     }
-    // a limit Work within holds (the table's set): the map's own tick shown ticked and pale, its hover saying where it is set;
+    // a limit Environment holds (the table's set): the map's own tick shown ticked and pale, its hover saying where it is set;
     // the file's own choice unchanged
     function palHeld(row, P) {
       var c = row.querySelector('input'), l = row.querySelector('label');
