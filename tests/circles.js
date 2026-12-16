@@ -114,7 +114,7 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   var t0 = await now();
 
   // 0. Make a circle is not offered under Strict SBGN (the table of pairs)
-  await page.evaluate(function () { var s = document.getElementById('m2-set-within'); s.value = 'Strict SBGN / Learning'; s.dispatchEvent(new Event('change')); });
+  await page.evaluate(function () { var s = document.getElementById('m2-set-within'); s.value = 'Strict SBGN'; s.dispatchEvent(new Event('change')); });
   await page.waitForTimeout(300);
   await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
   var items = await menuAt(await nodeAt('erk'));

@@ -1,7 +1,7 @@
 // Settings, Notation, Environment, and the table of pairs (book/settings-logic.md, Environments; book/settings-dependencies.md):
 //   1. All allowed: the edit panel's Strict SBGN and CellDesigner compatible are the map's own, in use; Put on line and
 //      Add circle offered;
-//   2. Environment Strict SBGN / Learning: the panel's Strict SBGN ticked and pale, its hover "Set in Settings,
+//   2. Environment Strict SBGN: the panel's Strict SBGN ticked and pale, its hover "Set in Settings,
 //      Environment", Process Description only pale; Settings' limit Strict SBGN ticked; Put on line and Add circle not
 //      offered; the map's file keeps its own choice (no strict-sbgn written);
 //   3. undone by the keys: All allowed again, the panel's Strict SBGN the map's own, unticked, in use;
@@ -59,8 +59,8 @@ var TIP = 'Set in Settings, Environment';
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var kept = function (k) { return page.evaluate(function (k) { return localStorage.getItem(k); }, k); };
   var within = async function (v) {   // Environment chosen in Settings (its window left closed, so the edit window stays)
-    var two = v === 'both';   // no preset for both limits: Strict SBGN / Learning, then the limit CellDesigner compatible ticked (Custom)
-    v = { '': 'Default', sbgn: 'Strict SBGN / Learning', cdc: 'CellDesigner compatible', both: 'Strict SBGN / Learning' }[v];
+    var two = v === 'both';   // no preset for both limits: Strict SBGN, then the limit CellDesigner compatible ticked (Custom)
+    v = { '': 'Default', sbgn: 'Strict SBGN', cdc: 'CellDesigner compatible', both: 'Strict SBGN' }[v];
     await page.evaluate(function (v) { var s = document.getElementById('m2-set-within'); s.value = v; s.dispatchEvent(new Event('change')); }, v);
     if (two) await page.evaluate(function () { var c = document.querySelector('#m2-setwin input[data-w="cdc"]'); if (!c.checked) c.click(); });
     await page.waitForTimeout(800);
@@ -95,7 +95,7 @@ var TIP = 'Set in Settings, Environment';
   if (spots.proc) { var m1 = await menuAt(spots.proc); ok('All allowed: Put on line offered on a process', has(m1, 'Put on line (experimental)'), JSON.stringify(m1)); }
   if (spots.empty) ok('All allowed: Add circle offered on empty space', has(await menuAt(spots.empty), 'Add circle (experimental)'));
 
-  // 2. Environment Strict SBGN / Learning
+  // 2. Environment Strict SBGN
   await within('sbgn');
   ok('Settings: Environment kept in the browser', (await kept('atlas-work-within')) === 'sbgn');
   var ss = await setRow('#m2-setwin input[data-w="sbgn"]');

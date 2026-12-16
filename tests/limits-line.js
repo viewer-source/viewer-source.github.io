@@ -1,8 +1,8 @@
 // The line under the limits (book/settings-logic.md, decision 6; notes/settings-logic-build.md, piece 4): a limit ticked,
 // in Settings or as the map's own tick, on a map that holds what it does not allow: one line in the edit panel's Notation
 // fold, under the limits, naming the kinds with their counts, and Select them selecting those items.
-//   1. colour-glycolysis-sbgn (breaks neither limit) under Strict SBGN / Learning: no line;
-//   2. circle-urea-cycle-sbgn under Strict SBGN / Learning: one line for Strict SBGN naming as many circles
+//   1. colour-glycolysis-sbgn (breaks neither limit) under Strict SBGN: no line;
+//   2. circle-urea-cycle-sbgn under Strict SBGN: one line for Strict SBGN naming as many circles
 //      as the file holds; Select them selects every circle's members and nothing else;
 //   3. the same map under Default: no line; the map's own Strict SBGN ticked in the panel: the line back; undone: gone;
 //   4. testing-glycolysis-sbgn under CellDesigner compatible: a line naming its submap terminals, none for Strict SBGN
@@ -52,8 +52,8 @@ var TIP = 'Set in Settings, Environment';
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var kept = function (k) { return page.evaluate(function (k) { return localStorage.getItem(k); }, k); };
   var within = async function (v) {   // Environment chosen in Settings (its window left closed, so the edit window stays)
-    var two = v === 'both';   // no preset for both limits: Strict SBGN / Learning, then the limit CellDesigner compatible ticked (Custom)
-    v = { '': 'Default', sbgn: 'Strict SBGN / Learning', cdc: 'CellDesigner compatible', both: 'Strict SBGN / Learning' }[v];
+    var two = v === 'both';   // no preset for both limits: Strict SBGN, then the limit CellDesigner compatible ticked (Custom)
+    v = { '': 'Default', sbgn: 'Strict SBGN', cdc: 'CellDesigner compatible', both: 'Strict SBGN' }[v];
     await page.evaluate(function (v) { var s = document.getElementById('m2-set-within'); s.value = v; s.dispatchEvent(new Event('change')); }, v);
     if (two) await page.evaluate(function () { var c = document.querySelector('#m2-setwin input[data-w="cdc"]'); if (!c.checked) c.click(); });
     await page.waitForTimeout(800);
