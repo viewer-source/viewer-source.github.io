@@ -11,7 +11,7 @@
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
-var TIP = 'Set in Settings, Environment';
+var TIP = 'Set in Settings, Preferred environment';
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };

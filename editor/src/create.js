@@ -213,7 +213,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // has no choice of its own. A page without it (an older page with this editor): none ticked
     var NT0;
     function nt() { return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false }, preset: 'Default' }); }
-    function strictWhy() { return within().sbgn && !mapStrict() ? 'Strict SBGN is set in Settings, Environment' : 'Strict SBGN is ticked in the palette'; }
+    function strictWhy() { return within().sbgn && !mapStrict() ? 'Strict SBGN is set in Settings, Preferred environment' : 'Strict SBGN is ticked in the palette'; }
     function redWhy() { return 'Process Description only is ticked in the panel'; }
     // Strict SBGN, unticked by default (per map in this browser, `sbgn`): ticked, what is drawn from then on keeps to the
     // SBGN PD specification alone (notation.js, the set strict): no reduced notation (its tick box shown pale, its own tick
@@ -661,7 +661,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var c = row.querySelector('input'), l = row.querySelector('label'), lifted = !P.set && !!(V.within || {})[key] && !within()[key];
       if (l.dataset.tip == null) l.dataset.tip = l.title;
       c.disabled = !!P.set; row.classList.toggle('m2-ed-poff', !!P.set);
-      l.title = P.set ? V.withinTip : lifted ? 'Set in Settings, Environment, and not in force here: this map already holds what it does not allow' : l.dataset.tip;
+      l.title = P.set ? V.withinTip : lifted ? 'Set in Settings, Preferred environment, and not in force here: this map already holds what it does not allow' : l.dataset.tip;
     }
     function palLook() {   // the map drawn in the SBGN view while AF's SBGN view is chosen and the map has no process (drawing.js afSbgn)
       var want = palOn() && palLookNow() === 'sbgn';

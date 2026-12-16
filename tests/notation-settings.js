@@ -14,7 +14,7 @@
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
-var TIP = 'Set in Settings, Environment';
+var TIP = 'Set in Settings, Preferred environment';
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
@@ -67,7 +67,7 @@ var TIP = 'Set in Settings, Environment';
   ok('2. no Preset row, no eye, no Proposed extensions ticks', !S.presetRow && S.eyes === 0 && S.ext === 0, JSON.stringify(S));
   ok('2. Limits: Strict SBGN, CellDesigner compatible', S.limits.join() === 'sbgn,cdc', S.limits.join());
   ok('2. New maps start with: Process Description only, Association and dissociation, Clone markers', S.rows.join() === 'rn,bind,clone', S.rows.join());
-  ok('2. the heads say which way a tick goes; no On CellDesigner maps', S.heads.join('|') === 'Environment (what you can draw)|Limits|New maps', S.heads.join('|'));
+  ok('2. the heads say which way a tick goes; no On CellDesigner maps', S.heads.join('|') === 'Preferred environment|Limits|New maps', S.heads.join('|'));
   ok('2b. a grey line under Limits and New maps says which way a tick goes', S.subs.join('|') === 'a tick stops what the limit does not allow|a tick means a new map starts this way', S.subs.join('|'));
   ok('2. Environment: Default, All allowed, CellDesigner compatible, Strict SBGN (both limits: Custom); Default now', S.presets.join('|') === 'Default|All allowed|CellDesigner compatible|Strict SBGN' && S.preset === 'Default', JSON.stringify(S));
 

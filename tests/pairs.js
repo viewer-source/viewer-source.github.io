@@ -15,7 +15,7 @@
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 var OM = require('./lib/open-map.js'), argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
-var TIP = 'Set in Settings, Environment';
+var TIP = 'Set in Settings, Preferred environment';
 var EFFECTS = ['hide', 'pale', 'refuse', 'set', 'independent', 'undecided'];
 var LIMITS = ['sbgn', 'cdc'], DRAWN = ['fan', 'bead', 'ring'];
 var IMPLIES = { withinSbgn: ['sbgn'], withinCdc: ['cdc'] };   // Settings' limit puts the map's limit in force (create.js sbgnStrict, compat)

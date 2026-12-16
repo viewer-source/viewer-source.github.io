@@ -15977,7 +15977,7 @@
     return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false }, preset: "Default" });
   }
   function strictWhy() {
-    return within().sbgn && !mapStrict() ? "Strict SBGN is set in Settings, Environment" : "Strict SBGN is ticked in the palette";
+    return within().sbgn && !mapStrict() ? "Strict SBGN is set in Settings, Preferred environment" : "Strict SBGN is ticked in the palette";
   }
   function redWhy() {
     return "Process Description only is ticked in the panel";
@@ -16569,7 +16569,7 @@
     if (l.dataset.tip == null) l.dataset.tip = l.title;
     c.disabled = !!P.set;
     row.classList.toggle("m2-ed-poff", !!P.set);
-    l.title = P.set ? V.withinTip : lifted ? "Set in Settings, Environment, and not in force here: this map already holds what it does not allow" : l.dataset.tip;
+    l.title = P.set ? V.withinTip : lifted ? "Set in Settings, Preferred environment, and not in force here: this map already holds what it does not allow" : l.dataset.tip;
   }
   function palLook() {
     var want = palOn() && palLookNow() === "sbgn";
