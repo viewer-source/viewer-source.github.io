@@ -168,14 +168,6 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
     await key(); await page.waitForTimeout(1500); await lsIs('atlas-map-source', src0, 'Cmd+Z: Source back once more');
   } else ok('Source offered on ' + sbId, false);
 
-  var hb0 = await ls('atlas-hide-binding');
-  await page.$eval('#m2-set-binding', function (x) { x.click(); }); await page.waitForTimeout(800);
-  ok('Association and dissociation changed', (await ls('atlas-hide-binding')) !== hb0);
-  await key(); await page.waitForTimeout(800); await lsIs('atlas-hide-binding', hb0, 'Cmd+Z: Association and dissociation back');
-  var hc0 = await ls('atlas-hide-clones');
-  await page.$eval('#m2-set-clones', function (x) { x.click(); }); await page.waitForTimeout(800);
-  ok('Clone markers changed', (await ls('atlas-hide-clones')) !== hc0);
-  await key(); await page.waitForTimeout(800); await lsIs('atlas-hide-clones', hc0, 'Cmd+Z: Clone markers back');
 
   console.log('-- the palette on an SBGN-ML map (PD or AF, Style, Set as default), Complexes');
   await page.evaluate(function () { localStorage.removeItem('atlas-info-side'); });

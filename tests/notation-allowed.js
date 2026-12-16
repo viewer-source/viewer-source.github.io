@@ -1,6 +1,6 @@
-// Association and dissociation, clone markers allowed (Settings, Display): ticked by default, a map with SBGN's circles
-// and clone markers opens as its file draws them; unticked, the circles give way to the generic square and the markers
-// are hidden on every map; Cmd+Z puts the tick back; a former choice Generic is kept as unticked.
+// Association and dissociation, clone markers: the map's own choice, no tick in Settings, Display:
+// a map with SBGN's circles and clone markers opens as its file draws them, also for a browser that had the former
+// Display ticks or the older Generic choice kept (their keys let go on loading).
 //   node tests/notation-allowed.js [base address] [map id]
 var { chromium } = require('playwright');
 var base = process.argv[2] || 'https://viewer-source.github.io/';
@@ -23,31 +23,13 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
     });
   }
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.evaluate(function () { localStorage.removeItem('atlas-hide-binding'); localStorage.removeItem('atlas-hide-clones'); localStorage.setItem('atlas-sbgn-shapes', 'sbgn'); });
+  await page.evaluate(function () { localStorage.setItem('atlas-hide-binding', 'on'); localStorage.setItem('atlas-hide-clones', 'on'); localStorage.setItem('atlas-sbgn-shapes', 'process'); });
   await page.goto(base + '#' + both, { waitUntil: 'networkidle' }); await page.reload({ waitUntil: 'networkidle' });
   var p = await picture();
-  ok('default: drawn as the file says (no style put in)', p && !p.blob && /class="sbgn-association"|class="sbgn-dissociation"/.test(p.text) && /class="sbgn-clone"/.test(p.text));
-  ok('the former Specific or Generic choice let go', (await page.evaluate(function () { return localStorage.getItem('atlas-sbgn-shapes'); })) === null);
+  ok('drawn as the file says, former ticks kept or not (no style put in)', p && !p.blob && /class="sbgn-association"|class="sbgn-dissociation"/.test(p.text) && /class="sbgn-clone"/.test(p.text));
+  ok('the former keys let go', (await page.evaluate(function () { return ['atlas-hide-binding', 'atlas-hide-clones', 'atlas-sbgn-shapes'].map(function (k) { return localStorage.getItem(k); }).join(); })) === ',,');
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(600);
-  ok('both ticked in Settings', await page.evaluate(function () { return document.getElementById('m2-set-binding').checked && document.getElementById('m2-set-clones').checked; }));
-  await page.click('#m2-set-binding'); await page.waitForTimeout(300);
-  p = await picture();
-  ok('Association and dissociation unticked: squares', p && p.blob && /\.m2-nb \.sbgn-generic\{display:inline\}/.test(p.text) && /class="m2-pic[^"]*m2-nb/.test(p.text));
-  ok('kept', (await page.evaluate(function () { return localStorage.getItem('atlas-hide-binding'); })) === 'on');
-  await page.click('#m2-set-clones'); await page.waitForTimeout(300);
-  p = await picture();
-  ok('Clone markers unticked: hidden', p && p.blob && /\.m2-nc \.sbgn-clone\{display:none\}/.test(p.text) && /class="m2-pic[^"]*m2-nc/.test(p.text));
-  await page.keyboard.press('Meta+z'); await page.waitForTimeout(800);
-  ok('Cmd+Z: Clone markers ticked again', (await page.evaluate(function () { return localStorage.getItem('atlas-hide-clones'); })) === null);
-  await page.keyboard.press('Meta+z'); await page.waitForTimeout(800);
-  ok('Cmd+Z: Association and dissociation ticked again', (await page.evaluate(function () { return localStorage.getItem('atlas-hide-binding'); })) === null);
-  p = await picture();
-  ok('drawn as the file says again', p && (!p.blob || !/display:none/.test(p.text.slice(0, 4000))));
-  // the former choice Generic: kept as Association and dissociation unticked
-  await page.evaluate(function () { localStorage.removeItem('atlas-hide-binding'); localStorage.setItem('atlas-sbgn-shapes', 'process'); });
-  await page.reload({ waitUntil: 'networkidle' });
-  ok('a former Generic kept as unticked', (await page.evaluate(function () { return [localStorage.getItem('atlas-hide-binding'), localStorage.getItem('atlas-sbgn-shapes')]; })).join() === 'on,');
-  await page.evaluate(function () { localStorage.removeItem('atlas-hide-binding'); });
+  ok('Settings, Display: no tick for them', await page.evaluate(function () { return !document.getElementById('m2-set-binding') && !document.getElementById('m2-set-clones') && !/as processes|Hide clone markers/.test(document.getElementById('m2-setwin').textContent); }));
   ok('no page errors', !errs.length, errs.slice(0, 3));
   console.log(bad ? bad + ' failed' : 'all ok');
   await b.close();
