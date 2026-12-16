@@ -1,11 +1,10 @@
-// Show names on processes (Settings, Display; yrender rules.md, Process names): a process's name (Reactome writes each
-// reaction's name as a label on its process glyph) is drawn hidden; its sign (the omitted process's \\, the uncertain
-// process's ?) stays drawn. A map added from a file as a person outside would (Add map from file), no token:
-// 1. the row is in Settings, unticked by default;
-// 2. the name is in the drawing, hidden; the uncertain process's ? shown;
-// 3. ticked: the name shown, kept in the browser; Cmd+Z unticks it again;
-// 4. editing: hidden, and shown while ticked; the file keeps the name;
-// 5. the process selected: Properties shows its name in Label, read only.
+// Names on processes (yrender rules.md, Process names): a process's name (Reactome writes each reaction's name as a
+// label on its process glyph) is never drawn and no setting shows it; its sign (the omitted process's \\, the
+// uncertain process's ?) stays drawn. A map added from a file as a person outside would (Add map from file), no token:
+// 1. Settings has no row for it, and a former tick kept in the browser is let go;
+// 2. the name not in the drawing; the uncertain process's ? shown;
+// 3. editing: the name not drawn; the file keeps the name;
+// 4. the process selected: Properties shows its name in Label, read only.
 //   node tests/process-names.js [base address] [--local]
 // --local: the editor, the renderers and the root page's viewer of the working tree routed into the live page.
 var { chromium } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
@@ -80,56 +79,44 @@ fs.writeFileSync(file, sbgn);
         root.__holder = true;
       }
       if (!root) return null;
-      var g = Array.prototype.slice.call(root.querySelectorAll('.sbgn-pname'));
-      var vis = function (e) { for (var n = e; n && n !== root.parentNode; n = n.parentNode) if (n.nodeType === 1 && getComputedStyle(n).display === 'none') return false; return true; };
       var texts = Array.prototype.slice.call(root.querySelectorAll('text')).map(function (t) { return t.textContent; });
-      return { names: g.length, named: g.some(function (x) { return x.textContent.indexOf(NAME) >= 0; }), drawn: g.filter(vis).length,
+      return { named: root.textContent.indexOf(NAME) >= 0, old: root.querySelectorAll('.sbgn-pname').length,
         sign: texts.indexOf('?') >= 0, image: !!root.__holder };
     }, NAME);
   };
   await page.goto(base, { waitUntil: 'load' });
-  await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-keep-active', JSON.stringify({ ms: 0 })); });
+  await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-keep-active', JSON.stringify({ ms: 0 })); localStorage.setItem('atlas-process-names', 'on'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('input[type=file][accept*=".sbgn"]', { state: 'attached' }); await page.waitForTimeout(2500);
-  var row = await page.evaluate(function () { var e = document.getElementById('m2-set-pnames'); return e ? { checked: e.checked, label: e.parentNode.textContent.trim() } : null; });
-  ok('1. Settings has Show names on processes, unticked', !!row && !row.checked && row.label === 'Show names on processes', JSON.stringify(row));
+  ok('1. Settings has no Show names on processes', await page.evaluate(function () { return !document.getElementById('m2-set-pnames') && !/names on processes/i.test(document.getElementById('m2-setwin').textContent); }));
+  ok('1. the former tick let go', await page.evaluate(function () { return localStorage.getItem('atlas-process-names') === null; }));
 
   var was = await page.evaluate(function () { return location.hash; });
   await page.setInputFiles('input[type=file][accept*=".sbgn"]', file);
   await page.waitForFunction(function (w) { return location.hash.indexOf('#mine') === 0 && location.hash !== w; }, was, { polling: 200 });
   await page.waitForTimeout(3000);
   var s2 = await shown();
-  ok('2. the name in the drawing, hidden', !!s2 && s2.names === 1 && s2.named && s2.drawn === 0, JSON.stringify(s2));
+  ok('2. the name not in the drawing', !!s2 && !s2.named && !s2.old, JSON.stringify(s2));
   ok('2. the uncertain process\'s ? drawn', !!s2 && s2.sign, JSON.stringify(s2));
-
-  await page.$eval('#m2-set-pnames', function (x) { x.click(); }); await page.waitForTimeout(2500);
-  var s3 = await shown();
-  ok('3. ticked: the name shown', !!s3 && s3.drawn === 1, JSON.stringify(s3));
-  ok('3. ticked: kept in the browser', await page.evaluate(function () { return localStorage.getItem('atlas-process-names') === 'on'; }));
-  await page.mouse.click(700, 600);
-  await page.keyboard.press('Control+KeyZ'); await page.waitForTimeout(2500);
-  var s3b = await shown(), t3b = await page.evaluate(function () { return document.getElementById('m2-set-pnames').checked; });
-  ok('3. Cmd+Z: unticked, the name hidden again', !t3b && !!s3b && s3b.drawn === 0, JSON.stringify(s3b));
 
   await page.keyboard.press('e');
   await page.waitForFunction(function () { return document.querySelector('.m2-editing') && window.m2EditNow && window.m2EditNow(); }, null, { polling: 200 });
   await page.waitForTimeout(3000);
-  var s4 = await shown();
-  ok('4. editing: the name hidden', !!s4 && s4.names === 1 && s4.drawn === 0 && !s4.image, JSON.stringify(s4));
-  await page.$eval('#m2-set-pnames', function (x) { x.click(); }); await page.waitForTimeout(1500);
-  var s4b = await shown();
-  ok('4. editing, ticked: the name shown', !!s4b && s4b.drawn === 1, JSON.stringify(s4b));
+  var s3 = await shown();
+  ok('3. editing: the name not drawn', !!s3 && !s3.named && !s3.old && !s3.image, JSON.stringify(s3));
   var txt = await page.evaluate(function () { return window.m2EditNow().text; });
-  ok('4. the file keeps the name', txt.indexOf('label text="' + NAME + '"') >= 0);
+  ok('3. the file keeps the name', txt.indexOf('label text="' + NAME + '"') >= 0);
   var at = await page.evaluate(function () {   // the named process: its group in the drawing, its middle
-    var g = Array.prototype.slice.call(document.querySelectorAll('#m2-img [data-n]')).filter(function (x) { return x.querySelector('.sbgn-pname'); })[0];
+    var g = Array.prototype.slice.call(document.querySelectorAll('#m2-img [data-n]')).filter(function (x) {   // the small square with no text (the other one has its ?)
+      var r = x.getBoundingClientRect(); return r.width > 2 && r.width < 40 && r.height < 40 && !x.textContent.trim();
+    })[0];
     if (!g) return null;
     var r = (g.querySelector('path,rect,polygon') || g).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];
   });
   if (at) { await page.mouse.click(at[0], at[1]); await page.waitForTimeout(1200); }
   var props = await page.evaluate(function () { var f = document.getElementById('m2-ed-label'); return f && f.getClientRects().length ? { value: f.value, ro: f.readOnly } : null; });
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
-  ok('5. selected, Properties shows the name, read only', !!at && !!props && props.value === NAME && props.ro, JSON.stringify(props));
+  ok('4. selected, Properties shows the name, read only', !!at && !!props && props.value === NAME && props.ro, JSON.stringify(props));
   ok('no page errors', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');

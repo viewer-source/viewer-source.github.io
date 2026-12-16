@@ -963,7 +963,7 @@
       if (!box) { if (get(lab, 'iconData') || pyStrip(itertext(lab))) refuse(where, 'label without a position'); return; }
       var ax = box[0], ay = box[1], lw = box[2], lh = box[3];
       self.boxes.push([ax, ay, lw, lh]);
-      var pn = k === 'Process' && !get(lab, 'iconData') && get(lab, 'hasText') !== 'false' && !PROCESS_SIGN.test(pyStrip(itertext(lab)) || '?');   // a process's name (not its sign): kept, drawn hidden (rules.md, Process names)
+      var pn = k === 'Process' && !get(lab, 'iconData') && get(lab, 'hasText') !== 'false' && !PROCESS_SIGN.test(pyStrip(itertext(lab)) || '?');   // a process's name (not its sign): not drawn (rules.md, Process names)
       var s0 = s.length;
       s += labelBox(lab, ax, ay, lw, lh);
       var res = act && !act.done && get(lab, 'iconData') && has(self.res, get(lab, 'iconData')) ? self.res[get(lab, 'iconData')] : null, rg = res && iter(res, Y, ['GenericNode'])[0];
@@ -978,7 +978,7 @@
           : fill && x <= ax + 2 && ax + 2 <= x + w && y <= ay + lh / 2 && ay + lh / 2 <= y + h ? rl : parent;
         s += textLines(lab, ax, ay, lw, lh, where, on);
       }
-      if (pn) s = s.slice(0, s0) + '<g class="sbgn-pname" display="none">' + s.slice(s0) + '</g>';
+      if (pn) s = s.slice(0, s0);   // a process's name not drawn (rules.md, Process names)
     });
     if (act && !act.done) {   // a unit with no text: where the file had it (SBGN unit at, its centre on the box), else the editor's place
       var at = act.at.split(/\s+/).map(Number), c0 = (at.length === 2 || at.length === 4) && at.every(isFinite) ? [x + w / 2 + at[0] * w, y + h / 2 + at[1] * h] : null;
