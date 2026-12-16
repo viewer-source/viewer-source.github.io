@@ -1,4 +1,4 @@
-// Map text (Settings, Display): Under the map (the default) keeps the name, ID and text under the map with no (i)
+// Map description (Settings, Display): Under the map (the default) keeps the name, ID and text under the map with no (i)
 // among the icons; In a window moves them into a window over the map, opened by the (i), closed by Esc or the cross; it stays open while
 // a map is chosen in the list, its text following; the choice is kept on reloading, undone by Cmd+Z, and back to Under the map puts them back.
 //   node tests/map-text-window.js [page address]
@@ -24,7 +24,7 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   ok('the default: the text under the map', (await where()) === 'below');
   ok('the default: no (i) among the icons', !(await iShown()));
   await openSet();
-  ok('Settings shows Map text, Under the map', (await page.$eval('#m2-set-mtext', function (s) { return s.offsetParent ? s.value : 'hidden'; })) === 'below');
+  ok('Settings shows Map description, Under the map', (await page.$eval('#m2-set-mtext', function (s) { return s.offsetParent ? s.value : 'hidden'; })) === 'below');
   await page.selectOption('#m2-set-mtext', 'window'); await page.waitForTimeout(400);
   ok('In a window: the text moved into the window', (await where()) === 'window');
   ok('In a window: the (i) shows among the icons', await iShown());

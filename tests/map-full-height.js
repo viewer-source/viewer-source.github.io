@@ -1,4 +1,4 @@
-// Map text In a window: nothing is under the map, so the map window, the list on the left and the Edit panel on the
+// Map description In a window: nothing is under the map, so the map window, the list on the left and the Edit panel on the
 // right reach the browser window's bottom, the map window's lower edge not drawn; no separator under the map, the page does not scroll, a height
 // dragged under Under the map is not used (and comes back with Under the map); a taller or shorter browser window is
 // followed; Cmd+Z of the setting gives the same heights back.
