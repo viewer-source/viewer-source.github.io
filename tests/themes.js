@@ -73,7 +73,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with Default, Linen, Grey, Fog and PathwayDesigner', opts.join() === 'Default,Linen,Grey,Fog,PathwayDesigner', opts.join());
+  ok('Settings, Display: Theme, a drop-down with Default, Linen, Grey and Fog', opts.join() === 'Default,Linen,Grey,Fog', opts.join());
   ok('Default chosen, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'default' && (await theme()) === null);
   ok('Default: the chosen map in the accent blue', (await chosenBg()) === BLUE, await chosenBg());
   ok('Default: the list\'s column the page\'s own white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0, await bg('.m2-nav'));
@@ -116,11 +116,6 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   console.log('-- Fog, the panels neutral');
   await page.selectOption('#m2-set-theme', 'fog'); await page.waitForTimeout(400);
   ok('Fog: the chosen map blue, the panels and pop-ups neutral grey, the map window white', (await theme()) === 'fog' && (await chosenBg()) === BLUE && (await bg('.m2-nav')) === PDGREY && (await page.evaluate(function () { var d = document.createElement('div'); d.className = 'm2-cx'; document.body.appendChild(d); var c = getComputedStyle(d).backgroundColor; d.remove(); return c; })) === PDGREY && (await bg('#m2-view')) === WHITE, await bg('.m2-nav'));
-  console.log('-- PathwayDesigner');
-  await page.selectOption('#m2-set-theme', 'pathwaydesigner'); await page.waitForTimeout(400);
-  ok('PathwayDesigner: the chosen map light blue', (await theme()) === 'pathwaydesigner' && (await chosenBg()) === 'rgb(144, 209, 255)', await chosenBg());
-  ok('PathwayDesigner: the panels neutral grey', (await bg('.m2-nav')) === PDGREY && (await bg('.m2-info')) === PDGREY, await bg('.m2-nav'));
-  ok('PathwayDesigner: pop-ups take the panel grey, the map window white', (await page.evaluate(function () { var d = document.createElement('div'); d.className = 'm2-cx'; document.body.appendChild(d); var c = getComputedStyle(d).backgroundColor; d.remove(); return c; })) === PDGREY && (await bg('#m2-view')) === WHITE);
   await page.selectOption('#m2-set-theme', 'linen'); await page.waitForTimeout(300);
 
   console.log('-- reload, undo, redo');
@@ -135,6 +130,8 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Cmd+Shift+Z: Default again', (await theme()) === null && (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'default');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'gone'); }); await page.reload({ waitUntil: 'load' }); await settle();
   ok('a theme no longer offered falls back to Default', (await theme()) === null && (await chosenBg()) === BLUE);
+  await page.evaluate(function () { localStorage.setItem('atlas-theme', 'pathwaydesigner'); }); await page.reload({ waitUntil: 'load' }); await settle();
+  ok('PathwayDesigner, no longer offered: Default, its key dropped', (await theme()) === null && (await chosenBg()) === BLUE && (await page.evaluate(function () { return localStorage.getItem('atlas-theme'); })) === null);
 
   console.log('-- Edit window in Linen');
   await page.evaluate(function () { localStorage.setItem('atlas-theme', 'linen'); localStorage.setItem('atlas-info-side', 'left'); localStorage.setItem('atlas-edit-level', 'full'); }); await page.reload({ waitUntil: 'load' }); await settle();
