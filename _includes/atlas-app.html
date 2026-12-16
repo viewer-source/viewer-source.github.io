@@ -2832,13 +2832,20 @@ page, so its styles keep the base they were made on).
     if (!veil || e.ctrlKey || e.metaKey || scrollsUnder(e.target, veil, e)) return;
     e.preventDefault();
   }, { capture: true, passive: false });
+  // the wheel alone never scrolls the page down from its top (a turn at the map's edge, over the top bar, the row under
+  // the map, a panel at its end): Space held with the wheel does. Once the page is down, the wheel over the text under
+  // the map reads on and back up. A box that can scroll under the pointer scrolls as before; in one column the page
+  // scrolls as any page
+  window.addEventListener('wheel', function (e) {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || spaceHeld || oneColumn.matches) return;
+    var t = e.target && e.target.nodeType === 1 ? e.target : document.body;
+    if (scrollsUnder(t, document.body, e)) return;
+    if (window.scrollY > 0 && !t.closest('#m2-view, .m2-nav, #m2-rail')) return;
+    e.preventDefault();
+  }, { passive: false });
   view.addEventListener('wheel', function (e) {
     if (e.target.closest('.m2-info')) return; // the panel over the map scrolls
     var r = view.getBoundingClientRect();
-    // a map window taller than the browser window (dragged past the bottom edge): the wheel scrolls the page, as the
-    // map covers most of it and the page froze; Ctrl or Cmd with the wheel, a pinch on a trackpad
-    // (sent as the wheel with Ctrl) and the zoom buttons still zoom
-    if (!e.ctrlKey && !e.metaKey && r.height > winH() + 1) return;
     e.preventDefault();
     if (spaceHeld && !e.ctrlKey && !e.metaKey) { pageBy(e); return; }
     // two-finger scrolling (and a mouse wheel, which a browser does not tell apart) moves the map, in any direction, in
