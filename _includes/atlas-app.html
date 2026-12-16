@@ -3751,14 +3751,17 @@ page, so its styles keep the base they were made on).
   var MTEXT = 'below', twBox = document.getElementById('m2-textwin'), twBody = twBox.querySelector('.m2-tw-body');
   try { if (localStorage.getItem('atlas-map-text') === 'window') MTEXT = 'window'; } catch (e) {}
   document.body.appendChild(twBox);   // under the body, as the Legend
-  // over the map window: its top and bottom, its sides 16 px further out each, so with the body's 28 px either side the
-  // text is as wide as it was under the map (the map's width less its 12 px either side)
+  // over the map window, its top and bottom; as wide as the text was under the map (the map's width less what the style
+  // keeps either side of the text, twLess, measured there) with the body's 28 px either side, centred on the map and
+  // moved over the list's panel where the browser window's edge leaves no room
+  var twLess = 0;
   function twPlace() {
     if (!twBox.classList.contains('m2-open')) return;
-    var r = view.getBoundingClientRect(), k = pz(), out = 16 * k;
-    var left = Math.max(8, r.left - out), right = Math.min(winW() - 8, r.right + out);
+    var r = view.getBoundingClientRect(), k = pz();
+    var w = Math.min(winW() - 16, r.width - twLess + 56 * k), left = r.left + (r.width - w) / 2;
+    left = Math.max(8, Math.min(left, winW() - 8 - w));
     twBox.style.left = left / k + 'px'; twBox.style.top = r.top / k + 'px';
-    twBox.style.width = (right - left) / k + 'px'; twBox.style.height = Math.max(200, Math.min(r.height, winH() - r.top - 8)) / k + 'px';
+    twBox.style.width = w / k + 'px'; twBox.style.height = Math.max(200, Math.min(r.height, winH() - r.top - 8)) / k + 'px';
   }
   window.addEventListener('resize', twPlace);
   function textWin(open) {
@@ -3770,7 +3773,10 @@ page, so its styles keep the base they were made on).
   function mtextPlace() {
     var els = ['m2-title', 'm2-mapid', 'm2-text'].map(function (id) { return document.getElementById(id); });
     grid.classList.toggle('m2-text-win', MTEXT === 'window');
-    if (MTEXT === 'window') els.forEach(function (e) { twBody.appendChild(e); });
+    if (MTEXT === 'window') {
+      if (els[2].closest('.m2-main')) { var cs = getComputedStyle(els[2]); twLess = view.getBoundingClientRect().width - (els[2].getBoundingClientRect().width - (parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)) * pz()); }
+      els.forEach(function (e) { twBody.appendChild(e); });
+    }
     else { var a = document.getElementById('m2-downloads'); a.after.apply(a, els); textWin(false); }
   }
   function setMText(v) {
