@@ -15253,6 +15253,11 @@
       })) return "<ul>" + ls.map(function(l) {
         return "<li>" + inl(l.replace(/^\s*[-*] /, "")) + "</li>";
       }).join("") + "</ul>";
+      if (ls.every(function(l) {
+        return /^\s*\d+\. /.test(l);
+      })) return "<ol>" + ls.map(function(l) {
+        return "<li>" + inl(l.replace(/^\s*\d+\. /, "")) + "</li>";
+      }).join("") + "</ol>";
       var hd = /^(#{1,6}) (.*)$/.exec(b);
       if (hd && ls.length === 1) return "<h" + hd[1].length + ">" + inl(hd[2]) + "</h" + hd[1].length + ">";
       return "<p>" + inl(ls.join("\n")) + "</p>";

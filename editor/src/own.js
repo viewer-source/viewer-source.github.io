@@ -3278,7 +3278,7 @@ import { ask, tell } from './say.js';
       var h = String(md || '').replace(/\r\n/g, '\n').split('---\n');
       return h.length < 3 ? '' : h.slice(2).join('---\n').trim();
     }
-    function privHtml(t) {   // the page's text as the site's build makes it: paragraphs, lists, links (a {:...} after a link taken as opening a new tab), bold, italics, code
+    function privHtml(t) {   // the page's text as the site's build makes it: paragraphs, lists (bullet or numbered), links (a {:...} after a link taken as opening a new tab), bold, italics, code
       var esc = function (x) { return x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
       var inl = function (x) {
         return esc(x).replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -3288,6 +3288,7 @@ import { ask, tell } from './say.js';
       return t.split(/\n\s*\n/).map(function (b) {
         var ls = b.split('\n');
         if (ls.every(function (l) { return /^\s*[-*] /.test(l); })) return '<ul>' + ls.map(function (l) { return '<li>' + inl(l.replace(/^\s*[-*] /, '')) + '</li>'; }).join('') + '</ul>';
+        if (ls.every(function (l) { return /^\s*\d+\. /.test(l); })) return '<ol>' + ls.map(function (l) { return '<li>' + inl(l.replace(/^\s*\d+\. /, '')) + '</li>'; }).join('') + '</ol>';
         var hd = /^(#{1,6}) (.*)$/.exec(b);
         if (hd && ls.length === 1) return '<h' + hd[1].length + '>' + inl(hd[2]) + '</h' + hd[1].length + '>';
         return '<p>' + inl(ls.join('\n')) + '</p>';
