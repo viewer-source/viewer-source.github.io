@@ -1783,7 +1783,9 @@ page, so its styles keep the base they were made on).
   // (create.js fans, core.js Put on line, circles.js Make a circle), each with its own state of the whens. Effects: hide
   // (the panel's row not shown; Settings, which lists every row, shows it pale), pale (shown, its own tick kept, not
   // clickable), refuse (not offered on new drawing; what a map holds is kept), set (shown ticked and pale: Environment
-  // holds it). A pair with no row is independent; undecided until the round trip in CellDesigner: cdc against bead and ring
+  // holds it), and two that change nothing and record the pair as decided: independent, or undecided (waits for a check).
+  // Every tick box of Settings' Notation and of the edit panel's Notation fold is named here, as a when or a target, and
+  // every limit (sbgn, cdc) has a row against every other one of them and against fan, bead and ring (tests/pairs.js)
   var PAIRS = [
     ['sbgn', 'rn', 'pale'],   // Strict SBGN holds Process Description only already
     ['sbgn', 'clone', 'pale'],   // and Clone markers: a glyph drawn twice must carry one (SBGN PD L1 V2.0 and V2.1, 2.3.3)
@@ -1791,8 +1793,13 @@ page, so its styles keep the base they were made on).
     ['sbgn', 'bead', 'refuse'], ['sbgn', 'ring', 'refuse'],   // Put on line and Make a circle go beyond SBGN
     ['cdc', 'fan', 'refuse'],   // CellDesigner's gate has one line out
     ['af', 'rn', 'hide'], ['af', 'sbgn', 'hide'],   // Process Description's limits, on an Activity Flow map
-    ['withinSbgn', 'sbgn', 'set'], ['withinCdc', 'cdc', 'set']   // the edit panel's own tick held by Settings' limit
+    ['withinSbgn', 'sbgn', 'set'], ['withinCdc', 'cdc', 'set'],   // the edit panel's own tick held by Settings' limit
+    ['sbgn', 'cdc', 'independent'], ['sbgn', 'bind', 'independent'], ['sbgn', 'prot', 'independent'],   // association and the protein's unit are SBGN
+    ['cdc', 'sbgn', 'independent'], ['cdc', 'rn', 'independent'], ['cdc', 'bind', 'independent'], ['cdc', 'clone', 'independent'], ['cdc', 'prot', 'independent'],
+    ['cdc', 'bead', 'undecided'], ['cdc', 'ring', 'undecided'],   // until a map with each, saved CellDesigner compatible, is opened in CellDesigner
+    ['sbgn', 'clones', 'undecided'], ['cdc', 'clones', 'independent']   // the edit panel's Show clone markers, the map's own (clone above: what a new map starts with)
   ];
+  window.m2PairsTable = function () { return PAIRS.map(function (p) { return p.slice(); }); };   // read by tests/pairs.js
   function pairs(target, st) {   // what the table says of target where the whens in st hold: { hide, pale, refuse, set }
     var r = {};
     PAIRS.forEach(function (p) { if (p[1] === target && st[p[0]]) r[p[2]] = true; });

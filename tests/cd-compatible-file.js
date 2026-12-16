@@ -29,9 +29,9 @@ var TIP = 'Set in Settings, Environment';
     await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
       var res = await r.fetch(), t = await res.text(), miss = 0;
       hunks.forEach(function (h) { if (t.indexOf(h[0]) >= 0) t = t.replace(h[0], function () { return h[1]; }); else miss++; });
-      var src = fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8'), A = '<div class="m2-set-not"', Z = '>On CellDesigner maps</p>';   // Settings, Notation as the source has it: Jekyll's line matches no hunk
-      var ns = src.slice(src.indexOf(A), src.indexOf(Z, src.indexOf(A)) + Z.length), a = t.indexOf(A), z = t.indexOf(Z, a);
-      if (a >= 0 && z > a && ns) t = t.slice(0, a) + ns + t.slice(z + Z.length);
+      var src = fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8'), A = '<div class="m2-set-not"', Z = '<div class="m2-set-edit"';   // Settings, Notation as the source has it: Jekyll's line matches no hunk
+      var ns = src.slice(src.indexOf(A), src.indexOf(Z, src.indexOf(A))), a = t.indexOf(A), z = t.indexOf(Z, a);
+      if (a >= 0 && z > a && ns) t = t.slice(0, a) + ns + t.slice(z);
       if (miss) console.log('note: ' + miss + ' of ' + hunks.length + ' hunks of the page not applied');
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
   }

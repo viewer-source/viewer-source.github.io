@@ -34,9 +34,9 @@ var TIP = 'Set in Settings, Environment';
     await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
       var res = await r.fetch(), t = await res.text(), miss = 0;
       hunks.forEach(function (h) { if (t.indexOf(h[0]) >= 0) t = t.replace(h[0], function () { return h[1]; }); else miss++; });
-      var src = fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8'), A = '<div class="m2-set-not"', Z = '>On CellDesigner maps</p>';   // Settings, Notation as the source has it: Jekyll's line matches no hunk
-      var ns = src.slice(src.indexOf(A), src.indexOf(Z, src.indexOf(A)) + Z.length), a = t.indexOf(A), z = t.indexOf(Z, a);
-      if (a >= 0 && z > a && ns) t = t.slice(0, a) + ns + t.slice(z + Z.length);
+      var src = fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8'), A = '<div class="m2-set-not"', Z = '<div class="m2-set-edit"';   // Settings, Notation as the source has it: Jekyll's line matches no hunk
+      var ns = src.slice(src.indexOf(A), src.indexOf(Z, src.indexOf(A))), a = t.indexOf(A), z = t.indexOf(Z, a);
+      if (a >= 0 && z > a && ns) t = t.slice(0, a) + ns + t.slice(z);
       if (miss) console.log('note: ' + miss + ' of ' + hunks.length + ' hunks of the page not applied');
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
   }
@@ -54,7 +54,7 @@ var TIP = 'Set in Settings, Environment';
   }, cls); };
   var setRow = function (sel) { return page.evaluate(function (sel) {   // a row of Settings, Notation
     var i = document.querySelector(sel), l = i.closest('label');
-    return { ticked: i.checked, pale: i.disabled && i.closest('.m2-set-nrow').classList.contains('m2-set-npale'), tip: l.title };
+    return { ticked: i.checked, pale: i.closest('.m2-set-nrow').classList.contains('m2-set-npale'), tip: l.title };   // a held row stays clickable: unticked, Strict SBGN goes
   }, sel); };
   var text = function () { return page.evaluate(function () { return window.m2EditNow().text; }); };
   var kept = function (k) { return page.evaluate(function (k) { return localStorage.getItem(k); }, k); };
@@ -100,7 +100,8 @@ var TIP = 'Set in Settings, Environment';
   ok('Settings: Environment kept in the browser', (await kept('atlas-work-within')) === 'sbgn');
   var ss = await setRow('#m2-setwin input[data-w="sbgn"]');
   ok('Settings’ limit Strict SBGN ticked, in use', ss.ticked && !ss.pale, JSON.stringify(ss));
-  ok('Settings’ Process Description only pale', (await setRow('#m2-setwin input[data-n="rn"]')).pale);
+  var srn = await setRow('#m2-setwin input[data-n="rn"]');
+  ok('Settings’ Process Description only ticked and pale', srn.ticked && srn.pale, JSON.stringify(srn));
   await back();
   sg = await row('.m2-ed-psbgn');
   ok('the panel’s Strict SBGN ticked and pale, its hover "' + TIP + '"', sg.shown && sg.ticked && sg.pale && sg.tip === TIP, JSON.stringify(sg));
