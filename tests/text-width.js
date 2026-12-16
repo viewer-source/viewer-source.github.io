@@ -1,8 +1,9 @@
-// The map's name, ID and description below the map keep one right edge, the map's room, whether the panel on the right
-// (annotations) is open or shut: shut, they keep free the room the viewer keeps for the panel when it places the map (freeRight); open, the panel
-// takes that room. The same with the panel dragged wider (360 px). On regulation-of-glycogen-metabolism-muscle; no script error.
+// The map's name, ID and description below the map at one width: the map column's with the list and the panel on the
+// right at their usual widths. With both there they line up with the map window (its left edge, and its right edge with the
+// panel open); the panel shut, opened or dragged wider (360 px) leaves their width as it is; the list dragged wider moves
+// them right with the map, never past the page's right edge. On regulation-of-glycogen-metabolism-muscle; no script error.
 //   node tests/text-width.js [base address] [viewer folder: its page's hunks applied to the page served]
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var { chromium } = require('playwright'), cp = require('child_process');
 var argv = process.argv.slice(2).filter(function (a) { return !/^--/.test(a); });
 var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
 (async function () {
@@ -23,25 +24,24 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
   }
   await page.goto(base + '#9drtc1.1', { waitUntil: 'networkidle' }); await page.waitForTimeout(2500);
-  var edge = function () { return page.evaluate(function () {
-    var r = function (id) { var e = document.getElementById(id), s = getComputedStyle(e), b = e.getBoundingClientRect(); return Math.round(b.right - parseFloat(s.paddingRight) * b.width / e.offsetWidth); };   // the padding in the page's pixels (the page's zoom)
-    return { text: r('m2-text'), title: r('m2-title'), open: !!document.querySelector('#m2-info').getBoundingClientRect().width }; }); };
-  // a node to click: the first annotated box's middle, from the map's click data, in the page's pixels
-  var clickNode = async function () {
-    var pt = await page.evaluate(function () { var v = document.getElementById('m2-view').getBoundingClientRect(); return [v.left + v.width * 0.33, v.top + 130]; });
-    await page.mouse.click(pt[0], pt[1]); await page.waitForTimeout(1000);
-  };
-  for (var w of [null, 360]) {
-    if (w) { await page.keyboard.press('Escape'); await page.evaluate(function (w) { document.querySelector('.m2').style.setProperty('--m2-info-w', w + 'px'); }, w); await page.waitForTimeout(600); }
-    var shut = await edge();
-    await page.mouse.click(700, 175); await page.waitForTimeout(1000);
-    var open = await edge();
-    if (!open.open) { await clickNode(); open = await edge(); }
-    var tag = w ? 'panel ' + w + ' px' : 'usual panel';
-    ok(tag + ': the panel opened by a click on the map', open.open);
-    ok(tag + ': the description ends at one place, shut and open', Math.abs(shut.text - open.text) <= 2, shut.text + ' / ' + open.text);
-    ok(tag + ': the title too', Math.abs(shut.title - open.title) <= 2, shut.title + ' / ' + open.title);
-  }
+  var at = function () { return page.evaluate(function () {
+    var r = function (id) { var b = document.getElementById(id).getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; };
+    return { text: r('m2-text'), title: r('m2-title'), view: r('m2-view'), page: document.documentElement.clientWidth,
+      open: !!document.getElementById('m2-info').getBoundingClientRect().width }; }); };
+  var near = function (a, b) { return Math.abs(a - b) <= 2; };
+  var shut = await at();
+  await page.mouse.click(700, 175); await page.waitForTimeout(1000);
+  var open = await at();
+  ok('the panel opened by a click on the map', open.open);
+  ok('usual widths, panel open: the description lines up with the map window', near(open.text[0], open.view[0]) && near(open.text[1], open.view[1]), JSON.stringify([open.text, open.view]));
+  ok('panel shut: the same place and width', near(shut.text[0], open.text[0]) && near(shut.text[1], open.text[1]), JSON.stringify([shut.text, open.text]));
+  ok('the title the same', near(open.title[0], open.text[0]) && near(open.title[1], open.text[1]), JSON.stringify(open.title));
+  await page.evaluate(function () { document.querySelector('.m2').style.setProperty('--m2-info-w', '360px'); }); await page.waitForTimeout(600);
+  var wide = await at();
+  ok('panel dragged to 360 px: the same place and width', near(wide.text[0], open.text[0]) && near(wide.text[1], open.text[1]), JSON.stringify(wide.text));
+  await page.evaluate(function () { var g = document.querySelector('.m2'); g.style.removeProperty('--m2-info-w'); g.style.setProperty('--m2-list-w', '420px'); }); await page.waitForTimeout(600);
+  var list = await at();
+  ok('list dragged wider: starts with the map window, the same width or short of the page edge', near(list.text[0], list.view[0]) && list.text[1] <= list.page && (near(list.text[1] - list.text[0], open.text[1] - open.text[0]) || list.text[1] >= list.page - 12), JSON.stringify([list.text, list.view, list.page]));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close(); console.log(bad ? bad + ' WRONG' : 'all ok'); process.exit(bad ? 1 : 0);
 })();

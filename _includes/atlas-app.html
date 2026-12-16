@@ -815,7 +815,7 @@ page, so its styles keep the base they were made on).
   .m2-on .m2-n { color: var(--m2-on-accent); }
 
   #m2-title { font-size: 22px; margin: 20px 0 0; }
-  .m2-main > :is(#m2-title, #m2-mapid, #m2-text) { padding-right: var(--m2-free-r, 0px); }   /* the map's name, ID and description keep the map's width: the room kept free for the panel on the right while it is shut (freeRight), so they are as wide with the panel open as without */
+  @media (min-width: 941px) { .m2-main > :is(#m2-title, #m2-mapid, #m2-text) { box-sizing: border-box; width: var(--m2-text-w, auto); } }   /* the map's name, ID and description: one width, the map column's with both panels at their usual widths (textWidth), whatever the panels do */
   #m2-mapid { margin: 4px 0 0; font-size: 13px; color: var(--m2-muted); }   /* a map's short ID (map_ids: yes), under its title */
   #m2-mapid b { font-weight: 500; color: var(--m2-text-soft); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
   #m2-mapid button { margin: 0 0 0 6px; padding: 0 6px; height: 20px; font: inherit; font-size: 12px; color: var(--m2-text-soft); background: none; border: 1px solid var(--m2-frame); border-radius: 4px; cursor: pointer; }
@@ -3555,15 +3555,22 @@ page, so its styles keep the base they were made on).
     if (window.ResizeObserver) { new ResizeObserver(place).observe(info); new ResizeObserver(place).observe(view); }
     if (window.MutationObserver) new MutationObserver(place).observe(info, { childList: true });
   })();
-  // the text below the map as wide as the map's room: the room freeRight keeps for the panel on the right, so the
-  // text's right edge stays where it is whether the panel is open or shut, and follows the panel dragged wider
+  // the text below the map at one width: the map column's with the list and the panel on the right at their usual widths
+  // (LIST_W, 240), so with both there it lines up with the map; a panel opened, shut or dragged leaves it as it is. It
+  // starts where the map does and stops short of the page's right edge (the list dragged wider); a narrow window: the column
   (function () {
     var main = view.parentNode;
-    function room() { var r = Math.round(freeRight()); if (main.style.getPropertyValue('--m2-free-r') !== r + 'px') main.style.setProperty('--m2-free-r', r + 'px'); }
-    window.addEventListener('resize', room);
-    if (window.ResizeObserver) { new ResizeObserver(room).observe(info); new ResizeObserver(room).observe(view); new ResizeObserver(room).observe(document.getElementById('m2-epanel')); }
-    if (window.MutationObserver) new MutationObserver(room).observe(grid, { attributes: true, attributeFilter: ['class', 'style'] });
-    room();
+    function textWidth() {
+      if (!sideBySide.matches) { main.style.removeProperty('--m2-text-w'); return; }
+      var z = pz(), gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
+      var w = grid.clientWidth - LIST_W - 240 - 2 * gap, edge = document.documentElement.clientWidth / z - main.getBoundingClientRect().left / z - 8;
+      w = Math.round(Math.max(300, Math.min(w, edge)));
+      if (main.style.getPropertyValue('--m2-text-w') !== w + 'px') main.style.setProperty('--m2-text-w', w + 'px');
+    }
+    window.addEventListener('resize', textWidth);
+    if (window.ResizeObserver) new ResizeObserver(textWidth).observe(main);
+    if (window.MutationObserver) new MutationObserver(textWidth).observe(grid, { attributes: true, attributeFilter: ['class', 'style'] });
+    textWidth();
   })();
   function loadNodes(m) {
     nodes = null; sel = null; lines = null; lit = null; renderInfo(); drawPin(); drawLit();
