@@ -34,8 +34,8 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   var t = await page.evaluate(function () { return [document.getElementById('m2-title').textContent, document.querySelector('#m2-textwin').getBoundingClientRect().width, document.querySelector('#m2-textwin .m2-tw-box').getBoundingClientRect().width]; });
   ok('the window holds the map\'s name', t[0].length > 0, t[0]);
   var g = await page.evaluate(function () {
-    var v = document.getElementById('m2-view').getBoundingClientRect(), w = document.getElementById('m2-textwin').getBoundingClientRect(), x = document.getElementById('m2-text').getBoundingClientRect();
-    return { vl: v.left, vr: v.right, vt: v.top, vb: v.bottom, wl: w.left, wr: w.right, wt: w.top, wb: w.bottom, tw: x.width, bg: getComputedStyle(document.getElementById('m2-textwin')).backgroundColor };
+    var v = document.getElementById('m2-view').getBoundingClientRect(), w = document.getElementById('m2-textwin').getBoundingClientRect(), x = document.getElementById('m2-text'), cs = getComputedStyle(x), xw = x.getBoundingClientRect().width * (x.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) / x.clientWidth;
+    return { vl: v.left, vr: v.right, vt: v.top, vb: v.bottom, wl: w.left, wr: w.right, wt: w.top, wb: w.bottom, tw: xw, bg: getComputedStyle(document.getElementById('m2-textwin')).backgroundColor };
   });
   ok('the window covers the map window\'s height', Math.abs(g.wt - g.vt) < 2 && Math.abs(g.wb - g.vb) < 2, JSON.stringify(g));
   ok('the window inside the browser window, reaching past the map window\'s left side', g.wl < g.vl && g.wl >= 7 && g.wr <= 1400 - 7, JSON.stringify(g));
@@ -64,8 +64,8 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   await page.selectOption('#m2-set-mtext', 'below'); await page.waitForTimeout(400);
   ok('Under the map again: the text under the map, no (i)', (await where()) === 'below' && !(await iShown()));
   var order = await page.evaluate(function () { var d = document.getElementById('m2-downloads'); return [d.nextElementSibling.id, d.nextElementSibling.nextElementSibling.id, d.nextElementSibling.nextElementSibling.nextElementSibling.id].join(','); });
-  var tw0 = await page.$eval('#m2-text', function (e) { return e.getBoundingClientRect().width; });
-  ok('the text as wide in the window as under the map', Math.abs(tw0 - textW) < 3, tw0 + ' under, ' + textW + ' in the window');
+  var tw0 = await page.$eval('#m2-text', function (e) { var c = getComputedStyle(e); return e.getBoundingClientRect().width * (e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) / e.clientWidth; });
+  ok('the text as wide in the window as under the map (inside its padding)', Math.abs(tw0 - textW) < 3, tw0 + ' under, ' + textW + ' in the window');
   ok('the name, ID and text back in their order after the downloads', order === 'm2-title,m2-mapid,m2-text', order);
   await page.mouse.click(700, 400); await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await page.waitForTimeout(400);
   ok('Cmd+Z undoes the choice: back in the window', (await where()) === 'window', await where());
