@@ -45,7 +45,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   };
   var undo = async function () { await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
   await page.goto(url, { waitUntil: 'load' });
-  await page.evaluate(function () { localStorage.removeItem('atlas-cd-compatible'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
+  await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await page.click('.m2-ri[data-win="edit"]');
@@ -194,13 +194,13 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   var backP = { left: [gr.box[0] + gr.box[2], gr.box[1] + gr.box[3] / 2], right: [gr.box[0], gr.box[1] + gr.box[3] / 2], up: [gr.box[0] + gr.box[2] / 2, gr.box[1] + gr.box[3]], down: [gr.box[0] + gr.box[2] / 2, gr.box[1]] }[gr.way];
   ok('a line from outside meets the terminal\u2019s back', !!em && Math.hypot(+em[1] - backP[0], +em[2] - backP[1]) < 1, JSON.stringify([em && [em[1], em[2]], backP, gr]));
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
-  // CellDesigner compatible ticked: no Tag
-  await page.evaluate(function () { localStorage.setItem('atlas-cd-compatible', 'on'); });
+  // CellDesigner compatible ticked: no Tag (Work within CellDesigner compatible, read as the panel opens)
+  await page.evaluate(function () { localStorage.setItem('atlas-work-within', 'cdc'); });
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(300); await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(1500);
   ok('CellDesigner compatible ticked: no Tag in the palette', !(await page.isVisible('#m2-editwin button[data-make="tag"]')));
   ok('the map holds what was made (tags kept)', /class="terminal"/.test(await now()) && !/undefined/.test(await now()));
   ok('no script error', errs.length === 0, errs.join(' | '));
-  await page.evaluate(function () { localStorage.removeItem('atlas-cd-compatible'); });
+  await page.evaluate(function () { localStorage.removeItem('atlas-work-within'); });
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok'); process.exit(bad ? 1 : 0);
 })();

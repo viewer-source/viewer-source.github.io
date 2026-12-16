@@ -1,4 +1,4 @@
-// What the menus, keys and the map's tools do to a process on its line (Settings, Proposed extensions, Process on its line;
+// What the menus, keys and the map's tools do to a process on its line (Process on its line, experimental;
 // sbgn_edit beadOn, beadsFit, beadSides, reversible), on Testing Glycolysis SBGN-ML and the AsthmaMap mast cell GraphML of the test set, Put on line first
 // (4 and 5 on SBGN-ML only, as a GraphML map offers no Make reversible):
 //   1. its menu: Take off line, no Turn process, no Put on line; Cut, Copy, Change identity, Make reversible, Select all of
@@ -40,15 +40,13 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
         var o = [], n = [];
         h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
         return [o.join('\n'), n.join('\n')]; });
-      var tick = (fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8').match(/<div class="m2-set-nrow"><label[^>]*><input type="checkbox" id="m2-set-bead">.*?<\/div><div class="m2-set-nrow"><label[^>]*><input type="checkbox" id="m2-set-ring">.*?<\/div>(?=<p class="m2-set-padk")/) || [''])[0];   // Proposed extensions' two rows
       await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
         var res = await r.fetch(), t = await res.text();
         hunks.forEach(function (h) { if (t.indexOf(h[0]) >= 0) t = t.replace(h[0], function () { return h[1]; }); });
-        if (t.indexOf('id="m2-set-bead"') < 0 && tick) t = t.replace('<p class="m2-set-padk" title="When editing starts on a CellDesigner map">', function (m) { return tick + m; });   // the Settings line as Jekyll gave it, which no hunk of the source matches
         r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
     }
     await page.goto(base, { waitUntil: 'load' });
-    await page.evaluate(function (exp) { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-proposed-bead', exp ? 'on' : 'off'); }, exp);
+    await page.evaluate(function (exp) { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); if (!exp) localStorage.setItem('atlas-work-within', 'sbgn'); }, exp);
     await page.reload({ waitUntil: 'load' });   // the settings as the page reads them on opening
   };
   var open = async function (ref) {
@@ -120,7 +118,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     Array.prototype.forEach.call(d.getElementsByTagName('edge'), function (e) { var id = e.getAttribute('id'); if (id !== a[2] && id !== a[3]) return; var p = e.getElementsByTagNameNS('*', 'Path')[0]; o[id] = e.getAttribute('target') === a[1] ? [+p.getAttribute('tx'), +p.getAttribute('ty')] : [+p.getAttribute('sx'), +p.getAttribute('sy')]; });
     var u = o[a[2]], v = o[a[3]]; return u && v ? u[0] * v[0] + u[1] * v[1] : null; }, [g, id, kin, kout]); }); };
   var beadOf = function (id) { return G().then(function (g) { return page.evaluate(function (a) { return window.sbgn_edit.beadOf(a[0], a[1]); }, [g, id]); }); };
-  await menuAt(await drawn(P[0])); await click('Put on line');
+  await menuAt(await drawn(P[0])); await click('Put on line (experimental)');
   ok(F + 'Put on line: on its line', onIt(await pos(P[0])));
   // 1.
   var m = await menuAt(await drawn(P[0])), names = m.map(function (q) { return q[0]; }).join(' / ');
@@ -167,8 +165,8 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   ok(F + '5. taken off its line', !(await beadOf(P[0])));
   m = await menuAt(await drawn(P[0])); await click('Make reversible');
   m = await menuAt(await drawn(P[0]));
-  ok(F + '5. a reversible process: Put on line offered', has(m, 'Put on line'), m.map(function (q) { return q[0]; }).join(' / '));
-  if (has(m, 'Put on line')) { await click('Put on line'); var b5 = await beadOf(P[0]); ok(F + '5. on its line, its two lines on opposite sides', onIt(await pos(P[0])) && b5 && (await sides(P[0], b5.kin, b5.kout)) < 0, JSON.stringify(b5)); await undo(); }
+  ok(F + '5. a reversible process: Put on line offered', has(m, 'Put on line (experimental)'), m.map(function (q) { return q[0]; }).join(' / '));
+  if (has(m, 'Put on line (experimental)')) { await click('Put on line (experimental)'); var b5 = await beadOf(P[0]); ok(F + '5. on its line, its two lines on opposite sides', onIt(await pos(P[0])) && b5 && (await sides(P[0], b5.kin, b5.kout)) < 0, JSON.stringify(b5)); await undo(); }
   await undo(); await undo();
   ok(F + '5. undone: on its line, irreversible', onIt(await pos(P[0])) && has(await menuAt(await drawn(P[0])), 'Make reversible'));
   } else ok(F + '4. no Make reversible on a GraphML map', gml, m.map(function (q) { return q[0]; }).join(' / '));

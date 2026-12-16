@@ -67,7 +67,7 @@ var PARTS = [
     });
     return o; }); };
   var procs = function () { return page.evaluate(function () { var d = new DOMParser().parseFromString(window.m2EditNow().ed, 'text/xml'), o = {}; Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) { if (/process$/.test(g.getAttribute('class'))) o[g.getAttribute('id')] = 1; }); return o; }); };
-  var tick = async function (id, on) { await page.evaluate(function (a) { var b = document.getElementById(a[0]); if (b.checked !== a[1]) b.click(); }, [id, on]); await page.waitForTimeout(300); };
+  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var openFile = async function (file) {
@@ -90,12 +90,12 @@ var PARTS = [
   var menu = async function (rc) {
     var p0 = await nodeAt(rc);
     await page.mouse.click(p0[0], p0[1], { button: 'right' }); await page.waitForTimeout(400);
-    return !!(await page.$('.m2-cx >> text="Make a circle"'));
+    return !!(await page.$('.m2-cx >> text="Make a circle (experimental)"'));
   };
   var makeOn = async function (sel, rc) {
     await select(sel);
     var offered = await menu(rc);
-    if (offered) { await page.click('.m2-cx >> text="Make a circle"'); await page.waitForTimeout(1800); }
+    if (offered) { await page.click('.m2-cx >> text="Make a circle (experimental)"'); await page.waitForTimeout(1800); }
     else { await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
     await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(300);
     return offered;
@@ -118,7 +118,7 @@ var PARTS = [
     var P = PARTS[pi], tag = 'part ' + P.part + ' (' + P.f.replace(/^shared-/, '') + ')';
     if (only && (only === 'gestures' || P.f.indexOf(only) < 0)) continue;
     await openFile(path.join(DIR, P.f + '.sbgn'));
-    await tick('m2-set-ring', true); await tick('m2-set-bead', !!P.bead);
+    await anyAngle(!!P.bead);
     ok(tag + ': the first circle made', await makeOn(P.first, P.rc1));
     var L1 = await circles(), B1 = await boxes(), O1 = await ownLines(), isP = await procs();
     ok(tag + ': one circle of the first loop', L1.length === 1 && setEq(L1[0].m, P.first), JSON.stringify(L1.map(function (c) { return c.m; })));
@@ -180,7 +180,7 @@ var PARTS = [
     var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circle-shared-')), file = path.join(dir, P.f + '-saved.sbgn');
     fs.writeFileSync(file, saved);
     await openFile(file);
-    await tick('m2-set-ring', true);
+    
     var L3 = await circles(), O3 = await ownLines();
     ok(tag + ': reopened: both circles kept with their members', L3.length === 2 && setEq(L3[0].m, c1.m) && setEq(L3[1].m, c2.m), JSON.stringify(L3.map(function (c) { return c.m; })));
     ok(tag + ': reopened: each circle\'s own lines as before', JSON.stringify(Object.keys(O3).sort().map(function (k) { return k + ':' + O3[k]; })) === JSON.stringify(Object.keys(O2).sort().map(function (k) { return k + ':' + O2[k]; })), JSON.stringify([O2, O3]));
@@ -214,7 +214,7 @@ var PARTS = [
   var pickCircle = async function (c, a, z) { var q = await toScr([c.x, c.y], a, z); await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(300); await page.mouse.click(q[0], q[1]); await page.waitForTimeout(500); return q; };
   var pair = async function (f, first, rc1, second, rc, bead) {
     await openFile(path.join(DIR, f + '.sbgn'));
-    await tick('m2-set-ring', true); await tick('m2-set-bead', !!bead);
+    await anyAngle(!!bead);
     var L0 = await circles();
     if (L0.length === 2 && setEq(L0[0].m, first)) return true;   // the pair the parts above made, kept by the browser for this file
     return (await makeOn(first, rc1)) && (await makeOn(second, rc)) && (await circles()).length === 2;

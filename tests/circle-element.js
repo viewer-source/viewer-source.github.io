@@ -106,12 +106,11 @@ function PAIR(r) {
   };
 
   await open('loop.sbgn', LOOP);
-  await page.evaluate(function () { var b = document.getElementById('m2-set-ring'); if (!b.checked) b.click(); });   // Settings, Proposed extensions, Circles
   await page.waitForTimeout(300);
   await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
   var y0 = await nodeAt('y'); await page.keyboard.down('Shift'); await page.mouse.click(y0[0], y0[1]); await page.keyboard.up('Shift'); await page.waitForTimeout(400);   // Y out: with it the selection holds two loops
   var e0 = await nodeAt('erk'); await page.mouse.click(e0[0], e0[1], { button: 'right' }); await page.waitForTimeout(400);
-  await page.click('.m2-cx >> text="Make a circle"'); await page.waitForTimeout(1500);
+  await page.click('.m2-cx >> text="Make a circle (experimental)"'); await page.waitForTimeout(1500);
   var C = await circles(), c = C && C[0];
   ok('a circle made of the loop', c && c.m.slice().sort().join() === 'erk,erkp,p1,p2', JSON.stringify(C));
   if (!c) { console.log(errs); await b.close(); process.exit(1); }

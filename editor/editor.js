@@ -1571,7 +1571,7 @@
       hpMemo: none,
       // the ports of the GraphML drawing, by its text
       bdMemo: none,
-      // the processes on their line (Settings, Process on its line), by the text (core.js beadIds)
+      // the processes on their line (Process on its line, experimental), by the text (core.js beadIds)
       bdLive: none,
       // what a drag needs to pose each process on its line, by the text (core.js beadPose)
       cdStrictMemo: function() {
@@ -2344,7 +2344,7 @@
       beads: function() {
         return !!shared.sb && isSb(shared.sb.base || "");
       },
-      // a process put on its line (Settings, Process on its line; core.js m2EditTurn), kept in its glyph's extension (sbgn_edit beadsOut); not an SBML layout's
+      // a process put on its line (Process on its line, experimental; core.js m2EditTurn), kept in its glyph's extension (sbgn_edit beadsOut); not an SBML layout's
       bends: function() {
         return !!shared.sb && isSb(shared.sb.base || "");
       },
@@ -3416,9 +3416,8 @@
       if (!notMemo || notMemo[0] !== s) notMemo = [s, sbJs.choices(s)];
       ch = notMemo[1];
     }
-    var sh = V.notation ? V.notation.show : { bind: true, clone: true };
-    b.hidden = !(pd && sh.bind);
-    c.hidden = !(pd && sh.clone);
+    b.hidden = !pd;
+    c.hidden = !pd;
     col.hidden = c.hidden || !ch.clones;
     var bi = b.querySelector("input"), ci = c.querySelector('input[type="checkbox"]'), cf = col.querySelector('input[type="text"]'), cp = col.querySelector('input[type="color"]'), ct = col.querySelector('input[type="number"]');
     if (bi.checked !== !!ch.association) bi.checked = !!ch.association;
@@ -3636,7 +3635,7 @@
   var cdAhead;
   var cdHoNow;
   function cdHo() {
-    return cdHoNow != null ? cdHoNow : !!V.beads;
+    return cdHoNow != null ? cdHoNow : true;
   }
   function isCd(t) {
     return /<sbml[\s>]/.test(t.slice(0, 3e3)) && t.indexOf("celldesigner") >= 0;
@@ -4382,7 +4381,7 @@
           return cdPicsFor(t);
         }).then(function() {
           if (!still()) return null;
-          cdHoNow = !!V.beads;
+          cdHoNow = true;
           return { g: cdGraphml(t), t, own: { cd: { base: t, now: t } } };
         });
       },
@@ -4410,7 +4409,7 @@
       ahead: {
         load: cdpy,
         graphml: function(t, b, keep3) {
-          var ho = !!V.beads, g = cdKnown(t, ho) || cdJs.graphml(t, null, { doc: cdDoc(t, keep3), holds: ho });
+          var ho = true, g = cdKnown(t, ho) || cdJs.graphml(t, null, { doc: cdDoc(t, keep3), holds: ho });
           cdAhead = [g, ho];
           return g;
         },
@@ -4581,7 +4580,7 @@
     return shared.cdStrictMemo[1];
   }
   function cdFill() {
-    [".m2-ed-pnot", ".m2-ed-plook", ".m2-ed-pprot", ".m2-ed-pcdc", ".m2-ed-psbgn", ".m2-ed-pfan", ".m2-ed-ppre"].forEach(function(c) {
+    [".m2-ed-pnot", ".m2-ed-plook", ".m2-ed-pprot", ".m2-ed-pcdc", ".m2-ed-psbgn", ".m2-ed-ppre"].forEach(function(c) {
       pal.querySelector(c).hidden = true;
     });
     pal.querySelector(".m2-ed-pnot").style.display = "none";
@@ -8674,7 +8673,7 @@
       beads: function() {
         return "outline";
       },
-      // a process put on its line (Settings, Process on its line; core.js m2EditTurn), a style property of the node, its two lines ending on its level box's outline
+      // a process put on its line (Process on its line, experimental; core.js m2EditTurn), a style property of the node, its two lines ending on its level box's outline
       bends: function() {
         return true;
       },
@@ -15929,9 +15928,9 @@
   }
   function palFor() {
     var all = palStore(), id = palId(), k = id && all[id];
-    if (k && (k.lang === "pd" || k.lang === "af")) return { lang: k.lang, strict: k.strict === true, sbgn: k.sbgn === true };
+    if (k && (k.lang === "pd" || k.lang === "af")) return { lang: k.lang, strict: k.strict === true, sbgn: k.sbgn === true, cdc: k.cdc != null ? k.cdc === true : nt().val.cdc };
     var af = sbFileAf();
-    return { lang: af ? "af" : "pd", strict: !nt().val.rn, sbgn: nt().val.sbgn };
+    return { lang: af ? "af" : "pd", strict: !nt().val.rn, sbgn: nt().val.sbgn, cdc: nt().val.cdc };
   }
   function palKeep() {
     var all = palStore(), id = palId();
@@ -15943,7 +15942,7 @@
     }
   }
   function palSign(q) {
-    return '<button type="button" data-make="' + q[0] + '" title="' + q[1] + (ARCS[q[0]] ? ": drag from one node to another (click: once; double click: several)" : CD_GATE[q[0]] ? (/^(NOT|UNKNOWN)$/.test(CD_GATE[q[0]]) ? ": drag from the input to the reaction\u2019s square or the target species, or click one then the other" : ": click the inputs, then the reaction\u2019s square or the target species") + " (double click: several)" : " (click: once; double click: several)") + '" aria-label="' + q[1] + '" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + q[2] + "</svg></button>";
+    return '<button type="button" data-make="' + q[0] + '" title="' + q[1] + ((q[0] === "and" || q[0] === "or") && !noteSays("fan").refuse ? ", several lines out (experimental)" : "") + (ARCS[q[0]] ? ": drag from one node to another (click: once; double click: several)" : CD_GATE[q[0]] ? (/^(NOT|UNKNOWN)$/.test(CD_GATE[q[0]]) ? ": drag from the input to the reaction\u2019s square or the target species, or click one then the other" : ": click the inputs, then the reaction\u2019s square or the target species") + " (double click: several)" : " (click: once; double click: several)") + '" aria-label="' + q[1] + '" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">' + q[2] + "</svg></button>";
   }
   function palSigns(set) {
     var blocks = [];
@@ -15956,7 +15955,7 @@
     }).join("") + "</div>";
   }
   function hybOn() {
-    return palLangNow() === "pd" && (nt().show.rn ? !mapPdo() : nt().val.rn) && !sbgnStrict();
+    return palLangNow() === "pd" && !mapPdo() && !sbgnStrict();
   }
   function mapPdo() {
     var L = sbLimits();
@@ -15968,24 +15967,24 @@
   }
   var NT0;
   function nt() {
-    return V.notation || NT0 || (NT0 = { show: { cdc: true, sbgn: true, rn: true, prot: true, bind: true, clone: true, fan: true }, val: { sbgn: false, rn: true, prot: false, bind: false, clone: false }, preset: "All allowed" });
+    return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false }, preset: "All allowed" });
   }
   function strictWhy() {
-    return within().sbgn ? "Strict SBGN is set in Settings, Work within" : nt().show.sbgn ? "Strict SBGN is ticked in the palette" : "Strict SBGN is on in Settings";
+    return within().sbgn ? "Strict SBGN is set in Settings, Work within" : "Strict SBGN is ticked in the palette";
   }
   function redWhy() {
-    return nt().show.rn ? "Process Description only is ticked in the panel" : "Process Description only is on in Settings";
+    return "Process Description only is ticked in the panel";
   }
   function sbgnStrict() {
-    return palLangNow() === "pd" && (within().sbgn || (nt().show.sbgn ? mapStrict() : nt().val.sbgn));
+    return palLangNow() === "pd" && (within().sbgn || mapStrict());
   }
   function within() {
     return V.within || {};
   }
   function noteSays(target) {
     if (!V.pairs) return {};
-    var w = within(), fanOff = !V.fanout;
-    return V.pairs(target, { sbgn: sbgnStrict(), cdc: compat(), af: palLangNow() !== "pd", fanOff, fanNone: fanOff && !mapFans(), withinSbgn: !!w.sbgn, withinCdc: !!w.cdc });
+    var w = within();
+    return V.pairs(target, { sbgn: sbgnStrict(), cdc: compat(), af: palLangNow() !== "pd", withinSbgn: !!w.sbgn, withinCdc: !!w.cdc });
   }
   function palLangNow() {
     return palSet.lang === "af" ? "af" : "pd";
@@ -16019,8 +16018,7 @@
       prot: "Ticked, protein activities show their auxiliary unit. An activity without one is a protein activity by default.",
       bind: "The map draws association and dissociation as their glyphs wherever a process binds or splits a complex, found by the software. Unticked, every process is drawn as a process.",
       clone: "A glyph drawn more than once on the map carries a clone marker on every copy. Its colour, and its transparency in percent: 0, solid; 100, not seen.",
-      cdc: "The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed.",
-      fan: "Proposed to SBGN, not yet part of it: an AND or OR gate may have several lines out. Not on CellDesigner maps."
+      cdc: "The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed."
     };
   }
   function palTip(line2, name2, t) {
@@ -16029,7 +16027,7 @@
   }
   var palSignsEl;
   function __run67() {
-    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity saved as its entity, the file Process Description"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity saved as its SBGN activity, the file Activity Flow"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pfold"><button type="button" class="m2-ed-pfoldb" aria-expanded="false" title="The map\u2019s choices and the limits"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg><span>Notation</span><span class="m2-ed-pfoldv"></span></button></div><div class="m2-ed-pfoldin" hidden><div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox"><span>Protein auxiliary unit</span></label>', "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox"><span>Association and dissociation</span></label>', "Association and dissociation", INFO.bind) + '</div><div class="m2-ed-psec m2-ed-pclone" hidden><div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox"><span>Show clone markers</span></label>', "Clone markers", INFO.clone) + '</div><table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB; empty, grey"></span></td></tr><tr><th><label for="m2-ed-pccol-t">Transparency</label></th><td><span class="m2-ed-pc"><input type="number" id="m2-ed-pccol-t" min="0" max="100" step="1" placeholder="0" title="0 %, solid; 100 %, not seen"><span>%</span></span></td></tr></tbody></table></div><div class="m2-ed-pfsep"></div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked, a modulation or a logic gate\u2019s output ends on a process only. Unticked (the default), it may also end on an entity (reduced notation)."><input type="checkbox"><span>Process Description only</span></label>', "Process Description only", INFO.strict) + '</div><div class="m2-ed-pblk m2-ed-pfan" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, an AND or OR gate may have several lines out."><input type="checkbox"><span>Demerging arcs (experimental)</span></label>', "Demerging arcs", INFO.fan) + '</div><div class="m2-ed-pblk m2-ed-ppre"><span>Notation in Settings</span><button type="button" class="m2-ed-pset" title="Settings, Notation" aria-label="Settings, Notation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div></div><div class="m2-ed-psigns"></div>';
+    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity saved as its entity, the file Process Description"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity saved as its SBGN activity, the file Activity Flow"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pfold"><button type="button" class="m2-ed-pfoldb" aria-expanded="false" title="The map\u2019s choices and the limits"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg><span>Notation</span><span class="m2-ed-pfoldv"></span></button></div><div class="m2-ed-pfoldin" hidden><div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox"><span>Protein auxiliary unit</span></label>', "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox"><span>Association and dissociation</span></label>', "Association and dissociation", INFO.bind) + '</div><div class="m2-ed-psec m2-ed-pclone" hidden><div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox"><span>Show clone markers</span></label>', "Clone markers", INFO.clone) + '</div><table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB; empty, grey"></span></td></tr><tr><th><label for="m2-ed-pccol-t">Transparency</label></th><td><span class="m2-ed-pc"><input type="number" id="m2-ed-pccol-t" min="0" max="100" step="1" placeholder="0" title="0 %, solid; 100 %, not seen"><span>%</span></span></td></tr></tbody></table></div><div class="m2-ed-pfsep"></div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked, a modulation or a logic gate\u2019s output ends on a process only. Unticked (the default), it may also end on an entity (reduced notation)."><input type="checkbox"><span>Process Description only</span></label>', "Process Description only", INFO.strict) + '</div><div class="m2-ed-pblk m2-ed-ppre"><span>Notation in Settings</span><button type="button" class="m2-ed-pset" title="Settings, Notation" aria-label="Settings, Notation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div></div><div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector(".m2-ed-psigns");
   }
   function palBlocks() {
@@ -16052,18 +16050,11 @@
     return palLangNow() === "pd" ? "pd" : palLookNow() + (protOn ? "P" : "");
   }
   var EXTENDED;
-  var CDC_KEY;
   function __run85() {
     EXTENDED = { tag: 1, delay: 1 };
-    CDC_KEY = "atlas-cd-compatible";
   }
   function compat() {
-    if (within().cdc) return true;
-    try {
-      return localStorage.getItem(CDC_KEY) === "on";
-    } catch (e) {
-      return false;
-    }
+    return !!within().cdc || palSet.cdc === true;
   }
   function palSet0(set) {
     return compat() ? set.map(function(g) {
@@ -16412,8 +16403,8 @@
     pal.querySelector(".m2-ed-plook").hidden = !palLooks();
     var hy = pal.querySelector(".m2-ed-pstrict"), hyc = hy.querySelector("input"), sg = pal.querySelector(".m2-ed-psbgn"), sgc = sg.querySelector("input");
     var N = nt(), Prn = noteSays("rn"), Psg = noteSays("sbgn");
-    hy.hidden = !!Prn.hide || !N.show.rn;
-    sg.hidden = !!Psg.hide || !N.show.sbgn;
+    hy.hidden = !!Prn.hide;
+    sg.hidden = !!Psg.hide;
     cdInfo(hy, false);
     if (sgc.checked !== sbgnStrict()) sgc.checked = sbgnStrict();
     palHeld(sg, Psg);
@@ -16422,27 +16413,22 @@
     hyc.disabled = !!Prn.pale;
     hy.classList.toggle("m2-ed-poff", !!Prn.pale);
     var pb = pal.querySelector(".m2-ed-pprot"), pbc = pb.querySelector("input");
-    pb.hidden = !palViews() || !N.show.prot;
+    pb.hidden = !palViews();
     if (palViews()) {
       var pf = protFile();
       if (pf != null) protOn = pf;
       k = palKey();
     }
     if (pbc.checked !== protOn) pbc.checked = protOn;
-    var pfn = pal.querySelector(".m2-ed-pfan"), pfc = pfn.querySelector("input");
-    var Pfan = noteSays("fan");
-    pfn.hidden = !N.show.fan || !!Pfan.hide;
-    if (pfc.checked !== !!V.fanout) pfc.checked = !!V.fanout;
-    pfc.disabled = !!Pfan.pale;
-    pfn.classList.toggle("m2-ed-poff", !!Pfan.pale);
     pal.querySelector(".m2-ed-pfoldv").textContent = N.preset;
     sbNotation(pal);
     var cc = pal.querySelector(".m2-ed-pcdc"), ccb = cc.querySelector("input");
-    cc.hidden = !N.show.cdc;
+    cc.hidden = false;
     if (ccb.checked !== compat()) ccb.checked = compat();
     palHeld(cc, noteSays("cdc"));
-    if (shared.palShown === k + compat()) return;
-    shared.palShown = k + compat();
+    var fanNo = !!noteSays("fan").refuse;
+    if (shared.palShown === k + compat() + fanNo) return;
+    shared.palShown = k + compat() + fanNo;
     if (tool && !palOk(tool.kind)) tool = null;
     palSignsEl.innerHTML = palSigns(palSet0(PALS[k]));
     palBlocks();
@@ -16461,7 +16447,7 @@
     if (on && V.current === map && shared.F.afView) render();
   }
   function palPick(lang) {
-    palSet = { lang: lang || palSet.lang, strict: palSet.strict, sbgn: palSet.sbgn };
+    palSet = { lang: lang || palSet.lang, strict: palSet.strict, sbgn: palSet.sbgn, cdc: palSet.cdc };
     if (tool && !palOk(tool.kind)) tool = null;
     palKeep();
     palFill();
@@ -16544,12 +16530,9 @@
     pal.querySelector(".m2-ed-pcdc input").addEventListener("change", function(e) {
       var v = e.target.checked;
       e.target.blur();
-      palDid([CDC_KEY], function() {
-        try {
-          if (v) localStorage.setItem(CDC_KEY, "on");
-          else localStorage.removeItem(CDC_KEY);
-        } catch (er) {
-        }
+      palDid([PAL_KEY], function() {
+        palSet.cdc = v;
+        palKeep();
       });
       if (tool && !palOk(tool.kind)) tool = null;
       shared.palShown = null;
@@ -16608,10 +16591,6 @@
         paint();
       }
     };
-    pal.querySelector(".m2-ed-pfan input").addEventListener("change", function(e) {
-      e.target.blur();
-      if (V.setFanout) V.setFanout(e.target.checked);
-    });
     pal.querySelector(".m2-ed-pset").addEventListener("click", function(e) {
       e.currentTarget.blur();
       if (V.openNotation) V.openNotation();
@@ -19059,19 +19038,6 @@
     var l = nodes2[g].el.getElementsByTagNameNS(Y, "NodeLabel")[0], w = l ? l.textContent.trim().toUpperCase() : "";
     return w === "AND" || w === "OR";
   }
-  var fanMemo;
-  function mapFans() {
-    if (!fanMemo || fanMemo[0] !== shared.text) {
-      var n = {};
-      edges2.forEach(function(q) {
-        if (roleOf(q.s) === "gate") n[q.s] = (n[q.s] || 0) + 1;
-      });
-      fanMemo = [shared.text, Object.keys(n).some(function(g) {
-        return n[g] > 1;
-      })];
-    }
-    return fanMemo[1];
-  }
   function ntKind(i) {
     if (i < 0) return { kind: "process", cls: "process" };
     var r = roleOf(i), sub = nodes2[i].shape.kind === "Submap" && !nodes2[i].comp;
@@ -19090,7 +19056,7 @@
     }).join(" ");
   }
   function ntSets() {
-    return (palLangNow() === "af" ? ["af"] : hybOn() ? ["pd", "reduced"] : ["pd"]).concat(V.fanout ? ["fanout"] : [], sbgnStrict() ? ["strict"] : []);
+    return (palLangNow() === "af" ? ["af"] : hybOn() ? ["pd", "reduced"] : ["pd"]).concat(["fanout"], sbgnStrict() ? ["strict"] : []);
   }
   var revMemo;
   function reversibleNow(id) {
@@ -21501,11 +21467,11 @@
         ["Bends in Properties, or Make bends rounded or sharp on a line\u2019s right click", "a line\u2019s bends drawn sharp, rounded or curved, offered once it has bend points; the right click acts on the lines selected with it; Apply to all lines gives every line its bends and width (a straight line its width)", "SBGN-ML, GraphML"],
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
-        ["Right click on a node of a selection: Make a circle (Settings, Circles)", "the loop among the selected nodes put on a circle (the one with the most of them; none when two tie; lit on the map while the pointer is on the item): molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes. With Process on its line ticked too: every member at its own angle, each process turned with the circle, any number of processes", "SBGN-ML, GraphML"],
-        ["Right click on empty space: Add circle (Settings, Circles)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it, when Process on its line is ticked too), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside moves it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; Distribute nodes evenly on its right-click spreads its members with equal room between them (processes at the four places and members lined up with a node off the circle stay; several members selected: only they move); a member's right-click: Take off the circle", "SBGN-ML, GraphML"],
+        ["Right click on a node of a selection: Make a circle (experimental)", "the loop among the selected nodes put on a circle (the one with the most of them; none when two tie; lit on the map while the pointer is on the item): molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes. With Process on its line ticked too: every member at its own angle, each process turned with the circle, any number of processes", "SBGN-ML, GraphML"],
+        ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside moves it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; Distribute nodes evenly on its right-click spreads its members with equal room between them (processes at the four places and members lined up with a node off the circle stay; several members selected: only they move); a member's right-click: Take off the circle", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
-        ["Right click on a process: Put on line (Settings, Process on its line)", "the process on the straight line between its two neighbours, turned with it; dragged, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
+        ["Right click on a process: Put on line (Process on its line, experimental)", "the process on the straight line between its two neighbours, turned with it; dragged, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
         ["Right click on an entity, a process or a modulation", "Change identity: another kind, its lines kept", "SBGN-ML, CellDesigner"],
         ["Right click on overlapping compartments", "Bring forward, Send backward", "SBGN-ML, GraphML"],
         ["Right click on an added reactant or product", "Make main reactant, Make main product; Make line curved or straight (CellDesigner\u2019s own curve)", "CellDesigner"],
@@ -27944,12 +27910,12 @@
       var r = { label: gate ? "Turn logic gate" : "Turn process", go: function() {
         turn(i);
       } };
-      if (!gate && V.beads && !noteSays("bead").refuse && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {
+      if (!gate && !noteSays("bead").refuse && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {
         var es = shared.selE.map(function(k) {
           return edges2[k].id;
         }), io = beadIoOpt(), pr = SE.beadPair(shared.text, id, es, io);
         if (!pr && !SE.beadCan(shared.text, id, io)) return r;
-        r.bead = { label: "Put on line", why: pr ? "" : "Select one line in and one out", go: function() {
+        r.bead = { label: "Put on line (experimental)", why: pr ? "" : "Select one line in and one out", go: function() {
           if (pr) commit(SE.beadOn(shared.text, id, pr.kin, pr.kout, beadOpt()), { name: "put on line", sel: [id], selE: es });
         } };
       }
@@ -29337,8 +29303,11 @@
     return a != null && Math.abs(offPlace(a)) > OFF;
   }
   var aaMemo;
+  function freeNow() {
+    return !noteSays("bead").refuse && !noteSays("ring").refuse && !window.m2EditFourPlaces;
+  }
   function anyAng(c) {
-    if (V.beads && V.circles) return true;
+    if (freeNow()) return true;
     if (aaMemo[0] !== shared.text) aaMemo = [shared.text, /* @__PURE__ */ new Map()];
     var k = c.m.join(" ");
     if (!aaMemo[1].has(k)) {
@@ -30710,7 +30679,7 @@
     return how ? { ms: J.ms, how } : null;
   }
   function make(kept) {
-    var free2 = !!(V.beads && V.circles), order = kept ? kept.slice() : loopFor(shared.selN.slice(), free2);
+    var free2 = freeNow(), order = kept ? kept.slice() : loopFor(shared.selN.slice(), free2);
     lit2 = null;
     if (!order) return;
     var pl = planFor(order, free2);
@@ -32848,9 +32817,9 @@
       if (es) q.even = function() {
         distribute(es.k, es.ms);
       };
-      if (!V.circles || noteSays("ring").refuse) return q.off ? q : null;
-      var lp = h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 ? loopFor(shared.selN.slice(), !!(V.beads && V.circles)) : null;
-      var pl = lp && planFor(lp, !!(V.beads && V.circles));
+      if (noteSays("ring").refuse) return q.off ? q : null;
+      var lp = h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 ? loopFor(shared.selN.slice(), freeNow()) : null;
+      var pl = lp && planFor(lp, freeNow());
       if (!pl) lp = null;
       if (lp) {
         q.make = function() {

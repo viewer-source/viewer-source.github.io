@@ -17,8 +17,8 @@ import { livePose, poseNodes, unshift } from './live.js';
     // neighbouring members laid along the circle (sbgn_edit circle) and kept there: the circle's own lines, their bend
     // points neither drawn nor taken (core.js bendLocks), laid back after any change (keep, rule 1). Drawn while editing
     // only: a thin solid light grey ring where no line of its own or member covers it, a faint band with the pointer inside, selected a pale grey band with four handles (rule 4).
-    // A process at any angle (notes/make-a-circle/angle.md): with Settings, Proposed extensions, Circles and Process on its
-    // line both ticked, or on a circle already holding one, a process keeps its own angle, its tips along the tangent
+    // A process at any angle (notes/make-a-circle/angle.md): with Circles and Process on its line both
+    // offered on the map (the table of pairs), or on a circle already holding one, a process keeps its own angle, its tips along the tangent
     // there (the renderer turns its square with it); the four places are the case where the tangent is level or upright.
     var THETA, TOL, ADD_R, ANT, ARROW, RING_FOLLOW;   // set in __run1
     var PLACES, OFF;   // top, right, bottom, left: the circle level or upright there; OFF: how far from one a process counts as turned
@@ -91,10 +91,12 @@ import { livePose, poseNodes, unshift } from './live.js';
       return v && Math.hypot(v[0], v[1]) >= 0.5 ? Math.atan2(v[1], v[0]) : null;
     }
     function tilted(i, C) { var a = tipAng(i, C); return a != null && Math.abs(offPlace(a)) > OFF; }   // turned: its antennas neither level nor upright
-    // a circle whose processes sit at any angle: both ticks, or a process of it already turned (once per text and circle)
+    // a circle whose processes sit at any angle: Put on line and Circles both offered on the map (the table of pairs), or a
+    // process of it already turned (once per text and circle)
     var aaMemo;   // set in __run1
+    function freeNow() { return !noteSays('bead').refuse && !noteSays('ring').refuse && !window.m2EditFourPlaces; }   // m2EditFourPlaces: the tests' switch to the four places
     function anyAng(c) {
-      if (V.beads && V.circles) return true;
+      if (freeNow()) return true;
       if (aaMemo[0] !== shared.text) aaMemo = [shared.text, new Map()];
       var k = c.m.join(' ');
       if (!aaMemo[1].has(k)) { var ix = idx(); aaMemo[1].set(k, c.m.some(function (id) { var i = ix[id]; return i != null && isProc(i) && tilted(i, circleOf(c)); })); }
@@ -938,7 +940,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       return how ? { ms: J.ms, how: how } : null;
     }
     function make(kept) {   // kept: the loop found at the right-click (point 18), so the menu's preview and the circle agree
-      var free = !!(V.beads && V.circles), order = kept ? kept.slice() : loopFor(shared.selN.slice(), free);
+      var free = freeNow(), order = kept ? kept.slice() : loopFor(shared.selN.slice(), free);
       lit = null;
       if (!order) return;
       var pl = planFor(order, free);
@@ -2303,7 +2305,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       escFor = false;
     });
     // the right-click menu (atlas-app.html): on the selected circle its own menu, Delete alone (as a background image's);
-    // with Settings, Proposed extensions, Circles ticked: Make a circle over a node of a selection where a loop among the selected nodes is found (loopFor), last of the node's changing items; Add circle on empty map space,
+    // Circles (experimental), unless the map's limits say no: Make a circle over a node of a selection where a loop among the selected nodes is found (loopFor), last of the node's changing items; Add circle on empty map space,
     // beside Paste (both put something where the click was)
     window.m2EditRing = function () {
       if (!active() || !rclick) return null;
@@ -2314,9 +2316,9 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (h && h.n != null && h.p == null && list().some(function (c) { return c.m.indexOf(nodes2[h.n].id) >= 0; })) { var n0 = h.n; q.off = function () { takeOff(n0); }; }   // a member: Take off the circle, Circles ticked or not (as Delete)
       var es = q.off && evenSel(h.n);
       if (es) q.even = function () { distribute(es.k, es.ms); };   // several members of one circle selected: only they are spread (Circles ticked or not, as Take off the circle)
-      if (!V.circles || noteSays('ring').refuse) return q.off ? q : null;   // Make a circle and Add circle with Settings, Proposed extensions, Circles ticked, not under Strict SBGN (the table of pairs); a circle on the map stays selectable and deletable
-      var lp = h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 ? loopFor(shared.selN.slice(), !!(V.beads && V.circles)) : null;
-      var pl = lp && planFor(lp, !!(V.beads && V.circles));
+      if (noteSays('ring').refuse) return q.off ? q : null;   // Make a circle and Add circle (experimental), not under Strict SBGN (the table of pairs); a circle on the map stays selectable and deletable
+      var lp = h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 ? loopFor(shared.selN.slice(), freeNow()) : null;
+      var pl = lp && planFor(lp, freeNow());
       if (!pl) lp = null;   // a loop sharing nodes with circles where none can be made (C4)
       if (lp) {   // offered only where it makes a circle; the loop kept, lit on the map while the pointer is on the item (B5)
         q.make = function () { make(lp); };

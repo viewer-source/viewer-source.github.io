@@ -21,7 +21,6 @@ var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn',
     await page.route('**/renderers/yrender/yrender.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(local, 'renderers/yrender/yrender.js'), 'utf8') }); });
   }
   page.on('pageerror', function (e) { errs.push(e.message); });
-  await page.addInitScript(function () { try { localStorage.setItem('atlas-proposed-fanout', 'on'); } catch (e) {} });   // the gate already has its line out: a second one allowed (Settings, Demerging arcs)
   await OM.open(page, base, ref);
   await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'full'); });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });

@@ -1605,7 +1605,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
           // frame of the drawing, the shift would make the map jump right and down, out of sight on some maps)
           // a step of its own, named 'shift' (the tests read it), inside the undo step of the change that caused it: undone
           // alone, the map would be back in negative places and shifted again by the next drawing
-          // a process on its line (Settings, Process on its line): put back on it after every change, slid where it was dragged to, its
+          // a process on its line (Process on its line, experimental): put back on it after every change, slid where it was dragged to, its
           // fraction kept when its line's ends moved (sbgn_edit.beadsFit, against the text drawn before); in the change's undo step
           if (!drag && beadIds().length) { var tb = shared.text; try { tb = window.sbgn_edit.beadsFit(shared.text, lastFor && lastFor[2] === (site && site.id) ? lastFor[0] : null, beadOpt()); } catch (e) { warn('Processes on their line not fitted (' + (e && e.message || e) + ').'); } if (tb !== shared.text) { setText(tb); parse(); } }   // a fault there leaves the map drawn
           var sh = !drag && shared.text !== keptFrame && noNegative();
@@ -2858,7 +2858,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       }
       return shared.hpMemo[1];
     }
-    // the processes put on their line (Settings, Process on its line: Put on line, m2EditTurn), by id, for the map as it is now; none where
+    // the processes put on their line (Process on its line, experimental: Put on line, m2EditTurn), by id, for the map as it is now; none where
     // the format keeps none (F.beads: SBGN-ML and GraphML, not CellDesigner)
     function beadIds() {
       if (!shared.F.beads || !shared.F.beads() || !window.sbgn_edit || !window.sbgn_edit.beadIds || shared.text.indexOf('style.bead') < 0) return [];
@@ -3796,11 +3796,11 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       // a process on its line: Take off line in place of Turn process, offered with Process on its line unticked too, so it can be undone
       if (!gate && beadIds().indexOf(id) >= 0) return { label: 'Take off line', go: function () { commit(SE.beadOff(shared.text, id, beadOpt()), { name: 'take off line', sel: [id] }); } };
       var r = { label: gate ? 'Turn logic gate' : 'Turn process', go: function () { turn(i); } };
-      // Put on line (Settings, Process on its line): a process with one line in and one out, else one of each among the lines selected
-      if (!gate && V.beads && !noteSays('bead').refuse && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {   // not under Strict SBGN (the table of pairs)
+      // Put on line (experimental, unless the map's limits say no): a process with one line in and one out, else one of each among the lines selected
+      if (!gate && !noteSays('bead').refuse && shared.F.beads && shared.F.beads() && SE && SE.beadPair) {   // not under Strict SBGN (the table of pairs)
         var es = shared.selE.map(function (k) { return edges2[k].id; }), io = beadIoOpt(), pr = SE.beadPair(shared.text, id, es, io);
         if (!pr && !SE.beadCan(shared.text, id, io)) return r;   // no line in and out to put it on: not offered (an association, a dissociation, a process with one side only)
-        r.bead = { label: 'Put on line', why: pr ? '' : 'Select one line in and one out', go: function () { if (pr) commit(SE.beadOn(shared.text, id, pr.kin, pr.kout, beadOpt()), { name: 'put on line', sel: [id], selE: es }); } };
+        r.bead = { label: 'Put on line (experimental)', why: pr ? '' : 'Select one line in and one out', go: function () { if (pr) commit(SE.beadOn(shared.text, id, pr.kin, pr.kout, beadOpt()), { name: 'put on line', sel: [id], selE: es }); } };
       }
       return r;
     };

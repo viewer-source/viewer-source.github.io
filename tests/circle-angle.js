@@ -1,10 +1,10 @@
 // Make a circle, step 6: a process at any angle on its circle (book/make-a-circle-6.html; notes/make-a-circle/angle.md),
 // on small SBGN-ML maps written here, opened by Add map from file:
-//   0. Settings, Proposed extensions, Circles ticked, Process on its line unticked: Make a circle on a loop of three
+//   0. processes at the four places (the tests' switch): Make a circle on a loop of three
 //      molecules and three processes puts the processes at the level and upright places, none turned; a molecule
 //      moved 3 by the keys (along the circle, notes/make-a-circle/keys.md) leaves them so; a level process dragged off at a slant stays level; a loop of five
 //      processes refused (four at most);
-//   1. both ticked: Make a circle on the loop of three: every member at its own angle, neighbours at least 21 apart
+//   1. any angle: Make a circle on the loop of three: every member at its own angle, neighbours at least 21 apart
 //      along the circle, every process's two ports in the file on the circle within 0.05, the processes off the four
 //      places drawn turned with the tangent (the angle less the nearest quarter), their antennas bent along it;
 //   2. a turned process selected: eight handles turned with it;
@@ -88,7 +88,7 @@ function LOOP(n, r, lbl) {
   var quarter = function (a) { return a - Math.round(a / (Math.PI / 2)) * Math.PI / 2; };   // an angle less the nearest quarter
   var levelPair = function (g) { return g.p.length === 2 && (Math.abs(g.p[0][1] - g.p[1][1]) < 0.02 || Math.abs(g.p[0][0] - g.p[1][0]) < 0.02); };   // a member's two tips level or upright with each other (on its circle they lie a little inward of its axis: sides.md)
   var levelPorts = function (g) { var c = cen(g); return g.p.length === 2 && g.p.every(function (q) { return Math.abs(q[0] - c[0]) < 0.02 || Math.abs(q[1] - c[1]) < 0.02; }); };
-  var tick = async function (id, on) { await page.evaluate(function (a) { var b = document.getElementById(a[0]); if (b.checked !== a[1]) b.click(); }, [id, on]); await page.waitForTimeout(300); };
+  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var undo = async function () { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
   var redo = async function () { await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
@@ -103,7 +103,7 @@ function LOOP(n, r, lbl) {
   var make = async function (on) {   // everything selected, Make a circle on the first molecule's right-click
     await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
     var e0 = await nodeAt(on || 'm0'); await page.mouse.click(e0[0], e0[1], { button: 'right' }); await page.waitForTimeout(400);
-    if (await page.$('.m2-cx >> text="Make a circle"')) { await page.click('.m2-cx >> text="Make a circle"'); await page.waitForTimeout(1500); }   // not offered where it makes no circle
+    if (await page.$('.m2-cx >> text="Make a circle (experimental)"')) { await page.click('.m2-cx >> text="Make a circle (experimental)"'); await page.waitForTimeout(1500); }   // not offered where it makes no circle
     await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.waitForTimeout(400);
     return (await circles())[0];
   };
@@ -127,7 +127,7 @@ function LOOP(n, r, lbl) {
 
   // 0. Circles alone
   await open('loop3.sbgn', LOOP(3, 130, 'T'), '"T2"');
-  await tick('m2-set-ring', true); await tick('m2-set-bead', false);
+  await anyAngle(false);
   var c0 = await make();
   ok('0. Circles alone: a circle of the six made', c0 && c0.m.length === 6, JSON.stringify(c0));
   if (c0) {
@@ -160,10 +160,10 @@ function LOOP(n, r, lbl) {
   }
   await open('loop3b.sbgn', LOOP(3, 130, 'T'), '"T2"');
 
-  // 1. both ticked
-  await tick('m2-set-bead', true);
+  // 1. any angle
+  await anyAngle(true);
   var c1 = await make(), ALL3 = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2'];
-  ok('1. both ticked: a circle of the six made', c1 && c1.m.length === 6, JSON.stringify(c1));
+  ok('1. any angle: a circle of the six made', c1 && c1.m.length === 6, JSON.stringify(c1));
   if (!c1) { console.log(errs); await b.close(); process.exit(1); }
   var L1 = await look(c1, ALL3), F1 = await file();
   var turnedN = PROC3.filter(function (p) { return Math.abs(quarter(L1.ang[p])) > 0.05; });
@@ -188,7 +188,7 @@ function LOOP(n, r, lbl) {
   // 3. its right-click
   await page.mouse.click(pt[0], pt[1], { button: 'right' }); await page.waitForTimeout(400);
   var menu = await page.evaluate(function () { var m = document.querySelector('.m2-cx'); return m ? m.textContent : ''; });
-  ok('3. its right-click: no Put on line, no Take off line', menu && menu.indexOf('Put on line') < 0 && menu.indexOf('Take off line') < 0, menu);
+  ok('3. its right-click: no Put on line, no Take off line', menu && menu.indexOf('Put on line (experimental)') < 0 && menu.indexOf('Take off line') < 0, menu);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   var pick = async function () {   // nothing selected, then the process clicked: selected alone, so a drag moves it
     await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.waitForTimeout(400);
@@ -276,13 +276,13 @@ function LOOP(n, r, lbl) {
   ok('9. the processes drawn turned as before', Math.abs((await turnOf(tp)) - tTurn) < 0.05);
 
   // 10. five processes
-  await tick('m2-set-bead', false);
+  await anyAngle(false);
   await open('loop5.sbgn', LOOP(5, 190, 'F'), '"F4"');
   await make();
   ok('10. Circles alone: a loop of five processes refused', (await circles()).length === 0, await warned());
-  await tick('m2-set-bead', true);
+  await anyAngle(true);
   var c10 = await make(), ALL5 = []; for (var i = 0; i < 5; i++) ALL5.push('m' + i, 'p' + i);
-  ok('10. both ticked: the loop of five processes made', c10 && c10.m.length === 10, JSON.stringify(c10));
+  ok('10. any angle: the loop of five processes made', c10 && c10.m.length === 10, JSON.stringify(c10));
   if (c10) { var L10 = await look(c10, ALL5); ok('10. every process\'s ports on the circle (largest off ' + L10.off.toFixed(4) + '), turned with it', L10.off <= 0.05 && !L10.turnBad.length, JSON.stringify(L10.turnBad)); }
 
   // 11. GraphML

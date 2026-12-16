@@ -21,7 +21,7 @@ async function open(b) {
     await p.route(/\/renderers\/.*\.js/, function (r) { var f = /renderers\/(.*\.js)/.exec(r.request().url())[1]; r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(here, 'renderers', f), 'utf8') }); });
   }
   p.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
-  await p.addInitScript(function () { try { localStorage.removeItem('atlas-cd-compatible'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); } catch (e) {} });
+  await p.addInitScript(function () { try { localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); } catch (e) {} });
   await OM.open(p, BASE, 'testing-glycolysis-sbgn');
   await p.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await p.click('.m2-ri[data-win="edit"]');

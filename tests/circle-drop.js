@@ -1,5 +1,5 @@
 // A circle's own lines and a member slid alone, on the urea cycle on a circle (the test set's circle-urea-cycle-sbgn:
-// eight members, the processes level or upright), opened by Add map from file, Settings as a new browser has them (Circles and Process on its line ticked), Drag selects an area ticked:
+// eight members, the processes level or upright), opened by Add map from file, Settings as a new browser has them, Drag selects an area ticked:
 //   1. an area dragged over the line from ARG1's process to ornithine (a line of the circle, its points kept for other
 //      tools) selects none of its points: no bend point marks drawn (core.js bendLocks, as a click);
 //   2. ARG1's process dragged along the circle towards ornithine and dropped there, away from the four level or upright

@@ -38,7 +38,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   };
   var greys = function () { return page.$$eval('#m2-img .m2-ed-dark', function (l) { return l.length; }); };   // grey fills put over selected nodes
   await page.goto(url, { waitUntil: 'load' });
-  await page.evaluate(function () { localStorage.removeItem('atlas-cd-compatible'); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
+  await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await page.click('.m2-ri[data-win="edit"]');

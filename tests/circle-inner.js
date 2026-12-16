@@ -1,7 +1,7 @@
 // A joined circle drawn inside its main (notes/make-a-circle/inner.md): Make a circle places the joined circle on the
 // side of the main its own members are drawn on. On the scenario maps of the site's data repository
 // (test-maps/circles-forgiving/inner-*, written by tools/circles-forgiving/make_cases.py), each opened by Add map from
-// file, Circles and Process on its line ticked. In each: the main made, then the inner loop: offered and made; every member
+// file, processes at any angle. In each: the main made, then the inner loop: offered and made; every member
 // on its circles; the main where it was; the joined circle's own members inside the main; then the shared member slid by
 // an arrow key: the main where it was, the joined circle fitted again, its own members still inside, two undo steps back
 // byte for byte.
@@ -49,7 +49,7 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     return a ? Array.prototype.filter.call(a.children, function (c) { return c.localName === 'next'; }).map(function (c) { return [parseFloat(c.getAttribute('x')), parseFloat(c.getAttribute('y'))]; }) : null;
   }, id); };
   var procs = function () { return page.evaluate(function () { var d = new DOMParser().parseFromString(window.m2EditNow().ed, 'text/xml'), o = {}; Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) { if (/process$/.test(g.getAttribute('class'))) o[g.getAttribute('id')] = 1; }); return o; }); };
-  var tick = async function (id, on) { await page.evaluate(function (a) { var b = document.getElementById(a[0]); if (b.checked !== a[1]) b.click(); }, [id, on]); await page.waitForTimeout(300); };
+  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var openFile = async function (file) {
@@ -72,12 +72,12 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
   var menu = async function (rc) {
     var p0 = await nodeAt(rc);
     await page.mouse.click(p0[0], p0[1], { button: 'right' }); await page.waitForTimeout(400);
-    return !!(await page.$('.m2-cx >> text="Make a circle"'));
+    return !!(await page.$('.m2-cx >> text="Make a circle (experimental)"'));
   };
   var makeOn = async function (sel, rc) {
     await select(sel);
     var offered = await menu(rc);
-    if (offered) { await page.click('.m2-cx >> text="Make a circle"'); await page.waitForTimeout(1800); }
+    if (offered) { await page.click('.m2-cx >> text="Make a circle (experimental)"'); await page.waitForTimeout(1800); }
     else { await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
     await clear();
     return offered;
@@ -147,7 +147,7 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     if (only && only !== K.n) continue;
     var t = 'case ' + K.n + ' (' + K.f + ')';
     await openFile(path.join(DIR, K.f + '.sbgn'));
-    await tick('m2-set-ring', true); await tick('m2-set-bead', true);
+    await anyAngle(true);
     ok(t + ': the main made', await makeOn(MAIN, 'm2'));
     var M0 = await state();
     ok(t + ': the inner loop offered and made', await makeOn(K.loop, K.rc));

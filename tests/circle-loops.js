@@ -66,7 +66,7 @@ var CASES = [
   }
   var now = function () { return page.evaluate(function () { return window.m2EditNow().ed; }); };
   var circles = function () { return page.evaluate(function () { return window.m2EditCircles ? window.m2EditCircles() : null; }); };
-  var tick = async function (id, on) { await page.evaluate(function (a) { var b = document.getElementById(a[0]); if (b.checked !== a[1]) b.click(); }, [id, on]); await page.waitForTimeout(300); };
+  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var opened = '';
@@ -102,7 +102,7 @@ var CASES = [
   var menu = async function (rc) {   // the right-click on rc: Make a circle offered?
     var p0 = await nodeAt(rc);
     await page.mouse.click(p0[0], p0[1], { button: 'right' }); await page.waitForTimeout(400);
-    return !!(await page.$('.m2-cx >> text="Make a circle"'));
+    return !!(await page.$('.m2-cx >> text="Make a circle (experimental)"'));
   };
   var setEq = function (a, z) { return !!a && !!z && a.slice().sort().join() === z.slice().sort().join(); };
   var ringEq = function (a, z) {   // the same nodes in the same cyclic order, either way round
@@ -121,7 +121,7 @@ var CASES = [
     var c = CASES[ci], tag = c.f.replace(/^loops-/, '') + (c.tag ? ' (' + c.tag + ')' : '');
     if (only && c.f.indexOf(only) < 0) continue;
     await open(c.f);
-    await tick('m2-set-ring', true); await tick('m2-set-bead', !!c.bead);
+    await anyAngle(!!c.bead);
     var t0 = await now();
     await select(c.sel, c.all);
     var offered = await menu(c.rc);
@@ -135,11 +135,11 @@ var CASES = [
     var found = await page.evaluate(function () { return window.m2EditLoop; });
     var lit = null;
     if (!noPreview) {
-      await page.hover('.m2-cx >> text="Make a circle"'); await page.waitForTimeout(300);
+      await page.hover('.m2-cx >> text="Make a circle (experimental)"'); await page.waitForTimeout(300);
       lit = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#m2-edit-layer .m2-ed-ringlit'), function (r) { return r.getAttribute('data-n'); }); });
       ok(tag + ': the pointer on the item lights the loop found', setEq(lit, found), JSON.stringify([lit, found]));
     }
-    await page.click('.m2-cx >> text="Make a circle"'); await page.waitForTimeout(1500);
+    await page.click('.m2-cx >> text="Make a circle (experimental)"'); await page.waitForTimeout(1500);
     var C = (await circles()) || [], m = C[0] && C[0].m;
     ok(tag + ': one circle of the expected members', C.length === 1 && setEq(m, c.want), JSON.stringify([m, c.want]));
     ok(tag + ': in the loop\'s order', ringEq(found, c.want), JSON.stringify(found));

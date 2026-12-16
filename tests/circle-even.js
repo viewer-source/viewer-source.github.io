@@ -1,9 +1,9 @@
 // Distribute nodes evenly (book/distribute-evenly.html), on small SBGN-ML maps written here, opened by Add map from file:
-//   1. Circles ticked alone, a loop of three molecules and three processes made a circle, one molecule slid 20 along it by
+//   1. processes at the four places (the tests' switch), a loop of three molecules and three processes made a circle, one molecule slid 20 along it by
 //      the keys: the circle's right-click offers Distribute nodes evenly and Remove circle; chosen, the processes (at the
 //      four places, anchors) do not move and the room on both sides of each molecule is equal; one undo step back; chosen
 //      again once even, nothing changes (no step);
-//   2. Process on its line ticked too: the same loop, a molecule slid: every member spread, the room between all six
+//   2. processes at any angle: the same loop, a molecule slid: every member spread, the room between all six
 //      neighbours equal, the member nearest the top unmoved;
 //   3. two members selected, the right-click on one of them: Distribute nodes evenly moves only those two, the others stay.
 // Nothing is saved (no token). No script error.
@@ -68,7 +68,7 @@ function LOOP(n, r, lbl) {
   var offC = function (c, p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r); };
   var quarter = function (a) { return a - Math.round(a / (Math.PI / 2)) * Math.PI / 2; };   // an angle less the nearest quarter
   var levelPorts = function (g) { var c = cen(g); return g.p.length === 2 && g.p.every(function (q) { return Math.abs(q[0] - c[0]) < 0.02 || Math.abs(q[1] - c[1]) < 0.02; }); };
-  var tick = async function (id, on) { await page.evaluate(function (a) { var b = document.getElementById(a[0]); if (b.checked !== a[1]) b.click(); }, [id, on]); await page.waitForTimeout(300); };
+  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var undo = async function () { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
   var redo = async function () { await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
@@ -83,7 +83,7 @@ function LOOP(n, r, lbl) {
   var make = async function (on) {   // everything selected, Make a circle on the first molecule's right-click
     await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
     var e0 = await nodeAt(on || 'm0'); await page.mouse.click(e0[0], e0[1], { button: 'right' }); await page.waitForTimeout(400);
-    await page.click('.m2-cx >> text="Make a circle"'); await page.waitForTimeout(1500);
+    await page.click('.m2-cx >> text="Make a circle (experimental)"'); await page.waitForTimeout(1500);
     await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.waitForTimeout(400);
     return (await circles())[0];
   };
@@ -117,7 +117,7 @@ function LOOP(n, r, lbl) {
 
   // 1. Circles alone: the processes at their places stay, the molecules spread between them
   await open('even3.sbgn', LOOP(3, 130, 'E'), '"E2"');
-  await tick('m2-set-ring', true); await tick('m2-set-bead', false);
+  await anyAngle(false);
   var c = await make();
   ok('1. a circle of the six made', c && c.m.length === 6, JSON.stringify(c));
   if (!c) { console.log(errs); await b.close(); process.exit(1); }
@@ -142,9 +142,9 @@ function LOOP(n, r, lbl) {
   await undo();
   ok('1. and it made no step: one undo goes back to before the first', (await now()) === t0);
 
-  // 2. both ticked: every member spread
+  // 2. any angle: every member spread
   await open('even3b.sbgn', LOOP(3, 130, 'E'), '"E2"');
-  await tick('m2-set-bead', true);
+  await anyAngle(true);
   var c2 = await make();
   await slideM1(c2);
   var F2 = await file(), cA = (await circles())[0], topId = cA.m.slice().sort(function (p, q) { var d = function (id) { return Math.abs(wrap(angOf(cA, cen(F2[id])) + Math.PI / 2)); }; return d(p) - d(q); })[0];

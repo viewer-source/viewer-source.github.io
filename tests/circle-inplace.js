@@ -14,7 +14,7 @@
 //   grid (Snap to grid on, step 10): the centre on the grid;
 //   crowded-quarter (two processes in one quarter): the even spread, every process at a level or upright place, the flow
 //     clockwise as drawn, the enzyme turned with its process (still outside the circle);
-//   citric-acid-cycle-recording (the owner's recording, Process on its line ticked): the eight molecules stay where they
+//   citric-acid-cycle-recording (the owner's recording, processes at any angle): the eight molecules stay where they
 //     are (the ring not turned), the eight steps on the circle, every enzyme and side molecule with its step, acetyl-CoA
 //     (joined to the pyruvate branch reaching oxaloacetate) and the glutamine branch (over 8 nodes) not moved.
 // Nothing is saved (no token). No script error.
@@ -49,7 +49,7 @@ var CIT = ['oaa', 'p0', 'cit', 'p1', 'icit', 'p2', 'akg', 'p3', 'sca', 'p4', 'su
       o.a[a.getAttribute('id')] = Array.prototype.filter.call(a.children, function (c) { return /next/.test(c.localName); }).map(function (c) { return [parseFloat(c.getAttribute('x')), parseFloat(c.getAttribute('y'))]; });
     });
     return o; }); };
-  var tick = async function (id, on) { await page.evaluate(function (a) { var b = document.getElementById(a[0]); if (b.checked !== a[1]) b.click(); }, [id, on]); await page.waitForTimeout(300); };
+  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var open = async function (name) {
@@ -72,8 +72,8 @@ var CIT = ['oaa', 'p0', 'cit', 'p1', 'icit', 'p2', 'akg', 'p3', 'sca', 'p4', 'su
     }
     var p0 = await nodeAt(ids[0]);
     await page.mouse.click(p0[0], p0[1], { button: 'right' }); await page.waitForTimeout(400);
-    if (!(await page.$('.m2-cx >> text="Make a circle"'))) { await page.keyboard.press('Escape'); return false; }
-    await page.click('.m2-cx >> text="Make a circle"'); await page.waitForTimeout(1500);
+    if (!(await page.$('.m2-cx >> text="Make a circle (experimental)"'))) { await page.keyboard.press('Escape'); return false; }
+    await page.click('.m2-cx >> text="Make a circle (experimental)"'); await page.waitForTimeout(1500);
     await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(400);
     return true;
   };
@@ -108,7 +108,7 @@ var CIT = ['oaa', 'p0', 'cit', 'p1', 'icit', 'p2', 'akg', 'p3', 'sca', 'p4', 'su
   var run = async function (name, ids, opt) {
     opt = opt || {};
     await open(name);
-    await tick('m2-set-ring', true); await tick('m2-set-bead', !!opt.bead);
+    await anyAngle(!!opt.bead);
     var t0 = await now(), B0 = await boxes();
     var made = await make(ids, opt.all);
     ok(name + ': Make a circle offered', made);

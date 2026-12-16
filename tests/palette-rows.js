@@ -32,7 +32,7 @@ var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn',
   var tag = function () { return page.isVisible('#m2-editwin button[data-make="tag"]'); };
   var ticked = function () { return page.$eval('#m2-editwin .m2-ed-pcdc input', function (i) { return i.checked; }); };
   await OM.open(page, base, ref);
-  await page.evaluate(function () { localStorage.removeItem('atlas-cd-compatible'); localStorage.removeItem('atlas-edit-palette'); localStorage.setItem('atlas-edit-level', 'full'); });
+  await page.evaluate(function () { localStorage.removeItem('atlas-edit-palette'); localStorage.setItem('atlas-edit-level', 'full'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   await page.click('.m2-ri[data-win="edit"]');
@@ -47,7 +47,7 @@ var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn',
   await rows('PD, unticked', 'and', 'consumption');
   await page.click('#m2-editwin .m2-ed-pcdc input'); await page.waitForTimeout(800);
   ok('ticked: no Tag', (await ticked()) && !(await tag()));
-  ok('kept in the browser', await page.evaluate(function () { return localStorage.getItem('atlas-cd-compatible') === 'on'; }));
+  ok('kept in the browser for this map alone', await page.evaluate(function () { var a = JSON.parse(localStorage.getItem('atlas-edit-palette') || '{}'); return Object.keys(a).length === 1 && Object.keys(a).every(function (k) { return a[k].cdc === true; }); }));
   await rows('PD, CellDesigner compatible', 'and', 'consumption');
   await page.keyboard.press('Control+z'); await page.waitForTimeout(1000);
   ok('undo: unticked, Tag back', !(await ticked()) && await tag());
@@ -62,7 +62,7 @@ var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn',
   ok('AF, unticked: the delay offered', await dl());
   await page.click('#m2-editwin button[data-lang="pd"]'); await page.waitForTimeout(800);
   ok('no script error', !errs.length, errs.join(' / '));
-  await page.evaluate(function () { localStorage.removeItem('atlas-cd-compatible'); localStorage.removeItem('atlas-edit-palette'); });
+  await page.evaluate(function () { localStorage.removeItem('atlas-edit-palette'); });
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');
   process.exit(bad ? 1 : 0);

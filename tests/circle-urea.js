@@ -1,6 +1,6 @@
 // The urea cycle and its shunt crossing at two process ports (book/circles-spaces.md, rules 6 to 8, piece 3), on a copy
 // of the demo's urea cycle (test-maps/circles-forgiving/shared-urea-shunt, written by tools/circles-forgiving/make_cases.py),
-// opened by Add map from file, Process on its line ticked (the shunt's steps sit on their lines).
+// opened by Add map from file, processes at any angle (the shunt's steps sit on their lines).
 // Made: Make a circle on the shunt (ASS1, argininosuccinate, ASL, fumarate, FH, malate, MDH, oxaloacetate, GOT,
 //   aspartate): the run on the urea circle is ASS1, argininosuccinate, ASL; ASS1 and ASL members of both circles,
 //   argininosuccinate the urea circle's alone. The urea circle and everything on it where they were; the new circle
@@ -51,7 +51,7 @@ var WANT = ['pASS', 'pASL', 'fum', 'pFH', 'mal', 'pMDH', 'oaa', 'pGOT', 'asp'], 
     return o;
   }); };
   var procs = function () { return page.evaluate(function () { var d = new DOMParser().parseFromString(window.m2EditNow().ed, 'text/xml'), o = {}; Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) { if (/process$/.test(g.getAttribute('class'))) o[g.getAttribute('id')] = 1; }); return o; }); };
-  var tick = async function (id, on) { await page.evaluate(function (a) { var b = document.getElementById(a[0]); if (b.checked !== a[1]) b.click(); }, [id, on]); await page.waitForTimeout(300); };
+  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var openFile = async function (file) {
@@ -75,7 +75,7 @@ var WANT = ['pASS', 'pASL', 'fum', 'pFH', 'mal', 'pMDH', 'oaa', 'pGOT', 'asp'], 
     await select(sel);
     var p0 = await nodeAt(rc);
     await page.mouse.click(p0[0], p0[1], { button: 'right' }); await page.waitForTimeout(400);
-    var it = await page.$('.m2-cx >> text="Make a circle"');
+    var it = await page.$('.m2-cx >> text="Make a circle (experimental)"');
     if (it) { await it.click(); await page.waitForTimeout(1800); } else await page.keyboard.press('Escape');
     await clear();
     return !!it;
@@ -128,7 +128,7 @@ var WANT = ['pASS', 'pASL', 'fum', 'pFH', 'mal', 'pMDH', 'oaa', 'pGOT', 'asp'], 
 
   var t = 'urea and shunt';
   await openFile(path.join(DIR, 'shared-urea-shunt.sbgn'));
-  await tick('m2-set-ring', true); await tick('m2-set-bead', true);
+  await anyAngle(true);
   var Sa = await state(), isP = await procs();
   ok(t + ': the urea circle read', Sa.L.length === 1 && setEq(Sa.L[0].m, UREA), JSON.stringify(Sa.L));
   ok(t + ': Make a circle on the shunt offered', await makeOn(SHUNT, 'mal'));
@@ -214,7 +214,7 @@ var WANT = ['pASS', 'pASL', 'fum', 'pFH', 'mal', 'pMDH', 'oaa', 'pGOT', 'asp'], 
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circle-urea-')), file = path.join(dir, 'shared-urea-shunt-saved.sbgn');
   fs.writeFileSync(file, S0.t);
   await openFile(file);
-  await tick('m2-set-ring', true);
+  
   var L3 = await circles(), O3 = await ownLines();
   ok(t + ', reopened: both circles kept with their members', L3.length === 2 && setEq(L3[0].m, S0.L[0].m) && setEq(L3[1].m, S0.L[1].m), JSON.stringify(L3.map(function (c) { return c.m; })));
   ok(t + ', reopened: each circle\'s own lines as before', JSON.stringify(Object.keys(O3).sort().map(function (k) { return k + ':' + O3[k]; })) === JSON.stringify(Object.keys(S0.O).sort().map(function (k) { return k + ':' + S0.O[k]; })), JSON.stringify([S0.O, O3]));

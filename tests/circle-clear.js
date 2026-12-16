@@ -27,7 +27,6 @@ var MAP = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sbgn xmlns=\"http://sbgn
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('MTHFR') >= 0; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
-  await page.evaluate(function () { var b = document.getElementById('m2-set-ring'); if (b && !b.checked) b.click(); }); await page.waitForTimeout(300);
   var C = await page.evaluate(function () { return window.m2EditCircles()[0]; });
   ok('the circle read (' + (C && C.m.join(' ')) + ')', C && C.m.length === 6);
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };

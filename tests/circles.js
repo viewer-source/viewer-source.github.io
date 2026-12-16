@@ -1,6 +1,6 @@
 // Circles in the editor (circles.js; sbgn_edit circle with a given circle), on a small SBGN-ML map written here: ERK and
 // ERK-P joined by two processes (phosphorylation by MEK, dephosphorylation by DUSP6), opened by Add map from file:
-//   0. Settings, Proposed extensions, Circles unticked: no Make a circle on the right-click; then ticked for the rest;
+//   0. Work within Strict SBGN: no Make a circle on the right-click; then All allowed for the rest;
 //      ERK and its phosphorylation alone selected (no loop among them): no Make a circle offered; ERK, the phosphorylation
 //      and ERK-P selected (the dephosphorylation left out, the one node that closes the loop): offered, and chosen takes the
 //      four, the dephosphorylation selected with them; undone
@@ -113,14 +113,14 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
   var t0 = await now();
 
-  // 0. Make a circle is offered only with Settings, Proposed extensions, Circles ticked
-  await page.evaluate(function () { var b = document.getElementById('m2-set-ring'); if (b.checked) b.click(); });   // the presets tick it
+  // 0. Make a circle is not offered under Strict SBGN (the table of pairs)
+  await page.evaluate(function () { var s = document.getElementById('m2-set-within'); s.value = 'sbgn'; s.dispatchEvent(new Event('change')); });
   await page.waitForTimeout(300);
   await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
   var items = await menuAt(await nodeAt('erk'));
-  ok('0. Circles unticked: no Make a circle', items.indexOf('Make a circle') < 0, JSON.stringify(items));
+  ok('0. Strict SBGN: no Make a circle', items.indexOf('Make a circle (experimental)') < 0, JSON.stringify(items));
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
-  await page.evaluate(function () { var b = document.getElementById('m2-set-ring'); if (!b.checked) b.click(); });
+  await page.evaluate(function () { var s = document.getElementById('m2-set-within'); s.value = ''; s.dispatchEvent(new Event('change')); });
   await page.waitForTimeout(300);
   await page.mouse.click(700, 450); await page.waitForTimeout(300);
   var pe = await nodeAt('erk'), pp1 = await nodeAt('p1');
@@ -128,21 +128,21 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   await page.keyboard.down('Shift'); await page.mouse.click(pp1[0], pp1[1]); await page.keyboard.up('Shift'); await page.waitForTimeout(500);
   var two = await page.evaluate(function () { return window.m2EditSel ? window.m2EditSel() : null; });
   items = await menuAt(pe);
-  ok('0. no loop among the selected: no Make a circle', JSON.stringify(two) === '["erk","p1"]' && items.length > 0 && items.indexOf('Make a circle') < 0, JSON.stringify(items) + ' ' + JSON.stringify(two));
+  ok('0. no loop among the selected: no Make a circle', JSON.stringify(two) === '["erk","p1"]' && items.length > 0 && items.indexOf('Make a circle (experimental)') < 0, JSON.stringify(items) + ' ' + JSON.stringify(two));
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   var pk = await nodeAt('erkp');
   await page.keyboard.down('Shift'); await page.mouse.click(pk[0], pk[1]); await page.keyboard.up('Shift'); await page.waitForTimeout(500);
   var three = await page.evaluate(function () { return window.m2EditSel ? window.m2EditSel() : null; });
   items = await menuAt(pe);
-  ok('0. one node short of a loop: no Make a circle (the loop from the selected nodes only)', JSON.stringify(three) === '["erk","erkp","p1"]' && items.length > 0 && items.indexOf('Make a circle') < 0, JSON.stringify(items) + ' ' + JSON.stringify(three));
+  ok('0. one node short of a loop: no Make a circle (the loop from the selected nodes only)', JSON.stringify(three) === '["erk","erkp","p1"]' && items.length > 0 && items.indexOf('Make a circle (experimental)') < 0, JSON.stringify(items) + ' ' + JSON.stringify(three));
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   var pq2 = await nodeAt('p2');
   await page.keyboard.down('Shift'); await page.mouse.click(pq2[0], pq2[1]); await page.keyboard.up('Shift'); await page.waitForTimeout(500);
   items = await menuAt(pe);
-  ok('0. the whole loop selected: Make a circle offered', items.indexOf('Make a circle') >= 0, JSON.stringify(items));
-  if (items.indexOf('Make a circle') >= 0) {
+  ok('0. the whole loop selected: Make a circle offered', items.indexOf('Make a circle (experimental)') >= 0, JSON.stringify(items));
+  if (items.indexOf('Make a circle (experimental)') >= 0) {
     var t00 = await now();
-    await click('Make a circle');
+    await click('Make a circle (experimental)');
     var C0 = await circles(), sel0 = await page.evaluate(function () { return window.m2EditSel(); });
     ok('0. the circle: ERK, the processes, ERK-P', C0 && C0.length === 1 && C0[0].m.slice().sort().join() === 'erk,erkp,p1,p2', JSON.stringify(C0));
     ok('0. its members selected', sel0.join() === 'erk,erkp,p1,p2', sel0.join());
@@ -154,8 +154,8 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   // 1. Make a circle
   await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
   items = await menuAt(await nodeAt('erk'));
-  ok('the right-click on a node of the selection offers Make a circle', items.indexOf('Make a circle') >= 0, JSON.stringify(items));
-  if (items.indexOf('Make a circle') >= 0) await click('Make a circle'); else await page.keyboard.press('Escape');
+  ok('the right-click on a node of the selection offers Make a circle', items.indexOf('Make a circle (experimental)') >= 0, JSON.stringify(items));
+  if (items.indexOf('Make a circle (experimental)') >= 0) await click('Make a circle (experimental)'); else await page.keyboard.press('Escape');
   var C = await circles(), c = C && C[0], B = await boxes();
   ok('one circle kept', C && C.length === 1, JSON.stringify(C));
   if (!c) { console.log(errs); await b.close(); process.exit(1); }
@@ -296,8 +296,8 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   // 6. Add circle, a node snapped onto it
   var mek = await nodeAt('mek'), spot = [mek[0] + 260, mek[1] + 40];
   items = await menuAt(spot);
-  ok('Add circle on empty space', items.indexOf('Add circle') >= 0, JSON.stringify(items));
-  if (items.indexOf('Add circle') >= 0) await click('Add circle'); else await page.keyboard.press('Escape');
+  ok('Add circle on empty space', items.indexOf('Add circle (experimental)') >= 0, JSON.stringify(items));
+  if (items.indexOf('Add circle (experimental)') >= 0) await click('Add circle (experimental)'); else await page.keyboard.press('Escape');
   C = await circles(); var a = C && C[0];
   ok('a circle of radius 50', a && a.r === 50 && a.m.length === 0, JSON.stringify(C));
   R = await ring();
@@ -346,8 +346,8 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   ok('the other map has no circle of the first', (await circles()).length === 0, JSON.stringify(await circles()));
   await page.mouse.click(700, 750); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
   items = await menuAt(await nodeAt('ga'));
-  ok('two activities joined both ways: Make a circle offered', items.indexOf('Make a circle') >= 0, JSON.stringify(items));
-  if (items.indexOf('Make a circle') >= 0) await click('Make a circle'); else await page.keyboard.press('Escape');
+  ok('two activities joined both ways: Make a circle offered', items.indexOf('Make a circle (experimental)') >= 0, JSON.stringify(items));
+  if (items.indexOf('Make a circle (experimental)') >= 0) await click('Make a circle (experimental)'); else await page.keyboard.press('Escape');
   C = await circles(); c = C && C[0]; B = await boxes();
   ok('a circle of the two', c && c.m.slice().sort().join() === 'ga,gb', JSON.stringify(C));
   if (c) {
@@ -388,7 +388,7 @@ var AF = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/l
   ok('10. a GraphML map with no circle: none', (await reopenG('erk-loop.graphml', GM)).length === 0);
   await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
   items = await menuAt(await nodeAt('erk'));
-  if (items.indexOf('Make a circle') >= 0) await click('Make a circle'); else await page.keyboard.press('Escape');
+  if (items.indexOf('Make a circle (experimental)') >= 0) await click('Make a circle (experimental)'); else await page.keyboard.press('Escape');
   var tg = await now(), Cg = await circles(), dat = (tg.match(/<data key="d\d+">(circle1 [^<]*)<\/data>/) || [])[1] || '';
   ok('10. Make a circle on GraphML: one circle of four', Cg.length === 1 && Cg[0].m.length === 4, JSON.stringify(Cg));
   ok('10. in the file as the graph\'s property Circles', /<key attr.name="Circles" attr.type="string" for="graph"/.test(tg) && dat.split(' ').length === 8, dat);

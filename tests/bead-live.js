@@ -1,7 +1,7 @@
-// A process on its line (Settings, Proposed extensions, Process on its line; core.js m2EditTurn, beadSlide, beadIds; sbgn_edit beadOn, beadOff,
+// A process on its line (Process on its line, experimental; core.js m2EditTurn, beadSlide, beadIds; sbgn_edit beadOn, beadOff,
 // beadsFit, beadsOut; yrender turn), on Testing Glycolysis SBGN-ML and the AsthmaMap mast cell GraphML of the test set:
-//   1. Process on its line unticked: the right-click on a process with one line in and one out offers Turn process, no Put on line;
-//   2. ticked (Settings, Proposed extensions): Put on line offered; chosen, the process stands on the straight line between its two
+//   1. Work within Strict SBGN: the right-click on a process with one line in and one out offers Turn process, no Put on line;
+//   2. All allowed: Put on line offered; chosen, the process stands on the straight line between its two
 //      neighbours, turned with it (SBGN-ML: its glyph's drawing bead="..."; GraphML: the style property, its two lines
 //      ending on its level box's outline), one undo step;
 //   3. the process dragged across its line: it stays on the line, between its ends;
@@ -31,15 +31,13 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
         var o = [], n = [];
         h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
         return [o.join('\n'), n.join('\n')]; });
-      var tick = (fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8').match(/<div class="m2-set-nrow"><label[^>]*><input type="checkbox" id="m2-set-bead">.*?<\/div><div class="m2-set-nrow"><label[^>]*><input type="checkbox" id="m2-set-ring">.*?<\/div>(?=<p class="m2-set-padk")/) || [''])[0];   // Proposed extensions' two rows
       await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
         var res = await r.fetch(), t = await res.text();
         hunks.forEach(function (h) { if (t.indexOf(h[0]) >= 0) t = t.replace(h[0], function () { return h[1]; }); });
-        if (t.indexOf('id="m2-set-bead"') < 0 && tick) t = t.replace('<p class="m2-set-padk" title="When editing starts on a CellDesigner map">', function (m) { return tick + m; });   // the Settings line as Jekyll gave it, which no hunk of the source matches
         r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
     }
     await page.goto(base, { waitUntil: 'load' });
-    await page.evaluate(function (exp) { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-proposed-bead', exp ? 'on' : 'off'); }, exp);
+    await page.evaluate(function (exp) { localStorage.clear(); localStorage.setItem('atlas-edit-level', 'full'); if (!exp) localStorage.setItem('atlas-work-within', 'sbgn'); }, exp);
     await page.reload({ waitUntil: 'load' });   // the settings as the page reads them on opening
   };
   var open = async function (ref) {
@@ -103,15 +101,14 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
     ok(F + 'a process with one line in and one out found on screen', !!P);
     if (!P) { await page.close(); continue; }
     var g0 = await G(), c0 = await centre(g0, P[0]), m = await menuAt(await drawn(P[0]));
-    ok(F + 'Process on its line unticked: Turn process offered, no Put on line', has(m, 'Turn process') && !m.some(function (q) { return q[0] === 'Put on line'; }), JSON.stringify(m));
+    ok(F + 'Strict SBGN: Turn process offered, no Put on line', has(m, 'Turn process') && !m.some(function (q) { return q[0] === 'Put on line (experimental)'; }), JSON.stringify(m));
     await page.close();
 
     await start(true); await open(ref);
-    ok(F + 'Settings: Process on its line ticked', await page.evaluate(function () { var c = document.getElementById('m2-set-bead'); return !!(c && c.checked); }));
     var t0 = await now(); g0 = await G(); c0 = await centre(g0, P[0]);
     m = await menuAt(await drawn(P[0]));
-    ok(F + 'Put on line offered', has(m, 'Put on line'), JSON.stringify(m));
-    await click('Put on line');
+    ok(F + 'Put on line offered', has(m, 'Put on line (experimental)'), JSON.stringify(m));
+    await click('Put on line (experimental)');
     var t1 = await now(), g1 = await G(), r1 = await rail(g1, P[0]), c1 = await centre(g1, P[0]);
     var dc = await drawn(P[0]);   // the bead as drawn, for a look (not checked)
     if (dc) await page.screenshot({ path: path.join(require('os').tmpdir(), 'bead-on-' + fmt + '.png'), clip: { x: dc[0] - 90, y: dc[1] - 60, width: 180, height: 120 } });

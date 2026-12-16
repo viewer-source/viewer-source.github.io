@@ -167,7 +167,7 @@ export var LIFETIMES = {
   },
   cache: {
     hpMemo: none,        // the ports of the GraphML drawing, by its text
-    bdMemo: none,        // the processes on their line (Settings, Process on its line), by the text (core.js beadIds)
+    bdMemo: none,        // the processes on their line (Process on its line, experimental), by the text (core.js beadIds)
     bdLive: none,        // what a drag needs to pose each process on its line, by the text (core.js beadPose)
     cdStrictMemo: function () { return [null, false]; }   // the CellDesigner set's tick box, read from this browser once per map, not on every paint
   }

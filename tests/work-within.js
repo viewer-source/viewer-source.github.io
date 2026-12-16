@@ -2,11 +2,11 @@
 //   1. All allowed: the edit panel's Strict SBGN and CellDesigner compatible are the map's own, in use; Put on line and
 //      Add circle offered;
 //   2. Work within Strict SBGN / Learning: the panel's Strict SBGN ticked and pale, its hover "Set in Settings, Work
-//      within", Process Description only and Demerging arcs pale; Settings' Strict SBGN ticked and pale; Put on line and
-//      Add circle not offered; the map's file keeps its own choice (no strict-sbgn written);
+//      within", Process Description only pale; Settings' Strict SBGN ticked and pale; Put on line and Add circle not
+//      offered; the map's file keeps its own choice (no strict-sbgn written);
 //   3. undone by the keys: All allowed again, the panel's Strict SBGN the map's own, unticked, in use;
-//   4. Work within CellDesigner compatible: the panel's tick ticked and pale with the same hover, Demerging arcs not in
-//      the panel, Settings' CellDesigner compatible ticked and pale, its kept switch not written;
+//   4. Work within CellDesigner compatible: the panel's tick ticked and pale with the same hover, Settings' CellDesigner
+//      compatible ticked and pale, the map's own choice not written;
 //   5. Work within both: both ticks held.
 // On Testing Glycolysis SBGN-ML of the test set. Nothing is saved (no token). No script error.
 //   node tests/work-within.js [base address] [viewer folder: its editor, renderers and page served in place of the site's] --data=<clone of the data repository>
@@ -85,23 +85,22 @@ var TIP = 'Set in Settings, Work within';
   var sg = await row('.m2-ed-psbgn'), cc = await row('.m2-ed-pcdc');
   ok('All allowed: the panel’s Strict SBGN the map’s own, unticked, in use', sg.shown && !sg.ticked && !sg.pale && sg.tip !== TIP, JSON.stringify(sg));
   ok('All allowed: the panel’s CellDesigner compatible unticked, in use', cc.shown && !cc.ticked && !cc.pale && cc.tip !== TIP, JSON.stringify(cc));
-  if (spots.proc) ok('All allowed: Put on line offered on a process', has(await menuAt(spots.proc), 'Put on line'));
-  if (spots.empty) ok('All allowed: Add circle offered on empty space', has(await menuAt(spots.empty), 'Add circle'));
+  if (spots.proc) ok('All allowed: Put on line offered on a process', has(await menuAt(spots.proc), 'Put on line (experimental)'));
+  if (spots.empty) ok('All allowed: Add circle offered on empty space', has(await menuAt(spots.empty), 'Add circle (experimental)'));
 
   // 2. Work within Strict SBGN / Learning
   await within('sbgn');
   ok('Settings: Work within kept in the browser', (await kept('atlas-work-within')) === 'sbgn');
   var ss = await setRow('#m2-setwin input[data-n="sbgn"]');
   ok('Settings’ Strict SBGN ticked and pale, its hover naming Work within', ss.ticked && ss.pale && ss.tip === TIP, JSON.stringify(ss));
-  ok('Settings’ Process Description only and Demerging arcs pale', (await setRow('#m2-setwin input[data-n="rn"]')).pale && (await setRow('#m2-set-fanout')).pale);
+  ok('Settings’ Process Description only pale', (await setRow('#m2-setwin input[data-n="rn"]')).pale);
   await back();
   sg = await row('.m2-ed-psbgn');
   ok('the panel’s Strict SBGN ticked and pale, its hover "' + TIP + '"', sg.shown && sg.ticked && sg.pale && sg.tip === TIP, JSON.stringify(sg));
-  var rn = await row('.m2-ed-pstrict'), fan = await row('.m2-ed-pfan');
+  var rn = await row('.m2-ed-pstrict');
   ok('Process Description only pale', rn.shown && rn.pale, JSON.stringify(rn));
-  ok('Demerging arcs pale', fan.shown && fan.pale, JSON.stringify(fan));
-  if (spots.proc) ok('Put on line not offered', !has(await menuAt(spots.proc), 'Put on line'));
-  if (spots.empty) ok('Add circle not offered', !has(await menuAt(spots.empty), 'Add circle'));
+  if (spots.proc) ok('Put on line not offered', !has(await menuAt(spots.proc), 'Put on line (experimental)'));
+  if (spots.empty) ok('Add circle not offered', !has(await menuAt(spots.empty), 'Add circle (experimental)'));
   ok('the map’s file keeps its own choice', (await text()) === t0 && !/strict-sbgn/.test(await text()));
 
   // 3. undone
@@ -110,17 +109,16 @@ var TIP = 'Set in Settings, Work within';
   sg = await row('.m2-ed-psbgn');
   ok('undone: Work within All allowed again', (await kept('atlas-work-within')) == null && (await page.$eval('#m2-set-within', function (s) { return s.value; })) === '');
   ok('undone: the panel’s Strict SBGN the map’s own again, unticked, in use', sg.shown && !sg.ticked && !sg.pale && sg.tip !== TIP, JSON.stringify(sg));
-  if (spots.proc) ok('undone: Put on line offered again', has(await menuAt(spots.proc), 'Put on line'));
+  if (spots.proc) ok('undone: Put on line offered again', has(await menuAt(spots.proc), 'Put on line (experimental)'));
 
   // 4. Work within CellDesigner compatible
   await within('cdc');
   var sc = await setRow('#m2-setwin input[data-n="cdc"]');
   ok('Settings’ CellDesigner compatible ticked and pale, its hover naming Work within', sc.ticked && sc.pale && sc.tip === TIP, JSON.stringify(sc));
-  ok('its own switch not written', (await kept('atlas-cd-compatible')) == null);
+  ok('the map’s own choice not written', !/"cdc":true/.test((await kept('atlas-edit-palette')) || ''));
   await back();
-  cc = await row('.m2-ed-pcdc'); fan = await row('.m2-ed-pfan');
+  cc = await row('.m2-ed-pcdc');
   ok('the panel’s CellDesigner compatible ticked and pale, its hover "' + TIP + '"', cc.shown && cc.ticked && cc.pale && cc.tip === TIP, JSON.stringify(cc));
-  ok('Demerging arcs not in the panel', !fan.shown, JSON.stringify(fan));
   sg = await row('.m2-ed-psbgn');
   ok('Strict SBGN the map’s own, in use', sg.shown && !sg.ticked && !sg.pale, JSON.stringify(sg));
 
