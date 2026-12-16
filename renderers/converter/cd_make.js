@@ -1126,6 +1126,156 @@
     if (name && at(tag, 'name') == null && / side="/.test(tag)) return put(t, r[2].sp[0], r[2].sp[0] + tag.length, tag.replace(' side="', ' name="' + esc(name) + '" side="'));   // before side, where CellDesigner writes it
     return attrs(t, r[2].sp[0], [['name', name ? esc(name) : null]]);
   }
+  // ---- sites shown or hidden (notes/sites-per-map.md) ----
+  // A residue's site is drawn by its name on the protein's reference (every species of the protein draws it). Hidden,
+  // the residue has no name and its site is kept in two places CellDesigner keeps through a save and draws nothing of:
+  // the protein's notes line Residue sites: rs1=S1177 rs2=C26 (by residue id, a space or % in a site written %20, %25),
+  // read first; and each species' notes line PTM: P@S1177 Pa@C26 (the converter's form: the residue's symbol on that
+  // species, then the site; a site with a space left out), read where the first line is missing (another tool's file)
+  // by the entry of the residue's symbol, in the residues' order. sitesOut moves every name into those lines, sitesIn
+  // moves them back; the lines' other entries, and the notes' other text, stay. Notes made for a line alone go with it,
+  // so out and back give the text back. A protein no species names keeps its names (drawn nowhere).
+  var SYM = { phosphorylated: 'P', acetylated: 'Ac', ubiquitinated: 'Ub', methylated: 'Me', hydroxylated: 'OH', glycosylated: 'G', myristoylated: 'My',
+    palmytoylated: 'Pa', prenylated: 'Pr', sulfated: 'S', protonated: 'H', "don't care": '*', unknown: '?', empty: '' };
+  var PTM_SITE = /^[^@\s]*@\S+$/, RES_LINE = 'Residue sites:';
+  function symOf(st) { return st && Object.prototype.hasOwnProperty.call(SYM, st) ? SYM[st] : ''; }
+  function siteEnc(s) { return s.replace(/%/g, '%25').replace(/\s/g, function (c) { return c === ' ' ? '%20' : encodeURIComponent(c); }); }
+  function siteDec(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+  function notesTags(inc) { return inc ? [NOTES0.replace('<notes>', '<celldesigner:notes>'), NOTES1.replace('</notes>', '</celldesigner:notes>'), '<celldesigner:notes>', '</celldesigner:notes>'] : [NOTES0, NOTES1, '<notes>', '</notes>']; }
+  function notesAt(t, sp, inc) {   // an element's own notes (an included species' or a protein's celldesigner:notes): [start, end] or null
+    var N = notesTags(inc), h = t.indexOf('>', sp[0]) + 1, an = inc ? null : span(t, '<annotation[\\s>]', h, sp[1]), n = t.indexOf(N[2], h);
+    if (an && n >= 0 && n > an[0] && n < an[1]) n = t.indexOf(N[2], an[1]);
+    return n >= 0 && n < sp[1] ? [n, t.indexOf(N[3], n) + N[3].length] : null;
+  }
+  function lineIn(t, n, key, ok) {   // the notes' line key: { a, b (its entries' text in t), items }, or null
+    if (!n) return null;
+    var seg = t.slice(n[0], n[1]), re = new RegExp('(^|>|\\n)[ \\t]*' + q(key) + '[ \\t]*([^\\n<]*)', 'g'), m;
+    while ((m = re.exec(seg))) {
+      var ts = m[2].trim().split(/\s+/).filter(Boolean).map(unesc);
+      if (ts.length && ts.every(ok)) { var a = n[0] + m.index + m[0].length - m[2].length; return { a: a, b: a + m[2].length, items: ts }; }
+    }
+    return null;
+  }
+  function ptmLine(t, n) { return lineIn(t, n, 'PTM:', function (x) { return PTM_SITE.test(x); }); }
+  function resLine(t, n) { return lineIn(t, n, RES_LINE, function (x) { return /^[^=\s]+=\S+$/.test(x); }); }
+  function lineAdd(t, E, sp, inc, n, L, key, add) {   // entries added first in the line, the line or its notes made where missing
+    if (!add.length) return;
+    if (L) { E.push([L.a, L.a, py.escape(add.join(' ')) + ' ']); return; }
+    var line = key + ' ' + py.escape(add.join(' ')), N = notesTags(inc);
+    if (n) {
+      var b = /(<(?:\w+:)?body\b[^>]*?)(\/?)>/.exec(t.slice(n[0], n[1]));
+      if (b && b[2]) E.push([n[0] + b.index, n[0] + b.index + b[0].length, b[1] + '>\n' + line + '\n</' + /^<([\w:]+)/.exec(b[1])[1] + '>']);   // <body/>: the line on its own, so taking it out gives <body/> back
+      else if (b) { var a0 = n[0] + b.index + b[0].length; E.push([a0, a0, line + '\n']); }
+      else { var e0 = n[1] - N[3].length; E.push([e0, e0, NOTES0.slice(8) + line + NOTES1.slice(0, -8)]); }
+      return;
+    }
+    var h = eol(t, t.indexOf('>', sp[0]) + 1);
+    E.push([h, h, N[0] + line + N[1] + '\n']);
+  }
+  function lineSet(t, E, n, L, left, inc) {   // the line's entries set to left; none: the line out, and notes left empty out
+    if (left.length) { E.push([L.a, L.b, py.escape(left.join(' '))]); return; }
+    var seg = t.slice(n[0], n[1]), j = L.b - n[0], i = L.a - n[0];
+    while (i > 0 && seg[i - 1] !== '>' && seg[i - 1] !== '\n') i--;
+    if (seg[j] === '\n') j++; else if (seg[i - 1] === '\n') i--;
+    var s2 = (seg.slice(0, i) + seg.slice(j)).replace(/(<(?:\w+:)?body\b[^>]*)>\r?\n<\/(?:\w+:)?body>/, '$1/>'), N = notesTags(inc);
+    if (s2.replace(/\r\n/g, '\n') === N[0] + N[1]) E.push([n[0], eol(t, n[1]), '']);   // notes made for the line alone
+    else E.push([n[0], n[1], s2, true]);   // the file's own text, its line ends as they are
+  }
+  function siteSpecies(t) {   // every species naming a protein, with its residues' states: [{ S, ref, st: { residue: state } }]
+    var out = [], re = /<(celldesigner:)?species(?=\s)[^>]*?(\/>|>[\s\S]*?<\/\1species>)/g, m;   // one pass: a species holds no species
+    while ((m = re.exec(t))) {
+      var S = { sp: [m.index, m.index + m[0].length], inc: !!m[1] }, body = m[0], r = /<celldesigner:proteinReference>([^<]*)</.exec(body);
+      if (!r) continue;
+      var st = {}, re2 = /<celldesigner:modification\s[^>]*>/g, x;
+      while ((x = re2.exec(body))) st[at(x[0], 'residue')] = at(x[0], 'state');
+      out.push({ S: S, ref: r[1], st: st });
+    }
+    return out;
+  }
+  function proteinsOf(t) {   // protein id -> { sp, rs: its residues [{ sp, tag, id, name }] }
+    var P = {}, lp = span(t, '<celldesigner:listOfProteins[\\s>]');
+    if (!lp) return P;
+    all(t, '<celldesigner:protein(?=\\s)', lp).forEach(function (p) {
+      P[at(p.tag, 'id')] = { sp: p.sp, rs: all(t, '<celldesigner:modificationResidue ', p.sp).map(function (r) { var nm = at(r.tag, 'name'); return { sp: r.sp, tag: r.tag, id: at(r.tag, 'id'), name: nm == null ? '' : unesc(nm) }; }) };
+    });
+    return P;
+  }
+  function editsDone(t, E) { E.sort(function (x, y) { return y[0] - x[0]; }).forEach(function (e) { t = e[3] ? t.slice(0, e[0]) + e[2] + t.slice(e[1]) : put(t, e[0], e[1], e[2]); }); return t; }
+  function sitesOut(t) {
+    var P = proteinsOf(t), E = [], sp = siteSpecies(t), used = {};
+    sp.forEach(function (o) { used[o.ref] = 1; });
+    var hid = Object.keys(P).filter(function (k) { return used[k] && P[k].rs.some(function (r) { return r.name; }); });
+    if (!hid.length) return t;
+    sp.forEach(function (o) {
+      if (hid.indexOf(o.ref) < 0) return;
+      var n = notesAt(t, o.S.sp, o.S.inc), L = ptmLine(t, n);
+      var add = P[o.ref].rs.filter(function (r) { return r.name && !/\s/.test(r.name); }).map(function (r) { return symOf(o.st[r.id]) + '@' + r.name; })
+        .filter(function (x) { return !L || L.items.indexOf(x) < 0; });
+      lineAdd(t, E, o.S.sp, o.S.inc, n, L, 'PTM:', add);
+    });
+    hid.forEach(function (k) {
+      var p = P[k], n = notesAt(t, p.sp, true), L = resLine(t, n), named = p.rs.filter(function (r) { return r.name; });
+      var ids = named.map(function (r) { return r.id; }), add = named.map(function (r) { return r.id + '=' + siteEnc(r.name); });
+      if (L) {   // an entry of the same residue replaced
+        var keep = L.items.filter(function (x) { return ids.indexOf(x.slice(0, x.indexOf('='))) < 0; });
+        if (keep.length !== L.items.length) { E.push([L.a, L.b, py.escape(add.concat(keep).join(' '))]); add = []; }
+      }
+      lineAdd(t, E, p.sp, true, n, L, RES_LINE, add);
+      named.forEach(function (r) { E.push([r.sp[0], r.sp[0] + r.tag.length, r.tag.replace(/\sname="[^"]*"/, '')]); });
+    });
+    return editsDone(t, E);
+  }
+  function sitesIn(t) {
+    var P = proteinsOf(t), E = [], named = {}, sp = siteSpecies(t), fromLine = {};
+    Object.keys(P).forEach(function (k) {   // the protein's own line first
+      var p = P[k], n = notesAt(t, p.sp, true), L = resLine(t, n);
+      if (!L) return;
+      var left = [];
+      L.items.forEach(function (x) {
+        var id = x.slice(0, x.indexOf('=')), r = p.rs.filter(function (q) { return q.id === id; })[0];
+        if (r && !r.name && named[k + '|' + id] == null) { named[k + '|' + id] = siteDec(x.slice(x.indexOf('=') + 1)); fromLine[k + '|' + id] = 1; } else left.push(x);
+      });
+      if (left.length !== L.items.length) lineSet(t, E, n, L, left, true);
+    });
+    sp.forEach(function (o) {   // where no line names a residue: its species' PTM entry of its symbol, in the residues' order
+      var L = ptmLine(t, notesAt(t, o.S.sp, o.S.inc)), rs = P[o.ref] ? P[o.ref].rs : [];
+      if (!L) return;
+      var left = L.items.slice();
+      rs.forEach(function (r) { var nm = named[o.ref + '|' + r.id], k = nm == null ? -1 : left.indexOf(symOf(o.st[r.id]) + '@' + nm); if (k >= 0) left.splice(k, 1); });
+      rs.forEach(function (r) {
+        if (r.name || named[o.ref + '|' + r.id] != null) return;
+        var sym = symOf(o.st[r.id]), k = left.findIndex(function (x) { return x.slice(0, x.indexOf('@')) === sym; });
+        if (k >= 0) named[o.ref + '|' + r.id] = left.splice(k, 1)[0].slice(sym.length + 1);
+      });
+    });
+    if (!Object.keys(named).length) return t;
+    sp.forEach(function (o) {   // each species' entries of the residues named taken out of its line
+      var n = notesAt(t, o.S.sp, o.S.inc), L = ptmLine(t, n);
+      if (!L) return;
+      var left = L.items.slice(), took = false;
+      (P[o.ref] ? P[o.ref].rs : []).forEach(function (r) {   // its entry by symbol and site, else (a state changed since) by site alone
+        var nm = named[o.ref + '|' + r.id], k = nm == null ? -1 : left.indexOf(symOf(o.st[r.id]) + '@' + nm);
+        if (k < 0 && nm != null && fromLine[o.ref + '|' + r.id]) k = left.findIndex(function (x) { return x.slice(x.indexOf('@') + 1) === nm; });
+        if (k >= 0) { left.splice(k, 1); took = true; }
+      });
+      if (took) lineSet(t, E, n, L, left, o.S.inc);
+    });
+    Object.keys(P).forEach(function (k) { P[k].rs.forEach(function (r) {
+      var nm = named[k + '|' + r.id];
+      if (nm == null) return;
+      var tag = r.tag.replace(/(\sid="[^"]*")/, '$1 name="' + esc(nm) + '"');   // after the id, where CellDesigner and MINERVA write it
+      E.push([r.sp[0], r.sp[0] + r.tag.length, tag]);
+    }); });
+    return editsDone(t, E);
+  }
+  function sitesState(t) {   // { drawn: a residue named on a protein a species names, hidden: a site sitesIn would draw }
+    var drawn = false;
+    if (/<celldesigner:modificationResidue\s[^>]*\sname="[^"]/.test(t)) {
+      var P = proteinsOf(t);
+      drawn = siteSpecies(t).some(function (o) { return P[o.ref] && P[o.ref].rs.some(function (r) { return r.name; }); });
+    }
+    return { drawn: drawn, hidden: !drawn && sitesIn(t) !== t };
+  }
   // a residue's place: its angle on the protein's reference (CellDesigner keeps it there, so every species of the
   // protein shows it at that place), in radians, 0 the right, pi/2 the top
   function residueMove(t, id, n, angle) {
@@ -2264,7 +2414,7 @@
   var api = { sbgnKinds: sbgnKinds, cdOnlyKinds: cdOnlyKinds, clipOut: clipOut, clipIn: clipIn, refs: refs, setRefs: setRefs, idsOf: idsOf, setIds: setIds, picture: picture, pictureOf: pictureOf, backgrounds: backgrounds, background: background, backgroundSet: backgroundSet, backgroundRemove: backgroundRemove, freeTexts: freeTexts, freeText: freeText, freeTextSet: freeTextSet, freeTextRemove: freeTextRemove, freeTextFit: freeTextFit, LOOK: LOOK, COMP: COMP, lineColour: lineColour, recolourLine: recolourLine, lineWidth: lineWidth, rewidthLine: rewidthLine, stoichiometry: stoichiometry, restoich: restoich, participants: participants, PROCESS: PROCESS, REDUCED: REDUCED, stimStyle: stimStyle, MODS: MODS, NEED: NEED, about: about, aliasInfo: aliasInfo, classColour: classColour, compartmentColour: compartmentColour, classColours: classColours, classSize: classSize, empty: empty, species: newSpecies, compartment: compartment, rename: rename, namePlace: namePlace, nameAt: nameAt, nameInfo: nameInfo, retype: retype, remove: remove, reaction: reaction, reduced: reduced,
     reactant: reactant, product: product, modifier: modifier, reactionType: reactionType, reversible: reversible, linkInfo: linkInfo, linkLine: linkLine, modifierType: modifierType, removeLine: removeLine,
     gate: gate, gateInput: gateInput, gateInputRemove: gateInputRemove, gateType: gateType, residue: residue, residueState: residueState,
-    residueRemove: residueRemove, residueName: residueName, residueMove: residueMove, structuralMove: structuralMove, features: features, STATES: STATES, placesFor: placesFor, ratioAngle: ratioAngle, bounds: bounds, proteinAliases: proteinAliases, joinKin: joinKin, structural: structural, info: info, infoUnit: infoUnit, INFO: INFO, homodimer: homodimer, look: look, restyle: restyle, recolourAll: recolourAll, colours: colours, cdName: cdName, joinable: joinable, join: join, leave: leave };
+    residueRemove: residueRemove, residueName: residueName, sitesOut: sitesOut, sitesIn: sitesIn, sitesState: sitesState, residueMove: residueMove, structuralMove: structuralMove, features: features, STATES: STATES, placesFor: placesFor, ratioAngle: ratioAngle, bounds: bounds, proteinAliases: proteinAliases, joinKin: joinKin, structural: structural, info: info, infoUnit: infoUnit, INFO: INFO, homodimer: homodimer, look: look, restyle: restyle, recolourAll: recolourAll, colours: colours, cdName: cdName, joinable: joinable, join: join, leave: leave };
   Object.keys(api).forEach(function (k) {   // a file in CellDesigner 4.0's layout written back in it (older, bare)
     var f = api[k];
     if (typeof f === 'function' && !/^[A-Z]/.test(k)) api[k] = function (t) { var r = f.apply(this, arguments); return typeof t === 'string' && older(t) ? bare(r) : r; };

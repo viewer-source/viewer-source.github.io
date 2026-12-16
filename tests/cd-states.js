@@ -6,8 +6,9 @@
 // the border to the right; Add structural state typed in its ellipse at the top middle of a monomer, moved to the bottom
 // by Add unit of information (N:2, chosen in its window); Open chosen in its window, undone; on a multimer a new
 // structural state at the bottom, a residue added then clear of it; the unit's window (CellDesigner's Edit Information: Prefix, then Label as a list for
-// pc, mt and ct, a text for N and free input) and its own menu (Edit, Change unit); the residue deleted by the Delete key and undone. Nothing is saved (no token). No
-// script error.
+// pc, mt and ct, a text for N and free input) and its own menu (Edit, Change unit); the residue deleted by the Delete key and undone.
+// The map's Show sites ticked first, so a site typed is written as the residue's name (tests/sites-per-map.js: hidden).
+// Nothing is saved (no token). No script error.
 //   node tests/cd-states.js [address] [viewer folder: its editor and renderers served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -38,6 +39,8 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
   await page.goto(url, { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+  if (await page.$eval('.m2-ed-pfoldb', function (e) { return e.getAttribute('aria-expanded') !== 'true'; })) { await page.click('.m2-ed-pfoldb'); await page.waitForTimeout(200); }
+  if (!(await page.$eval('.m2-ed-psites input', function (e) { return e.checked; }))) { await page.click('.m2-ed-psites input'); await page.waitForTimeout(600); }   // Show sites: the map's sites drawn
   var a0 = await ids(); await page.click('#m2-editwin button[data-make="cd:PROTEIN"]'); await page.mouse.click(1150, 300); await page.waitForTimeout(900);
   var p = (await ids()).filter(function (i) { return a0.indexOf(i) < 0; })[0];
   await page.keyboard.press('Escape');

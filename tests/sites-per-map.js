@@ -5,7 +5,8 @@
 // byte where the file started in the editor's form; on a map with no site it sets only the choice. Typing on a map hiding
 // its sites shows the whole text and keeps a typed site hidden; its value typed alone takes the site out. An opened file
 // keeps its sites as written. No script error.
-// SBGN-ML: the camk files of notes/check-files (shown and hidden) and a test-set map with no site, added by Add map from file.
+// SBGN-ML: the camk files of notes/check-files (shown and hidden) and a test-set map with no site; CellDesigner: a kept test
+// map with sites, the same hidden and a map with one protein (made here), all added by Add map from file.
 //   node tests/sites-per-map.js [base address] [viewer folder: its editor, renderers and page served in place of the site's] --data=<clone of the data repository>
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js'), DP = require('@xmldom/xmldom').DOMParser;
@@ -170,6 +171,63 @@ function viewerHunks(dir) {   // the working tree's changes to the page, applied
   for (var u = 0; u < 3 && (await file()) !== n1; u++) await undo();   // the typing, and the circle added
   await undo();
   ok('undo: the file back, unticked', (await file()) === n0 && !(await row()).on);
+
+  console.log('-- CellDesigner, a file showing its sites');
+  var cdState = function () { return page.evaluate(function () { return window.cd_make.sitesState(window.m2EditNow().text); }); };
+  var cdNames = function (t) { return (t.match(/<celldesigner:modificationResidue\s[^>]*\sname="[^"]/g) || []).length; };
+  await OM.open(page, base, 'sites-aspirin-2023-celldesigner'); await edit();
+  var c0 = await file(); r = await row();
+  ok('the row: shown, ticked, not greyed', r && r.seen && r.on && !r.off, JSON.stringify(r));
+  await flip();
+  var c1 = await file(), s1 = await cdState();
+  ok('a click: unticked, every drawn name moved into the notes (PTM line, the protein\'s residue sites)', !(await row()).on && !s1.drawn && s1.hidden && /PTM: /.test(c1) && /Residue sites: /.test(c1));
+  await undo();
+  ok('undo: the file back byte for byte, ticked', (await file()) === c0 && (await row()).on);
+  await redo();
+  ok('redo: hidden again', (await file()) === c1);
+  await flip();
+  var c2 = await file();
+  var noCanvas = function (t) { return t.replace(/<celldesigner:modelDisplay [^>]*>/, ''); };   // the canvas size, fitted by any change the editor writes
+  ok('a click back: every site drawn again, the file byte for byte as it was (its canvas size apart)', (await row()).on && noCanvas(c2) === noCanvas(c0), cdNames(c2) + ' names of ' + cdNames(c0));
+
+  console.log('-- CellDesigner, a file hiding its sites');
+  var tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'sites-')), cdHid = path.join(tmp, 'sites-aspirin-hidden-v01.xml'), cdNone = path.join(tmp, 'no-sites-v01.xml');
+  global.DOMParser = DP;
+  var mk = require(path.join(here, 'renderers/converter/cd_make.js'));
+  fs.writeFileSync(cdHid, mk.sitesOut(c0));
+  var e0 = mk.empty({ W: 900, H: 600 }); fs.writeFileSync(cdNone, mk.species(e0, { cls: 'PROTEIN', name: 'EGFR', box: [100, 100, 120, 60] }).text);
+  await OM.byFile(page, base, cdHid); await edit();
+  var d0 = await file(); r = await row();
+  ok('the row: shown, unticked, not greyed', r && r.seen && !r.on && !r.off, JSON.stringify(r));
+  await flip();
+  ok('a click: every site drawn', (await row()).on && (await cdState()).drawn);
+  await undo();
+  ok('undo: the file back byte for byte', (await file()) === d0 && !(await row()).on);
+
+  console.log('-- CellDesigner, a map with no site');
+  await OM.byFile(page, base, cdNone); await edit();
+  var z0 = await file(); r = await row();
+  ok('the row: shown, unticked, not greyed', r && r.seen && !r.on && !r.off, JSON.stringify(r));
+  await flip();
+  ok('a click: ticked, the file unchanged', (await row()).on && (await file()) === z0);
+  await undo();
+  ok('undo: unticked', !(await row()).on);
+  var pr = (await page.$$eval('#m2-img [data-n]', function (l) { return l.map(function (x) { var r = x.getBoundingClientRect(); return [x.getAttribute('data-n'), r.left, r.top, r.width, r.height]; }); })).filter(function (x) { return x[3] > 60; })[0];
+  if (pr) {
+    var C = [pr[1] + pr[3] / 2, pr[2] + pr[4] / 2], B = [pr[1] + pr[3] / 2, pr[2] + pr[4] - 1];
+    await esc(); await page.mouse.click(C[0], C[1], { button: 'right' }); await page.waitForTimeout(300); await page.click('.m2-cx button:text-is("Add state variable")'); await page.waitForTimeout(900);
+    await page.mouse.dblclick(B[0], B[1]); await page.waitForSelector('.m2-cdsv', { timeout: 3000 }).catch(function () {}); await page.waitForTimeout(200);
+    if (await page.$('.m2-cdsv')) { await page.fill('.m2-cdsv input', 'Y705'); await page.press('.m2-cdsv input', 'Enter'); await page.waitForTimeout(900); }
+  }
+  var z1 = await file();
+  ok('a site typed on the unticked map: kept hidden', !!pr && cdNames(z1) === 0 && /PTM: @Y705/.test(z1) && /Residue sites: \S+=Y705/.test(z1), (z1.match(/PTM: [^<\n]*|Residue sites: [^<\n]*/g) || []).join(' | '));
+  await esc();
+  if (pr) { await page.mouse.dblclick(B[0], B[1]); await page.waitForSelector('.m2-cdsv', { timeout: 3000 }).catch(function () {}); await page.waitForTimeout(200); }
+  ok('its window shows the site', (await page.$eval('.m2-cdsv input', function (e) { return e.value; }).catch(function () { return null; })) === 'Y705');
+  await esc();
+  await flip();
+  var z2 = await file();
+  ok('a click: the site drawn, the notes as before', (await row()).on && /name="Y705"/.test(z2) && !/PTM:|Residue sites:/.test(z2));
 
   ok('no page errors', !errs.length, errs.slice(0, 3).join(' | '));
   console.log(bad ? bad + ' WRONG' : 'all ok');

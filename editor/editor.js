@@ -4515,6 +4515,10 @@
       join: cdJoin(),
       line: cdLine(),
       sv: cdSv(),
+      sites: { ok: cdSitesOk, on: cdSitesOn, set: cdSitesSet, full: function() {
+        return null;
+      }, typed: function() {
+      } },
       square: function(id) {
         var m = /^(.*)\|proc$/.exec(id);
         return m ? m[1] : null;
@@ -4739,7 +4743,7 @@
     return shared.cdStrictMemo[1];
   }
   function cdFill() {
-    [".m2-ed-pnot", ".m2-ed-plook", ".m2-ed-pprot", ".m2-ed-pcdc", ".m2-ed-psbgn", ".m2-ed-ppre", ".m2-ed-psites"].forEach(function(c) {
+    [".m2-ed-pnot", ".m2-ed-plook", ".m2-ed-pprot", ".m2-ed-pcdc", ".m2-ed-psbgn", ".m2-ed-ppre"].forEach(function(c) {
       pal.querySelector(c).hidden = true;
     });
     pal.querySelector(".m2-ed-pnot").style.display = "none";
@@ -4747,6 +4751,7 @@
     hy.hidden = false;
     if (hyc.checked !== strict) hyc.checked = strict;
     cdInfo(hy, true);
+    sitesRow();
     styleRow();
     cdColsRow();
     cdBgRows();
@@ -4813,7 +4818,7 @@
         var all = palStore(), id = palId();
         shared.cdStrictMemo = [id, e.target.checked];
         if (id) {
-          all[id] = { lang: "pd", look: "rn", strict: e.target.checked };
+          all[id] = Object.assign({}, all[id], { lang: "pd", look: "rn", strict: e.target.checked });
           try {
             localStorage.setItem(PAL_KEY, JSON.stringify(all));
           } catch (er) {
@@ -4823,6 +4828,49 @@
       shared.palShown = null;
       palShow();
     });
+  }
+  var cdSitesMemo;
+  function cdSitesOk() {
+    return cdPal() && !!cdMk.sitesState;
+  }
+  function cdSitesSt() {
+    var s = shared.cd.base;
+    if (!cdSitesMemo || cdSitesMemo[0] !== s) {
+      var st = { drawn: false, hidden: false };
+      try {
+        st = cdMk.sitesState(s);
+      } catch (e) {
+      }
+      cdSitesMemo = [s, st];
+    }
+    return cdSitesMemo[1];
+  }
+  function cdSitesOn() {
+    if (!cdSitesOk()) return false;
+    var st = cdSitesSt(), k = palStore()[palId()];
+    return st.drawn || !st.hidden && !!(k && k.sites === true);
+  }
+  function cdSitesSet(on2) {
+    if (!cdSitesOk() || cdSitesOn() === on2) return false;
+    var st = cdSitesSt();
+    if (st.drawn || st.hidden) return cdApply(function(t) {
+      return on2 ? cdMk.sitesIn(t) : cdMk.sitesOut(t);
+    }, [], null, on2 ? "sites shown" : "sites hidden");
+    palDid([PAL_KEY], function() {
+      var all = palStore(), id = palId();
+      if (!id) return;
+      all[id] = Object.assign({}, all[id]);
+      if (on2) all[id].sites = true;
+      else delete all[id].sites;
+      try {
+        localStorage.setItem(PAL_KEY, JSON.stringify(all));
+      } catch (e) {
+      }
+    });
+    return true;
+  }
+  function cdSitesHid() {
+    return cdSitesOk() && !cdSitesOn() && cdSitesSt().hidden;
   }
   function cdApply(fn, sel2, selLines, name2) {
     keyFlush();
@@ -6582,6 +6630,16 @@
     if (res) cdMk.STATES.forEach(function(s) {
       sel2.appendChild(new Option(s, s));
     });
+    var siteNow = function(kk) {
+      var g = feat(), r = g && g.residues[kk];
+      if (!r || r.name || !cdSitesHid()) return r ? r.name || "" : "";
+      try {
+        var h = cdMk.features(cdMk.sitesIn(shared.cd.base), id).residues[kk];
+        return h ? h.name || "" : "";
+      } catch (e) {
+        return "";
+      }
+    };
     var rid = res ? f.residues[k].id : null;
     var pendOf = function() {
       return shared.cdPend && shared.cdPend.id === id && shared.cdPend.kind === kind ? shared.cdPend : null;
@@ -6595,7 +6653,7 @@
       if (fixed()) lab.value = f.info ? f.info.label : lab.options[0].value;
       else inp.value = f.info ? f.info.label : "";
     } else if (res) {
-      inp.value = f.residues[k].name || "";
+      inp.value = siteNow(k);
       sel2.value = f.residues[k].state || "empty";
     } else {
       var now = f.structural ? f.structural.text : "";
@@ -6619,6 +6677,12 @@
     };
     var write2 = function(fn) {
       if (!live()) return;
+      if (res && cdSitesOk() && !cdSitesOn()) {
+        var f0 = fn;
+        fn = function(t) {
+          return cdMk.sitesOut(f0(cdMk.sitesIn(t)));
+        };
+      }
       if (res && (k = kNow()) < 0) {
         T.done(false);
         return;
@@ -6633,8 +6697,9 @@
       paint();
     };
     var site2 = function() {
-      var kk = kNow(), r = kk < 0 ? null : feat().residues[kk], v = inp.value.trim();
-      if (r && v !== (r.name || "")) write2(function(t) {
+      var kk = kNow(), v = inp.value.trim();
+      if (kk < 0 || v === siteNow(kk)) return;
+      write2(function(t) {
         return cdMk.residueName(cdMk.joinKin(t, id), id, k, v);
       });
     };

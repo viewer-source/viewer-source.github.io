@@ -4,7 +4,7 @@ import { bx, liveOff, sizeOff, unshift } from './live.js';
 import { cdHo, cdJs, cdMk, cdNow, cdPicKeep, cdPicUrl, cdRebuild, nodePlaces } from './celldesigner.js';
 import { glyphMid, nodeCentre } from './geometry.js';
 import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table, as on the SBGN maps (create.js ruleSays)
-import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
+import { sitesRow, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
 
     // ---------- the CellDesigner palette (editor/src/cdcreate.js) ----------
     // The CellDesigner palette, writing the CellDesigner file directly: on a CellDesigner map with Settings, Editing on Full, the Edit
@@ -98,12 +98,12 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       return shared.cdStrictMemo[1];
     }
     function cdFill() {
-      ['.m2-ed-pnot', '.m2-ed-plook', '.m2-ed-pprot', '.m2-ed-pcdc', '.m2-ed-psbgn', '.m2-ed-ppre', '.m2-ed-psites'].forEach(function (c) { pal.querySelector(c).hidden = true; });   // no PD and AF on a CellDesigner map
+      ['.m2-ed-pnot', '.m2-ed-plook', '.m2-ed-pprot', '.m2-ed-pcdc', '.m2-ed-psbgn', '.m2-ed-ppre'].forEach(function (c) { pal.querySelector(c).hidden = true; });   // no PD and AF on a CellDesigner map
       pal.querySelector('.m2-ed-pnot').style.display = 'none';   // a row: its display wins over hidden
       var hy = pal.querySelector('.m2-ed-pstrict'), hyc = hy.querySelector('input'), strict = cdStrict();
       hy.hidden = false;
       if (hyc.checked !== strict) hyc.checked = strict;   // Process Description only
-      cdInfo(hy, true);
+      cdInfo(hy, true); sitesRow();
       styleRow(); cdColsRow(); cdBgRows(); cdFtRows();   // the map's choices, then its background images (Background); a free text selected: its rows first
       var k = 'cd' + (strict ? 'S' : '');
       if (shared.palShown === k) return;
@@ -135,12 +135,41 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       palDid([PAL_KEY], function () {
         var all = palStore(), id = palId();
         shared.cdStrictMemo = [id, e.target.checked];
-        if (id) { all[id] = { lang: 'pd', look: 'rn', strict: e.target.checked }; try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (er) {} }
+        if (id) { all[id] = Object.assign({}, all[id], { lang: 'pd', look: 'rn', strict: e.target.checked }); try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (er) {} }
       });
       shared.palShown = null; palShow();
     });
     }
 
+    // Show sites on a CellDesigner map (notes/sites-per-map.md): drawn as the file has them, a residue's name or its site
+    // kept in the notes (cd_make sitesOut, sitesIn); ticked while any is drawn, on a map with none the map's choice kept
+    // in this browser with its other palette choices (unticked by default). A click moves every site one way, one undo step
+    var cdSitesMemo;   // [file, { drawn, hidden }]
+    function cdSitesOk() { return cdPal() && !!cdMk.sitesState; }
+    function cdSitesSt() {
+      var s = shared.cd.base;
+      if (!cdSitesMemo || cdSitesMemo[0] !== s) { var st = { drawn: false, hidden: false }; try { st = cdMk.sitesState(s); } catch (e) {} cdSitesMemo = [s, st]; }
+      return cdSitesMemo[1];
+    }
+    function cdSitesOn() {
+      if (!cdSitesOk()) return false;
+      var st = cdSitesSt(), k = palStore()[palId()];
+      return st.drawn || (!st.hidden && !!(k && k.sites === true));
+    }
+    function cdSitesSet(on) {
+      if (!cdSitesOk() || cdSitesOn() === on) return false;
+      var st = cdSitesSt();
+      if (st.drawn || st.hidden) return cdApply(function (t) { return on ? cdMk.sitesIn(t) : cdMk.sitesOut(t); }, [], null, on ? 'sites shown' : 'sites hidden');
+      palDid([PAL_KEY], function () {
+        var all = palStore(), id = palId();
+        if (!id) return;
+        all[id] = Object.assign({}, all[id]);
+        if (on) all[id].sites = true; else delete all[id].sites;
+        try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (e) {}
+      });
+      return true;
+    }
+    function cdSitesHid() { return cdSitesOk() && !cdSitesOn() && cdSitesSt().hidden; }   // a map whose sites are kept in its notes
     // a change made by the palette: the new CellDesigner text the file, the editor's GraphML made again from it, one undo
     // step; sel the node ids, selLines the line ids (a reaction's id: its main line) selected after it, either a function
     // giving them once fn has run; name the step's (shared.lastChange)
@@ -1361,6 +1390,11 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         lrow.hidden = !fixed(); row.hidden = fixed();
       };
       if (res) cdMk.STATES.forEach(function (s) { sel.appendChild(new Option(s, s)); });   // CellDesigner's names as its list writes them
+      var siteNow = function (kk) {   // the residue's site: its name, or on a map hiding its sites the one its notes keep
+        var g = feat(), r = g && g.residues[kk];
+        if (!r || r.name || !cdSitesHid()) return r ? r.name || '' : '';
+        try { var h = cdMk.features(cdMk.sitesIn(shared.cd.base), id).residues[kk]; return h ? h.name || '' : ''; } catch (e) { return ''; }
+      };
       var rid = res ? f.residues[k].id : null;   // the residue by its id: another one removed or an undo moves its index
       var pendOf = function () { return shared.cdPend && shared.cdPend.id === id && shared.cdPend.kind === kind ? shared.cdPend : null; };
       if (ui) {
@@ -1368,7 +1402,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         sel.value = f.info ? f.info.prefix : 'pc'; labels();
         if (fixed()) lab.value = f.info ? f.info.label : lab.options[0].value; else inp.value = f.info ? f.info.label : '';
       }
-      else if (res) { inp.value = f.residues[k].name || ''; sel.value = f.residues[k].state || 'empty'; }
+      else if (res) { inp.value = siteNow(k); sel.value = f.residues[k].state || 'empty'; }
       else {
         var now = f.structural ? f.structural.text : '';
         sel.value = /^(open|closed)$/.test(now) ? now : '';
@@ -1384,6 +1418,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
       };
       var write = function (fn) {
         if (!live()) return;
+        if (res && cdSitesOk() && !cdSitesOn()) { var f0 = fn; fn = function (t) { return cdMk.sitesOut(f0(cdMk.sitesIn(t))); }; }   // a map hiding its sites: the residue's site and state written, its notes kept in step
         if (res && (k = kNow()) < 0) { T.done(false); return; }   // removed meanwhile: nothing written
         cdApply(fn, []);
         var j = jOf();
@@ -1391,8 +1426,9 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         shared.svSel = j < 0 ? null : { id: id, j: j }; paint();
       };
       var site = function () {   // the site as typed, when it differs
-        var kk = kNow(), r = kk < 0 ? null : feat().residues[kk], v = inp.value.trim();
-        if (r && v !== (r.name || '')) write(function (t) { return cdMk.residueName(cdMk.joinKin(t, id), id, k, v); });
+        var kk = kNow(), v = inp.value.trim();
+        if (kk < 0 || v === siteNow(kk)) return;
+        write(function (t) { return cdMk.residueName(cdMk.joinKin(t, id), id, k, v); });   // kept hidden on a map hiding its sites (write)
       };
       var put = function (v) {   // the structural state's text written (a new one on every copy, each at its own free place), or none
         var pend = pendOf();
@@ -2484,4 +2520,4 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run20b(); __run21(); __run22(); __run23(); __run24(); __run25(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); __run63(); __run64(); __run33(); __run65(); }   // the part's statements, in their order
-    export { CD_DEF_KEY, CD_GATE, cdBgItems, cdCardDown, cdCheck, cdClick, cdClsOf, cdDeleteItem, cdDragGate, cdFeat, cdFill, cdFront, cdGateMarks, cdGateOf, cdGhost, cdHow, cdInfo, cdItems, cdKind, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMake, cdMoveSays, cdNameDown, cdNameOf, cdOnLine, cdOverMarks, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen, PF_CD };
+    export { CD_DEF_KEY, cdSitesOk, cdSitesOn, cdSitesSet, CD_GATE, cdBgItems, cdCardDown, cdCheck, cdClick, cdClsOf, cdDeleteItem, cdDragGate, cdFeat, cdFill, cdFront, cdGateMarks, cdGateOf, cdGhost, cdHow, cdInfo, cdItems, cdKind, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMake, cdMoveSays, cdNameDown, cdNameOf, cdOnLine, cdOverMarks, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen, PF_CD };
