@@ -135,6 +135,9 @@ page, so its styles keep the base they were made on).
   #m2-split-h > div::after { content: ''; position: absolute; top: 50%; left: 50%; width: 20px; height: 4px; margin: -2px 0 0 -10px;
     background: radial-gradient(circle, var(--m2-grip-h) 1.5px, transparent 2px) center / 8px 4px repeat-x; }
   #m2-view:fullscreen + #m2-split-h, #m2-view:-webkit-full-screen + #m2-split-h { display: none; }
+  /* Map text in a window: nothing is under the map, so no separator under it: the map window and the panels beside it
+     reach the bottom of the browser window */
+  .m2-text-win #m2-split-h { display: none; }
   body.m2-splitting-h, body.m2-splitting-h * { cursor: row-resize !important; user-select: none; }
   .m2-list-shut .m2-nav { display: none; }
   .m2-below #m2-view { max-height: calc(200vh / var(--zoom, 1)); }   /* dragged taller than the window, up to twice its height; nothing under it is hidden */
@@ -3018,6 +3021,15 @@ page, so its styles keep the base they were made on).
     if (k !== heightKey) { heightKey = k; userH = null; try { userH = parseFloat(localStorage.getItem(k)) || null; } catch (e) {} }
     var ROW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m2-below-view')) || 56;
     var top = (view.getBoundingClientRect().top + window.scrollY) / pz();
+    // Map text in a window: the map window to 8 px above the browser window's bottom, below it only the download row
+    // where the style shows one; no dragged height (kept for Under the map)
+    if (document.querySelector('.m2.m2-text-win')) {
+      var dlr = document.getElementById('m2-downloads');
+      if (!dlr || !dlr.offsetHeight) ROW = 8;
+      autoH = Math.round(Math.max(300, winH() / pz() - top - ROW)) + 'px';
+      view.style.height = autoH;
+      return;
+    }
     // the height dragged by the reader, from 300 px up to twice the window's height, the page scrolling; nothing under
     // the map is hidden, the download row, the title and the text follow it (the window
     // simply grows)
@@ -3788,7 +3800,7 @@ page, so its styles keep the base they were made on).
   }
   (function () { var s = document.getElementById('m2-set-mtext'); s.addEventListener('change', function () { if (pressedOn === s) s.blur(); setMText(s.value); }); })();
   document.getElementById('m2-set-mtext').value = MTEXT;
-  if (MTEXT === 'window') mtextPlace();
+  if (MTEXT === 'window') { mtextPlace(); window.dispatchEvent(new Event('resize')); }
   document.getElementById('m2-tw-close').addEventListener('click', function () { textWin(false); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && twBox.classList.contains('m2-open')) { textWin(false); e.stopImmediatePropagation(); }

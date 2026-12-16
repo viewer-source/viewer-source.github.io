@@ -1,0 +1,100 @@
+// Map text In a window: nothing is under the map, so the map window, the list on the left and the Edit panel on the
+// right reach 8 px above the browser window's bottom; no separator under the map, the page does not scroll, a height
+// dragged under Under the map is not used (and comes back with Under the map); a taller or shorter browser window is
+// followed; Cmd+Z of the setting gives the same heights back.
+//   node tests/map-full-height.js [base address] [--local]
+var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
+var NOISE = require('./lib/noise.js');
+var args = process.argv.slice(2).filter(function (a) { return a !== '--local'; });
+var base = args[0] || 'https://viewer-source.github.io/', MAP = 'test-glycolysis-sbgn';
+var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
+function viewerHunks() {   // [old, new] pieces of the page's include changed since REV (default HEAD), to apply to the live page's text
+  var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString();
+  var out = [];
+  d.split(/\n(?=@@ )/).slice(1).forEach(function (h) {
+    var o = [], n = [];
+    h.split('\n').slice(1).forEach(function (l) {
+      if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1));
+    });
+    out.push([o.join('\n'), n.join('\n')]);
+  });
+  return out;
+}
+var bad = 0, errs = [];
+function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); }
+(async function () {
+  var b = await chromium.launch(), H = 900;
+  var ctx = await b.newContext({ viewport: { width: 1400, height: H } }), page = await ctx.newPage();
+  page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
+  // a height dragged earlier under Under the map, kept in this browser
+  await page.addInitScript(function () { if (!sessionStorage.getItem('fh-set')) { sessionStorage.setItem('fh-set', '1'); localStorage.setItem('atlas-view-height:/', '420'); } });
+  if (local) {
+    var hunks = viewerHunks();
+    await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
+      var res = await r.fetch(), t = await res.text(), miss = 0;
+      hunks.forEach(function (h) { if (t.indexOf(h[0]) < 0) miss++; else t = t.replace(h[0], function () { return h[1]; }); });
+      if (miss) console.log('WRONG the viewer\'s changes did not apply to the page (' + miss + ' of ' + hunks.length + ')');
+      r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
+    });
+  }
+  var load = async function (first) {
+    if (first) await page.goto(base + '#' + MAP, { waitUntil: 'load' }); else await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.width && document.getElementById('m2-title').textContent; }, null, { timeout: 30000 });
+    await page.waitForTimeout(1500);
+  };
+  var m = function () {
+    return page.evaluate(function () {
+      var bot = function (s) { var e = document.querySelector(s); return e && e.getClientRects().length ? Math.round(e.getBoundingClientRect().bottom) : null; };
+      var sh = document.querySelector('#m2-split-h > div');
+      return { view: bot('#m2-view'), h: parseFloat(document.getElementById('m2-view').style.height), list: bot('#m2-split'), nav: bot('.m2-nav'),
+        ep: bot('#m2-epanel-in'), sep: !!(sh && sh.getClientRects().length && sh.getBoundingClientRect().height),
+        scroll: document.documentElement.scrollHeight - window.innerHeight, win: window.innerHeight };
+    });
+  };
+  var openSet = async function () { if (!(await page.$eval('#m2-set-mtext', function (s) { return !!s.offsetParent; }))) { await page.click('#m2-rail .m2-ri[data-win="set"]'); await page.waitForTimeout(300); } };
+  var full = function (a, what) {
+    ok(what + ': the map window ends 8 px above the browser window\'s bottom', Math.abs(a.view - (a.win - 8)) <= 2, JSON.stringify(a));
+    ok(what + ': no separator under the map', !a.sep);
+    ok(what + ': the page does not scroll', a.scroll <= 1, 'scrolls ' + a.scroll);
+  };
+  await load(true);
+  var a = await m();
+  ok('Under the map: the dragged height kept', Math.abs(a.h - 420) <= 2, JSON.stringify(a));
+  ok('Under the map: the separator under the map', a.sep);
+  await openSet();
+  await page.selectOption('#m2-set-mtext', 'window'); await page.waitForTimeout(600);
+  a = await m(); full(a, 'In a window');
+  ok('In a window: the left column (Settings open) ends with the map window', a.list !== null && Math.abs(a.list - a.view) <= 2, JSON.stringify(a));
+  ok('In a window: the left panel reaches no further than the map window', a.nav === null || a.nav <= a.view + 1, JSON.stringify(a));
+  // the Edit panel on the right
+  await page.click('#m2-rail .m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);
+  a = await m(); full(a, 'Edit panel open');
+  ok('Edit panel open: it reaches no further than the map window', a.ep !== null && a.ep <= a.view + 1, JSON.stringify(a));
+  // the wheel over the map does not move the page
+  await page.mouse.move(700, 500); await page.mouse.wheel(0, 400); await page.waitForTimeout(400);
+  ok('the wheel leaves the page where it is', (await page.evaluate(function () { return window.scrollY; })) === 0);
+  // the browser window taller, then shorter
+  await page.setViewportSize({ width: 1400, height: 1100 }); await page.waitForTimeout(600);
+  full(await m(), 'browser window taller');
+  await page.setViewportSize({ width: 1400, height: 760 }); await page.waitForTimeout(600);
+  full(await m(), 'browser window shorter');
+  await page.setViewportSize({ width: 1400, height: H }); await page.waitForTimeout(600);
+  // kept on reloading
+  await load(false);
+  full(await m(), 'after a reload');
+  // back to Under the map: the dragged height and the separator come back
+  await openSet();
+  await page.selectOption('#m2-set-mtext', 'below'); await page.waitForTimeout(600);
+  a = await m();
+  ok('back to Under the map: the dragged height again', Math.abs(a.h - 420) <= 2, JSON.stringify(a));
+  ok('back to Under the map: the separator again', a.sep);
+  // Cmd+Z undoes the setting: full height again
+  await page.mouse.click(5, H - 5);
+  await page.keyboard.press('Meta+z'); await page.waitForTimeout(600);
+  if ((await page.$eval('#m2-set-mtext', function (s) { return s.value; })) !== 'window') { await page.keyboard.press('Control+z'); await page.waitForTimeout(600); }
+  ok('Cmd+Z: In a window again', (await page.$eval('#m2-set-mtext', function (s) { return s.value; })) === 'window');
+  full(await m(), 'after Cmd+Z');
+  ok('no page errors', !errs.length, errs.join(' | '));
+  console.log(bad ? bad + ' WRONG' : 'all ok');
+  await b.close(); process.exit(bad ? 1 : 0);
+})();
