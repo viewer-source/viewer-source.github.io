@@ -723,15 +723,17 @@
   // Description only: no reduced notation) and cd-compatible="on" (CellDesigner compatible: only what CellDesigner can
   // hold), 'off' when unticked; none written: the editor's own value for this map in this browser, as before. They
   // change nothing drawn.
-  function choicesOf(S, t) {   // the map's choices: { association, clones, colour, strict, pdOnly, cdc }
+  // sites="on" or "off": whether the sites of a map with none yet are drawn (sitesState); the map's sites themselves say it
+  // once it has some
+  function choicesOf(S, t) {   // the map's choices: { association, clones, colour, strict, pdOnly, cdc, sites }
     var d = drawingOf(S.doc), a = d && d.getAttribute('association'), c = d && d.getAttribute('clones'), col = d && d.getAttribute('clone-colour');
     var on3 = function (k) { var v = d && d.getAttribute(k); return v === 'on' ? true : v === 'off' ? false : null; };
     return { association: a === 'on' ? true : a === 'off' ? false : /class\s*=\s*["'](association|dissociation)["']/.test(t) && bindingStyle(S),
              clones: c === 'on' ? true : c === 'off' ? false : /<([\w.-]+:)?clone[\s/>]/.test(t),
-             colour: col && COLOUR_RE.test(col) ? col.toUpperCase() : null, strict: on3('strict-sbgn'), pdOnly: on3('pd-only'), cdc: on3('cd-compatible') };
+             colour: col && COLOUR_RE.test(col) ? col.toUpperCase() : null, strict: on3('strict-sbgn'), pdOnly: on3('pd-only'), cdc: on3('cd-compatible'), sites: on3('sites') };
   }
   function choices(t, opt) { return choicesOf(sbgn(t, opt), t); }
-  function setChoice(t, k, v, opt) {   // k: association, clones, strict-sbgn, pd-only or cd-compatible ('on', 'off'), clone-colour (a colour; null: none)
+  function setChoice(t, k, v, opt) {   // k: association, clones, strict-sbgn, pd-only, cd-compatible or sites ('on', 'off'; null: none), clone-colour (a colour; null: none)
     var S = sbgn(t, opt), d = drawingOf(S.doc), T = new Tags(t, S.doc);
     if (d) { if (v == null) T.unset(d, k); else T.set(d, k, v); return T.text(); }
     if (v == null) return t;
@@ -4436,6 +4438,35 @@
     });
     return any ? T.text() : t;
   }
+  // the map's sites: drawn (a state variable with its site) and hidden (a site kept on the glyph, sitesIn would draw it)
+  function sitesState(t, opt) {
+    var drawn = /<([\w.-]+:)?state\s[^>]*\bvariable\s*=\s*("[^"]|'[^'])/.test(t);
+    return { drawn: drawn, hidden: !drawn && sitesIn(t, opt) !== t };
+  }
+  // the site kept hidden for glyph gid's j-th state variable (value@site, as sitesIn would draw it: its own link, else a
+  // link or a PTM site of its value), or null; drop: the text with that site taken out
+  function siteOf(t, gid, j, drop, opt) {
+    var doc = new (DP(opt))().parseFromString(t, 'application/xml'), T = new Tags(t, doc), g = null;
+    Array.prototype.some.call(doc.getElementsByTagName('*'), function (e) { if (e.localName === 'glyph' && e.getAttribute('id') === gid) g = e; return !!g; });
+    var sv = g && svsOf(g)[j], st = sv && kid(sv, 'state');
+    if (!st || st.getAttribute('variable')) return drop ? t : null;
+    var val = st.getAttribute('value') || '', id = sv.getAttribute('id') || '', r = rdfOf(g), k, at = -1;
+    var valOf = function (x) { return x.slice(0, x.indexOf('@')); };
+    for (k = 0; k < r.items.length && at < 0; k++) if (r.items[k].sv === id && valOf(r.items[k].full) === val) at = k;
+    for (k = 0; k < r.items.length && at < 0; k++) if (valOf(r.items[k].full) === val) at = k;
+    if (at >= 0) {
+      if (!drop) return r.items[at].full;
+      siteWrite(T, r, r.items.filter(function (x, i) { return i !== at; })); return T.text();
+    }
+    var shown = svsOf(g).map(function (c) { var s = kid(c, 'state'), v = s && s.getAttribute('variable'); return v ? (s.getAttribute('value') || '') + '@' + v : null; });
+    var p = ptmOf(T, g), left = p.sites.filter(function (x) { return shown.indexOf(x) < 0; }), pk = -1;
+    for (k = 0; k < left.length && pk < 0; k++) if (valOf(left[k]) === val) pk = k;
+    if (pk < 0) return drop ? t : null;
+    if (!drop) return left[pk];
+    var gone = p.sites.indexOf(left[pk]);
+    ptmWrite(T, g, p, p.sites.filter(function (x, i) { return i !== gone; }), g.prefix ? g.prefix + ':' : '');
+    return T.text();
+  }
   function sitesIn(t, opt) {
     if (t.charCodeAt(0) === 0xFEFF) return '﻿' + sitesIn(t.slice(1), opt);
     var doc = new (DP(opt))().parseFromString(t, 'application/xml'), T = new Tags(t, doc), any = false;
@@ -4852,7 +4883,7 @@
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,
-              countOf: countOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesOut: sitesOut, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
+              countOf: countOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesState: sitesState, siteOf: siteOf, sitesOut: sitesOut, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
   // the changes that add, change or take away state variables, and a draft read over an older GraphML, then every
   // state variable at the map's width (svFit)
   ['graphml', 'add', 'state', 'stateValue', 'stateDelete', 'remove', 'kind'].forEach(function (n) {

@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { drag, layout, paint, parse, render, setText, src, warn } from './core.js';
+import { commit, drag, layout, paint, parse, render, setText, src, srcEd, warn } from './core.js';
 import { liveY, yr } from './drawing.js';
 import { sbJs, sbScript, sbpy } from './engines.js';
 
@@ -239,6 +239,37 @@ import { sbJs, sbScript, sbpy } from './engines.js';
       if (/NoneType|^(TypeError|AttributeError|KeyError|IndexError|ValueError)\b/.test(m)) return 'a glyph or arc lacks its class, id or box (SBGN-ML requires them)';
       return m;
     }
+    // Show sites (notes/sites-per-map.md): drawn as the file has them, a state variable's site or a site kept on its glyph
+    // (sbgn_edit sitesOut, sitesIn); the row ticked while any is drawn, on a map with none the file's own choice
+    // (sites on the drawing extension; none: unticked). A click moves every site one way, or on a map with none sets the
+    // choice: one undo step. A site typed on a map that hides them is kept hidden
+    var sitesMemo;   // [file, ticked]
+    function sitesOk() { return !!shared.sb && !!sbJs && !!sbJs.sitesState && isSb(shared.sb.base || ''); }
+    function sitesOn() {
+      if (!sitesOk()) return false;
+      var s = srcEd();
+      if (!sitesMemo || sitesMemo[0] !== s) { var st = { drawn: false, hidden: false }, ch = {}; try { st = sbJs.sitesState(s); ch = sbJs.choices(s); } catch (e) {} sitesMemo = [s, st.drawn || (!st.hidden && ch.sites === true)]; }
+      return sitesMemo[1];
+    }
+    function sitesSet(on) {
+      if (!sitesOk() || sitesOn() === on) return false;
+      var sb = shared.sb, s = srcEd(), f2, t2, st, ch;
+      try {
+        st = sbJs.sitesState(s); ch = sbJs.choices(s);
+        f2 = st.drawn || st.hidden ? (on ? sbJs.sitesIn(s) : sbJs.sitesOut(s)) : s;
+        if (ch.sites != null || !(st.drawn || st.hidden)) f2 = sbJs.setChoice(f2, 'sites', on ? 'on' : (st.drawn || st.hidden) ? 'off' : null);   // a map with none: unticked is no choice written
+        t2 = f2 === s ? shared.text : sbJs.graphml(f2, shared.text);
+      } catch (err) { warn('Not changed (' + (err && err.message || err) + ').'); return false; }
+      if (f2 === s) return false;
+      return commit(t2, { name: on ? 'sites shown' : 'sites hidden', write: function () { sb.base = f2; shared.sbLast = null; setText(t2); } });
+    }
+    function sitesFull(id, j) { if (!sitesOk() || sitesOn()) return null; try { return sbJs.siteOf(srcEd(), id, j); } catch (e) { return null; } }   // a hidden site's whole text, typed over
+    function sitesTyped(id, j, v) {   // after a state variable typed or given a site (v holding @) on a map hiding its sites: the site kept hidden, else taken out
+      var sb = shared.sb, s = srcEd(), f2;
+      try { f2 = v.indexOf('@') >= 0 ? sbJs.sitesOut(s) : sbJs.siteOf(s, id, j, true); } catch (e) { return; }
+      if (f2 === s) return;
+      sb.base = f2; shared.sbLast = null; setText(sbJs.graphml(f2, shared.text)); parse();
+    }
     function sbFormat() {
       return { name: 'sb', load: yr, engineCd: false, now: sbFile, nowEd: sbNow, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, sbgnLook: true, stacks: true, insets: true, get fileType() { return shared.sb && isSbml(shared.sb.base) ? { description: 'SBML', accept: { 'application/xml': ['.sbml', '.xml'] } } : { description: 'SBGN-ML', accept: { 'application/xml': ['.sbgn', '.nwt'] } }; }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
         ports: sbNow,   // the file whose ports give a process's in and out sides (sbgn_edit revSides), for Put on line as for Make reversible
@@ -250,6 +281,7 @@ import { sbJs, sbScript, sbpy } from './engines.js';
         undoKeep: function () { return { g: shared.text, b: shared.sb ? shared.sb.base : '' }; },
         undoPut: function (t) { if (shared.sb && t.b && shared.sb.base !== t.b) { shared.sb.base = t.b; shared.sbLast = null; } return t.g; },
         pasteNo: function (c) { return shared.sb && !isSb(shared.sb.base) ? 'Not pasted (an SBML map takes layout changes only).' : c && c.fmt !== 'sbgn' ? 'Not pasted. Paste it into a map of the same format (' + c.said + ' to SBGN-ML comes later).' : 'Not pasted (this page edits the layout only).'; },   // why no paste (create.js clipWhy); the paste itself: sbcreate.js
+        sites: { ok: sitesOk, on: sitesOn, set: sitesSet, full: sitesFull, typed: sitesTyped },   // Show sites, the map's row (create.js sitesRow)
         asRead: true,   // the history and the picture on screen are of the file as read, before the opening put its sites back
         // opening: the GraphML of its text, from the build's (g0) where the text matches it, else the reader's (sbOwn); its
         // sites are left where the file keeps them (a state variable's site, or a line in the notes written by an

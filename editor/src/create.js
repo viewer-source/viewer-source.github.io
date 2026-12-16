@@ -337,6 +337,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       sbgn: 'Follows SBGN Activity Flow. The map is saved as an Activity Flow SBGN-ML file. Refused while the map holds what only Process Description has (a process, a state variable, members), named when refused.',
       prot: 'Ticked, protein activities show their auxiliary unit. An activity without one is a protein activity by default.',
       bind: 'The map draws association and dissociation as their glyphs wherever a process binds or splits a complex, found by the software. Unticked, every process is drawn as a process.',
+      sites: 'Each state variable shows its site, as P@S1177. Unticked, the value alone is drawn and the site stays in the file. Saved with the map.',
       clone: 'A glyph drawn more than once on the map carries a clone marker on every copy. Its colour, and its transparency in percent: 0, solid; 100, not seen.',
       cdc: 'The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed.'
     };
@@ -367,6 +368,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       '<div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox" data-pair="clones"><span>Show clone markers</span></label>', 'Clone markers', INFO.clone) + '</div>' +
       '<table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB; empty, grey"></span></td></tr>' +
       '<tr><th><label for="m2-ed-pccol-t">Transparency</label></th><td><span class="m2-ed-pc"><input type="number" id="m2-ed-pccol-t" min="0" max="100" step="1" placeholder="0" title="0 %, solid; 100 %, not seen"><span>%</span></span></td></tr></tbody></table></div>' +
+      '<div class="m2-ed-pblk m2-ed-psites" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, sites drawn on their state variables."><input type="checkbox" data-pair="sites"><span>Show sites</span></label>', 'Show sites', INFO.sites) + '</div>' +
       '<div class="m2-ed-pfsep"></div>' +
       '<div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox" data-pair="cdc"><span>CellDesigner compatible</span></label>', 'CellDesigner compatible', INFO.cdc) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox" data-pair="sbgn"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
@@ -643,7 +645,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (palViews()) { var pf = protFile(); if (pf != null) protOn = pf; k = palKey(); }
       if (pbc.checked !== protOn) pbc.checked = protOn;
       pal.querySelector('.m2-ed-pfoldv').textContent = N.preset;   // the fold's button: Settings' preset
-      sbNotation(pal);
+      sbNotation(pal); sitesRow();
       var cc = pal.querySelector('.m2-ed-pcdc'), ccb = cc.querySelector('input'); cc.hidden = false;   // hidden on a CellDesigner map (cdFill)
       if (ccb.checked !== compat()) ccb.checked = compat();
       palHeld(cc, noteSays('cdc'), 'cdc');
@@ -657,6 +659,12 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // a limit Environment holds (the table's set): the map's own tick shown ticked and pale, its hover saying where it is set;
     // the file's own choice unchanged
     // a limit set there that the map breaks: its own tick, the hover saying why the limit does not hold here
+    // Show sites, the map's own (the format's F.sites): on every map that keeps sites, never greyed
+    function sitesRow() {
+      var r = pal.querySelector('.m2-ed-psites'), F = shared.F && shared.F.sites, ok = !!F && F.ok(), c = r.querySelector('input');
+      r.hidden = !ok;
+      if (ok && c.checked !== F.on()) c.checked = F.on();
+    }
     function palHeld(row, P, key) {
       var c = row.querySelector('input'), l = row.querySelector('label'), lifted = !P.set && !!(V.within || {})[key] && !within()[key];
       if (l.dataset.tip == null) l.dataset.tip = l.title;
@@ -702,6 +710,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       shared.palShown = null; palShow(); paint();
     });
     pal.querySelector('.m2-ed-pbind input').addEventListener('change', function (e) { e.target.blur(); sbNotationSet('association', e.target.checked); palShow(); paint(); });   // blurred: the editor's keys (undo) work at once
+    pal.querySelector('.m2-ed-psites input').addEventListener('change', function (e) { e.target.blur(); if (shared.F.sites) shared.F.sites.set(e.target.checked); shared.palShown = null; palShow(); paint(); });   // one undo step of the map
     pal.querySelector('.m2-ed-pclone input[type="checkbox"]').addEventListener('change', function (e) { e.target.blur(); sbNotationSet('clones', e.target.checked); palShow(); paint(); });
     var ccText = pal.querySelector('.m2-ed-pccol input[type="text"]'), ccPick = pal.querySelector('.m2-ed-pccol input[type="color"]'), ccTr = pal.querySelector('.m2-ed-pccol input[type="number"]');
     function ccApply(rgb, tr) {   // the colour (#RRGGBB, empty: the default grey) and its transparency in percent, written as #RRGGBBAA
@@ -1525,8 +1534,10 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function svJoin(id) {   // node id named as other macromolecules: theirs added where it has none (the copy with most as the model)
       var i = svIdx(id), cs = svCopies(id).map(svIdx).sort(function (a, b) { return svOnly(b).length - svOnly(a).length; });
       if (i < 0 || !cs.length) return;
-      var k = cs[0], want = svOnly(k).map(function (q) { return [svVar(q[0]), svR(k, q)]; });   // read before anything is added
+      var F = shared.F.sites, hid = !!F && F.ok() && !F.on();   // a map hiding its sites: the copy's kept on its glyph (F.sites.full)
+      var k = cs[0], want = svOnly(k).map(function (q) { return [svVar(hid && F.full(nodes2[k].id, q[4]) || q[0]), svR(k, q)]; });   // read before anything is added
       want.forEach(function (w) { if (svTwin(id, w[0] ? '@' + w[0] : 'x', w[1]) < 0) svAddTo(id, w[1], w[0] ? '@' + w[0] : ''); });   // an unnamed one matched by its place only
+      if (hid && want.some(function (w) { return w[0]; })) F.typed(id, 0, '@');   // the sites given kept hidden as the map's others
     }
     // an empty unit of information, as with state variables (made at once, its text added by a double
     // click): N:2's box (the converter's smallest), the last on the top, selected; room made for it (svSettle)
@@ -1613,7 +1624,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var au0 = unit && shared.afSbgn ? sbJs.activities(shared.text)[id] : null;   // an activity's unit in the SBGN AF view: typed where it is drawn (afUnitBox)
       if (au0 != null) { var B0 = sbJs.afUnitBox(b, au0, sv[0] || 'x'); at0 = [B0[0] + 1, B0[1] + 1, B0[2] - 2, B0[3] - 2]; }
       var r0 = sv ? svR(i, sv) : null;   // for the copies (svShareText)
-      var inp = document.createElement('input'), before = !sv ? (shared.F.ownName ? shared.F.ownName(id) : nameOf(i)) : sv[0], m0 = map;   // a format's own name (F.ownName: CellDesigner's from its file)
+      var hs = !!sv && !unit && au0 == null && !shared.F.sv && shared.F.sites && shared.F.sites.ok() && !shared.F.sites.on(), sv0 = hs && shared.F.sites.full(id, sv[4]);   // a map hiding its sites: the whole text typed over
+      var inp = document.createElement('input'), before = !sv ? (shared.F.ownName ? shared.F.ownName(id) : nameOf(i)) : sv0 || sv[0], m0 = map;   // a format's own name (F.ownName: CellDesigner's from its file)
       inp.type = 'text'; inp.className = 'm2-ed-type'; inp.value = before; inp.spellcheck = false;
       inp.setAttribute('aria-label', !sv ? 'Name' : unit ? 'Unit of information' : 'State variable (value, or value@site)');
       // the drawn text hidden while typing, the field itself transparent (a filled field cut the shape's
@@ -1660,11 +1672,12 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
           if (!keep || v === before.replace(/[\r\n]+/g, ' ') || !on || map !== m0 ) return;   // a name on several lines, untouched, kept as it was (the box shows it on one)
           if (!sv) { setName(id, v); return; }
           var t2 = unit ? sbJs.unitValue(shared.text, id, sv[4], v) : sbJs.stateValue(shared.text, id, sv[4], v);
-          if (t2 === shared.text) return;
+          if (t2 === shared.text && !sv0) return;   // a hidden site's value typed alone: the site taken out (F.sites.typed)
           if (!fresh) remember(false);   // a unit made for this typing: one step with its making (its step is taken back when nothing is kept, above)
           setText(t2); parse();
           if (au0 == null) { var ix = nodes2.findIndex(function (n) { return n.id === id; }), was = ix >= 0 ? boxOf(ix) : null; if (was && svSettle(id, unit ? null : sv[4])) svHold(id, was); }   // a wider icon given room (notes/state-crowding.md)
           if (au0 == null && !unit) svShareText(id, sv[0], r0, sv[4], v);   // its variable on every copy
+          if (hs) shared.F.sites.typed(id, sv[4], v);   // a typed site kept hidden as the map's others
           shared.dirty = true; quiet(); render(); paint(); changed();
         }, inp: inp, place: place
       };
