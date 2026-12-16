@@ -6,7 +6,7 @@
 //      compatible), New maps start with (three rows, no Protein auxiliary unit); no On CellDesigner maps (removed), no Preset row, no eye, no Proposed extensions;
 //   3. a preset fills every tick, one undo step; a tick changed by hand: Custom; under Strict SBGN, Process Description
 //      only and Clone markers ticked and pale, still clickable: unticked, Strict SBGN goes with it, one undo step;
-//   4. the edit panel: no Demerging arcs row; CellDesigner compatible the map's own in this browser; Settings' limit
+//   4. the edit panel: no Demerging arcs row; CellDesigner compatible the map's own, in its SBGN-ML file; Settings' limit
 //      CellDesigner compatible holds it, ticked and pale; undone by the keys;
 //   5. Demerging arcs, Put on line and Add circle offered, labelled (experimental); not under Strict SBGN.
 // On colour-glycolysis-sbgn (kept for tests), which breaks neither limit; 6 on circle-urea-cycle-sbgn and testing-glycolysis-sbgn. Nothing is saved (no token). No script error.
@@ -96,7 +96,7 @@ var TIP = 'Set in Settings, Environment';
   await preset('Default'); st = await state();
   ok('3. Default: no limit, new maps without association or clone markers', st.within == null && !st.ws && !st.wc && st.val.rn && !st.val.bind && !st.val.clone && st.preset === 'Default', JSON.stringify(st));
 
-  // 4. the edit panel on a map: no Demerging arcs row; CellDesigner compatible the map's own, in this browser
+  // 4. the edit panel on a map: no Demerging arcs row; CellDesigner compatible the map's own, in its file
   var id = await OM.resolve(page, base, 'colour-glycolysis-sbgn'); await OM.byAddress(page, base, id);
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 60000 });
   if (!(await page.evaluate(function () { return !!(window.m2EditNow && window.m2EditNow()); }))) await page.click('.m2-ri[data-win="edit"]');
@@ -141,11 +141,11 @@ var TIP = 'Set in Settings, Environment';
   ok('4. Association and dissociation and Clone markers in the panel', b0.shown && c0.shown, JSON.stringify([b0, c0]));
   ok('4. CellDesigner compatible unticked, in use', cc.shown && !cc.ticked && !cc.pale, JSON.stringify(cc));
   await page.click('#m2-editwin .m2-ed-pcdc input'); await page.waitForTimeout(800);
-  var pal = await kept('atlas-edit-palette'), mine = pal ? JSON.parse(pal) : {};
-  ok('4. ticked: kept for this map in this browser', (await row('.m2-ed-pcdc')).ticked && Object.keys(mine).length === 1 && Object.keys(mine).every(function (k) { return mine[k].cdc === true; }), pal);
+  var pal = await kept('atlas-edit-palette'), edNow = await page.evaluate(function () { return window.m2EditNow().ed; });
+  ok('4. ticked: kept in the map\u2019s file (an SBGN-ML map), not in this browser', (await row('.m2-ed-pcdc')).ticked && /cd-compatible="on"/.test(edNow) && !/"cdc":true/.test(pal || ''), pal);
   ok('4. no tag in the palette', !(await page.isVisible('#m2-editwin button[data-make="tag"]')));
   await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(900);
-  ok('4. undone: unticked, nothing kept for the map', !(await row('.m2-ed-pcdc')).ticked && !/"cdc":true/.test((await kept('atlas-edit-palette')) || ''));
+  ok('4. undone: unticked, nothing kept for the map', !(await row('.m2-ed-pcdc')).ticked && !/"cdc":true/.test((await kept('atlas-edit-palette')) || '') && !/cd-compatible/.test(await page.evaluate(function () { return window.m2EditNow().ed; })));
   await page.evaluate(function () { document.querySelector('#m2-setwin input[data-w="cdc"]').click(); });   // the limit CellDesigner compatible
   await page.waitForTimeout(900);
   var ch = await row('.m2-ed-pcdc');

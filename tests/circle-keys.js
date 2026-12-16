@@ -1,13 +1,12 @@
 // The arrow keys on a circle's member (notes/make-a-circle/keys.md), on small SBGN-ML maps written here, opened by Add
 // map from file:
-//   1. processes at the four places (the tests' switch), a loop of three molecules and three processes made a circle: a molecule selected alone,
+//   1. a loop of three molecules and three processes made a circle: a molecule selected alone,
 //      Down (along the tangent at its place) moves it 1 of arc that way, Shift+Down 10, Up 1 back, Right (across the
 //      tangent, outward) 1 anticlockwise; it stays on the circle, the circle unchanged;
 //   2. Shift+Down pressed on: it stops at its neighbour, as close as room allows (stops.md, rule 9: an arrowhead's
 //      room where the line between them has one, none where it has none, along the circle), the order unchanged, still on the
 //      circle; one undo puts it back where the run started;
-//   3. a process at one of the four places whose next free place lies past a molecule: nothing moves, either way;
-//   4. processes at any angle: a process at any angle slides 10 of arc by Shift and an arrow, its two ports on
+//   4. a process at any angle slides 10 of arc by Shift and an arrow, its two ports on
 //      the circle within 0.05, still a member;
 //   5. two nodes selected: the keys move them as before, the circle not kept to;
 //   6. a circle of two members (its one neighbour on both sides): a member slides by the keys, and stops at the other
@@ -81,7 +80,6 @@ function LOOP(n, r, lbl) {
   var offC = function (c, p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r); };
   var quarter = function (a) { return a - Math.round(a / (Math.PI / 2)) * Math.PI / 2; };   // an angle less the nearest quarter
   var levelPorts = function (g) { var c = cen(g); return g.p.length === 2 && g.p.every(function (q) { return Math.abs(q[0] - c[0]) < 0.02 || Math.abs(q[1] - c[1]) < 0.02; }); };
-  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var undo = async function () { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
   var redo = async function () { await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
@@ -131,9 +129,8 @@ function LOOP(n, r, lbl) {
   var same = function (p, q) { return p && q && Math.abs(p.x - q.x) < 1e-6 && Math.abs(p.y - q.y) < 1e-6 && Math.abs(p.r - q.r) < 1e-6; };
   var arc = function (c, a0, a1) { return wrap(a1 - a0) * c.r; };
 
-  // 1. Circles alone, a molecule
+  // 1. a molecule
   await open('keys3.sbgn', LOOP(3, 130, 'K'), '"K2"');
-  await anyAngle(false);
   var c = await make();
   ok('1. a circle of the six made', c && c.m.length === 6, JSON.stringify(c));
   if (!c) { console.log(errs); await b.close(); process.exit(1); }
@@ -169,19 +166,8 @@ function LOOP(n, r, lbl) {
   var w3 = await where(c, 'm1');
   ok('2. one undo: back where the run started', Math.abs(wrap(w3.a - a0)) < 1e-4 && (await now()) === before, (wrap(w3.a - a0)).toString());
 
-  // 3. a process at a place, its next free place past a molecule: nothing moves
-  var F3 = await file(), pp = PROC3[0], pw = cen(F3[pp]), t0 = await now();
-  await pickN(pp);
-  var pa = angOf(c, pw), ptan = [-Math.sin(pa), Math.cos(pa)], pk = Math.abs(ptan[0]) > Math.abs(ptan[1]) ? (ptan[0] > 0 ? 'ArrowRight' : 'ArrowLeft') : (ptan[1] > 0 ? 'ArrowDown' : 'ArrowUp');
-  var back = { ArrowRight: 'ArrowLeft', ArrowLeft: 'ArrowRight', ArrowUp: 'ArrowDown', ArrowDown: 'ArrowUp' }[pk];
-  await press(pk); await press('Shift+' + pk);
-  ok('3. a process at its place, a molecule before the next free one: nothing moves', (await now()) === t0);
-  await press(back); await press('Shift+' + back);
-  ok('3. the other way round too (the next free place more than half a turn off): nothing moves', (await now()) === t0);
-
-  // 4. any angle: a process at any angle slides
+  // 4. a process at any angle slides
   await open('keys3b.sbgn', LOOP(3, 130, 'K'), '"K2"');
-  await anyAngle(true);
   var c4 = await make();
   var F4 = await file(), tp = PROC3.filter(function (p) { return Math.abs(quarter(angOf(c4, cen(F4[p])))) > 0.05; })[0] || 'p0';
   await pickN(tp);

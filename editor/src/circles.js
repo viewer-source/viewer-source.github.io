@@ -10,18 +10,16 @@ import { livePose, poseNodes, unshift } from './live.js';
     // GraphML map as the graph's property Circles (graphmlCircles, setGraphmlCircles), so undo and redo carry it with the
     // file and a circle that no longer fits is dropped on opening (circlesCheck, graphmlCirclesCheck, rule 4). What it makes (places, ports,
     // Curve points) is in the editor's text as any move; the file saved holds its processes level or upright and its lines
-    // straight, turned back on opening (sbgn_edit flatForm, roundForm; book/file-form.md). GraphML and SBGN-ML maps (lines that can be curved). A member's place: a molecule's centre on the circle; a process at one of the four places where the circle
-    // runs level or upright, the middles of its two sides along the circle on it, its antennas of 10 running along the
+    // straight, turned back on opening (sbgn_edit flatForm, roundForm; book/file-form.md). GraphML and SBGN-ML maps (lines that can be curved). A member's place: a molecule's centre on the circle; a process at any angle on it, the middles of its two sides along the circle on it, its antennas of 10 running along the
     // circle from them, their tips (its consumption and production ports) on it, so its lines run along the circle from
     // the tips (notes/make-a-circle/sides.md, replacing rail.md rule 2's tips on the circle with the square inside). Lines between
     // neighbouring members laid along the circle (sbgn_edit circle) and kept there: the circle's own lines, their bend
     // points neither drawn nor taken (core.js bendLocks), laid back after any change (keep, rule 1). Drawn while editing
     // only: a thin solid light grey ring where no line of its own or member covers it, a faint band with the pointer inside, selected a pale grey band with four handles (rule 4).
-    // A process at any angle (notes/make-a-circle/angle.md): with Circles and Process on its line both
-    // offered on the map (the table of pairs), or on a circle already holding one, a process keeps its own angle, its tips along the tangent
-    // there (the renderer turns its square with it); the four places are the case where the tangent is level or upright.
+    // A process at any angle (notes/make-a-circle/angle.md): a process keeps its own angle on its circle, its tips along
+    // the tangent there (the renderer turns its square with it); level or upright where the tangent is.
     var THETA, TOL, ADD_R, ANT, ARROW, RING_FOLLOW;   // set in __run1
-    var PLACES, OFF;   // top, right, bottom, left: the circle level or upright there; OFF: how far from one a process counts as turned
+    var PLACES, OFF;   // top, right, bottom, left: the circle level or upright there (a process let go is set level or upright, levelEnds); OFF: how far from one a process counts as turned
     var cpose;   // a circle being dragged: its members and riders, and its dependents', as its drop puts them (circPose)
     var carry, jslide, depMemo;   // carry: joined circles to move with a shared member a settle moved (point 13), taken in save; jslide: { id, k, b0 } a shared member sliding on its main k, b0 its box at rest; depMemo: its dependents' members, riders and joints, once a drag
     var lit;   // the loop Make a circle would take, by node id, while the pointer is on the menu item (B5)
@@ -91,17 +89,6 @@ import { livePose, poseNodes, unshift } from './live.js';
       return v && Math.hypot(v[0], v[1]) >= 0.5 ? Math.atan2(v[1], v[0]) : null;
     }
     function tilted(i, C) { var a = tipAng(i, C); return a != null && Math.abs(offPlace(a)) > OFF; }   // turned: its antennas neither level nor upright
-    // a circle whose processes sit at any angle: Put on line and Circles both offered on the map (the table of pairs), or a
-    // process of it already turned (once per text and circle)
-    var aaMemo;   // set in __run1
-    function freeNow() { return !noteSays('bead').refuse && !noteSays('ring').refuse && !window.m2EditFourPlaces; }   // m2EditFourPlaces: the tests' switch to the four places
-    function anyAng(c) {
-      if (freeNow()) return true;
-      if (aaMemo[0] !== shared.text) aaMemo = [shared.text, new Map()];
-      var k = c.m.join(' ');
-      if (!aaMemo[1].has(k)) { var ix = idx(); aaMemo[1].set(k, c.m.some(function (id) { var i = ix[id]; return i != null && isProc(i) && tilted(i, circleOf(c)); })); }
-      return aaMemo[1].get(k);
-    }
     // process i's own antenna: the longest of its consumptions' and productions' tips (sbgn_edit tipOf: level, turned or
     // bent along its circle), else the standard; once per text. A reading in the middle of a move (its box moved, its
     // ends not yet: not exact) gives the one last read with its tips in place (antKeep, noted after every parse: keepAnts)
@@ -145,7 +132,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     // on its circle by where it sits, whatever its ends say, its antennas following it: a member process whose side middles lie on the circle along its tangent, on
     // a circle whose processes sit at any angle, though its ends were set level or upright by an edit (a line just drawn
     // from it gets upright ports); kept a member, its ends laid on the circle again in the same step (keep)
-    function onRail(C, i, c) { if (onIt(C, i)) return true; if (!isProc(i) || (c && !anyAng(c))) return false; var ok = function (a) { return onPts(C, i, a, true).every(function (p) { return off(C, p) <= TOL; }); }; return ok(0) || ok(ANT); }
+    function onRail(C, i) { if (onIt(C, i)) return true; if (!isProc(i)) return false; var ok = function (a) { return onPts(C, i, a, true).every(function (p) { return off(C, p) <= TOL; }); }; return ok(0) || ok(ANT); }
     function fit(P) {   // a circle through the points (least squares, Kasa), or null
       var n = P.length;
       if (n < 3) return null;
@@ -324,8 +311,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       return pts;
     }
 
-    // ---- writing: every member put on circle C (at its angle from the old centre O; a process at its nearest free
-    // place), the processes' ports set, the lines between neighbouring members laid along it; into the step under way
+    // ---- writing: every member put on circle C (at its angle from the old centre O), the processes' ports set, the lines between neighbouring members laid along it; into the step under way
     function settle(c, C, O, At, how) { busy++; try { settle1(c, C, O, At, how); } finally { busy--; } }
     // At: member id -> its angle, in place of its angle from O (Distribute nodes evenly, Make a circle); how (Make a
     // circle): { stay: member id -> 1, left where it is (already on C at its angle), turn: member id -> its change of
@@ -333,8 +319,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     function settle1(c, C, O, At, how) {
       var ix = idx(), ms = c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; });
       if (!ms.length) return;
-      var A = ms.map(function (i) { return angleOf(O || C, centre(i)); }), taken = {}, sh = sharedIn(c);
-      if (!anyAng(c)) ms.forEach(function (i, j) { if (!isProc(i) || sh[nodes2[i].id]) return; var k = nearPlace(A[j], taken); if (k < 0) return; taken[k] = 1; A[j] = PLACES[k]; });   // a crossing process is its main's: it takes no place here
+      var A = ms.map(function (i) { return angleOf(O || C, centre(i)); }), sh = sharedIn(c);
       if (At) ms.forEach(function (i, j) { var a = At[nodes2[i].id]; if (a != null) A[j] = a; });
       var nb = {}, stay = Object.assign({}, (how && how.stay) || {}, sh), turn = null;   // a member of an earlier circle (a crossing item) stays: it is its main's
       ms.forEach(function (i, j) { var b = boxOf(i), p = spot(C, i, A[j]); nb[i] = (stay[nodes2[i].id] ? b : [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]]).map(function (v) { return +fmt(v); }); });
@@ -562,8 +547,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     }
     // the loop Make a circle takes (B, narrowed): among the selected nodes only, the one with the most of them; a tie:
     // none; selected nodes off it left out.
-    // Then null where over four processes need the four places (point 3)
-    function loopFor(sel0, free) {
+    function loopFor(sel0) {
       var G = flowGraph(), S = [];
       sel0.forEach(function (i) { var r = repOf(i); if (placeable(r) && !isGate(r) && S.indexOf(r) < 0) S.push(r); });
       if (S.length < 2) return null;
@@ -579,23 +563,9 @@ import { livePose, poseNodes, unshift } from './live.js';
         var f = 0; order.forEach(function (i, j) { var n2 = order[(j + 1) % order.length]; G.E.forEach(function (x) { if (x.a === i && x.b === n2) f += (x.ab ? 1 : 0) - (x.ba ? 1 : 0); else if (x.a === n2 && x.b === i) f += (x.ba ? 1 : 0) - (x.ab ? 1 : 0); }); });
         if (f < 0) order.reverse();
       }
-      if (!free && order.filter(isProc).length > 4) return null;
       return order;
     }
-    function angles(order, free) {   // processes at the level and upright places in order, molecules spread evenly between them
-      if (free) return spread(order);
-      var P = order.map(function (i, j) { return isProc(i) ? j : -1; }).filter(function (j) { return j >= 0; }), n = order.length, A = new Array(n);
-      if (!P.length) { order.forEach(function (i, j) { A[j] = Math.PI + j * 2 * Math.PI / n; }); return A; }
-      var at4 = [[-Math.PI / 2], [-Math.PI / 2, Math.PI / 2], [-Math.PI / 2, 0, Math.PI / 2], PLACES][P.length - 1];
-      P.forEach(function (j, q) { A[j] = at4[q]; });
-      P.forEach(function (j, q) {
-        var j2 = P[(q + 1) % P.length], a0 = at4[q], a1 = at4[(q + 1) % P.length], gap = ((a1 - a0) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) || 2 * Math.PI;
-        var mids = []; for (var k = (j + 1) % n; k !== j2; k = (k + 1) % n) mids.push(k);
-        mids.forEach(function (k, t) { A[k] = a0 + gap * (t + 1) / (mids.length + 1); });
-      });
-      return A;
-    }
-    // processes at any angle: every member at its own angle in the loop's order, each with its share of the circle by its
+    // every member at its own angle in the loop's order, each with its share of the circle by its
     // extent along it and 21 between neighbours (the spacing Make a circle gives, an arrowhead and 10 of line), the first process at the top
     function spread(order) {
       var n = order.length, s = Math.max(0, order.findIndex(isProc)), a0 = order.some(isProc) ? -Math.PI / 2 : Math.PI, A = order.map(function (i, j) { return a0 + ((j - s + n) % n) * 2 * Math.PI / n; });
@@ -606,10 +576,9 @@ import { livePose, poseNodes, unshift } from './live.js';
       return A;
     }
     // ---- Make a circle in place (notes/make-a-circle/forgiving.md, A): the circle fitted through where the loop lies, the
-    // molecules kept at their angles and taken along their radii onto it, the processes in the middle of their gaps (at
-    // the four places, the nearest free one inside the gap), neighbours too close pushed apart by the least that gives
-    // room; null where that does not hold (a tangled drawing, no room within 4 rounds, a gap with no free place, all
-    // at one spot): the even spread then (placeEven). TAU-wrapped angle helpers:
+    // molecules kept at their angles and taken along their radii onto it, the processes in the middle of their gaps,
+    // neighbours too close pushed apart by the least that gives room; null where that does not hold (a tangled drawing,
+    // no room within 4 rounds, all at one spot): the even spread then (placeEven). TAU-wrapped angle helpers:
     function wrapPi(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }   // into (-pi, pi]
     function wrapUp(a) { var T = 2 * Math.PI; return ((a % T) + T) % T; }   // into [0, 2 pi)
     // the way the loop runs as drawn round centre C: +1 clockwise (y down), -1 anticlockwise, 0 neither (tangled); ms in
@@ -652,43 +621,28 @@ import { livePose, poseNodes, unshift } from './live.js';
       }
       return null;
     }
-    // the processes in the middle of their gaps between molecules, several in one gap spread evenly in it (A3); at the
-    // four places the nearest free one inside the gap, kept in order (point 6); fix marks the processes so placed. The
-    // angles, or null (no free place inside a gap)
-    function gapsIn(order, A, C, sg, free, fix, round) {
+    // the processes in the middle of their gaps between molecules, several in one gap spread evenly in it (A3), a fixed
+    // one (fix: a crossing item) an anchor as a molecule. The angles, or null (no anchor)
+    function gapsIn(order, A, sg, fix, round) {
       var n = order.length, M = [];
       A = A.slice();
       order.forEach(function (i, j) { if (!isProc(i) || fix[j]) M.push(j); });   // the anchors: the molecules, a process fixed already (a crossing item)
       if (!M.length) return null;
-      var taken = {};
       for (var q = 0; q < M.length; q++) {
         var j0 = M[q], j1 = M[(q + 1) % M.length], g = M.length === 1 ? 2 * Math.PI : wrapUp(sg * (A[j1] - A[j0])), run = [];
         for (var k = (j0 + 1) % n; k !== j1; k = (k + 1) % n) run.push(k);
         if (!run.length) continue;
         if (round) continue;   // already round: the processes stay too
-        if (free) { run.forEach(function (k, t) { A[k] = A[j0] + sg * g * (t + 1) / (run.length + 1); }); continue; }
-        var last = 0;
-        for (var t = 0; t < run.length; t++) {
-          var k2 = run[t], best = -1, bd = Infinity;
-          PLACES.forEach(function (pl, pk) {
-            if (taken[pk]) return;
-            var w = wrapUp(sg * (pl - A[j0]));
-            if (w <= last + 1e-6 || w >= g - 1e-6) return;   // inside the gap, after the run's earlier ones
-            var d = Math.abs(wrapPi(pl - angleOf(C, centre(order[k2]))));
-            if (d < bd) { bd = d; best = pk; }
-          });
-          if (best < 0) return null;   // no free place inside the gap: the even spread
-          taken[best] = 1; last = wrapUp(sg * (PLACES[best] - A[j0])); A[k2] = PLACES[best]; fix[k2] = true;
-        }
+        run.forEach(function (k, t) { A[k] = A[j0] + sg * g * (t + 1) / (run.length + 1); });
       }
       return A;
     }
-    function placeIn(order, free) {
+    function placeIn(order) {
       var n = order.length, mols = order.filter(function (i) { return !isProc(i); }), all = order.map(centre), sp = spreadOf(all);
       if (sp.max < 1) return null;   // all at one spot (pasted): the even spread
       // the circle through the molecules (molecules first), else through every member (a process by its side middles)
       var P = mols.length >= 3 ? mols.map(centre) : [], F, sp2;
-      if (!P.length) { var F0 = fit(all); order.forEach(function (i) { P = P.concat(isProc(i) && F0 ? onPts(F0, i, 0, free) : [centre(i)]); }); }
+      if (!P.length) { var F0 = fit(all); order.forEach(function (i) { P = P.concat(isProc(i) && F0 ? onPts(F0, i, 0, true) : [centre(i)]); }); }
       F = fit(P); sp2 = spreadOf(P);
       if (!F || F[2] > 2 * sp2.max) F = [sp2.c[0], sp2.c[1], sp2.mean];   // a degenerate fit (nearly a row): centroid and mean distance (point 4)
       if (!(F[2] > 0)) return null;
@@ -697,9 +651,8 @@ import { livePose, poseNodes, unshift } from './live.js';
       var sg = wayOf(order, C) || (mols.length >= 3 ? wayOf(mols, C) : 0);
       if (!sg) return null;   // tangled: the even spread
       var A = order.map(function (i) { return angleOf(C, centre(i)); }), fix = order.map(function () { return false; });
-      A = gapsIn(order, A, C, sg, free, fix, round);
+      A = gapsIn(order, A, sg, fix, round);
       if (!A) return null;
-      if (!free) order.forEach(function (i, j) { if (isProc(i)) fix[j] = true; });   // at the four places a process does not slide
       C[2] = Math.max(C[2], rmin(order, A, true));   // never under the members' own floor (along their radii)
       var A1 = push(order, A, fix, C, sg);
       if (!A1) {   // no room by pushing at this size (drawn small): grown to the size the neighbours ask at their angles, not past twice the even spread's
@@ -718,10 +671,10 @@ import { livePose, poseNodes, unshift } from './live.js';
       return { C: C.map(function (v) { return +fmt(v); }), at: at, stay: stay };
     }
     // the even spread (A4): today's angles from a fixed start, run the way the loop is drawn and turned to the start that
-    // moves the members least; at the four places, which process takes which place; riders turned with their member
-    function placeEven(order, free) {
+    // moves the members least; riders turned with their member
+    function placeEven(order) {
       var cs = order.map(centre), sp = spreadOf(cs), one = sp.max < 1;
-      var A = angles(order, free), sg = one ? 1 : (wayOf(order, sp.c) || 0);
+      var A = spread(order), sg = one ? 1 : (wayOf(order, sp.c) || 0);
       if (!sg) {   // tangled: the way most of the steps run
         var w = 0; order.forEach(function (i, j) { w += wrapPi(angleOf(sp.c, centre(order[(j + 1) % order.length])) - angleOf(sp.c, centre(i))); });
         sg = w < 0 ? -1 : 1;
@@ -731,12 +684,12 @@ import { livePose, poseNodes, unshift } from './live.js';
       var cost = function (dl) { var s = 0; order.forEach(function (i, j) { var p = spot(C, i, A[j] + dl), q = cs[j]; s += Math.hypot(p[0] - q[0], p[1] - q[1]); }); return s; };
       var dl = 0;
       if (!one) {
-        var steps = !free && order.some(isProc) ? [0, 1, 2, 3].map(function (k) { return k * Math.PI / 2; }) : Array.apply(null, Array(360)).map(function (x, k) { return k * Math.PI / 180; });
+        var steps = Array.apply(null, Array(360)).map(function (x, k) { return k * Math.PI / 180; });
         var bc = Infinity; steps.forEach(function (s) { var v = cost(s); if (v < bc - 1e-9) { bc = v; dl = s; } });
-        if (steps.length > 4) for (var f = -10; f <= 10; f++) { var s2 = dl + f * Math.PI / 1800, v2 = cost(s2); if (v2 < bc - 1e-9) { bc = v2; dl = s2; } }
+        for (var f = -10; f <= 10; f++) { var s2 = dl + f * Math.PI / 1800, v2 = cost(s2); if (v2 < bc - 1e-9) { bc = v2; dl = s2; } }
       }
       A = A.map(function (a) { return a + dl; });
-      var r1 = Math.max(rmin(order, A), pairMin(order, A));   // no two neighbours closer than stops.md rules 9 and 10, at the four places too
+      var r1 = Math.max(rmin(order, A), pairMin(order, A));   // no two neighbours closer than stops.md rules 9 and 10
       if (r1 > C[2]) C = onGridC([C[0], C[1], r1], r1);
       var at = {}, turn = {};
       order.forEach(function (i, j) { var id = nodes2[i].id; at[id] = A[j]; if (!one) turn[id] = wrapPi(A[j] - angleOf(C, cs[j])); });
@@ -837,9 +790,9 @@ import { livePose, poseNodes, unshift } from './live.js';
     // members at their angles round it, the processes in their gaps, pushed apart for room, grown (up to twice) where
     // pushing finds none; two crossing points whose members' angles do not run one way round it: placeCross; one shared
     // molecule: the even spread turned so it sits where it is; null: not offered
-    function placeJoin(J, free) {
+    function placeJoin(J) {
       var order = J.ms, fixed = J.fix, rest = order.filter(function (i) { return fixed.indexOf(i) < 0; }), inner = innerOf(J, rest);
-      if (J.fix.length === 1 && isProc(J.fix[0])) return placeCross(J, free, inner);
+      if (J.fix.length === 1 && isProc(J.fix[0])) return placeCross(J, inner);
       var mols = rest.filter(function (i) { return !isProc(i); }), Q = (mols.length + fixed.length >= 3 ? mols : rest).map(centre);
       var K = joinCircle(J, Q, inner);
       if (!K) return null;
@@ -857,9 +810,8 @@ import { livePose, poseNodes, unshift } from './live.js';
         var C = K.f(x), A = order.map(function (i) { return angleOf(C, posAt(i)); }), fix = order.map(function (i) { return fixed.indexOf(i) >= 0; });
         var js = order.map(function (i, j) { return j; }), sg = wayAt(A, js) || wayAt(A, js.filter(function (j) { return !isProc(order[j]) || fix[j]; }));   // else by the molecules and the crossing points
         if (!sg) return null;
-        var A2 = gapsIn(order, A, C, sg, free, fix);
+        var A2 = gapsIn(order, A, sg, fix);
         if (!A2) return null;
-        if (!free) order.forEach(function (i, j) { if (isProc(i)) fix[j] = true; });
         var A3 = push(order, A2, fix, C, sg, order.map(function (i) { return fixed.indexOf(i) >= 0; }));
         if (!A3) return null;
         if (fixed.length === 2 && J.pts.length === 2) {   // the open stretch between them on the main's other side from the members: no member there (one process: the process itself)
@@ -877,15 +829,14 @@ import { livePose, poseNodes, unshift } from './live.js';
         order.forEach(function (i, j) { var id = nodes2[i].id; at[id] = res.A[j]; var q = spot(res.C, i, res.A[j]), o = centre(i); if (fixed.indexOf(i) >= 0 || Math.hypot(q[0] - o[0], q[1] - o[1]) < 0.01) stay[id] = 1; });
         return { C: res.C.map(function (v) { return +fmt(v); }), at: at, stay: stay };
       }
-      if (J.pts.length === 2) return placeCross(J, free, inner);   // two crossing points: the rest round the members' side
+      if (J.pts.length === 2) return placeCross(J, inner);   // two crossing points: the rest round the members' side
       if (fixed.length !== 1 || J.pts.length !== 1) return null;
       // the even spread: today's angles, run the way the loop is drawn, turned so the shared molecule stays where it is
-      // (its circle's centre on the far side of it); at the four places by quarter turns, the one whose centre lies
-      // nearest the first circle's radius through it and keeps the second crossing in its box
-      var cs = order.map(centre), sp = spreadOf(cs), A = angles(order, free), sg = wayOf(order, sp.c) || 1, P0 = centre(fixed[0]), jf = order.indexOf(fixed[0]);
+      // (its circle's centre on the far side of it), the second crossing kept in its box
+      var cs = order.map(centre), sp = spreadOf(cs), A = spread(order), sg = wayOf(order, sp.c) || 1, P0 = centre(fixed[0]), jf = order.indexOf(fixed[0]);
       if (sg < 0) A = A.map(function (a) { return Math.PI - a; });
       var O = circleOf(list()[J.on[0]]), u = Math.atan2(P0[1] - O[1], P0[0] - O[0]) + (inner ? Math.PI : 0), b = boxOf(fixed[0]), best = null;
-      var steps = !free && order.some(isProc) ? [0, 1, 2, 3].map(function (k) { return k * Math.PI / 2; }) : [wrapPi(u + Math.PI - A[jf])];
+      var steps = [wrapPi(u + Math.PI - A[jf])];
       steps.forEach(function (dl) {
         var A1 = A.map(function (a) { return a + dl; }), r = Math.max(rmin(order, A1), pairMin(order, A1)), th = A1[jf] + Math.PI, C = [P0[0] + r * Math.cos(th), P0[1] + r * Math.sin(th), r];
         if (Math.abs(wrapPi(th - u)) >= Math.PI / 2 || (inner && r >= O[2]) || !inBox(b, crossing(O, C, P0))) return;
@@ -901,10 +852,9 @@ import { livePose, poseNodes, unshift } from './live.js';
     // a joined circle through its two crossing points on its main (circles-spaces.md, rules 6 and 7): one shared process's
     // two ports, or the points of two crossing items neighbours in the loop (a molecule's centre, a process's port). Its
     // centre on the main's radius through the points' middle, outside it; the crossing items where they are, the other
-    // members round the rest of the circle in the loop's order, its processes at the free level and upright places where
-    // they fit, else at their even angles; the radius about the other members' spread, grown (up to twice) for room.
+    // members round the rest of the circle in the loop's order at their even angles; the radius about the other members' spread, grown (up to twice) for room.
     // inner: the members drawn inside the main, the centre on that radius inside it
-    function placeCross(J, free, inner) {
+    function placeCross(J, inner) {
       var order = J.ms, n = order.length, f1 = order.indexOf(J.fix[0]), f2 = order.indexOf(J.fix[J.fix.length - 1]), two = f1 !== f2, P1 = J.pts[0], P2 = J.pts[1];
       if (J.pts.length !== 2 || f1 < 0 || f2 < 0 || (two && f2 !== (f1 + 1) % n)) return null;
       var O = circleOf(list()[J.on[0]]), mid = [(P1[0] + P2[0]) / 2, (P1[1] + P2[1]) / 2], h = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) / 2;
@@ -913,18 +863,17 @@ import { livePose, poseNodes, unshift } from './live.js';
       u = inner ? [-u[0] / lu, -u[1] / lu] : [u[0] / lu, u[1] / lu];
       var isF = function (j) { return j === f1 || j === f2; }, m = two ? n - 1 : n;   // m: the gaps round the rest of the circle
       var rest = order.filter(function (i, j) { return !isF(j); }), r0 = Math.max(spreadOf(rest.map(centre)).mean, 2 * h, 40), res = null;
-      var tryAt = function (r, even) {
+      var tryAt = function (r) {
         var t = Math.sqrt(Math.max(0, r * r - h * h)), C = [mid[0] + t * u[0], mid[1] + t * u[1], r], a0 = angleOf(C, mid), b = Math.asin(Math.min(1, h / r));
         if (inner && t >= lu) return null;   // past the main's centre the arc inside it is the other one
         var sg = wrapPi(angleOf(C, P2) - a0) >= 0 ? 1 : -1, A = new Array(n), fix = order.map(function (i, j) { return isF(j); });   // P2: the point the loop leaves by
         A[f1] = two ? a0 - sg * b : a0; A[f2] = two ? a0 + sg * b : a0;
         for (var k = 1; k <= n - (two ? 2 : 1); k++) A[(f2 + k) % n] = a0 + sg * (b + (2 * Math.PI - 2 * b) * k / m);
-        if (!free && !even) { A = gapsIn(order, A, C, sg, false, fix); if (!A) return null; order.forEach(function (i, j) { if (isProc(i)) fix[j] = true; }); }
         if (rmin(order, A, true) > r + 0.01) return null;
         var A3 = push(order, A, fix, C, sg);
         return A3 ? { C: C, A: A3 } : null;
       };
-      [false, true].some(function (even) { return [1, 1.25, 1.5, 2].some(function (g) { res = tryAt(r0 * g, even); return !!res; }); });
+      [1, 1.25, 1.5, 2].some(function (g) { res = tryAt(r0 * g); return !!res; });
       if (!res) return null;
       var at = {}, stay = {};
       order.forEach(function (i, j) { at[nodes2[i].id] = res.A[j]; });
@@ -932,18 +881,18 @@ import { livePose, poseNodes, unshift } from './live.js';
       return { C: res.C.map(function (v) { return +fmt(v); }), at: at, stay: stay };
     }
     // the plan Make a circle follows for a loop: the members and how they are placed, or null where none is made (C4)
-    function planFor(order, free) {
+    function planFor(order) {
       var J = joinOf(order);
       if (!J) return null;
-      if (!J.fix.length) { var ms = J.ms; return { ms: ms, how: placeIn(ms, free) || placeEven(ms, free) }; }
-      var how = placeJoin(J, free);
+      if (!J.fix.length) { var ms = J.ms; return { ms: ms, how: placeIn(ms) || placeEven(ms) }; }
+      var how = placeJoin(J);
       return how ? { ms: J.ms, how: how } : null;
     }
     function make(kept) {   // kept: the loop found at the right-click (point 18), so the menu's preview and the circle agree
-      var free = freeNow(), order = kept ? kept.slice() : loopFor(shared.selN.slice(), free);
+      var order = kept ? kept.slice() : loopFor(shared.selN.slice());
       lit = null;
       if (!order) return;
-      var pl = planFor(order, free);
+      var pl = planFor(order);
       if (!pl) return;
       var how = pl.how, C = how.C;
       var c = { id: '', x: C[0], y: C[1], r: C[2], m: pl.ms.map(function (i) { return nodes2[i].id; }) }, ids = c.m.slice();
@@ -966,8 +915,8 @@ import { livePose, poseNodes, unshift } from './live.js';
         if (ms.length !== c.m.length) { c.m = ms; ch = true; }
         if (ms.every(function (id) { return onC(circleOf(c), id, c); })) return;
         var own = {}; ms.forEach(function (id) { if (!sh[id]) own[ix[id]] = 1; });
-        var P = [], Px = [], tan = anyAng(c); ms.forEach(function (id) {   // Px: the points a member sits on exactly, a molecule's centre and a shared process's crossing ports (the ports its own members' lines meet); P: those and the other processes' side middles, the form written
-          var i = ix[id], q = sh[id] && isProc(i) ? portsNow(i, own) : null, rs = q ? rolesTo(i, own) : null, o = q ? Object.keys(q).filter(function (r) { return rs[r]; }).map(function (r) { return q[r]; }) : onPts(circleOf(c), i, 0, tan);
+        var P = [], Px = []; ms.forEach(function (id) {   // Px: the points a member sits on exactly, a molecule's centre and a shared process's crossing ports (the ports its own members' lines meet); P: those and the other processes' side middles, the form written
+          var i = ix[id], q = sh[id] && isProc(i) ? portsNow(i, own) : null, rs = q ? rolesTo(i, own) : null, o = q ? Object.keys(q).filter(function (r) { return rs[r]; }).map(function (r) { return q[r]; }) : onPts(circleOf(c), i, 0, true);
           P = P.concat(o); if (q || !isProc(i)) Px = Px.concat(o);
         });
         var okF = function (F) { return F && ms.every(function (id) { return onAs(c, F, ix[id], false, sh); }); }, F = Px.length >= 3 ? fit(Px) : null;
@@ -1079,7 +1028,7 @@ import { livePose, poseNodes, unshift } from './live.js';
           var p0 = [X + R * Math.cos(g[0]), Yc + R * Math.sin(g[0])], p1 = [X + R * Math.cos(g[1]), Yc + R * Math.sin(g[1])];
           over.push('<path class="m2-ed-ringgap" d="M' + f1(p0[0]) + ' ' + f1(p0[1]) + 'A' + f1(R) + ' ' + f1(R) + ' 0 ' + (g[1] - g[0] > Math.PI ? 1 : 0) + ' 1 ' + f1(p1[0]) + ' ' + f1(p1[1]) + '"/>');
         });
-        if (k === sel) {   // the four corner handles of its square (the side ones would lie on the members at the four places)
+        if (k === sel) {   // the four corner handles of its square (the side ones would lie on members where the circle runs level or upright)
           var hs = Math.max(2, HANDLE * V.z), o = 3.3 * V.z, L0 = sx(C[0] - C[2]) - o, T0 = sy(C[1] - C[2]) - o, R0 = sx(C[0] + C[2]) + o, B0 = sy(C[1] + C[2]) + o;
           [[L0, T0], [R0, T0], [L0, B0], [R0, B0]].forEach(function (q) { over.push('<rect class="m2-ed-handle" x="' + f1(q[0] - hs / 2) + '" y="' + f1(q[1] - hs / 2) + '" width="' + f1(hs) + '" height="' + f1(hs) + '"/>'); });
         }
@@ -1252,8 +1201,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     // a dependent c fitted again through its two crossing points (main-circle.md N3; circles-spaces.md rule 8), moved from
     // P to N (crossing key -> point): turned and scaled with the chord between them, the centre on its side, so it grows
     // as they part and shrinks as they near; under its floor fl the circle of radius fl through both (held: the end that
-    // moved stops there, floorHold). -> { C, At: its own members' angles, turned with the chord (a process at the four
-    // places at the nearest free one), held, sc: the chord's scale } or null. Its shared members stay (sharedIn)
+    // moved stops there, floorHold). -> { C, At: its own members' angles, turned with the chord, held, sc: the chord's scale } or null. Its shared members stay (sharedIn)
     function refit(c, P, N, fl) {
       var ks = Object.keys(P), a0 = P[ks[0]], b0 = P[ks[1]], a1 = N[ks[0]], b1 = N[ks[1]];
       var v0 = [b0[0] - a0[0], b0[1] - a0[1]], v1 = [b1[0] - a1[0], b1[1] - a1[1]], l0 = Math.hypot(v0[0], v0[1]), l1 = Math.hypot(v1[0], v1[1]);
@@ -1267,13 +1215,11 @@ import { livePose, poseNodes, unshift } from './live.js';
         C = [m[0] + e * n[0], m[1] + e * n[1], r];
       }
       C = C.map(function (v) { return +fmt(v); });
-      var ix = idx(), O = circleOf(c), At = {}, taken = {}, fr = anyAng(c), sh = sharedIn(c);
+      var ix = idx(), O = circleOf(c), At = {}, sh = sharedIn(c);
       c.m.forEach(function (id) {
         var i = ix[id];
         if (i == null || sh[id]) return;
-        var a = angleOf(O, centre(i)) + t;
-        if (isProc(i) && !fr) { var q = nearPlace(a, taken); if (q >= 0) { taken[q] = 1; a = PLACES[q]; } }
-        At[id] = a;
+        At[id] = angleOf(O, centre(i)) + t;
       });
       return { C: C, At: At, held: held, sc: sc };
     }
@@ -1341,22 +1287,15 @@ import { livePose, poseNodes, unshift } from './live.js';
       });
       if (best < 0 || L[best].m.indexOf(id) < 0) letGo();
       if (best < 0) return;
-      var c = L[best], C = circleOf(c), phi = angleOf(C, p), mem = c.m.indexOf(id) >= 0, at4 = isProc(i) && !anyAng(c), st = null;
+      var c = L[best], C = circleOf(c), phi = angleOf(C, p), mem = c.m.indexOf(id) >= 0, st = null;
       if (!mem && lineOn(c, best, i, phi)) return;   // a stretch holding a line of the circle's own: no node joins there
-      if (!at4) { phi = held(c, i, phi, mem, mem ? d : null); if (phi == null) return; }   // within its own stretch: held before each neighbour (room); a node joining where it does not fit is not caught
-      if (mem && !at4 && !nostop) {   // a member sliding on its rail: pulled onto its nearest stop within 8 px on screen
+      phi = held(c, i, phi, mem, mem ? d : null); if (phi == null) return;   // within its own stretch: held before each neighbour (room); a node joining where it does not fit is not caught
+      if (mem && !nostop) {   // a member sliding on its rail: pulled onto its nearest stop within 8 px on screen
         var rr = railR(C, i, phi);
         (d.ring.st[best] || (d.ring.st[best] = stops(c, i))).forEach(function (q) { var g = Math.abs(Math.atan2(Math.sin(q.a - phi), Math.cos(q.a - phi))) * rr; if (g <= 8 / V.z && (!st || g < st.g)) st = { a: q.a, j: q.j, g: g }; });
         if (st) phi = st.a;
       }
       if (jslide && mem) phi = floorHold(best, i, angleOf(C, centre(i)), phi);   // a joint of a circle joined at two: held at that circle's floor (N3)
-      if (at4) {
-        var ix = idx(), taken = {};
-        c.m.forEach(function (o) { var j = ix[o]; if (j == null || j === i || !isProc(j)) return; taken[nearPlace(angleOf(C, centre(j)))] = 1; });
-        var k2 = nearPlace(phi, taken);
-        if (k2 < 0) return;
-        phi = PLACES[k2];
-      }
       var q = spot(C, i, phi);
       d.dx = Math.round((q[0] - b[0] - b[2] / 2) * 100) / 100; d.dy = Math.round((q[1] - b[1] - b[3] / 2) * 100) / 100;
       d.guides = []; d.lines = []; d.marks = []; d.ext = []; d.crosses = [];
@@ -1677,8 +1616,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     }
     // ---- the arrow keys on a member selected alone (notes/make-a-circle/keys.md): it slides along its circle, never off it.
     // The arrow read against the tangent there (along it: that way; across it: clockwise inward, anticlockwise outward),
-    // a held key keeping its first way; 1 of arc a press, Shift 10; held before its neighbours (room); a process of a circle
-    // at the four places goes to the next free place. Written as a drop (settle), presses in a row one undo step
+    // a held key keeping its first way; 1 of arc a press, Shift 10; held before its neighbours (room). Written as a drop (settle), presses in a row one undo step
     var kKey, kRun;   // set in __run1: kKey { id, key, dir } of the key held; kRun { id, b0, t }: the run of presses since what holds the member was settled
     function ringDir(a, u) {   // +1 clockwise (the angle growing, y down), -1 anticlockwise
       var t = u[0] * -Math.sin(a) + u[1] * Math.cos(a), r = u[0] * Math.cos(a) + u[1] * Math.sin(a), n = Math.hypot(u[0], u[1]) || 1;
@@ -1694,13 +1632,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (k < 0) return false;
       var c = L[k], C = circleOf(c), a = angleOf(C, centre(i)), step = Math.max(Math.abs(d[0]), Math.abs(d[1]));
       if (!kKey || kKey.id !== n.id || kKey.key !== e.key || !e.repeat) kKey = { id: n.id, key: e.key, dir: ringDir(a, [Math.sign(d[0]), Math.sign(d[1])]) };
-      var dir = kKey.dir, TAU = 2 * Math.PI, to = null;
-      if (isProc(i) && !anyAng(c)) {   // the next free place that way, if it fits before the neighbour
-        var ix = idx(), taken = {};
-        c.m.forEach(function (o) { var j = ix[o]; if (j == null || j === i || !isProc(j)) return; taken[nearPlace(angleOf(C, centre(j)))] = 1; });
-        var order = PLACES.map(function (q, m) { return { m: m, w: (((q - a) * dir) % TAU + TAU) % TAU }; }).filter(function (o) { return o.w > 1e-6 && !taken[o.m]; }).sort(function (p, q) { return p.w - q.w; });
-        if (order.length) { var q2 = PLACES[order[0].m], h = held(c, i, q2, true, null); if (h != null && Math.abs((((h - a) * dir) % TAU + TAU) % TAU - order[0].w) < 1e-6) to = q2; }   // reached that way round, not past a neighbour the other way
-      } else to = held(c, i, a + dir * step / c.r, true, null);
+      var dir = kKey.dir, to = held(c, i, a + dir * step / c.r, true, null);
       if (to != null && depsAt(n.id, k, L).length) to = floorHold(k, i, a, to);   // a joint of a circle joined at two: held at its floor (N3)
       if (to == null || dir * Math.atan2(Math.sin(to - a), Math.cos(to - a)) < 1e-9) return true;   // no room that way (or held back the other way, a member left nearer than the floor by a drag): nothing moves
       var b = boxOf(i), p = spot(C, i, to), nb = {}, id = n.id, eids = shared.selE.map(function (k2) { return edges2[k2].id; });
@@ -1768,8 +1700,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     }
 
     // ---- a node dropped from the palette onto a circle: its centre within 12 px on screen of the circle it would run on, it
-    // joins the circle there as a drag would hold it (held before its neighbours; a process at the four places on a circle
-    // whose processes take no other angle), turned with the circle, in the step that makes it (create.js makeEntity)
+    // joins the circle there as a drag would hold it (held before its neighbours), turned with the circle, in the step that makes it (create.js makeEntity)
     function taken(id) {
       if (!active()) return;
       var ix = idx(), i = ix[id];
@@ -1779,13 +1710,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (best < 0) return;
       var c = L[best], C = circleOf(c), phi = angleOf(C, p);
       if (lineOn(c, best, i, phi)) return;   // a stretch holding a line of the circle's own: not joined (as a drag)
-      if (isProc(i) && !anyAng(c)) {
-        var taken4 = {};
-        c.m.forEach(function (o) { var j = ix[o]; if (j != null && isProc(j)) taken4[nearPlace(angleOf(C, centre(j)))] = 1; });
-        var k2 = nearPlace(phi, taken4);
-        if (k2 < 0) return;
-        phi = PLACES[k2];
-      } else { phi = held(c, i, phi, false, null); if (phi == null) return; }
+      phi = held(c, i, phi, false, null); if (phi == null) return;
       var b = boxOf(i), q = spot(C, i, phi), nb = {};
       nb[i] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]].map(function (v) { return +fmt(v); });
       busy++;
@@ -1802,7 +1727,7 @@ import { livePose, poseNodes, unshift } from './live.js';
 
     // ---- a selection of several nodes dragged (stops.md, rule 8): the members of a circle not wholly selected slide on it
     // together, turned round its centre by the selection's own turn there (the mean of each member's), held before the
-    // members left behind (room); a process of a circle at the four places goes to the free place nearest, not held (as the keys). The rest moves with
+    // members left behind (room). The rest moves with
     // the pointer; a circle wholly selected moves with it (follow). Shift at the start (the selection by itself): all as one
     // slide(sets, alone): per circle { k, C, ms: [index], box, turn (degrees), rest (the box before), id: each by index }, or null
     function slide(sets, alone) {
@@ -1824,14 +1749,11 @@ import { livePose, poseNodes, unshift } from './live.js';
           var rm = room(C, i, A[i], pv, rel(pv.a) - TAU, nx, rel(nx.a));
           lo = Math.max(lo, rm.lo); hi = Math.min(hi, rm.hi);
         });
-        var w0 = w; w = lo > hi ? 0 : Math.max(lo, Math.min(hi, w));   // w0: unheld, for a process going to a free place
-        var at4 = !anyAng(c), taken = {}, r = { k: k, C: C, ms: S, box: {}, turn: {}, rest: {}, id: {} };
-        if (at4) ms.forEach(function (j) { if (!sets.n.has(j) && isProc(j)) taken[nearPlace(angleOf(C, centre(j)))] = 1; });
-        var roomAt = function (i, q) { return O.every(function (o) { var g = Math.atan2(Math.sin(o.a - PLACES[q]), Math.cos(o.a - PLACES[q])); return roomy(C, i, PLACES[q], o.j, o.a, g < 0 ? -1 : 1, Math.abs(g)); }); };   // a place a member left behind leaves room at
+        w = lo > hi ? 0 : Math.max(lo, Math.min(hi, w));
+        var r = { k: k, C: C, ms: S, box: {}, turn: {}, rest: {}, id: {} };
         S.forEach(function (i) {
           var phi = A[i] + w, b = boxOf(i), turn = isProc(i) ? w : 0;
           r.rest[i] = b; r.id[i] = nodes2[i].id;
-          if (at4 && isProc(i)) { var tk = Object.assign({}, taken); PLACES.forEach(function (x, q) { if (!roomAt(i, q) && q !== nearPlace(A[i])) tk[q] = 1; }); var q = nearPlace(A[i] + w0, tk); if (q >= 0) { taken[q] = 1; turn = PLACES[q] - PLACES[nearPlace(A[i])]; phi = PLACES[q]; } else { phi = A[i]; turn = 0; } }
           var p = spot(C, i, phi);
           r.box[i] = [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]];
           r.turn[i] = Math.atan2(Math.sin(turn), Math.cos(turn)) * 180 / Math.PI;
@@ -1993,13 +1915,12 @@ import { livePose, poseNodes, unshift } from './live.js';
     }
     function memberIdx(c) { var ix = idx(); return c.m.map(function (id) { return ix[id]; }).filter(function (i) { return i != null; }); }
     // circle k (c, at rest O) shown on C as settle will place it (At: angles kept, keepJoint, refit): each member at its
-    // angle (a process at its nearest free place where the circle's processes keep to them) turned with it, a molecule's
+    // angle turned with it, a molecule's
     // circle lines ending where C leaves its box, its riders as one picture with it (rule 9); into out by node index
     function poseCircle(k, c, O, C, At, ms, R, out) {
-      var nb = {}, T = {}, taken = {}, fr = anyAng(c);
+      var nb = {}, T = {};
       ms.forEach(function (i) {
         var phi = At && At[nodes2[i].id] != null ? At[nodes2[i].id] : angleOf(O, centre(i));
-        if (isProc(i) && !fr) { var q = nearPlace(phi, taken); if (q >= 0) { taken[q] = 1; phi = PLACES[q]; } }
         var b = boxOf(i), p = spot(C, i, phi);
         nb[i] = [p[0] - b[2] / 2, p[1] - b[3] / 2, b[2], b[3]]; T[i] = phi;
       });
@@ -2030,10 +1951,9 @@ import { livePose, poseNodes, unshift } from './live.js';
     }
     function circPose(sets, alone, out) { if (cpose) Object.keys(cpose).forEach(function (j) { if (!out[j]) out[j] = cpose[j]; }); }
     function ghosts(c, C, ms, R, At) {   // where the members and the nodes riding with them go, as outlines, while the circle is dragged (At: a joint's angle, keepJoint)
-      var A = ms.map(function (i) { return angleOf(circleOf(c), centre(i)); }), taken = {}, nb = {}, fr = anyAng(c);
+      var A = ms.map(function (i) { return angleOf(circleOf(c), centre(i)); }), nb = {};
       ms.forEach(function (i, j) {
         var phi = At && At[nodes2[i].id] != null ? At[nodes2[i].id] : A[j];
-        if (isProc(i) && !fr) { var k = nearPlace(phi, taken); if (k >= 0) { taken[k] = 1; phi = PLACES[k]; } }
         var b = boxOf(i), q = spot(C, i, phi);
         nb[i] = [q[0] - b[2] / 2, q[1] - b[3] / 2, b[2], b[3]];
       });
@@ -2165,11 +2085,9 @@ import { livePose, poseNodes, unshift } from './live.js';
     }
     // ---- Distribute nodes evenly (book/distribute-evenly.html): equal room between neighbours, measured along the circle
     // from where one member's shape leaves it to where the next one's meets it, the order round the circle kept. Anchors keep
-    // their place and the others are spread in each stretch between two anchors: a process of a circle keeping to the four
-    // places; a member lined up with a node off the circle joined to it (its centre in that node's row or column); with
+    // their place and the others are spread in each stretch between two anchors: a member lined up with a node off the circle joined to it (its centre in that node's row or column); with
     // members selected (only), every member not selected. With no anchor the member nearest the top stays.
     function anchored(c, i, only) {
-      if (isProc(i) && !anyAng(c)) return true;
       if (list().some(function (o) { return o.id !== c.id && o.m.indexOf(nodes2[i].id) >= 0; })) return true;   // a shared member: kept (its other circle)
       if (only) return only.indexOf(i) < 0;
       var ci = centre(i), ix = idx(), mem = {};
@@ -2286,7 +2204,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     function __run1() {
     THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; ARROW = 11; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
     PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
-    escFor = false; lit = null; fgMemo = null; sel = -1; hov = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; carry = []; jslide = null; depMemo = null; cpose = null; kKey = null; kRun = null; aaMemo = [null, null]; antMemo = [null, null]; antKeep = new Map(); antKeepOf = null; ownKey = null; ownSet = new Map(); blk = null; note = '';
+    escFor = false; lit = null; fgMemo = null; sel = -1; hov = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; carry = []; jslide = null; depMemo = null; cpose = null; kKey = null; kRun = null; antMemo = [null, null]; antKeep = new Map(); antKeepOf = null; ownKey = null; ownSet = new Map(); blk = null; note = '';
     paintFix.push(marks); snapFix.push(snap); snapFix.push(radial); bendGuideFix.push(radialKeys); moveFix.push(dropped); livePose.push(slidePose); livePose.push(circPose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep); madeFix.push(taken);
     bendLocks.push(function (id) { return owned().has(id); });
     keyTake.push(keyed);
@@ -2317,8 +2235,8 @@ import { livePose, poseNodes, unshift } from './live.js';
       var es = q.off && evenSel(h.n);
       if (es) q.even = function () { distribute(es.k, es.ms); };   // several members of one circle selected: only they are spread (Circles ticked or not, as Take off the circle)
       if (noteSays('ring').refuse) return q.off ? q : null;   // Make a circle and Add circle (experimental), not under Strict SBGN (the table of pairs); a circle on the map stays selectable and deletable
-      var lp = h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 ? loopFor(shared.selN.slice(), freeNow()) : null;
-      var pl = lp && planFor(lp, freeNow());
+      var lp = h && h.n != null && h.p == null && shared.selN.indexOf(h.n) >= 0 ? loopFor(shared.selN.slice()) : null;
+      var pl = lp && planFor(lp);
       if (!pl) lp = null;   // a loop sharing nodes with circles where none can be made (C4)
       if (lp) {   // offered only where it makes a circle; the loop kept, lit on the map while the pointer is on the item (B5)
         q.make = function () { make(lp); };

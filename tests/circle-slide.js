@@ -87,7 +87,6 @@ function MAP(lbl) {
   var offC = function (c, p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r); };
   var quarter = function (a) { return a - Math.round(a / (Math.PI / 2)) * Math.PI / 2; };   // an angle less the nearest quarter
   var levelPorts = function (g) { var c = cen(g); return g.p.length === 2 && g.p.every(function (q) { return Math.abs(q[0] - c[0]) < 0.02 || Math.abs(q[1] - c[1]) < 0.02; }); };
-  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var undo = async function () { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
   var redo = async function () { await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
@@ -191,7 +190,6 @@ function MAP(lbl) {
     });
     return out; }, sel); };
   await open('slide.sbgn', MAP('S'), '"S2"');
-  await anyAngle(true);
   var c = await make();
   ok('a circle of the six made', c && c.m.length === 6, JSON.stringify(c));
   if (!c) { console.log(errs); await b.close(); process.exit(1); }

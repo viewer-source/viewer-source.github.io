@@ -74,7 +74,6 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     return a ? Array.prototype.filter.call(a.children, function (c) { return c.localName === 'next'; }).map(function (c) { return [parseFloat(c.getAttribute('x')), parseFloat(c.getAttribute('y'))]; }) : null;
   }, id); };
   var procs = function () { return page.evaluate(function () { var d = new DOMParser().parseFromString(window.m2EditNow().ed, 'text/xml'), o = {}; Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) { if (/process$/.test(g.getAttribute('class'))) o[g.getAttribute('id')] = 1; }); return o; }); };
-  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var openFile = async function (file) {
@@ -244,7 +243,6 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
   if (!only || only === '2') {
     var t2 = 'part 2 (N1, main-three-loops)';
     await openFile(path.join(DIR, 'main-three-loops.sbgn'));
-    await anyAngle(false);
     ok(t2 + ': loop A made', await makeOn(A, 'm0'));
     ok(t2 + ': loop B, joined to A at m1, offered', await makeOn(B, 'x'));
     ok(t2 + ': two circles', (await circles()).length === 2);
@@ -286,7 +284,6 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     var GLX = ['icit', 'pICL', 'glx', 'pMS', 'mal', 'pMDH', 'oaa', 'pCS', 'cit', 'pACN'];
     var MCC = ['oaa', 'pPRPC', 'mcit', 'pPRPD', 'mcac', 'pACNB', 'micit', 'pPRPB', 'suc', 'pSDH', 'fum', 'pFUM', 'mal', 'pMDH'];
     await openFile(path.join(DIR, 'main-two-joined-tca.sbgn'));
-    await anyAngle(true);
     ok(t4 + ': the citric acid cycle made', await makeOn(TCA, 'akg'));
     ok(t4 + ': the glyoxylate loop, joined at isocitrate and malate, made', await makeOn(GLX, 'glx'));
     ok(t4 + ': the methylcitrate loop, joined at oxaloacetate and succinate past malate, offered', await makeOn(MCC, 'mcac'));
@@ -318,7 +315,6 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     var MCC5 = ['oaa', 'pPRPC', 'mcit', 'pPRPD', 'mcac', 'pACNB', 'micit', 'pPRPB', 'suc', 'pSDH', 'fum', 'pFUM', 'mal', 'pMDH'];
     var GAB5 = ['akg', 'pGDH', 'glu', 'pGAD', 'gaba', 'pGABT', 'ssa', 'pGABD', 'suc', 'pSCS', 'sca', 'pOGDH'];
     await openFile(path.join(DIR, 'main-three-joined-tca.sbgn'));
-    await anyAngle(true);
     ok(t5 + ': the citric acid cycle made', await makeOn(TCA5, 'akg'));
     ok(t5 + ': the glyoxylate loop made', await makeOn(GLX5, 'glx'));
     ok(t5 + ': the methylcitrate loop made', await makeOn(MCC5, 'mcac'));
@@ -358,7 +354,6 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
   if (!only || only === '3') {
     var t3 = 'part 3 (N3, joined at m0 and m1)', UPM = ['x', 'y'];
     await openFile(path.join(DIR, 'shared-two-molecules.sbgn'));
-    await anyAngle(false);
     var L0 = await circles();
     if (!(L0.length === 2 && L0[0].m.indexOf('m2') >= 0)) { ok(t3 + ': the first circle made', await makeOn(SQ, 'm2')); ok(t3 + ': the second circle, through m0 and m1, made', await makeOn(UP, 'x')); }
     var T0 = await state(), isP3 = await procs();

@@ -76,7 +76,6 @@ var pick = function (a) { return a[Math.floor(rnd() * a.length)]; };
       })(s0);
     });
     return { G: G, flow: flow, any: any, cyc: cyc }; }, !!noCyc); };
-  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1200); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var e = document.querySelector('#m2-img [data-n="' + id + '"]'); if (!e) return null; var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var openFile = async function (file) {
@@ -158,15 +157,14 @@ var pick = function (a) { return a[Math.floor(rnd() * a.length)]; };
   var cycs = null, refused = {}, lastMap = '';   // the map's loops, read once; loops drawn exactly and not offered, not drawn again on that map
   var made = 0, tried = 0, missed = 0, notOffered = 0, maps = only ? MAPS.filter(function (m) { return m.indexOf(only) >= 0; }) : MAPS;
   for (var round = 0; made < RUNS && round < 400; round++) {
-    var mapName = maps[round % maps.length], file = path.join(DIR, mapName + '.sbgn'), bead = rnd() < 0.5;
+    var mapName = maps[round % maps.length], file = path.join(DIR, mapName + '.sbgn');
     await openFile(file); indexOf = null; if (lastMap !== mapName) { cycs = null; refused = {}; lastMap = mapName; }
-    await anyAngle(bead);
     var onMap = 0, fails = 0;
     while (onMap < PER && made < RUNS && fails < 25) {
       tried++;
       var Gr = await graph(!!cycs); if (!cycs) cycs = Gr.cyc; Gr.cyc = cycs.filter(function (lp) { return !refused[lp.slice().sort().join()]; }); Gr.circ = await circles(); var S = draw(Gr);
       if (!S || !S.sel.length || S.sel.some(function (id) { return !Gr.G[id]; })) { fails++; continue; }
-      where = mapName + ' (' + (bead ? 'any angle' : 'four places') + ') try ' + tried + ' ' + S.how + ' [' + S.sel.join(' ') + ']';
+      where = mapName + ' try ' + tried + ' ' + S.how + ' [' + S.sel.join(' ') + ']';
       var rc = pick(S.sel), got = await select(S.sel, rc);
       if (!setEq(got, S.sel)) { if (process.env.DBG) console.log('  missed', JSON.stringify(got)); missed++; fails++; continue; }
       var L0 = await circles(), O0 = await ownLines(), t0 = await now();
@@ -207,7 +205,7 @@ var pick = function (a) { return a[Math.floor(rnd() * a.length)]; };
       mvM.forEach(function (a) { nc.m.forEach(function (z) { if (a !== z && overlap(G1[a].b, G1[z].b)) clash.push(a + '/' + z); }); });
       ok('members moved overlap no other member', !clash.length, JSON.stringify(clash));
       ok('no node on an earlier circle moved', !mv.some(function (id) { return onOld[id]; }), JSON.stringify(mv.filter(function (id) { return onOld[id]; }).map(function (id) { return id + ' ' + [0, 1].map(function (k) { return (G1[id].b[k] - Gr.G[id].b[k]).toFixed(2); }).join(','); })) + ' circles ' + JSON.stringify([L0, L1].map(function (L) { return L.map(function (c) { return [c.x.toFixed(2), c.y.toFixed(2), c.r.toFixed(2), c.m.length]; }); })));
-      var bd = function (id) { return bead && Gr.G[id].p && Gr.flow[id].some(function (u) { return mv.indexOf(u) >= 0; }); };   // processes at any angle: a process stays on its line, so it follows a moved member it is joined to (live.js beadPose)
+      var bd = function (id) { return Gr.G[id].p && Gr.flow[id].some(function (u) { return mv.indexOf(u) >= 0; }); };   // a process stays on its line, so it follows a moved member it is joined to (live.js beadPose)
       var riders = mv.filter(function (id) { return nc.m.indexOf(id) < 0 && !bd(id); }), notRider = [];
       riders.forEach(function (id) {   // reached from a member through nodes on no circle, within one diameter of it before the move
         if (onOld[id]) return notRider.push(id);

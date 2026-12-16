@@ -11,7 +11,7 @@
 // with more selected nodes; a tie not offered, the right-click not deciding); two loops sharing a stretch (each taken
 // when its nodes are selected); a reversible step; a loop closed only by a modifier, or only through a logic gate (not
 // offered); a cycle drawn as a row with the same molecule at both ends (the clone pair: no loop of lines, not offered); a member inside a
-// complex (the complex taken); five processes (not offered at the four places, offered with Process on its line); a
+// complex (the complex taken); five processes (offered: no limit of four); a
 // selection of 40 nodes (Ctrl+A); and the owner's glucose metabolism map (Reactome R-HSA-70326, a copy): glycolysis and
 // gluconeogenesis between the same metabolites, two loops of four selected a tie, a full tie not offered.
 // Nothing is saved (no token). No script error.
@@ -44,9 +44,8 @@ var CASES = [
   { f: 'loops-logic-gate', sel: ['g0', 'and', 'pg'], rc: 'g0', want: null },
   { f: 'loops-clone-pair', sel: ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm0b'], rc: 'm0', want: null, tag: 'no loop of lines' },
   { f: 'loops-complex', sel: ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], rc: 'm0', want: ['m0', 'p0', 'cx', 'p1', 'm2', 'p2', 'm3', 'p3'] },
-  { f: 'loops-over-four', all: true, rc: 'm0', want: null, tag: 'four places' },
-  { f: 'loops-over-four', all: true, rc: 'm0', want: R10, bead: true, tag: 'Process on its line' },
-  { f: 'loops-big-selection', all: true, rc: 'm0', want: R16, bead: true },
+  { f: 'loops-over-four', all: true, rc: 'm0', want: R10 },
+  { f: 'loops-big-selection', all: true, rc: 'm0', want: R16 },
   { f: 'loops-glucose-metabolism', sel: [G6P, F6P], rc: G6P, want: null, tag: 'G6P and Fru(6)P, the steps not selected' },
   { f: 'loops-glucose-metabolism', sel: [F6P, PFK, F16, FBP], rc: F16, want: [F6P, PFK, F16, FBP], tag: 'Fru(6)P, F1,6PP and the two steps' },
   { f: 'loops-glucose-metabolism', sel: [G6P, PGI, F6P, PGIr], rc: G6P, want: [G6P, PGI, F6P, PGIr], tag: 'G6P, Fru(6)P and the two steps' },
@@ -66,7 +65,6 @@ var CASES = [
   }
   var now = function () { return page.evaluate(function () { return window.m2EditNow().ed; }); };
   var circles = function () { return page.evaluate(function () { return window.m2EditCircles ? window.m2EditCircles() : null; }); };
-  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var opened = '';
@@ -121,7 +119,6 @@ var CASES = [
     var c = CASES[ci], tag = c.f.replace(/^loops-/, '') + (c.tag ? ' (' + c.tag + ')' : '');
     if (only && c.f.indexOf(only) < 0) continue;
     await open(c.f);
-    await anyAngle(!!c.bead);
     var t0 = await now();
     await select(c.sel, c.all);
     var offered = await menu(c.rc);

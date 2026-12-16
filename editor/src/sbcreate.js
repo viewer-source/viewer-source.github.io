@@ -578,14 +578,14 @@ import { liveOff, sizeOff } from './live.js';
       var sw = (rgb || '#BDBDBD').toLowerCase();   // the swatch: the default grey when empty
       if (document.activeElement !== cp && cp.value !== sw) cp.value = sw;
     }
-    function sbNotationSet(k, on) {   // k: association, clones, strict-sbgn or pd-only; the file's choice and every glyph it changes, one undo step
-      var sb = shared.sb, s = srcEd(), b2, t2, lim = k === 'strict-sbgn' || k === 'pd-only';   // a limit changes no glyph
+    function sbNotationSet(k, on) {   // k: association, clones, strict-sbgn, pd-only or cd-compatible; the file's choice and every glyph it changes, one undo step
+      var sb = shared.sb, s = srcEd(), b2, t2, lim = k === 'strict-sbgn' || k === 'pd-only' || k === 'cd-compatible';   // a limit changes no glyph
       try {
         b2 = sbJs.setChoice(sb.base, k, on ? 'on' : 'off');
         t2 = lim ? shared.text : sbJs.setPropsAll(shared.text, sbJs.choiceProps(sbJs.setChoice(s, k, on ? 'on' : 'off'), k, on));
       } catch (err) { warn('Not changed (' + (err && err.message || err) + ').'); return false; }
       if (b2 === sb.base && t2 === shared.text) return false;   // nothing changed: no undo step
-      var name = { association: 'association and dissociation', clones: 'clone markers', 'strict-sbgn': 'Strict SBGN', 'pd-only': 'Process Description only' }[k];
+      var name = { association: 'association and dissociation', clones: 'clone markers', 'strict-sbgn': 'Strict SBGN', 'pd-only': 'Process Description only', 'cd-compatible': 'CellDesigner compatible' }[k];
       return commit(t2, { name: name, write: function () { sb.base = b2; shared.sbLast = null; setText(t2); } });
     }
     // the map's form, the Activity Flow views (create.js palLookNow): written as Activity Flow (its language, or its
@@ -610,11 +610,11 @@ import { liveOff, sizeOff } from './live.js';
       catch (err) { warn('Not switched (' + (err && err.message || err) + ').'); return false; }
       return commit(t2, { name: af ? 'SBGN AF view' : 'Reduced notation view', write: function () { sb.base = f2; shared.sbLast = null; setText(t2); } });
     }
-    // the limits an SBGN-ML map's file holds: { strict, pdOnly }, each true, false or null (none written); null on other maps
+    // the limits an SBGN-ML map's file holds: { strict, pdOnly, cdc }, each true, false or null (none written); null on other maps
     var limMemo;
     function sbLimits() {
       if (!shared.sb || !sbJs || !sbJs.choices) return null;
-      var s = srcEd(); if (!limMemo || limMemo[0] !== s) { var c = {}; try { c = sbJs.choices(s); } catch (e) {} limMemo = [s, { strict: c.strict == null ? null : c.strict, pdOnly: c.pdOnly == null ? null : c.pdOnly }]; }
+      var s = srcEd(); if (!limMemo || limMemo[0] !== s) { var c = {}; try { c = sbJs.choices(s); } catch (e) {} limMemo = [s, { strict: c.strict == null ? null : c.strict, pdOnly: c.pdOnly == null ? null : c.pdOnly, cdc: c.cdc == null ? null : c.cdc }]; }
       return limMemo[1];
     }
     function sbCloneColour(v) {   // #RRGGBB or #RRGGBBAA; empty: the default grey

@@ -1,10 +1,8 @@
 // Distribute nodes evenly (book/distribute-evenly.html), on small SBGN-ML maps written here, opened by Add map from file:
-//   1. processes at the four places (the tests' switch), a loop of three molecules and three processes made a circle, one molecule slid 20 along it by
-//      the keys: the circle's right-click offers Distribute nodes evenly and Remove circle; chosen, the processes (at the
-//      four places, anchors) do not move and the room on both sides of each molecule is equal; one undo step back; chosen
-//      again once even, nothing changes (no step);
-//   2. processes at any angle: the same loop, a molecule slid: every member spread, the room between all six
-//      neighbours equal, the member nearest the top unmoved;
+//   1. a loop of three molecules and three processes made a circle, one molecule slid 20 along it by the keys: the
+//      circle's right-click offers Distribute nodes evenly and Remove circle; chosen, the room between all six neighbours
+//      equal, the molecule moved back; one undo step back; chosen again once even, nothing changes (no step);
+//   2. the same loop, a molecule slid: every member spread, the member nearest the top unmoved;
 //   3. two members selected, the right-click on one of them: Distribute nodes evenly moves only those two, the others stay.
 // Nothing is saved (no token). No script error.
 //   node tests/circle-even.js [base address] [viewer folder: its editor and renderers served in place of the page's]
@@ -68,7 +66,6 @@ function LOOP(n, r, lbl) {
   var offC = function (c, p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r); };
   var quarter = function (a) { return a - Math.round(a / (Math.PI / 2)) * Math.PI / 2; };   // an angle less the nearest quarter
   var levelPorts = function (g) { var c = cen(g); return g.p.length === 2 && g.p.every(function (q) { return Math.abs(q[0] - c[0]) < 0.02 || Math.abs(q[1] - c[1]) < 0.02; }); };
-  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var undo = async function () { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
   var redo = async function () { await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
@@ -115,9 +112,8 @@ function LOOP(n, r, lbl) {
   };
   var circleMenu = async function () { var R = await ring(); await page.mouse.click(R.c[0], R.c[1]); await page.waitForTimeout(600); return menuOn([R.c[0], R.c[1]]); };   // a click inside selects the circle, its right-click its own menu
 
-  // 1. Circles alone: the processes at their places stay, the molecules spread between them
+  // 1. the menu, the spread, one undo step
   await open('even3.sbgn', LOOP(3, 130, 'E'), '"E2"');
-  await anyAngle(false);
   var c = await make();
   ok('1. a circle of the six made', c && c.m.length === 6, JSON.stringify(c));
   if (!c) { console.log(errs); await b.close(); process.exit(1); }
@@ -126,10 +122,8 @@ function LOOP(n, r, lbl) {
   ok("1. the circle's right-click: Distribute nodes evenly, Remove circle", items.indexOf('Distribute nodes evenly') >= 0 && items.some(function (x) { return /^Remove circle(Del|⌫)?$/.test(x); }) && !items.some(function (x) { return /keep nodes/.test(x); }), JSON.stringify(items));
   if (items.indexOf('Distribute nodes evenly') >= 0) await choose('Distribute nodes evenly'); else await page.keyboard.press('Escape');
   var c1 = (await circles())[0], F1 = await file(), G1 = await gaps(c1);
-  var procStill = ['p0', 'p1', 'p2'].every(function (p) { return Math.abs(F1[p].b[0] - F0[p].b[0]) < 0.01 && Math.abs(F1[p].b[1] - F0[p].b[1]) < 0.01; });
-  ok('1. the processes at their places did not move', procStill, JSON.stringify(['p0', 'p1', 'p2'].map(function (p) { return [F0[p].b, F1[p].b]; })));
-  var eq1 = ['m0', 'm1', 'm2'].every(function (m) { var a = G1.filter(function (g) { return g.b === m; })[0], z = G1.filter(function (g) { return g.a === m; })[0]; return a && z && Math.abs(a.g - z.g) < 0.3; });
-  ok('1. each molecule with equal room on both sides', eq1, JSON.stringify(G1));
+  var g1 = G1.map(function (g) { return g.g; });
+  ok('1. the room between all six neighbours equal (' + g1.map(function (g) { return g.toFixed(2); }).join(', ') + ')', g1.length === 6 && Math.max.apply(null, g1) - Math.min.apply(null, g1) < 0.3);
   ok('1. m1 moved back', Math.abs(F1.m1.b[0] - F0.m1.b[0]) + Math.abs(F1.m1.b[1] - F0.m1.b[1]) > 5);
   var t1 = await now();
   await undo();
@@ -142,9 +136,8 @@ function LOOP(n, r, lbl) {
   await undo();
   ok('1. and it made no step: one undo goes back to before the first', (await now()) === t0);
 
-  // 2. any angle: every member spread
+  // 2. every member spread, the one nearest the top unmoved
   await open('even3b.sbgn', LOOP(3, 130, 'E'), '"E2"');
-  await anyAngle(true);
   var c2 = await make();
   await slideM1(c2);
   var F2 = await file(), cA = (await circles())[0], topId = cA.m.slice().sort(function (p, q) { var d = function (id) { return Math.abs(wrap(angOf(cA, cen(F2[id])) + Math.PI / 2)); }; return d(p) - d(q); })[0];

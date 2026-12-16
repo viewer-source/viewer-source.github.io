@@ -1,10 +1,6 @@
 // Make a circle, step 6: a process at any angle on its circle (book/make-a-circle-6.html; notes/make-a-circle/angle.md),
 // on small SBGN-ML maps written here, opened by Add map from file:
-//   0. processes at the four places (the tests' switch): Make a circle on a loop of three
-//      molecules and three processes puts the processes at the level and upright places, none turned; a molecule
-//      moved 3 by the keys (along the circle, notes/make-a-circle/keys.md) leaves them so; a level process dragged off at a slant stays level; a loop of five
-//      processes refused (four at most);
-//   1. any angle: Make a circle on the loop of three: every member at its own angle, neighbours at least 21 apart
+//   1. Make a circle on a loop of three molecules and three processes, undone and redone: every member at its own angle, neighbours at least 21 apart
 //      along the circle, every process's two ports in the file on the circle within 0.05, the processes off the four
 //      places drawn turned with the tangent (the angle less the nearest quarter), their antennas bent along it;
 //   2. a turned process selected: eight handles turned with it;
@@ -16,7 +12,7 @@
 //   7. the circle resized (Diameter typed): every member keeps its angle;
 //   8. the circle deleted: its processes free, their ports level or upright, drawn level; undone: turned again;
 //   9. the file opened again: the circle there with every member, the processes drawn turned;
-//  10. the loop of five processes with both ticks: made, every process's ports on the circle;
+//  10. the loop of five processes: made (no limit of four), every process's ports on the circle;
 //  11. the loop of three as GraphML: made at any angle, opened again: the circle there.
 // Nothing is saved (no token). No script error.
 //   node tests/circle-angle.js [base address] [viewer folder: its editor and renderers served in place of the page's]
@@ -86,9 +82,7 @@ function LOOP(n, r, lbl) {
   var wrap = function (a) { while (a <= -Math.PI) a += 2 * Math.PI; while (a > Math.PI) a -= 2 * Math.PI; return a; };
   var offC = function (c, p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r); };
   var quarter = function (a) { return a - Math.round(a / (Math.PI / 2)) * Math.PI / 2; };   // an angle less the nearest quarter
-  var levelPair = function (g) { return g.p.length === 2 && (Math.abs(g.p[0][1] - g.p[1][1]) < 0.02 || Math.abs(g.p[0][0] - g.p[1][0]) < 0.02); };   // a member's two tips level or upright with each other (on its circle they lie a little inward of its axis: sides.md)
   var levelPorts = function (g) { var c = cen(g); return g.p.length === 2 && g.p.every(function (q) { return Math.abs(q[0] - c[0]) < 0.02 || Math.abs(q[1] - c[1]) < 0.02; }); };
-  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var undo = async function () { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
   var redo = async function () { await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
@@ -107,7 +101,6 @@ function LOOP(n, r, lbl) {
     await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.waitForTimeout(400);
     return (await circles())[0];
   };
-  var warned = function () { return page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-say, .m2-toast, [role="status"], #m2-msgs *'), function (e) { return e.textContent; }).join(' | '); }); };
   var PROC3 = ['p0', 'p1', 'p2'];
   // the members' angles and gaps; the processes' ports and turns
   var look = async function (c, ids) {
@@ -125,46 +118,16 @@ function LOOP(n, r, lbl) {
     return o;
   };
 
-  // 0. Circles alone
-  await open('loop3.sbgn', LOOP(3, 130, 'T'), '"T2"');
-  await anyAngle(false);
-  var c0 = await make();
-  ok('0. Circles alone: a circle of the six made', c0 && c0.m.length === 6, JSON.stringify(c0));
-  if (c0) {
-    var F0 = await file(), atPl = PROC3.every(function (p) { var a = angOf(c0, cen(F0[p])); return Math.abs(quarter(a)) < 0.01; });
-    ok('0. its processes at the level and upright places, drawn level', atPl && (await Promise.all(PROC3.map(turnOf))).every(function (t) { return t === 0; }), JSON.stringify(PROC3.map(function (p) { return deg(angOf(c0, cen(F0[p]))); })));
-    var made0 = await now();
-    await undo();
-    ok('0. undone: no circle', (await circles()).length === 0);
-    await redo();
-    ok('0. redone: as made', (await now()) === made0);
-    // a molecule moved 3 by the keys (along the circle): its processes still level or upright
-    await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.waitForTimeout(300);
-    var q0 = await nodeAt('m0'); await page.mouse.click(q0[0], q0[1]); await page.waitForTimeout(400);
-    for (var kk = 0; kk < 3; kk++) { await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(400); }
-    await page.waitForTimeout(1500);
-    var Fn = await file(), tn = await Promise.all(PROC3.map(turnOf));
-    ok('0. a molecule moved 3 by the keys: the processes still level or upright, drawn level', PROC3.every(function (p) { return levelPair(Fn[p]); }) && tn.every(function (t) { return t === 0; }), JSON.stringify([tn, (await circles())[0]]));
-    await open('loop3a.sbgn', LOOP(3, 130, 'T'), '"T2"'); await make();
-    // a level process dragged 80 off at a slant: it keeps its own way (level stays level)
-    var F0b = await file(), pw = PROC3.filter(function (p) { var g = F0b[p]; return Math.abs(g.p[0][1] - g.p[1][1]) < 0.02; })[0];
-    await page.keyboard.press('Escape'); await page.mouse.click(1300, 860); await page.waitForTimeout(300);
-    var w0 = await nodeAt(pw); await page.mouse.click(w0[0], w0[1]); await page.waitForTimeout(400);
-    var wc = cen(F0b[pw]), wa = angOf(c0, wc) + 55 * Math.PI / 180, wd = Math.hypot(wc[0] - c0.x, wc[1] - c0.y) + 80;
-    var s0 = await screenOf(c0, wc), s1 = await screenOf(c0, [c0.x + wd * Math.cos(wa), c0.y + wd * Math.sin(wa)]);
-    await page.mouse.move(s0[0], s0[1]); await page.mouse.down(); await page.keyboard.down('Shift');   // Shift: off the rail
-    for (kk = 1; kk <= 8; kk++) { await page.mouse.move(s0[0] + (s1[0] - s0[0]) * kk / 8, s0[1] + (s1[1] - s0[1]) * kk / 8); await page.waitForTimeout(30); }
-    await page.mouse.up(); await page.keyboard.up('Shift'); await page.waitForTimeout(1500);
-    var gw = (await file())[pw];
-    ok('0. a level process dragged off at a slant: still level, not made upright', (await circles())[0].m.indexOf(pw) < 0 && Math.abs(gw.p[0][1] - gw.p[1][1]) < 0.02 && (await turnOf(pw)) === 0, JSON.stringify(gw));
-  }
-  await open('loop3b.sbgn', LOOP(3, 130, 'T'), '"T2"');
-
   // 1. any angle
-  await anyAngle(true);
+  await open('loop3.sbgn', LOOP(3, 130, 'T'), '"T2"');
   var c1 = await make(), ALL3 = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2'];
   ok('1. any angle: a circle of the six made', c1 && c1.m.length === 6, JSON.stringify(c1));
   if (!c1) { console.log(errs); await b.close(); process.exit(1); }
+  var made1 = await now();
+  await undo();
+  ok('1. undone: no circle', (await circles()).length === 0);
+  await redo();
+  ok('1. redone: as made', (await now()) === made1);
   var L1 = await look(c1, ALL3), F1 = await file();
   var turnedN = PROC3.filter(function (p) { return Math.abs(quarter(L1.ang[p])) > 0.05; });
   ok('1. every member at its own angle: processes off the four places (' + turnedN.length + ' of 3)', turnedN.length >= 2, JSON.stringify(Object.keys(L1.ang).map(function (k) { return k + ' ' + deg(L1.ang[k]).toFixed(1); })));
@@ -276,13 +239,9 @@ function LOOP(n, r, lbl) {
   ok('9. the processes drawn turned as before', Math.abs((await turnOf(tp)) - tTurn) < 0.05);
 
   // 10. five processes
-  await anyAngle(false);
   await open('loop5.sbgn', LOOP(5, 190, 'F'), '"F4"');
-  await make();
-  ok('10. Circles alone: a loop of five processes refused', (await circles()).length === 0, await warned());
-  await anyAngle(true);
   var c10 = await make(), ALL5 = []; for (var i = 0; i < 5; i++) ALL5.push('m' + i, 'p' + i);
-  ok('10. any angle: the loop of five processes made', c10 && c10.m.length === 10, JSON.stringify(c10));
+  ok('10. the loop of five processes made', c10 && c10.m.length === 10, JSON.stringify(c10));
   if (c10) { var L10 = await look(c10, ALL5); ok('10. every process\'s ports on the circle (largest off ' + L10.off.toFixed(4) + '), turned with it', L10.off <= 0.05 && !L10.turnBad.length, JSON.stringify(L10.turnBad)); }
 
   // 11. GraphML

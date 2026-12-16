@@ -1,7 +1,7 @@
 // The palette's rows and its CellDesigner compatible tick box (create.js palSigns, palBlocks, .m2-ed-pcdc), on Testing
 // Glycolysis SBGN-ML with full editing: at the panel's usual width the gates start a row and the arcs start a row, with
 // CellDesigner compatible ticked (no Tag) and unticked (Tag), under PD and AF; the tick box sits above Reduced notation,
-// is not in Settings, takes the Tag (and AF's delay) out and puts it back, and one undo puts it back as it was. No script error.
+// is not in Settings, takes the Tag (and AF's delay) out and puts it back, is kept in the map's file, and one undo puts it back as it was. No script error.
 //   node tests/palette-rows.js --data=<clone of the data repository> [address] [viewer folder: its editor served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 require('./lib/notation-open.js');
@@ -14,6 +14,7 @@ var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn',
   if (local) {
     var ed = require('./editor-now.js')(local);
     await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); });
+    await page.route('**/renderers/converter/*.js*', function (r) { var f = path.join(local, 'renderers/converter', new URL(r.request().url()).pathname.split('/').pop()); if (fs.existsSync(f)) r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(f, 'utf8') }); else r.continue(); });   // the file's choices read by the same sbgn_edit that writes them
   }
   page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
@@ -47,7 +48,7 @@ var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn',
   await rows('PD, unticked', 'and', 'consumption');
   await page.click('#m2-editwin .m2-ed-pcdc input'); await page.waitForTimeout(800);
   ok('ticked: no Tag', (await ticked()) && !(await tag()));
-  ok('kept in the browser for this map alone', await page.evaluate(function () { var a = JSON.parse(localStorage.getItem('atlas-edit-palette') || '{}'); return Object.keys(a).length === 1 && Object.keys(a).every(function (k) { return a[k].cdc === true; }); }));
+  ok('kept in the map\u2019s SBGN-ML file, not in the browser', await page.evaluate(function () { var a = localStorage.getItem('atlas-edit-palette') || ''; return /cd-compatible="on"/.test(window.m2EditNow().ed) && !/"cdc":true/.test(a); }));
   await rows('PD, CellDesigner compatible', 'and', 'consumption');
   await page.keyboard.press('Control+z'); await page.waitForTimeout(1000);
   ok('undo: unticked, Tag back', !(await ticked()) && await tag());

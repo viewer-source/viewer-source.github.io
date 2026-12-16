@@ -12,8 +12,7 @@
 //   nearly-a-row: the common checks;
 //   under-the-floor: grown, the molecules within 3 degrees of their angles;
 //   grid (Snap to grid on, step 10): the centre on the grid;
-//   crowded-quarter (two processes in one quarter): the even spread, every process at a level or upright place, the flow
-//     clockwise as drawn, the enzyme turned with its process (still outside the circle);
+//   crowded-quarter (two processes in one quarter): the flow clockwise as drawn, the enzyme turned with its process (still outside the circle);
 //   citric-acid-cycle-recording (the owner's recording, processes at any angle): the eight molecules stay where they
 //     are (the ring not turned), the eight steps on the circle, every enzyme and side molecule with its step, acetyl-CoA
 //     (joined to the pyruvate branch reaching oxaloacetate) and the glutamine branch (over 8 nodes) not moved.
@@ -49,7 +48,6 @@ var CIT = ['oaa', 'p0', 'cit', 'p1', 'icit', 'p2', 'akg', 'p3', 'sca', 'p4', 'su
       o.a[a.getAttribute('id')] = Array.prototype.filter.call(a.children, function (c) { return /next/.test(c.localName); }).map(function (c) { return [parseFloat(c.getAttribute('x')), parseFloat(c.getAttribute('y'))]; });
     });
     return o; }); };
-  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var open = async function (name) {
@@ -108,7 +106,6 @@ var CIT = ['oaa', 'p0', 'cit', 'p1', 'icit', 'p2', 'akg', 'p3', 'sca', 'p4', 'su
   var run = async function (name, ids, opt) {
     opt = opt || {};
     await open(name);
-    await anyAngle(!!opt.bead);
     var t0 = await now(), B0 = await boxes();
     var made = await make(ids, opt.all);
     ok(name + ': Make a circle offered', made);
@@ -156,15 +153,13 @@ var CIT = ['oaa', 'p0', 'cit', 'p1', 'icit', 'p2', 'akg', 'p3', 'sca', 'p4', 'su
     ok('under-the-floor: the molecules within 3 degrees of their angles (' + k.w.toFixed(2) + ')', k.ok);
   } });
   await run('crowded-quarter', LOOP8, { riders: ['enz'], check: async function (c, B0, B) {
-    var off = LOOP8.filter(isP).filter(function (id) { var a = deg(ang(c, B.g[id])); return Math.abs(a / 90 - Math.round(a / 90)) * 90 > 0.5; });
-    ok('crowded-quarter: every process at a level or upright place', !off.length, off.join());
     ok('crowded-quarter: the flow clockwise as drawn', flowWay(c, B, LOOP8) === 1);
     var e = cen(B.g.enz), p = cen(B.g.p0), de = Math.hypot(e[0] - c.x, e[1] - c.y), dp = Math.hypot(p[0] - c.x, p[1] - c.y);
     var rel = function (BB) { var e1 = cen(BB.g.enz), p1 = cen(BB.g.p0); return wrap(Math.atan2(e1[1] - p1[1], e1[0] - p1[0]) - ang(c, BB.g.p0)); };   // the enzyme's way from its process against the circle's radius there
     ok('crowded-quarter: the enzyme turned with its process, still outside', de > dp + 50 && Math.abs(deg(wrap(rel(B) - rel(B0)))) < 0.5, JSON.stringify([e, p, de, dp, deg(rel(B0)), deg(rel(B))]));
   } });
   var CITR = ['e0', 'coa1', 'e1', 'e2', 'nad1', 'nadh1', 'co2a', 'e3', 'nad2', 'coa2', 'nadh2', 'co2b', 'e4', 'gdp', 'gtp', 'coa3', 'e5', 'q', 'qh2', 'e6', 'h2o1', 'e7', 'nad3', 'nadh3'];
-  await run('citric-acid-cycle-recording', CIT, { bead: true, riders: CITR, check: async function (c, B0, B) {
+  await run('citric-acid-cycle-recording', CIT, { riders: CITR, check: async function (c, B0, B) {
     var mv = CIT.filter(function (id) { return !isP(id) && !same(B0.g[id], B.g[id]); });
     ok('citric: the eight molecules stay where they are (the ring not turned)', !mv.length, mv.join());
     var pr = { e0: 'p0', coa1: 'p0', e1: 'p1', e2: 'p2', nad1: 'p2', nadh1: 'p2', co2a: 'p2', e3: 'p3', nad2: 'p3', coa2: 'p3', nadh2: 'p3', co2b: 'p3', e4: 'p4', gdp: 'p4', gtp: 'p4', coa3: 'p4', e5: 'p5', q: 'p5', qh2: 'p5', e6: 'p6', h2o1: 'p6', e7: 'p7', nad3: 'p7', nadh3: 'p7' };

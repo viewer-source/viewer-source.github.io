@@ -1,6 +1,6 @@
 // Stops on the rail, first version (notes/make-a-circle/stops.md), on a small SBGN-ML map written here, opened by Add
 // map from file: a loop of three molecules and three processes and a process X off the circle, joined to molecule S1 by
-// its consumption, its centre level with a point of S1's free arc. processes at the four places (the tests' switch), the loop made a circle:
+// its consumption, its centre level with a point of S1's free arc, the loop made a circle:
 //   1. S1 dragged to 3 px past the crossing of the circle with X's level line: pulled onto it, its centre level with
 //      X's (within 0.05), a thin grey guide shown during the drag; still a member, on the circle;
 //   2. dragged to 3 px past the middle between its neighbours: pulled there, equal room on both sides (within 0.05);
@@ -15,9 +15,8 @@
 //      during the drag the neighbours' antennas on those lines as drawn after the drop (straight along the axis or bent);
 //      Esc during a drag off changes nothing, and a later arrow key leaves its circle lines as they are;
 //   7. a selection of S1 and X dragged along the tangent: S1 slides on the circle (drawn on it during the drag), X moves
-//      freely, the circle stays; one undo; 7b dragged far: S1 held before its neighbour; 7c with Shift: as one; 7d a
-//      process with X toward the place no process holds (its processes at the four places), a molecule there: kept; 7e with
-//      processes at any angle: the process slides, its square turned with it during the drag and after;
+//      freely, the circle stays; one undo; 7b dragged far: S1 held before its neighbour; 7c with Shift: as one; 7e a
+//      process with X dragged along: the process slides, its square turned with it during the drag and after;
 //   7f. such a drag cancelled by Esc, then the arrow keys: both moved as one;
 //   8. pulled onto a stop (7 px for a pointer move of 3): shown eased, positions between over a few frames, at the stop;
 //   6. Snap to grid on (step 8): a circle made on a ring already round is left where it is (forgiving.md, A7, before
@@ -105,7 +104,6 @@ function MAP(lbl) {
   var offC = function (c, p) { return Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - c.r); };
   var quarter = function (a) { return a - Math.round(a / (Math.PI / 2)) * Math.PI / 2; };   // an angle less the nearest quarter
   var levelPorts = function (g) { var c = cen(g); return g.p.length === 2 && g.p.every(function (q) { return Math.abs(q[0] - c[0]) < 0.02 || Math.abs(q[1] - c[1]) < 0.02; }); };
-  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var undo = async function () { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press('Control+z'); await page.waitForTimeout(1500); };
   var redo = async function () { await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
@@ -202,7 +200,6 @@ function MAP(lbl) {
     return Array.prototype.filter.call(document.querySelectorAll('#m2-img .m2-ed-copy path'), function (q) { return /^M[-\d. ]+L[-\d. ]+$/.test(q.getAttribute('d') || ''); }).length; }); };
 
   await open('stops.sbgn', MAP('S'), '"S2"');
-  await anyAngle(false);
   var c = await make();
   ok('a circle of the six made, X not in it', c && c.m.length === 6 && c.m.indexOf('x') < 0, JSON.stringify(c));
   if (!c) { console.log(errs); await b.close(); process.exit(1); }
@@ -314,18 +311,10 @@ function MAP(lbl) {
   ok('7c. with Shift at the start: S1 and X moved as one (' + dm7.map(function (v) { return v.toFixed(1); }) + ' / ' + dx7d.map(function (v) { return v.toFixed(1); }) + ')', Math.hypot(dm7[0] - dx7d[0], dm7[1] - dx7d[1]) < 0.05 && Math.hypot(dx7d[0], dx7d[1]) > 10);
   await undo();
 
-  var F7e = await file(), ap = angOf(c, cen(F7e.p1)), tp = await now(), free = [0, 1, 2, 3].map(function (q) { return q * Math.PI / 2 - Math.PI / 2; }).filter(function (q) { return ['p0', 'p1', 'p2'].every(function (id) { return Math.abs(wrap(angOf(c, cen(F7e[id])) - q)) > 0.01; }); })[0];
   var poseTurn = function () { return page.evaluate(function () {   // the turn the drag's pose gives the process's group (live.js posed)
     var g = document.querySelector('#m2-img [data-n="p1"]'), m = g && /rotate\(([-\d.e]+)\)/.exec(g.getAttribute('transform') || ''); return m ? +m[1] : 0; }); };
-  var rr = c.r * 0.97, sp0 = await screenOf(c, cen(F7e.p1)), sp1 = await screenOf(c, [c.x + rr * Math.cos(free), c.y + rr * Math.sin(free)]);
-  var pv = await multi(['p1', 'x'], [sp1[0] - sp0[0], sp1[1] - sp0[1]], poseTurn);
-  var F7f = await file(), ap2 = angOf(c, cen(F7f.p1)), c7f = (await circles())[0], hold7 = c.m.filter(function (id) { return /^m/.test(id) && Math.abs(wrap(angOf(c, cen(F7e[id])) - free)) < 0.01; })[0];
-  ok('7d. a process (its circle at the four places) and X dragged to the place no process holds, where ' + hold7 + ' sits: the process kept at its own place (' + deg(ap2).toFixed(2) + '), not on the molecule, shown so during the drag (turn ' + pv.toFixed(1) + '), its ports as they were, a member',
-    !!hold7 && c7f.m.indexOf('p1') >= 0 && Math.abs(wrap(ap2 - ap)) < 0.01 && JSON.stringify(F7f.p1) === JSON.stringify(F7e.p1) && Math.abs(pv) < 0.01);
-  await undo();
-  ok('7d. one undo: the file as before', (await now()) === tp);
 
-  await anyAngle(true);   // processes at any angle: a process slides on its circle as a molecule, its square turned with it
+  // 7e. a process slides on its circle as a molecule, its square turned with it
   var F7g = await file(), ag = angOf(c, cen(F7g.p1)), Tg = [-Math.sin(ag), Math.cos(ag)], tg0 = await now(), tu0 = await turnOf('p1');
   var pg = await multi(['p1', 'x'], [-30 * Tg[0], -30 * Tg[1]], poseTurn);
   var F7h = await file(), ag2 = angOf(c, cen(F7h.p1)), c7h = (await circles())[0], tu1 = await turnOf('p1'), mg = deg(wrap(ag2 - ag));
@@ -333,7 +322,6 @@ function MAP(lbl) {
     c7h.m.indexOf('p1') >= 0 && Math.abs(mg) > 1 && Math.abs(pg - mg) < 0.5 && Math.abs(tu1 - tu0 - mg) < 0.5);
   await undo();
   ok('7e. one undo: the file as before', (await now()) === tg0);
-  await anyAngle(false);
 
   // 7f. a drag of S1 and X cancelled by Esc, then the same move by the arrow keys: both moved as one (the cancelled
   // drag's slide not taken)
@@ -366,7 +354,6 @@ function MAP(lbl) {
   await page.evaluate(function () { localStorage.setItem('atlas-edit-grid', JSON.stringify({ shown: true, snap: true, step: 8 })); });
   await page.goto(base, { waitUntil: 'load' });   // the editor reads the grid's settings as it starts
   await open('stops-grid.sbgn', MAP('G'), '"G2"');
-  await anyAngle(false);
   var c6 = await make(), on8 = function (v) { return Math.abs(v / 8 - Math.round(v / 8)) < 1e-6; };
   ok('6. made with Snap to grid on a ring already round: left where it is, not put on the grid (' + [c6.x, c6.y, 2 * c6.r].join(', ') + ')', Math.abs(c6.x - 300) < 0.1 && Math.abs(c6.y - 300) < 0.1 && Math.abs(2 * c6.r - 260) < 0.1);
   var R6 = await ring();

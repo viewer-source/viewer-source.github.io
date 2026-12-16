@@ -208,6 +208,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // the map's own limits: an SBGN-ML map's file (sbLimits, written by the panel's ticks), else this browser's per map (palSet)
     function mapPdo() { var L = sbLimits(); return L && L.pdOnly != null ? L.pdOnly : palSet.strict === true; }
     function mapStrict() { var L = sbLimits(); return L && L.strict != null ? L.strict : palSet.sbgn === true; }
+    function mapCdc() { var L = sbLimits(); return L && L.cdc != null ? L.cdc : palSet.cdc === true; }
     // Settings, Notation, New maps start with (atlas-app.html, V.notation): the values a new map takes, and a map whose file
     // has no choice of its own. A page without it (an older page with this editor): none ticked
     var NT0;
@@ -260,7 +261,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (!arguments.length) return mapBreaks();
       var now = mapBreaks(), w = V.within || {};
       if ((w.sbgn || mapStrict()) && palLangNow() === 'pd' && pre && !pre.sbgn && now.sbgn) return 'Not under Strict SBGN: this change adds what SBGN Process Description does not allow, so it was undone.';
-      if ((w.cdc || palSet.cdc === true) && pre && !pre.cdc && now.cdc) return 'Not under CellDesigner compatible: this change adds what CellDesigner cannot hold, so it was undone.';
+      if ((w.cdc || mapCdc()) && pre && !pre.cdc && now.cdc) return 'Not under CellDesigner compatible: this change adds what CellDesigner cannot hold, so it was undone.';
       return null;
     }];
     }
@@ -347,8 +348,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     if (window.ResizeObserver) new ResizeObserver(palBlocks).observe(palSignsEl);
     }
     function palKey() { return palLangNow() === 'pd' ? 'pd' : palLookNow() + (protOn ? 'P' : ''); }
-    // CellDesigner compatible, the palette's tick box above Strict SBGN (per map in this browser, palSet.cdc, a map with no
-    // choice of its own taking Settings' New maps start with; undone as a setting): ticked, the palette offers only what CellDesigner can hold; unticked, the palette adds the tag (and
+    // CellDesigner compatible, the palette's tick box above Strict SBGN (an SBGN-ML map's file, cd-compatible, as its other
+    // limits; else per map in this browser, palSet.cdc, a map with no choice of its own taking Settings' New maps start
+    // with; undone as a setting or as a change of the map): ticked, the palette offers only what CellDesigner can hold; unticked, the palette adds the tag (and
     // the submap's terminals) and AF's delay (CellDesigner has no delay, the converter joins its input to its target; the
     // equivalence stays, written as CellDesigner's unknown gate); a missing key reads unticked. What a map already holds is never changed by it. Not shown on
     // a CellDesigner map, whose palette is CellDesigner's own
@@ -356,7 +358,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function __run8() {   // run at start, in order (__start)
     EXTENDED = { tag: 1, delay: 1 };
     }
-    function compat() { return !!within().cdc || palSet.cdc === true; }   // Environment CellDesigner compatible holds it
+    function compat() { return !!within().cdc || mapCdc(); }   // Environment CellDesigner compatible holds it
     function palSet0(set) { return compat() ? set.map(function (g) { return [g[0], g[1].filter(function (q) { return !EXTENDED[q[0]]; }), g[2]]; }) : set; }
     // the tick box's state lives in the file: on opening, ticked when the map's protein activities all
     // carry the protein's unit, unticked when none or some do; read again after every change where they all agree (an
@@ -651,7 +653,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     pal.querySelector('.m2-ed-psbgn input').addEventListener('change', function (e) { e.target.blur(); if (cdPal()) return; if (sbLimits()) { sbNotationSet('strict-sbgn', e.target.checked); palShow(); return; } palDid([PAL_KEY], function () { palSet.sbgn = e.target.checked; palKeep(); palFill(); }); });   // an SBGN-ML map: in its file   // blurred: the editor's keys (undo) work at once
     pal.querySelector('.m2-ed-pcdc input').addEventListener('change', function (e) {
       var v = e.target.checked; e.target.blur();   // the editor's keys (undo) work at once
-      palDid([PAL_KEY], function () { palSet.cdc = v; palKeep(); });
+      if (sbLimits()) sbNotationSet('cd-compatible', v);   // an SBGN-ML map: in its file, one undo step of the map
+      else palDid([PAL_KEY], function () { palSet.cdc = v; palKeep(); });
       if (tool && !palOk(tool.kind)) tool = null;   // a tag in hand
       shared.palShown = null; palShow(); paint();
     });

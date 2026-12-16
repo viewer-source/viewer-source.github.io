@@ -40,7 +40,7 @@ var CIT = ['oaa', 'p0', 'cit', 'p1', 'icit', 'p2', 'akg', 'p3', 'sca', 'p4', 'su
 var SQ = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], UP = ['m1', 'q0', 'x', 'q1', 'y', 'q2', 'm0', 'p0'];
 var PARTS = [
   { part: 1, f: 'shared-methionine-folate', first: MET, rc1: 'met', sel: FOL, rc: 'thf', want: ['chthf', 'pMTR', 'thf', 'pSHMT', 'mthf', 'pMTHFR'], fixed: [], port: 'pMTR' },
-  { part: 2, f: 'shared-citric-acid-pyruvate', first: CIT, rc1: 'oaa', sel: PYR, rc: 'pyr', want: ['pyr', 'pPDH', 'accoa', 'p0', 'oaa', 'pPC'], fixed: ['oaa'], port: 'p0', bead: true },
+  { part: 2, f: 'shared-citric-acid-pyruvate', first: CIT, rc1: 'oaa', sel: PYR, rc: 'pyr', want: ['pyr', 'pPDH', 'accoa', 'p0', 'oaa', 'pPC'], fixed: ['oaa'], port: 'p0' },
   { part: 3, f: 'shared-two-molecules', first: SQ, rc1: 'm2', sel: UP, rc: 'x', want: ['m1', 'q0', 'x', 'q1', 'y', 'q2', 'm0'], fixed: ['m0', 'm1'],
     refuse: [{ sel: SQ, rc: 'm2', what: 'the first circle\'s loop again' },
       { sel: ['m0', 'k0', 'm1', 'p0'], rc: 'k0', what: 'the chord step k0 (one member on no circle)' }] }
@@ -67,7 +67,6 @@ var PARTS = [
     });
     return o; }); };
   var procs = function () { return page.evaluate(function () { var d = new DOMParser().parseFromString(window.m2EditNow().ed, 'text/xml'), o = {}; Array.prototype.forEach.call(d.getElementsByTagNameNS('*', 'glyph'), function (g) { if (/process$/.test(g.getAttribute('class'))) o[g.getAttribute('id')] = 1; }); return o; }); };
-  var anyAngle = async function (on) { await page.evaluate(function (v) { window.m2EditFourPlaces = !v; }, on); };   // a process at any angle (as Make a circle has it), else at the four places (the editor's test switch)
   var key = async function (k) { await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); await page.waitForTimeout(1500); };
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var openFile = async function (file) {
@@ -118,7 +117,6 @@ var PARTS = [
     var P = PARTS[pi], tag = 'part ' + P.part + ' (' + P.f.replace(/^shared-/, '') + ')';
     if (only && (only === 'gestures' || P.f.indexOf(only) < 0)) continue;
     await openFile(path.join(DIR, P.f + '.sbgn'));
-    await anyAngle(!!P.bead);
     ok(tag + ': the first circle made', await makeOn(P.first, P.rc1));
     var L1 = await circles(), B1 = await boxes(), O1 = await ownLines(), isP = await procs();
     ok(tag + ': one circle of the first loop', L1.length === 1 && setEq(L1[0].m, P.first), JSON.stringify(L1.map(function (c) { return c.m; })));
@@ -212,9 +210,8 @@ var PARTS = [
     await page.mouse.up(); if (shift) await page.keyboard.up('Shift'); await page.waitForTimeout(1800);
   };
   var pickCircle = async function (c, a, z) { var q = await toScr([c.x, c.y], a, z); await page.keyboard.press('Escape'); await page.mouse.click(1380, 880); await page.waitForTimeout(300); await page.mouse.click(q[0], q[1]); await page.waitForTimeout(500); return q; };
-  var pair = async function (f, first, rc1, second, rc, bead) {
+  var pair = async function (f, first, rc1, second, rc) {
     await openFile(path.join(DIR, f + '.sbgn'));
-    await anyAngle(!!bead);
     var L0 = await circles();
     if (L0.length === 2 && setEq(L0[0].m, first)) return true;   // the pair the parts above made, kept by the browser for this file
     return (await makeOn(first, rc1)) && (await makeOn(second, rc)) && (await circles()).length === 2;
@@ -222,7 +219,7 @@ var PARTS = [
   if (!only || only === 'gestures') {
     // part 4: two crossing points, oxaloacetate's centre and CS's input port (the citric acid copy)
     var t4 = 'part 4 (oxaloacetate and CS)';
-    if (!(await pair('shared-citric-acid-pyruvate', CIT, 'oaa', PYR, 'pyr', true))) { ok(t4 + ': the two circles made', false); throw new Error('no pair'); }
+    if (!(await pair('shared-citric-acid-pyruvate', CIT, 'oaa', PYR, 'pyr'))) { ok(t4 + ': the two circles made', false); throw new Error('no pair'); }
     var S0 = await state(), same = function (c0, c1) { return Math.abs(c0.x - c1.x) < 0.01 && Math.abs(c0.y - c1.y) < 0.01 && Math.abs(c0.r - c1.r) < 0.01; };
     var oShift = function (S1) { var a = cen(S0.B.oaa), z = cen(S1.B.oaa); return [z[0] - a[0], z[1] - a[1]]; };
     var portIn = function (S) { var m = /<arc id="a3"[\s\S]*?<end x="([^"]+)" y="([^"]+)"/.exec(S.t); return m ? [+m[1], +m[2]] : null; };   // acetyl-CoA's line at CS's input port
