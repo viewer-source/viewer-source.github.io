@@ -61,13 +61,14 @@ var TIP = 'Set in Settings, Environment';
   var S = await page.evaluate(function () {
     var not = document.querySelector('.m2-set-not');
     return { eyes: document.querySelectorAll('#m2-setwin .m2-set-eye').length, ext: ['m2-set-fanout', 'm2-set-bead', 'm2-set-ring'].filter(function (i) { return document.getElementById(i); }).length,
-      rows: Array.prototype.map.call(not.querySelectorAll('input[data-n]'), function (c) { return c.dataset.n; }), limits: Array.prototype.map.call(not.querySelectorAll('input[data-w]'), function (c) { return c.dataset.w; }), presetRow: !!document.getElementById('m2-set-preset'), heads: Array.prototype.map.call(not.querySelectorAll('.m2-set-padk, .m2-set-nhead'), function (p) { return p.textContent; }),
+      rows: Array.prototype.map.call(not.querySelectorAll('input[data-n]'), function (c) { return c.dataset.n; }), limits: Array.prototype.map.call(not.querySelectorAll('input[data-w]'), function (c) { return c.dataset.w; }), presetRow: !!document.getElementById('m2-set-preset'), heads: Array.prototype.map.call(not.querySelectorAll('.m2-set-padk, .m2-set-nhead'), function (p) { return p.textContent; }), subs: Array.prototype.map.call(not.querySelectorAll('.m2-set-sub'), function (p) { return p.textContent; }),
       presets: Array.prototype.map.call(document.querySelectorAll('#m2-set-within option'), function (o) { return o.value; }), preset: document.getElementById('m2-set-within').value };
   });
   ok('2. no Preset row, no eye, no Proposed extensions ticks', !S.presetRow && S.eyes === 0 && S.ext === 0, JSON.stringify(S));
   ok('2. Limits: Strict SBGN, CellDesigner compatible', S.limits.join() === 'sbgn,cdc', S.limits.join());
   ok('2. New maps start with: Process Description only, Association and dissociation, Clone markers', S.rows.join() === 'rn,bind,clone', S.rows.join());
-  ok('2. the heads say which way a tick goes; no On CellDesigner maps', S.heads.join('|') === 'Environment (what you can draw)|Limits (a tick takes something away)|New maps start with (a tick means the map has it)', S.heads.join('|'));
+  ok('2. the heads say which way a tick goes; no On CellDesigner maps', S.heads.join('|') === 'Environment (what you can draw)|Limits|New maps', S.heads.join('|'));
+  ok('2b. a grey line under Limits and New maps says which way a tick goes', S.subs.join('|') === 'a tick stops anything the limit does not allow|a tick means every new map starts this way', S.subs.join('|'));
   ok('2. Environment: Default, All allowed, CellDesigner compatible, Strict SBGN (both limits: Custom); Default now', S.presets.join('|') === 'Default|All allowed|CellDesigner compatible|Strict SBGN' && S.preset === 'Default', JSON.stringify(S));
 
   // 3. a preset fills every tick, one undo step each; a tick by hand: Custom
