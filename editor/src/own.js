@@ -3274,12 +3274,35 @@ import { ask, tell } from './say.js';
       h[1].split('\n').forEach(function (l) { var i = l.indexOf(':'); if (i > 0) o[l.slice(0, i).trim()] = l.slice(i + 1).trim().replace(/^"+|"+$/g, ''); });
       return o;
     }
+    function privBody(md) {   // a page's text under its front matter, as build.py front() takes it
+      var h = String(md || '').replace(/\r\n/g, '\n').split('---\n');
+      return h.length < 3 ? '' : h.slice(2).join('---\n').trim();
+    }
+    function privHtml(t) {   // the page's text as the site's build makes it: paragraphs, lists, links (a {:...} after a link taken as opening a new tab), bold, italics, code
+      var esc = function (x) { return x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+      var inl = function (x) {
+        return esc(x).replace(/`([^`]+)`/g, '<code>$1</code>')
+          .replace(/\[([^\]]+)\]\(([^)\s]+)\)(\{:[^}]*\})?/g, function (_, a, u) { return /^(https?:|mailto:|#|\/)/.test(u) ? '<a href="' + u + '" target="_blank" rel="noopener">' + a + '</a>' : a; })
+          .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*\w])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
+      };
+      return t.split(/\n\s*\n/).map(function (b) {
+        var ls = b.split('\n');
+        if (ls.every(function (l) { return /^\s*[-*] /.test(l); })) return '<ul>' + ls.map(function (l) { return '<li>' + inl(l.replace(/^\s*[-*] /, '')) + '</li>'; }).join('') + '</ul>';
+        var hd = /^(#{1,6}) (.*)$/.exec(b);
+        if (hd && ls.length === 1) return '<h' + hd[1].length + '>' + inl(hd[2]) + '</h' + hd[1].length + '>';
+        return '<p>' + inl(ls.join('\n')) + '</p>';
+      }).join('\n');
+    }
     function privEntry(id, ext, c) {   // c: { sha, mdSha, text, svg, width, height, meta }
       var u = privURLs[id], k = c.sha + c.mdSha;
       if (!u || u.k !== k) {
         if (u) privLetGo(u);
         var svg = URL.createObjectURL(new Blob([c.svg], { type: 'image/svg+xml' })), text = URL.createObjectURL(new Blob([c.text], { type: 'application/xml' }));
         u = privURLs[id] = { k: k, raw: [svg, text], svg: svg + '#/' + id + '.svg', text: text + '#/' + id + ext };
+        if (c.body) {   // its page's text, shown under the map or in the About this map window as a built map's (map-data.html: id, title, html)
+          var tx = URL.createObjectURL(new Blob([JSON.stringify({ id: id, title: (c.meta && c.meta.title) || id, html: privHtml(c.body) })], { type: 'application/json' }));
+          u.raw.push(tx); u.data = tx + '#/' + id + '.json';
+        }
       }
       if (c.click && u.ck !== c.click.sha) {   // its click data, a blob of its own (the drawing's stay when only it came)
         var ck = URL.createObjectURL(new Blob([c.click.text], { type: 'application/json' }));
@@ -3292,6 +3315,7 @@ import { ask, tell } from './say.js';
         downloads: [{ label: fmt, url: u.text }], priv: true };
       // scale 1 and colours: its picture is the editor's drawing with the role classes, as a reader's own map's (mineEntry)
       if (c.click) e.annotation = u.click;
+      if (u.data) { e.data = u.data; e.hasText = true; }
       if (meta.deleted) e.deleted = meta.deleted;
       if (meta.example === 'true') e.example = true;
       e.drawnText = function () { return c.text; };   // the text drawn, sha c.sha (markOnGh)
@@ -3327,14 +3351,14 @@ import { ask, tell } from './say.js';
           .sort(function (a, b) { var x = a.name.match(/\.[^.]+$/)[0], y = b.name.match(/\.[^.]+$/)[0]; return rank[x] - rank[y] || (a.name < b.name ? -1 : 1); });
         var checks = [], got = {}, todo = maps.filter(function (f) {
           var ext = f.name.match(/\.[^.]+$/)[0], id = f.name.slice(0, -ext.length), c = had[id], mdSha = md[id] || '';
-          f.ext = ext; f.id = id; f.mdSha = mdSha;
-          if (c && c.sha === f.sha && c.mdSha === mdSha && c.ext === ext) { got[f.path] = c; return c.checked ? false : (checks.push(f), false); }
+          f.ext = ext; f.id = id; f.mdSha = mdSha;   // one kept without its page's text (body) is read again
+          if (c && c.sha === f.sha && c.mdSha === mdSha && c.ext === ext && 'body' in c) { got[f.path] = c; return c.checked ? false : (checks.push(f), false); }
           return true;
         });
         var one = function (f) {
           return Promise.all([privText(f.path, f.sha), f.mdSha ? privText('maps/' + f.id + '.md', f.mdSha) : '']).then(function (t) {
             return drawText(t[0]).then(function (d) {
-              news = true; got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), checked: true };
+              news = true; got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), body: privBody(t[1]), checked: true };
               var o = had[f.id]; if (o && o.sha === f.sha && o.click) got[f.path].click = o.click;   // only its page changed: its click data still of this file
             });
           }).catch(function () {});   // not a map this viewer can draw, or not read: left out, as the build leaves out what it cannot draw

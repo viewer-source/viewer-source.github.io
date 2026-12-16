@@ -5,6 +5,7 @@
 //   1. Without a token: the data repository's maps not in the list.
 //   2. With a token: a GraphML, a CellDesigner and an SBGN-ML map of maps/ in the list, with the names and the group
 //      their pages give, untagged, each drawn (its picture shown when chosen).
+//      The text of its page (under its front matter) shown with it, as a built map's.
 //   3. Its download is its file, under its own name.
 //   4. Its menu: Rename map, Delete map and Publish, as a map of the site.
 //   5. Opened and moved in the editor: saved into its file in the data repository; its row and kept drawing follow from
@@ -110,7 +111,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var clickOf = { 'priv-one': await get('/atlas-data/test-acly-graphml.json'), 'priv-two': await get('/atlas-data/test-aspirin-celldesigner.json'), 'priv-three': await get('/atlas-data/test-colour-glycolysis-sbgn.json') };   // the build's click data of the very files
   await tp.close();
   var page0 = function (t, g) { return '---\ntitle: ' + JSON.stringify(t) + '\ntopic: ' + JSON.stringify(t) + '\ngroup: ' + JSON.stringify(g) + '\norder: 1\n---\n'; };
-  Object.assign(R('data').files, { 'maps/priv-one.graphml': gml, 'maps/priv-one.md': page0('Private one', 'Private work'),
+  Object.assign(R('data').files, { 'maps/priv-one.graphml': gml, 'maps/priv-one.md': page0('Private one', 'Private work') + 'A text under the map.\n\nSource: a paper. [doi:10.1/x](https://doi.org/10.1/x){:target="_blank" rel="noopener"}\n',
     'maps/priv-two.xml': cdx, 'maps/priv-two.md': page0('Private two', 'Private work') });
   if (sbx) Object.assign(R('data').files, { 'maps/priv-three.sbgn': sbx, 'maps/priv-three.md': page0('Private three', 'Private work') });
   var ids = ['priv-one', 'priv-two'].concat(sbx ? ['priv-three'] : []);
@@ -133,6 +134,9 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     await page.click('#m2-list .m2-map[data-id="' + ids[i] + '"] .m2-name'); await page.waitForTimeout(2500);
     var pic = await page.evaluate(function () { var i = Array.prototype.filter.call(document.querySelectorAll('#m2-stage img, #m2-map img, img'), function (x) { return x.src.indexOf('blob:') === 0 && x.naturalWidth > 0 && x.getBoundingClientRect().width > 200; })[0]; return i ? i.naturalWidth : 0; });
     ok('2. ' + ids[i] + ' drawn when chosen', pic > 0);
+    var tx = await page.evaluate(function () { var b = document.getElementById('m2-text'); return { t: b.textContent, a: (b.querySelector('a') || {}).href || '' }; });
+    if (ids[i] === 'priv-one') ok('2. its page\'s text shown with the map, its link a link', /A text under the map\./.test(tx.t) && /Source: a paper\./.test(tx.t) && tx.a === 'https://doi.org/10.1/x' && !/\{:/.test(tx.t), JSON.stringify(tx));
+    else ok('2. ' + ids[i] + ': a page with no text, none shown', !tx.t.trim(), JSON.stringify(tx));
   }
   // 3. downloads
   var dl = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('a[download], a[href^="blob:"]'), function (a) { return (a.getAttribute('download') || '') + '|' + a.getAttribute('href'); }); });

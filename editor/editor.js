@@ -15233,12 +15233,42 @@
     });
     return o;
   }
+  function privBody(md) {
+    var h = String(md || "").replace(/\r\n/g, "\n").split("---\n");
+    return h.length < 3 ? "" : h.slice(2).join("---\n").trim();
+  }
+  function privHtml(t) {
+    var esc2 = function(x) {
+      return x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    };
+    var inl = function(x) {
+      return esc2(x).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\[([^\]]+)\]\(([^)\s]+)\)(\{:[^}]*\})?/g, function(_, a, u) {
+        return /^(https?:|mailto:|#|\/)/.test(u) ? '<a href="' + u + '" target="_blank" rel="noopener">' + a + "</a>" : a;
+      }).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*\w])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
+    };
+    return t.split(/\n\s*\n/).map(function(b) {
+      var ls = b.split("\n");
+      if (ls.every(function(l) {
+        return /^\s*[-*] /.test(l);
+      })) return "<ul>" + ls.map(function(l) {
+        return "<li>" + inl(l.replace(/^\s*[-*] /, "")) + "</li>";
+      }).join("") + "</ul>";
+      var hd = /^(#{1,6}) (.*)$/.exec(b);
+      if (hd && ls.length === 1) return "<h" + hd[1].length + ">" + inl(hd[2]) + "</h" + hd[1].length + ">";
+      return "<p>" + inl(ls.join("\n")) + "</p>";
+    }).join("\n");
+  }
   function privEntry(id, ext2, c) {
     var u = privURLs[id], k = c.sha + c.mdSha;
     if (!u || u.k !== k) {
       if (u) privLetGo(u);
       var svg = URL.createObjectURL(new Blob([c.svg], { type: "image/svg+xml" })), text = URL.createObjectURL(new Blob([c.text], { type: "application/xml" }));
       u = privURLs[id] = { k, raw: [svg, text], svg: svg + "#/" + id + ".svg", text: text + "#/" + id + ext2 };
+      if (c.body) {
+        var tx2 = URL.createObjectURL(new Blob([JSON.stringify({ id, title: c.meta && c.meta.title || id, html: privHtml(c.body) })], { type: "application/json" }));
+        u.raw.push(tx2);
+        u.data = tx2 + "#/" + id + ".json";
+      }
     }
     if (c.click && u.ck !== c.click.sha) {
       var ck = URL.createObjectURL(new Blob([c.click.text], { type: "application/json" }));
@@ -15278,6 +15308,10 @@
       priv: true
     };
     if (c.click) e.annotation = u.click;
+    if (u.data) {
+      e.data = u.data;
+      e.hasText = true;
+    }
     if (meta.deleted) e.deleted = meta.deleted;
     if (meta.example === "true") e.example = true;
     e.drawnText = function() {
@@ -15345,7 +15379,7 @@
         f.ext = ext2;
         f.id = id;
         f.mdSha = mdSha;
-        if (c && c.sha === f.sha && c.mdSha === mdSha && c.ext === ext2) {
+        if (c && c.sha === f.sha && c.mdSha === mdSha && c.ext === ext2 && "body" in c) {
           got[f.path] = c;
           return c.checked ? false : (checks.push(f), false);
         }
@@ -15355,7 +15389,7 @@
         return Promise.all([privText(f.path, f.sha), f.mdSha ? privText("maps/" + f.id + ".md", f.mdSha) : ""]).then(function(t) {
           return drawText(t[0]).then(function(d) {
             news = true;
-            got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), checked: true };
+            got[f.path] = { ext: f.ext, sha: f.sha, mdSha: f.mdSha, text: t[0], svg: d.svg, width: d.width, height: d.height, meta: privMeta(t[1]), body: privBody(t[1]), checked: true };
             var o = had[f.id];
             if (o && o.sha === f.sha && o.click) got[f.path].click = o.click;
           });
