@@ -4,7 +4,7 @@ import { bx, liveOff, sizeOff, unshift } from './live.js';
 import { cdHo, cdJs, cdMk, cdNow, cdPicKeep, cdPicUrl, cdRebuild, nodePlaces } from './celldesigner.js';
 import { glyphMid, nodeCentre } from './geometry.js';
 import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table, as on the SBGN maps (create.js ruleSays)
-import { sitesRow, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
+import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
 
     // ---------- the CellDesigner palette (editor/src/cdcreate.js) ----------
     // The CellDesigner palette, writing the CellDesigner file directly: on a CellDesigner map with Settings, Editing on Full, the Edit
@@ -153,20 +153,14 @@ import { sitesRow, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, co
     }
     function cdSitesOn() {
       if (!cdSitesOk()) return false;
-      var st = cdSitesSt(), k = palStore()[palId()];
-      return st.drawn || (!st.hidden && !!(k && k.sites === true));
+      var st = cdSitesSt();
+      return st.drawn || (!st.hidden && sitesKept());
     }
     function cdSitesSet(on) {
       if (!cdSitesOk() || cdSitesOn() === on) return false;
       var st = cdSitesSt();
       if (st.drawn || st.hidden) return cdApply(function (t) { return on ? cdMk.sitesIn(t) : cdMk.sitesOut(t); }, [], null, on ? 'sites shown' : 'sites hidden');
-      palDid([PAL_KEY], function () {
-        var all = palStore(), id = palId();
-        if (!id) return;
-        all[id] = Object.assign({}, all[id]);
-        if (on) all[id].sites = true; else delete all[id].sites;
-        try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (e) {}
-      });
+      sitesKeep(on);
       return true;
     }
     function cdSitesHid() { return cdSitesOk() && !cdSitesOn() && cdSitesSt().hidden; }   // a map whose sites are kept in its notes

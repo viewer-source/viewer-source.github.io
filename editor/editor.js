@@ -4847,8 +4847,8 @@
   }
   function cdSitesOn() {
     if (!cdSitesOk()) return false;
-    var st = cdSitesSt(), k = palStore()[palId()];
-    return st.drawn || !st.hidden && !!(k && k.sites === true);
+    var st = cdSitesSt();
+    return st.drawn || !st.hidden && sitesKept();
   }
   function cdSitesSet(on2) {
     if (!cdSitesOk() || cdSitesOn() === on2) return false;
@@ -4856,17 +4856,7 @@
     if (st.drawn || st.hidden) return cdApply(function(t) {
       return on2 ? cdMk.sitesIn(t) : cdMk.sitesOut(t);
     }, [], null, on2 ? "sites shown" : "sites hidden");
-    palDid([PAL_KEY], function() {
-      var all = palStore(), id = palId();
-      if (!id) return;
-      all[id] = Object.assign({}, all[id]);
-      if (on2) all[id].sites = true;
-      else delete all[id].sites;
-      try {
-        localStorage.setItem(PAL_KEY, JSON.stringify(all));
-      } catch (e) {
-      }
-    });
+    sitesKeep(on2);
     return true;
   }
   function cdSitesHid() {
@@ -8858,6 +8848,43 @@
       return t;
     }
   }
+  var sitesMemo2;
+  function sitesOk2() {
+    return !!shared.text && !!sbJs && !!sbJs.graphmlSitesState;
+  }
+  function sitesSt() {
+    var t = shared.text, k = t.match(/attr\.name="PTM"[^>]*\sid="([^"]+)"|\sid="([^"]+)"[^>]*attr\.name="PTM"/), K = k ? k[1] || k[2] : null;
+    var re = K ? new RegExp('<node\\s|iconData="[^"]*"|<data key="' + K.replace(/[^\w-]/g, "\\$&") + '">[^<]*', "g") : /<node\s|iconData="[^"]*"/g;
+    var r0 = t.indexOf("<y:Resources"), sig = (t.match(re) || []).join("") + (r0 < 0 ? "" : t.slice(r0, t.indexOf("</y:Resources>", r0)));
+    if (!sitesMemo2 || sitesMemo2[0] !== sig) {
+      var st = { drawn: false, hidden: false };
+      try {
+        st = sbJs.graphmlSitesState(t);
+      } catch (e) {
+      }
+      sitesMemo2 = [sig, st];
+    }
+    return sitesMemo2[1];
+  }
+  function sitesOn2(H2) {
+    if (!sitesOk2()) return false;
+    var st = sitesSt();
+    return st.drawn || !st.hidden && !!H2 && H2.kept();
+  }
+  function sitesSet2(on2, H2) {
+    if (!sitesOk2() || !H2 || sitesOn2(H2) === on2) return false;
+    var st = sitesSt();
+    if (!st.drawn && !st.hidden) {
+      H2.keep(on2);
+      return true;
+    }
+    try {
+      var t2 = sbJs.graphmlSites(shared.text, on2);
+    } catch (e) {
+      return false;
+    }
+    return H2.commit(t2, { name: on2 ? "sites shown" : "sites hidden" });
+  }
   function graphmlFormat() {
     return {
       name: "graphml",
@@ -8975,6 +9002,11 @@
         return n.shape && n.shape.kind || null;
       },
       // a node's shape
+      sites: { ok: sitesOk2, on: sitesOn2, set: sitesSet2, full: function() {
+        return null;
+      }, typed: function() {
+      } },
+      // Show sites, the map's row (create.js sitesRow); no state variable typed here (create.js, its double click)
       nameable: function() {
         return !!sbJs;
       }
@@ -16778,7 +16810,32 @@
   function sitesRow() {
     var r = pal.querySelector(".m2-ed-psites"), F = shared.F && shared.F.sites, ok = !!F && F.ok(), c = r.querySelector("input");
     r.hidden = !ok;
-    if (ok && c.checked !== F.on()) c.checked = F.on();
+    if (ok && c.checked !== F.on(sitesH())) c.checked = F.on(sitesH());
+  }
+  function sitesKept() {
+    var k = palStore()[palId()];
+    return !!(k && k.sites === true);
+  }
+  function sitesKeep(on2) {
+    palDid([PAL_KEY], function() {
+      var all = palStore(), id = palId();
+      if (!id) return;
+      all[id] = Object.assign({}, all[id]);
+      if (on2) all[id].sites = true;
+      else delete all[id].sites;
+      try {
+        localStorage.setItem(PAL_KEY, JSON.stringify(all));
+      } catch (e) {
+      }
+    });
+  }
+  var sitesHelp;
+  function sitesH() {
+    return sitesHelp || (sitesHelp = { commit, setText, parse, kept: sitesKept, keep: sitesKeep });
+  }
+  function sitesOnly() {
+    var F = shared.F && shared.F.sites;
+    return on && V.current === map && V.level === "full" && !palOn() && !cdPal() && !!F && F.ok();
   }
   function palHeld(row, P, key) {
     var c = row.querySelector("input"), l = row.querySelector("label"), lifted = !P.set && !!(V.within || {})[key] && !within()[key];
@@ -16901,7 +16958,7 @@
     });
     pal.querySelector(".m2-ed-psites input").addEventListener("change", function(e) {
       e.target.blur();
-      if (shared.F.sites) shared.F.sites.set(e.target.checked);
+      if (shared.F.sites) shared.F.sites.set(e.target.checked, sitesH());
       shared.palShown = null;
       palShow();
       paint();
@@ -16999,13 +17056,14 @@
     box2.querySelector(".m2-ed-tools").insertAdjacentElement("afterend", pal);
   }
   function palShow() {
-    var cdp_ = cdPal(), show = palOn() || cdp_;
+    var cdp_ = cdPal(), show = palOn() || cdp_, only = !show && sitesOnly();
     if (cdp_) cdFill();
     else if (show) {
       palSync();
       palFill();
-    }
-    pal.hidden = !show;
+    } else if (only) sitesFill();
+    pal.classList.toggle("m2-ed-ponly", only);
+    pal.hidden = !show && !only;
     pmap.hidden = !show || !!(shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel) || ownSels.some(function(f) {
       return f();
     });
@@ -17019,6 +17077,13 @@
     if (!tool && V.view.style.cursor === "default") V.view.style.cursor = "";
     if (props) propsShow();
     palLook();
+  }
+  function sitesFill() {
+    pal.querySelector(".m2-ed-pfoldv").textContent = "";
+    sitesRow();
+    if (shared.palShown === "sites") return;
+    shared.palShown = "sites";
+    palSignsEl.innerHTML = "";
   }
   function palTake(kind, sticky) {
     tool = kind ? { kind, sticky: !!sticky } : null;
@@ -18197,7 +18262,7 @@
       return svOnly(b).length - svOnly(a).length;
     });
     if (i < 0 || !cs.length) return;
-    var F = shared.F.sites, hid = !!F && F.ok() && !F.on();
+    var F = shared.F.sites, hid = !!F && F.ok() && !F.on(sitesH());
     var k = cs[0], want = svOnly(k).map(function(q) {
       return [svVar(hid && F.full(nodes2[k].id, q[4]) || q[0]), svR(k, q)];
     });
@@ -18206,7 +18271,7 @@
     });
     if (hid && want.some(function(w) {
       return w[0];
-    })) F.typed(id, 0, "@");
+    })) F.typed(id, 0, "@", sitesH());
   }
   function makeUnit(id, value) {
     var i = nodes2.findIndex(function(n) {
@@ -18319,7 +18384,7 @@
       at0 = [B0[0] + 1, B0[1] + 1, B0[2] - 2, B0[3] - 2];
     }
     var r0 = sv ? svR(i, sv) : null;
-    var hs = !!sv && !unit && au0 == null && !shared.F.sv && shared.F.sites && shared.F.sites.ok() && !shared.F.sites.on(), sv0 = hs && shared.F.sites.full(id, sv[4]);
+    var hs = !!sv && !unit && au0 == null && !shared.F.sv && shared.F.sites && shared.F.sites.ok() && !shared.F.sites.on(sitesH()), sv0 = hs && shared.F.sites.full(id, sv[4]);
     var inp = document.createElement("input"), before = !sv ? shared.F.ownName ? shared.F.ownName(id) : nameOf(i) : sv0 || sv[0], m0 = map;
     inp.type = "text";
     inp.className = "m2-ed-type";
@@ -18417,7 +18482,7 @@
           if (was && svSettle(id, unit ? null : sv[4])) svHold(id, was);
         }
         if (au0 == null && !unit) svShareText(id, sv[0], r0, sv[4], v);
-        if (hs) shared.F.sites.typed(id, sv[4], v);
+        if (hs) shared.F.sites.typed(id, sv[4], v, sitesH());
         shared.dirty = true;
         quiet();
         render();

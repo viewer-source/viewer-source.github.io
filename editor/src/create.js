@@ -663,8 +663,24 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function sitesRow() {
       var r = pal.querySelector('.m2-ed-psites'), F = shared.F && shared.F.sites, ok = !!F && F.ok(), c = r.querySelector('input');
       r.hidden = !ok;
-      if (ok && c.checked !== F.on()) c.checked = F.on();
+      if (ok && c.checked !== F.on(sitesH())) c.checked = F.on(sitesH());
     }
+    // what a format's Show sites is given (F.sites on, set, typed): the editor's change, and on a map with no site the
+    // choice kept per map in this browser (one undo step)
+    function sitesKept() { var k = palStore()[palId()]; return !!(k && k.sites === true); }
+    function sitesKeep(on) {
+      palDid([PAL_KEY], function () {
+        var all = palStore(), id = palId();
+        if (!id) return;
+        all[id] = Object.assign({}, all[id]);
+        if (on) all[id].sites = true; else delete all[id].sites;
+        try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (e) {}
+      });
+    }
+    var sitesHelp;
+    function sitesH() { return sitesHelp || (sitesHelp = { commit: commit, setText: setText, parse: parse, kept: sitesKept, keep: sitesKeep }); }
+    // a map whose format offers Show sites and no palette of its own (GraphML): the palette with that row alone, in the fold
+    function sitesOnly() { var F = shared.F && shared.F.sites; return on && V.current === map && V.level === 'full' && !palOn() && !cdPal() && !!F && F.ok(); }
     function palHeld(row, P, key) {
       var c = row.querySelector('input'), l = row.querySelector('label'), lifted = !P.set && !!(V.within || {})[key] && !within()[key];
       if (l.dataset.tip == null) l.dataset.tip = l.title;
@@ -710,7 +726,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       shared.palShown = null; palShow(); paint();
     });
     pal.querySelector('.m2-ed-pbind input').addEventListener('change', function (e) { e.target.blur(); sbNotationSet('association', e.target.checked); palShow(); paint(); });   // blurred: the editor's keys (undo) work at once
-    pal.querySelector('.m2-ed-psites input').addEventListener('change', function (e) { e.target.blur(); if (shared.F.sites) shared.F.sites.set(e.target.checked); shared.palShown = null; palShow(); paint(); });   // one undo step of the map
+    pal.querySelector('.m2-ed-psites input').addEventListener('change', function (e) { e.target.blur(); if (shared.F.sites) shared.F.sites.set(e.target.checked, sitesH()); shared.palShown = null; palShow(); paint(); });   // one undo step of the map
     pal.querySelector('.m2-ed-pclone input[type="checkbox"]').addEventListener('change', function (e) { e.target.blur(); sbNotationSet('clones', e.target.checked); palShow(); paint(); });
     var ccText = pal.querySelector('.m2-ed-pccol input[type="text"]'), ccPick = pal.querySelector('.m2-ed-pccol input[type="color"]'), ccTr = pal.querySelector('.m2-ed-pccol input[type="number"]');
     function ccApply(rgb, tr) {   // the colour (#RRGGBB, empty: the default grey) and its transparency in percent, written as #RRGGBBAA
@@ -750,10 +766,12 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     box.querySelector('.m2-ed-tools').insertAdjacentElement('afterend', pal);
     }
     function palShow() {
-      var cdp_ = cdPal(), show = palOn() || cdp_;   // a CellDesigner map: its own set (cdcreate.js)
+      var cdp_ = cdPal(), show = palOn() || cdp_, only = !show && sitesOnly();   // a CellDesigner map: its own set (cdcreate.js)
       if (cdp_) cdFill();
       else if (show) { palSync(); palFill(); }   // palFill: a process added or removed turns the SBGN view off or on
-      pal.hidden = !show;
+      else if (only) sitesFill();
+      pal.classList.toggle('m2-ed-ponly', only);
+      pal.hidden = !show && !only;
       pmap.hidden = !show || !!(shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel) || ownSels.some(function (f) { return f(); });   // only while nothing is selected (a part's own element neither)
       if (pmap.hidden) ddClose();
       if (!show) tool = null;
@@ -765,6 +783,13 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (!tool && V.view.style.cursor === 'default') V.view.style.cursor = '';
       if (props) propsShow();   // Properties (below), as the selection or Settings change
       palLook();
+    }
+    function sitesFill() {   // sitesOnly: the fold's button with no preset, no signs
+      pal.querySelector('.m2-ed-pfoldv').textContent = '';
+      sitesRow();
+      if (shared.palShown === 'sites') return;
+      shared.palShown = 'sites';
+      palSignsEl.innerHTML = '';
     }
     function palTake(kind, sticky) { tool = kind ? { kind: kind, sticky: !!sticky } : null; shared.cdGate = null; palShow(); }   // a CellDesigner gate's clicks begun start again
     var placeAt, placedAt;
@@ -1534,10 +1559,10 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function svJoin(id) {   // node id named as other macromolecules: theirs added where it has none (the copy with most as the model)
       var i = svIdx(id), cs = svCopies(id).map(svIdx).sort(function (a, b) { return svOnly(b).length - svOnly(a).length; });
       if (i < 0 || !cs.length) return;
-      var F = shared.F.sites, hid = !!F && F.ok() && !F.on();   // a map hiding its sites: the copy's kept on its glyph (F.sites.full)
+      var F = shared.F.sites, hid = !!F && F.ok() && !F.on(sitesH());   // a map hiding its sites: the copy's kept on its glyph (F.sites.full)
       var k = cs[0], want = svOnly(k).map(function (q) { return [svVar(hid && F.full(nodes2[k].id, q[4]) || q[0]), svR(k, q)]; });   // read before anything is added
       want.forEach(function (w) { if (svTwin(id, w[0] ? '@' + w[0] : 'x', w[1]) < 0) svAddTo(id, w[1], w[0] ? '@' + w[0] : ''); });   // an unnamed one matched by its place only
-      if (hid && want.some(function (w) { return w[0]; })) F.typed(id, 0, '@');   // the sites given kept hidden as the map's others
+      if (hid && want.some(function (w) { return w[0]; })) F.typed(id, 0, '@', sitesH());   // the sites given kept hidden as the map's others
     }
     // an empty unit of information, as with state variables (made at once, its text added by a double
     // click): N:2's box (the converter's smallest), the last on the top, selected; room made for it (svSettle)
@@ -1624,7 +1649,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var au0 = unit && shared.afSbgn ? sbJs.activities(shared.text)[id] : null;   // an activity's unit in the SBGN AF view: typed where it is drawn (afUnitBox)
       if (au0 != null) { var B0 = sbJs.afUnitBox(b, au0, sv[0] || 'x'); at0 = [B0[0] + 1, B0[1] + 1, B0[2] - 2, B0[3] - 2]; }
       var r0 = sv ? svR(i, sv) : null;   // for the copies (svShareText)
-      var hs = !!sv && !unit && au0 == null && !shared.F.sv && shared.F.sites && shared.F.sites.ok() && !shared.F.sites.on(), sv0 = hs && shared.F.sites.full(id, sv[4]);   // a map hiding its sites: the whole text typed over
+      var hs = !!sv && !unit && au0 == null && !shared.F.sv && shared.F.sites && shared.F.sites.ok() && !shared.F.sites.on(sitesH()), sv0 = hs && shared.F.sites.full(id, sv[4]);   // a map hiding its sites: the whole text typed over
       var inp = document.createElement('input'), before = !sv ? (shared.F.ownName ? shared.F.ownName(id) : nameOf(i)) : sv0 || sv[0], m0 = map;   // a format's own name (F.ownName: CellDesigner's from its file)
       inp.type = 'text'; inp.className = 'm2-ed-type'; inp.value = before; inp.spellcheck = false;
       inp.setAttribute('aria-label', !sv ? 'Name' : unit ? 'Unit of information' : 'State variable (value, or value@site)');
@@ -1677,7 +1702,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
           setText(t2); parse();
           if (au0 == null) { var ix = nodes2.findIndex(function (n) { return n.id === id; }), was = ix >= 0 ? boxOf(ix) : null; if (was && svSettle(id, unit ? null : sv[4])) svHold(id, was); }   // a wider icon given room (notes/state-crowding.md)
           if (au0 == null && !unit) svShareText(id, sv[0], r0, sv[4], v);   // its variable on every copy
-          if (hs) shared.F.sites.typed(id, sv[4], v);   // a typed site kept hidden as the map's others
+          if (hs) shared.F.sites.typed(id, sv[4], v, sitesH());   // a typed site kept hidden as the map's others
           shared.dirty = true; quiet(); render(); paint(); changed();
         }, inp: inp, place: place
       };
@@ -3488,4 +3513,4 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run65(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
-    export { sitesRow, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };
+    export { sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };

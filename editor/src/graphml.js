@@ -21,6 +21,26 @@ import { sbJs, sbpy } from './engines.js';
       return fileMemo[1];
     }
     function turnBack(t) { try { return sbJs && sbJs.roundForm ? sbJs.roundForm(t, { beadEnds: 'outline' }) : t; } catch (e) { return t; } }   // a file's turned processes turned back (sbgn_edit roundForm); a bead's lines end on its level box's outline on a GraphML map (beads, below)
+    // Show sites (notes/sites-per-map.md): a state variable's label P@S1177 drawn, or P with the site in the node's
+    // property PTM (sbgn_edit graphmlSites); the row ticked while any is drawn, on a map with none the choice kept in this
+    // browser (H: create.js sitesH). The map's sites read again only when its labels or PTM change, not at every move
+    var sitesMemo;   // [labels and PTM, { drawn, hidden }]
+    function sitesOk() { return !!shared.text && !!sbJs && !!sbJs.graphmlSitesState; }
+    function sitesSt() {
+      var t = shared.text, k = t.match(/attr\.name="PTM"[^>]*\sid="([^"]+)"|\sid="([^"]+)"[^>]*attr\.name="PTM"/), K = k ? k[1] || k[2] : null;
+      var re = K ? new RegExp('<node\\s|iconData="[^"]*"|<data key="' + K.replace(/[^\w-]/g, '\\$&') + '">[^<]*', 'g') : /<node\s|iconData="[^"]*"/g;
+      var r0 = t.indexOf('<y:Resources'), sig = (t.match(re) || []).join('') + (r0 < 0 ? '' : t.slice(r0, t.indexOf('</y:Resources>', r0)));
+      if (!sitesMemo || sitesMemo[0] !== sig) { var st = { drawn: false, hidden: false }; try { st = sbJs.graphmlSitesState(t); } catch (e) {} sitesMemo = [sig, st]; }
+      return sitesMemo[1];
+    }
+    function sitesOn(H) { if (!sitesOk()) return false; var st = sitesSt(); return st.drawn || (!st.hidden && !!H && H.kept()); }
+    function sitesSet(on, H) {
+      if (!sitesOk() || !H || sitesOn(H) === on) return false;
+      var st = sitesSt();
+      if (!st.drawn && !st.hidden) { H.keep(on); return true; }
+      try { var t2 = sbJs.graphmlSites(shared.text, on); } catch (e) { return false; }
+      return H.commit(t2, { name: on ? 'sites shown' : 'sites hidden' });
+    }
     // GraphML's format object (state.js formats): the GraphML edited is the file itself
     function graphmlFormat() {
       return { name: 'graphml', pasteNo: function (c) { return c && c.fmt !== 'graphml' ? 'Not pasted. Paste it into a map of the same format (' + c.said + ' to GraphML comes later).' : 'Not pasted (this page edits the layout only).'; }, textClip: true, load: yr, engineCd: false, now: gFile, nowEd: function () { return shared.text; }, ownFrame: false, live: function () { return liveY; }, mainLines: false, afView: true, stacks: true, insets: true, fileType: { description: 'yEd GraphML', accept: { 'application/xml': ['.graphml'] } }, stackComp: function (t, id) { return sbJs && sbJs.stack ? sbJs.stack(t, id) : t; }, square: function () { return null; }, beside: function () { return null; },
@@ -59,6 +79,7 @@ import { sbJs, sbpy } from './engines.js';
         reads: function (t) { return /<graphml[\s>]/.test(t.slice(0, 3000)); },
         entry: function (m) { var d = m && m.downloads && m.downloads[0]; return !!(d && d.label === 'GraphML'); },
         kind: function (n) { return n.shape && n.shape.kind || null; },   // a node's shape
+        sites: { ok: sitesOk, on: sitesOn, set: sitesSet, full: function () { return null; }, typed: function () {} },   // Show sites, the map's row (create.js sitesRow); no state variable typed here (create.js, its double click)
         nameable: function () { return !!sbJs; } };   // any node's label, written by the engine
     }
     export { graphmlFormat, noLayout };

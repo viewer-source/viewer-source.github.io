@@ -4438,6 +4438,74 @@
     });
     return any ? T.text() : t;
   }
+  // ---- a yEd GraphML map's sites (notes/sites-per-map.md): drawn, a state variable's label P@S1177; hidden, the label P
+  // and the site in the node's property PTM, where the converter reads it back (mapconv annotation.sites: a label of a
+  // value alone takes the first unused site of that value). A node whose PTM holds more than sites (free text) is left as
+  // it is; a value or site with a space inside stays drawn (the property's sites are split at spaces). A label with no
+  // value (" @T456") keeps "@T456", which the converter, matching by value, leaves in PTM
+  var G_SITE = /^[^@\s]*@\S+$/;
+  function gSitesOf(G) {   // per node with state variables: { id, svs: [{ text, look }], ptm: its sites or null, ok }
+    var out = [];
+    G.R = G.R || resources(G);
+    G.ids.forEach(function (id) {
+      var svs = labelsOf(G, id).icons.filter(function (q) { return q[1].kind === 'StateVariable'; });
+      if (!svs.length) return;
+      var p = propEl(G, id, 'PTM'), all = p ? ownText(p).split(/\s+/).filter(Boolean) : [];
+      out.push({ id: id, svs: svs.map(function (q) { return { text: q[1].text || '', look: q[1].look }; }), ptm: p ? all : null, ok: all.every(function (x) { return G_SITE.test(x); }) });
+    });
+    return out;
+  }
+  function gValue(x) { return x.slice(0, x.indexOf('@')); }
+  function gToken(x) { var k = x.indexOf('@'); return k < 0 ? x : x.slice(0, k).trim() + x.slice(k); }   // a label as a site of PTM (" @T456": "@T456")
+  // the node's labels with the sites its PTM keeps for them (a label's value, its spaces aside, matched), and the sites left
+  function gShown(n) {
+    var texts = n.svs.map(function (s) { return s.text; }), drawn = texts.map(gToken), left = (n.ptm || []).filter(function (x) { return drawn.indexOf(x) < 0; });
+    return [texts.map(function (x) {
+      if (x.indexOf('@') >= 0) return x;
+      var k = -1; left.some(function (y, i) { if (gValue(y) === x.trim()) k = i; return k >= 0; });
+      return k < 0 ? x : x + left.splice(k, 1)[0].replace(/^[^@]*/, '');
+    }), left];
+  }
+  function gSiteDrawn(x) { var k = x.indexOf('@'); return k >= 0 && k < x.length - 1; }
+  function gHideable(x) { var k = x.indexOf('@'); return k >= 0 && k < x.length - 1 && !/\s/.test(gToken(x)); }   // a site and a value with no space inside
+  function graphmlSitesState(t, opt) {
+    var N = gSitesOf(gml(t, opt)), drawn = N.some(function (n) { return n.svs.some(function (s) { return gSiteDrawn(s.text); }); });
+    return { drawn: drawn, hidden: !drawn && N.some(function (n) { return n.ok && gShown(n)[0].some(function (x, j) { return x !== n.svs[j].text; }); }) };
+  }
+  // the map with every site drawn (on) or hidden: each state variable's label changed, the node's PTM written
+  function graphmlSites(t, on, opt) {
+    var G0 = gml(t, opt), N = gSitesOf(G0), ch = [], P = {};
+    N.forEach(function (n) {
+      if (!n.ok) return;
+      var texts, ptm;
+      if (on) { var s = gShown(n); texts = s[0]; ptm = s[1]; }
+      else {
+        var hid = [];
+        texts = n.svs.map(function (s) { if (!gHideable(s.text)) return s.text; hid.push(gToken(s.text)); return gValue(s.text); });
+        ptm = hid.concat((n.ptm || []).filter(function (x) { return hid.indexOf(x) < 0; }));
+      }
+      var any = false;
+      texts.forEach(function (x, j) { if (x !== n.svs[j].text) { any = true; ch.push([n.id, j, x, n.svs[j].look]); } });
+      if (any) P[n.id] = { PTM: ptm.length ? ptm.join('\n') : null };
+    });
+    if (!ch.length) return t;
+    var icon = {};   // each label's icon (svIcon: shared by text, font and look, made where missing)
+    ch.forEach(function (c) {
+      var small = smallOf(t, c[0], opt, G0), key = [c[2], small, c[3]].join('\u0001');
+      if (icon[key]) return;
+      var r = svIcon(t, c[2], opt, small, 'StateVariable', c[3]);
+      if (r[1] !== t) { t = r[1]; G0 = gml(t, opt); }
+      icon[key] = [r[0], r[2]];
+    });
+    var G = gml(t, opt), T = new Tags(t, G.doc);
+    ch.forEach(function (c) {
+      var n = G.node[c[0]], q = labelsOf(G, c[0]).icons.filter(function (x) { return x[1].kind === 'StateVariable'; })[c[1]], r = icon[[c[2], smallOf(t, c[0], opt, G), c[3]].join('\u0001')];
+      var p = q[0].getElementsByTagNameNS(YNS, 'SmartNodeLabelModelParameter')[0], rx = F(p.getAttribute('nodeRatioX')), ry = F(p.getAttribute('nodeRatioY'));
+      T.set(q[0], 'iconData', r[0]); T.set(q[0], 'width', repr(r[1][0])); T.set(q[0], 'height', repr(r[1][1]));
+      T.set(q[0], 'x', repr((0.5 + rx) * n.box[2] - r[1][0] / 2)); T.set(q[0], 'y', repr((0.5 + ry) * n.box[3] - r[1][1] / 2));
+    });
+    return setPropsAll(T.text(), P, opt);
+  }
   // the map's sites: drawn (a state variable with its site) and hidden (a site kept on the glyph, sitesIn would draw it)
   function sitesState(t, opt) {
     var drawn = /<([\w.-]+:)?state\s[^>]*\bvariable\s*=\s*("[^"]|'[^'])/.test(t);
@@ -4883,10 +4951,10 @@
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,
-              countOf: countOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesState: sitesState, siteOf: siteOf, sitesOut: sitesOut, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
+              countOf: countOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesState: sitesState, siteOf: siteOf, sitesOut: sitesOut, graphmlSites: graphmlSites, graphmlSitesState: graphmlSitesState, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
   // the changes that add, change or take away state variables, and a draft read over an older GraphML, then every
   // state variable at the map's width (svFit)
-  ['graphml', 'add', 'state', 'stateValue', 'stateDelete', 'remove', 'kind'].forEach(function (n) {
+  ['graphml', 'add', 'state', 'stateValue', 'stateDelete', 'remove', 'kind', 'graphmlSites'].forEach(function (n) {
     var f = api[n];
     api[n] = function (t) {
       var out = f.apply(null, arguments), opt = Array.prototype.filter.call(arguments, function (a) { return a && typeof a === 'object' && a.DOMParser; })[0];

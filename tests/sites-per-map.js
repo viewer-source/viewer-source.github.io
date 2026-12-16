@@ -6,7 +6,8 @@
 // its sites shows the whole text and keeps a typed site hidden; its value typed alone takes the site out. An opened file
 // keeps its sites as written. No script error.
 // SBGN-ML: the camk files of notes/check-files (shown and hidden) and a test-set map with no site; CellDesigner: a kept test
-// map with sites, the same hidden and a map with one protein (made here), all added by Add map from file.
+// map with sites, the same hidden and a map with one protein (made here); GraphML: notes/check-files' eNOS (its sites in
+// PTM), a yEd file with labels P@S1 and a yEd glycolysis with none; all added by Add map from file.
 //   node tests/sites-per-map.js [base address] [viewer folder: its editor, renderers and page served in place of the site's] --data=<clone of the data repository>
 require('./lib/side-left.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js'), DP = require('@xmldom/xmldom').DOMParser;
@@ -228,6 +229,52 @@ function viewerHunks(dir) {   // the working tree's changes to the page, applied
   await flip();
   var z2 = await file();
   ok('a click: the site drawn, the notes as before', (await row()).on && /name="Y705"/.test(z2) && !/PTM:|Residue sites:/.test(z2));
+
+  console.log('-- GraphML, a file hiding its sites (state variables P, the sites in the node property PTM)');
+  var SE = require(path.join(here, 'renderers/converter/sbgn_edit.js')), gOpt = { DOMParser: DP };
+  var gEdit = async function () {   // a GraphML map has no signs: the fold alone
+    await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2000);
+    if (!(await page.$('#m2-editwin .m2-ed-pfoldb:visible'))) await page.click('.m2-ri[data-win="edit"]');
+    await page.waitForSelector('#m2-editwin .m2-ed-pfoldb', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
+    if (await page.$eval('.m2-ed-pfoldb', function (e) { return e.getAttribute('aria-expanded') !== 'true'; })) { await page.click('.m2-ed-pfoldb'); await page.waitForTimeout(200); }
+  };
+  var gState = function (t) { return SE.graphmlSitesState(t, gOpt); };
+  var onlyRow = function () { return page.evaluate(function () { return [].slice.call(document.querySelectorAll('.m2-ed-palette .m2-ed-pblk, .m2-ed-palette button[data-make], .m2-ed-palette [data-lang]')).filter(function (e) { return !!e.offsetParent; }).map(function (e) { return e.className || e.tagName; }); }); };
+  var gHid = path.join(CHECK, 'enos-graphml-v01.graphml'), gdisk = fs.readFileSync(gHid, 'utf8');
+  await OM.byFile(page, base, gHid); await gEdit();
+  var g0 = await file(); r = await row();
+  ok('opened: the file as it is', g0 === gdisk);
+  ok('the row: shown, unticked, not greyed', r && r.seen && !r.on && !r.off, JSON.stringify(r));
+  var seen = await onlyRow();
+  ok('the panel: Show sites alone', seen.length === 1 && /m2-ed-psites/.test(seen[0]), seen.join(', '));
+  ok('no site drawn', (await drawnAt()) === 0);
+  await flip();
+  var g2 = await file();
+  ok('a click: ticked, every site drawn', (await row()).on && gState(g2).drawn && !gState(SE.graphmlSites(g2, true, gOpt)).hidden && (await drawnAt()) > 0);
+  await undo();
+  ok('undo: the file back byte for byte, unticked', (await file()) === g0 && !(await row()).on);
+  await redo();
+  ok('redo: drawn again', (await file()) === g2);
+
+  console.log('-- GraphML, a file showing its sites (labels P@S1)');
+  var gShownF = path.join(CHECK, 'widths-yed-v01.graphml');
+  await OM.byFile(page, base, gShownF); await gEdit();
+  var w0 = await file(); r = await row();
+  ok('the row: shown, ticked, not greyed', r && r.seen && r.on && !r.off, JSON.stringify(r));
+  await flip();
+  var w1 = await file();
+  ok('a click: unticked, every site in its node\'s PTM', !(await row()).on && !gState(w1).drawn && gState(w1).hidden && /attr\.name="PTM"/.test(w1) && (await drawnAt()) === 0);
+  await undo();
+  ok('undo: the file back byte for byte, ticked', (await file()) === w0 && (await row()).on);
+
+  console.log('-- GraphML, a map with no site');
+  await OM.byFile(page, base, path.join(CHECK, 'glycolysis-yed-own-v01.graphml')); await gEdit();
+  var y0 = await file(); r = await row();
+  ok('the row: shown, unticked, not greyed', r && r.seen && !r.on && !r.off, JSON.stringify(r));
+  await flip();
+  ok('a click: ticked, the file unchanged', (await row()).on && (await file()) === y0);
+  await undo();
+  ok('undo: unticked', !(await row()).on);
 
   ok('no page errors', !errs.length, errs.slice(0, 3).join(' | '));
   console.log(bad ? bad + ' WRONG' : 'all ok');
