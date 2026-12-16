@@ -3,7 +3,7 @@
 //      compatible becomes a limit; New maps start with Strict SBGN or CellDesigner compatible becomes a limit; the other
 //      values stay; the old keys removed;
 //   2. Settings, Notation: Environment (its presets), Limits (Strict SBGN, CellDesigner
-//      compatible), New maps start with (four rows) and On CellDesigner maps; no Preset row, no eye, no Proposed extensions;
+//      compatible), New maps start with (four rows); no On CellDesigner maps (removed), no Preset row, no eye, no Proposed extensions;
 //   3. a preset fills every tick, one undo step; a tick changed by hand: Custom, the limits as ticked;
 //   4. the edit panel: no Demerging arcs row; CellDesigner compatible the map's own in this browser; Settings' limit
 //      CellDesigner compatible holds it, ticked and pale; undone by the keys;
@@ -31,9 +31,9 @@ var TIP = 'Set in Settings, Environment';
     await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
       var res = await r.fetch(), t = await res.text(), miss = 0;
       hunks.forEach(function (h) { if (t.indexOf(h[0]) >= 0) t = t.replace(h[0], function () { return h[1]; }); else miss++; });
-      var src = fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8'), A = '<div class="m2-set-not"', Z = '>On CellDesigner maps</p>';   // Settings, Notation as the source has it: Jekyll's line matches no hunk
-      var ns = src.slice(src.indexOf(A), src.indexOf(Z, src.indexOf(A)) + Z.length), a = t.indexOf(A), z = t.indexOf(Z, a);
-      if (a >= 0 && z > a && ns) t = t.slice(0, a) + ns + t.slice(z + Z.length);
+      var src = fs.readFileSync(path.join(local, '_includes/atlas-app.html'), 'utf8'), A = '<div class="m2-set-not"', Z = '<div class="m2-set-edit"';   // Settings, Notation as the source has it: Jekyll's line matches no hunk
+      var ns = src.slice(src.indexOf(A), src.indexOf(Z, src.indexOf(A))), a = t.indexOf(A), z = t.indexOf(Z, a);
+      if (a >= 0 && z > a && ns) t = t.slice(0, a) + ns + t.slice(z);
       if (miss) console.log('note: ' + miss + ' of ' + hunks.length + ' hunks of the page not applied');
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); });
   }
@@ -66,7 +66,7 @@ var TIP = 'Set in Settings, Environment';
   ok('2. no Preset row, no eye, no Proposed extensions ticks', !S.presetRow && S.eyes === 0 && S.ext === 0, JSON.stringify(S));
   ok('2. Limits: Strict SBGN, CellDesigner compatible', S.limits.join() === 'sbgn,cdc', S.limits.join());
   ok('2. New maps start with: Process Description only, Protein auxiliary unit, Association and dissociation, Clone markers', S.rows.join() === 'rn,prot,bind,clone', S.rows.join());
-  ok('2. the heads: Environment (what you can draw), Limits, New maps start with, On CellDesigner maps', S.heads.join('|') === 'Environment (what you can draw)|Limits|New maps start with|On CellDesigner maps', S.heads.join('|'));
+  ok('2. the heads: Environment (what you can draw), Limits, New maps start with; no On CellDesigner maps', S.heads.join('|') === 'Environment (what you can draw)|Limits|New maps start with', S.heads.join('|'));
   ok('2. Environment: All allowed, CellDesigner compatible, Strict SBGN / Learning, both; All allowed now', S.presets.join('|') === 'All allowed|CellDesigner compatible|Strict SBGN / Learning|CellDesigner compatible and Strict SBGN' && S.preset === 'All allowed', JSON.stringify(S));
 
   // 3. a preset fills every tick, one undo step each; a tick by hand: Custom
