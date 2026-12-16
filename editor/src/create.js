@@ -228,29 +228,69 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // what the map open holds beyond each limit, read from the map, nothing kept (once per map text): beyond Strict SBGN
     // a line the SBGN Process Description rules refuse (reduced notation, what CellDesigner allows beyond the
     // specification: notation.js, the set strict), a logic gate with several lines out, a process on its line, a circle;
-    // beyond CellDesigner compatible a logic gate with several lines out, a tag or a delay (EXTENDED)
+    // beyond CellDesigner compatible a logic gate with several lines out, a tag, a submap's terminal or a delay (EXTENDED).
+    // { sbgn, cdc } whether it breaks each, and in has the items by kind, node and line ids (the line under the limits)
     var brMemo;
     function mapBreaks() {
       if (!shared.text || !shared.F || shared.F.line) return {};   // a CellDesigner map keeps its own palette (cdcreate.js)
       if (brMemo && brMemo[0] === shared.text) return brMemo[1];
-      var b = { sbgn: false, cdc: false }, outs = {};
+      var S = { lines: [], arcs: [], beads: [], circles: [] }, C = { arcs: [], tags: [], terminals: [], delays: [] }, outs = {}, arc = {};
       brMemo = [shared.text, {}];   // the checks' own reasons ask within() again while this runs
-      try { if (shared.F.circles && shared.F.circles.read().length) b.sbgn = true; } catch (e) {}
-      try { if (shared.text.indexOf('style.bead') >= 0 && sbJs && sbJs.beadIds && sbJs.beadIds(shared.text).length) b.sbgn = true; } catch (e) {}
+      try { (shared.F.circles && shared.F.circles.read() || []).forEach(function (c) { S.circles.push(c.m || []); }); } catch (e) {}
+      try { if (shared.text.indexOf('style.bead') >= 0 && sbJs && sbJs.beadIds) S.beads = sbJs.beadIds(shared.text).slice(); } catch (e) {}
       nodes2.forEach(function (n, i) {
-        if (roleOf(i) === 'tag') b.cdc = true;
-        var k = ntKind(i); if (k && k.kind === 'gate' && k.cls === 'delay') b.cdc = true;
+        if (roleOf(i) === 'tag') (n.sub != null ? C.terminals : C.tags).push(n.id);
+        var k = ntKind(i); if (k && k.kind === 'gate' && k.cls === 'delay') C.delays.push(n.id);
       });
+      edges2.forEach(function (e) { var ks = ntKind(e.s); if (ks && ks.kind === 'gate') (outs[e.s] = outs[e.s] || []).push(e.id); });
+      Object.keys(outs).forEach(function (g) { if (outs[g].length > 1) outs[g].forEach(function (id) { arc[id] = 1; S.arcs.push(id); C.arcs.push(id); }); });
       edges2.forEach(function (e, j) {
         var ks = ntKind(e.s), kt = ntKind(e.t);
-        if (ks && ks.kind === 'gate') { outs[e.s] = (outs[e.s] || 0) + 1; if (outs[e.s] > 1) { b.sbgn = true; b.cdc = true; } }
-        if (b.sbgn || !ks || !kt || !edges2[j]) return;
+        if (arc[e.id] || !ks || !kt || !edges2[j]) return;
         var cls = moveCls(j, e.s, e.t), chk = ntCheck(cls, e.s, e.t, j), noGate = function (c) { return c === 'gateOneOut' ? null : chk(c); };
         var free = NT.allowed(cls, ks, kt, { sets: ['pd', 'reduced', 'fanout'], check: noGate });   // what the editor draws with no limit
-        if (!free && NT.allowed(cls, ks, kt, { sets: ['pd', 'strict'], check: noGate })) b.sbgn = true;
+        if (!free && NT.allowed(cls, ks, kt, { sets: ['pd', 'strict'], check: noGate })) S.lines.push(e.id);
       });
+      var any = function (o) { return Object.keys(o).some(function (k) { return o[k].length > 0; }); };
+      var b = { sbgn: any(S), cdc: any(C), in: { sbgn: S, cdc: C } };
       brMemo = [shared.text, b];
       return b;
+    }
+    // the line under the limits (book/settings-logic.md, decision 6): a limit ticked, in Settings or as the map's own tick,
+    // on a map that holds what it does not allow, named by kind and count, with Select them; nothing greyed, nothing removed
+    function limWords() { return { lines: ['line', 'lines'], arcs: ['demerging arc', 'demerging arcs'], beads: ['process on its line', 'processes on their line'],
+      circles: ['circle', 'circles'], tags: ['tag', 'tags'], terminals: ['submap terminal', 'submap terminals'], delays: ['delay', 'delays'] }; }
+    function limLines() {
+      var b = mapBreaks(), w = V.within || {}, out = [];
+      if (!b.in) return out;
+      var one = function (key, name) {
+        var o = b.in[key], parts = [], n = [], e = [], W = limWords();
+        Object.keys(W).forEach(function (k) {
+          var L = o[k]; if (!L || !L.length) return;
+          parts.push(L.length + ' ' + W[k][L.length === 1 ? 0 : 1]);
+          var to = k === 'lines' || k === 'arcs' ? e : n; to.push.apply(to, k === 'circles' ? [].concat.apply([], L) : L);   // a circle: its members
+        });
+        if (parts.length) out.push({ key: key, text: 'This map holds what ' + name + ' does not allow: ' + parts.join(', ') + '.', n: n, e: e });
+      };
+      if (palLangNow() === 'pd' && (w.sbgn || mapStrict())) one('sbgn', 'Strict SBGN');
+      if (w.cdc || mapCdc()) one('cdc', 'CellDesigner compatible');
+      return out;
+    }
+    var limShown;
+    function limFill() {
+      var el = pal.querySelector('.m2-ed-plim'), L = limLines(), key = JSON.stringify(L.map(function (q) { return q.text; }));
+      if (limShown === key && el.isConnected) return;
+      limShown = key;
+      el.hidden = !L.length;
+      el.innerHTML = L.map(function (q) { return '<p>' + q.text + ' <button type="button" data-lim="' + q.key + '">Select them</button></p>'; }).join('');
+    }
+    function limSelect(key) {   // the items the line names, selected as a press would, nothing else
+      var q = limLines().filter(function (x) { return x.key === key; })[0];
+      if (!q) return;
+      shared.selN = []; shared.selP = []; shared.selE = []; shared.part = null;
+      nodes2.forEach(function (x, i) { if (q.n.indexOf(x.id) >= 0) shared.selN.push(i); });
+      edges2.forEach(function (x, k) { if (q.e.indexOf(x.id) >= 0) shared.selE.push(k); });
+      render(); paint();
     }
     function __run65() {   // run at start, in order (__start)
     window.m2EditBreaks = function () { brMemo = null; return mapBreaks(); };   // the tests' look at what the map breaks
@@ -331,6 +371,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       '<div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox"><span>CellDesigner compatible</span></label>', 'CellDesigner compatible', INFO.cdc) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked, a modulation or a logic gate\u2019s output ends on a process only. Unticked (the default), it may also end on an entity (reduced notation)."><input type="checkbox"><span>Process Description only</span></label>', 'Process Description only', INFO.strict) + '</div>' +
+      '<div class="m2-ed-plim" hidden></div>' +
       '<div class="m2-ed-pblk m2-ed-ppre"><span>Notation in Settings</span><button type="button" class="m2-ed-pset" title="Settings, Notation" aria-label="Settings, Notation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>' + '</div>' +
       '<div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector('.m2-ed-psigns');
@@ -606,6 +647,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var cc = pal.querySelector('.m2-ed-pcdc'), ccb = cc.querySelector('input'); cc.hidden = false;   // hidden on a CellDesigner map (cdFill)
       if (ccb.checked !== compat()) ccb.checked = compat();
       palHeld(cc, noteSays('cdc'), 'cdc');
+      limFill();
       var fanNo = !!noteSays('fan').refuse;   // the gates' hover names their several lines out where offered
       if (shared.palShown === k + compat() + fanNo) return;
       shared.palShown = k + compat() + fanNo;
@@ -648,6 +690,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (b && !b.disabled) palDid([PAL_KEY], function () { palPick(b.dataset.lang); });
     });
     pal.querySelector('.m2-ed-pstrict input').addEventListener('change', function (e) { e.target.blur(); if (cdPal()) return; if (sbLimits()) { sbNotationSet('pd-only', e.target.checked); palShow(); return; } palDid([PAL_KEY], function () { palSet.strict = e.target.checked; palKeep(); }); });   // an SBGN-ML map: in its file, one undo step of the map   // a CellDesigner map's own: cdcreate.js   // blurred: the editor's keys (undo) work at once
+    pal.querySelector('.m2-ed-plim').addEventListener('click', function (e) { var b = e.target.closest('button[data-lim]'); if (!b) return; b.blur(); limSelect(b.dataset.lim); });   // blurred: the editor's keys (Delete, undo) work at once
     pal.querySelector('.m2-ed-pfoldb').addEventListener('click', function (e) { var b = e.currentTarget; b.blur(); palFold(b.getAttribute('aria-expanded') !== 'true'); });
     palFold(palFoldKept());
     pal.querySelector('.m2-ed-psbgn input').addEventListener('change', function (e) { e.target.blur(); if (cdPal()) return; if (sbLimits()) { sbNotationSet('strict-sbgn', e.target.checked); palShow(); return; } palDid([PAL_KEY], function () { palSet.sbgn = e.target.checked; palKeep(); palFill(); }); });   // an SBGN-ML map: in its file   // blurred: the editor's keys (undo) work at once

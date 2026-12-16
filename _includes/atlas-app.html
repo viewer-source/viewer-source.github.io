@@ -397,6 +397,11 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-palette button.m2-ed-pinfo svg { width: 12px; height: 12px; }
   #m2-editwin .m2-ed-palette .m2-ed-ppre { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--m2-muted); }   /* the fold's last line: Notation in Settings */
   #m2-editwin .m2-ed-palette .m2-ed-ppre[hidden] { display: none; }
+  #m2-editwin .m2-ed-palette .m2-ed-plim { font-size: 12px; color: var(--m2-muted); }   /* the line under the limits: what the map holds that a limit ticked does not allow (create.js limFill) */
+  #m2-editwin .m2-ed-palette .m2-ed-plim[hidden] { display: none; }
+  #m2-editwin .m2-ed-palette .m2-ed-plim p { margin: 0 0 5px; line-height: 1.35; }
+  #m2-editwin .m2-ed-palette .m2-ed-plim button { display: inline; width: auto; height: auto; padding: 0 3px; margin: 0 -3px; border: 0; border-radius: 3px; background: none; font: inherit; color: var(--m2-ed-name); text-decoration: underline; cursor: pointer; }
+  #m2-editwin .m2-ed-palette .m2-ed-plim button:hover { background: var(--m2-soft); }
   /* Notation folded (create.js palFold): one row, its button a sign button with its words, the preset at its end */
   #m2-editwin .m2-ed-pfold { margin: 0 0 8px; }
   #m2-editwin .m2-ed-pfold[hidden] { display: none; }

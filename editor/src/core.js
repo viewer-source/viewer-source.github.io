@@ -3785,6 +3785,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       return { dx: d.dx, dy: d.dy, x: (d.wx || []).map(kind), y: (d.wy || []).map(kind).concat(d.slant ? d.slant.map(function (q) { return q.axis ? 'axis-turned' : 'mirror-turned'; }) : []), turned: d.slant || null };
     };
     window.m2EditSel = function () { return shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }).sort(); };   // the nodes selected, by id, read by the tests (tests/clip-select.js)
+    window.m2EditSelE = function () { return shared.selE.map(function (k) { return edges2[k] && edges2[k].id; }).sort(); };   // the lines selected, by id (tests/limits-line.js)
     window.m2EditTurn = function () {   // the right-click menu's Turn process over a process or logic gate
       if (!on || V.current !== map || !rclick || !window.yrender || onOwnMenu()) return null;
       var h = hit(rclick);
