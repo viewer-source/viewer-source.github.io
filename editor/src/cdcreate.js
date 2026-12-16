@@ -2385,7 +2385,7 @@ import { annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill
         shared.frozen = true;   // the copies stay until the map is drawn again, as after a drop (no flash of the old place)
         var nb = {}; nb[gi] = [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]];
         var tag = '<node id="' + (rid + '|proc').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') + '"';
-        commit(null, { name: 'process slid', keepSel: true, write: function () {   // the slid file made the base (cdRebuild), as the GraphML read again from it no longer says where the square is: undo puts back the base with it
+        commit(null, { name: 'process slid', write: function () {   // the slid file made the base (cdRebuild), as the GraphML read again from it no longer says where the square is: undo puts back the base with it
           setBoxes(nb); setText(shared.text.replace(tag, tag.replace('<node ', '<node slid="1" ')));
           var N = cdNow(); cdRebuild(N.t, N.sh); } });
       };

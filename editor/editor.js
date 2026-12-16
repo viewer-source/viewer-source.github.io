@@ -3081,7 +3081,7 @@
     var t2 = sbJs.restyleAll(shared.text, M, null, function(id) {
       return r.edge && id in r.edge && r.edge[id] !== now.edge[id] ? r.edge[id] : void 0;
     });
-    commit(t2, { name: "colours from a file", sel: [], quiet: true, keepSel: true });
+    commit(t2, { name: "colours from a file", sel: [], quiet: true });
     return added;
   }
   function sbPlan(mode, pick) {
@@ -3143,7 +3143,7 @@
     var lh = [], t2 = sbJs.restyleAll(shared.text, M, null, mode === "custom" ? null : function() {
       return mode === "confetti" ? confettiLine(lh).toUpperCase() : null;
     });
-    return commit(t2, { name: "colours", sel: [], quiet: true, keepSel: true });
+    return commit(t2, { name: "colours", sel: [], quiet: true });
   }
   function svBase(i) {
     var c = (sbClasses()[nodes2[i].id] || "").replace(/ multimer$/, "") || "macromolecule", b = boxOf(i);
@@ -8309,7 +8309,7 @@
       var nb = {};
       nb[gi] = [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]];
       var tag = '<node id="' + (rid + "|proc").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;") + '"';
-      commit(null, { name: "process slid", keepSel: true, write: function() {
+      commit(null, { name: "process slid", write: function() {
         setBoxes(nb);
         setText(shared.text.replace(tag, tag.replace("<node ", '<node slid="1" ')));
         var N = cdNow();
@@ -24409,9 +24409,8 @@
   var shiftSum;
   var tookShift;
   var frameTake;
-  var keepSelSteps;
   function __run173() {
-    shiftSum = [0, 0], tookShift = null, frameTake = false, keepSelSteps = {};
+    shiftSum = [0, 0], tookShift = null, frameTake = false;
   }
   function rebase(dx, dy) {
     shiftSum = [shiftSum[0] + dx, shiftSum[1] + dy];
@@ -24550,7 +24549,6 @@
     o = o || {};
     if (!o.write && t2 === shared.text) return false;
     remember(!!o.merge);
-    if (o.keepSel && undo.ts && undo.ts.length === undo.length && undo.length) keepSelSteps[undo.ts[undo.ts.length - 1]] = 1;
     if (o.write) o.write();
     else setText(t2);
     if (!o.parsed) parse();
@@ -24592,59 +24590,9 @@
     var s = back2 ? undo : shared.redo;
     return on && V.current === map && s.length && s.ts && s.ts.length === s.length ? s.ts[s.ts.length - 1] : 0;
   }
-  function sigOf(el) {
-    if (!el) return "";
-    return (sigOf.xs = sigOf.xs || new XMLSerializer()).serializeToString(el).replace(/="(-?\d*\.\d+)"/g, function(m, v) {
-      return '="' + Math.round(parseFloat(v) * 100) / 100 + '"';
-    });
-  }
-  function noXY(t, tag) {
-    return t.replace(new RegExp("<y:" + tag + "\\b[^>]*>", "g"), function(m) {
-      return m.replace(/\s(x|y)="[^"]*"/g, "");
-    });
-  }
-  function stepSigs() {
-    var n = {}, e = {};
-    nodes2.forEach(function(q, i) {
-      var bx2 = boxOf(i);
-      n[q.id] = { s: noXY(sigOf(realizerOf(q.el)), "Geometry"), x: bx2[0], y: bx2[1] };
-    });
-    edges2.forEach(function(q) {
-      e[q.id] = {
-        s: [nodes2[q.s] && nodes2[q.s].id, nodes2[q.t] && nodes2[q.t].id, q.arr.join(), noXY(sigOf(q.path), "Point")].join("|"),
-        p: q.pts.map(function(k) {
-          return [num(points[k], "x"), num(points[k], "y")];
-        })
-      };
-    });
-    return { n, e };
-  }
-  function stepHit(b, sd) {
-    var a = stepSigs(), sn = [], se = [], D = sd || [0, 0];
-    var near2 = function(u, v) {
-      return Math.abs(u - v) < 0.5;
-    };
-    nodes2.forEach(function(q, i) {
-      var p = b.n[q.id], r = a.n[q.id];
-      if (shared.F.square(q.id) != null) return;
-      if (!p || p.s !== r.s || !near2(r.x - D[0], p.x) || !near2(r.y - D[1], p.y)) sn.push(i);
-    });
-    edges2.forEach(function(q, k) {
-      var p = b.e[q.id], r = a.e[q.id];
-      if (!p || p.s !== r.s || p.p.length !== r.p.length || r.p.some(function(z, j) {
-        return !near2(z[0] - D[0], p.p[j][0]) || !near2(z[1] - D[1], p.p[j][1]);
-      })) se.push(k);
-    });
-    if (!sn.length && !se.length) return null;
-    var items2 = nodes2.filter(function(q) {
-      return shared.F.square(q.id) == null;
-    }).length;
-    if (items2 > 1 && sn.length === items2) return null;
-    return [sn, se];
-  }
   function back(from, to) {
     if (!from.length) return;
-    var t, keepSel2 = !!(from.ts && from.ts.length === from.length && keepSelSteps[from.ts[from.ts.length - 1]]);
+    var t;
     try {
       t = take(from);
     } catch (e) {
@@ -24663,9 +24611,7 @@
     }), selE = shared.selE.map(function(k) {
       return edges2[k] && edges2[k].id;
     });
-    var before = stepSigs(), s0 = shiftSum.slice();
     step(to, was);
-    if (keepSel2) keepSelSteps[to.ts[to.ts.length - 1]] = 1;
     setText(fromUndo(t));
     shared.lastChange = { name: from === undo ? "undo" : "redo", ids: [] };
     nudgeAt = 0;
@@ -24674,20 +24620,14 @@
     keptFrame = shared.text;
     shared.selP = [];
     shared.part = null;
-    var hit2 = keepSel2 ? null : stepHit(before, [shiftSum[0] - s0[0], shiftSum[1] - s0[1]]);
-    if (hit2) {
-      shared.selN = hit2[0];
-      shared.selE = hit2[1];
-    } else {
-      shared.selN = [];
-      nodes2.forEach(function(q, i) {
-        if (selN.indexOf(q.id) >= 0) shared.selN.push(i);
-      });
-      shared.selE = [];
-      edges2.forEach(function(q, k) {
-        if (selE.indexOf(q.id) >= 0) shared.selE.push(k);
-      });
-    }
+    shared.selN = [];
+    nodes2.forEach(function(q, i) {
+      if (selN.indexOf(q.id) >= 0) shared.selN.push(i);
+    });
+    shared.selE = [];
+    edges2.forEach(function(q, k) {
+      if (selE.indexOf(q.id) >= 0) shared.selE.push(k);
+    });
     shared.dirty = true;
     render();
     paint();
@@ -29111,7 +29051,7 @@
     })) return "circle" + n;
   }
   function change(L, name2) {
-    commit(null, { name: name2, parsed: true, keepSel: true, write: function() {
+    commit(null, { name: name2, parsed: true, write: function() {
       save2(L);
     } });
   }
@@ -30858,7 +30798,7 @@
       return;
     }
     var O = circleOf(c);
-    commit(null, { name: what, parsed: true, keepSel: true, write: function() {
+    commit(null, { name: what, parsed: true, write: function() {
       settle3(c, C, O, J.At);
       save2(L);
     } });
@@ -32356,7 +32296,7 @@
     if (!all.some(isProc) && !ids.length) {
       letGo2(c, L);
       change(L, "circle deleted");
-    } else commit(null, { name: "circle deleted", parsed: true, keepSel: true, write: function() {
+    } else commit(null, { name: "circle deleted", parsed: true, write: function() {
       busy++;
       try {
         unmake(c);
@@ -32467,7 +32407,7 @@
     }
     if (!res || !res.moved && R === C0[2]) return;
     var C = [C0[0], C0[1], Math.round(R * 100) / 100];
-    commit(null, { name: "distributed evenly", parsed: true, keepSel: true, write: function() {
+    commit(null, { name: "distributed evenly", parsed: true, write: function() {
       settle3(c, C, C0, res.at);
       save2(L);
     } });
@@ -32502,7 +32442,7 @@
     ks.forEach(function(k) {
       L[k].m.splice(L[k].m.indexOf(id), 1);
     });
-    commit(null, { name: "taken off the circle", parsed: true, keepSel: true, write: function() {
+    commit(null, { name: "taken off the circle", parsed: true, write: function() {
       busy++;
       try {
         if (isProc(i)) levelEnds([i], circleOf(c0));

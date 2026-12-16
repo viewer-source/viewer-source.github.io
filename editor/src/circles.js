@@ -57,7 +57,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     }
     function freeId(L) { for (var n = 1; ; n++) if (!L.some(function (c) { return c.id === 'circle' + n; })) return 'circle' + n; }
     // a change of the circles alone (added, deleted, moved with no member): a step of the file's own
-    function change(L, name) { commit(null, { name: name, parsed: true, keepSel: true, write: function () { save(L); } }); }
+    function change(L, name) { commit(null, { name: name, parsed: true, write: function () { save(L); } }); }
     function centre(i) { var b = boxOf(i); return [b[0] + b[2] / 2, b[1] + b[3] / 2]; }
     function idx() { var o = {}; nodes2.forEach(function (n, i) { o[n.id] = i; }); return o; }
     function isProc(i) { var n = nodes2[i]; return !!n.hub && n.shape.kind !== 'Operator'; }
@@ -1113,7 +1113,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (Math.abs(C[0] - c.x) + Math.abs(C[1] - c.y) + Math.abs(C[2] - c.r) < 0.25) { paint(); return; }
       if (!memberIdx(c).length) { c.x = C[0]; c.y = C[1]; c.r = C[2]; change(L, what); sel = k; paint(); return; }
       var O = circleOf(c);
-      commit(null, { name: what, parsed: true, keepSel: true, write: function () { settle(c, C, O, J.At); save(L); } });   // kept before the step's follow-ups read it (grow)
+      commit(null, { name: what, parsed: true, write: function () { settle(c, C, O, J.At); save(L); } });   // kept before the step's follow-ups read it (grow)
       sel = k; paint();
     }
     // ---- one main circle and its joined circles (notes/make-a-circle/main-circle.md, N1 to N7). Of two circles sharing a
@@ -2119,7 +2119,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       var c = L[sel], all = memberIdx(c), ids = all.length ? lines(all, circleOf(c), c) : [];   // its own lines alone made plain (a line a joined circle owns stays)
       L.splice(sel, 1);
       if (!all.some(isProc) && !ids.length) { letGo(c, L); change(L, 'circle deleted'); }
-      else commit(null, { name: 'circle deleted', parsed: true, keepSel: true, write: function () {
+      else commit(null, { name: 'circle deleted', parsed: true, write: function () {
         busy++;
         try { unmake(c); letGo(c, L); save(L); } finally { busy--; }
       } });
@@ -2198,7 +2198,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       for (var g = 0; g < 40; g++) { res = evenAngles(c, [C0[0], C0[1], R], only); if (!res || !res.tight) break; R *= 1.05; }
       if (!res || (!res.moved && R === C0[2])) return;
       var C = [C0[0], C0[1], Math.round(R * 100) / 100];
-      commit(null, { name: 'distributed evenly', parsed: true, keepSel: true, write: function () { settle(c, C, C0, res.at); save(L); } });
+      commit(null, { name: 'distributed evenly', parsed: true, write: function () { settle(c, C, C0, res.at); save(L); } });
       paint();
     }
     // the members selected with the one right-clicked (i), all on one circle: that circle's index and the members, else null
@@ -2222,7 +2222,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       var own = owned(), ids = edges2.filter(function (e) { return (e.s === i || e.t === i) && ks.indexOf(own.get(e.id)) >= 0; }).map(function (e) { return e.id; });
       var c0 = L[ks[0]], gone = depsAt(id, ks[0], L).map(function (k) { return L[k]; });   // a joint: it leaves its main, its dependents removed (main-circle.md N4)
       ks.forEach(function (k) { L[k].m.splice(L[k].m.indexOf(id), 1); });
-      commit(null, { name: 'taken off the circle', parsed: true, keepSel: true, write: function () {
+      commit(null, { name: 'taken off the circle', parsed: true, write: function () {
         busy++;
         try {
           if (isProc(i)) levelEnds([i], circleOf(c0));

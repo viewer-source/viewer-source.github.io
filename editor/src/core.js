@@ -1469,9 +1469,8 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     // keeps the sum it was taken at (stack.rb beside the stack), and taking a step back puts the frame where that step's
     // places are drawn where they were, so an undo or redo across a shift never moves the map
     var shiftSum, tookShift, frameTake;   // frameTake: the next drawing's frame taken as it is (begin, showDrawing)
-    var keepSelSteps;   // the steps (by their time, stack.ts) whose undo and redo keep the selection as it is
     function __run17() {   // run at start, in order (__start)
-    shiftSum = [0, 0], tookShift = null, frameTake = false, keepSelSteps = {};
+    shiftSum = [0, 0], tookShift = null, frameTake = false;
     }
     function rebase(dx, dy) { shiftSum = [shiftSum[0] + dx, shiftSum[1] + dy]; x0 += dx; y0 += dy; }
     function shifted() { return shiftSum.slice(); }   // the sum now (create.js clipPaste: a copy's places follow a shift made since)
@@ -1557,7 +1556,6 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       o = o || {};
       if (!o.write && t2 === shared.text) return false;
       remember(!!o.merge);
-      if (o.keepSel && undo.ts && undo.ts.length === undo.length && undo.length) keepSelSteps[undo.ts[undo.ts.length - 1]] = 1;   // its undo and redo leave the selection as it is
       if (o.write) o.write(); else setText(t2);
       if (!o.parsed) parse();
       if (o.then) o.then();
@@ -1581,59 +1579,17 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       nudgeAt = merge ? now : 0;
     }
     function mapTop(back) { var s = back ? undo : shared.redo; return on && V.current === map && s.length && s.ts && s.ts.length === s.length ? s.ts[s.ts.length - 1] : 0; }   // when the map's next undo (or redo) was taken; 0: none
-    // undo and redo select what they changed: each node by its own realizer (labels, look, size; a group's contents are
-    // nodes of their own) and its place, each line by its ends, arrows and path, compared before and after the step. A
-    // shift of the whole map (out of negative places, made again after an undo) is taken off the places first, so only
-    // what the step moved counts. [selN, selE], or null when nothing it changed is left, or when it changed every node
-    // numbers to the hundredth: a label's offset worked out again may come back a hair off (a CellDesigner mark's x
-    // 28.999999999999886 read again as 29.0), and the node would count as changed
-    function sigOf(el) {
-      if (!el) return '';
-      return (sigOf.xs = sigOf.xs || new XMLSerializer()).serializeToString(el).replace(/="(-?\d*\.\d+)"/g, function (m, v) { return '="' + Math.round(parseFloat(v) * 100) / 100 + '"'; });
-    }
-    function noXY(t, tag) { return t.replace(new RegExp('<y:' + tag + '\\b[^>]*>', 'g'), function (m) { return m.replace(/\s(x|y)="[^"]*"/g, ''); }); }
-    function stepSigs() {
-      var n = {}, e = {};
-      nodes2.forEach(function (q, i) { var bx = boxOf(i); n[q.id] = { s: noXY(sigOf(realizerOf(q.el)), 'Geometry'), x: bx[0], y: bx[1] }; });
-      edges2.forEach(function (q) {
-        e[q.id] = { s: [nodes2[q.s] && nodes2[q.s].id, nodes2[q.t] && nodes2[q.t].id, q.arr.join(), noXY(sigOf(q.path), 'Point')].join('|'),
-                    p: q.pts.map(function (k) { return [num(points[k], 'x'), num(points[k], 'y')]; }) };
-      });
-      return { n: n, e: e };
-    }
-    // sd: the whole map's shift between before and now, as the shift sum keeps it (rebase is the only way the editor's
-    // places move as a whole). Never guessed from the nodes: a vote by most of the map took a moved paste larger than the
-    // rest (a piece stacked 32 times, 128 nodes against 14) for a shift of the whole map and selected the rest
-    function stepHit(b, sd) {
-      var a = stepSigs(), sn = [], se = [], D = sd || [0, 0];
-      var near = function (u, v) { return Math.abs(u - v) < 0.5; };
-      nodes2.forEach(function (q, i) { var p = b.n[q.id], r = a.n[q.id]; if (shared.F.square(q.id) != null) return;   // a CellDesigner process glyph is no item of its own (its lines are)
-        if (!p || p.s !== r.s || !near(r.x - D[0], p.x) || !near(r.y - D[1], p.y)) sn.push(i); });
-      edges2.forEach(function (q, k) {
-        var p = b.e[q.id], r = a.e[q.id];
-        if (!p || p.s !== r.s || p.p.length !== r.p.length || r.p.some(function (z, j) { return !near(z[0] - D[0], p.p[j][0]) || !near(z[1] - D[1], p.p[j][1]); })) se.push(k);
-      });
-      if (!sn.length && !se.length) return null;
-      var items = nodes2.filter(function (q) { return shared.F.square(q.id) == null; }).length;
-      if (items > 1 && sn.length === items) return null;
-      return [sn, se];
-    }
     function back(from, to) {
       if (!from.length) return;
-      var t, keepSel = !!(from.ts && from.ts.length === from.length && keepSelSteps[from.ts[from.ts.length - 1]]);   // a step of the whole map's look (the palette's Colours): selects nothing of its own
+      var t;
       try { t = take(from); } catch (e) { from.length = 0; from.rb = []; from.ts = []; tookShift = null; warn('Undo history lost.'); return; }
       clearTimeout(timer); keyDue = null; keyRun = null;   // the keys' run undone: nothing settled on top of it
       var was = undoText(), selN = shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }), selE = shared.selE.map(function (k) { return edges2[k] && edges2[k].id; });
-      var before = stepSigs(), s0 = shiftSum.slice();
-      step(to, was); if (keepSel) keepSelSteps[to.ts[to.ts.length - 1]] = 1; setText(fromUndo(t)); shared.lastChange = { name: from === undo ? 'undo' : 'redo', ids: [] }; nudgeAt = 0; shared.cdGate = null; parse(true); keptFrame = shared.text; shared.selP = []; shared.part = null;
-      var hit = keepSel ? null : stepHit(before, [shiftSum[0] - s0[0], shiftSum[1] - s0[1]]);   // what the step changed comes back selected (a move undone: the nodes moved, so a click
-      // away before the undo loses nothing); nothing it changed still there (a delete redone): what was
-      // selected stays so where the step left it (by id: places in the lists may change), so Properties stays on it
-      if (hit) { shared.selN = hit[0]; shared.selE = hit[1]; }
-      else {
-        shared.selN = []; nodes2.forEach(function (q, i) { if (selN.indexOf(q.id) >= 0) shared.selN.push(i); });
-        shared.selE = []; edges2.forEach(function (q, k) { if (selE.indexOf(q.id) >= 0) shared.selE.push(k); });
-      }
+      step(to, was); setText(fromUndo(t)); shared.lastChange = { name: from === undo ? 'undo' : 'redo', ids: [] }; nudgeAt = 0; shared.cdGate = null; parse(true); keptFrame = shared.text; shared.selP = []; shared.part = null;
+      // the selection stays as it was, by id (places in the lists may change), so Properties stays on it; what the step
+      // changed is not selected for it
+      shared.selN = []; nodes2.forEach(function (q, i) { if (selN.indexOf(q.id) >= 0) shared.selN.push(i); });
+      shared.selE = []; edges2.forEach(function (q, k) { if (selE.indexOf(q.id) >= 0) shared.selE.push(k); });
       shared.dirty = true; render(); paint(); changed();
     }
 

@@ -1,7 +1,7 @@
-// Undo and redo select what they changed (core.js stepHit; a pasted set moved, a click away, and the set
-// could not be taken again as one): two nodes selected and dragged, a click on empty canvas takes the selection off;
-// Cmd+Z puts them back where they were and selected, Cmd+Shift+Z moves them again, still selected; a click away and
-// Cmd+Z again gives the selection back too. On an SBGN-ML map and a CellDesigner one. No script error.
+// Undo and redo select nothing of their own (core.js back): the selection stays as it was, by id. Two nodes selected
+// and dragged, a click on empty canvas takes the selection off; Cmd+Z puts them back with nothing selected, Cmd+Shift+Z
+// moves them again, still nothing selected. Selected again, Cmd+Z and Cmd+Shift+Z keep them selected. On an SBGN-ML,
+// a CellDesigner and a GraphML map. No script error.
 // The maps from the test set, added by Add map from file (kept in this browser, editable without a token).
 //   node tests/undo-select.js --data=<clone of the data repository> [viewer folder: its editor served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
@@ -57,16 +57,19 @@ var MAPS = process.env.ONE ? [process.env.ONE] : ['testing-glycolysis-sbgn', 'te
     await page.keyboard.press('Control+z'); await page.waitForTimeout(1800);
     var p2 = [await at(P.ns[0]), await at(P.ns[1])], h2 = await handles();
     ok('Cmd+Z: both back where they were', JSON.stringify(p2) === JSON.stringify(p0), JSON.stringify([p0, p2]));
-    ok('Cmd+Z: and selected again', h2 >= h0, h2 + ' of ' + h0);
+    ok('Cmd+Z: nothing selected', h2 === 0, String(h2));
     await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1800);
     var p3 = [await at(P.ns[0]), await at(P.ns[1])], h3 = await handles();
     ok('Cmd+Shift+Z: moved again', JSON.stringify(p3) === JSON.stringify(p1), JSON.stringify([p1, p3]));
-    ok('Cmd+Shift+Z: still selected', h3 >= h0, h3 + ' of ' + h0);
-    await page.mouse.click(P.empty[0], P.empty[1]); await page.waitForTimeout(600);
+    ok('Cmd+Shift+Z: nothing selected', h3 === 0, String(h3));
+    var b3 = [await page.$eval('#m2-img [data-n="' + P.ns[0].id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }),
+              await page.$eval('#m2-img [data-n="' + P.ns[1].id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })];
+    await page.mouse.click(b3[0][0], b3[0][1]); await page.waitForTimeout(400);
+    await page.keyboard.down('Shift'); await page.mouse.click(b3[1][0], b3[1][1]); await page.keyboard.up('Shift'); await page.waitForTimeout(600);
+    var h4 = await handles();
+    ok('the two selected again', h4 > 0, String(h4));
     await page.keyboard.press('Control+z'); await page.waitForTimeout(1800);
-    ok('a click away, Cmd+Z again: back and selected', (await handles()) >= h0 && JSON.stringify([await at(P.ns[0]), await at(P.ns[1])]) === JSON.stringify(p0));
-    await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(1500);   // left as found: the test map moved back
-    await page.keyboard.press('Control+z'); await page.waitForTimeout(1500);
+    ok('selected, Cmd+Z: back and still selected as they were', (await handles()) === h4 && JSON.stringify([await at(P.ns[0]), await at(P.ns[1])]) === JSON.stringify(p0), (await handles()) + ' of ' + h4);
     ok('no script error', !errs.length, errs.join(' | '));
     await page.close();
   }
