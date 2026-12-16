@@ -1,5 +1,5 @@
 // Map text In a window: nothing is under the map, so the map window, the list on the left and the Edit panel on the
-// right reach 8 px above the browser window's bottom; no separator under the map, the page does not scroll, a height
+// right reach the browser window's bottom, the map window's lower edge not drawn; no separator under the map, the page does not scroll, a height
 // dragged under Under the map is not used (and comes back with Under the map); a taller or shorter browser window is
 // followed; Cmd+Z of the setting gives the same heights back.
 //   node tests/map-full-height.js [base address] [--local]
@@ -46,14 +46,16 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
     return page.evaluate(function () {
       var bot = function (s) { var e = document.querySelector(s); return e && e.getClientRects().length ? Math.round(e.getBoundingClientRect().bottom) : null; };
       var sh = document.querySelector('#m2-split-h > div');
-      return { view: bot('#m2-view'), h: parseFloat(document.getElementById('m2-view').style.height), list: bot('#m2-split'), nav: bot('.m2-nav'),
+      var vs = getComputedStyle(document.getElementById('m2-view'));
+      return { edge: parseFloat(vs.borderBottomWidth) + parseFloat(vs.borderBottomLeftRadius), view: bot('#m2-view'), h: parseFloat(document.getElementById('m2-view').style.height), list: bot('#m2-split'), nav: bot('.m2-nav'),
         ep: bot('#m2-epanel-in'), sep: !!(sh && sh.getClientRects().length && sh.getBoundingClientRect().height),
         scroll: document.documentElement.scrollHeight - window.innerHeight, win: window.innerHeight };
     });
   };
   var openSet = async function () { if (!(await page.$eval('#m2-set-mtext', function (s) { return !!s.offsetParent; }))) { await page.click('#m2-rail .m2-ri[data-win="set"]'); await page.waitForTimeout(300); } };
   var full = function (a, what) {
-    ok(what + ': the map window ends 8 px above the browser window\'s bottom', Math.abs(a.view - (a.win - 8)) <= 2, JSON.stringify(a));
+    ok(what + ': the map window ends at the browser window\'s bottom', a.view === a.win, JSON.stringify(a));
+    ok(what + ': no lower edge or corners drawn on the map window', a.edge === 0, JSON.stringify(a));
     ok(what + ': no separator under the map', !a.sep);
     ok(what + ': the page does not scroll', a.scroll <= 1, 'scrolls ' + a.scroll);
   };
@@ -88,6 +90,7 @@ function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG '
   a = await m();
   ok('back to Under the map: the dragged height again', Math.abs(a.h - 420) <= 2, JSON.stringify(a));
   ok('back to Under the map: the separator again', a.sep);
+  ok('back to Under the map: the lower edge drawn again', a.edge > 0, JSON.stringify(a));
   // Cmd+Z undoes the setting: full height again
   await page.mouse.click(5, H - 5);
   await page.keyboard.press('Meta+z'); await page.waitForTimeout(600);

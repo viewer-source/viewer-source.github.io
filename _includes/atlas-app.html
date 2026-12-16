@@ -138,6 +138,7 @@ page, so its styles keep the base they were made on).
   /* Map text in a window: nothing is under the map, so no separator under it: the map window and the panels beside it
      reach the bottom of the browser window */
   .m2-text-win #m2-split-h { display: none; }
+  .m2-text-win.m2-to-foot #m2-view { border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }   /* the map window to the browser window's bottom: no edge drawn there */
   body.m2-splitting-h, body.m2-splitting-h * { cursor: row-resize !important; user-select: none; }
   .m2-list-shut .m2-nav { display: none; }
   .m2-below #m2-view { max-height: calc(200vh / var(--zoom, 1)); }   /* dragged taller than the window, up to twice its height; nothing under it is hidden */
@@ -3021,18 +3022,21 @@ page, so its styles keep the base they were made on).
     if (k !== heightKey) { heightKey = k; userH = null; try { userH = parseFloat(localStorage.getItem(k)) || null; } catch (e) {} }
     var ROW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m2-below-view')) || 56;
     var top = (view.getBoundingClientRect().top + window.scrollY) / pz();
-    // Map text in a window: the map window to 8 px above the browser window's bottom, below it only the download row
-    // where the style shows one; no dragged height (kept for Under the map)
+    // Map text in a window: the map window to the browser window's bottom, its lower edge and corners not drawn
+    // (m2-to-foot), so no strip of page shows under it; below it only the download row where the style shows one; no
+    // dragged height (kept for Under the map). Not rounded: the map window's top falls between pixels at many zooms
     if (document.querySelector('.m2.m2-text-win')) {
-      var dlr = document.getElementById('m2-downloads');
-      if (!dlr || !dlr.offsetHeight) ROW = 8;
-      autoH = Math.round(Math.max(300, winH() / pz() - top - ROW)) + 'px';
+      var dlr = document.getElementById('m2-downloads'), foot = !dlr || !dlr.offsetHeight;
+      if (foot) ROW = 0;
+      document.querySelector('.m2').classList.toggle('m2-to-foot', foot);
+      autoH = Math.max(300, winH() / pz() - top - ROW) + 'px';
       view.style.height = autoH;
       return;
     }
     // the height dragged by the reader, from 300 px up to twice the window's height, the page scrolling; nothing under
     // the map is hidden, the download row, the title and the text follow it (the window
     // simply grows)
+    document.querySelector('.m2').classList.remove('m2-to-foot');
     if (userH && setting('separator-below')) { autoH = view.style.height = Math.round(Math.max(300, Math.min(userH, 2 * winH() / pz()))) + 'px'; return; }
     autoH = Math.round(Math.max(300, winH() / pz() - top - ROW)) + 'px';
     view.style.height = autoH;
