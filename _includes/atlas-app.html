@@ -101,6 +101,9 @@ page, so its styles keep the base they were made on).
   html[data-theme="linen"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: #faf9f7; --m2-sw-bg: #faf9f7; --m2-soft: #edebe7; --m2-pop: #faf9f7; --m2-tip: #71777c; --m2-tip-edge: #71777c;
     --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
+  html[data-theme="linen-blue"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #faf9f7; --m2-sw-bg: #faf9f7; --m2-soft: #edebe7; --m2-pop: #faf9f7;   /* Linen's panels with Default's blue */
+    --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
+    --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
   html[data-theme="grey"] { --m2-accent: #71777c; --m2-on-accent: #fff; --m2-side: transparent; --m2-soft: #f1f3f4; --m2-pop: #fff; --m2-tip: #71777c; --m2-tip-edge: #71777c;   /* Linen's grey on white */
     --m2-text: #000; --m2-text-soft: #222; --m2-muted: #666; --m2-faint: #888; --m2-button: #777; --m2-line: #ccc;
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
@@ -1694,7 +1697,7 @@ page, so its styles keep the base they were made on).
   }
   // Theme (Settings, Display): the colours of the panels and buttons (the html[data-theme] blocks in the style above),
   // kept in the browser (atlas-theme, none for Default) and set in the page's head before it is painted
-  var THEMES = [['default', 'Default'], ['linen', 'Linen'], ['grey', 'Grey'], ['fog', 'Fog']];
+  var THEMES = [['default', 'Default'], ['grey', 'White and grey'], ['linen', 'Linen and grey'], ['linen-blue', 'Linen and blue'], ['fog', 'Fog']];
   function themeNow() { var v = document.documentElement.getAttribute('data-theme'); return THEMES.some(function (x) { return x[0] === v; }) ? v : 'default'; }
   function setTheme(v) {
     var was = themeNow();

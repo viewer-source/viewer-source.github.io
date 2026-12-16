@@ -73,7 +73,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with Default, Linen, Grey and Fog', opts.join() === 'Default,Linen,Grey,Fog', opts.join());
+  ok('Settings, Display: Theme, a drop-down with Default, White and grey, Linen and grey, Linen and blue, Fog', opts.join() === 'Default,White and grey,Linen and grey,Linen and blue,Fog', opts.join());
   ok('Default chosen, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'default' && (await theme()) === null);
   ok('Default: the chosen map in the accent blue', (await chosenBg()) === BLUE, await chosenBg());
   ok('Default: the list\'s column the page\'s own white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0, await bg('.m2-nav'));
@@ -107,6 +107,10 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Grey: the panels white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0 && ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-info')) >= 0, await bg('.m2-nav'));
   var blG = await blues();
   ok('Grey: no accent blue left outside the map', blG.length === 0, blG.slice(0, 5).join(' '));
+
+  console.log('-- Linen and blue');
+  await page.selectOption('#m2-set-theme', 'linen-blue'); await page.waitForTimeout(400);
+  ok('Linen and blue: the chosen map blue, the panels linen, the map window white', (await theme()) === 'linen-blue' && (await chosenBg()) === BLUE && (await bg('.m2-nav')) === LINEN && (await bg('#m2-view')) === WHITE, await chosenBg() + ' ' + await bg('.m2-nav'));
 
   console.log('-- Fog');
   await page.selectOption('#m2-set-theme', 'fog'); await page.waitForTimeout(400);
