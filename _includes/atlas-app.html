@@ -3037,8 +3037,13 @@ page, so its styles keep the base they were made on).
     // the map is hidden, the download row, the title and the text follow it (the window
     // simply grows)
     document.querySelector('.m2').classList.remove('m2-to-foot');
+    // Under the map, where the style shows no download row: the map window fills the browser window to its bottom,
+    // its lower line just past it, so nothing of the page shows until the reader scrolls (Space) to the separator and
+    // the text
+    var dlb = document.getElementById('m2-downloads');
+    if (!dlb || !dlb.offsetHeight) ROW = -(parseFloat(getComputedStyle(view).borderBottomWidth) || 0);
     if (userH && setting('separator-below')) { autoH = view.style.height = Math.round(Math.max(300, Math.min(userH, 2 * winH() / pz()))) + 'px'; return; }
-    autoH = Math.round(Math.max(300, winH() / pz() - top - ROW)) + 'px';
+    autoH = Math.max(300, winH() / pz() - top - ROW) + 'px';   // not rounded: the top falls between pixels at many zooms
     view.style.height = autoH;
   }
   viewHeight();
