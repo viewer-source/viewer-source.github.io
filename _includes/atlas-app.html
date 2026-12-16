@@ -3751,14 +3751,14 @@ page, so its styles keep the base they were made on).
   var MTEXT = 'below', twBox = document.getElementById('m2-textwin'), twBody = twBox.querySelector('.m2-tw-body');
   try { if (localStorage.getItem('atlas-map-text') === 'window') MTEXT = 'window'; } catch (e) {}
   document.body.appendChild(twBox);   // under the body, as the Legend
-  // over the map window, its top and bottom; as wide as the text was under the map (the map's width less what the style
-  // keeps either side of the text, twLess, measured there) with the body's 28 px either side, centred on the map and
+  // over the map window, its top and bottom; as wide as the text was under the map (the map's width, as the text's under it, less the
+  // style's padding either side of the text there, twLess, read once from its style) with the body's 28 px either side, centred on the map and
   // moved over the list's panel where the browser window's edge leaves no room
   var twLess = 0;
   function twPlace() {
     if (!twBox.classList.contains('m2-open')) return;
     var r = view.getBoundingClientRect(), k = pz();
-    var w = Math.min(winW() - 16, r.width - twLess + 56 * k), left = r.left + (r.width - w) / 2;
+    var w = Math.min(winW() - 16, r.width + (56 - twLess) * k), left = r.left + (r.width - w) / 2;
     left = Math.max(8, Math.min(left, winW() - 8 - w));
     twBox.style.left = left / k + 'px'; twBox.style.top = r.top / k + 'px';
     twBox.style.width = w / k + 'px'; twBox.style.height = Math.max(200, Math.min(r.height, winH() - r.top - 8)) / k + 'px';
@@ -3774,7 +3774,7 @@ page, so its styles keep the base they were made on).
     var els = ['m2-title', 'm2-mapid', 'm2-text'].map(function (id) { return document.getElementById(id); });
     grid.classList.toggle('m2-text-win', MTEXT === 'window');
     if (MTEXT === 'window') {
-      if (els[2].closest('.m2-main')) { var cs = getComputedStyle(els[2]); twLess = view.getBoundingClientRect().width - (els[2].getBoundingClientRect().width - (parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)) * pz()); }
+      if (els[2].closest('.m2-main')) { var cs = getComputedStyle(els[2]); twLess = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0); }
       els.forEach(function (e) { twBody.appendChild(e); });
     }
     else { var a = document.getElementById('m2-downloads'); a.after.apply(a, els); textWin(false); }
@@ -3788,6 +3788,7 @@ page, so its styles keep the base they were made on).
     window.dispatchEvent(new Event('resize'));
   }
   (function () { var s = document.getElementById('m2-set-mtext'); s.addEventListener('change', function () { if (pressedOn === s) s.blur(); setMText(s.value); }); })();
+  document.getElementById('m2-set-mtext').value = MTEXT;
   if (MTEXT === 'window') mtextPlace();
   document.getElementById('m2-tw-close').addEventListener('click', function () { textWin(false); });
   document.addEventListener('keydown', function (e) {

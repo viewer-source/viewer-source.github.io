@@ -12,7 +12,7 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   var page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
   page.on('pageerror', function (e) { if (!NOISE.test(e.message)) errs.push(e.message); });
   var load = async function () {
-    await page.goto(URL0, { waitUntil: 'load' });
+    if (page.url() === 'about:blank') await page.goto(URL0, { waitUntil: 'load' }); else await page.reload({ waitUntil: 'load' });   // a goto to the same address with a hash does not load the page again
     await page.waitForFunction(function () { var i = document.getElementById('m2-img'); return i && i.style.width && document.getElementById('m2-title').textContent; }, null, { timeout: 30000 });
     await page.waitForTimeout(1500);
   };
