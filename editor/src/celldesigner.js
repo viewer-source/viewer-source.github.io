@@ -343,8 +343,8 @@ import { cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCheck, cdCls
         i.src = url;
       }).catch(function () {});
     }
-    // the CellDesigner side loaded in the background a few seconds after the page has shown a CellDesigner map where the
-    // Edit tab is (two small JavaScript files, so opening for editing does not wait on them)
+    // the CellDesigner side loaded in the background in the first idle moment after the page has shown a CellDesigner map
+    // where the Edit tab is (its scripts, so opening for editing does not wait on them)
     function cdMap(m) { var d = m && m.downloads && m.downloads[0]; return !!(d && d.label === 'CellDesigner'); }
     var warm, warming;
     function __run6() {   // run at start, in order (__start)
@@ -361,7 +361,7 @@ import { cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCheck, cdCls
           var back = function () { warming = false; };
           cdpy().then(back, back);
         });
-      }, 2500);
+      }, 0);
     }
     function __run7() {   // run at start, in order (__start)
     warmUp();

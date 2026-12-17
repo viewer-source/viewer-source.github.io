@@ -199,6 +199,11 @@
     }
     return null;
   }
+  // the last text read for questions that change nothing (reversibility, activities): read once, asked many times (the
+  // edit panel asks every process at the opening). Never handed to a writer, which changes the document it reads
+  var readG = null, readS = null;
+  function gmlRead(t, opt) { var P = DP(opt); if (!readG || readG.t !== t || readG.P !== P) readG = { t: t, P: P, G: gml(t, opt) }; return readG.G; }
+  function sbgnRead(t, opt) { var P = DP(opt); if (!readS || readS.t !== t || readS.P !== P) readS = { t: t, P: P, S: sbgn(t, opt) }; return readS.S; }
   function gml(t, opt) {
     var doc = new (DP(opt))().parseFromString(t, 'application/xml'), G = { doc: doc, node: {}, edge: {}, ids: [] };
     Array.prototype.forEach.call(doc.getElementsByTagNameNS(GNS, 'node'), function (n) {
@@ -732,7 +737,7 @@
              clones: c === 'on' ? true : c === 'off' ? false : /<([\w.-]+:)?clone[\s/>]/.test(t),
              colour: col && COLOUR_RE.test(col) ? col.toUpperCase() : null, strict: on3('strict-sbgn'), pdOnly: on3('pd-only'), cdc: on3('cd-compatible'), sites: on3('sites') };
   }
-  function choices(t, opt) { return choicesOf(sbgn(t, opt), t); }
+  function choices(t, opt) { return choicesOf(sbgnRead(t, opt), t); }
   function setChoice(t, k, v, opt) {   // k: association, clones, strict-sbgn, pd-only, cd-compatible or sites ('on', 'off'; null: none), clone-colour (a colour; null: none)
     var S = sbgn(t, opt), d = drawingOf(S.doc), T = new Tags(t, S.doc);
     if (d) { if (v == null) T.unset(d, k); else T.set(d, k, v); return T.text(); }
@@ -812,7 +817,7 @@
   function follow(t, gtext, opt) {   // the GraphML properties that differ from the file written: { id: { name: value or null } }
     var ch = choicesQuick(t);
     if (ch.association === false && ch.clones === false) return {};
-    var S = sbgn(t, opt), G = gml(gtext, opt), M = {}, col = choicesOf(S, t).colour, prop = function (id, name) { var d = propEl(G, id, name); return d ? ownText(d).trim() : ''; };
+    var S = sbgnRead(t, opt), G = gmlRead(gtext, opt), M = {}, col = choicesOf(S, t).colour, prop = function (id, name) { var d = propEl(G, id, name); return d ? ownText(d).trim() : ''; };
     Object.keys(S.glyph).forEach(function (id) {
       if (!G.node[id]) return;
       var g = S.glyph[id].el, c = g.getAttribute('class') || '';
@@ -3389,7 +3394,7 @@
     if (cons.length || prods.length < 2) return [cons, [], prods];
     var dir = function (e) { return Math.hypot(e.off[0], e.off[1]) > 0.5 ? [e.off[0], e.off[1]] : (function (f) { return [f[0] - c[0], f[1] - c[1]]; })(e.pts.length ? e.pts[0] : centre(G.node[e.t].box)); };   // an end within half a unit of the centre (a residue, a yEd file's centre) read by where the line goes
     if (b === undefined) b = beadOfR(n.geo.parentNode);
-    var tr = b ? beadTrack(G, pid, b) : null, S = !tr && opt && opt.sbgn ? sbgn(opt.sbgn, opt) : null, f = S && S.glyph[pid], fp = f ? kids(f.el, 'port') : [], pin;
+    var tr = b ? beadTrack(G, pid, b) : null, S = !tr && opt && opt.sbgn ? (opt.asking ? sbgnRead : sbgn)(opt.sbgn, opt) : null, f = S && S.glyph[pid], fp = f ? kids(f.el, 'port') : [], pin;
     if (tr) pin = [-tr.u[0], -tr.u[1]];   // on its line: the side of its line in
     else if (fp.length >= 2) { var fc = centre(f.box), q1 = xy(fp[0]); pin = [q1[0] - fc[0], q1[1] - fc[1]]; }   // the file's own ports: its first (.1) is in, SBGN-ML's way
     else { var pp = hubPorts(G, pid, null, true, S, { near: 0.5 }); pin = pp[0] || (function (d) { return [-d[0], -d[1]]; })(dir(prods[0])); }
@@ -3400,9 +3405,9 @@
     return [cons, ins.length < prods.length ? ins : [], prods];
   }
   function reversibility(t, pid, opt) {
-    var G = gml(t, opt);
+    var G = gmlRead(t, opt);
     if (!G.node[pid] || !/\.Process$/.test(G.node[pid].geo.parentNode.getAttribute('configuration') || '')) return null;
-    var r = revSides(G, pid, opt);
+    var r = revSides(G, pid, Object.assign({}, opt, { asking: true }));
     return { can: r[0].length, rev: r[1].length };   // how many arcs each way would turn
   }
   function reversible(t, pid, on, ids, opt) {
@@ -3525,7 +3530,7 @@
     });
     return Object.keys(M).length ? setPropsAll(t, M, opt) : t;
   }
-  function activities(t, opt, noText) { var G = gml(t, opt), out = {}; G.ids.forEach(function (id) { var u = actOf(G, id); if (u != null && !(noText && u && actText(G, id))) out[id] = u; }); return out; }
+  function activities(t, opt, noText) { var G = gmlRead(t, opt), out = {}; G.ids.forEach(function (id) { var u = actOf(G, id); if (u != null && !(noText && u && actText(G, id))) out[id] = u; }); return out; }
   function setProps(t, id, P, opt) { var M = {}; M[id] = P; return setPropsAll(t, M, opt); }
   function setPropsAll(t, M, opt) {   // nodes' properties ({ id: { name -> text, null: none } }) in one pass, their keys declared where missing, as graphml.write writes them
     var G = gml(t, opt), T = new Tags(t, G.doc), keys = kids(G.doc.documentElement, 'key'), taken = keys.map(function (k) { return k.getAttribute('id'); }), decl = '', made = {};

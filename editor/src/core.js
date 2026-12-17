@@ -2071,6 +2071,9 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         if (dm.own && dm.own.length >= 3e6) return;
         dm.rec = dm.own || (dm.q ? dm.q[0] : dm.r[0]);   // the drawing as the page's elements, ready to put in
         dm.pic = document.importNode(new DOMParser().parseFromString(dm.rec, 'image/svg+xml').documentElement, true);
+      }).then(function () {   // the format's opening of this text (SBGN-ML: its fixes and the moves written once), used once by the switch
+        if (!F.ahead.open) return;
+        return waitFor(m).then(function () { if (still()) F.ahead.open(p.t, p.b || null); });
       });
       mine.p.catch(function () { if (p.drawn === mine.p) p.drawn = null; });
       return mine.p;

@@ -1217,9 +1217,9 @@
         function reducedType(format, type) {
           return format === "celldesigner" && CD_REDUCED.test('type="' + (type || "") + '"');
         }
-        function mapKind(format, text, engines) {
+        function mapKind(format, text, engines2) {
           if (format === "sbgnml") {
-            var se = engines && engines.sbgn_edit;
+            var se = engines2 && engines2.sbgn_edit;
             return se && se.mapKind ? se.mapKind(text) : null;
           }
           if (format === "celldesigner") return /<celldesigner:(?:speciesAlias|complexSpeciesAlias)\b/.test(text || "") ? CD_REDUCED.test(text) ? "hybrid" : "pd" : "empty";
@@ -2215,6 +2215,34 @@
     ownMemo = null;
     laidMemo = [];
   }
+  var openMemo;
+  function opening(t, g0) {
+    var t0 = t, members = [];
+    return sbpy().then(function() {
+      return isSbml(t) ? sbReader(t) : null;
+    }).then(function() {
+      var t1 = sbLaid(t), mo = { text: t1, said: [] };
+      try {
+        if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t1);
+      } catch (e) {
+      }
+      members = mo.said;
+      var tin = mo.text;
+      if (tin === t) return g0;
+      t = tin;
+      return sbReader(t).then(function() {
+        return sbOwn(t);
+      });
+    }).then(function(g1) {
+      if (!g1) throw "part of it did not load. Reload the page.";
+      var ed0 = edOf(t);
+      if (ed0.unique) t = ed0.unique(t, g1);
+      if (ed0.circlesCheck) t = ed0.circlesCheck(t);
+      var g = turnBack(sbGraphml(t, g1)), sb1 = { base: t, g0: g1 };
+      var said = members.length ? sbJs.membersSaid(members) : null;
+      return { g, t, t0, said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };
+    });
+  }
   function sbGraphml(t, base) {
     for (var i = 0; i < sbMemo.length; i++) if (sbMemo[i][0] === t && sbMemo[i][1] === base) return sbMemo[i][2];
     var ed = edOf(t), g = ed.graphml(ed.unique ? ed.unique(t, base) : t, base);
@@ -2550,31 +2578,11 @@
       // earlier version): the map is drawn as its file says; the moves written back at once, so a file whose moves
       // cannot be is said now, not at the first save
       open: function(t, g0, still) {
-        var t0 = t, members = [];
-        return sbpy().then(function() {
-          return isSbml(t) ? sbReader(t) : null;
-        }).then(function() {
-          var t1 = sbLaid(t), mo = { text: t1, said: [] };
-          try {
-            if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t1);
-          } catch (e) {
-          }
-          members = mo.said;
-          var tin = mo.text;
-          if (tin === t) return g0;
-          t = tin;
-          return sbReader(t).then(function() {
-            return sbOwn(t);
-          });
-        }).then(function(g1) {
-          if (!still()) return null;
-          if (!g1) throw "part of it did not load. Reload the page.";
-          var ed0 = edOf(t);
-          if (ed0.unique) t = ed0.unique(t, g1);
-          if (ed0.circlesCheck) t = ed0.circlesCheck(t);
-          var g = turnBack(sbGraphml(t, g1)), sb1 = { base: t, g0: g1 };
-          var said = members.length ? sbJs.membersSaid(members) : null;
-          return { g, t, t0, said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };
+        var m = openMemo;
+        openMemo = null;
+        var p = m && m.t === t && m.g0 === g0 ? m.p : opening(t, g0);
+        return p.then(function(r) {
+          return still() ? r : null;
         });
       },
       // a reader's own map drawn for the list (core.js drawText): SBGN-ML from the empty base if made here, else read by
@@ -2608,6 +2616,13 @@
         base: sbBase,
         graphml: sbGraphml,
         sbgn: true,
+        open: function(t, g0) {
+          var p = opening(t, g0);
+          p.catch(function() {
+          });
+          openMemo = { t, g0, p };
+        },
+        // the opening made in an idle moment (core.js drawAhead)
         keeper: function() {
           var g0 = shared.sb && shared.sb.g0;
           return function(t, g) {
@@ -4283,7 +4298,7 @@
         };
         cdpy().then(back2, back2);
       });
-    }, 2500);
+    }, 0);
   }
   function __run73() {
     warmUp();
@@ -25119,7 +25134,7 @@
     shared.redo = L.h.redo;
   }
   function histTake(t, g0) {
-    var id = openKey && openKey.tk === opening ? openKey.id : null, h = id && hist[id];
+    var id = openKey && openKey.tk === opening2 ? openKey.id : null, h = id && hist[id];
     openKey = null;
     histKey = id;
     if (!h || h.src !== t) {
@@ -25360,15 +25375,15 @@
     drawing = false;
     showDrawing([svg, []]);
   }
-  var opening;
+  var opening2;
   function __run193() {
-    opening = 0;
+    opening2 = 0;
   }
   function start(t, n, h, s, same2, g0) {
     if (shared.typing) shared.typing.done(true);
     if (localTimer) local(true);
-    var tk = opening, still = function() {
-      return tk === opening;
+    var tk = opening2, still = function() {
+      return tk === opening2;
     };
     var F = formatOfText(t) || formats.graphml, o = F.open(t, g0, still);
     var go = function(o2) {
@@ -25925,6 +25940,11 @@
       if (dm.own && dm.own.length >= 3e6) return;
       dm.rec = dm.own || (dm.q ? dm.q[0] : dm.r[0]);
       dm.pic = document.importNode(new DOMParser().parseFromString(dm.rec, "image/svg+xml").documentElement, true);
+    }).then(function() {
+      if (!F.ahead.open) return;
+      return waitFor(m).then(function() {
+        if (still()) F.ahead.open(p.t, p.b || null);
+      });
     });
     mine2.p.catch(function() {
       if (p.drawn === mine2.p) p.drawn = null;
@@ -25979,7 +25999,7 @@
       return;
     }
     if (saveTimer) push();
-    var tk = ++opening;
+    var tk = ++opening2;
     openKey = { tk, id: m.id };
     var p = ahead(m), file = m.mine ? m.file : p.file, path = p.path;
     editPre = p;
@@ -25988,7 +26008,7 @@
     var frame2 = k ? Promise.resolve({ width: k.width, height: k.height, x0: k.x0, y0: k.y0, scale: 1 }) : frameOf(p);
     var go = function(t, s) {
       return Promise.all([published, frame2, p.sitePub, frameOf(p)]).then(function(r) {
-        if (tk !== opening) return;
+        if (tk !== opening2) return;
         drawMemo = p.memo || null;
         preDoc = p.docs || [];
         if (p.g && p.t === t && p.F.ahead.took) p.F.ahead.took(t, p.g);
@@ -26001,10 +26021,10 @@
         }
         openTitle = m.title;
         return Promise.resolve(p.base || null).then(function(b) {
-          if (tk === opening) return start(t, file, null, s, same2, b);
+          if (tk === opening2) return start(t, file, null, s, same2, b);
         }).then(function() {
           openTitle = null;
-          if (tk !== opening) return;
+          if (tk !== opening2) return;
           var Fs = formatOfText(r[2]);
           siteRef = r[3] ? baseOf(Fs && Fs.asGraphml ? Fs.asGraphml(r[2]) : r[2], r[3]) : null;
           map.title = m.title;
@@ -26020,7 +26040,7 @@
       });
     };
     var notLoaded = function(e) {
-      if (tk !== opening) return;
+      if (tk !== opening2) return;
       if (V.offline ? V.offline() : !navigator.onLine) return warn(m.title + " is not in this browser. Open it once online, or choose Keep for offline on its right-click.");
       warn(m.title + " cannot be edited: its file did not load (" + e + ").");
     };
@@ -26038,9 +26058,9 @@
     if (w && w.site && repo() && token()) {
       return Promise.resolve(upRun).then(function() {
         var w2 = mine[m.id];
-        if (tk !== opening || !w2) return;
+        if (tk !== opening2 || !w2) return;
         return fromSite({ path: w2.path, sha: w2.sha, saved: w2.saved, mine: true }).then(function() {
-          if (tk === opening && on && site && site.mine && site.id === m.id && src() !== site.saved) {
+          if (tk === opening2 && on && site && site.mine && site.id === m.id && src() !== site.saved) {
             shared.dirty = true;
             changed();
           }
@@ -26048,7 +26068,7 @@
       });
     }
     if (m.mine) return fromSite({ path: null, sha: null, pending: true, mine: true }).then(function() {
-      if (tk === opening && on && site && site.mine && site.pending && repo() && token()) toGh(site);
+      if (tk === opening2 && on && site && site.mine && site.pending && repo() && token()) toGh(site);
     });
     if (!repo()) return fromSite(null);
     if (!token()) return fromSite({ path, sha: null, pending: true });
@@ -26076,7 +26096,7 @@
         }
       });
       return go(tl, ss).then(function() {
-        if (tk === opening && on && site === ss && !ss.after && src() !== ss.saved) {
+        if (tk === opening2 && on && site === ss && !ss.after && src() !== ss.saved) {
           shared.dirty = true;
           changed();
         }
@@ -26105,7 +26125,7 @@
         outboxDone(k, o ? o.text : null).then(waitShow);
       }
       if (u) return go(u.text, g ? { path, sha: g.sha, saved: g.text } : { path, sha: null }).then(function() {
-        if (tk !== opening) return;
+        if (tk !== opening2) return;
         shared.dirty = true;
         changed();
         note();
@@ -26118,14 +26138,14 @@
       }).catch(notLoaded);
       if (!g) return fromSite(null);
       return go(g.text, { path, sha: g.sha }).then(function() {
-        if (tk !== opening) return;
+        if (tk !== opening2) return;
         recheck(p, g, m);
       }, notLoaded);
     }, function(e) {
-      if (tk !== opening) return;
+      if (tk !== opening2) return;
       var o = outboxGet(k);
       if (o && !(e === 401 || e === 403)) return go(o.text, { path, sha: o.sha, saved: o.saved }).then(function() {
-        if (tk === opening) {
+        if (tk === opening2) {
           shared.dirty = true;
           changed();
           sendFailed("net");
@@ -26712,7 +26732,7 @@
   }
   function away() {
     if (!on) {
-      opening++;
+      opening2++;
       if (V.grid.classList.contains("m2-editing")) {
         V.grid.classList.remove("m2-editing");
         buttons();
@@ -33179,6 +33199,16 @@
   }
 
   // editor/src/main.js
+  function engines() {
+    (window.requestIdleCallback || function(f) {
+      setTimeout(f, 0);
+    })(function() {
+      var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
+      if (!eb || !eb.offsetParent) return;
+      sbpy();
+      layout();
+    }, { timeout: 3e3 });
+  }
   window.m2Editor = function(v) {
     addFormats({ graphml: graphmlFormat(), cd: cdFormat(), sb: sbFormat() });
     setV(v);
@@ -33222,6 +33252,7 @@
       }
     };
     buttons();
+    engines();
     aheadSoon();
     syncFolder();
     sendWaiting();
@@ -33246,6 +33277,7 @@
       buttons();
       setTimeout(shown, 0);
       warmUp();
+      engines();
       aheadSoon();
     }, pictured: function(failed) {
       if (picWait) shown(!!failed);

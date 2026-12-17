@@ -20,6 +20,7 @@ if (!data) { console.log('usage: node tests/ahead-kept.js <clone of the data rep
   for (var kind of Object.keys(MAPS)) {
     var ref = MAPS[kind], other = ref === OTHER ? MAPS.celldesigner : OTHER;
     var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errs = [];
+    await ctx.addInitScript(function () { try { localStorage.setItem('atlas-remind-off', '{"site":1}'); } catch (e) {} });   // the website window (siteAsk) kept off: this test edits the maps as their owner
     page.setDefaultTimeout(120000);
     page.on('pageerror', function (e) { errs.push(e.message); });
     if (local) {

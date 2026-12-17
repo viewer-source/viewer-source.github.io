@@ -92,6 +92,28 @@ import { sbJoinEnds } from './sbjoin.js';
     function __run3() {   // run at start, in order (__start)
     sbMemo = []; ownMemo = null; laidMemo = [];
     }   // [SBGN-ML text, the GraphML it was made from, its GraphML], the last few: one text gives another GraphML from another base (else the empty base's would be served for the build's)
+    // what opening a text makes (open, below): its GraphML, the file with the opening's fixes, the moves written back once
+    var openMemo;
+    function opening(t, g0) {
+      var t0 = t, members = [];
+      return sbpy().then(function () { return isSbml(t) ? sbReader(t) : null; }).then(function () {
+        var t1 = sbLaid(t), mo = { text: t1, said: [] };   // a first layout for a model with none; lines at complex members put right (membersOut); a file it cannot read as it is
+        try { if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t1); } catch (e) {}
+        members = mo.said;
+        var tin = mo.text;
+        if (tin === t) return g0;
+        t = tin;
+        return sbReader(t).then(function () { return sbOwn(t); });
+      }).then(function (g1) {
+        if (!g1) throw 'part of it did not load. Reload the page.';
+        var ed0 = edOf(t);
+        if (ed0.unique) t = ed0.unique(t, g1);   // two glyphs of one id: the later renamed as the build's GraphML has it, written at the next save
+        if (ed0.circlesCheck) t = ed0.circlesCheck(t);   // a circle of Make a circle that no longer fits (another tool moved a member or a line): dropped, written at the next save
+        var g = turnBack(sbGraphml(t, g1)), sb1 = { base: t, g0: g1 };   // its processes turned back on their circles and lines (the file holds them level)
+        var said = members.length ? sbJs.membersSaid(members) : null;
+        return { g: g, t: t, t0: t0, said: said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };   // sbLast kept for src()
+      });
+    }
     function sbGraphml(t, base) {
       for (var i = 0; i < sbMemo.length; i++) if (sbMemo[i][0] === t && sbMemo[i][1] === base) return sbMemo[i][2];
       var ed = edOf(t), g = ed.graphml(ed.unique ? ed.unique(t, base) : t, base);   // two glyphs of one id read as the build reads them (read-ahead, the site's reference)
@@ -294,25 +316,9 @@ import { sbJoinEnds } from './sbjoin.js';
         // earlier version): the map is drawn as its file says; the moves written back at once, so a file whose moves
         // cannot be is said now, not at the first save
         open: function (t, g0, still) {
-          var t0 = t, members = [];
-          return sbpy().then(function () { return isSbml(t) ? sbReader(t) : null; }).then(function () {
-            var t1 = sbLaid(t), mo = { text: t1, said: [] };   // a first layout for a model with none; lines at complex members put right (membersOut); a file it cannot read as it is
-            try { if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t1); } catch (e) {}
-            members = mo.said;
-            var tin = mo.text;
-            if (tin === t) return g0;
-            t = tin;
-            return sbReader(t).then(function () { return sbOwn(t); });
-          }).then(function (g1) {
-            if (!still()) return null;
-            if (!g1) throw 'part of it did not load. Reload the page.';
-            var ed0 = edOf(t);
-            if (ed0.unique) t = ed0.unique(t, g1);   // two glyphs of one id: the later renamed as the build's GraphML has it, written at the next save
-            if (ed0.circlesCheck) t = ed0.circlesCheck(t);   // a circle of Make a circle that no longer fits (another tool moved a member or a line): dropped, written at the next save
-            var g = turnBack(sbGraphml(t, g1)), sb1 = { base: t, g0: g1 };   // its processes turned back on their circles and lines (the file holds them level)
-            var said = members.length ? sbJs.membersSaid(members) : null;
-            return { g: g, t: t, t0: t0, said: said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };   // sbLast kept for src()
-          });
+          var m = openMemo; openMemo = null;
+          var p = m && m.t === t && m.g0 === g0 ? m.p : opening(t, g0);   // made by the read-ahead for this very text: used once
+          return p.then(function (r) { return still() ? r : null; });
         },
         // a reader's own map drawn for the list (core.js drawText): SBGN-ML from the empty base if made here, else read by
         // sbgnml_read; SBML read by sbml_read; g0: a site map's build GraphML
@@ -328,6 +334,7 @@ import { sbJoinEnds } from './sbjoin.js';
         // the read-ahead: its edited copy (maps/sbgn-ml/...), the converter's GraphML it is edited from, drawn as SBGN; on
         // leaving, the text kept with its GraphML, so it is reopened on the very GraphML it was left with (keeper)
         ahead: { load: sbpy, path: function (m) { return m.editPath; }, base: sbBase, graphml: sbGraphml, sbgn: true,
+          open: function (t, g0) { var p = opening(t, g0); p.catch(function () {}); openMemo = { t: t, g0: g0, p: p }; },   // the opening made in an idle moment (core.js drawAhead)
           keeper: function () { var g0 = shared.sb && shared.sb.g0; return function (t, g) { sbRemember(t, g, g0); return null; }; } },
         kind: function (n) { var c = sbClasses()[n.id]; return c ? c.replace(/ multimer$/, '') : null; },   // a glyph's class, a multimer with its plain kind
         nameable: function (id) { var t = src(); return !!sbJs && edOf(t).nameable(t, id); },   // a glyph whose class takes a name
