@@ -388,7 +388,7 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-plook[hidden] { display: none; }
   #m2-editwin .m2-ed-phyb { display: flex; align-items: center; gap: 6px; margin: 0 0 8px 6px; font-size: 12px; color: var(--m2-ed-name); cursor: pointer; }
   #m2-editwin .m2-ed-phyb[hidden] { display: none; }
-  #m2-editwin .m2-ed-phyb input { margin: 0; width: 12px; height: 12px; accent-color: #70757a; cursor: pointer; }
+  #m2-editwin .m2-ed-phyb input { margin: 0; width: 12px; height: 12px; accent-color: #70757a; --m2-tick: #70757a; cursor: pointer; }
   #m2-editwin .m2-ed-palette .m2-ed-plook button { width: auto; height: 22px; gap: 7px; padding: 0 6px 0 2px; font: inherit; font-size: 12px; white-space: nowrap; color: var(--m2-ed-name); cursor: pointer; }
   #m2-editwin .m2-ed-palette .m2-ed-plook button:hover { background: var(--m2-soft); }
   #m2-editwin .m2-ed-radio { flex: none; box-sizing: border-box; width: 12px; height: 12px; border: 1.3px solid #80868b; border-radius: 50%; }
@@ -481,7 +481,7 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-ptab select:disabled { border-color: transparent; background: transparent; color: #9aa0a6; opacity: 1; }
   #m2-editwin .m2-ed-ptab input:disabled { border-color: transparent; background: transparent; color: #9aa0a6; }   /* shown, not typed: a line's end at a process's or gate's port */
   #m2-editwin .m2-ed-ptab input::-webkit-inner-spin-button, #m2-editwin .m2-ed-ptab input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-  #m2-editwin .m2-ed-ptab input[type="checkbox"] { display: block; margin: 0; width: 12px; height: 12px; accent-color: #70757a; }   /* as the palette's tick boxes */
+  #m2-editwin .m2-ed-ptab input[type="checkbox"] { display: block; margin: 0; width: 12px; height: 12px; accent-color: #70757a; --m2-tick: #70757a; }   /* as the palette's tick boxes */
   #m2-editwin .m2-ed-pc { display: flex; gap: 4px; align-items: center; }
   #m2-editwin .m2-ed-pc input[type="color"] { flex: none; width: 22px; height: 22px; margin: 0; padding: 0; border: 1px solid var(--m2-frame); border-radius: 4px; background: none; cursor: pointer; }
   #m2-editwin .m2-ed-pc input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
@@ -659,8 +659,13 @@ page, so its styles keep the base they were made on).
   #m2-setwin .m2-set-row button:focus { outline: none; }
   /* yes-or-no choices as tick boxes (File extensions, Hide sites), the
      editor's tick box look in the accent */
+  /* Tick boxes drawn by the page, the same under the pointer as at rest (the browser's own darken their tick there);
+     --m2-tick is the ticked colour, set beside accent-color where a box has its own */
+  input[type="checkbox"] { -webkit-appearance: none; appearance: none; box-sizing: border-box; display: inline-block; vertical-align: middle; width: 13px; height: 13px; border: 1px solid #767676; border-radius: 2px; background: #fff; }
+  input[type="checkbox"]:checked { border-color: var(--m2-tick, var(--m2-accent, #0075ff)); background: var(--m2-tick, var(--m2-accent, #0075ff)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3l2.3 2.3 4.6-4.9' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+  input[type="checkbox"]:disabled { opacity: .5; }
   #m2-setwin .m2-set-tick { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--m2-ed-name); cursor: pointer; }
-  #m2-setwin .m2-set-tick input { flex: none; width: 12px; height: 12px; margin: 0; font: inherit; line-height: inherit; accent-color: var(--m2-accent); cursor: pointer; }   /* the label's font and line, so 1lh below is its line, not the control font's each engine sets */
+  #m2-setwin .m2-set-tick input { flex: none; width: 12px; height: 12px; margin: 0; font: inherit; line-height: inherit; accent-color: var(--m2-accent); --m2-tick: var(--m2-accent); cursor: pointer; }   /* the label's font and line, so 1lh below is its line, not the control font's each engine sets */
   /* the paddings (Editing): Padding, then each kind's name and its short list on the right, the rows the Settings
      column's 204 px, each list as wide as its value */
   #m2-setwin .m2-set-padk { margin: 4px 0 6px; color: var(--m2-ed-value); }
@@ -697,6 +702,12 @@ page, so its styles keep the base they were made on).
      ticks at 75, 100, 125 and 150 only; the value beside the name */
   #m2-set-size-v { float: right; color: var(--m2-ed-value); }
   #m2-set-size { display: block; width: 100%; margin: 0; accent-color: var(--m2-accent); cursor: pointer; }
+  /* drawn by the page, the same under the pointer as at rest (the browser's own darkens there); --m2-fill set from its value */
+  #m2-set-size { -webkit-appearance: none; appearance: none; height: 16px; background: none; }
+  #m2-set-size::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--m2-accent) var(--m2-fill, 0%), #dadce0 var(--m2-fill, 0%)); }
+  #m2-set-size::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--m2-accent) var(--m2-fill, 0%), #dadce0 var(--m2-fill, 0%)); }
+  #m2-set-size::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -5px; border: 0; border-radius: 50%; background: var(--m2-accent); }
+  #m2-set-size::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--m2-accent); }
   #m2-setwin .m2-set-ticks { display: flex; justify-content: space-between; padding: 0 7px; margin: 1px 0 14px; }
   #m2-setwin .m2-set-side { margin-bottom: 14px; }
   .m2-group-edit.m2-bad { border-color: #c5221f; }
@@ -1960,11 +1971,12 @@ page, so its styles keep the base they were made on).
   });
   if (window.MutationObserver) new MutationObserver(sideMark).observe(document.getElementById('m2-info'), { childList: true, attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', function () { setTimeout(sideMark, 0); });
+  function sizeFill(e) { e.style.setProperty('--m2-fill', (e.value - e.min) / (e.max - e.min) * 100 + '%'); }   // the slider's filled part, up to its value
   function showSettings() {
     document.querySelectorAll('#m2-set-bar button').forEach(function (b) { b.classList.toggle('m2-on', b.dataset.bar === (barLeft() ? 'left' : 'top')); });
     document.querySelectorAll('#m2-set-side button').forEach(function (b) { b.classList.toggle('m2-on', b.dataset.side === SIDE); });
     var sk = document.getElementById('m2-set-side-k'); if (sk) sk.textContent = setting('icons') && setting('edit') ? 'Annotations and editing' : 'Annotations';
-    document.getElementById('m2-set-size').value = SIZES.indexOf(SIZE);
+    var sz = document.getElementById('m2-set-size'); sz.value = SIZES.indexOf(SIZE); sizeFill(sz);
     document.getElementById('m2-set-theme').value = themeNow();
     document.getElementById('m2-set-mtext').value = MTEXT === 'window' ? 'window' : 'below';
     noteShow();
@@ -2580,7 +2592,7 @@ page, so its styles keep the base they were made on).
     showSettings();
     if (current) { if (mode === 'fit') fit(); else standard(); }
   }
-  document.getElementById('m2-set-size').addEventListener('input', function () { if (sizeWas === null) sizeWas = SIZE; setSize(SIZES[+this.value]); });
+  document.getElementById('m2-set-size').addEventListener('input', function () { if (sizeWas === null) sizeWas = SIZE; setSize(SIZES[+this.value]); sizeFill(this); });
   document.getElementById('m2-set-size').addEventListener('change', function () { if (sizeWas !== null) setDid(setSize, sizeWas, SIZE); sizeWas = null; });
   function showMode() {
     var b = document.getElementById('m2-mode');
