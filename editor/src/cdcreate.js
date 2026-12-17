@@ -40,7 +40,7 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
     // gates: the circle with its sign, the input lines above (one for NOT, which takes one input) and the output line
     // below; the signs centred in the circle
     // (the bar and ! drawn, not letters, so they sit in its middle); the fourth item is cdrender's GATE sign, for cdCheck
-    var CD_TEXT, CD_Q, CD_GATES, CD_LINE, CD_HEAD, CD_RX, CD_DOTS, CD_ADD, CD_MOD, CD_RED, RED_OF, CD_NAME, cdK;
+    var CD_Q, CD_GATES, CD_LINE, CD_HEAD, CD_RX, CD_DOTS, CD_ADD, CD_MOD, CD_RED, RED_OF, CD_NAME, cdK;
     function __run2() {   // run at start, in order (__start)
     CD_Q = '<path d="M9.8 10.2a2.2 2.2 0 1 1 3.2 2c-.7.4-1 .8-1 1.6" class="in"/><circle class="dot" cx="12" cy="16.4" r=".8"/>';
     CD_GATES = [['AND', 'AND gate', '<text x="12" y="16.2" text-anchor="middle" font-size="9">&amp;</text>', '&amp;'], ['OR', 'OR gate', '<path d="M12 9.5v7" class="in"/>', '|'],
@@ -78,10 +78,9 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
     CD_NAME.POSITIVE_INFLUENCE = CD_NAME.PHYSICAL_STIMULATION;
     CD_GATES.forEach(function (q) { CD_NAME['G_' + q[0]] = q[1]; });
     cdK = function (q) { return ['cd:' + q[0], q[1], q[2]]; };
-    CD_TEXT = '<path d="M5 5.5h14M12 5.5v13" class="in"/>';   // the palette's Text: a T
     }   // the tool kinds, apart from the SBGN palette's
     function palCd() {   // the set: nodes, the gates, the lines last (as the SBGN palette); three blocks in the one list: species, gates, lines
-      return [['Species', CD_SP.map(cdK)], ['Logic gates', CD_GATES.map(function (q) { return ['cd:G_' + q[0], q[1], q[2]]; }), true], ['Reactions', CD_RX.concat(CD_ADD).map(cdK), true], ['Modifiers', CD_MOD.map(cdK)], ['Text', [['cd:TEXT', 'Text (words anywhere on the map, attached to nothing)', CD_TEXT]], true]];
+      return [['Species', CD_SP.map(cdK)], ['Logic gates', CD_GATES.map(function (q) { return ['cd:G_' + q[0], q[1], q[2]]; }), true], ['Reactions', CD_RX.concat(CD_ADD).map(cdK), true], ['Modifiers', CD_MOD.map(cdK)]];
     }
     var CD_GATE;
     function __run3() {   // run at start, in order (__start)
@@ -98,7 +97,7 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
       return shared.cdStrictMemo[1];
     }
     function cdFill() {
-      ['.m2-ed-pnot', '.m2-ed-plook', '.m2-ed-pprot', '.m2-ed-pcdc', '.m2-ed-psbgn', '.m2-ed-ppre'].forEach(function (c) { pal.querySelector(c).hidden = true; });   // no PD and AF on a CellDesigner map
+      ['.m2-ed-pnot', '.m2-ed-plook', '.m2-ed-pprot', '.m2-ed-pcdc', '.m2-ed-psbgn', '.m2-ed-ppre', '.m2-ed-pfsep'].forEach(function (c) { pal.querySelector(c).hidden = true; });   // no PD and AF on a CellDesigner map
       pal.querySelector('.m2-ed-pnot').style.display = 'none';   // a row: its display wins over hidden
       var hy = pal.querySelector('.m2-ed-pstrict'), hyc = hy.querySelector('input'), strict = cdStrict();
       hy.hidden = false;
@@ -347,7 +346,6 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
       return t;
     }
     function cdMake(P, kind) {
-      if (kind === 'cd:TEXT') { cdFtNew(P); return; }   // the palette's Text dropped: typed where it lands
       var cls = cdKind(kind);
       if (!cls || CD_GATE[kind]) return;
       // in the file's places, those of the drawing cdApply hands over (the editor's plus that drawing's shift, sh: out of
@@ -538,7 +536,7 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
       return [S, P];
     }
     // the map clicked with a CellDesigner sign in hand (palUp, create.js)
-    function cdClick(P) { if (CD_GATE[tool.kind]) cdGateClick(P); else if (tool.kind === 'cd:TEXT') cdFtNew(P); else cdMake(P, tool.kind); }
+    function cdClick(P) { if (CD_GATE[tool.kind]) cdGateClick(P); else cdMake(P, tool.kind); }
 
     // a line drawn by a drag from a node with a line's sign picked (create.js linkDown, linkHow, linkMake). A reaction
     // sign: species to species that reaction. Add reactant: a species onto a reaction an added reactant, onto a gate a new
@@ -1866,7 +1864,9 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
     // empty map space's item of its own (celldesigner.js F.mapItems, core.js m2EditMapItems): Add background image...
     function cdBgItems() {
       if (!cdPal()) return null;
-      var items = [['Add background image…', function () { cdPicChoose(cdBgAdd); }]];
+      // Add text: a free text where the right click was (book/free-text.md); not in the palette, being an occasional tool
+      var P = rclick && rclick.slice();
+      var items = [['Add text', function () { if (P) cdFtNew(P); }], ['Add background image…', function () { cdPicChoose(cdBgAdd); }]];
       // Replace with SBGN glyphs, shown while the map has a CellDesigner-only kind (receptor, ion channel, truncated
       // protein, ion, drug): each written as SBGN's (cd_make sbgnKinds), one undo step
       if (cdMk.cdOnlyKinds(cdNow().t)) items.push(['Replace with SBGN glyphs', cdSbgnKinds]);
@@ -2024,7 +2024,7 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
     // ---------- free texts (book/free-text.md, The build) ----------
     // A free text: a layer text with no picture (cd_make freeTexts), attached to nothing, drawn as its words alone in
     // its paint colour from its box's top left (cdrender D.texts, as MINERVA draws one whose notes clear its fill and
-    // border). Made by the palette's Text (a click places it, typing gives its words, Enter a new line, Esc or a click
+    // border). Made by the map's right click Add text (placed where the click was, typing gives its words, Enter a new line, Esc or a click
     // outside ends; nothing typed, nothing made), written on the layer Free text with MINERVA's two clear lines. An
     // object of its own, as a background: a press on its box where nothing of the network is (a compartment's inside
     // counts as nothing) selects it and a drag moves it; its handles resize it; a double click types its words again
@@ -2497,7 +2497,6 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
       return window.cdrender.compartmentShape(0, 0, w, h, C.thickness, C.outer, C.inner, '#' + (cdColour(shared.cd && shared.cd.now, 'COMPARTMENT') || C.colour).slice(2), oval);
     }
     function cdGhost(kind) {
-      if (kind === 'cd:TEXT') return { w: 40, h: 20, svg: '<svg width="100%" height="100%" viewBox="0 0 40 20" overflow="visible"><text x="2.6" y="12" font-family="Dialog, Arial, sans-serif" font-size="12">Text</text></svg>' };   // the palette's Text dragged: the word, at a new text's size
       var cls = cdKind(kind), s = cdSize(cls), n = cdComp(cls) ? 1 : cdCopies(cls), e = 6 * (n - 1), w = s[0] - e, h = s[1] - e, k = cdCols() === 'custom' && cdKept()[cls],   // a kept multimer: its front one, the copies behind (as dropped)
         col = cdComp(cls) ? 'none' : '#' + (cdColour(shared.cd && shared.cd.now, cls) || cdMk.LOOK[cls][2]).slice(2), ink = ' fill="' + col + '" stroke="#000" stroke-width="' + (k && k.width > 0 && cls !== 'DEGRADED' ? k.width : 1) + '"';
       var shape = {

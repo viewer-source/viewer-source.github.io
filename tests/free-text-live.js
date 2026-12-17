@@ -1,5 +1,5 @@
 // Free texts on a CellDesigner map as a person makes and handles them (book/free-text.md, The build), live on
-// pdh-celldesigner: the palette's Text, a click on empty map space and two typed lines (Enter between) make a text on
+// pdh-celldesigner: the map's right click Add text on empty map space and two typed lines (Enter between) make a text on
 // the layer Free text with MINERVA's two clear lines, its box fitted (cd_make freeTextFit), selected, its rows in the
 // left panel; drawn as words alone in its colour; moved by a drag (one undo step); Font size refits it; Text colour
 // writes the paint; a handle's resize unticks Fit box to text and Fit ticks it again; a double click types its words
@@ -19,7 +19,7 @@ var fit = require(here + '/renderers/converter/cd_make.js').freeTextFit;
   await page.goto(base, { waitUntil: 'load' }); await page.evaluate(() => { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await page.goto('about:blank'); await page.goto(base + '#test-pdh-celldesigner', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:COMPARTMENT"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="cd:TEXT"]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2000);
+  await page.waitForSelector('#m2-editwin button[data-make="cd:COMPARTMENT"]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2000);
   var text = () => page.evaluate(() => window.m2EditNow().text);
   var t0 = await text();
   var texts = async () => { var t = await text(), out = [], re = /<celldesigner:layerSpeciesAlias\b[\s\S]*?<\/celldesigner:layerSpeciesAlias>/g, m;
@@ -30,7 +30,7 @@ var fit = require(here + '/renderers/converter/cd_make.js').freeTextFit;
   // a free spot of the map: the view's lower right, checked empty by the editor's own hit (nothing drawn there)
   var vr = await page.evaluate(() => { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
   var spot = [vr[0] + vr[2] * 0.78, vr[1] + vr[3] * 0.82];
-  await page.click('#m2-editwin button[data-make="cd:TEXT"]'); await page.mouse.click(spot[0], spot[1]); await page.waitForTimeout(400);
+  await page.mouse.click(spot[0], spot[1], { button: 'right' }); await page.waitForTimeout(400); await page.locator('.m2-cx').getByText('Add text', { exact: true }).click(); await page.waitForTimeout(400);
   ok('a field opens where clicked', !!(await page.$('#m2-view textarea.m2-ed-ftype')));
   await page.keyboard.type('Glycolysis'); await page.keyboard.press('Enter'); await page.keyboard.type('second line'); await page.keyboard.press('Escape'); await page.waitForTimeout(1500);
   var T = await texts(), ft = T[T.length - 1];

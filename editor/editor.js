@@ -4652,7 +4652,6 @@
   function cdComp(cls) {
     return cls === "COMPARTMENT" || cls === "OVAL";
   }
-  var CD_TEXT;
   var CD_Q;
   var CD_GATES;
   var CD_LINE;
@@ -4715,12 +4714,11 @@
     cdK = function(q) {
       return ["cd:" + q[0], q[1], q[2]];
     };
-    CD_TEXT = '<path d="M5 5.5h14M12 5.5v13" class="in"/>';
   }
   function palCd() {
     return [["Species", CD_SP.map(cdK)], ["Logic gates", CD_GATES.map(function(q) {
       return ["cd:G_" + q[0], q[1], q[2]];
-    }), true], ["Reactions", CD_RX.concat(CD_ADD).map(cdK), true], ["Modifiers", CD_MOD.map(cdK)], ["Text", [["cd:TEXT", "Text (words anywhere on the map, attached to nothing)", CD_TEXT]], true]];
+    }), true], ["Reactions", CD_RX.concat(CD_ADD).map(cdK), true], ["Modifiers", CD_MOD.map(cdK)]];
   }
   var CD_GATE;
   function __run35() {
@@ -4747,7 +4745,7 @@
     return shared.cdStrictMemo[1];
   }
   function cdFill() {
-    [".m2-ed-pnot", ".m2-ed-plook", ".m2-ed-pprot", ".m2-ed-pcdc", ".m2-ed-psbgn", ".m2-ed-ppre"].forEach(function(c) {
+    [".m2-ed-pnot", ".m2-ed-plook", ".m2-ed-pprot", ".m2-ed-pcdc", ".m2-ed-psbgn", ".m2-ed-ppre", ".m2-ed-pfsep"].forEach(function(c) {
       pal.querySelector(c).hidden = true;
     });
     pal.querySelector(".m2-ed-pnot").style.display = "none";
@@ -5147,10 +5145,6 @@
     return t;
   }
   function cdMake(P, kind) {
-    if (kind === "cd:TEXT") {
-      cdFtNew(P);
-      return;
-    }
     var cls = cdKind(kind);
     if (!cls || CD_GATE[kind]) return;
     var s = cdSize(cls), e = cdComp(cls) ? 0 : 6 * (cdCopies(cls) - 1);
@@ -5403,7 +5397,6 @@
   }
   function cdClick(P) {
     if (CD_GATE[tool.kind]) cdGateClick(P);
-    else if (tool.kind === "cd:TEXT") cdFtNew(P);
     else cdMake(P, tool.kind);
   }
   function cdHow(a, b, P) {
@@ -7532,7 +7525,10 @@
   }
   function cdBgItems() {
     if (!cdPal()) return null;
-    var items2 = [["Add background image\u2026", function() {
+    var P = rclick && rclick.slice();
+    var items2 = [["Add text", function() {
+      if (P) cdFtNew(P);
+    }], ["Add background image\u2026", function() {
       cdPicChoose(cdBgAdd);
     }]];
     if (cdMk.cdOnlyKinds(cdNow().t)) items2.push(["Replace with SBGN glyphs", cdSbgnKinds]);
@@ -8772,7 +8768,6 @@
     return window.cdrender.compartmentShape(0, 0, w, h, C.thickness, C.outer, C.inner, "#" + (cdColour(shared.cd && shared.cd.now, "COMPARTMENT") || C.colour).slice(2), oval);
   }
   function cdGhost(kind) {
-    if (kind === "cd:TEXT") return { w: 40, h: 20, svg: '<svg width="100%" height="100%" viewBox="0 0 40 20" overflow="visible"><text x="2.6" y="12" font-family="Dialog, Arial, sans-serif" font-size="12">Text</text></svg>' };
     var cls = cdKind(kind), s = cdSize(cls), n = cdComp(cls) ? 1 : cdCopies(cls), e = 6 * (n - 1), w = s[0] - e, h = s[1] - e, k = cdCols() === "custom" && cdKept2()[cls], col = cdComp(cls) ? "none" : "#" + (cdColour(shared.cd && shared.cd.now, cls) || cdMk.LOOK[cls][2]).slice(2), ink = ' fill="' + col + '" stroke="#000" stroke-width="' + (k && k.width > 0 && cls !== "DEGRADED" ? k.width : 1) + '"';
     var shape = {
       PROTEIN: '<rect width="' + w + '" height="' + h + '" rx="5"' + ink + "/>",
@@ -16403,7 +16398,7 @@
   }
   var palSignsEl;
   function __run67() {
-    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity saved as its entity, the file Process Description"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity saved as its SBGN activity, the file Activity Flow"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pfold"><button type="button" class="m2-ed-pfoldb" aria-expanded="false" title="The map\u2019s choices and the limits"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg><span>Notation</span><span class="m2-ed-pfoldv"></span></button></div><div class="m2-ed-pfoldin" hidden><div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox" data-pair="prot"><span>Protein auxiliary unit</span></label>', "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox" data-pair="bind"><span>Association and dissociation</span></label>', "Association and dissociation", INFO.bind) + '</div><div class="m2-ed-psec m2-ed-pclone" hidden><div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox" data-pair="clones"><span>Show clone markers</span></label>', "Clone markers", INFO.clone) + '</div><table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB; empty, grey"></span></td></tr><tr><th><label for="m2-ed-pccol-t">Transparency</label></th><td><span class="m2-ed-pc"><input type="number" id="m2-ed-pccol-t" min="0" max="100" step="1" placeholder="0" title="0 %, solid; 100 %, not seen"><span>%</span></span></td></tr></tbody></table></div><div class="m2-ed-pblk m2-ed-psites" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, sites drawn on their state variables."><input type="checkbox" data-pair="sites"><span>Show sites</span></label>', "Show sites", INFO.sites) + '</div><div class="m2-ed-pfsep"></div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox" data-pair="cdc"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox" data-pair="sbgn"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked, a modulation or a logic gate\u2019s output ends on a process only. Unticked (the default), it may also end on an entity (reduced notation)."><input type="checkbox" data-pair="rn"><span>Process Description only</span></label>', "Process Description only", INFO.strict) + '</div><div class="m2-ed-plim" hidden></div><div class="m2-ed-pblk m2-ed-ppre"><span>Notation in Settings</span><button type="button" class="m2-ed-pset" title="Settings, Notation" aria-label="Settings, Notation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div></div><div class="m2-ed-psigns"></div>';
+    pal.innerHTML = '<div class="m2-ed-prow m2-ed-pnot" role="group" aria-label="Notation">' + palBtn('data-lang="pd"', "Process Description", '<text x="12" y="17.3" text-anchor="middle" font-size="15">PD</text>') + palBtn('data-lang="af"', "Activity Flow", '<text x="12" y="17.3" text-anchor="middle" font-size="15">AF</text>') + '</div><div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' + palTip(palView("rn", "Reduced notation view", "Reduced notation view: each activity saved as its entity, the file Process Description"), "Reduced notation view", INFO.rn) + palTip(palView("sbgn", "SBGN AF view", "SBGN Activity Flow view: each entity saved as its SBGN activity, the file Activity Flow"), "SBGN Activity Flow view", INFO.sbgn) + '</div><div class="m2-ed-pfold"><button type="button" class="m2-ed-pfoldb" aria-expanded="false" title="The map\u2019s choices and the limits"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg><span>Notation</span><span class="m2-ed-pfoldv"></span></button></div><div class="m2-ed-pfoldin" hidden><div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox" data-pair="sbgn"><span>Strict SBGN</span></label>', "Strict SBGN", INFO.sbgnPd) + '</div><div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox" data-pair="cdc"><span>CellDesigner compatible</span></label>', "CellDesigner compatible", INFO.cdc) + '</div><div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked, a modulation or a logic gate\u2019s output ends on a process only. Unticked (the default), it may also end on an entity (reduced notation)."><input type="checkbox" data-pair="rn"><span>Process Description only</span></label>', "Process Description only", INFO.strict) + '</div><div class="m2-ed-plim" hidden></div><div class="m2-ed-pfsep"></div><div class="m2-ed-pblk m2-ed-pprot">' + palTip('<label class="m2-ed-phyb" title="Ticked, every protein activity has an auxiliary unit, drawn and saved."><input type="checkbox" data-pair="prot"><span>Protein auxiliary unit</span></label>', "Protein auxiliary unit", INFO.prot) + '</div><div class="m2-ed-pblk m2-ed-pbind" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, bindings drawn as association and dissociation."><input type="checkbox" data-pair="bind"><span>Association and dissociation</span></label>', "Association and dissociation", INFO.bind) + '</div><div class="m2-ed-psec m2-ed-pclone" hidden><div class="m2-ed-pblk">' + palTip('<label class="m2-ed-phyb" title="Ticked, glyphs drawn more than once carry a clone marker."><input type="checkbox" data-pair="clones"><span>Show clone markers</span></label>', "Clone markers", INFO.clone) + '</div><table class="m2-ed-ptab m2-ed-pccol" hidden><tbody><tr><th><label for="m2-ed-pccol-f">Colour</label></th><td><span class="m2-ed-pc"><input type="color" tabindex="-1" aria-label="Clone marker colour, picker"><input type="text" id="m2-ed-pccol-f" spellcheck="false" autocomplete="off" placeholder="#BDBDBD" title="#RRGGBB; empty, grey"></span></td></tr><tr><th><label for="m2-ed-pccol-t">Transparency</label></th><td><span class="m2-ed-pc"><input type="number" id="m2-ed-pccol-t" min="0" max="100" step="1" placeholder="0" title="0 %, solid; 100 %, not seen"><span>%</span></span></td></tr></tbody></table></div><div class="m2-ed-pblk m2-ed-psites" hidden>' + palTip('<label class="m2-ed-phyb" title="Ticked, sites drawn on their state variables."><input type="checkbox" data-pair="sites"><span>Show sites</span></label>', "Show sites", INFO.sites) + '</div><div class="m2-ed-pblk m2-ed-ppre"><span>Notation in Settings</span><button type="button" class="m2-ed-pset" title="Settings, Notation" aria-label="Settings, Notation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div></div><div class="m2-ed-psigns"></div>';
     palSignsEl = pal.querySelector(".m2-ed-psigns");
   }
   function palBlocks() {
@@ -16799,6 +16794,7 @@
     pal.querySelector(".m2-ed-pfoldv").textContent = N.preset;
     sbNotation(pal);
     sitesRow();
+    pal.querySelector(".m2-ed-pfsep").hidden = false;
     var cc = pal.querySelector(".m2-ed-pcdc"), ccb = cc.querySelector("input");
     cc.hidden = false;
     if (ccb.checked !== compat()) ccb.checked = compat();
@@ -21904,7 +21900,7 @@
         ["A logic gate sign: click its inputs, then the reaction (NOT and ?: or drag from the input to it)", "places the gate by itself", "CellDesigner"],
         ["Image in Properties, or a PNG or SVG dropped on a compartment or species", "an image drawn in the box; Fit box to image on the right click", "CellDesigner"],
         ["Right click on empty map space, Add background image, or a PNG or SVG dropped there", "an image under the whole map: click to select, drag to move, handles to resize (Shift keeps proportions), Delete to remove", "CellDesigner"],
-        ["Text in the palette, then a click on the map and typing (Enter a new line, Esc to end)", "words anywhere, attached to nothing: drag to move, handles to resize, double click to type again, arrows to nudge, Delete to remove; Font size, Text colour and Fit box to text in the left panel. An area, Shift with a click and Cmd+A take texts with the rest, moved, deleted, cut and copied with it", "CellDesigner"],
+        ["Add text in the right click on empty map space, then typing (Enter a new line, Esc to end)", "words anywhere, attached to nothing: drag to move, handles to resize, double click to type again, arrows to nudge, Delete to remove; Font size, Text colour and Fit box to text in the left panel. An area, Shift with a click and Cmd+A take texts with the rest, moved, deleted, cut and copied with it", "CellDesigner"],
         ["Properties with several glyphs or several lines selected", "the rows they share; a value that differs left empty, a value typed set for all of them in one undo step", "SBGN-ML, CellDesigner"],
         ["Set as default, in Properties", "the next ones of that kind made this size and look", "SBGN-ML, CellDesigner"],
         ["Colours, Original", "puts back the map\u2019s own colours after another choice", "SBGN-ML, CellDesigner"]

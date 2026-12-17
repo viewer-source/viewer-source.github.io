@@ -1,5 +1,5 @@
 // Free texts in a group selection on a CellDesigner map (book/free-text.md, In a group selection), live on
-// pdh-celldesigner: two texts made by the palette's Text. Cmd+A takes them with the nodes (a frame each, no handles,
+// pdh-celldesigner: two texts made by the map's right click Add text. Cmd+A takes them with the nodes (a frame each, no handles,
 // Properties empty); an arrow moves texts and nodes in one undo step, undone byte for byte; a drag pressed on a text
 // moves the whole selection, undone and redone byte for byte; Esc lets go. Shift with a click adds a text and a node;
 // Delete takes both, undone. An area round one text selects it alone (its handles); round both, the two as a group.
@@ -20,7 +20,7 @@ var MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   await page.goto(base, { waitUntil: 'load' }); await page.evaluate(() => { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await page.goto('about:blank'); await page.goto(base + '#test-pdh-celldesigner', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:COMPARTMENT"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="cd:TEXT"]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2000);
+  await page.waitForSelector('#m2-editwin button[data-make="cd:COMPARTMENT"]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2000);
   var text = () => page.evaluate(() => window.m2EditNow().text);
   var texts = async () => { var t = await text(), out = [], re = /<celldesigner:layerSpeciesAlias\b[\s\S]*?<\/celldesigner:layerSpeciesAlias>/g, m;
     while ((m = re.exec(t))) { var s = m[0], ln = /<celldesigner:layerNotes>([\s\S]*?)<\/celldesigner:layerNotes>/.exec(s), bb = /<celldesigner:bounds x="([^"]*)" y="([^"]*)" w="([^"]*)" h="([^"]*)"/.exec(s);
@@ -38,7 +38,7 @@ var MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   var pick = w => page.evaluate(w => { var x = Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), b => b.textContent.trim().indexOf(w) === 0); if (x) x.click(); return !!x; }, w);
   var vr = await page.evaluate(() => { var r = document.getElementById('m2-view').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
   var s1 = [vr[0] + vr[2] * 0.70, vr[1] + vr[3] * 0.80], s2 = [vr[0] + vr[2] * 0.70, vr[1] + vr[3] * 0.88];
-  var make = async (P, w) => { await page.click('#m2-editwin button[data-make="cd:TEXT"]'); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(400); await page.keyboard.type(w); await page.keyboard.press('Escape'); await page.waitForTimeout(1500); await page.keyboard.press('Escape'); await page.waitForTimeout(300); };
+  var make = async (P, w) => { await page.mouse.click(P[0], P[1], { button: 'right' }); await page.waitForTimeout(400); await page.locator('.m2-cx').getByText('Add text', { exact: true }).click(); await page.waitForTimeout(400); await page.keyboard.type(w); await page.keyboard.press('Escape'); await page.waitForTimeout(1500); await page.keyboard.press('Escape'); await page.waitForTimeout(300); };
   await make(s1, 'Alpha'); await make(s2, 'Beta');
   var t0 = await text(), T0 = await texts(), nA = aliases(t0);
   ok('two texts made', T0.filter(q => /^(Alpha|Beta)/.test(q.notes)).length === 2, JSON.stringify(T0.map(q => q.notes.slice(0, 8))));

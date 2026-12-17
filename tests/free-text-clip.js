@@ -1,5 +1,5 @@
 // Copy, cut and paste of a free text on a CellDesigner map (book/free-text.md, The build: copy and paste, size kept),
-// live on pdh-celldesigner: a text made by the palette's Text and selected; its right click gives Cut and Copy (with their
+// live on pdh-celldesigner: a text made by the map's right click Add text and selected; its right click gives Cut and Copy (with their
 // keys) before Edit text; Cmd+C then Cmd+V makes a second text with the same words, size, colour and box, one grid step
 // right and down, selected; Cmd+Z takes it back byte for byte and Cmd+Shift+Z puts it again; Cmd+X removes the text and
 // Cmd+V puts it back where it was; the right click's Copy, then Paste on empty map space, pastes it; a text selected
@@ -18,7 +18,7 @@ var MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   await page.goto(base, { waitUntil: 'load' }); await page.evaluate(() => { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await page.goto('about:blank'); await page.goto(base + '#test-pdh-celldesigner', { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:COMPARTMENT"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
-  await page.waitForSelector('#m2-editwin button[data-make="cd:TEXT"]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2000);
+  await page.waitForSelector('#m2-editwin button[data-make="cd:COMPARTMENT"]', { state: 'visible', timeout: 60000 }); await page.waitForTimeout(2000);
   var text = () => page.evaluate(() => window.m2EditNow().text);
   var texts = async () => { var t = await text(), out = [], re = /<celldesigner:layerSpeciesAlias\b[\s\S]*?<\/celldesigner:layerSpeciesAlias>/g, m;
     while ((m = re.exec(t))) { var s = m[0], ln = /<celldesigner:layerNotes>([\s\S]*?)<\/celldesigner:layerNotes>/.exec(s), bb = /<celldesigner:bounds x="([^"]*)" y="([^"]*)" w="([^"]*)" h="([^"]*)"/.exec(s);
@@ -34,7 +34,7 @@ var MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   // a node copied first: a text selected afterwards must not paste it
   var node = await page.evaluate(() => { var e = document.querySelector('#m2-img [data-n]'), r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
   await page.mouse.click(node[0], node[1]); await page.waitForTimeout(300); await page.keyboard.press(MOD + '+c'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
-  await page.click('#m2-editwin button[data-make="cd:TEXT"]'); await page.mouse.click(spot[0], spot[1]); await page.waitForTimeout(400);
+  await page.mouse.click(spot[0], spot[1], { button: 'right' }); await page.waitForTimeout(400); await page.locator('.m2-cx').getByText('Add text', { exact: true }).click(); await page.waitForTimeout(400);
   await page.keyboard.type('Pyruvate'); await page.keyboard.press('Enter'); await page.keyboard.type('to acetyl-CoA'); await page.keyboard.press('Escape'); await page.waitForTimeout(1500);
   await page.fill('#m2-ed-ftsize', '16'); await page.press('#m2-ed-ftsize', 'Enter'); await page.waitForTimeout(1200);
   await page.fill('#m2-ed-ftcol', '#2266aa'); await page.press('#m2-ed-ftcol', 'Enter'); await page.waitForTimeout(1500);
