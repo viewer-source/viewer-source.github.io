@@ -4747,7 +4747,7 @@ page, so its styles keep the base they were made on).
       if (t === at) return;
       var warm = tip && (tip.classList.contains('m2-on') || Date.now() - last < 400);
       hide(); if (!t) return;
-      untitle(t); at = t; if (!i) timer = setTimeout(function () { if (at === t) show(t); }, warm ? 0 : 500);
+      untitle(t); at = t; if (!i) timer = setTimeout(function () { if (at === t) show(t); }, warm ? 0 : 750);
     });
     var pressed = null;
     document.addEventListener('pointerdown', function (e) { pressed = at || (e.target.closest && e.target.closest('[title], [data-t], #m2-list [data-tip]')) || null; hide(); }, true);
