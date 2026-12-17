@@ -21929,12 +21929,12 @@
       return "<table>" + (head ? "<tr>" + head.map(function(h) {
         return "<th>" + e(h) + "</th>";
       }).join("") + "</tr>" : "") + rows.map(function(r) {
-        return "<tr>" + r.map(function(c) {
-          return "<td>" + e(c) + "</td>";
+        return "<tr>" + r.map(function(c, i) {
+          return "<td>" + (i ? e(c) : V.keyCaps(e(c))) + "</td>";
         }).join("") + "</tr>";
       }).join("") + "</table>";
     };
-    helpBox.innerHTML = '<button type="button" class="m2-ed-help-x" aria-label="Close">\xD7</button><h3>How to edit</h3>' + helpList().map(function(s) {
+    helpBox.innerHTML = '<button type="button" class="m2-info-close m2-ed-help-x" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button><h3>How to edit</h3>' + helpList().map(function(s) {
       return "<h4>" + e(s[0]) + "</h4>" + table2(s[1], s[2]);
     }).join("");
     document.body.appendChild(helpBox);
@@ -21950,15 +21950,8 @@
       helpBuild();
     }
     if (show) {
-      var b = helpBtn.getBoundingClientRect(), p = V.view.getBoundingClientRect(), right = b.left > p.left + p.width / 2;
       helpBox.hidden = false;
-      var k = V.pz(), w = helpBox.offsetWidth * k, h = helpBox.offsetHeight * k, left = right ? Math.min(p.right - 28 - w, b.left - 8 - w) : Math.max(p.left + 28, b.right + 8), top = b.top;
-      if (right ? left < 16 : left + w > V.winW() - 16) {
-        left = Math.max(16, Math.min(b.right - w, V.winW() - 16 - w));
-        top = b.bottom + 6;
-      }
-      helpBox.style.left = left / k + "px";
-      helpBox.style.top = Math.max(16, Math.min(top, V.winH() - 16 - h)) / k + "px";
+      V.bigPut(helpBox);
       var h4 = at2 && Array.prototype.filter.call(helpBox.querySelectorAll("h4"), function(x) {
         return x.textContent === at2;
       })[0];

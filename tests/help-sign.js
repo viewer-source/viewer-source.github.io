@@ -1,7 +1,8 @@
 // Help signs: no ? among the top icons; the ? at the top of Settings opens Gestures and keys (viewing only, no While
-// editing section) in view and edit mode alike, beside the left panel level with it (a second click, Esc or a click
-// elsewhere closes it); the ? key opens it outside editing; the Edit window's ? opens the editor's own help, the one
-// source of the editing rows, its mark drawn as the Settings one.
+// editing section) in view and edit mode alike, at the place and width of the map's description window (over the map
+// window, from its top; a second click, Esc or a click elsewhere closes it); the ? key opens it outside editing; the Edit
+// window's ? opens the editor's own help, the one source of the editing rows, its mark drawn as the Settings one, in the
+// same place and width. Both draw keys as key caps and close by the description window's cross.
 //   node tests/help-sign.js [page address]
 var { chromium } = require('playwright');
 var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-sbgn';
@@ -20,8 +21,10 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
   await page.click(sign); await page.waitForTimeout(300);
   ok('a click opens Gestures and keys', await shown('m2-tips'));
   ok('Gestures and keys holds viewing only: Main and More', await page.evaluate(function () { return [].map.call(document.querySelectorAll('#m2-tips h4'), function (x) { return x.textContent; }).join('|') === 'Main|More'; }));
-  var at = await page.evaluate(function (s) { var t = document.getElementById('m2-tips').getBoundingClientRect(), g = document.querySelector(s).getBoundingClientRect(), n = document.querySelector('.m2-nav').getBoundingClientRect(); return { left: t.left, top: t.top, sign: g.top, nav: n.right }; }, sign);
-  ok('beside the left panel, level with the sign', at.left >= at.nav && at.left - at.nav < 40 && Math.abs(at.top - at.sign) < 2);
+  var at = await page.evaluate(function () { var t = document.getElementById('m2-tips').getBoundingClientRect(), v = document.getElementById('m2-view').getBoundingClientRect(); return { left: t.left, top: t.top, w: t.width, h: t.height, view: v.top }; });
+  ok('at the description window\'s place: from the map window\'s top, wider than the old 760 px', Math.abs(at.top - at.view) < 2 && at.w > 760);
+  ok('keys as key caps', await page.evaluate(function () { var k = [].map.call(document.querySelectorAll('#m2-tips kbd'), function (x) { return x.textContent; }); return k.indexOf('Esc') >= 0 && k.indexOf('Shift') >= 0 && k.indexOf('Space') >= 0 && k.indexOf('S') >= 0; }));
+  ok('closed by the description window\'s cross', await page.evaluate(function () { return !!document.querySelector('#m2-tips .m2-info-close svg'); }));
   await page.click(sign); await page.waitForTimeout(300);
   ok('a second click closes it', !(await shown('m2-tips')));
   await page.click(sign); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
@@ -41,7 +44,8 @@ var URL0 = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-
     return hs.join('|') === 'While editing|Less obvious' && t.length === 2 && t[1].querySelectorAll('tr').length > 1 && /Maps/.test(t[1].rows[0].textContent);
   }));
   ok('the editor\'s help has select all', await page.evaluate(function () { return /select all/.test(document.getElementById('m2-ed-help-box').textContent); }));
-  ok('as wide as Gestures and keys', await page.evaluate(function () { return Math.abs(document.getElementById('m2-ed-help-box').offsetWidth - 760) < 2; }));
+  ok('in the place and width of Gestures and keys', await page.evaluate(function (at) { var r = document.getElementById('m2-ed-help-box').getBoundingClientRect(); return Math.abs(r.width - at.w) < 2 && Math.abs(r.left - at.left) < 2 && Math.abs(r.top - at.top) < 2; }, at));
+  ok('the editor\'s help draws keys as key caps, not in the Less obvious text column', await page.evaluate(function () { var h = document.getElementById('m2-ed-help-box'), k = [].map.call(h.querySelectorAll('kbd'), function (x) { return x.textContent; }); return k.indexOf('Delete') >= 0 && k.indexOf('Arrow keys') >= 0 && !h.querySelector('td:nth-child(2) kbd'); }));
   var hb = await page.evaluate(function () { var r = document.getElementById('m2-ed-help-box').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   await page.mouse.move(hb.x, hb.y);
   var y0 = await page.evaluate(function () { return window.scrollY; });

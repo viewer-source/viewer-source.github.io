@@ -2,8 +2,8 @@ import { V } from './state.js';
 import { box, on } from './core.js';
 
     // ---------- How to edit (editor/src/help.js) ----------
-    // The one source of the editor's how-to (a popover, so the Edit window keeps its room for palettes and
-    // new tools need): shown as a popover over the map's left edge by the "?" after the tools, or the ? key while
+    // The one source of the editor's how-to (a window of its own, so the Edit window keeps its room for palettes and
+    // new tools): shown at the place of the map's description window by the "?" after the tools, or the ? key while
     // editing; never open by itself (the switch to edit stays clean). A gesture or menu item not easy to find, added
     // or changed, gets its row here in the same change.
     // Short on purpose: only what a person would not find by trying (a drag moves, a handle resizes, Delete removes stay
@@ -71,8 +71,8 @@ import { box, on } from './core.js';
       var e = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
       helpBox = document.createElement('div');
       helpBox.id = 'm2-ed-help-box'; helpBox.setAttribute('role', 'dialog'); helpBox.setAttribute('aria-label', 'How to edit'); helpBox.hidden = true;
-      var table = function (head, rows) { return '<table>' + (head ? '<tr>' + head.map(function (h) { return '<th>' + e(h) + '</th>'; }).join('') + '</tr>' : '') + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + e(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'; };
-      helpBox.innerHTML = '<button type="button" class="m2-ed-help-x" aria-label="Close">\u00d7</button><h3>How to edit</h3>' + helpList().map(function (s) { return '<h4>' + e(s[0]) + '</h4>' + table(s[1], s[2]); }).join('');
+      var table = function (head, rows) { return '<table>' + (head ? '<tr>' + head.map(function (h) { return '<th>' + e(h) + '</th>'; }).join('') + '</tr>' : '') + rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td>' + (i ? e(c) : V.keyCaps(e(c))) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'; };
+      helpBox.innerHTML = '<button type="button" class="m2-info-close m2-ed-help-x" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button><h3>How to edit</h3>' + helpList().map(function (s) { return '<h4>' + e(s[0]) + '</h4>' + table(s[1], s[2]); }).join('');
       document.body.appendChild(helpBox);
       helpBox.querySelector('.m2-ed-help-x').addEventListener('click', function () { help(false); });
     }
@@ -80,12 +80,9 @@ import { box, on } from './core.js';
       if (!helpBox) helpBuild();
       show = show === undefined ? helpBox.hidden : show;
       if (show) { helpBox.remove(); helpBuild(); }   // built again, so the rows follow Settings (Drag selects an area)
-      if (show) {   // over the map's edge on the "?"'s side (left, or right with the Edit window on the right), level with it; on a narrow page under it
-        var b = helpBtn.getBoundingClientRect(), p = V.view.getBoundingClientRect(), right = b.left > p.left + p.width / 2;
+      if (show) {   // at the place and width of the map's description window (the page's bigPut)
         helpBox.hidden = false;
-        var k = V.pz(), w = helpBox.offsetWidth * k, h = helpBox.offsetHeight * k, left = right ? Math.min(p.right - 28 - w, b.left - 8 - w) : Math.max(p.left + 28, b.right + 8), top = b.top;   // past the separator over the map window's edge
-        if (right ? left < 16 : left + w > V.winW() - 16) { left = Math.max(16, Math.min(b.right - w, V.winW() - 16 - w)); top = b.bottom + 6; }
-        helpBox.style.left = left / k + 'px'; helpBox.style.top = Math.max(16, Math.min(top, V.winH() - 16 - h)) / k + 'px';   // a fixed box in the page's zoomed units
+        V.bigPut(helpBox);
         var h4 = at && Array.prototype.filter.call(helpBox.querySelectorAll('h4'), function (x) { return x.textContent === at; })[0];
         if (h4) helpBox.scrollTop = h4.offsetTop - 8;
       } else helpBox.hidden = true;
