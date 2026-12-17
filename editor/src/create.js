@@ -384,8 +384,10 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var row = palSignsEl.querySelector('.m2-ed-prow[data-blocks]'), b = row && row.querySelector('button');
       if (!row || !b) return;
       var n = row.dataset.blocks.split(',').map(Number), all = n.reduce(function (a, x) { return a + x; }, 0);
-      var gap = parseFloat(getComputedStyle(row).columnGap) || 0, step = b.offsetWidth + gap, most = parseFloat(getComputedStyle(pal).maxWidth) || row.clientWidth;
-      var cols = Math.max(1, Math.floor((row.clientWidth + gap) / step)), top = Math.max(cols, Math.floor((most + gap) / step)), flat = false;
+      // blocks whenever a row holds 5 signs or more (the panel's usual width); narrower, only while they cost no row more
+      // than the plain list at this width and every width up to 5 signs (the panel's max-width no longer sets that bound)
+      var gap = parseFloat(getComputedStyle(row).columnGap) || 0, step = b.offsetWidth + gap;
+      var cols = Math.max(1, Math.floor((row.clientWidth + gap) / step)), top = Math.max(cols, 5), flat = false;
       for (var c = cols; c < top && !flat; c++) flat = n.reduce(function (a, x) { return a + Math.ceil(x / c); }, 0) > Math.ceil(all / c);
       row.classList.toggle('m2-ed-pflat', flat);
     }

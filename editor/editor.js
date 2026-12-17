@@ -16407,8 +16407,8 @@
     var n = row.dataset.blocks.split(",").map(Number), all = n.reduce(function(a, x) {
       return a + x;
     }, 0);
-    var gap = parseFloat(getComputedStyle(row).columnGap) || 0, step2 = b.offsetWidth + gap, most = parseFloat(getComputedStyle(pal).maxWidth) || row.clientWidth;
-    var cols = Math.max(1, Math.floor((row.clientWidth + gap) / step2)), top = Math.max(cols, Math.floor((most + gap) / step2)), flat = false;
+    var gap = parseFloat(getComputedStyle(row).columnGap) || 0, step2 = b.offsetWidth + gap;
+    var cols = Math.max(1, Math.floor((row.clientWidth + gap) / step2)), top = Math.max(cols, 5), flat = false;
     for (var c = cols; c < top && !flat; c++) flat = n.reduce(function(a, x) {
       return a + Math.ceil(x / c);
     }, 0) > Math.ceil(all / c);
