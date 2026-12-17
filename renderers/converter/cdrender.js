@@ -632,14 +632,8 @@
   };
   D.open = function (e) { if (this.GROUPS) { this.lines.push('<g data-e="' + attr(e) + '">'); this.halo.push('<g data-e="' + attr(e) + '">'); } };
   D.close = function () { if (this.GROUPS) { this.lines.push('</g>'); this.halo.push('</g>'); } };
-  D.path = function (p, col, wd, dash, startNode, endNode) {
-    col = col || '#000'; if (wd === undefined) wd = 1.0; if (startNode === undefined) startNode = true; if (endNode === undefined) endNode = true;
-    var h = p.slice(), u;
-    if (h.length > 1) {
-      if (startNode) { u = unit(h[1][0] - h[0][0], h[1][1] - h[0][1]); h[0] = [h[0][0] + 8 * u[0], h[0][1] + 8 * u[1]]; }
-      if (endNode) { var L = h.length; u = unit(h[L - 1][0] - h[L - 2][0], h[L - 1][1] - h[L - 2][1]); h[L - 1] = [h[L - 1][0] - 8 * u[0], h[L - 1][1] - 8 * u[1]]; }
-    }
-    this.halo.push('<polyline points="' + pts(h) + '"/>');
+  D.path = function (p, col, wd, dash) {
+    col = col || '#000'; if (wd === undefined) wd = 1.0;
     if (this.cur) this.hit(this.cur).lines.push(p.map(function (q) { return [round(q[0], 1), round(q[1], 1)]; }));
     this.lines.push('<polyline points="' + pts(p) + '" fill="none" stroke="' + col + '" stroke-width="' + fmt(wd) + '"' + (dash ? ' stroke-dasharray="' + (typeof dash === 'string' ? dash : '6,4') + '"' : '') + '/>');
   };
@@ -728,13 +722,13 @@
       this.open(this.cur + '|a');
       var half = line.slice(0, k + 1).concat([sq]);
       if (reversible) half[0] = this.head('production', line[0], unit(line[0][0] - line[1][0], line[0][1] - line[1][1]), col);
-      this.path(half, col, wd, dash, true, false);
+      this.path(half, col, wd, dash);
       if (nums.hasOwnProperty('r:' + ra)) this.count(nums['r:' + ra], line.slice(0, k + 1).concat([sq]));
       this.close();
       this.open(this.cur + '|b');
       half = [sq].concat(line.slice(k + 1));
       half[half.length - 1] = this.head('production', line[L - 1], u, col);
-      this.path(half, col, wd, dash, false, true);
+      this.path(half, col, wd, dash);
       if (nums.hasOwnProperty('p:' + pa)) this.count(nums['p:' + pa], line.slice(k + 1).reverse().concat([sq]));
       this.close();
       this.linksAndModifiers(x, P, Q, sq, fl, col, wd, dash, typ, nums);
@@ -779,7 +773,7 @@
       var p = arm[0].slice(), inward = arm[1], headHere = !inward || reversible;
       if (inward && headHere) p[0] = self.head('production', p[0], unit(p[0][0] - p[1][0], p[0][1] - p[1][1]), col);
       if (!inward) { var L = p.length; p[L - 1] = self.head('production', p[L - 1], unit(p[L - 1][0] - p[L - 2][0], p[L - 1][1] - p[L - 2][1]), col); }
-      self.path(p, col, wd, false, inward, !inward);
+      self.path(p, col, wd, false);
     });
     if (assoc) this.lines.push('<circle cx="' + fmt(J[0]) + '" cy="' + fmt(J[1]) + '" r="3.5" fill="' + ink(col) + '"/>');
     else [5.5, 3].forEach(function (r) { self.lines.push('<circle cx="' + fmt(J[0]) + '" cy="' + fmt(J[1]) + '" r="' + fmt(r) + '" fill="#fff" stroke="' + ink(col) + '"/>'); });

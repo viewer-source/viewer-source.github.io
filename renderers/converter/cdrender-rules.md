@@ -178,7 +178,7 @@ the shapes states() draws round alias i, on every copy of a multimer: residue ci
 
 ## path
 
-dash: False, True (6,4) or a pattern: transcription dash-dot-dot, translation dash-dot (CellDesigner's PDF) a line: a white halo under it (CellDesigner's, so crossings read), shortened at nodes
+dash: False, True (6,4) or a pattern: transcription dash-dot-dot, translation dash-dot (CellDesigner's PDF) a line: no white halo under it (it read as a white tunnel round every line on a map with a background picture); its halo group kept empty, so each line still has the two groups the editor finds
 
 ## head
 
