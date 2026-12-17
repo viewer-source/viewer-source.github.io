@@ -4815,7 +4815,7 @@ page, so its styles keep the base they were made on).
             var cand = cur && here(cur) ? [] : maps.concat(s[0] === 'site' ? siteVerList : []).filter(function (m) { return !m.binned && here(m); });
             var to = cand.filter(function (m) { return m.id === spaceLast[s[0]]; })[0] || cand[0];
             if (to) go(to.id);
-            else { tabKept = cur ? cur.id : null; buildList(document.getElementById('m2-search').value, true); }   // a tab with no map to open (GitHub empty, its Deleted in sight): kept while the map shown stays the same
+            else { tabKept = cur ? cur.id : null; buildList(document.getElementById('m2-search').value, !(cur && here(cur))); }   // the map shown has its row in this tab too: the list brought to its row; a tab with no map to open (GitHub empty, its Deleted in sight): kept while the map shown stays the same
           });
           sb.addEventListener('pointerdown', function (e) { tabDrag(e, sb, sw); });
           sw.appendChild(sb);
