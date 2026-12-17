@@ -2,6 +2,7 @@
 // look through the switch, frame by frame, until editing is on the next map (book/website-editing.md):
 //   1. every animation frame from the switch on: the blue frame and its mark (m2-site-edit) and the grid shown.
 //   2. at the end: editing on the next map, framed.
+//   3. editing ended by E: no frame, no grid.
 //   No script error.
 // GitHub played by tests/lib/gh-mock.js (the site's maps are the owner's website maps); the website window off.
 //   node tests/switch-look.js [base address] [viewer folder: its editor served in place of the site's]
@@ -46,6 +47,10 @@ var A = 'sbml-first-reactome-r-hsa-5675221-negative-regulation-mapk', B = 'sbml-
     ok('2. editing on ' + to + ' at the end, framed', last.editing && last.frame && last.grid, JSON.stringify(last));
     await page.waitForTimeout(800);
   }
+  // 3. editing ended (E): the look goes with it
+  await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(1500);
+  var l3 = await look();
+  ok('3. E again: editing ended, no frame, no grid', !l3.editing && !l3.frame && !l3.grid, JSON.stringify(l3));
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');
