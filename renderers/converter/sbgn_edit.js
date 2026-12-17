@@ -20,7 +20,7 @@
 (function (root) {
   'use strict';
   var YNS = 'http://www.yworks.com/xml/graphml', GNS = 'http://graphml.graphdrawing.org/xmlns';
-  // a state variable's width at 18 high, text 10: a copy of sbgnml_read's stateWidth (master: the converter's
+  // a state variable's width at 18 high, text 10: a copy of sbgnml_read's stateWidth (taken from the converter's
   // layout.state_width), so this module stands alone
   var HELV = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556,
     556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778,
@@ -4348,8 +4348,8 @@
     return st;
   }
   // ---------- lines at a complex's members, put right on opening ----------
-  // A complex's member has no lines of its own (SBGN PD 2.1, 2.3.4: a subunit has no incoming or outgoing arcs). A copy
-  // of the converter's rule (rules.to_complex, its master; the same on every route there): a line drawn to or from a
+  // A complex's member has no lines of its own (SBGN PD 2.1, 2.3.4: a subunit has no incoming or outgoing arcs). The editor's
+  // own rule, a twin of the converter's (rules.to_complex; the same on every route there): a line drawn to or from a
   // member is joined to the outermost complex around it, its end on the complex's outline (SBGN-ML; GraphML: its centre), and
   // a line within one complex (two of its members, or a member and the complex) is taken out, as is a member's line
   // that repeats one the complex has. SBGN-ML and yEd GraphML; only the ends and lines it touches change.

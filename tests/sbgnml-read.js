@@ -1,17 +1,18 @@
-// renderers/converter/sbgnml_read.js against its master, the converter's sbgnml.read and graphml.write (the copy in
+// renderers/converter/sbgnml_read.js against the converter's sbgnml.read and graphml.write (the copy in
 // renderers/converter/mapconv run by Python, as the site's build runs it): every SBGN-ML file (.sbgn, .nwt) under the
 // folders given, read by both, the GraphML compared byte for byte; a file the converter refuses must be refused by the
-// copy too. A difference means the converter changed how it reads SBGN-ML: copy the change into sbgnml_read.js (and
-// its VERSION), or, for a fix found here, make it in the converter first.
+// copy too. A difference in mapconv/ means the site's build and the editor would disagree: the two are brought together
+// here. With --master, a difference only reports where the converter reads otherwise, for a session to judge: a better
+// way is proposed to the side that lacks it; sbgnml_read.js's VERSION names the converter commit last taken from.
 //   node tests/sbgnml-read.js <folder or file> ... [--python python3] [--master <converter's repository>] [--show]
-// --master: the converter's own mapconv (the master) in place of the site's copy; --show: where the first line differs
+// --master: the converter's own mapconv in place of the site's copy; --show: where the first line differs
 var fs = require('fs'), path = require('path'), cp = require('child_process');
 var here = path.join(__dirname, '..'), sr = require(path.join(here, 'renderers/converter/sbgnml_read.js'));
 var DP = require('@xmldom/xmldom').DOMParser;
 var args = process.argv.slice(2), py = 'python3', show = false, roots = [], pkg = path.join(here, 'renderers/converter');
 for (var i = 0; i < args.length; i++) { if (args[i] === '--python') py = args[++i]; else if (args[i] === '--master') pkg = args[++i]; else if (args[i] === '--show') show = true; else roots.push(args[i]); }
 if (!roots.length) { console.log('usage: node tests/sbgnml-read.js <folder or file> ...'); process.exit(2); }
-if (pkg !== path.join(here, 'renderers/converter')) {   // against the master: the copy's VERSION must be one of its commits, so the copy's origin can be found
+if (pkg !== path.join(here, 'renderers/converter')) {   // against the converter: the reader's VERSION must be one of its commits, so what was last taken can be found
   var v = /var VERSION = '([0-9a-f]+)'/.exec(fs.readFileSync(path.join(here, 'renderers/converter/sbgnml_read.js'), 'utf8'));
   if (!v || cp.spawnSync('git', ['-C', pkg, 'cat-file', '-e', v[1] + '^{commit}']).status) { console.log('WRONG sbgnml_read.js VERSION ' + (v ? v[1] : '(none)') + ' is not a commit of ' + pkg); process.exit(1); }
 }

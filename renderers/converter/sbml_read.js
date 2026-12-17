@@ -1,10 +1,12 @@
 // sbml_read: an SBML file with its layout (SBML Level 3 Layout, or Level 2's layout in annotations; Render in part;
 // SBML-qual drawn as Activity Flow; MINERVA's use of multi) read into the GraphML the editor edits it as, in the browser
 // and under Node, with no other program.
-// A copy, in JavaScript, of the converter's sbml.read followed by graphml.write (mapconv/sbml.py; the GraphML written by
-// sbgnml_read.js's copy of graphml.write; master: the converter's repository, VERSION below): the same GraphML byte for
-// byte, as Python's lxml prints it. The converter stays the master: a change to how it reads SBML is made there first
-// and copied here; tests/sbml-read.js compares the two on SBML files and fails when they differ.
+// The editor's own reader, and the master of how the editor reads SBML. It began as a JavaScript copy of the
+// converter's sbml.read followed by graphml.write (mapconv/sbml.py; the GraphML written by sbgnml_read.js's
+// graphml.write; VERSION below: the converter's commit it last took a change from), the same GraphML byte for byte as
+// Python's lxml prints it. The two inform each other: a better way found on either side is proposed to the other and
+// taken where it fits. tests/sbml-read.js compares this reader with the Python copy in mapconv/; with --master it
+// reports where the converter itself reads differently.
 //   graphml(sbmlText, opt) -> { text: the GraphML, messages: [[kind, text], ...] }   opt.DOMParser under Node
 //   read(sbmlText, opt) -> the map model { nodes, arcs, messages }, as graphml() writes it
 // Needs sbgnml_read.js (loaded before it in a page; required under Node).

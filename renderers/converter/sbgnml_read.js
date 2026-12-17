@@ -1,16 +1,18 @@
 // sbgnml_read: an SBGN-ML file (any tool's: Newt and its .nwt, the SBGN website, libsbgn 0.1 to 0.3, MINERVA) read into
 // the GraphML the editor edits it as, in the browser and under Node, with no other program.
-// A copy, in JavaScript, of the converter's sbgnml.read followed by graphml.write (mapconv/sbgnml.py, graphml.py and what
-// they use from layout.py, annotation.py, style.py; master: the converter's repository, VERSION below): the same
-// GraphML byte for byte, as Python's lxml prints it. The converter stays the master: a change to how it reads SBGN-ML
-// or writes GraphML is made there first and copied here; tests/sbgnml-read.js compares the two on every SBGN-ML file
-// of the site's data and fails when they differ.
+// The editor's own reader, and the master of how the editor reads SBGN-ML. It began as a JavaScript copy of the
+// converter's sbgnml.read followed by graphml.write (mapconv/sbgnml.py, graphml.py and what they use from layout.py,
+// annotation.py, style.py; VERSION below: the converter's commit it last took a change from), writing the same GraphML
+// byte for byte as Python's lxml prints it. The two inform each other: a better way found on either side is proposed
+// to the other and taken where it fits. tests/sbgnml-read.js compares this reader with the site build's Python copy
+// (mapconv/), so what the site draws and what the editor opens agree; with --master it reports where the converter
+// itself reads differently.
 //   graphml(sbgnText, opt) -> { text: the GraphML, messages: [[kind, text], ...] }   opt.DOMParser under Node; opt.map: which
 //   map of a file of several (0: the first); maps(sbgnText, opt) -> their ids
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = '615709a';   // the converter's commit this copy was taken from
+  var VERSION = '615709a';   // the converter's commit this reader last took a change from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends

@@ -1,5 +1,5 @@
-// sbgn_edit.membersOut, the editor's correction on opening of lines at a complex's members, against its master, the
-// converter's rules.joined: for every SBGN-ML file under the folders given, and for the cases below (also as yEd
+// sbgn_edit.membersOut, the editor's correction on opening of lines at a complex's members, against the
+// converter's rules.joined (each tool's own rule; a difference is reported, for a session to judge): for every SBGN-ML file under the folders given, and for the cases below (also as yEd
 // GraphML, written by the converter from them), the map read from the corrected text means what the converter's
 // corrected reading of the original means (check.meaning); a file with no such line comes back byte for byte.
 // A file the editor leaves as it is must be one the converter leaves as it is too (a file the converter cannot read,
