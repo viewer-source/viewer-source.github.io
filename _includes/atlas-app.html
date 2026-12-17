@@ -6034,7 +6034,7 @@ page, so its styles keep the base they were made on).
     // map of one's own. One grey look, no counts or times; its words by what the browser can do (a folder, or downloads
     // only). Choose a folder (where the browser can), Download, Back to the website's version (a website map), x for this
     // visit (this tab). The one way this is said: no window at the first change, no line under the title. The owner
-    // editing a map visitors see (Default page) gets it as a notice, with no button (book/website-editing.md)
+    // editing a map visitors see gets no notice
     var keepDl;   // keepDl(m): the map's file saved as on screen (set by the map's menu part, beside shown, which runs before this line: no initial value)
     function keepMap() { var m = grid.classList.contains('m2-editing') && chosen ? chosen : current; return m && byId[m.id] || m; }   // while editing, current is the editor's own
     function keepsHere() { return !hasToken() && !folderName(); }
@@ -6056,19 +6056,15 @@ page, so its styles keep the base they were made on).
     function keepShut() { try { return JSON.parse(sessionStorage.getItem('atlas-keep-x') || '[]'); } catch (e) { return []; } }
     function keepBar() {
       var bar = document.getElementById('m2-keepbar'), v = document.getElementById('m2-view'), m = keepMap();
-      var up = grid.classList.contains('m2-editing') && hasToken() && spacesFlow() && !!m && ((isHeld(m) && !m.liveRefused) || !inMine(m) || m.publishedAt === 'live');   // the owner editing a map visitors see: a website map (its row, a Tests map, its working version gone live)
       remindRows(); safariCheck();
-      var on = up || (keepsHere() && atRisk(m) && keepDue() && remindOn('bar') && keepShut().indexOf(m.id) < 0);
+      var on = keepsHere() && atRisk(m) && keepDue() && remindOn('bar') && keepShut().indexOf(m.id) < 0;
       bar.hidden = !on; v.classList.toggle('m2-kb-on', on);
       if (!on) return;
       var folders = 'showDirectoryPicker' in window;
-      bar.querySelector('.m2-kb-say').textContent = up ? 'You are editing the website\u2019s map. Each change is on the website a minute or two after it is saved.' : folders ? 'Changes kept in this browser only. Choose a folder to keep them.'
+      bar.querySelector('.m2-kb-say').textContent = folders ? 'Changes kept in this browser only. Choose a folder to keep them.'
         : 'Changes kept in this browser only. Download the map to keep them.';
-      bar.querySelector('[data-k="folder"]').hidden = up || !folders;
-      bar.querySelector('[data-k="dl"]').hidden = up;
-      bar.querySelector('[data-k="back"]').hidden = up || !!m.mine;
-      bar.querySelector('[data-k="x"]').hidden = up;
-      bar.querySelector('[data-k="off"]').hidden = up;
+      bar.querySelector('[data-k="folder"]').hidden = !folders;
+      bar.querySelector('[data-k="back"]').hidden = !!m.mine;
       v.style.setProperty('--m2-kb-h', bar.offsetHeight + 'px');
     }
     // Settings, Messages: a row per reminder where it can come (the bar: without GitHub; the window: Safari too), ticked

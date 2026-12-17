@@ -283,14 +283,14 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var rm = await menuOf(page, PN);
   ok('15. the Website row\'s menu: no Update the website', rm.indexOf('Update the website') < 0, rm.join(' / '));
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await edOn(page);
-  ok('15. E: editing in Website, the bar says it, no button, the page not written yet', !/published: "live"/.test(D.files['maps/' + ID + '.md']) && /^You are editing the website\u2019s map\..*\[\]$/.test(await bar()), await bar());
+  ok('15. E: editing in Website, no bar, the page not written yet', !/published: "live"/.test(D.files['maps/' + ID + '.md']) && (await bar()) === '', await bar());
   var xmlWas = D.files['maps/' + ID + '.xml'], dn = dialogs.length;
   await page.mouse.click(700, 450); await page.keyboard.press('Control+a'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(6000);
   ok('15. a move saved, the public version following it, nothing asked', D.files['maps/' + ID + '.xml'] !== xmlWas && /published: "live"/.test(D.files['maps/' + ID + '.md']) && dialogs.length === dn, dialogs.slice(dn).join(' | '));
   ok('15. nothing written to the site repository', !S.writes, S.writes);
   extra[0] = Object.assign({}, extra[0], { publicAt: 'live' });   // the website rebuilt: the page reads the site's list again
   await page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); }); await page.waitForTimeout(6000);
-  ok('15. the website rebuilt: still editing, the bar', await page.evaluate(function () { return !!document.querySelector('.m2-editing'); }) && /^You are editing the website/.test(await bar()), await bar());
+  ok('15. the website rebuilt: still editing, no bar', await page.evaluate(function () { return !!document.querySelector('.m2-editing'); }) && (await bar()) === '', await bar());
   await page.mouse.click(700, 450); await page.keyboard.press('e'); await page.waitForTimeout(3000);
   ok('15. editing ended: no bar', (await bar()) === '', await bar());
   rm = await menuOf(page, PN);
