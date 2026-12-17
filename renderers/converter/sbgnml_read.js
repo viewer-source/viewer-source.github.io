@@ -10,7 +10,7 @@
 // The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
-  var VERSION = '253c4dc';   // the converter's commit this copy was taken from
+  var VERSION = '615709a';   // the converter's commit this copy was taken from
   var NS = 'http://sbgn.org/libsbgn/0.3', RENDER = 'http://www.sbml.org/sbml/level3/version1/render/version1';
   var OLD_RENDER = 'http://projects.eml.org/bcb/sbml/render';
   var DRAWING = 'https://viewer-source.github.io/ns/drawing';   // an arc's look SBGN-ML has no element for: rounded bends
@@ -441,16 +441,17 @@
       if (cls === 'terminal') kind = 'Tag';
       if (kind === null) { skip(cls, i); return; }
       sKids(g, 'port').forEach(function (p) { port.set(get(p, 'id'), i); atPort.set(get(p, 'id'), [num(get(p, 'x')), num(get(p, 'y'))]); });
-      var states = [], units = [], unitAt = [], svIds = [];
+      var states = [], units = [], unitAt = [], svIds = [], stateWh = [], unitWh = [];
       sKids(g, 'glyph').forEach(function (c) {
         var cb = sKid(c, 'bbox');
+        var wh = cb && get(cb, 'w') && get(cb, 'h') && num(get(cb, 'w')) > 0 && num(get(cb, 'h')) > 0 ? [num(get(cb, 'w')), num(get(cb, 'h'))] : null;
         if (get(c, 'class') === 'state variable') {
           var st = sKid(c, 'state'), v = st ? get(st, 'value') || '' : '', vr = st ? get(st, 'variable') || '' : '';
           var cx = num(get(cb, 'x')) + num(get(cb, 'w')) / 2, cy = num(get(cb, 'y')) + num(get(cb, 'h')) / 2;
           states.push([v + (vr ? '@' + vr : ''), (cx - x - w / 2) / w, (cy - y - h / 2) / h]);
-          svIds.push(get(c, 'id'));
+          svIds.push(get(c, 'id')); stateWh.push(wh);
         } else if (get(c, 'class') === 'unit of information' && (label(c) || cls !== 'biological activity')) {
-          units.push(label(c));
+          units.push(label(c)); unitWh.push(wh);
           unitAt.push(cb && w && h ? [(num(get(cb, 'x')) + num(get(cb, 'w')) / 2 - x - w / 2) / w, (num(get(cb, 'y')) + num(get(cb, 'h')) / 2 - y - h / 2) / h] : null);
         }
       });
@@ -488,7 +489,7 @@
       sKids(g, 'glyph').some(function (c) { if (weight.has(get(c, 'id')) && (get(c, 'class') === 'state variable' || get(c, 'class') === 'unit of information') && weight.get(get(c, 'id')) !== 1) { smallWeight = weight.get(get(c, 'id')); return true; } return false; });   // its border width where not 1 (Newt writes them)
       var d = { id: i, kind: kind, box: [x, y, w, h], parent: parent, labels: kind === 'Operator' ? [OPERATORS[cls]] : [label(g)],
         fill: colour(opt2(fill, oid), defs), grad: grads.get(opt2(fill, oid)) || null, line: colour(opt2(line, oid), defs), weight: opt2(weight, oid), states: states, units: units,
-        unit_at: unitAt, count: / multimer$/.test(cls) ? (nn.length ? nn[0] : 2) : 1,
+        unit_at: unitAt, state_wh: stateWh, unit_wh: unitWh, count: / multimer$/.test(cls) ? (nn.length ? nn[0] : 2) : 1,
         label_at: kind === 'Compartment' && lb ? [num(get(lb, 'x')) - x, num(get(lb, 'y')) - y] : null,
         label_wh: kind === 'Compartment' && lb && get(lb, 'w') && get(lb, 'h') && num(get(lb, 'w')) > 0 && num(get(lb, 'h')) > 0 ? [num(get(lb, 'w')), num(get(lb, 'h'))] : null,
         data: data, font: opt2(font, oid), text: textColour(opt2(tcolour, oid), defs),
@@ -649,12 +650,13 @@
     [['ng', 'node', 'nodegraphics'], ['res', 'graphml', 'resources'], ['eg', 'edge', 'edgegraphics']].forEach(function (x) { sub(rootEl, GNS, 'key', [['for', x[1]], ['id', x[0]], ['yfiles.type', x[2]]]); });
     var resources = [], rid = new Map(), size = {}, svTexts = [];
     N.forEach(function (d) { d.states.forEach(function (s) { svTexts.push(s[0]); }); });
-    function resource(kind, text, small, weight) {
-      var key = kind + '\u0000' + text + '\u0000' + small + '\u0000' + weight;
+    function resource(kind, text, small, weight, wh) {   // one icon per kind, text, font size, border width and own size
+      var key = kind + '\u0000' + text + '\u0000' + small + '\u0000' + weight + '\u0000' + (wh ? wh.join(' ') : '');
       if (!rid.has(key)) {
         var c = copy(t.res[kind]), r = c.el; rid.set(key, String(rid.size + 1)); r.setAttribute('id', rid.get(key));
         var gn = ydown(r, 'GenericNode'), k = (small || 10) / 10, w, h;
-        if (kind === 'StateVariable') { w = stateWidth(svTexts, text) * k; h = 18.0 * k; }
+        if (wh) { w = wh[0]; h = wh[1]; }   // the size the source file gives it (SBGN-ML), as drawn there
+        else if (kind === 'StateVariable') { w = stateWidth(svTexts, text) * k; h = 18.0 * k; }
         else { w = Math.ceil(Math.max(plen(text), 3) * ICON_CHAR * k + 8 * k); h = 16.0 * k; }
         yk(gn, 'Geometry').setAttribute('width', repr(w)); yk(gn, 'Geometry').setAttribute('height', repr(h));
         if (small) yk(gn, 'NodeLabel').setAttribute('fontSize', pctg(small));
@@ -729,10 +731,11 @@
         sub(sub(gn, YNS, 'y:StyleProperties'), YNS, 'y:Property', d.way === 'left' ? [['class', 'java.lang.Boolean'], ['name', 'com.yworks.sbgn.style.inverse'], ['value', 'true']]
           : [['class', 'java.lang.String'], ['name', 'com.yworks.sbgn.style.orientation'], ['value', d.way]]);
       }
-      var icons = d.states.map(function (s) { return ['StateVariable', s[0], s[1], s[2]]; }).concat(unitPlaces(d).map(function (u) { return ['UnitOfInformation', u[0], u[1], u[2]]; }));
+      var own = function (l, k) { return l && k < l.length ? l[k] : null; };
+      var icons = d.states.map(function (s, k) { return ['StateVariable', s[0], s[1], s[2], own(d.state_wh, k)]; }).concat(unitPlaces(d).map(function (u, k) { return ['UnitOfInformation', u[0], u[1], u[2], own(d.unit_wh, k)]; }));
       icons.forEach(function (ic) {
         var c = copy(t.icon), il = c.el;
-        il.setAttribute('iconData', resource(ic[0], ic[1], d.small, d.small_weight));
+        il.setAttribute('iconData', resource(ic[0], ic[1], d.small, d.small_weight, ic[4]));
         var p = ydown(il, 'SmartNodeLabelModelParameter');
         p.setAttribute('nodeRatioX', repr(ic[2])); p.setAttribute('nodeRatioY', repr(ic[3]));
         var sz = size[il.getAttribute('iconData')], iw = sz[0], ih = sz[1];

@@ -1737,10 +1737,11 @@
   // the node labels that show it with it, centres kept: what the converter gives the file saved, so the editor draws it
   // as it will read back (a state variable added, changed or taken away can change every one's width)
   function svFit(t, opt) {
+    var shared = function (q) { return Math.abs(q.size[1] - 18 * (F(q.font) || 10) / 10) < 1e-6; };   // at the map's width: 18 high at its font
     var G = gml(t, opt), R = G.R = resources(G), texts = [], users = {};
     G.ids.forEach(function (id) {
       labelsOf(G, id).icons.forEach(function (q) {
-        if (q[1].kind !== 'StateVariable') return;
+        if (q[1].kind !== 'StateVariable' || !shared(q[1])) return;   // one at the size its file gives keeps it (sbgnml_read)
         texts.push(q[1].text || ''); var r = q[0].getAttribute('iconData'); (users[r] = users[r] || []).push([q[0], G.node[id].box]);
       });
     });

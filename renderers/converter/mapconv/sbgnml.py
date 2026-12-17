@@ -770,17 +770,19 @@ def read(path, which=0):
         for p in g.findall(S + 'port'):
             port[p.get('id')] = i
             at_port[p.get('id')] = (num(p.get('x')), num(p.get('y')))
-        states, units, unit_at, sv_ids = [], [], [], []
+        states, units, unit_at, sv_ids, state_wh, unit_wh = [], [], [], [], [], []
         for c in g.findall(S + 'glyph'):
             cb = c.find(S + 'bbox')
+            wh = (num(cb.get('w')), num(cb.get('h'))) if cb is not None and cb.get('w') and cb.get('h') and num(cb.get('w')) > 0 and num(cb.get('h')) > 0 else None
             if c.get('class') == 'state variable':
                 st = c.find(S + 'state')
                 v, var = (st.get('value') or '', st.get('variable') or '') if st is not None else ('', '')
                 cx, cy = num(cb.get('x')) + num(cb.get('w')) / 2, num(cb.get('y')) + num(cb.get('h')) / 2
                 states.append((v + ('@' + var if var else ''), (cx - x - w / 2) / w, (cy - y - h / 2) / h))
-                sv_ids.append(c.get('id'))
+                sv_ids.append(c.get('id')); state_wh.append(wh)
             elif c.get('class') == 'unit of information' and (text(c) or cls != 'biological activity'):
                 units.append(text(c))  # with its place on the border, as a state variable's
+                unit_wh.append(wh)
                 unit_at.append(((num(cb.get('x')) + num(cb.get('w')) / 2 - x - w / 2) / w, (num(cb.get('y')) + num(cb.get('h')) / 2 - y - h / 2) / h) if cb is not None and w and h else None)
         n = [int(u[2:]) for u in units if re.fullmatch(r'N:\d+', u)]
         lab = g.find(S + 'label')
@@ -828,7 +830,7 @@ def read(path, which=0):
                         labels=[OPERATORS[cls]] if kind == 'Operator' else [text(g)],
                         fill=colour(fill.get(oid), defs), grad=grads.get(fill.get(oid)), line=colour(line.get(oid), defs),
                         weight=weight.get(oid),
-                        states=states, units=units, unit_at=unit_at,
+                        states=states, units=units, unit_at=unit_at, state_wh=state_wh, unit_wh=unit_wh,
                         count=(n[0] if n else 2) if cls.endswith(' multimer') else 1,
                         label_at=(num(lb.get('x')) - x, num(lb.get('y')) - y) if kind == 'Compartment' and lb is not None else None,
                         label_wh=(num(lb.get('w')), num(lb.get('h'))) if kind == 'Compartment' and lb is not None and lb.get('w') and lb.get('h') and num(lb.get('w')) > 0 and num(lb.get('h')) > 0 else None,

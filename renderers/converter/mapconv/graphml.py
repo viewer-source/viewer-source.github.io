@@ -314,15 +314,17 @@ def write(diagram, soft=False):
     resources, rid, size = [], {}, {}
     sv_texts = [txt for d in N.values() for txt, _, _ in d.states]
 
-    def resource(kind, text, small=None, weight=None):  # one icon per kind, text, font size and border width, shared as yEd shares them
-        key = (kind, text, small, weight)
+    def resource(kind, text, small=None, weight=None, wh=None):  # one icon per kind, text, font size, border width and own size, shared as yEd shares them
+        key = (kind, text, small, weight, wh)
         if key not in rid:
             r = copy.deepcopy(res_tpl[kind]); rid[key] = str(len(rid) + 1); r.set('id', rid[key])
             gn = r.find('.//y:GenericNode', NS)
             # a state variable as state_width gives it, 18 high; a unit of information 16 high; text 10,
             # centred. Another size from the source kept, the icon grown or shrunk with it
             k = (small or 10) / 10
-            if kind == 'StateVariable':
+            if wh:  # the size the source file gives it (SBGN-ML), as drawn there
+                w, h = float(wh[0]), float(wh[1])
+            elif kind == 'StateVariable':
                 w, h = state_width(sv_texts, text) * k, 18.0 * k
             else:
                 w, h = float(math.ceil(max(len(text), 3) * ICON_CHAR * k + 8 * k)), 16.0 * k  # at least N:2's box (25 x 16), so an empty unit is one to type into
@@ -419,10 +421,11 @@ def write(diagram, soft=False):
             sp = etree.SubElement(gn, Y + 'StyleProperties')
             etree.SubElement(sp, Y + 'Property', {'class': 'java.lang.Boolean', 'name': 'com.yworks.sbgn.style.inverse', 'value': 'true'} if d.way == 'left'
                              else {'class': 'java.lang.String', 'name': 'com.yworks.sbgn.style.orientation', 'value': d.way})
-        icons = [('StateVariable', txt, rx, ry) for txt, rx, ry in d.states]
-        icons += [('UnitOfInformation', u, rx, ry) for u, rx, ry in unit_places(d)]
-        for kind, txt, rx, ry in icons:
-            il = copy.deepcopy(icon); il.set('iconData', resource(kind, txt, d.small, d.small_weight))
+        own = lambda l, k: l[k] if k < len(l) else None
+        icons = [('StateVariable', txt, rx, ry, own(d.state_wh, k)) for k, (txt, rx, ry) in enumerate(d.states)]
+        icons += [('UnitOfInformation', u, rx, ry, own(d.unit_wh, k)) for k, (u, rx, ry) in enumerate(unit_places(d))]
+        for kind, txt, rx, ry, wh in icons:
+            il = copy.deepcopy(icon); il.set('iconData', resource(kind, txt, d.small, d.small_weight, wh))
             p = il.find('.//y:SmartNodeLabelModelParameter', NS)
             p.set('nodeRatioX', repr(float(rx))); p.set('nodeRatioY', repr(float(ry)))
             iw, ih = size[il.get('iconData')]  # the label is the icon, centred on its point of the border

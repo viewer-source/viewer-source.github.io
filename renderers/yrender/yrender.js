@@ -930,10 +930,15 @@
     PARENT_INK = stroke ? stroke[0] : '#000000';   // its state variables and units take its border colour, and its name colour for their text (iconSvg, unitText)
     var main = kids(r, Y, 'NodeLabel').filter(function (lab) { return !get(lab, 'iconData') && get(lab, 'hasText') !== 'false' && get(lab, 'visible') !== 'false' && pyStrip(itertext(lab)); })[0];
     PARENT_TEXT = unitText((main && get(main, 'textColor')) || '#000000', PARENT_INK);
+    // a complex's name on its bottom edge goes up above a state variable or unit on that edge, so neither hides the other
+    var under = k === 'Complex' ? kids(r, Y, 'NodeLabel').filter(function (lab) { return get(lab, 'visible') !== 'false' && get(lab, 'iconData'); })
+      .map(function (lab) { return labelPlace(lab, x, y, w, h); }).filter(function (b) { return b && b[1] < y + h && b[1] + b[3] > y + h; }) : [];
     kids(r, Y, 'NodeLabel').forEach(function (lab) {
       if (get(lab, 'visible') === 'false') return;
       var box = rl === 'compartment' && isCompName(lab) ? compName(lab, x, y, w, h, stroke ? stroke[1] : 0) : labelPlace(lab, x, y, w, h);
       if (!box) { if (get(lab, 'iconData') || pyStrip(itertext(lab))) refuse(where, 'label without a position'); return; }
+      if (under.length && !get(lab, 'iconData') && (get(lab, 'modelPosition') || '')[0] === 'b')
+        under.forEach(function (b) { if (b[0] < box[0] + box[2] && b[0] + b[2] > box[0] && b[1] < box[1] + box[3]) box = [box[0], b[1] - box[3], box[2], box[3]]; });
       var ax = box[0], ay = box[1], lw = box[2], lh = box[3];
       self.boxes.push([ax, ay, lw, lh]);
       var pn = k === 'Process' && !get(lab, 'iconData') && get(lab, 'hasText') !== 'false' && !PROCESS_SIGN.test(pyStrip(itertext(lab)) || '?');   // a process's name (not its sign): not drawn (rules.md, Process names)

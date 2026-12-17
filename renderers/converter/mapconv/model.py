@@ -21,6 +21,8 @@ class Node:
     weight: float = None  # a compartment's outline width, where the file gives one (yEd, SBGN-ML), kept on conversion
     states: list = field(default_factory=list)  # state variables: (text, rx, ry), place as offset from the centre in node widths and heights
     units: list = field(default_factory=list)   # units of information: ct:gene, N:4, ...
+    state_wh: list = field(default_factory=list)  # each state variable's own size (w, h) where the file gives one (SBGN-ML), by its index in states, else None
+    unit_wh: list = field(default_factory=list)  # each unit's own size (w, h) where the file gives one (SBGN-ML), by its index in units, else None
     unit_at: list = field(default_factory=list)  # each unit's place where the file gives one, by its index in units: (rx, ry) as a state's, None
     count: int = 1     # multimer: number of units (2 when drawn as a multimer without N:x)
     label_at: tuple = None  # compartment: top left of its name, relative to the box
