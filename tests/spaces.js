@@ -27,6 +27,8 @@
 //  18. A Website row's Make a copy, Move to and Delete map (book/website-editing.md): each done on its working map,
 //      its public version following the map, the row at once; each undone by Cmd+Z.
 //  19. A search keeps the tabs in sight and reads the tab chosen; the other tab clicked repeats it there. Run after 3.
+//  20. The website window: on E in Website, each time; Cancel back to view mode, Edit goes on; Don't show this again
+//      turns it off, its row in Settings, Messages shows then, unticked, and ticking it brings the window back. Run after 15.
 //  16. The GitHub tab emptied by deleting its last map: the tabs stay, GitHub chosen, Deleted in sight; Cmd+Z brings it back
 //      there.
 //   No script error.
@@ -50,7 +52,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var ID4 = 'spacetest-sbgn', PN4 = 'spacetest-sbgn-public', sbTpl = null, sbText = '';   // 12: an SBGN-ML pair
   var ID3 = 'spacetest-same'; D.files['maps/' + ID3 + '.xml'] = text; D.files['maps/' + ID3 + '.md'] = page0('Space test same', 'public: "' + ID3 + '"\npublished: "' + c0 + '"\n'); commit('same');   // published under its own ID (10)
   var head = function () { return D.commits[D.commits.length - 1]; };
-  var mk = async function (tok) {
+  var mk = async function (tok, warn) {   // warn: the website window on (20); off for the other checks, which test what comes after it
     var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
     if (process.env.PAGE) await page.route(function (u) { return u.origin + u.pathname === base.replace(/\/$/, '') + '/'; }, function (r) { r.fulfill({ status: 200, contentType: 'text/html', body: fs.readFileSync(process.env.PAGE, 'utf8') }); });   // PAGE: a built page with the working tree's atlas-app.html
@@ -103,6 +105,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
     });
     await page.goto(base + Q, { waitUntil: 'load' });
     if (tok) await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); });
+    if (!warn) await page.evaluate(function () { localStorage.setItem('atlas-remind-off', '{"site":1}'); });
     return page;
   };
   var list = async function (page) { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
@@ -378,6 +381,35 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await page.keyboard.press(mod + '+z'); await page.waitForTimeout(6000);
   ok('18. Cmd+Z: back again', !/deleted: /.test(front1()) && !!(await page.$('#m2-list .m2-map:not(.m2-binned)[data-id="' + PN + '"]')), front1());
   ok('18. nothing written to the site repository', !S.writes, S.writes);
+
+  // 20. the website window (book/website-editing.md, A window each time)
+  var p20 = await mk(true, true); await load(p20, PN); await list(p20);
+  var win20 = function () { return p20.evaluate(function () { var w = document.querySelector('.m2-sitewarn'); return w ? w.querySelector('p').textContent : ''; }); };
+  var ed20 = function () { return p20.evaluate(function () { return !!document.querySelector('.m2-editing'); }); };
+  var row20 = function () { return p20.evaluate(function () { var l = document.querySelector('#m2-setwin .m2-set-rm[data-rm="site"]'); return !l || l.hidden ? 'hidden' : l.querySelector('input').checked ? 'on' : 'off'; }); };
+  var e20 = async function () { await p20.mouse.click(700, 450); await p20.keyboard.press('e'); await p20.waitForTimeout(2500); };
+  ok('20. Settings before: no row for the website window', (await row20()) === 'hidden', await row20());
+  await e20();
+  ok('20. E on a website map: the window, its words', (await win20()) === 'This map is on the website. Visitors see each change a minute or two after it is saved.', await win20());
+  await p20.click('.m2-sitewarn .m2-say-no'); await p20.waitForTimeout(1500);
+  ok('20. Cancel: the window gone, back to view mode', !(await win20()) && !(await ed20()));
+  await e20();
+  ok('20. E again: the window again', !!(await win20()));
+  await p20.click('.m2-sitewarn .m2-say-yes'); await p20.waitForTimeout(1500);
+  ok('20. Edit: editing goes on', !(await win20()) && (await ed20()));
+  await e20(); await e20();
+  ok('20. leaving and E again: the window each time', !!(await win20()));
+  await p20.click('.m2-sitewarn input[type="checkbox"]'); await p20.click('.m2-sitewarn .m2-say-yes'); await p20.waitForTimeout(800);
+  var nt20 = await p20.evaluate(function () { var n = [].filter.call(document.querySelectorAll('.m2-mnote'), function (y) { return !y.hidden; })[0]; return n ? n.textContent : ''; });
+  ok('20. Don\'t show this again: editing, the note says where it comes back, the row shows unticked', (await ed20()) && nt20 === 'Turned off. Turn it on again in Settings, Messages.' && (await row20()) === 'off', nt20 + ' / ' + (await row20()));
+  await e20(); await e20();
+  ok('20. turned off: no window', !(await win20()) && (await ed20()));
+  await e20(); await list(p20); await p20.click('.m2-ri[data-win="set"]').catch(function () {}); await p20.waitForTimeout(500);
+  await p20.click('#m2-setwin .m2-set-rm[data-rm="site"] input').catch(function () {}); await p20.waitForTimeout(400);
+  ok('20. the row ticked in Settings: on, the row stays for the visit', (await row20()) === 'on', await row20());
+  await e20();
+  ok('20. on again: the window', !!(await win20()));
+  await p20.close();
 
   // 16. the GitHub tab emptied: the tabs stay, GitHub chosen with Deleted in sight; Cmd+Z brings the map back there
   ['maps/' + ID + '.xml', 'maps/' + ID + '.md', 'maps/' + ID3 + '.xml', 'maps/' + ID3 + '.md', 'maps/' + ID4 + '.sbgn', 'maps/' + ID4 + '.md'].concat(Object.keys(D.files).filter(function (f) { return /^maps\/copy-of-/.test(f); })).forEach(function (f) { delete D.files[f]; });   // the copy of 18 too
