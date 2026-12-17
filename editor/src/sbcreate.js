@@ -521,7 +521,7 @@ import { liveOff, sizeOff } from './live.js';
     // copy and paste (notes/copy-paste.md): the copy cut from the file as written now (sbgn_edit.clipOut), with the look
     // the GraphML gives its glyphs and arcs; the paste put into that file (clipIn), which becomes the file the map is
     // written from (sb.base, kept by the undo step), and the GraphML made again from it with the copied look
-    function sbWritten() {   // the file as written from the GraphML now, without Show sites' change; null for an SBML map
+    function sbWritten() {   // the file as written from the GraphML now; null for an SBML map
       srcEd();
       var L = shared.sbLast;
       return L && L[0] === shared.text && L[2] === shared.sb && isSb(L[1]) ? L[1] : null;

@@ -1070,7 +1070,7 @@ import { ask } from './say.js';
       for (var k = 2; nameTaken(title, group, F); k++) title = 'Unnamed map ' + k;
       file = title.toLowerCase().replace(/ /g, '-') + ext;
       for (k = 2; files.indexOf(file) >= 0; k++) file = title.toLowerCase().replace(/ /g, '-') + '-' + k + ext;   // the file's name apart from the map's: unique among all the reader's
-      var nv = V.notation ? V.notation.val : {}, ch = (nv.bind ? ' association="on"' : '') + (nv.clone ? ' clones="on"' : '');   // Settings, Notation: a new map's own choices
+      var nv = V.notation ? V.notation.val : {}, ch = (nv.bind ? ' association="on"' : '') + (nv.clone ? ' clones="on"' : '') + (nv.sitesShown ? ' sites="on"' : '');   // Settings, Notation: a new map's own choices
       if (fmt !== 'cd') text = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3">\n  <map id="' + NEW_ID + '" language="process description">\n' + (ch ? '    <extension><drawing xmlns="https://viewer-source.github.io/ns/drawing"' + ch + '/></extension>\n' : '') + '  </map>\n</sbgn>\n';
       return mineIn.then(function () { return fmt === 'cd' ? cdpy().then(function () { text = cdMk.empty({ id: 'untitled' }); }) : null; })
         .then(function () { return drawText(text); }).then(function (d) {

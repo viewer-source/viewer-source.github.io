@@ -193,7 +193,7 @@ a state variable or unit of information kept as a label icon, centred in the lab
 
 On a map from SBGN-ML its border and its text take its glyph's border colour and the colour of the glyph's name (the SBGN-ML reader keeps no colour of their own); its fill stays white. An activity's unit the same. A CellDesigner map keeps CellDesigner's black residues and units.
 
-A state variable with its site (P@Y) is drawn twice: as the file writes it, and its value alone (shown by Hide sites). The value alone is sized by valueWidth, the converter's rule for a state variable (graphml.py state_width): the values of a map's sites, up to 7 characters, share the widest one's width (its text with 0.35 of the height on each side, at least a circle), so P and an empty value are one shape on one map; a longer value as wide as it needs. The converter's rule replaced the count of characters (two or fewer a circle, else 5.4 a character plus 12), which switched shape between P and P@Y on one glyph and left the text of a site touching the outline (@ alone is 10.15 wide at 10, not 5.4).
+A state variable with its site (P@Y) is drawn once, as the file writes it: a map shows or hides its sites in its file (the edit panel's Show sites), never by a reader's setting.
 
 ## drawn
 
@@ -398,9 +398,7 @@ the arrow head at tip, pointing away from prev; returns (svg, how far the line s
 - `ACTS = True`: off by the caller (render(activities=False), the editor's plain look): activities drawn as their entities
 - Outlines: lists of ('M'|'L', x, y), ('Q', cx, cy, x, y), ('C', c1x, c1y, c2x, c2y, x, y), ('Z',)
 - ---- reading the GraphML ----
-- a state variable with its site (value@site): drawn twice, the whole text shown as the file has it (sv-site, the line
-- ends stopping at it) and the value alone in a circle sized for it (sv-value, hidden; shown by the viewer's Hide sites),
-- centred where the whole one is
+- a state variable with its site (value@site): drawn once, the whole text as the file has it
 - two sticks, not one line under the glyph: a glyph without fill (SBGN-ML's) would show it through;
 - one path when both are alike
 - inside the node's own group when a caller puts each node in one (the editor's way), so it moves with it

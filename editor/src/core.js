@@ -527,7 +527,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
     function atSite() {
       var n = !on && leftMoves && leftMoves.site === site ? leftMoves.n : undo.length;
-      return site.pending && (src() === site.pub || (!n && !site.fromDraft && (!shared.F.asRead || src() === site.base)));   // a file written otherwise than read with no move (SBGN-ML, as now seen: Show sites) is a change
+      return site.pending && (src() === site.pub || (!n && !site.fromDraft && (!shared.F.asRead || src() === site.base)));   // a file written otherwise than read with no move (SBGN-ML, its opening's fixes) is a change
     }
     // a map's change still waiting to be kept in this browser written now, while it is open (Back to the website's version
     // reads the draft next): resolves once every write before it is done
@@ -1623,7 +1623,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         var svg = r[0]; lastSvg = svg; lastFor = [shared.text, shared.F.beside(), site && site.id, shared.afSbgn];   // [3]: drawn in the SBGN AF view, never kept, saved or downloaded (drawing.js)
         if (!on && site && V.kept && V.kept.id === site.id && V.kept.text != null) {   // left before this redraw ended: the kept file and drawing as drawn, and on screen
           V.kept.text = src(); V.kept.svg = viewSvg(svg, shared.text);
-          V.kept.pic = document.importNode(new DOMParser().parseFromString(V.recolour(V.kept.svg), 'image/svg+xml').documentElement, true);
+          V.kept.pic = document.importNode(new DOMParser().parseFromString(V.kept.svg, 'image/svg+xml').documentElement, true);
           if (V.chosen && V.chosen.id === site.id && !V.grid.classList.contains('m2-editing')) V.put(V.chosen, true);   // the picture of before this change replaced where it is
         }
         if (!on && site && unsaved[site.id] && unsaved[site.id].site === site) unsaved[site.id].text = src();   // the same for moves not saved
@@ -1636,7 +1636,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         x0 = nx; y0 = ny; map.width = parseFloat(w[1]); map.height = parseFloat(w[2]);
         (function () {
           if (V.current !== map) return;
-          var rec = V.recolour(svg), dm = drawMemo && drawMemo.pic && drawMemo.rec === rec ? drawMemo : null;   // the page's elements made ahead, used once
+          var rec = svg, dm = drawMemo && drawMemo.pic && drawMemo.rec === rec ? drawMemo : null;   // the page's elements made ahead, used once
           var pic = dm ? dm.pic : document.importNode(new DOMParser().parseFromString(rec, 'image/svg+xml').documentElement, true);
           if (dm) dm.pic = null;
           pic.style.visibility = '';   // a drawing kept on leaving edit was hidden by the viewer while the site's picture loaded (else an empty map on going back to edit)
@@ -1716,7 +1716,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         edges2.forEach(function (a, i) { if (reSel.e.indexOf(a.id) >= 0) shared.selE.push(i); });
       }
       reSel = null; reGh = null;   // used by this start or not at all
-      map = { id: 'edit', title: openTitle || n, width: 0, height: 0, scale: 1, downloads: [], colours: true,   // drawn with the role classes (drawing.js, V.recolour): Settings' Map colours offered while editing
+      map = { id: 'edit', title: openTitle || n, width: 0, height: 0, scale: 1, downloads: [], colours: true,   // drawn with the role classes (drawing.js): Settings' Map colours offered while editing
         layoutOnly: !!(V.chosen && (V.chosen.site || V.chosen).layoutOnly) };   // the map's own limit kept while editing (V.level)
       if (same) {   // editing starts on the picture as it is: no redraw, the map stays where it is
         map.width = same.width; map.height = same.height; map.scale = same.scale; x0 = same.x0; y0 = same.y0;
@@ -1771,13 +1771,13 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         var pl = drawGraphml(shared.text); lastSvg = pl[0]; lastFor = [shared.text, null, site && site.id, false];
       }
       var vw = site && site.id && moved && !site.clashed ? viewGraphml(shared.text) : null;   // view mode's picture drawn as view mode draws the file (activities in SBGN's look)
-      if (vw) kpic = new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(V.img); }; im.src = URL.createObjectURL(new Blob([V.recolour(vw)], { type: 'image/svg+xml' })); });
+      if (vw) kpic = new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(V.img); }; im.src = URL.createObjectURL(new Blob([vw], { type: 'image/svg+xml' })); });
       // v: the list's version of the map as it is on leaving (a save of an earlier editing may have updated it while this
       // one ran): the kept drawing gives way only to a newer one, never to the picture of a version before its own
       if (site && site.id && moved && !site.clashed)   // not atSite(): a CellDesigner map's text follows a move only once drawn; a clash's version is kept beside it
         // sha: GitHub's version once this save is in; while it is still waiting or under way none (else the site's build of
         // the version before it counts as caught up, and the edited drawing gives way to the site's older picture)
-        V.kept = { sites: V.sites, id: site.id, v: V.byId[site.id] ? V.ver(V.byId[site.id]) : site.v, sha: saving || saveTimer || drawing ? null : site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: viewSvg(nowSvg(), shared.text), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
+        V.kept = { id: site.id, v: V.byId[site.id] ? V.ver(V.byId[site.id]) : site.v, sha: saving || saveTimer || drawing ? null : site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: viewSvg(nowSvg(), shared.text), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
       if (helpBox) help(false);
       on = false; drag = null; band = null; V.grid.classList.remove('m2-editing'); paint(); buttons();
       if (site && site.mine && !localTimer) V.refreshMine();   // its last version saved already: the list takes it (else local() does)
@@ -1832,12 +1832,12 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         if (el === V.img && el.tagName.toLowerCase() === 'svg' && el.querySelector('[data-e]')) {   // the page's drawing itself
           el.querySelectorAll('.m2-ed-copy').forEach(function (x) { x.remove(); });
           el.querySelectorAll('[data-n],[data-e]').forEach(function (x) { x.removeAttribute('transform'); x.style.display = ''; x.classList.remove('m2-ed-blue'); });
-          dm.rec = V.recolour(svg); dm.pic = el;
+          dm.rec = svg; dm.pic = el;
           return;
         }
         idle().then(function () {
           if (p.memo !== dm || on) return;
-          dm.rec = V.recolour(svg);
+          dm.rec = svg;
           dm.pic = document.importNode(new DOMParser().parseFromString(dm.rec, 'image/svg+xml').documentElement, true);
         });
       };
@@ -2069,7 +2069,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       }).then(function () {
         if (!still() || p.memo !== dm) throw 0;
         if (dm.own && dm.own.length >= 3e6) return;
-        dm.rec = V.recolour(dm.own || (dm.q ? dm.q[0] : dm.r[0]));   // the drawing as the page's elements, ready to put in
+        dm.rec = dm.own || (dm.q ? dm.q[0] : dm.r[0]);   // the drawing as the page's elements, ready to put in
         dm.pic = document.importNode(new DOMParser().parseFromString(dm.rec, 'image/svg+xml').documentElement, true);
       });
       mine.p.catch(function () { if (p.drawn === mine.p) p.drawn = null; });

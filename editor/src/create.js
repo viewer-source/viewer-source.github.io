@@ -212,7 +212,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // Settings, Notation, New maps start with (atlas-app.html, V.notation): the values a new map takes, and a map whose file
     // has no choice of its own. A page without it (an older page with this editor): none ticked
     var NT0;
-    function nt() { return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false }, preset: 'Default' }); }
+    function nt() { return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false, sitesShown: false }, preset: 'Default' }); }
     function strictWhy() { return within().sbgn && !mapStrict() ? 'Strict SBGN is set in Settings, Preferred environment' : 'Strict SBGN is ticked in the palette'; }
     function redWhy() { return 'Process Description only is ticked in the panel'; }
     // Strict SBGN, unticked by default (per map in this browser, `sbgn`): ticked, what is drawn from then on keeps to the
@@ -667,13 +667,13 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     // what a format's Show sites is given (F.sites on, set, typed): the editor's change, and on a map with no site the
     // choice kept per map in this browser (one undo step)
-    function sitesKept() { var k = palStore()[palId()]; return !!(k && k.sites === true); }
+    function sitesKept() { var k = palStore()[palId()]; return k && k.sites != null ? k.sites === true : !!nt().val.sitesShown; }   // none kept: Settings' New maps
     function sitesKeep(on) {
       palDid([PAL_KEY], function () {
         var all = palStore(), id = palId();
         if (!id) return;
         all[id] = Object.assign({}, all[id]);
-        if (on) all[id].sites = true; else delete all[id].sites;
+        all[id].sites = on;
         try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (e) {}
       });
     }
@@ -1604,19 +1604,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         if (!q) return;
         n[q[0]] = (n[q[0]] || 0) + 1;
         var w = num(l, 'width'), h = num(l, 'height');
-        if (q[0] === SV) w = svSeen(q[1], w, h);
         out.push([q[1], [b[0] + num(l, 'x') + num(l, 'width') / 2, b[1] + num(l, 'y') + num(l, 'height') / 2], [w, h], q[0], n[q[0]] - 1]);
       });
       return out;
-    }
-    // the width a state variable is drawn at: with sites hidden, value@site shows the value alone in a box sized for it,
-    // centred where the whole one is (yrender icon_svg), so it is selected, hit and spaced as drawn
-    function svSeen(txt, w, h) {
-      var ls = txt.split('\n');
-      while (ls.length > 1 && !ls[ls.length - 1].trim()) ls.pop();
-      if (V.sites || ls.length > 1 || ls[0].indexOf('@') < 0) return w;
-      var n = ls[0].split('@')[0].length, kk = h / 18;
-      return Math.min(w, n <= 2 ? 18 * kk : Math.ceil(n * 5.4 * kk + 12 * kk));
     }
     function nameOf(i) {
       var r = realizerOf(nodes2[i].el), l = r && Array.prototype.filter.call(r.children, function (c) { return c.localName === 'NodeLabel' && !c.getAttribute('iconData'); })[0];
@@ -1829,7 +1819,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var inside = function (b, R) { var cx = b.left + b.width / 2, cy = b.top + b.height / 2; return cx >= R[0] && cx <= R[2] && cy >= R[1] && cy <= R[3]; };
       return Array.prototype.filter.call(g.querySelectorAll('text:not(.m2-af-ut)'), function (t) {   // not an activity's unit text of the SBGN AF view
         if (t.closest('[data-n]') !== g) return false;   // a member's own drawing, if nested, is not this node's text
-        if (!t.getClientRects().length) return false;   // not drawn (a site hidden by Show sites)
+        if (!t.getClientRects().length) return false;   // not drawn
         var b = t.getBoundingClientRect();
         return j == null ? !svs.some(function (q) { return inside(b, rect(q)); }) : inside(b, rect(svs[j]));
       });

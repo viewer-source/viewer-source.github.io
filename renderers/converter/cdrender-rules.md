@@ -125,7 +125,7 @@ CellDesigner draws every residue of the protein, an empty circle where the speci
 
 ## site_name
 
-shown as the file has it (sv-site), hidden only by the viewer's Hide sites, as yrender's state variable's site
+shown as the file has it, a text of class residue-name (read by tools/truth/minerva_truth.js, E5); a map hiding its sites keeps them in its notes (cd_make sitesOut), so no name is drawn
 
 - `label = st.get('structuralState')`: an ellipse 12 wider than its 10 px text on each side
 - `self.text(label, px, py + 3, size=9)`: drawn at 9 (CellDesigner 4.4 PDF); the ellipse is sized from the text width at 10

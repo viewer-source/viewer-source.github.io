@@ -247,13 +247,15 @@ import { sbJoinEnds } from './sbjoin.js';
     // (sbgn_edit sitesOut, sitesIn); the row ticked while any is drawn, on a map with none the file's own choice
     // (sites on the drawing extension; none: unticked). A click moves every site one way, or on a map with none sets the
     // choice: one undo step. A site typed on a map that hides them is kept hidden
-    var sitesMemo;   // [file, ticked]
+    var sitesMemo;   // [file, its sites, its choices]
+    function sitesNew() { return !!(V.notation && V.notation.val.sitesShown); }   // Settings, Notation, New maps: Sites shown
     function sitesOk() { return !!shared.sb && !!sbJs && !!sbJs.sitesState && isSb(shared.sb.base || ''); }
     function sitesOn() {
       if (!sitesOk()) return false;
       var s = srcEd();
-      if (!sitesMemo || sitesMemo[0] !== s) { var st = { drawn: false, hidden: false }, ch = {}; try { st = sbJs.sitesState(s); ch = sbJs.choices(s); } catch (e) {} sitesMemo = [s, st.drawn || (!st.hidden && ch.sites === true)]; }
-      return sitesMemo[1];
+      if (!sitesMemo || sitesMemo[0] !== s) { var st = { drawn: false, hidden: false }, ch = {}; try { st = sbJs.sitesState(s); ch = sbJs.choices(s); } catch (e) {} sitesMemo = [s, st, ch]; }
+      var S = sitesMemo[1], C = sitesMemo[2];
+      return S.drawn || (!S.hidden && (C.sites != null ? C.sites === true : sitesNew()));   // a file with no choice: Settings' New maps
     }
     function sitesSet(on) {
       if (!sitesOk() || sitesOn() === on) return false;
@@ -261,7 +263,7 @@ import { sbJoinEnds } from './sbjoin.js';
       try {
         st = sbJs.sitesState(s); ch = sbJs.choices(s);
         f2 = st.drawn || st.hidden ? (on ? sbJs.sitesIn(s) : sbJs.sitesOut(s)) : s;
-        if (ch.sites != null || !(st.drawn || st.hidden)) f2 = sbJs.setChoice(f2, 'sites', on ? 'on' : (st.drawn || st.hidden) ? 'off' : null);   // a map with none: unticked is no choice written
+        if (ch.sites != null || !(st.drawn || st.hidden)) f2 = sbJs.setChoice(f2, 'sites', on ? 'on' : (st.drawn || st.hidden || sitesNew()) ? 'off' : null);   // a map with none: unticked is no choice written, unless Settings ticks it
         t2 = f2 === s ? shared.text : sbJs.graphml(f2, shared.text);
       } catch (err) { warn('Not changed (' + (err && err.message || err) + ').'); return false; }
       if (f2 === s) return false;
@@ -286,7 +288,7 @@ import { sbJoinEnds } from './sbjoin.js';
         undoPut: function (t) { if (shared.sb && t.b && shared.sb.base !== t.b) { shared.sb.base = t.b; shared.sbLast = null; } return t.g; },
         pasteNo: function (c) { return shared.sb && !isSb(shared.sb.base) ? 'Not pasted (an SBML map takes layout changes only).' : c && c.fmt !== 'sbgn' ? 'Not pasted. Paste it into a map of the same format (' + c.said + ' to SBGN-ML comes later).' : 'Not pasted (this page edits the layout only).'; },   // why no paste (create.js clipWhy); the paste itself: sbcreate.js
         sites: { ok: sitesOk, on: sitesOn, set: sitesSet, full: sitesFull, typed: sitesTyped },   // Show sites, the map's row (create.js sitesRow)
-        asRead: true,   // the history and the picture on screen are of the file as read, before the opening put its sites back
+        asRead: true,   // the history and the picture on screen are of the file as read, before the opening's fixes (lines at complex members, a first layout)
         // opening: the GraphML of its text, from the build's (g0) where the text matches it, else the reader's (sbOwn); its
         // sites are left where the file keeps them (a state variable's site, or a line in the notes written by an
         // earlier version): the map is drawn as its file says; the moves written back at once, so a file whose moves

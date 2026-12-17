@@ -88,7 +88,7 @@ export var shared = {};
 //              when the opening was left (still() false). GraphML: at once, the file itself
 //   base       the file the GraphML edited was read from, kept with a point to go back to (core.js good, the history)
 //              and put back with it: { keep(), put(b) } (SBGN-ML: shared.sb.base); none: nothing kept
-//   asRead     the history and the picture on screen are of the file as read (SBGN-ML, its sites put back after), so with no
+//   asRead     the history and the picture on screen are of the file as read (SBGN-ML, its opening's fixes after), so with no
 //              move the file written may differ from it, a change (core.js atSite)
 //   drawOwn(t, g0, keep)  a reader's own map drawn for the list (core.js drawText): a promise of the SVG, or null when
 //              the format cannot draw this text

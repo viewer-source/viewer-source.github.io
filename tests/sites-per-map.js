@@ -4,7 +4,8 @@
 // moves every site one way (SBGN-ML: a state variable's site, or a site kept on its glyph), one undo step; back byte for
 // byte where the file started in the editor's form; on a map with no site it sets only the choice. Typing on a map hiding
 // its sites shows the whole text and keeps a typed site hidden; its value typed alone takes the site out. An opened file
-// keeps its sites as written. No script error.
+// keeps its sites as written. Settings has no Hide sites (its key removed) and, under New maps, Sites shown, unticked by
+// default; ticked, a map with no site and no choice of its own opens ticked. No script error.
 // SBGN-ML: the camk files of notes/check-files (shown and hidden) and a test-set map with no site; CellDesigner: a kept test
 // map with sites, the same hidden and a map with one protein (made here); GraphML: notes/check-files' eNOS (its sites in
 // PTM), a yEd file with labels P@S1 and a yEd glycolysis with none; all added by Add map from file.
@@ -108,6 +109,12 @@ function viewerHunks(dir) {   // the working tree's changes to the page, applied
 
 
   await page.goto(base, { waitUntil: 'load' });
+
+  console.log('-- Settings');
+  await page.evaluate(function () { localStorage.setItem('atlas-hide-sites', 'on'); });
+  await page.goto(base, { waitUntil: 'load' }); await page.waitForTimeout(1500);
+  ok('no Hide sites, the old key removed', !(await page.$('#m2-set-hsites')) && (await page.evaluate(function () { return localStorage.getItem('atlas-hide-sites'); })) === null);
+  ok('Notation, New maps: Sites shown, unticked by default', (await page.$eval('#m2-setwin input[data-n="sitesShown"]', function (c) { return c.checked === false && /Sites shown/.test(c.parentNode.textContent); }).catch(function () { return false; })));
 
   console.log('-- SBGN-ML, a file showing its sites');
   var shownFile = path.join(CHECK, 'sites-shown-camk-v01.sbgn'), disk = fs.readFileSync(shownFile, 'utf8');
@@ -229,6 +236,18 @@ function viewerHunks(dir) {   // the working tree's changes to the page, applied
   await flip();
   var z2 = await file();
   ok('a click: the site drawn, the notes as before', (await row()).on && /name="Y705"/.test(z2) && !/PTM:|Residue sites:/.test(z2));
+
+  console.log('-- Settings, Sites shown ticked: a map with no site and no choice of its own');
+  await page.evaluate(function () { localStorage.setItem('atlas-notation', JSON.stringify({ val: { sitesShown: true } })); });
+  var cdNone2 = path.join(tmp, 'no-sites-v02.xml'); fs.copyFileSync(cdNone, cdNone2);
+  await page.goto(base, { waitUntil: 'load' });
+  await OM.byFile(page, base, cdNone2); await edit();
+  r = await row();
+  ok('CellDesigner: the row ticked', r && r.seen && r.on, JSON.stringify(r));
+  await flip();
+  ok('a click: unticked, kept for the map', !(await row()).on);
+  await page.evaluate(function () { localStorage.removeItem('atlas-notation'); });
+  await page.goto(base, { waitUntil: 'load' });
 
   console.log('-- GraphML, a file hiding its sites (state variables P, the sites in the node property PTM)');
   var SE = require(path.join(here, 'renderers/converter/sbgn_edit.js')), gOpt = { DOMParser: DP };

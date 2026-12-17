@@ -421,14 +421,14 @@
     return '<g class="sbgn-clone">' + s + '</g>';
   }
   function inset(lab, a) { var v = get(lab, a + 'Inset'); return pyFloat(v || 2); }
-  function textLines(lab, x, y, w, h, where, rl, align, text, tcol) {   // text: drawn in place of the label's own; tcol: a colour in place of the label's
+  function textLines(lab, x, y, w, h, where, rl, align, tcol) {   // tcol: a colour in place of the label's
     rl = rl || 'page';
     var size = pyFloat(get(lab, 'fontSize'));
     if (!has(FONT_STYLES, get(lab, 'fontStyle'))) { refuse(where, 'font style ' + get(lab, 'fontStyle')); return ''; }
     if (get(lab, 'underlinedText') === 'true' || pyFloat(get(lab, 'rotationAngle') || 0)) { refuse(where, 'underlined or rotated label'); return ''; }
     align = align || get(lab, 'alignment') || 'center';
     if (align !== 'center' && align !== 'left' && align !== 'right') { refuse(where, 'label alignment ' + align); return ''; }
-    var lines = text != null ? text.split('\n') : leadText(lab) ? itertext(lab).split('\n') : [];
+    var lines = leadText(lab) ? itertext(lab).split('\n') : [];
     while (lines.length && !pyStrip(lines[lines.length - 1]) && lines.length > 1) lines.pop();
     if (!lines.length || !lines.join('')) return '';
     var F = fontOf(lab), asc = F[0] * size, lh = F[1] * size, family = F[2];
@@ -544,22 +544,6 @@
     var reads = function (c) { return 1.05 / (lum(c) + 0.05) >= 3; };
     return reads(name) ? name : reads(border) ? border : '#000000';
   }
-  // a site's value alone (Hide sites), as the converter sizes a state variable (graphml.py state_width, at 18 high and
-  // text 10): the values of a map's sites, up to SV_SHORT characters, share the widest one's width, its text with 0.35
-  // of the height on each side, at least a circle; a longer value as wide as it needs. Measured once a drawing (reset with errors)
-  var SV_SHORT = 7, svValueW = null;
-  function valueWidth(doc, val) {
-    var need = function (t) { return Math.max(18, Math.ceil(textWidth(t, 10) + 0.7 * 18)); }, short = function (t) { return Array.from(t).length <= SV_SHORT; };
-    if (svValueW === null) {
-      var w = 18;
-      iter(doc.documentElement, Y, ['GenericNode']).forEach(function (gn) {
-        if (get(gn, 'configuration') !== 'com.yworks.sbgn.StateVariable') return;
-        kids(gn, Y, 'NodeLabel').forEach(function (il) { var t = leadText(il) ? itertext(il).split('\n')[0] : ''; if (t.indexOf('@') >= 0 && short(t.split('@')[0])) w = Math.max(w, need(t.split('@')[0])); });
-      });
-      svValueW = w;
-    }
-    return short(val) ? svValueW : Math.max(svValueW, need(val));
-  }
   function iconSvg(res, lab, x, y, w, h, where, aux) {
     var gn = res ? iter(res, Y, ['GenericNode', 'ShapeNode'])[0] || null : null;
     if (!gn) { refuse(where, 'label icon is not a node'); return ''; }
@@ -570,20 +554,9 @@
     if (FROM_SBGN && fs[1] && fs[1][1] === 1) fs[1] = [fs[1][0], SV(PARENT_W)];   // from its glyph's border, unless the file gives its own width other than 1 (the converter keeps it on the icon), drawn as given
     if (FROM_SBGN && fs[1]) fs[1] = [PARENT_INK, fs[1][1]];   // its glyph's border colour, the text its glyph's name colour (unitText; the SBGN-ML reader keeps no colour of their own); the fill stays white
     var labs = kids(gn, Y, 'NodeLabel').filter(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false'; });
-    var drawn = function (ix, iw, text, aux) {
-      var c = outline(k, ix, iy, iw, ih, new Map());
-      if (aux && (k === 'StateVariable' || k === 'UnitOfInformation')) aux.push(polygon(c));
-      return shapeSvg(c, fs[0], fs[1]) + labs.map(function (il) { return textLines(il, ix, iy, iw, ih, where, 'white', 'center', text, FROM_SBGN ? PARENT_TEXT : null); }).join('');
-    };
-    var lines = k === 'StateVariable' && labs.length === 1 && leadText(labs[0]) ? itertext(labs[0]).split('\n') : [''];
-    while (lines.length > 1 && !pyStrip(lines[lines.length - 1])) lines.pop();   // as textLines drops them
-    if (lines.length > 1 || lines[0].indexOf('@') < 0) return drawn(ix, iw, null, aux);
-    // a state variable with its site (value@site): drawn twice, the whole text shown as the file has it (sv-site) and the
-    // value alone in a circle sized for it (sv-value, hidden; shown by the viewer's Hide sites), centred where the whole
-    // one is (icon_svg in rules.md); the line ends stop at the whole one
-    var val = lines[0].split('@')[0], kk = ih / 18;
-    var sw = Math.min(iw, valueWidth(res.ownerDocument, val) * kk);
-    return '<g class="sv-site">' + drawn(ix, iw, null, aux) + '</g><g class="sv-value" display="none">' + drawn(ix + (iw - sw) / 2, sw, val) + '</g>';
+    var c = outline(k, ix, iy, iw, ih, new Map());
+    if (aux && (k === 'StateVariable' || k === 'UnitOfInformation')) aux.push(polygon(c));
+    return shapeSvg(c, fs[0], fs[1]) + labs.map(function (il) { return textLines(il, ix, iy, iw, ih, where, 'white', 'center', FROM_SBGN ? PARENT_TEXT : null); }).join('');
   }
 
   // an activity's unit of information: its box as the editor gives it (sbgn_edit.js afUnitBox, the master: 0.3 of the
@@ -1231,7 +1204,7 @@
   // the drawing of a GraphML (its text, or a parsed document): { svg, errors, ports }; nothing thrown for what it cannot draw
   function render(src, opt) {
     opt = opt || {};
-    errors = []; svValueW = null; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false;
+    errors = []; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false;
     var doc = typeof src === 'string' ? new (root.DOMParser || opt.DOMParser)().parseFromString(src, 'application/xml') : src;
     var m = new YMap(doc, opt), svg = m.svg();
     return { svg: svg, errors: errors.slice(), ports: m.ports };   // ports: each process's and gate's two, for the editor (JavaScript only)
@@ -1245,7 +1218,7 @@
   // (its nodes and bend points by the same step) is left out: its group, shifted as a whole, is already right
   function live(src, opt) {
     opt = opt || {};
-    var setG = function () { errors = []; svValueW = null; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false; };
+    var setG = function () { errors = []; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false; };
     setG();
     var doc = typeof src === 'string' ? new (root.DOMParser || opt.DOMParser)().parseFromString(src, 'application/xml') : src.cloneNode(true);
     var m = new YMap(doc, { groups: true, circles: opt.circles });
@@ -1353,7 +1326,7 @@
   // map cannot be drawn. one(src, id, opt): the same for a single element
   function elements(src, opt) {
     opt = Object.assign({}, opt || {}, { groups: true });
-    errors = []; svValueW = null; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false;
+    errors = []; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false;
     var doc = typeof src === 'string' ? new (root.DOMParser || opt.DOMParser)().parseFromString(src, 'application/xml') : src;
     var m = new YMap(doc, opt), byE = {};
     if (errors.length) return null;

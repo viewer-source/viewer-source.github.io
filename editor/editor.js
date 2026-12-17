@@ -2417,6 +2417,9 @@
     return m;
   }
   var sitesMemo;
+  function sitesNew() {
+    return !!(V.notation && V.notation.val.sitesShown);
+  }
   function sitesOk() {
     return !!shared.sb && !!sbJs && !!sbJs.sitesState && isSb(shared.sb.base || "");
   }
@@ -2430,9 +2433,10 @@
         ch = sbJs.choices(s);
       } catch (e) {
       }
-      sitesMemo = [s, st.drawn || !st.hidden && ch.sites === true];
+      sitesMemo = [s, st, ch];
     }
-    return sitesMemo[1];
+    var S = sitesMemo[1], C = sitesMemo[2];
+    return S.drawn || !S.hidden && (C.sites != null ? C.sites === true : sitesNew());
   }
   function sitesSet(on2) {
     if (!sitesOk() || sitesOn() === on2) return false;
@@ -2441,7 +2445,7 @@
       st = sbJs.sitesState(s);
       ch = sbJs.choices(s);
       f2 = st.drawn || st.hidden ? on2 ? sbJs.sitesIn(s) : sbJs.sitesOut(s) : s;
-      if (ch.sites != null || !(st.drawn || st.hidden)) f2 = sbJs.setChoice(f2, "sites", on2 ? "on" : st.drawn || st.hidden ? "off" : null);
+      if (ch.sites != null || !(st.drawn || st.hidden)) f2 = sbJs.setChoice(f2, "sites", on2 ? "on" : st.drawn || st.hidden || sitesNew() ? "off" : null);
       t2 = f2 === s ? shared.text : sbJs.graphml(f2, shared.text);
     } catch (err) {
       warn("Not changed (" + (err && err.message || err) + ").");
@@ -2540,7 +2544,7 @@
       sites: { ok: sitesOk, on: sitesOn, set: sitesSet, full: sitesFull, typed: sitesTyped },
       // Show sites, the map's row (create.js sitesRow)
       asRead: true,
-      // the history and the picture on screen are of the file as read, before the opening put its sites back
+      // the history and the picture on screen are of the file as read, before the opening's fixes (lines at complex members, a first layout)
       // opening: the GraphML of its text, from the build's (g0) where the text matches it, else the reader's (sbOwn); its
       // sites are left where the file keeps them (a state variable's site, or a line in the notes written by an
       // earlier version): the map is drawn as its file says; the moves written back at once, so a file whose moves
@@ -11553,7 +11557,7 @@
     for (var k = 2; nameTaken(title, group, F); k++) title = "Unnamed map " + k;
     file = title.toLowerCase().replace(/ /g, "-") + ext2;
     for (k = 2; files.indexOf(file) >= 0; k++) file = title.toLowerCase().replace(/ /g, "-") + "-" + k + ext2;
-    var nv = V.notation ? V.notation.val : {}, ch = (nv.bind ? ' association="on"' : "") + (nv.clone ? ' clones="on"' : "");
+    var nv = V.notation ? V.notation.val : {}, ch = (nv.bind ? ' association="on"' : "") + (nv.clone ? ' clones="on"' : "") + (nv.sitesShown ? ' sites="on"' : "");
     if (fmt2 !== "cd") text = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3">\n  <map id="' + NEW_ID + '" language="process description">\n' + (ch ? '    <extension><drawing xmlns="https://viewer-source.github.io/ns/drawing"' + ch + "/></extension>\n" : "") + "  </map>\n</sbgn>\n";
     return mineIn.then(function() {
       return fmt2 === "cd" ? cdpy().then(function() {
@@ -16215,7 +16219,7 @@
   }
   var NT0;
   function nt() {
-    return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false }, preset: "Default" });
+    return V.notation || NT0 || (NT0 = { val: { sbgn: false, rn: true, cdc: false, prot: false, bind: false, clone: false, sitesShown: false }, preset: "Default" });
   }
   function strictWhy() {
     return within().sbgn && !mapStrict() ? "Strict SBGN is set in Settings, Preferred environment" : "Strict SBGN is ticked in the palette";
@@ -16814,15 +16818,14 @@
   }
   function sitesKept() {
     var k = palStore()[palId()];
-    return !!(k && k.sites === true);
+    return k && k.sites != null ? k.sites === true : !!nt().val.sitesShown;
   }
   function sitesKeep(on2) {
     palDid([PAL_KEY], function() {
       var all = palStore(), id = palId();
       if (!id) return;
       all[id] = Object.assign({}, all[id]);
-      if (on2) all[id].sites = true;
-      else delete all[id].sites;
+      all[id].sites = on2;
       try {
         localStorage.setItem(PAL_KEY, JSON.stringify(all));
       } catch (e) {
@@ -18331,17 +18334,9 @@
       if (!q) return;
       n[q[0]] = (n[q[0]] || 0) + 1;
       var w = num(l, "width"), h = num(l, "height");
-      if (q[0] === SV) w = svSeen(q[1], w, h);
       out.push([q[1], [b[0] + num(l, "x") + num(l, "width") / 2, b[1] + num(l, "y") + num(l, "height") / 2], [w, h], q[0], n[q[0]] - 1]);
     });
     return out;
-  }
-  function svSeen(txt, w, h) {
-    var ls = txt.split("\n");
-    while (ls.length > 1 && !ls[ls.length - 1].trim()) ls.pop();
-    if (V.sites || ls.length > 1 || ls[0].indexOf("@") < 0) return w;
-    var n = ls[0].split("@")[0].length, kk = h / 18;
-    return Math.min(w, n <= 2 ? 18 * kk : Math.ceil(n * 5.4 * kk + 12 * kk));
   }
   function nameOf(i) {
     var r = realizerOf(nodes2[i].el), l = r && Array.prototype.filter.call(r.children, function(c) {
@@ -25312,7 +25307,7 @@
     if (!on && site && V.kept && V.kept.id === site.id && V.kept.text != null) {
       V.kept.text = src();
       V.kept.svg = viewSvg(svg, shared.text);
-      V.kept.pic = document.importNode(new DOMParser().parseFromString(V.recolour(V.kept.svg), "image/svg+xml").documentElement, true);
+      V.kept.pic = document.importNode(new DOMParser().parseFromString(V.kept.svg, "image/svg+xml").documentElement, true);
       if (V.chosen && V.chosen.id === site.id && !V.grid.classList.contains("m2-editing")) V.put(V.chosen, true);
     }
     if (!on && site && unsaved[site.id] && unsaved[site.id].site === site) unsaved[site.id].text = src();
@@ -25335,7 +25330,7 @@
     map.height = parseFloat(w[2]);
     (function() {
       if (V.current !== map) return;
-      var rec = V.recolour(svg), dm = drawMemo && drawMemo.pic && drawMemo.rec === rec ? drawMemo : null;
+      var rec = svg, dm = drawMemo && drawMemo.pic && drawMemo.rec === rec ? drawMemo : null;
       var pic = dm ? dm.pic : document.importNode(new DOMParser().parseFromString(rec, "image/svg+xml").documentElement, true);
       if (dm) dm.pic = null;
       pic.style.visibility = "";
@@ -25467,7 +25462,7 @@
       scale: 1,
       downloads: [],
       colours: true,
-      // drawn with the role classes (drawing.js, V.recolour): Settings' Map colours offered while editing
+      // drawn with the role classes (drawing.js): Settings' Map colours offered while editing
       layoutOnly: !!(V.chosen && (V.chosen.site || V.chosen).layoutOnly)
     };
     if (same2) {
@@ -25540,10 +25535,10 @@
       im.onerror = function() {
         res(V.img);
       };
-      im.src = URL.createObjectURL(new Blob([V.recolour(vw)], { type: "image/svg+xml" }));
+      im.src = URL.createObjectURL(new Blob([vw], { type: "image/svg+xml" }));
     });
     if (site && site.id && moved && !site.clashed)
-      V.kept = { sites: V.sites, id: site.id, v: V.byId[site.id] ? V.ver(V.byId[site.id]) : site.v, sha: saving || saveTimer || drawing ? null : site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: viewSvg(nowSvg(), shared.text), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
+      V.kept = { id: site.id, v: V.byId[site.id] ? V.ver(V.byId[site.id]) : site.v, sha: saving || saveTimer || drawing ? null : site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: viewSvg(nowSvg(), shared.text), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
     if (helpBox) help(false);
     on = false;
     drag = null;
@@ -25618,13 +25613,13 @@
           x.style.display = "";
           x.classList.remove("m2-ed-blue");
         });
-        dm.rec = V.recolour(svg);
+        dm.rec = svg;
         dm.pic = el;
         return;
       }
       idle().then(function() {
         if (p.memo !== dm || on) return;
-        dm.rec = V.recolour(svg);
+        dm.rec = svg;
         dm.pic = document.importNode(new DOMParser().parseFromString(dm.rec, "image/svg+xml").documentElement, true);
       });
     };
@@ -25939,7 +25934,7 @@
     }).then(function() {
       if (!still() || p.memo !== dm) throw 0;
       if (dm.own && dm.own.length >= 3e6) return;
-      dm.rec = V.recolour(dm.own || (dm.q ? dm.q[0] : dm.r[0]));
+      dm.rec = dm.own || (dm.q ? dm.q[0] : dm.r[0]);
       dm.pic = document.importNode(new DOMParser().parseFromString(dm.rec, "image/svg+xml").documentElement, true);
     });
     mine2.p.catch(function() {
