@@ -25,7 +25,9 @@ function viewerHunks() {
   return out;
 }
 (async function () {
-  var b = await chromium.launch(), page = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+  var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } });
+  await ctx.addInitScript(function () { try { localStorage.setItem('atlas-remind-off', '{"site":1}'); } catch (e) {} });   // the website window (siteAsk) kept off: this test edits the map as its owner
+  var page = await ctx.newPage();
   var errs = [], bad = 0;
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { d.accept().catch(function () {}); });
