@@ -27,7 +27,7 @@
 //  18. A Website row's Make a copy, Move to and Delete map (book/website-editing.md): each done on its working map,
 //      its public version following the map, the row at once; each undone by Cmd+Z.
 //  19. A search keeps the tabs in sight and reads the tab chosen; the other tab clicked repeats it there. Run after 3.
-//  20. The website window: on E in Website, each time; Cancel back to view mode, Edit goes on; Don't show this again
+//  20. The website window: on E in Website, each time; no buttons, the cross, Escape or a click beside it close it and editing goes on; Don't show this again recorded when ticked
 //      turns it off, its row in Settings, Messages shows then, unticked, and ticking it brings the window back. Run after 15.
 //  16. The GitHub tab emptied by deleting its last map: the tabs stay, GitHub chosen, Deleted in sight; Cmd+Z brings it back
 //      there.
@@ -391,15 +391,18 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('20. Settings before: no row for the website window', (await row20()) === 'hidden', await row20());
   await e20();
   ok('20. E on a website map: the window, its words', (await win20()) === 'This map is on the website. Visitors see each change a minute or two after it is saved.', await win20());
-  await p20.click('.m2-sitewarn .m2-say-no'); await p20.waitForTimeout(1500);
-  ok('20. Cancel: the window gone, back to view mode', !(await win20()) && !(await ed20()));
-  await e20();
-  ok('20. E again: the window again', !!(await win20()));
-  await p20.click('.m2-sitewarn .m2-say-yes'); await p20.waitForTimeout(1500);
-  ok('20. Edit: editing goes on', !(await win20()) && (await ed20()));
+  ok('20. no buttons but the cross, nothing focused', await p20.evaluate(function () { var w = document.querySelector('.m2-sitewarn'); return w.querySelectorAll('button').length === 1 && !!w.querySelector('.m2-ask-x') && !w.contains(document.activeElement); }));
+  ok('20. no focus ring anywhere: the cross focused draws no outline', await p20.evaluate(function () { var x = document.querySelector('.m2-sitewarn .m2-ask-x'); x.focus(); var o = getComputedStyle(x).outlineStyle; x.blur(); return o === 'none'; }));
+  await p20.click('.m2-sitewarn .m2-ask-x'); await p20.waitForTimeout(1500);
+  ok('20. the cross: the window gone, editing goes on', !(await win20()) && (await ed20()));
   await e20(); await e20();
   ok('20. leaving and E again: the window each time', !!(await win20()));
-  await p20.click('.m2-sitewarn input[type="checkbox"]'); await p20.click('.m2-sitewarn .m2-say-yes'); await p20.waitForTimeout(800);
+  await p20.keyboard.press('Escape'); await p20.waitForTimeout(800);
+  ok('20. Escape: the window gone, editing goes on', !(await win20()) && (await ed20()));
+  await e20(); await e20();
+  await p20.click('.m2-sitewarn input[type="checkbox"]'); await p20.waitForTimeout(300);
+  ok('20. ticked: recorded at once, the window still open', !!(await win20()) && await p20.evaluate(function () { try { return /"site"/.test(localStorage.getItem('atlas-remind-off') || ''); } catch (e) { return false; } }));
+  await p20.mouse.click(30, 30); await p20.waitForTimeout(800);
   var nt20 = await p20.evaluate(function () { var n = [].filter.call(document.querySelectorAll('.m2-mnote'), function (y) { return !y.hidden; })[0]; return n ? n.textContent : ''; });
   ok('20. Don\'t show this again: editing, the note says where it comes back, the row shows unticked', (await ed20()) && nt20 === 'Turned off. Turn it on again in Settings, Messages.' && (await row20()) === 'off', nt20 + ' / ' + (await row20()));
   await e20(); await e20();
