@@ -837,6 +837,7 @@ page, so its styles keep the base they were made on).
      (set in the script), and its lower edge
      can be dragged down to the whole window without the header, by the separator under it where a style turns it on */
   #m2-view { position: relative; width: 100%; height: 504px; min-height: 300px; max-height: calc(100vh / var(--zoom, 1) - var(--m2-below-view, 56px)); overflow: hidden; box-sizing: border-box; border: 1px solid var(--m2-frame); border-radius: var(--m2-radius); background: var(--m2-bg); cursor: default; touch-action: none; user-select: none; }
+  #m2-view.m2-site-edit::after { content: ''; position: absolute; inset: 0; border: 3px solid var(--m2-accent); border-radius: inherit; pointer-events: none; z-index: 20; }   /* editing a map visitors see: the map window framed in blue (book/website-look-2.html, A) */
   #m2-view.m2-drag { cursor: grabbing; }
   #m2-area { position: absolute; left: 0; top: 0; display: none; box-sizing: border-box; border: 1.5px solid #9aa0a6; background: none; pointer-events: none; }   /* as the editor's area being selected */
   /* full screen: the map alone, the annotation over its right side */
@@ -6085,6 +6086,7 @@ page, so its styles keep the base they were made on).
       var bar = document.getElementById('m2-keepbar'), v = document.getElementById('m2-view'), m = keepMap();
       remindRows(); safariCheck();
       var up = grid.classList.contains('m2-editing') && hasToken() && spacesFlow() && !!m && ((isHeld(m) && !m.liveRefused) || !inMine(m) || m.publishedAt === 'live');   // the owner editing a map visitors see: a website map (its row, a Tests map, its working version gone live)
+      v.classList.toggle('m2-site-edit', up);
       if (up && !siteWas && remindOn('site')) siteAsk();
       siteWas = up;
       var on = keepsHere() && atRisk(m) && keepDue() && remindOn('bar') && keepShut().indexOf(m.id) < 0;

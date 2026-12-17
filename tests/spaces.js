@@ -394,9 +394,10 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('20. no buttons but the cross, nothing focused', await p20.evaluate(function () { var w = document.querySelector('.m2-sitewarn'); return w.querySelectorAll('button').length === 1 && !!w.querySelector('.m2-ask-x') && !w.contains(document.activeElement); }));
   ok('20. no focus ring anywhere: the cross focused draws no outline', await p20.evaluate(function () { var x = document.querySelector('.m2-sitewarn .m2-ask-x'); x.focus(); var o = getComputedStyle(x).outlineStyle; x.blur(); return o === 'none'; }));
   await p20.click('.m2-sitewarn .m2-ask-x'); await p20.waitForTimeout(1500);
-  ok('20. the cross: the window gone, editing goes on', !(await win20()) && (await ed20()));
-  await e20(); await e20();
-  ok('20. leaving and E again: the window each time', !!(await win20()));
+  var frame20 = function () { return p20.evaluate(function () { var v = document.getElementById('m2-view'); return v.classList.contains('m2-site-edit') && parseFloat(getComputedStyle(v, '::after').borderTopWidth) >= 2; }); };
+  ok('20. the cross: the window gone, editing goes on, the map window framed in blue', !(await win20()) && (await ed20()) && (await frame20()));
+  await e20(); var fr20 = await frame20(); await e20();
+  ok('20. leaving: no frame; E again: the window each time', !fr20 && !!(await win20()));
   await p20.keyboard.press('Escape'); await p20.waitForTimeout(800);
   ok('20. Escape: the window gone, editing goes on', !(await win20()) && (await ed20()));
   await e20(); await e20();
