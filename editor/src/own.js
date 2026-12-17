@@ -103,7 +103,8 @@ import { ask } from './say.js';
     function upSet(ps) { var s = new Set(); ps.forEach(function (p) { if (!p) return; s.add(p); V.gAbove(p).forEach(function (u) { s.add(u); }); }); return s; }   // the paths and every group holding them
     function groupsNow() {   // once per list made: the reader's groups on this page (a group of the site's, one holding only groups too, is the site's), and the paths the group checks read
       var sl = V.siteList || [];
-      gk = { site: upSet(sl.map(function (m) { return m.group || ''; })), now: upSet(sl.map(function (m) { var g = V.movedOf(m.id); return g === null ? m.group || '' : g; })) };
+      var kept = ghGsList();   // the GitHub tab's groups kept when empty: the data repository's, as its maps' groups
+      gk = { site: upSet(sl.map(function (m) { return m.group || ''; }).concat(kept)), now: upSet(sl.map(function (m) { var g = V.movedOf(m.id); return g === null ? m.group || '' : g; })) };
       groupsHere = mineGroups().filter(function (g) { return !gk.site.has(g); });
       gk.mine = upSet(groupsHere);
       return groupsHere;
@@ -127,7 +128,7 @@ import { ask } from './say.js';
     var gAllMemo;
     function gAll() {   // every group's path the list knows, the groups holding groups too; made once per list (or change of the reader's groups)
       if (gAllMemo && gAllMemo.maps === V.maps) return gAllMemo.all;
-      var ns = (V.siteList || []).map(function (m) { var g = V.movedOf(m.id); return g === null ? m.group || '' : g; }).concat(mineGroups(), V.listGroups()), all = Array.from(upSet(ns));
+      var ns = (V.siteList || []).map(function (m) { var g = V.movedOf(m.id); return g === null ? m.group || '' : g; }).concat(mineGroups(), ghGsList(), V.listGroups()), all = Array.from(upSet(ns));
       gAllMemo = { maps: V.maps, all: all, low: new Set(all.map(function (g) { return g.toLowerCase(); })) };
       return all;
     }
@@ -187,6 +188,8 @@ import { ask } from './say.js';
     function remap(fn) {   // fn(path): its new path, or null where it stays. Gives what an undo needs
       var gh = !!(repo() && token()), log = { gs: mineGroups(), recs: {}, moved: {}, pages: {}, pubs: {}, ex: [], order: V.orderNow(), closed: Object.assign({}, V.closed) }, sent = [], pubs = {};
       var path = function (g) { var n = fn(g); return n === null ? g : n; };
+      var kept = ghGsList();   // the GitHub tab's groups kept when empty follow their paths, on GitHub
+      if (kept.some(function (g) { return fn(g) !== null; })) { log.ghgs = kept.slice(); ghGsSet(ghGsUniq(kept.map(path)).filter(function (g) { return !ownGroup(g); }), true); }   // into a group of this browser's: its name never written to GitHub
       mineGroupsSet(log.gs.map(path).filter(function (g, i, a) { return g && a.indexOf(g) === i; }));
       log.packed = packedGroups.slice(); log.gone = goneRead();   // the groups packed once and the places of groups deleted follow their paths too
       packedGroups = packedGroups.map(path).filter(function (g, i, a) { return g && a.indexOf(g) === i; }); packedSaved(); mgMemo = null;
@@ -210,6 +213,7 @@ import { ask } from './say.js';
     }
     function unmap(log) {   // remap undone: everything as the log found it
       mineGroupsSet(log.gs);
+      if (log.ghgs) ghGsSet(log.ghgs, true);
       if (log.packed) { packedGroups = log.packed; packedSaved(); mgMemo = null; goneWrite(log.gone); }
       Object.keys(log.recs).forEach(function (id) { var r = mine[id]; if (r) { r.group = log.recs[id]; minePut(r).catch(function () {}); } });
       var back = [], pubs = {};
@@ -292,6 +296,8 @@ import { ask } from './say.js';
       V.groupsOrder(to);
       var gs = mineGroups(), rank = function (x) { var i = to.indexOf(x); return i < 0 ? 1e6 + gs.indexOf(x) : i; };
       mineGroupsSet(gs.slice().sort(function (a, b) { return rank(a) - rank(b); }));
+      var kept = ghGsList(), rk = function (x) { var i = to.indexOf(x); return i < 0 ? 1e6 + kept.indexOf(x) : i; };   // the GitHub tab's kept groups in the new order, on GitHub
+      if (kept.length) ghGsSet(kept.slice().sort(function (a, b) { return rk(a) - rk(b); }), true);
     }
     function besideAfter(g) {   // the group after g among those beside it, null when g is the last
       var d = V.groupOrder(), up = gUp(g), k = d.indexOf(g);
@@ -306,16 +312,22 @@ import { ask } from './say.js';
     function renameGroup(was, inside) {   // was: the group renamed; none: a new group, at the top or inside the group `inside`
       if (naming) naming(true);   // the open field ends first: it rebuilds the list, so the heading is looked up after it
       var box = document.getElementById('m2-list'), at = null, fresh = null;
+      var ghNew = !was && privOn() && !(inside && ownGroup(inside)), ghWas = null;   // made on GitHub (the data repository's groups, maps/groups.json): a site of private maps with a token, not inside a group of this browser's
       if (!was) {
         if (inside && V.closed[inside]) { delete V.closed[inside]; V.saveClosed(); }
         fresh = was = gJoin(inside || '', 'New group');
         for (var k = 2; groupTaken(was); k++) was = fresh + ' ' + k;
         fresh = was;
-        mineGroupsSet([was].concat(mineGroups()));
+        if (ghNew) {   // first of the GitHub tab's groups, or first inside `inside`; written once named
+          ghWas = ghGs && ghGs.repo === repo() ? ghGs.groups.slice() : [];   // as kept, put back if no name is given
+          var now = ghGsNow(), gi = inside ? now.indexOf(inside) + 1 : 0;
+          ghGsKeep(now.slice(0, gi).concat([was], now.slice(gi)), undefined, true);
+        } else mineGroupsSet([was].concat(mineGroups()));
         V.refreshMine();
       }
+      var unmade = function () { if (ghNew) ghGsKeep(ghWas); else mineGroupsSet(mineGroups().filter(function (g) { return g !== fresh; })); };
       if (!(at = box.querySelector('.m2-group:not(.m2-bin):not(.m2-link-group)[data-group="' + CSS.escape(was) + '"]'))) {   // not in sight (a search): no new group left behind
-        if (fresh) { mineGroupsSet(mineGroups().filter(function (g) { return g !== fresh; })); V.refreshMine(); }
+        if (fresh) { unmade(); V.refreshMine(); }
         return;
       }
       var up = gUp(was), path = function (v) { return gJoin(up, cleanName(v)); };
@@ -323,7 +335,14 @@ import { ask } from './say.js';
       inPlace(at, { cls: 'm2-group-edit', max: 60, value: gLeaf(was), label: 'Name of the group', bad: why,
         end: function (v) {
           var to = v && !why(v) ? path(v) : null;
-          if (fresh && !to) return mineGroupsSet(mineGroups().filter(function (g) { return g !== fresh; }));
+          if (fresh && !to) return unmade();
+          if (fresh && ghNew) {   // a new group of GitHub's: written under the name typed, one step
+            var made = ghGs.groups.map(function (g) { return g === fresh ? to : g; });
+            ghGsKeep(ghWas);
+            ghGsSet(made);
+            listDid(function () { return ghGsSet(made.filter(function (g) { return g !== to; })); }, function () { return ghGsSet(made); });
+            return;
+          }
           if (fresh) {   // a new group: made under the name typed, one step
             if (to !== fresh) mineGroupsSet(mineGroups().map(function (g) { return g === fresh ? to : g; }));
             listDid(function () { removeGroup(to); }, function () { groupBack(to, 0); });
@@ -449,7 +468,7 @@ import { ask } from './say.js';
       }
       // items.last: put by the viewer under its own entries too, so Delete map is the menu's last line
       var dg = t && !m && tg && !t.dataset.bin ? groupMaps(tg, gh) : null;   // Delete group: its maps into Deleted, each remembering its group
-      if (dg && (dg.length || (onGroup && !inGroup(tg, true).length))) (items.last = items.last || []).push(['Delete group', function () { deleteGroupU(tg, dg); }]);
+      if (dg && (dg.length || ((onGroup || ghGsList().some(function (x) { return gIn(x, tg); })) && !inGroup(tg, true).length))) (items.last = items.last || []).push(['Delete group', function () { deleteGroupU(tg, dg); }]);
       if (m && canDelete(m, gh)) items.last = [['Delete map', function () { binU([m]); }, false, DEL_KEY]];   // one on the site already: with a token, its page there too
       return items;
     }
@@ -2463,7 +2482,8 @@ import { ask } from './say.js';
         return binFileWrite(function (o) { a.ids.forEach(function (id) { if (a.on) o[id] = { deleted: a.date, written: at }; else delete o[id]; }); },
           (a.on ? 'Deleted in the viewer: ' : 'Restored in the viewer: ') + a.ids.join(', '), 0).then(function () { return at; });
       },
-      erase: function (a) { return siteErase(a.ids, a.gone); }
+      erase: function (a) { return siteErase(a.ids, a.gone); },
+      groups: function (a) { return ghGsWrite(a.groups, 'Groups changed in the viewer', 0); }
     };
     }
     // one tab sends at a time; a send that never answers lets the others go after a minute (taken as no connection:
@@ -2538,6 +2558,7 @@ import { ask } from './say.js';
     }
     function opUndone(op, e) {   // refused when sent by a later round: the list back to how GitHub has it, said once
       var a = op.args;
+      if (op.kind === 'groups') { if (ghGs) { ghGs.sha = ''; ghGsWrote.at = 0; } privSoon(); return 'the groups (' + (e && e.message ? e.message : e) + ')'; }   // read again from GitHub
       (op.ids || []).forEach(function (id) {
         V.pageSent(id, null);
         if (op.kind === 'group' || (op.kind === 'front' && a.spec.set && 'group' in a.spec.set)) V.setMoved(id, null);
@@ -2652,6 +2673,89 @@ import { ask } from './say.js';
         if (!r.ok) throw ghErr(r.status);
       });
     }
+    // The GitHub tab's groups (a site of private maps, with a token): a group exists through its maps' group: lines and
+    // through maps/groups.json ({ "groups": [paths in the list's order] }), so a group emptied by Move to, a drag or
+    // Delete map stays, with No maps yet, until Delete group; a group made there (Add group, New group inside) is one of
+    // them, so the maps moved into it are written to their pages. The file is written whole (the GitHub tab's groups as
+    // the list orders them, the empty ones in their places), through the outbox (kind groups), and read with the maps'
+    // listing (privRead); kept in this browser for the next load (GHGS_KEY). build.py reads no .json in maps/ but
+    // deleted.json
+    var GHGS_FILE, GHGS_KEY, ghGs;
+    function __run33() {   // run at start, in order (__start)
+    GHGS_FILE = 'maps/groups.json'; GHGS_KEY = 'atlas-gh-groups';
+    ghGs = (function () { try { var o = JSON.parse(localStorage.getItem(GHGS_KEY) || 'null'); return o && Array.isArray(o.groups) ? o : null; } catch (e) { return null; } })();
+    }
+    function ghGsOn() { return privOn() && !!ghGs && ghGs.repo === repo(); }
+    function ghGsList() { return ghGsOn() ? ghGs.groups : []; }
+    function ghGsKeep(groups, sha, passing) {   // the groups as known now (sha: the file's, when read from GitHub); passing: a new group still being named, not kept for the next load
+      ghGs = { repo: repo(), groups: groups, sha: sha !== undefined ? sha : ghGs && ghGs.repo === repo() ? ghGs.sha : null };
+      gAllMemo = null;
+      if (!passing) try { localStorage.setItem(GHGS_KEY, JSON.stringify(ghGs)); } catch (e) {}
+    }
+    var ghGsWrote;   // { shas: the file's shas this browser wrote, at: when it last wrote }: a listing read before GitHub has the write leaves the groups as written
+    function __run34() {   // run at start, in order (__start)
+    ghGsWrote = { shas: {}, at: 0 };
+    }
+    function ghGsUniq(a) { return a.filter(function (g, i) { return g && a.indexOf(g) === i; }); }
+    function ghGsDrop() { ghGs = null; try { localStorage.removeItem(GHGS_KEY); } catch (e) {} }
+    // the GitHub tab's groups in the list's order: those of the data repository's maps (the groups holding them too), the
+    // kept ones where the file has them, after the group before them there
+    function ghGsNow() {
+      var out = [], add = function (g, at) { if (g && out.indexOf(g) < 0) out.splice(at == null ? out.length : at, 0, g); };
+      V.maps.forEach(function (m) { if (m.priv && !m.mine && !m.binned && m.group && !ownGroup(m.group)) { V.gAbove(m.group).forEach(function (u) { add(u); }); add(m.group); } });
+      var kept = ghGsList();
+      kept.forEach(function (g, i) {
+        if (out.indexOf(g) >= 0) return;
+        for (var j = i - 1, at = 0; j >= 0; j--) { var k = out.indexOf(kept[j]); if (k >= 0) { at = k + 1; while (at < out.length && gIn(out[at], kept[j])) at++; break; } }
+        add(g, at);
+      });
+      return out;
+    }
+    function ghGsSet(groups, quiet) {   // the groups written to GitHub (a change of nothing writes nothing); quiet: the caller draws the list
+      if (!privOn()) return Promise.resolve();
+      if (ghGs && ghGs.repo === repo() && ghGs.groups.join('\n') === groups.join('\n')) return Promise.resolve();
+      ghGsKeep(groups.slice());
+      ghGsWrote.at = Date.now();
+      if (!quiet) V.refreshMine();
+      return opSend('groups', { groups: groups.slice() }, []).catch(function (e) { warn('Groups changed in this browser only. Not on GitHub (' + (e && e.message ? e.message : e) + ').'); });
+    }
+    // before a change that may empty a group of the GitHub tab: what the groups are now, so the emptied one keeps its place
+    function ghGsBefore() { return privOn() ? ghGsNow() : null; }
+    function ghGsAfter(before) { if (before) ghGsSet(ghGsMerge(before, ghGsNow())); }
+    function ghGsMerge(a, b) {   // a's groups in a's order, b's new ones after the group before them in b
+      var out = a.slice();
+      b.forEach(function (g, i) { if (out.indexOf(g) >= 0) return; var k = i ? out.indexOf(b[i - 1]) : -1; out.splice(k + 1, 0, g); });
+      return out;
+    }
+    function ghGsWrite(groups, message, tries) {
+      return api('/contents/' + GHGS_FILE + '?ref=main').then(function (r) { return r.status === 404 ? {} : ghJson(r); }).then(function (d) {
+        return api('/contents/' + GHGS_FILE, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: message, content: b64(JSON.stringify({ groups: groups }, null, 1) + '\n'), sha: d.sha || undefined, branch: 'main' }) });
+      }).then(function (r) {
+        if ((r.status === 409 || r.status === 422) && tries < 3) return new Promise(function (ok) { setTimeout(ok, 500 * (tries + 1)); }).then(function () { return ghGsWrite(groups, message, tries + 1); });
+        if (!r.ok) throw ghErr(r.status);
+        return r.json().then(function (j) {
+          var sha = j && j.content ? j.content.sha : null;
+          if (sha) ghGsWrote.shas[sha] = 1;
+          ghGsWrote.at = Date.now();
+          if (ghGs && ghGs.repo === repo() && ghGs.groups.join('\n') === groups.join('\n')) ghGsKeep(groups, sha);
+        }, function () {});
+      });
+    }
+    function ghGsRead(f) {   // privRead: maps/groups.json from the listing (f, or none), read when its sha is new; changes waiting to be sent win
+      var waiting = opsWait.filter(function (o) { return o.kind === 'groups'; }).pop();
+      if (waiting) { if (!ghGsOn() || ghGs.groups.join('\n') !== waiting.args.groups.join('\n')) { ghGsKeep(waiting.args.groups.slice()); return true; } return false; }
+      if (f && ghGsWrote.shas[f.sha]) { if (ghGsOn() && ghGs.sha !== f.sha && ghGs.sha && ghGsWrote.shas[ghGs.sha]) return false; }   // its own write: nothing to read
+      else if (Date.now() - ghGsWrote.at < 300000) return false;   // GitHub's listing may still give the file of before a write of this browser's (privText): read again once it has settled
+      if (!f) { var had = ghGsList().length; if (!ghGs || ghGs.repo !== repo() || ghGs.sha) ghGsKeep([], null); return had > 0; }
+      if (ghGs && ghGs.repo === repo() && ghGs.sha === f.sha) return false;
+      return privText(f.path, f.sha).then(function (t) {
+        var o = null; try { o = JSON.parse(t); } catch (e) {}
+        var gs = o && Array.isArray(o.groups) ? o.groups.filter(function (g) { return typeof g === 'string' && g; }) : [];
+        var changed = !ghGsOn() || ghGs.groups.join('\n') !== gs.join('\n');
+        ghGsKeep(gs, f.sha);   // a file that is not JSON: read as none, not read again until it changes
+        return changed;
+      }).catch(function () { return false; });
+    }
     var pbWait;
     function __run23() {   // run at start, in order (__start)
     pbWait = {};
@@ -2711,23 +2815,25 @@ import { ask } from './say.js';
       return inSightGroup(name, true).filter(function (m) { return canDelete(m, gh) && !(editing && V.chosen.id === m.id) && (!seen || seen.indexOf(m.id) >= 0); });   // the groups inside it too
     }
     function deleteGroupU(name, ms) {   // its maps and those of the groups inside it into Deleted; the reader's groups among them go once nothing is left in them (a map refused stays, with its group)
-      var gs = mineGroups(), shut = Object.assign({}, V.closed), ks = ms.map(listKey);
+      var gs = mineGroups(), shut = Object.assign({}, V.closed), ks = ms.map(listKey), gsWas = ghGsBefore();   // gsWas: the GitHub tab's groups, the deleted one and those inside it among them
+      var ghGo = function () { if (gsWas) ghGsSet(ghGsMerge(gsWas, ghGsNow()).filter(function (g) { return !gIn(g, name) || inGroup(g, true).length; })); };   // gone from the kept groups, but one holding a map refused
       var empty = function (any) {
         groupsHere.filter(function (g) { return gIn(g, name); }).reverse().forEach(function (g) {   // the deepest first
           if (!inGroup(g, true).length) { if (any) groupGo(g); else removeGroup(g); }
         });
       };
       if (ms.length) nextOrStay(ms.map(function (m) { return m.id; }), ks);   // the map shown among them stays, in Deleted opened (its group has no map left)
-      var fwd = Promise.resolve(ms.length ? binMany(ms) : null).then(function () { empty(ms.length); });
+      var fwd = Promise.resolve(ms.length ? binMany(ms) : null).then(function () { empty(ms.length); ghGo(); });
       listDid(function () {
         return fwd.then(function () {
           gs.forEach(function (g) { if (gIn(g, name) && mineGroups().indexOf(g) < 0) goneSet(g, null); });
           mineGroupsSet(gs);
+          if (gsWas) ghGsSet(gsWas);
           Object.keys(shut).forEach(function (k) { if (gIn(k, name)) V.closed[k] = shut[k]; }); V.saveClosed();
           V.refreshMine();
           return restoreKeys(ks);
         });
-      }, function () { fwd = Promise.resolve(ks.length ? binKeys(ks, true) : null).then(function () { empty(ks.length); }); return fwd; });
+      }, function () { fwd = Promise.resolve(ks.length ? binKeys(ks, true) : null).then(function () { empty(ks.length); ghGo(); }); return fwd; });
       return fwd;
     }
     // Cmd+Delete (Ctrl+Delete elsewhere; Delete or Backspace, the Mac's delete key) on the map shown, with the list in
@@ -3176,7 +3282,8 @@ import { ask } from './say.js';
       var ks = ms.map(listKey), ed = edited(ks);
       nextOrStay(rowIds || ms.map(function (m) { return m.id; }), ks);   // the map being edited: editing ends first (its waiting save sent), then it goes into Deleted
       // its last move kept in this browser and its folder first, so that write never lands after the move into Deleted
-      var fwd = (ed ? keptFlush(ed) : Promise.resolve()).then(function () { return many ? binMany(ms) : bin(ms[0]); });
+      var gsWas = ghGsBefore();   // a group of the GitHub tab emptied by the delete stays
+      var fwd = (ed ? keptFlush(ed) : Promise.resolve()).then(function () { return many ? binMany(ms) : bin(ms[0]); }).then(function (r) { ghGsAfter(gsWas); return r; });
       listDid(function () { return fwd.then(function () { return restoreKeys(ks); }); }, function () { return binKeys(ks, true); });
       return fwd;
     }
@@ -3210,7 +3317,8 @@ import { ask } from './say.js';
         var m = V.byId[id], s = (V.siteList || []).filter(function (x) { return x.id === id; })[0];
         return { id: id, g: m ? m.group || '' : '', name: m ? mapName(m) : '', mv: V.movedOf(id), s: !mine[id] && s, page: !mine[id] && !!m && gh && canRename(m, true) && !ownGroup(g || '') };
       });
-      var fwd = (ids.length > 1 ? moveMany(ids, g, before) : moveTo(ids[0], g, before)).then(function () { was.forEach(function (w) { w.pw = pageWas[w.id]; delete pageWas[w.id]; }); o2 = V.orderNow(); });
+      var gsWas = ghGsBefore();   // a group of the GitHub tab emptied by the move stays
+      var fwd = (ids.length > 1 ? moveMany(ids, g, before) : moveTo(ids[0], g, before)).then(function () { was.forEach(function (w) { w.pw = pageWas[w.id]; delete pageWas[w.id]; }); o2 = V.orderNow(); ghGsAfter(gsWas); });
       return { fwd: fwd, undo: function () {
         return fwd.then(function () {
           return was.reduce(function (p, w) {
@@ -3343,6 +3451,7 @@ import { ask } from './say.js';
         var cl = {};
         (Array.isArray(x[2]) ? x[2] : []).forEach(function (f) { if (f.type === 'file') cl[f.name] = f.sha; });
         files.forEach(function (f) { if (/\.md$/.test(f.name)) md[f.name.slice(0, -3)] = f.sha; });
+        var gsNews = ghGsRead(files.filter(function (f) { return f.type === 'file' && f.name === 'groups.json'; })[0]);   // the groups kept when empty
         // in the build's order (its GraphML maps, CellDesigner maps, then SBGN-ML maps; SBML maps, which it does not draw, last), so of two files of one id the
         // later is taken, as the build writes its entry last
         var maps = files.filter(function (f) { return f.type === 'file' && /\.(graphml|xml|sbgn|sbml)$/.test(f.name) && !/-sbml\.xml$/.test(f.name); })
@@ -3386,7 +3495,11 @@ import { ask } from './say.js';
           return Promise.all(Object.keys(now).map(click));
         }).then(function () {
           if (!privOn()) return privOff(false);   // disconnected meanwhile
-          privShow(now, news || st.news || Object.keys(had).length !== Object.keys(now).length, st.missing);
+          return Promise.resolve(gsNews).then(function (gsChanged) {
+            var was = privSig;
+            privShow(now, news || st.news || Object.keys(had).length !== Object.keys(now).length, st.missing);
+            if (gsChanged && privSig === was) V.refreshMine();   // only the groups changed: the list drawn again for them
+          });
         });
       });
       p.catch(function () {}).then(function () { if (privRun === p) privRun = null; });
@@ -3472,7 +3585,7 @@ import { ask } from './say.js';
       clearTimeout(privPollT); privPollT = null; privSig = ''; privNow = null;
       if (privShown) { privShown = false; V.setPrivate([]); }
       Object.keys(privURLs).forEach(function (id) { privLetGo(privURLs[id]); delete privURLs[id]; });
-      if (drop && !V.publishAll) V.draftDo('readwrite', function (st) { return st.delete(PRIV_KEY); }, 'folder').catch(function () {});
+      if (drop && !V.publishAll) { V.draftDo('readwrite', function (st) { return st.delete(PRIV_KEY); }, 'folder').catch(function () {}); ghGsDrop(); }
     }
     var own;
     function __run29() {   // run at start, in order (__start)
@@ -3492,7 +3605,7 @@ import { ask } from './say.js';
     // what the viewer asks of this part (the list's entries and groups, a map's record)
     own = {
       read: function () { return mineIn; },
-      here: groupsNow, groups: function () { return groupsHere; }, order: mineGroups,   // order: every group the reader made, on the site or not, in their order
+      here: groupsNow, groups: function () { return groupsHere; }, order: mineGroups, kept: ghGsList,   // kept: the GitHub tab's groups that stay when empty; order: every group the reader made, on the site or not, in their order
       withMine: withMine, addPaint: addPaint, isGroup: ownGroup, movable: movable, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, groupMove: groupMove, groupCan: groupCan, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, webItems: webItems, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
       rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, goLive: goLive, isLive: isLive, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
       tool: { kind: function (id) { return fmtOf(V.byId[id] || {}); }, name: function (id) { var m = V.byId[id]; return m ? mapName(m) : ''; }, text: function (id) { var m = V.byId[id]; return m ? textNow(m) : Promise.reject(new Error('the map is no longer in the list')); }, add: fromTool }   // what a tool's run is handed (tools.js)
@@ -3501,5 +3614,5 @@ import { ask } from './say.js';
     mineIn.then(function () { projRecs(); });   // the projects from zips, for the list's top level mark
     }   // connected: the reader's maps kept in this browser go to GitHub
 
-    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); }   // the part's statements, in their order
+    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); __run33(); __run34(); }   // the part's statements, in their order
     export { diskDir, diskSync, groupMade, origAll, origKeep, privOff, privRead, privSaved, privSoon, opsDrain, opsIds, moveOut, toMove, draftDrop, draftPut, folder, folderFile, folderForget, folderSet, keepBeside, keepOther, keptNow, listGo, mine, mineAdd, mineIn, mineMatch, minePut, openZipFolder, origGh, origPut, own, savedMine, toGh, upAll, upRun };

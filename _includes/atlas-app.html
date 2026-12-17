@@ -2048,7 +2048,7 @@ page, so its styles keep the base they were made on).
     if (!(q && q.value)) ns = Array.prototype.map.call(document.querySelectorAll('#m2-list .m2-group[data-group]'), function (g) { return g.getAttribute('data-group'); }).concat(ns);   // in the order the list shows them (a reader's new group where it stands), then any not drawn
     return withAbove(ns);
   }
-  function groupsKnown() { var ns = GROUPS && maps ? groupNames().concat(linkGroups(links)) : []; return own ? ns.concat(own.groups() || []) : ns; }
+  function groupsKnown() { var ns = GROUPS && maps ? groupNames().concat(linkGroups(links)) : []; return own ? ns.concat(own.groups() || [], own.kept ? own.kept() : []) : ns; }
   function withAbove(ns) {   // each name once, a group holding only groups too, before the first group inside it
     var out = [], seen = Object.create(null), add = function (x) { if (x && !seen[x]) { seen[x] = 1; out.push(x); } };
     ns.forEach(function (n) { gAbove(n).forEach(add); add(n); });
@@ -4883,6 +4883,16 @@ page, so its styles keep the base they were made on).
       for (var j = i + 1, at = -1; j < gs.length && at < 0; j++) { var k = fl.indexOf(gs[j]); if (k >= 0 && k <= cut) at = k; }
       fl.splice(at < 0 ? cut : at, 0, name); cut++; empty[name] = 'mine';
     });
+    // the GitHub tab's groups kept when empty (own.js, maps/groups.json), each after the group before it there, else at the
+    // top of the GitHub tab's groups (not while searching, not on the Website tab)
+    var kg = own && own.kept && !q && !inSite ? own.kept() : [];
+    kg.forEach(function (name, i) {
+      if (hasMap[name] || fl.some(function (x) { return gIn(x, name); })) return;   // holding maps, or a group that does
+      var at = -1;
+      for (var j = i - 1; j >= 0 && at < 0; j--) { var k = fl.indexOf(kg[j]); if (k >= 0) { at = k + 1; while (at < fl.length && gIn(fl[at], kg[j])) at++; } }
+      if (at < 0) for (var j2 = i + 1; j2 < kg.length && at < 0; j2++) { var k2 = fl.indexOf(kg[j2]); if (k2 >= cut) at = k2; }
+      fl.splice(at < 0 ? cut : at, 0, name); empty[name] = 'kept';
+    });
     // development mode: the site's groups with no map yet, in their places (not while searching)
     var names = DEV && !q && !(two && !inSite) ? groupNames() : [];   // GitHub: no site group
     names.forEach(function (name, i) {
@@ -4904,7 +4914,7 @@ page, so its styles keep the base they were made on).
       if (!buckets[p] && !holds[p] && empty[p]) {
         var e = el('div', 'm2-empty' + (empty[p] === 'mine' ? ' m2-mine' : ''), 'No maps yet');
         e.style.setProperty('--m2-lv', gDepth(p) - 1);
-        if (empty[p] === 'mine') e.setAttribute('data-group', p);
+        if (empty[p] === 'mine' || empty[p] === 'kept') e.setAttribute('data-group', p);
         box.appendChild(e);
       }
     });
@@ -5477,10 +5487,11 @@ page, so its styles keep the base they were made on).
   function offBytes(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
   // the list's right-click items for a map (m), a group's heading (g) or the list's empty space (neither): Keep for
   // offline (<size>) while it holds a site map neither chosen nor in the worker's copies already; Stop
-  // keeping for offline on what was chosen. None on a closed page, without the worker, for a reader's own map
+  // keeping for offline on what was chosen. None on a closed page, without the worker, for a reader's own map or the
+  // owner's private one
   function offItems(m, g) {
     var w = offWorker();
-    if (!w || !w.controller || !offName || m && (m.mine || m.binned)) return [];
+    if (!w || !w.controller || !offName || m && (m.mine || m.priv || m.binned)) return [];   // a map of the data repository is kept in this browser already (own.js privRead), with no file of the site's to keep
     var site = offSite(), what = m ? [m] : g ? site.filter(function (x) { return x.group === g; }) : site;
     if (!what.length) return [];
     var chosen = m ? offChoice.maps[m.id] : g ? offChoice.groups[g] : offChoice.all;
