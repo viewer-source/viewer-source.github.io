@@ -32,7 +32,9 @@ function viewerHunks() {   // [old, new] pieces of the viewer's file changed sin
   return out;
 }
 (async function () {
-  var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
+  var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } });
+  await ctx.addInitScript(function () { try { localStorage.setItem('atlas-remind-off', '{"site":1}'); } catch (e) {} });   // the website window (siteAsk) kept off: this test edits the map as its owner
+  var page = await ctx.newPage();
   var errs = [], dialogs = [], bad = 0;
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { dialogs.push(d.type()); d.accept().catch(function () {}); });

@@ -9,7 +9,7 @@
 //   5. Edit pressed at 5 s: editing ready within 1 s.
 //   6. Bytes per tier written out, so growth shows.
 //   node tests/loading-order.js [base address] [--local] [--fast] [--no-editor]
-// --local: the working tree's editor and viewer page routed into the live page (the page's changes since REV, default
+// --local: the working tree's editor, renderers and viewer page routed into the live page (the page's changes since REV, default
 // HEAD); --fast: nothing slowed (a quick look); --no-editor: the editor's code refused, the viewer alone (to compare; part A
 // only). Exit 1 when a check fails.
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
@@ -41,6 +41,10 @@ function tier(u) {
     page.on('pageerror', function (e) { errs.push(e.message); });
     if (local) {
       await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
+      await page.route(/\/renderers\/[\w\/.-]+\.js(\?|$)/, function (r) {   // the working tree's renderers and converter scripts (the read-ahead's worker among them)
+        var f = path.join(here, 'renderers', r.request().url().split('/renderers/')[1].split('?')[0]);
+        if (require('fs').existsSync(f)) r.fulfill({ contentType: 'application/javascript', body: require('fs').readFileSync(f, 'utf8') }); else r.continue();
+      });
       await page.route(function (u) { return u.href.split('#')[0] === base.split('#')[0]; }, async function (r) {
         var res = await r.fetch(), t = await res.text(), miss = 0;
         hunks.forEach(function (h) { if (t.indexOf(h[0]) < 0) miss++; else t = t.replace(h[0], function () { return h[1]; }); });

@@ -94,11 +94,13 @@ import { sbJoinEnds } from './sbjoin.js';
     }   // [SBGN-ML text, the GraphML it was made from, its GraphML], the last few: one text gives another GraphML from another base (else the empty base's would be served for the build's)
     // what opening a text makes (open, below): its GraphML, the file with the opening's fixes, the moves written back once
     var openMemo;
-    function opening(t, g0) {
+    function opening(t, g0, off) {   // off: made in the read-ahead, its longest steps in the worker where it can (sbOff)
       var t0 = t, members = [];
       return sbpy().then(function () { return isSbml(t) ? sbReader(t) : null; }).then(function () {
-        var t1 = sbLaid(t), mo = { text: t1, said: [] };   // a first layout for a model with none; lines at complex members put right (membersOut); a file it cannot read as it is
-        try { if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t1); } catch (e) {}
+        var t1 = sbLaid(t), via = off && isSb(t1) && sbJs && sbJs.membersOut ? sbOff() : null;   // a first layout for a model with none
+        var here = function () { var mo = { text: t1, said: [] }; try { if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t1); } catch (e) {} return mo; };   // lines at complex members put right (membersOut); a file it cannot read as it is
+        return via ? via('membersOut', [t1]).then(null, here) : here();
+      }).then(function (mo) {
         members = mo.said;
         var tin = mo.text;
         if (tin === t) return g0;
@@ -106,16 +108,79 @@ import { sbJoinEnds } from './sbjoin.js';
         return sbReader(t).then(function () { return sbOwn(t); });
       }).then(function (g1) {
         if (!g1) throw 'part of it did not load. Reload the page.';
+        var via = off && edOf(t) === sbJs && isSb(t) ? sbOff() : null;
+        return (via ? openedOff(via, t, g1).then(null, function () { return opened(t, g1); }) : opened(t, g1)).then(function (r) {
+          var sb1 = { base: r.t, g0: g1 };
+          var said = members.length ? sbJs.membersSaid(members) : null;
+          return { g: r.g, t: r.t, t0: t0, said: said, redraw: !!members.length, own: { sb: sb1, sbLast: [r.g, r.w, sb1] } };   // sbLast kept for src()
+        });
+      });
+    }
+    // the opening's own steps on the GraphML it opens on (g1): { t: the file with its fixes, g: its GraphML, w: the moves
+    // written back once }. opened makes them here; openedOff the same steps in the worker, kept step for step the same
+    // (tests/ahead-worker.js compares the two on every SBGN-ML map of the demo)
+    function opened(t, g1) {
+      return Promise.resolve().then(function () {
         var ed0 = edOf(t);
         if (ed0.unique) t = ed0.unique(t, g1);   // two glyphs of one id: the later renamed as the build's GraphML has it, written at the next save
         if (ed0.circlesCheck) t = ed0.circlesCheck(t);   // a circle of Make a circle that no longer fits (another tool moved a member or a line): dropped, written at the next save
-        var g = turnBack(sbGraphml(t, g1)), sb1 = { base: t, g0: g1 };   // its processes turned back on their circles and lines (the file holds them level)
-        var said = members.length ? sbJs.membersSaid(members) : null;
-        return { g: g, t: t, t0: t0, said: said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };   // sbLast kept for src()
+        var g = turnBack(sbGraphml(t, g1));   // its processes turned back on their circles and lines (the file holds them level)
+        return { t: t, g: g, w: edOf(t).write(t, g) };
       });
     }
+    function openedOff(call, t, g1) {
+      return call('unique', [t, g1]).then(function (t1) { return call('circlesCheck', [t1]); }).then(function (t2) {
+        var known = sbMemoOf(t2, g1);
+        return (known != null ? Promise.resolve(known) : call('gml', [t2, g1]).then(function (g) { sbRemember(t2, g, g1); return g; }))
+          .then(function (g) { return call('roundForm', [g]).then(null, function () { return g; }); })
+          .then(function (g) { return call('write', [t2, g]).then(function (w) { return { t: t2, g: g, w: w }; }); });
+      });
+    }
+    // the read-ahead's worker (renderers/converter/sbgn_worker.js, built from editor/worker/sbgn.js): sbgn_edit's reading
+    // and writing of an SBGN-ML text made there, off the page's thread (book/loading-order.md, step 3), so a map made
+    // ready to edit never holds up a click. sbOff gives its call(fn, args), a promise; null where it cannot run (no
+    // worker in this browser, a copy of the viewer without its file, a failure once), and the page makes them as before
+    var offW, offCalls, offSeq, offNo;
+    function sbOff() {
+      if (offNo || typeof Worker === 'undefined' || !V.renderers) return null;
+      if (!offW) {
+        offCalls = {}; offSeq = 0;
+        try { offW = new Worker(V.renderers + 'converter/sbgn_worker.js' + V.build); } catch (e) { offNo = true; offW = null; return null; }
+        offW.onmessage = function (e) {
+          var m = e.data, c = offCalls[m.id];
+          if (m.id === 0) { if (!m.ok) offDown(); return; }
+          if (!c) return;
+          delete offCalls[m.id];
+          if ('err' in m) c[1](m.err); else c[0](m.out);
+        };
+        offW.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); offDown(); };
+        offW.postMessage({ load: new URL(V.renderers + 'converter/sbgn_edit.js' + V.build, location.href).href });
+      }
+      return offCall;
+    }
+    function offCall(fn, args) {
+      if (!offW) return Promise.reject('no worker');
+      return new Promise(function (res, rej) { var id = ++offSeq; offCalls[id] = [res, rej]; offW.postMessage({ id: id, fn: fn, args: args }); });
+    }
+    function offDown() {   // the worker failed: its calls made on the page, and no worker asked for again in this visit
+      offNo = true;
+      var w = offW, c = offCalls || {};
+      offW = null; offCalls = {};
+      if (w) try { w.terminate(); } catch (e) {}
+      Object.keys(c).forEach(function (k) { c[k][1]('worker failed'); });
+    }
+    // the read-ahead's GraphML of an SBGN-ML text made in the worker (core.js readyOf); null: made on the page
+    function sbGraphmlOff(t, base) {
+      var via = isSb(t) && sbJs ? sbOff() : null;
+      if (!via) return null;
+      var known = sbMemoOf(t, base);
+      if (known != null) return Promise.resolve(known);
+      return via('gml', [t, base]).then(function (g) { sbRemember(t, g, base); return g; });
+    }
+    function sbMemoOf(t, base) { for (var i = 0; i < sbMemo.length; i++) if (sbMemo[i][0] === t && sbMemo[i][1] === base) return sbMemo[i][2]; return null; }
     function sbGraphml(t, base) {
-      for (var i = 0; i < sbMemo.length; i++) if (sbMemo[i][0] === t && sbMemo[i][1] === base) return sbMemo[i][2];
+      var known = sbMemoOf(t, base);
+      if (known != null) return known;
       var ed = edOf(t), g = ed.graphml(ed.unique ? ed.unique(t, base) : t, base);   // two glyphs of one id read as the build reads them (read-ahead, the site's reference)
       sbRemember(t, g, base);
       return g;
@@ -333,8 +398,9 @@ import { sbJoinEnds } from './sbjoin.js';
         asGraphml: function (t) { return shared.sb ? sbGraphml(sbLaid(t), shared.sb.g0) : t; },   // the site's file as the editor's GraphML, from the open map's base (a model with no layout with its first layout, as it was opened)
         // the read-ahead: its edited copy (maps/sbgn-ml/...), the converter's GraphML it is edited from, drawn as SBGN; on
         // leaving, the text kept with its GraphML, so it is reopened on the very GraphML it was left with (keeper)
-        ahead: { load: sbpy, path: function (m) { return m.editPath; }, base: sbBase, graphml: sbGraphml, sbgn: true,
-          open: function (t, g0) { var p = opening(t, g0); p.catch(function () {}); openMemo = { t: t, g0: g0, p: p }; },   // the opening made in an idle moment (core.js drawAhead)
+        ahead: { load: sbpy, path: function (m) { return m.editPath; }, base: sbBase, graphml: sbGraphml, graphmlOff: sbGraphmlOff, sbgn: true,
+          slow: function (m) { return !!m.layoutOnly || !!offNo || typeof Worker === 'undefined'; },   // read ahead only after 2 s still (core.js aheadSoon): an SBML map (its reading made on the page), or no worker
+          open: function (t, g0) { var p = opening(t, g0, true); p.catch(function () {}); openMemo = { t: t, g0: g0, p: p }; },   // the opening made in an idle moment (core.js drawAhead), its longest steps in the worker
           keeper: function () { var g0 = shared.sb && shared.sb.g0; return function (t, g) { openMemo = null; sbRemember(t, g, g0); return null; }; } },   // an opening made ahead before the leaving is let go: reopened on the GraphML left with
         kind: function (n) { var c = sbClasses()[n.id]; return c ? c.replace(/ multimer$/, '') : null; },   // a glyph's class, a multimer with its plain kind
         nameable: function (id) { var t = src(); return !!sbJs && edOf(t).nameable(t, id); },   // a glyph whose class takes a name

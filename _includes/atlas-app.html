@@ -5540,8 +5540,8 @@ page, so its styles keep the base they were made on).
     if (!w || !w.controller) return;
     var get1 = function (u) { if (!offAsked[u]) { offAsked[u] = 1; netFetch(u, { priority: 'low' }).then(function (r) { return r.ok && r.blob(); }).catch(function () { delete offAsked[u]; }); } };   // small: not behind the pictures
     get1(EDITOR + 'editor.js' + BUILD);
-    // the scripts the editor loads as it goes (engines.js, drawing.js, celldesigner.js, core.js); the rest is in editor.js
-    ['yrender/yrender.js', 'converter/cdrender.js', 'converter/cd_edit.js', 'converter/cd_make.js', 'converter/sbgn_edit.js',
+    // the scripts the editor loads as it goes (engines.js, drawing.js, celldesigner.js, core.js, sbgn.js's worker); the rest is in editor.js
+    ['yrender/yrender.js', 'converter/cdrender.js', 'converter/cd_edit.js', 'converter/cd_make.js', 'converter/sbgn_edit.js', 'converter/sbgn_worker.js',
      'converter/sbml_edit.js', 'converter/sbgnml_read.js', 'converter/sbml_read.js', 'converter/sbml_first.js', 'layout/layout.js', 'layout/first_layout.js'].forEach(function (f) { get1(RENDERERS + f + BUILD); });
   }
   if (document.readyState === 'complete') setTimeout(offStart, 0); else window.addEventListener('load', function () { setTimeout(offStart, 0); });

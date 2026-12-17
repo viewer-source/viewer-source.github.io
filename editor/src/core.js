@@ -2028,8 +2028,10 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         if (!A.graphml) return p;   // a GraphML map is ready as it is
         return Promise.resolve(p.base || null).then(function (b) { if (p.base) p.b = b; return waitFor(m); }).then(function () {   // the GraphML of a CellDesigner or SBGN-ML text: a step of its own
           if (!still()) throw 0;
-          p.g = A.graphml(p.t, p.b, V.current && V.current.id === m.id ? m.id : false);   // a CellDesigner file's document kept for the map shown
-          return p;
+          var keep = V.current && V.current.id === m.id ? m.id : false;   // a CellDesigner file's document kept for the map shown
+          var here = function () { if (!still()) throw 0; return A.graphml(p.t, p.b, keep); };
+          var off = A.graphmlOff ? A.graphmlOff(p.t, p.b) : null;   // made off the page's thread where the format can (SBGN-ML: sbgn.js sbOff), else here
+          return (off ? off.then(null, here) : Promise.resolve().then(here)).then(function (g) { if (!still()) throw 0; p.g = g; return p; });
         });
       });
       r.catch(function () { if (p.ready === r) p.ready = null; });
@@ -2088,18 +2090,23 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var p = ahead(m, true);   // low: a map whose reading failed is left 5 minutes, not asked again at every sign
       if (p) drawAhead(p, m).catch(function () {});
     }
-    // after the map has shown and the reader has stayed on it 2 s without moving, only where the Edit tab is;
-    // now: the pointer on the Edit tab, at once
+    // in the first idle moment once the map has shown, only where the Edit tab is (book/loading-order.md, The Edit panel
+    // at once): its steps are each an idle moment's work on the page, the longest made off the page's thread
+    // (an SBGN-ML map's reading and writing: sbgn.js sbOff), so a click meanwhile is not held up; a format whose longest
+    // step is still made on the page (ahead.slow(m): a large CellDesigner file's conversion, SBML's) waits until the reader has stayed on the
+    // map 2 s without moving, as before, and so does a map over 1 MB (its GraphML read into the page's document, 0.6 to
+    // 0.9 s with the CPU four times slower on a 1.7 MB map). now: the pointer on the Edit tab, at once
     function aheadSoon(now) {
       clearTimeout(preTimer);
       aheadFor = V.current ? V.current.id : null;
+      var cur = V.current && V.byId[V.current.id], F = cur && graphmlOf(cur) && formatOfMap(cur), soon = now || !!(F && F.ahead && !(cur.size > 1e6) && !(F.ahead.slow && F.ahead.slow(cur)));
       preTimer = setTimeout(function () {
-        (now ? idle() : calm()).then(function () {
+        (soon ? idle() : calm()).then(function () {
           var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
           if (on || !eb || !eb.offsetParent || !V.current || V.current.id !== aheadFor) return;
           sweep();
         });
-      }, now ? 0 : 2000);
+      }, soon ? 0 : 2000);
     }
     function editShown() { return editMap(V.current); }   // the map on screen, if it is drawn from its own GraphML or CellDesigner file
     function editMap(m, sure) {   // sure: the question below answered yes

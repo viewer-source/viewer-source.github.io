@@ -507,7 +507,8 @@ import { cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCheck, cdCls
         asGraphml: function (t) { return cdJs ? cdGraphml(t) : t; },   // the site's file as the editor's GraphML (the reference of the site's drawing)
         // the read-ahead: the GraphML of its file (its document kept for the map shown), drawn by cdrender; that GraphML
         // handed to the opening (took); the drawing kept on leaving, with the file it was made from (keeper)
-        ahead: { load: cdpy, graphml: function (t, b, keep) { var ho = true, g = cdKnown(t, ho) || cdJs.graphml(t, null, { doc: cdDoc(t, keep), holds: ho }); cdAhead = [g, ho]; return g; },   // read ahead with the holds the opening will read (open: cdHoNow from the tick)
+        ahead: { load: cdpy, slow: function (m) { return (m.size || 0) > 300000; },   // its conversion is made on the page: a large file read ahead only after 2 s still (core.js aheadSoon); the demo's of 100 to 220 KB 126 to 164 ms with the CPU four times slower
+          graphml: function (t, b, keep) { var ho = true, g = cdKnown(t, ho) || cdJs.graphml(t, null, { doc: cdDoc(t, keep), holds: ho }); cdAhead = [g, ho]; return g; },   // read ahead with the holds the opening will read (open: cdHoNow from the tick)
           took: function (t, g) { if (cdAhead && cdAhead[0] === g) cdRemember(t, g, cdAhead[1]); },   // filed under the holds it was made with
           draw: function (t, g) { cdPicMiss = false; var q = cdDraw(t, g, false); return { cd: true, base: t, text: g, q: q, block: gridBlock(), miss: cdPicMiss }; },   // miss: drawn before its pictures were read
           keeper: function () { return function (t, g, svg) { cdRemember(t, g); return { cd: true, base: t, text: g, q: [svg, t, g] }; }; } },

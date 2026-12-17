@@ -95,7 +95,9 @@ export var shared = {};
 //   asGraphml(t)  the site's text as the editor's GraphML (siteRef); none: the text itself
 //   ahead      the read-ahead (core.js ahead, readyOf, drawAhead, keepAhead): { load() its scripts; path(m) where its
 //              edited copy is kept, also: the first save makes it (SBGN-ML); base(m, low) what its GraphML is made from;
-//              graphml(t, b, keep) the GraphML editing starts from (none: the text); draw(t, g) its own drawing made
+//              graphml(t, b, keep) the GraphML editing starts from (none: the text); graphmlOff(t, b) the same
+//              made off the page's thread, a promise, or null (SBGN-ML: its worker); slow(m) true: read ahead only after 2 s
+//              still (its longest step made on the page); draw(t, g) its own drawing made
 //              ahead (CellDesigner), else yrender's, as SBGN when sbgn; took(t, g) the GraphML made ahead handed to the
 //              opening; keeper() taken on leaving, a function (t, g, svg) that keeps the format's part and gives the
 //              drawing's memo, or null for the plain one }

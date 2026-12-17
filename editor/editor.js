@@ -2220,16 +2220,22 @@
     laidMemo = [];
   }
   var openMemo;
-  function opening(t, g0) {
+  function opening(t, g0, off2) {
     var t0 = t, members = [];
     return sbpy().then(function() {
       return isSbml(t) ? sbReader(t) : null;
     }).then(function() {
-      var t1 = sbLaid(t), mo = { text: t1, said: [] };
-      try {
-        if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t1);
-      } catch (e) {
-      }
+      var t1 = sbLaid(t), via = off2 && isSb(t1) && sbJs && sbJs.membersOut ? sbOff() : null;
+      var here2 = function() {
+        var mo = { text: t1, said: [] };
+        try {
+          if (sbJs && sbJs.membersOut) mo = sbJs.membersOut(t1);
+        } catch (e) {
+        }
+        return mo;
+      };
+      return via ? via("membersOut", [t1]).then(null, here2) : here2();
+    }).then(function(mo) {
       members = mo.said;
       var tin = mo.text;
       if (tin === t) return g0;
@@ -2239,16 +2245,117 @@
       });
     }).then(function(g1) {
       if (!g1) throw "part of it did not load. Reload the page.";
+      var via = off2 && edOf(t) === sbJs && isSb(t) ? sbOff() : null;
+      return (via ? openedOff(via, t, g1).then(null, function() {
+        return opened(t, g1);
+      }) : opened(t, g1)).then(function(r) {
+        var sb1 = { base: r.t, g0: g1 };
+        var said = members.length ? sbJs.membersSaid(members) : null;
+        return { g: r.g, t: r.t, t0, said, redraw: !!members.length, own: { sb: sb1, sbLast: [r.g, r.w, sb1] } };
+      });
+    });
+  }
+  function opened(t, g1) {
+    return Promise.resolve().then(function() {
       var ed0 = edOf(t);
       if (ed0.unique) t = ed0.unique(t, g1);
       if (ed0.circlesCheck) t = ed0.circlesCheck(t);
-      var g = turnBack(sbGraphml(t, g1)), sb1 = { base: t, g0: g1 };
-      var said = members.length ? sbJs.membersSaid(members) : null;
-      return { g, t, t0, said, redraw: !!members.length, own: { sb: sb1, sbLast: [g, edOf(t).write(t, g), sb1] } };
+      var g = turnBack(sbGraphml(t, g1));
+      return { t, g, w: edOf(t).write(t, g) };
     });
   }
-  function sbGraphml(t, base) {
+  function openedOff(call, t, g1) {
+    return call("unique", [t, g1]).then(function(t1) {
+      return call("circlesCheck", [t1]);
+    }).then(function(t2) {
+      var known2 = sbMemoOf(t2, g1);
+      return (known2 != null ? Promise.resolve(known2) : call("gml", [t2, g1]).then(function(g) {
+        sbRemember(t2, g, g1);
+        return g;
+      })).then(function(g) {
+        return call("roundForm", [g]).then(null, function() {
+          return g;
+        });
+      }).then(function(g) {
+        return call("write", [t2, g]).then(function(w) {
+          return { t: t2, g, w };
+        });
+      });
+    });
+  }
+  var offW;
+  var offCalls;
+  var offSeq;
+  var offNo;
+  function sbOff() {
+    if (offNo || typeof Worker === "undefined" || !V.renderers) return null;
+    if (!offW) {
+      offCalls = {};
+      offSeq = 0;
+      try {
+        offW = new Worker(V.renderers + "converter/sbgn_worker.js" + V.build);
+      } catch (e) {
+        offNo = true;
+        offW = null;
+        return null;
+      }
+      offW.onmessage = function(e) {
+        var m = e.data, c = offCalls[m.id];
+        if (m.id === 0) {
+          if (!m.ok) offDown();
+          return;
+        }
+        if (!c) return;
+        delete offCalls[m.id];
+        if ("err" in m) c[1](m.err);
+        else c[0](m.out);
+      };
+      offW.onerror = function(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        offDown();
+      };
+      offW.postMessage({ load: new URL(V.renderers + "converter/sbgn_edit.js" + V.build, location.href).href });
+    }
+    return offCall;
+  }
+  function offCall(fn, args) {
+    if (!offW) return Promise.reject("no worker");
+    return new Promise(function(res, rej) {
+      var id = ++offSeq;
+      offCalls[id] = [res, rej];
+      offW.postMessage({ id, fn, args });
+    });
+  }
+  function offDown() {
+    offNo = true;
+    var w = offW, c = offCalls || {};
+    offW = null;
+    offCalls = {};
+    if (w) try {
+      w.terminate();
+    } catch (e) {
+    }
+    Object.keys(c).forEach(function(k) {
+      c[k][1]("worker failed");
+    });
+  }
+  function sbGraphmlOff(t, base) {
+    var via = isSb(t) && sbJs ? sbOff() : null;
+    if (!via) return null;
+    var known2 = sbMemoOf(t, base);
+    if (known2 != null) return Promise.resolve(known2);
+    return via("gml", [t, base]).then(function(g) {
+      sbRemember(t, g, base);
+      return g;
+    });
+  }
+  function sbMemoOf(t, base) {
     for (var i = 0; i < sbMemo.length; i++) if (sbMemo[i][0] === t && sbMemo[i][1] === base) return sbMemo[i][2];
+    return null;
+  }
+  function sbGraphml(t, base) {
+    var known2 = sbMemoOf(t, base);
+    if (known2 != null) return known2;
     var ed = edOf(t), g = ed.graphml(ed.unique ? ed.unique(t, base) : t, base);
     sbRemember(t, g, base);
     return g;
@@ -2619,14 +2726,19 @@
         },
         base: sbBase,
         graphml: sbGraphml,
+        graphmlOff: sbGraphmlOff,
         sbgn: true,
+        slow: function(m) {
+          return !!m.layoutOnly || !!offNo || typeof Worker === "undefined";
+        },
+        // read ahead only after 2 s still (core.js aheadSoon): an SBML map (its reading made on the page), or no worker
         open: function(t, g0) {
-          var p = opening(t, g0);
+          var p = opening(t, g0, true);
           p.catch(function() {
           });
           openMemo = { t, g0, p };
         },
-        // the opening made in an idle moment (core.js drawAhead)
+        // the opening made in an idle moment (core.js drawAhead), its longest steps in the worker
         keeper: function() {
           var g0 = shared.sb && shared.sb.g0;
           return function(t, g) {
@@ -2744,7 +2856,7 @@
         many: sbLinesSet
       },
       // several lines' colour, width or cardinality (linesSet)
-      off: sbOff,
+      off: sbOff2,
       nameFixed: procName,
       clip: { fmt: "sbgn", name: "SBGN-ML", out: sbClipOut, put: sbClipIn, why: sbClipWhy },
       // copy and paste (create.js, notes/copy-paste.md)
@@ -2851,7 +2963,7 @@
   function sbNode(i) {
     return sbJs.LOOKS.test(sbClasses()[nodes2[i].id] || "") ? i : -1;
   }
-  function sbOff(k, i) {
+  function sbOff2(k, i) {
     var c = sbClasses()[nodes2[i].id] || "";
     if (k === "way") return !TAGS.test(c);
     if (k === "shape") return c !== "compartment";
@@ -4596,6 +4708,10 @@
       // handed to the opening (took); the drawing kept on leaving, with the file it was made from (keeper)
       ahead: {
         load: cdpy,
+        slow: function(m) {
+          return (m.size || 0) > 3e5;
+        },
+        // its conversion is made on the page: a large file read ahead only after 2 s still (core.js aheadSoon); the demo's of 100 to 220 KB 126 to 164 ms with the CPU four times slower
         graphml: function(t, b, keep3) {
           var ho = true, g = cdKnown(t, ho) || cdJs.graphml(t, null, { doc: cdDoc(t, keep3), holds: ho });
           cdAhead = [g, ho];
@@ -25900,8 +26016,17 @@
         return waitFor(m);
       }).then(function() {
         if (!still()) throw 0;
-        p.g = A.graphml(p.t, p.b, V.current && V.current.id === m.id ? m.id : false);
-        return p;
+        var keep3 = V.current && V.current.id === m.id ? m.id : false;
+        var here2 = function() {
+          if (!still()) throw 0;
+          return A.graphml(p.t, p.b, keep3);
+        };
+        var off2 = A.graphmlOff ? A.graphmlOff(p.t, p.b) : null;
+        return (off2 ? off2.then(null, here2) : Promise.resolve().then(here2)).then(function(g) {
+          if (!still()) throw 0;
+          p.g = g;
+          return p;
+        });
       });
     });
     r.catch(function() {
@@ -25980,13 +26105,14 @@
   function aheadSoon(now) {
     clearTimeout(preTimer);
     aheadFor = V.current ? V.current.id : null;
+    var cur = V.current && V.byId[V.current.id], F = cur && graphmlOf(cur) && formatOfMap(cur), soon = now || !!(F && F.ahead && !(cur.size > 1e6) && !(F.ahead.slow && F.ahead.slow(cur)));
     preTimer = setTimeout(function() {
-      (now ? idle() : calm()).then(function() {
+      (soon ? idle() : calm()).then(function() {
         var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
         if (on || !eb || !eb.offsetParent || !V.current || V.current.id !== aheadFor) return;
         sweep();
       });
-    }, now ? 0 : 2e3);
+    }, soon ? 0 : 2e3);
   }
   function editShown() {
     return editMap(V.current);
