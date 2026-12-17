@@ -449,7 +449,7 @@ import { ask } from './say.js';
       }
       // items.last: put by the viewer under its own entries too, so Delete map is the menu's last line
       var dg = t && !m && tg && !t.dataset.bin ? groupMaps(tg, gh) : null;   // Delete group: its maps into Deleted, each remembering its group
-      if (dg && (dg.length || (onGroup && !inGroup(tg, true).length))) (items.last = items.last || []).push(['Delete group', function () { deleteGroupU(tg, dg); }, false, DEL_KEY]);
+      if (dg && (dg.length || (onGroup && !inGroup(tg, true).length))) (items.last = items.last || []).push(['Delete group', function () { deleteGroupU(tg, dg); }]);
       if (m && canDelete(m, gh)) items.last = [['Delete map', function () { binU([m]); }, false, DEL_KEY]];   // one on the site already: with a token, its page there too
       return items;
     }
@@ -2731,7 +2731,7 @@ import { ask } from './say.js';
       return fwd;
     }
     // Cmd+Delete (Ctrl+Delete elsewhere; Delete or Backspace, the Mac's delete key) on the map shown, with the list in
-    // sight, in edit mode too when nothing on the map is selected (editing ends first, binU): Delete map, as the list's menu offers it (on a group selected by its heading Delete group, on maps selected
+    // sight, in edit mode too when nothing on the map is selected (editing ends first, binU): Delete map, as the list's menu offers it (on maps selected
     // Delete N maps); the next map of its group shown first (the one above at the group's end; nextRow), as a mailbox goes on to the next
     // message. The key alone does nothing here, as in Finder: in edit mode it removes what is selected, so one key never
     // means both an object and the whole map. Not in a field, a menu, a name being given, or on a map in Deleted
@@ -2743,12 +2743,7 @@ import { ask } from './say.js';
       if (naming || document.querySelector('.m2-cx')) return;
       if (V.grid.classList.contains('m2-editing') && (shared.selN.length || shared.selP.length || shared.selE.length || shared.svSel || (shared.cdBgOn && shared.cdBgOn()))) return;   // something selected on the map: the key is not for the whole map (Esc first)
       if (e.target.closest && e.target.closest('input, select, textarea, [contenteditable]')) return;
-      var list = document.getElementById('m2-list'), m = V.chosen && V.byId[V.chosen.id], sel = V.picked(), pg = V.pickedGroup();
-      if (pg !== null && list && list.offsetParent) {   // a group selected by its heading: Delete group, as its menu offers it
-        var gm = groupMaps(pg, !!(repo() && token()));
-        V.pickSet([]);   // a group renamed or removed since: nothing to delete there, the map shown as before
-        if (gm.length || (ownGroup(pg) && !inGroup(pg, true).length)) { e.preventDefault(); deleteGroupU(pg, gm); return; }
-      }
+      var list = document.getElementById('m2-list'), m = V.chosen && V.byId[V.chosen.id], sel = V.picked();
       if ((sel.length > 1 || (sel.length === 1 && (!m || sel[0] !== m.id))) && list && list.offsetParent) {   // maps selected in the list (not the one shown alone): those that can be deleted
         var ms = sel.map(function (id) { return V.byId[id]; }).filter(function (x) { return x && !x.binned && canDelete(x, !!(repo() && token())); });
         if (ms.length) { e.preventDefault(); binU(ms, true); }

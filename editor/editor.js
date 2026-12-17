@@ -10740,7 +10740,7 @@
     var dg = t && !m && tg && !t.dataset.bin ? groupMaps(tg, gh2) : null;
     if (dg && (dg.length || onGroup && !inGroup(tg, true).length)) (items2.last = items2.last || []).push(["Delete group", function() {
       deleteGroupU(tg, dg);
-    }, false, DEL_KEY]);
+    }]);
     if (m && canDelete(m, gh2)) items2.last = [["Delete map", function() {
       binU([m]);
     }, false, DEL_KEY]];
@@ -14622,16 +14622,7 @@
       if (naming || document.querySelector(".m2-cx")) return;
       if (V.grid.classList.contains("m2-editing") && (shared.selN.length || shared.selP.length || shared.selE.length || shared.svSel || shared.cdBgOn && shared.cdBgOn())) return;
       if (e.target.closest && e.target.closest("input, select, textarea, [contenteditable]")) return;
-      var list3 = document.getElementById("m2-list"), m = V.chosen && V.byId[V.chosen.id], sel2 = V.picked(), pg = V.pickedGroup();
-      if (pg !== null && list3 && list3.offsetParent) {
-        var gm = groupMaps(pg, !!(repo() && token()));
-        V.pickSet([]);
-        if (gm.length || ownGroup2(pg) && !inGroup(pg, true).length) {
-          e.preventDefault();
-          deleteGroupU(pg, gm);
-          return;
-        }
-      }
+      var list3 = document.getElementById("m2-list"), m = V.chosen && V.byId[V.chosen.id], sel2 = V.picked();
       if ((sel2.length > 1 || sel2.length === 1 && (!m || sel2[0] !== m.id)) && list3 && list3.offsetParent) {
         var ms = sel2.map(function(id) {
           return V.byId[id];

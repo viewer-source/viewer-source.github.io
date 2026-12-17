@@ -10,7 +10,8 @@
 //      it; Cmd+Z after Delete group brings both back.
 //   5. Delete group on a group of the build's own maps: one write to maps/deleted.json, one for its undo.
 //   6. A GraphML map and its twin selected and deleted together: the twin goes with it, no line of its own.
-//   7. Shift-click on a group's heading selects it, its heading lit alone, the arrow in its middle; Esc lets it go; the Delete key deletes it, all shown in Deleted at once; Cmd+Z.
+//   7. A click (plain or with Shift) on a group's heading selects nothing: the heading not lit, the map shown still lit, the
+//      arrow in its middle; Cmd+Delete then stays the map shown's, the group kept.
 //   node tests/delete-group.js [base address] [--local]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), SL = require('./lib/site-list.js');
@@ -208,38 +209,28 @@ function viewerHunks() {
   ok('6. the twin not written on its own, the GraphML map\'s page deleted', !binFile()[GT] && /deleted:/.test(files['maps/test-pdh-graphml.md'] || ''), files['maps/deleted.json']);
   await page.keyboard.press(mod + '+z'); await page.waitForTimeout(2500);
 
-  // 7. Shift with a click on a group's heading selects the group (not opened or closed); Esc lets it go; the Delete key
-  //    deletes it, every map shown in Deleted at once while the pages' writes follow one at a time; Cmd+Z brings it back
+  // 7. a click on a group's heading selects nothing: the map shown keeps its row lit, Cmd+Delete stays the map's
   // the reader's map of part 4 let go, so the list has no tabs and Deleted is in sight with the site's maps
   await tab('mine'); await menu('#m2-list .m2-map[data-id="' + id4 + '"]', 'Delete map'); await openBin();
   await menu('#m2-list .m2-binned[data-id="' + id4 + '"]', 'Delete forever');
   var AM = ['test-asthmamap-mast-cell-celldesigner', 'test-asthmamap-mast-cell-graphml'], AH = '#m2-list .m2-group[data-group="AsthmaMap"]';
   await load(); await list();
+  await page.click('#m2-list .m2-map[data-group="GraphML"] >> nth=0'); await page.waitForTimeout(500);
   var lit = function () { return page.$eval(AH, function (h) { return h.classList.contains('m2-on') + ' ' + h.classList.contains('m2-shut'); }).catch(function () { return 'none'; }); };
-  var was7 = await lit();
+  var shownLit = function () { return page.$$eval('#m2-list .m2-map.m2-on', function (l) { return l.map(function (x) { return x.dataset.id; }).join(','); }); };
+  var was7 = await lit(), s7 = await shownLit();
+  await page.click(AH); await page.waitForTimeout(200);
+  ok('7. a click on the heading: nothing selected, not opened or closed', (await lit()) === was7 && /^false/.test(was7), was7 + ' -> ' + await lit());
+  ok('7. the map shown still lit', s7 && (await shownLit()) === s7, s7 + ' -> ' + await shownLit());
+  await page.waitForTimeout(800);   // apart from the click before, so the two are not a double-click (rename)
   await page.click(AH, { modifiers: ['Shift'] }); await page.waitForTimeout(200);
-  ok('7. Shift-click on the heading: the group selected, not opened or closed', (await lit()) === 'true ' + was7.split(' ')[1], was7 + ' -> ' + await lit());
-  var rowsLit = await page.$$eval('#m2-list .m2-map.m2-on', function (l) { return l.length; });
-  ok('7. the heading lit alone, no map row with it', rowsLit === 0, rowsLit + ' rows lit');
+  ok('7. Shift with a click: the same', (await lit()) === was7 && (await shownLit()) === s7, await lit() + ' ' + await shownLit());
   var arrowCentred = await page.$eval(AH, function (h) { var r = h.getBoundingClientRect(), g = h.querySelector('.m2-gx').getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - (g.top + g.bottom) / 2); });
   ok('7. the arrow in the heading\'s middle', arrowCentred < 0.5, arrowCentred.toFixed(2) + 'px off');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-  ok('7. Esc: the group no longer selected', /^false/.test(await lit()), await lit());
-  await page.click(AH, { modifiers: ['Shift'] }); await page.waitForTimeout(200);
-  await page.click('#m2-list .m2-map[data-group="GraphML"] >> nth=0'); await page.waitForTimeout(500);
-  ok('7. a map opened: the group no longer selected (Delete would be the map\'s)', /^false/.test(await lit()), await lit());
-  await page.click(AH, { modifiers: ['Shift'] }); await page.waitForTimeout(200);
-  var n7 = function (h) { return +((h.match(/\((\d+)\)/) || [])[1] || 0); }, h7 = await head(), p7 = puts.length;
-  await page.keyboard.press('Delete'); await page.waitForTimeout(600);
-  ok('7. Delete alone: the group kept, as in Finder', (await groups()).indexOf('AsthmaMap') >= 0, (await groups()).join(', '));
-  await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(150);
-  var h7b = await head(), w7 = AM.filter(function (id) { return /deleted:/.test(files['maps/' + id + '.md']); }).length;
-  ok('7. ' + mod + '+Delete: the group gone, Deleted 3 more at once, the GraphML map\'s twin with it (pages written meanwhile: ' + w7 + ')', (await groups()).indexOf('AsthmaMap') < 0 && n7(h7b) === n7(h7) + 3 && w7 < 2, h7 + ' -> ' + h7b);
-  await page.waitForTimeout(3000);
-  ok('7. both pages say deleted:', AM.every(function (id) { return /deleted:/.test(files['maps/' + id + '.md']); }), puts.slice(p7).join(', '));
+  await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(1500);
+  ok('7. ' + mod + '+Delete after it: the group kept with both maps', (await groups()).indexOf('AsthmaMap') >= 0 && AM.every(function (id) { return !/deleted:/.test(files['maps/' + id + '.md'] || ''); }), (await groups()).join(', '));
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await page.waitForTimeout(300);
-  await page.keyboard.press(mod + '+z'); await page.waitForTimeout(3000);
-  ok('7. Cmd+Z: AsthmaMap back with both maps', (await groups()).indexOf('AsthmaMap') >= 0 && AM.every(function (id) { return !/deleted:/.test(files['maps/' + id + '.md']); }), (await groups()).join(', '));
+  await page.keyboard.press(mod + '+z'); await page.waitForTimeout(2000);
 
   ok('no page errors', !errs.length, errs.join(' | '));
   console.log(bad ? bad + ' WRONG' : 'all ok');

@@ -7,8 +7,8 @@
 //      takes it away, no Remove group; undone.
 //   4. A site group holding a reader's map moved by Move to into a group of the reader's: the map stays in it. Undone,
 //      moved again: New SBGN-ML map on that heading makes the map there.
-//   5. A group selected by a click on its name, then Ctrl+Backspace: its maps and those of the group inside it into
-//      Deleted, one undo puts them all back.
+//   5. A click on a group's name selects nothing (the heading not lit, the map shown still lit); Delete group from its
+//      menu: its maps and those of the group inside it into Deleted, one undo puts them all back.
 //   6. A page without the editor: a click on a heading's name opens and closes it.
 //   node tests/group-checks.js [base address] [--local]
 require('./lib/side-left.js');
@@ -98,16 +98,17 @@ var SITE = 'CellDesigner samples';   // a site group of one map
   var n4 = await page.$$eval('#m2-list .m2-map[data-group="Mine/' + SITE + '"]', function (l) { return l.length; });
   ok('4d. moved again, New SBGN-ML map on its heading: made there', n4 === 3, n4);
 
-  // 5. a group selected, Ctrl+Backspace
+  // 5. a click on a group's name, then Delete group
   await addTo('Project/Sub', ['checks-c']);
   var inProject = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.filter(function (x) { return /^Project(\/|$)/.test(x.getAttribute('data-group')); }).length; }); };
   await page.evaluate(function () { var st = document.getElementById('m2-ed-stop'); if (st && !st.hidden) st.click(); }); await wait(1500);   // editing stopped: a map being edited stays out of Delete group
   if (!(await page.$('#m2-list .m2-map:visible'))) { await page.click('.m2-ri[data-win="list"]'); await wait(800); }
   var n5 = await inProject();
+  var lit5 = function () { return page.$$eval('#m2-list .m2-map.m2-on', function (l) { return l.length; }); }, l5 = await lit5();
   await page.click(G('Project'), { position: { x: 60, y: 8 } }); await wait(300);
-  ok('5a. a click on the name selects the group', await page.$eval(G('Project'), function (x) { return x.classList.contains('m2-on'); }));
-  await page.keyboard.press('Control+Backspace'); await wait(2500);
-  ok('5b. Ctrl+Backspace: Project and Project/Sub emptied into Deleted', n5 === 2 && (await inProject()) === 0, n5 + ' ' + await page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.filter(function (x) { return /^Project/.test(x.getAttribute('data-group')); }).map(function (x) { return x.textContent; }).join(','); }) + ' editing ' + await page.evaluate(function () { return document.querySelector('.m2-editing') ? location.hash : 'no'; }));
+  ok('5a. a click on the name selects nothing: the heading not lit, the map rows lit as before', !(await page.$eval(G('Project'), function (x) { return x.classList.contains('m2-on'); })) && (await lit5()) === l5, l5 + ' -> ' + await lit5());
+  await menu(G('Project'), ['Delete group']); await wait(2500);
+  ok('5b. Delete group: Project and Project/Sub emptied into Deleted', n5 === 2 && (await inProject()) === 0, n5 + ' ' + await page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.filter(function (x) { return /^Project/.test(x.getAttribute('data-group')); }).map(function (x) { return x.textContent; }).join(','); }) + ' editing ' + await page.evaluate(function () { return document.querySelector('.m2-editing') ? location.hash : 'no'; }));
   await undo();
   ok('5c. one undo: both maps back', (await inProject()) === 2);
 

@@ -743,7 +743,6 @@ page, so its styles keep the base they were made on).
   /* groups inside groups: 12 px a level (--m2-lv, the level under the top), headings and maps alike */
   .m2-group { display: block; width: calc(100% - var(--m2-lv, 0) * 12px); margin-left: calc(var(--m2-lv, 0) * 12px); text-align: left; font: inherit; font-size: 14px; font-weight: 400; color: var(--m2-text); background: none; border: 0; border-radius: var(--m2-row-radius); position: relative; padding: 4px 30px 4px calc(var(--m2-row-pad) + 1px); margin-top: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }   /* one row, as a map's: a long name cut with an ellipsis; flex: none, as the list is a flex column and a box that hides its overflow may otherwise shrink to nothing */   /* position and the right padding: the arrow centred on the row, as far from its end as from its top and bottom, the name cut before it */
   .m2-group:first-child { margin-top: 0; }
-  .m2-group.m2-on { background: var(--m2-accent); color: var(--m2-on-accent); }   /* a group selected by Shift or Cmd with a click (pickGroup) */
   /* a group or a map dragged into another place : faint while it moves, a line
      where it goes */
   .m2-moving { opacity: 0.4; }
@@ -786,7 +785,7 @@ page, so its styles keep the base they were made on).
   .m2-bin-line { border-top: 1px solid var(--m2-line); margin: 10px 0 0; }
   .m2-binned .m2-when { margin-left: 6px; font-size: 12px; opacity: .7; }   /* a deleted map looks as any other, chosen too: only its date lighter */
   .m2-group.m2-shut .m2-gx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4 2l4 4-4 4' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-  /* the arrow: the only place a heading opens or closes (a click on the name selects the group), a light square under the pointer */
+  /* the arrow: the only place a heading opens or closes (where the Edit tab is, a click on the name selects nothing), a light square under the pointer */
   .m2-group .m2-gx:hover, .m2-group .m2-gx:focus-visible { background-color: rgba(0, 0, 0, .08); outline: none; }   /* a round spot behind the arrow, as a list's open and close button commonly has */
   .m2-group .m2-gx::after { content: ''; position: absolute; inset: -4px -5px; }   /* the place a click takes the arrow: about 30 by 28 px around its 20 px circle */
   /* on a selected heading the arrow in the heading's text colour (white on the accent), its square a light veil */
@@ -2751,7 +2750,6 @@ page, so its styles keep the base they were made on).
         ['S', 'outside editing: the map’s own file or its SBGN-ML (Settings, Source)'],
         ['Esc', 'clears the selection, closes a window or a menu']].concat(document.getElementById('sp-chip') ? [['[ and ]', 'the previous or the next style']] : [], own ? [
         [MOD + ' + Z, ' + MOD + ' + Shift + Z in the list', 'undo, redo the list’s last change: a move, Delete, Restore, a name, a group, a new map (while editing: after a click in the list)'],
-        ['Shift or ' + MOD + ' + click on a group’s name', 'selects the group, not opened or closed; ' + MOD + ' + Delete then deletes it, as Delete group'],
         [MOD + ' + Delete', 'with the list in sight and nothing selected on the map: puts the map shown, or the maps selected in the list, in Deleted and shows the next one; Delete alone does not, as in Finder']] : []))));
     document.body.appendChild(tipsBox);
     tipsBox.querySelector('.m2-tips-x').addEventListener('click', function () { tips(false); });
@@ -4208,17 +4206,10 @@ page, so its styles keep the base they were made on).
   // selection). picked is the selection while it holds any map but the map shown alone, in the list's order; empty,
   // the map shown is the selection. A plain click, a map opened (go) or Esc ends it. The editor's list menu and Cmd+Delete
   // act on it (own.js); a selected map dragged takes the others with it (drop)
-  // A click on a group's heading selects the group, its heading lit alone, no map row with it (pickGroup); Cmd+A after
-  // it selects the group's maps. Cmd+Delete then deletes the group, as the list's Delete group (own.js). Any other
-  // selection ends it
-  var picked = [], pickFrom = null, pickedGroup = null;
+  // A click on a group's heading selects nothing: the map shown keeps its row lit, and Cmd+Delete stays the map's; the
+  // group is deleted by its menu's Delete group (own.js). Cmd+A after it selects the group's maps (listAt)
+  var picked = [], pickFrom = null;
   function groupMapIds(name) { return maps.filter(function (m) { return !m.binned && gIn(m.group || '', name) && inSight(m); }).map(function (m) { return m.id; }); }   // the groups inside it too
-  function pickGroup(name) { pickSet([]); pickedGroup = name; groupLit(); }
-  function groupOff() { if (pickedGroup !== null) { pickedGroup = null; groupLit(); } }   // any other selection ends the group's
-  function groupLit() {
-    Array.prototype.forEach.call(document.querySelectorAll('#m2-list .m2-group'), function (h) { h.classList.toggle('m2-on', pickedGroup !== null && h.getAttribute('data-group') === pickedGroup && !h.classList.contains('m2-bin')); });
-    pickRows().forEach(function (b) { b.classList.toggle('m2-on', pickedGroup === null && inPick(b.dataset.id)); });   // a group selected: its heading the only row lit
-  }
   // Deleted's maps are selected as any group's (Cmd+A, Cmd or Shift with a click), never together with a group's: a
   // selection is in Deleted or out of it, as Finder's is in one folder's window
   function pickRows() { return Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map')); }
@@ -4228,7 +4219,6 @@ page, so its styles keep the base they were made on).
   function pickSet(ids) {   // in the list's order; the rows lit at once, no list made again
     var order = pickRows().map(function (b) { return b.dataset.id; });
     picked = order.filter(function (id) { return ids.indexOf(id) >= 0; });
-    groupOff();
     pickRows().forEach(function (b) { b.classList.toggle('m2-on', inPick(b.dataset.id)); });
   }
   function pickClick(id, e) {
@@ -4246,7 +4236,7 @@ page, so its styles keep the base they were made on).
     }
   }
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && (picked.length || pickedGroup !== null) && !e.defaultPrevented && !document.querySelector('.m2-cx')) { pickSet([]); }
+    if (e.key === 'Escape' && picked.length && !e.defaultPrevented && !document.querySelector('.m2-cx')) { pickSet([]); }
   });
   // Cmd+A (Ctrl+A) after a click in the list, as in Finder: every map of the group last clicked in (a map's or its
   // heading's), Deleted's maps in Deleted; with no map clicked yet, the group of the map shown. Never the browser's
@@ -4435,7 +4425,7 @@ page, so its styles keep the base they were made on).
       if (moving.map && moving.any) {
         var ids = picked.length > 1 && picked.indexOf(moving.map) >= 0 ? picked.filter(function (id) { return own.movable(byId[id]); }) : [moving.map];
         if (ids.indexOf(before) >= 0) return;
-        if (ids.length > 1) { picked = []; groupOff(); return own.moveMany(ids, to, before); }   // the selected maps together, in the list's order
+        if (ids.length > 1) { picked = []; return own.moveMany(ids, to, before); }   // the selected maps together, in the list's order
         return own.moveTo(moving.map, to, before);   // the record's group, the order, and the list made again with the reader's maps first
       }
       if (moving.map) {
@@ -4676,7 +4666,7 @@ page, so its styles keep the base they were made on).
     var ow = ownerOf(current);
     if (!ow) return true;
     setHeld({ site: current.id, own: ow.id });
-    picked = []; groupOff(); pickFrom = current.id; chosen = ow;
+    picked = []; pickFrom = current.id; chosen = ow;
     show(ow);
     buildList(document.getElementById('m2-search').value);
     var n = 0;
@@ -4835,17 +4825,15 @@ page, so its styles keep the base they were made on).
       if (mg) g.classList.add('m2-mine');   // the reader's group
       movable(g, { group: name });
       g.setAttribute('data-tip', '');   // the list's own hover (listTip): the name, only when cut; the gestures (double-click to rename, drag to move) are learnt, not told
-      if (pickedGroup === name) g.classList.add('m2-on');
       foldArrow(g, function () { closed[name] = !closed[name]; saveClosed(); }, !own);
-      if (own) g.addEventListener('click', function (e) {   // on the name: the group selected (its heading alone lit), never opened or closed
+      if (own && rn) g.addEventListener('click', function (e) {   // on the name: nothing selected, never opened or closed
         if (e.target.closest('.m2-gx')) return;
-        if (rn && twice('g:' + name)) return own.rename(name);   // a double-click renames in place (twice, as a map's: the two clicks may land on rows lit again in between)
-        pickGroup(name);
+        if (twice('g:' + name)) own.rename(name);   // a double-click renames in place (twice, as a map's: the two clicks may land on rows lit again in between)
       });
       box.appendChild(g);
     }
     function mapRow(m) {
-      var b = el('button', 'm2-item m2-map' + (m.mine ? ' m2-mine' : '') + (m.group ? ' m2-sub' : '') + (m.tag === 'draft-ext' ? ' m2-ext' : '') + (m.source ? ' m2-src-' + m.source : '') + (pickedGroup !== null ? '' : picked.length ? (picked.indexOf(m.id) >= 0 ? ' m2-on' : '') : m === (chosen || current) || (isHeld(chosen || current) && m.id === held.site) ? ' m2-on' : ''));
+      var b = el('button', 'm2-item m2-map' + (m.mine ? ' m2-mine' : '') + (m.group ? ' m2-sub' : '') + (m.tag === 'draft-ext' ? ' m2-ext' : '') + (m.source ? ' m2-src-' + m.source : '') + (picked.length ? (picked.indexOf(m.id) >= 0 ? ' m2-on' : '') : m === (chosen || current) || (isHeld(chosen || current) && m.id === held.site) ? ' m2-on' : ''));
       if (m.group) b.style.setProperty('--m2-lv', gDepth(m.group) - 1);
       b.appendChild(el('span', 'm2-name', label(m)));
       var namesOnly = spacesFlow();   // Website and GitHub: no public tag on a row (Website is what is public); the extension as Settings has it
@@ -5188,7 +5176,7 @@ page, so its styles keep the base they were made on).
     return (!spacesFlow() && m && m.publicName) || id;
   }   // a published map's address: its public name, which opens the owner's map (akaOf); in Website and GitHub its own ID, the public name being the site's state
   function go(id) {
-    picked = []; groupOff(); pickFrom = id;   // a map opened: the list's selection is that map again (also when it is shown already)
+    picked = []; pickFrom = id;   // a map opened: the list's selection is that map again (also when it is shown already)
     var h = addr(id);
     if (location.hash.slice(1) !== h) location.hash = h;
     route();
@@ -5218,7 +5206,7 @@ page, so its styles keep the base they were made on).
     if (e && e.type === 'hashchange' && m === chosen) { if (current === m) idLine(m); return; } // already routed by go() or an arrow key (the line under the title for the address now)
     if (!pending) lastHit = null; // chosen from the map list, not a search result
     if (closed[m.group]) { closed[m.group] = false; saveClosed(); } // the chosen map's group is always open
-    if (m !== chosen) { picked = []; groupOff(); pickFrom = m.id; }   // another map shown (arrow keys, back, forward): the list's selection is that map
+    if (m !== chosen) { picked = []; pickFrom = m.id; }   // another map shown (arrow keys, back, forward): the list's selection is that map
     if (held && m.id === held.site && byId[held.own] && !byId[held.own].binned) m = byId[held.own];   // the Site row of a map edited there: the map as edited
     else if (held && m.id !== held.own && m.id !== held.site) setHeld(null);   // another map opened: the Site row is the site's state again
     if (isSite(m) && grid.classList.contains('m2-editing')) {   // a website row opened while editing: editing goes on, on the map behind it, as E there does; with nothing to edit behind it (a visitor) editing stops, its save sent
@@ -6294,7 +6282,6 @@ page, so its styles keep the base they were made on).
     refreshMine: { get: function () { return refreshMine; } },
     picked: { get: function () { return function () { return picked.length ? picked.slice() : [pickShown()].filter(Boolean); }; } },   // the list's selection (several maps), else the map shown
     pickSet: { get: function () { return pickSet; } },
-    pickedGroup: { get: function () { return function () { return pickedGroup; }; } },   // the group selected by its heading, else null
     mapSelected: { get: function () { return function () { return !!((area && current && area.map === current.id) || sel || lit); }; } },   // an area, an item or a line selected on the map shown (view mode)   // the group selected by its heading, else null
     draftDo: { get: function () { return draftDo; } },
     dropKept: { get: function () { return dropKept; } },
