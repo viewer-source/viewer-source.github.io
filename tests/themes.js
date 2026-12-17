@@ -2,7 +2,7 @@
 // #71777c and the panels beside the map #faf9f7, while the map window, fields, buttons and what floats over the page
 // stay white. Tests from the design: the choice offered, the colours in both themes, no accent blue left in Linen, the
 // light square of a palette sign seen against the panel, the choice kept over a reload and set before the page is
-// painted, undo and redo of it, the right-click menu white, the SVG download the same in both themes.
+// painted, undo and redo of it, the right-click menu the panel colour, the SVG download the same in both themes.
 //   node tests/themes.js [base address] [--local] --data=<clone of the data repository>   (default: the root page; --local routes the working tree's viewer in)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -73,7 +73,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with White and blue (default), White and grey, Linen and blue, Linen and grey, Fog', opts.join() === 'White and blue (default),White and grey,Linen and blue,Linen and grey,Fog', opts.join());
+  ok('Settings, Display: Theme, a drop-down with White and blue (default), White and grey, Linen and blue, Linen and grey, Fog, Dark', opts.join() === 'White and blue (default),White and grey,Linen and blue,Linen and grey,Fog,Dark', opts.join());
   ok('Default chosen, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'default' && (await theme()) === null);
   ok('Default: the chosen map in the accent blue', (await chosenBg()) === BLUE, await chosenBg());
   ok('Default: the list\'s column the page\'s own white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0, await bg('.m2-nav'));
@@ -96,7 +96,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   var box = await page.$eval('#m2-view', function (e) { var r = e.getBoundingClientRect(); return { x: r.x + r.width - 60, y: r.y + r.height - 60 }; });
   await page.mouse.click(box.x, box.y, { button: 'right' }); await page.waitForTimeout(400);
   var cx = await page.evaluate(function () { var m = [].slice.call(document.querySelectorAll('.m2-cx')).filter(function (e) { return e.offsetParent || getComputedStyle(e).display !== 'none'; })[0]; return m ? getComputedStyle(m).backgroundColor : null; });
-  ok('the right-click menu white', cx === WHITE, cx);
+  ok('the right-click menu the panel colour (--m2-pop, since 2026-12-15)', cx === LINEN, cx);
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   var svgL = await svg();
   ok('Download SVG the same file in both themes', svgD && svgL && svgD === svgL, svgD ? svgD.length + ' and ' + (svgL || '').length + ' characters' : 'no download');
@@ -120,6 +120,9 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   console.log('-- Fog, the panels neutral');
   await page.selectOption('#m2-set-theme', 'fog'); await page.waitForTimeout(400);
   ok('Fog: the chosen map blue, the panels and pop-ups neutral grey, the map window white', (await theme()) === 'fog' && (await chosenBg()) === BLUE && (await bg('.m2-nav')) === PDGREY && (await page.evaluate(function () { var d = document.createElement('div'); d.className = 'm2-cx'; document.body.appendChild(d); var c = getComputedStyle(d).backgroundColor; d.remove(); return c; })) === PDGREY && (await bg('#m2-view')) === WHITE, await bg('.m2-nav'));
+  console.log('-- Dark');
+  await page.selectOption('#m2-set-theme', 'dark'); await page.waitForTimeout(400);
+  ok('Dark: the panels and the page dark grey, the map window white, the list\'s names light', (await theme()) === 'dark' && (await bg('.m2-nav')) === 'rgb(70, 73, 79)' && (await bg('body')) === 'rgb(70, 73, 79)' && (await bg('#m2-view')) === WHITE && (await page.$eval('.m2-item:not(.m2-on)', function (e) { return getComputedStyle(e).color; })) === 'rgb(236, 237, 237)', await bg('.m2-nav') + ' ' + await bg('#m2-view'));
   await page.selectOption('#m2-set-theme', 'linen'); await page.waitForTimeout(300);
 
   console.log('-- reload, undo, redo');
