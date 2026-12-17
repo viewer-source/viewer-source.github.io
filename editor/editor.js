@@ -23054,11 +23054,23 @@
     box2.querySelector("#m2-ed-snap").setAttribute("aria-pressed", String(gridSet.snap));
   }
   var gridCv;
+  var betweenT;
+  function between(b) {
+    clearTimeout(betweenT);
+    betweenT = null;
+    if (!b && !V.grid.classList.contains("m2-ed-between")) return;
+    V.grid.classList.toggle("m2-ed-between", !!b);
+    if (b) betweenT = setTimeout(function() {
+      between(false);
+    }, 5e3);
+    else gridPaint();
+  }
   function __run45() {
     gridCv = null;
   }
   function gridPaint() {
     var show = on && V.current === map && gridSet.shown;
+    if (!show && V.grid.classList.contains("m2-ed-between")) return;
     if (!show) {
       if (gridCv) gridCv.style.display = "none";
       return;
@@ -25613,6 +25625,7 @@
     V.drawPin();
     document.getElementById("m2-title").textContent = n;
     V.grid.classList.add("m2-editing");
+    between(false);
     buttons();
     gN = gE = null;
     mv = null;
@@ -25674,6 +25687,7 @@
     drag = null;
     band = null;
     V.grid.classList.remove("m2-editing");
+    if (!shared.switching) between(false);
     paint();
     buttons();
     if (site && site.mine && !localTimer) V.refreshMine();
@@ -26819,7 +26833,7 @@
     picWait = false;
   }
   function shown(any) {
-    if (!V.grid.classList.contains("m2-win-edit") || on) return;
+    if (!V.grid.classList.contains("m2-win-edit") || on) return between(false);
     if (!any && V.img && V.img.style.visibility === "hidden") {
       picWait = true;
       return;
@@ -26828,6 +26842,7 @@
     if (shared.text && shared.dirty && !site) return resume();
     if (graphmlOf(V.current)) return editShown();
     buttons();
+    between(false);
     shownWhole();
   }
   function __run294() {
@@ -26855,6 +26870,7 @@
     V.current = map;
     on = true;
     V.grid.classList.add("m2-editing");
+    between(false);
     buttons();
     histBack();
     editLock(site && site.id);
@@ -30489,12 +30505,12 @@
       if (e.s == null || e.t == null || A[e.s] == null || A[e.t] == null || e.s === e.t) return;
       if (!flow(k, 0, e.s) || !flow(k, 1, e.t)) return;
       var a = A[e.s], d = ((A[e.t] - a) % TAU + TAU) % TAU, cw = d <= Math.PI, span = cw ? d : TAU - d;
-      var between = ms.some(function(j) {
+      var between2 = ms.some(function(j) {
         if (j === e.s || j === e.t) return false;
         var q = ((A[j] - a) % TAU + TAU) % TAU;
         return cw ? q > 1e-6 && q < span - 1e-6 : q > TAU - span + 1e-6 && q < TAU - 1e-6;
       });
-      if (!between) out.push(e.id);
+      if (!between2) out.push(e.id);
     });
     return out;
   }
@@ -33401,6 +33417,7 @@
     }, leaving: function(m) {
       if (on && m !== map) {
         shared.switching = true;
+        if (v.grid.classList.contains("m2-win-edit")) between(true);
         try {
           stop();
         } finally {

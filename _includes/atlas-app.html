@@ -6107,7 +6107,7 @@ page, so its styles keep the base they were made on).
     function keepBar() {
       var bar = document.getElementById('m2-keepbar'), v = document.getElementById('m2-view'), m = keepMap();
       remindRows(); safariCheck();
-      var up = grid.classList.contains('m2-editing') && hasToken() && spacesFlow() && !!m && ((isHeld(m) && !m.liveRefused) || !inMine(m) || m.publishedAt === 'live');   // the owner editing a map visitors see: a website map (its row, a Tests map, its working version gone live)
+      var up = (grid.classList.contains('m2-editing') || grid.classList.contains('m2-ed-between')) && hasToken() && spacesFlow() && !!m && ((isHeld(m) && !m.liveRefused) || !inMine(m) || m.publishedAt === 'live');   // the owner editing a map visitors see: a website map (its row, a Tests map, its working version gone live)
       v.classList.toggle('m2-site-edit', up);
       if (up && !siteWas && remindOn('site')) siteAsk();
       siteWas = up;
@@ -6203,8 +6203,8 @@ page, so its styles keep the base they were made on).
       veil.addEventListener('pointerdown', function (e) { if (e.target === veil) close(); });
       window.addEventListener('keydown', key, true);
     }
-    if (window.MutationObserver) new MutationObserver(function () { var e = grid.classList.contains('m2-editing'); if (e !== keepEd) { keepEd = e; keepBar(); } }).observe(grid, { attributes: true, attributeFilter: ['class'] });   // editing on or off: the bar follows
-    var keepEd = false;
+    if (window.MutationObserver) new MutationObserver(function () { var e = grid.classList.contains('m2-editing') + '/' + grid.classList.contains('m2-ed-between'); if (e !== keepEd) { keepEd = e; keepBar(); } }).observe(grid, { attributes: true, attributeFilter: ['class'] });   // editing on or off: the bar follows
+    var keepEd = 'false/false';
     ['pointerdown', 'mousedown', 'touchstart', 'wheel', 'dblclick', 'contextmenu'].forEach(function (t) {   // the bar's own: never a pan, a selection or the map's menu
       document.getElementById('m2-keepbar').addEventListener(t, function (e) { e.stopPropagation(); }, { passive: t === 'touchstart' || t === 'wheel' });
     });

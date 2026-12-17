@@ -1,0 +1,53 @@
+// Another map opened while editing a website map (an arrow key, a click in the list): the map window keeps the editing
+// look through the switch, frame by frame, until editing is on the next map (book/website-editing.md):
+//   1. every animation frame from the switch on: the blue frame and its mark (m2-site-edit) and the grid shown.
+//   2. at the end: editing on the next map, framed.
+//   No script error.
+// GitHub played by tests/lib/gh-mock.js (the site's maps are the owner's website maps); the website window off.
+//   node tests/switch-look.js [base address] [viewer folder: its editor served in place of the site's]
+require('./lib/side-left.js');
+var { chromium } = require('playwright');
+var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], bad = 0;
+var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
+var A = 'sbml-first-reactome-r-hsa-5675221-negative-regulation-mapk', B = 'sbml-first-reactome-r-hsa-74751-insulin-receptor-signalling';
+(async function () {
+  var b = await chromium.launch(), errs = [];
+  var ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
+  page.on('pageerror', function (e) { errs.push(e.message); });
+  page.on('dialog', function (d) { d.accept().catch(function () {}); });
+  if (local) { var ed = require('./editor-now.js')(local); await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); }); }
+  await require('./lib/gh-mock.js')(page, ctx, base);
+  await page.goto(base + '?style=site-and-my-maps', { waitUntil: 'load' });
+  await page.evaluate(function () { localStorage.setItem('atlas-edit-token', 'test-token'); localStorage.setItem('atlas-remind-off', '{"site":1}'); });
+  await page.goto('about:blank'); await page.goto(base + '?style=site-and-my-maps#' + A, { waitUntil: 'load' }); await page.waitForTimeout(6000);
+  await page.mouse.click(700, 450); await page.keyboard.press('e');
+  await page.waitForFunction(function () { return !!document.querySelector('.m2-editing'); }, null, { timeout: 20000 }).catch(function () {});
+  await page.waitForTimeout(1500);
+  var look = function () { return page.evaluate(function () { var v = document.getElementById('m2-view'), g = document.getElementById('m2-ed-gridcv'); return { frame: v.classList.contains('m2-site-edit'), grid: !!g && g.style.display !== 'none' && g.parentNode === v, editing: !!document.querySelector('.m2-editing') }; }); };
+  var l0 = await look();
+  ok('0. editing the website map: framed, the grid shown', l0.frame && l0.grid && l0.editing, JSON.stringify(l0));
+  // 1. sampled every animation frame for 4 s from the switch
+  var sw = async function (id) {
+    return page.evaluate(function (id) {
+      return new Promise(function (res) {
+        var v = document.getElementById('m2-view'), out = [], t0 = performance.now();
+        (function f() {
+          var g = document.getElementById('m2-ed-gridcv');
+          out.push({ t: Math.round(performance.now() - t0), frame: v.classList.contains('m2-site-edit'), grid: !!g && g.style.display !== 'none' && g.parentNode === v, editing: !!document.querySelector('.m2-editing') });
+          if (performance.now() - t0 < 4000) requestAnimationFrame(f); else res(out);
+        })();
+        location.hash = id;
+      });
+    }, id);
+  };
+  for (var i = 0; i < 2; i++) {
+    var to = i ? A : B, s = await sw(to), gaps = s.filter(function (x) { return !x.frame || !x.grid; }), last = s[s.length - 1];
+    ok('1. to ' + to + ': no frame of ' + s.length + ' without the blue frame, its mark and the grid', !gaps.length, gaps.length + ' frames: ' + JSON.stringify(gaps.slice(0, 4)));
+    ok('2. editing on ' + to + ' at the end, framed', last.editing && last.frame && last.grid, JSON.stringify(last));
+    await page.waitForTimeout(800);
+  }
+  ok('no script error', !errs.length, errs.join(' | '));
+  await b.close();
+  console.log(bad ? bad + ' wrong' : 'all ok');
+  process.exit(bad ? 1 : 0);
+})().catch(function (e) { console.error(e); process.exit(1); });

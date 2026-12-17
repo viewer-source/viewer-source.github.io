@@ -112,12 +112,21 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     // the grid one screen pixel wide (2 px is too heavy; 1 CSS px is 2 on a
     // Retina screen, smeared over 3 where a line falls between pixels): drawn on a canvas behind the map at the screen's own
     // pixels, each line on a whole pixel; the tones 7 % and 13 % black
-    var gridCv;
+    var gridCv, betweenT;
+    // between(true): editing left for another map with the Edit window open; the map window keeps the editing look (grid,
+    // the website frame and its mark) until editing is on the next map, or that map has nothing to edit (5 s at most)
+    function between(b) {
+      clearTimeout(betweenT); betweenT = null;
+      if (!b && !V.grid.classList.contains('m2-ed-between')) return;
+      V.grid.classList.toggle('m2-ed-between', !!b);
+      if (b) betweenT = setTimeout(function () { between(false); }, 5000); else gridPaint();
+    }
     function __run4() {   // run at start, in order (__start)
     gridCv = null;
     }
     function gridPaint() {   // behind the drawing: lines at multiples of the step in yEd units
       var show = on && V.current === map && gridSet.shown;
+      if (!show && V.grid.classList.contains('m2-ed-between')) return;   // another map being opened for editing: the grid stays as it is until editing is on it
       if (!show) { if (gridCv) gridCv.style.display = 'none'; return; }
       if (!gridCv || gridCv.parentNode !== V.view) {
         gridCv = document.createElement('canvas'); gridCv.id = 'm2-ed-gridcv'; gridCv.setAttribute('aria-hidden', 'true');
@@ -1726,7 +1735,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       if (shared.F.opened) shared.F.opened();   // what the format does once its map is open (CellDesigner: the canvas's white taken off)
       V.nodes = null; V.sel = null; V.renderInfo(); V.drawPin();
       document.getElementById('m2-title').textContent = n;
-      V.grid.classList.add('m2-editing');
+      V.grid.classList.add('m2-editing'); between(false);
       buttons();
       gN = gE = null; mv = null;
       if (same && same.text === (F.asRead ? t0 : t)) {
@@ -1780,7 +1789,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         // the version before it counts as caught up, and the edited drawing gives way to the site's older picture)
         V.kept = { id: site.id, v: V.byId[site.id] ? V.ver(V.byId[site.id]) : site.v, sha: saving || saveTimer || drawing ? null : site.sha, pic: kpic, width: map.width, height: map.height, x0: picX0(), y0: picY0(), text: src(), svg: viewSvg(nowSvg(), shared.text), file: name, ref: siteRef, cur: nowRef(), draft: !!site.pending && !site.mine, mine: !!site.mine };
       if (helpBox) help(false);
-      on = false; drag = null; band = null; V.grid.classList.remove('m2-editing'); paint(); buttons();
+      on = false; drag = null; band = null; V.grid.classList.remove('m2-editing'); if (!shared.switching) between(false); paint(); buttons();
       if (site && site.mine && !localTimer) V.refreshMine();   // its last version saved already: the list takes it (else local() does)
       if (shared.dirty && !site) warn(name + ' has unsaved changes. Go back to it, or Save.'); else quiet();
       // a site map whose last save did not go through (no connection, a GitHub error): its file kept in this page, so
@@ -2538,12 +2547,12 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     picWait = false;   // the Edit window open before the map's picture is in (a reload in edit mode): started once it is
     }   // editing ends because another map was chosen (leaving): the Edit window stays
     function shown(any) {   // the Edit window open on a map: edit it, or say why not (also when another map is chosen); any: its picture failed
-      if (!V.grid.classList.contains('m2-win-edit') || on) return;
+      if (!V.grid.classList.contains('m2-win-edit') || on) return between(false);
       if (!any && V.img && V.img.style.visibility === 'hidden') { picWait = true; return; }   // editing starts on the picture as it is shown
       picWait = false;
       if (shared.text && shared.dirty && !site) return resume();
       if (graphmlOf(V.current)) return editShown();
-      buttons();
+      buttons(); between(false);
       shownWhole();   // nothing to edit here: nothing more to wait for
 
     }
@@ -2558,7 +2567,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     box.querySelector('#m2-ed-stop').addEventListener('click', function () { V.win = 'list'; V.railMark(); if (V.chosen) V.put(V.chosen); else stop(); });
     }
     function resume() {   // back to a file from the computer with moves not saved
-      V.current = map; on = true; V.grid.classList.add('m2-editing'); buttons(); histBack(); editLock(site && site.id);
+      V.current = map; on = true; V.grid.classList.add('m2-editing'); between(false); buttons(); histBack(); editLock(site && site.id);
       document.getElementById('m2-title').textContent = map.title;
       x0 = y0 = 0; map.width = 0; render();
     }
@@ -4561,4 +4570,4 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run21(); __run22(); __run23(); __run24(); __run24b(); __run25(); __run26(); __run27(); __run28(); __run29(); __run30(); __run31(); __run34(); __run35(); __run36(); __run37(); __run38(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run45(); __run46(); __run47(); __run48(); }   // the part's statements, in their order
-    export { mirrorLines, mirrorPick, mirrorShow, layout, ownGroup, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
+    export { between, mirrorLines, mirrorPick, mirrorShow, layout, ownGroup, ownAny, ownDo, bendGuideFix, bendLocked, beadPose, srcEd, ringsOf, dirMake, folderQueue, subDir, paintFix, snapFix, commitFix, madeFix, bendLocks, ownSels, railed, twinsOf, curved, hidPublish, drawnStale, emptyClick, joined, otherKept, ghRead, moving, movedIds, siteApi, siteRepo, keptFlush, cloudOn, sendFailed, sendWaiting, waitText, whyFailed, asSpace, G, GE, HANDLE, MODS, Y, ahead, aheadSoon, api, at, away, b64, blobSha, box, boxOf, buttons, changed, chooseFolder, commit, complexHere, cut, cutShape, doc, docText, drag, drawText, edgeAt, edges2, editing, f1, fmt, freeName, full, gE, gN, gh, graphmlOf, gridBlock, gridSet, grown, handleMarks, heldText, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, landBox, inRim, keyFlush, keyTake, kindWindow, landMarks, lastFor, lastSvg, lateItem, layTool, line, livePath, localBox, map, mapTop, moveFix, mv, name, near, nodes2, note, num, on, origFolderDrop, origFromFolder, origRead, origToFolder, origWrite, outlineD, overlap, ownCursors, ownMenus, paint, parse, parseFix, picWait, placed, points, ports, procPlaces, pt, quiet, rclick, realizerOf, rebase, refit, regroup, remember, render, shifted, repo, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shapeD, shown, site, spotNo, src, stop, subItem, sx, sy, syncFolder, takes, toFolder, toGrid, token, tops, under, undo, unkeep, unpush, warn, noteSay, x0, y0 };
