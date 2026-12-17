@@ -214,6 +214,7 @@
     for (var ch of s) { var c = ch.codePointAt(0); t += c >= 32 && c < 127 ? WIDTHS[c - 32] : 556; }
     return t * size / 1000;
   }
+  function ink(c) { return !c || /^#0{3}(0{3})?$/.test(c) ? '#000' : c; }   // a line's colour for its head, square and gate; black as '#000'
   function colour(c, dflt) { return c && /^[0-9a-fA-F]{8}$/.test(c) ? ['#' + c.slice(2), parseInt(c.slice(0, 2), 16) / 255] : [dflt || '#000000', 1.0]; }   // anything but eight hex digits as none: a file's text never reaches an attribute
   function fmt(v) { return fixed(v, 2).replace(/0+$/, '').replace(/\.$/, ''); }
   function pts(p) { return p.map(function (q) { return fmt(q[0]) + ',' + fmt(q[1]); }).join(' '); }
@@ -643,23 +644,24 @@
     this.lines.push('<polyline points="' + pts(p) + '" fill="none" stroke="' + col + '" stroke-width="' + fmt(wd) + '"' + (dash ? ' stroke-dasharray="' + (typeof dash === 'string' ? dash : '6,4') + '"' : '') + '/>');
   };
   D.hit = function (id) { if (!this.hitReactions.has(id)) this.hitReactions.set(id, { lines: [], at: null }); return this.hitReactions.get(id); };
-  D.head = function (kind, T, u) {
+  D.head = function (kind, T, u, col) {   // in its line's colour, as CellDesigner's PDF export draws it
+    col = ink(col);
     var n = [-u[1], u[0]], at = function (a, c) { return [T[0] - a * u[0] + c * n[0], T[1] - a * u[1] + c * n[1]]; }, L = this.lines;
-    var line = function (p, q) { return '<line x1="' + fmt(p[0]) + '" y1="' + fmt(p[1]) + '" x2="' + fmt(q[0]) + '" y2="' + fmt(q[1]) + '" stroke="#000"/>'; };
-    if (kind === 'production') { L.push('<polygon points="' + pts([T, at(15, 5), at(15, -5)]) + '" fill="#000"/>'); return at(14, 0); }
-    if (kind === 'stimulation') { L.push('<polygon points="' + pts([T, at(8, 4), at(8, -4)]) + '" fill="#fff" stroke="#000"/>'); return at(8, 0); }
+    var line = function (p, q) { return '<line x1="' + fmt(p[0]) + '" y1="' + fmt(p[1]) + '" x2="' + fmt(q[0]) + '" y2="' + fmt(q[1]) + '" stroke="' + col + '"/>'; };
+    if (kind === 'production') { L.push('<polygon points="' + pts([T, at(15, 5), at(15, -5)]) + '" fill="' + col + '"/>'); return at(14, 0); }
+    if (kind === 'stimulation') { L.push('<polygon points="' + pts([T, at(8, 4), at(8, -4)]) + '" fill="#fff" stroke="' + col + '"/>'); return at(8, 0); }
     if (kind === 'stimulation-reduced') {   // SBGN's open triangle, as yrender's white_delta
-      L.push('<polygon points="' + pts([T, at(16, 6), at(16, -6)]) + '" fill="#fff" stroke="#000"/>');
+      L.push('<polygon points="' + pts([T, at(16, 6), at(16, -6)]) + '" fill="#fff" stroke="' + col + '"/>');
       return at(16, 0);
     }
     if (kind === 'trigger') {
-      L.push('<polygon points="' + pts([T, at(15, 5), at(15, -5)]) + '" fill="#fff" stroke="#000"/>');
+      L.push('<polygon points="' + pts([T, at(15, 5), at(15, -5)]) + '" fill="#fff" stroke="' + col + '"/>');
       L.push(line(at(20, 4.5), at(20, -4.5)));
       return at(15, 0);
     }
-    if (kind === 'catalysis') { var c = at(6, 0); L.push('<circle cx="' + fmt(c[0]) + '" cy="' + fmt(c[1]) + '" r="3" fill="#fff" stroke="#000"/>'); return at(9, 0); }   // 2 px of white before the outline (CellDesigner's 4.5 leaves 0.5 px, 1 px is not enough), as yrender
+    if (kind === 'catalysis') { var c = at(6, 0); L.push('<circle cx="' + fmt(c[0]) + '" cy="' + fmt(c[1]) + '" r="3" fill="#fff" stroke="' + col + '"/>'); return at(9, 0); }   // 2 px of white before the outline (CellDesigner's 4.5 leaves 0.5 px, 1 px is not enough), as yrender
     if (kind === 'inhibition') { L.push(line(at(4, 6), at(4, -6))); return at(4, 0); }   // 3 px of white before the outline, as yrender (2 px merged with the outline zoomed out)
-    if (kind === 'modulation') { L.push('<polygon points="' + pts([T, at(5, 4), at(10, 0), at(5, -4)]) + '" fill="#fff" stroke="#000"/>'); return at(10, 0); }
+    if (kind === 'modulation') { L.push('<polygon points="' + pts([T, at(5, 4), at(10, 0), at(5, -4)]) + '" fill="#fff" stroke="' + col + '"/>'); return at(10, 0); }
     return T;
   };
   D.reactions = function () {
@@ -711,7 +713,7 @@
       var kind = REDUCED_HEAD[typ.split('UNKNOWN_').join('')] || 'production';
       u = unit(line[L - 1][0] - line[L - 2][0], line[L - 1][1] - line[L - 2][1]);
       this.open(this.cur + '|a');
-      var stop = this.head(kind, line[L - 1], u);
+      var stop = this.head(kind, line[L - 1], u, col);
       this.path(line.slice(0, -1).concat([stop]), col, wd, dash);
       this.close();
       return;
@@ -725,13 +727,13 @@
     if (this.GROUPS) {
       this.open(this.cur + '|a');
       var half = line.slice(0, k + 1).concat([sq]);
-      if (reversible) half[0] = this.head('production', line[0], unit(line[0][0] - line[1][0], line[0][1] - line[1][1]));
+      if (reversible) half[0] = this.head('production', line[0], unit(line[0][0] - line[1][0], line[0][1] - line[1][1]), col);
       this.path(half, col, wd, dash, true, false);
       if (nums.hasOwnProperty('r:' + ra)) this.count(nums['r:' + ra], line.slice(0, k + 1).concat([sq]));
       this.close();
       this.open(this.cur + '|b');
       half = [sq].concat(line.slice(k + 1));
-      half[half.length - 1] = this.head('production', line[L - 1], u);
+      half[half.length - 1] = this.head('production', line[L - 1], u, col);
       this.path(half, col, wd, dash, false, true);
       if (nums.hasOwnProperty('p:' + pa)) this.count(nums['p:' + pa], line.slice(k + 1).reverse().concat([sq]));
       this.close();
@@ -739,8 +741,8 @@
       return;
     }
     var main = line.slice();
-    main[L - 1] = this.head('production', line[L - 1], u);
-    if (reversible) main[0] = this.head('production', line[0], unit(line[0][0] - line[1][0], line[0][1] - line[1][1]));
+    main[L - 1] = this.head('production', line[L - 1], u, col);
+    if (reversible) main[0] = this.head('production', line[0], unit(line[0][0] - line[1][0], line[0][1] - line[1][1]), col);
     this.path(main, col, wd, dash);
     if (nums.hasOwnProperty('r:' + ra)) this.count(nums['r:' + ra], line.slice(0, k + 1).concat([sq]));
     if (nums.hasOwnProperty('p:' + pa)) this.count(nums['p:' + pa], line.slice(k + 1).reverse().concat([sq]));
@@ -775,12 +777,12 @@
     });
     arms.forEach(function (arm) {
       var p = arm[0].slice(), inward = arm[1], headHere = !inward || reversible;
-      if (inward && headHere) p[0] = self.head('production', p[0], unit(p[0][0] - p[1][0], p[0][1] - p[1][1]));
-      if (!inward) { var L = p.length; p[L - 1] = self.head('production', p[L - 1], unit(p[L - 1][0] - p[L - 2][0], p[L - 1][1] - p[L - 2][1])); }
+      if (inward && headHere) p[0] = self.head('production', p[0], unit(p[0][0] - p[1][0], p[0][1] - p[1][1]), col);
+      if (!inward) { var L = p.length; p[L - 1] = self.head('production', p[L - 1], unit(p[L - 1][0] - p[L - 2][0], p[L - 1][1] - p[L - 2][1]), col); }
       self.path(p, col, wd, false, inward, !inward);
     });
-    if (assoc) this.lines.push('<circle cx="' + fmt(J[0]) + '" cy="' + fmt(J[1]) + '" r="3.5" fill="#000"/>');
-    else [5.5, 3].forEach(function (r) { self.lines.push('<circle cx="' + fmt(J[0]) + '" cy="' + fmt(J[1]) + '" r="' + fmt(r) + '" fill="#fff" stroke="#000"/>'); });
+    if (assoc) this.lines.push('<circle cx="' + fmt(J[0]) + '" cy="' + fmt(J[1]) + '" r="3.5" fill="' + ink(col) + '"/>');
+    else [5.5, 3].forEach(function (r) { self.lines.push('<circle cx="' + fmt(J[0]) + '" cy="' + fmt(J[1]) + '" r="' + fmt(r) + '" fill="#fff" stroke="' + ink(col) + '"/>'); });
     this.branchedNow = true;   // its added links drawn straight, Curve or not, as the converter reads them (no main piece of the curve's rule)
     try { this.linksAndModifiers(x, P, Q, sq, fl, col, wd, false, typ); } finally { this.branchedNow = false; }
   };
@@ -806,19 +808,20 @@
     var seq = [G].concat(gbend.map(function (p) { return fromFrame(G, B, p); }), [B]), L = seq.length;
     seq[L - 1] = B = this.clip(pa, B, Bb[1], seq[L - 2]);
     var u = unit(B[0] - seq[L - 2][0], B[1] - seq[L - 2][1]);
-    var ot = get(top[0], 'modificationType'), o0 = String(ot).replace(/^UNKNOWN_/, ''), stop = this.head(GATE_HEAD[ot] || REDUCED_HEAD[o0] || 'stimulation', B, u);   // a dashed output's head as its plain type's
+    var ot = get(top[0], 'modificationType'), o0 = String(ot).replace(/^UNKNOWN_/, ''), stop = this.head(GATE_HEAD[ot] || REDUCED_HEAD[o0] || 'stimulation', B, u, col);   // a dashed output's head as its plain type's
     var u0 = unit(seq[1][0] - G[0], seq[1][1] - G[1]);
     this.open(this.cur + '|a');
     this.path([[G[0] + 6 * u0[0], G[1] + 6 * u0[1]]].concat(seq.slice(1, -1), [stop]), col, wd, false, false, true);
     this.close();
     this.hit(this.cur).at = [round(G[0], 1), round(G[1], 1)];
-    this.lines.push(this.gate(G, get(top[0], 'type'), this.cur + '|g'));
+    this.lines.push(this.gate(G, get(top[0], 'type'), this.cur + '|g', col));
   };
   // a gate: a circle with its sign; in the editor's drawing (GROUPS) a group of its own, its node's id ('<reaction>|g'
   // between entities, '<reaction>|g<n>' for the reaction's modification n), as cd_edit's GraphML has it
-  D.gate = function (G, t, id) {
-    var g = '<circle cx="' + fmt(G[0]) + '" cy="' + fmt(G[1]) + '" r="6" fill="#fff" stroke="#000"/>' + (this.GROUPS ? '' : '\n') +
-      '<text x="' + fmt(G[0]) + '" y="' + fmt(G[1] + 4) + '" font-family="sans-serif" font-size="11" text-anchor="middle">' + (GATE[t.slice(t.lastIndexOf('_') + 1)] || '?') + '</text>';
+  D.gate = function (G, t, id, col) {
+    col = ink(col);
+    var g = '<circle cx="' + fmt(G[0]) + '" cy="' + fmt(G[1]) + '" r="6" fill="#fff" stroke="' + col + '"/>' + (this.GROUPS ? '' : '\n') +
+      '<text x="' + fmt(G[0]) + '" y="' + fmt(G[1] + 4) + '" font-family="sans-serif" font-size="11" text-anchor="middle"' + (col !== '#000' ? ' fill="' + col + '"' : '') + '>' + (GATE[t.slice(t.lastIndexOf('_') + 1)] || '?') + '</text>';
     return this.GROUPS ? '<g data-n="' + attr(id) + '">' + g + '</g>' : g;
   };
   var HEADS = { CATALYSIS: 'catalysis', UNKNOWN_CATALYSIS: 'catalysis', INHIBITION: 'inhibition', UNKNOWN_INHIBITION: 'inhibition',
@@ -863,7 +866,7 @@
         } else {
           seq = seq.reverse();
           var L = seq.length, w_ = unit(seq[L - 1][0] - seq[L - 2][0], seq[L - 1][1] - seq[L - 2][1]);
-          var stop = self.head('production', seq[L - 1], w_);
+          var stop = self.head('production', seq[L - 1], w_, lcol);
           self.path(seq.slice(0, -1).concat([stop]), lcol, lwd, dash, false, true);
           if (nums && nums.hasOwnProperty(nk)) self.count(nums[nk], seq.slice().reverse());
         }
@@ -878,7 +881,8 @@
     mods.forEach(function (m, n) {
       var t = get(m, 'type'), a = get(m, 'aliases'), T = target(m, sq, fl), seq, u, stop;
       if (t.indexOf('BOOLEAN_LOGIC_GATE') === 0) {
-        var gp = editPoints(get(m, 'editPoints')), G = gp[gp.length - 1], gbend = gp.slice(0, -1);
+        var gp = editPoints(get(m, 'editPoints')), G = gp[gp.length - 1], gbend = gp.slice(0, -1), gl = find(m, 'cd:line'), gcol = gl ? colour(get(gl, 'color'))[0] : col;   // the gate, its inputs and its head in the gate's line colour
+
         if (!G) throw new Error('IndexError: list index out of range');
         a.split(',').forEach(function (i) {
           if (!self.alias.has(i)) return;
@@ -889,16 +893,16 @@
           var L2 = s2.length, u2 = unit(G[0] - s2[L2 - 2][0], G[1] - s2[L2 - 2][1]);
           s2[L2 - 1] = [G[0] - 6.5 * u2[0], G[1] - 6.5 * u2[1]];
           if (own) self.open(self.cur + '|m' + k);   // as cd_edit's edge from the input to the gate
-          self.path(s2, col, wd, false, true, false);
+          self.path(s2, gcol, wd, false, true, false);
           if (own) self.close();
         });
         seq = [G].concat(gbend.map(function (p) { return fromFrame(G, T, p); }), [T]);
         u = unit(seq[seq.length - 1][0] - seq[seq.length - 2][0], seq[seq.length - 1][1] - seq[seq.length - 2][1]);
-        stop = self.head(HEADS[get(m, 'modificationType')] || 'stimulation', T, u);
+        stop = self.head(HEADS[get(m, 'modificationType')] || 'stimulation', T, u, gcol);
         self.open(self.cur + '|m' + n);
-        self.path(seq.slice(0, -1).concat([stop]), col, wd, false, false, false);
+        self.path(seq.slice(0, -1).concat([stop]), gcol, wd, false, false, false);
         self.close();
-        squares.push(self.gate(G, t, self.cur + '|g' + n));
+        squares.push(self.gate(G, t, self.cur + '|g' + n, gcol));
         return;
       }
       if (gateInputs.has(a + '\u0001' + t) || !self.alias.has(a)) return;
@@ -907,15 +911,15 @@
       seq = [M].concat(editPoints(get(m, 'editPoints')).map(function (p) { return fromFrame(M, T, p); }), [T]);
       seq[0] = self.clip(a, M, Mm[1], seq[1]);
       u = unit(seq[seq.length - 1][0] - seq[seq.length - 2][0], seq[seq.length - 1][1] - seq[seq.length - 2][1]);
-      stop = self.head(HEADS[t] || 'stimulation', T, u);
-      var mc = find(m, 'cd:line');
-      self.path(seq.slice(0, -1).concat([stop]), mc ? colour(get(mc, 'color'))[0] : col, mc ? F(get(mc, 'width', wd)) : wd, t.indexOf('UNKNOWN') === 0, true, false);
+      var mc = find(m, 'cd:line'), mcol = mc ? colour(get(mc, 'color'))[0] : col;
+      stop = self.head(HEADS[t] || 'stimulation', T, u, mcol);
+      self.path(seq.slice(0, -1).concat([stop]), mcol, mc ? F(get(mc, 'width', wd)) : wd, t.indexOf('UNKNOWN') === 0, true, false);
       self.close();
     });
     var ang = Math.atan2(fl[1], fl[0]) * 180 / Math.PI;
-    var glyph = '<rect x="-5" y="-5" width="10" height="10" fill="#fff" stroke="#000" transform="translate(' + fmt(sq[0]) + ',' + fmt(sq[1]) + ') rotate(' + fmt(ang) + ')"/>';
+    var glyph = '<rect x="-5" y="-5" width="10" height="10" fill="#fff" stroke="' + ink(col) + '" transform="translate(' + fmt(sq[0]) + ',' + fmt(sq[1]) + ') rotate(' + fmt(ang) + ')"/>';
     var mark = { UNKNOWN_TRANSITION: '?', KNOWN_TRANSITION_OMITTED: '//' }[typ];
-    if (mark) glyph += '<text x="' + fmt(sq[0]) + '" y="' + fmt(sq[1] + 3) + '" font-family="\'Times New Roman\', serif" font-weight="bold" font-size="10" text-anchor="middle">' + mark + '</text>';
+    if (mark) glyph += '<text x="' + fmt(sq[0]) + '" y="' + fmt(sq[1] + 3) + '" font-family="\'Times New Roman\', serif" font-weight="bold" font-size="10" text-anchor="middle"' + (ink(col) !== '#000' ? ' fill="' + col + '"' : '') + '>' + mark + '</text>';
     this.lines.push(this.GROUPS ? '<g data-n="' + attr(this.cur) + '|proc">' + glyph + '</g>' : glyph);
     if (this.cur) { this.hit(this.cur).at = [round(sq[0], 1), round(sq[1], 1)]; this.hit(this.cur).ang = round(ang, 1); }
     squares.forEach(function (s) { self.lines.push(s); });

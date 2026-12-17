@@ -184,6 +184,8 @@ dash: False, True (6,4) or a pattern: transcription dash-dot-dot, translation da
 
 an arrowhead with its tip at T, the line arriving along u; returns where the line stops
 
+- in its line's colour (outline, bar, filled head), the white inside of an open head kept; black written as `#000`. The process square (outline and its mark), a gate (circle and sign) and an association's dot or a dissociation's circles take the colour of their reaction's or gate's line, as CellDesigner's PDF export draws them (acsn-antioxidant-response: grey lines with grey heads and squares, green gate lines with green gates); a modifier's head its own line's colour
+
 - `if kind == 'stimulation-reduced':`: SBGN's open triangle, as yrender's white_delta
 - `c = at(6, 0)`: 2 px of white before the outline (CellDesigner's 4.5 left 0.5 px, 1 px not enough), as yrender
 - `if kind == 'inhibition':` the bar 4 px back: 3 px of white before the outline (2 px merged with it zoomed out), as yrender
