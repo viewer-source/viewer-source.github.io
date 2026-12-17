@@ -25,6 +25,7 @@ var base = args[0] || 'https://viewer-source.github.io/', here = path.join(__dir
     var se = window.sbgn_edit, w = new Worker('renderers/converter/sbgn_worker.js'), n = 0, calls = {};
     w.onmessage = function (e) { var c = calls[e.data.id]; if (c) { delete calls[e.data.id]; c(e.data); } };
     var off = function (fn, a) { return new Promise(function (res) { var id = ++n; calls[id] = res; w.postMessage({ id: id, fn: fn, args: a }); }); };
+    w.onerror = function () { Object.keys(calls).forEach(function (k) { calls[k]({ ok: false, err: 'the worker failed to start' }); }); calls = {}; };   // its file missing: said, not waited for
     var loaded = await new Promise(function (res) { calls[0] = res; w.postMessage({ load: new URL('renderers/converter/sbgn_edit.js', location.href).href }); });
     if (!loaded.ok) return { err: 'the worker did not load sbgn_edit' };
     var onPage = {
