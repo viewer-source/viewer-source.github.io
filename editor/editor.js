@@ -11755,7 +11755,7 @@
     return !!m && (!!m.published || !!m.mine && !!mine[m.id] && !!mine[m.id].pub);
   }
   function canPublish(m) {
-    return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !(V.grid.classList.contains("m2-editing") && V.chosen && V.chosen.id === m.id);
+    return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo;
   }
   function pubName0(m) {
     return m && m.publicName || "";
@@ -11901,7 +11901,13 @@
     var queued = function() {
       if (opsIds().indexOf(id) >= 0) throw new Error("its latest changes are not on GitHub yet. Try again in a moment");
     };
-    var fwd = (what === "unpublish" ? write2(off2, msg) : Promise.resolve().then(queued).then(siteHead).then(function(h) {
+    var open = V.grid.classList.contains("m2-editing") && site && site.id === id;
+    var saved = function() {
+      return open ? savedNow().then(function() {
+        if (shared.dirty) throw new Error("its latest changes are not on GitHub yet. Try again in a moment");
+      }) : null;
+    };
+    var fwd = (what === "unpublish" ? write2(off2, msg) : Promise.resolve().then(saved).then(queued).then(siteHead).then(function(h) {
       at2 = h;
       return markOnGh(m, h);
     }).then(function() {
@@ -23417,6 +23423,19 @@
       var t = src(), r = outboxGet(keyOf(site.id));
       if (!r || r.text !== t) keepOut(site, t);
     }
+  }
+  function savedNow(tries) {
+    tries = tries || 0;
+    if (!tries) keyFlush();
+    if (!saveTimer && !saving && !shared.dirty) return Promise.resolve();
+    return Promise.resolve(saving || push()).catch(function() {
+    }).then(function() {
+      return tries < 20 && (saveTimer || saving) ? new Promise(function(r) {
+        setTimeout(r, 150);
+      }).then(function() {
+        return savedNow(tries + 1);
+      }) : null;
+    });
   }
   function sendOpen() {
     if (savable() && shared.dirty && !saving && !saveTimer) push();

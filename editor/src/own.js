@@ -1,5 +1,5 @@
 import { formatOfMap, shared, V } from './state.js';
-import { dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
+import { dirMake, folderQueue, subDir, hidPublish, drawnStale, ahead, api, siteApi, siteRepo, cloudOn, keptFlush, savedNow, waitText, b64, blobSha, changed, drawText, freeName, gh, graphmlOf, ghRead, heldText, joined, localBox, map, mapTop, note, on, origFolderDrop, origRead, origWrite, otherKept, repo, sendFailed, site, src, stop, toFolder, token, unkeep, warn, whyFailed } from './core.js';
 import { cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, sbOwnEntry, sbOwnKind, sbUpAuto } from './sbgn.js';
@@ -1121,7 +1121,7 @@ import { ask } from './say.js';
     // map of published/ is, but has no page of its own in the site repository: no Unpublish, rename or page write of
     // published/'s kind
     function isPub(m) { return !!m && (!!m.published || (!!m.mine && !!mine[m.id] && !!mine[m.id].pub)); }
-    function canPublish(m) { return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo && !(V.grid.classList.contains('m2-editing') && V.chosen && V.chosen.id === m.id); }
+    function canPublish(m) { return !!m && !!m.priv && !m.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo; }   // while it is edited too: its waiting save goes first (markGo)
     function pubName0(m) { return (m && m.publicName) || ''; }
     function siteVersion(m) { return (V.publicVersions || []).filter(function (s) { return s.id === m.publicName; })[0] || null; }
     function slug(t) { return String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'map'; }
@@ -1218,8 +1218,10 @@ import { ask } from './say.js';
         return siteFront(id, spec, message).then(function () { privSoon(); if (!privRun) privRead(); });
       };
       var at = null, e;
-      var queued = function () { if (opsIds().indexOf(id) >= 0) throw new Error('its latest changes are not on GitHub yet. Try again in a moment'); };   // a rename or move of it still in the list's outbox: the commit taken now would publish its name and group before it
-      var fwd = (what === 'unpublish' ? write(off, msg) : Promise.resolve().then(queued).then(siteHead).then(function (h) { at = h; return markOnGh(m, h); }).then(function () { return write(lines(at, nx), msg); }))
+      var queued = function () { if (opsIds().indexOf(id) >= 0) throw new Error('its latest changes are not on GitHub yet. Try again in a moment'); };
+      var open = V.grid.classList.contains('m2-editing') && site && site.id === id;   // the map being edited: its last moves saved on GitHub before the commit is taken
+      var saved = function () { return open ? savedNow().then(function () { if (shared.dirty) throw new Error('its latest changes are not on GitHub yet. Try again in a moment'); }) : null; };   // a rename or move of it still in the list's outbox: the commit taken now would publish its name and group before it
+      var fwd = (what === 'unpublish' ? write(off, msg) : Promise.resolve().then(saved).then(queued).then(siteHead).then(function (h) { at = h; return markOnGh(m, h); }).then(function () { return write(lines(at, nx), msg); }))
         .catch(function (err) { if (err === WAIT) return; listPast.splice(listPast.indexOf(e) >>> 0, 1); warn(pubSay(err, what === 'unpublish' ? 'Not unpublished' : 'Not published', true)); throw err; });   // WAIT: kept in the outbox, sent later, the step kept
       var back = function () { return what === 'publish' ? write(off, 'Map unpublished in the viewer') : write(lines(was, ib), what === 'changes' ? 'Published version put back in the viewer' : 'Map published again in the viewer'); };
       var again = function () { return what === 'unpublish' ? write(off, msg) : write(lines(at, nx), msg); };

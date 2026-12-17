@@ -216,6 +216,18 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', page0 = function (title, 
   ok('11. the token refusal said', /GitHub refused the token/.test(said), said);
   refuse = false;
 
+  // 13. Publish this version while the map is being edited (ID, published in 10): offered, its waiting save first
+  await load(page, ID);
+  await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('.m2-editing', { timeout: 30000 }); await page.waitForTimeout(2500);
+  var before = D.files['maps/' + ID + '.xml'], mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  await page.mouse.click(700, 500); await page.keyboard.press(mod + '+a'); await page.waitForTimeout(200); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);
+  M = await menuOf(page, ID);
+  ok('13. Publish this version offered while the map is edited', M.indexOf('Publish this version') >= 0, M.join(' / '));
+  ok('13. the move not saved yet when it is chosen', D.files['maps/' + ID + '.xml'] === before);
+  await pick(page, ID, 'Publish this version'); await settle(page);
+  var at13 = line('published'), f13 = at13 && D.at[at13] && D.at[at13]['maps/' + ID + '.xml'];
+  ok('13. published: a commit whose file holds the move', !!f13 && f13 !== before && f13 === D.files['maps/' + ID + '.xml'], at13);
+
   // 12. the build's public version in the index
   await page.context().close();
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
