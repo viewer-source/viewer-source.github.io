@@ -4780,7 +4780,7 @@
       ["PHENOTYPE", "Phenotype", '<path d="M6 5h12l4.5 7-4.5 7h-12l-4.5-7z"/>'],
       ["DEGRADED", "Degraded", '<circle cx="12" cy="12" r="8"/><path d="M4 20l16-16"/>'],
       // the complex: its box with cut corners holding three overlapping members, each opaque over the one behind it
-      ["COMPLEX", "Complex", '<path d="M6 2.5h12l3.5 3.5v12l-3.5 3.5h-12l-3.5-3.5v-12z"/><g class="thin" fill="#fff"><rect x="8.5" y="5.5" width="7.5" height="6.5" rx="1"/><rect x="5" y="10" width="6.5" height="4.5" rx="1"/><ellipse cx="14.3" cy="14.8" rx="4.6" ry="3.6"/></g>'],
+      ["COMPLEX", "Complex", '<path d="M6 2.5h12l3.5 3.5v12l-3.5 3.5h-12l-3.5-3.5v-12z"/><g class="thin" fill="none"><rect x="8.5" y="5.5" width="7.5" height="6.5" rx="1"/><rect x="5" y="10" width="6.5" height="4.5" rx="1"/><ellipse cx="14.3" cy="14.8" rx="4.6" ry="3.6"/></g>'],
       ["COMPARTMENT", "Compartment", '<rect x="1.5" y="3.5" width="21" height="17" rx="6"/><rect class="thin" x="4.5" y="6.5" width="15" height="11" rx="3.5"/>'],
       // CellDesigner's oval compartment (class OVAL), its two lines as the square one's
       ["OVAL", "Oval compartment", '<ellipse cx="12" cy="12" rx="10.5" ry="8.5"/><ellipse class="thin" cx="12" cy="12" rx="7.5" ry="5.5"/>']
