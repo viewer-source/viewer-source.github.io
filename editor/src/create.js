@@ -80,7 +80,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         // the modulations, by use: catalysis, the most used, first; modulation, the least used, last
         ['catalysis', 'Catalysis', '<path d="M3 12h12"/><circle cx="18" cy="12" r="3"/>'],
         ['stimulation', 'Stimulation', '<path d="M3 12h10"/><path d="M13 7.5l8 4.5-8 4.5z"/>'],
-        ['inhibition', 'Inhibition', '<path d="M3 12h17M20 6v12"/>'],
+        ['inhibition', 'Inhibition', '<path d="M3 12h17M20 7.5v9"/>'],
         ['necessary stimulation', 'Necessary stimulation', '<path d="M3 12h10M10 7v10"/><path d="M13 7.5l8 4.5-8 4.5z"/>'],
         ['modulation', 'Modulation', '<path d="M3 12h10"/><path d="M13 12l4-4 4 4-4 4z"/>']], true]
     ];
