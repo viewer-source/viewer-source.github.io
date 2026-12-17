@@ -4160,7 +4160,12 @@ page, so its styles keep the base they were made on).
   function arrange(list) {  // the site's list in the reader's order
     var site = list.slice(), sites = site.filter(function (m) { return !m.mine; });
     var groups = siteGroups(sites.map(function (m) { return m.siteGroup != null ? { group: m.siteGroup } : m; })), seen = places(groups);   // a site group keeps the site's place when a reader's map joins it (own maps come first in the list), also once the reader moved its site maps out (siteGroup: where the site has them)
-    sites.forEach(function (m) { var g = m.group || ''; if (!(g in seen)) { seen[g] = 1; groups.push(g); } });   // a group a site map was moved into, after the site's own
+    sites.forEach(function (m) {   // a group a site map was moved into: right after the site group it came from (a group renamed keeps its place), else after the site's own
+      var g = m.group || '', k = m.siteGroup != null ? groups.indexOf(m.siteGroup) : -1;
+      if (g in seen) return;
+      seen[g] = 1;
+      if (k >= 0) groups.splice(k + 1, 0, g); else groups.push(g);
+    });
     var mineOnly = []; site.forEach(function (m) { var g = m.group || ''; if (m.mine && !(g in seen)) { seen[g] = 1; mineOnly.push(g); } });
     groups = mineOnly.concat(groups);   // groups of the reader's maps alone first, as before
     var gAt = places(groups), known = places(order.groups), mAt = {};
@@ -5303,6 +5308,7 @@ page, so its styles keep the base they were made on).
         if (gonePn[m.id] && !ownerByPn[m.id]) return;   // its map in Deleted: off the website once built (build.py stage_public), out of the list now
         var s = asSource(byId[m.id] ? Object.assign({}, m, { id: m.id + '@site' }) : m), ow = ownerByPn[m.id];
         if (follows(ow)) s = Object.assign({}, s, { group: ow.group || '', order: ow.order || 0 }, ow.topic && ow.topic !== s.topic ? { topic: ow.topic, title: s.title === s.topic ? ow.topic : s.title } : {});   // following its map (own.js goLive): the map's name, group and place, the build's to come
+        else if (ow) s = Object.assign({}, s, { group: ow.group || '' });   // a version kept at a commit: its group still the map's, as the build gives it (build.py stage_public), so a group renamed or moved takes it along at once
         put(s, m.id);
       });
       // a map following its map with no public version yet (a copy made in Website, own.js webCopy): its row now, drawn
