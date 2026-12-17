@@ -5091,8 +5091,10 @@ page, so its styles keep the base they were made on).
   function idLine(m) {
     var p = document.getElementById('m2-mapid'), a = idAsked && idAsked.at === m.id ? idAsked : null;
     p.innerHTML = ''; p.hidden = true;
-    if (!MAP_IDS) return;
+    var nm = nameMiss && nameMiss.at === m.id ? nameMiss.name : null;
+    if (!MAP_IDS && !nm) return;
     var tc = getComputedStyle(document.getElementById('m2-title')); p.style.paddingLeft = tc.paddingLeft; p.style.paddingRight = tc.paddingRight;   // under the title's first letter, whatever padding the style gives it
+    if (nm) { var nmd = nm; try { nmd = decodeURIComponent(nm); } catch (er) {} p.textContent = 'No map named ' + nmd + '.'; p.hidden = false; return; }
     if (a && !a.found) { p.textContent = 'No map with ID ' + a.id + '.'; p.hidden = false; return; }
     if (!m.mapId) return;
     var v = m.mapVersion || 0, full = m.mapId + (v ? '.' + v : '');   // a map shown without Publish: its ID alone, no version
@@ -5195,6 +5197,7 @@ page, so its styles keep the base they were made on).
       return buildList(document.getElementById('m2-search').value);
     }
     idAsked = ia && (byIdA === m || !byIdA && /^[0-9A-Za-z]{6}$/.test(ia.typed) && !byId[h0]) ? Object.assign({ found: byIdA === m, at: m.id }, ia) : null;   // said under the title: a version not kept, an ID no map has
+    nameMiss = h0 && !idAsked && !byIdA && !((spacesFlow() && siteVers[h0]) || byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]]) ? { name: h0, at: m.id } : null;   // a name no map has: the map shown instead, said under its title
     if (byIdA === m && addr(m.id) !== h0 && !ia.v) location.replace('#' + addr(m.id));   // the address in the form Settings' Address says (a version asked for stays as typed)
     else if (h0 && !byIdA && m.mapId && MAP_IDS && addr(m.id) !== h0 && m === ((spacesFlow() && siteVers[h0]) || byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]])) location.replace('#' + addr(m.id));   // a map with an ID opened by its name: the same form
     if (e && e.type === 'hashchange' && m === chosen) { if (current === m) idLine(m); return; } // already routed by go() or an arrow key (the line under the title for the address now)
@@ -5215,7 +5218,7 @@ page, so its styles keep the base they were made on).
   }
   window.addEventListener('hashchange', route);
 
-  var siteList = null, privWait = null, akaOf = {}, idOf = {}, publicVersions = [], idAsked = null;   // idOf: short ID -> map id; idAsked: the ID address the map shown was opened by
+  var siteList = null, privWait = null, akaOf = {}, idOf = {}, publicVersions = [], idAsked = null, nameMiss = null;   // idOf: short ID -> map id; idAsked: the ID address the map shown was opened by
   // the data repository's maps the editor read for the site's owner where the build draws only the published maps
   // (_config.yml without publish: all; editor/src/own.js privRead): maps of the site to the owner, beside the built ones
   // privIn: the private maps in (or none to wait for), so the list's records of them are pruned only once they are known
