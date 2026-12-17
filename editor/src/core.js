@@ -989,15 +989,16 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     function __run12() {   // run at start, in order (__start)
     lay = null;
     }
-    function layout() {
-      if (lay) return lay;
-      lay = new Promise(function (res, rej) {
+    function layout(quiet) {   // quiet: a load in the background, its failure said only to a caller that asked for it since
+      if (lay) { if (!quiet) lay.asked = true; return lay; }
+      var p = lay = new Promise(function (res, rej) {
         if (window.layout) return res(window.layout);
         var s = document.createElement('script');
         s.src = V.renderers + 'layout/layout.js' + V.build; s.onload = function () { res(window.layout); window.dispatchEvent(new Event('m2-layout')); }; s.onerror = function () { rej('layout tools not found'); };
         document.head.appendChild(s);
       });
-      lay.catch(function (e) { lay = null; warn('Part of the editor did not load (layout tools). Reload the page.'); });
+      p.asked = !quiet;
+      p.catch(function (e) { if (lay === p) lay = null; if (p.asked) warn('Part of the editor did not load (layout tools). Reload the page.'); });
       return lay;
     }
     function layTool(what, ids, same) {   // not tool: create.js's palette sign in hand, of the same scope, replaced it (Snap map to grid and Pack would fail)

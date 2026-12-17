@@ -335,7 +335,7 @@ import { sbJoinEnds } from './sbjoin.js';
         // leaving, the text kept with its GraphML, so it is reopened on the very GraphML it was left with (keeper)
         ahead: { load: sbpy, path: function (m) { return m.editPath; }, base: sbBase, graphml: sbGraphml, sbgn: true,
           open: function (t, g0) { var p = opening(t, g0); p.catch(function () {}); openMemo = { t: t, g0: g0, p: p }; },   // the opening made in an idle moment (core.js drawAhead)
-          keeper: function () { var g0 = shared.sb && shared.sb.g0; return function (t, g) { sbRemember(t, g, g0); return null; }; } },
+          keeper: function () { var g0 = shared.sb && shared.sb.g0; return function (t, g) { openMemo = null; sbRemember(t, g, g0); return null; }; } },   // an opening made ahead before the leaving is let go: reopened on the GraphML left with
         kind: function (n) { var c = sbClasses()[n.id]; return c ? c.replace(/ multimer$/, '') : null; },   // a glyph's class, a multimer with its plain kind
         nameable: function (id) { var t = src(); return !!sbJs && edOf(t).nameable(t, id); },   // a glyph whose class takes a name
         join: sbJoin(),

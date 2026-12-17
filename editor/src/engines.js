@@ -18,11 +18,12 @@ import { yr } from './drawing.js';
         document.head.appendChild(s);
       });
     }
-    function sbpy() {   // sbgn_edit.js, sbml_edit.js (which uses it), then the yEd renderer
-      if (sbp) return sbp;
-      sbp = sbScript('sbgn_edit').then(function () { return sbScript('sbml_edit').catch(function () {}); }).then(yr).then(function () { sbJs = window.sbgn_edit; return sbJs; });   // a copy without sbml_edit keeps SBGN-ML
-      sbp.catch(function (e) { sbp = null; warn('Part of the editor did not load (engine). Reload the page.'); console.warn(e); });
-      return sbp;
+    function sbpy(quiet) {   // sbgn_edit.js, sbml_edit.js (which uses it), then the yEd renderer; quiet: a load in the background, its failure said only to a caller that asked for it since
+      if (sbp) { if (!quiet) sbp.asked = true; return sbp; }
+      var p = sbp = sbScript('sbgn_edit').then(function () { return sbScript('sbml_edit').catch(function () {}); }).then(yr).then(function () { sbJs = window.sbgn_edit; return sbJs; });   // a copy without sbml_edit keeps SBGN-ML
+      p.asked = !quiet;
+      p.catch(function (e) { if (sbp === p) sbp = null; if (p.asked) warn('Part of the editor did not load (engine). Reload the page.'); console.warn(e); });
+      return p;
     }
     export function __start() { __run1(); }   // the part's statements, in their order
     export { sbJs, sbScript, sbpy };

@@ -28,7 +28,7 @@ function engines() {
   (window.requestIdleCallback || function (f) { setTimeout(f, 0); })(function () {
     var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
     if (!eb || !eb.offsetParent) return;
-    sbpy(); layout();
+    sbpy(true); layout(true);   // quiet: offline or a script missing, nothing is said until Edit asks for it
   }, { timeout: 3000 });
 }
 window.m2Editor = function (v) {

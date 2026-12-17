@@ -1657,21 +1657,25 @@
       document.head.appendChild(s);
     });
   }
-  function sbpy() {
-    if (sbp) return sbp;
-    sbp = sbScript("sbgn_edit").then(function() {
+  function sbpy(quiet2) {
+    if (sbp) {
+      if (!quiet2) sbp.asked = true;
+      return sbp;
+    }
+    var p = sbp = sbScript("sbgn_edit").then(function() {
       return sbScript("sbml_edit").catch(function() {
       });
     }).then(yr).then(function() {
       sbJs = window.sbgn_edit;
       return sbJs;
     });
-    sbp.catch(function(e) {
-      sbp = null;
-      warn("Part of the editor did not load (engine). Reload the page.");
+    p.asked = !quiet2;
+    p.catch(function(e) {
+      if (sbp === p) sbp = null;
+      if (p.asked) warn("Part of the editor did not load (engine). Reload the page.");
       console.warn(e);
     });
-    return sbp;
+    return p;
   }
   function __start() {
     __run1();
@@ -2626,11 +2630,13 @@
         keeper: function() {
           var g0 = shared.sb && shared.sb.g0;
           return function(t, g) {
+            openMemo = null;
             sbRemember(t, g, g0);
             return null;
           };
         }
       },
+      // an opening made ahead before the leaving is let go: reopened on the GraphML left with
       kind: function(n) {
         var c = sbClasses()[n.id];
         return c ? c.replace(/ multimer$/, "") : null;
@@ -24312,9 +24318,12 @@
   function __run125() {
     lay = null;
   }
-  function layout() {
-    if (lay) return lay;
-    lay = new Promise(function(res, rej) {
+  function layout(quiet2) {
+    if (lay) {
+      if (!quiet2) lay.asked = true;
+      return lay;
+    }
+    var p = lay = new Promise(function(res, rej) {
       if (window.layout) return res(window.layout);
       var s = document.createElement("script");
       s.src = V.renderers + "layout/layout.js" + V.build;
@@ -24327,9 +24336,10 @@
       };
       document.head.appendChild(s);
     });
-    lay.catch(function(e) {
-      lay = null;
-      warn("Part of the editor did not load (layout tools). Reload the page.");
+    p.asked = !quiet2;
+    p.catch(function(e) {
+      if (lay === p) lay = null;
+      if (p.asked) warn("Part of the editor did not load (layout tools). Reload the page.");
     });
     return lay;
   }
@@ -33205,8 +33215,8 @@
     })(function() {
       var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
       if (!eb || !eb.offsetParent) return;
-      sbpy();
-      layout();
+      sbpy(true);
+      layout(true);
     }, { timeout: 3e3 });
   }
   window.m2Editor = function(v) {

@@ -199,7 +199,7 @@
     }
     return null;
   }
-  // the last text read for questions that change nothing (reversibility, activities): read once, asked many times (the
+  // the last text read for questions that change nothing (reversibility, activities, choices): read once, asked many times (the
   // edit panel asks every process at the opening). Never handed to a writer, which changes the document it reads
   var readG = null, readS = null;
   function gmlRead(t, opt) { var P = DP(opt); if (!readG || readG.t !== t || readG.P !== P) readG = { t: t, P: P, G: gml(t, opt) }; return readG.G; }
@@ -817,7 +817,7 @@
   function follow(t, gtext, opt) {   // the GraphML properties that differ from the file written: { id: { name: value or null } }
     var ch = choicesQuick(t);
     if (ch.association === false && ch.clones === false) return {};
-    var S = sbgnRead(t, opt), G = gmlRead(gtext, opt), M = {}, col = choicesOf(S, t).colour, prop = function (id, name) { var d = propEl(G, id, name); return d ? ownText(d).trim() : ''; };
+    var S = sbgn(t, opt), G = gml(gtext, opt), M = {}, col = choicesOf(S, t).colour, prop = function (id, name) { var d = propEl(G, id, name); return d ? ownText(d).trim() : ''; };
     Object.keys(S.glyph).forEach(function (id) {
       if (!G.node[id]) return;
       var g = S.glyph[id].el, c = g.getAttribute('class') || '';
