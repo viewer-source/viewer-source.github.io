@@ -4716,12 +4716,15 @@ page, so its styles keep the base they were made on).
       // a circled i shows no hover: its click opens its text, and its label's hover is the same text
       var i = e.target.closest('.m2-itip'), t = i || e.target.closest('#m2-list [data-tip], [title], [data-t]');
       if (t && t.closest('#m2-tip')) t = null;
+      if (t && t === pressed) return;   // the element just clicked: no hover again until the pointer leaves it (a window it opened stays clear)
+      pressed = null;
       if (t === at) return;
       var warm = tip && (tip.classList.contains('m2-on') || Date.now() - last < 400);
       hide(); if (!t) return;
       untitle(t); at = t; if (!i) timer = setTimeout(function () { if (at === t) show(t); }, warm ? 0 : 500);
     });
-    document.addEventListener('pointerdown', hide, true);
+    var pressed = null;
+    document.addEventListener('pointerdown', function (e) { pressed = at || (e.target.closest && e.target.closest('[title], [data-t], #m2-list [data-tip]')) || null; hide(); }, true);
     document.addEventListener('scroll', hide, true);
     window.addEventListener('blur', hide);
     document.addEventListener('mouseleave', hide);
