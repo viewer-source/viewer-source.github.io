@@ -20868,13 +20868,24 @@
     }
     return commit(t, { name: "pasted", sel: r.tops, selE: r.arcs, ids: r.tops.concat(r.arcs) });
   }
+  function partClip(P) {
+    for (var i = 0; i < ownClips.length; i++) {
+      var c = ownClips[i].out(P);
+      if (c) {
+        c.via = ownClips[i];
+        c.fmt = clipPart().fmt;
+        return c;
+      }
+    }
+    return null;
+  }
   function clipMapId() {
     return V.chosen ? V.chosen.id : null;
   }
   function clipCopy(sel2) {
     var f = clipPart();
     if (!f) return false;
-    var c = f.own && f.own();
+    var c = partClip() || f.own && f.own();
     if (!c) {
       if (!sel2.length) return false;
       var keep3 = shared.selN;
@@ -20892,7 +20903,8 @@
     var f = clipPart();
     if (!clipCopy(sel2)) return false;
     var r0 = shared.redo;
-    if (clip2.c.own && f.ownDel) f.ownDel();
+    if (clip2.c.via) clip2.c.via.del();
+    else if (clip2.c.own && f.ownDel) f.ownDel();
     else if (f.del) f.del(sel2);
     else nodesDelete(sel2, shared.selP.length ? [] : shared.selE);
     clip2.cut = shared.redo !== r0;
@@ -20902,7 +20914,7 @@
     var f = clipPart();
     if (!f) return shared.F.pasteNo ? shared.F.pasteNo(clip2.c) : "Not pasted (this map takes no paste).";
     if (f.fmt !== clip2.c.fmt) return "Copy-paste works between maps of the same format.";
-    return f.why(clip2.c);
+    return clip2.c.via ? clip2.c.via.why(clip2.c) : f.why(clip2.c);
   }
   function clipPaste() {
     var why = clipWhy();
@@ -20933,7 +20945,7 @@
     var before = new Set(nodes2.map(function(n) {
       return n.id;
     }));
-    if (!clipPart().put(c, m[0], m[1], refs2)) return false;
+    if (!(c.via ? c.via.put(c, m[0], m[1]) : clipPart().put(c, m[0], m[1], refs2))) return false;
     var had = new Set(shared.selN);
     nodes2.forEach(function(n, k) {
       if (!before.has(n.id) && !had.has(k) && shared.F.square(n.id) == null) shared.selN.push(k);
@@ -20961,7 +20973,7 @@
       var key = clipKey, f = clipPart();
       if (ownMenus.some(function(o) {
         return o(rclick);
-      })) return f.own && f.own(rclick) ? [["Cut", function() {
+      })) return partClip(rclick) || f.own && f.own(rclick) ? [["Cut", function() {
         clipCut(shared.selN);
       }, key("X")], ["Copy", function() {
         clipCopy(shared.selN);
@@ -23663,7 +23675,7 @@
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
         ["Right click on a node of a selection: Make a circle (experimental)", "the loop among the selected nodes put on a circle (the one with the most of them; none when two tie; lit on the map while the pointer is on the item): molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes. With Process on its line ticked too: every member at its own angle, each process turned with the circle, any number of processes", "SBGN-ML, GraphML"],
-        ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; Distribute nodes evenly on its right-click spreads its members with equal room between them (processes at the four places and members lined up with a node off the circle stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (Cmd+A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
+        ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; the circle selected alone, Cmd+C (its right-click: Copy) copies the circle itself, no members, Cmd+X (Cut) copies it and removes it as Remove circle does, Cmd+V pastes an empty circle one grid step right and down; Distribute nodes evenly on its right-click spreads its members with equal room between them (processes at the four places and members lined up with a node off the circle stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (Cmd+A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on a process: Put on line (Process on its line, experimental)", "the process on the straight line between its two neighbours, turned with it; dragged or moved by the arrow keys, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
@@ -26233,11 +26245,13 @@
   var ownSels;
   var railed;
   var ownGroup;
+  var ownClips;
   function __run155() {
     moveFix = [], parseFix = [], paintFix = [], snapFix = [], bendGuideFix = [], commitFix = [], madeFix = [], bendLocks = [];
     ownSels = [];
     railed = [];
     ownGroup = [];
+    ownClips = [];
     keyTake = [];
   }
   function fixMoved(set, alone) {
@@ -34785,6 +34799,24 @@
     var c = sel >= 0 && list2()[sel];
     return !!(active() && P && (c && inside2(c, P) && free(P) || lineCircle(P) >= 0));
   }
+  function clipOwn(P) {
+    var c = sel >= 0 && active() && selKey === mapKey() && !shared.selN.length && !shared.selE.length && !shared.selP.length && list2()[sel];
+    if (!c || P && !ownAt(P)) return null;
+    return { own: "circle", x: c.x, y: c.y, r: c.r, box: [c.x - c.r, c.y - c.r, 2 * c.r, 2 * c.r], glyphs: [], all: [] };
+  }
+  function pasteOwn(c, dx, dy) {
+    var L = list2();
+    L.push({ id: "", x: +(c.x + dx).toFixed(2), y: +(c.y + dy).toFixed(2), r: c.r, m: [] });
+    change(L, "pasted");
+    shared.selN = [];
+    shared.selE = [];
+    shared.selP = [];
+    sel = L.length - 1;
+    selKey = mapKey();
+    note3 = "";
+    paint();
+    return true;
+  }
   function __run115() {
     THETA = 12 * Math.PI / 180;
     TOL = 2;
@@ -34846,6 +34878,9 @@
     });
     ownMenus.push(ownAt);
     ownCursors.push(cursor);
+    ownClips.push({ out: clipOwn, del: remove, put: pasteOwn, why: function() {
+      return noteSays("ring").refuse ? "Not pasted (this map takes no circle)." : null;
+    } });
     window.addEventListener("pointerdown", down, true);
     window.addEventListener("pointerup", up, true);
     window.addEventListener("keydown", function(e) {

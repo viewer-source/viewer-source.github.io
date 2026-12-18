@@ -9,7 +9,11 @@
 //   4. one member copied and pasted: the circle as it was, the copy a member of none;
 //   5. the circle selected (a click on its own line), ArrowRight: the circle and its members 1 to the right, the map
 //      still the one open; Shift+ArrowDown twice: 20 down; the presses one undo step, back byte for byte;
-//   6. a CellDesigner map (the test set's sites-tag-2026-celldesigner): Cmd+A, then ArrowRight moves it all.
+//   6. a CellDesigner map (the test set's sites-tag-2026-celldesigner): Cmd+A, then ArrowRight moves it all;
+//   7. the circle selected alone (piece 4b, what you select is what you copy): Cmd+C, Cmd+V give an empty circle one grid
+//      step right and down, selected, Cmd+V again one further, no glyph copied; Cmd+X removes it as Remove circle (members
+//      kept), Cmd+V puts an empty circle where it was; its right-click starts with Cut, Copy and a line, Paste on empty
+//      space; each paste one undo step, back byte for byte.
 // Nothing is saved (no token). No script error.
 //   node tests/circle-clip.js [base address] [viewer folder: its editor, layout and converter served in place of the page's] --data=<the site's data, cloned>
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os');
@@ -96,6 +100,42 @@ var dataArg = process.argv.filter(function (a) { return /^--data=/.test(a); })[0
     var box1 = await page.evaluate(function () { var r = document.querySelector('#m2-img [data-n="orn"]').getBoundingClientRect(); return [r.left, r.top]; });
     ok(fmt + '5. its members moved with it', box1[1] - box0[1] > 5, JSON.stringify([box0, box1]));
     ok(fmt + '5. the presses one undo step, back byte for byte', await undoTo(1));
+    // 7. what you select is what you copy (piece 4b): the circle selected alone copied as itself, no members
+    var pickRing = async function () { await away(); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(700); return page.evaluate(function () { return !!document.querySelector('#m2-edit-layer .m2-ed-ringsel'); }); };
+    ok(fmt + '7. the circle selected', await pickRing());
+    await key(M + '+c'); await key(M + '+v');
+    L = await circles();
+    var st7 = L[1] ? L[1].x - C0.x : 0;
+    ok(fmt + '7. Cmd+C, Cmd+V: an empty circle one grid step right and down', L.length === 2 && L[1].m.length === 0 && st7 > 0 && Math.abs(L[1].y - C0.y - st7) < 0.01 && L[1].r === C0.r && JSON.stringify(L[0]) === JSON.stringify(C0), JSON.stringify(L));
+    ok(fmt + '7. no glyph copied', glyphs(await text()) === G0);
+    ok(fmt + '7. the pasted circle selected', await page.evaluate(function () { return !!document.querySelector('#m2-edit-layer .m2-ed-ringsel'); }));
+    await key(M + '+v');
+    L = await circles();
+    ok(fmt + '7. Cmd+V again: one step further', L.length === 3 && L[2].m.length === 0 && Math.abs(L[2].x - C0.x - 2 * st7) < 0.01 && Math.abs(L[2].y - C0.y - 2 * st7) < 0.01, JSON.stringify(L));
+    ok(fmt + '7. each paste one undo step, back byte for byte', await undoTo(2));
+    ok(fmt + '7. selected again', await pickRing());
+    await key(M + '+x');
+    L = await circles();
+    ok(fmt + '7. Cmd+X: the circle gone, its members kept', L.length === 0 && glyphs(await text()) === G0, L.length + ' circles, ' + glyphs(await text()) + ' glyphs');
+    await key(M + '+v');
+    L = await circles();
+    ok(fmt + '7. Cmd+V after the cut: an empty circle where it was', L.length === 1 && L[0].m.length === 0 && L[0].x === C0.x && L[0].y === C0.y && L[0].r === C0.r, JSON.stringify(L));
+    ok(fmt + '7. two undo steps back byte for byte', await undoTo(2));
+    // its right-click: Cut and Copy at the top, a line under them; Copy there copies the circle alone, Paste on empty space
+    ok(fmt + '7. selected for its menu', await pickRing());
+    await page.mouse.click(ring[0], ring[1] - ring[2] * 0.3, { button: 'right' }); await page.waitForTimeout(600);
+    var menu = await page.evaluate(function () { var m = document.querySelector('.m2-cx'); return m ? Array.prototype.map.call(m.children, function (b) { return b.tagName === 'BUTTON' ? b.textContent.trim().replace(/[\u2318]|Ctrl\+/g, '').replace(/[CXV]$/, '') : '-'; }) : []; });
+    if (/^Save changes/.test(menu[0]) && menu[1] === '-') menu = menu.slice(2);   // Save changes first while the change is kept in this browser only (no token)
+    ok(fmt + '7. its menu: Cut, Copy, a line, then its own items', menu[0] === 'Cut' && menu[1] === 'Copy' && menu[2] === '-' && menu.some(function (q, j) { return j > 2 && q.indexOf('Remove circle') === 0; }), JSON.stringify(menu));
+    await page.evaluate(function () { Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim().indexOf('Copy') === 0; }).click(); });
+    await page.waitForTimeout(500);
+    await page.mouse.click(ring[0] + ring[2] + 300, ring[1] - ring[2] - 30, { button: 'right' }); await page.waitForTimeout(600);
+    var hasPaste = await page.evaluate(function () { return Array.prototype.some.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim().indexOf('Paste') === 0; }); });
+    ok(fmt + '7. Paste on empty space', hasPaste);
+    if (hasPaste) { await page.evaluate(function () { Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim().indexOf('Paste') === 0; }).click(); }); await page.waitForTimeout(1300); }
+    L = await circles();
+    ok(fmt + '7. the menu\'s Paste: an empty circle one step on', L.length === 2 && L[1].m.length === 0 && Math.abs(L[1].x - C0.x - st7) < 0.01, JSON.stringify(L));
+    ok(fmt + '7. undone byte for byte', await undoTo(1));
     await ctx.close();
   }
   // 6. a CellDesigner map (no circles): a node selected, ArrowRight moves it (the circles' key hook asked first reads no list)

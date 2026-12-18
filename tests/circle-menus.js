@@ -47,7 +47,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   await page.mouse.click(P[0], P[1], { button: 'right' }); await page.waitForTimeout(400);
   var L = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-cx button'), function (b) { return b.textContent.trim(); }); });
   ok('1. a circle line not selected: the circle shown selected', await ringSel());
-  ok('1. its menu: Distribute nodes evenly, Remove circle (with Save changes)', /^Distribute nodes evenly,Remove circle(\u232B|Del)$/.test(L.filter(function (t) { return t.indexOf('Save changes') !== 0; }).join()), L.join(' / '));
+  ok('1. its menu: Cut, Copy, Distribute nodes evenly, Remove circle (with Save changes)', /^Cut(\u2318|Ctrl\+)X,Copy(\u2318|Ctrl\+)C,Distribute nodes evenly,Remove circle(\u232B|Del)$/.test(L.filter(function (t) { return t.indexOf('Save changes') !== 0; }).join()), L.join(' / '));
   await page.evaluate(function () { Array.prototype.find.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim().indexOf('Remove circle') === 0; }).click(); });
   await page.waitForTimeout(1200);
   var gone = await page.evaluate(function () { return { circles: window.m2EditCircles().length, line: /<arc id="a8"/.test(window.m2EditNow().text) }; });

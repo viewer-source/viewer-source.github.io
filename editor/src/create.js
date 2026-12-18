@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { ownDo, ownAny, bendLocked, madeFix, twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, ownSels, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, srcEd, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
+import { ownClips, ownDo, ownAny, bendLocked, madeFix, twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, ownSels, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, srcEd, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO, sbO } from './sbgn.js';
 import { sbPicItems, afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbNotation, sbNotationSet, sbCloneColour, sbLimits, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
@@ -2300,11 +2300,16 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       } catch (err) { warn('Not pasted (' + (err && err.message || err) + ').'); return false; }
       return commit(t, { name: 'pasted', sel: r.tops, selE: r.arcs, ids: r.tops.concat(r.arcs) });
     }
+    // a part's own element selected alone, copied as itself (core.js ownClips: a circle, circles.js); P: a right click over it
+    function partClip(P) {
+      for (var i = 0; i < ownClips.length; i++) { var c = ownClips[i].out(P); if (c) { c.via = ownClips[i]; c.fmt = clipPart().fmt; return c; } }
+      return null;
+    }
     function clipMapId() { return V.chosen ? V.chosen.id : null; }
     function clipCopy(sel) {   // sel: the nodes chosen; false when nothing could be copied
       var f = clipPart();
       if (!f) return false;
-      var c = f.own && f.own();   // an object of the format's own selected instead of nodes (a CellDesigner free text)
+      var c = partClip() || (f.own && f.own());   // a part's own element selected alone (a circle), else an object of the format's own (a CellDesigner free text)
       if (!c) {
         if (!sel.length) return false;
         var keep = shared.selN; shared.selN = sel;
@@ -2320,7 +2325,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var f = clipPart();
       if (!clipCopy(sel)) return false;
       var r0 = shared.redo;   // every change made starts a new redo list (core.js remember): the same list, nothing was removed
-      if (clip.c.own && f.ownDel) f.ownDel(); else if (f.del) f.del(sel); else nodesDelete(sel, shared.selP.length ? [] : shared.selE);
+      if (clip.c.via) clip.c.via.del(); else if (clip.c.own && f.ownDel) f.ownDel(); else if (f.del) f.del(sel); else nodesDelete(sel, shared.selP.length ? [] : shared.selE);
       clip.cut = shared.redo !== r0;   // a cut that removed nothing (a compartment with content, a node the format refuses to remove) is a copy: its paste goes one step off, as a copy's
       return true;
     }
@@ -2328,7 +2333,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var f = clipPart();
       if (!f) return shared.F.pasteNo ? shared.F.pasteNo(clip.c) : 'Not pasted (this map takes no paste).';
       if (f.fmt !== clip.c.fmt) return 'Copy-paste works between maps of the same format.';   // across formats: not offered in this editor
-      return f.why(clip.c);
+      return clip.c.via ? clip.c.via.why(clip.c) : f.why(clip.c);
     }
     function clipPaste() {
       var why = clipWhy();
@@ -2350,7 +2355,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         if (h != null && h >= 0) refs[g.id] = nodes2[h].id;
       });
       var before = new Set(nodes2.map(function (n) { return n.id; }));
-      if (!clipPart().put(c, m[0], m[1], refs)) return false;
+      if (!(c.via ? c.via.put(c, m[0], m[1]) : clipPart().put(c, m[0], m[1], refs))) return false;
       // everything pasted selected, by identity: every node new on the map (a complex's members, a compartment's or a
       // group's content, a submap's terminals), never one already there that geometry would place inside a pasted one;
       // a reaction's square left out, as a move leaves it out (it goes with its lines). So the paste shows selected as it
@@ -2379,7 +2384,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     window.m2EditClip = function () {
       if (!on || V.current !== map || !rclick || !clipPart()) return null;
       var key = clipKey, f = clipPart();
-      if (ownMenus.some(function (o) { return o(rclick); })) return f.own && f.own(rclick) ? [['Cut', function () { clipCut(shared.selN); }, key('X')], ['Copy', function () { clipCopy(shared.selN); }, key('C')]] : null;   // an object of the format's own under the pointer (a CellDesigner free text): Cut and Copy when the format copies it, of all that is selected with it
+      if (ownMenus.some(function (o) { return o(rclick); })) return partClip(rclick) || (f.own && f.own(rclick)) ? [['Cut', function () { clipCut(shared.selN); }, key('X')], ['Copy', function () { clipCopy(shared.selN); }, key('C')]] : null;   // an object of the format's own under the pointer (a CellDesigner free text): Cut and Copy when the format copies it, of all that is selected with it
       var h = hit(rclick), i = h && h.n != null && h.p == null ? h.n : -1, out = [];   // inside a compartment: the compartment
       var sel = function () { if (shared.selN.indexOf(i) < 0) { shared.selN = [i]; shared.selE = []; shared.selP = []; shared.part = null; ownDo('clear'); paint(); } return shared.selN; };
       var n = i >= 0 && (!f.copies || f.copies(i)) ? nodes2[i] : null;   // the format's part may keep some objects out (a CellDesigner reaction's square)

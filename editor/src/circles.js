@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { mirrorLines, mirrorPick, mirrorShow, madeFix, bendGuideFix, ports, GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, drag as nDrag, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
+import { ownClips, mirrorLines, mirrorPick, mirrorShow, madeFix, bendGuideFix, ports, GE, HANDLE, Y, asSpace, gridSet, bendLocks, keyTake, full, regroup, render, tops, settle as holdSettle, ownSels, railed, at, boxOf, commit, commitFix, doc, edgeAt, edges2, editing, emptyClick, f1, fmt, hit, hubEnd, map, moveFix, mv, drag as nDrag, name, nodes2, num, on, ownCursors, ownMenus, paint, paintFix, parse, parseFix, points, rclick, setBoxes, setText, site, snapFix, sx, sy } from './core.js';
 import { sbJs } from './engines.js';
 import { link, noteSays, tool } from './create.js';
 import { livePose, poseNodes, unshift } from './live.js';
@@ -2211,6 +2211,21 @@ import { livePose, poseNodes, unshift } from './live.js';
     // the second click the line): the circle's own menu
     function ownAt(P) { var c = sel >= 0 && list()[sel]; return !!(active() && P && ((c && inside(c, P) && free(P)) || lineCircle(P) >= 0)); }
 
+    // copy and paste of the circle selected alone (create.js clipCopy, clipCut, clipPaste): the circle itself, its centre
+    // and radius, no members (they come only when selected, a copy of all of them pasting as a circle: sbgn_edit
+    // clipCircles); pasted as an empty circle moved by dx, dy, one undo step, selected. P: a right click, over it
+    function clipOwn(P) {
+      var c = sel >= 0 && active() && selKey === mapKey() && !shared.selN.length && !shared.selE.length && !shared.selP.length && list()[sel];
+      if (!c || (P && !ownAt(P))) return null;
+      return { own: 'circle', x: c.x, y: c.y, r: c.r, box: [c.x - c.r, c.y - c.r, 2 * c.r, 2 * c.r], glyphs: [], all: [] };
+    }
+    function pasteOwn(c, dx, dy) {
+      var L = list();
+      L.push({ id: '', x: +(c.x + dx).toFixed(2), y: +(c.y + dy).toFixed(2), r: c.r, m: [] }); change(L, 'pasted');
+      shared.selN = []; shared.selE = []; shared.selP = []; sel = L.length - 1; selKey = mapKey(); note = ''; paint();
+      return true;
+    }
+
     function __run1() {
     THETA = 12 * Math.PI / 180; TOL = 2; ADD_R = 50; ANT = 10; ARROW = 11; RING_FOLLOW = Math.PI / 12;   // RING_FOLLOW: yrender's, how far from the tangent a line still keeps its antenna bent   // ANT: sbgn_edit's ANT, the antenna of a new process (rail.md, rule 2)
     PLACES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; OFF = Math.PI / 720;   // OFF: a quarter of a degree, as yrender's TURN_MIN
@@ -2221,6 +2236,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     railed.push(function (id) { return active() && list().some(function (c) { return c.m.indexOf(id) >= 0; }); });   // a circle's member: no Put on line or Take off line
     ownSels.push(function () { return sel >= 0 && active(); });   // the map's own block hidden while a circle is selected (create.js palShow)
     ownMenus.push(ownAt); ownCursors.push(cursor);
+    ownClips.push({ out: clipOwn, del: remove, put: pasteOwn, why: function () { return noteSays('ring').refuse ? 'Not pasted (this map takes no circle).' : null; } });
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('pointerup', up, true);
     window.addEventListener('keydown', function (e) {   // Delete or Backspace removes the selected circle, Esc lets it go
