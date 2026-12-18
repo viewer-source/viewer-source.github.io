@@ -2677,7 +2677,7 @@
         return t.g;
       },
       pasteNo: function(c) {
-        return shared.sb && !isSb(shared.sb.base) ? "Not pasted (an SBML map takes layout changes only)." : c && c.fmt !== "sbgn" ? "Not pasted. Paste it into a map of the same format (" + c.said + " to SBGN-ML comes later)." : "Not pasted (this page edits the layout only).";
+        return shared.sb && !isSb(shared.sb.base) ? "Not pasted (an SBML map takes layout changes only)." : c && c.fmt !== "sbgn" ? "Copy-paste works between maps of the same format." : "Not pasted (this page edits the layout only).";
       },
       // why no paste (create.js clipWhy); the paste itself: sbcreate.js
       sites: { ok: sitesOk, on: sitesOn, set: sitesSet, full: sitesFull, typed: sitesTyped },
@@ -4633,7 +4633,7 @@
       },
       snapOwn: cdSnapOwn,
       pasteNo: function(c) {
-        return c && c.fmt !== "cd" ? "Not pasted. Paste it into a map of the same format (" + c.said + " to CellDesigner comes later)." : "Not pasted (this page edits the layout only).";
+        return c && c.fmt !== "cd" ? "Copy-paste works between maps of the same format." : "Not pasted (this page edits the layout only).";
       },
       leave: cdLeave,
       nestReady: function() {
@@ -9025,7 +9025,7 @@
     return {
       name: "graphml",
       pasteNo: function(c) {
-        return c && c.fmt !== "graphml" ? "Not pasted. Paste it into a map of the same format (" + c.said + " to GraphML comes later)." : "Not pasted (this page edits the layout only).";
+        return c && c.fmt !== "graphml" ? "Copy-paste works between maps of the same format." : "Not pasted (this page edits the layout only).";
       },
       textClip: true,
       load: yr,
@@ -19629,7 +19629,7 @@
   function clipWhy() {
     var f = clipPart();
     if (!f) return shared.F.pasteNo ? shared.F.pasteNo(clip.c) : "Not pasted (this map takes no paste).";
-    if (f.fmt !== clip.c.fmt) return "Not pasted. Paste it into a map of the same format (" + clip.c.said + " to " + f.name + " comes later).";
+    if (f.fmt !== clip.c.fmt) return "Copy-paste works between maps of the same format.";
     return f.why(clip.c);
   }
   function clipPaste() {

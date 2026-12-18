@@ -2201,7 +2201,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function clipWhy() {   // why the copy cannot go into this map (the format's own words); null when it can
       var f = clipPart();
       if (!f) return shared.F.pasteNo ? shared.F.pasteNo(clip.c) : 'Not pasted (this map takes no paste).';
-      if (f.fmt !== clip.c.fmt) return 'Not pasted. Paste it into a map of the same format (' + clip.c.said + ' to ' + f.name + ' comes later).';   // across formats: not offered yet
+      if (f.fmt !== clip.c.fmt) return 'Copy-paste works between maps of the same format.';   // across formats: not offered in this editor
       return f.why(clip.c);
     }
     function clipPaste() {

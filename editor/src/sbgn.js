@@ -373,7 +373,7 @@ import { sbJoinEnds } from './sbjoin.js';
         // an undo step keeps the file too, as a paste changes it (sbcreate.js sbClipIn)
         undoKeep: function () { return { g: shared.text, b: shared.sb ? shared.sb.base : '' }; },
         undoPut: function (t) { if (shared.sb && t.b && shared.sb.base !== t.b) { shared.sb.base = t.b; shared.sbLast = null; } return t.g; },
-        pasteNo: function (c) { return shared.sb && !isSb(shared.sb.base) ? 'Not pasted (an SBML map takes layout changes only).' : c && c.fmt !== 'sbgn' ? 'Not pasted. Paste it into a map of the same format (' + c.said + ' to SBGN-ML comes later).' : 'Not pasted (this page edits the layout only).'; },   // why no paste (create.js clipWhy); the paste itself: sbcreate.js
+        pasteNo: function (c) { return shared.sb && !isSb(shared.sb.base) ? 'Not pasted (an SBML map takes layout changes only).' : c && c.fmt !== 'sbgn' ? 'Copy-paste works between maps of the same format.' : 'Not pasted (this page edits the layout only).'; },   // why no paste (create.js clipWhy); the paste itself: sbcreate.js
         sites: { ok: sitesOk, on: sitesOn, set: sitesSet, full: sitesFull, typed: sitesTyped },   // Show sites, the map's row (create.js sitesRow)
         asRead: true,   // the history and the picture on screen are of the file as read, before the opening's fixes (lines at complex members, a first layout)
         // opening: the GraphML of its text, from the build's (g0) where the text matches it, else the reader's (sbOwn); its
