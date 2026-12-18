@@ -13093,6 +13093,78 @@
     var w = siteWork(m);
     return w && !w.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo ? w : null;
   }
+  function webPage(m) {
+    if (!m || m.binned || !(repo() && token())) return null;
+    var w = siteWork(m);
+    if (w) return webOk(m) && canRename(m, true) ? { id: w.id, pub: false } : null;
+    if (isPub(m)) return canRename(m, true) && !mine[m.id] ? { id: m.id, pub: true } : null;
+    return !m.mine && !m.priv && canRename(m, true) ? { id: m.id, pub: false } : null;
+  }
+  function webOrderCan(ids) {
+    return ids.length > 1 && ids.every(function(id) {
+      return !!webPage(V.byId[id]);
+    });
+  }
+  function webNumbers(ids, at2, moved) {
+    var was = ids.map(function(id) {
+      return at2[id];
+    }), k = ids.indexOf(moved), out = {};
+    var rest = was.filter(function(n2, i) {
+      return i !== k;
+    }), rises = rest.every(function(n2, i) {
+      return !i || n2 > rest[i - 1];
+    });
+    if (k >= 0 && rises) {
+      var lo = k > 0 ? was[k - 1] : null, hi = k < ids.length - 1 ? was[k + 1] : null;
+      var n = lo === null ? hi - 1 : hi === null ? lo + 1 : hi - lo >= 2 ? lo + Math.floor((hi - lo) / 2) : null;
+      if (n !== null) {
+        if (n !== was[k]) out[moved] = n;
+        return out;
+      }
+    }
+    var start2 = Math.min.apply(null, was);
+    ids.forEach(function(id, i) {
+      if (start2 + i !== at2[id]) out[id] = start2 + i;
+    });
+    return out;
+  }
+  function webPut(nums, rows) {
+    Object.keys(nums).forEach(function(id) {
+      V.webPlace(id, nums[id]);
+    });
+    V.refreshMine();
+    return Promise.all(Object.keys(nums).map(function(id) {
+      var p = rows[id], set = String(nums[id]);
+      var go = p.pub ? pubFront(p.id, { order: set }, "Published map moved in the viewer") : siteFront(p.id, { set: { order: set } }, "Map moved in the viewer");
+      return go.catch(function(e) {
+        if (e === WAIT) return;
+        V.webPlace(id, null);
+        V.refreshMine();
+        var m = V.byId[id];
+        warn((m ? mapName(m) : id) + " not moved on the website (" + (e && e.message ? e.message : e) + ").");
+      });
+    }));
+  }
+  function webOrder(ids, moved) {
+    if (!webOrderCan(ids)) return Promise.resolve();
+    var at2 = {}, rows = {};
+    ids.forEach(function(id) {
+      var m = V.byId[id];
+      at2[id] = V.webOrderOf(m);
+      rows[id] = webPage(m);
+    });
+    var fwd = webNumbers(ids, at2, moved), back2 = {};
+    if (!Object.keys(fwd).length) return Promise.resolve();
+    Object.keys(fwd).forEach(function(id) {
+      back2[id] = at2[id];
+    });
+    listDid(function() {
+      return webPut(back2, rows);
+    }, function() {
+      return webPut(fwd, rows);
+    });
+    return webPut(fwd, rows);
+  }
   function webItems(m, x, y) {
     var w = webOk(m), top = [], last = [];
     if (!w) return { top, last };
@@ -17219,6 +17291,8 @@
       addPaint,
       isGroup: ownGroup2,
       movable,
+      webOrder,
+      webOrderCan,
       moveTo: function(id, g, before) {
         return moveU([id], g, before);
       },

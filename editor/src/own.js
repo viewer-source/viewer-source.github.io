@@ -1419,6 +1419,55 @@ import { ask } from './say.js';
     // made in Website, its public version following the map from then on (goLive), so visitors see it after the build,
     // the row at once (the viewer's siteVers). Not for visitors
     function webOk(m) { var w = siteWork(m); return w && !w.binned && !!(repo() && token() && siteRepo()) && !V.oneRepo ? w : null; }
+    // A Website row dragged among its group's rows (book/website-editing.md, Order in Website): the website's order,
+    // written to the page that gives the row its place (its working map's, else its own), as a move to another group
+    // writes order: (toSiteGroup). The public version keeps its commit; only its place changes, as its group does
+    // (build.py stage_public). The rows' numbers kept where they already rise; one row's page written where a number
+    // fits between its new neighbours, else the group's numbers made to rise one by one from its first. One step of
+    // the list's undo, each page written back
+    function webPage(m) {   // the page holding a Website row's place: { id, pub } or null
+      if (!m || m.binned || !(repo() && token())) return null;
+      var w = siteWork(m);
+      if (w) return webOk(m) && canRename(m, true) ? { id: w.id, pub: false } : null;
+      if (isPub(m)) return canRename(m, true) && !mine[m.id] ? { id: m.id, pub: true } : null;
+      return !m.mine && !m.priv && canRename(m, true) ? { id: m.id, pub: false } : null;
+    }
+    function webOrderCan(ids) { return ids.length > 1 && ids.every(function (id) { return !!webPage(V.byId[id]); }); }
+    function webNumbers(ids, at, moved) {   // ids in their new order, at: each one's number now, moved: the row dragged. Gives { id: number } of those that change
+      var was = ids.map(function (id) { return at[id]; }), k = ids.indexOf(moved), out = {};
+      var rest = was.filter(function (n, i) { return i !== k; }), rises = rest.every(function (n, i) { return !i || n > rest[i - 1]; });
+      if (k >= 0 && rises) {   // only the dragged row: a whole number between its new neighbours
+        var lo = k > 0 ? was[k - 1] : null, hi = k < ids.length - 1 ? was[k + 1] : null;
+        var n = lo === null ? hi - 1 : hi === null ? lo + 1 : hi - lo >= 2 ? lo + Math.floor((hi - lo) / 2) : null;
+        if (n !== null) { if (n !== was[k]) out[moved] = n; return out; }
+      }
+      var start = Math.min.apply(null, was);   // else the group's numbers rising one by one from its first
+      ids.forEach(function (id, i) { if (start + i !== at[id]) out[id] = start + i; });
+      return out;
+    }
+    function webPut(nums, rows) {   // the numbers shown at once, each page written; a refusal puts the row back where GitHub has it
+      Object.keys(nums).forEach(function (id) { V.webPlace(id, nums[id]); });
+      V.refreshMine();
+      return Promise.all(Object.keys(nums).map(function (id) {
+        var p = rows[id], set = String(nums[id]);
+        var go = p.pub ? pubFront(p.id, { order: set }, 'Published map moved in the viewer') : siteFront(p.id, { set: { order: set } }, 'Map moved in the viewer');
+        return go.catch(function (e) {
+          if (e === WAIT) return;
+          V.webPlace(id, null); V.refreshMine();
+          var m = V.byId[id]; warn((m ? mapName(m) : id) + ' not moved on the website (' + (e && e.message ? e.message : e) + ').');
+        });
+      }));
+    }
+    function webOrder(ids, moved) {   // ids: the group's Website rows in their new order, moved: the row dragged
+      if (!webOrderCan(ids)) return Promise.resolve();
+      var at = {}, rows = {};
+      ids.forEach(function (id) { var m = V.byId[id]; at[id] = V.webOrderOf(m); rows[id] = webPage(m); });
+      var fwd = webNumbers(ids, at, moved), back = {};
+      if (!Object.keys(fwd).length) return Promise.resolve();
+      Object.keys(fwd).forEach(function (id) { back[id] = at[id]; });
+      listDid(function () { return webPut(back, rows); }, function () { return webPut(fwd, rows); });
+      return webPut(fwd, rows);
+    }
     function webItems(m, x, y) {
       var w = webOk(m), top = [], last = [];
       if (!w) return { top: top, last: last };
@@ -3692,7 +3741,7 @@ import { ask } from './say.js';
     own = {
       read: function () { return mineIn; },
       here: groupsNow, groups: function () { return groupsHere; }, order: mineGroups, kept: ghGsList,   // kept: the GitHub tab's groups that stay when empty; order: every group the reader made, on the site or not, in their order
-      withMine: withMine, addPaint: addPaint, isGroup: ownGroup, movable: movable, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, groupMove: groupMove, groupCan: groupCan, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, webItems: webItems, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
+      withMine: withMine, addPaint: addPaint, isGroup: ownGroup, movable: movable, webOrder: webOrder, webOrderCan: webOrderCan, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, groupMove: groupMove, groupCan: groupCan, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, webItems: webItems, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
       rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, goLive: goLive, isLive: isLive, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
       tool: { kind: function (id) { return fmtOf(V.byId[id] || {}); }, name: function (id) { var m = V.byId[id]; return m ? mapName(m) : ''; }, text: function (id) { var m = V.byId[id]; return m ? textNow(m) : Promise.reject(new Error('the map is no longer in the list')); }, add: fromTool }   // what a tool's run is handed (tools.js)
     };

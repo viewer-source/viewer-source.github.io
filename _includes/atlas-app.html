@@ -780,6 +780,7 @@ page, so its styles keep the base they were made on).
   .m2-group.m2-drop-into, .m2-empty.m2-drop-into { background: var(--m2-soft); }   /* dropped here: into this group */
   .m2-drop::before { top: -2px; }
   .m2-drop-after::after { bottom: -2px; }
+  .m2-group.m2-drop::before { top: 0; } .m2-group.m2-drop-after::after { bottom: 0; }   /* a heading hides what overflows it (its name cut): its line drawn inside its edge */
   .m2-group:focus { outline: none; }
   /* a file dragged over the page (own.js fileMark): the group it would go into lit with a bar down its left, else a line over the list's first row */
   .m2-file-in { background: var(--m2-soft); box-shadow: inset 2px 0 0 var(--m2-accent); border-radius: 0; }
@@ -4209,7 +4210,17 @@ page, so its styles keep the base they were made on).
       return [rank(known, g, gAt[g]), rank(ms, m.id, i), m];
     }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; }));   // each group's subgroups right after it
   }
-  var moving = null; // {group: name} or {map: id, group: name, any} while dragging
+  // A Website row's place is the website's (its page's order:, written by own.webOrder): held here from the drop until
+  // the list read again gives that number, so a list drawn before GitHub has the write keeps the row where it was put
+  var webPlaced = {};
+  function webPlace(id, n) { if (n === null) delete webPlaced[id]; else webPlaced[id] = n; }
+  function webOrderOf(m) {
+    if (!(m.id in webPlaced)) return m.order || 0;
+    if ((m.order || 0) === webPlaced[m.id]) { delete webPlaced[m.id]; return m.order || 0; }
+    return webPlaced[m.id];
+  }
+  function webRows(g) { return pickRows().filter(function (r) { return (r.getAttribute('data-group') || '') === g && !r.classList.contains('m2-binned'); }).map(function (r) { return r.dataset.id; }); }   // a Website group's rows as drawn
+  var moving = null; // {group: name} or {map: id, group: name, any, web} while dragging (web: a Website row; rows: its group's rows, null where their pages cannot be written)
   // a map put in the reader's order of a group, before the map `before` or at the group's end, and taken out of the order
   // of any other group (a reader's own map moved to another group: own.js moveTo)
   function placeMap(id, group, before) {
@@ -4395,6 +4406,7 @@ page, so its styles keep the base they were made on).
       }
       var g = d.into !== undefined ? d.into : d.to;
       if (moving.any ? !holdsGroup(g) : g !== moving.group) return null;
+      if (moving.web && g === moving.group && !moving.rows) return null;   // its place on the website not writable from here
       if (d.into !== undefined) d.head = at;
       return d;
     }
@@ -4461,6 +4473,13 @@ page, so its styles keep the base they were made on).
       var d = dropPlace(y), was = JSON.stringify(order);
       if (!d) return;
       var to = d.into !== undefined ? d.into : d.to, before = d.into !== undefined ? null : d.before;
+      if (moving.map && moving.web && to === moving.group) {   // the order of the website's group, on the website
+        var rs = moving.rows.filter(function (id) { return id !== moving.map; });
+        if (before === moving.map) return;
+        rs.splice(before && rs.indexOf(before) >= 0 ? rs.indexOf(before) : rs.length, 0, moving.map);
+        if (rs.join('\n') === moving.rows.join('\n')) return;
+        return own.webOrder(rs, moving.map);
+      }
       if (moving.map && moving.any) {
         var ids = picked.length > 1 && picked.indexOf(moving.map) >= 0 ? picked.filter(function (id) { return own.movable(byId[id]); }) : [moving.map];
         if (ids.indexOf(before) >= 0) return;
@@ -4490,6 +4509,7 @@ page, so its styles keep the base they were made on).
       if (!press.on) {
         if (Math.abs(e.clientY - press.y) < 5) return;
         press.on = true; moving = press.what;
+        if (moving.web && moving.map) { var wr = webRows(moving.group); moving = Object.assign({}, moving, { rows: own && own.webOrderCan && own.webOrderCan(wr) ? wr : null }); }
         shown();
         document.body.classList.add('m2-dragging');
       }
@@ -4861,7 +4881,7 @@ page, so its styles keep the base they were made on).
         var gAt = {};
         live = live.concat(siteVerList.filter(function (m) { return !hiddenHere(m) || openHid(m); }));
         live.forEach(function (m, i) { var g = m.group || ''; if (!(g in gAt)) gAt[g] = i; });
-        live = treeSort(live.map(function (m, i) { return [gAt[m.group || ''], m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; }).map(function (r) { return r[3]; }));
+        live = treeSort(live.map(function (m, i) { return [gAt[m.group || ''], webOrderOf(m), i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; }).map(function (r) { return r[3]; }));
       }
       {   // also while searching: the search reads the tab in sight, the other tab repeats it
         var sw = el('div', 'm2-spaces m2-space-sw');   // the two spaces as tabs on a line
@@ -4928,7 +4948,7 @@ page, so its styles keep the base they were made on).
       b.type = 'button';
       b.setAttribute('data-id', m.id);
       b.setAttribute('data-group', m.group || '');
-      movable(b, { map: m.id, group: m.group || '', any: !isSite(m) && !!own && !!own.movable && own.movable(m) });
+      movable(b, { map: m.id, group: m.group || '', any: !isSite(m) && !!own && !!own.movable && own.movable(m), web: inSite });   // a Website row: its place is the website's (own.webOrder)
       var tips = [];   // what the row's marks mean; its name is added by listTip only when cut
       if (m.kind === 'drug') { b.insertAdjacentHTML('beforeend', DRUG_ICON); tips.push('Drug action mechanism map'); }
       var tag = (!/^public/.test(m.tag || '') || (owner && !namesOnly)) && TAG_ICONS[m.tag];
@@ -5387,7 +5407,7 @@ page, so its styles keep the base they were made on).
         if (gonePn[m.id] && !ownerByPn[m.id]) return;   // its map in Deleted: off the website once built (build.py stage_public), out of the list now
         var s = asSource(byId[m.id] ? Object.assign({}, m, { id: m.id + '@site' }) : m), ow = ownerByPn[m.id];
         if (follows(ow)) s = Object.assign({}, s, { group: ow.group || '', order: ow.order || 0 }, ow.topic && ow.topic !== s.topic ? { topic: ow.topic, title: s.title === s.topic ? ow.topic : s.title } : {});   // following its map (own.js goLive): the map's name, group and place, the build's to come
-        else if (ow) s = Object.assign({}, s, { group: ow.group || '' });   // a version kept at a commit: its group still the map's, as the build gives it (build.py stage_public), so a group renamed or moved takes it along at once
+        else if (ow) s = Object.assign({}, s, { group: ow.group || '', order: ow.order || 0 });   // a version kept at a commit: its group and its place still the map's, as the build gives it (build.py stage_public), so a group renamed or moved takes it along at once
         put(s, m.id);
       });
       // a map following its map with no public version yet (a copy made in Website, own.js webCopy): its row now, drawn
@@ -6386,6 +6406,8 @@ page, so its styles keep the base they were made on).
     setMoved: { get: function () { return setMoved; } },
     movedOf: { get: function () { return movedOf; } },
     pageSent: { get: function () { return pageSent; } },
+    webPlace: { get: function () { return webPlace; } },
+    webOrderOf: { get: function () { return webOrderOf; } },
     pageBehind: { get: function () { return pageBehind; } },
     regroupOut: { get: function () { return regroupOut; } },
     groupsRemap: { get: function () { return groupsRemap; } }, groupOrder: { get: function () { return groupOrder; } }, groupsOrder: { get: function () { return groupsOrder; } },
