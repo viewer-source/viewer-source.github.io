@@ -823,8 +823,8 @@ page, so its styles keep the base they were made on).
   .m2-map.m2-more-open .m2-more, .m2-map .m2-more:focus-visible { visibility: visible; }
   .m2-map.m2-more-open .m2-fx { color: transparent; }
   .m2-group > .m2-more { position: absolute; right: 4px; top: 50%; margin-top: -10px; }
-  .m2-group.m2-has-more { padding-right: 54px; }   /* the arrow, then the ···: the name cut before both, never moving under the pointer */
-  .m2-group.m2-has-more .m2-gx { right: 28px; }
+  .m2-group.m2-has-more, .m2-group.m2-link-group { padding-right: 54px; }   /* the arrow, then the ···: the name cut before both, never moving under the pointer */
+  .m2-group.m2-has-more .m2-gx, .m2-group.m2-link-group .m2-gx { right: 28px; }   /* a group of links, with no ···: its arrow in the same column as every heading's */
   .m2-group.m2-more-open > .m2-more, .m2-group > .m2-more:focus-visible { visibility: visible; }
   /* with a mouse or trackpad the dots show only under the pointer, not on the whole row: on a map in the extension's
      place (the extension gives way), on a group after the arrow; hidden again once the pointer leaves the
@@ -4843,7 +4843,7 @@ page, so its styles keep the base they were made on).
   function foldArrow(g, flip, whole) {
     var a = el('span', 'm2-gx'), shut = g.classList.contains('m2-shut');
     a.setAttribute('role', 'button'); a.tabIndex = 0; a.setAttribute('aria-label', shut ? 'Open' : 'Close'); a.setAttribute('aria-expanded', String(!shut));
-    a.setAttribute('data-tip', shut ? 'Open' : 'Close');   // the list's own hover (listTip), never the browser's
+    a.setAttribute('data-tip', '');   // no hover text: the arrow says what it does (listTip)
     var go = function () { flip(); var f = document.activeElement === a; holdHead(g); buildList(document.getElementById('m2-search').value, true); if (f) { var h = document.querySelectorAll('#m2-list .m2-group')[headAtWas]; if (h && h.querySelector('.m2-gx')) h.querySelector('.m2-gx').focus(); } };
     a.addEventListener('click', function (e) { e.stopPropagation(); go(); });
     a.addEventListener('pointerdown', function (e) { e.stopPropagation(); });   // never the start of a drag or a selection box
@@ -5032,6 +5032,7 @@ page, so its styles keep the base they were made on).
       var bh = el('button', 'm2-group m2-bin' + (binOpen ? '' : ' m2-shut'), 'Deleted (' + bin.length + ')');
       bh.type = 'button'; bh.setAttribute('data-bin', '1');
       foldArrow(bh, function () { binOpen = !binOpen; }, true);
+      moreButton(bh, bh); bh.classList.add('m2-has-more');   // as every group's heading: the arrow in the same place, its ··· its own menu
       box.appendChild(bh);
       if (binOpen) bin.forEach(function (m) {
         var when = new Date(m.binned).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
