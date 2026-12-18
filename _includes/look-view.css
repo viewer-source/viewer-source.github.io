@@ -2,9 +2,9 @@
    on the Lines rules of look-lines.css. Icons as tabs at the top of the list's panel (Maps; Search, the field with the
    whole list; Downloads, Open in's links at its end; Settings), the panel fixed beside the map; annotations on the
    right while a molecule is open, or on the left as a tab (Settings); icons on top or on the left (Settings); the
-   right-click menu. The download row under the map goes (its files in Downloads), the map window 8 px above the
+   right-click menu. The download row under the map goes, and no Downloads icon (--m2-no-dl: the files in the right-click menus and the list's ···), the map window 8 px above the
    window's bottom, a line under it. The master, as look-lines.css. */
-:root { --m2-icons: 1; --m2-icon-row: 1; --m2-bar-choice: 1; --m2-dl-ext: 1; --m2-context: 1; --m2-below-view: 8px; }   /* --m2-context: the right-click menu, as Default Icons */
+:root { --m2-icons: 1; --m2-icon-row: 1; --m2-bar-choice: 1; --m2-dl-ext: 1; --m2-no-dl: 1; --m2-context: 1; --m2-below-view: 8px; }   /* --m2-context: the right-click menu, as Default Icons */
 html #m2-view { border-bottom: 1px solid var(--m2-frame); }
 /* the windows' text soft grey as the icons at rest */
 html #m2-infowin, html #m2-infowin .m2-pi-name { color: #5f6368; }

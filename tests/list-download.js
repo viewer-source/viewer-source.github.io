@@ -48,9 +48,9 @@ function viewerHunks() {
   if (!(await page.$(row))) row = '#m2-list .m2-map:not(.m2-on):not(.m2-binned) >> nth=0';
   var id = await page.$eval(row.split(' >> ')[0], function (r) { return r.dataset.id; });
   await page.click(row, { button: 'right' }); await page.waitForTimeout(300);
-  var m1 = await menu(), dl = m1.filter(function (t) { return /^Download /.test(t); }), zip = /^Download CellDesigner XML$/.test(dl[0]) ? 1 : 0;   // a CellDesigner map: its MINERVA zip after the three
+  var m1 = await menu(), dl = m1.filter(function (t) { return /^Download /.test(t) && !/\(CSV\)$/.test(t); }), tail1 = m1.filter(function (t) { return /^Download .*\(CSV\)$|^Open in (Newt|MINERVA)$/.test(t); }), zip = /^Download CellDesigner XML$/.test(dl[0]) ? 1 : 0;   // a CellDesigner map: its MINERVA zip after the three
   ok('1. ' + id + ': three downloads' + (zip ? ', then Download as MINERVA zip' : ''), dl.length === 3 + zip && /^Download (CellDesigner XML|GraphML|SBGN-ML)$/.test(dl[0]) && dl[1] === 'Download PNG' && dl[2] === 'Download SVG' && (!zip || dl[3] === 'Download as MINERVA zip'), m1.join(' / '));
-  ok('1. after the map\'s own items, a group of their own between lines', m1.indexOf(dl[0]) > m1.indexOf('Move to\u25B6') && m1[m1.indexOf(dl[0]) - 1] === '|' && m1[m1.indexOf(dl[dl.length - 1]) + 1] === '|' && m1.indexOf(dl[dl.length - 1]) - m1.indexOf(dl[0]) === dl.length - 1, m1.join(' / '));
+  ok('1. after the map\'s own items, a group of their own between lines', m1.indexOf(dl[0]) > m1.indexOf('Move to\u25B6') && m1[m1.indexOf(dl[0]) - 1] === '|' && m1[m1.indexOf(dl[dl.length - 1]) + 1 + tail1.length] === '|' && m1.indexOf(dl[dl.length - 1]) - m1.indexOf(dl[0]) === dl.length - 1, m1.join(' / '));   // the tables (CSV) and the outside viewers close the group, as the map's own menu
   var got = [];
   for (var i = 0; i < dl.length; i++) {
     if (i) { await page.click(row, { button: 'right' }); await page.waitForTimeout(300); }
@@ -63,7 +63,7 @@ function viewerHunks() {
   // 3. the map's menu on empty space: the same three
   var v = await (await page.$('#m2-view')).boundingBox();
   await page.mouse.click(v.x + 6, v.y + 6, { button: 'right' }); await page.waitForTimeout(300);
-  var m3 = (await menu()).filter(function (t) { return /^Download /.test(t); });
+  var m3 = (await menu()).filter(function (t) { return /^Download /.test(t) && !/\(CSV\)$/.test(t); });
   ok('3. the map\'s menu: the same three', m3.length === 3, m3.join(' / '));
   await page.keyboard.press('Escape');
   // 4. two maps selected: no downloads
@@ -79,11 +79,13 @@ function viewerHunks() {
   var three = function (l) { var f = l.filter(function (t) { return !/^(Data|References|Newt|MINERVA)$/.test(t); }); return f.length === 3 && /^(GraphML|CellDesigner|SBGN-ML)$/.test(f[0]) && f[1] === 'PNG' && f[2] === 'SVG'; };
   ok('5. the row: own file, PNG, SVG', three(rowDl), rowDl.join(' / '));
   ok('5. the Downloads window: the same', three(winDl), winDl.join(' / '));
-  if (!(await page.$('#m2-dlwin a:visible'))) { await page.click('.m2-ri[data-win="dl"]'); await page.waitForTimeout(300); }
+  var dlIcon = await page.isVisible('.m2-ri[data-win="dl"]');   // the viewer's own look has no Downloads icon (--m2-no-dl): the shown map's ··· instead
+  if (dlIcon && !(await page.$('#m2-dlwin a:visible'))) { await page.click('.m2-ri[data-win="dl"]'); await page.waitForTimeout(300); }
+  if (!dlIcon) { await page.click('#m2-list .m2-map.m2-on .m2-more'); await page.waitForTimeout(300); }
   var w5 = page.waitForEvent('download', { timeout: 20000 }).catch(function () { return null; });
-  await page.click('#m2-dlwin a:text-is("PNG")');
+  await page.click(dlIcon ? '#m2-dlwin a:text-is("PNG")' : '.m2-cx button:text-is("Download PNG")');
   var d5 = await w5, p5 = d5 && await d5.path().catch(function () { return null; });
-  ok('5. the window\'s PNG gives a PNG', !!p5 && fs.readFileSync(p5).slice(1, 4).toString() === 'PNG', d5 ? d5.suggestedFilename() : 'no download');
+  ok('5. ' + (dlIcon ? 'the window\'s' : 'the shown map\'s ···') + ' PNG gives a PNG', !!p5 && fs.readFileSync(p5).slice(1, 4).toString() === 'PNG', d5 ? d5.suggestedFilename() : 'no download');
   // 6. a draft: glycolysis GraphML edited (every node one step right), then another map shown
   await require('./lib/open-map.js').byAddress(page, base, 'test-glycolysis-graphml'); await page.waitForTimeout(4000);
   var site6 = await page.evaluate(function () { var a = document.querySelector('#m2-dlwin a[download]') || document.querySelector('#m2-downloads a[download]'); return a ? fetch(a.href).then(function (r) { return r.text(); }) : ''; });

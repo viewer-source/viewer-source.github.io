@@ -85,6 +85,8 @@ page, so its styles keep the base they were made on).
                                     file, copy as PNG, open in MINERVA and Newt; over a molecule first its annotation, name, search.
                                     Shift with the right click gives the browser's own menu. Off, a style turns it on */
     --m2-edit: 0;                /* with --m2-icons: an Edit tab, moving nodes and bend points of a yEd GraphML or CellDesigner map in the map window (editor/, loaded only when this is on) */
+    --m2-no-dl: 0;               /* with --m2-icons: no Downloads or Open in icon; the map's files and outside viewers in its
+                                    right-click menus and the list's ··· button: off, a style turns it on */
     --m2-dl-ext: 0;              /* with --m2-icons: the Open in links in the Downloads window, under a line, and no Open in
                                     icon: off, a style turns it on */
     --m2-info-float: 0;          /* the molecule's panel floating over the map's right side on wide windows too, so the map
@@ -287,6 +289,7 @@ page, so its styles keep the base they were made on).
     .m2-bar-tabs .m2-ri[data-win="leg"]:not([data-opt="c2"]) { display: none; }
     .m2-bar-tabs.m2-win-search #m2-list { display: block; }
     .m2-dl-ext .m2-ri[data-win="ext"] { display: none; }
+    .m2-no-dl .m2-ri[data-win="dl"], .m2-no-dl .m2-ri[data-win="ext"] { display: none; }
     #m2-dlwin .m2-x { display: none; }
     .m2-dl-ext #m2-dlwin .m2-x { display: block; }
     /* Newt and MINERVA with the outside sign, so they read as leaving the site */
@@ -805,6 +808,21 @@ page, so its styles keep the base they were made on).
   .m2-hit .m2-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .m2-hit .m2-n { float: none; order: 3; margin-left: auto; padding-left: 6px; }
   .m2-hit .m2-fx ~ .m2-n, .m2-hit:has(.m2-fx) .m2-n { margin-left: 0; }   /* the count after the extension, at the right */
+  /* the row's ··· button: the row's right-click menu by a click. On a map it takes the extension's place under the pointer
+     and on the map shown (the extension kept in the row, unseen, so nothing moves); with no extension, a place of its own
+     kept for it. On a group, left of the arrow under the pointer. The arrow's look: a round spot under the pointer */
+  .m2-more { display: inline-block; flex: none; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; visibility: hidden; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='%2380868b'%3E%3Ccircle cx='5' cy='10' r='1.5'/%3E%3Ccircle cx='10' cy='10' r='1.5'/%3E%3Ccircle cx='15' cy='10' r='1.5'/%3E%3C/g%3E%3C/svg%3E") center no-repeat; }
+  .m2-on .m2-more { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='5' cy='10' r='1.5'/%3E%3Ccircle cx='10' cy='10' r='1.5'/%3E%3Ccircle cx='15' cy='10' r='1.5'/%3E%3C/g%3E%3C/svg%3E"); }
+  .m2-more:hover, .m2-more:focus-visible, .m2-more-open .m2-more { background-color: rgba(0, 0, 0, .08); outline: none; }
+  .m2-on .m2-more:hover, .m2-on .m2-more:focus-visible, .m2-on.m2-more-open .m2-more { background-color: rgba(255, 255, 255, .22); }
+  .m2-map > .m2-more { margin: -1px -4px -1px auto; }   /* no extension: its own place at the row's end */
+  .m2-map .m2-fx { position: relative; }
+  .m2-map .m2-fx > .m2-more { position: absolute; right: -4px; top: 50%; margin-top: -10px; }
+  .m2-map:hover .m2-more, .m2-map.m2-on .m2-more, .m2-map.m2-more-open .m2-more, .m2-map .m2-more:focus-visible { visibility: visible; }
+  .m2-map:hover .m2-fx, .m2-map.m2-on .m2-fx, .m2-map.m2-more-open .m2-fx { color: transparent; }
+  .m2-group > .m2-more { position: absolute; right: 26px; top: 50%; margin-top: -10px; }
+  .m2-group:hover > .m2-more, .m2-group.m2-more-open > .m2-more, .m2-group > .m2-more:focus-visible { visibility: visible; }
+  .m2-group:hover, .m2-group.m2-more-open { padding-right: 50px; }   /* the name cut before the ··· too */
   .m2-map .m2-edited { flex: none; white-space: nowrap; margin-left: .35em; color: var(--m2-muted); }   /* a website map changed in this view, after the extension */
   .m2-map.m2-on .m2-edited { color: inherit; }
   .m2-map .m2-draft { flex: none; }
@@ -2100,7 +2118,7 @@ page, so its styles keep the base they were made on).
     [/^Unit of information ct:/, 'Unit of information ct:mRNA or ct:gene']
   ];
   var MENU_MODE = ['Switch to view or edit mode', 'Full screen with tools'];
-  var MENU_FILES = ['New SBGN-ML map', 'New CellDesigner map', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Copy image as PNG', 'Copy image as SVG', '|', 'Open in Newt', 'Open in MINERVA', '|', "Back to the website's version"];
+  var MENU_FILES = ['New SBGN-ML map', 'New CellDesigner map', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download annotation table (CSV)', 'Download references (CSV)', 'Copy image as PNG', 'Copy image as SVG', '|', 'Open in Newt', 'Open in MINERVA', '|', "Back to the website's version"];
   var MENU_PAGE = MENU_MODE.concat('|', MENU_FILES);
   var MENU_MAPTOOLS = ['Snap map to grid', 'Repack all complexes', 'Show grid', 'Snap to grid', 'Add background image…', 'Replace with SBGN glyphs'];
   var MENU_EDITPAGE = MENU_MODE.concat('|', MENU_MAPTOOLS, '|', MENU_FILES, '|', 'Add circle (experimental)', '|', 'Remove all bend points');
@@ -2128,7 +2146,7 @@ page, so its styles keep the base they were made on).
     { id: 'edit-cd-unit', cd: true, head: 'Map, edit mode', name: 'Unit of information or structural state (CellDesigner)', items: ['Save changes', '|', 'Edit', 'Change unit', '|', 'Delete'] },
     { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Save changes', '|', 'Cut', 'Copy', 'Paste', '|', 'Place name', 'Bring forward', 'Send backward', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|'].concat(MENU_EDITPAGE, 'Delete') },
     { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', '|'].concat(MENU_EDITPAGE) },
-    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Make a copy', 'Move to...', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Keep or stop keeping for offline', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
+    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Make a copy', 'Move to...', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download annotation table (CSV)', 'Download references (CSV)', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
     { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Move to...', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', MENU_LISTVIEW, '|', 'Delete map') },
     { id: 'list-group', head: 'Map list', name: 'A group\'s heading', items: ['Rename group', 'New group inside', 'Move to...', 'Move out of this group', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete group') },
     { id: 'list-empty', head: 'Map list', name: 'Empty list space', items: MENU_LISTNEW.concat('|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW) },
@@ -2498,7 +2516,9 @@ page, so its styles keep the base they were made on).
     // Keep for offline: on one map after its downloads (both take the map to this device); on a group or the list a group of its own
     var off = one ? offItems(dm) : !row && !inBin && !e.target.closest('.m2-link-group') ? offItems(null, grp ? grp.dataset.group : null) : [];   // a group of links keeps nothing
     if (one && mapDownloads) {
-      var rect = { left: e.clientX, top: e.clientY }, dls = mapDownloads(dm).map(function (d) { return [d[0], function () { d[1](rect); }, d[2]]; }).concat(off);
+      var rect = { left: e.clientX, top: e.clientY }, dls = mapDownloads(dm).map(function (d) { return [d[0], function () { d[1](rect); }, d[2]]; }).concat(off), dmUrl = {};
+      (dm.downloads || []).forEach(function (d) { dmUrl[d.label] = d.url; });
+      ['Newt', 'MINERVA'].forEach(function (l) { if (dmUrl[l]) dls.push(['Open in ' + l, function () { window.open(dmUrl[l], '_blank', 'noopener'); }]); });   // as the map's own menu: the outside viewers after its files
       off = [];
       var at = items.mapItems || 0;   // where the editor's map items end
       if (dls.length) items.splice.apply(items, [at, 0].concat(at ? [null] : [], dls, at || !items.length ? [] : [null]));
@@ -3258,6 +3278,8 @@ page, so its styles keep the base they were made on).
     g.classList.toggle('m2-bar-tabs', tabsOn());
     g.classList.toggle('m2-dl-ext', on && setting('dl-ext'));   // set again on resize: a style loaded later turns it on
     if (on && setting('dl-ext') && w === 'ext') w = win = 'dl';
+    g.classList.toggle('m2-no-dl', on && setting('no-dl'));
+    if (on && setting('no-dl') && (w === 'dl' || w === 'ext')) w = win = 'list';   // no tab for them: the map list
     if (row && rail.parentNode !== nav) nav.insertBefore(rail, nav.firstChild);
     else if (!row && rail.parentNode === nav) g.insertBefore(rail, g.firstChild);
     g.classList.toggle('m2-win-dl', on && w === 'dl');
@@ -4765,6 +4787,27 @@ page, so its styles keep the base they were made on).
   // heading) opens or closes the group, the list kept where it is; the heading's name is for selecting, renaming and
   // dragging. whole: a heading that is neither renamed nor dragged (Deleted, a group of links, any heading where the Edit
   // tab is not) opens and closes with a click anywhere on it
+  // a row's ··· button: the row's right-click menu, opened under it by a click, Enter or Space (the same contextmenu
+  // handler builds it, so the two never differ); the row neither opened nor selected
+  function moreButton(row, into) {
+    var a = el('span', 'm2-more');
+    a.setAttribute('role', 'button'); a.tabIndex = 0; a.setAttribute('aria-label', 'More'); a.setAttribute('aria-haspopup', 'menu');
+    a.setAttribute('data-tip', 'More');   // the list's own hover (listTip)
+    var open = function () {
+      var r = a.getBoundingClientRect(), before = document.querySelectorAll('.m2-cx').length;
+      a.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: Math.round(r.left), clientY: Math.round(r.bottom + 2) }));
+      var box = document.querySelectorAll('.m2-cx')[before];
+      if (!box) return;
+      row.classList.add('m2-more-open');   // the ··· stays while its menu is open, the pointer gone into the menu
+      var watch = new MutationObserver(function () { if (!box.isConnected) { watch.disconnect(); row.classList.remove('m2-more-open'); a.m2shut = Date.now(); } });
+      watch.observe(box.parentNode, { childList: true });
+    };
+    a.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (!row.classList.contains('m2-more-open') && !(Date.now() - (a.m2shut || 0) < 400)) open(); });   // a second click closes it (the menu goes at its pointerdown)
+    a.addEventListener('pointerdown', function (e) { e.stopPropagation(); });   // never the start of a drag or a selection box
+    a.addEventListener('dblclick', function (e) { e.stopPropagation(); });
+    a.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); open(); } });
+    into.appendChild(a);
+  }
   function foldArrow(g, flip, whole) {
     var a = el('span', 'm2-gx'), shut = g.classList.contains('m2-shut');
     a.setAttribute('role', 'button'); a.tabIndex = 0; a.setAttribute('aria-label', shut ? 'Open' : 'Close'); a.setAttribute('aria-expanded', String(!shut));
@@ -4846,6 +4889,7 @@ page, so its styles keep the base they were made on).
       movable(g, { group: name });
       g.setAttribute('data-tip', '');   // the list's own hover (listTip): the name, only when cut; the gestures (double-click to rename, drag to move) are learnt, not told
       foldArrow(g, function () { closed[name] = !closed[name]; saveClosed(); }, !own);
+      if (!g.classList.contains('m2-link-group')) moreButton(g, g);
       if (own && rn) g.addEventListener('click', function (e) {   // on the name: nothing selected, never opened or closed
         if (e.target.closest('.m2-gx')) return;
         if (twice('g:' + name)) own.rename(name);   // a double-click renames in place (twice, as a map's: the two clicks may land on rows lit again in between)
@@ -4859,6 +4903,7 @@ page, so its styles keep the base they were made on).
       var namesOnly = spacesFlow();   // Website and GitHub: no public tag on a row (Website is what is public); the extension as Settings has it
       var fmt = !FORMATS_OFF && formatOf(m);
       if (fmt) b.appendChild(el('span', 'm2-fx', fmt.slice(1)));   // sbgn, xml: the kind without its dot
+      moreButton(b, fmt ? b.lastChild : b);
       var edited = editedHere(m);
       if (edited) b.appendChild(el('span', 'm2-edited', 'edited'));   // a website map changed in this view: the exception marked, after the extension
       if (own && own.isTop && own.isTop(m)) b.appendChild(el('span', 'm2-top', 'top level'));
@@ -5744,6 +5789,8 @@ page, so its styles keep the base they were made on).
       if (!m.imageError && (url.PNG || url.SVG || m.image)) out.push(['Download PNG', function (r) { saveImage(m, url, 'png', r, sh); }]);
       if (!m.imageError && (svgOf(m, url) || sh && sh.svg)) out.push(['Download SVG', function (r) { saveImage(m, url, 'svg', r, sh); }]);
       var z = zipOne && zipOne(m); if (z) out.push([z[0], function () { z[1](); }, z[2]]);   // a CellDesigner map: the editor packs it for MINERVA (greyed while a zip is made)
+      if (url.Annotation) out.push(['Download annotation table (CSV)', function () { saveAs(url.Annotation, fileName(url.Annotation)); }]);   // the download row's Data
+      if (url.References) out.push(['Download references (CSV)', function () { saveAs(url.References, fileName(url.References)); }]);
       return out;
     };
     // the row's and the Downloads window's MINERVA zip: the editor packs the map shown

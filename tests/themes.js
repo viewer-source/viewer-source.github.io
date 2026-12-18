@@ -53,8 +53,8 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   var svg = async function () {   // the SVG download is offered for a site map only (a map added from a file has none): read on SVGMAP, then back to MAP
     await OM.byAddress(page, base, SVGMAP); await page.waitForTimeout(2500);
     var dl = page.waitForEvent('download', { timeout: 15000 }).catch(function () { return null; });
-    await page.click('.m2-ri[data-win="dl"]'); await page.waitForTimeout(600);
-    await page.evaluate(function () { var a = [].slice.call(document.querySelectorAll('#m2-dlwin a[download], #m2-downloads a[download]')).filter(function (x) { return /\.svg(\?|$)/.test(x.getAttribute('href')) && x.offsetParent; })[0]; if (a) a.click(); });
+    if (await page.isVisible('.m2-ri[data-win="dl"]')) { await page.click('.m2-ri[data-win="dl"]'); await page.waitForTimeout(600); }   // none in the viewer's own look (--m2-no-dl): the window's link is clicked unseen
+    await page.evaluate(function () { var a = [].slice.call(document.querySelectorAll('#m2-dlwin a[download], #m2-downloads a[download]')).filter(function (x) { return /\.svg(\?|$)/.test(x.getAttribute('href')); })[0]; if (a) a.click(); });
     var d = await dl, t = d ? fs.readFileSync(await d.path(), 'utf8') : null;
     await OM.byAddress(page, base, MAP); await page.waitForTimeout(2500);
     return t;
