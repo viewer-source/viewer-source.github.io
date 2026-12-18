@@ -53,10 +53,10 @@ t 4 node tests/sbgnml-read.js maps test-maps parked
 t 6 node tests/sbml-read.js maps test-maps parked tests/sbml-cases
 t 4 node tests/sites-notes.js maps test-maps
 t 4 node tests/sbgn-restyle.js python3
-t 4 node tests/sbgn-join.js python3
+t 1 node tests/sbgn-join.js python3
 t 4 node tests/cd-join.js python3
-t 4 node tests/sbgn-names.js python3
-t 4 node tests/sbgn-stack.js python3
+t 5 node tests/sbgn-names.js python3
+t 1 node tests/sbgn-stack.js python3
 t 4 node tests/membership.js python3
 t 4 node tests/one-element.js
 t 5 node --max-old-space-size=8000 tests/clip-graphml.js --data=.
