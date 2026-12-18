@@ -809,7 +809,7 @@ page, so its styles keep the base they were made on).
   .m2-hit .m2-n { float: none; order: 3; margin-left: auto; padding-left: 6px; }
   .m2-hit .m2-fx ~ .m2-n, .m2-hit:has(.m2-fx) .m2-n { margin-left: 0; }   /* the count after the extension, at the right */
   /* the row's ··· button: the row's right-click menu by a click. On a map it takes the extension's place under the pointer
-     and on the map shown (the extension kept in the row, unseen, so nothing moves); with no extension, a place of its own
+     only, the map shown too (the extension kept in the row, unseen, so nothing moves); with no extension, a place of its own
      kept for it. On a group, left of the arrow under the pointer. The arrow's look: a round spot under the pointer */
   .m2-more { display: inline-block; flex: none; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; visibility: hidden; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='%2380868b'%3E%3Ccircle cx='5' cy='10' r='1.5'/%3E%3Ccircle cx='10' cy='10' r='1.5'/%3E%3Ccircle cx='15' cy='10' r='1.5'/%3E%3C/g%3E%3C/svg%3E") center no-repeat; }
   .m2-on .m2-more { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='5' cy='10' r='1.5'/%3E%3Ccircle cx='10' cy='10' r='1.5'/%3E%3Ccircle cx='15' cy='10' r='1.5'/%3E%3C/g%3E%3C/svg%3E"); }
@@ -818,8 +818,8 @@ page, so its styles keep the base they were made on).
   .m2-map > .m2-more { margin: -1px -4px -1px auto; }   /* no extension: its own place at the row's end */
   .m2-map .m2-fx { position: relative; }
   .m2-map .m2-fx > .m2-more { position: absolute; right: -4px; top: 50%; margin-top: -10px; }
-  .m2-map:hover .m2-more, .m2-map.m2-on .m2-more, .m2-map.m2-more-open .m2-more, .m2-map .m2-more:focus-visible { visibility: visible; }
-  .m2-map:hover .m2-fx, .m2-map.m2-on .m2-fx, .m2-map.m2-more-open .m2-fx { color: transparent; }
+  .m2-map:hover .m2-more, .m2-map.m2-more-open .m2-more, .m2-map .m2-more:focus-visible { visibility: visible; }
+  .m2-map:hover .m2-fx, .m2-map.m2-more-open .m2-fx { color: transparent; }
   .m2-group > .m2-more { position: absolute; right: 26px; top: 50%; margin-top: -10px; }
   .m2-group:hover > .m2-more, .m2-group.m2-more-open > .m2-more, .m2-group > .m2-more:focus-visible { visibility: visible; }
   .m2-group:hover, .m2-group.m2-more-open { padding-right: 50px; }   /* the name cut before the ··· too */
