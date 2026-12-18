@@ -2820,7 +2820,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // Shown for any glyph selected that sbgn_edit restyles (LOOKS), its rows by its class (sbOff); Width and Height for a
     // member of a complex too (Pack keeps member sizes), a process or gate too (its antennas kept: sbgn_edit.fit), a holder's typed as
     // its handles resize it (holderSize). Grid size is beside the Grid and Snap switches (core.js)
-    var ROWS, props, EROWS, RROWS;
+    var ROWS, props, EROWS, RROWS, IROWS;
     function __run43() {   // run at start, in order (__start)
     ROWS = [['label', 'Label', 'text'], ['font', 'Font size', 'num', ' min="1" max="200"', 'The name\u2019s size'], ['tcol', 'Text colour', 'colour', '', 'The name\u2019s colour'], ['bold', 'Bold', 'check', '', 'The name in bold'], ['w', 'Width', 'num'], ['h', 'Height', 'num'], ['fill', 'Fill colour', 'colour'],
       ['line', 'Border colour', 'colour'], ['width', 'Border width', 'num'], ['multimer', 'Multimer', 'check']];
@@ -2835,6 +2835,11 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       ['tx', 'Target port X', 'num'], ['ty', 'Target port Y', 'num'], ['card', 'Cardinality', 'card']]   // Cardinality last;
     // a reaction's rows, one reaction selected on a map whose format's part has a reaction's answers (PF_CD.rx)
     RROWS = [['rev', 'Reversible', 'check']];
+    // a state variable's or unit of information's own rows, the icon selected alone on a map whose format's part has an
+    // icon's answers (PF_SB.icon): as a glyph's, its text's size and colour, its size, fill and border; Back to default
+    // gives it the size a new one has on the map (its colours kept)
+    IROWS = [['ifont', 'Font size', 'num', ' min="1" max="200"', 'The text\u2019s size'], ['itcol', 'Text colour', 'colour', '', 'The text\u2019s colour'], ['iw', 'Width', 'num'], ['ih', 'Height', 'num'],
+      ['ifill', 'Fill colour', 'colour'], ['iline', 'Border colour', 'colour'], ['iwidth', 'Border width', 'num', ' min="0.25" max="20"']];
     }
     function table(rows, cls) { return '<table class="m2-ed-ptab' + cls + '">' + rows.map(function (r) {
       var id = 'm2-ed-' + r[0], f = r[2] === 'check' ? '<input type="checkbox" id="' + id + '">'
@@ -2848,10 +2853,11 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }).join('') + '</table>'; }
     var inW, inH, field, pNow;
     function __run44() {   // run at start, in order (__start)
-    props.innerHTML = '<p>Properties</p>' + table(ROWS, ' m2-ed-pnode') + table(EROWS, ' m2-ed-pedge') + table(RROWS, ' m2-ed-prx') + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table>' +
+    props.innerHTML = '<p>Properties</p>' + table(ROWS, ' m2-ed-pnode') + table(EROWS, ' m2-ed-pedge') + table(RROWS, ' m2-ed-prx') + table(IROWS, ' m2-ed-picon') + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table>' +
       '<table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr>' +
       '</tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table>' +   // the row to add under the heading, over the list it adds to
       '<button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button>' +
+      '<button type="button" class="m2-ed-pidef" title="The size a new one has on this map">Back to default</button>' +
       '<button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size, antenna and border width">Apply to all of this kind</button>' +
       '<button type="button" class="m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button>' +
       '<button type="button" class="m2-ed-plall" title="Every line on the map takes this line\u2019s bends and width">Apply to all lines</button>';
@@ -2883,7 +2889,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var i = propNode(), k = propEdge(), r2 = function (v) { return String(Math.round(v * 100) / 100); }, ns = propNodes();
       if (ownAny()) { props.hidden = true; return; }   // a format's own objects selected with the rest (CellDesigner's free texts): no row common to both
       props.querySelector('.m2-ed-prx').hidden = true; pcard.hidden = true; props.querySelector('.m2-ed-plall').hidden = true;   // Apply to all lines: a line's (edgeShow)
+      props.querySelector('.m2-ed-picon').hidden = props.querySelector('.m2-ed-pidef').hidden = true;   // an icon's: iconShow
       field('rev').indeterminate = false;
+      if (shared.svSel) { iconShow(all); return; }   // a state variable or unit of information selected alone: its own rows, or none
       if (ns.length > 1 || (ns.length && shared.selN.length > 1)) { propsMany(ns, all, r2); rxMany(all); return; }
       var rx = propRx();
       if (rx && !propFmt().rx.withNode) {   // one reaction: its Reversible tick box alone (a CellDesigner reaction; an SBGN-ML process shows it under its own rows, below)
@@ -2927,6 +2935,46 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var fx = !!(pf.nameFixed && pf.nameFixed(i)), fl = field('label');   // a name shown, not typed (a process's, PF_SB)
       fl.readOnly = fx; if (fx && fl.value !== fl.value.trim()) fl.value = fl.value.trim();   // the converter's label text padded for its box
       fl.closest('tr').title = fx ? 'The name the file gives this process, kept as it is. Settings, Display, Show names on processes draws it on the map' : '';
+    }
+    // the icon selected (svSel) and the part's answers for it: [node, its svList entry, its look { w, h, fill, line,
+    // width, text, font }], else null (a format without them, CellDesigner's; an icon the part leaves out)
+    function iconNow() {
+      var pf = propFmt(), i = svNode(), q = i >= 0 ? svList(i)[shared.svSel.j] : null, L = q && pf && pf.icon ? pf.icon.of(i, q) : null;
+      return L ? [i, q, L] : null;
+    }
+    function iconShow(all) {
+      var c = iconNow(), r2 = function (v) { return String(Math.round(v * 100) / 100); };
+      props.hidden = !c;
+      if (!c) return;
+      ['.m2-ed-pnode', '.m2-ed-pedge', '.m2-ed-pdef', '.m2-ed-pall', '.m2-ed-pstd'].forEach(function (s) { props.querySelector(s).hidden = true; });
+      props.querySelector('.m2-ed-picon').hidden = props.querySelector('.m2-ed-pidef').hidden = false;
+      var L = c[2], col = function (v, d) { return (v || d).slice(0, 7).toLowerCase(); };
+      var v = { iw: r2(L.w), ih: r2(L.h), ifill: col(L.fill, '#ffffff'), iline: col(L.line, '#000000'), iwidth: r2(L.width), itcol: col(L.text, '#000000'), ifont: r2(L.font) };
+      IROWS.forEach(function (r) {
+        var f = field(r[0]);
+        if (!all && document.activeElement === f) return;
+        if (f.value !== v[r[0]]) f.value = v[r[0]];
+        var pk = f.previousElementSibling;
+        if (r[2] === 'colour' && document.activeElement !== pk && pk.value !== v[r[0]]) pk.value = v[r[0]];
+      });
+    }
+    // a field of the icon's rows set (one undo step, the part's): a number outside its limits the nearest, silently
+    // (Width and Height 1 to 5000, Border width 0.25 to 20, Font size in halves 1 to 200, as a glyph's); a colour as
+    // its hex, an empty one the default (white fill, black border and text)
+    function iconSet(k) {
+      var c = iconNow(), f = field(k), o = {}, v = f.value;
+      if (!c) return;
+      var key = k.slice(1) === 'tcol' ? 'text' : k.slice(1);
+      if (/^(iw|ih|iwidth|ifont)$/.test(k)) {
+        var x = parseFloat(v);
+        if (!isFinite(x)) { propsShow(true); return; }
+        o[key] = k === 'iwidth' ? Math.min(Math.max(x, 0.25), 20) : k === 'ifont' ? Math.min(Math.max(Math.round(x * 2) / 2, 1), 200) : Math.min(Math.max(x, 1), 5000);
+      } else {
+        var h = hex(v);
+        if (h === null) { propsShow(true); return; }
+        o[key] = h || null;
+      }
+      if (!propFmt().icon.set(c[0], c[1], o)) propsShow(true);
     }
     // Several nodes selected (Select all of this kind, an area, Shift with clicks): the rows every one has, Label and Set as
     // default never; a row whose value is the same for all shows it, one that differs is an empty grey field
@@ -3212,7 +3260,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       else if (said.length) (P.bad.length ? warn : noteSay)(said.join('. ') + '.');   // a plain note when all was taken in
     }
     function refsShow() {
-      var R = !props.hidden && propNodes().length <= 1 ? annNow() : null;
+      var R = !props.hidden && !shared.svSel && propNodes().length <= 1 ? annNow() : null;   // an icon's rows: none
       prefs.hidden = !R;
       if (!R) { prefsKey = null; return; }
       var pin = prefs.querySelector('.m2-ed-pin');
@@ -3503,6 +3551,12 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     var EXTRA;
     function __run55() {   // run at start, in order (__start)
     ROWS.forEach(propListen);
+    IROWS.forEach(function (r) {   // an icon's rows (iconSet)
+      var f = field(r[0]);
+      f.addEventListener('change', function () { iconSet(r[0]); });
+      if (r[2] === 'colour') f.previousElementSibling.addEventListener('change', function (e) { f.value = e.target.value; iconSet(r[0]); });
+    });
+    props.querySelector('.m2-ed-pidef').addEventListener('click', function (e) { e.target.blur(); var c = iconNow(); if (c) propFmt().icon.set(c[0], c[1], null); });   // its size back to a new one's
     // a format's part adds rows of its own after Border width, each call after the rows added before (its off() hides them where they do not apply; other parts' off() by EXTRA)
     EXTRA = [];
     }

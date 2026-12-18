@@ -17,6 +17,7 @@ import { liveOff, sizeOff } from './live.js';
     sbRxSeen = [null, null];
     sbCountMemo = [null, null, null];   // [line id, text, its cardinality]: read once per line and text (Properties runs with every paint)
     antMemo = [null, {}];   // a process's or gate's antennas, read once per text (sbAnts)
+    iconMemo = [null, null, null];   // an icon's look (sbIconOf)
     cardMemo = [null, null];   // [text, the cardinalities' boxes by line id] (cardAll)
     // Properties of an SBGN-ML glyph or line, as PF_CD is a CellDesigner map's (create.js propFmt)
     PF_SB = { sizable: sbSizable, size: sbSetSize, node: sbNode, set: sbSet, def: sbDef, ends: sbEnds, hub: function (i) { return !!hubGroup(i); },
@@ -27,6 +28,7 @@ import { liveOff, sizeOff } from './live.js';
         count: sbCount, setCount: function (k, v) { return sbLineTo(k, sbJs.recount(shared.text, edges2[k].id, v)); },   // a consumption's or production's cardinality
         many: sbLinesSet },   // several lines' colour, width or cardinality (linesSet)
       off: sbOff, nameFixed: procName,
+      icon: { of: sbIconOf, set: sbIconSet },   // a state variable's or unit of information's own rows (create.js iconShow, iconSet)
       pic: { ids: sbPicIds, set: sbPicSet },   // the Image row's buttons (cdcreate.js, create.js picChoose)
       clip: { fmt: 'sbgn', name: 'SBGN-ML', out: sbClipOut, put: sbClipIn, why: sbClipWhy },   // copy and paste (create.js, notes/copy-paste.md)
       look: function (i) {
@@ -57,6 +59,22 @@ import { liveOff, sizeOff } from './live.js';
       var sid = shared.svSel.id;
       if (!commit((q[3] === UI ? sbJs.unitDelete : sbJs.stateDelete)(shared.text, sid, q[4], { sbgn: shared.sb.base }), { name: 'state variable deleted', ids: [sid], then: function () { shared.svSel = null; if (share) share(); } })) { shared.svSel = null; render(); paint(); }
       return true;
+    }
+    // a state variable's or unit of information's own look (sbgn_edit iconPropsOf, iconProps), q its svList entry
+    // ([text, centre, size, kind, index among its kind]): none on an Activity Flow activity's unit, placed by the writer
+    // (afUnitBox) on an AF map, a hybrid map's activity and in the SBGN AF view; read once per icon and text, as
+    // Properties runs with every paint
+    var iconMemo;   // [text, icon key, its look], set in __run1
+    function sbIconOf(i, q) {
+      var id = nodes2[i].id, key = id + '\u0000' + q[3] + '\u0000' + q[4];
+      if (shared.afSbgn || afKind() || sbClasses()[id] === 'biological activity') return null;
+      if (iconMemo[0] !== shared.text || iconMemo[1] !== key) iconMemo = [shared.text, key, sbJs.iconPropsOf(shared.text, id, q[4], q[3], sbO())];
+      return iconMemo[2];
+    }
+    function sbIconSet(i, q, o) {   // o: { w, h, fill, line, width, text, font }, any of them; null: Back to default (its size); one undo step, the icon kept selected
+      var id = nodes2[i].id, t2 = sbJs.iconProps(shared.text, id, q[4], q[3], o, sbO());
+      if (t2 === shared.text) return false;
+      return commit(t2, { name: o ? 'icon properties' : 'icon size', ids: [id], quiet: true });
     }
     // an SBGN-ML file that is Activity Flow as it was opened (the palette's start when the map has no choice kept)
     function sbFileAf() { return !!shared.sb && sbJs.isAf(shared.sb.base); }

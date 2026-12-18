@@ -2966,6 +2966,7 @@
     sbRxSeen = [null, null];
     sbCountMemo = [null, null, null];
     antMemo = [null, {}];
+    iconMemo = [null, null, null];
     cardMemo = [null, null];
     PF_SB = {
       sizable: sbSizable,
@@ -3005,6 +3006,8 @@
       // several lines' colour, width or cardinality (linesSet)
       off: sbOff2,
       nameFixed: procName,
+      icon: { of: sbIconOf, set: sbIconSet },
+      // a state variable's or unit of information's own rows (create.js iconShow, iconSet)
       pic: { ids: sbPicIds, set: sbPicSet },
       // the Image row's buttons (cdcreate.js, create.js picChoose)
       clip: { fmt: "sbgn", name: "SBGN-ML", out: sbClipOut, put: sbClipIn, why: sbClipWhy },
@@ -3048,6 +3051,18 @@
       paint();
     }
     return true;
+  }
+  var iconMemo;
+  function sbIconOf(i, q) {
+    var id = nodes2[i].id, key = id + "\0" + q[3] + "\0" + q[4];
+    if (shared.afSbgn || afKind() || sbClasses()[id] === "biological activity") return null;
+    if (iconMemo[0] !== shared.text || iconMemo[1] !== key) iconMemo = [shared.text, key, sbJs.iconPropsOf(shared.text, id, q[4], q[3], sbO())];
+    return iconMemo[2];
+  }
+  function sbIconSet(i, q, o) {
+    var id = nodes2[i].id, t2 = sbJs.iconProps(shared.text, id, q[4], q[3], o, sbO());
+    if (t2 === shared.text) return false;
+    return commit(t2, { name: o ? "icon properties" : "icon size", ids: [id], quiet: true });
   }
   function sbFileAf() {
     return !!shared.sb && sbJs.isAf(shared.sb.base);
@@ -20966,6 +20981,7 @@
   var props;
   var EROWS;
   var RROWS;
+  var IROWS;
   function __run432() {
     ROWS = [
       ["label", "Label", "text"],
@@ -20993,6 +21009,15 @@
       ["card", "Cardinality", "card"]
     ];
     RROWS = [["rev", "Reversible", "check"]];
+    IROWS = [
+      ["ifont", "Font size", "num", ' min="1" max="200"', "The text\u2019s size"],
+      ["itcol", "Text colour", "colour", "", "The text\u2019s colour"],
+      ["iw", "Width", "num"],
+      ["ih", "Height", "num"],
+      ["ifill", "Fill colour", "colour"],
+      ["iline", "Border colour", "colour"],
+      ["iwidth", "Border width", "num", ' min="0.25" max="20"']
+    ];
   }
   function table(rows, cls) {
     return '<table class="m2-ed-ptab' + cls + '">' + rows.map(function(r) {
@@ -21007,7 +21032,7 @@
   var field;
   var pNow;
   function __run442() {
-    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size, antenna and border width">Apply to all of this kind</button><button type="button" class="m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button><button type="button" class="m2-ed-plall" title="Every line on the map takes this line\u2019s bends and width">Apply to all lines</button>';
+    props.innerHTML = "<p>Properties</p>" + table(ROWS, " m2-ed-pnode") + table(EROWS, " m2-ed-pedge") + table(RROWS, " m2-ed-prx") + table(IROWS, " m2-ed-picon") + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table><table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr></tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table><button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button><button type="button" class="m2-ed-pidef" title="The size a new one has on this map">Back to default</button><button type="button" class="m2-ed-pall" title="Every glyph of this kind on the map takes this one\u2019s size, antenna and border width">Apply to all of this kind</button><button type="button" class="m2-ed-pstd" title="Standard size and antenna of processes and logic gates, at the map\u2019s scale">Standard size</button><button type="button" class="m2-ed-plall" title="Every line on the map takes this line\u2019s bends and width">Apply to all lines</button>';
     pal.insertAdjacentElement("afterend", props);
     props.insertAdjacentElement("afterend", pmap);
     inW = props.querySelector("#m2-ed-w"), inH = props.querySelector("#m2-ed-h");
@@ -21054,7 +21079,12 @@
     props.querySelector(".m2-ed-prx").hidden = true;
     pcard.hidden = true;
     props.querySelector(".m2-ed-plall").hidden = true;
+    props.querySelector(".m2-ed-picon").hidden = props.querySelector(".m2-ed-pidef").hidden = true;
     field("rev").indeterminate = false;
+    if (shared.svSel) {
+      iconShow(all);
+      return;
+    }
     if (ns.length > 1 || ns.length && shared.selN.length > 1) {
       propsMany(ns, all, r2);
       rxMany(all);
@@ -21140,6 +21170,53 @@
     fl.readOnly = fx;
     if (fx && fl.value !== fl.value.trim()) fl.value = fl.value.trim();
     fl.closest("tr").title = fx ? "The name the file gives this process, kept as it is. Settings, Display, Show names on processes draws it on the map" : "";
+  }
+  function iconNow() {
+    var pf = propFmt(), i = svNode(), q = i >= 0 ? svList(i)[shared.svSel.j] : null, L = q && pf && pf.icon ? pf.icon.of(i, q) : null;
+    return L ? [i, q, L] : null;
+  }
+  function iconShow(all) {
+    var c = iconNow(), r2 = function(v2) {
+      return String(Math.round(v2 * 100) / 100);
+    };
+    props.hidden = !c;
+    if (!c) return;
+    [".m2-ed-pnode", ".m2-ed-pedge", ".m2-ed-pdef", ".m2-ed-pall", ".m2-ed-pstd"].forEach(function(s) {
+      props.querySelector(s).hidden = true;
+    });
+    props.querySelector(".m2-ed-picon").hidden = props.querySelector(".m2-ed-pidef").hidden = false;
+    var L = c[2], col = function(v2, d) {
+      return (v2 || d).slice(0, 7).toLowerCase();
+    };
+    var v = { iw: r2(L.w), ih: r2(L.h), ifill: col(L.fill, "#ffffff"), iline: col(L.line, "#000000"), iwidth: r2(L.width), itcol: col(L.text, "#000000"), ifont: r2(L.font) };
+    IROWS.forEach(function(r) {
+      var f = field(r[0]);
+      if (!all && document.activeElement === f) return;
+      if (f.value !== v[r[0]]) f.value = v[r[0]];
+      var pk = f.previousElementSibling;
+      if (r[2] === "colour" && document.activeElement !== pk && pk.value !== v[r[0]]) pk.value = v[r[0]];
+    });
+  }
+  function iconSet(k) {
+    var c = iconNow(), f = field(k), o = {}, v = f.value;
+    if (!c) return;
+    var key = k.slice(1) === "tcol" ? "text" : k.slice(1);
+    if (/^(iw|ih|iwidth|ifont)$/.test(k)) {
+      var x = parseFloat(v);
+      if (!isFinite(x)) {
+        propsShow(true);
+        return;
+      }
+      o[key] = k === "iwidth" ? Math.min(Math.max(x, 0.25), 20) : k === "ifont" ? Math.min(Math.max(Math.round(x * 2) / 2, 1), 200) : Math.min(Math.max(x, 1), 5e3);
+    } else {
+      var h = hex(v);
+      if (h === null) {
+        propsShow(true);
+        return;
+      }
+      o[key] = h || null;
+    }
+    if (!propFmt().icon.set(c[0], c[1], o)) propsShow(true);
   }
   var mLook;
   function __run47() {
@@ -21612,7 +21689,7 @@
     else if (said.length) (P.bad.length ? warn : noteSay)(said.join(". ") + ".");
   }
   function refsShow() {
-    var R = !props.hidden && propNodes().length <= 1 ? annNow() : null;
+    var R = !props.hidden && !shared.svSel && propNodes().length <= 1 ? annNow() : null;
     prefs.hidden = !R;
     if (!R) {
       prefsKey = null;
@@ -22084,6 +22161,21 @@
   var EXTRA;
   function __run552() {
     ROWS.forEach(propListen);
+    IROWS.forEach(function(r) {
+      var f = field(r[0]);
+      f.addEventListener("change", function() {
+        iconSet(r[0]);
+      });
+      if (r[2] === "colour") f.previousElementSibling.addEventListener("change", function(e) {
+        f.value = e.target.value;
+        iconSet(r[0]);
+      });
+    });
+    props.querySelector(".m2-ed-pidef").addEventListener("click", function(e) {
+      e.target.blur();
+      var c = iconNow();
+      if (c) propFmt().icon.set(c[0], c[1], null);
+    });
     EXTRA = [];
   }
   function propRows(rows) {
