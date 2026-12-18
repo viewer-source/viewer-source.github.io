@@ -127,9 +127,9 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   var f0 = await page.$eval('#m2-set-formats', function (x) { return x.checked; });
   if (await page.$eval('#m2-set-formats', function (x) { return !!x.offsetParent; })) {
     await page.click('#m2-set-formats'); await page.waitForTimeout(400);
-    await key(); ok('Cmd+Z: Show file extensions as it was', (await page.$eval('#m2-set-formats', function (x) { return x.checked; })) === f0);
+    await key(); ok('Cmd+Z: File extensions as it was', (await page.$eval('#m2-set-formats', function (x) { return x.checked; })) === f0);
     await key(true); ok('Cmd+Shift+Z: changed again', (await page.$eval('#m2-set-formats', function (x) { return x.checked; })) !== f0);
-  } else console.log('-     Show file extensions not offered on this page');
+  } else console.log('-     File extensions not offered on this page');
   // a list change, then a setting: Cmd+Z the setting first, then the list's (a click in the list gives it the keys)
   var groups = function () { return page.$$eval('#m2-list .m2-group', function (l) { return l.map(function (x) { return x.textContent; }).join('|'); }); };
   await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
@@ -140,7 +140,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
     await ag.click(); await page.waitForTimeout(500);
     await page.keyboard.type('Undo test group'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
     ok('Add group: the group there', (await groups()).indexOf('Undo test group') >= 0);
-    // Show file extensions in Settings (out of the list's menu)
+    // File extensions in Settings (out of the list's menu)
     await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
     var ext = await page.$('#m2-set-formats:visible'), e0 = await ls('atlas-format-ext');
     if (ext) {
@@ -149,7 +149,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
       await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await page.waitForTimeout(800);
       await key(); ok('Cmd+Z after a list change and a setting: the setting first', (await ls('atlas-format-ext')) === e0 && (await groups()).indexOf('Undo test group') >= 0);
       await key(); await page.waitForTimeout(1500); ok('Cmd+Z again: the group undone', (await groups()) === gr0);
-    } else ok('Settings offers Show file extensions', false);
+    } else ok('Settings offers File extensions', false);
   } else ok('the list menu offers Add group', false);
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
   ok('Settings has no Layout only', !(await page.$('#m2-set-edit')));
