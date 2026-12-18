@@ -183,7 +183,7 @@ function note(t, plain) {
 function settingsRow() {
   var sw = document.getElementById('m2-setwin');
   if (!sw || sw.querySelector('.m2-set-msgs-go')) return;
-  var d = sw.querySelector('.m2-set-msgs'), made = !d;   // the viewer's section (its reminders' rows above), else one made here
+  var d = sw.querySelector('.m2-set-msgs'), made = !d;   // the viewer's empty section, else one made here
   if (made) { d = document.createElement('div'); d.className = 'm2-set-msgs'; d.innerHTML = '<p class="m2-set-k">Messages</p>'; }
   d.insertAdjacentHTML('beforeend', '<p class="m2-set-note m2-set-folder" hidden></p><div class="m2-set-row"><button type="button" class="m2-set-msgs-go">Show messages</button></div>');
   d.querySelector('.m2-set-msgs-go').addEventListener('click', showList);

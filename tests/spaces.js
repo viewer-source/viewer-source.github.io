@@ -28,7 +28,7 @@
 //      its public version following the map, the row at once; each undone by Cmd+Z.
 //  19. A search keeps the tabs in sight and reads the tab chosen; the other tab clicked repeats it there. Run after 3.
 //  20. The website window: on E in Website, each time; no buttons, the cross, Escape or a click beside it close it and editing goes on; Don't show this again recorded when ticked
-//      turns it off, its row in Settings, Messages shows then, unticked, and ticking it brings the window back. Run after 15.
+//      turns it off, its row in Settings, Show notices, shown ticked before, is unticked then, and ticking it brings the window back. Run after 15.
 //  16. The GitHub tab emptied by deleting its last map: the tabs stay, GitHub chosen, Deleted in sight; Cmd+Z brings it back
 //      there.
 //   No script error.
@@ -395,7 +395,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   var ed20 = function () { return p20.evaluate(function () { return !!document.querySelector('.m2-editing'); }); };
   var row20 = function () { return p20.evaluate(function () { var l = document.querySelector('#m2-setwin .m2-set-rm[data-rm="site"]'); return !l || l.hidden ? 'hidden' : l.querySelector('input').checked ? 'on' : 'off'; }); };
   var e20 = async function () { await p20.mouse.click(700, 450); await p20.keyboard.press('e'); await p20.waitForTimeout(2500); };
-  ok('20. Settings before: no row for the website window', (await row20()) === 'hidden', await row20());
+  ok('20. Settings before: the website window\'s row shown ticked', (await row20()) === 'on', await row20());
   await e20();
   ok('20. E on a website map: the window, its words', (await win20()) === 'This map is on the website. Visitors see each change a minute or two after it is saved.', await win20());
   ok('20. no buttons but the cross, nothing focused', await p20.evaluate(function () { var w = document.querySelector('.m2-sitewarn'); return w.querySelectorAll('button').length === 1 && !!w.querySelector('.m2-ask-x') && !w.contains(document.activeElement); }));
@@ -412,7 +412,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('20. ticked: recorded at once, the window still open', !!(await win20()) && await p20.evaluate(function () { try { return /"site"/.test(localStorage.getItem('atlas-remind-off') || ''); } catch (e) { return false; } }));
   await p20.mouse.click(30, 30); await p20.waitForTimeout(800);
   var nt20 = await p20.evaluate(function () { var n = [].filter.call(document.querySelectorAll('.m2-mnote'), function (y) { return !y.hidden; })[0]; return n ? n.textContent : ''; });
-  ok('20. Don\'t show this again: editing, the note says where it comes back, the row shows unticked', (await ed20()) && nt20 === 'Turned off. Turn it on again in Settings, Messages.' && (await row20()) === 'off', nt20 + ' / ' + (await row20()));
+  ok('20. Don\'t show this again: editing, the note says where it comes back, the row shows unticked', (await ed20()) && nt20 === 'Turned off. Turn it on again in Settings, Show notices.' && (await row20()) === 'off', nt20 + ' / ' + (await row20()));
   await e20(); await e20();
   ok('20. turned off: no window', !(await win20()) && (await ed20()));
   await e20(); await list(p20); await p20.click('.m2-ri[data-win="set"]').catch(function () {}); await p20.waitForTimeout(500);

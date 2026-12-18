@@ -13,7 +13,7 @@
 //   7. Two website maps edited, Back to the website's versions on the list: both back, both copies in Deleted.
 //   8. No folder picker (Firefox, Safari): the words for downloads, no Choose a folder.
 //   9. A map of one's own (New SBGN-ML map): the bar without Back to the website's version; no tag.
-//  10. Don't show again on the bar: the bar gone, the note where it comes back, its row in Settings, Messages unticked
+//  10. Don't show again on the bar: the bar gone, the note where it comes back, its row in Settings, Show notices unticked
 //      (the Safari row not there in Chrome); Cmd+Z brings it back; the row ticked again brings it back too.
 //  11. Safari (atlas-safari-test): the window on a visit after 5 days away with changes not downloaded, its words; none
 //      after 3 days; Don't show this again with Not now: the row unticked, Cmd+Z ticks it, redo unticks it, no window on
@@ -164,10 +164,10 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   await p.click('#m2-keepbar [data-k="off"]'); await p.waitForTimeout(400);
   var nt = await p.evaluate(function () { var n = [].filter.call(document.querySelectorAll('.m2-mnote'), function (y) { return !y.hidden; })[0]; return n ? n.textContent : ''; });
   ok('10. Don\'t show again: the bar gone', !(await bar(p)));
-  ok('10. the note says where it comes back', nt === 'Turned off. Turn it on again in Settings, Messages.', nt);
-  ok('10. Settings, Messages: the bar\'s row unticked, no Safari row in Chrome', (await rows(p)) === 'bar:off safari:hidden', await rows(p));
+  ok('10. the note says where it comes back', nt === 'Turned off. Turn it on again in Settings, Show notices.', nt);
+  ok('10. Settings, Show notices: the bar\'s row unticked, the Safari row shown ticked', (await rows(p)) === 'bar:off safari:on', await rows(p));
   await p.mouse.click(760, 520); await p.keyboard.press('Control+z'); await p.waitForTimeout(600);
-  ok('10. Cmd+Z: the bar back, its row ticked', !!(await bar(p)) && (await rows(p)) === 'bar:on safari:hidden', await rows(p));
+  ok('10. Cmd+Z: the bar back, its row ticked', !!(await bar(p)) && (await rows(p)) === 'bar:on safari:on', await rows(p));
   await p.click('#m2-keepbar [data-k="off"]'); await p.waitForTimeout(300);
   await p.click('.m2-ri[data-win="set"]').catch(function () {}); await p.waitForTimeout(400);
   var vis = await p.isVisible('#m2-setwin .m2-set-rm[data-rm="bar"]');
