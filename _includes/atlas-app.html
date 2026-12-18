@@ -827,13 +827,13 @@ page, so its styles keep the base they were made on).
   .m2-group.m2-has-more .m2-gx { right: 28px; }
   .m2-group.m2-more-open > .m2-more, .m2-group > .m2-more:focus-visible { visibility: visible; }
   /* with a mouse or trackpad the dots show only under the pointer, not on the whole row: on a map in the extension's
-     place (the extension gives way), with no extension at the row's end, the name cut shorter while they show (its own
-     ellipsis before the dots, never under them), on a group after the arrow; hidden again once the pointer leaves the
+     place (the extension gives way), with no extension at the row's end in a place kept for them, the name always cut
+     before it, so nothing moves under the pointer; on a group after the arrow; hidden again once the pointer leaves the
      spot. A touch screen has no hover, so no dots there (the right-click menu by a long press) */
   @media (hover: hover) {
     .m2-map { position: relative; }
     .m2-map > .m2-more { display: inline-block; position: absolute; right: calc(var(--m2-row-pad) - 4px); top: 50%; margin: -10px 0 0; }
-    .m2-map:has(> .m2-more:hover), .m2-map:has(> .m2-more:focus-visible), .m2-map.m2-more-open:has(> .m2-more) { padding-right: calc(var(--m2-row-pad) + 17px); }   /* the dots' 20 px box sits 4 px into the row's padding: the name ends about 4 px before the first dot; the dots fixed, so nothing moves under the pointer */
+    .m2-map:has(> .m2-more) { padding-right: calc(var(--m2-row-pad) + 17px); }   /* the dots' 20 px box sits 4 px into the row's padding: the name ends about 4 px before the first dot, shown or not */
     .m2-map .m2-more, .m2-group > .m2-more { visibility: visible; opacity: 0; }
     .m2-more:hover, .m2-map .m2-fx:hover > .m2-more, .m2-more-open .m2-more, .m2-more-open > .m2-more, .m2-more:focus-visible { opacity: 1; }
     .m2-map .m2-fx:hover { color: transparent; }

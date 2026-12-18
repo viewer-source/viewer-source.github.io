@@ -4,8 +4,10 @@
 //   nucleic acid feature Add state variable; a perturbing agent and a compartment Add unit of information; a complex Make
 //   multimer; each made and written in the SBGN-ML file. Make multimer opens a unit typed in place (N:3 kept), Make
 //   macromolecule takes the count's unit off; nothing typed, no unit kept.
-//   CellDesigner compatible ticked: the simple chemical's unit still offered; the SBGN-only items gone; the line under the
-//   limits names what the map holds beyond CellDesigner; a perturbing agent with its unit pasted into an emptied map undone.
+//   CellDesigner compatible ticked (CellDesigner 4.4.2 seen drawing a unit on a phenotype and on a simple molecule
+//   homodimer, and a complex homodimer): those still offered; a nucleic acid feature's state variable and a compartment's
+//   unit gone and named by the line under the limits; a nucleic acid feature with its state variable pasted into an
+//   emptied map undone.
 //   CellDesigner map: a simple molecule offers Add unit of information and no Add structural state; a protein still both.
 // Nothing is saved (no token).
 //   node tests/aux-units.js [address] [viewer folder: its editor, renderers and page changes served in place of the page's]
@@ -106,29 +108,31 @@ var cdUrl = url.replace(/#.*$/, '#test-acly-celldesigner');
   // CellDesigner compatible ticked: the limit names what the map holds beyond CellDesigner
   await tick('.m2-ed-pcdc', true);
   var line = await page.$eval('#m2-editwin .m2-ed-plim', function (e) { return e.hidden ? '' : e.textContent; });
-  ok('the line under the limits names the units, the state variable and the complex multimer', /CellDesigner compatible/.test(line) && /2 units of information/.test(line) && /1 state variable on a nucleic acid feature/.test(line) && /1 complex multimer/.test(line), line);
+  ok('the line under the limits names the compartment\'s unit and the state variable, nothing else', /CellDesigner compatible/.test(line) && /1 unit of information/.test(line) && /1 state variable on a nucleic acid feature/.test(line) && !/multimer/.test(line), line);
   L = await menu(await mid(sc));
   ok('CellDesigner compatible: a simple chemical still offers Add unit of information', has(L, 'Add unit of information'), L.join('|'));
-  ok('CellDesigner compatible: no Make multimer on a simple chemical with a unit (a multimer\'s unit is SBGN\'s only)', !has(L, 'Make multimer'), L.join('|'));
+  ok('CellDesigner compatible: a simple chemical with a unit offers Make multimer (a homodimer with its unit in CellDesigner)', has(L, 'Make multimer'), L.join('|'));
   await select(sc);
-  ok('CellDesigner compatible: nor Properties\' Multimer row there', (await rows()).length > 0 && (await rows()).indexOf('multimer') < 0, JSON.stringify(await rows()));
+  ok('CellDesigner compatible: and Properties\' Multimer row there', (await rows()).indexOf('multimer') >= 0, JSON.stringify(await rows()));
   L = await menu(await mid(naf));
   ok('CellDesigner compatible: no Add state variable on a nucleic acid feature', !has(L, 'Add state variable') && has(L, 'Add unit of information'), L.join('|'));
   L = await menu(await mid(pa));
-  ok('CellDesigner compatible: no Add unit of information on a perturbing agent', !has(L, 'Add unit of information'), L.join('|'));
+  ok('CellDesigner compatible: a perturbing agent offers Add unit of information (a phenotype\'s in CellDesigner)', has(L, 'Add unit of information'), L.join('|'));
+  L = await menu([XR[0] + 6, XR[1] + XR[3] - 6]);
+  ok('CellDesigner compatible: a complex multimer offers Make complex', has(L, 'Make complex'), L.join('|'));
   L = await menu([CR[0] + 12, CR[1] + CR[3] - 12]);
   ok('CellDesigner compatible: no Add unit of information on a compartment', !has(L, 'Add unit of information'), L.join('|'));
   L = await menu(await mid(mm));
   ok('CellDesigner compatible: a macromolecule multimer keeps Add unit of information', has(L, 'Add unit of information'), L.join('|'));
   await esc();
   // a change that adds what CellDesigner cannot hold to a map that held none (the limit's rule: a map already beyond it
-  // is said, not undone): the perturbing agent with its unit copied, the map emptied, pasted
-  var PP = await mid(pa); await page.mouse.click(PP[0], PP[1]); await page.waitForTimeout(300);
+  // is said, not undone): the nucleic acid feature with its state variable copied, the map emptied, pasted
+  var PP = await mid(naf); await page.mouse.click(PP[0], PP[1]); await page.waitForTimeout(300);
   await page.focus('#m2-view'); await page.keyboard.press('Meta+c'); await page.waitForTimeout(300);
   await clear();
   var n0 = (await ids()).length; await page.focus('#m2-view'); await page.keyboard.press('Meta+v'); await page.waitForTimeout(1500);
   var said = (await MSG.list(page)).map(function (m) { return m.text; }).join(' | ') + ' ' + (await MSG.status(page));
-  ok('CellDesigner compatible: a perturbing agent with its unit pasted into a map within it is undone, with the reason', (await ids()).length === n0 && /CellDesigner compatible/.test(said), (await ids()).length + ' ' + n0 + ' ' + said);
+  ok('CellDesigner compatible: a nucleic acid feature with its state variable pasted into a map within it is undone, with the reason', (await ids()).length === n0 && /CellDesigner compatible/.test(said), (await ids()).length + ' ' + n0 + ' ' + said);
   await tick('.m2-ed-pcdc', false);
   // the CellDesigner map: a simple molecule takes a unit, no structural state
   await page.goto(cdUrl, { waitUntil: 'load' }); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });

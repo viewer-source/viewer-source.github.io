@@ -1,10 +1,10 @@
-// The list's ··· on a map row with the file extensions hidden (Settings, List): the name cut shorter while the dots show,
-// its own ellipsis before them, never under them.
-//   1. At rest a long name runs to the row's end, cut by its ellipsis; no dots seen.
-//   2. The pointer on the row's end: the dots shown, the name's text ends before the first dot, still cut by its ellipsis.
-//   3. The dots stay where they were before the name was cut: nothing moves under the pointer.
-//   4. The pointer away: the name back to its full width.
-//   5. The menu opened by the dots: the name stays short while it is open; Escape closes it and the name comes back.
+// The list's ··· on a map row with the file extensions hidden (Settings, List): a place kept for the dots at the row's end,
+// the name always cut before it, so nothing moves under the pointer.
+//   1. At rest a long name ends before the dots' place, cut by its ellipsis; no dots seen.
+//   2. The pointer on the row's end: the dots shown, the name exactly as at rest.
+//   3. The dots stay where they were: nothing moves under the pointer.
+//   4. The pointer away: the name as at rest.
+//   5. The menu opened by the dots: the name as at rest while it is open; Escape closes it, the name unchanged.
 //   6. A short name: unchanged by the dots.
 //   7. Extensions shown: the dots take the extension's place, the name's width unchanged.
 //   No script error.
@@ -47,24 +47,24 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
   var page = await mk(true), list = await rows(page), long = list.filter(function (x) { return x.cut; })[0], short = list.filter(function (x) { return !x.cut && x.room > 60; })[0];
   if (!long) { console.log('WRONG no long name in the list to try'); process.exit(1); }
   var rest = await measure(page, long.i);
-  ok('1. at rest a long name runs to the row\'s end, cut, no dots', rest.cut && !rest.dotsShown && rest.rowRight - rest.nameRight < 14, JSON.stringify(rest));
+  ok('1. at rest a long name ends before the dots\' place, cut, no dots', rest.cut && !rest.dotsShown && rest.nameRight <= rest.firstDot - 2, JSON.stringify(rest));
   await hoverDots(page, long.i);
   var on = await measure(page, long.i);
-  ok('2. dots shown, the name ends before the first dot, still cut', on.dotsShown && on.cut && on.nameRight <= on.firstDot - 2, JSON.stringify(on));
+  ok('2. dots shown, the name as at rest', on.dotsShown && on.cut && Math.abs(on.nameRight - rest.nameRight) < 0.5, JSON.stringify(on));
   ok('3. the dots did not move', Math.abs(on.dotsLeft - rest.dotsLeft) < 0.5, rest.dotsLeft + ' ' + on.dotsLeft);
   await page.mouse.move(600, 400); await page.waitForTimeout(150);
   var off = await measure(page, long.i);
-  ok('4. pointer away: the name back to its full width', Math.abs(off.nameRight - rest.nameRight) < 0.5 && !off.dotsShown, rest.nameRight + ' ' + off.nameRight);
+  ok('4. pointer away: the name as at rest', Math.abs(off.nameRight - rest.nameRight) < 0.5 && !off.dotsShown, rest.nameRight + ' ' + off.nameRight);
   await hoverDots(page, long.i);
   var row = (await page.$$('#m2-list .m2-map'))[long.i];
   await (await row.$('.m2-more')).click();
   await page.waitForTimeout(200);
   await page.mouse.move(600, 400); await page.waitForTimeout(150);
   var open = await measure(page, long.i), menu = await page.$('.m2-cx');
-  ok('5. menu open: the name stays short', !!menu && open.nameRight <= open.firstDot - 2 && open.dotsShown, JSON.stringify(open));
+  ok('5. menu open: the name as at rest', !!menu && Math.abs(open.nameRight - rest.nameRight) < 0.5 && open.dotsShown, JSON.stringify(open));
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   var shut = await measure(page, long.i);
-  ok('5. menu closed: the name back', !(await page.$('.m2-cx')) && Math.abs(shut.nameRight - rest.nameRight) < 0.5, JSON.stringify(shut));
+  ok('5. menu closed: the name unchanged', !(await page.$('.m2-cx')) && Math.abs(shut.nameRight - rest.nameRight) < 0.5, JSON.stringify(shut));
   if (short) {
     var s0 = await measure(page, short.i); await hoverDots(page, short.i); var s1 = await measure(page, short.i);
     ok('6. a short name unchanged by the dots', !s1.cut && Math.abs(s0.nameRight - s1.nameRight) < 0.5 && s1.dotsShown, JSON.stringify([s0, s1]));
