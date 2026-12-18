@@ -20232,7 +20232,7 @@
       svMove(k.i, shared.svSel.j, k.r);
     }, true);
     document.addEventListener("keydown", function(e) {
-      if (shared.svSel && (e.key === "Escape" || (e.ctrlKey || e.metaKey) && /^[zya]$/i.test(e.key) && !V.typing())) {
+      if (shared.svSel && !V.typing() && (e.key === "Escape" || (e.ctrlKey || e.metaKey) && /^[zya]$/i.test(e.key))) {
         shared.svSel = null;
         paint();
       }
@@ -21178,7 +21178,11 @@
     fl.closest("tr").title = fx ? "The name the file gives this process, kept as it is. Settings, Display, Show names on processes draws it on the map" : "";
   }
   function iconNow() {
-    var pf = propFmt(), i = svNode(), q = i >= 0 ? svList(i)[shared.svSel.j] : null, L = q && pf && pf.icon ? pf.icon.of(i, q) : null;
+    var pf = propFmt();
+    if (!pf || !pf.icon) return null;
+    var id = shared.svSel.id, i = nodes2.findIndex(function(n) {
+      return n.id === id;
+    }), q = i >= 0 ? svList(i)[shared.svSel.j] : null, L = q ? pf.icon.of(i, q) : null;
     return L ? [i, q, L] : null;
   }
   function iconShow(all) {
@@ -26503,6 +26507,7 @@
     keptFrame = shared.text;
     shared.selP = [];
     shared.part = null;
+    shared.svSel = null;
     shared.selN = [];
     nodes2.forEach(function(q, i) {
       if (selN.indexOf(q.id) >= 0) shared.selN.push(i);

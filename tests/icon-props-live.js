@@ -4,7 +4,8 @@
 //      what the icon has (sbgn_edit.iconPropsOf);
 //   2. each row set (Enter): written into the file (the icon glyph's own bbox, its own render style), the icon kept
 //      selected, one undo step each (Cmd+Z takes the last back, Shift+Cmd+Z puts it again);
-//   3. limits: Border width 50 is 20, Font size 0 is 1, silently; a colour not a colour puts the field back;
+//   3. limits: Border width 50 is 20, Font size 0 is 1, silently; a colour not a colour puts the field back; Esc in a
+//      field puts it back, the icon still selected;
 //   4. Back to default: the size a new one has on the map, the colours kept;
 //   5. a unit of information: its rows too, its fill set and written;
 //   6. the page opened again (no token): the icons as set, from this browser, the rows showing them;
@@ -104,6 +105,9 @@ var ROWS = ['ifont', 'itcol', 'iw', 'ih', 'ifill', 'iline', 'iwidth'];
   var t3 = await now();
   await type('ifill', 'nonsense');
   ok('3. a fill not a colour: the field put back, nothing written', (await vals()).ifill === '#ffeecc' && (await now()) === t3, (await vals()).ifill);
+  await page.fill('#m2-ed-iw', '44'); await page.press('#m2-ed-iw', 'Escape'); await page.waitForTimeout(600);
+  var s3 = await sel();
+  ok('3. Esc in a field: the value back, nothing written, the icon still selected', (await now()) === t3 && s3 && s3.id === MM && (await shown('.m2-ed-picon')) && (await vals()).iw !== '44', JSON.stringify([s3, (await vals()).iw]));
   // 4. Back to default: the made size, the colours kept
   await page.click('.m2-ed-pidef'); await page.waitForTimeout(1000);
   var t4 = await now(), q4 = bbox(t4, SVI);

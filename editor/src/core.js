@@ -1601,7 +1601,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       try { t = take(from); } catch (e) { from.length = 0; from.rb = []; from.ts = []; tookShift = null; warn('Undo history lost.'); return; }
       clearTimeout(timer); keyDue = null; keyRun = null;   // the keys' run undone: nothing settled on top of it
       var was = undoText(), selN = shared.selN.map(function (i) { return nodes2[i] && nodes2[i].id; }), selE = shared.selE.map(function (k) { return edges2[k] && edges2[k].id; });
-      step(to, was); setText(fromUndo(t)); shared.lastChange = { name: from === undo ? 'undo' : 'redo', ids: [] }; nudgeAt = 0; shared.cdGate = null; parse(true); keptFrame = shared.text; shared.selP = []; shared.part = null;
+      step(to, was); setText(fromUndo(t)); shared.lastChange = { name: from === undo ? 'undo' : 'redo', ids: [] }; nudgeAt = 0; shared.cdGate = null; parse(true); keptFrame = shared.text; shared.selP = []; shared.part = null; shared.svSel = null;   // an icon's place in its glyph's list may have changed (as Cmd+Z drops it, create.js)
       // the selection stays as it was, by id (places in the lists may change), so Properties stays on it; what the step
       // changed is not selected for it
       shared.selN = []; nodes2.forEach(function (q, i) { if (selN.indexOf(q.id) >= 0) shared.selN.push(i); });

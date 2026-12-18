@@ -2223,7 +2223,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       svMove(k.i, shared.svSel.j, k.r);
     }, true);
     document.addEventListener('keydown', function (e) {   // Esc, undo, redo and select all leave no state variable selected
-      if (shared.svSel && (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && /^[zya]$/i.test(e.key) && !V.typing()))) { shared.svSel = null; paint(); }   // not while a field or a small window has the keys
+      if (shared.svSel && !V.typing() && (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && /^[zya]$/i.test(e.key)))) { shared.svSel = null; paint(); }   // not while a field or a small window has the keys (Esc in a Properties field of the icon puts its value back, the icon kept selected)
     }, true);
     document.addEventListener('keydown', function (e) {
       if ((e.key !== 'Delete' && e.key !== 'Backspace') || !(svOn() || textDel()) || /input|textarea|select/i.test(document.activeElement.tagName)) return;
@@ -2939,7 +2939,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // the icon selected (svSel) and the part's answers for it: [node, its svList entry, its look { w, h, fill, line,
     // width, text, font }], else null (a format without them, CellDesigner's; an icon the part leaves out)
     function iconNow() {
-      var pf = propFmt(), i = svNode(), q = i >= 0 ? svList(i)[shared.svSel.j] : null, L = q && pf && pf.icon ? pf.icon.of(i, q) : null;
+      var pf = propFmt();
+      if (!pf || !pf.icon) return null;
+      var id = shared.svSel.id, i = nodes2.findIndex(function (n) { return n.id === id; }), q = i >= 0 ? svList(i)[shared.svSel.j] : null, L = q ? pf.icon.of(i, q) : null;   // one reading of the icons (it runs with every paint)
       return L ? [i, q, L] : null;
     }
     function iconShow(all) {
