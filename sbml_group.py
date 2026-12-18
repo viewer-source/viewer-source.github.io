@@ -1,4 +1,4 @@
-# The group SBML with layout, an optional part of the build (build.py takes it when this file is there): the SBML files
+# The group SBML test files, an optional part of the build (build.py takes it when this file is there): the SBML files
 # of test-maps/sbml/ with sources.tsv (other people's and tools' files, unchanged), each drawn from its file's own
 # layout by the viewer's SBML reader (renderers/converter/sbml_read.js, the converter's reading copied, through render.js)
 # and yrender, as SBGN-ML is drawn; its text the source, address and licence. Edited for its layout alone (layout_only; renderers/converter/sbml_edit.js): the
@@ -8,7 +8,7 @@
 # drawn from the editor's first layout (render.js sbml).
 # Files listed to compare with them (an SBGN-ML or CellDesigner file of the same map) are drawn beside them as their own
 # format is drawn, view only.
-# The group SBML (the demo's examples, drawn on every site the data repository is read for, publish: all or not): the
+# The group SBML with a layout (the demo's examples, drawn on every site the data repository is read for, publish: all or not): the
 # models of examples/sbml/ with its sources.tsv (title, source, address, licence, the tool that drew it), real models
 # carrying a layout of their own, unchanged, drawn and edited as above; the editor saves an edited copy to
 # maps/sbml-examples/<the file's name>. Its files are downloaded from downloads/, examples/ itself never published.
@@ -21,10 +21,10 @@ def maps(build):
 
 
 def examples(build):
-    # the group SBML: models of examples/sbml/ with a layout of their own (sources.tsv: file, title, about, source, url,
+    # the group SBML with a layout: models of examples/sbml/ with a layout of their own (sources.tsv: file, title, about, source, url,
     # licence, tool, map-id), drawn from it; edited copies in maps/sbml-examples/
     said = lambda r: '%s. From %s (%s), %s. Drawn in %s.' % (r['about'], r['source'], r['url'], r['licence'], r['tool'])
-    return group(build, 'sbml', 'sbml-examples', 'SBML', 'sbml-', said, ' Unchanged, drawn from its own layout.') + no_layout(build)
+    return group(build, 'sbml', 'sbml-examples', 'SBML with a layout', 'sbml-', said, ' Unchanged, drawn from its own layout.') + no_layout(build)
 
 
 def no_layout(build):
@@ -119,7 +119,7 @@ def tests(build):
             d['file'] = '/test-maps/sbml/' + r['file']
         d['src'] = build.blob_sha(src)   # the kept drawing waits for the build of its save
         d['edit_path'], d['edit_base'] = 'maps/sbml/' + r['file'], '/atlas-data/%s.graphml' % sid
-        e = build.entry_of(title, 'SBML with layout', order, d, layout_only=True)
+        e = build.entry_of(title, 'SBML test files', order, d, layout_only=True)
         e['downloads'][0]['label'] = 'SBML'
         out.append((sid, e, build.search_entries(sid, nodes), body))
     return out
@@ -141,6 +141,6 @@ def compare(build, f, sid, body, name, order):
         d = build.drawn(sid, nodes, body.encode())
         label, legend = 'CellDesigner', 'celldesigner'
     d['file'] = '/test-maps/sbml/' + os.path.basename(f)
-    e = build.entry_of(name, 'SBML with layout', order, d, legend=legend)
+    e = build.entry_of(name, 'SBML test files', order, d, legend=legend)
     e['downloads'][0]['label'] = label
     return sid, e, build.search_entries(sid, nodes), body

@@ -97,6 +97,7 @@
   }
   function lines(d, rx) {
     var x = find(rx, 's:annotation/cd:extension');
+    if (!x) return null;   // a reaction another tool added after CellDesigner (COPASI): not in the drawing, as cdrender leaves it
     var rt = find(x, 'cd:reactionType'), typ = rt ? (text(rt) || '') : null;
     var br = findall(x, 'cd:baseReactants/cd:baseReactant'), bp = findall(x, 'cd:baseProducts/cd:baseProduct');
     var mods = findall(x, 'cd:listOfModification/cd:modification');

@@ -5684,7 +5684,7 @@ page, so its styles keep the base they were made on).
     // the name alone an SBGN-ML map offers Download CellDesigner XML)
     function fileKind(sh) {
       var head = sh.text.slice(0, 3000);
-      return /<(\w+:)?graphml[\s>]/.test(head) ? 'GraphML' : /<(\w+:)?sbgn[\s>]/.test(head) ? 'SBGN-ML' : /<sbml[\s>]/.test(head) && sh.text.indexOf('celldesigner') < 0 ? 'SBML' : /\.graphml$/i.test(sh.file) ? 'GraphML' : 'CellDesigner XML';
+      return /<(\w+:)?graphml[\s>]/.test(head) ? 'GraphML' : /<(\w+:)?sbgn[\s>]/.test(head) ? 'SBGN-ML' : /<sbml[\s>]/.test(head) && !/<(?:\w+:)?modelDisplay\b/.test(sh.text) ? 'SBML' : /\.graphml$/i.test(sh.file) ? 'GraphML' : 'CellDesigner XML';
     }
     keepDl = function (m) {   // the bar's Download: the map's file as on screen
       var sh = shown(m), f = sh && sh.text && (fileName(sh.file) || fileName((m.downloads || [])[0] && m.downloads[0].url));

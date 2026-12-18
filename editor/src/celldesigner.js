@@ -22,7 +22,7 @@ import { cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCheck, cdCls
     var cdAhead;   // the GraphML last made ahead and the holds it was made with
     var cdHoNow;   // the flag the open map's GraphML was made with; null before an opening
     function cdHo() { return cdHoNow != null ? cdHoNow : true; }   // the CellDesigner side loading, once loaded (cd_edit, cd_make), the file edited ({ base, now })
-    function isCd(t) { return /<sbml[\s>]/.test(t.slice(0, 3000)) && t.indexOf('celldesigner') >= 0; }
+    function isCd(t) { return /<sbml[\s>]/.test(t.slice(0, 3000)) && /<(?:\w+:)?modelDisplay\b/.test(t); }   // its drawing (modelDisplay), not the word alone: 17 BioModels files only declare the namespace
     // the places a line's end takes on node n where the format fixes them, as offsets from its centre with the place's
     // name third: on a CellDesigner species its 16 (cdrender anchorAt, on a multimer's front copy as the line is drawn),
     // which cd_edit writes as that place; the centre apart (nodeCentre). A dragged end (core.js spot) and a new line

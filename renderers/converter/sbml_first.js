@@ -177,6 +177,6 @@
   if (NODE) module.exports = api; else root.sbml_first = api;
   if (NODE && require.main === module) {   // node sbml_first.js <in> <out>: the site's build (sbml_group.py); a file with a layout copied as it is
     var fs = require('fs'), t = fs.readFileSync(process.argv[2], 'utf8');
-    fs.writeFileSync(process.argv[3], has(t) || /celldesigner/.test(t) ? t : add(t, { DOMParser: require('@xmldom/xmldom').DOMParser }).text);
+    fs.writeFileSync(process.argv[3], has(t) || /<(?:\w+:)?modelDisplay\b/.test(t) ? t : add(t, { DOMParser: require('@xmldom/xmldom').DOMParser }).text);
   }
 })(typeof window !== 'undefined' ? window : globalThis);

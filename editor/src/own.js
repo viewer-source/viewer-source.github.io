@@ -562,6 +562,14 @@ import { ask } from './say.js';
     // the same group and of the same format. A name taken there is refused when typed (Rename map); a name the viewer
     // makes (Make a copy, New map, Add map from file), or a clash a move or a Restore brings, takes (1), (2), ... after it
     function fmtOf(m) { return (((m.site || m).downloads || [])[0] || {}).label || ''; }   // its own file's, also while Source shows its SBGN-ML
+    // a text that is not well-formed XML, in a reader's words with the line, else null (asked only of a file that failed)
+    function xmlBroken(t) {
+      if (typeof DOMParser === 'undefined' || !/^\s*(\ufeff)?</.test(t || '')) return null;
+      var pe = new DOMParser().parseFromString(t, 'application/xml').getElementsByTagName('parsererror')[0];
+      if (!pe) return null;
+      var line = /line (\d+)/.exec(pe.textContent || '');
+      return 'not well-formed XML' + (line ? ' (line ' + line[1] + ')' : '') + ': the file cannot be read';
+    }
     function fmtOfText(t) { return isCd(t) ? 'CellDesigner' : (sbOwnKind(t) || { label: 'GraphML' }).label; }
     function extOfText(t) { return isCd(t) ? '.xml' : (sbOwnKind(t) || { ext: '.graphml' }).ext; }
     function extOf(fmt) { return { 'CellDesigner': '.xml', 'SBGN-ML': '.sbgn', 'SBML': '.sbml' }[fmt] || '.graphml'; }   // a format's name (fmtOf) to the ending a new file of it takes
@@ -1514,7 +1522,7 @@ import { ask } from './say.js';
       return picked.reduce(function (p, f) {
         if (/\.zip$/i.test(f.name) && !f.zipPath) return p.then(function () { return openZip(f); }).then(function () { gone(f); b.done++; }, function (e) { why(f, e); b.done++; });   // a group of its own, added on its own
         return p.then(function () { return f.text(); }).then(sbUpAuto).then(function (t) {
-          var drawn = f.drawn ? Promise.resolve(f.drawn) : drawText(t, null, 'adding');   // a project's maps drawn already (openZip)
+          var drawn = (f.drawn ? Promise.resolve(f.drawn) : drawText(t, null, 'adding')).catch(function (e) { var x = xmlBroken(t); throw x ? new Error(x) : e; });   // a project's maps drawn already (openZip); a file that is not XML said so, not by the reader that stopped on it
           if (gh) return drawn.then(function (d) {   // with a token: to the site, shown from here until built
             var ext = siteExt(t), title = freeTitle(f.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ''), group || '', fmtOfText(t), out.filter(function (o) { return fmtOfText(o.t) === fmtOfText(t); }).map(function (o) { return o.title; }));
             if (!ext) throw new Error(siteWhy(t));

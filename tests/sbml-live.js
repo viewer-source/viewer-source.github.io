@@ -6,10 +6,10 @@
 // 3. Snap the whole map to the grid: the file still differs only in numbers (a point box put in for a reaction that had
 //    none excepted), and undo gives the file back as it was opened;
 // 4. no script error.
-// The maps of the group SBML with layout (the data repository's test-maps/sbml, the build's sbml_group.py), drawn only
+// The maps of the group SBML test files (the data repository's test-maps/sbml, the build's sbml_group.py), drawn only
 // on a site with publish: all (build.py: the groups of test-maps are not drawn otherwise, as on the demo today); a map
 // not listed is not tested (an address of a map not listed opens another map). Where they are not listed (the demo),
-// the demo's own groups SBML and SBML without a layout (examples/ of the data repository) are tested in their place: a
+// the demo's own groups SBML with a layout and SBML without a layout (examples/ of the data repository) are tested in their place: a
 // COPASI drawing, SBMLNetwork's repressilator, a MAPK cascade kept by PathwayDesigner and a model drawn by the first
 // layout; neither listed: the test says so and stops with exit 2.
 // SBML files added by Add map from file, as a person outside brings them: tests/sbml-files.js, which needs no build.

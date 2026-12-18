@@ -55,7 +55,7 @@
     }
     function formatName(t) {   // what a map file is, in the person's words
       var h = t.slice(0, 3000);
-      if (/<sbml[\s>]/.test(h)) return t.indexOf('celldesigner') >= 0 ? 'CellDesigner' : 'SBML';
+      if (/<sbml[\s>]/.test(h)) return /<(?:\w+:)?modelDisplay\b/.test(t) ? 'CellDesigner' : 'SBML';
       if (/<sbgn[\s>]/.test(h)) return 'SBGN-ML';
       if (/<Pathway[\s>]/.test(h)) return 'GPML';
       return null;

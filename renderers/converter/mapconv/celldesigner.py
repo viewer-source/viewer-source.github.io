@@ -951,8 +951,10 @@ def read(path):
     unplaced = []  # references on a reaction drawn as an arc (no process to hold them)
     for rx in xs(r, 's:model/s:listOfReactions/s:reaction'):
         x = f(rx, 's:annotation/cd:extension')
-        typ = f(x, 'cd:reactionType').text
         rid = rx.get('id') or rx.get('metaid')  # an id is required by SBML, but VMH's Recon2 has a reaction with only a metaid
+        if x is None:  # added by another tool (COPASI) after CellDesigner: not in the drawing
+            report.say('left out', 'reaction %s: not in the CellDesigner drawing, left out' % rid); continue
+        typ = f(x, 'cd:reactionType').text
         if typ in HEAD or typ == 'BOOLEAN_LOGIC_GATE':
             refs(rx) and unplaced.append(rid)
         br, bp = list(xs(x, 'cd:baseReactants/cd:baseReactant')), list(xs(x, 'cd:baseProducts/cd:baseProduct'))

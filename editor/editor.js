@@ -2131,7 +2131,7 @@
   }
   function isSbml(t) {
     t = t || "";
-    return /<sbml[\s>]/.test(t.slice(0, 3e3)) && t.indexOf("celldesigner") < 0;
+    return /<sbml[\s>]/.test(t.slice(0, 3e3)) && !/<(?:\w+:)?modelDisplay\b/.test(t);
   }
   function viaGraphml(t) {
     return isSb(t) || isSbml(t);
@@ -3941,7 +3941,7 @@
     return cdHoNow != null ? cdHoNow : true;
   }
   function isCd(t) {
-    return /<sbml[\s>]/.test(t.slice(0, 3e3)) && t.indexOf("celldesigner") >= 0;
+    return /<sbml[\s>]/.test(t.slice(0, 3e3)) && /<(?:\w+:)?modelDisplay\b/.test(t);
   }
   function nodePlaces(n) {
     var R = window.cdrender, cl = shared.cd && R && R.anchorAt && cdRole(n) === "epn" ? cdClsOf(nodes2[n].id) : null;
@@ -9401,7 +9401,7 @@
   }
   function formatName(t) {
     var h = t.slice(0, 3e3);
-    if (/<sbml[\s>]/.test(h)) return t.indexOf("celldesigner") >= 0 ? "CellDesigner" : "SBML";
+    if (/<sbml[\s>]/.test(h)) return /<(?:\w+:)?modelDisplay\b/.test(t) ? "CellDesigner" : "SBML";
     if (/<sbgn[\s>]/.test(h)) return "SBGN-ML";
     if (/<Pathway[\s>]/.test(h)) return "GPML";
     return null;
@@ -10896,6 +10896,13 @@
   }
   function fmtOf(m) {
     return (((m.site || m).downloads || [])[0] || {}).label || "";
+  }
+  function xmlBroken(t) {
+    if (typeof DOMParser === "undefined" || !/^\s*(\ufeff)?</.test(t || "")) return null;
+    var pe = new DOMParser().parseFromString(t, "application/xml").getElementsByTagName("parsererror")[0];
+    if (!pe) return null;
+    var line2 = /line (\d+)/.exec(pe.textContent || "");
+    return "not well-formed XML" + (line2 ? " (line " + line2[1] + ")" : "") + ": the file cannot be read";
   }
   function fmtOfText(t) {
     return isCd(t) ? "CellDesigner" : (sbOwnKind(t) || { label: "GraphML" }).label;
@@ -12431,7 +12438,10 @@
       return p.then(function() {
         return f.text();
       }).then(sbUpAuto).then(function(t) {
-        var drawn = f.drawn ? Promise.resolve(f.drawn) : drawText(t, null, "adding");
+        var drawn = (f.drawn ? Promise.resolve(f.drawn) : drawText(t, null, "adding")).catch(function(e) {
+          var x = xmlBroken(t);
+          throw x ? new Error(x) : e;
+        });
         if (gh2) return drawn.then(function(d) {
           var ext2 = siteExt(t), title = freeTitle(f.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ""), group || "", fmtOfText(t), out.filter(function(o) {
             return fmtOfText(o.t) === fmtOfText(t);
