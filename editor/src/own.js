@@ -367,7 +367,7 @@ import { ask } from './say.js';
       if (V.closed[name]) { delete V.closed[name]; V.saveClosed(); }
       V.refreshMine();
     }
-    // the right-click menu over the list, where the Edit tab is: on a map Rename map, Make a copy, Move to and its other
+    // the right-click menu over the list, where the Edit tab is: on a map Rename map, Cut, Copy, Paste, Make a copy and its other
     // own items only; on a group of theirs Rename group first; on a group or the empty space New SBGN-ML map, New CellDesigner map, Add map from file (into the group
     // clicked, if it is the reader's or with a token the site's, else at the top), Add group; Delete map, or Delete group
     // last of all (items.last). The viewer asks for them (listItems) and shows the menu, its own entries (Open all groups, ...) between
@@ -421,7 +421,7 @@ import { ask } from './say.js';
         var bi = [['Restore', function () { restoreU(m); }]]; bi.last = [['Delete forever', function () { erase([m]); }]]; return bi;
       }
       if (t && t.dataset.bin) { var bh = [], gone = V.maps.filter(function (x) { return x.binned; }); if (gone.length) bh.last = [['Delete all forever', function () { erase(gone); }]]; return bh; }   // an empty Deleted: nothing to delete
-      // on a map: Rename map, Make a copy, Move to, at the top; Delete map last of all, under a line of its own, away
+      // on a map: Rename map, Cut, Copy, Paste, Make a copy, at the top; Delete map last of all, under a line of its own, away
       // from the others; on the map being edited too, editing ended first (binU)
       var mapItems = [], x = e.clientX, y = e.clientY;
       // on one of several maps selected (the viewer's picked, as in Finder): Move N maps to... and Delete N maps, for
@@ -429,9 +429,9 @@ import { ask } from './say.js';
       var sel = V.picked();
       if (m && sel.indexOf(m.id) < 0) V.pickSet([]);   // a map outside the selection: the selection is that map
       else if (m && sel.length > 1) {
-        var ms = sel.map(function (id) { return V.byId[id]; }).filter(Boolean), mv = ms.filter(movable), del = ms.filter(function (x) { return canDelete(x, gh); });
-        var mvIds = mv.map(function (q) { return q.id; });
-        if (mv.length && V.listGroups().length) mapItems.push(['Move ' + mv.length + ' maps to', null, false, null, groupsMenu(function (n) { V.pickSet([]); moveU(mvIds, n, true); }, function () { return false; })]);
+        var ms = sel.map(function (id) { return V.byId[id]; }).filter(Boolean), del = ms.filter(function (x) { return canDelete(x, gh); });
+        mapItems = mapItems.concat(clipItems(ms, ms.length));
+        if (clip) mapItems.push(pasteItem(m.group || ''));
         var cds = ms.filter(function (q) { return !q.binned; });
         if (cds.length && cds.every(cdOf)) {   // offered only when every map can go in (packPlan refuses any other format)
           if (mapItems.length) mapItems.push(null); mapItems.push(packItem('Download ' + cds.length + ' maps as MINERVA zip', function () { packZip(cds, false, cds[0].group || mapName(cds[0])); })); }
@@ -440,8 +440,9 @@ import { ask } from './say.js';
         return items;
       }
       if (m && canRename(m, gh)) mapItems.push(['Rename map', function () { renameMap(m.id); }]);
+      if (m) mapItems = mapItems.concat(clipItems([m], 1));   // the clipboard, then Make a copy (Finder's Duplicate)
+      if (m && clip) mapItems.push(pasteItem(m.group || ''));
       if (m && canCopy(m)) mapItems.push(['Make a copy', function () { listMade(function () { return copyMap(m.id); }); }]);
-      if (m && movable(m) && V.listGroups().length) mapItems.push(moveItem(m));
       if (m && canTop(m)) mapItems.push(['Set as top level', function () { topU(m); }]);   // the list's own Move, first in the project's group
       if (m && backable().indexOf(m) >= 0) mapItems.push(["Back to the website's version", function () { backToSite([m]); }]);   // its changes kept in this view let go, a copy of them into Deleted
       if (m && canPublish(m) && !pubName0(m)) mapItems.push(['Publish', function () { markU(m, 'publish'); }]);   // the map as it is now on the site, at its public name (its page's public: and published:)
@@ -460,13 +461,15 @@ import { ask } from './say.js';
       var packMs = t && !m && tg && !t.dataset.bin ? inSightGroup(tg, true).filter(function (q) { return !pj || projectOf(q.group) === pj; }) : [];
       var packG = packMs.length && packMs.every(cdOf) ? tg : null;
       if (packG) items = [packItem('Download as MINERVA zip', function () { packZip(packMs, whole, packG); }), null].concat(items);
-      if (onGroup || siteG) {   // a group's own items: Rename group, New group inside, Move to, Move out of this group (one level up)
+      if (onGroup || siteG) {   // a group's own items: Rename group, New group inside, Cut, Paste into it, Move out of this group (one level up)
         var hg = siteG || g, gi = [['Rename group', function () { renameGroup(hg); }]];
         if (!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]')) gi.push(['New group inside', function () { renameGroup(null, hg); }]);   // as Add group
-        gi.push(['Move to', null, false, null, groupsMenu(function (n) { groupMove(hg, n, firstInside(n)); }, function (n) { return n === gUp(hg) || !groupCan(hg, n); }, hg)]);
+        gi.push(['Cut', function () { clipSet({ cut: true, group: hg, rows: [] }); }, false, keyOf('X')]);
+        if (clip) gi.push(pasteItem(hg));
         if (gUp(hg)) gi.push(['Move out of this group', function () { groupMove(hg, gUp(gUp(hg)), besideAfter(gUp(hg))); }, !groupCan(hg, gUp(gUp(hg)))]);
         items = gi.concat([null], items);
       }
+      if (!m && clip && !onGroup && !siteG && !(t && t.dataset.bin)) items = [pasteItem(into)].concat([null], items);   // a heading not the reader's, or the empty space (the top level)
       // items.last: put by the viewer under its own entries too, so Delete map is the menu's last line
       var dg = t && !m && tg && !t.dataset.bin ? groupMaps(tg, gh) : null;   // Delete group: its maps into Deleted, each remembering its group
       if (dg && (dg.length || ((onGroup || ghGsList().some(function (x) { return gIn(x, tg); })) && !inGroup(tg, true).length))) (items.last = items.last || []).push(['Delete group', function () { deleteGroupU(tg, dg); }]);
@@ -537,23 +540,66 @@ import { ask } from './say.js';
       if (g && V.closed[g]) { delete V.closed[g]; V.saveClosed(); }
       V.placeMap(id, g, before); V.refreshMine();
     }
-    // Move to: the groups as the list holds them, each with the groups inside it as its submenu, Top level first; a group
-    // chosen by a click on it (an arrow beside it opens the groups inside). pick(path), here(path): greyed (where it is,
-    // or a place it cannot go); skip: a group moved, left out with all it holds
-    function groupsMenu(pick, here, skip) {
-      var gs = V.gTree(V.listGroups().filter(function (n) { return knownGroup(n) && !(skip && gIn(n, skip)); })), by = {};
-      gs.forEach(function (n) { var u = gUp(n); (by[u] = by[u] || []).push(n); });
-      var kids = function (up) {
-        return (by[up] || []).map(function (n) {
-          var sub = kids(n);
-          return [gLeaf(n), function () { pick(n); }, here(n), null, sub.length ? sub : null];
-        });
-      };
-      return [['Top level', function () { pick(''); }, here('')], null].concat(kids(''));
+    // Cut, Copy and Paste in the list, as in Finder, in place of a Move to submenu of every group: maps cut or copied
+    // (the selected ones, else the map clicked or shown), a group cut; Paste into the group clicked (a heading, a map's
+    // group, the list's empty space the top level). Cut rows stay greyed until a paste moves them (one step of the list's
+    // undo, as a drag); a copy pasted is a new map in that group (Copy of <name> in its own group, its own name in
+    // another, made free there), undone into Deleted, and can be pasted again. A Website row stands for its working map:
+    // Cut moves that map and its public version follows (goLive); no Copy there, as Make a copy makes the website's copy
+    var clip;   // undefined until something is cut or copied: { cut, ids: maps, live: maps whose public version follows, rows: list rows greyed } or { cut: true, group, rows: [] }
+    function keyOf(l) { return (DEL_KEY && DEL_KEY.charAt(0) === '\u2318' ? '\u2318' : 'Ctrl+') + l; }
+    function clipSet(c) {
+      clip = c;
+      var st = document.getElementById('m2-cut-style');
+      if (!st) { st = document.createElement('style'); st.id = 'm2-cut-style'; document.head.appendChild(st); }
+      var sel = !c || !c.cut ? [] : c.group != null ? ['#m2-list .m2-group[data-group=' + JSON.stringify(c.group) + ']'] : c.rows.map(function (id) { return '#m2-list .m2-map[data-id=' + JSON.stringify(id) + ']'; });
+      st.textContent = sel.length ? sel.join(', ') + ' { opacity: .45; }' : '';
     }
-    function moveItem(m, then) {   // a map's Move to; then: after the move (webItems: its public version following it)
-      return ['Move to', null, false, null, groupsMenu(function (n) { var p = moveU([m.id], n, true); if (then) Promise.resolve(p).then(then); }, function (n) { return n === (m.group || ''); })];
+    function clipOf(ms, cut) {   // the maps of rows ms that can be cut (moved) or copied; null if none
+      var c = { cut: cut, ids: [], live: [], rows: [] };
+      ms.forEach(function (m) {
+        var w = webOk(m), x = w || m;
+        if (!x || x.binned || (cut ? !movable(x) : w || !canCopy(x))) return;
+        c.ids.push(x.id); c.rows.push(m.id); if (w) c.live.push(x.id);
+      });
+      return c.ids.length ? c : null;
     }
+    function clipItems(ms, n) {   // Cut and Copy for rows ms (n: how many, in the label)
+      var cu = clipOf(ms, true), co = clipOf(ms, false), w = n > 1 ? ' ' + n + ' maps' : '', out = [];
+      if (cu) out.push(['Cut' + w, function () { clipSet(cu); }, false, keyOf('X')]);
+      if (co) out.push(['Copy' + w, function () { clipSet(co); }, false, keyOf('C')]);
+      return out;
+    }
+    function pasteCan(g) {
+      if (!clip) return false;
+      if (clip.group != null) return knownGroup(clip.group) && g !== clip.group && g !== gUp(clip.group) && groupCan(clip.group, g);
+      return clip.ids.some(function (id) { var m = V.byId[id]; return m && !m.binned && (!clip.cut || (m.group || '') !== g); });
+    }
+    function pasteItem(g) {   // Paste into group g, greyed when nothing can go there
+      var n = !clip ? 0 : clip.group != null ? 1 : clip.ids.length;
+      var name = !clip ? 'Paste' : clip.group != null ? 'Paste group' : n > 1 ? 'Paste ' + n + ' maps' : 'Paste map';
+      return [name, function () { pasteInto(g); }, !pasteCan(g), keyOf('V')];
+    }
+    function pasteInto(g) {
+      var c = clip; g = g || '';
+      if (!c || !pasteCan(g)) return;
+      if (c.group != null) { clipSet(null); return groupMove(c.group, g, firstInside(g)); }
+      var ms = c.ids.map(function (id) { return V.byId[id]; }).filter(function (m) { return m && !m.binned; });
+      if (c.cut) {
+        clipSet(null);
+        var go = ms.filter(function (m) { return movable(m) && (m.group || '') !== g; }), live = go.filter(function (m) { return c.live.indexOf(m.id) >= 0; });
+        if (!go.length) return;
+        return Promise.resolve(moveU(go.map(function (m) { return m.id; }), g, true)).then(function () { live.forEach(function (m) { goLive(V.byId[m.id] || m); }); });
+      }
+      if (naming) naming(true);
+      return listMade(function () {
+        return ms.reduce(function (p, m) {
+          return p.then(function () { return copyOf(m, null, ((m.group || '') === g ? 'Copy of ' : '') + mapName(m), false, null, g); });
+        }, Promise.resolve()).catch(function (e) { warn('No copy made (' + (e && e.message ? e.message : e) + ').'); });
+      });
+    }
+    // the group a paste by Cmd+V goes into: the selected map's, else the map shown's
+    function pasteHere() { var sel = V.picked(), m = V.byId[sel[0]] || (V.chosen && V.byId[V.chosen.id]); var w = m && webOk(m); return (w || m) ? ((w || m).group || '') : ''; }
     // Make a copy, in the list's menu: a new map named Copy of <name> (as in Google Docs), in the same group right under
     // the original, opened at once (no name field: one command at a time, as Finder's Duplicate). Of a reader's own map, or of the site's
     // GraphML or CellDesigner map as it is now (the edits this page holds, else GitHub's version, else the site's);
@@ -699,8 +745,8 @@ import { ask } from './say.js';
     // go() once made): shown once made, after made(record). Gives the new record. The format, the extension and the name
     // check follow the text, so a tool's text of another format (fromTool) lands as its own kind; a text the reader's
     // maps cannot take is refused as Add map refuses it
-    function copyOf(m, t, name, go, made) {
-      var id = m.id, r0 = m.mine ? mine[id] : null, group = m.group || '', fmt = fmtOf(m), title = freeTitle(name, group, fmt), next = after(id);   // next: read before the copy is in the list
+    function copyOf(m, t, name, go, made, into) {   // into: another group to make it in (Paste), at that group's end
+      var id = m.id, r0 = m.mine ? mine[id] : null, other = into != null && into !== (m.group || ''), group = other ? into : m.group || '', fmt = fmtOf(m), title = freeTitle(name, group, fmt), next = other ? null : after(id);   // next: read before the copy is in the list
       var slug = function (v) { return v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'map'; };   // a name of no letters a to z (another script, signs): never an empty file name
       var ext = r0 ? (r0.file.match(/\.[^.]+$/) || ['.xml'])[0] : extOf(fmt);
       var file = freeFile(slug(title) + ext);
@@ -1375,8 +1421,9 @@ import { ask } from './say.js';
       var w = webOk(m), top = [], last = [];
       if (!w) return { top: top, last: last };
       if (canRename(m, true)) top.push(['Rename map', function () { renameMap(m.id); }]);
+      top = top.concat(clipItems([m], 1));
+      if (clip) top.push(pasteItem(w.group || ''));
       if (canCopy(w)) top.push(['Make a copy', function () { webCopy(m); }]);
-      if (movable(w) && V.listGroups().length) top.push(moveItem(w, function () { return goLive(w); }));
       if (isLive(w) && canPublish(w)) {   // a map following its map has no GitHub row: these here, as GitHub's menu has them
         top.push(['Publish this version', function () { markU(w, 'changes'); }]);
         top.push(['Unpublish', function () { markU(w, 'unpublish'); }]);
@@ -3606,6 +3653,19 @@ import { ask } from './say.js';
       var t = e.target.closest ? e.target : e.target.parentElement;
       if (t && t.closest('.m2-cx, #m2-ed-undo, #m2-ed-redo')) return;   // the Undo and Redo buttons follow the press before them
       listLast = !!(t && t.closest('#m2-list')) && !(V.grid.classList.contains('m2-editing') && t.closest('.m2-map'));   // a map chosen while editing: the keys to that map's undo, until the list itself changes (listDid)
+    }, true);
+    window.addEventListener('keydown', function (e) {   // Cut, Copy, Paste of maps while the list has the keys (the last press in it)
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !listLast) return;
+      var k = V.letter(e);
+      if (k !== 'x' && k !== 'c' && k !== 'v') return;
+      if (naming || V.typing() || document.querySelector('.m2-cx')) return;
+      var ts = window.getSelection && String(window.getSelection() || '');
+      if (k !== 'v' && ts) return;   // text selected on the page: the browser's own copy
+      var list = document.getElementById('m2-list'); if (!list || !list.offsetParent) return;
+      if (k === 'v') { if (!clip || !pasteCan(pasteHere())) return; e.preventDefault(); e.stopImmediatePropagation(); pasteInto(pasteHere()); return; }
+      var sel = V.picked(), ms = (sel.length ? sel : V.chosen ? [V.chosen.id] : []).map(function (id) { return V.byId[id]; }).filter(Boolean);
+      var c = clipOf(ms, k === 'x'); if (!c) return;
+      e.preventDefault(); e.stopImmediatePropagation(); clipSet(c);
     }, true);
     window.addEventListener('keydown', function (e) {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;

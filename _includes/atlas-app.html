@@ -2122,7 +2122,9 @@ page, so its styles keep the base they were made on).
     [/^Make bend (curved|sharp)$/, 'Make bend curved or sharp'],   // before Make <another kind>: the first that matches names the item
     [/^Make a copy$/, ''],
     [/^Make /, 'Make <another kind>'],
-    [/^Move (\d+ maps )?to(\.\.\.)?$/, 'Move to...'],
+    [/^Cut( \d+ maps)?$/, 'Cut'],
+    [/^Copy( \d+ maps)?$/, 'Copy'],
+    [/^Paste( map| group| \d+ maps)?$/, 'Paste'],
     [/^Delete (\d+ maps|map)$/, 'Delete map'],
     [/^(Show|Hide) file extensions$/, 'Show or hide file extensions'],
     [/^(Keep for offline|Stop keeping for offline)/, 'Keep or stop keeping for offline'],
@@ -2159,10 +2161,10 @@ page, so its styles keep the base they were made on).
     { id: 'edit-cd-unit', cd: true, head: 'Map, edit mode', name: 'Unit of information or structural state (CellDesigner)', items: ['Save changes', '|', 'Edit', 'Change unit', '|', 'Delete'] },
     { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Save changes', '|', 'Cut', 'Copy', 'Paste', '|', 'Place name', 'Bring forward', 'Send backward', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|'].concat(MENU_EDITPAGE, 'Delete') },
     { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', '|'].concat(MENU_EDITPAGE) },
-    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Make a copy', 'Move to...', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download annotation table (CSV)', 'Download references (CSV)', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
-    { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Move to...', '|', 'Download as MINERVA zip', '|', 'Delete map'] },
-    { id: 'list-group', head: 'Map list', name: 'A group\'s heading', items: ['Rename group', 'New group inside', 'Move to...', 'Move out of this group', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete group') },
-    { id: 'list-empty', head: 'Map list', name: 'Empty list space', items: MENU_LISTNEW.concat('|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW) },
+    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Cut', 'Copy', 'Paste', 'Make a copy', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download annotation table (CSV)', 'Download references (CSV)', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
+    { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Cut', 'Copy', 'Paste', '|', 'Download as MINERVA zip', '|', 'Delete map'] },
+    { id: 'list-group', head: 'Map list', name: 'A group\'s heading', items: ['Rename group', 'New group inside', 'Cut', 'Paste', 'Move out of this group', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete group') },
+    { id: 'list-empty', head: 'Map list', name: 'Empty list space', items: ['Paste', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW) },
     { id: 'list-deleted-map', head: 'Map list', name: 'A map in Deleted', items: ['Restore', '|', 'Delete forever'] },
     { id: 'list-deleted-head', head: 'Map list', name: 'Deleted\'s heading', items: ['Delete all forever'] }
   ];
@@ -2517,11 +2519,11 @@ page, so its styles keep the base they were made on).
     var items = own && own.listItems ? own.listItems(e) : [], view = [], names = listGroups(), last = items.last || [];
     var inBin = !!e.target.closest('.m2-binned, .m2-bin, .m2-bin-empty');   // Deleted: its own items only (Restore, Delete forever)
     // on one map (not several selected, not in Deleted) its downloads, as the map's own menu has them: a group of their
-    // own under the map's own items (Rename map, Make a copy, Move to...), as Finder keeps Copy and Share apart
+    // own under the map's own items (Rename map, Cut, Copy, Make a copy), as Finder keeps Copy and Share apart
     var row = e.target.closest('.m2-map'), dm = row && !inBin && byId[row.dataset.id];
     if (isSite(dm)) {   // Website and GitHub: a published map in Website is acted on in GitHub, its name too here
       var ow = ownerOf(dm);
-      var wi = ow && own && own.webItems ? own.webItems(dm, e.clientX, e.clientY) : { top: [], last: [] };   // Rename map, Make a copy, Move to... and Delete map, as edits made in Website (own.js webItems)
+      var wi = ow && own && own.webItems ? own.webItems(dm, e.clientX, e.clientY) : { top: [], last: [] };   // Rename map, Cut, Paste, Make a copy and Delete map, as edits made in Website (own.js webItems)
       items = wi.top.concat(ow && !siteRowOf(ow) ? [['Open in GitHub', function () { setHeld(null); setSpace('mine'); go(ow.id); }]] : []);
       items.mapItems = items.length; last = wi.last;
     }
@@ -2552,7 +2554,7 @@ page, so its styles keep the base they were made on).
     var lid = inBin ? (row ? 'list-deleted-map' : 'list-deleted-head') : row ? (picked.length > 1 && picked.indexOf(row.dataset.id) >= 0 ? 'list-several' : 'list-map') : e.target.closest('.m2-group') ? 'list-group' : 'list-empty';   // which of the list's menus, for the reader's order (menuArrange)
     listMenu(e.clientX, e.clientY, items, lid);
   });
-  // [name, action, greyed, key shown beside it, submenu] or null for a line. An item with a submenu (Move to, its groups
+  // [name, action, greyed, key shown beside it, submenu] or null for a line. An item with a submenu (a list of groups
   // with groups inside them) shows an arrow; its list opens beside it on hovering, the right arrow key or a click on the
   // arrow, and closes with the left arrow key; an item with its own action as well (a group) is chosen by a click on it
   function listMenu(x, y, items, lid) {

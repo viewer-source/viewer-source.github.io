@@ -533,7 +533,7 @@
           });
           return { fmt: "graphml", glyphs, arcs, keys, res, ns, box: [x1, y1, x2 - x1, y2 - y1], all };
         }
-        function clipIn(t, clip2, o) {
+        function clipIn(t, clip3, o) {
           o = o || {};
           var O = outline(t);
           if (!O.top) throw new Error("the map has no graph");
@@ -553,9 +553,9 @@
             used[n] = 1;
             return n;
           };
-          var pieces = clip2.glyphs.map(function(g) {
+          var pieces = clip3.glyphs.map(function(g) {
             return g.xml;
-          }).concat(clip2.arcs.map(function(a) {
+          }).concat(clip3.arcs.map(function(a) {
             return a.xml;
           }));
           var gids = [];
@@ -572,8 +572,8 @@
             if (ids[i] == null) ids[i] = /:$/.test(i) && ids[i.slice(0, -1)] != null && free2(ids[i.slice(0, -1)] + ":") ? name2(ids[i.slice(0, -1)] + ":") : name2(i);
           });
           var K = keysOf(t), kmap = {}, add2 = [];
-          Object.keys(clip2.keys || {}).forEach(function(k) {
-            var c = clip2.keys[k], same3 = Object.keys(K).filter(function(q) {
+          Object.keys(clip3.keys || {}).forEach(function(k) {
+            var c = clip3.keys[k], same3 = Object.keys(K).filter(function(q) {
               var d = K[q];
               if (d.for !== c.for && d.for !== "all") return false;
               return c.type ? d.type === c.type : !d.type && d.name === c.name;
@@ -605,15 +605,15 @@
             if (same2[body(rt)] == null) same2[body(rt)] = hid;
           }
           var next = 1;
-          Object.keys(clip2.res || {}).forEach(function(r) {
-            if (same2[body(clip2.res[r])] != null) {
-              rmap[r] = same2[body(clip2.res[r])];
+          Object.keys(clip3.res || {}).forEach(function(r) {
+            if (same2[body(clip3.res[r])] != null) {
+              rmap[r] = same2[body(clip3.res[r])];
               return;
             }
             while (have[String(next)]) next++;
             rmap[r] = String(next);
             have[String(next)] = 1;
-            rtext.push(clip2.res[r].replace(/^<y:Resource[^>]*>/, function(tag) {
+            rtext.push(clip3.res[r].replace(/^<y:Resource[^>]*>/, function(tag) {
               return attrSet(tag, "id", rmap[r]);
             }));
           });
@@ -652,18 +652,18 @@
             });
             return shift2(s, o.dx || 0, o.dy || 0);
           };
-          var gx = clip2.glyphs.map(function(g) {
+          var gx = clip3.glyphs.map(function(g) {
             return fix(g.xml);
-          }), ax = clip2.arcs.map(function(a) {
+          }), ax = clip3.arcs.map(function(a) {
             return fix(a.xml);
           });
-          var tops2 = clip2.glyphs.map(function(g) {
+          var tops2 = clip3.glyphs.map(function(g) {
             return ids[g.id];
           }), arcs = [];
-          clip2.arcs.forEach(function(a) {
+          clip3.arcs.forEach(function(a) {
             if (a.id != null) arcs.push(ids[a.id]);
           });
-          clip2.glyphs.forEach(function(g) {
+          clip3.glyphs.forEach(function(g) {
             retag(g.xml, /<edge(?=[\s>\/])[^>]*>/, function(tag) {
               var i = attrOf2(tag, "id");
               if (i != null) arcs.push(ids[i]);
@@ -734,7 +734,7 @@
           }
           var rt = /<graphml(?=[\s>\/])[^>]*>/.exec(t);
           if (rt) {
-            var more = (clip2.ns || []).filter(function(d) {
+            var more = (clip3.ns || []).filter(function(d) {
               return !new RegExp("\\s" + d[0].replace(/\./g, "\\.") + "\\s*=").test(rt[0]);
             }).map(function(d) {
               return " " + d[0] + '="' + d[1] + '"';
@@ -1750,7 +1750,7 @@
     Array.prototype.forEach.call(d.getElementsByTagNameNS(G, "key"), function(k) {
       if (k.getAttribute("for") === "node") keys[k.getAttribute("attr.name")] = k.getAttribute("id");
     });
-    var keyOf2 = function(name2) {
+    var keyOf3 = function(name2) {
       if (keys[name2]) return keys[name2];
       var k = d.createElementNS(G, "key"), id = "af" + Object.keys(keys).length;
       k.setAttribute("attr.name", name2);
@@ -1767,7 +1767,7 @@
       return x ? x.textContent.trim() : null;
     };
     var setProp = function(n, name2, v) {
-      var k = keyOf2(name2), x = d.createElementNS(G, "data");
+      var k = keyOf3(name2), x = d.createElementNS(G, "data");
       Array.prototype.slice.call(n.childNodes).forEach(function(c) {
         if (c.localName === "data" && c.getAttribute("key") === k) n.removeChild(c);
       });
@@ -10692,18 +10692,11 @@
     else if (m && sel2.length > 1) {
       var ms = sel2.map(function(id) {
         return V.byId[id];
-      }).filter(Boolean), mv2 = ms.filter(movable), del = ms.filter(function(x2) {
+      }).filter(Boolean), del = ms.filter(function(x2) {
         return canDelete(x2, gh2);
       });
-      var mvIds = mv2.map(function(q) {
-        return q.id;
-      });
-      if (mv2.length && V.listGroups().length) mapItems.push(["Move " + mv2.length + " maps to", null, false, null, groupsMenu(function(n) {
-        V.pickSet([]);
-        moveU(mvIds, n, true);
-      }, function() {
-        return false;
-      })]);
+      mapItems = mapItems.concat(clipItems(ms, ms.length));
+      if (clip) mapItems.push(pasteItem(m.group || ""));
       var cds = ms.filter(function(q) {
         return !q.binned;
       });
@@ -10722,12 +10715,13 @@
     if (m && canRename(m, gh2)) mapItems.push(["Rename map", function() {
       renameMap(m.id);
     }]);
+    if (m) mapItems = mapItems.concat(clipItems([m], 1));
+    if (m && clip) mapItems.push(pasteItem(m.group || ""));
     if (m && canCopy(m)) mapItems.push(["Make a copy", function() {
       listMade(function() {
         return copyMap(m.id);
       });
     }]);
-    if (m && movable(m) && V.listGroups().length) mapItems.push(moveItem(m));
     if (m && canTop(m)) mapItems.push(["Set as top level", function() {
       topU(m);
     }]);
@@ -10767,16 +10761,16 @@
       if (!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]')) gi.push(["New group inside", function() {
         renameGroup(null, hg);
       }]);
-      gi.push(["Move to", null, false, null, groupsMenu(function(n) {
-        groupMove(hg, n, firstInside(n));
-      }, function(n) {
-        return n === gUp(hg) || !groupCan(hg, n);
-      }, hg)]);
+      gi.push(["Cut", function() {
+        clipSet({ cut: true, group: hg, rows: [] });
+      }, false, keyOf("X")]);
+      if (clip) gi.push(pasteItem(hg));
       if (gUp(hg)) gi.push(["Move out of this group", function() {
         groupMove(hg, gUp(gUp(hg)), besideAfter(gUp(hg)));
       }, !groupCan(hg, gUp(gUp(hg)))]);
       items2 = gi.concat([null], items2);
     }
+    if (!m && clip && !onGroup && !siteG && !(t && t.dataset.bin)) items2 = [pasteItem(into)].concat([null], items2);
     var dg = t && !m && tg && !t.dataset.bin ? groupMaps(tg, gh2) : null;
     if (dg && (dg.length || (onGroup || ghGsList().some(function(x2) {
       return gIn(x2, tg);
@@ -10863,33 +10857,103 @@
     V.placeMap(id, g, before);
     V.refreshMine();
   }
-  function groupsMenu(pick, here2, skip) {
-    var gs = V.gTree(V.listGroups().filter(function(n) {
-      return knownGroup(n) && !(skip && gIn(n, skip));
-    })), by = {};
-    gs.forEach(function(n) {
-      var u = gUp(n);
-      (by[u] = by[u] || []).push(n);
-    });
-    var kids = function(up2) {
-      return (by[up2] || []).map(function(n) {
-        var sub = kids(n);
-        return [gLeaf(n), function() {
-          pick(n);
-        }, here2(n), null, sub.length ? sub : null];
-      });
-    };
-    return [["Top level", function() {
-      pick("");
-    }, here2("")], null].concat(kids(""));
+  var clip;
+  function keyOf(l) {
+    return (DEL_KEY && DEL_KEY.charAt(0) === "\u2318" ? "\u2318" : "Ctrl+") + l;
   }
-  function moveItem(m, then) {
-    return ["Move to", null, false, null, groupsMenu(function(n) {
-      var p = moveU([m.id], n, true);
-      if (then) Promise.resolve(p).then(then);
-    }, function(n) {
-      return n === (m.group || "");
-    })];
+  function clipSet(c) {
+    clip = c;
+    var st = document.getElementById("m2-cut-style");
+    if (!st) {
+      st = document.createElement("style");
+      st.id = "m2-cut-style";
+      document.head.appendChild(st);
+    }
+    var sel2 = !c || !c.cut ? [] : c.group != null ? ["#m2-list .m2-group[data-group=" + JSON.stringify(c.group) + "]"] : c.rows.map(function(id) {
+      return "#m2-list .m2-map[data-id=" + JSON.stringify(id) + "]";
+    });
+    st.textContent = sel2.length ? sel2.join(", ") + " { opacity: .45; }" : "";
+  }
+  function clipOf(ms, cut3) {
+    var c = { cut: cut3, ids: [], live: [], rows: [] };
+    ms.forEach(function(m) {
+      var w = webOk(m), x = w || m;
+      if (!x || x.binned || (cut3 ? !movable(x) : w || !canCopy(x))) return;
+      c.ids.push(x.id);
+      c.rows.push(m.id);
+      if (w) c.live.push(x.id);
+    });
+    return c.ids.length ? c : null;
+  }
+  function clipItems(ms, n) {
+    var cu = clipOf(ms, true), co = clipOf(ms, false), w = n > 1 ? " " + n + " maps" : "", out = [];
+    if (cu) out.push(["Cut" + w, function() {
+      clipSet(cu);
+    }, false, keyOf("X")]);
+    if (co) out.push(["Copy" + w, function() {
+      clipSet(co);
+    }, false, keyOf("C")]);
+    return out;
+  }
+  function pasteCan(g) {
+    if (!clip) return false;
+    if (clip.group != null) return knownGroup(clip.group) && g !== clip.group && g !== gUp(clip.group) && groupCan(clip.group, g);
+    return clip.ids.some(function(id) {
+      var m = V.byId[id];
+      return m && !m.binned && (!clip.cut || (m.group || "") !== g);
+    });
+  }
+  function pasteItem(g) {
+    var n = !clip ? 0 : clip.group != null ? 1 : clip.ids.length;
+    var name2 = !clip ? "Paste" : clip.group != null ? "Paste group" : n > 1 ? "Paste " + n + " maps" : "Paste map";
+    return [name2, function() {
+      pasteInto(g);
+    }, !pasteCan(g), keyOf("V")];
+  }
+  function pasteInto(g) {
+    var c = clip;
+    g = g || "";
+    if (!c || !pasteCan(g)) return;
+    if (c.group != null) {
+      clipSet(null);
+      return groupMove(c.group, g, firstInside(g));
+    }
+    var ms = c.ids.map(function(id) {
+      return V.byId[id];
+    }).filter(function(m) {
+      return m && !m.binned;
+    });
+    if (c.cut) {
+      clipSet(null);
+      var go = ms.filter(function(m) {
+        return movable(m) && (m.group || "") !== g;
+      }), live = go.filter(function(m) {
+        return c.live.indexOf(m.id) >= 0;
+      });
+      if (!go.length) return;
+      return Promise.resolve(moveU(go.map(function(m) {
+        return m.id;
+      }), g, true)).then(function() {
+        live.forEach(function(m) {
+          goLive(V.byId[m.id] || m);
+        });
+      });
+    }
+    if (naming) naming(true);
+    return listMade(function() {
+      return ms.reduce(function(p, m) {
+        return p.then(function() {
+          return copyOf(m, null, ((m.group || "") === g ? "Copy of " : "") + mapName(m), false, null, g);
+        });
+      }, Promise.resolve()).catch(function(e) {
+        warn("No copy made (" + (e && e.message ? e.message : e) + ").");
+      });
+    });
+  }
+  function pasteHere() {
+    var sel2 = V.picked(), m = V.byId[sel2[0]] || V.chosen && V.byId[V.chosen.id];
+    var w = m && webOk(m);
+    return w || m ? (w || m).group || "" : "";
   }
   function canCopy(m) {
     return !!m && !m.shownAs && (m.mine ? !!mine[m.id] : !!graphmlOf(m));
@@ -11110,8 +11174,8 @@
       warn("No copy made (" + (e && e.message ? e.message : e) + ").");
     });
   }
-  function copyOf(m, t, name2, go, made2) {
-    var id = m.id, r0 = m.mine ? mine[id] : null, group = m.group || "", fmt2 = fmtOf(m), title = freeTitle(name2, group, fmt2), next = after(id);
+  function copyOf(m, t, name2, go, made2, into) {
+    var id = m.id, r0 = m.mine ? mine[id] : null, other = into != null && into !== (m.group || ""), group = other ? into : m.group || "", fmt2 = fmtOf(m), title = freeTitle(name2, group, fmt2), next = other ? null : after(id);
     var slug2 = function(v) {
       return v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "map";
     };
@@ -12192,12 +12256,11 @@
     if (canRename(m, true)) top.push(["Rename map", function() {
       renameMap(m.id);
     }]);
+    top = top.concat(clipItems([m], 1));
+    if (clip) top.push(pasteItem(w.group || ""));
     if (canCopy(w)) top.push(["Make a copy", function() {
       webCopy(m);
     }]);
-    if (movable(w) && V.listGroups().length) top.push(moveItem(w, function() {
-      return goLive(w);
-    }));
     if (isLive(w) && canPublish(w)) {
       top.push(["Publish this version", function() {
         markU(w, "changes");
@@ -16243,6 +16306,31 @@
       listLast = !!(t && t.closest("#m2-list")) && !(V.grid.classList.contains("m2-editing") && t.closest(".m2-map"));
     }, true);
     window.addEventListener("keydown", function(e) {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !listLast) return;
+      var k = V.letter(e);
+      if (k !== "x" && k !== "c" && k !== "v") return;
+      if (naming || V.typing() || document.querySelector(".m2-cx")) return;
+      var ts = window.getSelection && String(window.getSelection() || "");
+      if (k !== "v" && ts) return;
+      var list3 = document.getElementById("m2-list");
+      if (!list3 || !list3.offsetParent) return;
+      if (k === "v") {
+        if (!clip || !pasteCan(pasteHere())) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        pasteInto(pasteHere());
+        return;
+      }
+      var sel2 = V.picked(), ms = (sel2.length ? sel2 : V.chosen ? [V.chosen.id] : []).map(function(id) {
+        return V.byId[id];
+      }).filter(Boolean);
+      var c = clipOf(ms, k === "x");
+      if (!c) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      clipSet(c);
+    }, true);
+    window.addEventListener("keydown", function(e) {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       var k = V.letter(e);
       if (k !== "z" && k !== "y") return;
@@ -19559,10 +19647,10 @@
     if (!ids.length) return false;
     return commit(unmarked(shared.text, sbJs.arcRemove(shared.text, ids)), { name: "arcs deleted", ids, sel: [] });
   }
-  var clip;
+  var clip2;
   var TEXT_CLIP;
   function __run633() {
-    clip = null;
+    clip2 = null;
     textGone = {};
     TEXT_CLIP = { fmt: "graphml", name: "GraphML", out: textClipOut, put: textClipIn, why: function() {
       return null;
@@ -19612,25 +19700,25 @@
       c = ids.length ? f.out(ids) : null;
     }
     if (!c) return false;
-    clip = { c, from: clipMapId(), last: {}, sum: {} };
-    if (!shared.F.ownFrame) clip.sum[clip.from] = shifted();
+    clip2 = { c, from: clipMapId(), last: {}, sum: {} };
+    if (!shared.F.ownFrame) clip2.sum[clip2.from] = shifted();
     return true;
   }
   function clipCut(sel2) {
     var f = clipPart();
     if (!clipCopy(sel2)) return false;
     var r0 = shared.redo;
-    if (clip.c.own && f.ownDel) f.ownDel();
+    if (clip2.c.own && f.ownDel) f.ownDel();
     else if (f.del) f.del(sel2);
     else nodesDelete(sel2, shared.selP.length ? [] : shared.selE);
-    clip.cut = shared.redo !== r0;
+    clip2.cut = shared.redo !== r0;
     return true;
   }
   function clipWhy() {
     var f = clipPart();
-    if (!f) return shared.F.pasteNo ? shared.F.pasteNo(clip.c) : "Not pasted (this map takes no paste).";
-    if (f.fmt !== clip.c.fmt) return "Copy-paste works between maps of the same format.";
-    return f.why(clip.c);
+    if (!f) return shared.F.pasteNo ? shared.F.pasteNo(clip2.c) : "Not pasted (this map takes no paste).";
+    if (f.fmt !== clip2.c.fmt) return "Copy-paste works between maps of the same format.";
+    return f.why(clip2.c);
   }
   function clipPaste() {
     var why = clipWhy();
@@ -19638,15 +19726,15 @@
       warn(why);
       return false;
     }
-    var c = clip.c, b = c.box, id = clipMapId(), st = gridSet.step || 10, d;
-    if (clip.last[id]) d = [clip.last[id][0] + st, clip.last[id][1] + st];
-    else if (id === clip.from) d = clip.cut ? [0, 0] : [st, st];
+    var c = clip2.c, b = c.box, id = clipMapId(), st = gridSet.step || 10, d;
+    if (clip2.last[id]) d = [clip2.last[id][0] + st, clip2.last[id][1] + st];
+    else if (id === clip2.from) d = clip2.cut ? [0, 0] : [st, st];
     else {
       var r = V.view.getBoundingClientRect(), cx = (r.width / V.pz() / 2 - V.tx) / V.z + x0, cy = (r.height / V.pz() / 2 - V.ty) / V.z + y0;
       d = [cx - (b[0] + b[2] / 2), cy - (b[1] + b[3] / 2)];
       d = gridSet.snap ? [d[0] + toGrid(b[0] + d[0], st), d[1] + toGrid(b[1] + d[1], st)] : [Math.round(d[0]), Math.round(d[1])];
     }
-    var s = shared.F.ownFrame ? null : shifted(), at0 = s && (clip.sum[id] || (clip.sum[id] = s)), m = s ? [d[0] + s[0] - at0[0], d[1] + s[1] - at0[1]] : d;
+    var s = shared.F.ownFrame ? null : shifted(), at0 = s && (clip2.sum[id] || (clip2.sum[id] = s)), m = s ? [d[0] + s[0] - at0[0], d[1] + s[1] - at0[1]] : d;
     var refs2 = {}, own2 = {};
     c.all.forEach(function(q) {
       own2[q] = 1;
@@ -19654,7 +19742,7 @@
     c.glyphs.forEach(function(g) {
       if (g.ref || !g.box) return;
       var h = holder([g.box[0] + m[0], g.box[1] + m[1], g.box[2], g.box[3]], function(k) {
-        return id === clip.from && !!own2[nodes2[k].id];
+        return id === clip2.from && !!own2[nodes2[k].id];
       }, boxOf);
       if (h != null && h >= 0) refs2[g.id] = nodes2[h].id;
     });
@@ -19667,7 +19755,7 @@
       if (!before.has(n.id) && !had.has(k) && shared.F.square(n.id) == null) shared.selN.push(k);
     });
     paint();
-    clip.last[id] = d;
+    clip2.last[id] = d;
     return true;
   }
   function __run643() {
@@ -19678,7 +19766,7 @@
       if (!on || V.current !== map || !shared.text || V.typing() || field2) return;
       if (k !== "v" && window.getSelection && String(window.getSelection())) return;
       if (k === "v") {
-        if (!clip) return;
+        if (!clip2) return;
         clipPaste();
       } else if (!(k === "c" ? clipCopy(shared.selN) : clipCut(shared.selN))) return;
       e.preventDefault();
@@ -19714,7 +19802,7 @@
       if (n) out.push(["Copy", function() {
         clipCopy(sel2());
       }, key("C")]);
-      if (emptyClick() && clip && !clipWhy()) out.push(["Paste", function() {
+      if (emptyClick() && clip2 && !clipWhy()) out.push(["Paste", function() {
         clipPaste();
       }, key("V")]);
       return out.length ? out : null;
@@ -23649,7 +23737,7 @@
       if (document.visibilityState === "hidden") keepNow2();
     });
   }
-  function keyOf(id) {
+  function keyOf2(id) {
     return repo() + "|" + id;
   }
   function here() {
@@ -23663,7 +23751,7 @@
   }
   function keepNow2() {
     if (savable() && shared.dirty && !drawing) {
-      var t = src(), r = outboxGet(keyOf(site.id));
+      var t = src(), r = outboxGet(keyOf2(site.id));
       if (!r || r.text !== t) keepOut(site, t);
     }
   }
@@ -23688,7 +23776,7 @@
     return m ? m.topic || m.title : fallback || id;
   }
   function recOf2(t, body, n) {
-    return { key: keyOf(t.id), id: t.id, path: t.path, name: n || mapName2(t.id, name), text: body, sha: t.sha || null, saved: t.saved != null ? t.saved : t.base != null ? t.base : null, also: sending[t.id] || null, mine: !!t.mine };
+    return { key: keyOf2(t.id), id: t.id, path: t.path, name: n || mapName2(t.id, name), text: body, sha: t.sha || null, saved: t.saved != null ? t.saved : t.base != null ? t.base : null, also: sending[t.id] || null, mine: !!t.mine };
   }
   function keepOut(t, body) {
     if (!t || !t.id || !t.path || !(repo() && token())) return Promise.resolve();
@@ -23697,7 +23785,7 @@
     });
   }
   function outSent(t, body, was) {
-    var k = keyOf(t.id), r = outboxGet(k);
+    var k = keyOf2(t.id), r = outboxGet(k);
     if (r && r.text !== body && r.sha === (was || null)) {
       r.sha = t.sha;
       r.saved = body;
@@ -23809,7 +23897,7 @@
     var p = new Promise(function(res) {
       lockFree = res;
     });
-    navigator.locks.request("atlas-edit-" + keyOf(id), function() {
+    navigator.locks.request("atlas-edit-" + keyOf2(id), function() {
       return p;
     }).catch(function() {
     });
@@ -23854,9 +23942,9 @@
             return why;
           }).then(function(failed) {
             return opsDrain().then(function(x) {
-              if (!failed && !x.stuck && (sent || x.sent) && !(on && site && outboxGet(keyOf(site.id)))) sendOk();
+              if (!failed && !x.stuck && (sent || x.sent) && !(on && site && outboxGet(keyOf2(site.id)))) sendOk();
               x.back.forEach(function(id) {
-                if (back2.indexOf(keyOf(id)) < 0) back2.push(keyOf(id));
+                if (back2.indexOf(keyOf2(id)) < 0) back2.push(keyOf2(id));
               });
               lastVisit = lastVisit.filter(function(k) {
                 return back2.indexOf(k) < 0;
@@ -24458,7 +24546,7 @@
     }, function(title, id, was) {
       openSay = { id, t: (n = was) + " was changed " + where2 + ". Yours is saved as " + title + ", which you are now editing." };
       warn(openSay.t);
-      outboxDone(keyOf(s.id), null).then(waitShow);
+      outboxDone(keyOf2(s.id), null).then(waitShow);
     }).catch(function(e) {
       if (s.path && repo() && token()) {
         s.clashed = false;
@@ -26514,7 +26602,7 @@
         }
       }, notLoaded);
     }
-    var k = keyOf(m.id), had = null, gp = outboxLoad().then(function() {
+    var k = keyOf2(m.id), had = null, gp = outboxLoad().then(function() {
       had = outboxGet(k);
       return had ? sendWaiting() : null;
     }).then(function() {
