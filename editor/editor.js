@@ -9322,31 +9322,42 @@
       // a line's bends sharp or rounded (yEd's smoothed), line by line
       // Make a circle's circles, kept in the file as a property of the graph (sbgn_edit graphmlCircles, setGraphmlCircles), so
       // an undo step carries them and yEd keeps them; read once per file text
-      circles: { read: function() {
-        var t = shared.text;
-        if (!t || !sbJs || !sbJs.graphmlCircles) return [];
-        var key = t.indexOf('attr.name="Circles"') < 0 ? null : t.match(/<key\s(?=[^>]*attr\.name="Circles")(?=[^>]*for="graph")[^>]*\sid="([^"]+)"/);
-        var at2 = key ? t.indexOf('key="' + key[1] + '"', t.indexOf("<graph")) : -1, k = at2 < 0 ? "" : t.slice(at2, t.indexOf("</data>", at2));
-        if (!k) return [];
-        if (!circMemo2 || circMemo2[0] !== k) {
-          try {
-            circMemo2 = [k, JSON.stringify(sbJs.graphmlCircles(t))];
-          } catch (e) {
-            circMemo2 = [k, "[]"];
+      circles: {
+        read: function() {
+          var t = shared.text;
+          if (!t || !sbJs || !sbJs.graphmlCircles) return [];
+          var key = t.indexOf('attr.name="Circles"') < 0 ? null : t.match(/<key\s(?=[^>]*attr\.name="Circles")(?=[^>]*for="graph")[^>]*\sid="([^"]+)"/);
+          var at2 = key ? t.indexOf('key="' + key[1] + '"', t.indexOf("<graph")) : -1, k = at2 < 0 ? "" : t.slice(at2, t.indexOf("</data>", at2));
+          if (!k) return [];
+          if (!circMemo2 || circMemo2[0] !== k) {
+            try {
+              circMemo2 = [k, JSON.stringify(sbJs.graphmlCircles(t))];
+            } catch (e) {
+              circMemo2 = [k, "[]"];
+            }
           }
+          return JSON.parse(circMemo2[1]);
+        },
+        write: function(L, setText2) {
+          if (!shared.text || !sbJs || !sbJs.setGraphmlCircles) return;
+          try {
+            var t = sbJs.setGraphmlCircles(shared.text, L.map(function(c) {
+              return { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m };
+            }));
+          } catch (e) {
+            return;
+          }
+          setText2(t);
+        },
+        clip: function(t, covered) {
+          return sbJs && sbJs.clipCircles ? sbJs.clipCircles(sbJs.graphmlCircles(t), covered) : [];
+        },
+        // the circles a copy takes (sbgn_edit clipCircles)
+        paste: function(t, CL, ids, dx, dy) {
+          return CL && CL.length && sbJs ? sbJs.setGraphmlCircles(t, sbJs.pasteCircles(sbJs.graphmlCircles(t), CL, ids, dx, dy)) : t;
         }
-        return JSON.parse(circMemo2[1]);
-      }, write: function(L, setText2) {
-        if (!shared.text || !sbJs || !sbJs.setGraphmlCircles) return;
-        try {
-          var t = sbJs.setGraphmlCircles(shared.text, L.map(function(c) {
-            return { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m };
-          }));
-        } catch (e) {
-          return;
-        }
-        setText2(t);
-      } },
+      },
+      // and written on the pasted ids
       // edited as it is, but for lines at complex members put right (sbgn_edit.membersOut), said once the map is drawn and
       // written at the next save; at once when the engine is loaded, else once it is
       open: function(t, g0, still) {
@@ -20285,7 +20296,13 @@
   }
   function textClipOut(ids) {
     var c = import_graphml_edit.default.clipOut(shared.text, ids);
-    if (c) c.said = "GraphML";
+    if (!c) return c;
+    c.said = "GraphML";
+    var cov = {};
+    (c.all || []).forEach(function(q) {
+      cov[q] = 1;
+    });
+    c.circles = shared.F.circles && shared.F.circles.clip ? shared.F.circles.clip(shared.text, cov) : [];
     return c;
   }
   function textClipIn(c, dx, dy, refs2) {
@@ -20301,6 +20318,7 @@
         return [r.ids[g.id], refs2[g.id]];
       });
       t = moves.length ? sbJs.moveInto(r.text, moves) : r.text;
+      if (shared.F.circles && shared.F.circles.paste) t = shared.F.circles.paste(t, c.circles, r.ids, dx, dy);
     } catch (err) {
       warn("Not pasted (" + (err && err.message || err) + ").");
       return false;
@@ -23116,7 +23134,7 @@
         ["Right click on a bend point: Make bend curved or sharp", "that point alone a curve or a sharp corner, the rest of the line as it is", "SBGN-ML, GraphML"],
         ["Right click on lines: Lay along a circle", "the selected lines (or the one clicked, once it has bend points) curved along one circle through their ends", "SBGN-ML, GraphML"],
         ["Right click on a node of a selection: Make a circle (experimental)", "the loop among the selected nodes put on a circle (the one with the most of them; none when two tie; lit on the map while the pointer is on the item): molecules on it, processes where it runs level or upright, the lines between them along it; up to four processes. With Process on its line ticked too: every member at its own angle, each process turned with the circle, any number of processes", "SBGN-ML, GraphML"],
-        ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside moves it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; Distribute nodes evenly on its right-click spreads its members with equal room between them (processes at the four places and members lined up with a node off the circle stay; several members selected: only they move); a member's right-click: Take off the circle", "SBGN-ML, GraphML"],
+        ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; Distribute nodes evenly on its right-click spreads its members with equal room between them (processes at the four places and members lined up with a node off the circle stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (Cmd+A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
         ["Right click on a process: Put on line (Process on its line, experimental)", "the process on the straight line between its two neighbours, turned with it; dragged, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
@@ -30737,9 +30755,18 @@
       }
       var step2 = e.shiftKey ? 10 : 1, d = { arrowleft: [-step2, 0], arrowright: [step2, 0], arrowup: [0, -step2], arrowdown: [0, step2] }[k];
       if (!d) return;
-      if (!shared.selN.length && !shared.selP.length && !shared.selE.length && !shared.svSel && !tool && !link && !drag && !band && !e.shiftKey) return;
+      var ownSel = !shared.selN.length && !shared.selP.length && !shared.selE.length && !shared.svSel && ownSels.some(function(f) {
+        return f();
+      });
+      if (!shared.selN.length && !shared.selP.length && !shared.selE.length && !shared.svSel && !ownSel && !tool && !link && !drag && !band && !e.shiftKey) return;
       e.preventDefault();
       e.stopPropagation();
+      if (ownSel) {
+        keyTake.some(function(f) {
+          return f(d, e);
+        });
+        return;
+      }
       if (!shared.selN.length && !shared.selP.length && !shared.selE.length) return;
       var pt0 = partSel();
       if (!shared.selN.length && !shared.selP.length && !pt0) return;
@@ -30948,8 +30975,8 @@
       return c.id === "circle" + n;
     })) return "circle" + n;
   }
-  function change(L, name2) {
-    commit(null, { name: name2, parsed: true, write: function() {
+  function change(L, name2, merge) {
+    commit(null, { name: name2, parsed: true, merge: !!merge, write: function() {
       save2(L);
     } });
   }
@@ -32327,6 +32354,11 @@
       }), sh = sharedIn(c, L), onC = function(C, id, c2) {
         return onAs(c2, C, ix[id], true, sh);
       };
+      if (!ms.length && c.m.length) {
+        gone.push(c);
+        ch = true;
+        return;
+      }
       if (ms.length !== c.m.length) {
         c.m = ms;
         ch = true;
@@ -32610,7 +32642,7 @@
     resizeTo(sel, [c.x, c.y, Math.max(fl, d / 2)], "circle resized");
     propsMark(list2(), true);
   }
-  function resizeTo(k, C, what) {
+  function resizeTo(k, C, what, merge) {
     var L = list2(), c = L[k];
     if (!c) return;
     var J = keepJoint(k, L, C, what === "circle moved");
@@ -32623,13 +32655,13 @@
       c.x = C[0];
       c.y = C[1];
       c.r = C[2];
-      change(L, what);
+      change(L, what, merge);
       sel = k;
       paint();
       return;
     }
     var O = circleOf(c);
-    commit(null, { name: what, parsed: true, write: function() {
+    commit(null, { name: what, parsed: true, merge: !!merge, write: function() {
       settle3(c, C, O, J.At);
       save2(L);
     } });
@@ -33351,6 +33383,13 @@
     var t = u[0] * -Math.sin(a) + u[1] * Math.cos(a), r = u[0] * Math.cos(a) + u[1] * Math.sin(a), n = Math.hypot(u[0], u[1]) || 1;
     if (Math.abs(t) / n > Math.sin(15 * Math.PI / 180)) return t > 0 ? 1 : -1;
     return r > 0 ? -1 : 1;
+  }
+  function ringKey2(d) {
+    if (sel < 0 || !active() || shared.selN.length || shared.selE.length || shared.selP.length) return false;
+    var L = list2(), c = L[sel];
+    if (!c) return false;
+    resizeTo(sel, [c.x + d[0], c.y + d[1], c.r], "circle moved", true);
+    return true;
   }
   function keyed(d, e) {
     if (!active() || shared.selN.length !== 1 || shared.selP.length || shared.svSel) return false;
@@ -34283,6 +34322,7 @@
     bendLocks.push(function(id) {
       return owned().has(id);
     });
+    keyTake.push(ringKey2);
     keyTake.push(keyed);
     railed.push(function(id) {
       return active() && list2().some(function(c) {

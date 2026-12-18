@@ -2248,7 +2248,14 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // a map whose edited text is its file (F.textClip: GraphML): the copy cut from it and pasted into it by graphml_edit
     // (clipOut, clipIn: nodes and edges byte for byte, keys, pictures and namespaces carried), a top node landing in a
     // compartment moved into its group (sbgn_edit.moveInto, as a drop); one undo step
-    function textClipOut(ids) { var c = GE.clipOut(shared.text, ids); if (c) c.said = 'GraphML'; return c; }
+    function textClipOut(ids) {
+      var c = GE.clipOut(shared.text, ids);
+      if (!c) return c;
+      c.said = 'GraphML';
+      var cov = {}; (c.all || []).forEach(function (q) { cov[q] = 1; });
+      c.circles = shared.F.circles && shared.F.circles.clip ? shared.F.circles.clip(shared.text, cov) : [];   // a whole circle copied goes as a circle (the format's circles)
+      return c;
+    }
     function textClipIn(c, dx, dy, refs) {
       var r, t;
       try {
@@ -2256,6 +2263,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         r = GE.clipIn(shared.text, c, { dx: dx, dy: dy, taken: function (q) { return gone.indexOf(q) >= 0; } });
         var moves = c.glyphs.filter(function (g) { return refs[g.id] != null; }).map(function (g) { return [r.ids[g.id], refs[g.id]]; });
         t = moves.length ? sbJs.moveInto(r.text, moves) : r.text;
+        if (shared.F.circles && shared.F.circles.paste) t = shared.F.circles.paste(t, c.circles, r.ids, dx, dy);
       } catch (err) { warn('Not pasted (' + (err && err.message || err) + ').'); return false; }
       return commit(t, { name: 'pasted', sel: r.tops, selE: r.arcs, ids: r.tops.concat(r.arcs) });
     }

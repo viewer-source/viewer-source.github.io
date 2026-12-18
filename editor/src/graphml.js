@@ -60,7 +60,8 @@ import { sbJs, sbpy } from './engines.js';
           if (!shared.text || !sbJs || !sbJs.setGraphmlCircles) return;
           try { var t = sbJs.setGraphmlCircles(shared.text, L.map(function (c) { return { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m }; })); } catch (e) { return; }
           setText(t);
-        } },
+        }, clip: function (t, covered) { return sbJs && sbJs.clipCircles ? sbJs.clipCircles(sbJs.graphmlCircles(t), covered) : []; },   // the circles a copy takes (sbgn_edit clipCircles)
+        paste: function (t, CL, ids, dx, dy) { return CL && CL.length && sbJs ? sbJs.setGraphmlCircles(t, sbJs.pasteCircles(sbJs.graphmlCircles(t), CL, ids, dx, dy)) : t; } },   // and written on the pasted ids
         // edited as it is, but for lines at complex members put right (sbgn_edit.membersOut), said once the map is drawn and
         // written at the next save; at once when the engine is loaded, else once it is
         open: function (t, g0, still) {

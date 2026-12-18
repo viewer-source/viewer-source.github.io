@@ -55,7 +55,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     }
     function freeId(L) { for (var n = 1; ; n++) if (!L.some(function (c) { return c.id === 'circle' + n; })) return 'circle' + n; }
     // a change of the circles alone (added, deleted, moved with no member): a step of the file's own
-    function change(L, name) { commit(null, { name: name, parsed: true, write: function () { save(L); } }); }
+    function change(L, name, merge) { commit(null, { name: name, parsed: true, merge: !!merge, write: function () { save(L); } }); }
     function centre(i) { var b = boxOf(i); return [b[0] + b[2] / 2, b[1] + b[3] / 2]; }
     function idx() { var o = {}; nodes2.forEach(function (n, i) { o[n.id] = i; }); return o; }
     function isProc(i) { var n = nodes2[i]; return !!n.hub && n.shape.kind !== 'Operator'; }
@@ -912,6 +912,7 @@ import { livePose, poseNodes, unshift } from './live.js';
       var gone = [];
       L.forEach(function (c) {
         var ms = c.m.filter(function (id) { return ix[id] != null; }), sh = sharedIn(c, L), onC = function (C, id, c) { return onAs(c, C, ix[id], true, sh); };
+        if (!ms.length && c.m.length) { gone.push(c); ch = true; return; }   // its last members deleted or cut: the circle goes with them (an empty one of Add circle stays)
         if (ms.length !== c.m.length) { c.m = ms; ch = true; }
         if (ms.every(function (id) { return onC(circleOf(c), id, c); })) return;
         var own = {}; ms.forEach(function (id) { if (!sh[id]) own[ix[id]] = 1; });
@@ -1082,14 +1083,14 @@ import { livePose, poseNodes, unshift } from './live.js';
       propsMark(list(), true);
     }
     // circle k to C ([x, y, r]): its members put on it, the nodes riding with them, one undo step
-    function resizeTo(k, C, what) {
+    function resizeTo(k, C, what, merge) {   // merge: a key's steps in a row one undo step
       var L = list(), c = L[k];
       if (!c) return;
       var J = keepJoint(k, L, C, what === 'circle moved'); C = J.C;
       if (Math.abs(C[0] - c.x) + Math.abs(C[1] - c.y) + Math.abs(C[2] - c.r) < 0.25) { paint(); return; }
-      if (!memberIdx(c).length) { c.x = C[0]; c.y = C[1]; c.r = C[2]; change(L, what); sel = k; paint(); return; }
+      if (!memberIdx(c).length) { c.x = C[0]; c.y = C[1]; c.r = C[2]; change(L, what, merge); sel = k; paint(); return; }
       var O = circleOf(c);
-      commit(null, { name: what, parsed: true, write: function () { settle(c, C, O, J.At); save(L); } });   // kept before the step's follow-ups read it (grow)
+      commit(null, { name: what, parsed: true, merge: !!merge, write: function () { settle(c, C, O, J.At); save(L); } });   // kept before the step's follow-ups read it (grow)
       sel = k; paint();
     }
     // ---- one main circle and its joined circles (notes/make-a-circle/main-circle.md, N1 to N7). Of two circles sharing a
@@ -1622,6 +1623,15 @@ import { livePose, poseNodes, unshift } from './live.js';
       var t = u[0] * -Math.sin(a) + u[1] * Math.cos(a), r = u[0] * Math.cos(a) + u[1] * Math.sin(a), n = Math.hypot(u[0], u[1]) || 1;
       if (Math.abs(t) / n > Math.sin(15 * Math.PI / 180)) return t > 0 ? 1 : -1;
       return r > 0 ? -1 : 1;
+    }
+    // the arrow keys on the selected circle: moved as a drag of it moves it (its members and what rides with them), 1 a
+    // press (Shift: 10), the presses in a row one undo step
+    function ringKey(d) {
+      if (sel < 0 || !active() || shared.selN.length || shared.selE.length || shared.selP.length) return false;   // asked first on any arrow (keyTake): a map with no circles (CellDesigner) has no list
+      var L = list(), c = L[sel];
+      if (!c) return false;
+      resizeTo(sel, [c.x + d[0], c.y + d[1], c.r], 'circle moved', true);
+      return true;
     }
     function keyed(d, e) {
       if (!active() || shared.selN.length !== 1 || shared.selP.length || shared.svSel) return false;
@@ -2207,7 +2217,7 @@ import { livePose, poseNodes, unshift } from './live.js';
     escFor = false; lit = null; fgMemo = null; sel = -1; hov = -1; tap = null; drag = null; snapAt = -1; railed1 = null; busy = 0; loose = null; slid = null; carry = []; jslide = null; depMemo = null; cpose = null; kKey = null; kRun = null; antMemo = [null, null]; antKeep = new Map(); antKeepOf = null; ownKey = null; ownSet = new Map(); blk = null; note = '';
     paintFix.push(marks); snapFix.push(snap); snapFix.push(radial); bendGuideFix.push(radialKeys); moveFix.push(dropped); livePose.push(slidePose); livePose.push(circPose); parseFix.push(follow); parseFix.push(keepAnts); commitFix.push(grow); commitFix.push(keep); madeFix.push(taken);
     bendLocks.push(function (id) { return owned().has(id); });
-    keyTake.push(keyed);
+    keyTake.push(ringKey); keyTake.push(keyed);
     railed.push(function (id) { return active() && list().some(function (c) { return c.m.indexOf(id) >= 0; }); });   // a circle's member: no Put on line or Take off line
     ownSels.push(function () { return sel >= 0 && active(); });   // the map's own block hidden while a circle is selected (create.js palShow)
     ownMenus.push(ownAt); ownCursors.push(cursor);
