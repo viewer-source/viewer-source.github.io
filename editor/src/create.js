@@ -2,7 +2,7 @@ import { shared, V } from './state.js';
 import { ownDo, ownAny, bendLocked, madeFix, twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, ownSels, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, srcEd, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
 import { GEO, sbO } from './sbgn.js';
-import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbNotation, sbNotationSet, sbCloneColour, sbLimits, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
+import { sbPicItems, afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbNotation, sbNotationSet, sbCloneColour, sbLimits, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
 import { sbJs } from './engines.js';
 import { CD_DEF_KEY, CD_GATE, PF_CD, cdClick, cdDeleteItem, cdFill, cdGateMarks, cdGhost, cdInfo, cdItems, cdKind, cdMake, cdNameDown, cdOverMarks, cdPal } from './cdcreate.js';
 import { origAll, origKeep, origGh, origPut } from './own.js';
@@ -1280,6 +1280,13 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }
     function nodeItems() {
       if (cdPal()) return cdItems();   // a CellDesigner map's (cdcreate.js): a residue's or unit's own items among them
+      // an SBGN-ML glyph's: its own, then its image's (sbcreate.js sbPicItems), rarely used: after the common items
+      var it = sbNodeItems(), h = rclick && palOn() && !svAt(rclick) ? hit(rclick) : null, pi = h && h.n != null && h.p == null ? sbPicItems(h.n) : [];
+      if (!pi.length) return it;
+      var out = (it || []).concat(pi); out.late = it ? !!it.late : true;
+      return out;
+    }
+    function sbNodeItems() {
       if (rclick && svAt(rclick)) return null;   // a state variable or unit, also where it lies outside its node over a compartment: its own menu alone
       var P = rclick, k = P && palOn() && !svAt(P) ? madeAt(P) : -1;
       if (k < 0 && P && palOn()) {   // a modulation under the pointer: Change identity, its kinds
@@ -3459,6 +3466,32 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (img.getAttribute('src') !== src) { if (src) img.setAttribute('src', src); else img.removeAttribute('src'); }
       img.hidden = !src; box.querySelector('.m2-ed-ppicoff').hidden = !v; f.hidden = !!v;
     }
+    // an image chosen for a node (the Image row's Upload, Set image... on the right-click, a background's): one file
+    // input for the page, go given the file chosen; a picture's width and height, and a box given its proportions
+    var picker, pickFor;
+    function picChoose(go) {
+      if (!picker) {
+        picker = document.createElement('input');
+        picker.type = 'file'; picker.accept = '.png,.svg,image/png,image/svg+xml'; picker.hidden = true;
+        picker.addEventListener('change', function () { var f = picker.files[0], go2 = pickFor; pickFor = null; picker.value = ''; if (f && go2) go2(f); });
+        document.body.appendChild(picker);
+      }
+      pickFor = go; picker.value = ''; picker.click();
+    }
+    // a picture's width and height: an SVG's from its own width and height, else its viewBox; a PNG's as the browser reads it
+    function picDims(src) {
+      var m = /^data:image\/svg\+xml;base64,(.*)$/.exec(src || '');
+      if (m) {
+        try {
+          var tx = new TextDecoder().decode(Uint8Array.from(atob(m[1]), function (c) { return c.charCodeAt(0); })), a = (/<svg\b[^>]*>/i.exec(tx) || [''])[0];
+          var w = /\swidth="([\d.]+)(?:px)?"/.exec(a), h = /\sheight="([\d.]+)(?:px)?"/.exec(a), vb = /\sviewBox="\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)/i.exec(a);
+          if (w && h && +w[1] > 0 && +h[1] > 0) return Promise.resolve([+w[1], +h[1]]);
+          if (vb && +vb[1] > 0 && +vb[2] > 0) return Promise.resolve([+vb[1], +vb[2]]);
+        } catch (e) {}
+      }
+      return new Promise(function (res) { var im = new Image(); im.onload = function () { res(im.naturalWidth > 0 && im.naturalHeight > 0 ? [im.naturalWidth, im.naturalHeight] : null); }; im.onerror = function () { res(null); }; im.src = src; });
+    }
+    function picFitBox(b, d) { var h = b[2] * d[1] / d[0]; return [b[0], b[1] + b[3] / 2 - h / 2, b[2], h]; }   // the picture's proportions, its centre and width kept
     var DEF_KEY;
     function __run56() {   // run at start, in order (__start)
     propRows([['way', 'Orientation', 'select', ['right', 'left', 'up', 'down']]]);   // a tag's (sbOff)
@@ -3543,4 +3576,4 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run65(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
-    export { sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };
+    export { picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };

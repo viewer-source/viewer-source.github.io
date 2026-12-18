@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { G, GE, Y, boxOf, doc, docText, drag, edges2, gE, gN, gridBlock, lastFor, mv, nodes2, num, on, points, pt, setText, warn } from './core.js';
+import { G, GE, Y, boxOf, doc, docText, drag, edges2, gE, gN, gridBlock, lastFor, mv, nodes2, num, on, points, pt, render, setText, warn } from './core.js';
 import { bx, dropCopies, posePort, restBox, restPt, ringMid } from './live.js';
 import { sbJs } from './engines.js';
 
@@ -41,10 +41,47 @@ import { sbJs } from './engines.js';
       }
       return ringMemo[3];
     }
-    function ringKey() { rings(); return ringMemo ? ringMemo[4] : 'null'; }   // the circles as a text, for the drawings kept
+    function ringKey() { rings(); return (ringMemo ? ringMemo[4] : 'null') + imgKey(); }   // the circles as a text, for the drawings kept; the images too (both kept in the file, not the GraphML)
+    // the images a format draws in place of a node's outline (F.images: an SBGN-ML map's render images, read once per
+    // file text), for the renderer (yrender images): each by its name through the page's image cache (shared.pics, the
+    // stores CellDesigner maps' images come from); a name not read yet is read and the map drawn again once it is, one
+    // never found drawn as its shape and said once
+    var imgMemo, imgTried, imgSaid;
+    function __run4() { imgTried = {}; imgSaid = {}; }   // run at start, in order (__start)
+    function imgList() {
+      var F = shared.F;
+      if (!F || !F.images) return [];
+      var b = F.images.stamp();
+      if (!imgMemo || imgMemo[0] !== b || imgMemo[1] !== F) { var L; try { L = F.images.read(); } catch (e) { L = []; } imgMemo = [b, F, L]; }
+      return imgMemo[2];
+    }
+    function images() {
+      var L = imgList(), P = shared.pics, by = {}, want = [];
+      if (!L.length) return undefined;
+      L.forEach(function (q) { var u = P ? P.url(q.href) : null; by[q.id] = u; if (!u && P && !imgTried[q.href] && want.indexOf(q.href) < 0) want.push(q.href); });
+      if (want.length) {
+        want.forEach(function (h) { imgTried[h] = 1; });
+        P.read(want).then(function () {
+          var lost = want.filter(function (h) { return !P.url(h) && !imgSaid[h]; });
+          lost.forEach(function (h) { imgSaid[h] = 1; });
+          if (lost.length) warn((lost.length === 1 ? 'Image ' : 'Images ') + lost.map(function (h) { return h.replace(/^glyphs\//, ''); }).join(', ') + ' not found. Drawn as ' + (lost.length === 1 ? 'its shape.' : 'their shapes.'));
+          if (lost.length < want.length && on) render();
+        });
+      }
+      return function (id) { return Object.prototype.hasOwnProperty.call(by, id) ? by[id] : null; };
+    }
+    // the images as a text, for the drawings kept: a drawing made before they were read (the read-ahead's, a kept one) is
+    // not taken as theirs, and their reading is started here too, so it is drawn again with them
+    // a drawing the editor takes as its own without drawing it (core.js adopt: the list's picture, one made ahead): its
+    // images asked for (a name not found said), and the map drawn again when the drawing lacks one already read
+    function imagesAsk(svg) {
+      var L = imgList(), f = L.length ? images() : null;
+      if (f && svg && L.some(function (q) { return f(q.id) && svg.indexOf('data-n="' + q.id + '"><image ') < 0; })) render();
+    }
+    function imgKey() { var L = imgList(), P = shared.pics; if (!L.length) return ''; images(); return '|' + L.map(function (q) { return q.id + '=' + q.href + (P && P.url(q.href) ? '' : '?'); }).join(' '); }
     function drawGraphml(t) {   // the document the editor read is drawn when it is still this text (no second reading)
       var A = shared.afSbgn ? afGraphml(t === docText && doc ? doc.cloneNode(true) : new DOMParser().parseFromString(t, 'application/xml')) : null;
-      var r = window.yrender.render(A || (t === docText && doc ? doc : t), { classes: true, groups: true, sbgn: !!shared.F.sbgnLook, activities: !!A, circles: rings() });   // an SBGN-ML map's glyphs with no fill drawn white (state.js F.sbgnLook); the file's activities drawn as their entities outside the SBGN AF view (the plain look, as yEd draws them)
+      var r = window.yrender.render(A || (t === docText && doc ? doc : t), { classes: true, groups: true, sbgn: !!shared.F.sbgnLook, activities: !!A, circles: rings(), images: images() });   // an SBGN-ML map's glyphs with no fill drawn white (state.js F.sbgnLook); the file's activities drawn as their entities outside the SBGN AF view (the plain look, as yEd draws them)
       if (!A) shared.hpMemo = [t, r.ports];   // the processes' ports as drawn, for Turn process and modifier ends (hubPorts); not from the SBGN AF view's changed lines
       if (!A && on) yAhead(t);
       return [window.yrender.stamp(r.svg), r.errors];   // the renderer's version on the drawing (core.js ofRendererNow)
@@ -56,7 +93,7 @@ import { sbJs } from './engines.js';
     function viewGraphml(t) {
       if (!shared.F.afView || t.indexOf('biological activity') < 0) return null;
       var rk = ringKey();
-      if (!viewMemo || viewMemo[0] !== t || viewMemo[2] !== rk) viewMemo = [t, window.yrender.stamp(window.yrender.render(t === docText && doc ? doc : t, { classes: true, groups: true, sbgn: !!shared.F.sbgnLook, circles: rings() }).svg), rk];
+      if (!viewMemo || viewMemo[0] !== t || viewMemo[2] !== rk) viewMemo = [t, window.yrender.stamp(window.yrender.render(t === docText && doc ? doc : t, { classes: true, groups: true, sbgn: !!shared.F.sbgnLook, circles: rings(), images: images() }).svg), rk];
       return viewMemo[1];
     }
     // the SBGN view of an Activity Flow map (the palette's AF tab, SBGN view; only on a map with no
@@ -147,7 +184,7 @@ import { sbJs } from './engines.js';
       if (yLive && yLive.t === t && yLive.rk === rk) return yLive;
       var ix = {};
       edges2.forEach(function (e, k) { ix[e.id] = k; });
-      yLive = { t: t, rk: rk, ix: ix, s: window.yrender.live(t === docText && doc ? doc : t, { classes: true, sbgn: !!shared.F.sbgnLook, activities: false, circles: R }) };
+      yLive = { t: t, rk: rk, ix: ix, s: window.yrender.live(t === docText && doc ? doc : t, { classes: true, sbgn: !!shared.F.sbgnLook, activities: false, circles: R, images: images() }) };
       return yLive;
     }
     function yAhead(t) {   // made while the browser is idle after a drawing, so the next drag starts at once (0.2 s on the largest map)
@@ -238,5 +275,5 @@ import { sbJs } from './engines.js';
       return sh;
     }
 
-    export function __start() { __run1(); __run2(); __run3(); }   // the part's statements, in their order
-    export { AF_KINDS, drawGraphml, liveY, noNegative, ringKey, rings, shiftedAhead, viewGraphml, yr };
+    export function __start() { __run1(); __run2(); __run3(); __run4(); }   // the part's statements, in their order
+    export { imagesAsk, AF_KINDS, drawGraphml, liveY, noNegative, ringKey, rings, shiftedAhead, viewGraphml, yr };

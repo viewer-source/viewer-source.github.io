@@ -1,6 +1,7 @@
 // The build's renderers in JavaScript (the master for the viewer's own build and the
 // editor): build.py starts this once and asks it, one line of JSON per map, for a drawing; it answers one line each.
-//   {"kind":"yed","src":path,"sbgn":true}  -> {"svg":...,"errors":[...]}   (yrender.js, classes on; sbgn: a GraphML made from SBGN-ML)
+//   {"kind":"yed","src":path,"sbgn":true}  -> {"svg":...,"errors":[...]}   (yrender.js, classes on; sbgn: a GraphML made from SBGN-ML;
+//                                 "images": the SBGN-ML file it was made from, its glyphs' images drawn: images())
 //   {"kind":"cd","src":path}   -> {"svg":...,"hits":{...}}     (cdrender.js, classes on, with the click data)
 //   either with "groups":true  -> the same, each node and line in a group of its own (data-n, data-e): the published
 //                                 picture is this drawing, which the editor takes as its own on entering edit (no redraw),
@@ -33,6 +34,16 @@ function glyphs(src) {
     return /\.png$/i.test(f) && file(f) ? 'data:image/png;base64,' + fs.readFileSync(f).toString('base64') : null;
   };
 }
+// an SBGN-ML map's images (its render styles' Image, sbgn_edit imagesOf) for yrender: each found beside the map, else
+// one folder up (the site keeps maps/sbgn-ml/ beside maps/glyphs/), as a data address; one not found drawn as its shape
+function images(src) {
+  var list = se.imagesOf(fs.readFileSync(src, 'utf8'), { DOMParser: DP }), here = glyphs(src), up = glyphs(path.join(path.dirname(src), '..', 'map')), by = {}, url = {};
+  list.forEach(function (q) {
+    if (!Object.prototype.hasOwnProperty.call(url, q.href)) { url[q.href] = here(q.href) || up(q.href); if (!url[q.href]) log(src + ': image ' + q.href + ' not found, drawn as its shape'); }
+    by[q.id] = url[q.href];
+  });
+  return list.length ? function (id) { return Object.prototype.hasOwnProperty.call(by, id) ? by[id] : null; } : undefined;
+}
 readline.createInterface({ input: process.stdin }).on('line', function (line) {
   var out;
   try {
@@ -47,7 +58,7 @@ readline.createInterface({ input: process.stdin }).on('line', function (line) {
       out = { graphml: m.text }; }
     else if (job.kind === 'yed') {
       if (/"Circles"|style\.bead/.test(text)) text = se.roundForm(text, job.sbgn ? { DOMParser: DP } : { DOMParser: DP, beadEnds: 'outline' });   // a process on a circle or on its line turned back, as the editor shows it (the file holds it level: sbgn_edit flatForm)
-      var r = yr.render(text, { classes: true, groups: g, sbgn: !!job.sbgn, DOMParser: DP }); out = { svg: g ? yr.stamp(r.svg) : r.svg, errors: r.errors }; }
+      var r = yr.render(text, { classes: true, groups: g, sbgn: !!job.sbgn, DOMParser: DP, images: job.images ? images(job.images) : undefined }); out = { svg: g ? yr.stamp(r.svg) : r.svg, errors: r.errors }; }
     else { var h = cd.renderHits(text, { classes: true, groups: g, DOMParser: DP, log: log, glyph: glyphs(job.src) }); out = { svg: g ? cd.stamp(h[0]) : h[0], hits: h[1] }; }
   } catch (e) { out = { error: String(e && e.message || e) }; }
   process.stdout.write(JSON.stringify(out) + '\n');

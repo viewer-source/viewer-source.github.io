@@ -4,7 +4,7 @@ import { bx, liveOff, sizeOff, unshift } from './live.js';
 import { cdHo, cdJs, cdMk, cdNow, cdPicKeep, cdPicUrl, cdRebuild, nodePlaces } from './celldesigner.js';
 import { glyphMid, nodeCentre } from './geometry.js';
 import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table, as on the SBGN maps (create.js ruleSays)
-import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
+import { picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
 
     // ---------- the CellDesigner palette (editor/src/cdcreate.js) ----------
     // The CellDesigner palette, writing the CellDesigner file directly: on a CellDesigner map with Settings, Editing on Full, the Edit
@@ -1662,7 +1662,7 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
     function cdIdsSet(id, add, del, name) { return cdApply(function (t) { t = cdMk.setIds(t, id, add, del); return name ? cdMk.rename(t, id, name) : t; }, [id], []); }   // the box selected again; name: written in the same step
     var PF_CD;
     function __run33() {   // run at start, in order (__start)
-    PF_CD = { sizable: cdProp, size: cdSetSize, def: cdDef,
+    PF_CD = { sizable: cdProp, size: cdSetSize, def: cdDef, pic: { ids: function () { return cdPicIds(); }, set: function (ids, f) { return cdPicSet(ids, f); } },   // the Image row's buttons (create.js picChoose)
       clip: { fmt: 'cd', name: 'CellDesigner', out: cdClipOut, put: cdClipIn, why: function () { return null; }, copies: cdClipCopies, cuts: cdClipCuts, del: function (sel) { return cdDelete(sel, shared.selP.length ? [] : shared.selE, cdGrpNow().slice()); }, own: cdFtClip, ownDel: cdFtDelete },   // copy and paste (create.js, notes/copy-paste.md)
       refs: { of: cdRefsOf, set: cdRefsSet }, ids: { of: cdIdsOf, set: cdIdsSet },
       rx: { of: cdRxOf, set: cdReversible,   // a reaction's Reversible (propRx, create.js)
@@ -1719,12 +1719,9 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
     propRows([['ss', 'Structural state', 'text', '', 'The species\u2019 structural state, free text. Emptied, it is removed.']]);
     // MINERVA's picture (notes/minerva-pack-plan.md, step 3), last: Upload and Remove on the node Properties is for
     propRows([['pic', 'Image', 'pic', '', 'PNG or SVG, stretched to the box']]);
-    field('pic').addEventListener('click', function () { var ids = cdPicIds(); if (ids.length) cdPicChoose(function (f) { cdPicSet(ids, f); }); });
-    field('pic').parentNode.querySelector('.m2-ed-ppicoff').addEventListener('click', function () { var ids = cdPicIds(); if (ids.length) cdPicSet(ids, null); });
-    cdPicker = document.createElement('input');
-    cdPicker.type = 'file'; cdPicker.accept = '.png,.svg,image/png,image/svg+xml'; cdPicker.hidden = true;
-    cdPicker.addEventListener('change', function () { var f = cdPicker.files[0], go = cdPickFor; cdPickFor = null; cdPicker.value = ''; if (f && go) go(f); });
-    document.body.appendChild(cdPicker);
+    // its buttons ask the part of the map's format (propFmt: PF_CD here, PF_SB an SBGN-ML map's), the file chosen by picChoose (create.js)
+    field('pic').addEventListener('click', function () { var P = propFmt(), ids = P && P.pic ? P.pic.ids() : []; if (ids.length) picChoose(function (f) { P.pic.set(ids, f); }); });
+    field('pic').parentNode.querySelector('.m2-ed-ppicoff').addEventListener('click', function () { var P = propFmt(), ids = P && P.pic ? P.pic.ids() : []; if (ids.length) P.pic.set(ids, null); });
     // a PNG or SVG dropped on the map in edit mode: on the compartment or species under it (before the list's drop, which
     // would take it for a map); one at a time; on empty map space a background image, round the whole drawing
     document.addEventListener('drop', function (e) {
@@ -1766,14 +1763,13 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
     // the right click on empty map space (Add background image...), a drop there or the left panel's Background (its box
     // round the whole drawing), selected by a click where nothing else is or in that panel, then moved, resized, replaced,
     // fitted to their picture or deleted. Never picked by a press on the network over them
-    var cdPicker, cdPickFor, cdBg;
+    var cdBg;
     // after a picture's keep (seconds with GitHub): the same map still in edit mode, else nothing written and said so (the
     // picture stays kept, unnamed by any map)
     function cdStill(m0) { if (on && V.current === m0 && cdPal()) return true; warn('Image not added: the map was closed before it was ready.'); return false; }
     function cdPicAble(i) { var n = nodes2[i]; return !!n && (!!n.comp || cdRole(i) === 'epn'); }   // a compartment, a species or complex not inside a complex
     function cdPicOf(id) { try { return cdMk.pictureOf(shared.cd.now, id); } catch (e) { return null; } }
     function cdPicIds() { return shared.selN.filter(cdPicAble).map(function (i) { return nodes2[i].id; }); }
-    function cdPicChoose(go) { cdPickFor = go; cdPicker.value = ''; cdPicker.click(); }
     function cdPicSet(ids, f) {   // f a File: kept, then put on every node of ids; null: taken off
       if (!f) return cdApply(function (t) { ids.forEach(function (id) { t = cdMk.picture(t, id, null); }); return t; }, ids);
       var m0 = map;
@@ -1782,27 +1778,13 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
         cdApply(function (t) { ids.forEach(function (id) { t = cdMk.picture(t, id, r.note); }); return t; }, ids);
       }, function (e) { warn('Image not added (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').'); });
     }
-    // a picture's width and height: an SVG's from its own width and height, else its viewBox; a PNG's as the browser reads it
-    function cdPicDims(src) {
-      var m = /^data:image\/svg\+xml;base64,(.*)$/.exec(src || '');
-      if (m) {
-        try {
-          var tx = new TextDecoder().decode(Uint8Array.from(atob(m[1]), function (c) { return c.charCodeAt(0); })), a = (/<svg\b[^>]*>/i.exec(tx) || [''])[0];
-          var w = /\swidth="([\d.]+)(?:px)?"/.exec(a), h = /\sheight="([\d.]+)(?:px)?"/.exec(a), vb = /\sviewBox="\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)/i.exec(a);
-          if (w && h && +w[1] > 0 && +h[1] > 0) return Promise.resolve([+w[1], +h[1]]);
-          if (vb && +vb[1] > 0 && +vb[2] > 0) return Promise.resolve([+vb[1], +vb[2]]);
-        } catch (e) {}
-      }
-      return new Promise(function (res) { var im = new Image(); im.onload = function () { res(im.naturalWidth > 0 && im.naturalHeight > 0 ? [im.naturalWidth, im.naturalHeight] : null); }; im.onerror = function () { res(null); }; im.src = src; });
-    }
-    function cdFitBox(b, d) { var h = b[2] * d[1] / d[0]; return [b[0], b[1] + b[3] / 2 - h / 2, b[2], h]; }   // the picture's proportions, its centre and width kept
     function cdPicFit(id) {
       var src = cdPicUrl(cdPicOf(id)), m0 = map;
       if (!src) { warn('Image still loading. Try again when it shows.'); return; }
-      cdPicDims(src).then(function (d) {
+      picDims(src).then(function (d) {
         var i = nodes2.findIndex(function (n) { return n.id === id; });
         if (!d || i < 0 || !on || V.current !== m0) return;
-        var b = boxOf(i), nb = cdFitBox(b, d);
+        var b = boxOf(i), nb = picFitBox(b, d);
         if (holds(i) && !nodes2[i].comp) nb = roomy(i, nb, 'tb', b);   // a complex never smaller than its members need, as its handles
         cdSetSize([[i, nb]]);
       });
@@ -1810,7 +1792,7 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
     function cdPicItems(i) {   // the node's picture items (cdItems), last of its own
       var id = nodes2[i].id, has = !!cdPicOf(id);
       if (!cdPicAble(i)) return [];
-      var out = [[has ? 'Replace image…' : 'Set image…', function () { cdPicChoose(function (f) { cdPicSet([id], f); }); }]];
+      var out = [[has ? 'Replace image…' : 'Set image…', function () { picChoose(function (f) { cdPicSet([id], f); }); }]];
       if (has) out.push(['Fit box to image', function () { cdPicFit(id); }], ['Remove image', function () { cdPicSet([id], null); }]);
       return out;
     }
@@ -1859,14 +1841,14 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
     function cdBgDelete() { var ref = cdBg && cdBg.ref; cdBg = null; if (ref) cdBgDo(ref, cdMk.backgroundRemove); else paint(); }
     function cdBgOwnItems() {
       var ref = cdBg.ref;
-      return [['Replace image…', function () { cdPicChoose(function (f) { cdBgReplace(ref, f); }); }], ['Fit box to image', function () { cdBgFit(ref); }]];   // Delete after them (cdDeleteItem)
+      return [['Replace image…', function () { picChoose(function (f) { cdBgReplace(ref, f); }); }], ['Fit box to image', function () { cdBgFit(ref); }]];   // Delete after them (cdDeleteItem)
     }
     // empty map space's item of its own (celldesigner.js F.mapItems, core.js m2EditMapItems): Add background image...
     function cdBgItems() {
       if (!cdPal()) return null;
       // Add text: a free text where the right click was (book/free-text.md); not in the palette, being an occasional tool
       var P = rclick && rclick.slice();
-      var items = [['Add text', function () { if (P) cdFtNew(P); }], ['Add background image…', function () { cdPicChoose(cdBgAdd); }]];
+      var items = [['Add text', function () { if (P) cdFtNew(P); }], ['Add background image…', function () { picChoose(cdBgAdd); }]];
       // Replace with SBGN glyphs, shown while the map has a CellDesigner-only kind (receptor, ion channel, truncated
       // protein, ion, drug): each written as SBGN's (cd_make sbgnKinds), one undo step
       if (cdMk.cdOnlyKinds(cdNow().t)) items.push(['Replace with SBGN glyphs', cdSbgnKinds]);
@@ -1897,10 +1879,10 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
     function cdBgFit(ref) {
       var g = cdBgFind(ref), src = g && cdPicUrl(g.name), m0 = map;
       if (!src) { warn('Image still loading. Try again when it shows.'); return; }
-      cdPicDims(src).then(function (d) {
+      picDims(src).then(function (d) {
         var g2 = cdBgFind(ref);
         if (!d || !g2 || !on || V.current !== m0) return;
-        var nb = cdFitBox(g2.box, d).map(function (v) { return Math.round(v * 100) / 100; });
+        var nb = picFitBox(g2.box, d).map(function (v) { return Math.round(v * 100) / 100; });
         cdBgDo(ref, function (t, n) { return cdMk.backgroundSet(t, n, { box: nb }); });
         if (cdBgIs(ref)) { cdBg.ref = { name: ref.name, box: nb }; cdBg.box = nb.slice(); }
         paint();
@@ -2019,7 +2001,7 @@ import { sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS
       });
       var a = row(bs.length ? '' : 'Background', '<button type="button" class="m2-ed-pbgadd">Upload</button>');
       a.dataset.k = 'bgadd'; a.title = 'A PNG or SVG under the whole map';
-      a.querySelector('button').addEventListener('click', function (e) { e.currentTarget.blur(); cdPicChoose(cdBgAdd); });
+      a.querySelector('button').addEventListener('click', function (e) { e.currentTarget.blur(); picChoose(cdBgAdd); });
     }
     // ---------- free texts (book/free-text.md, The build) ----------
     // A free text: a layer text with no picture (cd_make freeTexts), attached to nothing, drawn as its words alone in

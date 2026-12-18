@@ -1,8 +1,8 @@
 import { shared, V } from './state.js';
-import { at, boxOf, commit, edgeAt, edges2, f1, hit, ownCursors, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, setBoxes, setText, srcEd, warn } from './core.js';
+import { at, boxOf, commit, edgeAt, edges2, f1, hit, holds, ownCursors, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, roomy, setBoxes, setText, srcEd, warn } from './core.js';
 import { sbJs } from './engines.js';
-import { isSb, sbClasses, sbKind, sbO } from './sbgn.js';
-import { svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
+import { isSb, sbClasses, sbImages, sbKind, sbO } from './sbgn.js';
+import { picChoose, picDims, picFitBox, svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
 import { liveOff, sizeOff } from './live.js';
 
     // ---------- the SBGN-ML palette's own part (editor/src/sbcreate.js) ----------
@@ -27,12 +27,13 @@ import { liveOff, sizeOff } from './live.js';
         count: sbCount, setCount: function (k, v) { return sbLineTo(k, sbJs.recount(shared.text, edges2[k].id, v)); },   // a consumption's or production's cardinality
         many: sbLinesSet },   // several lines' colour, width or cardinality (linesSet)
       off: sbOff, nameFixed: procName,
+      pic: { ids: sbPicIds, set: sbPicSet },   // the Image row's buttons (cdcreate.js, create.js picChoose)
       clip: { fmt: 'sbgn', name: 'SBGN-ML', out: sbClipOut, put: sbClipIn, why: sbClipWhy },   // copy and paste (create.js, notes/copy-paste.md)
       look: function (i) {
         var r = realizerOf(nodes2[i].el), o = sbJs.lookOf(r), wf = field('way');
         if (wf) { wf.disabled = nodes2[i].sub != null; wf.title = wf.disabled ? 'Set by the side of the submap the terminal sits on' : ''; }
         var an = hubGroup(i) ? sbAnts()[nodes2[i].id] : null;   // read only for a process or gate (every antenna in one reading of the text)
-        return { label: nameOf(i), font: o.font, fill: o.fill ? o.fill.slice(0, 7).toLowerCase() : '', line: (o.line || '#000000').slice(0, 7).toLowerCase(), width: o.width, multimer: o.multimer, tcol: (o.text || '#000000').slice(0, 7).toLowerCase(), bold: !!o.bold, way: (sbJs.wayOfR && sbJs.wayOfR(r)) || 'right', shape: sbJs.ovalOfR && sbJs.ovalOfR(r) ? 'Oval' : 'Rectangle', ant: an == null ? '' : an };
+        return { pic: sbPicLook(i), label: nameOf(i), font: o.font, fill: o.fill ? o.fill.slice(0, 7).toLowerCase() : '', line: (o.line || '#000000').slice(0, 7).toLowerCase(), width: o.width, multimer: o.multimer, tcol: (o.text || '#000000').slice(0, 7).toLowerCase(), bold: !!o.bold, way: (sbJs.wayOfR && sbJs.wayOfR(r)) || 'right', shape: sbJs.ovalOfR && sbJs.ovalOfR(r) ? 'Oval' : 'Rectangle', ant: an == null ? '' : an };
       } };
     }
     // the SBGN-ML palette on: an SBGN-ML map in Full editing (a CellDesigner map's: cdPal, cdcreate.js)
@@ -98,6 +99,7 @@ import { liveOff, sizeOff } from './live.js';
       if (k === 'label' || k === 'font' || k === 'tcol' || k === 'bold') return !sbJs.NAMED.test(c);   // a name's size, colour and bold where there is a name
       if (k === 'multimer') return !hasMulti(c.replace(/ multimer$/, ''));
       if (k === 'ant') return !hubGroup(i) || sbAnts()[nodes2[i].id] == null;   // a process's or gate's antenna, once it has ports
+      if (k === 'pic') return !sbPicAble(i);   // an image on an entity pool, a complex, a compartment, a phenotype, a submap
       if (EXTRA.indexOf(k) >= 0) return true;   // another format's own rows (propRows)
       if (k === 'def') return !/^(macromolecule|simple chemical)( multimer)?$|^biological activity$/.test(c) && !hubGroup(i);
       return false;
@@ -532,7 +534,8 @@ import { liveOff, sizeOff } from './live.js';
       var all = {}, arcs = {};
       c.all.forEach(function (id) { all[id] = 1; }); c.arcs.forEach(function (a) { if (a.id) arcs[a.id] = 1; });
       c.said = 'SBGN-ML';   // its format, said where a map cannot take it (create.js clipWhy)
-      c.look = {}; c.line = {}; c.width = {};
+      c.look = {}; c.line = {}; c.width = {}; c.img = {};
+      if (isSb(raw)) sbImages(raw).forEach(function (q) { if (all[q.id]) c.img[q.id] = q.href; });   // its images go with it
       nodes2.forEach(function (n) { var r = all[n.id] && realizerOf(n.el); if (r) { var lk = sbJs.lookOf(r); delete lk.multimer; c.look[n.id] = lk; } });
       edges2.forEach(function (e, k) { if (!arcs[e.id]) return; var el = sbEdgeEl(k); c.line[e.id] = sbJs.lineOf(el); var w = sbJs.widthOf(el); if (w !== 1) c.width[e.id] = w; });
       return c;
@@ -549,6 +552,9 @@ import { liveOff, sizeOff } from './live.js';
       nodes2.forEach(function (n) { G[n.id] = 1; }); edges2.forEach(function (e) { G[e.id] = 1; });
       try {
         r = sbJs.clipIn(raw, c, { dx: dx, dy: dy, refs: refs, taken: function (q) { return !!G[q] || gone.indexOf(q) >= 0; } });
+        var I = {};   // the copy's images, by href, on the new ids
+        Object.keys(c.img || {}).forEach(function (k) { if (r.ids[k] != null) (I[c.img[k]] = I[c.img[k]] || []).push(r.ids[k]); });
+        Object.keys(I).forEach(function (h) { r.text = sbJs.setImage(r.text, I[h], h); });
         var M = {}, L = {};
         Object.keys(c.look).forEach(function (k) { if (r.ids[k] != null) M[r.ids[k]] = c.look[k]; });
         Object.keys(c.line).forEach(function (k) { if (r.ids[k] != null) L[r.ids[k]] = c.line[k]; });
@@ -558,6 +564,77 @@ import { liveOff, sizeOff } from './live.js';
       } catch (err) { warn('Not pasted (' + (err && err.message || err) + ').'); return false; }
       var b = r.text, sb = shared.sb;
       return commit(g, { name: 'pasted', write: function () { sb.base = b; shared.sbLast = null; setText(g); }, sel: r.tops, selE: r.arcs, ids: r.tops.concat(r.arcs) });
+    }
+    // ---------- images in place of a glyph's outline (notes/sbgn-images-plan.md, piece 1) ----------
+    // As a CellDesigner map's (cdcreate.js): Properties' Image row (Upload, Remove), the right-click's Set image... or
+    // Replace image..., Fit box to image and Remove image, a PNG or SVG dropped on the glyph. Kept in the file's render
+    // styles (sbgn_edit setImage), one undo step; the image kept first where the maps are kept (shared.pics.keep, own.js
+    // picKeep), so its name in the file is the one the stores give (glyphs/x.png). On an entity pool, a complex, a
+    // compartment, a phenotype, a submap; not on a complex's member (as on CellDesigner maps, MINERVA's top level)
+    var PIC_CLS, picMemo;
+    function __run9() {   // run at start, in order (__start)
+    PIC_CLS = /^(macromolecule|simple chemical|nucleic acid feature|complex)( multimer)?$|^(unspecified entity|perturbing agent|compartment|phenotype|submap)$/;
+    picMemo = [null, {}];
+    // a PNG or SVG dropped on a glyph in edit mode: put on it (before the list's drop, which would take it for a map); one at a time
+    document.addEventListener('drop', function (e) {
+      var fs = e.dataTransfer ? Array.prototype.slice.call(e.dataTransfer.files || []) : [];
+      if (!fs.length || !palOn() || !isSb(shared.sb.base || '') || !V.view.contains(e.target)) return;
+      if (!fs.every(function (f) { return /\.(png|svg)$/i.test(f.name) || /^image\/(png|svg\+xml)$/.test(f.type); })) return;
+      e.preventDefault(); e.stopPropagation();
+      var h = hit(at(e)), i = h && h.n != null && h.p == null ? h.n : -1;
+      if (fs.length > 1) { warn('One image at a time.'); return; }
+      if (i >= 0 && sbPicAble(i)) sbPicSet([nodes2[i].id], fs[0]);
+      else warn('An image goes on an entity pool, a complex, a compartment, a phenotype or a submap.');
+    }, true);
+    }
+    function sbPicAble(i) {
+      var n = nodes2[i];
+      if (!n || !shared.sb || !isSb(shared.sb.base || '') || !PIC_CLS.test(sbClasses()[n.id] || '')) return false;
+      for (var u = n.up; u != null; u = nodes2[u].up) if (nodes2[u].shape.kind === 'Complex') return false;
+      return true;
+    }
+    function sbPicOf(id) {   // the image a glyph is drawn with (its name in the file), null for none; read once per file text
+      var b = shared.sb ? shared.sb.base : null;
+      if (picMemo[0] !== b) { var by = {}; if (b && isSb(b)) sbImages(b).forEach(function (q) { by[q.id] = q.href; }); picMemo = [b, by]; }
+      return Object.prototype.hasOwnProperty.call(picMemo[1], id) ? picMemo[1][id] : null;
+    }
+    function sbPicLook(i) { var h = sbPicOf(nodes2[i].id); return h ? { name: h, src: shared.pics ? shared.pics.url(h) : null } : null; }   // Properties' Image row
+    function sbPicIds() { return shared.selN.filter(sbPicAble).map(function (i) { return nodes2[i].id; }); }
+    function sbPicSet(ids, f) {   // f a File: kept, then put on every glyph of ids; null: taken off
+      if (!f) return sbPicWrite(ids, null);
+      var m0 = map;
+      if (!shared.pics) { warn('Image not added (images cannot be kept on this page).'); return; }
+      return shared.pics.keep(f).then(function (r) {
+        if (!(on && V.current === m0 && palOn())) { warn('Image not added: the map was closed before it was ready.'); return; }
+        sbPicWrite(ids, r.note);
+      }, function (e) { warn('Image not added (' + String(e && e.message ? e.message : e).replace(/\.$/, '') + ').'); });
+    }
+    function sbPicWrite(ids, href) {   // one undo step: written into the file as written now (a glyph made since opening is in it), as sitesSet does
+      var sb = shared.sb, s = srcEd(), f2, t2;
+      try { f2 = sbJs.setImage(s, ids, href); t2 = f2 === s ? shared.text : sbJs.graphml(f2, shared.text); } catch (e) { warn('Image not ' + (href ? 'added' : 'removed') + ' (' + (e && e.message || e) + ').'); return false; }
+      if (f2 === s) {   // an image the file gives every glyph of a kind (a roleList or typeList style): not one glyph's to take off
+        if (!href && ids.some(function (id) { return !!sbPicOf(id); })) warn('Image not removed: the file gives it to every glyph of this kind.');
+        return false;
+      }
+      return commit(t2, { name: href ? 'image' : 'image removed', write: function () { sb.base = f2; shared.sbLast = null; setText(t2); }, sel: ids, quiet: true });
+    }
+    function sbPicFit(i) {   // the box given the image's proportions, its centre and width kept, one undo step
+      var id = nodes2[i].id, src = shared.pics ? shared.pics.url(sbPicOf(id)) : null, m0 = map;
+      if (!src) { warn('Image still loading. Try again when it shows.'); return; }
+      picDims(src).then(function (d) {
+        var k = nodes2.findIndex(function (n) { return n.id === id; });
+        if (!d || k < 0 || !on || V.current !== m0) return;
+        var b = boxOf(k), nb = picFitBox(b, d);
+        if (holds(k) && !nodes2[k].comp) nb = roomy(k, nb, 'tb', b);   // a complex never smaller than its members need, as its handles
+        sbSetSize([[k, nb]]);
+      });
+    }
+    function sbPicItems(i) {   // the glyph's image items on the right-click, after its own
+      if (!palOn() || i < 0 || !sbPicAble(i)) return [];
+      var id = nodes2[i].id, has = !!sbPicOf(id);
+      var out = [[has ? 'Replace image\u2026' : 'Set image\u2026', function () { picChoose(function (f) { sbPicSet([id], f); }); }]];
+      if (has) out.push(['Fit box to image', function () { sbPicFit(i); }], ['Remove image', function () { sbPicSet([id], null); }]);
+      return out;
     }
     // the map's own notation choices (sbgn_edit.choices): association and dissociation drawn as their glyphs where the
     // software finds a binding, clone markers on every glyph drawn more than once; each tick shown on an SBGN-ML Process
@@ -627,5 +704,5 @@ import { liveOff, sizeOff } from './live.js';
       if (b2 === sb.base && t2 === shared.text) return false;   // nothing changed: no undo step
       return commit(t2, { name: 'clone marker colour', write: function () { sb.base = b2; shared.sbLast = null; setText(t2); } });
     }
-    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6b(); __run6(); __run7(); __run8(); }   // the part's statements, in their order
-    export { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText, sbNotation, sbNotationSet, sbCloneColour, sbLimits };
+    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6b(); __run6(); __run7(); __run8(); __run9(); }   // the part's statements, in their order
+    export { sbPicItems, afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText, sbNotation, sbNotationSet, sbCloneColour, sbLimits };

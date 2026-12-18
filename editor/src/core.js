@@ -2,7 +2,7 @@ import { formatOfMap, formatOfText, formats, putMap, resetDrawing, resetMap, sha
 import GE from '../../renderers/converter/graphml_edit.js';   // the GraphML engine: the map's GraphML read and written as text
 import H from '../../renderers/layout/holding.js';   // what holds what: regrouping, growing a holder, the holder a box lies in
 import { bx, keyShift, liveFit, liveLines, liveOff, posePort, poseSize, shift, sizeLive, sizeOff, unshift } from './live.js';
-import { AF_KINDS, drawGraphml, noNegative, ringKey, rings, shiftedAhead, viewGraphml } from './drawing.js';
+import { AF_KINDS, drawGraphml, imagesAsk, noNegative, ringKey, rings, shiftedAhead, viewGraphml } from './drawing.js';
 import { beyond, glyphArcs, glyphPort, joinAt, joinGuides, joinSolve, nodeCentre } from './geometry.js';
 import { sbpy } from './engines.js';
 import { noteSays, cardPress, ddOpen, hybOn, joinDo, joinPack, joinPlan, link, linkDown, linkMove, linkPaint, linkUp, moveSays, origAll, palDown, palShow, palUp, propFmt, setSize, sizable, svDown, svMarks, tool } from './create.js';
@@ -1683,6 +1683,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
     function adopt(svg) {
       ++ticket; drawing = false;   // a redraw under way is let go
       showDrawing([svg, []]);
+      imagesAsk(svg);   // its format's images (drawing.js): asked for, drawn again where it lacks them
     }
     // an opening under way (the files read, a CellDesigner file converted) is dropped when the Edit window is left or
     // another map is opened before it is done (else leaving at once leaves edit mode on, autosave armed)

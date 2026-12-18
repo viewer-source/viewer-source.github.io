@@ -584,6 +584,7 @@
 
   function YMap(doc, opt) {
     this.groups = !!(opt && opt.groups);   // each node and arc in a group of its own (data-n, data-e), for the editor
+    this.img = opt && typeof opt.images === 'function' ? opt.images : function () { return null; };   // a node's image address, or nothing (images in rules.md)
     this.root = doc.documentElement;
     var self = this;
     this.res = {};
@@ -923,6 +924,8 @@
       // the generic square white as every process (Newt fills an association dark grey)
       s = '<g class="sbgn-' + sc + '">' + c + '</g><g class="sbgn-generic" display="none">' + outlines.map(function (o) { return shapeSvg(o, '#FFFFFF', stroke, rl); }).join('') + '</g>';
     }
+    var im = k !== 'Process' && k !== 'Operator' ? this.img(nid) : null;   // an image in place of its outline (images in rules.md)
+    if (im) s = '<image href="' + esc(im) + '" x="' + num(x) + '" y="' + num(y) + '" width="' + num(w) + '" height="' + num(h) + '" preserveAspectRatio="none"/>';
     var cm = k !== 'Process' && k !== 'Operator' && k !== 'Compartment' ? this.cloneOf(node) : null;
     if (cm) s += cloneSvg(outlines, y + h * (1 - CLONE_PART), cm, stroke);   // a clone marker (rules.md, Clone markers)
     var aux = [];   // the outlines of its state variables and units of information (visualEnd)
@@ -1226,7 +1229,7 @@
     var setG = function () { errors = []; ROLES = !!opt.roles; CLASSES = !!opt.classes; FROM_SBGN = !!opt.sbgn; ACTS = opt.activities !== false; };
     setG();
     var doc = typeof src === 'string' ? new (root.DOMParser || opt.DOMParser)().parseFromString(src, 'application/xml') : src.cloneNode(true);
-    var m = new YMap(doc, { groups: true, circles: opt.circles });
+    var m = new YMap(doc, { groups: true, circles: opt.circles, images: opt.images });
     if (errors.length) return null;
     var no = m.order.length, nb = m.boxes.length, byE = {}, at = {}, svg0 = {}, ports0 = {}, geo0 = {}, pts0 = {};
     m.order.forEach(function (item) {

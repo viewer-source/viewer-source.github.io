@@ -231,6 +231,16 @@ a node drawn without fill (SBGN-ML has none) takes its role's colour too; a glyp
   editor's plain look never takes such a picture (view mode's) as its own drawing
 the text's role: of the fill under its start, the label's box, the node or the group
 
+## images
+
+A node drawn as an image (opt.images: a function from the node's id to the image's address, or nothing): the image
+stretched over the node's box in place of its outline, a multimer's second outline too, as MINERVA draws a picture on
+an element and as the SBML Render package's Image fills its box (width and height 100%). What the glyph says stays
+drawn over it: its name, its clone marker, its state variables and units of information; its lines end at its
+outline as without the image, so a catalysis or an inhibition reads the same. A process and a logic gate take none.
+The editor gives the addresses from the SBGN-ML file's render styles (sbgn_edit imagesOf), the build the same from
+the SBGN-ML file beside the GraphML (render.js).
+
 ## clone_svg
 
 SBGN PD's clone marker (L1 V2.1, 2.3.3 and 3.5.3): a band over the lower 30 % of the glyph, inside its outline (`below0`

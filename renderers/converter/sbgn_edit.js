@@ -1895,12 +1895,105 @@
       return { el: st, g: g, fill: colour(a('fill'), true), raw: a('fill'), line: colour(a('stroke')), width: a('stroke-width') ? F(a('stroke-width')) : null, font: a('font-size') ? F(a('font-size')) : null,
                text: colour(a('font-color')), bold: boldOf(a('font-weight')),   // a name's colour and weight (Newt's Font Properties)
                has: { fill: !!a('fill'), line: !!a('stroke'), width: !!a('stroke-width'), font: !!a('font-size'), text: !!a('font-color'), bold: !!a('font-weight') },
-               ids: ((il && il.value) || '').split(/\s+/).filter(Boolean), plain: !!il, idName: il ? il.name : 'idList' };
+               ids: ((il && il.value) || '').split(/\s+/).filter(Boolean), plain: !!il, idName: il ? il.name : 'idList', img: !!imgOf(st) };   // img: an image style (imagesOf), never a look's
     });
     out.defs = defs;
     out.grads = {};   // '#C1>#C2' -> the linear gradient's id
     Object.keys(grads).forEach(function (k) { if (grads[k].length > 1 && !out.grads[grads[k][0]]) out.grads[grads[k][0]] = k; });
     return out;
+  }
+  // ---------- images in place of a glyph's shape (SBML Render's Image in a style of the map's render information) ----------
+  // A style whose group holds an <image href="..."> draws that image stretched over the glyph's box. Read from any render
+  // information of the map; written into one of its own (id "images", styles only) last in the map's extension, so a
+  // tool reading the first render information finds its own colours there. href as libSBML's Render writes it (no prefix)
+  var IMG_INFO = 'images', RENDER_NS = 'http://www.sbml.org/sbml/level3/version1/render/version1';
+  function imgOf(st) { var g = st && kids(st, 'g')[0], im = g && kids(g, 'image')[0]; return im ? av(im, 'href') || null : null; }
+  function imgInfo(el) { return !!el && el.localName === 'renderInformation' && av(el, 'id') === IMG_INFO; }
+  function imgInfoOf(st) { var ls = st.parentNode; return ls && imgInfo(ls.parentNode) ? ls.parentNode : null; }
+  function words(v) { return (v || '').split(/\s+/).filter(Boolean); }
+  // imagesOf(text) -> [{ id, href }]: each glyph drawn with an image, in the file's order: named in a style's idList,
+  // else its class in a roleList, else in a typeList (Render's order); a later style over an earlier one
+  function imagesOf(t, opt) {
+    if (!/<(?:[\w.-]+:)?image[\s/>]/.test(t)) return [];
+    var S = sbgn(t, opt), by = { id: {}, role: {}, type: {} }, key = function (c) { return String(c).toLowerCase().replace(/[_\s]+/g, ' ').trim(); };
+    Array.prototype.forEach.call(S.doc.getElementsByTagName('*'), function (st) {
+      var h = st.localName === 'style' ? imgOf(st) : null;
+      if (!h) return;
+      words(av(st, 'idList')).forEach(function (i) { by.id[i] = h; });
+      words(av(st, 'roleList')).forEach(function (c) { by.role[key(c)] = h; });
+      words(av(st, 'typeList')).forEach(function (c) { by.type[key(c)] = h; });
+    });
+    var out = [];
+    Object.keys(S.glyph).forEach(function (id) {
+      var c = key(S.glyph[id].el.getAttribute('class') || ''), h = by.id[id] || by.role[c] || by.type[c];
+      if (h) out.push({ id: id, href: h });
+    });
+    return out;
+  }
+  // setImage(text, ids, href) -> the text with those glyphs drawn with the image href (null: none): each taken out of
+  // every image style naming it by id (a style left naming none goes; the images' render information too, and an
+  // extension it leaves empty), then into the images' style of that href, made where missing
+  function setImage(t, ids, href, opt) {
+    var S = sbgn(t, opt), want = {}, T = new Tags(t, S.doc), cut = [], left = new Map(), has = {};
+    (ids || []).forEach(function (i) { if (S.glyph[i]) want[i] = 1; });
+    if (!Object.keys(want).length) return t;
+    Array.prototype.forEach.call(S.doc.getElementsByTagName('*'), function (st) { var h = st.localName === 'style' && imgInfoOf(st) ? imgOf(st) : null; if (h) words(av(st, 'idList')).forEach(function (i) { has[i] = h; }); });
+    if (href && Object.keys(want).every(function (i) { return has[i] === href; })) return t;   // already so: nothing rewritten
+    Array.prototype.forEach.call(S.doc.getElementsByTagName('*'), function (st) {
+      if (st.localName !== 'style' || !imgOf(st)) return;
+      var il = anode(st, 'idList'), ri = imgInfoOf(st);
+      if (ri && !left.has(ri)) left.set(ri, kids(kids(ri, 'listOfStyles')[0] || ri, 'style').length);
+      if (!il) return;
+      var l = words(il.value), keep = l.filter(function (i) { return !want[i]; });
+      if (keep.length === l.length) return;
+      if (keep.length) { T.set(st, il.name, keep.join(' ')); return; }
+      if (ri) left.set(ri, left.get(ri) - 1);
+      cut.push(st);
+    });
+    cutStyles(T, cut, left);
+    t = T.text();
+    return href ? imageInto(t, Object.keys(want), href, opt) : t;
+  }
+  // styles cut; left: each images' render information with the number of its styles still standing. One left with
+  // none is taken out whole (its extension too when nothing else is in it), so the file keeps no empty leftover
+  function cutStyles(T, cut, left) {
+    var gone = [];
+    left.forEach(function (n, ri) {
+      if (n || kids(ri).some(function (c) { return c.localName !== 'listOfStyles'; })) return;
+      var x = ri.parentNode;
+      gone.push(x && x.localName === 'extension' && kids(x).length === 1 ? x : ri);
+    });
+    cut.forEach(function (st) { var ri = imgInfoOf(st); if (!ri || gone.every(function (g) { return g !== ri && g !== ri.parentNode; })) T.cut(st); });
+    gone.forEach(function (g) { T.cut(g); });
+  }
+  function imageInto(t, ids, href, opt) {   // ids into the images' style of href (setImage took them out of every other)
+    var S = sbgn(t, opt), T = new Tags(t, S.doc), all = Array.prototype.slice.call(S.doc.getElementsByTagName('*')), used = {}, ri = null, own = null;
+    all.forEach(function (e) { if (av(e, 'id')) used[av(e, 'id')] = 1; if (!ri && imgInfo(e)) ri = e; });
+    if (ri) all.forEach(function (st) { if (!own && st.localName === 'style' && imgInfoOf(st) === ri && imgOf(st) === href && anode(st, 'idList')) own = st; });
+    if (own) { var il = anode(own, 'idList'); T.set(own, il.name, words(il.value).concat(ids).join(' ')); return T.text(); }
+    var k = 1; while (used['image_' + k]) k++;
+    var put = function (el, xml) {   // xml at the end of el's content
+      var s = T.at.get(el), name = t.slice(s[0] + 1).match(/^[^\s/>]+/)[0];
+      if (s[2]) { T.ed.push([s[0], s[1], t.slice(s[0], s[1] - 2).replace(/\s+$/, '') + '>' + xml + '\n' + T.indent(el) + '</' + name + '>']); return; }
+      var e = t.lastIndexOf('</', T.end(el) - 1), ls = t.lastIndexOf('\n', e - 1);
+      T.ed.push(/^\s*$/.test(t.slice(ls + 1, e)) ? [ls, ls, xml] : [e, e, xml + '\n' + T.indent(el)]);
+    };
+    var style = function (bi) {
+      return '\n' + bi + '<style id="image_' + k + '" idList="' + ids.map(esc).join(' ') + '">\n' + bi + '  <g>\n' + bi + '    <image x="0" y="0" width="100%" height="100%" href="' + esc(href) + '"/>\n' + bi + '  </g>\n' + bi + '</style>';
+    };
+    if (ri) {
+      var ls = kids(ri, 'listOfStyles')[0];
+      if (ls) put(ls, style(T.indent(ls) + '  ')); else put(ri, '\n' + T.indent(ri) + '  <listOfStyles>' + style(T.indent(ri) + '    ') + '\n' + T.indent(ri) + '  </listOfStyles>');
+      return T.text();
+    }
+    var mapEl = kids(S.doc.documentElement, 'map')[0], pre = mapEl.prefix ? mapEl.prefix + ':' : '', ext = kids(mapEl, 'extension')[0];
+    var i0 = ext ? T.indent(ext) : T.indent(mapEl) + '  ';
+    var info = '\n' + i0 + '  <renderInformation xmlns="' + RENDER_NS + '" id="' + IMG_INFO + '">\n' + i0 + '    <listOfStyles>' + style(i0 + '      ') + '\n' + i0 + '    </listOfStyles>\n' + i0 + '  </renderInformation>';
+    if (ext) { put(ext, info); return T.text(); }
+    if (T.at.get(mapEl)[2]) throw new Error('the map has no glyph');
+    var notes = kids(mapEl, 'notes')[0], at0 = notes ? T.end(notes) : T.at.get(mapEl)[1];   // after its notes (libSBGN's order)
+    T.ed.push([at0, at0, '\n' + i0 + '<' + pre + 'extension>' + info + '\n' + i0 + '</' + pre + 'extension>']);
+    return T.text();
   }
   // a new glyph's fill where the map has no glyph of its kind (never left transparent; one with glyphs of its kind none
   // of which is filled gets none, drawn white as they are): the viewer's Default colour scheme, an activity's by its
@@ -2883,9 +2976,10 @@
   }
   function restyle0(S, T, St, looks, pre) {
     if (!looks.size) return;
+    var St0 = St; St = St.filter(function (x) { return !x.img; }); St.defs = St0.defs; St.grads = St0.grads;   // an image style is no look: a colour change keeps the image (setImage)
     var lists = new Map(), made = {}, order = [], used = {};
     var cnt = function (x, cls) { return x.ids.filter(function (i) { return S.glyph[i] && S.glyph[i].el.getAttribute('class') === cls; }).length; };
-    var all = S.doc.getElementsByTagName('*'), first = function (name) { for (var i = 0; i < all.length; i++) if (all[i].localName === name) return all[i]; return null; };
+    var all = S.doc.getElementsByTagName('*'), first = function (name) { for (var i = 0; i < all.length; i++) if (all[i].localName === name && !imgInfo(all[i].parentNode)) return all[i]; return null; };   // the images' render information is not the looks'
     Array.prototype.forEach.call(all, function (e) { if (av(e, 'id')) used[av(e, 'id')] = 1; });
     var fresh = function (base) { var k = 1; while (used[base + k]) k++; used[base + k] = 1; return base + k; };
     looks.forEach(function (o, id) {
@@ -2959,7 +3053,8 @@
     // a map with no render extension yet: one written, as the converter writes it
     var info = '\n' + i0 + '  <renderInformation xmlns="' + R + '" id="renderInformation">\n' + i0 + '    <listOfColorDefinitions>' + colours + '\n' + i0 + '    </listOfColorDefinitions>\n' +
       i0 + '    <listOfStyles>' + styles + '\n' + i0 + '    </listOfStyles>\n' + i0 + '  </renderInformation>';
-    var ext = kids(mapEl, 'extension')[0];
+    var ext = kids(mapEl, 'extension')[0], imgs = ext && kids(ext).filter(imgInfo)[0];
+    if (imgs) { var ls0 = T.t.lastIndexOf('\n', T.at.get(imgs)[0] - 1); T.ed.push([ls0, ls0, info]); return; }   // before the images' render information: a tool reading the first finds the colours
     if (ext) { into(ext, info); return; }
     var block = '\n' + i0 + '<' + pre + 'extension>' + info + '\n' + i0 + '</' + pre + 'extension>';
     if (T.at.get(mapEl)[2]) return block;   // an empty <map/>: write() puts it in with the glyphs made
@@ -2984,11 +3079,15 @@
       T.cut(S.glyph[id].el);
     });
     Object.keys(S.arc).forEach(function (id) { var a = S.arc[id]; if (del[a.getAttribute('source')] || del[a.getAttribute('target')] || arcs.indexOf(id) >= 0) { del[id] = 1; T.cut(a); } });
-    styles(S).forEach(function (st) {   // the render styles name no deleted glyph or arc (idList included); a style left naming none goes
+    var cut = [], left = new Map();
+    styles(S).forEach(function (st) {   // the render styles name no deleted glyph or arc (idList included); a style left naming none goes (an images' render information left empty too: cutStyles)
+      var ri = imgInfoOf(st.el);
+      if (ri && !left.has(ri)) left.set(ri, kids(kids(ri, 'listOfStyles')[0] || ri, 'style').length);
       var keep = st.ids.filter(function (x) { return !del[x]; });
       if (keep.length === st.ids.length) return;
-      if (keep.length) T.set(st.el, st.idName, keep.join(' ')); else T.cut(st.el);
+      if (keep.length) T.set(st.el, st.idName, keep.join(' ')); else { cut.push(st.el); if (ri) left.set(ri, left.get(ri) - 1); }
     });
+    cutStyles(T, cut, left);
     return T.text();
   }
   function svLabel(G, id, j, kind) { var L = G.node[id] && labelsOf(G, id); return L ? (L.icons.filter(function (x) { return x[1].kind === (kind || 'StateVariable'); })[j] || [])[0] : null; }
@@ -5051,7 +5150,7 @@
   }
 
   function flat(f) { return f && f.indexOf('>') > 0 ? middle.apply(null, f.split('>')) : f; }   // one colour for a look's fill: a gradient's middle
-  var api = { iconsBack: iconsBack, iconsFrom: iconsFrom, newIconSize: newIconSize, tipOf: tipOf, outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadLive: beadLive, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
+  var api = { imagesOf: imagesOf, setImage: setImage, iconsBack: iconsBack, iconsFrom: iconsFrom, newIconSize: newIconSize, tipOf: tipOf, outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadLive: beadLive, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,

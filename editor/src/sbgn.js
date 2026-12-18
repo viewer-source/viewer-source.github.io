@@ -419,9 +419,14 @@ import { sbJoinEnds } from './sbjoin.js';
         // sbgnml_read; SBML read by sbml_read; g0: a site map's build GraphML
         drawOwn: function (t, g0) {
           if (!viaGraphml(t)) return null;
-          return sbpy().then(function () { return g0 ? null : sbReader(t); }).then(function () {
+          var by = null;
+          return sbpy().then(function () { return g0 ? null : sbReader(t); }).then(function () {   // its images read first, as a CellDesigner map's (celldesigner.js cdPicsFor)
+            var L = isSb(t) ? sbImages(t) : [], P = shared.pics;
+            if (!L.length || !P) return null;
+            return P.read(L.map(function (q) { return q.href; })).then(function () { by = {}; L.forEach(function (q) { by[q.id] = P.url(q.href); }); });
+          }).then(function () {
             if (!g0) t = sbLaid(t);
-            return window.yrender.stamp(window.yrender.render(turnBack(sbGraphml(t, g0 || sbOwn(t))), { classes: true, groups: true, sbgn: true }).svg);
+            return window.yrender.stamp(window.yrender.render(turnBack(sbGraphml(t, g0 || sbOwn(t))), { classes: true, groups: true, sbgn: true, images: by ? function (id) { return by[id] || null; } : undefined }).svg);
           }).catch(function (e) { throw new Error(sbWhy(e)); });
         },
         renderer: function () { return window.yrender || null; },   // the renderer its drawings are made by, once loaded
@@ -447,12 +452,16 @@ import { sbJoinEnds } from './sbjoin.js';
           var b = sbJs.setCircles(shared.sb.base, L.map(function (c) { return { id: c.id, x: c.x, y: c.y, r: c.r, m: c.m }; }));
           if (b !== shared.sb.base) { shared.sb.base = b; shared.sbLast = null; }
         } },
+        // images in place of glyphs' outlines, kept in the file's render styles (sbgn_edit imagesOf, setImage; drawing.js images):
+        // read once per file text, written into the file the GraphML is written over, so an undo step carries them
+        images: { stamp: function () { return shared.sb ? shared.sb.base : null; }, read: function () { var b = shared.sb && shared.sb.base; return b && isSb(b) ? sbImages(b) : []; } },
         moved: sbFollow,   // after a move: a file the move turned followed
         parsing: function (how) { sbKind(how); },   // before the GraphML is read: a change that turned the file followed
         g0: function () { return shared.sb ? shared.sb.g0 : null; } };   // the GraphML the map was opened on (a site map's: the build's)
     }
     // A reader's own file this part edits (Add map from file, a folder, GitHub's maps/): its format's name and the ending
     // the site keeps it under (SBML as .sbml: the build reads maps/*.xml as CellDesigner), or null for another format
+    function sbImages(t) { try { return sbJs && sbJs.imagesOf ? sbJs.imagesOf(t) : []; } catch (e) { return []; } }   // [{ id, href }] of an SBGN-ML text, none when it cannot be read
     function sbOwnKind(t) { return isSb(t) ? { label: 'SBGN-ML', ext: '.sbgn' } : isSbml(t) ? { label: 'SBML', ext: '.sbml' } : null; }
     // its entry's fields (own.js mineEntry, privEntry): edited from the GraphML sbOwn makes of its text, saved to path;
     // an SBML model for its layout alone
@@ -464,4 +473,4 @@ import { sbJoinEnds } from './sbjoin.js';
     // what sbgn_edit is given on an SBGN-ML map: its new state variables and units made at the box the file will hold
     // (opt.file), where a GraphML map's take the map's shared size
     function sbO() { return shared.sb && isSb(shared.sb.base || '') ? { file: true } : undefined; }
-    export { sbUpAuto, GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbFormat, sbClasses, sbOwnKind, sbOwnEntry, sbO };
+    export { sbImages, sbUpAuto, GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbFormat, sbClasses, sbOwnKind, sbOwnEntry, sbO };

@@ -71,12 +71,12 @@ import subprocess  # noqa: E402
 _node = None
 
 
-def render(kind, src, sbgn=False, groups=False):   # sbgn: a GraphML made from an SBGN-ML file (its glyphs with no fill drawn white)
+def render(kind, src, sbgn=False, groups=False, images=None):   # sbgn: a GraphML made from an SBGN-ML file (its glyphs with no fill drawn white); images: that file, its glyphs' images drawn (render.js images())
     global _node
     if _node is None:
         _node = subprocess.Popen(['node', os.path.join(ROOT, 'renderers', 'render.js')], stdin=subprocess.PIPE,
                                  stdout=subprocess.PIPE, text=True, encoding='utf-8', bufsize=1)
-    job = dict({'kind': kind}, **({'src': src} if src else {}), **({'sbgn': True} if sbgn else {}), **({'groups': True} if groups else {}))
+    job = dict({'kind': kind}, **({'src': src} if src else {}), **({'sbgn': True} if sbgn else {}), **({'groups': True} if groups else {}), **({'images': images} if images else {}))
     _node.stdin.write(json.dumps(job) + '\n'); _node.stdin.flush()
     line = _node.stdout.readline()
     if not line:   # the renderer is gone: stop the build, never a map after another left out quietly
@@ -150,8 +150,8 @@ PROCESSES = ('Process', 'OmittedProcess', 'UncertainProcess', 'Association', 'Di
 GN, YN = '{http://graphml.graphdrawing.org/xmlns}', '{http://www.yworks.com/xml/graphml}'
 
 
-def graphml(src, out_svg, sbgn=False):
-    r = render('yed', src, sbgn, groups=True)   # the picture is the editor's drawing (render.js), the lines below read from it
+def graphml(src, out_svg, sbgn=False, images=None):   # images: the SBGN-ML file the GraphML was made from (render())
+    r = render('yed', src, sbgn, groups=True, images=images)   # the picture is the editor's drawing (render.js), the lines below read from it
     turns = turns_of(r['svg'])   # a process's square as drawn: turned on its line or on its circle
     if r['errors']:   # as yrender: a map it cannot draw stops the build, nothing written
         raise SystemExit(f'{src}: cannot draw, nothing written\n  ' + '\n  '.join(r['errors']))
@@ -356,7 +356,7 @@ def converted(src, name, body, keep=False, reader=None):
         with tempfile.NamedTemporaryFile('w', suffix='.graphml', delete=False, encoding='utf-8') as f:
             f.write(text)
         tmp = f.name
-        nodes = graphml(tmp, os.path.join(ROOT, 'downloads', name + '.svg'), sbgn=True)
+        nodes = graphml(tmp, os.path.join(ROOT, 'downloads', name + '.svg'), sbgn=True, images=None if reader else src)
         if keep:
             shutil.copy(tmp, os.path.join(ROOT, 'atlas-data', name + '.graphml'))
     except (Exception, SystemExit) as e:
@@ -662,7 +662,7 @@ def stage_public(data):
         open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)
         # the pictures a CellDesigner map names in its notes ('Glyph: glyphs/x.png', render.js glyphs()), each with the SVG
         # kept beside it, from the same commit, so the public version is drawn with them
-        for pic in sorted(set(re.findall(rb'Glyph: (glyphs/[A-Za-z0-9._-]+)\.png', text))):
+        for pic in sorted(set(re.findall(rb'Glyph: (glyphs/[A-Za-z0-9._-]+)\.png', text) + re.findall(rb'<(?:[\w.-]+:)?image\b[^>]*\s(?:[\w.-]+:)?href="(glyphs/[A-Za-z0-9._-]+)\.(?:png|svg)"', text))):   # an SBGN-ML map's render images too
             for ext in ('.png', '.svg'):
                 rel = 'maps/' + pic.decode() + ext
                 data_ = open(os.path.join(data, rel), 'rb').read() if at == 'live' and os.path.exists(os.path.join(data, rel)) else \
@@ -807,7 +807,7 @@ def private(out):
                     if f.endswith(('.sbgn', '.sbml')):   # as converted() reads one
                         g = os.path.join(tmp, 'map.graphml')
                         open(g, 'w', encoding='utf-8').write(render('sbml' if f.endswith('.sbml') else 'sbgnml', f)['graphml'])
-                        nodes = graphml(g, svg, sbgn=True)
+                        nodes = graphml(g, svg, sbgn=True, images=f if f.endswith('.sbgn') else None)
                     else:
                         nodes = (graphml if f.endswith('.graphml') else celldesigner)(f, svg)
                 drew += 1

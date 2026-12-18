@@ -84,6 +84,8 @@ import { cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCheck, cdCls
     var cdPics, cdPicRead, cdPicNames, cdPicMiss, cdPicKeeper;
     function __run8() {   // run at start, in order (__start)
     cdPics = {}; cdPicRead = null; cdPicNames = null; cdPicMiss = false; cdPicKeeper = null;
+    // the same cache and keeping for another format's images by name (sbgn.js, sbcreate.js: an SBGN-ML map's render images)
+    shared.pics = { url: cdPicUrl, read: picsRead, keep: cdPicKeep };
     }
     function cdPicSource(read, names, keep) { cdPicRead = read; cdPicNames = names; cdPicKeeper = keep; }
     // a picture put on here (cdcreate.js: Properties, the menu, a drop): kept by own.js where the maps are kept, then in the
@@ -97,9 +99,10 @@ import { cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCheck, cdCls
     }
     function cdPicUrl(note) { return note && Object.prototype.hasOwnProperty.call(cdPics, note) ? cdPics[note] : null; }   // the picture a note names as drawn (Properties' preview), null when not read
     function cdGlyph(p) { if (Object.prototype.hasOwnProperty.call(cdPics, p)) return cdPics[p]; cdPicMiss = true; return null; }
-    function cdPicsFor(t) {
+    function cdPicsFor(t) { return cdPicRead ? picsRead(cdPicNames(t)) : Promise.resolve(); }
+    function picsRead(names) {   // the pictures of those names not read yet, into the cache (a name not found stays unread)
       if (!cdPicRead) return Promise.resolve();
-      var want = cdPicNames(t).filter(function (p) { return !Object.prototype.hasOwnProperty.call(cdPics, p); });
+      var want = names.filter(function (p, i) { return names.indexOf(p) === i && !Object.prototype.hasOwnProperty.call(cdPics, p); });
       if (!want.length) return Promise.resolve();
       return Promise.all(want.map(function (p) {
         return cdPicRead(p).then(function (b) {
