@@ -4,7 +4,7 @@ import { cdMk, cdPicSource, cdpy, isCd } from './celldesigner.js';
 import { noLayout } from './graphml.js';
 import { NEW_ID, sbOwnEntry, sbOwnKind, sbUpAuto } from './sbgn.js';
 import { keepAsked, keepGate, opsAll, opsDone, opsHas, opsKeep } from './outbox.js';
-import { bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntries, packPlan, pngSize, settleGlyphs, svgPixels, unzip, zip } from './minerva.js';
+import { minervaComplexes, bytesSha, fitPixels, glyphsNamed, keptGlyphs, minervaProject, packEntries, packPlan, pngSize, settleGlyphs, svgPixels, unzip, zip } from './minerva.js';
 import { ask } from './say.js';
 
     // ---------- the reader's own storage (editor/src/own.js) ----------
@@ -2023,6 +2023,9 @@ import { ask } from './say.js';
           return { m: m, text: texts[i], title: mapName(m), path: p };
         });
         if (renamed.length) said.push('Numbered, so each name is used once: ' + renamed.join(', ') + '.');
+        var cxs = [];
+        maps.forEach(function (x) { minervaComplexes(x.text).forEach(function (n) { if (cxs.indexOf(n) < 0) cxs.push(n); }); });
+        if (cxs.length) said.push('MINERVA opens it, but every download of the map and its image fail there while a complex carries a unit of information or is a multimer: ' + cxs.join(', ') + '. The file is unchanged.');
         var top = recOf(ms[0]) || ms.map(recOf).filter(Boolean)[0] || null;   // the project of the top level, else of the first map from a zip
         var plan = packPlan(maps), kept = {}, missing = [];
         if (plan.other.length) said.push('Images not in glyphs/ left as the map names them: ' + plan.other.join(', ') + '.');

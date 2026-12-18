@@ -503,4 +503,40 @@
       entries.push({ name: 'manifest.xml', data: man }, { name: '.minervaignore', data: 'manifest.xml\n' });
       return { entries: entries, z: z, gone: gone };
     }
-    export { bytesSha, crc32, fitPixels, formatName, glyphsNamed, keptGlyphs, manifestOf, minervaProject, sbHrefs, bgUnder, packEntries, packPlan, picturesOn, pngSize, reckonZ, renameGlyph, settleGlyphs, svgPixels, unzip, zip };
+    // the complexes MINERVA (22.0.6) cannot export: one with a unit of information, or a multimer (a CellDesigner
+    // homodimer); MINERVA opens the map, then every download and its image fail (notation matrix finding 53, its issue
+    // M5). Their names, from a CellDesigner or SBGN-ML text, read by pattern (no DOM, so Node's tests read it too)
+    function minervaComplexes(t) {
+      t = t || '';
+      var out = [], add = function (n) { if (out.indexOf(n) < 0) out.push(n); };
+      var unesc = function (x) { return x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); };
+      if (/<celldesigner:/.test(t)) {
+        var sp = {}, m, re = /<species\b([^>]*)>([\s\S]*?)<\/species>/g;
+        while ((m = re.exec(t))) {
+          var id = /\sid="([^"]*)"/.exec(m[1]), nm = /\sname="([^"]*)"/.exec(m[1]), hd = /<celldesigner:homodimer>\s*(\d+)/.exec(m[2]);
+          if (id && /<celldesigner:class>\s*COMPLEX\s*</.test(m[2])) sp[id[1]] = { name: unesc(nm ? nm[1] : id[1]), multi: !!hd && +hd[1] > 1 };
+        }
+        var ra = /<celldesigner:complexSpeciesAlias\b([^>]*)>([\s\S]*?)<\/celldesigner:complexSpeciesAlias>/g;
+        while ((m = ra.exec(t))) {
+          var s0 = sp[(/\sspecies="([^"]*)"/.exec(m[1]) || [])[1]], inf = /<celldesigner:info\b[^>]*state="open"/.test(m[2].replace(/<celldesigner:(usualView|briefView)[\s\S]*?<\/celldesigner:\1>/g, ''));
+          if (s0 && (s0.multi || inf)) add(s0.name);
+        }
+        Object.keys(sp).forEach(function (k) { if (sp[k].multi) add(sp[k].name); });
+        return out;
+      }
+      var gl = /<glyph\b[^>]*\bclass="(complex(?: multimer)?)"[^>]*>/g, g;
+      while ((g = gl.exec(t))) {
+        var depth = 1, at = gl.lastIndex, tag = /<(\/?)glyph\b[^>]*?(\/?)>/g, unit = false;
+        tag.lastIndex = at;
+        for (var x; depth && (x = tag.exec(t));) {
+          if (x[1]) depth--; else if (!x[2]) { if (depth === 1 && /class="unit of information"/.test(x[0])) unit = true; depth++; } else if (depth === 1 && /class="unit of information"/.test(x[0])) unit = true;
+        }
+        if (g[1] === 'complex' && !unit) continue;
+        var body = t.slice(at, x ? x.index : t.length).replace(/<!--[\s\S]*?-->/g, '').replace(/<glyph\b[^>]*\/>/g, ''), b0;
+        do { b0 = body; body = body.replace(/<glyph\b[^>]*>(?:(?!<glyph\b)[\s\S])*?<\/glyph>/g, ''); } while (body !== b0);   // its own label, not a member's
+        var lb = /<label\b[^>]*\btext="([^"]*)"/.exec(body);
+        add(lb ? unesc(lb[1]) : 'an unnamed complex');
+      }
+      return out;
+    }
+    export { minervaComplexes, bytesSha, crc32, fitPixels, formatName, glyphsNamed, keptGlyphs, manifestOf, minervaProject, sbHrefs, bgUnder, packEntries, packPlan, picturesOn, pngSize, reckonZ, renameGlyph, settleGlyphs, svgPixels, unzip, zip };
