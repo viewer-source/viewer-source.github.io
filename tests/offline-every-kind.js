@@ -8,7 +8,7 @@
 //     pictures), one of them drawn; any grey one says Not available offline.
 //   No page error.
 //   node tests/offline-every-kind.js [base address]
-var { chromium } = require('playwright'), crypto = require('crypto');
+var { chromium } = require('playwright'), crypto = require('crypto'), clip = require('./lib/clip.js');
 require('./lib/side-left.js');
 var M = require('./lib/messages.js');
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
@@ -129,7 +129,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await wait(3000);
   await h.list();
   var before = (await h.rows()).map(function (x) { return x.id; });
-  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await wait(300);
+  await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
   var ch = page.waitForEvent('filechooser');
   await page.click('.m2-cx button:text-is("Add map from file")');
   await (await ch).setFiles({ name: 'flight-map.graphml', mimeType: 'text/xml', buffer: Buffer.from(gml) });

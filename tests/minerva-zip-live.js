@@ -15,7 +15,7 @@
 // The zips: pathwayforge sources/minerva/ (AD_UC_comparison.zip, asthma_map_bg.zip, HIDmap_v14.zip; open projects). --local: the editor
 // and the viewer of the working tree routed into the live page (build the editor first).
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), zlib = require('zlib');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), zlib = require('zlib'), clip = require('./lib/clip.js');
 var zips = process.argv[2], base = process.argv[3] && process.argv[3][0] !== '-' ? process.argv[3] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0;
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
@@ -70,7 +70,7 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
   };
   var settle = async function (until, ms) { var t0 = Date.now(); while (Date.now() - t0 < (ms || 120000)) { if (await until()) return true; await page.waitForTimeout(1000); } return false; };
   var pick = async function (files) {
-    await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+    await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
     var ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
     await (await ch).setFiles(files);
   };

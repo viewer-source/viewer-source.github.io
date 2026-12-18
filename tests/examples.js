@@ -11,7 +11,7 @@
 //      reader's; Restore example maps then keeps them under new ids and brings the examples back beside them.
 //   node tests/examples.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first)
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -105,7 +105,8 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
   });
   var ids = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
-  var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
+  var list = async function () { if (await page.$('.m2-me-veil')) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); }   // the website window shown on editing a website map, closed
+    if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var items = async function (sel) { await list(); await page.click(sel, { button: 'right' }); await page.waitForTimeout(300); var t = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); await page.keyboard.press('Escape'); await page.waitForTimeout(200); return t; };
   var menu = async function (sel, item) {
     await list();
@@ -170,7 +171,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   page.on('dialog', function (d) { if (d.type() === 'alert') alerts.push(d.message()); });
   await load(); await list();
   ok('5. before: the deleted example out of the list', (await ids()).indexOf('test-srebp-celldesigner') < 0);
-  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+  await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
   await page.click('.m2-cx button:text-is("Restore example maps")'); await page.waitForTimeout(800);
   ok('5. within a second, GitHub not answered yet: the example back in the list', (await ids()).indexOf('test-srebp-celldesigner') >= 0);
   await page.waitForTimeout(16000);   // two slow tree reads, one after the other

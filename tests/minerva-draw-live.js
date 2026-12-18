@@ -15,7 +15,7 @@
 // The zips: pathwayforge sources/minerva/ (open projects). --local: the editor and the renderers of the working tree
 // routed into the live page (build the editor first).
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var zips = process.argv[2], base = process.argv[3] && process.argv[3][0] !== '-' ? process.argv[3] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0;
@@ -43,7 +43,7 @@ var t0 = Date.now(), ok = function (what, v, more) { if (!v) bad++; console.log(
     return page.evaluate(function (g) { return Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)'), function (x) { return x.dataset.group === g; }).map(function (x) { return x.querySelector('.m2-name').textContent; }); }, g);
   };
   var pick = async function (files) {
-    await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+    await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
     var ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
     await (await ch).setFiles(files);
   };

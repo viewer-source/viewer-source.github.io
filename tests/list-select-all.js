@@ -9,7 +9,7 @@
 //   node tests/list-select-all.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), checks = path.join(here, '..', 'notes', 'check-files');
 function viewerHunks() {
@@ -39,7 +39,7 @@ function viewerHunks() {
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
-  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+  await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
   var ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
   await (await ch).setFiles(['all-a', 'all-b', 'all-c', 'all-d'].map(function (n, i) { return { name: n + '.xml', mimeType: 'text/xml', buffer: fs.readFileSync(path.join(checks, ['not-gate-one-input-v01.xml', 'or-gate-one-input-v01.xml', 'unknown-gate-one-input-v01.xml'][i % 3])) }; }));
   await page.waitForTimeout(6000);
@@ -76,8 +76,9 @@ function viewerHunks() {
   await page.click(row('all-d'), { modifiers: [mod] }); await page.waitForTimeout(300);
   var l2b = await lit();
   ok('2. a map outside Deleted never joins a selection in it', l2b.join(',') === 'all-d', l2b.join(','));
-  await page.click(brow('all-a'), { modifiers: [mod] }); await page.waitForTimeout(300);
-  await page.click(brow('all-c'), { modifiers: ['Shift'] }); await page.waitForTimeout(300);
+  var binOrder = await page.$$eval('#m2-list .m2-map.m2-binned', function (l) { return l.map(function (x) { return x.querySelector('.m2-name').textContent; }); });   // Deleted's rows as shown: the range from its first to its last
+  await page.click(brow(binOrder[0]), { modifiers: [mod] }); await page.waitForTimeout(300);
+  await page.click(brow(binOrder[binOrder.length - 1]), { modifiers: ['Shift'] }); await page.waitForTimeout(300);
   var l2c = await lit();
   ok('2. Shift with a click in Deleted: the range', l2c.length === 3 && l2c.every(function (n) { return n.indexOf('bin:') === 0; }), l2c.join(','));
   // 3

@@ -1,7 +1,7 @@
 // Several maps selected in the list, as in Finder (no token: the reader's maps in this browser).
 //   1. Cmd with a click adds a map, the map shown no longer lit alone; again takes it out.
 //   2. Shift with a click: every map from the last one clicked. 3. A drag beside the names: the box takes the maps.
-//   4. Right click on the selection: Move N maps to, Delete N maps; Delete N maps puts them in Deleted.
+//   4. Right click on the selection: Cut N maps, Copy N maps, Delete N maps; Delete N maps puts them in Deleted.
 //   5. Esc ends a selection. 6. A selected map dragged, no Shift: moved, the drop line straight.
 //   7. A map not selected pressed on its name is dragged, as in Finder (no box), and moved; Cmd with Z puts it back.
 //   10. A site map not selected (not a published copy: those move only with a token), dragged by its name onto another
@@ -11,7 +11,7 @@
 //   node tests/list-select.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), checks = path.join(here, '..', 'notes', 'check-files');
@@ -46,7 +46,7 @@ function viewerHunks() {
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   // four maps of the reader's, at the top of the list
-  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+  await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
   var ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
   await (await ch).setFiles(['sel-a', 'sel-b', 'sel-c', 'sel-d'].map(function (n, i) { return { name: n + '.xml', mimeType: 'text/xml', buffer: fs.readFileSync(path.join(checks, ['not-gate-one-input-v01.xml', 'or-gate-one-input-v01.xml', 'unknown-gate-one-input-v01.xml'][i % 3])) }; }));
   await page.waitForTimeout(6000);
@@ -63,13 +63,17 @@ function viewerHunks() {
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   ok('5. Esc: the map shown alone', (await lit()) === 'sel-d' || (await lit()).split(',').length === 1, await lit());
   // 3. the box: from beside sel-b's name down to sel-d
-  var rb = await (await page.$(row('sel-b'))).boundingBox(), rd = await (await page.$(row('sel-d'))).boundingBox();
-  await page.mouse.move(rb.x + rb.width - 6, rb.y + 4); await page.mouse.down();
-  await page.mouse.move(rb.x + rb.width - 20, rd.y + 8, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(300);
+  var box = async function (from, to) {   // a box drawn from beside from's name down to to: between the name and its extension, as the row's end holds the ···
+    var rb = await (await page.$(row(from))).boundingBox(), rd = await (await page.$(row(to))).boundingBox();
+    var gap = await page.$eval(row(from), function (x) { var n = x.querySelector('.m2-name').getBoundingClientRect(), f = x.querySelector('.m2-fx'), e = f ? f.getBoundingClientRect().left : x.getBoundingClientRect().right - 30; return (n.right + e) / 2; });
+    await page.mouse.move(gap, rb.y + 4); await page.mouse.down();
+    await page.mouse.move(gap - 6, rd.y + 8, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(300);
+  };
+  await box('sel-b', 'sel-d');
   ok('3. the box takes the maps it crosses', (await lit()) === 'sel-b,sel-c,sel-d', await lit());
   await page.click(row('sel-c'), { button: 'right' }); await page.waitForTimeout(300);
   var menu = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); });
-  ok('4. the menu acts on the selection', menu.indexOf('Move 3 maps to\u25B6') >= 0 && menu.indexOf('Delete 3 maps') >= 0, menu.join(' | '));
+  ok('4. the menu acts on the selection', menu.indexOf('Cut 3 maps') >= 0 && menu.indexOf('Copy 3 maps') >= 0 && menu.indexOf('Delete 3 maps') >= 0, menu.join(' | '));
   await page.click('.m2-cx button:text-is("Delete 3 maps")'); await page.waitForTimeout(1500);
   var bin = await page.$eval('#m2-list .m2-bin', function (h) { return h.textContent; }).catch(function () { return ''; });
   ok('4. Delete 3 maps: in Deleted', /Deleted \(3\)/.test(bin) && !(await page.$(row('sel-b'))), bin);
@@ -84,9 +88,7 @@ function viewerHunks() {
   await page.keyboard.press(mod + '+z'); await page.waitForTimeout(1500);
   ok('8. Cmd+Z again: back', !!(await page.$(row('sel-c'))));
   // 9. three maps selected by the box, one of them dragged: all three go, together; Cmd+Z: the order as it was
-  var rb9 = await (await page.$(row('sel-b'))).boundingBox(), rd9 = await (await page.$(row('sel-d'))).boundingBox();
-  await page.mouse.move(rb9.x + rb9.width - 6, rb9.y + 4); await page.mouse.down();
-  await page.mouse.move(rb9.x + rb9.width - 20, rd9.y + 8, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(300);
+  await box('sel-b', 'sel-d');
   var n9 = await names(), nc = await (await page.$(row('sel-c') + ' .m2-name')).boundingBox(), top9 = await (await page.$('#m2-list .m2-map:not(.m2-binned) >> nth=0')).boundingBox();
   await page.mouse.move(nc.x + 5, nc.y + nc.height / 2); await page.mouse.down();
   await page.mouse.move(nc.x + 5, top9.y + 2, { steps: 10 });
@@ -115,15 +117,17 @@ function viewerHunks() {
   // the mover not a published copy (setup 2: the site's first groups hold them), which moves only with a token (own.js movable)
   var pub = await page.evaluate(function () { return fetch('index.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (l) { return l.filter(function (m) { return m.published; }).map(function (m) { return m.id; }); }); });
   var g0 = site[0][1], other = site.filter(function (x) { return x[1] && x[1] !== g0 && pub.indexOf(x[0]) < 0; }), mover = other[0];
-  await page.$eval('#m2-list', function (x) { x.scrollTop = 0; });
-  var tgt = await (await page.$('#m2-list .m2-map[data-id="' + site[1][0] + '"]')).boundingBox();
+  // the target: the nearest map above the mover in another group, so both are in the window (the list is longer than it)
+  var mi = site.findIndex(function (x) { return x[0] === mover[0]; }), onto = site.slice(0, mi).reverse().filter(function (x) { return x[1] && x[1] !== mover[1]; })[0] || site[1];
   var src = await page.$('#m2-list .m2-map[data-id="' + mover[0] + '"] .m2-name'); await src.scrollIntoViewIfNeeded();
-  var sb = await src.boundingBox(); tgt = await (await page.$('#m2-list .m2-map[data-id="' + site[1][0] + '"]')).boundingBox();
+  await (await page.$('#m2-list .m2-map[data-id="' + onto[0] + '"]')).scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
+  var sb = await src.boundingBox(), tgt = await (await page.$('#m2-list .m2-map[data-id="' + onto[0] + '"]')).boundingBox();
+  if (sb.y + sb.height > 880) { await page.$eval('#m2-list', function (x, d) { x.scrollTop += d; }, Math.round(sb.y - 700)); await page.waitForTimeout(200); sb = await src.boundingBox(); tgt = await (await page.$('#m2-list .m2-map[data-id="' + onto[0] + '"]')).boundingBox(); }
   if (tgt && tgt.y > 0) {
     await page.mouse.move(sb.x + 5, sb.y + sb.height / 2); await page.mouse.down();
     await page.mouse.move(sb.x + 5, tgt.y + tgt.height * 0.3, { steps: 12 }); await page.mouse.up(); await page.waitForTimeout(1500);
     var g10 = await page.$eval('#m2-list .m2-map[data-id="' + mover[0] + '"]', function (x) { return x.dataset.group; });
-    ok('10. a site map dragged by its name into another group', g10 === site[1][1], mover[1] + ' -> ' + g10);
+    ok('10. a site map dragged by its name into another group', g10 === onto[1], mover[1] + ' -> ' + g10);
     await page.keyboard.press(mod + '+z'); await page.waitForTimeout(1500);
     ok('10. Cmd+Z: back in its group', (await page.$eval('#m2-list .m2-map[data-id="' + mover[0] + '"]', function (x) { return x.dataset.group; })) === mover[1]);
   } else ok('10. the two groups in sight together', false);

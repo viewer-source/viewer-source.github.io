@@ -4,7 +4,7 @@
 //   node tests/undo-place.js [base address] [--local]
 // No token: with one the list shows Website and GitHub as tabs, and the Website tab offers no Add group.
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/edit-reload.js).
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -47,17 +47,19 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   var groups = function () { return page.$$eval('#m2-list .m2-group', function (l) { return l.map(function (x) { return x.textContent; }).join('|'); }); };
   var hasGroup = async function () { return (await groups()).indexOf('Place test group') >= 0; };
   var onMap = async function () { await page.mouse.click(1000, 860); await page.waitForTimeout(300); };   // empty map space, the last press on the map
-  var inList = async function () {   // empty room in the list, the last press in the list
-    var p = await page.$eval('#m2-list', function (l) { var r = l.getBoundingClientRect(), b = 0; l.querySelectorAll('*').forEach(function (x) { var q = x.getBoundingClientRect(); if (q.height) b = Math.max(b, q.bottom); }); return [r.left + 20, Math.min(r.bottom - 4, b + 12)]; });
-    await page.mouse.click(p[0], p[1]); await page.waitForTimeout(300);
+  var inList = async function () {   // a press in the list that changes nothing: on the first group heading's name (the list fills its column, no empty room under the rows)
+    await page.$eval('#m2-list', function (l) { l.scrollTop = 0; }); await page.waitForTimeout(200);
+    var h = await (await page.$('#m2-list .m2-group:not(.m2-link-group)')).boundingBox();
+    await page.mouse.click(h.x + 40, h.y + h.height / 2); await page.waitForTimeout(300);
   };
+
   var pickNode = async function () {
     var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(); if (r.width > 20 && r.width < 200 && r.left > 450 && r.top > 120 && r.right < 1050 && r.bottom < 800) return [r.left + r.width / 2, r.top + r.height / 2]; } return null; });
     await page.mouse.click(c[0], c[1]); await page.waitForTimeout(400);
   };
   var move = async function () { await page.keyboard.press('Escape'); await pickNode(); for (var i = 0; i < 3; i++) { await page.keyboard.press('Shift+ArrowRight'); await page.waitForTimeout(120); } await page.waitForTimeout(1500); };
   var addGroup = async function () {
-    await page.click('#m2-list .m2-map[data-id="' + id + '"]', { button: 'right' }); await page.waitForTimeout(300);
+    await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
     var ag = await page.$('.m2-cx button:text-is("Add group")');
     if (!ag) return false;
     await ag.click(); await page.waitForTimeout(500); await page.keyboard.type('Place test group'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500);

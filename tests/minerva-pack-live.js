@@ -11,11 +11,11 @@
 //   6. A CellDesigner map whose compartment names a picture kept as SVG in this browser: packed with a PNG made at 2
 //      pixels a map unit of the compartment's box (stretched to it), its smallest text (6 units) measured in the PNG;
 //      the compartment's Z-Index written in the zip and said; the map in the list unchanged.
-//   7. A GraphML map selected with it: refused, nothing downloaded, the reason naming the map.
+//   7. A GraphML map selected with it: Download 2 maps as MINERVA zip not offered, nothing downloaded.
 //   node tests/minerva-pack-live.js <folder of the zips> <folder of reference packs, ref-<zip>.zip> <pathwayforge clone> [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first).
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os'), clip = require('./lib/clip.js');
 var zips = process.argv[2], refs = process.argv[3], forge = process.argv[4], base = process.argv[5] && process.argv[5][0] !== '-' ? process.argv[5] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mzlive-'));
 var t0 = Date.now(), ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '') + '  (' + Math.round((Date.now() - t0) / 1000) + ' s)'); };
@@ -74,7 +74,7 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
   await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
   await page.reload({ waitUntil: 'load' }); await ready();
   // 1
-  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+  await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
   var ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
   await (await ch).setFiles([{ name: 'AD_UC_comparison.zip', mimeType: 'application/zip', buffer: AD }, { name: 'asthma_map_bg.zip', mimeType: 'application/zip', buffer: AS }]);
   await settle(async function () { return (await groupMaps('asthma_map_bg')).length === 19 && (await marks()).length === 2; }, 600000);
@@ -128,7 +128,7 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
       q.onerror = res;
     });
   }, SVG);
-  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+  await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
   ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
   await (await ch).setFiles([{ name: 'svg cell.xml', mimeType: 'text/xml', buffer: Buffer.from(CD) }, { name: 'plain.graphml', mimeType: 'text/xml', buffer: GRAPHML }]);
   await settle(async function () { return !!(await page.$('#m2-list .m2-map:has(.m2-name:text-is("svg cell"))')) && !!(await page.$('#m2-list .m2-map:has(.m2-name:text-is("plain"))')); }, 60000);
@@ -165,7 +165,7 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
   await page.click('#m2-list .m2-map:has(.m2-name:text-is("plain"))', { modifiers: ['Meta'] }); await page.waitForTimeout(300);
   said = [];
   var mix = await download('#m2-list .m2-map:has(.m2-name:text-is("plain"))', 'Download 2 maps as MINERVA zip');
-  ok('7. a GraphML map among them: refused, nothing downloaded, the map named', !mix.file && said.some(function (s) { return /plain is GraphML, and only CellDesigner maps go into it/.test(s); }), said.join(' | ') + ' / ' + mix.items.join(' | '));
+  ok('7. a GraphML map among them: Download 2 maps as MINERVA zip not offered, nothing downloaded', !mix.file && mix.items.indexOf('Download 2 maps as MINERVA zip') < 0, said.join(' | ') + ' / ' + mix.items.join(' | '));   // offered only when every map can go in (own.js listItems)
   ok('no page errors', !errs.length, errs.join(' | '));
   await b.close();
 })().catch(function (e) { bad++; console.log('WRONG ' + e.stack); }).then(function () {

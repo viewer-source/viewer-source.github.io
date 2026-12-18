@@ -11,7 +11,7 @@
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first; REV
 // the release the live page is, default HEAD).
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto'), cp = require('child_process');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto'), cp = require('child_process'), clip = require('./lib/clip.js');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), checks = path.join(here, '..', 'notes', 'check-files');
@@ -46,7 +46,7 @@ function viewerHunks() {
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   var names = function () { return page.$$eval('#m2-list .m2-map .m2-name', function (l) { return l.map(function (x) { return x.textContent; }); }); };
   var before = await names();
-  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+  await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
   var chooser = page.waitForEvent('filechooser');
   await page.click('.m2-cx button:text-is("Add map from file")');
   var fc = await chooser;
@@ -86,7 +86,7 @@ function viewerHunks() {
   var pick = async function (names, during) {
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
     await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
-    await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+    await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
     var ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
     await (await ch).setFiles(names.map(function (n, i) { return { name: n + '.xml', mimeType: 'text/xml', buffer: fs.readFileSync(path.join(checks, ['not-gate-one-input-v01.xml', 'or-gate-one-input-v01.xml', 'unknown-gate-one-input-v01.xml'][i % 3])) }; }));
     if (during) await during();

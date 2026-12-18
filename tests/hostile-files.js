@@ -8,7 +8,7 @@
 // is printed with the counts behind each source. Printed, not checked.
 //   node tests/hostile-files.js <clone of the site's data repository> [base address] [viewer folder: its editor and renderers served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');   // BROWSER=webkit or firefox: the same test in another engine
+var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');   // BROWSER=webkit or firefox: the same test in another engine
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
 var data = process.argv[2], base = process.argv[3] || 'https://viewer-source.github.io/', local = process.argv[4], bad = 0;
@@ -95,7 +95,7 @@ function sbgnml() {
   var files = [['GraphML', NAME + '.graphml', graphml()], ['CellDesigner', NAME + ' cd.xml', celldesigner()], ['CellDesigner, a quote in an id', NAME + ' id.xml', celldesigner(true)], ['SBGN-ML', NAME + ' sb.sbgn', sbgnml()], ['SBGN-ML from another editor', NAME + ' other.sbgn', sbgnml().replace('viewer-new-map', 'another-editor')]];
   for (var f of files) {
     console.log('-- ' + f[0]);
-    await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+    await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
     var chooser = page.waitForEvent('filechooser');
     await page.click('.m2-cx button:text-is("Add map from file")');
     await (await chooser).setFiles([{ name: f[1], mimeType: 'text/xml', buffer: Buffer.from(f[2]) }]);

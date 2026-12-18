@@ -5,7 +5,7 @@
 //      against fan, bead and ring ("independent" and "undecided" are rows too); a tick box elsewhere in Settings is one
 //      of those listed here as not notation; a row's effect is one the readers know;
 //   2. each when set alone (Settings' limits, the map's own Strict SBGN and CellDesigner compatible, the Activity Flow
-//      tab) and each target checked where it shows: the edit panel (hide: not shown; pale: not clickable; set: ticked,
+//      tab, which on this Process Description map changes nothing the table holds) and each target checked where it shows: the edit panel (hide: not shown; pale: not clickable; set: ticked,
 //      not clickable, its hover naming Settings, Environment), Settings (a held row ticked and pale), drawing (fan: the
 //      AND gate's hover names several lines out; bead: Put on line on a process; ring: Add circle on empty space); a
 //      target the table does not touch under that when is as it was with none;
@@ -147,7 +147,7 @@ var NOT_NOTATION = ['m2-set-grab', 'm2-set-formats', 'rm:bar', 'rm:site', 'rm:sa
   };
   var asWas = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
   for (var w of Object.keys(WHENS)) {
-    var W = WHENS[w], all = [w].concat(IMPLIES[w] || []);
+    var W = WHENS[w], all = w === 'af' ? [] : [w].concat(IMPLIES[w] || []);   // the AF tab on this Process Description map: the map stays PD, so no af row holds (create.js mapLang); the af rows on an Activity Flow map: limits-by-map.js
     var setAll = all.filter(function (x) { return x === 'sbgn' || x === 'cdc'; }).filter(function () { return /^within/.test(w); });   // Settings reads its own limits only
     await W.on(); await page.waitForTimeout(900);
     var o = await look();

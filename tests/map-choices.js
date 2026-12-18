@@ -5,7 +5,7 @@
 // The SBGN-ML colour test is a file of the test set, added by Add map from file before the test starts.
 //   node tests/map-choices.js [base address] [viewer folder: its editor served in place of the page's] --data=<clone of the data repository>
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var chromium = require('playwright').chromium, fs = require('fs'), path = require('path'), OM = require('./lib/open-map.js');
+var chromium = require('playwright').chromium, fs = require('fs'), path = require('path'), OM = require('./lib/open-map.js'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var pos = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = pos[0] || 'https://viewer-source.github.io/', local = pos[1], bad = 0;
@@ -29,7 +29,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   var val = function (sel) { return page.$eval(sel, function (e) { return e.firstChild.textContent; }); };
   var open = async function (id) {
     await page.evaluate(function (h) { location.hash = h; }, id);
-    await page.waitForFunction(function (h) { var n = window.m2EditNow && window.m2EditNow(); return n && location.hash === '#' + h && n.text && n.text.length > 100; }, id, { timeout: 30000 });
+    await page.waitForFunction(function (h) { var n = window.m2EditNow && window.m2EditNow(); return n && n.id === h && n.text && n.text.length > 100; }, id, { timeout: 30000 });   // by the editor's map id: a website map's address is its short ID and public name
     await page.waitForTimeout(3000);
   };
   var pick = async function (sel, name) { await page.click(sel); await page.waitForTimeout(200); await page.click('body > .m2-ed-pdl button:has-text("' + name + '")'); await page.waitForTimeout(2500); };
@@ -55,7 +55,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   // a new, empty map: nothing to read, the choice made stands and a glyph placed takes it
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
-  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+  await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
   await page.click('.m2-cx button:has-text("New SBGN-ML map")'); await page.waitForTimeout(3000);
   if (!(await page.$('#m2-editwin button[data-make="macromolecule"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector(F, { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1000);

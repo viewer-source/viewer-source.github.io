@@ -7,7 +7,7 @@
 // printed, not checked.
 //   node tests/baseline.js [base address] [map ids ...] [--add <file> ...] [--runs N] --data=<clone of the data repository>
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path'), zlib = require('zlib'), OM = require('./lib/open-map.js');
+var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path'), zlib = require('zlib'), OM = require('./lib/open-map.js'), clip = require('./lib/clip.js');
 var args = process.argv.slice(2), base = 'https://viewer-source.github.io/', ids = [], adds = [], runs = 1;
 for (var i = 0; i < args.length; i++) {
   if (args[i] === '--add') adds.push(args[++i]); else if (args[i] === '--runs') runs = +args[++i];
@@ -46,7 +46,7 @@ async function one(b, what) {
   } else {
     await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 60000 }); await page.waitForTimeout(3000);
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
-    await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+    await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
     var chooser = page.waitForEvent('filechooser');
     await page.click('.m2-cx button:text-is("Add map from file")');
     var buf = fs.readFileSync(what.add); if (/\.gz$/.test(what.add)) buf = zlib.gunzipSync(buf);

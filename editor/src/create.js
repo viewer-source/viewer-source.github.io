@@ -216,31 +216,51 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function strictWhy() { return within().sbgn && !mapStrict() ? 'Strict SBGN is set in Settings, Preferred environment' : 'Strict SBGN is ticked in the palette'; }
     function redWhy() { return 'Process Description only is ticked in the panel'; }
     // Strict SBGN, unticked by default (per map in this browser, `sbgn`): ticked, what is drawn from then on keeps to the
-    // SBGN PD specification alone (notation.js, the set strict): no reduced notation (its tick box shown pale, its own tick
-    // kept), no proposed demerging links, a process's one catalysis and one necessary stimulation, an empty set's one line,
-    // nothing from a phenotype; unticked, the specification and what CellDesigner allows beyond it (a phenotype a
-    // reaction's reactant or modifier). What the map holds is never changed by it
-    function sbgnStrict() { return palLangNow() === 'pd' && (within().sbgn || mapStrict()); }
+    // SBGN specification of the map's own notation alone (mapLang; notation.js, the set strict), whatever palette tab is
+    // shown. A Process Description map: no reduced notation (its tick box shown pale, its own tick kept), no proposed
+    // demerging links, a process's one catalysis and one necessary stimulation, an empty set's one line, nothing from a
+    // phenotype. An Activity Flow map: AF's influences, no equivalence operator, no demerging links. Unticked, the
+    // specification and what CellDesigner allows beyond it (a phenotype a reaction's reactant or modifier). What the map
+    // holds is never changed by it
+    function sbgnStrict() { return !!(within().sbgn || mapStrict()); }
+    // the notation the map open is in, read from the map, never from the palette tab: an Activity Flow map 'af', a Process
+    // Description one (reduced notation lines included) 'pd'. A map that does not say (empty; entities alone with no line
+    // and no process, as an Activity Flow map's reduced notation view starts; a map with no palette of its own, palKind
+    // 'empty') follows the tab. Read once per map text (palKind reads the map's icons)
+    var langMemo;
+    function mapKindNow() {
+      if (langMemo && langMemo[0] === shared.text) return langMemo[1];
+      var k = palKind();
+      if (k === 'pd' && !edges2.length && !nodes2.some(function (n, i) { var q = ntKind(i); return q && q.kind === 'process'; })) k = 'empty';
+      langMemo = [shared.text, k];
+      return k;
+    }
+    function mapPdKind() { var k = mapKindNow(); return k === 'pd' || k === 'hybrid'; }   // the map read as Process Description, never by the tab
+    function mapLang() { var k = mapKindNow(); return k === 'af' ? 'af' : k === 'pd' || k === 'hybrid' ? 'pd' : palLangNow(); }
     // Settings, Environment (atlas-app.html, V.within): limits new drawing keeps to, the file's own choices unchanged; a
     // limit the map open already breaks does not hold on it (the owner: a map that contradicts the setup removes those
     // limits for itself), so what a map holds can be drawn more of. A page without it: none
     function within() { var w = V.within || {}, b = (w.sbgn || w.cdc) ? mapBreaks() : {}; return { sbgn: !!w.sbgn && !b.sbgn, cdc: !!w.cdc && !b.cdc }; }
-    // what the map open holds beyond each limit, read from the map, nothing kept (once per map text): beyond Strict SBGN
-    // a line the SBGN Process Description rules refuse (reduced notation, what CellDesigner allows beyond the
-    // specification: notation.js, the set strict), a logic gate with several lines out, a process on its line, a circle;
-    // beyond CellDesigner compatible a logic gate with several lines out, a tag, a submap's terminal or a delay (EXTENDED).
-    // { sbgn, cdc } whether it breaks each, and in has the items by kind, node and line ids (the line under the limits)
+    // what the map open holds beyond each limit, read from the map in its own notation (mapLang), nothing kept (once per
+    // map text): beyond Strict SBGN a line the notation's rules refuse (on a PD map reduced notation and what CellDesigner
+    // allows beyond the specification: notation.js, the set strict), a logic gate with several lines out, a process on
+    // its line, a circle, on an AF map an equivalence operator; beyond Process Description only a line of reduced
+    // notation; beyond CellDesigner compatible a logic gate with several lines out, a tag, a submap's terminal or a delay
+    // (EXTENDED). { sbgn, cdc, pdo } whether it breaks each, delays their count, lang the notation, pdKind the map read
+    // as PD (not by the tab), and in has the items by kind, node and line ids (the line under the limits)
     var brMemo;
     function mapBreaks() {
       if (!shared.text || !shared.F || shared.F.line) return {};   // a CellDesigner map keeps its own palette (cdcreate.js)
-      if (brMemo && brMemo[0] === shared.text) return brMemo[1];
-      var S = { lines: [], arcs: [], beads: [], circles: [] }, C = { arcs: [], tags: [], terminals: [], delays: [] }, outs = {}, arc = {};
-      brMemo = [shared.text, {}];   // the checks' own reasons ask within() again while this runs
+      var lang = mapLang();
+      if (brMemo && brMemo[0] === shared.text && brMemo[2] === lang) return brMemo[1];
+      var S = { lines: [], arcs: [], beads: [], circles: [], equivalences: [] }, C = { arcs: [], tags: [], terminals: [], delays: [] }, P = { lines: [] }, outs = {}, arc = {};
+      brMemo = [shared.text, {}, lang];   // the checks' own reasons ask within() again while this runs
       try { (shared.F.circles && shared.F.circles.read() || []).forEach(function (c) { S.circles.push(c.m || []); }); } catch (e) {}
       try { if (shared.text.indexOf('style.bead') >= 0 && sbJs && sbJs.beadIds) S.beads = sbJs.beadIds(shared.text).slice(); } catch (e) {}
       nodes2.forEach(function (n, i) {
         if (roleOf(i) === 'tag') (n.sub != null ? C.terminals : C.tags).push(n.id);
         var k = ntKind(i); if (k && k.kind === 'gate' && k.cls === 'delay') C.delays.push(n.id);
+        if (lang === 'af' && k && k.kind === 'gate' && k.cls === 'equivalence') S.equivalences.push(n.id);   // AF has no equivalence operator
       });
       edges2.forEach(function (e) { var ks = ntKind(e.s); if (ks && ks.kind === 'gate') (outs[e.s] = outs[e.s] || []).push(e.id); });
       Object.keys(outs).forEach(function (g) { if (outs[g].length > 1) outs[g].forEach(function (id) { arc[id] = 1; S.arcs.push(id); C.arcs.push(id); }); });
@@ -248,18 +268,22 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         var ks = ntKind(e.s), kt = ntKind(e.t);
         if (arc[e.id] || !ks || !kt || !edges2[j]) return;
         var cls = moveCls(j, e.s, e.t), chk = ntCheck(cls, e.s, e.t, j), noGate = function (c) { return c === 'gateOneOut' ? null : chk(c); };
-        var free = NT.allowed(cls, ks, kt, { sets: ['pd', 'reduced', 'fanout'], check: noGate });   // what the editor draws with no limit
-        if (!free && NT.allowed(cls, ks, kt, { sets: ['pd', 'strict'], check: noGate })) S.lines.push(e.id);
+        var base = lang === 'af' ? ['af'] : ['pd'];   // the map's own notation
+        var free = NT.allowed(cls, ks, kt, { sets: base.concat(lang === 'af' ? [] : ['reduced'], ['fanout']), check: noGate });   // what the editor draws with no limit
+        if (free) return;
+        if (NT.allowed(cls, ks, kt, { sets: base.concat(['strict']), check: noGate })) S.lines.push(e.id);
+        if (lang === 'pd' && NT.allowed(cls, ks, kt, { sets: ['pd', 'fanout'], check: noGate })) P.lines.push(e.id);   // reduced notation: beyond Process Description only
       });
       var any = function (o) { return Object.keys(o).some(function (k) { return o[k].length > 0; }); };
-      var b = { sbgn: any(S), cdc: any(C), in: { sbgn: S, cdc: C } };
-      brMemo = [shared.text, b];
+      var b = { sbgn: any(S), cdc: any(C), pdo: any(P), delays: C.delays.length, lang: lang, pdKind: mapPdKind(), in: { sbgn: S, cdc: C, pdo: P } };
+      brMemo = [shared.text, b, lang];
       return b;
     }
     // the line under the limits (book/settings-logic.md, decision 6): a limit ticked, in Settings or as the map's own tick,
     // on a map that holds what it does not allow, named by kind and count, with Select them; nothing greyed, nothing removed
     function limWords() { return { lines: ['line', 'lines'], arcs: ['demerging arc', 'demerging arcs'], beads: ['process on its line', 'processes on their line'],
-      circles: ['circle', 'circles'], tags: ['tag', 'tags'], terminals: ['submap terminal', 'submap terminals'], delays: ['delay', 'delays'] }; }
+      circles: ['circle', 'circles'], tags: ['tag', 'tags'], terminals: ['submap terminal', 'submap terminals'], delays: ['delay', 'delays'],
+      equivalences: ['equivalence operator', 'equivalence operators'] }; }
     function limLines() {
       var b = mapBreaks(), w = V.within || {}, out = [];
       if (!b.in) return out;
@@ -272,7 +296,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         });
         if (parts.length) out.push({ key: key, text: 'This map holds what ' + name + ' does not allow: ' + parts.join(', ') + '.', n: n, e: e });
       };
-      if (palLangNow() === 'pd' && (w.sbgn || mapStrict())) one('sbgn', 'Strict SBGN');
+      if (w.sbgn || mapStrict()) one('sbgn', 'Strict SBGN');
+      else if (mapPdo() && b.lang === 'pd') one('pdo', 'Process Description only');
       if (w.cdc || mapCdc()) one('cdc', 'CellDesigner compatible');
       return out;
     }
@@ -300,7 +325,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     shared.vetoes = [function (pre) {
       if (!arguments.length) return mapBreaks();
       var now = mapBreaks(), w = V.within || {};
-      if ((w.sbgn || mapStrict()) && palLangNow() === 'pd' && pre && !pre.sbgn && now.sbgn) return 'Not under Strict SBGN: this change adds what SBGN Process Description does not allow, so it was undone.';
+      if (now.pdKind && pre && pre.lang !== 'af' && (now.delays || 0) > (pre.delays || 0)) return 'A Process Description map takes no delay, so it was undone.';
+      if ((w.sbgn || mapStrict()) && pre && !pre.sbgn && now.sbgn) return 'Not under Strict SBGN: this change adds what SBGN ' + (now.lang === 'af' ? 'Activity Flow' : 'Process Description') + ' does not allow, so it was undone.';
+      if (mapPdo() && pre && !pre.pdo && now.pdo) return 'Not under Process Description only: this change adds a line between entities (reduced notation), so it was undone.';
       if ((w.cdc || mapCdc()) && pre && !pre.cdc && now.cdc) return 'Not under CellDesigner compatible: this change adds what CellDesigner cannot hold, so it was undone.';
       return null;
     }];
@@ -310,7 +337,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function noteSays(target) {
       if (!V.pairs) return {};
       var w = within();
-      return V.pairs(target, { sbgn: sbgnStrict(), cdc: compat(), af: palLangNow() !== 'pd', withinSbgn: !!w.sbgn, withinCdc: !!w.cdc });
+      return V.pairs(target, { sbgn: sbgnStrict(), cdc: compat(), af: mapLang() === 'af', withinSbgn: !!w.sbgn, withinCdc: !!w.cdc });
     }
     function palLangNow() { return palSet.lang === 'af' ? 'af' : 'pd'; }
     // the views (SBGN or CellDesigner) only where the map is pure Activity Flow or still empty (the AF SBGN view has no
@@ -332,14 +359,14 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function __run5() {   // run at start, in order (__start)
     INFO = {
       strict: 'Ticked, the SBGN Process Description rules alone: stimulation, inhibition, necessary stimulation and modulation end on a process. Unticked (the default), they may also link entities, phenotypes and submaps (reduced notation, CellDesigner\'s Reduced Notation); other tools may not read such maps. In force while Strict SBGN is ticked.',
-      sbgnPd: 'New drawing keeps to SBGN Process Description alone. Unticked (the default), also extensions such as a phenotype as a reactant or modifier.',
+      sbgnPd: 'New drawing keeps to SBGN alone: Process Description on a Process Description map, Activity Flow on an Activity Flow map. Unticked (the default), also extensions such as a phenotype as a reactant or modifier.',
       rn: 'Each activity saved as its entity, joined by direct links, as in CellDesigner\'s reduced notation. The map is saved as a Process Description SBGN-ML file; other tools may read such links as errors.',
       sbgn: 'Follows SBGN Activity Flow. The map is saved as an Activity Flow SBGN-ML file. Refused while the map holds what only Process Description has (a process, a state variable, members), named when refused.',
       prot: 'Ticked, protein activities show their auxiliary unit. An activity without one is a protein activity by default.',
       bind: 'The map draws association and dissociation as their glyphs wherever a process binds or splits a complex, found by the software. Unticked, every process is drawn as a process.',
       sites: 'Each state variable shows its site, as P@S1177. Unticked, the value alone is drawn and the site stays in the file. Saved with the map.',
       clone: 'A glyph drawn more than once on the map carries a clone marker on every copy. Its colour, and its transparency in percent: 0, solid; 100, not seen.',
-      cdc: 'The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags and submap terminals. What the map holds is not changed.'
+      cdc: 'The palette offers only what CellDesigner and MINERVA can hold. Unticked, it adds tags, submap terminals, demerging arcs and, on an Activity Flow map, delays. What the map holds is not changed.'
     };
     }
     function palTip(line, name, t) {
@@ -363,8 +390,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       '<div class="m2-ed-pfoldin" hidden>' +
       // the limits first, in Settings’ order (Strict SBGN, CellDesigner compatible, Process Description only), with the
       // line naming what breaks one; under a line the map’s drawing choices, in Settings’ New maps order
-      '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN PD alone. Unticked, also what goes beyond it."><input type="checkbox" data-pair="sbgn"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
-      '<div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags and submap terminals."><input type="checkbox" data-pair="cdc"><span>CellDesigner compatible</span></label>', 'CellDesigner compatible', INFO.cdc) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-psbgn">' + palTip('<label class="m2-ed-phyb" title="Ticked, new drawing keeps to SBGN alone. Unticked, also what goes beyond it."><input type="checkbox" data-pair="sbgn"><span>Strict SBGN</span></label>', 'Strict SBGN', INFO.sbgnPd) + '</div>' +
+      '<div class="m2-ed-pblk m2-ed-pcdc">' + palTip('<label class="m2-ed-phyb" title="Ticked, only what CellDesigner and MINERVA can hold. Unticked, also tags, submap terminals, demerging arcs and Activity Flow delays."><input type="checkbox" data-pair="cdc"><span>CellDesigner compatible</span></label>', 'CellDesigner compatible', INFO.cdc) + '</div>' +
       '<div class="m2-ed-pblk m2-ed-pstrict">' + palTip('<label class="m2-ed-phyb" title="Ticked, a modulation or a logic gate\u2019s output ends on a process only. Unticked (the default), it may also end on an entity (reduced notation)."><input type="checkbox" data-pair="rn"><span>Process Description only</span></label>', 'Process Description only', INFO.strict) + '</div>' +
       '<div class="m2-ed-plim" hidden></div>' +
       '<div class="m2-ed-pfsep"></div>' +
@@ -406,7 +433,10 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     EXTENDED = { tag: 1, delay: 1 };
     }
     function compat() { return !!within().cdc || mapCdc(); }   // Environment CellDesigner compatible holds it
-    function palSet0(set) { return compat() ? set.map(function (g) { return [g[0], g[1].filter(function (q) { return !EXTENDED[q[0]]; }), g[2]]; }) : set; }
+    // what the palette takes away from a set: CellDesigner compatible the EXTENDED signs; a Process Description map the
+    // delay, whatever the tab (Activity Flow's alone); Strict SBGN the equivalence operator from Activity Flow's signs
+    function palOff() { var o = compat() ? Object.assign({}, EXTENDED) : {}; if (mapPdKind()) o.delay = 1; if (sbgnStrict() && mapLang() === 'af') o.equivalence = 1; return o; }
+    function palSet0(set) { var o = palOff(); return Object.keys(o).length ? set.map(function (g) { return [g[0], g[1].filter(function (q) { return !o[q[0]]; }), g[2]]; }) : set; }
     // the tick box's state lives in the file: on opening, ticked when the map's protein activities all
     // carry the protein's unit, unticked when none or some do; read again after every change where they all agree (an
     // undo of the tick included), kept where they are mixed or there are none, so new protein activities follow it
@@ -656,8 +686,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       palHeld(cc, noteSays('cdc'), 'cdc');
       limFill();
       var fanNo = !!noteSays('fan').refuse;   // the gates' hover names their several lines out where offered
-      if (shared.palShown === k + compat() + fanNo) return;
-      shared.palShown = k + compat() + fanNo;
+      var shownKey = k + Object.keys(palOff()).sort().join() + fanNo;
+      if (shared.palShown === shownKey) return;
+      shared.palShown = shownKey;
       if (tool && !palOk(tool.kind)) tool = null;   // a sign in hand that this set lacks (e.g. a delay kept after the map turned PD)
       palSignsEl.innerHTML = palSigns(palSet0(PALS[k])); palBlocks();
     }
@@ -732,7 +763,11 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     });
     pal.querySelector('.m2-ed-pbind input').addEventListener('change', function (e) { e.target.blur(); sbNotationSet('association', e.target.checked); palShow(); paint(); });   // blurred: the editor's keys (undo) work at once
     pal.querySelector('.m2-ed-psites input').addEventListener('change', function (e) { e.target.blur(); if (shared.F.sites) shared.F.sites.set(e.target.checked, sitesH()); shared.palShown = null; palShow(); paint(); });   // one undo step of the map
-    pal.querySelector('.m2-ed-pclone input[type="checkbox"]').addEventListener('change', function (e) { e.target.blur(); sbNotationSet('clones', e.target.checked); palShow(); paint(); });
+    pal.querySelector('.m2-ed-pclone input[type="checkbox"]').addEventListener('change', function (e) {
+      var v = e.target.checked; e.target.blur();
+      if (sbNotationSet('clones', v) && !v && sbgnStrict()) warn('Strict SBGN asks for a clone marker on a glyph drawn more than once.');
+      palShow(); paint();
+    });
     var ccText = pal.querySelector('.m2-ed-pccol input[type="text"]'), ccPick = pal.querySelector('.m2-ed-pccol input[type="color"]'), ccTr = pal.querySelector('.m2-ed-pccol input[type="number"]');
     function ccApply(rgb, tr) {   // the colour (#RRGGBB, empty: the default grey) and its transparency in percent, written as #RRGGBBAA
       if (!rgb && !tr) return sbCloneColour('');
@@ -2416,7 +2451,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (!unitMemo || unitMemo[0] !== shared.text) unitMemo = [shared.text, svIcons()];
       return svList(i, unitMemo[1]).filter(function (q) { return q[3] === 'UnitOfInformation'; }).map(function (q) { return q[0].trim(); }).join(' ');
     }
-    function ntSets() { return (palLangNow() === 'af' ? ['af'] : hybOn() ? ['pd', 'reduced'] : ['pd']).concat(noteSays('fan').refuse ? [] : ['fanout'], sbgnStrict() ? ['strict'] : []); }   // a gate's several lines out only where the limits allow them: drawing and a moved end alike
+    function ntSets() { var L = mapLang(), af = sbgnStrict() && L === 'af' || palLangNow() === 'af' && !(L === 'pd' && (sbgnStrict() || mapPdo())); return (af ? ['af'] : hybOn() ? ['pd', 'reduced'] : ['pd']).concat(noteSays('fan').refuse ? [] : ['fanout'], sbgnStrict() ? ['strict'] : []); }   // a gate's several lines out only where the limits allow them: drawing and a moved end alike
     var revMemo;   // a process's reversibility, read once per map text: a drag asks it on every pointer move
     function reversibleNow(id) {
       if (!revMemo || revMemo.t !== shared.text) revMemo = { t: shared.text, r: {} };
@@ -2514,7 +2549,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (want === 'logic arc' && rb !== 'gate' && !(eqA && rb === 'epn')) return { no: 'A logic arc goes into a logic gate.' };
       if (want && MODK[want]) {   // a modulation picked: from an entity or a gate to a process or a phenotype
         if ((ra === 'epn' || (ra === 'gate' && !eqA)) && (rb === 'proc' || rb === 'pheno')) return ok(want);
-        return { no: 'A ' + want + ' goes from an entity or a logic gate to a process or a phenotype' + ((ra === 'epn' || ra === 'gate') && rb === 'epn' && palLangNow() === 'pd' && !hybOn() ? ' (' + redWhy() + ').' : '.') };
+        return { no: 'A ' + want + ' goes from an entity or a logic gate to a process or a phenotype' + ((ra === 'epn' || ra === 'gate') && rb === 'epn' && mapLang() === 'pd' && mapPdo() && !sbgnStrict() ? ' (' + redWhy() + ').' : '.') };
       }
       if (rb === 'gate') {   // a logic arc in: from an entity, or from a gate into a gate (never into or out of an equivalence)
         if (want === 'production') return { no: 'A production goes from a process to an entity.' };

@@ -6,7 +6,7 @@
 //   node tests/undo-settings.js [base address] [--local] --data=<clone of the data repository>
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/edit-reload.js).
 require('./lib/notation-open.js');
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var pos = process.argv.slice(2).filter(function (a) { return a.slice(0, 2) !== '--'; });
 var base = pos[0] || 'https://viewer-source.github.io/';
@@ -128,20 +128,22 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   var groups = function () { return page.$$eval('#m2-list .m2-group', function (l) { return l.map(function (x) { return x.textContent; }).join('|'); }); };
   await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
   var gr0 = await groups();
-  await page.click('#m2-list .m2-map[data-id="' + id + '"]', { button: 'right' }); await page.waitForTimeout(300);
+  await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
   var ag = await page.$('.m2-cx button:text-is("Add group")');
   if (ag) {
     await ag.click(); await page.waitForTimeout(500);
     await page.keyboard.type('Undo test group'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
     ok('Add group: the group there', (await groups()).indexOf('Undo test group') >= 0);
-    await page.click('#m2-list .m2-map[data-id="' + id + '"]', { button: 'right' }); await page.waitForTimeout(300);
-    var ext = await page.$('.m2-cx button:text-matches("file extensions")'), e0 = await ls('atlas-format-ext');
+    // File extensions in Settings (out of the list's menu)
+    await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
+    var ext = await page.$('#m2-set-formats:visible'), e0 = await ls('atlas-format-ext');
     if (ext) {
       await ext.click(); await page.waitForTimeout(500);
+      await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
       await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await page.waitForTimeout(800);
       await key(); ok('Cmd+Z after a list change and a setting: the setting first', (await ls('atlas-format-ext')) === e0 && (await groups()).indexOf('Undo test group') >= 0);
       await key(); await page.waitForTimeout(1500); ok('Cmd+Z again: the group undone', (await groups()) === gr0);
-    } else ok('the list menu offers file extensions', false);
+    } else ok('Settings offers File extensions', false);
   } else ok('the list menu offers Add group', false);
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
   ok('Settings has no Layout only', !(await page.$('#m2-set-edit')));

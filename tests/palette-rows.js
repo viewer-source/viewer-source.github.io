@@ -1,7 +1,7 @@
 // The palette's rows and its CellDesigner compatible tick box (create.js palSigns, palBlocks, .m2-ed-pcdc), on Testing
 // Glycolysis SBGN-ML with full editing: at the panel's usual width the gates start a row and the arcs start a row, with
 // CellDesigner compatible ticked (no Tag) and unticked (Tag), under PD and AF; the tick box sits above Reduced notation,
-// is not in Settings, takes the Tag (and AF's delay) out and puts it back, is kept in the map's file, and one undo puts it back as it was. No script error.
+// is not in Settings, takes the Tag out and puts it back, is kept in the map's file, and one undo puts it back as it was. No script error.
 //   node tests/palette-rows.js --data=<clone of the data repository> [address] [viewer folder: its editor served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 require('./lib/notation-open.js');
@@ -60,7 +60,7 @@ var url = argv[0] || 'https://viewer-source.github.io/#testing-glycolysis-sbgn',
   ok('AF, CellDesigner compatible: no delay, the equivalence kept', !(await dl()) && await eq());
   await page.click('#m2-editwin .m2-ed-pcdc input'); await page.waitForTimeout(800);
   await rows('AF, unticked', 'and', 'stimulation');
-  ok('AF, unticked: the delay offered', await dl());
+  ok('AF tab on this Process Description map, unticked: no delay either (a PD map takes none; limits-by-map.js has an AF map offer it)', !(await dl()));
   await page.click('#m2-editwin button[data-lang="pd"]'); await page.waitForTimeout(800);
   ok('no script error', !errs.length, errs.join(' / '));
   await page.evaluate(function () { localStorage.removeItem('atlas-edit-palette'); });

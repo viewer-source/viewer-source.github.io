@@ -4,7 +4,7 @@
 //   node tests/add-group.js [base address] [--local]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 function editorNow() {
@@ -19,7 +19,8 @@ function editorNow() {
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
-  var add = async function () { await page.click('#m2-list .m2-map >> nth=3', { button: 'right' }); await page.waitForTimeout(300); await page.click('.m2-cx button:text-is("Add group")'); await page.waitForTimeout(500); };
+  var add = async function () {   // on the list's empty space: a map's menu has its own items only
+    await clip.menuOn(page, ''); await page.click('.m2-cx button:text-is("Add group")'); await page.waitForTimeout(500); };
   var groups = function () { return page.$$eval('#m2-list .m2-group, #m2-list input.m2-group-edit', function (l) { return l.map(function (x) { return x.tagName === 'INPUT' ? '[' + x.value + ']' : x.textContent; }); }); };
   await add();
   var g1 = await groups(), sel = await page.evaluate(function () { var f = document.activeElement; return f && f.classList.contains('m2-group-edit') && f.selectionStart === 0 && f.selectionEnd === f.value.length; });
