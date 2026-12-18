@@ -809,12 +809,13 @@ page, so its styles keep the base they were made on).
   .m2-hit .m2-n { float: none; order: 3; margin-left: auto; padding-left: 6px; }
   .m2-hit .m2-fx ~ .m2-n, .m2-hit:has(.m2-fx) .m2-n { margin-left: 0; }   /* the count after the extension, at the right */
   /* the row's ··· button: the row's right-click menu by a click. On a map it takes the extension's place under the pointer
-     only, the map shown too (the extension kept in the row, unseen, so nothing moves); with no extension, a place of its own
-     kept for it. On a group, after the arrow under the pointer. The dots alone, no spot and no hover text */
+     only, the map shown too (the extension kept in the row, unseen, so nothing moves); with no extension, at the row's end
+     under the pointer only, the name cut shorter then. On a group, after the arrow under the pointer. The dots alone, no spot and no hover text */
   .m2-more { display: inline-block; flex: none; width: 20px; height: 20px; cursor: pointer; visibility: hidden; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='%2380868b'%3E%3Ccircle cx='5' cy='10' r='1.5'/%3E%3Ccircle cx='10' cy='10' r='1.5'/%3E%3Ccircle cx='15' cy='10' r='1.5'/%3E%3C/g%3E%3C/svg%3E") center no-repeat; }
   .m2-on .m2-more { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='5' cy='10' r='1.5'/%3E%3Ccircle cx='10' cy='10' r='1.5'/%3E%3Ccircle cx='15' cy='10' r='1.5'/%3E%3C/g%3E%3C/svg%3E"); }
   .m2-more:focus-visible { outline: none; }   /* the dots alone: no spot under the pointer or while its menu is open */
-  .m2-map > .m2-more { margin: -1px -4px -1px auto; }   /* no extension: its own place at the row's end */
+  .m2-map > .m2-more { display: none; margin: -1px -4px -1px auto; }   /* no extension: no place kept; under the pointer the name gives way to it */
+  .m2-map:hover > .m2-more, .m2-map.m2-more-open > .m2-more, .m2-map > .m2-more:focus-visible { display: inline-block; }
   .m2-map .m2-fx { position: relative; }
   .m2-map .m2-fx > .m2-more { position: absolute; right: -4px; top: 50%; margin-top: -10px; }
   .m2-map:hover .m2-more, .m2-map.m2-more-open .m2-more, .m2-map .m2-more:focus-visible { visibility: visible; }
@@ -2123,7 +2124,7 @@ page, so its styles keep the base they were made on).
   var MENU_MAPTOOLS = ['Snap map to grid', 'Repack all complexes', 'Show grid', 'Snap to grid', 'Add background image…', 'Replace with SBGN glyphs'];
   var MENU_EDITPAGE = MENU_MODE.concat('|', MENU_MAPTOOLS, '|', MENU_FILES, '|', 'Add circle (experimental)', '|', 'Remove all bend points');
   var MENU_LISTNEW = ['New SBGN-ML map', 'New CellDesigner map', 'Add map from file', 'Add group', 'Restore example maps', "Back to the website's versions"];
-  var MENU_LISTVIEW = ['Open all groups', 'Close all groups', 'Show or hide file extensions'];
+  var MENU_LISTVIEW = ['Open all groups', 'Close all groups'];
   var MENUS = [
     { id: 'view-object', head: 'Map, view mode', name: 'Molecule, complex or reaction', items: ['Show annotation', 'Copy name', 'Find in all maps'] },
     { id: 'view-area', head: 'Map, view mode', name: 'Area selected by a drag', items: ['Zoom to area', 'Copy image as PNG'] },
@@ -2482,7 +2483,7 @@ page, so its styles keep the base they were made on).
     win.insertBefore(row, out ? out.closest('#m2-setwin > div') : null);
     b.addEventListener('click', menuEdit);
   })();
-  // Open all groups and Close all groups, and file extensions, in the list's right-click menu (in Settings they would change a
+  // Open all groups and Close all groups in the list's right-click menu (the file extensions in Settings only) (in Settings they would change a
   // list not in sight), on every page whose list has groups, after the
   // editor's own entries where the Edit tab is; the one matching the list's state greyed. Shift with the right click,
   // a field, or a list with no groups, no editor and no map's downloads under the pointer keeps the browser's menu. The same menu on the empty column under
@@ -2529,8 +2530,6 @@ page, so its styles keep the base they were made on).
       };
       view.push(['Open all groups', all(false), shut === 0], ['Close all groups', all(true), shut === names.length]);
     }
-    // the file extensions, where a map in the list has one (here rather than in Settings, so the change is seen at once in the list)
-    if (maps && maps.some(formatOf) && !inBin) view.push([FORMATS_OFF ? 'Show file extensions' : 'Hide file extensions', function () { setFormats(!FORMATS_OFF); }]);
     if (off.length) { if (items.length) items.push(null); items = items.concat(off); }
     if (items.length && view.length) items.push(null);
     items = items.concat(view);
