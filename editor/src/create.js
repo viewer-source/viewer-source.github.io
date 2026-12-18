@@ -1,7 +1,7 @@
 import { shared, V } from './state.js';
 import { ownDo, ownAny, bendLocked, madeFix, twinsOf, G, GE, HANDLE, MODS, Y, asSpace, at, emptyClick, moving, movedIds, box, boxOf, changed, commit, complexHere, cutShape, doc, edges2, editing, f1, fmt, full, gE, gN, gridSet, grown, hit, holder, holderSize, holds, oneMeasure, hubEnd, hubPorts, inComplex, inRim, landBox, keyTake, kindWindow, landMarks, lateItem, layTool, map, moveFix, name, nodes2, num, on, origFromFolder, origToFolder, outlineD, overlap, ownMenus, ownSels, paint, parse, parseFix, quiet, rclick, realizerOf, refit, regroup, remember, render, rimOf, roleOf, roomy, setBoxes, setPort, setText, settle, shifted, site, srcEd, subItem, sx, sy, takes, toGrid, under, undo, unpush, warn, noteSay, x0, y0 } from './core.js';
 import { bx, livePose } from './live.js';
-import { GEO } from './sbgn.js';
+import { GEO, sbO } from './sbgn.js';
 import { afKind, cardAll, cardAt, hubGroup, hybridActs, palKind, palOn, sbNameDown, sbOn, PF_SB, sbAnts, sbCols, sbColsRow, sbFileAf, sbFormAf, sbFormOk, sbLookSet, sbNotation, sbNotationSet, sbCloneColour, sbLimits, sbReversible, svBase, svCopies, svDeleteSb, svShareMove, svShareText } from './sbcreate.js';
 import { sbJs } from './engines.js';
 import { CD_DEF_KEY, CD_GATE, PF_CD, cdClick, cdDeleteItem, cdFill, cdGateMarks, cdGhost, cdInfo, cdItems, cdKind, cdMake, cdNameDown, cdOverMarks, cdPal } from './cdcreate.js';
@@ -1179,7 +1179,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var bx0 = [+fmt(X), +fmt(Y2), w, h], c = holder(bx0, function () { return false; }, boxOf), id = freeId('glyph_'), onCx = innermost(P, function (n) { return n.shape.kind === 'Complex'; }) >= 0;   // c: the innermost compartment holding its box
       var t2, way = null, sm = cls === 'tag' ? subAt(P, Math.max(w, h) / 2) : -1;
       if (cls === 'tag') { var on = sm >= 0 ? onBorder([X, Y2, w, h], boxOf(sm)) : null; way = on ? on[1] : 'right'; if (!on && bx0[3] > bx0[2]) bx0 = [+fmt(P[0] - h / 2), +fmt(P[1] - w / 2), h, w]; if (on) { bx0 = on[0].map(function (v) { return +fmt(v); }); c = nodes2[sm].up; } }   // its box onto the submap's side, pointing in, held where its submap is
-      try { t2 = sbJs.add(shared.text, { id: id, cls: act != null ? sbJs.unitClass(act) : cls, activity: act, label: '', box: bx0, parent: c != null ? nodes2[c].id : null, fill: D.fill, line: D.line, width: D.width, multimer: D.multimer, font: D.font, units: units || undefined, way: way, letters: sbJs.GLT.test(cls) ? stdLetters() : null }); if (sm >= 0) t2 = sbJs.terminal(t2, id, true); }
+      try { t2 = sbJs.add(shared.text, { id: id, cls: act != null ? sbJs.unitClass(act) : cls, activity: act, label: '', box: bx0, parent: c != null ? nodes2[c].id : null, fill: D.fill, line: D.line, width: D.width, multimer: D.multimer, font: D.font, units: units || undefined, way: way, letters: sbJs.GLT.test(cls) ? stdLetters() : null }, sbO()); if (sm >= 0) t2 = sbJs.terminal(t2, id, true); }
       catch (err) { var kd = act != null ? 'activity' : cls; warn(kd.charAt(0).toUpperCase() + kd.slice(1) + ' not added (' + (err && err.message || err) + ').'); return; }
       remember(false); setText(t2);
       if (cls === 'compartment') {   // what it covers taken in, in the same undo step
@@ -1271,11 +1271,11 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         // ct:gene and ct:mRNA on a nucleic acid feature's; one unit per activity (AF), so one text
         var ui = svList(k).filter(function (q) { return q[3] === UI; })[0], ut = ui ? ui[0] : '';
         var setT = function (v) { return function () {
-          var t2 = ui ? (v === null ? sbJs.unitDelete(shared.text, aid, 0) : sbJs.unitValue(shared.text, aid, 0, v)) : sbJs.unit(shared.text, aid, v);
+          var t2 = ui ? (v === null ? sbJs.unitDelete(shared.text, aid, 0, sbO()) : sbJs.unitValue(shared.text, aid, 0, v, sbO())) : sbJs.unit(shared.text, aid, v, sbO());
           commit(t2, { name: 'unit text', sel: [aid], quiet: true });
         }; };
         var typeT = function () {
-          if (!ui && !commit(sbJs.unit(shared.text, aid, ''), { name: 'unit added to type in', sel: [aid], quiet: true })) return;
+          if (!ui && !commit(sbJs.unit(shared.text, aid, '', sbO()), { name: 'unit added to type in', sel: [aid], quiet: true })) return;
           var j = svList(nodes2.findIndex(function (n) { return n.id === aid; })).map(function (q) { return q[3]; }).indexOf(UI);
           if (j >= 0) typeIn(aid, j, !ui);   // made for this: gone again when nothing is typed
         };
@@ -1513,11 +1513,11 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var i = macroAt(P);
       if (i < 0) i = complexAt(P);
       if (i < 0) return;
-      var k = svK(i), room = svRoom(i, [18 * k, 18 * k], null), was = boxOf(i);
+      var k = svK(i), room = svRoom(i, sbO() ? sbJs.newIconSize(shared.text, '', 'StateVariable', sbO()) : [18 * k, 18 * k], null), was = boxOf(i);   // an SBGN-ML map's at the box the file will hold
       var id = nodes2[i].id, j = svList(i).filter(function (h) { return h[3] === SV; }).length;   // after the state variables, before the units
       commit(null, { name: 'state variable added', sel: [id], quiet: true, reparse: true, write: function () {
         if (room.box) svGrowTo(id, room.box);
-        setText(sbJs.state(shared.text, id, '', room.r[0], room.r[1]));
+        setText(sbJs.state(shared.text, id, '', room.r[0], room.r[1], sbO()));
       }, then: function () {
         if (room.box) svHold(id, was);
         svCopies(id).forEach(function (c) { svAddTo(c, room.r, ''); });   // on every copy at the same place (svCopies)
@@ -1547,7 +1547,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
           || (!txt ? svs.filter(function (q) { return !q[0]; }).sort(function (a, b) { return d(a) - d(b); })[0] : null);
       return hit ? hit[4] : -1;
     }
-    function svSize(i, txt) { var k = svK(i), n = (txt || '').length; return [n <= 2 ? 18 * k : Math.ceil(n * 5.4 * k + 12 * k), 18 * k]; }   // as sbgn_edit sizes it (svIcon)
+    function svSize(i, txt) { if (sbO()) return sbJs.newIconSize(shared.text, txt, 'StateVariable', sbO()); var k = svK(i), n = (txt || '').length; return [n <= 2 ? 18 * k : Math.ceil(n * 5.4 * k + 12 * k), 18 * k]; }   // as sbgn_edit sizes it (svIcon)
     function svAddTo(c, r, txt) {   // a state variable txt on copy c at place r (the copy grown a few steps to free it), else its first free place
       var k = svIdx(c);
       if (k < 0) return;
@@ -1558,7 +1558,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       }
       if (!at) at = svRoom(k, s, null);
       if (at.box) svGrowTo(c, at.box);
-      setText(sbJs.state(shared.text, c, txt, at.r[0], at.r[1])); parse();
+      setText(sbJs.state(shared.text, c, txt, at.r[0], at.r[1], sbO())); parse();
       if (at.box) svHold(c, b0);
     }
     function svJoin(id) {   // node id named as other macromolecules: theirs added where it has none (the copy with most as the model)
@@ -1575,7 +1575,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var i = nodes2.findIndex(function (n) { return n.id === id; });
       if (i < 0) return;
       var j = svList(i).length, was = boxOf(i);   // the units come last in the node's list
-      var t2 = sbJs.unit(shared.text, id, value || '');
+      var t2 = sbJs.unit(shared.text, id, value || '', sbO());
       if (!commit(t2, { name: 'unit added', sel: [id], quiet: true, reparse: true, then: function () { if (!shared.afSbgn && svSettle(id, null)) svHold(id, was); } })) return;
       shared.selN = []; shared.svSel = { id: id, j: j }; paint();
     }
@@ -1691,7 +1691,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
           if (fresh && (!keep || !v) && on && map === m0) { var t0 = undo.length ? unpush() : shared.text; if (t0 !== shared.text) { setText(t0); parse(); shared.dirty = true; quiet(); render(); paint(); changed(); } return; }
           if (!keep || v === before.replace(/[\r\n]+/g, ' ') || !on || map !== m0 ) return;   // a name on several lines, untouched, kept as it was (the box shows it on one)
           if (!sv) { setName(id, v); return; }
-          var t2 = unit ? sbJs.unitValue(shared.text, id, sv[4], v) : sbJs.stateValue(shared.text, id, sv[4], v);
+          var t2 = unit ? sbJs.unitValue(shared.text, id, sv[4], v, sbO()) : sbJs.stateValue(shared.text, id, sv[4], v, sbO());
           if (t2 === shared.text && !sv0) return;   // a hidden site's value typed alone: the site taken out (F.sites.typed)
           if (!fresh) remember(false);   // a unit made for this typing: one step with its making (its step is taken back when nothing is kept, above)
           setText(t2); parse();

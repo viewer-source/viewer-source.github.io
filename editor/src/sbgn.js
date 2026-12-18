@@ -154,7 +154,7 @@ import { sbJoinEnds } from './sbjoin.js';
           if ('err' in m) c[1](m.err); else c[0](m.out);
         };
         offW.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); offDown(); };
-        offW.postMessage({ load: new URL(V.renderers + 'converter/sbgn_edit.js' + V.build, location.href).href });
+        offW.postMessage({ load: new URL(V.renderers + 'converter/sbgn_edit.js' + V.build, location.href).href, read: new URL(V.renderers + 'converter/sbgnml_read.js' + V.build, location.href).href });
       }
       return offCall;
     }
@@ -256,6 +256,7 @@ import { sbJoinEnds } from './sbjoin.js';
         if (Object.keys(M).length) { setText(sbJs.setPropsAll(shared.text, M)); sbRead(); if (sbK.bad) return sbK.kind; }
         folMemo = [src(), shared.text];
       }
+      iconsSettle(how);   // a paint (no how): only a map opened noted
       if (sbK.g == null || how === 'back') sbK.g = sbK.af;
       else if (how === 'follow' && sbK.g !== sbK.af) {
         var g, key = shared.text.replace(GEO, '');
@@ -266,6 +267,35 @@ import { sbJoinEnds } from './sbjoin.js';
         if (!sbK.bad) sbK.g = sbK.af;
       }
       return sbK.kind;
+    }
+    // the state variables and units of information at the size and place the file written gives them (sbgn_edit iconsBack:
+    // the reader's GraphML of the file, as a reopened map draws them), after a change that touched one: its icon labels
+    // or their looks changed (a state variable or unit added, given a value, deleted, a glyph made, made another kind;
+    // the writer then lays a node's units out again). Made in the worker, so the page does not wait for a reading of
+    // the whole file, and set when it answers, with no undo step of its own (undo goes back to before the change, redo
+    // brings the sizes); where there is no worker, made on the page once the reader is loaded. A change made before the
+    // answer: the answer dropped, asked again for the map as it is when its icons did not change since
+    var icKey, icSb;
+    function iconKey(g) { return (g.match(/iconData="[^"]*"/g) || []).join() + '|' + (g.match(/<y:Resource\s/g) || []).length; }
+    function iconsSettle(how, again) {
+      if (!sbJs || !sbJs.iconsBack || isSbml(shared.sb.base)) return;
+      var g = shared.text, k = iconKey(g);
+      if (icSb !== shared.sb) { icSb = shared.sb; icKey = k; return; }   // a map opened: its icons the reader's already
+      if (!how) return;
+      if (how !== 'follow' || (k === icKey && !again)) { icKey = k; return; }
+      icKey = k;
+      var f = src(), sb = shared.sb, via = sbOff();
+      var done = function (g2) {
+        if (shared.sb !== sb || typeof g2 !== 'string') return;
+        if (shared.text !== g) { if (iconKey(shared.text) === k) iconsSettle('follow', true); return; }
+        if (g2 === g) return;
+        setText(g2); icKey = iconKey(g2); parse(); shared.dirty = true; render(); paint();
+      };
+      var here = function () {
+        readerP = readerP || sbScript('sbgnml_read');
+        readerP.then(function () { if (shared.text === g) done(sbJs.iconsBack(g, f)); else done(null); }, function () { readerP = null; });
+      };
+      if (via) via('iconsBack', [g, f]).then(done, here); else here();
     }
     function sbFollow() {   // after a move (changed()): a file the move turned, seen at a paint, followed now
       if (!shared.sb || !sbJs || drag || sbK.sb !== shared.sb) return;
@@ -431,4 +461,7 @@ import { sbJoinEnds } from './sbjoin.js';
       if (isSbml(text())) e.layoutOnly = true;
       return e;
     }
-    export { sbUpAuto, GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbFormat, sbClasses, sbOwnKind, sbOwnEntry };
+    // what sbgn_edit is given on an SBGN-ML map: its new state variables and units made at the box the file will hold
+    // (opt.file), where a GraphML map's take the map's shared size
+    function sbO() { return shared.sb && isSb(shared.sb.base || '') ? { file: true } : undefined; }
+    export { sbUpAuto, GEO, NEW_ID, emptyBase, isSb, madeHere, sbKind, sbMap, sbFormat, sbClasses, sbOwnKind, sbOwnEntry, sbO };

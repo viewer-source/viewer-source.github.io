@@ -12,7 +12,7 @@ var fs = require('fs'), path = require('path'), os = require('os');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
 var RB = require('./lib/readback.js');
 var yr = require(path.join(here, 'renderers/yrender/yrender.js'));
-var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP };
+var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP, file: true };   // file: as the editor edits an SBGN-ML map (sbgn.js sbO)
 var args = process.argv.slice(2);
 var files = [], KINDS = Object.keys(se.MAKE).filter(function (c) { return !/^(macromolecule|simple chemical)$/.test(c); });   // naf first, compartment last (kind0, kind7 below)
 var copied = function (p) { var d = path.join(here, 'downloads'), b = path.basename(p); return path.dirname(p) === d && (fs.existsSync(path.join(here, 'maps', b)) || fs.existsSync(path.join(here, 'maps', 'sbgn-ml', b))); };   // downloads/: the build's copy of a file in maps/, read once
@@ -142,6 +142,7 @@ made.forEach(function (m, i) {
     var want = d3(draw(c2));
     var M = se.follow(m.s2, m.g2, opt), gf = Object.keys(M).length ? se.setPropsAll(m.g2, M, opt) : m.g2;   // as the editor follows the file written (sbgn.js sbKind)
     if (se.isAf(m.s2) !== se.isAf(m.s)) gf = se.graphml(m.s2, gf, opt);   // a change turned the file's language (an Activity Flow map given a state variable): the editor makes its GraphML again from it (sbKind)
+    gf = se.iconsBack(gf, m.s2, opt);   // the state variables and units at the size the file written gives them, as the editor takes them after a change to them (sbgn.js iconsSettle)
     if (d3(draw(gf)) !== want) why.push('the editor\'s drawing differs from the reader\'s of the file written');
     var re = se.graphml(m.s2, m.g, opt);
     if (d3(draw(re)) !== want) why.push('graphml(s2, base) is drawn differently');

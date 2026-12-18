@@ -1,7 +1,7 @@
 import { shared, V } from './state.js';
 import { at, boxOf, commit, edgeAt, edges2, f1, hit, ownCursors, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, setBoxes, setText, srcEd, warn } from './core.js';
 import { sbJs } from './engines.js';
-import { isSb, sbClasses, sbKind } from './sbgn.js';
+import { isSb, sbClasses, sbKind, sbO } from './sbgn.js';
 import { svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
 import { liveOff, sizeOff } from './live.js';
 
@@ -461,7 +461,7 @@ import { liveOff, sizeOff } from './live.js';
         if (m >= 0 && ov !== nv) {
           var k = svIdx(c), wb = boxOf(k), cur = svOnly(k)[m][0];
           if (has >= 0 && has !== m) { if (!cur) { setText(sbJs.stateDelete(shared.text, c, m, { sbgn: shared.sb.base })); parse(); } return; }
-          setText(sbJs.stateValue(shared.text, c, m, svVal(cur) + (nv ? '@' + nv : ''))); parse();
+          setText(sbJs.stateValue(shared.text, c, m, svVal(cur) + (nv ? '@' + nv : ''), sbO())); parse();
           if (svSettle(c, m)) svHold(c, wb);
         } else if (m < 0 && nv && has < 0) svAddTo(c, r, '@' + nv);
       });

@@ -14,6 +14,7 @@ self.onmessage = function (e) {
   var m = e.data;
   if (m.load) {
     try { importScripts(m.load); se = self.sbgn_edit || null; } catch (x) { se = null; }
+    if (m.read) try { importScripts(m.read); } catch (x) {}   // the editor's reader, for iconsBack (else iconsBack leaves the GraphML as it is)
     self.postMessage({ id: 0, ok: !!se });
     return;
   }

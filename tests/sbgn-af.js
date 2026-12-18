@@ -22,7 +22,7 @@ var fs = require('fs'), path = require('path'), os = require('os');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
 var RB = require('./lib/readback.js');
 var yr = require(path.join(here, 'renderers/yrender/yrender.js'));
-var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP };
+var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP, file: true };   // file: as the editor edits an SBGN-ML map (sbgn.js sbO)
 var U = require('./lib/untouched.js');
 var args = process.argv.slice(2);
 var files = [];
@@ -95,7 +95,8 @@ made.forEach(function (m, i) {
   if (!c2) why.push('the reader cannot read the file written');
   else {
     var want = d3(draw(c2));
-    if (d3(draw(m.g2)) !== want) why.push('the editor\'s drawing differs from the reader\'s of the file written');
+    var ge = se.iconsBack(m.g2, m.s2, opt);   // the icons at the file's size, as the editor takes them after a change to them (sbgn.js iconsSettle)
+    if (d3(draw(ge)) !== want) why.push('the editor\'s drawing differs from the reader\'s of the file written');
     if (d3(draw(se.graphml(m.s2, m.g, opt))) !== want) why.push('graphml(s2, base) is drawn differently');
     if (d3(drawA(se.graphml(m.s2, m.g, opt))) !== d3(drawA(c2))) why.push('graphml(s2, base) is drawn differently in SBGN\'s look (an activity\'s unit place)');
     if (se.write(m.s2, c2, opt) !== m.s2) why.push('write(s2, conv(s2)) is not s2');
@@ -144,6 +145,7 @@ function steps(list) {   // [[name, s, g, g2], ...] -> the files written, checke
         ed = se.graphml(x, q[3], opt);
         if (se.write(q[1], ed, opt) !== x) why.push('write(s, graphml(s2, g2)) is not s2');
       }
+      ed = se.iconsBack(ed, x, opt);   // the icons at the file's size, as the editor takes them after a change to them (sbgn.js iconsSettle)
       if (d3(draw(ed)) !== want) why.push('the editor\'s drawing differs from the reader\'s of the file written');
       if (d3(draw(se.graphml(x, q[2], opt))) !== want) why.push('graphml(s2, base) is drawn differently');
       if (d3(drawA(se.graphml(x, q[2], opt))) !== d3(drawA(c))) why.push('graphml(s2, base) is drawn differently in SBGN\'s look (an activity\'s unit place)');

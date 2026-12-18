@@ -2314,7 +2314,7 @@
         if (e && e.preventDefault) e.preventDefault();
         offDown();
       };
-      offW.postMessage({ load: new URL(V.renderers + "converter/sbgn_edit.js" + V.build, location.href).href });
+      offW.postMessage({ load: new URL(V.renderers + "converter/sbgn_edit.js" + V.build, location.href).href, read: new URL(V.renderers + "converter/sbgnml_read.js" + V.build, location.href).href });
     }
     return offCall;
   }
@@ -2448,6 +2448,7 @@
       }
       folMemo = [src(), shared.text];
     }
+    iconsSettle(how);
     if (sbK.g == null || how === "back") sbK.g = sbK.af;
     else if (how === "follow" && sbK.g !== sbK.af) {
       var g, key = shared.text.replace(GEO, "");
@@ -2464,6 +2465,52 @@
       if (!sbK.bad) sbK.g = sbK.af;
     }
     return sbK.kind;
+  }
+  var icKey;
+  var icSb;
+  function iconKey(g) {
+    return (g.match(/iconData="[^"]*"/g) || []).join() + "|" + (g.match(/<y:Resource\s/g) || []).length;
+  }
+  function iconsSettle(how, again) {
+    if (!sbJs || !sbJs.iconsBack || isSbml(shared.sb.base)) return;
+    var g = shared.text, k = iconKey(g);
+    if (icSb !== shared.sb) {
+      icSb = shared.sb;
+      icKey = k;
+      return;
+    }
+    if (!how) return;
+    if (how !== "follow" || k === icKey && !again) {
+      icKey = k;
+      return;
+    }
+    icKey = k;
+    var f = src(), sb = shared.sb, via = sbOff();
+    var done = function(g2) {
+      if (shared.sb !== sb || typeof g2 !== "string") return;
+      if (shared.text !== g) {
+        if (iconKey(shared.text) === k) iconsSettle("follow", true);
+        return;
+      }
+      if (g2 === g) return;
+      setText(g2);
+      icKey = iconKey(g2);
+      parse();
+      shared.dirty = true;
+      render();
+      paint();
+    };
+    var here2 = function() {
+      readerP = readerP || sbScript("sbgnml_read");
+      readerP.then(function() {
+        if (shared.text === g) done(sbJs.iconsBack(g, f));
+        else done(null);
+      }, function() {
+        readerP = null;
+      });
+    };
+    if (via) via("iconsBack", [g, f]).then(done, here2);
+    else here2();
   }
   function sbFollow() {
     if (!shared.sb || !sbJs || drag || sbK.sb !== shared.sb) return;
@@ -2805,6 +2852,9 @@
     e.editPath = path;
     if (isSbml(text())) e.layoutOnly = true;
     return e;
+  }
+  function sbO() {
+    return shared.sb && isSb(shared.sb.base || "") ? { file: true } : void 0;
   }
 
   // editor/src/sbcreate.js
@@ -3528,7 +3578,7 @@
           }
           return;
         }
-        setText(sbJs.stateValue(shared.text, c, m, svVal(cur) + (nv ? "@" + nv : "")));
+        setText(sbJs.stateValue(shared.text, c, m, svVal(cur) + (nv ? "@" + nv : ""), sbO()));
         parse();
         if (svSettle(c, m)) svHold(c, wb);
       } else if (m < 0 && nv && has < 0) svAddTo(c, r, "@" + nv);
@@ -18124,7 +18174,7 @@
       }
     }
     try {
-      t2 = sbJs.add(shared.text, { id, cls: act != null ? sbJs.unitClass(act) : cls, activity: act, label: "", box: bx0, parent: c != null ? nodes2[c].id : null, fill: D.fill, line: D.line, width: D.width, multimer: D.multimer, font: D.font, units: units || void 0, way, letters: sbJs.GLT.test(cls) ? stdLetters() : null });
+      t2 = sbJs.add(shared.text, { id, cls: act != null ? sbJs.unitClass(act) : cls, activity: act, label: "", box: bx0, parent: c != null ? nodes2[c].id : null, fill: D.fill, line: D.line, width: D.width, multimer: D.multimer, font: D.font, units: units || void 0, way, letters: sbJs.GLT.test(cls) ? stdLetters() : null }, sbO());
       if (sm >= 0) t2 = sbJs.terminal(t2, id, true);
     } catch (err) {
       var kd = act != null ? "activity" : cls;
@@ -18279,12 +18329,12 @@
       })[0], ut = ui ? ui[0] : "";
       var setT = function(v) {
         return function() {
-          var t2 = ui ? v === null ? sbJs.unitDelete(shared.text, aid, 0) : sbJs.unitValue(shared.text, aid, 0, v) : sbJs.unit(shared.text, aid, v);
+          var t2 = ui ? v === null ? sbJs.unitDelete(shared.text, aid, 0, sbO()) : sbJs.unitValue(shared.text, aid, 0, v, sbO()) : sbJs.unit(shared.text, aid, v, sbO());
           commit(t2, { name: "unit text", sel: [aid], quiet: true });
         };
       };
       var typeT = function() {
-        if (!ui && !commit(sbJs.unit(shared.text, aid, ""), { name: "unit added to type in", sel: [aid], quiet: true })) return;
+        if (!ui && !commit(sbJs.unit(shared.text, aid, "", sbO()), { name: "unit added to type in", sel: [aid], quiet: true })) return;
         var j = svList(nodes2.findIndex(function(n) {
           return n.id === aid;
         })).map(function(q) {
@@ -18658,13 +18708,13 @@
     var i = macroAt(P);
     if (i < 0) i = complexAt(P);
     if (i < 0) return;
-    var k = svK(i), room2 = svRoom(i, [18 * k, 18 * k], null), was = boxOf(i);
+    var k = svK(i), room2 = svRoom(i, sbO() ? sbJs.newIconSize(shared.text, "", "StateVariable", sbO()) : [18 * k, 18 * k], null), was = boxOf(i);
     var id = nodes2[i].id, j = svList(i).filter(function(h) {
       return h[3] === SV;
     }).length;
     commit(null, { name: "state variable added", sel: [id], quiet: true, reparse: true, write: function() {
       if (room2.box) svGrowTo(id, room2.box);
-      setText(sbJs.state(shared.text, id, "", room2.r[0], room2.r[1]));
+      setText(sbJs.state(shared.text, id, "", room2.r[0], room2.r[1], sbO()));
     }, then: function() {
       if (room2.box) svHold(id, was);
       svCopies(id).forEach(function(c) {
@@ -18712,6 +18762,7 @@
     return hit2 ? hit2[4] : -1;
   }
   function svSize(i, txt) {
+    if (sbO()) return sbJs.newIconSize(shared.text, txt, "StateVariable", sbO());
     var k = svK(i), n = (txt || "").length;
     return [n <= 2 ? 18 * k : Math.ceil(n * 5.4 * k + 12 * k), 18 * k];
   }
@@ -18726,7 +18777,7 @@
     }
     if (!at2) at2 = svRoom(k, s, null);
     if (at2.box) svGrowTo(c, at2.box);
-    setText(sbJs.state(shared.text, c, txt, at2.r[0], at2.r[1]));
+    setText(sbJs.state(shared.text, c, txt, at2.r[0], at2.r[1], sbO()));
     parse();
     if (at2.box) svHold(c, b0);
   }
@@ -18752,7 +18803,7 @@
     });
     if (i < 0) return;
     var j = svList(i).length, was = boxOf(i);
-    var t2 = sbJs.unit(shared.text, id, value || "");
+    var t2 = sbJs.unit(shared.text, id, value || "", sbO());
     if (!commit(t2, { name: "unit added", sel: [id], quiet: true, reparse: true, then: function() {
       if (!shared.afSbgn && svSettle(id, null)) svHold(id, was);
     } })) return;
@@ -18935,7 +18986,7 @@
           setName(id, v);
           return;
         }
-        var t2 = unit ? sbJs.unitValue(shared.text, id, sv[4], v) : sbJs.stateValue(shared.text, id, sv[4], v);
+        var t2 = unit ? sbJs.unitValue(shared.text, id, sv[4], v, sbO()) : sbJs.stateValue(shared.text, id, sv[4], v, sbO());
         if (t2 === shared.text && !sv0) return;
         if (!fresh2) remember(false);
         setText(t2);

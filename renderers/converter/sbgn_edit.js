@@ -1601,12 +1601,15 @@
     return (f ? '<y:Fill' + a(f, ['color', 'color2', 'transparent']) + '/>' : '') + (f && b ? '\n            ' : '') + (b ? '<y:BorderStyle' + a(b, ['color', 'type', 'width']) + '/>' : '');
   }
   // a state variable's icon of that text (shared, as yEd shares them): its id, the text with the icon added when new
-  function svIcon(t, text, opt, small, kind, look) {   // small: the node's icons' own font size (a Newt map's), else 10; kind: UnitOfInformation, else a state variable; look: the fill and border of the icon it replaces (iconLook), else a new one's
+  function svIcon(t, text, opt, small, kind, look, file) {   // small: the node's icons' own font size (a Newt map's), else 10; kind: UnitOfInformation, else a state variable; look: the fill and border of the icon it replaces (iconLook), else a new one's; file: an SBGN-ML map's, a new one at the box the writer writes (svBox, uBoxAt), else the GraphML's shared size
     kind = kind || 'StateVariable'; look = look || ICON_LOOK;
     var G = gml(t, opt), R = resources(G), id = null, max = 0, fs = small ? String(small) : '10', k = (small || 10) / 10;
-    Object.keys(R).forEach(function (q) { max = Math.max(max, parseInt(q, 10) || 0); if (R[q].kind === kind && R[q].text === text && R[q].font === fs && (look === ICON_LOOK || R[q].look === look)) id = id || q; });
+    var svTexts = function () { return Object.keys(R).filter(function (q) { return R[q].kind === 'StateVariable'; }).map(function (q) { return R[q].text || ''; }); };
+    var want = Array.isArray(file) ? file : file ? (kind === 'UnitOfInformation' ? [Math.max(3, text.length) * 7, 15] : [Math.round(stateWidth(svTexts().concat([text]), text) * 15 / 18 * 100) / 100, 15]) : null;   // the writer's box (svBox, uBoxAt), or the size asked
+    var fits = function (q) { return !want || (Math.abs(R[q].size[0] - want[0]) < 1e-6 && Math.abs(R[q].size[1] - want[1]) < 1e-6); };   // an SBGN-ML map's icon of that text at another size (another glyph's own) is not taken
+    Object.keys(R).forEach(function (q) { max = Math.max(max, parseInt(q, 10) || 0); if (R[q].kind === kind && R[q].text === text && R[q].font === fs && (look === ICON_LOOK || R[q].look === look) && fits(q)) id = id || q; });
     if (id) return [id, t, R[id].size];
-    var sz = kind === 'UnitOfInformation' ? [Math.ceil(Math.max(text.length, 3) * ICON_CHAR * k + 8 * k), 16 * k] : svSize(text, k, Object.keys(R).filter(function (q) { return R[q].kind === 'StateVariable'; }).map(function (q) { return R[q].text || ''; })), b = labelBox(text, sz[0], sz[1], k * 10 / 14);
+    var sz = want ? want : kind === 'UnitOfInformation' ? [Math.ceil(Math.max(text.length, 3) * ICON_CHAR * k + 8 * k), 16 * k] : svSize(text, k, Object.keys(R).filter(function (q) { return R[q].kind === 'StateVariable'; }).map(function (q) { return R[q].text || ''; })), b = labelBox(text, sz[0], sz[1], k * 10 / 14);
     // the next number no icon has: an icon with no label or box of its own (glycogen maps) is not in R, and its number
     // taken again made its labels show the new text
     var taken = {}; Array.prototype.forEach.call(G.doc.getElementsByTagNameNS(YNS, 'Resource'), function (q) { taken[q.getAttribute('id')] = 1; });
@@ -1686,8 +1689,8 @@
     if (!MAKE[o.cls]) throw new Error('cannot make a ' + o.cls);
     var svs = [];
     var mac = o.cls === 'macromolecule' || !!o.read, naf = o.cls === 'nucleic acid feature';   // the glyph set the editor offers: state variables on macromolecules only, units of information on them and on nucleic acid features; o.read: a glyph read from the file (made, a paste), all it has
-    (mac ? o.states || [] : []).forEach(function (q) { var r = svIcon(t, q[0], opt); t = r[1]; svs.push([r[0], r[2], q[1], q[2]]); });
-    (mac || naf ? o.units || [] : []).forEach(function (u, k, all) { var r = svIcon(t, u, opt, null, 'UnitOfInformation'); t = r[1]; svs.push([r[0], r[2], uRatio(k, all.length), -0.5]); });
+    (mac ? o.states || [] : []).forEach(function (q) { var r = svIcon(t, q[0], opt, null, null, null, fileOf(opt)); t = r[1]; svs.push([r[0], r[2], q[1], q[2]]); });
+    (mac || naf ? o.units || [] : []).forEach(function (u, k, all) { var r = svIcon(t, u, opt, null, 'UnitOfInformation', null, fileOf(opt)); t = r[1]; svs.push([r[0], r[2], uRatio(k, all.length), -0.5]); });
     var G = gml(t, opt), T = new Tags(t, G.doc), xml = nodeXml(o, svs), graph;
     if (o.parent && G.node[o.parent]) graph = kids(G.node[o.parent].el, 'graph')[0];
     if (!graph) graph = kids(G.doc.documentElement, 'graph')[0];
@@ -1760,12 +1763,88 @@
     });
     return T ? T.text() : t;
   }
+  // the state variables' and units of information's sizes and places as the reader draws the file written (gr: the
+  // reader's GraphML of it), set on the editor's GraphML g where they differ: node by node, kind by kind in order; a
+  // node whose icons of a kind differ in number is left as it is. An icon's look the reader's (a resource of g that is
+  // the same, else the reader's copied under a number g does not use)
+  function iconsFrom(g, gr, opt) {
+    var G = gml(g, opt), H = gml(gr, opt), R = G.R = resources(G), Q = H.R = resources(H), T = null, Th = null, add = [];
+    var near = function (a, b) { return Math.abs(a - b) < 1e-6; };
+    var same = function (a, b) { return a.kind === b.kind && a.text === b.text && a.font === b.font && a.look === b.look && near(a.size[0], b.size[0]) && near(a.size[1], b.size[1]); };
+    var taken = {}, max = 0;
+    Array.prototype.forEach.call(G.doc.getElementsByTagNameNS(YNS, 'Resource'), function (q) { var r = q.getAttribute('id'); taken[r] = 1; max = Math.max(max, parseInt(r, 10) || 0); });
+    var rid = function (q) {
+      var have = Object.keys(R).filter(function (r) { return same(R[r], q); })[0];
+      if (have) return have;
+      Th = Th || new Tags(gr, H.doc);
+      var nx = max + 1; while (taken[String(nx)]) nx++; taken[String(nx)] = 1; max = nx;
+      var s = Th.at.get(q.el);
+      add.push(gr.slice(s[0], Th.end(q.el)).replace(/^(<y:Resource\b[^>]*?\sid=")[^"]*"/, '$1' + nx + '"'));
+      R[String(nx)] = { kind: q.kind, text: q.text, font: q.font, size: q.size, look: q.look };
+      return String(nx);
+    };
+    G.ids.forEach(function (id) {
+      if (!H.node[id]) return;
+      var a = labelsOf(G, id).icons, b = labelsOf(H, id).icons, w = G.node[id].box[2], h = G.node[id].box[3];
+      ['StateVariable', 'UnitOfInformation'].forEach(function (kind) {
+        var x = a.filter(function (q) { return q[1].kind === kind; }), y = b.filter(function (q) { return q[1].kind === kind; });
+        if (x.length !== y.length) return;
+        x.forEach(function (q, j) {
+          var l = q[0], m = y[j][0], r = same(q[1], y[j][1]) ? l.getAttribute('iconData') : rid(y[j][1]);
+          var pm = m.getElementsByTagNameNS(YNS, 'SmartNodeLabelModelParameter')[0], pl = l.getElementsByTagNameNS(YNS, 'SmartNodeLabelModelParameter')[0];
+          if (!pm || !pl) return;
+          var rx = F(pm.getAttribute('nodeRatioX')), ry = F(pm.getAttribute('nodeRatioY')), iw = F(m.getAttribute('width')), ih = F(m.getAttribute('height'));
+          var want = [[l, 'iconData', r], [l, 'width', repr(iw)], [l, 'height', repr(ih)], [l, 'x', repr((0.5 + rx) * w - iw / 2)], [l, 'y', repr((0.5 + ry) * h - ih / 2)],
+            [pl, 'nodeRatioX', repr(rx)], [pl, 'nodeRatioY', repr(ry)]];
+          want.forEach(function (v) {
+            if (v[1] !== 'iconData' && v[1] !== 'nodeRatioX' && v[1] !== 'nodeRatioY' && near(F(v[0].getAttribute(v[1])), F(v[2]))) return;
+            if (v[0].getAttribute(v[1]) === v[2]) return;
+            T = T || new Tags(g, G.doc); T.set(v[0], v[1], v[2]);
+          });
+        });
+      });
+    });
+    if (add.length) {
+      T = T || new Tags(g, G.doc);
+      var rs = G.doc.getElementsByTagNameNS(YNS, 'Resources')[0], res = add.join('\n      ');
+      if (!G.doc.documentElement.getAttribute('xmlns:yed')) T.set(G.doc.documentElement, 'xmlns:yed', 'http://www.yworks.com/xml/yed/3');
+      if (rs) {
+        var s = T.at.get(rs);
+        if (s[2]) T.ed.push([s[0], s[1], '<y:Resources>' + res + '</y:Resources>']);
+        else { var e = T.end(rs), c = g.lastIndexOf('</', e - 1); T.ed.push([c, c, res]); }
+      } else {
+        var re = T.end(G.doc.documentElement), rc = g.lastIndexOf('</', re - 1);
+        T.ed.push([rc, rc, '<data key="res"><y:Resources>' + res + '</y:Resources></data>\n']);
+      }
+    }
+    return T ? T.text() : g;
+  }
+  // opt.file: the GraphML of an SBGN-ML map, whose new state variables and units are made at the box the writer writes
+  // (svIcon), not at a GraphML map's shared size
+  function fileOf(opt) { return !!(opt && opt.file); }
+  // the size a new state variable (or unit, kind UnitOfInformation) of that text gets on the map (svIcon), so the
+  // editor finds room for it before it is made
+  function newIconSize(t, text, kind, opt) {
+    text = text || '';
+    if (kind === 'UnitOfInformation') return fileOf(opt) ? [Math.max(3, text.length) * 7, 15] : [Math.ceil(Math.max(text.length, 3) * ICON_CHAR + 8), 16];
+    var R = resources(gml(t, opt)), texts = Object.keys(R).filter(function (q) { return R[q].kind === 'StateVariable'; }).map(function (q) { return R[q].text || ''; });
+    return fileOf(opt) ? [Math.round(stateWidth(texts.concat([text]), text) * 15 / 18 * 100) / 100, 15] : svSize(text, 1, texts);
+  }
+  // the same from an SBGN-ML text t (the file written from g), read by the editor's reader (sbgnml_read): a file with
+  // no state variable or unit of information is not read; a text the reader refuses leaves g as it is
+  function iconsBack(g, t, opt) {
+    if (typeof t !== 'string' || !/class\s*=\s*["'](?:state variable|unit of information)["']/.test(t)) return g;
+    var R = root.sbgnml_read || (typeof module !== 'undefined' && module.exports && typeof require === 'function' ? require('./sbgnml_read.js') : null), gr;
+    if (!R) return g;
+    try { gr = R.graphml(t, opt).text; } catch (e) { return g; }
+    return iconsFrom(g, gr, opt);
+  }
   function state(t, id, value, rx, ry, opt, kind) {   // a state variable added after the node's last one (a unit of information after its last icon)
     kind = kind || 'StateVariable';
     var G0 = gml(t, opt), n0 = G0.node[id];
     var cf = n0 ? cfgOf(n0.geo.parentNode) : '';
     if (cf !== 'Macromolecule' && cf !== 'Complex' && !(kind === 'UnitOfInformation' && (cf === 'NucleicAcidFeature' || actOf(G0, id) != null))) return t;   // the glyph set the editor offers: state variables on macromolecules and complexes, units of information on them, on nucleic acid features and on any activity (its unit's text, AF; none on a simple chemical)
-    var r = svIcon(t, value, opt, smallOf(t, id, opt, G0), kind, smallWidth(G0, id)); t = r[1];
+    var r = svIcon(t, value, opt, smallOf(t, id, opt, G0), kind, smallWidth(G0, id), fileOf(opt)); t = r[1];
     var G = gml(t, opt), n = G.node[id], L = n && labelsOf(G, id);
     if (!L || !L.main) return t;
     var svs = L.icons.filter(function (q) { return kind === 'UnitOfInformation' || q[1].kind === 'StateVariable'; }), after = svs.length ? svs[svs.length - 1][0] : L.main;
@@ -1776,7 +1855,7 @@
   function stateValue(t, id, j, value, opt, kind) {   // the icon's fill and border kept (a Newt map's from its style)
     kind = kind || 'StateVariable';
     var G0 = gml(t, opt), q0 = G0.node[id] && labelsOf(G0, id).icons.filter(function (x) { return x[1].kind === kind; })[j];
-    var r = svIcon(t, value, opt, smallOf(t, id, opt, G0), kind, q0 && q0[1].look); t = r[1];
+    var r = svIcon(t, value, opt, smallOf(t, id, opt, G0), kind, q0 && q0[1].look, fileOf(opt) && q0 ? [F(q0[0].getAttribute('width')), F(q0[0].getAttribute('height'))] : fileOf(opt)); t = r[1];   // on an SBGN-ML map its box kept, as the writer keeps a glyph's own
     var G = gml(t, opt), n = G.node[id], L = n && labelsOf(G, id), q = L && L.icons.filter(function (x) { return x[1].kind === kind; })[j];
     if (!q) return t;
     var T = new Tags(t, G.doc), p = q[0].getElementsByTagNameNS(YNS, 'SmartNodeLabelModelParameter')[0];
@@ -2947,15 +3026,35 @@
     });
     return T.text();
   }
-  function unit(t, id, value, opt) { return withText(respace(state(atGone(t, id, opt), id, value, 0, -0.5, opt, 'UnitOfInformation'), id, opt), id, value, opt); }
+  function unit(t, id, value, opt) { return unitsAtFile(withText(respace(state(atGone(t, id, opt), id, value, 0, -0.5, opt, 'UnitOfInformation'), id, opt), id, value, opt), id, opt); }
+  // after a unit of information is added, given a text or taken away, the writer writes every unit of the node again at
+  // its box (uBoxAt): each unit drawn at that size, its centre kept (an activity's unit, written as afUnitBox, aside)
+  function unitsAtFile(t, id, opt) {
+    if (!fileOf(opt)) return t;
+    var G = gml(t, opt);
+    if (!G.node[id] || actOf(G, id) != null) return t;
+    var n = labelsOf(G, id).icons.filter(function (q) { return q[1].kind === 'UnitOfInformation'; }).length;
+    for (var j = 0; j < n; j++) {
+      G = gml(t, opt);
+      var q = labelsOf(G, id).icons.filter(function (x) { return x[1].kind === 'UnitOfInformation'; })[j], tx = q[1].text || '', want = [Math.max(3, tx.length) * 7, 15];
+      if (Math.abs(F(q[0].getAttribute('width')) - want[0]) < 1e-6 && Math.abs(F(q[0].getAttribute('height')) - want[1]) < 1e-6 && q[1].size && Math.abs(q[1].size[0] - want[0]) < 1e-6) continue;
+      var r = svIcon(t, tx, opt, smallOf(t, id, opt, G), 'UnitOfInformation', q[1].look, want); t = r[1];
+      var G2 = gml(t, opt), q2 = labelsOf(G2, id).icons.filter(function (x) { return x[1].kind === 'UnitOfInformation'; })[j], box = G2.node[id].box, T = new Tags(t, G2.doc);
+      var p = q2[0].getElementsByTagNameNS(YNS, 'SmartNodeLabelModelParameter')[0], rx = F(p.getAttribute('nodeRatioX')), ry = F(p.getAttribute('nodeRatioY'));
+      T.set(q2[0], 'iconData', r[0]); T.set(q2[0], 'width', repr(want[0])); T.set(q2[0], 'height', repr(want[1]));
+      T.set(q2[0], 'x', repr((0.5 + rx) * box[2] - want[0] / 2)); T.set(q2[0], 'y', repr((0.5 + ry) * box[3] - want[1] / 2));
+      t = T.text();
+    }
+    return t;
+  }
   // an activity's unit with no text is kept by the reader as its place alone (SBGN unit at, its centre on the box): once
   // its units change, its unit is set or it is resized, the file's unit is where the editor puts it, so the place goes
   function atGone(t, id, opt) { return propEl(gml(t, opt), id, 'SBGN unit at') ? setProps(t, id, { 'SBGN unit at': null }, opt) : t; }
   function withText(t, id, value, opt) {   // text given to an activity with no unit: its unit a protein's (SBGN-ML requires an entity beside the text), so the editing reads as the file written
     return value && actOf(gml(t, opt), id) === '' ? activity(t, id, 'macromolecule', opt) : t;
   }
-  function unitValue(t, id, j, value, opt) { return withText(stateValue(atGone(t, id, opt), id, j, value, opt, 'UnitOfInformation'), id, value, opt); }
-  function unitDelete(t, id, j, opt) { return stateDelete(atGone(t, id, opt), id, j, opt, 'UnitOfInformation'); }
+  function unitValue(t, id, j, value, opt) { return unitsAtFile(withText(stateValue(atGone(t, id, opt), id, j, value, opt, 'UnitOfInformation'), id, value, opt), id, opt); }
+  function unitDelete(t, id, j, opt) { return unitsAtFile(stateDelete(atGone(t, id, opt), id, j, opt, 'UnitOfInformation'), id, opt); }
   function unitMove(t, id, j, rx, ry, opt) { return stateMove(atGone(t, id, opt), id, j, rx, ry, opt, 'UnitOfInformation'); }
   // a multimer (Make multimer, Make macromolecule): yEd's two shapes, mcount 2 (graphml.write); the
   // count, if any, is a unit of information the reader types (N:3)
@@ -4952,14 +5051,16 @@
   }
 
   function flat(f) { return f && f.indexOf('>') > 0 ? middle.apply(null, f.split('>')) : f; }   // one colour for a look's fill: a gradient's middle
-  var api = { tipOf: tipOf, outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadLive: beadLive, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
+  var api = { iconsBack: iconsBack, iconsFrom: iconsFrom, newIconSize: newIconSize, tipOf: tipOf, outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadLive: beadLive, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,
               countOf: countOf, recount: recount, refsOf: refsOf, setRefs: setRefs, refsAbout: refsAbout, idsOf: idsOf, setIds: setIds, countsAt: countsAt, countLens: lineLens, countMove: countMove, countsPlace: countsPlace, countOn: countOn, countAlong: countAlong, sitesIn: sitesIn, sitesState: sitesState, siteOf: siteOf, sitesOut: sitesOut, graphmlSites: graphmlSites, graphmlSitesState: graphmlSitesState, membersOut: membersOut, membersSaid: membersSaid, Tags: Tags, repr: repr, num: num };   // Tags, repr and num serve sbml_edit.js too
   // the changes that add, change or take away state variables, and a draft read over an older GraphML, then every
-  // state variable at the map's width (svFit)
+  // state variable at the map's width (svFit): an icon at its file's size (an SBGN-ML map's, opt.file) is not at the
+  // map's width, so svFit leaves it. A draft read over an older GraphML ends with its icons as the reader draws the
+  // file (iconsBack); the editor takes them so after a change to them (editor/src/sbgn.js iconsSettle)
   ['graphml', 'add', 'state', 'stateValue', 'stateDelete', 'remove', 'kind', 'graphmlSites'].forEach(function (n) {
     var f = api[n];
     api[n] = function (t) {
@@ -4967,5 +5068,7 @@
       return typeof out === 'string' && out !== t ? svFit(out, opt) : out;
     };
   });
+  var graphml1 = api.graphml;
+  api.graphml = function (t, base, opt) { return iconsBack(graphml1(t, base, opt), t, opt); };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.sbgn_edit = api;
 })(typeof self !== 'undefined' ? self : this);
