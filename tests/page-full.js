@@ -1,12 +1,13 @@
 // The full screen sign in the icon column, before the ?: the whole page full screen with the list, tools and panel,
-// the site's top bar gone and the map window down to the screen's bottom; a second click or Esc back, the bar again.
+// the site's top bar kept and the map window from under it down to the screen's bottom; a second click or Esc back.
 //   node tests/page-full.js [page address] [--local]
 // --local: the live page with the change not yet released applied to its text, to check before a release.
 var { chromium } = require('playwright');
 var URL0 = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/#test-glycolysis-sbgn';
 var local = process.argv.indexOf('--local') > 0;
 var LOCAL = [
-  ['pageSign.innerHTML = on ? EXIT_ICON : FULL_ICON;', "pageSign.innerHTML = (on ? EXIT_ICON : FULL_ICON).replace('<svg ', '<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" ');"]
+  [':root:fullscreen .wrapper-masthead { display: none; }', ''],
+  [':root:-webkit-full-screen .wrapper-masthead { display: none; }', '']
 ];
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
@@ -36,13 +37,13 @@ var LOCAL = [
   await page.click(sign); await page.waitForTimeout(800);
   a = await at();
   ok('a click: the whole page full screen', a.fs);
-  ok('the top bar is gone', a.bar === 0, a.bar);
-  ok('the map window starts at the top and takes the screen\'s height, less the download row', a.top < 2 && a.bottom > a.h - 80, JSON.stringify(a));
+  ok('the top bar stays', a.bar > 20, a.bar);
+  ok('the map window starts under the top bar and reaches the screen\'s bottom, less the download row', a.top >= a.bar - 1 && a.top < a.bar + 40 && a.bottom > a.h - 80, JSON.stringify(a));
   ok('the list and tools stay', a.list);
   ok('the sign says how to leave', a.title === 'Exit full screen (Esc)', a.title);
   await page.click(sign); await page.waitForTimeout(800);
   a = await at();
-  ok('a second click: back, the top bar again', !a.fs && a.bar > 20, JSON.stringify(a));
+  ok('a second click: back, the top bar still there', !a.fs && a.bar > 20, JSON.stringify(a));
   ok('the sign back to Full screen with tools', a.title === 'Full screen with tools', a.title);
   ok('the map window under the top bar again', a.top >= a.bar - 1, JSON.stringify(a));
   ok('the ? key still opens Gestures and keys', await page.evaluate(function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true })); var t = document.getElementById('m2-tips'); return !!(t && !t.hidden); }));

@@ -886,9 +886,7 @@ page, so its styles keep the base they were made on).
   #m2-area { position: absolute; left: 0; top: 0; display: none; box-sizing: border-box; border: 1.5px solid #9aa0a6; background: none; pointer-events: none; }   /* as the editor's area being selected */
   /* full screen: the map alone, the annotation over its right side */
   #m2-view:fullscreen { width: 100vw; height: 100vh !important; max-height: none; border: 0; border-radius: 0; resize: none; }
-  /* the whole page full screen: the site's top bar goes, the map window takes the screen's height */
-  :root:fullscreen .wrapper-masthead { display: none; }
-  :root:-webkit-full-screen .wrapper-masthead { display: none; }
+  /* the whole page full screen keeps the site's top bar; the map window takes the height under it */
   #m2-view:-webkit-full-screen { width: 100vw; height: 100vh !important; max-height: none; border: 0; border-radius: 0; resize: none; }
   #m2-full { box-sizing: border-box; width: 21px; height: 21px; min-width: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   #m2-full svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
