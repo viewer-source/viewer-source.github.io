@@ -207,8 +207,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function hybOn() { return palLangNow() === 'pd' && !mapPdo() && !sbgnStrict(); }
     // the map's own limits: an SBGN-ML map's file (sbLimits, written by the panel's ticks), else this browser's per map (palSet)
     function mapPdo() { var L = sbLimits(); return L && L.pdOnly != null ? L.pdOnly : palSet.strict === true; }
-    function mapStrict() { var L = sbLimits(); return L && L.strict != null ? L.strict : palSet.sbgn === true; }
-    function mapCdc() { var L = sbLimits(); return L && L.cdc != null ? L.cdc : palSet.cdc === true; }
+    // a CellDesigner map has neither tick of its own (palShow does not sync palSet there, so it would hold another map's)
+    function mapStrict() { if (shared.F.line) return false; var L = sbLimits(); return L && L.strict != null ? L.strict : palSet.sbgn === true; }
+    function mapCdc() { if (shared.F.line) return false; var L = sbLimits(); return L && L.cdc != null ? L.cdc : palSet.cdc === true; }
     // Settings, Notation, New maps start with (atlas-app.html, V.notation): the values a new map takes, and a map whose file
     // has no choice of its own. A page without it (an older page with this editor): none ticked
     var NT0;

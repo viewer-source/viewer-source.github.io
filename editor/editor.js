@@ -17689,10 +17689,12 @@
     return L && L.pdOnly != null ? L.pdOnly : palSet.strict === true;
   }
   function mapStrict() {
+    if (shared.F.line) return false;
     var L = sbLimits();
     return L && L.strict != null ? L.strict : palSet.sbgn === true;
   }
   function mapCdc() {
+    if (shared.F.line) return false;
     var L = sbLimits();
     return L && L.cdc != null ? L.cdc : palSet.cdc === true;
   }
