@@ -17,10 +17,11 @@ var RB = require('./lib/readback.js');
 var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP, XMLSerializer: X.XMLSerializer };
 var args = process.argv.slice(2);
 var files = [];
+var unedited = require('./lib/twins.js').unedited;   // twins as the converter wrote them: left out
 (args.length ? args : ['maps/sbgn-ml', 'test-maps/sbgn-ml'].map(function (p) { return path.join(here, p); })).forEach(function walk(p) {
   var st; try { st = fs.statSync(p); } catch (e) { return; }
   if (st.isDirectory()) { if (!/(^|\/)(\.git|node_modules|validation)$/.test(p)) fs.readdirSync(p).sort().forEach(function (f) { walk(path.join(p, f)); }); }
-  else if (/\.(sbgn|nwt)$/.test(p)) files.push(p);
+  else if (/\.(sbgn|nwt)$/.test(p) && !unedited(p)) files.push(p);
 });
 function conv(paths) { return RB.files(paths); }   // as the build reads them
 function reread(paths) { return RB.files(paths, true); }   // what the editor wrote, read back as it reopens it

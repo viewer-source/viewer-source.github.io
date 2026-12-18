@@ -14,11 +14,12 @@ var RB = require('./lib/readback.js');
 var yr = require(path.join(here, 'renderers/yrender/yrender.js'));
 var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP };
 var files = [];
+var unedited = require('./lib/twins.js').unedited;   // twins as the converter wrote them: left out
 ['maps/sbgn-ml', 'test-maps/sbgn-ml/pd'].map(function (p) { return path.join(here, p); }).forEach(function walk(p) {
   if (!fs.existsSync(p)) return;
   var st = fs.statSync(p);
   if (st.isDirectory()) fs.readdirSync(p).sort().forEach(function (f) { walk(path.join(p, f)); });
-  else if (/\.(sbgn|nwt)$/.test(p) && !/-sbgnml\.sbgn$/.test(p)) files.push(p);
+  else if (/\.(sbgn|nwt)$/.test(p) && !/-sbgnml\.sbgn$/.test(p) && !unedited(p)) files.push(p);
 });
 function conv(ts, kept) { return RB.texts(ts, kept); }   // kept: the files the editor wrote, read back as it reopens them
 // numbers to 2 decimals: the file holds 4, so a name's place read back from it may differ by a thousandth on a rounding edge

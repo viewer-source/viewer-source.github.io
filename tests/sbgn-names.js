@@ -14,10 +14,11 @@ var yr = require(path.join(here, 'renderers/yrender/yrender.js'));
 var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP };
 var data = (process.argv.find(function (a) { return a.indexOf('--data=') === 0; }) || '').slice(7) || here, argv = process.argv.filter(function (a) { return a.indexOf('--data=') !== 0; });
 var files = [];
+var unedited = require('./lib/twins.js').unedited;   // twins as the converter wrote them: left out
 ['maps/sbgn-ml', 'test-maps/sbgn-ml/pd'].map(function (p) { return path.join(data, p); }).forEach(function walk(p) {
   if (!fs.existsSync(p)) return;
   if (fs.statSync(p).isDirectory()) fs.readdirSync(p).sort().forEach(function (f) { walk(path.join(p, f)); });
-  else if (/\.(sbgn|nwt)$/.test(p) && !/-sbgnml\.sbgn$/.test(p)) files.push(p);
+  else if (/\.(sbgn|nwt)$/.test(p) && !/-sbgnml\.sbgn$/.test(p) && !unedited(p)) files.push(p);
 });
 function conv(ts, kept) { return RB.texts(ts, kept); }   // kept: the files the editor wrote, read back as it reopens them
 function box(g, id) { var n = Array.prototype.filter.call(new DP().parseFromString(g, 'application/xml').getElementsByTagNameNS('*', 'node'), function (q) { return q.getAttribute('id') === id; })[0], geo = n.getElementsByTagNameNS('*', 'Geometry')[0]; return ['x', 'y', 'width', 'height'].map(function (a) { return parseFloat(geo.getAttribute(a)); }); }

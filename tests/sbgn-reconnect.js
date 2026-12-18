@@ -47,7 +47,7 @@ function reconnect(g, eid, end, nid, off) {   // as the editor's reconnect, on t
 }
 var EPN = /^(Macromolecule|SimpleChemical|Complex|NucleicAcidFeature|UnspecifiedEntity|EmptySet|PerturbingAgent)$/, MODS = /^(white_circle|white_delta|white_delta_bar|t_shape|crows_foot_one|white_diamond)$/;
 var args = process.argv.slice(2);
-if (!args.length) args = ['test-maps/sbgn-ml/pd/newt-unstable', 'maps/sbgn-ml', 'test-maps/sbgn-ml/pd/pd2af-website/images/specification/gene_activation'].map(function (d) { d = path.join(here, d); return fs.existsSync(d) ? fs.readdirSync(d).filter(function (f) { return /\.(sbgn|nwt)$/.test(f); }).map(function (f) { return path.join(d, f); }) : []; }).reduce(function (a, b) { return a.concat(b); }, []);
+if (!args.length) args = ['test-maps/sbgn-ml/pd/newt-unstable', 'maps/sbgn-ml', 'test-maps/sbgn-ml/pd/pd2af-website/images/specification/gene_activation'].map(function (d) { d = path.join(here, d); return fs.existsSync(d) ? fs.readdirSync(d).filter(function (f) { return /\.(sbgn|nwt)$/.test(f) && !require('./lib/twins.js').unedited(path.join(d, f)); }).map(function (f) { return path.join(d, f); }) : []; }).reduce(function (a, b) { return a.concat(b); }, []);
 var files = args, bad = 0, base = conv(files), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rc-')), later = [];
 files.forEach(function (f, fi) {
   var s = fs.readFileSync(f, 'utf8'), g0 = base[fi]; if (/^ERR/.test(g0)) { console.log('skip', f, g0); return; }
