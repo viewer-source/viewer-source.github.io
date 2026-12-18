@@ -1016,6 +1016,7 @@ page, so its styles keep the base they were made on).
   .m2-cx .m2-cx-head { padding: 4px 12px; color: var(--m2-muted, #5f6368); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Settings, Menus: the window arranging the right-click menus (menuEdit) */
   #m2-setwin .m2-set-menus { margin: 14px 0 0; }
+  #m2-setwin > div:not(.m2-set-tools):not(.m2-set-ticks) { margin: 0 0 14px !important; }   /* one gap after every section, whatever order they come in (the sections' own and inline margins were set for their earlier places) */
   #m2-setwin .m2-set-row.m2-set-one { grid-template-columns: 1fr; }
   .m2-me-veil { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: center; }
   /* a question that guards a change of setup (Switch where maps are saved; core.js askOff): Cancel first and focused */
