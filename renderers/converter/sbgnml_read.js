@@ -443,7 +443,12 @@
       if (cls === 'terminal') kind = 'Tag';
       if (kind === null) { skip(cls, i); return; }
       sKids(g, 'port').forEach(function (p) { port.set(get(p, 'id'), i); atPort.set(get(p, 'id'), [num(get(p, 'x')), num(get(p, 'y'))]); });
-      var states = [], units = [], unitAt = [], svIds = [], stateWh = [], unitWh = [];
+      var states = [], units = [], unitAt = [], svIds = [], stateWh = [], unitWh = [], stateLook = [], unitLook = [];
+      var iconLook = function (c) {   // the icon's own look from the styles naming it: fill (white none), outline colour (black none), text colour (black none), text size, outline width
+        var ci = get(c, 'id'), fl = fill.has(ci) ? colour(fill.get(ci), defs) : null;
+        return { fill: fl && fl !== '#FFFFFF' ? fl : null, line: line.has(ci) ? colour(line.get(ci), defs) : null, text: tcolour.has(ci) ? textColour(tcolour.get(ci), defs) : null,
+                 font: font.has(ci) ? font.get(ci) : null, weight: weight.has(ci) ? weight.get(ci) : null };
+      };
       sKids(g, 'glyph').forEach(function (c) {
         var cb = sKid(c, 'bbox');
         var wh = cb && get(cb, 'w') && get(cb, 'h') && num(get(cb, 'w')) > 0 && num(get(cb, 'h')) > 0 ? [num(get(cb, 'w')), num(get(cb, 'h'))] : null;
@@ -451,9 +456,9 @@
           var st = sKid(c, 'state'), v = st ? get(st, 'value') || '' : '', vr = st ? get(st, 'variable') || '' : '';
           var cx = num(get(cb, 'x')) + num(get(cb, 'w')) / 2, cy = num(get(cb, 'y')) + num(get(cb, 'h')) / 2;
           states.push([v + (vr ? '@' + vr : ''), (cx - x - w / 2) / w, (cy - y - h / 2) / h]);
-          svIds.push(get(c, 'id')); stateWh.push(wh);
+          svIds.push(get(c, 'id')); stateWh.push(wh); stateLook.push(iconLook(c));
         } else if (get(c, 'class') === 'unit of information' && (label(c) || cls !== 'biological activity')) {
-          units.push(label(c)); unitWh.push(wh);
+          units.push(label(c)); unitWh.push(wh); unitLook.push(iconLook(c));
           unitAt.push(cb && w && h ? [(num(get(cb, 'x')) + num(get(cb, 'w')) / 2 - x - w / 2) / w, (num(get(cb, 'y')) + num(get(cb, 'h')) / 2 - y - h / 2) / h] : null);
         }
       });
@@ -491,7 +496,7 @@
       sKids(g, 'glyph').some(function (c) { if (weight.has(get(c, 'id')) && (get(c, 'class') === 'state variable' || get(c, 'class') === 'unit of information') && weight.get(get(c, 'id')) !== 1) { smallWeight = weight.get(get(c, 'id')); return true; } return false; });   // its border width where not 1 (Newt writes them)
       var d = { id: i, kind: kind, box: [x, y, w, h], parent: parent, labels: kind === 'Operator' ? [OPERATORS[cls]] : [label(g)],
         fill: colour(opt2(fill, oid), defs), grad: grads.get(opt2(fill, oid)) || null, line: colour(opt2(line, oid), defs), weight: opt2(weight, oid), states: states, units: units,
-        unit_at: unitAt, state_wh: stateWh, unit_wh: unitWh, count: / multimer$/.test(cls) ? (nn.length ? nn[0] : 2) : 1,
+        unit_at: unitAt, state_wh: stateWh, unit_wh: unitWh, state_look: stateLook, unit_look: unitLook, count: / multimer$/.test(cls) ? (nn.length ? nn[0] : 2) : 1,
         label_at: kind === 'Compartment' && lb ? [num(get(lb, 'x')) - x, num(get(lb, 'y')) - y] : null,
         label_wh: kind === 'Compartment' && lb && get(lb, 'w') && get(lb, 'h') && num(get(lb, 'w')) > 0 && num(get(lb, 'h')) > 0 ? [num(get(lb, 'w')), num(get(lb, 'h'))] : null,
         data: data, font: opt2(font, oid), text: textColour(opt2(tcolour, oid), defs),
@@ -652,8 +657,9 @@
     [['ng', 'node', 'nodegraphics'], ['res', 'graphml', 'resources'], ['eg', 'edge', 'edgegraphics']].forEach(function (x) { sub(rootEl, GNS, 'key', [['for', x[1]], ['id', x[0]], ['yfiles.type', x[2]]]); });
     var resources = [], rid = new Map(), size = {}, svTexts = [];
     N.forEach(function (d) { d.states.forEach(function (s) { svTexts.push(s[0]); }); });
-    function resource(kind, text, small, weight, wh) {   // one icon per kind, text, font size, border width and own size
-      var key = kind + '\u0000' + text + '\u0000' + small + '\u0000' + weight + '\u0000' + (wh ? wh.join(' ') : '');
+    function resource(kind, text, small, weight, wh, lk) {   // one icon per kind, text, font size, border width, own size and own colours (lk: fill, line, text; null each for the template's)
+      lk = lk || {};
+      var key = kind + '\u0000' + text + '\u0000' + small + '\u0000' + weight + '\u0000' + (wh ? wh.join(' ') : '') + (lk.fill || lk.line || lk.text ? '\u0000' + [lk.fill, lk.line, lk.text].join(' ') : '');
       if (!rid.has(key)) {
         var c = copy(t.res[kind]), r = c.el; rid.set(key, String(rid.size + 1)); r.setAttribute('id', rid.get(key));
         var gn = ydown(r, 'GenericNode'), k = (small || 10) / 10, w, h;
@@ -663,7 +669,10 @@
         yk(gn, 'Geometry').setAttribute('width', repr(w)); yk(gn, 'Geometry').setAttribute('height', repr(h));
         if (small) yk(gn, 'NodeLabel').setAttribute('fontSize', pctg(small));
         if (weight) yk(gn, 'BorderStyle').setAttribute('width', repr(weight));
+        if (lk.fill) yk(gn, 'Fill').setAttribute('color', lk.fill);
+        if (lk.line) yk(gn, 'BorderStyle').setAttribute('color', lk.line);
         label(yk(gn, 'NodeLabel'), text, w, h, k * 10 / 14);
+        if (lk.text) yk(gn, 'NodeLabel').setAttribute('textColor', lk.text);
         size[rid.get(key)] = [w, h];
         resources.push(c);
       }
@@ -734,10 +743,11 @@
           : [['class', 'java.lang.String'], ['name', 'com.yworks.sbgn.style.orientation'], ['value', d.way]]);
       }
       var own = function (l, k) { return l && k < l.length ? l[k] : null; };
-      var icons = d.states.map(function (s, k) { return ['StateVariable', s[0], s[1], s[2], own(d.state_wh, k)]; }).concat(unitPlaces(d).map(function (u, k) { return ['UnitOfInformation', u[0], u[1], u[2], own(d.unit_wh, k)]; }));
+      var icons = d.states.map(function (s, k) { return ['StateVariable', s[0], s[1], s[2], own(d.state_wh, k), own(d.state_look, k)]; }).concat(unitPlaces(d).map(function (u, k) { return ['UnitOfInformation', u[0], u[1], u[2], own(d.unit_wh, k), own(d.unit_look, k)]; }));
       icons.forEach(function (ic) {
-        var c = copy(t.icon), il = c.el;
-        il.setAttribute('iconData', resource(ic[0], ic[1], d.small, d.small_weight, ic[4]));
+        var c = copy(t.icon), il = c.el, lk = ic[5] || {};
+        // its own text size and outline width where its style gives them (an outline of 1 the template's), else the glyph's icons' (small)
+        il.setAttribute('iconData', resource(ic[0], ic[1], lk.font != null ? lk.font : d.small, lk.weight != null ? (lk.weight === 1 ? null : lk.weight) : d.small_weight, ic[4], lk));
         var p = ydown(il, 'SmartNodeLabelModelParameter');
         p.setAttribute('nodeRatioX', repr(ic[2])); p.setAttribute('nodeRatioY', repr(ic[3]));
         var sz = size[il.getAttribute('iconData')], iw = sz[0], ih = sz[1];

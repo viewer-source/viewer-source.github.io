@@ -860,12 +860,13 @@
       if (u != null && KPLAIN.test(c) && !/ multimer$|^perturbing agent$/.test(c) && actCls(u) !== c) { T.set(S.glyph[id].el, 'class', actCls(u)); unitCls[id] = 1; }
     });
     var close = function (a, b) { return Math.abs(a - b) < 1e-6; };   // (used by the names below too)
-    var iconsOf = function (id, kind) {   // [text, rx, ry] of a node's state variables (or units of information) in the GraphML
+    var iconsOf = function (id, kind) {   // [text, rx, ry, w, h, resource] of a node's state variables (or units of information) in the GraphML
       return labelsOf(G, id).icons.filter(function (q) { return q[1].kind === (kind || 'StateVariable'); }).map(function (q) {
         var p = q[0].getElementsByTagNameNS(YNS, 'SmartNodeLabelModelParameter')[0];
-        return [q[1].text || '', F(p.getAttribute('nodeRatioX')), F(p.getAttribute('nodeRatioY'))];
+        return [q[1].text || '', F(p.getAttribute('nodeRatioX')), F(p.getAttribute('nodeRatioY')), F(q[0].getAttribute('width')), F(q[0].getAttribute('height')), q[1]];
       });
     };
+    var resized = function (cb, q) { return !af && q[3] > 0 && q[4] > 0 && (Math.abs(F(cb.getAttribute('w')) - q[3]) > 0.005 || Math.abs(F(cb.getAttribute('h')) - q[4]) > 0.005); };   // an icon given its own size in the editor (iconProps; Process Description: an Activity Flow activity's unit is placed by afUnitBox)
     // an activity's unit of information made another or taken off in the editor (activity()): its entity, its box where
     // the editor draws it (afUnitBox), a unit given where it had none; written below, not mapped with the glyph
     // Under AF the unit's text too (text allowed in an activity's unit, as SBGN-ML keeps it, libsbgn's
@@ -900,7 +901,7 @@
         var cb = have[j] && kid(have[j], 'bbox'), B = g.box;
         if (!cb) return;
         var rx = (F(cb.getAttribute('x')) + F(cb.getAttribute('w')) / 2 - B[0] - B[2] / 2) / B[2], ry = (F(cb.getAttribute('y')) + F(cb.getAttribute('h')) / 2 - B[1] - B[3] / 2) / B[3];
-        if (!close(rx, q[1]) || !close(ry, q[2])) svMoved.add(cb);
+        if (!close(rx, q[1]) || !close(ry, q[2]) || resized(cb, q)) svMoved.add(cb);
       });
       if (uChanged[id]) return;   // units written whole below
       var hu = unitsOf(g.el);
@@ -910,7 +911,7 @@
         var N = n.box, sized = !close(B[2], N[2]) || !close(B[3], N[3]), ab = af && (sized || aChanged[id] != null) && g.el.getAttribute('class') === 'biological activity' && fileUnit(g.el) ? afUnitBox(N, fileUnit(g.el), unitText(hu[j])) : null;
         if (ab && close(q[1], (ab[0] + ab[2] / 2 - N[0] - N[2] / 2) / N[2]) && close(q[2], (ab[1] + ab[3] / 2 - N[1] - N[3] / 2) / N[3])) return;   // a resized activity's unit, or one set, at its place (resize and activity() put it at afUnitBox): placed below as such, not moved along the border
         var rx = (F(cb.getAttribute('x')) + F(cb.getAttribute('w')) / 2 - B[0] - B[2] / 2) / B[2], ry = (F(cb.getAttribute('y')) + F(cb.getAttribute('h')) / 2 - B[1] - B[3] / 2) / B[3];
-        if (!close(rx, q[1]) || !close(ry, q[2])) { svMoved.add(cb); uMovedTo.set(cb, q); }
+        if (!close(rx, q[1]) || !close(ry, q[2]) || resized(cb, q)) { svMoved.add(cb); uMovedTo.set(cb, q); }
       });
     });
     // a compartment's name put in another of its places in the editor (nameAt), or its compartment resized: its bbox
@@ -973,18 +974,23 @@
       return [b[0] + b[2] / 2 + rx * b[2] - sw / 2, b[1] + b[3] / 2 + ry * b[3] - 7.5, sw, 15];
     };
     var bboxXml = function (b) { return '<' + pre + 'bbox x="' + num(b[0]) + '" y="' + num(b[1]) + '" w="' + num(b[2]) + '" h="' + num(b[3]) + '"/>'; };
+    var madeIc = [];   // the icons written new: [id, its icon in the GraphML (iconsOf), kind], for their looks below
+    var ownBox = function (b, q) { return q && q[3] > 0 && q[4] > 0 && (Math.abs(q[3] - b[2]) > 0.01 || Math.abs(q[4] - b[3]) > 0.01) ? [b[0] + b[2] / 2 - q[3] / 2, b[1] + b[3] / 2 - q[4] / 2, q[3], q[4]] : b; };   // the size given in the editor (iconProps), its centre the made one's
     var svXml = function (gid, k, q, b, ind) {
       var v = q[0].split('@'), val = v.shift(), vr = v.join('@'), sid = gid + '_sv' + k, j = 0;
       while (S.glyph[sid] || S.port[sid] || S.arc[sid] || was.indexOf(sid) >= 0) sid = gid + '_sv' + k + '_' + (++j);
+      madeIc.push([sid, q, 'state variable']);
       return '\n' + ind + '<' + pre + 'glyph class="state variable" id="' + esc(sid) + '">\n' + ind + '  <' + pre + 'state value="' + esc(val) + '"' + (vr ? ' variable="' + esc(vr) + '"' : '') + '/>\n' +
-        ind + '  ' + bboxXml(svBox(q[0], b, q[1], q[2])) + '\n' + ind + '</' + pre + 'glyph>';
+        ind + '  ' + bboxXml(ownBox(svBox(q[0], b, q[1], q[2]), q)) + '\n' + ind + '</' + pre + 'glyph>';
     };
-    var uiXml = function (gid, k, txt, b, ind) {   // a unit of information as sbgnml.write writes it
+    var uiXml = function (gid, k, txt, b, ind, q) {   // a unit of information as sbgnml.write writes it (q: its icon in the GraphML)
       var uid = gid + '_ui' + k, j = 0;
       while (S.glyph[uid] || S.port[uid] || S.arc[uid] || was.indexOf(uid) >= 0) uid = gid + '_ui' + k + '_' + (++j);
+      if (q) madeIc.push([uid, q, 'unit of information']);
       return '\n' + ind + '<' + pre + 'glyph class="unit of information" id="' + esc(uid) + '">\n' + ind + '  <' + pre + 'label text="' + esc(txt) + '"/>\n' +
-        ind + '  ' + bboxXml(b) + '\n' + ind + '</' + pre + 'glyph>';
+        ind + '  ' + bboxXml(ownBox(b, q)) + '\n' + ind + '</' + pre + 'glyph>';
     };
+    var iconLists = [];   // per glyph, its icons in the file's order: [id, its icon in the GraphML, kind, the file's element or null for a new one]
     var actUnitXml = function (gid, unit, b, ind, keep, txt) { return actUnitTag(S, was, pre, gid, unit, b, ind, keep, txt); };
     Object.keys(aChanged).forEach(function (id) {
       var g = S.glyph[id], want = aChanged[id], b = G.node[id].box, u = kids(g.el, 'glyph').filter(function (c) { return c.getAttribute('class') === 'unit of information'; })[0];
@@ -1026,13 +1032,14 @@
       if (nowCls && nowCls !== cls && !unitCls[id]) T.set(g.el, 'class', nowCls);
       var have = kids(g.el, 'glyph').filter(function (c) { return c.getAttribute('class') === 'state variable'; }), more = '';
       var icons = iconsOf(id), hu = unitsOf(g.el), ui = iconsOf(id, 'UnitOfInformation'), cutEls = [];
+      madeIc = [];
       have.slice(icons.length).forEach(function (c) { T.cut(c); cutEls.push(c); });   // deleted in the editor
       var moreU = '';
       if (uChanged[id]) {   // units of information: their text, all placed as the converter draws them, new ones written
         hu.slice(ui.length).forEach(function (c) { T.cut(c); cutEls.push(c); });
         ui.forEach(function (q, k) {
           var ub = uBoxAt(q[0], n.box, q[1], q[2]);
-          if (k >= hu.length) { moreU += uiXml(id, k, q[0], ub, T.indent(g.bbox)); return; }
+          if (k >= hu.length) { moreU += uiXml(id, k, q[0], ub, T.indent(g.bbox), q); return; }
           var cb2 = kid(hu[k], 'bbox'), lab2 = kid(hu[k], 'label');
           if (unitText(hu[k]) !== q[0]) {
             if (lab2) T.set(lab2, 'text', q[0]);
@@ -1043,20 +1050,33 @@
           if (!close(F(cb2.getAttribute('h')), ub[3])) T.set(cb2, 'h', num(ub[3]));
         });
       }
-      hu.forEach(function (c) {   // a unit moved along the border: its box centred there, its size kept
+      hu.forEach(function (c) {   // a unit moved along the border: its box centred there, its size kept (or the one given in the editor)
         var cb = kid(c, 'bbox'), q = cb && uMovedTo.get(cb);
-        if (q) setXY(cb, [n.box[0] + (0.5 + q[1]) * n.box[2] - F(cb.getAttribute('w')) / 2, n.box[1] + (0.5 + q[2]) * n.box[3] - F(cb.getAttribute('h')) / 2]);
+        if (!q) return;
+        var uw = F(cb.getAttribute('w')), uh = F(cb.getAttribute('h'));
+        if (resized(cb, q)) { uw = q[3]; uh = q[4]; T.set(cb, 'w', num(uw)); T.set(cb, 'h', num(uh)); }
+        setXY(cb, [n.box[0] + (0.5 + q[1]) * n.box[2] - uw / 2, n.box[1] + (0.5 + q[2]) * n.box[3] - uh / 2]);
       });
       icons.forEach(function (q, j) {
         if (j >= have.length) { more += svXml(id, j, q, n.box, T.indent(g.bbox)); return; }
         var cb = kid(have[j], 'bbox');
-        if (svMoved.has(cb)) { var nb = svBox(q[0], n.box, q[1], q[2]), w0 = F(cb.getAttribute('w')), h0 = F(cb.getAttribute('h')); setXY(cb, [nb[0] + nb[2] / 2 - w0 / 2, nb[1] + nb[3] / 2 - h0 / 2]); }
+        if (svMoved.has(cb)) {
+          var nb = svBox(q[0], n.box, q[1], q[2]), w0 = F(cb.getAttribute('w')), h0 = F(cb.getAttribute('h'));
+          if (resized(cb, q)) { w0 = q[3]; h0 = q[4]; T.set(cb, 'w', num(w0)); T.set(cb, 'h', num(h0)); }   // its own size (iconProps)
+          setXY(cb, [nb[0] + nb[2] / 2 - w0 / 2, nb[1] + nb[3] / 2 - h0 / 2]);
+        }
         var st = kid(have[j], 'state'), v = q[0].split('@'), val = v.shift(), vr = v.join('@');
         if ((st ? svText(st.getAttribute('value'), st.getAttribute('variable')) : '') === q[0]) return;   // no state element reads as empty (sbgnml.read)
         if (!st) { var at2 = T.at.get(kid(have[j], 'bbox'))[0]; T.ed.push([at2, at2, '<' + pre + 'state value="' + esc(val) + '"' + (vr ? ' variable="' + esc(vr) + '"' : '') + '/>\n' + T.indent(kid(have[j], 'bbox'))]); return; }
         T.set(st, 'value', val);
         if (vr) T.set(st, 'variable', vr); else T.unset(st, 'variable');
       });
+      if (!af && g.el.getAttribute('class') !== 'biological activity') {   // its icons in the file's order, then the new ones (written after them), for their looks
+        var keptIc = have.slice(0, icons.length).map(function (c, j) { return [c.getAttribute('id'), icons[j], 'state variable', c]; })
+          .concat(hu.slice(0, ui.length).map(function (c, j) { return [c.getAttribute('id'), ui[j], 'unit of information', c]; }))
+          .filter(function (e) { return e[0] && cutEls.indexOf(e[3]) < 0; }).sort(function (x, y) { return T.at.get(x[3])[0] - T.at.get(y[3])[0]; });
+        iconLists.push(keptIc.concat(madeIc.map(function (m) { return [m[0], m[1], m[2], null]; })));
+      }
       if (more || moreU) {   // after the last state variable or unit of information that stays, else after the bbox
         var lastKid = have.concat(hu).filter(function (c) { return cutEls.indexOf(c) < 0; }).sort(function (x, y) { return T.at.get(y)[0] - T.at.get(x)[0]; })[0];
         var e1 = T.end(lastKid || g.bbox); T.ed.push([e1, e1, more + moreU]);
@@ -1120,15 +1140,18 @@
       var L = labelsOf(G, id), name = L.main && !PROC.test(cls) ? ownText(L.main) : '', lk = lookG(G, id);   // a process's sign is its class, no label
       if (GATES.test(cls)) name = /^(equivalence|delay)$/.test(cls) ? '' : GATE[cls];   // a gate's label as sbgnml.write writes it (none on the equivalence, the spec 2.9.4, nor on a delay: its class says it)
       var fu = iconsOf(id, 'UnitOfInformation');
+      madeIc = [];
       var xml = '\n' + ind0 + '<' + pre + 'glyph class="' + cls + (isMulti(G, id) && MULTI.test(cls) ? ' multimer' : '') + '" id="' + esc(id) + '"' + (cref ? ' compartmentRef="' + esc(cref) + '"' : '') + (cls === 'tag' ? ' orientation="' + wayOf(n.geo.parentNode) + '"' : '') + '>' +
         (name ? '\n' + ind0 + '  <' + pre + 'label text="' + esc(name) + '"' + (cls === 'compartment' && labelBbox(id) ? '>\n' + ind0 + '    ' + labelBbox(id) + '\n' + ind0 + '  </' + pre + 'label>' : '/>') : '') + '\n' + ind0 + '  ' + bboxXml(n.box) +
         (act != null ? (act || (fu[0] && fu[0][0]) ? actUnitXml(id, act, n.box, ind0 + '  ', null, fu[0] ? fu[0][0] : '') : '') :   // under AF no state variables, one unit with its text
         iconsOf(id).map(function (q, k) { return svXml(id, k, q, n.box, ind0 + '  '); }).join('') +
-        fu.map(function (q, k) { return uiXml(id, k, q[0], uBoxAt(q[0], n.box, q[1], q[2]), ind0 + '  '); }).join('')) + (termXml[id] || '') + '\n' + ind0 + '</' + pre + 'glyph>';
+        fu.map(function (q, k) { return uiXml(id, k, q[0], uBoxAt(q[0], n.box, q[1], q[2]), ind0 + '  ', q); }).join('')) + (termXml[id] || '') + '\n' + ind0 + '</' + pre + 'glyph>';
+      if (act == null && madeIc.length) iconLists.push(madeIc.map(function (m) { return [m[0], m[1], m[2], null]; }));
       if (cls === 'compartment') front += xml; else fresh += xml;   // a compartment before the glyphs, as the editor draws it under them
       var lf = L.main ? F(L.main.getAttribute('fontSize')) || 12 : null, own = lf != null && (NAMED.test(cls) ? lf !== mapFont() : GLT.test(cls) && lf !== gateFont());   // a font of its own, not the map's (a gate's letters: not the converter's)
       if (lk.fill || lk.line || lk.width !== 1 || own || lk.text || lk.bold) looks.set(id, { fill: lk.fill, line: lk.line, width: lk.width, font: L.main ? lf : null, text: lk.text, bold: lk.bold, cls: cls, fresh: true, own: own });
     });
+    iconLists.forEach(function (list) { iconLooks(list, St, looks); });   // the icons' own looks (iconProps): written where the reader would draw them otherwise
     var ext = restyle0(S, T, St, looks, pre);   // a render extension written for an empty <map/>: put into it below
     if (front && tops.length) { var f0 = T.at.get(tops[0])[0]; T.ed.push([f0, f0, front.replace(/^\n\s*/, '') + '\n' + T.indent(tops[0])]); }
     else fresh = front + fresh;
@@ -1586,28 +1609,33 @@
       '                  <y:SmartNodeLabelModelParameter labelRatioX="0.0" labelRatioY="0.0" nodeRatioX="' + repr(rx) + '" nodeRatioY="' + repr(ry) + '" offsetX="0.0" offsetY="0.0" upX="0.0" upY="-1.0"/>\n' +
       '                </y:ModelParameter>\n              </y:NodeLabel>';
   }
-  function resources(G) {   // the GraphML's shared icons: id -> { kind, text, size, font }
+  function resources(G) {   // the GraphML's shared icons: id -> { kind, text, size, font, look, tcol (its text colour, null black) }
     var out = {};
     Array.prototype.forEach.call(G.doc.getElementsByTagNameNS(YNS, 'Resource'), function (r) {
       var gn = r.getElementsByTagNameNS(YNS, 'GenericNode')[0], l = gn && kid(gn, 'NodeLabel'), geo = gn && kid(gn, 'Geometry');
       if (!gn || !l || !geo) return;
-      out[r.getAttribute('id')] = { el: r, kind: (gn.getAttribute('configuration') || '').replace('com.yworks.sbgn.', ''), text: ownText(l), font: l.getAttribute('fontSize'), size: [F(geo.getAttribute('width')), F(geo.getAttribute('height'))], look: iconLook(gn) };
+      out[r.getAttribute('id')] = { el: r, kind: (gn.getAttribute('configuration') || '').replace('com.yworks.sbgn.', ''), text: ownText(l), font: l.getAttribute('fontSize'), size: [F(geo.getAttribute('width')), F(geo.getAttribute('height'))], look: iconLook(gn), tcol: textCol(l) };
     });
     return out;
   }
   var ICON_LOOK = '<y:Fill color="#FFFFFF" transparent="false"/>\n            <y:BorderStyle color="#000000" type="line" width="1.0"/>';   // a new icon's fill and border
+  function textCol(l) { var c = ((l && l.getAttribute('textColor')) || '#000000').toUpperCase().slice(0, 7); return c === '#000000' ? null : c; }   // an icon's text colour, null for black
+  function plainLook(look) {   // an icon's fill white and border black (its width any): what a new icon of the node may share
+    var f = /<y:Fill\b[^>]*\scolor="([^"]*)"/.exec(look || ''), b = /<y:BorderStyle\b[^>]*\scolor="([^"]*)"/.exec(look || '');
+    return (!f || /^#FFFFFF(FF)?$/i.test(f[1])) && (!b || /^#000000(FF)?$/i.test(b[1])) && !/color2=/.test(look || '');
+  }
   function iconLook(gn) {   // an icon's fill and border as written in a new one, from its realizer's own
     var f = kid(gn, 'Fill'), b = kid(gn, 'BorderStyle'), a = function (el, ks) { return ks.filter(function (k) { return el.hasAttribute(k); }).map(function (k) { return ' ' + k + '="' + esc(el.getAttribute(k)) + '"'; }).join(''); };
     return (f ? '<y:Fill' + a(f, ['color', 'color2', 'transparent']) + '/>' : '') + (f && b ? '\n            ' : '') + (b ? '<y:BorderStyle' + a(b, ['color', 'type', 'width']) + '/>' : '');
   }
   // a state variable's icon of that text (shared, as yEd shares them): its id, the text with the icon added when new
-  function svIcon(t, text, opt, small, kind, look, file) {   // small: the node's icons' own font size (a Newt map's), else 10; kind: UnitOfInformation, else a state variable; look: the fill and border of the icon it replaces (iconLook), else a new one's; file: an SBGN-ML map's, a new one at the box the writer writes (svBox, uBoxAt), else the GraphML's shared size
+  function svIcon(t, text, opt, small, kind, look, file, tcol, exact) {   // tcol: its text colour (null black); exact: only an icon of that very look shared (iconProps)   // small: the node's icons' own font size (a Newt map's), else 10; kind: UnitOfInformation, else a state variable; look: the fill and border of the icon it replaces (iconLook), else a new one's; file: an SBGN-ML map's, a new one at the box the writer writes (svBox, uBoxAt), else the GraphML's shared size
     kind = kind || 'StateVariable'; look = look || ICON_LOOK;
     var G = gml(t, opt), R = resources(G), id = null, max = 0, fs = small ? String(small) : '10', k = (small || 10) / 10;
     var svTexts = function () { return Object.keys(R).filter(function (q) { return R[q].kind === 'StateVariable'; }).map(function (q) { return R[q].text || ''; }); };
     var want = Array.isArray(file) ? file : file ? (kind === 'UnitOfInformation' ? [Math.max(3, text.length) * 7, 15] : [Math.round(stateWidth(svTexts().concat([text]), text) * 15 / 18 * 100) / 100, 15]) : null;   // the writer's box (svBox, uBoxAt), or the size asked
     var fits = function (q) { return !want || (Math.abs(R[q].size[0] - want[0]) < 1e-6 && Math.abs(R[q].size[1] - want[1]) < 1e-6); };   // an SBGN-ML map's icon of that text at another size (another glyph's own) is not taken
-    Object.keys(R).forEach(function (q) { max = Math.max(max, parseInt(q, 10) || 0); if (R[q].kind === kind && R[q].text === text && R[q].font === fs && (look === ICON_LOOK || R[q].look === look) && fits(q)) id = id || q; });
+    Object.keys(R).forEach(function (q) { max = Math.max(max, parseInt(q, 10) || 0); if (R[q].kind === kind && R[q].text === text && R[q].font === fs && (look === ICON_LOOK && !exact ? plainLook(R[q].look) : R[q].look === look) && (R[q].tcol || null) === (tcol || null) && fits(q)) id = id || q; });
     if (id) return [id, t, R[id].size];
     var sz = want ? want : kind === 'UnitOfInformation' ? [Math.ceil(Math.max(text.length, 3) * ICON_CHAR * k + 8 * k), 16 * k] : svSize(text, k, Object.keys(R).filter(function (q) { return R[q].kind === 'StateVariable'; }).map(function (q) { return R[q].text || ''; })), b = labelBox(text, sz[0], sz[1], k * 10 / 14);
     // the next number no icon has: an icon with no label or box of its own (glycogen maps) is not in R, and its number
@@ -1617,7 +1645,7 @@
     var res = '<y:Resource id="' + id + '">\n        <yed:NodeRealizerIcon>\n          <y:GenericNode configuration="com.yworks.sbgn.' + kind + '">\n' +
       '            <y:Geometry height="' + repr(sz[1]) + '" width="' + repr(sz[0]) + '" x="0.0" y="0.0"/>\n            ' + look + '\n' +
       '            <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="' + fs + '" fontStyle="plain" hasBackgroundColor="false" hasLineColor="false" height="' + repr(b[1]) +
-      '" horizontalTextPosition="center" iconTextGap="4" modelName="custom" textColor="#000000" verticalTextPosition="center" visible="true" width="' + repr(b[0]) + '" x="' + repr(b[2]) +
+      '" horizontalTextPosition="center" iconTextGap="4" modelName="custom" textColor="' + (tcol || '#000000') + '" verticalTextPosition="center" visible="true" width="' + repr(b[0]) + '" x="' + repr(b[2]) +
       '" xml:space="preserve" y="' + repr(b[3]) + '" hasText="' + (text ? 'true' : 'false') + '">' + esc(text) + LM +
       '<y:ModelParameter><y:SmartNodeLabelModelParameter labelRatioX="0.0" labelRatioY="0.0" nodeRatioX="0.0" nodeRatioY="0.0" offsetX="0.0" offsetY="0.0" upX="0.0" upY="-1.0"/></y:ModelParameter></y:NodeLabel>\n' +
       '          </y:GenericNode>\n        </yed:NodeRealizerIcon>\n      </y:Resource>';
@@ -1770,7 +1798,7 @@
   function iconsFrom(g, gr, opt) {
     var G = gml(g, opt), H = gml(gr, opt), R = G.R = resources(G), Q = H.R = resources(H), T = null, Th = null, add = [];
     var near = function (a, b) { return Math.abs(a - b) < 1e-6; };
-    var same = function (a, b) { return a.kind === b.kind && a.text === b.text && a.font === b.font && a.look === b.look && near(a.size[0], b.size[0]) && near(a.size[1], b.size[1]); };
+    var same = function (a, b) { return a.kind === b.kind && a.text === b.text && a.font === b.font && a.look === b.look && (a.tcol || null) === (b.tcol || null) && near(a.size[0], b.size[0]) && near(a.size[1], b.size[1]); };
     var taken = {}, max = 0;
     Array.prototype.forEach.call(G.doc.getElementsByTagNameNS(YNS, 'Resource'), function (q) { var r = q.getAttribute('id'); taken[r] = 1; max = Math.max(max, parseInt(r, 10) || 0); });
     var rid = function (q) {
@@ -1780,7 +1808,7 @@
       var nx = max + 1; while (taken[String(nx)]) nx++; taken[String(nx)] = 1; max = nx;
       var s = Th.at.get(q.el);
       add.push(gr.slice(s[0], Th.end(q.el)).replace(/^(<y:Resource\b[^>]*?\sid=")[^"]*"/, '$1' + nx + '"'));
-      R[String(nx)] = { kind: q.kind, text: q.text, font: q.font, size: q.size, look: q.look };
+      R[String(nx)] = { kind: q.kind, text: q.text, font: q.font, size: q.size, look: q.look, tcol: q.tcol };
       return String(nx);
     };
     G.ids.forEach(function (id) {
@@ -1855,7 +1883,7 @@
   function stateValue(t, id, j, value, opt, kind) {   // the icon's fill and border kept (a Newt map's from its style)
     kind = kind || 'StateVariable';
     var G0 = gml(t, opt), q0 = G0.node[id] && labelsOf(G0, id).icons.filter(function (x) { return x[1].kind === kind; })[j];
-    var r = svIcon(t, value, opt, smallOf(t, id, opt, G0), kind, q0 && q0[1].look, fileOf(opt) && q0 ? [F(q0[0].getAttribute('width')), F(q0[0].getAttribute('height'))] : fileOf(opt)); t = r[1];   // on an SBGN-ML map its box kept, as the writer keeps a glyph's own
+    var r = svIcon(t, value, opt, q0 && q0[1].font ? F(q0[1].font) : smallOf(t, id, opt, G0), kind, q0 && q0[1].look, fileOf(opt) && q0 ? [F(q0[0].getAttribute('width')), F(q0[0].getAttribute('height'))] : fileOf(opt), q0 && q0[1].tcol); t = r[1];   // on an SBGN-ML map its box kept, as the writer keeps a glyph's own; its own text size and colour kept
     var G = gml(t, opt), n = G.node[id], L = n && labelsOf(G, id), q = L && L.icons.filter(function (x) { return x[1].kind === kind; })[j];
     if (!q) return t;
     var T = new Tags(t, G.doc), p = q[0].getElementsByTagNameNS(YNS, 'SmartNodeLabelModelParameter')[0];
@@ -1863,6 +1891,97 @@
     T.set(q[0], 'iconData', r[0]); T.set(q[0], 'width', repr(r[2][0])); T.set(q[0], 'height', repr(r[2][1]));
     T.set(q[0], 'x', repr((0.5 + rx) * w - r[2][0] / 2)); T.set(q[0], 'y', repr((0.5 + ry) * h - r[2][1] / 2));
     return T.text();
+  }
+  // ---------- an icon's own look (Properties of a state variable or unit of information selected alone): its size, fill,
+  // outline colour and width, text colour and size. In the editor's GraphML an icon resource of its own (shared only
+  // with icons of the very same look, as yEd shares them); in the SBGN-ML file the icon glyph's own bbox and a render
+  // style naming its id (fill, stroke, stroke-width, font-color, font-size, as Newt writes them), read back by
+  // sbgnml_read per icon
+  function hexUp(c, d) { c = (c || d).toUpperCase(); return c.length === 9 && /FF$/.test(c) ? c.slice(0, 7) : c; }
+  function iconLookOf(q) {   // q: an icon resource (resources()) -> { fill, line, width, text, font } as drawn
+    var gn = q.el.getElementsByTagNameNS(YNS, 'GenericNode')[0], fl = kid(gn, 'Fill'), bs = kid(gn, 'BorderStyle'), l = kid(gn, 'NodeLabel');
+    return { fill: fl && fl.getAttribute('hasColor') !== 'false' ? hexUp(fl.getAttribute('color'), '#FFFFFF') : '#FFFFFF', line: bs ? hexUp(bs.getAttribute('color'), '#000000') : '#000000',
+             width: bs && bs.getAttribute('width') ? F(bs.getAttribute('width')) : 1, text: textCol(l) || '#000000', font: F(q.font) || 10 };
+  }
+  function sameLook(a, b) { return a.fill === b.fill && a.line === b.line && a.text === b.text && Math.abs(a.width - b.width) < 1e-6 && Math.abs(a.font - b.font) < 1e-6; }
+  // the size a new icon of that text gets on the map: on an SBGN-ML map the box the writer gives a new one (svBox: the
+  // state variables on the map's width at 15 high; uBoxAt), else newIconSize
+  function madeSize(t, G, text, kind, opt) {
+    if (!fileOf(opt)) return newIconSize(t, text, kind, opt);
+    if (kind === 'UnitOfInformation') return [Math.max(3, text.length) * 7, 15];
+    var texts = []; G.ids.forEach(function (id) { if (G.node[id]) labelsOf(G, id).icons.forEach(function (q) { if (q[1].kind === 'StateVariable') texts.push(q[1].text || ''); }); });
+    return [Math.round(stateWidth(texts, text) * 15 / 18 * 100) / 100, 15];
+  }
+  //   iconProps(g, id, j, kind, o) -> g with node id's j-th state variable (kind UnitOfInformation: unit of information)
+  //   given o: any of w, h (its size, its centre kept), fill, line (the outline's colour), width (the outline's), text (the
+  //   text's colour), font (the text's size); a colour null for the default (fill white, outline and text black). o null:
+  //   Back to default, its size the one a new icon of its text gets on the map (madeSize), the rest kept
+  function iconProps(t, id, j, kind, o, opt) {
+    kind = kind || 'StateVariable';
+    var G = gml(t, opt), n = G.node[id], q = n && labelsOf(G, id).icons.filter(function (x) { return x[1].kind === kind; })[j];
+    if (!q || !q[1].el) return t;
+    var cur = iconLookOf(q[1]), lk = Object.assign({}, cur), text = q[1].text || '', size = [F(q[0].getAttribute('width')), F(q[0].getAttribute('height'))];
+    if (o === null) size = madeSize(t, G, text, kind, opt);
+    else {
+      o = o || {};
+      if (F(o.w) > 0) size[0] = F(o.w);
+      if (F(o.h) > 0) size[1] = F(o.h);
+      [['fill', '#FFFFFF'], ['line', '#000000'], ['text', '#000000']].forEach(function (k) { if (k[0] in o && (o[k[0]] === null || /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(o[k[0]] || ''))) lk[k[0]] = hexUp(o[k[0]], k[1]); });
+      if (F(o.width) > 0) lk.width = F(o.width);
+      if (F(o.font) > 0) lk.font = F(o.font);
+    }
+    var same = sameLook(lk, cur);
+    if (same && Math.abs(size[0] - q[1].size[0]) < 1e-6 && Math.abs(size[1] - q[1].size[1]) < 1e-6 && Math.abs(size[0] - F(q[0].getAttribute('width'))) < 1e-6 && Math.abs(size[1] - F(q[0].getAttribute('height'))) < 1e-6) return t;
+    var look = same ? q[1].look : '<y:Fill color="' + lk.fill + '" transparent="false"/>\n            <y:BorderStyle color="' + lk.line + '" type="line" width="' + repr(lk.width) + '"/>';
+    var r = svIcon(t, text, opt, lk.font, kind, look, size, lk.text === '#000000' ? null : lk.text, true); t = r[1];
+    var G2 = gml(t, opt), l = labelsOf(G2, id).icons.filter(function (x) { return x[1].kind === kind; })[j][0], b = G2.node[id].box, T = new Tags(t, G2.doc);
+    var p = l.getElementsByTagNameNS(YNS, 'SmartNodeLabelModelParameter')[0], rx = F(p.getAttribute('nodeRatioX')), ry = F(p.getAttribute('nodeRatioY'));
+    T.set(l, 'iconData', r[0]); T.set(l, 'width', repr(size[0])); T.set(l, 'height', repr(size[1]));
+    T.set(l, 'x', repr((0.5 + rx) * b[2] - size[0] / 2)); T.set(l, 'y', repr((0.5 + ry) * b[3] - size[1] / 2));
+    return T.text();
+  }
+  //   iconPropsOf(g, id, j, kind) -> { w, h, fill, line, width, text, font } of that icon as drawn (null: no such icon)
+  function iconPropsOf(t, id, j, kind, opt) {
+    var G = gml(t, opt), q = G.node[id] && labelsOf(G, id).icons.filter(function (x) { return x[1].kind === (kind || 'StateVariable'); })[j];
+    if (!q || !q[1].el) return null;
+    return Object.assign({ w: F(q[0].getAttribute('width')), h: F(q[0].getAttribute('height')) }, iconLookOf(q[1]));
+  }
+  // the writer's part: for one glyph's icons in the file's order ([id, its icon (write0's iconsOf), kind, the file's
+  // element or null for a new one]), the look each is drawn with in the editor set into looks wherever the reader would
+  // draw the file otherwise. The reader takes an icon's own style, else the glyph's icons' text size (the first icon
+  // with one) and outline width (the first with one other than 1): an icon given its own look can change that for the
+  // others, so they are checked again until none changes, each written whole (a size and a width always)
+  function iconLooks(list, St, looks) {
+    var gl = list.map(function (e) { return e[1][5] && e[1][5].el ? iconLookOf(e[1][5]) : null; });
+    var own = list.map(function (e) {
+      var o = {};
+      if (e[3]) St.forEach(function (st) {
+        if (!st.plain || st.ids.indexOf(e[0]) < 0) return;
+        if (st.has.fill) o.fill = st.fill;
+        if (st.has.line) o.line = st.line;
+        if (st.has.width && st.width != null) o.width = st.width;
+        if (st.has.font && st.font != null) o.font = st.font;
+        if (st.has.text) o.text = st.text;
+      });
+      if (o.text && /^#[0-9A-F]{3}$/.test(o.text)) o.text = '#' + o.text.slice(1).replace(/./g, '$&$&');
+      return o;
+    });
+    var set = {};
+    for (var pass = 0; pass <= list.length; pass++) {
+      var eff = function (k) { return set[k] ? gl[k] : own[k]; }, small = null, sw = null, changed = false;
+      list.forEach(function (e, k) { var o = eff(k); if (small == null && o.font != null) small = o.font; if (sw == null && o.width != null && o.width !== 1) sw = o.width; });
+      list.forEach(function (e, k) {
+        if (set[k] || !gl[k]) return;
+        var o = own[k], fill = o.fill && o.fill.indexOf('>') < 0 ? o.fill : null;
+        var rd = { fill: fill || '#FFFFFF', line: o.line || '#000000', text: o.text || '#000000', font: o.font != null ? o.font : small != null ? small : 10, width: o.width != null ? o.width : sw != null ? sw : 1 };
+        if (!sameLook(rd, gl[k])) { set[k] = 1; changed = true; }
+      });
+      if (!changed) break;
+    }
+    Object.keys(set).forEach(function (k) {
+      var a = gl[k];
+      looks.set(list[k][0], { fill: a.fill, line: a.line === '#000000' ? null : a.line, width: a.width, font: a.font, text: a.text === '#000000' ? null : a.text, bold: false, cls: list[k][2], fresh: false, whole: true });
+    });
   }
   // the map's render styles: [{ el, fill (as yEd writes it), font, ids }]
   // an attribute by its local name (libsbgn's Java writer gives the render ones a prefix: ns1:idList, ns1:fill, as
@@ -2990,7 +3109,7 @@
       var grad = !!o.fill && o.fill.indexOf('>') > 0, own = grad ? old.filter(function (st) { return st.has.fill && st.fill === o.fill; }).pop() : null;
       var raw = own ? own.raw : grad ? St.grads[o.fill] || null : null;   // a gradient: the glyph's own (another of the same two colours may differ), else the file's first with them
       var cand = St.filter(function (x) { return x.plain && x.fill === o.fill && (!grad || x.raw === raw) && (x.line === '#000000' ? null : x.line) === o.line && (o.width == null ? !x.has.width : (x.has.width ? x.width || 1 : o.cls === 'compartment' ? 2 : 1) === o.width) &&
-        (x.font === o.font || (o.fresh && !o.own && x.font == null)) && (fileLook([{ plain: true, ids: [0], has: x.has, text: x.text }], 0).text === (o.text || null)) && !!x.bold === !!o.bold && x.ids.every(function (i) { return !!S.arc[i] === arc; }); });   // arcs' styles and glyphs' apart
+        (x.font === o.font || (o.fresh && !o.own && x.font == null)) && (fileLook([{ plain: true, ids: [0], has: x.has, text: x.text }], 0).text === (o.text || null)) && !!x.bold === !!o.bold && x.ids.every(function (i) { return !!S.arc[i] === arc; }) && (!o.whole || (x.has.width && x.has.font)); });   // arcs' styles and glyphs' apart; an icon's whole look (iconLooks) only in a style that gives its width and text size
       cand.sort(function (a, b) { return (b.font === o.font) - (a.font === o.font) || cnt(b, o.cls) - cnt(a, o.cls); });
       if (cand[0]) { lists.set(cand[0], (lists.get(cand[0]) || cand[0].ids.slice()).concat(id)); return; }
       var key = [arc, o.fill, raw, o.line, o.width, o.font, o.text || '', !!o.bold, JSON.stringify(carried(o.fresh ? [] : old))].join('\u0000');   // arcs' styles and glyphs' apart   // the same look and the same attributes kept: one style
@@ -3137,7 +3256,7 @@
       G = gml(t, opt);
       var q = labelsOf(G, id).icons.filter(function (x) { return x[1].kind === 'UnitOfInformation'; })[j], tx = q[1].text || '', want = [Math.max(3, tx.length) * 7, 15];
       if (Math.abs(F(q[0].getAttribute('width')) - want[0]) < 1e-6 && Math.abs(F(q[0].getAttribute('height')) - want[1]) < 1e-6 && q[1].size && Math.abs(q[1].size[0] - want[0]) < 1e-6) continue;
-      var r = svIcon(t, tx, opt, smallOf(t, id, opt, G), 'UnitOfInformation', q[1].look, want); t = r[1];
+      var r = svIcon(t, tx, opt, q[1].font ? F(q[1].font) : smallOf(t, id, opt, G), 'UnitOfInformation', q[1].look, want, q[1].tcol); t = r[1];
       var G2 = gml(t, opt), q2 = labelsOf(G2, id).icons.filter(function (x) { return x[1].kind === 'UnitOfInformation'; })[j], box = G2.node[id].box, T = new Tags(t, G2.doc);
       var p = q2[0].getElementsByTagNameNS(YNS, 'SmartNodeLabelModelParameter')[0], rx = F(p.getAttribute('nodeRatioX')), ry = F(p.getAttribute('nodeRatioY'));
       T.set(q2[0], 'iconData', r[0]); T.set(q2[0], 'width', repr(want[0])); T.set(q2[0], 'height', repr(want[1]));
@@ -5151,7 +5270,7 @@
 
   function flat(f) { return f && f.indexOf('>') > 0 ? middle.apply(null, f.split('>')) : f; }   // one colour for a look's fill: a gradient's middle
   var api = { imagesOf: imagesOf, setImage: setImage, iconsBack: iconsBack, iconsFrom: iconsFrom, newIconSize: newIconSize, tipOf: tipOf, outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadLive: beadLive, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
-              unit: unit, unitValue: unitValue, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
+              unit: unit, unitValue: unitValue, iconProps: iconProps, iconPropsOf: iconPropsOf, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,

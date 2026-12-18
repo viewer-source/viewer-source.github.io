@@ -52,6 +52,7 @@ t 4 node tests/sbgn-reconnect.js
 t 2 node tests/sbgn-create.js
 t 3 node tests/sbgn-connect.js
 t 4 node tests/sbgn-af.js
+t 4 node tests/sbgn-icon-props.js
 t 4 node tests/binding.js
 t 4 node tests/notation-choices.js
 t 4 node tests/submap-under.js
