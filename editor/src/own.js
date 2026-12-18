@@ -1038,7 +1038,7 @@ import { ask } from './say.js';
                   });
                 });
                 blobs.forEach(function (f) { put(f.path.slice(5), f.sha); });
-                ids.forEach(function (id) { if (shaOf[twin(id)] && taken.indexOf(id) < 0) put(twin(id), null); });   // a renewed example's edited twin: written again by the build
+                ids.forEach(function (id) { if (shaOf[twin(id)] && taken.indexOf(id) < 0 && !saved[twin(id)]) put(twin(id), null); });   // a renewed example's edited twin goes where examples/ holds none; else the backup's twin is put back above
                 // maps with no page of their own deleted (maps/deleted.json): the examples' twins and the external examples back
                 var back = [], binRead = shaOf['deleted.json'] ? api('/git/blobs/' + shaOf['deleted.json']).then(ghJson) : Promise.resolve(null);
                 return binRead.then(function (b) {

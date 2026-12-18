@@ -3,8 +3,8 @@
 // are marked in index.json here as the build marks them.
 //   1. No token: no Hide example maps (removed: a map is kept or deleted); Restore example maps offered.
 //   2. No token: Restore example maps lets go this browser's moves and Deleted marks of examples.
-//   3. With a token: Restore example maps writes examples/ over maps/ in one commit and drops the examples' edited
-//      SBGN-ML copies, leaving other maps' files alone; an example the build lists as deleted leaves Deleted at once.
+//   3. With a token: Restore example maps writes examples/ over maps/ in one commit, the examples' SBGN-ML twins from
+//      examples/ too (an edited one with none there dropped), leaving other maps' files alone; an example the build lists as deleted leaves Deleted at once.
 //   4. Not offered while an example is edited; Delete map is, on the map edited too.
 //   5. Shown restored at once, before GitHub answers; GitHub refusing the commit puts the list back as it was.
 //   6. A site group renamed (Rename group, a double-click; the group Tests, the site's own groups being out of a visitor's list since setup 2): its maps' pages in one commit, examples among them the
@@ -52,6 +52,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   put('examples/README.md', 'backup');
   put('examples/maps/test-glycolysis-graphml.graphml', '<graphml official/>'); put('examples/maps/test-glycolysis-graphml.md', '---\ntitle: "Glycolysis"\ngroup: "GraphML"\norder: 1\nexample: true\n---\n');
   put('examples/maps/extra/test-glycolysis-graphml/test-glycolysis-graphml.png', 'png');
+  put('examples/maps/sbgn-ml/test-glycolysis-sbgn.sbgn', '<sbgn official twin/>');
   put('examples/maps/test-srebp-celldesigner.xml', '<sbml official/>'); put('examples/maps/test-srebp-celldesigner.md', '---\ntitle: "SREBP"\nexample: true\n---\n');
   var treeOf = function (prefix, recursive) {   // the files under prefix as a git tree (blobs; with recursive also deeper)
     var out = {};
@@ -146,7 +147,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   ok('3. one commit', commits === 1, commits + '');
   ok('3. the example\'s file and page from the backup', files['maps/test-glycolysis-graphml.graphml'] === '<graphml official/>' && /group: "GraphML"/.test(files['maps/test-glycolysis-graphml.md']));
   ok('3. a deleted example back, its extras too', files['maps/test-srebp-celldesigner.xml'] === '<sbml official/>' && files['maps/extra/test-glycolysis-graphml/test-glycolysis-graphml.png'] === 'png');
-  ok('3. the example\'s edited SBGN-ML copy dropped, another map\'s kept', files['maps/sbgn-ml/test-glycolysis-sbgn.sbgn'] == null && files['maps/sbgn-ml/unnamed-sbgn.sbgn'] === '<sbgn other/>');
+  ok('3. the example\'s twin from the backup, another map\'s kept', files['maps/sbgn-ml/test-glycolysis-sbgn.sbgn'] === '<sbgn official twin/>' && files['maps/sbgn-ml/unnamed-sbgn.sbgn'] === '<sbgn other/>');
   ok('3. other maps and the backup untouched', files['maps/testing-glycolysis-graphml.md'] === '---\ntitle: "Mine"\n---\n' && files['examples/maps/test-glycolysis-graphml.graphml'] === '<graphml official/>' && files['maps/README.md'] == null);
 
 
@@ -201,7 +202,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   ok('6. the list shows the group under its new name at once', !!(await page.$('#m2-list .m2-group[data-group="My Tests"]')) && !(await page.$('#m2-list .m2-group[data-group="Tests"]')));
   await menu('#m2-list .m2-map >> nth=0', 'Restore example maps'); await page.waitForTimeout(2500);
   ok('6. restored: the reader\'s map kept under a new id with its files (-2 taken: -3)', files['maps/test-glycolysis-3-graphml.graphml'] === '<graphml mine/>' && /My Tests/.test(files['maps/test-glycolysis-3-graphml.md'] || '') && files['maps/extra/test-glycolysis-3-graphml/test-glycolysis-3-graphml.png'] === 'my png' && files['maps/sbgn-ml/test-glycolysis-3-sbgn.sbgn'] === '<sbgn my twin/>' && files['maps/colours/test-glycolysis-3-graphml.json'] === '{"mine":1}' && files['maps/colours/test-glycolysis-2-graphml.json'] === '{"stray":1}', Object.keys(files).filter(function (f) { return /test-glycolysis-[23]/.test(f); }).join(' '));
-  ok('6. the example\'s own twin and colours not left at the old id', files['maps/sbgn-ml/test-glycolysis-sbgn.sbgn'] == null && files['maps/colours/test-glycolysis-graphml.json'] == null);
+  ok('6. the example\'s twin at its id is the backup\'s, its colours not left there', files['maps/sbgn-ml/test-glycolysis-sbgn.sbgn'] === '<sbgn official twin/>' && files['maps/colours/test-glycolysis-graphml.json'] == null);
   ok('6. the example back beside it, from the backup', files['maps/test-glycolysis-graphml.graphml'] === '<graphml official/>' && /group: "GraphML"/.test(files['maps/test-glycolysis-graphml.md']) && files['maps/extra/test-glycolysis-graphml/test-glycolysis-graphml.png'] === 'png');
 
   ok('no script errors', errs.length === 0, errs.join(' | '));

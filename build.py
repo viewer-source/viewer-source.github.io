@@ -26,21 +26,20 @@
 #   the reader's, however it was made; its SBGN-ML twin below is an example with it); with
 #   newt: true a Newt link opens the map's SBGN-ML on the demo, minerva: <address> a MINERVA link.
 # SBGN-ML (shown the same way as GraphML): a map whose maps/extra/<id>/ has an
-#   .sbgn file gets that file drawn as well, read by renderers/converter/sbgnml_read.js (the converter's reading copied
-#   into JavaScript: the file's own places and sizes) into GraphML and drawn by yrender.js, with its click data: downloads/<id>-sbgnml.svg and
+#   .sbgn file gets that file drawn as well, read by renderers/converter/sbgnml_read.js (the editor's reader: the file's
+#   own places and sizes) into GraphML and drawn by yrender.js, with its click data: downloads/<id>-sbgnml.svg and
 #   atlas-data/<id>-sbgnml.json, named in the entry's sbgn; the viewer shows it when Settings' Source is SBGN-ML.
 # maps/<id>.sbgn with its maps/<id>.md: an SBGN-ML map of its own in the group its entry names, drawn from the file as
 #   above and edited in place (edit_path maps/<id>.sbgn). maps/<id>.sbml the same for an SBML model (the viewer keeps
 #   one there), read by renderers/converter/sbml_read.js (render.js sbml, the editor's first layout where the model has
 #   none), edited for its layout alone (layout_only); published as any map (Publish, published/).
-# The group SBGN-ML (the converter's output from GraphML): every map of the group GraphML, or whose page says twin: true
-#   (an example GraphML map, so a renamed group keeps its twins), written as
-#   SBGN-ML by the converter's copy (advanced: the drawing kept, nothing adjusted for Newt) into downloads/<name>-sbgn.sbgn
-#   and drawn back from that file as above, a map of its own with the GraphML map's title and text, so the formats stand
-#   side by side and any difference from the GraphML drawing is a bug to fix (reader, writer or yrender). Edited in the
-#   viewer as the external maps below: the edited copy in
-#   maps/sbgn-ml/<name>-sbgn.sbgn is drawn in its place and no longer rewritten from the GraphML map (a later change to
-#   that map reaches it only once the copy is deleted); its first download is the SBGN-ML file drawn.
+# The group SBGN-ML (the GraphML maps' twins): every map of the group GraphML, or whose page says twin: true (an
+#   example GraphML map, so a renamed group keeps its twins), has a twin, its SBGN-ML kept as a file of its own in
+#   maps/sbgn-ml/<name>-sbgn.sbgn (written once by the converter in its own place, advanced: the drawing kept, nothing
+#   adjusted for Newt), drawn from that file as above and edited there in the viewer as the external maps below: a map
+#   of its own with the GraphML map's title and text, so the formats stand side by side. The build runs no converter: a
+#   later change to the GraphML map reaches its twin only when the file is written again (tools/maps/write_twins.py in
+#   the working repository); a twin with no file is said and left out. Its first download is the SBGN-ML file drawn.
 # The group SBGN-ML external (an external collection, its problems handled one by one):
 #   the Process Description maps of test-maps/sbgn-ml/pd/ (other people's and tools' files, unchanged; libsbgn's
 #   validation error tests left out), each drawn from its file as above (downloaded from its own address there), a map
@@ -65,7 +64,6 @@ from urllib.parse import unquote
 from lxml import etree
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(ROOT, 'renderers', 'converter'))   # the converter's copy: the group SBGN-ML, the parked SBML group
 # The drawings come from the JavaScript renderers (yrender.js, cdrender.js: the masters), run by
 # Node through renderers/render.js, started once for the whole build; every fill and name gets its role's class beside
 # its colour, for the viewer's Map colours (Settings), and 'colours' in a map's entry says its picture has them.
@@ -345,7 +343,7 @@ def drawn(name, nodes, extra=b''):
 
 
 def converted(src, name, body, keep=False, reader=None):
-    # an SBGN-ML file read into GraphML (renderers/converter/sbgnml_read.js, the converter's reading copied, run by
+    # an SBGN-ML file read into GraphML (renderers/converter/sbgnml_read.js, the editor's reader, run by
     # render.js; reader 'sbml': an SBML model read by renderers/converter/sbml_read.js, with the editor's first layout
     # where it has none), then drawn and read as a GraphML map
     # into downloads/<name>.svg: the drawing (drawn()) and its click data. A file the reader or the renderer cannot
@@ -372,35 +370,20 @@ def converted(src, name, body, keep=False, reader=None):
 
 
 def sbgn_map(src, mid, fm, body):
-    # the group SBGN-ML (header): the GraphML map src written by the converter as SBGN-ML and drawn back from it, or its
-    # edited copy maps/sbgn-ml/<id>.sbgn where the viewer saved one; its (id, entry, text) and search entries, or none
-    # when the converter or the drawing fails (said, the build goes on)
-    from mapconv import routes
+    # the group SBGN-ML (header): the GraphML map src's twin, drawn from its file maps/sbgn-ml/<id>.sbgn; its (id, entry,
+    # text) and search entries, or none when it has no file or cannot be drawn (said, the build goes on). An id taken by
+    # a map of its own (maps/<id>.sbgn or .sbml, drawn after and shown in its place) needs no twin file
     sid = re.sub(r'-graphml$', '', mid) + '-sbgn'
     path = os.path.join(ROOT, 'downloads', sid + '.sbgn')
     mine = os.path.join(ROOT, 'maps', 'sbgn-ml', sid + '.sbgn')
-    note = 'Edited in the viewer: drawn from its edited copy, no longer written from the GraphML map.\n\n'
-    d = None
-    if os.path.exists(mine):
-        d, nodes = converted(mine, sid, note + body, keep=True)
-        if d:
-            shutil.copy(mine, path)
-            body = note + body
-        else:   # an edited copy that cannot be drawn: the converter's file drawn instead, so the map stays
-            print('warning: %s: the converter\'s SBGN-ML shown instead' % os.path.relpath(mine, ROOT))
+    if not os.path.exists(mine):
+        if not any(os.path.exists(os.path.join(ROOT, 'maps', sid + e)) for e in ('.sbgn', '.sbml')):
+            print('warning: %s has no SBGN-ML twin, left out: no maps/sbgn-ml/%s.sbgn' % (mid, sid))
+        return None, []
+    d, nodes = converted(mine, sid, body, keep=True)
     if not d:
-        outs = routes.outputs(src)   # a map the converter cannot read gives one route that says why
-        out = next((o for o in outs if o.ending == '.sbgn'), outs[0])
-        text, said = routes.made(out)
-        if not text or out.ending != '.sbgn':
-            print('warning: %s not written as SBGN-ML, left out: %s' % (mid, '; '.join(t for _, t in said[-1:]) or 'no route'))
-            return None, []
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write(text)
-        d, nodes = converted(path, sid, body, keep=True)
-        if not d:
-            os.unlink(path)   # no entry, so no file left behind
-            return None, []
+        return None, []
+    shutil.copy(mine, path)
     d['file'] = '/downloads/' + os.path.basename(path)
     d['src'] = blob_sha(path)   # the kept drawing waits for the build of its save
     d['edit_path'], d['edit_base'] = 'maps/sbgn-ml/%s.sbgn' % sid, '/atlas-data/%s.graphml' % sid

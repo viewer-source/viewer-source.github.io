@@ -11667,7 +11667,7 @@
                 put2(f.path.slice(5), f.sha);
               });
               ids.forEach(function(id) {
-                if (shaOf[twin(id)] && taken2.indexOf(id) < 0) put2(twin(id), null);
+                if (shaOf[twin(id)] && taken2.indexOf(id) < 0 && !saved[twin(id)]) put2(twin(id), null);
               });
               var back2 = [], binRead = shaOf["deleted.json"] ? api("/git/blobs/" + shaOf["deleted.json"]).then(ghJson) : Promise.resolve(null);
               return binRead.then(function(b) {
