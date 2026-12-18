@@ -1,7 +1,7 @@
 // The editor's messages out of the Edit window (editor/src/msgs.js): each text in its place by the one table, a window
 // where work is in danger or the person must act (once per cause), the red dot on the Edit button while a trouble lasts
 // (a press opens a window with the state now), a note by the pointer for one action not done, nothing for a refusal or
-// a cancel; every message of the first three in the one list (Settings, Show messages). On the root page, Glycolysis
+// a cancel; every message of the first three in the one list (Settings, Message history). On the root page, Glycolysis
 // (GraphML, drawn partly at negative places: the move to zero is by design and said nowhere), no token. Nothing is saved.
 //   node tests/messages.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
 // --local: the editor of the working tree routed into the live page, to check before a release.
@@ -91,7 +91,7 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
   // the list from Settings
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(300);
   var go = await page.$('#m2-setwin .m2-set-msgs-go');
-  ok('Settings: Show messages, with the count', !!go && /Show messages \(\d+\)/.test(await go.textContent()));
+  ok('Settings: Message history, with the count', !!go && /Message history \(\d+\)/.test(await go.textContent()));
   if (go) { await go.click(); await page.waitForTimeout(300); }
   ok('Settings opens the same list', /GitHub refused the token/.test(await win()));
   await closeWin();

@@ -23990,17 +23990,16 @@
       d.className = "m2-set-msgs";
       d.innerHTML = '<p class="m2-set-k">Messages</p>';
     }
-    d.insertAdjacentHTML("beforeend", '<p class="m2-set-note m2-set-folder" hidden></p><div class="m2-set-row"><button type="button" class="m2-set-msgs-go">Show messages</button></div>');
+    d.insertAdjacentHTML("beforeend", '<div class="m2-set-row"><button type="button" class="m2-set-msgs-go" title="Everything the editor told you since this page was opened, with the time">Message history</button></div>');
+    if (!sw2.querySelector(".m2-set-folder")) (sw2.querySelector(".m2-set-edit") || d).insertAdjacentHTML("beforeend", '<p class="m2-set-note m2-set-folder" hidden></p>');
     d.querySelector(".m2-set-msgs-go").addEventListener("click", showList);
     d.hidden = false;
     if (!made2) return;
-    var tools = sw2.querySelector(".m2-set-tools");
-    if (tools && tools.nextSibling) sw2.insertBefore(d, tools.nextSibling);
-    else sw2.appendChild(d);
+    sw2.appendChild(d);
   }
   function listCount() {
     var b = document.querySelector("#m2-setwin .m2-set-msgs-go");
-    if (b) b.textContent = log.length ? "Show messages (" + log.length + ")" : "Show messages";
+    if (b) b.textContent = log.length ? "Message history (" + log.length + ")" : "Message history";
   }
   function sayFolder(fn) {
     var p = document.querySelector("#m2-setwin .m2-set-folder");
