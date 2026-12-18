@@ -3778,7 +3778,7 @@ page, so its styles keep the base they were made on).
   // more than 16 px past its sides (the icons stay free); where the browser window's edge leaves no room, narrower
   var twLess = 0;
   function bigRect() {   // [left, top, width, height] in the page's zoomed units
-    var r = view.getBoundingClientRect(), k = pz(), right = r.right, less = twLessNow(), h = Math.max(200, Math.min(r.height, winH() - r.top - 8));
+    var r = view.getBoundingClientRect(), k = pz(), right = r.right, less = twLessNow(), h = Math.max(200, Math.min(r.height, winH() - r.top));   // to the browser window's bottom where the map window reaches it: no strip of map under it
     var tw = twFixed();
     if (tw) {   // side by side: the width and place the text has below the map (textWidth), so a panel opened, shut or dragged changes nothing
       var w0 = (tw[0] + 58 - less) * k, l0 = tw[1] * k + (tw[0] * k - w0) / 2;
