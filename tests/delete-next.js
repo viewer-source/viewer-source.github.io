@@ -56,7 +56,7 @@ function viewerHunks() {
   await list();
 
   // 1. a map in a closed group
-  await menu('#m2-list .m2-map >> nth=0', 'New SBGN-ML map'); var k1 = await made();
+  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); var k1 = await made();
   var g1 = await groupOf(k1), in1 = await rowsOf(g1), at1 = in1.indexOf(k1), want1 = in1[at1 + 1] || in1[at1 - 1];
   ok('1. the new map in a group with other maps', !!g1 && !!want1, g1 + ' ' + in1.join(','));
   await page.click('#m2-list .m2-map[data-id="' + k1 + '"]'); await page.waitForTimeout(1500);
@@ -69,7 +69,7 @@ function viewerHunks() {
   ok('1. Deleted\'s heading not tinted', tint === 'none', tint);
 
   // 2. a map alone outside any group, another group open
-  await menu('#m2-list .m2-map:not(.m2-binned) >> nth=0', 'New SBGN-ML map'); var k2 = await made();
+  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); var k2 = await made();
   await menu('#m2-list .m2-map[data-id="' + k2 + '"]', 'Move to'); await page.click('.m2-cx button:text-is("Top level")'); await page.waitForTimeout(2500);
   var top = await rowsOf('');
   ok('2. the map alone outside any group', top.length === 1 && top[0] === k2, top.join(','));

@@ -1,7 +1,7 @@
 // The list's right-click menu on a map (own.js listItems) and maps moved between groups, on the root page.
 //   No token (GitHub answers 404; the reader's maps in this browser):
 //   1. On a reader's own map: Rename map, Make a copy, Move to first, in that order; Delete map the menu's last line,
-//      under a line of its own.
+//      under a line of its own; none of the list's items (new maps, Add group, Open all groups), as Finder's menu on a file.
 //   2. Make a copy of it: Copy of <name>, the row right under the original, the copy opened (the address its id), no
 //      name field open.
 //   3. Make a copy of a site map (GraphML): Copy of <its name>, right under the original, opened.
@@ -67,10 +67,11 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var page = await mk(), o = H(page);
   await page.route('https://api.github.com/**', function (r) { r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }); });
   await o.load('test-acly-graphml');
-  await o.menu('#m2-list .m2-map >> nth=0', 'New SBGN-ML map'); var a = await o.hash(); await o.toList();
+  await o.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); var a = await o.hash(); await o.toList();
   var M = await o.menuOf('#m2-list .m2-map[data-id="' + a + '"]');
   ok('1. own map: Rename map, Make a copy, Move to first', M.slice(0, 3).join() === 'Rename map,Make a copy,Move to\u25B6', M.join(' / '));
   ok('1. Delete map the last line, under a line of its own', M[M.length - 1] === 'Delete map' && M[M.length - 2] === '|' && M.indexOf('Delete map') === M.length - 1, M.join(' / '));
+  ok('1. the map\'s own items only: no new maps, groups or Open all groups', !M.some(function (k) { return /^(New SBGN-ML map|New CellDesigner map|Add map from file|Add group|Restore example maps|Open all groups|Close all groups)$/.test(k); }), M.join(' / '));
   var n0 = (await o.row(a))[0];
   await o.menu('#m2-list .m2-map[data-id="' + a + '"]', 'Make a copy');
   var cp = await o.hash(), I = await o.ids();

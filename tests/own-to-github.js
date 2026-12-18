@@ -77,7 +77,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var listMenu = async function (item) {
     if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
     await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
-    await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+    await page.click('#m2-list .m2-group:not(.m2-link-group) >> nth=0', { button: 'right' }); await page.waitForTimeout(300);   // the list's items: on a heading, not on a map
     await page.click('.m2-cx button:has-text("' + item + '")'); await page.waitForTimeout(2500);
   };
   var palette = async function () { await page.waitForSelector('#m2-editwin button[data-make="macromolecule"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1000); };

@@ -10713,7 +10713,7 @@
           packZip(cds, false, cds[0].group || mapName(cds[0]));
         }));
       }
-      items2 = mapItems.length ? mapItems.concat([null], items2) : items2;
+      items2 = mapItems;
       if (del.length) items2.last = [["Delete " + del.length + " maps", function() {
         binU(del, true);
       }, false, DEL_KEY]];
@@ -10749,7 +10749,7 @@
     if (m && isPub(m) && !m.publicAt && gh2 && !editing2) mapItems.push(["Unpublish", function() {
       unpublishU(m);
     }]);
-    if (mapItems.length) items2 = mapItems.concat([null], items2);
+    if (m) items2 = mapItems;
     items2.mapItems = mapItems.length;
     var siteG = t && !m && tg && !ownGroup2(tg) && !t.dataset.bin && canRenameGroup(tg) ? tg : null;
     var pj = t && !m && tg && !t.dataset.bin ? projectOf(tg) : null, whole = !pj || pj === tg;

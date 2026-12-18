@@ -114,7 +114,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
     }
     await wait(2500); return true;
   };
-  var M = function (id) { return '#m2-list .m2-map[data-id="' + id + '"]'; };
+  var M = function (id) { return '#m2-list .m2-map[data-id="' + id + '"]'; }, G0 = '#m2-list .m2-group:not(.m2-link-group) >> nth=0';   // Add group: on a heading
   ok('setup: the GitHub tab with the two groups', (await heads()).join() === ['Private work', 'Other'].join() || ((await heads()).indexOf('Other') >= 0 && (await heads()).indexOf('Private work') >= 0), (await heads()).join());
 
   // 1.
@@ -136,7 +136,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('3. undo: Private two back in Private work', groupOf('priv-two') === 'Private work' && !!(await page.$(M('priv-two'))), files['maps/priv-two.md']);
 
   // 4.
-  ok('4. Add group', await menu(M('priv-three'), ['Add group']));
+  ok('4. Add group', await menu(G0, ['Add group']));
   await page.keyboard.type('Fresh'); await page.keyboard.press('Enter'); await wait(2500);
   ok('4. Fresh a heading', (await heads()).indexOf('Fresh') >= 0, (await heads()).join());
   ok('4. groups.json names Fresh', keptNames().indexOf('Fresh') >= 0, files['maps/groups.json']);
@@ -158,7 +158,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('7. groups.json follows', keptNames().indexOf('Renamed') >= 0 && keptNames().indexOf('Other') < 0, files['maps/groups.json']);
 
   var gj = files['maps/groups.json'];
-  await menu(M('priv-three'), ['Add group']); await page.keyboard.press('Escape'); await wait(2500);
+  await menu(G0, ['Add group']); await page.keyboard.press('Escape'); await wait(2500);
   ok('7b. Add group left with Esc: no New group, groups.json unchanged', (await heads()).indexOf('New group') < 0 && files['maps/groups.json'] === gj, (await heads()).join());
   // 8.
   ok('8. Delete group on Renamed', await menu(G('Renamed'), ['Delete group']));

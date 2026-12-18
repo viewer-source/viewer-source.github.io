@@ -121,7 +121,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-edit-token', 'test-token'); });
     await T.load('test-glycolysis-graphml');
     // made while up, used later while down
-    await T.menu('#m2-list .m2-map[data-id="test-glycolysis-graphml"]', 'New SBGN-ML map'); await page.waitForTimeout(3000);
+    await T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await page.waitForTimeout(3000);
     var mine = await T.hash();
     await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
     await T.menu('#m2-list .m2-map[data-id="test-glycogen-liver-graphml"]', 'Delete map'); await page.waitForTimeout(3000);
@@ -146,15 +146,15 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     await T.rec('Make a copy (site map Glycolysis)', function () { return T.menu('#m2-list .m2-map[data-id="test-glycolysis-graphml"]', 'Make a copy'); }, 8000);
     console.log('   shown: ' + (await T.hash()));
     await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800);
-    await T.rec('New SBGN-ML map', function () { return T.menu('#m2-list .m2-map >> nth=0', 'New SBGN-ML map'); }, 8000);
+    await T.rec('New SBGN-ML map', function () { return T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); }, 8000);
     console.log('   shown: ' + (await T.hash()));
     await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800);
-    await T.rec('New CellDesigner map', function () { return T.menu('#m2-list .m2-map >> nth=0', 'New CellDesigner map'); }, 8000);
+    await T.rec('New CellDesigner map', function () { return T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New CellDesigner map'); }, 8000);
     console.log('   shown: ' + (await T.hash()));
     await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800);
     await T.rec('Add map from file (a small SBGN-ML file)', async function () {
       var ch = page.waitForEvent('filechooser', { timeout: 5000 });
-      var r = await T.menu('#m2-list .m2-map >> nth=0', 'Add map from file'); if (r) return r;
+      var r = await T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'Add map from file'); if (r) return r;
       var fc = await ch; await fc.setFiles({ name: 'offline-added.sbgn', mimeType: 'text/xml', buffer: Buffer.from('<?xml version="1.0" encoding="UTF-8"?><sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map id="m" language="process description"><glyph class="macromolecule" id="g1"><label text="A"/><bbox x="10" y="10" w="60" h="30"/></glyph></map></sbgn>') });
     }, 8000);
     console.log('   shown: ' + (await T.hash()));
@@ -170,8 +170,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     await openBin();
     await T.rec('Delete forever (site map liver)', function () { return T.menu('#m2-list .m2-binned[data-id="test-glycogen-liver-graphml"], #m2-list .m2-map[data-id="test-glycogen-liver-graphml"]', 'Delete forever'); });
     console.log('   listed: ' + (await page.$('#m2-list .m2-map[data-id="test-glycogen-liver-graphml"]') ? 'yes' : 'no'));
-    await T.rec('Add group', async function () { var r = await T.menu('#m2-list .m2-map >> nth=0', 'Add group'); if (r) return r; await page.waitForTimeout(300); await page.keyboard.type('Offline group'); await page.keyboard.press('Enter'); });
-    await T.rec('Restore example maps', function () { return T.menu('#m2-list .m2-map >> nth=0', 'Restore example maps'); }, 8000);
+    await T.rec('Add group', async function () { var r = await T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'Add group'); if (r) return r; await page.waitForTimeout(300); await page.keyboard.type('Offline group'); await page.keyboard.press('Enter'); });
+    await T.rec('Restore example maps', function () { return T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'Restore example maps'); }, 8000);
     await T.rec('Download as MINERVA zip (a CellDesigner site map)', async function () {
       var cd = await page.$('#m2-list .m2-map[data-id$="-celldesigner"]'); if (!cd) return 'no CellDesigner map';
       var id = await cd.getAttribute('data-id'), dl = page.waitForEvent('download', { timeout: 20000 }).then(function (d) { return 'downloaded ' + d.suggestedFilename(); }, function () { return 'no download'; });
@@ -204,7 +204,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     var S2 = await setup(true), T2 = await tools(S2), p2 = S2.page;
     await p2.goto(base, { waitUntil: 'load' }); await p2.evaluate(function () { localStorage.clear(); });
     await T2.load('test-glycolysis-graphml');
-    await T2.menu('#m2-list .m2-map[data-id="test-glycolysis-graphml"]', 'New SBGN-ML map'); await p2.waitForTimeout(3000);
+    await T2.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); await p2.waitForTimeout(3000);
     var own = await T2.hash();
     await T2.edit(); await p2.waitForTimeout(3000);
     var fb = await M.chooseFolder(p2).then(function () { return true; }, function () { return false; }); await p2.waitForTimeout(3000);
@@ -220,7 +220,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     console.log('   folder: ' + (await T2.folder()).join(' '));
     await T2.rec('Make a copy (own map)', function () { return T2.menu('#m2-list .m2-map[data-id="' + own + '"]', 'Make a copy'); }, 5000);
     await p2.click('.m2-ri[data-win="list"]').catch(function () {}); await p2.waitForTimeout(800);
-    await T2.rec('New SBGN-ML map', function () { return T2.menu('#m2-list .m2-map >> nth=0', 'New SBGN-ML map'); }, 5000);
+    await T2.rec('New SBGN-ML map', function () { return T2.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); }, 5000);
     await p2.click('.m2-ri[data-win="list"]').catch(function () {}); await p2.waitForTimeout(800);
     await T2.rec('Delete map (own)', function () { return T2.menu('#m2-list .m2-map[data-id="' + own + '"]', 'Delete map'); });
     console.log('   folder: ' + (await T2.folder()).join(' '));

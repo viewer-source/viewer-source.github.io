@@ -64,9 +64,9 @@ function viewerHunks() {
   await page.waitForSelector('.m2-ri[data-win="edit"]', { state: 'attached', timeout: 30000 }); await page.waitForTimeout(3000);
 
   // 1. new maps
-  await menu('#m2-list .m2-map >> nth=0', 'New SBGN-ML map'); var a = await hash(); await toList();
-  await menu('#m2-list .m2-map >> nth=0', 'New SBGN-ML map'); var a2 = await hash(); await toList();
-  await menu('#m2-list .m2-map >> nth=0', 'New CellDesigner map'); var c = await hash(); await toList();
+  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); var a = await hash(); await toList();
+  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); var a2 = await hash(); await toList();
+  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New CellDesigner map'); var c = await hash(); await toList();
   var ra = await row(a), ra2 = await row(a2), rc = await row(c);
   ok('1. Unnamed map, Unnamed map 2 (SBGN-ML), Unnamed map (CellDesigner: another format)', ra && ra[0] === 'Unnamed map' && ra2 && ra2[0] === 'Unnamed map 2' && rc && rc[0] === 'Unnamed map', JSON.stringify([ra, ra2, rc]));
 

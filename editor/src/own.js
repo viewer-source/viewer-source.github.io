@@ -367,8 +367,8 @@ import { ask } from './say.js';
       if (V.closed[name]) { delete V.closed[name]; V.saveClosed(); }
       V.refreshMine();
     }
-    // the right-click menu over the list, where the Edit tab is: on a map Rename map, Make a copy, Move to, or on a group
-    // of theirs Rename group, first; then New SBGN-ML map, New CellDesigner map, Add map from file (into the group
+    // the right-click menu over the list, where the Edit tab is: on a map Rename map, Make a copy, Move to and its other
+    // own items only; on a group of theirs Rename group first; on a group or the empty space New SBGN-ML map, New CellDesigner map, Add map from file (into the group
     // clicked, if it is the reader's or with a token the site's, else at the top), Add group; Delete map, or Delete group
     // last of all (items.last). The viewer asks for them (listItems) and shows the menu, its own entries (Open all groups, ...) between
     var addTo;
@@ -435,7 +435,7 @@ import { ask } from './say.js';
         var cds = ms.filter(function (q) { return !q.binned; });
         if (cds.length && cds.every(cdOf)) {   // offered only when every map can go in (packPlan refuses any other format)
           if (mapItems.length) mapItems.push(null); mapItems.push(packItem('Download ' + cds.length + ' maps as MINERVA zip', function () { packZip(cds, false, cds[0].group || mapName(cds[0])); })); }
-        items = mapItems.length ? mapItems.concat([null], items) : items;
+        items = mapItems;   // the selected maps' own items only; the list's (new maps, groups) on a heading or the empty space, as Finder
         if (del.length) items.last = [['Delete ' + del.length + ' maps', function () { binU(del, true); }, false, DEL_KEY]];
         return items;
       }
@@ -449,8 +449,9 @@ import { ask } from './say.js';
       if (m && pubName0(m) && siteVersion(m)) mapItems.push(["Open the website's version", function () { window.open(new URL(siteVersion(m).image, location.href).href, '_blank', 'noopener'); }]);   // the drawing visitors see, to look at only
       if (m && canPublish(m) && pubName0(m)) mapItems.push(['Unpublish', function () { markU(m, 'unpublish'); }]);
       if (m && isPub(m) && !m.publicAt && gh && !editing) mapItems.push(['Unpublish', function () { unpublishU(m); }]);   // a map kept in the site repository's published/ (an example): its files taken off; not while it is edited
-      // the clicked map's or group's own items first, as file lists keep them; the new maps and groups under a line
-      if (mapItems.length) items = mapItems.concat([null], items);
+      // on a map its own items only, as Finder's menu on a file; the list's items (new maps, Add group, Restore example
+      // maps) on a group's heading and the list's empty space, where a group's own items come first under a line
+      if (m) items = mapItems;
       items.mapItems = mapItems.length;   // the viewer puts the map's downloads after them
       var siteG = t && !m && tg && !ownGroup(tg) && !t.dataset.bin && canRenameGroup(tg) ? tg : null;   // a site group: renamed too
       // a group of CellDesigner maps only, with the groups inside it: packed whole when it is a project (or none holds it),

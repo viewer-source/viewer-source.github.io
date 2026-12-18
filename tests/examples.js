@@ -119,7 +119,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   await load(); await list();
   var all = await ids(), ex = all.filter(function (i) { return EX.test(i); });
   ok('1. the list has examples and other maps', ex.length >= 8 && all.length > ex.length, ex.length + ' of ' + all.length);
-  var t = await items('#m2-list .m2-map >> nth=0');
+  var t = await items('#m2-list .m2-group:not(.m2-link-group) >> nth=0');   // the list's items, on a heading
   ok('1. no Hide example maps', t.indexOf('Hide example maps') < 0 && t.indexOf('Show example maps') < 0, t.join(' | '));
   ok('1. Restore example maps offered, at the end of the new maps\' items', t.indexOf('Restore example maps') === t.indexOf('Add group') + 1, t.join(' | '));
   ok('1. no Example maps tick box in Settings', !(await page.$('#m2-set-examples')));
@@ -131,7 +131,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   });
   await load(); await list();
   ok('2. an older version\'s hiding hides nothing now', (await ids()).indexOf('test-tag-celldesigner') >= 0);
-  await menu('#m2-list .m2-map >> nth=0', 'Restore example maps');
+  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'Restore example maps');
   var st = await page.evaluate(function () { return [localStorage.getItem('atlas-moved:' + location.pathname), localStorage.getItem('atlas-hidden-maps')]; });
   ok('2. examples\' move and hiding let go, the others\' kept', st[0] === '{"test-aspirin-graphml":"Testing"}' && st[1] === '["test-aspirin-celldesigner"]', st.join(' | '));
   ok('2. the hidden example back in the list', (await ids()).indexOf('test-tag-celldesigner') >= 0);
@@ -142,7 +142,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   built['test-srebp-celldesigner'] = '2026-11-19T10:00:00Z';
   await load(); await list();
   ok('3. before: the deleted example in Deleted, out of the list', (await ids()).indexOf('test-srebp-celldesigner') < 0);
-  await menu('#m2-list .m2-map >> nth=0', 'Restore example maps'); await page.waitForTimeout(1500);
+  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'Restore example maps'); await page.waitForTimeout(1500);
   ok('3. the deleted example back in the list at once, the build not run', (await ids()).indexOf('test-srebp-celldesigner') >= 0);
   ok('3. one commit', commits === 1, commits + '');
   ok('3. the example\'s file and page from the backup', files['maps/test-glycolysis-graphml.graphml'] === '<graphml official/>' && /group: "GraphML"/.test(files['maps/test-glycolysis-graphml.md']));
@@ -157,7 +157,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   await load('test-acly-graphml'); await list();
   await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('.m2-grid.m2-editing, .m2-editing', { timeout: 30000 }).catch(function () {}); await page.waitForTimeout(2000);
   ok('4. editing, the list in sight', await page.evaluate(function () { return !!document.querySelector('.m2-editing') && !!document.querySelector('#m2-list .m2-map:not([hidden])'); }));
-  var t4 = await items('#m2-list .m2-map >> nth=0');
+  var t4 = await items('#m2-list .m2-group:not(.m2-link-group) >> nth=0');
   ok('4. editing an example: Restore example maps not offered', t4.length > 0 && t4.indexOf('Restore example maps') < 0, t4.join(' | '));
   var t5 = await items('#m2-list .m2-map[data-id="test-acly-graphml"]');
   ok('4. the map edited offers Delete map (editing ends first)', t5.indexOf('Delete map') >= 0, t5.join(' | '));
@@ -200,7 +200,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   await page.fill('#m2-list input.m2-group-edit', 'My Tests'); await page.keyboard.press('Enter'); await page.waitForTimeout(2500);
   ok('6. one commit, every page of the group renamed, the example the reader\'s now', commits === c6 + 1 && /group: "My Tests"/.test(files['maps/test-glycolysis-graphml.md']) && !/example:/.test(files['maps/test-glycolysis-graphml.md']) && /Text\.\n$/.test(files['maps/test-glycolysis-graphml.md']), commits - c6 + ' ' + JSON.stringify(files['maps/test-glycolysis-graphml.md']));
   ok('6. the list shows the group under its new name at once', !!(await page.$('#m2-list .m2-group[data-group="My Tests"]')) && !(await page.$('#m2-list .m2-group[data-group="Tests"]')));
-  await menu('#m2-list .m2-map >> nth=0', 'Restore example maps'); await page.waitForTimeout(2500);
+  await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'Restore example maps'); await page.waitForTimeout(2500);
   ok('6. restored: the reader\'s map kept under a new id with its files (-2 taken: -3)', files['maps/test-glycolysis-3-graphml.graphml'] === '<graphml mine/>' && /My Tests/.test(files['maps/test-glycolysis-3-graphml.md'] || '') && files['maps/extra/test-glycolysis-3-graphml/test-glycolysis-3-graphml.png'] === 'my png' && files['maps/sbgn-ml/test-glycolysis-3-sbgn.sbgn'] === '<sbgn my twin/>' && files['maps/colours/test-glycolysis-3-graphml.json'] === '{"mine":1}' && files['maps/colours/test-glycolysis-2-graphml.json'] === '{"stray":1}', Object.keys(files).filter(function (f) { return /test-glycolysis-[23]/.test(f); }).join(' '));
   ok('6. the example\'s twin at its id is the backup\'s, its colours not left there', files['maps/sbgn-ml/test-glycolysis-sbgn.sbgn'] === '<sbgn official twin/>' && files['maps/colours/test-glycolysis-graphml.json'] == null);
   ok('6. the example back beside it, from the backup', files['maps/test-glycolysis-graphml.graphml'] === '<graphml official/>' && /group: "GraphML"/.test(files['maps/test-glycolysis-graphml.md']) && files['maps/extra/test-glycolysis-graphml/test-glycolysis-graphml.png'] === 'png');
