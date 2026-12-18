@@ -4,7 +4,7 @@
 //    allow again); a press on the dot opens a window with the state now;
 // 3. a short note by the pointer, gone in a few seconds, for one action not done;
 // 4. nothing, for the routine and for refusals and cancels.
-// Every message of 1 to 3 is kept in one list (Settings, Messages), with its time and map. The editor's warn() and
+// Every message of 1 to 3 is kept in one list (the red dot's window, All messages), with its time and map. The editor's warn() and
 // quiet() (core.js) come here; the place of a text is found in PLACES, the one table.
 import { choose } from './say.js';
 
@@ -49,7 +49,6 @@ function fresh(t) {   // not said in the last few seconds
 function keep(t, where) {
   log.push({ at: new Date(), map: ctx.map() || '', text: t, where: where });
   if (log.length > MAX) log.splice(0, log.length - MAX);
-  listCount();
 }
 
 // c: { map(): the map's name, allow(): asks the browser to allow the folder again, editing(): the Edit window open }
@@ -179,22 +178,11 @@ function note(t, plain) {
   noteTimer = setTimeout(function () { if (noteEl) noteEl.hidden = true; }, Math.min(8000, 4000 + 40 * t.length));
 }
 
-// the one list: Settings, Messages
+// where changes are saved, said under Settings, Editing (the list itself is opened from the red dot's window, All messages)
 function settingsRow() {
   var sw = document.getElementById('m2-setwin');
-  if (!sw || sw.querySelector('.m2-set-msgs-go')) return;
-  var d = sw.querySelector('.m2-set-msgs'), made = !d;   // the viewer's empty section, else one made here
-  if (made) { d = document.createElement('div'); d.className = 'm2-set-msgs'; d.innerHTML = '<p class="m2-set-k">Messages</p>'; }
-  d.insertAdjacentHTML('beforeend', '<div class="m2-set-row"><button type="button" class="m2-set-msgs-go" title="Everything the editor told you since this page was opened, with the time">Message history</button></div>');
-  if (!sw.querySelector('.m2-set-folder')) (sw.querySelector('.m2-set-edit') || d).insertAdjacentHTML('beforeend', '<p class="m2-set-note m2-set-folder" hidden></p>');   // where changes are saved, under Editing
-  d.querySelector('.m2-set-msgs-go').addEventListener('click', showList);
-  d.hidden = false;
-  if (!made) return;
-  sw.appendChild(d);   // last, with the warnings
-}
-function listCount() {
-  var b = document.querySelector('#m2-setwin .m2-set-msgs-go');
-  if (b) b.textContent = log.length ? 'Message history (' + log.length + ')' : 'Message history';
+  if (!sw || sw.querySelector('.m2-set-folder')) return;
+  (sw.querySelector('.m2-set-edit') || sw).insertAdjacentHTML('beforeend', '<p class="m2-set-note m2-set-folder" hidden></p>');
 }
 // where changes are saved, said in Settings (a folder's name, or nothing)
 export function sayFolder(fn) {
@@ -210,6 +198,6 @@ function showList() {
   }).join('\n\n') : 'No messages since this page was opened.';
   var extra = log.length ? [{ word: 'Clear', key: 'clear' }] : [];
   choose({ title: 'Messages', text: text, extra: extra }).then(function (k) {
-    if (k === 'clear') { log = []; seen = {}; listCount(); }
+    if (k === 'clear') { log = []; seen = {}; }
   });
 }

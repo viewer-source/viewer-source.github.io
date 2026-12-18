@@ -23797,7 +23797,6 @@
   function keep(t, where2) {
     log.push({ at: /* @__PURE__ */ new Date(), map: ctx.map() || "", text: t, where: where2 });
     if (log.length > MAX) log.splice(0, log.length - MAX);
-    listCount();
   }
   function msgSetup(c) {
     ready();
@@ -23983,23 +23982,8 @@
   }
   function settingsRow() {
     var sw2 = document.getElementById("m2-setwin");
-    if (!sw2 || sw2.querySelector(".m2-set-msgs-go")) return;
-    var d = sw2.querySelector(".m2-set-msgs"), made2 = !d;
-    if (made2) {
-      d = document.createElement("div");
-      d.className = "m2-set-msgs";
-      d.innerHTML = '<p class="m2-set-k">Messages</p>';
-    }
-    d.insertAdjacentHTML("beforeend", '<div class="m2-set-row"><button type="button" class="m2-set-msgs-go" title="Everything the editor told you since this page was opened, with the time">Message history</button></div>');
-    if (!sw2.querySelector(".m2-set-folder")) (sw2.querySelector(".m2-set-edit") || d).insertAdjacentHTML("beforeend", '<p class="m2-set-note m2-set-folder" hidden></p>');
-    d.querySelector(".m2-set-msgs-go").addEventListener("click", showList);
-    d.hidden = false;
-    if (!made2) return;
-    sw2.appendChild(d);
-  }
-  function listCount() {
-    var b = document.querySelector("#m2-setwin .m2-set-msgs-go");
-    if (b) b.textContent = log.length ? "Message history (" + log.length + ")" : "Message history";
+    if (!sw2 || sw2.querySelector(".m2-set-folder")) return;
+    (sw2.querySelector(".m2-set-edit") || sw2).insertAdjacentHTML("beforeend", '<p class="m2-set-note m2-set-folder" hidden></p>');
   }
   function sayFolder(fn) {
     var p = document.querySelector("#m2-setwin .m2-set-folder");
@@ -24019,7 +24003,6 @@
       if (k === "clear") {
         log = [];
         seen = {};
-        listCount();
       }
     });
   }
