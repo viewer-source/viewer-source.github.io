@@ -2,7 +2,7 @@ import { shared, V } from './state.js';
 import { at, boxOf, commit, edgeAt, edges2, f1, hit, holds, ownCursors, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, roomy, setBoxes, setText, srcEd, warn } from './core.js';
 import { sbJs } from './engines.js';
 import { isSb, sbClasses, sbImages, sbKind, sbO } from './sbgn.js';
-import { picChoose, picDims, picFitBox, svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
+import { countOff, multiOk, picChoose, picDims, picFitBox, svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
 import { liveOff, sizeOff } from './live.js';
 
     // ---------- the SBGN-ML palette's own part (editor/src/sbcreate.js) ----------
@@ -97,7 +97,7 @@ import { liveOff, sizeOff } from './live.js';
       if (TAGS.test(c)) return !/^(label|font|tcol|bold|w|h|fill|line|width)$/.test(k);   // Font size as every named glyph (NAMED has tag and terminal)
       if (k === 'label' && procName(i)) return false;   // a process's name its file gives (Reactome's), shown, not typed (nameFixed)
       if (k === 'label' || k === 'font' || k === 'tcol' || k === 'bold') return !sbJs.NAMED.test(c);   // a name's size, colour and bold where there is a name
-      if (k === 'multimer') return !hasMulti(c.replace(/ multimer$/, ''));
+      if (k === 'multimer') return !multiOk(i);   // as the menu's Make multimer
       if (k === 'ant') return !hubGroup(i) || sbAnts()[nodes2[i].id] == null;   // a process's or gate's antenna, once it has ports
       if (k === 'pic') return !sbPicAble(i);   // an image on an entity pool, a complex, a compartment, a phenotype, a submap
       if (EXTRA.indexOf(k) >= 0) return true;   // another format's own rows (propRows)
@@ -117,7 +117,7 @@ import { liveOff, sizeOff } from './live.js';
       }
       ids.forEach(function (id) {
         if (k === 'label') t2 = sbJs.label(t2, id, v.replace(/[\r\n]+/g, ' '));
-        else if (k === 'multimer') t2 = sbJs.multimer(t2, id, v);   // a count, if any, stays the unit of information typed (N:3)
+        else if (k === 'multimer') { t2 = sbJs.multimer(t2, id, v); if (!v) t2 = countOff(t2, is[ids.indexOf(id)]); }   // made single: its count (N:x) goes, as Make macromolecule; ticked: the count typed by Add unit of information
         else if (k === 'bold') t2 = sbJs.restyle(t2, id, { bold: !!v });   // the name's weight (Newt's Font Properties, Weight: Bold)
         else if (k === 'tcol') { var tc = hex(v); if (tc !== null) t2 = sbJs.restyle(t2, id, { text: tc && tc !== '#000000' ? tc : null }); }   // the name's colour, empty or black: black (the default)
         else if (k === 'width') { var x = parseFloat(v); if (isFinite(x)) t2 = sbJs.restyle(t2, id, { width: Math.min(Math.max(x, 0.25), 20) }); }   // outside 0.25 to 20: the nearest, silently

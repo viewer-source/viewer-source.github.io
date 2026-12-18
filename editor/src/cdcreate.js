@@ -1517,13 +1517,14 @@ import { picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep,
       if (j < 0) { shared.cdPend = null; return; }
       typeIn(id, j);
     }
-    // the right-click items over a species or a complex: Add state variable (a protein's residue), Add structural state,
-    // Add unit of information, each while the species can take one more
+    // the right-click items over a species or a complex: Add state variable (a protein's residue), Add structural state
+    // (not on a simple molecule: CellDesigner neither draws nor offers one there, finding 39), Add unit of information,
+    // each while the species can take one more
     function cdSvItems(id, A) {
       var f = cdFeat(id), out = [];
       if (!f || A.cls === 'DEGRADED') return out;
       if (f.protein) out.push(['Add state variable', function () { cdSvAdd(id, SV); }]);
-      if (!f.structural) out.push(['Add structural state', function () { cdSvAdd(id, SS); }]);
+      if (!f.structural && A.cls !== 'SIMPLE_MOLECULE') out.push(['Add structural state', function () { cdSvAdd(id, SS); }]);
       if (!f.info) out.push(['Add unit of information', function () { cdSvAdd(id, UI); }]);
       return out;
     }
@@ -1679,7 +1680,7 @@ import { picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep,
       node: function (i) { return cdProp(i) ? i : -1; },
       off: function (k, i) {   // pNow: look's, read just before; no Text colour or Bold (CellDesigner keeps only a name's size); Picture on a compartment or a species not a member (cdPicAble); no SBGN-ML row (a line's colour, an antenna, a tag's Orientation, a compartment's Shape); a compartment no border width, multimer or font size (CellDesigner keeps none for its name), a complex no multimer, an Unknown no border width
         if (k === 'pic') return !cdPicAble(i);
-        return k === 'line' || k === 'ant' || k === 'way' || k === 'shape' || k === 'tcol' || k === 'bold' || (k === 'ss' && /^(COMPARTMENT|DEGRADED)$/.test(pNow.cls)) || (/^(mem|outer|inner)$/.test(k) && pNow.cls !== 'COMPARTMENT') || (/^(label|font|fill|multimer)$/.test(k) && pNow.cls === 'DEGRADED') || (/^(width|multimer|def|font)$/.test(k) && pNow.cls === 'COMPARTMENT') || (/^(multimer|def)$/.test(k) && pNow.cls === 'COMPLEX') || (k === 'width' && pNow.cls === 'UNKNOWN');   // an Unknown has no outline in CellDesigner, so no border width
+        return k === 'line' || k === 'ant' || k === 'way' || k === 'shape' || k === 'tcol' || k === 'bold' || (k === 'ss' && (/^(COMPARTMENT|DEGRADED)$/.test(pNow.cls) || pNow.cls === 'SIMPLE_MOLECULE' && !pNow.ss)) || (/^(mem|outer|inner)$/.test(k) && pNow.cls !== 'COMPARTMENT') || (/^(label|font|fill|multimer)$/.test(k) && pNow.cls === 'DEGRADED') || (/^(width|multimer|def|font)$/.test(k) && pNow.cls === 'COMPARTMENT') || (/^(multimer|def)$/.test(k) && pNow.cls === 'COMPLEX') || (k === 'width' && pNow.cls === 'UNKNOWN');   // an Unknown has no outline in CellDesigner, so no border width
       },
       look: function (i) {   // null while the file is behind the map read (an undo not drawn yet); read once per node and file (it runs with every paint)
         var id = nodes2[i].id;

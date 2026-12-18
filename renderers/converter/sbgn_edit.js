@@ -1871,7 +1871,7 @@
     kind = kind || 'StateVariable';
     var G0 = gml(t, opt), n0 = G0.node[id];
     var cf = n0 ? cfgOf(n0.geo.parentNode) : '';
-    if (cf !== 'Macromolecule' && cf !== 'Complex' && !(kind === 'UnitOfInformation' && (cf === 'NucleicAcidFeature' || actOf(G0, id) != null))) return t;   // the glyph set the editor offers: state variables on macromolecules and complexes, units of information on them, on nucleic acid features and on any activity (its unit's text, AF; none on a simple chemical)
+    if (!(SV_ON.test(cf) || kind === 'UnitOfInformation' && (UI_ON.test(cf) || actOf(G0, id) != null))) return t;   // the auxiliary units SBGN PD allows (SV_ON, UI_ON) and an activity's unit (its text, AF)
     var r = svIcon(t, value, opt, smallOf(t, id, opt, G0), kind, smallWidth(G0, id), fileOf(opt)); t = r[1];
     var G = gml(t, opt), n = G.node[id], L = n && labelsOf(G, id);
     if (!L || !L.main) return t;
@@ -3276,7 +3276,11 @@
   function unitMove(t, id, j, rx, ry, opt) { return stateMove(atGone(t, id, opt), id, j, rx, ry, opt, 'UnitOfInformation'); }
   // a multimer (Make multimer, Make macromolecule): yEd's two shapes, mcount 2 (graphml.write); the
   // count, if any, is a unit of information the reader types (N:3)
-  var MCOUNT = '<y:Property class="java.lang.Integer" name="com.yworks.sbgn.style.mcount" value="2"/>', MULTI = /^(macromolecule|simple chemical|nucleic acid feature)$/;
+  var MCOUNT = '<y:Property class="java.lang.Integer" name="com.yworks.sbgn.style.mcount" value="2"/>', MULTI = /^(macromolecule|simple chemical|nucleic acid feature|complex)$/;
+  // the auxiliary units SBGN PD allows (2.3.1, 2.3.2): a state variable on a macromolecule, a nucleic acid feature or a
+  // complex (none on a simple chemical); a unit of information on those, a simple chemical, a perturbing agent and a
+  // compartment; their multimers as themselves (yEd's configuration is the single glyph's)
+  var SV_ON = /^(Macromolecule|NucleicAcidFeature|Complex)$/, UI_ON = /^(Macromolecule|NucleicAcidFeature|Complex|SimpleChemical|PerturbingAgent|Compartment)$/;
   function mcountOf(G, id) {
     var r = G.node[id] && G.node[id].geo.parentNode, sp = r && kid(r, 'StyleProperties');
     return sp ? kids(sp, 'Property').filter(function (p) { return p.getAttribute('name') === 'com.yworks.sbgn.style.mcount'; })[0] || null : null;

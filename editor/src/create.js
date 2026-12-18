@@ -253,7 +253,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (!shared.text || !shared.F || shared.F.line) return {};   // a CellDesigner map keeps its own palette (cdcreate.js)
       var lang = mapLang();
       if (brMemo && brMemo[0] === shared.text && brMemo[2] === lang) return brMemo[1];
-      var S = { lines: [], arcs: [], beads: [], circles: [], equivalences: [] }, C = { arcs: [], tags: [], terminals: [], delays: [] }, P = { lines: [] }, outs = {}, arc = {};
+      var S = { lines: [], arcs: [], beads: [], circles: [], equivalences: [] }, C = { arcs: [], tags: [], terminals: [], delays: [], units: [], naStates: [], cxMultis: [] }, P = { lines: [] }, outs = {}, arc = {};
       brMemo = [shared.text, {}, lang];   // the checks' own reasons ask within() again while this runs
       try { (shared.F.circles && shared.F.circles.read() || []).forEach(function (c) { S.circles.push(c.m || []); }); } catch (e) {}
       try { if (shared.text.indexOf('style.bead') >= 0 && sbJs && sbJs.beadIds) S.beads = sbJs.beadIds(shared.text).slice(); } catch (e) {}
@@ -262,6 +262,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         var k = ntKind(i); if (k && k.kind === 'gate' && k.cls === 'delay') C.delays.push(n.id);
         if (lang === 'af' && k && k.kind === 'gate' && k.cls === 'equivalence') S.equivalences.push(n.id);   // AF has no equivalence operator
       });
+      if (lang !== 'af') cdBeyond(C);
       edges2.forEach(function (e) { var ks = ntKind(e.s); if (ks && ks.kind === 'gate') (outs[e.s] = outs[e.s] || []).push(e.id); });
       Object.keys(outs).forEach(function (g) { if (outs[g].length > 1) outs[g].forEach(function (id) { arc[id] = 1; S.arcs.push(id); C.arcs.push(id); }); });
       edges2.forEach(function (e, j) {
@@ -279,11 +280,30 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       brMemo = [shared.text, b, lang];
       return b;
     }
+    // the auxiliary units and multimers an SBGN-ML map holds that CellDesigner cannot (notes/notation-matrix/units, findings
+    // 36 and 39; measured through the converter, unchecked ones kept SBGN's until seen in CellDesigner): a unit of
+    // information on a perturbing agent, a compartment or a simple chemical multimer, a state variable on a nucleic acid
+    // feature, a complex multimer; into C by node id, one per unit or state variable
+    function cdBeyond(C) {
+      var AUX_KINDS = /^(NucleicAcidFeature|PerturbingAgent|Compartment|SimpleChemical|Complex)$/;
+      var res = null;
+      nodes2.forEach(function (n, i) {
+        var sk = n.comp ? 'Compartment' : n.shape.kind;
+        if (!AUX_KINDS.test(sk)) return;
+        var multi = sk === 'SimpleChemical' || sk === 'Complex' ? isMulti(i) : false;
+        if (sk === 'Complex') { if (multi) C.cxMultis.push(n.id); return; }
+        if (sk === 'SimpleChemical' && !multi) return;
+        svList(i, res || (res = svIcons())).forEach(function (q) {
+          if (sk === 'NucleicAcidFeature' ? q[3] === SV : q[3] === UI) (sk === 'NucleicAcidFeature' ? C.naStates : C.units).push(n.id);
+        });
+      });
+    }
     // the line under the limits (book/settings-logic.md, decision 6): a limit ticked, in Settings or as the map's own tick,
     // on a map that holds what it does not allow, named by kind and count, with Select them; nothing greyed, nothing removed
     function limWords() { return { lines: ['line', 'lines'], arcs: ['demerging arc', 'demerging arcs'], beads: ['process on its line', 'processes on their line'],
       circles: ['circle', 'circles'], tags: ['tag', 'tags'], terminals: ['submap terminal', 'submap terminals'], delays: ['delay', 'delays'],
-      equivalences: ['equivalence operator', 'equivalence operators'] }; }
+      equivalences: ['equivalence operator', 'equivalence operators'], units: ['unit of information', 'units of information'],
+      naStates: ['state variable on a nucleic acid feature', 'state variables on nucleic acid features'], cxMultis: ['complex multimer', 'complex multimers'] }; }
     function limLines() {
       var b = mapBreaks(), w = V.within || {}, out = [];
       if (!b.in) return out;
@@ -1340,25 +1360,27 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       // identity and Make multimer, after the common items
       var ec = k >= 0 && !afKind() && !svAt(P) ? (sbJs.classOf(srcEd(), nodes2[k].id) || '') : '', eb = ec.replace(/ multimer$/, '');
       if (sbJs.ENTITIES.indexOf(eb) >= 0) {
-        var eid = nodes2[k].id, eout = [], emulti = isMulti(k);
+        var eid = nodes2[k].id, eout = [], emulti = isMulti(k), ek = k;
         if (eb === 'macromolecule') eout.push(['Add state variable', function () { makeState(P); }], ['Add unit of information', function () { makeUnit(eid); }]);
+        if (eb === 'nucleic acid feature' && !compat()) eout.push(['Add state variable', function () { makeState(P, ek); }]);   // SBGN's, not CellDesigner's (its gene and RNA keep none)
         if (eb === 'nucleic acid feature') eout.push(['Add unit of information', function () { makeUnit(eid); }],   // the conceptual types offered
           ['Add unit of information ct:mRNA', function () { makeUnit(eid, 'ct:mRNA'); }], ['Add unit of information ct:gene', function () { makeUnit(eid, 'ct:gene'); }]);
+        if (eb === 'simple chemical' && !(emulti && compat())) eout.push(['Add unit of information', function () { makeUnit(eid); }]);   // no state variable (SBGN PD 2.3.2); a multimer's unit SBGN's only (cdBeyond)
         eout.push(['Change identity', subItem(function (r, done) {   // its kinds by the palette's names (core.js kindWindow)
           return kindWindow(r, sbJs.ENTITIES.map(function (c) {
             return { name: c[0].toUpperCase() + c.slice(1), own: c === eb, go: function () { commit(sbJs.entityKind(shared.text, eid, c), { name: 'entity kind', sel: [eid], quiet: true }); } };
           }), done);
         })]);
-        if (hasMulti(eb)) eout.push([emulti ? 'Make ' + eb : 'Make multimer', function () {   // every kind with a multimer (as Properties' Multimer)
-          commit(sbJs.multimer(shared.text, eid, !emulti), { name: 'multimer', sel: [eid], quiet: true });
-        }]);
+        if (multiOk(ek)) eout.push([emulti ? 'Make ' + eb : 'Make multimer', function () { makeMulti(eid, !emulti); }]);   // every kind with a multimer (as Properties' Multimer)
         eout.late = true;   // rarely used: after the common items, above Delete
         return eout;
       }
+      if (ec === 'perturbing agent' && !compat()) { var paid = nodes2[k].id, pa = [['Add unit of information', function () { makeUnit(paid); }]]; pa.late = true; return pa; }   // SBGN's; CellDesigner's phenotype keeps none (cdBeyond)
       var cx = k < 0 && P && palOn() && !afKind() && !shared.afSbgn && !lineAt(P) ? complexAt(P) : -1;   // a line entering the complex there: the line's menu alone
       if (cx >= 0) {   // a complex off its members: its icons as a macromolecule's (SBGN PD allows them, Newt writes them)
-        var cxid = nodes2[cx].id;
-        return [['Add state variable', function () { makeState(P); }], ['Add unit of information', function () { makeUnit(cxid); }]];
+        var cxid = nodes2[cx].id, cxm = isMulti(cx), cxo = [['Add state variable', function () { makeState(P); }], ['Add unit of information', function () { makeUnit(cxid); }]];
+        if (multiOk(cx)) cxo.push([cxm ? 'Make complex' : 'Make multimer', function () { makeMulti(cxid, !cxm); }]);   // a complex multimer: SBGN's, not CellDesigner's (cdBeyond)
+        return cxo;
       }
       var pc = k >= 0 && nodes2[k].shape.kind === 'Process' ? sbJs.classOf(srcEd(), nodes2[k].id) : '';
       if (sbJs.PROCESSES.indexOf(pc) >= 0) {   // its kinds by Change identity, the palette's names (not an association or dissociation of a file)
@@ -1393,6 +1415,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         })]] : [];
         if (sm[1]) its.push(['Bring forward', function () { go(sbJs.restack(shared.text, cid, 1)); }]);
         if (sm[0]) its.push(['Send backward', function () { go(sbJs.restack(shared.text, cid, -1)); }]);
+        if (sbOn() && palOn() && !afKind() && !compat()) its.push(['Add unit of information', function () { makeUnit(cid); }]);   // SBGN's (2.3.1), CellDesigner's compartments keep none (cdBeyond)
         if (its.length) return its;
       }
       return null;
@@ -1551,8 +1574,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       setBoxes(grown([k], boxOf, function (q) { return q === k ? was : boxOf(q); }, function () { return false; }));
       refit([id]);
     }
-    function makeState(P) {   // an empty state variable on the first free place (svRoom: anywhere on the shape, from the bottom; the glyph grown where none is), selected to be dragged
-      var i = macroAt(P);
+    function makeState(P, i0) {   // an empty state variable on the first free place (svRoom: anywhere on the shape, from the bottom; the glyph grown where none is), selected to be dragged; i0: the node (a nucleic acid feature), else the macromolecule or complex at P
+      var i = i0 != null ? i0 : macroAt(P);
       if (i < 0) i = complexAt(P);
       if (i < 0) return;
       var k = svK(i), room = svRoom(i, sbO() ? sbJs.newIconSize(shared.text, '', 'StateVariable', sbO()) : [18 * k, 18 * k], null), was = boxOf(i);   // an SBGN-ML map's at the box the file will hold
@@ -1610,6 +1633,41 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var k = cs[0], want = svOnly(k).map(function (q) { return [svVar(hid && F.full(nodes2[k].id, q[4]) || q[0]), svR(k, q)]; });   // read before anything is added
       want.forEach(function (w) { if (svTwin(id, w[0] ? '@' + w[0] : 'x', w[1]) < 0) svAddTo(id, w[1], w[0] ? '@' + w[0] : ''); });   // an unnamed one matched by its place only
       if (hid && want.some(function (w) { return w[0]; })) F.typed(id, 0, '@', sitesH());   // the sites given kept hidden as the map's others
+    }
+    // Make multimer offered (the menu and Properties' Multimer row): every kind with a multimer; under CellDesigner
+    // compatible not where the multimer would add what CellDesigner holds nowhere (cdBeyond): a complex multimer, a
+    // simple chemical multimer with a unit. Made single again: always offered
+    function multiOk(i) {
+      var c = sbJs.classOf(srcEd(), nodes2[i].id) || '', b = c.replace(/ multimer$/, '');
+      if (!hasMulti(b)) return false;
+      if (c !== b || !compat()) return true;
+      return !(b === 'complex' || b === 'simple chemical' && svList(i).some(function (q) { return q[3] === UI; }));
+    }
+    // a multimer made single: its count's units (N:x) taken off with it, the last first so the others keep their index
+    function countOff(t2, i) {
+      var id = nodes2[i].id;
+      svList(i).filter(function (q) { return q[3] === UI; }).map(function (q, j) { return /^N:\s*\d*$/.test(q[0]) ? j : -1; })
+        .filter(function (j) { return j >= 0; }).reverse().forEach(function (j) { t2 = sbJs.unitDelete(t2, id, j, sbO()); });
+      return t2;
+    }
+    // Make multimer (on): the class a multimer's, then an empty unit of information for its count typed at once (N:3),
+    // its own undo step, gone again when nothing is typed (typeIn fresh); not under CellDesigner compatible on what
+    // CellDesigner takes no unit on (cdBeyond). Made single again: its count's unit (N:x) taken off with it
+    function makeMulti(id, on) {
+      var i = nodes2.findIndex(function (n) { return n.id === id; });
+      if (i < 0) return;
+      var t2 = sbJs.multimer(shared.text, id, on, sbO());
+      if (!on) {
+        commit(countOff(t2, i), { name: 'multimer', sel: [id], quiet: true });
+        return;
+      }
+      var cls = (sbJs.classOf(srcEd(), id) || '').replace(/ multimer$/, '');
+      var unitOk = !compat() || cls === 'macromolecule' || cls === 'nucleic acid feature';   // CellDesigner's homodimer count (a protein's, a gene's or RNA's N)
+      if (!commit(t2, { name: 'multimer', sel: [id], quiet: true, reparse: true }) || !unitOk) return;
+      var was = boxOf(nodes2.findIndex(function (n) { return n.id === id; }));
+      if (!commit(sbJs.unit(shared.text, id, '', sbO()), { name: 'unit added to type in', sel: [id], quiet: true, reparse: true, then: function () { if (!shared.afSbgn && svSettle(id, null)) svHold(id, was); } })) return;   // its own step, so nothing typed takes back the unit alone
+      var k = svList(nodes2.findIndex(function (n) { return n.id === id; })).map(function (q) { return q[3]; }).lastIndexOf(UI);
+      if (k >= 0) typeIn(id, k, true);
     }
     // an empty unit of information, as with state variables (made at once, its text added by a double
     // click): N:2's box (the converter's smallest), the last on the top, selected; room made for it (svSettle)
@@ -3576,4 +3634,4 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run65(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
-    export { picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };
+    export { countOff, multiOk, picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };

@@ -2,7 +2,8 @@
 // the demo's SBGN-ML maps: a macromolecule added on the map and one in a compartment, named, with state variables (one
 // with a site, one empty), an existing macromolecule renamed and a state variable's value changed, state variables moved
 // and deleted, a macromolecule of the file deleted; a simple chemical made on the map and in a compartment, named, a state
-// variable on it refused, a file's own simple chemical renamed and another deleted, as the editor makes
+// variable on it refused, a file's own simple chemical renamed and another deleted, a state variable on a nucleic acid
+// feature written (SBGN PD allows it), as the editor makes
 // them on its GraphML (g2); then s2 = write(s, g2), the SBGN-ML file saved. Checks:
 //   1. the reader's GraphML of s2 is drawn by yrender exactly as g2 (the editor shows what the file will hold);
 //   2. graphml(s2, conv(s)) is drawn the same too (a draft reopened before the build: the base lacks what was made);
@@ -115,7 +116,9 @@ files.forEach(function (f, i) {
   });
   var naf = 'kind0';
   g2 = se.unit(g2, naf, 'ct:mRNA', opt); g2 = se.unit(g2, naf, 'ct:gene', opt);
-  if (se.state(g2, naf, 'P', 0, 0.5, opt) !== g2) bad++, console.log('DIFFERENT ' + path.relative(here, f) + ': a state variable added to a nucleic acid feature');
+  var g2n = se.state(g2, naf, 'P', 0, 0.5, opt);   // a state variable on a nucleic acid feature: SBGN PD allows one (findings 36, 39)
+  if (g2n === g2) bad++, console.log('DIFFERENT ' + path.relative(here, f) + ': no state variable added to a nucleic acid feature');
+  g2 = g2n;
   g2 = se.label(g2, 'kind2', 'Renamed complex', opt);
   var CN = se.defaults(s, opt, 'nucleic acid feature'), CX = se.defaults(s, opt, 'complex');
   g2 = se.add(g2, { id: 'inComp1', cls: 'nucleic acid feature', label: 'Gene in it', box: r3([left + 20, bottom + 300, CN.w, CN.h]), parent: 'kind7', fill: CN.fill, font: CN.font, units: ['ct:gene'] }, opt);
@@ -177,6 +180,7 @@ made.forEach(function (m, i) {
   if (m.proc && cls2[m.proc.id] !== 'uncertain process') why.push('a file\'s process not made uncertain');
   if (m.cons && !(m.s2.match(/<(\w+:)?arc [^>]*>/g) || []).some(function (a) { return a.indexOf(' id="' + m.cons + '"') >= 0 && /target="kind9(\.\d+)?"/.test(a); })) why.push('the arc moved onto a made process not written so');
   if (m.s2.indexOf('text="ct:mRNA"') < 0 || m.s2.indexOf('text="Renamed complex"') < 0) why.push('the nucleic acid feature\'s units or the complex\'s name not written');
+  if (!/<(\w+:)?glyph class="nucleic acid feature" id="kind0">[\s\S]*?<(\w+:)?state value="P"\/>[\s\S]*?<\/(\w+:)?glyph>/.test(m.s2)) why.push('the nucleic acid feature\'s state variable not written');
   if (!/id="inComp1" compartmentRef="kind7"/.test(m.s2) || !/id="inComp2" compartmentRef="kind7"/.test(m.s2)) why.push('the glyphs in the made compartment not in it');
   if (why.length) { bad++; console.log('DIFFERENT ' + name + ': ' + why.join('; ')); }
 });

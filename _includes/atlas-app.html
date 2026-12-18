@@ -747,6 +747,8 @@ page, so its styles keep the base they were made on).
   /* groups inside groups: 12 px a level (--m2-lv, the level under the top), headings and maps alike */
   .m2-group { display: block; width: calc(100% - var(--m2-lv, 0) * 12px); margin-left: calc(var(--m2-lv, 0) * 12px); text-align: left; font: inherit; font-size: 14px; font-weight: 400; color: var(--m2-text); background: none; border: 0; border-radius: var(--m2-row-radius); position: relative; padding: 4px 30px 4px calc(var(--m2-row-pad) + 1px); margin-top: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }   /* one row, as a map's: a long name cut with an ellipsis; flex: none, as the list is a flex column and a box that hides its overflow may otherwise shrink to nothing */   /* position and the right padding: the arrow centred on the row, as far from its end as from its top and bottom, the name cut before it */
   .m2-group:first-child { margin-top: 0; }
+  .m2-group.m2-hid { display: flex; padding-right: var(--m2-row-pad); cursor: default; }   /* a hidden group's heading: the word hidden at its right edge, as a row's file kind */
+  .m2-group.m2-hid .m2-fx { flex: none; margin-left: auto; padding-left: 8px; font-size: 12px; color: var(--m2-sign); }
   /* a group or a map dragged into another place : faint while it moves, a line
      where it goes */
   .m2-moving { opacity: 0.4; }
@@ -2116,7 +2118,7 @@ page, so its styles keep the base they were made on).
     [/^Turn (process|logic gate)$/, 'Turn process or logic gate'],
     [/^Make main (reactant|product)$/, 'Make main reactant or product'],
     [/^Make line (curved|straight)$/, 'Make line curved or straight'],
-    [/^Make (multimer|monomer|macromolecule)$/, 'Make multimer or monomer'],
+    [/^Make (multimer|monomer|macromolecule|simple chemical|nucleic acid feature|complex)$/, 'Make multimer or monomer'],
     [/^Make (reversible|irreversible)$/, 'Make reversible or irreversible'],
     [/^Make bends (rounded|sharp)$/, 'Make bends rounded or sharp'],
     [/^Make bend (curved|sharp)$/, 'Make bend curved or sharp'],   // before Make <another kind>: the first that matches names the item
@@ -2150,7 +2152,7 @@ page, so its styles keep the base they were made on).
     { id: 'edit-process', head: 'Map, edit mode', name: 'Process or reaction', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Turn process or logic gate', 'Take off line', 'Change identity', 'Make reversible or irreversible', 'Take off the circle', 'Distribute nodes evenly', 'Put on line (experimental)', 'Make a circle (experimental)', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-gate', head: 'Map, edit mode', name: 'Logic gate', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Turn process or logic gate', 'Make <another kind>', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-macromolecule', cd: false, head: 'Map, edit mode', name: 'Macromolecule (SBGN-ML)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Add state variable', 'Add unit of information', 'Change identity', 'Make multimer or monomer', 'Set or replace image', 'Fit box to image', 'Remove image', 'Name by members', 'Repack complex', 'Take off the circle', 'Distribute nodes evenly', 'Make a circle (experimental)', '|', 'Select all of this kind', '|', 'Delete'] },
-    { id: 'edit-naf', cd: false, head: 'Map, edit mode', name: 'Nucleic acid feature (SBGN-ML)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Add unit of information', 'Add unit of information ct:mRNA or ct:gene', 'Set or replace image', 'Fit box to image', 'Remove image', 'Name by members', 'Repack complex', 'Take off the circle', 'Distribute nodes evenly', 'Make a circle (experimental)', '|', 'Select all of this kind', '|', 'Delete'] },
+    { id: 'edit-naf', cd: false, head: 'Map, edit mode', name: 'Nucleic acid feature (SBGN-ML)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Add state variable', 'Add unit of information', 'Add unit of information ct:mRNA or ct:gene', 'Set or replace image', 'Fit box to image', 'Remove image', 'Name by members', 'Repack complex', 'Take off the circle', 'Distribute nodes evenly', 'Make a circle (experimental)', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-af', cd: false, head: 'Map, edit mode', name: 'Activity (Activity Flow)', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Make <another kind>', 'Remove unit of information', 'Add or edit unit of information text', 'Unit of information ct:mRNA or ct:gene', 'Remove unit of information text', 'Name by members', 'Repack complex', 'Take off the circle', 'Distribute nodes evenly', 'Make a circle (experimental)', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-glyph', head: 'Map, edit mode', name: 'Other node, complex', items: ['Save changes', '|', 'Cut', 'Copy', '|', 'Change identity', 'Set or replace image', 'Fit box to image', 'Remove image', 'Name by members', 'Repack complex', 'Take off the circle', 'Distribute nodes evenly', 'Make a circle (experimental)', '|', 'Select all of this kind', '|', 'Delete'] },
     { id: 'edit-sv', cd: false, head: 'Map, edit mode', name: 'State variable or unit of information (SBGN-ML)', items: ['Save changes', '|', 'Delete'] },
@@ -2159,7 +2161,7 @@ page, so its styles keep the base they were made on).
     { id: 'edit-cd-background', cd: true, head: 'Map, edit mode', name: 'Background image (CellDesigner)', items: ['Save changes', '|', 'Set or replace image', 'Fit box to image', '|', 'Delete'] },
     { id: 'edit-cd-residue', cd: true, head: 'Map, edit mode', name: 'Residue (CellDesigner)', items: ['Save changes', '|', 'Edit', 'Change state', '|', 'Delete'] },
     { id: 'edit-cd-unit', cd: true, head: 'Map, edit mode', name: 'Unit of information or structural state (CellDesigner)', items: ['Save changes', '|', 'Edit', 'Change unit', '|', 'Delete'] },
-    { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Save changes', '|', 'Cut', 'Copy', 'Paste', '|', 'Place name', 'Bring forward', 'Send backward', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|'].concat(MENU_EDITPAGE, 'Delete') },
+    { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Save changes', '|', 'Cut', 'Copy', 'Paste', '|', 'Place name', 'Bring forward', 'Send backward', 'Add unit of information', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|'].concat(MENU_EDITPAGE, 'Delete') },
     { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', '|'].concat(MENU_EDITPAGE) },
     { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Cut', 'Copy', 'Paste', 'Make a copy', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download as COMBINE archive', 'Download annotation table (CSV)', 'Download references (CSV)', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
     { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Cut', 'Copy', 'Paste', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|', 'Delete map'] },
@@ -2527,7 +2529,7 @@ page, so its styles keep the base they were made on).
       items = wi.top.concat(ow && !siteRowOf(ow) ? [['Open in GitHub', function () { setHeld(null); setSpace('mine'); go(ow.id); }]] : []);
       items.mapItems = items.length; last = wi.last;
     }
-    var one = dm && !(picked.length > 1 && picked.indexOf(dm.id) >= 0), grp = !row && !inBin && e.target.closest('.m2-group:not(.m2-link-group)');
+    var one = dm && !(picked.length > 1 && picked.indexOf(dm.id) >= 0), grp = !row && !inBin && e.target.closest('.m2-group:not(.m2-link-group):not(.m2-hid)');   // a hidden group's heading: the list's own menu, nothing done to the group
     // Keep for offline: on one map after its downloads (both take the map to this device); on a group or the list a group of its own
     var off = one ? offItems(dm) : !row && !inBin && !e.target.closest('.m2-link-group') ? offItems(null, grp ? grp.dataset.group : null) : [];   // a group of links keeps nothing
     if (one && mapDownloads) {
@@ -2551,7 +2553,7 @@ page, so its styles keep the base they were made on).
     items = items.concat(last);   // the editor's last entries (Delete map, Delete forever) under everything else
     if (!items.length) { if (inBin) e.preventDefault(); return; }   // an empty Deleted: no menu, not the browser's either
     e.preventDefault();
-    var lid = inBin ? (row ? 'list-deleted-map' : 'list-deleted-head') : row ? (picked.length > 1 && picked.indexOf(row.dataset.id) >= 0 ? 'list-several' : 'list-map') : e.target.closest('.m2-group') ? 'list-group' : 'list-empty';   // which of the list's menus, for the reader's order (menuArrange)
+    var lid = inBin ? (row ? 'list-deleted-map' : 'list-deleted-head') : row ? (picked.length > 1 && picked.indexOf(row.dataset.id) >= 0 ? 'list-several' : 'list-map') : e.target.closest('.m2-group:not(.m2-hid)') ? 'list-group' : 'list-empty';   // which of the list's menus, for the reader's order (menuArrange)
     listMenu(e.clientX, e.clientY, items, lid);
   });
   // [name, action, greyed, key shown beside it, submenu] or null for a line. An item with a submenu (a list of groups
@@ -4849,8 +4851,9 @@ page, so its styles keep the base they were made on).
     var q = (filter || '').trim();
     if (q) loadIndex();
     // a search matches the list name, the full title or the group name
-    var live = maps.filter(function (m) { return !m.binned && !hiddenHere(m); });   // Deleted drawn apart, at the end
     var two = twoSpaces(), cm = chosen || current;
+    var openHid = function (m) { return !!cm && (m === cm || (isHeld(cm) && m.id === held.site)); };   // a hidden group's map while it is open: its row, under its group's heading marked hidden, so the list shows where it is
+    var live = maps.filter(function (m) { return !m.binned && (!hiddenHere(m) || openHid(m)); });   // Deleted drawn apart, at the end
     if (cm && tabKept !== cm.id) tabKept = null;   // another map shown: the list follows it again
     if (two && cm && !cm.binned) toSiteRow(cm);
     if (two && cm && !cm.binned && tabKept === null) { setSpace(inMine(cm) && !isHeld(cm) ? 'mine' : 'site'); keepLast(space, isHeld(cm) ? held.site : cm.id); }   // the list follows the map shown (also once the private maps arrive after it), kept as its space's last
@@ -4859,7 +4862,7 @@ page, so its styles keep the base they were made on).
       live = live.filter(function (m) { return inSite ? !inMine(m) : inGitHub(m); });
       if (inSite) {   // the public versions among the site's maps, each in its group, the groups kept together in the order the site lists them
         var gAt = {};
-        live = live.concat(siteVerList.filter(function (m) { return !hiddenHere(m); }));
+        live = live.concat(siteVerList.filter(function (m) { return !hiddenHere(m) || openHid(m); }));
         live.forEach(function (m, i) { var g = m.group || ''; if (!(g in gAt)) gAt[g] = i; });
         live = treeSort(live.map(function (m, i) { return [gAt[m.group || ''], m.order || 0, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; }).map(function (r) { return r[3]; }));
       }
@@ -4894,8 +4897,12 @@ page, so its styles keep the base they were made on).
     function heading(name, shut) {
       var g = el('button', 'm2-group' + (shut ? ' m2-shut' : ''), gLeaf(name));   // the last part of its path; data-group the whole
       g.type = 'button';
-      g.setAttribute('data-group', name);
       g.style.setProperty('--m2-lv', gDepth(name) - 1);
+      if (!showHidden && HIDE.indexOf(name) >= 0) {   // a hidden group, shown only for the map open in it: its name and the word hidden, nothing to fold, move, rename or act on (no data-group, so no group's menu, drop or paste finds it)
+        g.classList.add('m2-hid'); g.appendChild(el('span', 'm2-fx', 'hidden')); g.setAttribute('data-tip', '');
+        return box.appendChild(g);
+      }
+      g.setAttribute('data-group', name);
       var mg = !!own && own.isGroup(name);
       var rn = !!own && own.canRenameGroup && own.canRenameGroup(name);   // any group, the site's too, where the Edit tab is
       if (mg) g.classList.add('m2-mine');   // the reader's group

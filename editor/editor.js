@@ -3119,7 +3119,7 @@
     if (TAGS.test(c)) return !/^(label|font|tcol|bold|w|h|fill|line|width)$/.test(k);
     if (k === "label" && procName(i)) return false;
     if (k === "label" || k === "font" || k === "tcol" || k === "bold") return !sbJs.NAMED.test(c);
-    if (k === "multimer") return !hasMulti(c.replace(/ multimer$/, ""));
+    if (k === "multimer") return !multiOk(i);
     if (k === "ant") return !hubGroup(i) || sbAnts()[nodes2[i].id] == null;
     if (k === "pic") return !sbPicAble(i);
     if (EXTRA.indexOf(k) >= 0) return true;
@@ -3145,8 +3145,10 @@
     }
     ids.forEach(function(id) {
       if (k === "label") t2 = sbJs.label(t2, id, v.replace(/[\r\n]+/g, " "));
-      else if (k === "multimer") t2 = sbJs.multimer(t2, id, v);
-      else if (k === "bold") t2 = sbJs.restyle(t2, id, { bold: !!v });
+      else if (k === "multimer") {
+        t2 = sbJs.multimer(t2, id, v);
+        if (!v) t2 = countOff(t2, is[ids.indexOf(id)]);
+      } else if (k === "bold") t2 = sbJs.restyle(t2, id, { bold: !!v });
       else if (k === "tcol") {
         var tc = hex(v);
         if (tc !== null) t2 = sbJs.restyle(t2, id, { text: tc && tc !== "#000000" ? tc : null });
@@ -7291,7 +7293,7 @@
     if (f.protein) out.push(["Add state variable", function() {
       cdSvAdd(id, SV);
     }]);
-    if (!f.structural) out.push(["Add structural state", function() {
+    if (!f.structural && A.cls !== "SIMPLE_MOLECULE") out.push(["Add structural state", function() {
       cdSvAdd(id, SS);
     }]);
     if (!f.info) out.push(["Add unit of information", function() {
@@ -7617,7 +7619,7 @@
       },
       off: function(k, i) {
         if (k === "pic") return !cdPicAble(i);
-        return k === "line" || k === "ant" || k === "way" || k === "shape" || k === "tcol" || k === "bold" || k === "ss" && /^(COMPARTMENT|DEGRADED)$/.test(pNow.cls) || /^(mem|outer|inner)$/.test(k) && pNow.cls !== "COMPARTMENT" || /^(label|font|fill|multimer)$/.test(k) && pNow.cls === "DEGRADED" || /^(width|multimer|def|font)$/.test(k) && pNow.cls === "COMPARTMENT" || /^(multimer|def)$/.test(k) && pNow.cls === "COMPLEX" || k === "width" && pNow.cls === "UNKNOWN";
+        return k === "line" || k === "ant" || k === "way" || k === "shape" || k === "tcol" || k === "bold" || k === "ss" && (/^(COMPARTMENT|DEGRADED)$/.test(pNow.cls) || pNow.cls === "SIMPLE_MOLECULE" && !pNow.ss) || /^(mem|outer|inner)$/.test(k) && pNow.cls !== "COMPARTMENT" || /^(label|font|fill|multimer)$/.test(k) && pNow.cls === "DEGRADED" || /^(width|multimer|def|font)$/.test(k) && pNow.cls === "COMPARTMENT" || /^(multimer|def)$/.test(k) && pNow.cls === "COMPLEX" || k === "width" && pNow.cls === "UNKNOWN";
       },
       look: function(i) {
         var id = nodes2[i].id;
@@ -17210,7 +17212,7 @@
     if (!shared.text || !shared.F || shared.F.line) return {};
     var lang = mapLang();
     if (brMemo && brMemo[0] === shared.text && brMemo[2] === lang) return brMemo[1];
-    var S = { lines: [], arcs: [], beads: [], circles: [], equivalences: [] }, C = { arcs: [], tags: [], terminals: [], delays: [] }, P = { lines: [] }, outs = {}, arc = {};
+    var S = { lines: [], arcs: [], beads: [], circles: [], equivalences: [] }, C = { arcs: [], tags: [], terminals: [], delays: [], units: [], naStates: [], cxMultis: [] }, P = { lines: [] }, outs = {}, arc = {};
     brMemo = [shared.text, {}, lang];
     try {
       (shared.F.circles && shared.F.circles.read() || []).forEach(function(c) {
@@ -17228,6 +17230,7 @@
       if (k && k.kind === "gate" && k.cls === "delay") C.delays.push(n.id);
       if (lang === "af" && k && k.kind === "gate" && k.cls === "equivalence") S.equivalences.push(n.id);
     });
+    if (lang !== "af") cdBeyond(C);
     edges2.forEach(function(e) {
       var ks = ntKind(e.s);
       if (ks && ks.kind === "gate") (outs[e.s] = outs[e.s] || []).push(e.id);
@@ -17260,6 +17263,23 @@
     brMemo = [shared.text, b, lang];
     return b;
   }
+  function cdBeyond(C) {
+    var AUX_KINDS = /^(NucleicAcidFeature|PerturbingAgent|Compartment|SimpleChemical|Complex)$/;
+    var res = null;
+    nodes2.forEach(function(n, i) {
+      var sk = n.comp ? "Compartment" : n.shape.kind;
+      if (!AUX_KINDS.test(sk)) return;
+      var multi = sk === "SimpleChemical" || sk === "Complex" ? isMulti(i) : false;
+      if (sk === "Complex") {
+        if (multi) C.cxMultis.push(n.id);
+        return;
+      }
+      if (sk === "SimpleChemical" && !multi) return;
+      svList(i, res || (res = svIcons())).forEach(function(q) {
+        if (sk === "NucleicAcidFeature" ? q[3] === SV : q[3] === UI) (sk === "NucleicAcidFeature" ? C.naStates : C.units).push(n.id);
+      });
+    });
+  }
   function limWords() {
     return {
       lines: ["line", "lines"],
@@ -17269,7 +17289,10 @@
       tags: ["tag", "tags"],
       terminals: ["submap terminal", "submap terminals"],
       delays: ["delay", "delays"],
-      equivalences: ["equivalence operator", "equivalence operators"]
+      equivalences: ["equivalence operator", "equivalence operators"],
+      units: ["unit of information", "units of information"],
+      naStates: ["state variable on a nucleic acid feature", "state variables on nucleic acid features"],
+      cxMultis: ["complex multimer", "complex multimers"]
     };
   }
   function limLines() {
@@ -18846,11 +18869,14 @@
     }
     var ec = k >= 0 && !afKind() && !svAt(P) ? sbJs.classOf(srcEd(), nodes2[k].id) || "" : "", eb = ec.replace(/ multimer$/, "");
     if (sbJs.ENTITIES.indexOf(eb) >= 0) {
-      var eid = nodes2[k].id, eout = [], emulti = isMulti(k);
+      var eid = nodes2[k].id, eout = [], emulti = isMulti(k), ek = k;
       if (eb === "macromolecule") eout.push(["Add state variable", function() {
         makeState(P);
       }], ["Add unit of information", function() {
         makeUnit(eid);
+      }]);
+      if (eb === "nucleic acid feature" && !compat()) eout.push(["Add state variable", function() {
+        makeState(P, ek);
       }]);
       if (eb === "nucleic acid feature") eout.push(
         ["Add unit of information", function() {
@@ -18864,6 +18890,9 @@
           makeUnit(eid, "ct:gene");
         }]
       );
+      if (eb === "simple chemical" && !(emulti && compat())) eout.push(["Add unit of information", function() {
+        makeUnit(eid);
+      }]);
       eout.push(["Change identity", subItem(function(r, done) {
         return kindWindow(r, sbJs.ENTITIES.map(function(c) {
           return { name: c[0].toUpperCase() + c.slice(1), own: c === eb, go: function() {
@@ -18871,20 +18900,30 @@
           } };
         }), done);
       })]);
-      if (hasMulti(eb)) eout.push([emulti ? "Make " + eb : "Make multimer", function() {
-        commit(sbJs.multimer(shared.text, eid, !emulti), { name: "multimer", sel: [eid], quiet: true });
+      if (multiOk(ek)) eout.push([emulti ? "Make " + eb : "Make multimer", function() {
+        makeMulti(eid, !emulti);
       }]);
       eout.late = true;
       return eout;
     }
+    if (ec === "perturbing agent" && !compat()) {
+      var paid = nodes2[k].id, pa = [["Add unit of information", function() {
+        makeUnit(paid);
+      }]];
+      pa.late = true;
+      return pa;
+    }
     var cx = k < 0 && P && palOn() && !afKind() && !shared.afSbgn && !lineAt2(P) ? complexAt(P) : -1;
     if (cx >= 0) {
-      var cxid = nodes2[cx].id;
-      return [["Add state variable", function() {
+      var cxid = nodes2[cx].id, cxm = isMulti(cx), cxo = [["Add state variable", function() {
         makeState(P);
       }], ["Add unit of information", function() {
         makeUnit(cxid);
       }]];
+      if (multiOk(cx)) cxo.push([cxm ? "Make complex" : "Make multimer", function() {
+        makeMulti(cxid, !cxm);
+      }]);
+      return cxo;
     }
     var pc = k >= 0 && nodes2[k].shape.kind === "Process" ? sbJs.classOf(srcEd(), nodes2[k].id) : "";
     if (sbJs.PROCESSES.indexOf(pc) >= 0) {
@@ -18932,6 +18971,9 @@
       }]);
       if (sm[0]) its.push(["Send backward", function() {
         go(sbJs.restack(shared.text, cid, -1));
+      }]);
+      if (sbOn() && palOn() && !afKind() && !compat()) its.push(["Add unit of information", function() {
+        makeUnit(cid);
       }]);
       if (its.length) return its;
     }
@@ -19181,8 +19223,8 @@
     }));
     refit([id]);
   }
-  function makeState(P) {
-    var i = macroAt(P);
+  function makeState(P, i0) {
+    var i = i0 != null ? i0 : macroAt(P);
     if (i < 0) i = complexAt(P);
     if (i < 0) return;
     var k = svK(i), room2 = svRoom(i, sbO() ? sbJs.newIconSize(shared.text, "", "StateVariable", sbO()) : [18 * k, 18 * k], null), was = boxOf(i);
@@ -19273,6 +19315,53 @@
     if (hid && want.some(function(w) {
       return w[0];
     })) F.typed(id, 0, "@", sitesH());
+  }
+  function multiOk(i) {
+    var c = sbJs.classOf(srcEd(), nodes2[i].id) || "", b = c.replace(/ multimer$/, "");
+    if (!hasMulti(b)) return false;
+    if (c !== b || !compat()) return true;
+    return !(b === "complex" || b === "simple chemical" && svList(i).some(function(q) {
+      return q[3] === UI;
+    }));
+  }
+  function countOff(t2, i) {
+    var id = nodes2[i].id;
+    svList(i).filter(function(q) {
+      return q[3] === UI;
+    }).map(function(q, j) {
+      return /^N:\s*\d*$/.test(q[0]) ? j : -1;
+    }).filter(function(j) {
+      return j >= 0;
+    }).reverse().forEach(function(j) {
+      t2 = sbJs.unitDelete(t2, id, j, sbO());
+    });
+    return t2;
+  }
+  function makeMulti(id, on2) {
+    var i = nodes2.findIndex(function(n) {
+      return n.id === id;
+    });
+    if (i < 0) return;
+    var t2 = sbJs.multimer(shared.text, id, on2, sbO());
+    if (!on2) {
+      commit(countOff(t2, i), { name: "multimer", sel: [id], quiet: true });
+      return;
+    }
+    var cls = (sbJs.classOf(srcEd(), id) || "").replace(/ multimer$/, "");
+    var unitOk = !compat() || cls === "macromolecule" || cls === "nucleic acid feature";
+    if (!commit(t2, { name: "multimer", sel: [id], quiet: true, reparse: true }) || !unitOk) return;
+    var was = boxOf(nodes2.findIndex(function(n) {
+      return n.id === id;
+    }));
+    if (!commit(sbJs.unit(shared.text, id, "", sbO()), { name: "unit added to type in", sel: [id], quiet: true, reparse: true, then: function() {
+      if (!shared.afSbgn && svSettle(id, null)) svHold(id, was);
+    } })) return;
+    var k = svList(nodes2.findIndex(function(n) {
+      return n.id === id;
+    })).map(function(q) {
+      return q[3];
+    }).lastIndexOf(UI);
+    if (k >= 0) typeIn(id, k, true);
   }
   function makeUnit(id, value) {
     var i = nodes2.findIndex(function(n) {

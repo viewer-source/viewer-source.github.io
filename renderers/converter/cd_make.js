@@ -1076,6 +1076,7 @@
       return t;
     }
     if (st && !replace) refuse('This species already has a structural state; CellDesigner keeps one free text there.');
+    if (!st && A.cls === 'SIMPLE_MOLECULE') refuse('CellDesigner draws no structural state on a simple molecule.');   // a file's own one kept, changed or removed
     if (st) return attrs(t, span(t, '<celldesigner:structuralState ', st[0], st[1])[0], [['structuralState', esc(txt)]]);
     t = toState(t, sid, list(t, CD + 'listOfStructuralStates', '<celldesigner:structuralState structuralState="' + esc(txt) + '"/>'));
     aliasesOf(t, sid).forEach(function (a) {
