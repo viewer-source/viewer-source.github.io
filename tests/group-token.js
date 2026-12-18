@@ -1,14 +1,14 @@
 // With a token, a group of the reader's never named on the site (own.js remap, moveTo, ownGroup): GitHub played by
 // lib/gh-mock.js, the site cut to the group Tests' maps.
-//   1. The site group Tests moved by Move to into the reader's group Mine: its maps in Mine/Tests in the list, no map
+//   1. The site group Tests moved by Cut and Paste into the reader's group Mine: its maps in Mine/Tests in the list, no map
 //      page on GitHub given a group naming Mine.
 //   2. Mine renamed Mine2: no page given Mine2 either.
-//   3. A site map moved by Move to into Project, a group of the reader's that only holds Project/Sub: in Project in the
+//   3. A site map moved by Cut and Paste into Project, a group of the reader's that only holds Project/Sub: in Project in the
 //      list, its page not given "Project".
 //   node tests/group-token.js [base address] [--local]
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
-var { chromium } = require('playwright'), path = require('path');
+var { chromium } = require('playwright'), path = require('path'), clip = require('./lib/clip.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolysis-sbgn', 'test-tag-celldesigner'];
@@ -45,8 +45,10 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
   await list();
   var heads = await page.$$eval('#m2-list .m2-group, #m2-list .m2-spaces button', function (l) { return l.map(function (x) { return x.dataset.group || x.dataset.space + ':' + x.getAttribute('aria-pressed'); }); });
 
-  // 1
-  var m1 = await menu(G('Tests'), ['Move to', 'Mine']);
+  // 1: Cut in the Website tab, Paste in the GitHub tab (the Website tab draws none of the reader's groups to paste on)
+  var tab = async function (t) { var b = await page.$('#m2-list .m2-spaces button[data-space="' + t + '"]'); if (b) { await b.click(); await wait(1500); } };
+  var across = async function (sel, g) { var c = await clip.cut(page, sel); if (c !== true) return c; await tab('mine'); var r = await clip.paste(page, g); await tab('site'); return r; };
+  var m1 = await across(G('Tests'), 'Mine');
   await list();
   var in1 = await page.$$eval('#m2-list .m2-map[data-group="Mine/Tests"]', function (l) { return l.length; }), p1 = pages();
   ok('1. Tests into Mine: its maps in Mine/Tests', m1 && in1 === KEEP.length, in1 + ' ' + heads.join('|'));
@@ -61,7 +63,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
 
   // 3
   var row = '#m2-list .m2-map[data-id="test-colour-test"]';
-  var m3 = await menu(row, ['Move to', 'Project']);
+  var m3 = await across(row, 'Project');
   await list();
   var g3 = await page.$eval(row, function (x) { return x.dataset.group; }).catch(function () { return null; }), p3 = pages();
   ok('3. a site map into Project: there in the list, its page not given Project', m3 && g3 === 'Project' && !p3.some(function (x) { return /Project/.test(x); }), g3 + ' | ' + p3.join(' ; '));

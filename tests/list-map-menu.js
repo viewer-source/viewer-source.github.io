@@ -1,6 +1,6 @@
 // The list's right-click menu on a map (own.js listItems) and maps moved between groups, on the root page.
 //   No token (GitHub answers 404; the reader's maps in this browser):
-//   1. On a reader's own map: Rename map, Make a copy, Move to first, in that order; Delete map the menu's last line,
+//   1. On a reader's own map: Rename map, Cut, Copy, Make a copy first, in that order; Delete map the menu's last line,
 //      under a line of its own; none of the list's items (new maps, Add group, Open all groups), as Finder's menu on a file.
 //   2. Make a copy of it: Copy of <name>, the row right under the original, the copy opened (the address its id), no
 //      name field open.
@@ -11,13 +11,13 @@
 //   5. A site map (not a published copy; 5b a published copy, kept in this browser without a token) dragged by its name onto a map of another
 //      group: in that group; after a reload too (kept in this browser).
 //   With a token (GitHub played by this script: a repository in memory, blob shas as git makes them):
-//   6. On a site map with a page: Rename map, Make a copy, Move to first; Delete map last, under a line.
+//   6. On a site map with a page: Rename map, Cut, Copy, Make a copy first; Delete map last, under a line.
 //   7. A site map dragged into another group: its maps/<id>.md written with that group (the move on the site).
-//   8. Move to another group: its page's group written too, the map first in that group in the list.
+//   8. Cut, then Paste on another group's heading: its page's group written too, the map first in that group in the list.
 //   No script error, no dialog.
 //   node tests/list-map-menu.js [base address] [--local]   (--local: the working tree's editor routed in)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path');
+var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a !== '--local'; });
 var base = args[0] || 'https://viewer-source.github.io/', ed = local ? require('./editor-now.js')(path.join(__dirname, '..')) : null;
@@ -55,6 +55,10 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       var src = await page.$('#m2-list .m2-map[data-id="' + id + '"] .m2-name'); await src.scrollIntoViewIfNeeded();
       var s = await src.boundingBox(), t = await (await page.$('#m2-list .m2-map[data-id="' + onto + '"]')).boundingBox();
       if (!t || t.y < 0 || t.y > 880) { var d = await page.$('#m2-list .m2-map[data-id="' + onto + '"]'); await d.scrollIntoViewIfNeeded(); t = await d.boundingBox(); s = await (await page.$('#m2-list .m2-map[data-id="' + id + '"] .m2-name')).boundingBox(); }
+      if (s.y < 0 || s.y + s.height > 880) {   // the source past the window's edge (a long list): the list scrolled to bring it up, both measured again
+        await page.$eval('#m2-list', function (x, d) { x.scrollTop += d; }, Math.round(s.y - 700)); await page.waitForTimeout(200);
+        s = await (await page.$('#m2-list .m2-map[data-id="' + id + '"] .m2-name')).boundingBox(); t = await (await page.$('#m2-list .m2-map[data-id="' + onto + '"]')).boundingBox();
+      }
       await page.mouse.move(s.x + 5, s.y + s.height / 2); await page.mouse.down();
       await page.mouse.move(s.x + 5, t.y + t.height * 0.3, { steps: 12 }); await page.mouse.up(); await page.waitForTimeout(2000);
     };
@@ -69,7 +73,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await o.load('test-acly-graphml');
   await o.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); var a = await o.hash(); await o.toList();
   var M = await o.menuOf('#m2-list .m2-map[data-id="' + a + '"]');
-  ok('1. own map: Rename map, Make a copy, Move to first', M.slice(0, 3).join() === 'Rename map,Make a copy,Move to\u25B6', M.join(' / '));
+  ok('1. own map: Rename map, Cut, Copy, Make a copy first', M.slice(0, 4).join() === 'Rename map,Cut,Copy,Make a copy', M.join(' / '));
   ok('1. Delete map the last line, under a line of its own', M[M.length - 1] === 'Delete map' && M[M.length - 2] === '|' && M.indexOf('Delete map') === M.length - 1, M.join(' / '));
   ok('1. the map\'s own items only: no new maps, groups or Open all groups', !M.some(function (k) { return /^(New SBGN-ML map|New CellDesigner map|Add map from file|Add group|Restore example maps|Open all groups|Close all groups)$/.test(k); }), M.join(' / '));
   var n0 = (await o.row(a))[0];
@@ -86,7 +90,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('3. a site map copied: Copy of <its name>, opened', cp2 !== sm[0] && ((await o.row(cp2)) || [])[0] === 'Copy of ' + sm[2], cp2 + ' ' + JSON.stringify(await o.row(cp2)));
   ok('3. right under the original', I.indexOf(cp2) === I.indexOf(sm[0]) + 1, I.indexOf(sm[0]) + ' ' + I.indexOf(cp2));
   await o.toList();
-  for (var ex of [['sbml-reactome-r-hsa-70326-glucose-metabolism', '<sbml'], ['mapk-cascade-orthogonal', '<sbgn']]) {
+  for (var ex of [['sbml-reactome-r-hsa-70326-glucose-metabolism', '<sbml'], ['mapk-cascade-lines-2', '<sbgn']]) {
     var row = await o.row(ex[0]);
     if (!row) { ok('3b. ' + ex[0] + ' in the list', false); continue; }
     var MX = await o.menuOf('#m2-list .m2-map[data-id="' + ex[0] + '"]');
@@ -155,11 +159,11 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   await o.load('test-acly-graphml');
   S = await site(page);
   // two site maps with a page (held by the script's repository), of different groups
-  var p1 = S.filter(function (x) { return /-graphml$/.test(x[0]) && x[1]; })[0], p2 = S.filter(function (x) { return x[1] && x[1] !== p1[1]; })[0];
+  var p1 = S.filter(function (x) { return /-graphml$/.test(x[0]) && x[1]; })[0], p2 = S.filter(function (x) { return x[1] && x[1] !== p1[1] && !/^(SBGN samples|SBML|CellDesigner samples)/.test(x[1]); })[0];   // not the example groups (published/), which take no page
   [p1, p2].forEach(function (x) { files['maps/' + x[0] + '.md'] = '---\ntitle: "' + x[2] + '"\ntopic: "' + x[2] + '"\ngroup: "' + x[1] + '"\norder: 5\n---\nIts text.\n'; });
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(4000); await o.list();
   M = await o.menuOf('#m2-list .m2-map[data-id="' + p1[0] + '"]');
-  ok('6. site map with a token: Rename map, Make a copy, Move to first', M.slice(0, 3).join() === 'Rename map,Make a copy,Move to\u25B6', M.join(' / '));
+  ok('6. site map with a token: Rename map, Cut, Copy, Make a copy first', M.slice(0, 4).join() === 'Rename map,Cut,Copy,Make a copy', M.join(' / '));
   ok('6. Delete map the last line, under a line of its own', M[M.length - 1] === 'Delete map' && M[M.length - 2] === '|', M.join(' / '));
   puts = [];
   await o.drag(p1[0], p2[0]); await page.waitForTimeout(2000);
@@ -167,10 +171,10 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('7. dragged into ' + p2[1] + ': in that group in the list', ((await o.row(p1[0])) || [])[1] === p2[1], JSON.stringify(await o.row(p1[0])));
   ok('7. and its page written with that group', puts.indexOf('maps/' + p1[0] + '.md') >= 0 && g7 === p2[1], puts.join() + ' group ' + g7);
   puts = [];
-  await o.menu('#m2-list .m2-map[data-id="' + p1[0] + '"]', 'Move to'); await page.click('.m2-cx button:text-is("' + p1[1] + '")'); await page.waitForTimeout(3000);
+  await o.list(); await clip.cutPaste(page, '#m2-list .m2-map[data-id="' + p1[0] + '"]', p1[1], 3000);
   var g8 = (files['maps/' + p1[0] + '.md'].match(/^group: "(.*)"$/m) || [])[1];
   var first8 = await page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (x) { return (x.dataset.group || '') === g; }).map(function (x) { return x.dataset.id; })[0]; }, p1[1]);
-  ok('8. Move to back to ' + p1[1] + ': its page written with that group', puts.indexOf('maps/' + p1[0] + '.md') >= 0 && g8 === p1[1], puts.join() + ' group ' + g8);
+  ok('8. Cut and Paste back to ' + p1[1] + ': its page written with that group', puts.indexOf('maps/' + p1[0] + '.md') >= 0 && g8 === p1[1], puts.join() + ' group ' + g8);
   ok('8. first in that group in the list', first8 === p1[0], first8);
   ok('no dialog', !dialogs.length, dialogs.join(' | '));
   ok('no script error', !errs.length, errs.join(' | '));

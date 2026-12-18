@@ -6,10 +6,10 @@
 //   3. Sub removed on disk, fg-a changed again: written at the folder's top, no fault said.
 // The folder and the list kept one, as in Finder (own.js diskSync, diskGroup):
 //   4. Read again: fg-a's file back in Project/Sub, the folder of its group.
-//   5. Add group Box: no folder yet. fg-a moved to Box by Move to: its file and Original's record in Box/, Sub (made by
+//   5. Add group Box: no folder yet. fg-a moved to Box by Cut and Paste: its file and Original's record in Box/, Sub (made by
 //      the list, empty) gone, Project (the reader's) kept. Undone: back in Project/Sub, Box gone; redone.
 //   6. Rename group Box to Crate: the folder renamed. Undone.
-//   7. Box moved into Project (Move to): Project/Box/fg-a.xml. Undone.
+//   7. Box moved into Project (Cut and Paste): Project/Box/fg-a.xml. Undone.
 //   8. Refused, the list unchanged: fg-a to Project, which has a file fg-a.xml; Box renamed Crate where a folder Crate is.
 //   9. New SBGN-ML map on Box: its file in Box/.
 //  10. fg-a deleted: its file in Deleted/; restored: back in Box/.
@@ -17,7 +17,7 @@
 //   node tests/folder-groups.js [base address] [--local]
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');
 var M = require('./lib/messages.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -115,6 +115,7 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
     });
   };
   var G = function (p) { return '#m2-list .m2-group[data-group="' + p + '"]'; }, MP = function (n) { return '#m2-list .m2-map:has-text("' + n + '")'; };
+  var move = function (sel, g) { return clip.cutPaste(page, sel, g); };   // Cut, then Paste on group g's heading (tests/lib/clip.js), in place of the Move to submenu
   var menu = async function (sel, names) {   // right-click sel, then through the submenus to the last name
     await page.click(sel, { button: 'right' }); await wait(300);
     for (var i = 0; i < names.length; i++) {
@@ -146,12 +147,12 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   ok('4. read again: fg-a back in Project/Sub', has(d4, 'Project/Sub/fg-a.xml') && !has(d4, 'fg-a.xml'), d4.join(' '));
 
   // 5. a map moved to another group
-  await page.click(MP('fg-a'), { button: 'right' }); await wait(300);
+  await clip.menuOn(page, '');   // Add group: on the list's empty space (a map's menu has its own items only)
   await page.click('.m2-cx button:text-is("Add group")'); await wait(500); await named('Box');
   ok('5a. Add group Box: no folder yet', !has(await dirs(), 'Box'), (await dirs()).join(' '));
-  await menu(MP('fg-a'), ['Move to', 'Box']);
+  await move(MP('fg-a'), 'Box');
   var d5 = await disk(), f5 = await dirs();
-  ok('5b. Move to Box: Box/fg-a.xml with its record, Sub gone, Project kept', (await groupOf('fg-a')) === 'Box' && has(d5, 'Box/fg-a.xml') && has(d5, '.viewer/colours/Box/fg-a.xml.json') && !has(f5, 'Project/Sub') && has(f5, 'Project'), d5.join(' ') + ' | ' + f5.join(' '));
+  ok('5b. Cut and Paste into Box: Box/fg-a.xml with its record, Sub gone, Project kept', (await groupOf('fg-a')) === 'Box' && has(d5, 'Box/fg-a.xml') && has(d5, '.viewer/colours/Box/fg-a.xml.json') && !has(f5, 'Project/Sub') && has(f5, 'Project'), d5.join(' ') + ' | ' + f5.join(' '));
   await undo();
   var d5u = await disk(), f5u = await dirs();
   ok('5c. undone: back in Project/Sub, Box gone', (await groupOf('fg-a')) === 'Project/Sub' && has(d5u, 'Project/Sub/fg-a.xml') && !has(f5u, 'Box'), d5u.join(' ') + ' | ' + f5u.join(' '));
@@ -166,7 +167,7 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   ok('6b. undone: Box/fg-a.xml, no Crate', has(await disk(), 'Box/fg-a.xml') && !has(await dirs(), 'Crate'), (await disk()).join(' '));
 
   // 7. a group moved into another
-  await menu(G('Box'), ['Move to', 'Project']);
+  await move(G('Box'), 'Project');
   var d7 = await disk();
   ok('7a. Box into Project: Project/Box/fg-a.xml', (await groupOf('fg-a')) === 'Project/Box' && has(d7, 'Project/Box/fg-a.xml') && !has(await dirs(), 'Box'), d7.join(' '));
   await undo();
@@ -174,7 +175,7 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
 
   // 8. a name taken in the folder: refused, nothing changed
   await put({ 'Project/fg-a.xml': '<notes>the reader\'s own file</notes>', 'Crate/keep.txt': 'kept' });
-  await menu(MP('fg-a'), ['Move to', 'Project']);
+  await move(MP('fg-a'), 'Project');
   var st8 = said.concat((await M.list(page)).map(function (e) { return e.text; })).join(' / '), d8 = await disk();
   ok('8a. fg-a to Project (a file fg-a.xml there): refused, said', (await groupOf('fg-a')) === 'Box' && has(d8, 'Box/fg-a.xml') && /fg-a.xml not moved/.test(st8), st8 + ' | ' + d8.join(' '));
   var txt = await page.evaluate(function () { return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('fg-maps'); }).then(function (d) { return d.getDirectoryHandle('Project'); }).then(function (d) { return d.getFileHandle('fg-a.xml'); }).then(function (h) { return h.getFile(); }).then(function (f) { return f.text(); }); });

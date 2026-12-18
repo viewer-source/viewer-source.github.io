@@ -1,5 +1,5 @@
 // The list's outbox (editor/src/own.js opSend, opsDrain; outbox.js store ops): with a token, a change made in the list
-// (Rename map, Move to, Delete map, Rename group, Delete forever) is kept in this browser before it is sent, so a lost
+// (Rename map, Cut and Paste, Delete map, Rename group, Delete forever) is kept in this browser before it is sent, so a lost
 // connection says no pop-up, the list keeps showing the change (also after a reload), one grey line and a cloud say it
 // waits, and it goes to GitHub in the order made when the connection is back. GitHub is played by this script.
 //   node tests/offline-list.js [base address] [--local]
@@ -10,7 +10,7 @@
 // reader's made and renamed offline, sent once the connection is back; K what still needs the connection (Restore example
 // maps, Make a copy of a site map not read): said once, nothing kept; H with nothing waiting, no line.
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path');
+var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0;
@@ -79,7 +79,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) });
   });
   var listSel = function (id) { return '#m2-list .m2-map[data-id="' + id + '"]'; };
-  var toList = async function () { if (!(await page.$('#m2-list .m2-map:visible, #m2-list .m2-bin:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map, #m2-list .m2-bin', { state: 'visible', timeout: 30000 }); };   // the GitHub tab may hold Deleted alone
+  var toList = async function () { if (!(await page.$('#m2-list .m2-map:visible, #m2-list .m2-bin:visible, #m2-list .m2-spaces button:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map, #m2-list .m2-bin, #m2-list .m2-spaces button', { state: 'visible', timeout: 30000 }); };   // the GitHub tab may hold Deleted alone, or nothing but the tabs
   // with the Website and GitHub tabs (the owner connected) a row is under one of them, Deleted under GitHub: the other tab
   // chosen when the row is not in the one shown (Deleted opened there)
   var reach = async function (sel) {
@@ -121,7 +121,8 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   console.log('# A: three changes with GitHub cut off');
   S.net = 'down'; S.dialogs.length = 0;
   await menu(listSel(GLY), 'Rename map'); await typeIn('Glycolysis X');
-  await menu(listSel(MUS), 'Move to'); var opts = await page.$$('.m2-cx button:not([disabled])'), to = (await opts[opts.length - 1].textContent()).trim(); await opts[opts.length - 1].click(); await page.waitForTimeout(1500);
+  var to = await page.$$eval('#m2-list .m2-group:not(.m2-link-group):not(.m2-bin)', function (l, g) { var n = l.map(function (h) { return h.dataset.group; }).filter(function (x) { return x && x !== g && x.indexOf('/') < 0; }); return n.indexOf('CellDesigner') >= 0 ? 'CellDesigner' : n[n.length - 1]; }, musGroup0);   // another of the site's groups
+  await toList(); await reach(listSel(MUS)); await clip.cutPaste(page, listSel(MUS), to, 1500);   // Cut, Paste on that group's heading
   await menu(listSel(LIV), 'Delete map'); await page.waitForTimeout(2500);
   ok('A no pop-up', !S.dialogs.length, S.dialogs.join(' || '));
   ok('A no red line', !(await red()), await red());
@@ -236,7 +237,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   await fresh(); await load(); await toList();
   S.net = 'down'; S.dialogs.length = 0; S.writes.length = 0;
   var before = await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); });
-  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+  await page.click('#m2-list .m2-group:not(.m2-link-group) >> nth=0', { button: 'right' }); await page.waitForTimeout(300);   // a heading: a map's menu has its own items only
   await page.click('.m2-cx button:has-text("New SBGN-ML map")'); await page.waitForTimeout(3000);
   var made = (await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id; }); })).filter(function (x) { return before.indexOf(x) < 0; })[0];
   ok('J the new map in the list', !!made, made);
@@ -261,7 +262,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   console.log('# K: what still needs the connection, said and not kept');
   await fresh(); await load(); await toList();
   S.net = 'down'; S.dialogs.length = 0;
-  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await page.waitForTimeout(300);
+  await page.click('#m2-list .m2-group:not(.m2-link-group) >> nth=0', { button: 'right' }); await page.waitForTimeout(300);   // a heading: a map's menu has its own items only
   var hasEx = !!(await page.$('.m2-cx button:text-is("Restore example maps")'));
   if (!hasEx) { await page.keyboard.press('Escape'); ok('K Restore example maps offered on the list', false); }
   else {

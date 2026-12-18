@@ -1,6 +1,6 @@
 // Downloads in the list's right-click menu, as the map's own menu has them (no token).
 //   1. A site map not shown, right-clicked in the list: Download <its format>, Download PNG, Download SVG after Rename
-//      map, Make a copy, Move to, under a line, and for a CellDesigner map Download as MINERVA zip after them (the
+//      map, Cut, Copy, Make a copy, under a line, and for a CellDesigner map Download as MINERVA zip after them (the
 //      menus' table) 2. Each gives a file: the map's own, its PNG, its SVG (its zip). 3. The map's menu on
 //      empty space has the same three. 4. Several maps selected: none of one map's downloads (only Download N maps as
 //      MINERVA zip). 5. The Downloads window and the row under the
@@ -50,7 +50,7 @@ function viewerHunks() {
   await page.click(row, { button: 'right' }); await page.waitForTimeout(300);
   var m1 = await menu(), dl = m1.filter(function (t) { return /^Download /.test(t) && !/\(CSV\)$/.test(t); }), tail1 = m1.filter(function (t) { return /^Download .*\(CSV\)$|^Open in (Newt|MINERVA)$/.test(t); }), zip = /^Download CellDesigner XML$/.test(dl[0]) ? 1 : 0;   // a CellDesigner map: its MINERVA zip after the three
   ok('1. ' + id + ': three downloads' + (zip ? ', then Download as MINERVA zip' : ''), dl.length === 3 + zip && /^Download (CellDesigner XML|GraphML|SBGN-ML)$/.test(dl[0]) && dl[1] === 'Download PNG' && dl[2] === 'Download SVG' && (!zip || dl[3] === 'Download as MINERVA zip'), m1.join(' / '));
-  ok('1. after the map\'s own items, a group of their own between lines', m1.indexOf(dl[0]) > m1.indexOf('Move to\u25B6') && m1[m1.indexOf(dl[0]) - 1] === '|' && m1[m1.indexOf(dl[dl.length - 1]) + 1 + tail1.length] === '|' && m1.indexOf(dl[dl.length - 1]) - m1.indexOf(dl[0]) === dl.length - 1, m1.join(' / '));   // the tables (CSV) and the outside viewers close the group, as the map's own menu
+  ok('1. after the map\'s own items, a group of their own between lines (or at the menu\'s end)', m1.indexOf('Make a copy') >= 0 && m1.indexOf(dl[0]) > m1.indexOf('Make a copy') && m1[m1.indexOf(dl[0]) - 1] === '|' && (m1[m1.indexOf(dl[dl.length - 1]) + 1 + tail1.length] === '|' || m1.indexOf(dl[dl.length - 1]) + 1 + tail1.length === m1.length) && m1.indexOf(dl[dl.length - 1]) - m1.indexOf(dl[0]) === dl.length - 1, m1.join(' / '));   // the tables (CSV) and the outside viewers close the group, as the map's own menu
   var got = [];
   for (var i = 0; i < dl.length; i++) {
     if (i) { await page.click(row, { button: 'right' }); await page.waitForTimeout(300); }
@@ -73,6 +73,7 @@ function viewerHunks() {
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=2', { button: 'right' }); await page.waitForTimeout(300);
   var m4 = await menu();
   ok('4. two maps selected: none of one map\'s downloads', !m4.some(function (t) { return /^Download /.test(t) && !/^Download \d+ maps as MINERVA zip$/.test(t); }), m4.join(' / '));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   // 5. the row under the map and the Downloads window: the map's own file, PNG, SVG
   var rowDl = await page.$$eval('#m2-downloads > a', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
   var winDl = await page.$$eval('#m2-dlwin a:not(.m2-x)', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
@@ -81,7 +82,7 @@ function viewerHunks() {
   ok('5. the Downloads window: the same', three(winDl), winDl.join(' / '));
   var dlIcon = await page.isVisible('.m2-ri[data-win="dl"]');   // the viewer's own look has no Downloads icon (--m2-no-dl): the shown map's ··· instead
   if (dlIcon && !(await page.$('#m2-dlwin a:visible'))) { await page.click('.m2-ri[data-win="dl"]'); await page.waitForTimeout(300); }
-  if (!dlIcon) { await page.click('#m2-list .m2-map.m2-on .m2-more'); await page.waitForTimeout(300); }
+  if (!dlIcon) { await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=1'); await page.waitForTimeout(500); await page.click('#m2-list .m2-map.m2-on .m2-more'); await page.waitForTimeout(300); }   // the shown map alone selected again (4 left two)
   var w5 = page.waitForEvent('download', { timeout: 20000 }).catch(function () { return null; });
   await page.click(dlIcon ? '#m2-dlwin a:text-is("PNG")' : '.m2-cx button:text-is("Download PNG")');
   var d5 = await w5, p5 = d5 && await d5.path().catch(function () { return null; });

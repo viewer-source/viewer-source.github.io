@@ -2,7 +2,7 @@
 // owner's maps exists through its maps' group: lines, and also through the data repository's maps/groups.json, so the last
 // map moved out or deleted leaves its heading with No maps yet. GitHub played by this script (as tests/private-maps.js:
 // the data repository in memory, the page served as a site of private maps).
-//   1. The only map of Other moved by Move to into Private work: Other stays, No maps yet; groups.json names Other.
+//   1. The only map of Other moved by Cut and Paste into Private work: Other stays, No maps yet; groups.json names Other.
 //   2. The last map of Private work deleted: Private work stays, empty.
 //   3. Undo of the delete: the map back in Private work.
 //   4. Add group on the GitHub tab, named Fresh: groups.json names it at once.
@@ -17,7 +17,7 @@
 //   No script error.
 //   node tests/github-groups.js [base address] [--local]
 require('./lib/side-left.js');
-var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
+var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
@@ -100,6 +100,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   var G = function (p) { return '#m2-list .m2-group[data-group="' + p + '"]'; };
   var heads = function () { return page.$$eval('#m2-list .m2-group[data-group]', function (l) { return l.map(function (x) { return x.getAttribute('data-group'); }); }); };
   var emptyIn = function (g) { return page.$$eval('#m2-list .m2-empty', function (l, g) { return l.some(function (x) { var p = x.previousElementSibling; return p && p.getAttribute('data-group') === g; }); }, g); };
+  var move = function (sel, g) { return clip.cutPaste(page, sel, g); };   // Cut, then Paste on group g's heading (tests/lib/clip.js), in place of the Move to submenu
   var menu = async function (sel, names) {
     await page.click(sel, { button: 'right' }); await wait(300);
     for (var i = 0; i < names.length; i++) {
@@ -118,14 +119,14 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('setup: the GitHub tab with the two groups', (await heads()).join() === ['Private work', 'Other'].join() || ((await heads()).indexOf('Other') >= 0 && (await heads()).indexOf('Private work') >= 0), (await heads()).join());
 
   // 1.
-  ok('1. Move to on Private three', await menu(M('priv-three'), ['Move to', 'Private work']));
+  ok('1. Cut and Paste of Private three', await move(M('priv-three'), 'Private work'));
   ok('1. Private three in Private work on GitHub', groupOf('priv-three') === 'Private work', groupOf('priv-three'));
   ok('1. Other still a heading', (await heads()).indexOf('Other') >= 0, (await heads()).join());
   ok('1. Other says No maps yet', await emptyIn('Other'));
   ok('1. groups.json names Other', keptNames().indexOf('Other') >= 0, files['maps/groups.json']);
 
   // 2.
-  await menu(M('priv-three'), ['Move to', 'Other']);
+  await move(M('priv-three'), 'Other');
   ok('2. setup: Private three back in Other', groupOf('priv-three') === 'Other', groupOf('priv-three'));
   ok('2. Delete map on Private one', await menu(M('priv-one'), ['Delete map']));
   ok('2. Delete map on Private two', await menu(M('priv-two'), ['Delete map']));
@@ -141,7 +142,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('4. Fresh a heading', (await heads()).indexOf('Fresh') >= 0, (await heads()).join());
   ok('4. groups.json names Fresh', keptNames().indexOf('Fresh') >= 0, files['maps/groups.json']);
   // 5.
-  ok('5. Move to Fresh', await menu(M('priv-two'), ['Move to', 'Fresh']));
+  ok('5. Cut and Paste into Fresh', await move(M('priv-two'), 'Fresh'));
   ok('5. its page says group: Fresh', groupOf('priv-two') === 'Fresh', files['maps/priv-two.md']);
 
   // 6.
@@ -151,7 +152,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('6. fresh browser: Private work shown empty (its maps moved to Fresh and deleted)', (await heads()).indexOf('Private work') >= 0 && await emptyIn('Private work'), (await heads()).join());
 
   // 7.
-  await menu(M('priv-three'), ['Move to', 'Fresh']);
+  await move(M('priv-three'), 'Fresh');
   ok('7. Rename group on Other', await menu(G('Other'), ['Rename group']));
   await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+a'); await page.keyboard.type('Renamed'); await page.keyboard.press('Enter'); await wait(2500);
   ok('7. Renamed shown, Other gone', (await heads()).indexOf('Renamed') >= 0 && (await heads()).indexOf('Other') < 0, (await heads()).join());

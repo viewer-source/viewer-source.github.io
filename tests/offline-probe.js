@@ -4,7 +4,7 @@
 // Part F: no token, a folder (the browser's private file system), the whole browser offline (context.setOffline).
 //   node tests/offline-probe.js [base address] [T|F]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var { chromium } = require('playwright'), crypto = require('crypto');
+var { chromium } = require('playwright'), crypto = require('crypto'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
@@ -71,8 +71,16 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     var page = S.page;
     var T = {};
     T.list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
+    T.reach = async function (sel) {   // with a token the list has the Website and GitHub tabs: the other one chosen when the row is not in the one shown
+      if (await page.$(sel)) return;
+      var t = await page.$('button[data-space][aria-pressed="false"]'); if (!t) return;
+      await t.click(); await page.waitForTimeout(600);
+      var h = await page.$eval('#m2-list .m2-bin', function (h) { return h.classList.contains('m2-shut'); }).catch(function () { return false; }); if (h) { await page.click('#m2-list .m2-bin'); await page.waitForTimeout(300); }
+    };
+    T.list = async function () { if (!(await page.$('#m2-list .m2-map:visible, #m2-list .m2-bin:visible, #m2-list .m2-spaces button:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map, #m2-list .m2-bin, #m2-list .m2-spaces button', { state: 'visible', timeout: 30000 }); };   // the GitHub tab may hold nothing but its tabs
     T.menu = async function (sel, item) {
-      await T.list();
+      await T.list(); await T.reach(sel);
+      if (!(await page.$(sel))) return 'no row ' + sel;
       await page.click(sel, { button: 'right' }); await page.waitForTimeout(300);
       var btn = await page.$('.m2-cx button:text-is("' + item + '")');
       if (!btn) { var have = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.textContent; }); }); await page.keyboard.press('Escape'); return 'no item (' + have.join(' / ') + ')'; }
@@ -137,10 +145,13 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
       var r = await T.menu('#m2-list .m2-group:has-text("GraphML") >> nth=0', 'Rename group'); if (r) return r;
       await page.waitForTimeout(300); await page.keyboard.press('Control+A'); await page.keyboard.type('GraphML X'); await page.keyboard.press('Enter');
     });
-    await T.rec('Move to (site map Glycogen muscle to another group)', async function () {
-      var r = await T.menu('#m2-list .m2-map[data-id="test-glycogen-muscle-graphml"]', 'Move to'); if (r) return r;
-      await page.waitForTimeout(300); var opts = await page.$$('.m2-cx button'); if (opts.length < 2) return 'no groups offered';
-      var t = await opts[opts.length - 1].textContent(); await opts[opts.length - 1].click(); return 'to ' + t;
+    await T.rec('Cut and Paste (site map Glycogen muscle to another group)', async function () {
+      var sel = '#m2-list .m2-map[data-id="test-glycogen-muscle-graphml"]'; await T.list(); await T.reach(sel);
+      var g0 = await page.$eval(sel, function (x) { return x.dataset.group || ''; }).catch(function () { return ''; });
+      var t = await page.$$eval('#m2-list .m2-group:not(.m2-link-group):not(.m2-bin)', function (l, g) { var n = l.map(function (h) { return h.dataset.group; }).filter(function (x) { return x && x !== g && x.indexOf('/') < 0; }); return n[n.length - 1] || ''; }, g0);
+      if (!t) return 'no other group';
+      var c = await clip.cut(page, sel); if (c !== true) return 'Cut ' + (c === 'off' ? 'greyed' : 'not offered');
+      var r = await clip.paste(page, t, 0); return r === true ? 'to ' + t : 'Paste ' + (r === 'off' ? 'greyed' : 'not offered');
     });
     console.log('   now in: ' + (await T.groupOf('test-glycogen-muscle-graphml')));
     await T.rec('Make a copy (site map Glycolysis)', function () { return T.menu('#m2-list .m2-map[data-id="test-glycolysis-graphml"]', 'Make a copy'); }, 8000);

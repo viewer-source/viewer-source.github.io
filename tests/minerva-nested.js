@@ -13,7 +13,7 @@
 //      stays; undone.
 //   node tests/minerva-nested.js [base address] [--local]
 require('./lib/side-left.js');
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), zlib = require('zlib');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), zlib = require('zlib'), clip = require('./lib/clip.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mznest-'));
 var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
@@ -59,7 +59,7 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
   await page.reload({ waitUntil: 'load' }); await ready();
 
   // 1
-  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await wait(300);
+  await clip.menuOn(page, '');   // the list's empty space (a map's menu has its own items only)
   var ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
   await (await ch).setFiles([{ name: 'Proj.zip', mimeType: 'application/zip', buffer: PROJ }]);
   await settle(async function () { var l = await groupMaps('Proj'); return l.length === 3 && l[0] === 'Proj [top level]'; }, 120000);
@@ -70,11 +70,7 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
   await page.click('#m2-list .m2-group[data-group="Proj"]', { button: 'right' }); await wait(300);
   await page.click('.m2-cx button:text-is("New group inside")'); await wait(500);
   await page.keyboard.press('Control+a'); await page.keyboard.type('Extra'); await page.keyboard.press('Enter'); await wait(1000);
-  await page.click(row('Proj', 'Beta'), { button: 'right' }); await wait(300);
-  await page.click('.m2-cx button:text-is("Move to")'); await wait(400);
-  var arrow = await page.$('.m2-cx button:has-text("Proj") .m2-cx-arrow');
-  if (arrow) { await arrow.click(); await wait(400); }
-  await page.click('.m2-cx button:text-is("Extra")'); await wait(1500);
+  await clip.cutPaste(page, row('Proj', 'Beta'), 'Proj/Extra', 1500);   // Cut, then Paste on Extra's heading
   var e2 = await groupMaps('Proj/Extra');
   ok('2. Beta moved into Proj/Extra, no top level mark there', e2.join() === 'Beta', JSON.stringify(e2));
   said = [];
@@ -105,13 +101,11 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
   ok('4. the inner group packed alone: Beta at the root, nothing else, nothing missing', n4.join() === 'Beta.xml' && !said.some(function (x) { return /missing|not in the group/i.test(x); }), n4.join(' | ') + ' / ' + said.join(' | '));
 
   // 5
-  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await wait(300);
+  await clip.menuOn(page, '');   // Add map from file on the list's empty space (a map's menu has its own items only)
   var ch5 = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
   await (await ch5).setFiles([{ name: 'Q.zip', mimeType: 'application/zip', buffer: Q }]);
   await settle(async function () { var l = await groupMaps('Q'); return l.length === 2 && l[0] === 'Q [top level]'; }, 120000);
-  await page.click('#m2-list .m2-group[data-group="Q"]', { button: 'right' }); await wait(300);
-  await page.click('.m2-cx button:text-is("Move to")'); await wait(400);
-  await page.click('.m2-cx button:text-is("Proj")'); await wait(2000);
+  await clip.cutPaste(page, '#m2-list .m2-group[data-group="Q"]', 'Proj', 2000);   // Cut on Q's heading, Paste group on Proj's
   var q5 = await groupMaps('Proj/Q');
   ok('5. Q moved inside Proj keeps its own top level mark', q5[0] === 'Q [top level]' && q5.length === 2, JSON.stringify(q5));
   said = [];
@@ -119,7 +113,7 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
   ok('5. Proj\'s zip: Proj\'s maps only, Q\'s left out', n5[0] === 'Proj.xml' && n5.length === 3 && n5.indexOf('submaps/Beta.xml') >= 0 && !n5.some(function (x) { return /Q|Gamma/.test(x); }), n5.join(' | ') + ' / ' + said.join(' | '));
 
   // 6
-  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await wait(300);
+  await clip.menuOn(page, '');   // the list's empty space (a map's menu has its own items only)
   await page.click('.m2-cx button:text-is("Add group")'); await wait(500);
   await page.keyboard.press('Control+a'); await page.keyboard.type('Packed'); await page.keyboard.press('Enter'); await wait(1000);
   await page.click('#m2-list .m2-group[data-group="Packed"]', { button: 'right' }); await wait(300);

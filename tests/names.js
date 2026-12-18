@@ -3,7 +3,7 @@
 //   1. New map twice: Unnamed map, Unnamed map 2; New CellDesigner map: Unnamed map too (another format).
 //   2. The extensions shown after the names (.sbgn, .xml); Settings' File extensions takes them away.
 //   3. Rename map to a name its group has in that format: refused (the field red, the name kept).
-//   4. Move to a group holding the name in that format: the moved map becomes "<name> (1)".
+//   4. Cut and Paste into a group holding the name in that format: the moved map becomes "<name> (1)".
 //   5. Restore from Deleted where the group has the name in that format by then: "<name> (1)"; Make a copy twice:
 //      Copy of <name>, Copy of <name> (1).
 //   6. No token: a site map moved into a group holding its name and format: "<name> (1)" kept in this browser, also
@@ -12,7 +12,7 @@
 //   node tests/names.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), SL = require('./lib/site-list.js');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), SL = require('./lib/site-list.js'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/?style=default-edit';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
@@ -90,9 +90,7 @@ function viewerHunks() {
   // 4. move into a group holding the name
   await menu('#m2-list .m2-group[data-group="AsthmaMap"]', 'New SBGN-ML map'); var g1 = await hash(); await toList();
   ok('4. a new map in AsthmaMap: Unnamed map (free there)', ((await row(g1)) || [])[0] === 'Unnamed map' && ((await row(g1)) || [])[2] === 'AsthmaMap', JSON.stringify(await row(g1)));
-  await page.click('#m2-list .m2-map[data-id="' + a + '"]', { button: 'right' }); await page.waitForTimeout(300);
-  await page.click('.m2-cx button:text-is("Move to")'); await page.waitForTimeout(400);
-  await page.click('.m2-cx button:text-is("AsthmaMap")'); await page.waitForTimeout(1500);
+  await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-id="' + a + '"]', 'AsthmaMap', 1500);   // Cut, Paste on AsthmaMap's heading
   ok('4. moved into AsthmaMap, where its name was taken: Unnamed map (1)', JSON.stringify(await row(a)) === JSON.stringify(['Unnamed map (1)', '.sbgn', 'AsthmaMap']), JSON.stringify(await row(a)));
 
   // 5. restore and copies
@@ -111,15 +109,11 @@ function viewerHunks() {
   // 6. a site map, no token
   await menu('#m2-list .m2-map[data-id="test-acly-graphml"]', 'Make a copy'); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
   var cp6 = await page.evaluate(function () { var b = Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-map')).filter(function (x) { return /^Copy of Acetyl-CoA synthesis/.test(x.querySelector('.m2-name').textContent); })[0]; return b && b.dataset.id; });
-  await page.click('#m2-list .m2-map[data-id="' + cp6 + '"]', { button: 'right' }); await page.waitForTimeout(300);
-  await page.click('.m2-cx button:text-is("Move to")'); await page.waitForTimeout(400);
-  await page.click('.m2-cx button:text-is("AsthmaMap")'); await page.waitForTimeout(1500);
+  await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-id="' + cp6 + '"]', 'AsthmaMap', 1500);   // Cut, Paste on AsthmaMap's heading
   await menu('#m2-list .m2-map[data-id="' + cp6 + '"]', 'Rename map');
   await page.fill('#m2-list input.m2-map-edit', 'Acetyl-CoA synthesis'); await page.keyboard.press('Enter'); await page.waitForTimeout(800);
   ok('6. a map of the reader\'s named Acetyl-CoA synthesis (GraphML) in AsthmaMap', JSON.stringify(await row(cp6)) === JSON.stringify(['Acetyl-CoA synthesis', '.graphml', 'AsthmaMap']), JSON.stringify(await row(cp6)));
-  await page.click('#m2-list .m2-map[data-id="test-acly-graphml"]', { button: 'right' }); await page.waitForTimeout(300);
-  await page.click('.m2-cx button:text-is("Move to")'); await page.waitForTimeout(400);
-  await page.click('.m2-cx button:text-is("AsthmaMap")'); await page.waitForTimeout(1500);
+  await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-id="test-acly-graphml"]', 'AsthmaMap', 1500);   // Cut, Paste on AsthmaMap's heading
   ok('6. the site map moved there without a token: Acetyl-CoA synthesis (1)', JSON.stringify(await row('test-acly-graphml')) === JSON.stringify(['Acetyl-CoA synthesis (1)', '.graphml', 'AsthmaMap']), JSON.stringify(await row('test-acly-graphml')));
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(4000); await list();
   ok('6. after a reload too', JSON.stringify(await row('test-acly-graphml')) === JSON.stringify(['Acetyl-CoA synthesis (1)', '.graphml', 'AsthmaMap']), JSON.stringify(await row('test-acly-graphml')));

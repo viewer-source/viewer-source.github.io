@@ -13,6 +13,7 @@
 // default HEAD; build the editor first), as tests/deleted.js
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process'), SL = require('./lib/site-list.js');
 require('./lib/show-hidden.js');
+var clip = require('./lib/clip.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 function viewerHunks() {
@@ -70,7 +71,7 @@ function viewerHunks() {
 
   // 2. a map alone outside any group, another group open
   await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); var k2 = await made();
-  await menu('#m2-list .m2-map[data-id="' + k2 + '"]', 'Move to'); await page.click('.m2-cx button:text-is("Top level")'); await page.waitForTimeout(2500);
+  await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-id="' + k2 + '"]', '');   // Cut, Paste on the list's empty space: the top level
   var top = await rowsOf('');
   ok('2. the map alone outside any group', top.length === 1 && top[0] === k2, top.join(','));
   await page.click('#m2-list .m2-map[data-id="' + k2 + '"]'); await page.waitForTimeout(1500);

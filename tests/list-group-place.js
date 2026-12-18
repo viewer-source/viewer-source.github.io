@@ -3,7 +3,7 @@
 // CellDesigner; the groups stay in the site's order (CellDesigner, SBGN-ML, Tests), also after a reload.
 //   node tests/list-group-place.js [base address] [--page] --data=<clone of the data repository>
 // --page: the page's changes since HEAD (or REV, the commit live now) routed into the live page
-var { chromium } = require('playwright'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
+var { chromium } = require('playwright'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js'), clip = require('./lib/clip.js');
 var args = process.argv.slice(2), localPage = args.indexOf('--page') >= 0, here = path.join(__dirname, '..');
 var base = args.filter(function (a) { return a.slice(0, 2) !== '--'; })[0] || 'https://viewer-source.github.io/';
 var data = (process.argv.filter(function (x) { return /^--data=/.test(x); })[0] || '').slice(7);
@@ -27,8 +27,10 @@ var data = (process.argv.filter(function (x) { return /^--data=/.test(x); })[0] 
   var moveTo = async function (id, g) {
     var e = await page.$('#m2-list .m2-map[data-id="' + id + '"]'); await e.scrollIntoViewIfNeeded(); var r = await e.boundingBox();
     await page.mouse.click(r.x + 30, r.y + r.height / 2, { button: 'right' }); await page.waitForTimeout(300);
-    await page.click('.m2-cx button:has-text("Move to")'); await page.waitForTimeout(400);
-    await page.click('.m2-cx button:text-is("' + g + '")'); await page.waitForTimeout(1200);
+    await clip.pick(page, 'Cut'); await page.waitForTimeout(300);
+    await clip.paste(page, g, 1200);   // Paste on the group's heading
+    var now = await page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { return x.dataset.group || ''; }).catch(function () { return null; });
+    ok('moved into ' + g, now === g, id + ' in ' + now);
   };
   await page.goto(base, { waitUntil: 'load' });
   var a = await OM.byFile(page, base, path.join(data, 'test-maps/test-set/maps/testing-glycolysis-sbgn.sbgn')); await page.waitForTimeout(1000);

@@ -5,7 +5,7 @@
 //      on its heading goes into it.
 //   3. An empty group of the reader's (Empty, and Holder holding only the empty Holder/In): Delete group offered and
 //      takes it away, no Remove group; undone.
-//   4. A site group holding a reader's map moved by Move to into a group of the reader's: the map stays in it. Undone,
+//   4. A site group holding a reader's map moved by Cut and Paste into a group of the reader's: the map stays in it. Undone,
 //      moved again: New SBGN-ML map on that heading makes the map there.
 //   5. A click on a group's name selects nothing (the heading not lit, the map shown still lit); Delete group from its
 //      menu: its maps and those of the group inside it into Deleted, one undo puts them all back.
@@ -13,7 +13,7 @@
 //   node tests/group-checks.js [base address] [--local]
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gate-one-input-v01.xml'));
@@ -35,6 +35,7 @@ var SITE = 'CellDesigner samples';   // a site group of one map
     if (!(await p.$('#m2-list .m2-map:visible'))) await p.click('.m2-ri[data-win="list"]');
     await p.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   };
+  var move = function (sel, g) { return clip.cutPaste(page, sel, g); };   // Cut, then Paste on group g's heading (tests/lib/clip.js), in place of the Move to submenu
   var menu = async function (sel, names) {   // right-click sel, then through the submenus; false if an item is missing; 'off' if the last is greyed
     await page.click(sel, { button: 'right' }); await wait(300);
     for (var i = 0; i < names.length; i++) {
@@ -87,13 +88,13 @@ var SITE = 'CellDesigner samples';   // a site group of one map
   ok('3d. undone: Holder/In back', !!(await page.$(G('Holder/In'))));
 
   // 4. a site group with a reader's map moved into the reader's group
-  await menu(M('checks-b'), ['Move to', SITE]);
+  await move(M('checks-b'), SITE);
   ok('4a. checks-b in the site group', (await groupOf('checks-b')) === SITE, await groupOf('checks-b'));
-  ok('4b. Move to on the site group: into Mine', await menu(G(SITE), ['Move to', 'Mine']) === true);
+  ok('4b. Cut and Paste of the site group: into Mine', await move(G(SITE), 'Mine') === true);
   ok('4c. the reader\'s map moved with it, kept there', (await groupOf('checks-b')) === 'Mine/' + SITE, await groupOf('checks-b'));
   await undo();
   ok('4e. undone: the site group back at the top, checks-b in it', (await groupOf('checks-b')) === SITE, await groupOf('checks-b'));
-  await menu(G(SITE), ['Move to', 'Mine']);
+  await move(G(SITE), 'Mine');
   await menu(G('Mine/' + SITE), ['New SBGN-ML map']); await wait(2000);
   var n4 = await page.$$eval('#m2-list .m2-map[data-group="Mine/' + SITE + '"]', function (l) { return l.length; });
   ok('4d. moved again, New SBGN-ML map on its heading: made there', n4 === 3, n4);

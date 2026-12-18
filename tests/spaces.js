@@ -6,7 +6,8 @@
 //   3. GitHub holds the two private maps, not the public version, and Deleted.
 //   4. The address: the working version's ID opens it in GitHub, the public name the site's state in Website.
 //   5. The working version changed since published: no mark on either row (no comparison kept between the two).
-//   6. Right-click on the public version in Website: Rename map, Make a copy, Move to, Open in GitHub, Delete map; no Publish.
+//   6. Right-click on the public version in Website: Rename map, Cut, Make a copy, Open in GitHub, Delete map; no Copy
+//      (Make a copy makes the website's copy), no Publish.
 //   7. E on the public version in Website: editing in Website, never another space, the map's row chosen, the address its
 //      public name.
 //   8. A reload keeps the space (the map's address kept), the map as edited; the list is never drawn without the switch first.
@@ -24,7 +25,7 @@
 //  17. A Website row renamed (a double-click, or Rename map on its right-click), as an edit made in Website: its working
 //      map's page takes the name, its public version follows the map from then on (published: live), the row shows the
 //      new name at once and keeps its address; Cmd+Z gives the name back; a visitor gets no rename. Run before 16.
-//  18. A Website row's Make a copy, Move to and Delete map (book/website-editing.md): each done on its working map,
+//  18. A Website row's Make a copy, Cut and Paste, and Delete map (book/website-editing.md): each done on its working map,
 //      its public version following the map, the row at once; each undone by Cmd+Z.
 //  19. A search keeps the tabs in sight and reads the tab chosen; the other tab clicked repeats it there. Run after 3.
 //  20. The website window: on E in Website, each time; no buttons, the cross, Escape or a click beside it close it and editing goes on; Don't show this again recorded when ticked
@@ -34,7 +35,7 @@
 //   No script error.
 //   node tests/spaces.js [base address] [viewer folder: its editor served in place of the site's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var { chromium } = require('playwright'), crypto = require('crypto');
+var { chromium } = require('playwright'), crypto = require('crypto'), clip = require('./lib/clip.js');
 var Q = '?style=site-and-my-maps';
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3], fs = require('fs'), path = require('path');
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
@@ -192,7 +193,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   // 6. right-click in Site
   await load(page, PN);
   var M = await menuOf(page, PN);
-  ok('6. Rename map, Make a copy, Move to, Open in GitHub, Delete map last; no Publish', M.slice(0, 4).join() === 'Rename map,Make a copy,Move to\u25B6,Open in GitHub' && M[M.length - 1] === 'Delete map' && !M.some(function (x) { return /^(Publish|Publish this version|Unpublish)$/.test(x); }), M.join(' / '));
+  ok('6. Rename map, Cut, Make a copy, Open in GitHub, Delete map last; no Copy, no Publish', M.slice(0, 4).join() === 'Rename map,Cut,Make a copy,Open in GitHub' && M.indexOf('Copy') < 0 && M[M.length - 1] === 'Delete map' && !M.some(function (x) { return /^(Publish|Publish this version|Unpublish)$/.test(x); }), M.join(' / '));
 
   // 7. E on the public version
   await load(page, PN);
@@ -225,7 +226,7 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await load(page, ID3 + '@site');
   ok('10. the site\'s state at <ID>@site, in Site', (await on(page)) === ID3 + '@site' && (await sw(page)) === 'Website* GitHub', (await on(page)) + ' ' + (await sw(page)));
   M = await menuOf(page, ID3 + '@site');
-  ok('10. its menu: the Website row\'s items', M.slice(0, 4).join() === 'Rename map,Make a copy,Move to\u25B6,Open in GitHub' && M[M.length - 1] === 'Delete map', M.join(' / '));
+  ok('10. its menu: the Website row\'s items', M.slice(0, 4).join() === 'Rename map,Cut,Make a copy,Open in GitHub' && M[M.length - 1] === 'Delete map', M.join(' / '));
 
   // 11. leaving edit after E on the public version: back in Site on it
   await load(page, PN);
@@ -362,12 +363,11 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   ok('18. its Website row at once, in the group, still in Website', !!crow && crow.group === 'Space test' && (await sw(page)) === 'Website* GitHub', JSON.stringify(crow) + ' ' + (await sw(page)));
   await page.mouse.click(700, 450); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(6000);
   ok('18. Cmd+Z: the copy in Deleted (off the website), its row gone', /deleted: /.test(cfront()) && !(await rowOf('Copy of ' + NAME1)), cfront() + ' | ' + JSON.stringify(await rowOf('Copy of ' + NAME1)));
-  // Move to
-  await load(page, PN);
-  var mr = await row(page, PN); await mr.click({ button: 'right' }); await page.waitForTimeout(300);
-  var mvb = await page.$('.m2-cx[role="menu"] > .m2-cx-sub > button:text-is("Move to")'); if (mvb) await mvb.click(); await page.waitForTimeout(300);
-  var tg = await page.$('.m2-cx[role="menu"] > button:text-is("SBGN samples - Website examples")'); if (tg) await tg.click();
-  ok('18. Move to offers the Website groups', !!mvb && !!tg);
+  // Cut, then Paste on a Website group's heading
+  await load(page, PN); await list(page);
+  var cut18 = await clip.cut(page, '#m2-list .m2-map[data-id="' + PN + '"]');
+  var paste18 = cut18 === true && await clip.paste(page, 'SBGN samples - Website examples', 300);
+  ok('18. Cut on the Website row, Paste on a Website group\'s heading', cut18 === true && paste18 === true, cut18 + ' ' + paste18);
   await page.waitForTimeout(6000);
   var g18 = await page.$eval('#m2-list .m2-map[data-id="' + PN + '"]', function (x) { return x.getAttribute('data-group'); }).catch(function () { return '(no row)'; });
   ok('18. moved: its page in the new group, following its map, the row there at once', /group: "SBGN samples - Website examples"/.test(front1()) && /published: "live"/.test(front1()) && g18 === 'SBGN samples - Website examples', front1() + ' | ' + g18);

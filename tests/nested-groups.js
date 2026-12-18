@@ -1,7 +1,7 @@
 // Groups inside groups in the map list (atlas-app.html gTree, buildList, dropPlace; own.js groupMove, renameGroup,
 // deleteGroupU): a group's path A/B/C, shown as its last part, 12 px further in per level; the reader's groups, no token.
 //   1. Add group Outer, New group inside Mid, inside it Deep: headings at 0, 12, 24 px, each one row, the paths kept.
-//   2. Three maps added to Outer from files; one moved by Move to, Outer, Mid, Deep: in Deep, 12 px in from Deep's
+//   2. Three maps added to Outer from files; one moved by Cut and Paste on Outer/Mid/Deep: in Deep, 9 px in from Deep's
 //      heading as every map is from its own. Undone and redone.
 //   3. The arrow opens and closes: Outer closed hides all it holds; a click on the name toggles nothing; Enter on the
 //      arrow opens it again. A double-click on a name opens its rename field.
@@ -19,7 +19,7 @@
 //   node tests/nested-groups.js [base address] [--local]
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
 var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gate-one-input-v01.xml'));
@@ -46,6 +46,7 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   var ours = async function () { return (await rows()).filter(function (r) { return /Outer|Other|Top\b|nested-/.test(r); }); };
   var ind = function (r) { return +r.split('@')[1]; };
   var find = function (rs, s) { return rs.filter(function (r) { return r.indexOf(s) === 0; })[0] || ''; };
+  var move = function (sel, g) { return clip.cutPaste(page, sel, g); };   // Cut, then Paste on group g's heading (tests/lib/clip.js), in place of the Move to submenu
   var menu = async function (sel, names) {   // right-click sel, then through the submenus to the last name
     await page.click(sel, { button: 'right' }); await wait(300);
     for (var i = 0; i < names.length; i++) {
@@ -70,6 +71,7 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   var undo = async function (redo) { await inList(); await page.keyboard.press(redo ? 'Control+Shift+KeyZ' : 'Control+KeyZ'); await wait(1200); };
   var mid = async function (sel, f) { var r = await page.$eval(sel, function (x) { var q = x.getBoundingClientRect(); return [q.left + 30, q.top, q.height]; }); return [r[0], r[1] + r[2] * f]; };
   var hold = async function (from, to, ms) {   // press on from, move to to, held ms; released by the caller
+    await page.$eval(from, function (x) { x.scrollIntoView({ block: 'center' }); }); await wait(200);   // the list may have followed the map shown elsewhere
     var a = await mid(from, 0.5); await page.mouse.move(a[0], a[1]); await page.mouse.down();
     await page.mouse.move(a[0], a[1] + 8, { steps: 3 });
     var t = await mid(to.sel, to.f); await page.mouse.move(t[0], t[1], { steps: 8 }); await wait(ms || 300);
@@ -78,7 +80,7 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   var M = function (n) { return '#m2-list .m2-map:has-text("' + n + '")'; };
 
   // 1. three levels
-  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await wait(300);
+  await clip.menuOn(page, '');   // Add group: on the list's empty space (a map's menu has its own items only)
   await page.click('.m2-cx button:text-is("Add group")'); await wait(500); await named('Outer');
   ok('1a. menu on a group: New group inside', await menu(G('Outer'), ['New group inside'])); await named('Mid');
   await menu(G('Outer/Mid'), ['New group inside']); await named('Deep');
@@ -87,15 +89,15 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   var leaf = await page.$$eval(G('Outer/Mid/Deep'), function (l) { var x = l[0], s = getComputedStyle(x); return [x.textContent.trim(), x.getBoundingClientRect().height, parseFloat(s.lineHeight) || 20, s.whiteSpace]; });
   ok('1c. a heading shows its last part, on one row', leaf[0] === 'Deep' && leaf[1] < leaf[2] * 1.7 && /nowrap/.test(leaf[3]), leaf.join(' '));
 
-  // 2. maps into Outer, one moved by Move to
+  // 2. maps into Outer, one moved by Cut and Paste
   await page.click(G('Outer'), { button: 'right' }); await wait(300);
   var ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
   await (await ch).setFiles(['a', 'b', 'c'].map(function (k) { return { name: 'nested-' + k + '.xml', mimeType: 'text/xml', buffer: MAP }; })); await wait(5000);
   var r2 = await ours();
-  ok('2a. three maps in Outer, 14 px in', ['a', 'b', 'c'].every(function (k) { var r = find(r2, 'M nested-' + k); return r.indexOf('[Outer]') > 0 && ind(r) === 14; }), r2.join(' | '));
-  ok('2b. Move to, Outer, Mid, Deep', await menu(M('nested-a'), ['Move to', 'Outer', 'Mid', 'Deep']));
+  ok('2a. three maps in Outer, 9 px in (18 px less the row\'s padding, so the name stays 19 px in)', ['a', 'b', 'c'].every(function (k) { var r = find(r2, 'M nested-' + k); return r.indexOf('[Outer]') > 0 && ind(r) === 9; }), r2.join(' | '));
+  ok('2b. Cut, Paste on Outer/Mid/Deep', await move(M('nested-a'), 'Outer/Mid/Deep'));
   var r2b = await ours(), a2 = find(r2b, 'M nested-a');
-  ok('2c. the map in Deep, 38 px in, under Deep', a2.indexOf('[Outer/Mid/Deep]') > 0 && ind(a2) === 38 && r2b.indexOf(a2) === r2b.indexOf(find(r2b, 'G Outer/Mid/Deep @')) + 1, r2b.join(' | '));
+  ok('2c. the map in Deep, 33 px in, under Deep', a2.indexOf('[Outer/Mid/Deep]') > 0 && ind(a2) === 33 && r2b.indexOf(a2) === r2b.indexOf(find(r2b, 'G Outer/Mid/Deep @')) + 1, r2b.join(' | '));
   await undo();
   ok('2d. undone: back in Outer', find(await ours(), 'M nested-a').indexOf('[Outer]') > 0);
   await undo(true);
@@ -133,7 +135,7 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   ok('5b. dropped: the map in Mid, right before Deep', c5.indexOf('[Outer/Mid]') > 0 && r5.indexOf(c5) === r5.indexOf(find(r5, 'G Outer/Mid/Deep @')) - 1, r5.join(' | '));
 
   // 6. a group into another, with all it holds
-  await page.click('#m2-list .m2-map >> nth=0', { button: 'right' }); await wait(300);
+  await clip.menuOn(page, '');   // Add group: on the list's empty space (a map's menu has its own items only)
   await page.click('.m2-cx button:text-is("Add group")'); await wait(500); await named('Other');
   await hold(G('Outer/Mid'), { sel: G('Other'), f: 0.5 }); await page.mouse.up(); await wait(1500);
   var r6 = await ours();
@@ -186,7 +188,7 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   if (!(await page.locator('#m2-search').isVisible())) await page.locator('[data-win="search"]:visible').first().click();
   await page.fill('#m2-search', 'nested-a'); await wait(1200);
   var r12 = await rows();
-  ok('12. searched: Outer, Mid, Deep above the map', r12.length >= 4 && r12.slice(-4).map(function (r) { return r.split(' ')[1].replace(/\.xml$/, ''); }).join(',') === 'Outer,Outer/Mid,Outer/Mid/Deep,nested-a', r12.join(' | '));
+  ok('12. searched: Outer, Mid, Deep above the map', r12.length >= 4 && r12.slice(-4).map(function (r) { return r.split(' ')[1].replace(/\.?xml$/, ''); }).join(',') === 'Outer,Outer/Mid,Outer/Mid/Deep,nested-a', r12.join(' | '));
   await page.fill('#m2-search', ''); await wait(800);
   await page.click(G('Outer') + ' .m2-gx'); await wait();
 
