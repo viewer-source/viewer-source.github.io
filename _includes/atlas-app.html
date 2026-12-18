@@ -2119,7 +2119,7 @@ page, so its styles keep the base they were made on).
     [/^Unit of information ct:/, 'Unit of information ct:mRNA or ct:gene']
   ];
   var MENU_MODE = ['Switch to view or edit mode', 'Full screen with tools'];
-  var MENU_FILES = ['New SBGN-ML map', 'New CellDesigner map', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download annotation table (CSV)', 'Download references (CSV)', 'Copy image as PNG', 'Copy image as SVG', '|', 'Open in Newt', 'Open in MINERVA', '|', "Back to the website's version"];
+  var MENU_FILES = ['Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download annotation table (CSV)', 'Download references (CSV)', 'Copy image as PNG', 'Copy image as SVG', '|', 'Open in Newt', 'Open in MINERVA', '|', "Back to the website's version"];
   var MENU_PAGE = MENU_MODE.concat('|', MENU_FILES);
   var MENU_MAPTOOLS = ['Snap map to grid', 'Repack all complexes', 'Show grid', 'Snap to grid', 'Add text', 'Add background image…', 'Replace with SBGN glyphs'];
   var MENU_EDITPAGE = MENU_MODE.concat('|', MENU_MAPTOOLS, '|', MENU_FILES, '|', 'Add circle (experimental)', '|', 'Remove all bend points');
@@ -5928,9 +5928,8 @@ page, so its styles keep the base they were made on).
         var b = item(box, q[0], q[1], q[2]);
         if (q.length > 3) { b.setAttribute('role', 'menuitemcheckbox'); b.setAttribute('aria-checked', String(!!q[3])); }
       });
-      gap();
-      if (own) { item(box, 'New SBGN-ML map', function () { own.newMap(m && m.group || ''); }); item(box, 'New CellDesigner map', function () { own.newMap(m && m.group || '', 'cd'); }); }   // the editor's (own.js), into this map's group, in the format chosen
-      // no Delete map here: it is in the list's right-click menu only
+      // no new maps and no Delete map here: they are the list's (its heading and empty space), as a document's own menu
+      // holds no New document
       gap();
       var sh = shown(m);   // a reader's own map: its drawing (sh.svg), as Download SVG takes it
       mapDownloads(m).forEach(function (d) { item(box, d[0], d[1]).disabled = !!d[2]; });

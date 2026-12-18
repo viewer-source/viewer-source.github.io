@@ -122,7 +122,7 @@ var url = args[0] || 'https://viewer-source.github.io/#test-acly-celldesigner';
   ok('a species deleted with its reaction', (await ids()).indexOf(m) < 0 && !(await es()).some(function (i) { return i.indexOf(rid + '|') === 0; }));
   // New CellDesigner map, from a fresh page (a map with changes not saved keeps the editor on it)
   await page.goto('about:blank'); await page.goto(url.replace(/#.*/, ''), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500);
-  var it = await page.$('.m2-map'), bb = await it.boundingBox(); await menu([bb.x + 20, bb.y + bb.height / 2]);
+  var it = await page.$('#m2-list .m2-group:not(.m2-link-group)'), bb = await it.boundingBox(); await menu([bb.x + 20, bb.y + bb.height / 2]);   // the list's items: on a heading
   await page.click('.m2-cx button:has-text("New CellDesigner map")'); await page.waitForTimeout(3500);
   ok('New CellDesigner map opens empty with the palette', (await ids()).length === 0 && !!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible')));
   var a = await made('cd:PROTEIN', 700, 300), z = await made('cd:GENE', 950, 300); e0 = await es(); await line(await at(a), await at(z), 'cd:STATE_TRANSITION');

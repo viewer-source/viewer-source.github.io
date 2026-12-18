@@ -150,7 +150,7 @@ var A = 'test-glycolysis-graphml', B = 'test-aspirin-graphml';
   bn = await binned(p);
   ok('7. four copies in Deleted in all', bn.filter(function (n) { return / \(your changes\)( \(\d+\))?$/.test(n); }).length === 4, bn.join(' / '));
   // 9. a map of one's own
-  var box = await p.$eval('#m2-list', function (l) { var r = l.getBoundingClientRect(); return [r.left + 40, r.bottom - 4]; });
+  var box = await p.$eval('#m2-list .m2-group:not(.m2-link-group)', function (l) { var r = l.getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]; });   // the list's items: on a heading
   await p.mouse.click(box[0], box[1], { button: 'right' }); await p.waitForTimeout(300);
   var nb = await p.$('.m2-cx button:has-text("New SBGN-ML map")');
   if (nb) { await nb.click(); await p.waitForTimeout(4000); }
