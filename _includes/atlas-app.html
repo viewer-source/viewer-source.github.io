@@ -810,11 +810,10 @@ page, so its styles keep the base they were made on).
   .m2-hit .m2-fx ~ .m2-n, .m2-hit:has(.m2-fx) .m2-n { margin-left: 0; }   /* the count after the extension, at the right */
   /* the row's ··· button: the row's right-click menu by a click. On a map it takes the extension's place under the pointer
      only, the map shown too (the extension kept in the row, unseen, so nothing moves); with no extension, a place of its own
-     kept for it. On a group, after the arrow under the pointer. A rounded square under the pointer */
-  .m2-more { display: inline-block; flex: none; width: 20px; height: 20px; border-radius: 4px; cursor: pointer; visibility: hidden; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='%2380868b'%3E%3Ccircle cx='5' cy='10' r='1.5'/%3E%3Ccircle cx='10' cy='10' r='1.5'/%3E%3Ccircle cx='15' cy='10' r='1.5'/%3E%3C/g%3E%3C/svg%3E") center no-repeat; }
+     kept for it. On a group, after the arrow under the pointer. The dots alone, no spot and no hover text */
+  .m2-more { display: inline-block; flex: none; width: 20px; height: 20px; cursor: pointer; visibility: hidden; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='%2380868b'%3E%3Ccircle cx='5' cy='10' r='1.5'/%3E%3Ccircle cx='10' cy='10' r='1.5'/%3E%3Ccircle cx='15' cy='10' r='1.5'/%3E%3C/g%3E%3C/svg%3E") center no-repeat; }
   .m2-on .m2-more { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='5' cy='10' r='1.5'/%3E%3Ccircle cx='10' cy='10' r='1.5'/%3E%3Ccircle cx='15' cy='10' r='1.5'/%3E%3C/g%3E%3C/svg%3E"); }
-  .m2-more:hover, .m2-more:focus-visible, .m2-more-open .m2-more { background-color: rgba(0, 0, 0, .08); outline: none; }
-  .m2-on .m2-more:hover, .m2-on .m2-more:focus-visible, .m2-on.m2-more-open .m2-more { background-color: rgba(255, 255, 255, .22); }
+  .m2-more:focus-visible { outline: none; }   /* the dots alone: no spot under the pointer or while its menu is open */
   .m2-map > .m2-more { margin: -1px -4px -1px auto; }   /* no extension: its own place at the row's end */
   .m2-map .m2-fx { position: relative; }
   .m2-map .m2-fx > .m2-more { position: absolute; right: -4px; top: 50%; margin-top: -10px; }
@@ -4741,7 +4740,7 @@ page, so its styles keep the base they were made on).
     var tip = null, timer = 0, at = null, last = 0, BAR = '[role=toolbar], .m2-ri, .m2-set-tools, .m2-ed-tools, .m2-ed-prow, .m2-ed-plook';
     function textOf(t) {
       if (t.hasAttribute('data-t')) return t.getAttribute('data-t');
-      if (t.classList.contains('m2-gx')) return t.getAttribute('data-tip');
+      if (t.classList.contains('m2-gx') || t.classList.contains('m2-more')) return t.getAttribute('data-tip');
       var n = t.querySelector('.m2-name') || t, cut = n.scrollWidth > n.clientWidth + 1;
       return [cut ? (n.textContent || '').trim() : '', t.getAttribute('data-tip') || ''].filter(Boolean).join('. ');
     }
@@ -4793,7 +4792,7 @@ page, so its styles keep the base they were made on).
   function moreButton(row, into) {
     var a = el('span', 'm2-more');
     a.setAttribute('role', 'button'); a.tabIndex = 0; a.setAttribute('aria-label', 'More'); a.setAttribute('aria-haspopup', 'menu');
-    a.setAttribute('data-tip', 'More');   // the list's own hover (listTip)
+    a.setAttribute('data-tip', '');   // no hover text, the row's own not shown either (listTip)
     var open = function () {
       var r = a.getBoundingClientRect(), before = document.querySelectorAll('.m2-cx').length;
       a.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: Math.round(r.left), clientY: Math.round(r.bottom + 2) }));
