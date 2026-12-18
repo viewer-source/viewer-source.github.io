@@ -9816,8 +9816,9 @@
     var unused = 0;
     Object.keys(files).forEach(function(n) {
       if (isMap[n] || n === manName) return;
+      var png = n.replace(/\.svg$/i, ".png");
       if (/^glyphs\//.test(n)) {
-        if (used.indexOf(n) >= 0) glyphs[n] = files[n];
+        if (used.indexOf(n) >= 0 || png !== n && used.indexOf(png) >= 0) glyphs[n] = files[n];
         else unused++;
         return;
       }
@@ -13900,9 +13901,14 @@
             }
             if (/svg/.test(b.type)) {
               var box3 = n && n.box || null;
-              return (box3 ? Promise.resolve(svgPixels(box3)) : b.text().then(function(t) {
-                return svgPixels(svgSize(new DOMParser().parseFromString(t, "image/svg+xml").documentElement));
-              })).then(function(px2) {
+              var master = omex ? b.arrayBuffer().then(function(a) {
+                pics[gname.replace(/\.png$/i, ".svg")] = new Uint8Array(a);
+              }) : Promise.resolve();
+              return master.then(function() {
+                return box3 ? Promise.resolve(svgPixels(box3)) : b.text().then(function(t) {
+                  return svgPixels(svgSize(new DOMParser().parseFromString(t, "image/svg+xml").documentElement));
+                });
+              }).then(function(px2) {
                 return svgPng(b, px2);
               }).then(
                 function(d) {
@@ -13932,7 +13938,7 @@
           });
         }, Promise.resolve()).then(function() {
           Object.keys(pics).forEach(function(x) {
-            if (pics[x].length > 5 * 1048576) said.push(x + " is " + (pics[x].length / 1048576).toFixed(1) + " MB. MINERVA opens it, but its editor refuses images over 5 MB.");
+            if (/\.png$/i.test(x) && pics[x].length > 5 * 1048576) said.push(x + " is " + (pics[x].length / 1048576).toFixed(1) + " MB. MINERVA opens it, but its editor refuses images over 5 MB.");
           });
           var e = packEntries(maps.map(function(x) {
             return { path: x.path, text: x.text };

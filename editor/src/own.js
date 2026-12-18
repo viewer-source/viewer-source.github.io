@@ -1997,7 +1997,8 @@ import { ask } from './say.js';
     function zipOne(m, omex) { m = m && V.byId[m.id]; return m && !m.binned && packFmt(m) ? packItem('Download as ' + (omex ? 'COMBINE archive' : 'MINERVA zip'), function () { packZip([m], false, mapName(m), omex); }) : null; }
     // a menu's Download as MINERVA zip or COMBINE archive: while one is being made, both greyed, saying which, in place of a pop-up
     function packItem(label, go) { return packing ? ['Making the ' + packing + '...', go, true] : [label, go]; }
-    // Download as MINERVA zip, or with omex as COMBINE archive (the same files, minerva.js packEntries; the ending .omex):
+    // Download as MINERVA zip, or with omex as COMBINE archive (the same files, minerva.js packEntries, the ending .omex,
+    // and beside each PNG made from an SVG the SVG itself, the image's master; MINERVA refuses a zip holding an SVG):
     // ms the maps in the list's order (a group's, one map, a selection), whole a group packed whole (its kept files go
     // back with it). The top level first: the group's first map if among them, else the first. Refused whole with the
     // reason; what is left out or changed on the way said once it is downloaded
@@ -2041,7 +2042,8 @@ import { ask } from './say.js';
               if (!b) { if (n) throw new Error(gname + ', named in ' + n.maps.join(', ') + ', was not found or not read'); return; }
               if (/svg/.test(b.type)) {
                 var box = n && n.box || null;
-                return (box ? Promise.resolve(svgPixels(box)) : b.text().then(function (t) { return svgPixels(svgSize(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement)); }))
+                var master = omex ? b.arrayBuffer().then(function (a) { pics[gname.replace(/\.png$/i, '.svg')] = new Uint8Array(a); }) : Promise.resolve();   // the archive keeps the SVG, the master, beside its PNG (MINERVA refuses a zip holding an SVG: its zip PNG only)
+                return master.then(function () { return box ? Promise.resolve(svgPixels(box)) : b.text().then(function (t) { return svgPixels(svgSize(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement)); }); })
                   .then(function (px) { return svgPng(b, px); }).then(function (d) { pics[gname] = d; if (n && n.mixed) said.push(gname + ' is on boxes of different shapes. Its PNG fits the first one.'); },
                     function (e) { throw new Error(gname + ' not made into a PNG (' + e.message + ')'); });
               }
@@ -2054,7 +2056,7 @@ import { ask } from './say.js';
               });
             });
           }, Promise.resolve()).then(function () {
-            Object.keys(pics).forEach(function (x) { if (pics[x].length > 5 * 1048576) said.push(x + ' is ' + (pics[x].length / 1048576).toFixed(1) + ' MB. MINERVA opens it, but its editor refuses images over 5 MB.'); });
+            Object.keys(pics).forEach(function (x) { if (/\.png$/i.test(x) && pics[x].length > 5 * 1048576) said.push(x + ' is ' + (pics[x].length / 1048576).toFixed(1) + ' MB. MINERVA opens it, but its editor refuses images over 5 MB.'); });
             var e = packEntries(maps.map(function (x) { return { path: x.path, text: x.text }; }), pics, keptBytes, missing);
             if (fitted.length) said.push(fitted.length + ' image' + (fitted.length > 1 ? 's' : '') + ' stretched to ' + (fitted.length > 1 ? 'their boxes' : 'its box') + ' as shown here: ' + fitted.join(', ') + '.');
             if (e.z.length) said.push('Z-Index set from nesting: ' + e.z.join(', ') + '.');

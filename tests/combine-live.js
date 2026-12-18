@@ -5,11 +5,12 @@
 //   2. The group's heading: Download as MINERVA zip and Download as COMBINE archive. The archive: glycolysis-images.omex,
 //      read by libcombine (every entry, the master), the map as it came, its images, config.json, manifest.xml and
 //      .minervaignore naming it; nothing said.
-//   3. Download as MINERVA zip: the same files, byte for byte, the ending .zip.
+//   3. Download as MINERVA zip: the same files, byte for byte, the ending .zip (no SVG in this archive).
 //   4. The archive downloaded opened again: a second group, glycolysis-images 2, with its map and images.
 //   5. A map's own right-click in the list: both downloads after its own items.
 //   6. An SBGN-ML demo map given an SVG image by Properties' Upload: its COMBINE archive holds the image as a PNG made at
-//      pack, under the name the map gives it (glyphs/<name>.png).
+//      pack, under the name the map gives it (glyphs/<name>.png), and the SVG itself beside it, both in the manifest;
+//      its MINERVA zip the PNG alone.
 //   node tests/combine-live.js <clone of the data repository> [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page.
 require('./lib/side-left.js');
@@ -121,6 +122,13 @@ var SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBo
   var sv = await download('#m2-list .m2-map[data-id="test-srebp-sbgn"]', 'Download as COMBINE archive');
   var pngB = sv.file && names(sv.file).indexOf('glyphs/green-box.png') >= 0 ? member(sv.file, 'glyphs/green-box.png') : null;
   ok('6. its archive holds glyphs/green-box.png, a PNG made at pack', !!pngB && pngB[0] === 0x89 && pngB[1] === 0x50 && pngB[2] === 0x4e, sv.file ? names(sv.file).join(', ') : sv.items.join(' | '));
+  var svgB = sv.file && names(sv.file).indexOf('glyphs/green-box.svg') >= 0 ? member(sv.file, 'glyphs/green-box.svg').toString('utf8') : null;
+  ok('6. the archive keeps the SVG itself beside it, the master, byte for byte', svgB === SVG, sv.file ? names(sv.file).join(', ') : '');
+  ok('6. the manifest lists both', sv.file && /glyphs\/green-box\.svg" format="[^"]*image\/svg\+xml"/.test(member(sv.file, 'manifest.xml').toString()) && /glyphs\/green-box\.png" format="[^"]*image\/png"/.test(member(sv.file, 'manifest.xml').toString()));
+  var lc6 = sv.file ? cp.spawnSync('python3', ['-I', path.join(__dirname, 'combine-check.py'), sv.file], { encoding: 'utf8' }) : { status: 1 };
+  ok('6. read by libcombine', lc6.status === 0, (lc6.stdout || '') + (lc6.stderr || ''));
+  var sz = await download('#m2-list .m2-map[data-id="test-srebp-sbgn"]', 'Download as MINERVA zip');
+  ok('6. its MINERVA zip: the PNG, no SVG (MINERVA refuses a zip holding one)', sz.file && names(sz.file).indexOf('glyphs/green-box.png') >= 0 && !names(sz.file).some(function (n) { return /\.svg$/i.test(n); }), sz.file ? names(sz.file).join(', ') : sz.items.join(' | '));
   ok('6. no error on the page', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');

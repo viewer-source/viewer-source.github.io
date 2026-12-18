@@ -85,6 +85,13 @@ function zipOf(entries) {   // a small zip: [name, text or bytes]
   // 11. a self-closing style before an image style: the image's box is its own glyph's
   var m11 = p.maps[0].text.replace('<style id="s-sa_n9"', '<style id="empty" idList="ca_t_oval"/><style id="s-sa_n9"'), p11 = M.packPlan([{ path: 'x.xml', text: m11, title: 'X' }]), p0 = M.packPlan([{ path: 'x.xml', text: p.maps[0].text, title: 'X' }]);
   ok('11. a self-closing style does not take the next style\'s image', JSON.stringify(p11.map(function (n) { return n.box; })) === JSON.stringify(p0.map(function (n) { return n.box; })));
+  // 12. an archive holding an SVG beside the PNG its map names (the master, as the editor's archive writes it): both kept
+  var z12 = zipOf([['manifest.xml', '<omexManifest><content location="./m.xml" format="http://identifiers.org/combine.specifications/sbgn" master="true"/><content location="./glyphs/config-gpi.png" format="x"/><content location="./glyphs/config-gpi.svg" format="x"/></omexManifest>'],
+    ['m.xml', p.maps[0].text.replace(/Glyph:[ \t]*glyphs\/notes-pfk1\.png/g, '')], ['glyphs/config-gpi.png', Buffer.from(p.glyphs['glyphs/config-gpi.png'])], ['glyphs/config-gpi.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>']]);
+  var p12 = await read(z12);
+  ok('12. an SVG beside its PNG kept with it, not counted unused', !!p12.glyphs['glyphs/config-gpi.svg'] && !!p12.glyphs['glyphs/config-gpi.png'] && p12.unused === 0, Object.keys(p12.glyphs).join(', ') + ' unused ' + p12.unused);
+  var e12 = M.packEntries([{ path: 'm.xml', text: p12.maps[0].text }], { 'glyphs/config-gpi.png': p12.glyphs['glyphs/config-gpi.png'], 'glyphs/config-gpi.svg': p12.glyphs['glyphs/config-gpi.svg'] }, {}, []);
+  ok('12. packed: the SVG in the manifest as image/svg+xml', /<content location="\.\/glyphs\/config-gpi\.svg" format="http:\/\/purl\.org\/NET\/mediatypes\/image\/svg\+xml"/.test(e12.entries.filter(function (e) { return e.name === 'manifest.xml'; })[0].data));
   console.log(bad ? bad + ' WRONG' : 'all ok');
   process.exit(bad ? 1 : 0);
 })().catch(function (e) { console.log('WRONG ' + (e && e.stack || e)); process.exit(1); });

@@ -161,7 +161,8 @@
       var unused = 0;
       Object.keys(files).forEach(function (n) {
         if (isMap[n] || n === manName) return;
-        if (/^glyphs\//.test(n)) { if (used.indexOf(n) >= 0) glyphs[n] = files[n]; else unused++; return; }
+        var png = n.replace(/\.svg$/i, '.png');
+        if (/^glyphs\//.test(n)) { if (used.indexOf(n) >= 0 || png !== n && used.indexOf(png) >= 0) glyphs[n] = files[n]; else unused++; return; }   // an SVG beside a PNG a map names (a COMBINE archive's master): kept, drawn in its place
         if (moved[n]) return;   // an image the maps now name under glyphs/
         kept[n] = files[n];
       });
