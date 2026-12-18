@@ -1,12 +1,9 @@
-// The list's ··· on a map row with the file extensions hidden (Settings, List): a place kept for the dots at the row's end,
-// the name always cut before it, so nothing moves under the pointer.
-//   1. At rest a long name ends before the dots' place, cut by its ellipsis; no dots seen.
-//   2. The pointer on the row's end: the dots shown, the name exactly as at rest.
-//   3. The dots stay where they were: nothing moves under the pointer.
-//   4. The pointer away: the name as at rest.
-//   5. The menu opened by the dots: the name as at rest while it is open; Escape closes it, the name unchanged.
-//   6. A short name: unchanged by the dots.
-//   7. Extensions shown: the dots take the extension's place, the name's width unchanged.
+// The list's ··· on a map row with the file extensions hidden (Settings, List): none, the menu by the right-click alone, the
+// name keeping the row's whole width.
+//   1. Extensions hidden: no ··· on any map row; a long name runs to the row's end, cut by its ellipsis.
+//   2. The pointer on a long name's end: nothing shown, the name as at rest.
+//   3. The right-click on that row opens its menu; Escape closes it.
+//   4. Extensions shown: the ··· in the extension's place under the pointer, the name unchanged by it.
 //   No script error.
 //   node tests/list-more-name.js [base address]   PAGE=<built page> serves a page with the working tree's atlas-app.html
 var { chromium } = require('playwright'), fs = require('fs');
@@ -24,62 +21,33 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
     await page.waitForTimeout(800);
     return page;
   };
-  // a row's measures: the name's box and whether its text is cut, the dots' box and its first dot's left edge
-  var measure = function (page, i) {
-    return page.evaluate(function (i) {
-      var r = document.querySelectorAll('#m2-list .m2-map')[i], n = r.querySelector('.m2-name'), d = r.querySelector('.m2-more'), rn = n.getBoundingClientRect(), rd = d.getBoundingClientRect();
-      return { nameRight: rn.right, cut: n.scrollWidth > n.clientWidth + 1, dotsLeft: rd.left, firstDot: rd.left + 3.5, dotsShown: getComputedStyle(d).opacity === '1' && getComputedStyle(d).visibility === 'visible', rowRight: r.getBoundingClientRect().right };
-    }, i);
+  var longRow = function (page) {
+    return page.$$eval('#m2-list .m2-map', function (l) { for (var i = 0; i < l.length; i++) { var n = l[i].querySelector('.m2-name'); if (l[i].offsetParent && n && n.scrollWidth > n.clientWidth + 1) return i; } return -1; });
   };
-  var rows = async function (page) {
-    return page.$$eval('#m2-list .m2-map', function (l) {
-      return l.map(function (r, i) { var n = r.querySelector('.m2-name'), ok = r.offsetParent && n && r.querySelector(':scope > .m2-more'); return ok ? { i: i, cut: n.scrollWidth > n.clientWidth + 1, room: r.clientWidth - n.scrollWidth } : null; }).filter(Boolean);
-    });
-  };
-  var hoverDots = async function (page, i) {
-    var r = (await page.$$('#m2-list .m2-map'))[i];
-    await r.scrollIntoViewIfNeeded();
-    var box = await (await r.$('.m2-more')).boundingBox();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.waitForTimeout(150);
-  };
+  var nameRight = function (page, i) { return page.evaluate(function (i) { var r = document.querySelectorAll('#m2-list .m2-map')[i]; return { name: r.querySelector('.m2-name').getBoundingClientRect().right, row: r.getBoundingClientRect().right }; }, i); };
 
-  var page = await mk(true), list = await rows(page), long = list.filter(function (x) { return x.cut; })[0], short = list.filter(function (x) { return !x.cut && x.room > 60; })[0];
-  if (!long) { console.log('WRONG no long name in the list to try'); process.exit(1); }
-  var rest = await measure(page, long.i);
-  ok('1. at rest a long name ends before the dots\' place, cut, no dots', rest.cut && !rest.dotsShown && rest.nameRight <= rest.firstDot - 2, JSON.stringify(rest));
-  await hoverDots(page, long.i);
-  var on = await measure(page, long.i);
-  ok('2. dots shown, the name as at rest', on.dotsShown && on.cut && Math.abs(on.nameRight - rest.nameRight) < 0.5, JSON.stringify(on));
-  ok('3. the dots did not move', Math.abs(on.dotsLeft - rest.dotsLeft) < 0.5, rest.dotsLeft + ' ' + on.dotsLeft);
-  await page.mouse.move(600, 400); await page.waitForTimeout(150);
-  var off = await measure(page, long.i);
-  ok('4. pointer away: the name as at rest', Math.abs(off.nameRight - rest.nameRight) < 0.5 && !off.dotsShown, rest.nameRight + ' ' + off.nameRight);
-  await hoverDots(page, long.i);
-  var row = (await page.$$('#m2-list .m2-map'))[long.i];
-  await (await row.$('.m2-more')).click();
-  await page.waitForTimeout(200);
-  await page.mouse.move(600, 400); await page.waitForTimeout(150);
-  var open = await measure(page, long.i), menu = await page.$('.m2-cx');
-  ok('5. menu open: the name as at rest', !!menu && Math.abs(open.nameRight - rest.nameRight) < 0.5 && open.dotsShown, JSON.stringify(open));
+  var page = await mk(true), i = await longRow(page);
+  if (i < 0) { console.log('WRONG no long name in the list to try'); process.exit(1); }
+  var dots = await page.$$eval('#m2-list .m2-map .m2-more', function (l) { return l.length; }), rest = await nameRight(page, i);
+  ok('1. extensions hidden: no ··· on a map row, a long name to the row\'s end', dots === 0 && rest.row - rest.name < 14, dots + ' ' + JSON.stringify(rest));
+  var row = (await page.$$('#m2-list .m2-map'))[i]; await row.scrollIntoViewIfNeeded();
+  var bb = await row.boundingBox(); await page.mouse.move(bb.x + bb.width - 12, bb.y + bb.height / 2); await page.waitForTimeout(150);
+  var on = await nameRight(page, i);
+  ok('2. the pointer on the name\'s end: the name as at rest', Math.abs(on.name - rest.name) < 0.5, JSON.stringify([rest, on]));
+  await row.click({ button: 'right' }); await page.waitForTimeout(250);
+  var menu = await page.$('.m2-cx');
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-  var shut = await measure(page, long.i);
-  ok('5. menu closed: the name unchanged', !(await page.$('.m2-cx')) && Math.abs(shut.nameRight - rest.nameRight) < 0.5, JSON.stringify(shut));
-  if (short) {
-    var s0 = await measure(page, short.i); await hoverDots(page, short.i); var s1 = await measure(page, short.i);
-    ok('6. a short name unchanged by the dots', !s1.cut && Math.abs(s0.nameRight - s1.nameRight) < 0.5 && s1.dotsShown, JSON.stringify([s0, s1]));
-  } else ok('6. a short name in the list to try', false);
+  ok('3. the right-click opens the row\'s menu; Escape closes it', !!menu && !(await page.$('.m2-cx')));
   await page.context().close();
 
   page = await mk(false);
-  var shown = (await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (r, i) { var n = r.querySelector('.m2-name'); return r.offsetParent && n && n.scrollWidth > n.clientWidth + 1 && r.querySelector('.m2-fx > .m2-more') ? i : -1; }).filter(function (i) { return i >= 0; }); }))[0];
-  if (shown === undefined) ok('7. a long name with its extension to try', false);
+  var k = (await page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (r, i) { var n = r.querySelector('.m2-name'); return r.offsetParent && n && n.scrollWidth > n.clientWidth + 1 && r.querySelector('.m2-fx > .m2-more') ? i : -1; }).filter(function (i) { return i >= 0; }); }))[0];
+  if (k === undefined) ok('4. a long name with its extension to try', false);
   else {
-    var w0 = await page.evaluate(function (i) { return document.querySelectorAll('#m2-list .m2-map')[i].querySelector('.m2-name').getBoundingClientRect().right; }, shown);
-    var r7 = (await page.$$('#m2-list .m2-map'))[shown]; await r7.scrollIntoViewIfNeeded();
-    var fb = await (await r7.$('.m2-fx')).boundingBox(); await page.mouse.move(fb.x + fb.width / 2, fb.y + fb.height / 2); await page.waitForTimeout(150);
-    var w1 = await page.evaluate(function (i) { var r = document.querySelectorAll('#m2-list .m2-map')[i]; return { right: r.querySelector('.m2-name').getBoundingClientRect().right, dots: getComputedStyle(r.querySelector('.m2-more')).opacity }; }, shown);
-    ok('7. extensions shown: dots in the extension\'s place, the name unchanged', w1.dots === '1' && Math.abs(w1.right - w0) < 0.5, w0 + ' ' + JSON.stringify(w1));
+    var w0 = await nameRight(page, k), r4 = (await page.$$('#m2-list .m2-map'))[k]; await r4.scrollIntoViewIfNeeded();
+    var fb = await (await r4.$('.m2-fx')).boundingBox(); await page.mouse.move(fb.x + fb.width / 2, fb.y + fb.height / 2); await page.waitForTimeout(150);
+    var w1 = await nameRight(page, k), op = await page.evaluate(function (k) { return getComputedStyle(document.querySelectorAll('#m2-list .m2-map')[k].querySelector('.m2-more')).opacity; }, k);
+    ok('4. extensions shown: ··· in the extension\'s place, the name unchanged', op === '1' && Math.abs(w1.name - w0.name) < 0.5, JSON.stringify([w0, w1, op]));
   }
   ok('no script error', errs.length === 0, errs.join(' | '));
   await b.close();

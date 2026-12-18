@@ -1,7 +1,7 @@
 // Map names as in Finder, the format shown as the file's extension after the name (not part of it): two maps of one
 // group may share a name only in different formats. No token (the reader's maps in this browser).
 //   1. New map twice: Unnamed map, Unnamed map 2; New CellDesigner map: Unnamed map too (another format).
-//   2. The extensions shown after the names (.sbgn, .xml); Settings' File extensions takes them away.
+//   2. The extensions shown after the names (.sbgn, .xml); Settings' Show file extensions, unticked, takes them away.
 //   3. Rename map to a name its group has in that format: refused (the field red, the name kept).
 //   4. Cut and Paste into a group holding the name in that format: the moved map becomes "<name> (1)".
 //   5. Restore from Deleted where the group has the name in that format by then: "<name> (1)"; Make a copy twice:
@@ -72,9 +72,9 @@ function viewerHunks() {
 
   // 2. extensions
   ok('2. the extensions after the names', ra[1] === '.sbgn' && rc[1] === '.xml' && ((await row('test-acly-graphml')) || [])[1] === '.graphml', JSON.stringify([ra, rc, await row('test-acly-graphml')]));
-  await page.evaluate(function () { var c = document.getElementById('m2-set-formats'); c.checked = false; c.dispatchEvent(new Event('change')); });   // Settings' File extensions (no longer in the list's menu)
-  ok('2. hidden by Settings\' File extensions', ((await row(a)) || [])[1] === '' && ((await row('test-acly-graphml')) || [])[1] === '');
-  await page.evaluate(function () { var c = document.getElementById('m2-set-formats'); c.checked = true; c.dispatchEvent(new Event('change')); });   // Settings' File extensions (no longer in the list's menu)
+  await page.evaluate(function () { var c = document.getElementById('m2-set-formats'); c.checked = false; c.dispatchEvent(new Event('change')); });   // Settings' Show file extensions (no longer in the list's menu)
+  ok('2. hidden by Settings\' Show file extensions', ((await row(a)) || [])[1] === '' && ((await row('test-acly-graphml')) || [])[1] === '');
+  await page.evaluate(function () { var c = document.getElementById('m2-set-formats'); c.checked = true; c.dispatchEvent(new Event('change')); });   // Settings' Show file extensions (no longer in the list's menu)
 
   // 3. rename refused
   await menu('#m2-list .m2-map[data-id="' + a2 + '"]', 'Rename map');
