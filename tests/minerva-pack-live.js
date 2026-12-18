@@ -89,7 +89,7 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
   ok('2. the group\'s heading offers it', whole.items.indexOf('Download as MINERVA zip') >= 0, whole.items.join(' | '));
   await hear();
   var cmp = whole.file ? py(['compare', path.join(refs, 'ref-asthma_map_bg.zip'), whole.file]) : { status: 1, stdout: 'nothing downloaded ' + said.join(' ') };
-  ok('2. the whole group: the same files byte for byte as minerva_zip.py pack', cmp.status === 0 && / only in the first: 0 /.test(cmp.stdout), cmp.stdout.trim());
+  ok('2. the whole group: the same files byte for byte as minerva_zip.py pack', / differ: 0 /.test(cmp.stdout) && / only in the first: 0 /.test(cmp.stdout) && /only in the second: \d+ \[('manifest\.xml'|'\.minervaignore'|, )*\]/.test(cmp.stdout), cmp.stdout.trim());   // and the manifest with .minervaignore (a COMBINE archive too)
   ok('2. named after the group, nothing said', whole.name === 'asthma_map_bg.zip' && !said.length, whole.name + ' ' + said.join(' | '));
   // 3
   await page.click(row('asthma_map_bg', 'AF03 B Cell'), { button: 'right' }); await page.waitForTimeout(300);
@@ -123,7 +123,7 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
   await page.click(row('asthma_map_bg', 'AF03 B Cell'), { modifiers: ['Meta'] }); await page.waitForTimeout(300);
   var two = await download(row('asthma_map_bg', 'AF03 B Cell'), 'Download 2 maps as MINERVA zip');
   var n2 = two.file ? names(two.file) : [];
-  ok('5. two maps: the first in the list at the root, the other in submaps/', n2[0] === 'AF03 B Cell.xml' && n2[1] === 'submaps/AF05 Eosinophil.xml' && n2.filter(function (n) { return /\.xml$/.test(n); }).length === 2, n2.slice(0, 4).join(' | ') + ' / ' + two.items.join(' | '));
+  ok('5. two maps: the first in the list at the root, the other in submaps/', n2[0] === 'AF03 B Cell.xml' && n2[1] === 'submaps/AF05 Eosinophil.xml' && n2.filter(function (n) { return /\.xml$/.test(n) && n !== 'manifest.xml'; }).length === 2, n2.slice(0, 4).join(' | ') + ' / ' + two.items.join(' | '));
   await page.keyboard.press('Escape');
   // 6: a picture kept as SVG in this browser, a map naming it added from a file
   await page.evaluate(function (svg) {
@@ -141,7 +141,7 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
   var sv = await download('#m2-list .m2-map:has(.m2-name:text-is("svg cell"))', 'Download as MINERVA zip');
   var n6 = sv.file ? names(sv.file) : [];
   await hear();
-  ok('6. the map and its picture as a PNG, no SVG', n6.join('|') === 'svg cell.xml|glyphs/svgcell.png', n6.join(' | ') + ' ' + said.join(' | '));
+  ok('6. the map and its picture as a PNG, no SVG', n6.join('|') === 'svg cell.xml|glyphs/svgcell.png|manifest.xml|.minervaignore', n6.join(' | ') + ' ' + said.join(' | '));
   if (sv.file && n6.length === 2) {
     var png = member(sv.file, 'glyphs/svgcell.png'), xml = member(sv.file, 'svg cell.xml').toString();
     var m = await page.evaluate(function (b64) {

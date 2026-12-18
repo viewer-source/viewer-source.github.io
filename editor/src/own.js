@@ -433,8 +433,10 @@ import { ask } from './say.js';
         mapItems = mapItems.concat(clipItems(ms, ms.length));
         if (clip) mapItems.push(pasteItem(m.group || ''));
         var cds = ms.filter(function (q) { return !q.binned; });
-        if (cds.length && cds.every(cdOf)) {   // offered only when every map can go in (packPlan refuses any other format)
-          if (mapItems.length) mapItems.push(null); mapItems.push(packItem('Download ' + cds.length + ' maps as MINERVA zip', function () { packZip(cds, false, cds[0].group || mapName(cds[0])); })); }
+        if (cds.length && packable(cds)) {   // offered only when every map can go in (packPlan refuses any other format, and two formats in one)
+          if (mapItems.length) mapItems.push(null);
+          mapItems.push(packItem('Download ' + cds.length + ' maps as MINERVA zip', function () { packZip(cds, false, cds[0].group || mapName(cds[0])); }));
+          mapItems.push(packItem('Download ' + cds.length + ' maps as COMBINE archive', function () { packZip(cds, false, cds[0].group || mapName(cds[0]), true); })); }
         items = mapItems;   // the selected maps' own items only; the list's (new maps, groups) on a heading or the empty space, as Finder
         if (del.length) items.last = [['Delete ' + del.length + ' maps', function () { binU(del, true); }, false, DEL_KEY]];
         return items;
@@ -455,12 +457,12 @@ import { ask } from './say.js';
       if (m) items = mapItems;
       items.mapItems = mapItems.length;   // the viewer puts the map's downloads after them
       var siteG = t && !m && tg && !ownGroup(tg) && !t.dataset.bin && canRenameGroup(tg) ? tg : null;   // a site group: renamed too
-      // a group of CellDesigner maps only, with the groups inside it: packed whole when it is a project (or none holds it),
+      // a group of CellDesigner or of SBGN-ML maps only, with the groups inside it: packed whole when it is a project (or none holds it),
       // a project inside it left out; a group inside a project alone, as maps selected are
       var pj = t && !m && tg && !t.dataset.bin ? projectOf(tg) : null, whole = !pj || pj === tg;
       var packMs = t && !m && tg && !t.dataset.bin ? inSightGroup(tg, true).filter(function (q) { return !pj || projectOf(q.group) === pj; }) : [];
-      var packG = packMs.length && packMs.every(cdOf) ? tg : null;
-      if (packG) items = [packItem('Download as MINERVA zip', function () { packZip(packMs, whole, packG); }), null].concat(items);
+      var packG = packMs.length && packable(packMs) ? tg : null;
+      if (packG) items = [packItem('Download as MINERVA zip', function () { packZip(packMs, whole, packG); }), packItem('Download as COMBINE archive', function () { packZip(packMs, whole, packG, true); }), null].concat(items);
       if (onGroup || siteG) {   // a group's own items: Rename group, New group inside, Cut, Paste into it, Move out of this group (one level up)
         var hg = siteG || g, gi = [['Rename group', function () { renameGroup(hg); }]];
         if (!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]')) gi.push(['New group inside', function () { renameGroup(null, hg); }]);   // as Add group
@@ -1559,9 +1561,9 @@ import { ask } from './say.js';
         });
       });
     }
-    function addFiles(list, group, proj) {   // a reader's files, drawn and kept; group: Add map or a drop on a group of theirs; proj: a MINERVA project's maps (openZip)
+    function addFiles(list, group, proj) {   // a reader's files, drawn and kept; group: Add map or a drop on a group of theirs; proj: a MINERVA project's or COMBINE archive's maps (openZip)
       list = Array.prototype.slice.call(list);   // the picker's list empties when it is reset
-      var picked = list.filter(function (f) { return /\.(graphml|xml|sbgn|nwt|sbml)$/i.test(f.name) || (!proj && /\.zip$/i.test(f.name)); });
+      var picked = list.filter(function (f) { return /\.(graphml|xml|sbgn|nwt|sbml)$/i.test(f.name) || (!proj && /\.(zip|omex)$/i.test(f.name)); });
       if (!picked.length) return Promise.resolve();
       var gh = repo() && token(), last = null, top = null, out = [];   // with a token: all drawn first, then sent in one commit; top: a project's top level
       var b = { group: group || '', rows: picked.map(function (f) { return { name: f.name, f: f }; }), n: picked.length, done: 0, shown: false };
@@ -1572,13 +1574,12 @@ import { ask } from './say.js';
       var gone = function (f) { var r = rowOf(f); if (r) b.rows.splice(b.rows.indexOf(r), 1); };
       var why = function (f, e) { var r = rowOf(f), w = e && e.message ? e.message : String(e); if (r) r.why = w; else b.rows.push({ name: f.name, f: f, why: w }); };
       return picked.reduce(function (p, f) {
-        if (/\.zip$/i.test(f.name) && !f.zipPath) return p.then(function () { return openZip(f); }).then(function () { gone(f); b.done++; }, function (e) { why(f, e); b.done++; });   // a group of its own, added on its own
+        if (/\.(zip|omex)$/i.test(f.name) && !f.zipPath) return p.then(function () { return openZip(f); }).then(function () { gone(f); b.done++; }, function (e) { why(f, e); b.done++; });   // a group of its own, added on its own
         return p.then(function () { return f.text(); }).then(sbUpAuto).then(function (t) {
           var drawn = (f.drawn ? Promise.resolve(f.drawn) : drawText(t, null, 'adding')).catch(function (e) { var x = xmlBroken(t); throw x ? new Error(x) : e; });   // a project's maps drawn already (openZip); a file that is not XML said so, not by the reader that stopped on it
           if (gh) return drawn.then(function (d) {   // with a token: to the site, shown from here until built
             var ext = siteExt(t), title = freeTitle(f.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, ''), group || '', fmtOfText(t), out.filter(function (o) { return fmtOfText(o.t) === fmtOfText(t); }).map(function (o) { return o.title; }));
             if (!ext) throw new Error(siteWhy(t));
-            if (proj && ext !== '.xml') throw new Error('not a CellDesigner map');
             out.push({ f: f, d: d, t: t, ext: ext, title: title });
             b.done++; if (b.shown) addPaint();
           });
@@ -1614,8 +1615,8 @@ import { ask } from './say.js';
         if (proj) { recsNow = null; projRecs(); }   // its record read for the top level mark and the pack
       }
     }
-    // A zip is taken only as a MINERVA project in CellDesigner (minerva.js): one new group of the reader's, named after
-    // the zip (a second of the same name numbered), its top level first and its submaps after under their file names.
+    // A zip is taken only as a MINERVA project in CellDesigner or SBGN-ML, an .omex as a COMBINE archive (minerva.js):
+    // one new group of the reader's, named after the zip (a second of the same name numbered), its top level first and its submaps after under their file names.
     // Its pictures and its other files are kept the way its maps are, with the project's record (which map came from
     // which path of the zip, so a pack gives MINERVA the same names): with a token in the data repository, in the
     // commit of the maps (pictures in maps/glyphs/, where the build looks beside a map; the other files and the record
@@ -1628,13 +1629,16 @@ import { ask } from './say.js';
         var p = minervaProject(es);
         return settleGlyphs(p, gh ? siteGlyphs() : localGlyphs()).then(function () {
           Object.keys(p.glyphs).forEach(function (g) { held[g] = p.glyphs[g]; });   // its maps drawn with them before any store has them
-          var files = p.maps.map(function (m) { var x = new File([m.text], m.path.split('/').pop(), { type: 'text/xml' }); x.zipPath = m.path; return x; });
+          var files = p.maps.map(function (m) {   // a map an archive lists with another ending (or none) added as .xml, as it is read by its content
+            var n = m.path.split('/').pop(); if (!/\.(graphml|xml|sbgn|nwt|sbml)$/i.test(n)) n += '.xml';
+            var x = new File([m.text], n, { type: 'text/xml' }); x.zipPath = m.path; return x;
+          });
           return files.reduce(function (q, x, i) {   // every map drawn before anything is added: a map that cannot be drawn refuses the whole zip
             return q.then(function () { return drawText(p.maps[i].text, null, 'adding'); }).then(function (d) { x.drawn = d; }, function (e) {
-              throw new Error('the map ' + x.name.replace(/\.xml$/i, '') + ' cannot be drawn (' + (e && e.message ? e.message : e) + ')');
+              throw new Error('the map ' + x.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, '') + ' cannot be drawn (' + (e && e.message ? e.message : e) + ')');
             });
           }, Promise.resolve()).then(function () {
-            var base = f.name.replace(/\.zip$/i, '').replace(/["\\]/g, '').trim() || 'MINERVA project', g = base;
+            var base = f.name.replace(/\.(zip|omex)$/i, '').replace(/["\\]/g, '').trim() || (p.omex ? 'COMBINE archive' : 'MINERVA project'), g = base;
             for (var k = 2; !mineValid(g); k++) g = base + ' ' + k;
             mineGroupsSet([g].concat(mineGroups()));   // first of the reader's groups, as Add group makes one
             p.rec = 'mz-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); p.zip = f.name; p.size = f.size; p.ids = {};
@@ -1673,7 +1677,7 @@ import { ask } from './say.js';
     // name is kept (an SVG and a PNG of one name count as one, as a note naming x.png draws x.svg), and kept at once where
     // the maps are kept, before the map naming it is saved, so a note never names a picture that is nowhere: on this page,
     // and with a token in GitHub's maps/glyphs/, else in this browser and in the folder when one is chosen. An SVG is kept
-    // as SVG (its PNG made only when a MINERVA zip is written); the note always names the PNG, as MINERVA reads it.
+    // as SVG (its PNG made only when a MINERVA zip or COMBINE archive is written); the note always names the PNG, as MINERVA reads it.
     // Gives { note, file, type, bytes }; refused with the reason (not a picture, GitHub refusing it)
     var followed, picQ;
     // the keeps and follows one after another: two at once (two drops) would read the same free name and the same browser
@@ -1831,7 +1835,7 @@ import { ask } from './say.js';
         return addFiles([file], '');
       });
     }
-    // ---------- Download as MINERVA zip ----------
+    // ---------- Download as MINERVA zip and as COMBINE archive ----------
     // The projects opened from zips (their records: which map came from which path of the zip, the zip's other files),
     // read where the maps are kept: with a token GitHub's maps/minerva/<record>/, else this browser (its key minerva:mz-...).
     // [{ id, maps: [{ id, path }], kept: { path: () => bytes } }], read once a minute at most
@@ -1917,10 +1921,11 @@ import { ask } from './say.js';
     function minervaGroup(g) {   // once per list made (the list's maps, the records)
       if (!g) return false;
       memoNow();
-      if (!(g in mgMemo.g)) mgMemo.g[g] = packedGroups.indexOf(g) >= 0 || inGroup(g).some(function (m) { return recOf(m) || (m.mine && mine[m.id] && /Glyph:/.test(mine[m.id].text || '')); });
+      if (!(g in mgMemo.g)) mgMemo.g[g] = packedGroups.indexOf(g) >= 0 || inGroup(g).some(function (m) { return recOf(m) || (m.mine && mine[m.id] && /Glyph:|<(?:\w+:)?image\b[^>]*\s(?:xlink:)?href=/.test(mine[m.id].text || '')); });
       return mgMemo.g[g];
     }
-    function cdOf(m) { return m.mine ? !!mine[m.id] && isCd(mine[m.id].text) : fmtOf(m) === 'CellDesigner'; }
+    function packFmt(m) { var f = m.mine ? (mine[m.id] ? fmtOfText(mine[m.id].text) : '') : fmtOf(m); return f === 'CellDesigner' || f === 'SBGN-ML' ? f : null; }
+    function packable(ms) { var f = packFmt(ms[0]); return !!f && ms.every(function (m) { return packFmt(m) === f; }); }   // maps a pack takes: CellDesigner or SBGN-ML, all of one
     // the list's grey mark: the first map of a MINERVA group is its top level
     function memoNow() { if (!mgMemo || mgMemo.maps !== V.maps) mgMemo = { maps: V.maps, g: Object.create(null), first: Object.create(null), r: Object.create(null) }; }   // no inherited names: a group called constructor is a group
     function firstOf(g) { memoNow(); if (!(g in mgMemo.first)) mgMemo.first[g] = inGroup(g)[0] || null; return mgMemo.first[g]; }
@@ -1948,11 +1953,11 @@ import { ask } from './say.js';
       listDid(function () { return both.then(function () { return b.undo(); }).then(function () { return a.undo(); }); }, function () { return Promise.resolve(a.redo()).then(function () { return b.redo(); }); });
       return both;
     }
-    // a map's file name in the zip: the path it came with (a submap at the root goes there under its file's name), its
-    // file's name, else its name in the list
+    // a map's file name in the zip, with the ending .xml MINERVA reads a map by: the path it came with (a submap at the
+    // root, a map of an archive's folder, goes there under its file's name), its file's name, else its name in the list
     function zipPath(m, rec, top) {
       var at = rec && rec.maps.filter(function (x) { return sameMap(x, m); })[0];
-      var base = at ? at.path.split('/').pop() : m.mine && mine[m.id] && mine[m.id].file ? mine[m.id].file.replace(/\.[^.]*$/, '') + '.xml' : bare(mapName(m)).replace(/[\/\\:*?"<>|]+/g, '-') + '.xml';
+      var base = at ? at.path.split('/').pop().replace(/\.(xml|sbgn|sbml|graphml|nwt)$/i, '') + '.xml' : m.mine && mine[m.id] && mine[m.id].file ? mine[m.id].file.replace(/\.[^.]*$/, '') + '.xml' : bare(mapName(m)).replace(/[\/\\:*?"<>|]+/g, '-') + '.xml';
       return top ? base : 'submaps/' + base;
     }
     // a picture drawn into a PNG of px pixels, stretched to them as the editor draws it in its box: an SVG (its own
@@ -1987,17 +1992,19 @@ import { ask } from './say.js';
     function pngFitted(d, px) {
       return createImageBitmap(new Blob([d], { type: 'image/png' })).then(function (bm) { return toPng(bm, px).then(function (x) { bm.close(); return x; }); }, function () { throw new Error('not a PNG this browser can read'); });
     }
-    // one CellDesigner map's Download as MINERVA zip, for the viewer's downloads of it (the map's menu, the list's, the
-    // Downloads window): [label, go, greyed] or null
-    function zipOne(m) { m = m && V.byId[m.id]; return m && !m.binned && cdOf(m) ? packItem('Download as MINERVA zip', function () { packZip([m], false, mapName(m)); }) : null; }
-    // a menu's Download as MINERVA zip: while one zip is being made, greyed and saying so, in place of a pop-up
-    function packItem(label, go) { return packing ? ['Making the MINERVA zip...', go, true] : [label, go]; }
-    // Download as MINERVA zip: ms the maps in the list's order (a group's, one map, a selection), whole a group packed
-    // whole (its kept files go back with it). The top level first: the group's first map if among them, else the first.
-    // Refused whole with the reason; what is left out or changed on the way said once the zip is downloaded
-    function packZip(ms, whole, name) {
+    // one CellDesigner or SBGN-ML map's Download as MINERVA zip, or with omex as COMBINE archive, for the viewer's
+    // downloads of it (the map's menu, the list's, the Downloads window): [label, go, greyed] or null
+    function zipOne(m, omex) { m = m && V.byId[m.id]; return m && !m.binned && packFmt(m) ? packItem('Download as ' + (omex ? 'COMBINE archive' : 'MINERVA zip'), function () { packZip([m], false, mapName(m), omex); }) : null; }
+    // a menu's Download as MINERVA zip or COMBINE archive: while one is being made, both greyed, saying which, in place of a pop-up
+    function packItem(label, go) { return packing ? ['Making the ' + packing + '...', go, true] : [label, go]; }
+    // Download as MINERVA zip, or with omex as COMBINE archive (the same files, minerva.js packEntries; the ending .omex):
+    // ms the maps in the list's order (a group's, one map, a selection), whole a group packed whole (its kept files go
+    // back with it). The top level first: the group's first map if among them, else the first. Refused whole with the
+    // reason; what is left out or changed on the way said once it is downloaded
+    function packZip(ms, whole, name, omex) {
       if (packing) return;   // its menu item greyed meanwhile (packItem)
-      packing = true; storedAll = null;   // the pictures this browser keeps read afresh: the last read may be up to 2 s old
+      var what = omex ? 'COMBINE archive' : 'MINERVA zip';
+      packing = what; storedAll = null;   // the pictures this browser keeps read afresh: the last read may be up to 2 s old
       var said = [], fitted = [];
       ms = ms.filter(function (m) { return m && !m.binned; });
       var g = ms[0] && ms[0].group, first = g ? inGroup(g)[0] : null;
@@ -2017,6 +2024,7 @@ import { ask } from './say.js';
         if (renamed.length) said.push('Numbered, so each name is used once: ' + renamed.join(', ') + '.');
         var top = recOf(ms[0]) || ms.map(recOf).filter(Boolean)[0] || null;   // the project of the top level, else of the first map from a zip
         var plan = packPlan(maps), kept = {}, missing = [];
+        if (plan.other.length) said.push('Images not in glyphs/ left as the map names them: ' + plan.other.join(', ') + '.');
         var others = ms.map(recOf).filter(function (r, i, a) { return r && r !== top && a.indexOf(r) === i; });
         if (whole && top) {
           kept = top.kept;
@@ -2056,18 +2064,18 @@ import { ask } from './say.js';
         });
       }).then(function (bytes) {
         var u = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' })), a = document.createElement('a');
-        a.href = u; a.download = (bare(name) || 'MINERVA project').replace(/[\/\\:*?"<>|]+/g, '-') + '.zip'; document.body.appendChild(a); a.click(); a.remove();
+        a.href = u; a.download = (bare(name) || (omex ? 'COMBINE archive' : 'MINERVA project')).replace(/[\/\\:*?"<>|]+/g, '-') + (omex ? '.omex' : '.zip'); document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
         packing = false;
         if (whole && name && packedGroups.indexOf(name) < 0) { packedGroups.push(name); packedSaved(); mgMemo = null; V.refreshMine(); }   // the group packed (its top level and every map inside it)
-        if (said.length) warn('MINERVA zip downloaded, with these changes:\n\n' + said.join('\n'));
-      }, function (e) { packing = false; var r = String(e && e.message ? e.message : e); warn('MINERVA zip not downloaded' + (/\.$/.test(r) ? ': ' + r : ' (' + r + ').')); })
-        .catch(function (e) { packing = false; warn('MINERVA zip downloaded, but something failed after it (' + (e && e.message ? e.message : e) + ').'); });
+        if (said.length) warn(what + ' downloaded, with these changes:\n\n' + said.join('\n'));
+      }, function (e) { packing = false; var r = String(e && e.message ? e.message : e); warn(what + ' not downloaded' + (/\.$/.test(r) ? ': ' + r : ' (' + r + ').')); })
+        .catch(function (e) { packing = false; warn(what + ' downloaded, but something failed after it (' + (e && e.message ? e.message : e) + ').'); });
     }
     var picker;
     function __run16() {   // run at start, in order (__start)
     picker = document.createElement('input');
-    picker.type = 'file'; picker.multiple = true; picker.accept = '.graphml,.xml,.sbgn,.nwt,.sbml,.zip'; picker.hidden = true;
+    picker.type = 'file'; picker.multiple = true; picker.accept = '.graphml,.xml,.sbgn,.nwt,.sbml,.zip,.omex'; picker.hidden = true;
     picker.addEventListener('change', function () { var l = Array.prototype.slice.call(picker.files), to = addTo; listMade(function () { return addFiles(l, to); }); picker.value = ''; });
     document.body.appendChild(picker);
     document.addEventListener('dragover', function (e) {

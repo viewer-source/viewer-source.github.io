@@ -86,7 +86,7 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
   ok('1. each zip a group named after it', (await groups()).indexOf('asthma_map_bg') >= 0 && (await groups()).indexOf('AD_UC_comparison') >= 0, JSON.stringify(await groups()));
   ok('1. the top level first, the submaps after in the zip’s order', as.length === 19 && as[0] === 'map' && as[1] === 'AF01 Airway Epithelial Cell' && as[18] === 'PD02 Eicosanoids' && ad.join() === 'AD_UC_comparison', as.slice(0, 3).join(' | ') + ' ... ' + as[18]);
   var redRows = await page.$$eval('#m2-list .m2-wait-bad', function (l) { return l.map(function (x) { return x.textContent; }); });
-  ok('1. a refused zip a red row with its reason, no message box', redRows.length === 2 && /not-cd.*the map AF14 Th0 is SBGN-ML: only CellDesigner projects open here/.test(redRows.join('|')) && /not-drawn.*the map broken cannot be drawn/.test(redRows.join('|')) && !said.length, JSON.stringify(redRows) + JSON.stringify(said));
+  ok('1. a refused zip a red row with its reason, no message box', redRows.length === 2 && /not-cd.*glyphs\/d7\.png is named in top but not in the zip/.test(redRows.join('|')) && /not-drawn.*the map broken cannot be drawn/.test(redRows.join('|')) && !said.length, JSON.stringify(redRows) + JSON.stringify(said));
   ok('1. nothing of a refused zip added, its good top level neither', (await groups()).indexOf('not-cd') < 0 && (await groups()).indexOf('not-drawn') < 0);
   var hash = await page.evaluate(function () { return location.hash.slice(1); }), on = await page.$eval('#m2-list .m2-map.m2-on .m2-name', function (x) { return x.textContent; }).catch(function () { return ''; });
   ok('1. a project’s top level shown', ['map', 'AD_UC_comparison', 'overview'].indexOf(on) >= 0, on + ' ' + hash);

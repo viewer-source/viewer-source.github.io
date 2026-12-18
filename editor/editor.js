@@ -9647,35 +9647,144 @@
     if (/<sbml[\s>]/.test(h)) return /<(?:\w+:)?modelDisplay\b/.test(t) ? "CellDesigner" : "SBML";
     if (/<sbgn[\s>]/.test(h)) return "SBGN-ML";
     if (/<Pathway[\s>]/.test(h)) return "GPML";
+    if (/<graphml[\s>]/.test(h)) return "GraphML";
     return null;
   }
+  function canRead(f) {
+    return ["CellDesigner", "SBGN-ML", "SBML", "GraphML"].indexOf(f) >= 0;
+  }
+  function canPack(f) {
+    return f === "CellDesigner" || f === "SBGN-ML";
+  }
+  function xmlEsc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  }
+  function reEsc(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  function sbHrefs(text) {
+    var re = /<(?:\w+:)?image\b[^>]*?\s(?:xlink:)?href="([^"]*)"/g, out = [], m;
+    while (m = re.exec(text)) {
+      var h = unesc(m[1]);
+      if (out.indexOf(h) < 0) out.push(h);
+    }
+    return out;
+  }
+  function sbHrefSet(text, from, to) {
+    return text.replace(new RegExp('(<(?:\\w+:)?image\\b[^>]*?\\s(?:xlink:)?href=")' + reEsc(xmlEsc(from)) + '"', "g"), function(m, a) {
+      return a + xmlEsc(to) + '"';
+    });
+  }
+  function normPath(p) {
+    var out = [];
+    for (var x of p.split("/")) {
+      if (x === "" || x === ".") continue;
+      if (x === "..") {
+        if (!out.length) return null;
+        out.pop();
+      } else out.push(x);
+    }
+    return out.join("/");
+  }
+  function sameBytes(a, b) {
+    if (a === b) return true;
+    if (a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+  function dirOf(p) {
+    var k = p.lastIndexOf("/");
+    return k < 0 ? "" : p.slice(0, k + 1);
+  }
+  function manifestOf(text) {
+    var re = /<(?:\w+:)?content\b[^>]*>/g, out = [], m;
+    while (m = re.exec(text)) {
+      var loc = attrOf(m[0], "location");
+      if (loc == null) continue;
+      out.push({ location: normPath(unesc(loc)) || ".", format: unesc(attrOf(m[0], "format") || ""), master: /^true$/i.test(attrOf(m[0], "master") || "") });
+    }
+    return out;
+  }
   function stem(path) {
-    return path.split("/").pop().replace(/\.xml$/i, "");
+    return path.split("/").pop().replace(/\.(xml|sbgn|sbml|graphml)$/i, "");
   }
   function minervaProject(entries) {
-    var dec = new TextDecoder("utf-8"), tops2 = [], subs = [], files = {};
+    var dec = new TextDecoder("utf-8"), files = {}, maps, omex = false;
     entries.forEach(function(e) {
       files[e.name] = e.data;
-      if (/^[^/]+\.xml$/i.test(e.name)) tops2.push(e.name);
-      else if (/^submaps\/[^/]+\.xml$/i.test(e.name) && !/^submaps\/mapping\.xml$/i.test(e.name)) subs.push(e.name);
     });
-    if (!tops2.length) throw new Error("not a MINERVA project: no map at its top");
-    if (tops2.length > 1) throw new Error("not a MINERVA project: " + tops2.length + " maps at its top (" + tops2.join(", ") + "), a project has one");
-    subs.sort(function(a, b) {
-      return a.localeCompare(b);
-    });
-    var maps = tops2.concat(subs).map(function(p) {
-      var text = dec.decode(files[p]), f = formatName(text);
-      if (f !== "CellDesigner") throw new Error(f ? "the map " + stem(p) + " is " + f + ": only CellDesigner projects open here" : stem(p) + " is not a map");
-      return { path: p, text };
-    });
-    var used = [], glyphs = {}, kept = {};
+    var manName = Object.keys(files).filter(function(n) {
+      return /^manifest\.xml$/i.test(n);
+    })[0];
+    if (manName) {
+      omex = true;
+      var listed = manifestOf(dec.decode(files[manName])), seen2 = {};
+      maps = [];
+      listed.forEach(function(c) {
+        var p = c.location;
+        if (p === "." || p === manName || seen2[p] || !files[p] || /^glyphs\//i.test(p) || /^submaps\/mapping\.xml$/i.test(p)) return;
+        seen2[p] = 1;
+        if (!/\.(xml|sbgn|sbml|graphml|nwt)$/i.test(p) && !/sbml|sbgn|xml/i.test(c.format)) return;
+        var text = dec.decode(files[p]), f = formatName(text);
+        if (canRead(f)) maps.push({ path: p, text, master: c.master });
+      });
+      if (!maps.length) throw new Error("no map in it this editor reads (CellDesigner, SBGN-ML, SBML or GraphML)");
+      var top = maps.filter(function(m) {
+        return m.master;
+      })[0] || (maps.filter(function(m) {
+        return m.path.indexOf("/") < 0;
+      }).length === 1 ? maps.filter(function(m) {
+        return m.path.indexOf("/") < 0;
+      })[0] : null);
+      var rest = maps.filter(function(m) {
+        return m !== top;
+      }).sort(function(a, b) {
+        return a.path.localeCompare(b.path);
+      });
+      maps = (top ? [top] : []).concat(rest).map(function(m) {
+        return { path: m.path, text: m.text };
+      });
+    } else {
+      var tops2 = [], subs = [];
+      Object.keys(files).forEach(function(n) {
+        if (/^[^/]+\.xml$/i.test(n)) tops2.push(n);
+        else if (/^submaps\/[^/]+\.xml$/i.test(n) && !/^submaps\/mapping\.xml$/i.test(n)) subs.push(n);
+      });
+      if (!tops2.length) throw new Error("not a MINERVA project: no map at its top");
+      if (tops2.length > 1) throw new Error("not a MINERVA project: " + tops2.length + " maps at its top (" + tops2.join(", ") + "), a project has one");
+      subs.sort(function(a, b) {
+        return a.localeCompare(b);
+      });
+      maps = tops2.concat(subs).map(function(p) {
+        var text = dec.decode(files[p]), f = formatName(text);
+        if (!canPack(f)) throw new Error(f ? "the map " + stem(p) + " is " + f + ": only CellDesigner and SBGN-ML projects open here" : stem(p) + " is not a map");
+        return { path: p, text };
+      });
+    }
+    var used = [], glyphs = {}, kept = {}, isMap = {}, moved = {};
     maps.forEach(function(m) {
+      isMap[m.path] = 1;
       glyphsNamed(m.text).forEach(function(g) {
         if (!/\.png$/i.test(g)) throw new Error(g + " is named in " + stem(m.path) + ": only PNG images are read");
         if (!/^glyphs\/[^/]+$/.test(g)) throw new Error(g + " is named in " + stem(m.path) + ": only images directly in glyphs/ are read here");
         if (!files[g]) throw new Error(g + " is named in " + stem(m.path) + " but not in the zip");
         if (used.indexOf(g) < 0) used.push(g);
+      });
+      if (formatName(m.text) !== "SBGN-ML") return;
+      sbHrefs(m.text).forEach(function(h) {
+        if (/^[a-z][a-z0-9+.-]*:/i.test(h)) return;
+        var at2 = [normPath(dirOf(m.path) + h), normPath(h)].filter(function(p) {
+          return p && files[p] && /\.(png|svg)$/i.test(p);
+        })[0];
+        if (!at2) return;
+        var to = /^glyphs\/[^/]+$/.test(at2) ? at2 : "glyphs/" + at2.split("/").pop();
+        for (var k = 2; files[to] && to !== at2 && !sameBytes(files[to], files[at2]); k++) to = "glyphs/" + at2.split("/").pop().replace(/(\.[^.]+)$/, "-" + k + "$1");
+        if (to !== at2) {
+          files[to] = files[at2];
+          moved[at2] = 1;
+        }
+        if (h !== to) m.text = sbHrefSet(m.text, h, to);
+        if (used.indexOf(to) < 0) used.push(to);
       });
     });
     var mapping = Object.keys(files).filter(function(n) {
@@ -9684,23 +9793,41 @@
     if (mapping) glyphsNamed(dec.decode(files[mapping])).forEach(function(g) {
       if (files[g] && used.indexOf(g) < 0) used.push(g);
     });
+    if (files["config.json"]) configGlyphs(dec.decode(files["config.json"])).forEach(function(g) {
+      if (files[g] && used.indexOf(g) < 0) used.push(g);
+    });
     var unused = 0;
     Object.keys(files).forEach(function(n) {
-      if (tops2.indexOf(n) >= 0 || subs.indexOf(n) >= 0) return;
+      if (isMap[n] || n === manName) return;
       if (/^glyphs\//.test(n)) {
         if (used.indexOf(n) >= 0) glyphs[n] = files[n];
         else unused++;
         return;
       }
+      if (moved[n]) return;
       kept[n] = files[n];
     });
-    return { maps, glyphs, kept, unused };
+    return { maps, glyphs, kept, unused, omex };
+  }
+  function configGlyphs(text) {
+    var out = [], walk2 = function(v) {
+      if (typeof v === "string") {
+        if (/^glyphs\/[^/]+\.png$/i.test(v) && out.indexOf(v) < 0) out.push(v);
+      } else if (v && typeof v === "object") Object.keys(v).forEach(function(k) {
+        walk2(v[k]);
+      });
+    };
+    try {
+      walk2(JSON.parse(text));
+    } catch (e) {
+    }
+    return out;
   }
   function renameGlyph(text, from, to) {
     var esc2 = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return text.replace(new RegExp("(Glyph:[ \\t]*)" + esc2 + "(?=[ \\t\\r]*(?:\\n|<|$))", "g"), function(m, a) {
+    return sbHrefSet(text.replace(new RegExp("(Glyph:[ \\t]*)" + esc2 + "(?=[ \\t\\r]*(?:\\n|<|$))", "g"), function(m, a) {
       return a + to;
-    });
+    }), from, to);
   }
   function bytesSha(data) {
     var head = new TextEncoder().encode("blob " + data.length + "\0"), all = new Uint8Array(head.length + data.length);
@@ -9947,7 +10074,7 @@
     return { text, changed: changed2 };
   }
   function bareName(p) {
-    return p.split("/").pop().replace(/\.xml$/i, "");
+    return p.split("/").pop().replace(/\.(xml|sbgn|sbml|graphml|nwt)$/i, "");
   }
   function mapStem(s) {
     return s.replace(/_underscore_/g, "_");
@@ -10001,16 +10128,77 @@
     }
     return { data, gone: [] };
   }
+  function sbBox(text, id) {
+    var m = new RegExp('<(?:\\w+:)?glyph\\b[^>]*\\sid="' + reEsc(xmlEsc(id)) + '"[^>]*?(/?)>').exec(text);
+    if (!m || m[1]) return null;
+    var at2 = m.index + m[0].length;
+    for (var guard = 0; guard < 50; guard++) {
+      var rest = text.slice(at2), s = /^\s*<(\/?)(?:\w+:)?(\w+)\b[^>]*?(\/?)>/.exec(rest);
+      if (!s || s[1]) return null;
+      if (s[2] === "bbox") {
+        var b = s[0];
+        return ["x", "y", "w", "h"].map(function(k) {
+          return +attrOf(b, k);
+        });
+      }
+      if (s[2] === "glyph" || s[2] === "port" || s[2] === "arc") return null;
+      if (s[3]) {
+        at2 += s[0].length;
+        continue;
+      }
+      var close = new RegExp("</(?:\\w+:)?" + s[2] + "\\s*>").exec(rest.slice(s[0].length));
+      if (!close) return null;
+      at2 += s[0].length + close.index + close[0].length;
+    }
+    return null;
+  }
+  function sbPics(text) {
+    var re = /<(?:\w+:)?style\b[^>]*?(?:\/>|>[\s\S]*?<\/(?:\w+:)?style\s*>)/g, out = {}, order = [], m;
+    while (m = re.exec(text)) {
+      var hs = sbHrefs(m[0]);
+      if (!hs.length) continue;
+      var ids = (attrOf(m[0].slice(0, m[0].indexOf(">") + 1), "idList") || "").split(/\s+/).filter(Boolean);
+      hs.forEach(function(h) {
+        var p = out[h];
+        if (!p) {
+          p = out[h] = { glyph: h, boxes: [] };
+          order.push(p);
+        }
+        ids.forEach(function(id) {
+          var b = sbBox(text, unesc(id));
+          if (b) p.boxes.push(b);
+        });
+      });
+    }
+    glyphsNamed(text).forEach(function(g) {
+      if (!out[g]) {
+        out[g] = { glyph: g, boxes: [] };
+        order.push(out[g]);
+      }
+    });
+    return order;
+  }
   function packPlan(maps) {
-    var paths = {}, need2 = {}, order = [];
+    var paths = {}, need2 = {}, order = [], fmt2 = null, other = [];
     maps.forEach(function(m) {
       var f = formatName(m.text);
-      if (f !== "CellDesigner") throw new Error(m.title + " is " + (f || /<graphml[\s>]/.test(m.text.slice(0, 3e3)) && "GraphML" || "not CellDesigner") + ", and only CellDesigner maps go into it");
+      if (!canPack(f)) throw new Error(m.title + " is " + (f || "not a map") + ", and only CellDesigner and SBGN-ML maps go into it");
+      if (fmt2 && f !== fmt2) throw new Error(m.title + " is " + f + " and " + maps[0].title + " " + fmt2 + ": the maps of one zip are of one format");
+      fmt2 = f;
       var key = m.path.toLowerCase();
       if (paths[key]) throw new Error("rename one of " + paths[key] + " and " + m.title + " first (both would be " + m.path + ").");
       paths[key] = m.title;
-      picturesOn(m.text).pics.forEach(function(p) {
+      (f === "SBGN-ML" ? sbPics(m.text) : picturesOn(m.text).pics).forEach(function(p) {
         var g = p.glyph;
+        if (f === "SBGN-ML" && /^glyphs\/[^/]+\.svg$/i.test(g)) {
+          var png = g.replace(/\.svg$/i, ".png");
+          m.text = sbHrefSet(m.text, g, png);
+          g = png;
+        }
+        if (f === "SBGN-ML" && !/^glyphs\/[^/]+\.png$/i.test(g)) {
+          if (other.indexOf(g) < 0) other.push(g);
+          return;
+        }
         if (!/^glyphs\/[^/]+\.png$/i.test(g)) throw new Error(g + " in " + m.title + ": MINERVA reads images as glyphs/<name>.png");
         var n = need2[g];
         if (!n) {
@@ -10025,6 +10213,7 @@
         });
       });
     });
+    order.other = other;
     return order;
   }
   function pngSize(d) {
@@ -10034,9 +10223,13 @@
     var k = Object.keys(kept || {}).filter(function(n) {
       return /^submaps\/mapping\.xml$/i.test(n);
     })[0];
-    return k ? glyphsNamed(new TextDecoder().decode(kept[k])).filter(function(g) {
+    var out = k ? glyphsNamed(new TextDecoder().decode(kept[k])).filter(function(g) {
       return /^glyphs\/[^/]+\.png$/i.test(g);
     }) : [];
+    if (kept && kept["config.json"]) configGlyphs(new TextDecoder().decode(kept["config.json"])).forEach(function(g) {
+      if (out.indexOf(g) < 0) out.push(g);
+    });
+    return out;
   }
   function svgPixels(box3) {
     var w = Math.max(1, box3[0] * 2), h = Math.max(1, box3[1] * 2), k = Math.min(1, 8e3 / Math.max(w, h));
@@ -10065,9 +10258,38 @@
       return under2 ? a + -++n + b + body : all;
     });
   }
+  function combineUri(s) {
+    return "http://identifiers.org/combine.specifications/" + s;
+  }
+  function mediaUri(s) {
+    return "http://purl.org/NET/mediatypes/" + s;
+  }
+  function formatUri(name2, data) {
+    if (/^(submaps\/)?[^/]+\.xml$/i.test(name2) && !/^submaps\/mapping\.xml$/i.test(name2)) {
+      var f = formatName(typeof data === "string" ? data : new TextDecoder().decode(data));
+      if (f === "CellDesigner" || f === "SBML") return combineUri("sbml");
+      if (f === "SBGN-ML") return combineUri("sbgn");
+    }
+    var ext2 = (/\.([^./]+)$/.exec(name2) || [])[1] || "";
+    ext2 = ext2.toLowerCase();
+    if (name2 === "metadata.rdf") return combineUri("omex-metadata");
+    return mediaUri({ png: "image/png", svg: "image/svg+xml", jpg: "image/jpeg", jpeg: "image/jpeg", json: "application/json", xml: "application/xml", rdf: "application/rdf+xml", txt: "text/plain", csv: "text/csv", sbgn: "application/xml" }[ext2] || "application/octet-stream");
+  }
+  function manifestXml(entries, top) {
+    var line2 = function(loc, f, master) {
+      return '  <content location="' + xmlEsc(loc) + '" format="' + f + '"' + (master ? ' master="true"' : "") + "/>\n";
+    };
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<omexManifest xmlns="' + combineUri("omex-manifest") + '">\n' + line2(".", combineUri("omex")) + line2("./manifest.xml", combineUri("omex-manifest")) + entries.map(function(e) {
+      return line2("./" + e.name, formatUri(e.name, e.data), e.name === top);
+    }).join("") + line2("./.minervaignore", mediaUri("text/plain")) + "</omexManifest>\n";
+  }
   function packEntries(maps, pics, kept, missing) {
     var z = [], gone = [], entries = [];
     maps.forEach(function(m) {
+      if (formatName(m.text) !== "CellDesigner") {
+        entries.push({ name: m.path, data: m.text });
+        return;
+      }
       var r = reckonZ(bgUnder(bgVisible(m.text)));
       if (r.changed) z.push(bareName(m.path));
       entries.push({ name: m.path, data: r.text });
@@ -10076,12 +10298,15 @@
       entries.push({ name: g, data: pics[g] });
     });
     Object.keys(kept || {}).sort().forEach(function(k) {
+      if (/^manifest\.xml$/i.test(k) || k === ".minervaignore") return;
       var p = pruneLinks(k, kept[k], missing || []);
       p.gone.forEach(function(g) {
         if (gone.indexOf(g) < 0) gone.push(g);
       });
       entries.push({ name: k, data: p.data });
     });
+    var man = manifestXml(entries, maps.length ? maps[0].path : null);
+    entries.push({ name: "manifest.xml", data: man }, { name: ".minervaignore", data: "manifest.xml\n" });
     return { entries, z, gone };
   }
 
@@ -10943,10 +11168,13 @@
       var cds = ms.filter(function(q) {
         return !q.binned;
       });
-      if (cds.length && cds.every(cdOf)) {
+      if (cds.length && packable(cds)) {
         if (mapItems.length) mapItems.push(null);
         mapItems.push(packItem("Download " + cds.length + " maps as MINERVA zip", function() {
           packZip(cds, false, cds[0].group || mapName(cds[0]));
+        }));
+        mapItems.push(packItem("Download " + cds.length + " maps as COMBINE archive", function() {
+          packZip(cds, false, cds[0].group || mapName(cds[0]), true);
         }));
       }
       items2 = mapItems;
@@ -10993,9 +11221,11 @@
     var packMs = t && !m && tg && !t.dataset.bin ? inSightGroup(tg, true).filter(function(q) {
       return !pj || projectOf(q.group) === pj;
     }) : [];
-    var packG = packMs.length && packMs.every(cdOf) ? tg : null;
+    var packG = packMs.length && packable(packMs) ? tg : null;
     if (packG) items2 = [packItem("Download as MINERVA zip", function() {
       packZip(packMs, whole, packG);
+    }), packItem("Download as COMBINE archive", function() {
+      packZip(packMs, whole, packG, true);
     }), null].concat(items2);
     if (onGroup || siteG) {
       var hg = siteG || g, gi = [["Rename group", function() {
@@ -12709,7 +12939,7 @@
   function addFiles(list3, group, proj) {
     list3 = Array.prototype.slice.call(list3);
     var picked = list3.filter(function(f) {
-      return /\.(graphml|xml|sbgn|nwt|sbml)$/i.test(f.name) || !proj && /\.zip$/i.test(f.name);
+      return /\.(graphml|xml|sbgn|nwt|sbml)$/i.test(f.name) || !proj && /\.(zip|omex)$/i.test(f.name);
     });
     if (!picked.length) return Promise.resolve();
     var gh2 = repo() && token(), last = null, top = null, out = [];
@@ -12740,7 +12970,7 @@
       else b.rows.push({ name: f.name, f, why: w });
     };
     return picked.reduce(function(p, f) {
-      if (/\.zip$/i.test(f.name) && !f.zipPath) return p.then(function() {
+      if (/\.(zip|omex)$/i.test(f.name) && !f.zipPath) return p.then(function() {
         return openZip(f);
       }).then(function() {
         gone(f);
@@ -12763,7 +12993,6 @@
             return o.title;
           }));
           if (!ext2) throw new Error(siteWhy(t));
-          if (proj && ext2 !== ".xml") throw new Error("not a CellDesigner map");
           out.push({ f, d, t, ext: ext2, title });
           b.done++;
           if (b.shown) addPaint();
@@ -12855,7 +13084,9 @@
           held[g] = p.glyphs[g];
         });
         var files = p.maps.map(function(m) {
-          var x = new File([m.text], m.path.split("/").pop(), { type: "text/xml" });
+          var n = m.path.split("/").pop();
+          if (!/\.(graphml|xml|sbgn|nwt|sbml)$/i.test(n)) n += ".xml";
+          var x = new File([m.text], n, { type: "text/xml" });
           x.zipPath = m.path;
           return x;
         });
@@ -12865,10 +13096,10 @@
           }).then(function(d) {
             x.drawn = d;
           }, function(e) {
-            throw new Error("the map " + x.name.replace(/\.xml$/i, "") + " cannot be drawn (" + (e && e.message ? e.message : e) + ")");
+            throw new Error("the map " + x.name.replace(/\.(graphml|xml|sbgn|nwt|sbml)$/i, "") + " cannot be drawn (" + (e && e.message ? e.message : e) + ")");
           });
         }, Promise.resolve()).then(function() {
-          var base = f.name.replace(/\.zip$/i, "").replace(/["\\]/g, "").trim() || "MINERVA project", g = base;
+          var base = f.name.replace(/\.(zip|omex)$/i, "").replace(/["\\]/g, "").trim() || (p.omex ? "COMBINE archive" : "MINERVA project"), g = base;
           for (var k = 2; !mineValid(g); k++) g = base + " " + k;
           mineGroupsSet([g].concat(mineGroups()));
           p.rec = "mz-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -13428,12 +13659,19 @@
     if (!g) return false;
     memoNow();
     if (!(g in mgMemo.g)) mgMemo.g[g] = packedGroups.indexOf(g) >= 0 || inGroup(g).some(function(m) {
-      return recOf(m) || m.mine && mine[m.id] && /Glyph:/.test(mine[m.id].text || "");
+      return recOf(m) || m.mine && mine[m.id] && /Glyph:|<(?:\w+:)?image\b[^>]*\s(?:xlink:)?href=/.test(mine[m.id].text || "");
     });
     return mgMemo.g[g];
   }
-  function cdOf(m) {
-    return m.mine ? !!mine[m.id] && isCd(mine[m.id].text) : fmtOf(m) === "CellDesigner";
+  function packFmt(m) {
+    var f = m.mine ? mine[m.id] ? fmtOfText(mine[m.id].text) : "" : fmtOf(m);
+    return f === "CellDesigner" || f === "SBGN-ML" ? f : null;
+  }
+  function packable(ms) {
+    var f = packFmt(ms[0]);
+    return !!f && ms.every(function(m) {
+      return packFmt(m) === f;
+    });
   }
   function memoNow() {
     if (!mgMemo || mgMemo.maps !== V.maps) mgMemo = { maps: V.maps, g: /* @__PURE__ */ Object.create(null), first: /* @__PURE__ */ Object.create(null), r: /* @__PURE__ */ Object.create(null) };
@@ -13495,7 +13733,7 @@
     var at2 = rec && rec.maps.filter(function(x) {
       return sameMap(x, m);
     })[0];
-    var base = at2 ? at2.path.split("/").pop() : m.mine && mine[m.id] && mine[m.id].file ? mine[m.id].file.replace(/\.[^.]*$/, "") + ".xml" : bare(mapName(m)).replace(/[\/\\:*?"<>|]+/g, "-") + ".xml";
+    var base = at2 ? at2.path.split("/").pop().replace(/\.(xml|sbgn|sbml|graphml|nwt)$/i, "") + ".xml" : m.mine && mine[m.id] && mine[m.id].file ? mine[m.id].file.replace(/\.[^.]*$/, "") + ".xml" : bare(mapName(m)).replace(/[\/\\:*?"<>|]+/g, "-") + ".xml";
     return top ? base : "submaps/" + base;
   }
   function toPng(src2, px2) {
@@ -13558,18 +13796,19 @@
       throw new Error("not a PNG this browser can read");
     });
   }
-  function zipOne(m) {
+  function zipOne(m, omex) {
     m = m && V.byId[m.id];
-    return m && !m.binned && cdOf(m) ? packItem("Download as MINERVA zip", function() {
-      packZip([m], false, mapName(m));
+    return m && !m.binned && packFmt(m) ? packItem("Download as " + (omex ? "COMBINE archive" : "MINERVA zip"), function() {
+      packZip([m], false, mapName(m), omex);
     }) : null;
   }
   function packItem(label, go) {
-    return packing ? ["Making the MINERVA zip...", go, true] : [label, go];
+    return packing ? ["Making the " + packing + "...", go, true] : [label, go];
   }
-  function packZip(ms, whole, name2) {
+  function packZip(ms, whole, name2, omex) {
     if (packing) return;
-    packing = true;
+    var what = omex ? "COMBINE archive" : "MINERVA zip";
+    packing = what;
     storedAll = null;
     var said = [], fitted = [];
     ms = ms.filter(function(m) {
@@ -13596,6 +13835,7 @@
       if (renamed2.length) said.push("Numbered, so each name is used once: " + renamed2.join(", ") + ".");
       var top = recOf(ms[0]) || ms.map(recOf).filter(Boolean)[0] || null;
       var plan = packPlan(maps), kept = {}, missing = [];
+      if (plan.other.length) said.push("Images not in glyphs/ left as the map names them: " + plan.other.join(", ") + ".");
       var others = ms.map(recOf).filter(function(r, i, a) {
         return r && r !== top && a.indexOf(r) === i;
       });
@@ -13689,7 +13929,7 @@
     }).then(function(bytes) {
       var u = URL.createObjectURL(new Blob([bytes], { type: "application/zip" })), a = document.createElement("a");
       a.href = u;
-      a.download = (bare(name2) || "MINERVA project").replace(/[\/\\:*?"<>|]+/g, "-") + ".zip";
+      a.download = (bare(name2) || (omex ? "COMBINE archive" : "MINERVA project")).replace(/[\/\\:*?"<>|]+/g, "-") + (omex ? ".omex" : ".zip");
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -13703,14 +13943,14 @@
         mgMemo = null;
         V.refreshMine();
       }
-      if (said.length) warn("MINERVA zip downloaded, with these changes:\n\n" + said.join("\n"));
+      if (said.length) warn(what + " downloaded, with these changes:\n\n" + said.join("\n"));
     }, function(e) {
       packing = false;
       var r = String(e && e.message ? e.message : e);
-      warn("MINERVA zip not downloaded" + (/\.$/.test(r) ? ": " + r : " (" + r + ")."));
+      warn(what + " not downloaded" + (/\.$/.test(r) ? ": " + r : " (" + r + ")."));
     }).catch(function(e) {
       packing = false;
-      warn("MINERVA zip downloaded, but something failed after it (" + (e && e.message ? e.message : e) + ").");
+      warn(what + " downloaded, but something failed after it (" + (e && e.message ? e.message : e) + ").");
     });
   }
   var picker;
@@ -13718,7 +13958,7 @@
     picker = document.createElement("input");
     picker.type = "file";
     picker.multiple = true;
-    picker.accept = ".graphml,.xml,.sbgn,.nwt,.sbml,.zip";
+    picker.accept = ".graphml,.xml,.sbgn,.nwt,.sbml,.zip,.omex";
     picker.hidden = true;
     picker.addEventListener("change", function() {
       var l = Array.prototype.slice.call(picker.files), to = addTo;
@@ -23300,7 +23540,7 @@
       [/ is still being built|^Default not kept/, "note"],
       // the list's outcomes where information can be lost: edits not back after an undo of Restore example maps, a MINERVA zip
       // missing what the map holds
-      [/^Restore (not )?undone|^MINERVA zip downloaded, with these changes/, "win"],
+      [/^Restore (not )?undone|^(?:MINERVA zip|COMBINE archive) downloaded, with these changes/, "win"],
       [/ cannot be edited| is not in this browser\. Open it once online|did not load|^Not drawn|^Map not read (from GitHub|again)|has unsaved changes/, "win"],
       [/^Not saved|^Not on GitHub|^Not moved in the folder|not saved to the folder|not kept in this browser|not moved with its map|colours kept in this browser only|(renamed|moved|changed) in this browser only|[Nn]ot written to the SBGN-ML file/, "mark", "save"],
       [/./, "note"]
@@ -24711,7 +24951,7 @@
         });
         return deep(f.dir, "").then(function(hs) {
           var zips = hs.filter(function(h) {
-            return h.kind === "file" && h.path === h.name && /\.zip$/i.test(h.name) && !f.files["zip:" + h.name];
+            return h.kind === "file" && h.path === h.name && /\.(zip|omex)$/i.test(h.name) && !f.files["zip:" + h.name];
           });
           return zips.reduce(function(q, h) {
             return q.then(function() {

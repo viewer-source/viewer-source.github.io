@@ -20,7 +20,7 @@ function places() { return [
   [/ is still being built|^Default not kept/, 'note'],
   // the list's outcomes where information can be lost: edits not back after an undo of Restore example maps, a MINERVA zip
   // missing what the map holds
-  [/^Restore (not )?undone|^MINERVA zip downloaded, with these changes/, 'win'],
+  [/^Restore (not )?undone|^(?:MINERVA zip|COMBINE archive) downloaded, with these changes/, 'win'],
   [/ cannot be edited| is not in this browser\. Open it once online|did not load|^Not drawn|^Map not read (from GitHub|again)|has unsaved changes/, 'win'],
   [/^Not saved|^Not on GitHub|^Not moved in the folder|not saved to the folder|not kept in this browser|not moved with its map|colours kept in this browser only|(renamed|moved|changed) in this browser only|[Nn]ot written to the SBGN-ML file/, 'mark', 'save'],
   [/./, 'note']

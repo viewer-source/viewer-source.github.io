@@ -721,7 +721,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
           Object.keys(f.files).forEach(function (id) { var n = f.files[id].name; if (!(ours[n] && id.indexOf('skip:') === 0)) ours[n] = id; });   // a file read as a map since: its map's entry, not the skip
           V.maps.forEach(function (m) { var n = (graphmlOf(m.site || m) || '').split('?')[0].split('/').pop(); if (!m.mine && n) { if (siteFiles[n] && siteFiles[n] !== (m.site || m)) twice[n] = 1; else siteFiles[n] = m.site || m; } });   // the site's maps' files (a draft kept here); a name two maps share, never read as either
           return deep(f.dir, '').then(function (hs) {
-            var zips = hs.filter(function (h) { return h.kind === 'file' && h.path === h.name && /\.zip$/i.test(h.name) && !f.files['zip:' + h.name]; });
+            var zips = hs.filter(function (h) { return h.kind === 'file' && h.path === h.name && /\.(zip|omex)$/i.test(h.name) && !f.files['zip:' + h.name]; });
             return zips.reduce(function (q, h) {
               return q.then(function () { return h.getFile(); }).then(function (fl) {
                 return folderFile('zip:' + h.name, { name: h.name, mod: fl.lastModified, size: fl.size }).then(function () { return openZipFolder(fl); });

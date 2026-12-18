@@ -2110,6 +2110,7 @@ page, so its styles keep the base they were made on).
     [/^Download (PNG|SVG)$/, ''],
     [/^Download (annotation table|references) \(CSV\)$/, ''],   // before Download <its format>
     [/^Download (\d+ maps )?as MINERVA zip$/, 'Download as MINERVA zip'],
+    [/^Download (\d+ maps )?as COMBINE archive$/, 'Download as COMBINE archive'],
     [/^(Set|Replace) image…$/, 'Set or replace image'],
     [/^Download /, 'Download <its format>'],
     [/^Turn (process|logic gate)$/, 'Turn process or logic gate'],
@@ -2132,7 +2133,7 @@ page, so its styles keep the base they were made on).
     [/^Unit of information ct:/, 'Unit of information ct:mRNA or ct:gene']
   ];
   var MENU_MODE = ['Switch to view or edit mode', 'Full screen with tools'];
-  var MENU_FILES = ['Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download annotation table (CSV)', 'Download references (CSV)', 'Copy image as PNG', 'Copy image as SVG', '|', 'Open in Newt', 'Open in MINERVA', '|', "Back to the website's version"];
+  var MENU_FILES = ['Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download as COMBINE archive', 'Download annotation table (CSV)', 'Download references (CSV)', 'Copy image as PNG', 'Copy image as SVG', '|', 'Open in Newt', 'Open in MINERVA', '|', "Back to the website's version"];
   var MENU_PAGE = MENU_MODE.concat('|', MENU_FILES);
   var MENU_MAPTOOLS = ['Snap map to grid', 'Repack all complexes', 'Show grid', 'Snap to grid', 'Add text', 'Add background image…', 'Replace with SBGN glyphs'];
   var MENU_EDITPAGE = MENU_MODE.concat('|', MENU_MAPTOOLS, '|', MENU_FILES, '|', 'Add circle (experimental)', '|', 'Remove all bend points');
@@ -2160,9 +2161,9 @@ page, so its styles keep the base they were made on).
     { id: 'edit-cd-unit', cd: true, head: 'Map, edit mode', name: 'Unit of information or structural state (CellDesigner)', items: ['Save changes', '|', 'Edit', 'Change unit', '|', 'Delete'] },
     { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Save changes', '|', 'Cut', 'Copy', 'Paste', '|', 'Place name', 'Bring forward', 'Send backward', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|'].concat(MENU_EDITPAGE, 'Delete') },
     { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', '|'].concat(MENU_EDITPAGE) },
-    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Cut', 'Copy', 'Paste', 'Make a copy', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download annotation table (CSV)', 'Download references (CSV)', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
-    { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Cut', 'Copy', 'Paste', '|', 'Download as MINERVA zip', '|', 'Delete map'] },
-    { id: 'list-group', head: 'Map list', name: 'A group\'s heading', items: ['Rename group', 'New group inside', 'Cut', 'Paste', 'Move out of this group', '|', 'Download as MINERVA zip', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete group') },
+    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Cut', 'Copy', 'Paste', 'Make a copy', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download as COMBINE archive', 'Download annotation table (CSV)', 'Download references (CSV)', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
+    { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Cut', 'Copy', 'Paste', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|', 'Delete map'] },
+    { id: 'list-group', head: 'Map list', name: 'A group\'s heading', items: ['Rename group', 'New group inside', 'Cut', 'Paste', 'Move out of this group', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete group') },
     { id: 'list-empty', head: 'Map list', name: 'Empty list space', items: ['Paste', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW) },
     { id: 'list-deleted-map', head: 'Map list', name: 'A map in Deleted', items: ['Restore', '|', 'Delete forever'] },
     { id: 'list-deleted-head', head: 'Map list', name: 'Deleted\'s heading', items: ['Delete all forever'] }
@@ -2503,7 +2504,7 @@ page, so its styles keep the base they were made on).
   // the list, down to the page's end (a short list, its groups closed, leaves most of the column empty), as on the
   // list's own empty space; only beside the map and while the list is in sight
   var mapDownloads = null;   // a map's download items, set by the map's right-click menu below (used by the list's too)
-  var zipOne = null;   // the editor's Download as MINERVA zip of one CellDesigner map (own.js zipOne), once it is loaded
+  var zipOne = null;   // the editor's Download as MINERVA zip, or with true as COMBINE archive, of one CellDesigner or SBGN-ML map (own.js zipOne), once it is loaded
   var listNav = document.querySelector('.m2-nav'), listWide = window.matchMedia('(min-width: 941px)');
   function underList(e) {
     var list = document.getElementById('m2-list'), n = listNav.getBoundingClientRect();
@@ -5162,7 +5163,7 @@ page, so its styles keep the base they were made on).
       var a = dl.appendChild(file(l, url[l] || '#'));
       if (!url[l]) { a.removeAttribute('download'); a.setAttribute('data-make', l.toLowerCase()); }
     });
-    if (zipOne && zipOne(m)) { var zl = dl.appendChild(file('MINERVA zip', '#')); zl.removeAttribute('download'); zl.setAttribute('data-zip', ''); }   // a CellDesigner map packed for MINERVA by the editor (dlRow again once it loads); no download attribute: the files' own handler leaves it
+    if (zipOne && zipOne(m)) [['MINERVA zip', ''], ['COMBINE archive', 'omex']].forEach(function (k) { var zl = dl.appendChild(file(k[0], '#')); zl.removeAttribute('download'); zl.setAttribute('data-zip', k[1]); });   // a CellDesigner or SBGN-ML map packed by the editor (dlRow again once it loads); no download attribute: the files' own handler leaves it
     if (url.Annotation) dl.appendChild(file('Data', url.Annotation, null, 'Annotation table (CSV)'));
     if (url.References) dl.appendChild(file('References', url.References, null, 'References per process (CSV)'));
     ['Newt', 'MINERVA'].forEach(function (l) {
@@ -5800,14 +5801,14 @@ page, so its styles keep the base they were made on).
       else if (own1) out.push([own1.label === 'CellDesigner' ? 'Download CellDesigner XML' : 'Download ' + own1.label, function () { saveAs(own1.url, fileName(own1.url)); }]);
       if (!m.imageError && (url.PNG || url.SVG || m.image)) out.push(['Download PNG', function (r) { saveImage(m, url, 'png', r, sh); }]);
       if (!m.imageError && (svgOf(m, url) || sh && sh.svg)) out.push(['Download SVG', function (r) { saveImage(m, url, 'svg', r, sh); }]);
-      var z = zipOne && zipOne(m); if (z) out.push([z[0], function () { z[1](); }, z[2]]);   // a CellDesigner map: the editor packs it for MINERVA (greyed while a zip is made)
+      [false, true].forEach(function (omex) { var z = zipOne && zipOne(m, omex); if (z) out.push([z[0], function () { z[1](); }, z[2]]); });   // a CellDesigner or SBGN-ML map: the editor packs it for MINERVA and as a COMBINE archive (greyed while one is made)
       if (url.Annotation) out.push(['Download annotation table (CSV)', function () { saveAs(url.Annotation, fileName(url.Annotation)); }]);   // the download row's Data
       if (url.References) out.push(['Download references (CSV)', function () { saveAs(url.References, fileName(url.References)); }]);
       return out;
     };
-    // the row's and the Downloads window's MINERVA zip: the editor packs the map shown
+    // the row's and the Downloads window's MINERVA zip and COMBINE archive: the editor packs the map shown
     document.addEventListener('click', function (e) {
-      var a = e.target.closest && e.target.closest('a[data-zip]'), m = grid.classList.contains('m2-editing') && chosen ? chosen : current, z = a && m && zipOne && zipOne(m);
+      var a = e.target.closest && e.target.closest('a[data-zip]'), m = grid.classList.contains('m2-editing') && chosen ? chosen : current, z = a && m && zipOne && zipOne(m, a.getAttribute('data-zip') === 'omex');
       if (!a) return;
       e.preventDefault();
       if (z) z[1]();

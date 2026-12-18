@@ -1,10 +1,10 @@
 // Downloads in the list's right-click menu, as the map's own menu has them (no token).
 //   1. A site map not shown, right-clicked in the list: Download <its format>, Download PNG, Download SVG after Rename
-//      map, Cut, Copy, Make a copy, under a line, and for a CellDesigner map Download as MINERVA zip after them (the
+//      map, Cut, Copy, Make a copy, under a line, and for a CellDesigner or SBGN-ML map Download as MINERVA zip and Download as COMBINE archive after them (the
 //      menus' table) 2. Each gives a file: the map's own, its PNG, its SVG (its zip). 3. The map's menu on
 //      empty space has the same three. 4. Several maps selected: none of one map's downloads (only Download N maps as
-//      MINERVA zip). 5. The Downloads window and the row under the
-//      map: the map's own file, PNG, SVG, no other format. 6. A map edited without a token (a draft), then another map
+//      MINERVA zip and as COMBINE archive). 5. The Downloads window and the row under the
+//      map: the map's own file, PNG, SVG, no other format (its packs aside). 6. A map edited without a token (a draft), then another map
 //      shown: the list's Download on the edited map gives the edited file, not the site's.
 //   node tests/list-download.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first)
@@ -48,8 +48,8 @@ function viewerHunks() {
   if (!(await page.$(row))) row = '#m2-list .m2-map:not(.m2-on):not(.m2-binned) >> nth=0';
   var id = await page.$eval(row.split(' >> ')[0], function (r) { return r.dataset.id; });
   await page.click(row, { button: 'right' }); await page.waitForTimeout(300);
-  var m1 = await menu(), dl = m1.filter(function (t) { return /^Download /.test(t) && !/\(CSV\)$/.test(t); }), tail1 = m1.filter(function (t) { return /^Download .*\(CSV\)$|^Open in (Newt|MINERVA)$/.test(t); }), zip = /^Download CellDesigner XML$/.test(dl[0]) ? 1 : 0;   // a CellDesigner map: its MINERVA zip after the three
-  ok('1. ' + id + ': three downloads' + (zip ? ', then Download as MINERVA zip' : ''), dl.length === 3 + zip && /^Download (CellDesigner XML|GraphML|SBGN-ML)$/.test(dl[0]) && dl[1] === 'Download PNG' && dl[2] === 'Download SVG' && (!zip || dl[3] === 'Download as MINERVA zip'), m1.join(' / '));
+  var m1 = await menu(), dl = m1.filter(function (t) { return /^Download /.test(t) && !/\(CSV\)$/.test(t); }), tail1 = m1.filter(function (t) { return /^Download .*\(CSV\)$|^Open in (Newt|MINERVA)$/.test(t); }), zip = /^Download (CellDesigner XML|SBGN-ML)$/.test(dl[0]) ? 2 : 0;   // a CellDesigner or SBGN-ML map: its MINERVA zip and COMBINE archive after the three
+  ok('1. ' + id + ': three downloads' + (zip ? ', then Download as MINERVA zip and as COMBINE archive' : ''), dl.length === 3 + zip && /^Download (CellDesigner XML|GraphML|SBGN-ML)$/.test(dl[0]) && dl[1] === 'Download PNG' && dl[2] === 'Download SVG' && (!zip || dl[3] === 'Download as MINERVA zip' && dl[4] === 'Download as COMBINE archive'), m1.join(' / '));
   ok('1. after the map\'s own items, a group of their own between lines (or at the menu\'s end)', m1.indexOf('Make a copy') >= 0 && m1.indexOf(dl[0]) > m1.indexOf('Make a copy') && m1[m1.indexOf(dl[0]) - 1] === '|' && (m1[m1.indexOf(dl[dl.length - 1]) + 1 + tail1.length] === '|' || m1.indexOf(dl[dl.length - 1]) + 1 + tail1.length === m1.length) && m1.indexOf(dl[dl.length - 1]) - m1.indexOf(dl[0]) === dl.length - 1, m1.join(' / '));   // the tables (CSV) and the outside viewers close the group, as the map's own menu
   var got = [];
   for (var i = 0; i < dl.length; i++) {
@@ -72,12 +72,12 @@ function viewerHunks() {
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=2', { modifiers: [mod] }); await page.waitForTimeout(300);
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=2', { button: 'right' }); await page.waitForTimeout(300);
   var m4 = await menu();
-  ok('4. two maps selected: none of one map\'s downloads', !m4.some(function (t) { return /^Download /.test(t) && !/^Download \d+ maps as MINERVA zip$/.test(t); }), m4.join(' / '));
+  ok('4. two maps selected: none of one map\'s downloads', !m4.some(function (t) { return /^Download /.test(t) && !/^Download \d+ maps as (MINERVA zip|COMBINE archive)$/.test(t); }), m4.join(' / '));
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   // 5. the row under the map and the Downloads window: the map's own file, PNG, SVG
   var rowDl = await page.$$eval('#m2-downloads > a', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
   var winDl = await page.$$eval('#m2-dlwin a:not(.m2-x)', function (l) { return l.map(function (x) { return x.textContent.trim(); }); });
-  var three = function (l) { var f = l.filter(function (t) { return !/^(Data|References|Newt|MINERVA)$/.test(t); }); return f.length === 3 && /^(GraphML|CellDesigner|SBGN-ML)$/.test(f[0]) && f[1] === 'PNG' && f[2] === 'SVG'; };
+  var three = function (l) { var f = l.filter(function (t) { return !/^(Data|References|Newt|MINERVA|MINERVA zip|COMBINE archive)$/.test(t); }); return f.length === 3 && /^(GraphML|CellDesigner|SBGN-ML)$/.test(f[0]) && f[1] === 'PNG' && f[2] === 'SVG'; };
   ok('5. the row: own file, PNG, SVG', three(rowDl), rowDl.join(' / '));
   ok('5. the Downloads window: the same', three(winDl), winDl.join(' / '));
   var dlIcon = await page.isVisible('.m2-ri[data-win="dl"]');   // the viewer's own look has no Downloads icon (--m2-no-dl): the shown map's ··· instead

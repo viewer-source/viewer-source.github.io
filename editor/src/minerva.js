@@ -1,10 +1,13 @@
-    // ---------- MINERVA projects (editor/src/minerva.js) ----------
-    // A MINERVA project zip read in the browser, with no library and no other module: the zip's central directory read
-    // by hand, each entry inflated by the browser's own DecompressionStream (stored and deflated entries, the two kinds
-    // the projects use), then checked as a project: one CellDesigner map at the root (the top level), any others in
-    // submaps/, every picture a map's notes name ("Glyph: glyphs/x.png") present. Anything else refuses the whole zip
-    // with the reason, so nothing half is added. The rest of the zip (submaps/mapping.xml, config.json, images/, any
-    // other file) is kept as it came, to go back into the zip it is packed into.
+    // ---------- MINERVA projects and COMBINE archives (editor/src/minerva.js) ----------
+    // A MINERVA project zip or a COMBINE archive (.omex) read in the browser, with no library and no other module: the
+    // zip's central directory read by hand, each entry inflated by the browser's own DecompressionStream (stored and
+    // deflated entries, the two kinds the projects use), then checked as a project. With a manifest.xml (a COMBINE
+    // archive): the files it lists that are maps this editor reads, the master first. Without one (a MINERVA zip): one
+    // CellDesigner or SBGN-ML map at the root (the top level), any others in submaps/. Every picture a map's notes name
+    // ("Glyph: glyphs/x.png") present; an SBGN-ML map's images (its render styles' hrefs) taken where found. Anything
+    // else refuses the whole zip with the reason, so nothing half is added. The rest of the zip (submaps/mapping.xml,
+    // config.json, images/, any other file) is kept as it came, to go back into the zip it is packed into; the manifest
+    // is written anew at each pack.
 
     function u16(b, i) { return b[i] | (b[i + 1] << 8); }
     function u32(b, i) { return (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0; }
@@ -58,50 +61,122 @@
       if (/<sbml[\s>]/.test(h)) return /<(?:\w+:)?modelDisplay\b/.test(t) ? 'CellDesigner' : 'SBML';
       if (/<sbgn[\s>]/.test(h)) return 'SBGN-ML';
       if (/<Pathway[\s>]/.test(h)) return 'GPML';
+      if (/<graphml[\s>]/.test(h)) return 'GraphML';
       return null;
     }
-    function stem(path) { return path.split('/').pop().replace(/\.xml$/i, ''); }
-    // a zip's entries as a MINERVA project in CellDesigner: { maps: [{ path, text }] (the top level first, then the
-    // submaps by name), glyphs: { path: bytes } (only those a map or mapping.xml names), kept: { path: bytes }, unused: n },
-    // or an Error whose message says why it is not one
+    function canRead(f) { return ['CellDesigner', 'SBGN-ML', 'SBML', 'GraphML'].indexOf(f) >= 0; }   // the formats this editor opens
+    function canPack(f) { return f === 'CellDesigner' || f === 'SBGN-ML'; }   // the formats a pack takes (MINERVA's converters for a project)
+    function xmlEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+    function reEsc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+    // the images an SBGN-ML map's render styles name (<image href=...>, as SBML Render keeps them): [href] in the file's order
+    function sbHrefs(text) {
+      var re = /<(?:\w+:)?image\b[^>]*?\s(?:xlink:)?href="([^"]*)"/g, out = [], m;
+      while ((m = re.exec(text))) { var h = unesc(m[1]); if (out.indexOf(h) < 0) out.push(h); }
+      return out;
+    }
+    function sbHrefSet(text, from, to) {   // every image href of from made to
+      return text.replace(new RegExp('(<(?:\\w+:)?image\\b[^>]*?\\s(?:xlink:)?href=")' + reEsc(xmlEsc(from)) + '"', 'g'), function (m, a) { return a + xmlEsc(to) + '"'; });
+    }
+    function normPath(p) {   // a path inside the zip with . and .. worked out, null when it leaves the zip
+      var out = [];
+      for (var x of p.split('/')) { if (x === '' || x === '.') continue; if (x === '..') { if (!out.length) return null; out.pop(); } else out.push(x); }
+      return out.join('/');
+    }
+    function sameBytes(a, b) { if (a === b) return true; if (a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
+    function dirOf(p) { var k = p.lastIndexOf('/'); return k < 0 ? '' : p.slice(0, k + 1); }
+    // a COMBINE archive's manifest: [{ location, format, master }], locations without their ./
+    function manifestOf(text) {
+      var re = /<(?:\w+:)?content\b[^>]*>/g, out = [], m;
+      while ((m = re.exec(text))) {
+        var loc = attrOf(m[0], 'location');
+        if (loc == null) continue;
+        out.push({ location: normPath(unesc(loc)) || '.', format: unesc(attrOf(m[0], 'format') || ''), master: /^true$/i.test(attrOf(m[0], 'master') || '') });
+      }
+      return out;
+    }
+    function stem(path) { return path.split('/').pop().replace(/\.(xml|sbgn|sbml|graphml)$/i, ''); }
+    // a zip's entries as a project: { maps: [{ path, text }] (the top level first, then the others by path), glyphs:
+    // { path: bytes } (only those a map, mapping.xml or config.json names), kept: { path: bytes }, unused: n, omex: a
+    // manifest was read }, or an Error whose message says why it is not one. An SBGN-ML image not in the zip is left
+    // as the map names it: the editor draws the glyph's shape and says so (piece 1 of the images)
     function minervaProject(entries) {
-      var dec = new TextDecoder('utf-8'), tops = [], subs = [], files = {};
-      entries.forEach(function (e) {
-        files[e.name] = e.data;
-        if (/^[^/]+\.xml$/i.test(e.name)) tops.push(e.name);
-        else if (/^submaps\/[^/]+\.xml$/i.test(e.name) && !/^submaps\/mapping\.xml$/i.test(e.name)) subs.push(e.name);
-      });
-      if (!tops.length) throw new Error('not a MINERVA project: no map at its top');
-      if (tops.length > 1) throw new Error('not a MINERVA project: ' + tops.length + ' maps at its top (' + tops.join(', ') + '), a project has one');
-      subs.sort(function (a, b) { return a.localeCompare(b); });
-      var maps = tops.concat(subs).map(function (p) {
-        var text = dec.decode(files[p]), f = formatName(text);
-        if (f !== 'CellDesigner') throw new Error(f ? 'the map ' + stem(p) + ' is ' + f + ': only CellDesigner projects open here' : stem(p) + ' is not a map');
-        return { path: p, text: text };
-      });
-      var used = [], glyphs = {}, kept = {};
+      var dec = new TextDecoder('utf-8'), files = {}, maps, omex = false;
+      entries.forEach(function (e) { files[e.name] = e.data; });
+      var manName = Object.keys(files).filter(function (n) { return /^manifest\.xml$/i.test(n); })[0];
+      if (manName) {   // a COMBINE archive: the maps its manifest lists, by their content
+        omex = true;
+        var listed = manifestOf(dec.decode(files[manName])), seen = {};
+        maps = [];
+        listed.forEach(function (c) {
+          var p = c.location;
+          if (p === '.' || p === manName || seen[p] || !files[p] || /^glyphs\//i.test(p) || /^submaps\/mapping\.xml$/i.test(p)) return;   // mapping.xml: MINERVA's links between maps, kept
+          seen[p] = 1;
+          if (!/\.(xml|sbgn|sbml|graphml|nwt)$/i.test(p) && !/sbml|sbgn|xml/i.test(c.format)) return;
+          var text = dec.decode(files[p]), f = formatName(text);
+          if (canRead(f)) maps.push({ path: p, text: text, master: c.master });
+        });
+        if (!maps.length) throw new Error('no map in it this editor reads (CellDesigner, SBGN-ML, SBML or GraphML)');
+        var top = maps.filter(function (m) { return m.master; })[0] || (maps.filter(function (m) { return m.path.indexOf('/') < 0; }).length === 1 ? maps.filter(function (m) { return m.path.indexOf('/') < 0; })[0] : null);
+        var rest = maps.filter(function (m) { return m !== top; }).sort(function (a, b) { return a.path.localeCompare(b.path); });
+        maps = (top ? [top] : []).concat(rest).map(function (m) { return { path: m.path, text: m.text }; });
+      } else {
+        var tops = [], subs = [];
+        Object.keys(files).forEach(function (n) {
+          if (/^[^/]+\.xml$/i.test(n)) tops.push(n);
+          else if (/^submaps\/[^/]+\.xml$/i.test(n) && !/^submaps\/mapping\.xml$/i.test(n)) subs.push(n);
+        });
+        if (!tops.length) throw new Error('not a MINERVA project: no map at its top');
+        if (tops.length > 1) throw new Error('not a MINERVA project: ' + tops.length + ' maps at its top (' + tops.join(', ') + '), a project has one');
+        subs.sort(function (a, b) { return a.localeCompare(b); });
+        maps = tops.concat(subs).map(function (p) {
+          var text = dec.decode(files[p]), f = formatName(text);
+          if (!canPack(f)) throw new Error(f ? 'the map ' + stem(p) + ' is ' + f + ': only CellDesigner and SBGN-ML projects open here' : stem(p) + ' is not a map');
+          return { path: p, text: text };
+        });
+      }
+      var used = [], glyphs = {}, kept = {}, isMap = {}, moved = {};
       maps.forEach(function (m) {
+        isMap[m.path] = 1;
         glyphsNamed(m.text).forEach(function (g) {
           if (!/\.png$/i.test(g)) throw new Error(g + ' is named in ' + stem(m.path) + ': only PNG images are read');
           if (!/^glyphs\/[^/]+$/.test(g)) throw new Error(g + ' is named in ' + stem(m.path) + ': only images directly in glyphs/ are read here');   // the stores keep glyphs/ as one folder
           if (!files[g]) throw new Error(g + ' is named in ' + stem(m.path) + ' but not in the zip');
           if (used.indexOf(g) < 0) used.push(g);
         });
+        if (formatName(m.text) !== 'SBGN-ML') return;
+        sbHrefs(m.text).forEach(function (h) {   // an image of a render style: beside the map, else from the zip's root; kept as glyphs/<name>
+          if (/^[a-z][a-z0-9+.-]*:/i.test(h)) return;   // an address or a data: image, left as the file has it
+          var at = [normPath(dirOf(m.path) + h), normPath(h)].filter(function (p) { return p && files[p] && /\.(png|svg)$/i.test(p); })[0];
+          if (!at) return;
+          var to = /^glyphs\/[^/]+$/.test(at) ? at : 'glyphs/' + at.split('/').pop();
+          for (var k = 2; files[to] && to !== at && !sameBytes(files[to], files[at]); k++) to = 'glyphs/' + at.split('/').pop().replace(/(\.[^.]+)$/, '-' + k + '$1');
+          if (to !== at) { files[to] = files[at]; moved[at] = 1; }
+          if (h !== to) m.text = sbHrefSet(m.text, h, to);
+          if (used.indexOf(to) < 0) used.push(to);
+        });
       });
       var mapping = Object.keys(files).filter(function (n) { return /^submaps\/mapping\.xml$/i.test(n); })[0];
       if (mapping) glyphsNamed(dec.decode(files[mapping])).forEach(function (g) { if (files[g] && used.indexOf(g) < 0) used.push(g); });   // its pictures are link records: kept when there
+      if (files['config.json']) configGlyphs(dec.decode(files['config.json'])).forEach(function (g) { if (files[g] && used.indexOf(g) < 0) used.push(g); });   // MINERVA's images by element (custom_elements): kept when there
       var unused = 0;
       Object.keys(files).forEach(function (n) {
-        if (tops.indexOf(n) >= 0 || subs.indexOf(n) >= 0) return;
+        if (isMap[n] || n === manName) return;
         if (/^glyphs\//.test(n)) { if (used.indexOf(n) >= 0) glyphs[n] = files[n]; else unused++; return; }
+        if (moved[n]) return;   // an image the maps now name under glyphs/
         kept[n] = files[n];
       });
-      return { maps: maps, glyphs: glyphs, kept: kept, unused: unused };
+      return { maps: maps, glyphs: glyphs, kept: kept, unused: unused, omex: omex };
+    }
+    // the images a MINERVA config.json names (any value glyphs/<name>.png, as its custom_elements give them), none when unreadable
+    function configGlyphs(text) {
+      var out = [], walk = function (v) { if (typeof v === 'string') { if (/^glyphs\/[^/]+\.png$/i.test(v) && out.indexOf(v) < 0) out.push(v); } else if (v && typeof v === 'object') Object.keys(v).forEach(function (k) { walk(v[k]); }); };
+      try { walk(JSON.parse(text)); } catch (e) {}
+      return out;
     }
     // a picture name in a map's notes changed (another picture of that name is kept already): every Glyph line of it
     function renameGlyph(text, from, to) {
       var esc = from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      return text.replace(new RegExp('(Glyph:[ \\t]*)' + esc + '(?=[ \\t\\r]*(?:\\n|<|$))', 'g'), function (m, a) { return a + to; });
+      return sbHrefSet(text.replace(new RegExp('(Glyph:[ \\t]*)' + esc + '(?=[ \\t\\r]*(?:\\n|<|$))', 'g'), function (m, a) { return a + to; }), from, to);
     }
     // the git blob sha of bytes, so a picture already kept under its name is known to be the same file
     function bytesSha(data) {
@@ -133,7 +208,7 @@
         return renames;
       });
     }
-    // ---------- packing a MINERVA project (Download as MINERVA zip) ----------
+    // ---------- packing a MINERVA project (Download as MINERVA zip, and as COMBINE archive) ----------
     // The maps (the top level first), their pictures and the project's other files into one zip as MINERVA takes it: the
     // top level at the root, the others in submaps/, the pictures in glyphs/. No library: entries deflated by the
     // browser's CompressionStream, CRC-32 by a table, one date on every file (1 January 2026), so the same project always
@@ -239,7 +314,7 @@
       });
       return { text: text, changed: changed };
     }
-    function bareName(p) { return p.split('/').pop().replace(/\.xml$/i, ''); }
+    function bareName(p) { return p.split('/').pop().replace(/\.(xml|sbgn|sbml|graphml|nwt)$/i, ''); }
     function mapStem(s) { return s.replace(/_underscore_/g, '_'); }
     // a kept file's links to maps no longer in the project left out: config.json's entries naming them, mapping.xml's
     // reactions to their complexes. Gives { data, gone: [names] }
@@ -273,20 +348,61 @@
       }
       return { data: data, gone: [] };
     }
-    // a project's maps checked and planned for a zip: maps [{ path, text, title }], the top level first. Refused (an
-    // Error, in the person's words) for a map not CellDesigner, two maps of one path, a picture named not as MINERVA
-    // reads it. Gives the pictures to fetch, each with the first box that names it and whether others differ: [{ name,
-    // box: [w, h] | null, mixed, maps: [titles] }]
+    // a glyph's box in an SBGN-ML text, [x, y, w, h], its own bbox after its label, state, clone and the like (never
+    // its label's bbox), or null
+    function sbBox(text, id) {
+      var m = new RegExp('<(?:\\w+:)?glyph\\b[^>]*\\sid="' + reEsc(xmlEsc(id)) + '"[^>]*?(/?)>').exec(text);
+      if (!m || m[1]) return null;
+      var at = m.index + m[0].length;
+      for (var guard = 0; guard < 50; guard++) {
+        var rest = text.slice(at), s = /^\s*<(\/?)(?:\w+:)?(\w+)\b[^>]*?(\/?)>/.exec(rest);
+        if (!s || s[1]) return null;
+        if (s[2] === 'bbox') { var b = s[0]; return ['x', 'y', 'w', 'h'].map(function (k) { return +attrOf(b, k); }); }
+        if (s[2] === 'glyph' || s[2] === 'port' || s[2] === 'arc') return null;
+        if (s[3]) { at += s[0].length; continue; }
+        var close = new RegExp('</(?:\\w+:)?' + s[2] + '\\s*>').exec(rest.slice(s[0].length));
+        if (!close) return null;
+        at += s[0].length + close.index + close[0].length;
+      }
+      return null;
+    }
+    // the images of an SBGN-ML map as packPlan reads a CellDesigner map's pictures: [{ glyph: href, boxes }], from the
+    // render styles naming them by idList (a style by class has no box: none)
+    function sbPics(text) {
+      var re = /<(?:\w+:)?style\b[^>]*?(?:\/>|>[\s\S]*?<\/(?:\w+:)?style\s*>)/g, out = {}, order = [], m;
+      while ((m = re.exec(text))) {
+        var hs = sbHrefs(m[0]);
+        if (!hs.length) continue;
+        var ids = (attrOf(m[0].slice(0, m[0].indexOf('>') + 1), 'idList') || '').split(/\s+/).filter(Boolean);
+        hs.forEach(function (h) {
+          var p = out[h];
+          if (!p) { p = out[h] = { glyph: h, boxes: [] }; order.push(p); }
+          ids.forEach(function (id) { var b = sbBox(text, unesc(id)); if (b) p.boxes.push(b); });
+        });
+      }
+      glyphsNamed(text).forEach(function (g) { if (!out[g]) { out[g] = { glyph: g, boxes: [] }; order.push(out[g]); } });   // a Glyph line in notes, as MINERVA reads it
+      return order;
+    }
+    // a project's maps checked and planned for a zip: maps [{ path, text, title }], the top level first (an SBGN-ML
+    // map's text naming an SVG image changed to name its PNG). Refused (an
+    // Error, in the person's words) for a map neither CellDesigner nor SBGN-ML, maps of both, two maps of one path, a
+    // picture named not as MINERVA reads it. Gives the pictures to fetch, each with the first box that names it and
+    // whether others differ: [{ name, box: [w, h] | null, mixed, maps: [titles] }], with .other: the SBGN-ML images
+    // named another way (an address, another folder), left as the file has them
     function packPlan(maps) {
-      var paths = {}, need = {}, order = [];
+      var paths = {}, need = {}, order = [], fmt = null, other = [];
       maps.forEach(function (m) {
         var f = formatName(m.text);
-        if (f !== 'CellDesigner') throw new Error(m.title + ' is ' + (f || /<graphml[\s>]/.test(m.text.slice(0, 3000)) && 'GraphML' || 'not CellDesigner') + ', and only CellDesigner maps go into it');
+        if (!canPack(f)) throw new Error(m.title + ' is ' + (f || 'not a map') + ', and only CellDesigner and SBGN-ML maps go into it');
+        if (fmt && f !== fmt) throw new Error(m.title + ' is ' + f + ' and ' + maps[0].title + ' ' + fmt + ': the maps of one zip are of one format');
+        fmt = f;
         var key = m.path.toLowerCase();
         if (paths[key]) throw new Error('rename one of ' + paths[key] + ' and ' + m.title + ' first (both would be ' + m.path + ').');
         paths[key] = m.title;
-        picturesOn(m.text).pics.forEach(function (p) {
+        (f === 'SBGN-ML' ? sbPics(m.text) : picturesOn(m.text).pics).forEach(function (p) {
           var g = p.glyph;
+          if (f === 'SBGN-ML' && /^glyphs\/[^/]+\.svg$/i.test(g)) { var png = g.replace(/\.svg$/i, '.png'); m.text = sbHrefSet(m.text, g, png); g = png; }   // an SVG named as it is: its PNG made at pack (picRead finds the SVG of the PNG's name), the zip's copy naming it
+          if (f === 'SBGN-ML' && !/^glyphs\/[^/]+\.png$/i.test(g)) { if (other.indexOf(g) < 0) other.push(g); return; }
           if (!/^glyphs\/[^/]+\.png$/i.test(g)) throw new Error(g + ' in ' + m.title + ': MINERVA reads images as glyphs/<name>.png');
           var n = need[g];
           if (!n) { n = need[g] = { name: g, box: null, mixed: false, maps: [] }; order.push(n); }
@@ -298,14 +414,17 @@
           });
         });
       });
+      order.other = other;
       return order;
     }
     // the size of a PNG, from its header
     function pngSize(d) { return d.length > 24 && d[0] === 0x89 && d[1] === 0x50 ? [(d[16] << 24 | d[17] << 16 | d[18] << 8 | d[19]) >>> 0, (d[20] << 24 | d[21] << 16 | d[22] << 8 | d[23]) >>> 0] : null; }
-    // the pictures a kept mapping.xml names (link records, packed with it when there)
+    // the pictures a kept mapping.xml (link records) or config.json (images by element) names, packed with it when there
     function keptGlyphs(kept) {
       var k = Object.keys(kept || {}).filter(function (n) { return /^submaps\/mapping\.xml$/i.test(n); })[0];
-      return k ? glyphsNamed(new TextDecoder().decode(kept[k])).filter(function (g) { return /^glyphs\/[^/]+\.png$/i.test(g); }) : [];
+      var out = k ? glyphsNamed(new TextDecoder().decode(kept[k])).filter(function (g) { return /^glyphs\/[^/]+\.png$/i.test(g); }) : [];
+      if (kept && kept['config.json']) configGlyphs(new TextDecoder().decode(kept['config.json'])).forEach(function (g) { if (out.indexOf(g) < 0) out.push(g); });
+      return out;
     }
     // the pixels an SVG picture is drawn at: 2 a map unit of its box, at most 8000 on a side (both sides scaled together)
     function svgPixels(box) {
@@ -344,19 +463,43 @@
         return under ? a + (-(++n)) + b + body : all;
       });
     }
+    // A pack is both a MINERVA project and a COMBINE archive (tools/minerva-archive/README.md): every file listed in
+    // manifest.xml, which .minervaignore names so MINERVA does not take it for a second map at the root
+    function combineUri(s) { return 'http://identifiers.org/combine.specifications/' + s; }
+    function mediaUri(s) { return 'http://purl.org/NET/mediatypes/' + s; }
+    function formatUri(name, data) {
+      if (/^(submaps\/)?[^/]+\.xml$/i.test(name) && !/^submaps\/mapping\.xml$/i.test(name)) {
+        var f = formatName(typeof data === 'string' ? data : new TextDecoder().decode(data));
+        if (f === 'CellDesigner' || f === 'SBML') return combineUri('sbml');
+        if (f === 'SBGN-ML') return combineUri('sbgn');
+      }
+      var ext = (/\.([^./]+)$/.exec(name) || [])[1] || '';
+      ext = ext.toLowerCase();
+      if (name === 'metadata.rdf') return combineUri('omex-metadata');
+      return mediaUri({ png: 'image/png', svg: 'image/svg+xml', jpg: 'image/jpeg', jpeg: 'image/jpeg', json: 'application/json', xml: 'application/xml', rdf: 'application/rdf+xml', txt: 'text/plain', csv: 'text/csv', sbgn: 'application/xml' }[ext] || 'application/octet-stream');
+    }
+    function manifestXml(entries, top) {
+      var line = function (loc, f, master) { return '  <content location="' + xmlEsc(loc) + '" format="' + f + '"' + (master ? ' master="true"' : '') + '/>\n'; };
+      return '<?xml version="1.0" encoding="UTF-8"?>\n<omexManifest xmlns="' + combineUri('omex-manifest') + '">\n' + line('.', combineUri('omex')) + line('./manifest.xml', combineUri('omex-manifest')) +
+        entries.map(function (e) { return line('./' + e.name, formatUri(e.name, e.data), e.name === top); }).join('') + line('./.minervaignore', mediaUri('text/plain')) + '</omexManifest>\n';
+    }
     function packEntries(maps, pics, kept, missing) {
       var z = [], gone = [], entries = [];
       maps.forEach(function (m) {
+        if (formatName(m.text) !== 'CellDesigner') { entries.push({ name: m.path, data: m.text }); return; }   // CellDesigner's layers and Z-Index only
         var r = reckonZ(bgUnder(bgVisible(m.text)));
         if (r.changed) z.push(bareName(m.path));
         entries.push({ name: m.path, data: r.text });
       });
       Object.keys(pics).sort().forEach(function (g) { entries.push({ name: g, data: pics[g] }); });
       Object.keys(kept || {}).sort().forEach(function (k) {
+        if (/^manifest\.xml$/i.test(k) || k === '.minervaignore') return;   // written anew below
         var p = pruneLinks(k, kept[k], missing || []);
         p.gone.forEach(function (g) { if (gone.indexOf(g) < 0) gone.push(g); });
         entries.push({ name: k, data: p.data });
       });
+      var man = manifestXml(entries, maps.length ? maps[0].path : null);
+      entries.push({ name: 'manifest.xml', data: man }, { name: '.minervaignore', data: 'manifest.xml\n' });
       return { entries: entries, z: z, gone: gone };
     }
-    export { bytesSha, crc32, fitPixels, glyphsNamed, keptGlyphs, minervaProject, bgUnder, packEntries, packPlan, picturesOn, pngSize, reckonZ, renameGlyph, settleGlyphs, svgPixels, unzip, zip };
+    export { bytesSha, crc32, fitPixels, formatName, glyphsNamed, keptGlyphs, manifestOf, minervaProject, sbHrefs, bgUnder, packEntries, packPlan, picturesOn, pngSize, reckonZ, renameGlyph, settleGlyphs, svgPixels, unzip, zip };

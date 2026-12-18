@@ -25,7 +25,7 @@ function py(args) { return cp.spawnSync('python3', ['-I', path.join(forge, 'scri
     var p = await readZip(path.join(zips, z + '.zip')), r = await pack(p), out = path.join(tmp, z + '.zip');
     fs.writeFileSync(out, r.bytes);
     var c = py(['compare', path.join(refs, 'ref-' + z + '.zip'), out]);
-    ok(z + ': packed whole, the same files byte for byte as minerva_zip.py pack', c.status === 0 && / only in the first: 0 /.test(c.stdout), c.stdout.trim());
+    ok(z + ': packed whole, the same files byte for byte as minerva_zip.py pack', / differ: 0 /.test(c.stdout) && / only in the first: 0 /.test(c.stdout) && /only in the second: \d+ \[('manifest\.xml'|'\.minervaignore'|, )*\]/.test(c.stdout), c.stdout.trim());   // and the manifest with .minervaignore, which make it a COMBINE archive too
     ok(z + ': no Z-Index written (the order MINERVA had holds)', r.e.z.length === 0, r.e.z.join(', '));
     var back = await readZip(out);   // the zip read again by step 1's reader: the same project
     ok(z + ': read back as the same project', back.maps.map(function (m) { return m.path; }).join('|') === p.maps.map(function (m) { return m.path; }).join('|') && Object.keys(back.glyphs).length === Object.keys(p.glyphs).length);
@@ -35,7 +35,7 @@ function py(args) { return cp.spawnSync('python3', ['-I', path.join(forge, 'scri
   // one map alone: a submap of HIDmap at the root, the pictures it names, nothing else
   var h = await readZip(path.join(zips, 'HIDmap_v14.zip')), tim = h.maps.filter(function (m) { return /timing/.test(m.path); })[0];
   var one = await pack(h, [{ path: 'timing.xml', text: tim.text }], [], {}), b1 = await M.unzip(ab(Buffer.from(one.bytes)));
-  ok('one map alone: at the root with its pictures only', b1.map(function (e) { return e.name; }).join('|') === 'timing.xml|glyphs/timing.png', b1.map(function (e) { return e.name; }).join(', '));
+  ok('one map alone: at the root with its pictures only', b1.map(function (e) { return e.name; }).join('|') === 'timing.xml|glyphs/timing.png|manifest.xml', b1.map(function (e) { return e.name; }).join(', '));
   // a submap deleted: the reactions of mapping.xml to its complex left out, the rest as it came
   var drop = h.maps.filter(function (m) { return /submaps\/spleen\.xml$/.test(m.path); })[0], keep = h.maps.filter(function (m) { return m !== drop; });
   var del = await pack(h, keep, [drop.path]), mp = dec.decode(del.e.entries.filter(function (e) { return e.name === 'submaps/mapping.xml'; })[0].data), mp0 = dec.decode(h.kept['submaps/mapping.xml']);
@@ -78,13 +78,13 @@ function py(args) { return cp.spawnSync('python3', ['-I', path.join(forge, 'scri
   var br = cdMap(null, null, null).replace('Glyph: glyphs/inner.png\n', 'Glyph: glyphs/inner.png<br/>Z-Index: 5<br/>'), r6 = M.reckonZ(br);
   ok('Z-Index after <br/>: the old one out, the new one after the Glyph line', /Glyph: glyphs\/inner\.png\nZ-Index: -2<br\/><br\/>/.test(r6.text) && !/Z-Index: 5/.test(r6.text), (r6.text.match(/Glyph: glyphs\/inner[^\n]*\n?[^<]*<[^>]*>[^<]*<?/) || [''])[0]);
   // the plan: pictures with their first box, mixed proportions said; refusals
-  var sp = '<?xml version="1.0"?><sbml xmlns:celldesigner="http://www.sbml.org/2001/ns/celldesigner"><model><annotation><celldesigner:extension><celldesigner:listOfSpeciesAliases>\n<celldesigner:speciesAlias id="sa1" species="s1">\n<celldesigner:bounds x="0" y="0" w="80" h="40"/>\n</celldesigner:speciesAlias>\n<celldesigner:speciesAlias id="sa2" species="s1">\n<celldesigner:bounds x="0" y="0" w="40" h="40"/>\n</celldesigner:speciesAlias>\n</celldesigner:listOfSpeciesAliases></celldesigner:extension></annotation><listOfSpecies>\n<species id="s1" name="A"><notes><html><body>Glyph: glyphs/a &amp; b.png\n</body></html></notes></species>\n</listOfSpecies></model></sbml>';
+  var sp = '<?xml version="1.0"?><sbml xmlns:celldesigner="http://www.sbml.org/2001/ns/celldesigner"><model><annotation><celldesigner:extension><celldesigner:modelDisplay sizeX="100" sizeY="100"/><celldesigner:listOfSpeciesAliases>\n<celldesigner:speciesAlias id="sa1" species="s1">\n<celldesigner:bounds x="0" y="0" w="80" h="40"/>\n</celldesigner:speciesAlias>\n<celldesigner:speciesAlias id="sa2" species="s1">\n<celldesigner:bounds x="0" y="0" w="40" h="40"/>\n</celldesigner:speciesAlias>\n</celldesigner:listOfSpeciesAliases></celldesigner:extension></annotation><listOfSpecies>\n<species id="s1" name="A"><notes><html><body>Glyph: glyphs/a &amp; b.png\n</body></html></notes></species>\n</listOfSpecies></model></sbml>';
   var pl = M.packPlan([{ path: 'x.xml', text: sp, title: 'x' }]);
   ok('the plan: a species picture with its first box, aliases of other proportions said', pl.length === 1 && pl[0].name === 'glyphs/a & b.png' && pl[0].box.join() === '80,40' && pl[0].mixed);
   var refused = function (what, maps, why) { var m; try { M.packPlan(maps); m = 'planned'; } catch (e) { m = e.message; } ok('refused: ' + what, m.indexOf(why) >= 0, m); };
-  refused('a GraphML map', [{ path: 'a.xml', text: '<?xml version="1.0"?><graphml xmlns="http://graphml.graphdrawing.org/xmlns"/>', title: 'Glycolysis' }], 'Glycolysis is GraphML, and only CellDesigner maps go into it');
-  refused('an SBGN-ML map', [{ path: 'a.xml', text: '<sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map/></sbgn>', title: 'B' }], 'the map B is SBGN-ML');
-  refused('two maps of one file name', [{ path: 'submaps/a.xml', text: sp, title: 'one' }, { path: 'submaps/A.xml', text: sp, title: 'two' }], 'two maps would be submaps/A.xml in the zip');
+  refused('a GraphML map', [{ path: 'a.xml', text: '<?xml version="1.0"?><graphml xmlns="http://graphml.graphdrawing.org/xmlns"/>', title: 'Glycolysis' }], 'Glycolysis is GraphML, and only CellDesigner and SBGN-ML maps go into it');
+  refused('a CellDesigner and an SBGN-ML map in one', [{ path: 'a.xml', text: sp, title: 'A' }, { path: 'submaps/b.xml', text: '<sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map/></sbgn>', title: 'B' }], 'B is SBGN-ML and A CellDesigner: the maps of one zip are of one format');
+  refused('two maps of one file name', [{ path: 'submaps/a.xml', text: sp, title: 'one' }, { path: 'submaps/A.xml', text: sp, title: 'two' }], 'both would be submaps/A.xml');
   refused('a picture in a folder of glyphs/', [{ path: 'a.xml', text: sp.replace('glyphs/a', 'glyphs/x/a'), title: 'x' }], 'MINERVA reads images as glyphs/<name>.png');
   // an SVG's pixels: 2 a map unit, at most 8000 on a side, the box's proportions
   ok('an SVG drawn at 2 pixels a map unit', M.svgPixels([300, 100]).join() === '600,200');

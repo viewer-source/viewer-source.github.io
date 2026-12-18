@@ -2,7 +2,7 @@
 // 1. the list: Download as MINERVA zip on a group only when every map in it is CellDesigner (Tests, mixed: none;
 //    CellDesigner: offered); on several maps selected the same (a mixed selection: none)
 // 3. a CellDesigner map: Download as MINERVA zip in the map's own menu (view mode, empty space), the list's one-map menu
-//    (once) and the Downloads window, which downloads a zip; an SBGN-ML map: none of them
+//    (once) and the Downloads window, which downloads a zip; an SBGN-ML map the same, with COMBINE archive (an .omex)
 // 2. edit mode, SBGN-ML: a unit of information whose outer half lies over a compartment gives its own menu, not the
 //    compartment's Place name (which moves the compartment's name)
 //   node tests/menus-consistency.js [base address] [--local] --data=<clone of the data repository>
@@ -88,7 +88,12 @@ function pageHunks() {   // [old, new] pieces of the page's include changed sinc
   await OM.byAddress(page, base, await OM.resolve(page, base, 'testing-glycolysis-sbgn')); await page.waitForTimeout(3000);
   var ms2 = await rclick(page, vr[0], vr[1]); await page.keyboard.press('Escape');
   var dz2 = await page.$$eval('#m2-downloads a, #m2-dlwin a', function (l) { return l.filter(function (a) { return /MINERVA zip/.test(a.textContent); }).length; });
-  ok('3. SBGN-ML: none in the map\'s menu or the downloads', count(ms2) === 0 && dz2 === 0, JSON.stringify(ms2) + ' ' + dz2);
+  var co = function (m) { return (m || []).filter(function (t) { return /COMBINE archive/.test(t); }).length; };
+  ok('3. SBGN-ML (since the COMBINE archive): MINERVA zip and COMBINE archive once each in the map\'s menu, in the downloads', count(ms2) === 1 && co(ms2) === 1 && dz2 >= 1, JSON.stringify(ms2) + ' ' + dz2);
+  dls = [];
+  await page.evaluate(function () { document.querySelector('#m2-downloads a[data-zip="omex"]').click(); });
+  for (var w2 = 0; w2 < 60 && !dls.length; w2++) await page.waitForTimeout(1000);
+  ok('3. ... the row\'s COMBINE archive downloads an .omex', dls.length === 1 && /\.omex$/.test(dls[0]), JSON.stringify(dls));
   ok('3. no script error', !page.errs.length, page.errs.slice(0, 3).join(' | '));
   await page.context().close();
 
