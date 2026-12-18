@@ -23,7 +23,7 @@ var files = [];
 });
 var DRIVER = [
   'import sys, json, contextlib, io',
-  'sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']',
+  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
   'from mapconv import sbgnml, graphml, report',
   'out = []',
   'for f in json.load(sys.stdin):',

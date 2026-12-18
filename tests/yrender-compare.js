@@ -9,7 +9,7 @@ var DP = require('@xmldom/xmldom').DOMParser, C = require('./compare.js').open('
 var args = process.argv.slice(2), py = args[0] && !/\.(graphml|sbgn|nwt)$|\//.test(args[0]) && !fs.existsSync(args[0]) ? args.shift() : 'python3';
 var files = C.files(args, function (p) { return /\.(graphml|sbgn|nwt)$/.test(p); });
 var SB = files.filter(function (f) { return !/\.graphml$/.test(f); });
-var DRIVER = ['import sys, json, contextlib, io', 'sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']',
+var DRIVER = ['import sys, json, contextlib, io', 'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
   'from mapconv import sbgnml, graphml, report', 'out = []', 'for f in json.load(sys.stdin):', '    try:',
   '        with report.collect(), contextlib.redirect_stdout(io.StringIO()): out.append(graphml.write(sbgnml.read(f)))',
   '    except Exception as e: out.append(None)', 'json.dump(out, sys.stdout)'].join('\n');

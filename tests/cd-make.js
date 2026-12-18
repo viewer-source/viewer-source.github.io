@@ -470,7 +470,7 @@ if (cases && fs.existsSync(path.join(cases, 'gate-cases-placed-v01.xml'))) {
 } else console.log('gate placement: skipped (no gate cases folder given)');
 
 // ---- the converter's reading of every step ----
-var DRIVER = ['import sys, json, collections', 'sys.path[:0] = [' + JSON.stringify(conv) + ']', 'from mapconv import celldesigner, report', 'out = []',
+var DRIVER = ['import sys, json, collections', 'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']', 'from mapconv import celldesigner, report', 'out = []',
   'for f in json.load(sys.stdin):', '    try:', '        with report.collect() as msgs: m = celldesigner.read(f)',
   '        c = collections.Counter(n.kind for n in m.nodes.values()); c.update(a.head or "line" for a in m.arcs)',
   '        out.append({"n": dict(c), "left": [t for k, t in msgs if k == "left out"]})', '    except Exception as e: out.append({"error": repr(e)})', 'json.dump(out, sys.stdout)'].join('\n');

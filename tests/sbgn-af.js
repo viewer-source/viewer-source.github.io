@@ -1,5 +1,5 @@
 // An Activity Flow map saved as SBGN Activity Flow, sbgn_edit.js against the converter
-// (renderers/converter/mapconv, Python), on the demo's AF SBGN-ML files and on an empty map, as the editor makes things
+// (its Python at the commit in tests/converter-ref.txt), on the demo's AF SBGN-ML files and on an empty map, as the editor makes things
 // under AF: an activity of each kind of the palette (Activity with no unit, protein, metabolite, nucleic acid feature,
 // complex, unspecified entity), influences between them, a file's activity given another unit and one with its unit
 // taken off, a file's influence made another. Then s2 = write(s, g2). Checks:
@@ -39,7 +39,7 @@ fs.writeFileSync(EMPTY_AF, fs.readFileSync(EMPTY, 'utf8').replace('process descr
 files.push(EMPTY_AF);
 var DRIVER = [
   'import sys, json, contextlib, io',
-  'sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']',
+  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
   'from mapconv import sbgnml, graphml, report',
   'out = []',
   'for f in json.load(sys.stdin):',

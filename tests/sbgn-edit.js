@@ -1,4 +1,4 @@
-// sbgn_edit.js against the converter (renderers/converter/mapconv, Python) on the demo's SBGN-ML maps:
+// sbgn_edit.js against the converter (its Python at the commit in tests/converter-ref.txt) on the demo's SBGN-ML maps:
 //   conv(s) is the converter's GraphML with the file's circles and processes on their lines, the drawing records only
 //   the editor reads (own());
 //   1. graphml(s, conv(s)) is conv(s) byte for byte, and write(s, conv(s)) is s (nothing moved, nothing changed);
@@ -16,14 +16,15 @@ var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/c
 var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP };
 var U = require('./lib/untouched.js'), args = process.argv.slice(2), py = args[0] && !/\.(sbgn|nwt)$|\//.test(args[0]) && !fs.existsSync(args[0]) ? args.shift() : 'python3';
 var files = [];
+var copied = function (p) { var d = path.join(here, 'downloads'), b = path.basename(p); return path.dirname(p) === d && (fs.existsSync(path.join(here, 'maps', b)) || fs.existsSync(path.join(here, 'maps', 'sbgn-ml', b))); };   // downloads/: the build's copy of a file in maps/, read once
 (args.length ? args : ['test-maps/sbgn-ml/pd', 'maps', 'downloads'].map(function (p) { return path.join(here, p); })).forEach(function walk(p) {
   var st; try { st = fs.statSync(p); } catch (e) { return; }
   if (st.isDirectory()) { if (!/(^|\/)(\.git|node_modules|validation)$/.test(p)) fs.readdirSync(p).sort().forEach(function (f) { walk(path.join(p, f)); }); }
-  else if (/\.(sbgn|nwt)$/.test(p)) files.push(p);
+  else if (/\.(sbgn|nwt)$/.test(p) && !copied(p)) files.push(p);
 });
 var DRIVER = [
   'import sys, json, contextlib, io',
-  'sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']',
+  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
   'from mapconv import sbgnml, graphml, report',
   'out = []',
   'for f in json.load(sys.stdin):',

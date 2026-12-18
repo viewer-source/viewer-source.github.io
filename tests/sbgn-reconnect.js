@@ -11,7 +11,7 @@ var se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
 var yr = require(path.join(here, 'renderers/yrender/yrender.js'));
 var X = require(path.join(here, 'node_modules/@xmldom/xmldom')), DP = X.DOMParser, opt = { DOMParser: DP };
 var Y = 'http://www.yworks.com/xml/graphml', G = 'http://graphml.graphdrawing.org/xmlns';
-var DRIVER = ['import sys, json, contextlib, io','sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']',
+var DRIVER = ['import sys, json, contextlib, io','sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
   'from mapconv import sbgnml, graphml, report','out = []','for f in json.load(sys.stdin):','    try:',
   '        with report.collect(), contextlib.redirect_stdout(io.StringIO()): out.append(graphml.write(sbgnml.read(f)))',
   '    except Exception as e: out.append("ERR "+repr(e))','json.dump(out, sys.stdout)'].join('\n');

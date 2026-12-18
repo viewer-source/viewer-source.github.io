@@ -22,7 +22,7 @@ function py(t, name, what) {   // what: 'read' (nodes with kind, label, fill; ar
   var f = path.join(tmp, name + '.sbgn'); fs.writeFileSync(f, t);
   var code = 'import sys, json, contextlib, io\nfrom mapconv import sbgnml, graphml\nwith contextlib.redirect_stdout(io.StringIO()):\n    m = sbgnml.read(sys.argv[1])\n' +
     'print(graphml.write(m) if sys.argv[2] == "graphml" else json.dumps([sorted((i, n.kind, n.labels[0], n.fill) for i, n in m.nodes.items()), sorted((a.id, a.source, a.target) for a in m.arcs)]))';
-  return cp.execFileSync(py0, ['-c', code, f, what], { env: Object.assign({}, process.env, { PYTHONPATH: path.join(here, 'renderers/converter') }) }).toString();
+  return cp.execFileSync(py0, ['-c', code, f, what], { env: Object.assign({}, process.env, { PYTHONPATH: require('./lib/converter.js').dir() }) }).toString();
 }
 function check(t, name) {
   n++;

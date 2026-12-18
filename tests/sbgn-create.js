@@ -1,4 +1,4 @@
-// sbgn_edit.js's creating (the full editor) against the converter (renderers/converter/mapconv, Python), on
+// sbgn_edit.js's creating (the full editor) against the converter (its Python at the commit in tests/converter-ref.txt), on
 // the demo's SBGN-ML maps: a macromolecule added on the map and one in a compartment, named, with state variables (one
 // with a site, one empty), an existing macromolecule renamed and a state variable's value changed, state variables moved
 // and deleted, a macromolecule of the file deleted; a simple chemical made on the map and in a compartment, named, a state
@@ -14,14 +14,15 @@ var yr = require(path.join(here, 'renderers/yrender/yrender.js'));
 var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP };
 var args = process.argv.slice(2), py = args[0] && !/\.(sbgn|nwt)$|\//.test(args[0]) && !fs.existsSync(args[0]) ? args.shift() : 'python3';
 var files = [], KINDS = Object.keys(se.MAKE).filter(function (c) { return !/^(macromolecule|simple chemical)$/.test(c); });   // naf first, compartment last (kind0, kind7 below)
+var copied = function (p) { var d = path.join(here, 'downloads'), b = path.basename(p); return path.dirname(p) === d && (fs.existsSync(path.join(here, 'maps', b)) || fs.existsSync(path.join(here, 'maps', 'sbgn-ml', b))); };   // downloads/: the build's copy of a file in maps/, read once
 (args.length ? args : ['maps/sbgn-ml', 'test-maps/sbgn-ml/pd', 'downloads'].map(function (p) { return path.join(here, p); })).forEach(function walk(p) {
   var st; try { st = fs.statSync(p); } catch (e) { return; }
   if (st.isDirectory()) { if (!/(^|\/)(\.git|node_modules|validation)$/.test(p)) fs.readdirSync(p).sort().forEach(function (f) { walk(path.join(p, f)); }); }
-  else if (/\.(sbgn|nwt)$/.test(p) && !/-sbgnml\.sbgn$/.test(p)) files.push(p);
+  else if (/\.(sbgn|nwt)$/.test(p) && !/-sbgnml\.sbgn$/.test(p) && !copied(p)) files.push(p);
 });
 var DRIVER = [
   'import sys, json, contextlib, io',
-  'sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']',
+  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
   'from mapconv import sbgnml, graphml, report',
   'out = []',
   'for f in json.load(sys.stdin):',

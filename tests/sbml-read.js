@@ -1,22 +1,23 @@
-// renderers/converter/sbml_read.js against the converter's sbml.read and graphml.write (the copy in
-// renderers/converter/mapconv run by Python, as the site's build runs it): every SBML file (.sbml, .xml) under the
-// folders given, read by both, the GraphML compared byte for byte and the messages (what was left out) one by one; a
-// file the converter refuses (a CellDesigner file, a model with no layout) must be refused by the copy too. A
-// difference in mapconv/ means the site's build and the editor would disagree: the two are brought together here. With
-// --master, a difference only reports where the converter reads otherwise, for a session to judge: a better way is
-// proposed to the side that lacks it; sbml_read.js's VERSION names the converter commit last taken from.
+// renderers/converter/sbml_read.js, the editor's own reader, against the converter's sbml.read and graphml.write (its Python at
+// the commit in tests/converter-ref.txt, tests/lib/converter.js): every SBML file (.sbml, .xml) under the folders given,
+// read by both, the GraphML compared byte for byte and the messages (what was left out) one by one; a file the
+// converter refuses (a CellDesigner file, a model with no layout) must be refused by the reader too. A difference
+// shows where the two read otherwise, for a session to judge: a better way is proposed to the side that lacks it;
+// sbml_read.js's VERSION names the converter commit last taken from.
 //   node tests/sbml-read.js <folder or file> ... [--python python3] [--master <converter's repository>] [--show]
-// --master: the converter's own mapconv in place of the site's copy; --show: where the first line differs
+// --master: the converter's own repository at its current state in place of the pinned commit; --show: where the
+// first line differs
 var fs = require('fs'), path = require('path'), cp = require('child_process');
 var here = path.join(__dirname, '..'), sr = require(path.join(here, 'renderers/converter/sbml_read.js'));
 var DP = require('@xmldom/xmldom').DOMParser;
-var args = process.argv.slice(2), py = 'python3', show = false, roots = [], pkg = path.join(here, 'renderers/converter');
+var args = process.argv.slice(2), py = 'python3', show = false, roots = [], pkg = null;
 for (var i = 0; i < args.length; i++) { if (args[i] === '--python') py = args[++i]; else if (args[i] === '--master') pkg = args[++i]; else if (args[i] === '--show') show = true; else roots.push(args[i]); }
 if (!roots.length) { console.log('usage: node tests/sbml-read.js <folder or file> ...'); process.exit(2); }
-if (pkg !== path.join(here, 'renderers/converter')) {   // against the converter: the reader's VERSION must be one of its commits, so what was last taken can be found
+if (pkg) {   // against the converter: the reader's VERSION must be one of its commits, so what was last taken can be found
   var v = /var VERSION = '([0-9a-f]+)'/.exec(fs.readFileSync(path.join(here, 'renderers/converter/sbml_read.js'), 'utf8'));
   if (!v || cp.spawnSync('git', ['-C', pkg, 'cat-file', '-e', v[1] + '^{commit}']).status) { console.log('WRONG sbml_read.js VERSION ' + (v ? v[1] : '(none)') + ' is not a commit of ' + pkg); process.exit(1); }
 }
+pkg = pkg || require('./lib/converter.js').dir();
 var files = [];
 (function walk(list) { list.forEach(function (p) { var s = fs.statSync(p); if (s.isDirectory()) walk(fs.readdirSync(p).sort().map(function (f) { return path.join(p, f); })); else if (/\.(sbml|xml)$/i.test(p)) files.push(p); }); })(roots);
 var driver = [
@@ -52,7 +53,7 @@ res.stdout.split('\n').filter(Boolean).forEach(function (l) {
   var a = w.t.split('\n'), b = got.split('\n'), k = 0;
   while (k < a.length && a[k] === b[k]) k++;
   console.log('WRONG ' + name + ': differs from line ' + (k + 1) + ' of ' + a.length);
-  if (show) { var x = a[k] || '', y = b[k] || '', j = 0; while (j < x.length && x[j] === y[j]) j++; console.log('  converter: ...' + x.slice(Math.max(0, j - 60), j + 120) + '\n  copy:      ...' + y.slice(Math.max(0, j - 60), j + 120)); }
+  if (show) { var x = a[k] || '', y = b[k] || '', j = 0; while (j < x.length && x[j] === y[j]) j++; console.log('  converter: ...' + x.slice(Math.max(0, j - 60), j + 120) + '\n  reader:    ...' + y.slice(Math.max(0, j - 60), j + 120)); }
 });
-console.log(files.length + ' files: ' + same + ' the same (' + nodes + ' elements, ' + arcs + ' lines), ' + refused + ' refused by both, ' + bad + ' wrong (' + (Date.now() - t0) + ' ms in the copy)');
+console.log(files.length + ' files: ' + same + ' the same (' + nodes + ' elements, ' + arcs + ' lines), ' + refused + ' refused by both, ' + bad + ' wrong (' + (Date.now() - t0) + ' ms in the reader)');
 process.exit(bad ? 1 : 0);

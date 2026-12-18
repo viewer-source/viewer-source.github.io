@@ -8,7 +8,7 @@
 var path = require('path'), cp = require('child_process'), here = path.join(__dirname, '..');
 var se = require(path.join(here, 'renderers/converter/sbgn_edit.js')), DP = require('@xmldom/xmldom').DOMParser, opt = { DOMParser: DP }, fs = require('fs');
 var args = process.argv.slice(2), py = args[0] && !/\.(sbgn|nwt)$/.test(args[0]) ? args.shift() : 'python3';
-var DRIVER = ['import sys, json, contextlib, io, tempfile, os', 'sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']',
+var DRIVER = ['import sys, json, contextlib, io, tempfile, os', 'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
   'from mapconv import sbgnml, graphml, report', 'out = []',
   'for t in json.load(sys.stdin):',
   '    f = tempfile.NamedTemporaryFile("w", suffix=".sbgn", delete=False); f.write(t); f.close()',

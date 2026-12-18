@@ -1,4 +1,4 @@
-// renderers/converter/sbml_edit.js against the converter (renderers/converter/mapconv/sbml.py), on every SBML file of a
+// renderers/converter/sbml_edit.js against the converter (its sbml.py at the commit in tests/converter-ref.txt), on every SBML file of a
 // folder (the demo's test-maps/sbml/):
 //   1. nothing moved: graphml(t, conv(t)) is conv(t) and write(t, conv(t)) is t, byte for byte;
 //   2. made-up moves (every third node, compartments too, every second line's bend points, one line given a bend more):
@@ -10,7 +10,7 @@
 var fs = require('fs'), path = require('path'), cp = require('child_process');
 var X = require('@xmldom/xmldom'), opt = { DOMParser: X.DOMParser };
 var E = require('../renderers/converter/sbml_edit.js');
-var CONV = path.join(__dirname, '..', 'renderers', 'converter');
+var CONV = require('./lib/converter.js').dir();
 function conv(text) {
   var py = 'import sys, tempfile\nsys.path.insert(0, sys.argv[1])\nfrom mapconv import sbml, graphml, report\n' +
     'f = tempfile.NamedTemporaryFile("w", suffix=".xml", delete=False, encoding="utf-8"); f.write(sys.stdin.read()); f.close()\n' +

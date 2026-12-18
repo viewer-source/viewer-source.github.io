@@ -1,15 +1,14 @@
 // sbgnml_read: an SBGN-ML file (any tool's: Newt and its .nwt, the SBGN website, libsbgn 0.1 to 0.3, MINERVA) read into
 // the GraphML the editor edits it as, in the browser and under Node, with no other program.
 // The editor's own reader, and the master of how the editor reads SBGN-ML. It began as a JavaScript copy of the
-// converter's sbgnml.read followed by graphml.write (mapconv/sbgnml.py, graphml.py and what they use from layout.py,
+// converter's sbgnml.read followed by graphml.write (its sbgnml.py, graphml.py and what they use from layout.py,
 // annotation.py, style.py; VERSION below: the converter's commit it last took a change from), writing the same GraphML
 // byte for byte as Python's lxml prints it. The two inform each other: a better way found on either side is proposed
-// to the other and taken where it fits. tests/sbgnml-read.js compares this reader with the site build's Python copy
-// (mapconv/), so what the site draws and what the editor opens agree; with --master it reports where the converter
-// itself reads differently.
+// to the other and taken where it fits. tests/sbgnml-read.js compares this reader with the converter at the commit in
+// tests/converter-ref.txt; with --master, with the converter's repository as it is now.
 //   graphml(sbgnText, opt) -> { text: the GraphML, messages: [[kind, text], ...] }   opt.DOMParser under Node; opt.map: which
 //   map of a file of several (0: the first); maps(sbgnText, opt) -> their ids
-// The yEd template (mapconv/yed.graphml) is kept below as TEMPLATE.
+// The converter's yEd template (its yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
   var VERSION = '615709a';   // the converter's commit this reader last took a change from

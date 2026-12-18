@@ -1,5 +1,5 @@
-// sbml_edit: an SBML file with a layout edited as the GraphML the converter makes of it (mapconv/sbml.py: read, then
-// graphml.write), layout only, as sbgn_edit does for SBGN-ML. The converter keeps the glyph ids as the node ids and the
+// sbml_edit: an SBML file with a layout edited as the GraphML sbml_read.js makes of it (as the converter's sbml.read,
+// then graphml.write), layout only, as sbgn_edit does for SBGN-ML. The converter keeps the glyph ids as the node ids and the
 // species reference glyph ids as the edge ids; a node's centre is its glyph's centre (a source or sink, or a species
 // given as a point, drawn larger round it; a reaction at its curve's middle, else its box's centre, else amid its
 // species), so the two files map number for number:

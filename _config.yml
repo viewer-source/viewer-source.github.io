@@ -47,8 +47,6 @@ exclude:
   - public-maps   # the published maps as staged by the build (build.py stage_public), never committed
   # renderers/ is published for its JavaScript, which the editor runs in the browser; the converter's modules serve the
   # build only, the rules pages are for reading the code
-  - renderers/converter/mapconv
-  - renderers/converter/get_mapconv.sh
   - renderers/yrender/rules.md
   - renderers/converter/cdrender-rules.md
   - renderers/converter/cd_edit-rules.md

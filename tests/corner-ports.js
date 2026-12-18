@@ -10,7 +10,7 @@ var dataArg = process.argv.slice(2).filter(function (a) { return /^--data=/.test
 if (!dataArg) { console.log('give --data=<clone of the data repository>'); process.exit(2); }
 var data = dataArg.slice(7);
 var file = path.join(data, 'maps/sbgn-ml/test-aspirin-sbgn.sbgn');
-var py = ['import sys, io, contextlib', 'sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']',
+var py = ['import sys, io, contextlib', 'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
   'from mapconv import sbgnml, graphml, report',
   'with report.collect(), contextlib.redirect_stdout(io.StringIO()): g = graphml.write(sbgnml.read(sys.argv[1]))', 'sys.stdout.write(g)'].join('\n');
 var G = cp.execFileSync('python3', ['-c', py, file]).toString();

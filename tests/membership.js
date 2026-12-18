@@ -52,7 +52,7 @@ function sameNest(a, b, ids) { return ids.filter(function (id) { return a.U[id] 
 var files = ['maps/sbgn-ml/test-glycolysis-sbgn.sbgn', 'maps/sbgn-ml/test-glycogen-muscle-sbgn.sbgn', 'downloads/test-srebp-sbgn.sbgn', 'downloads/test-estrogen-sbgn.sbgn',
   'test-maps/sbgn-ml/pd/newt-unstable/neuronal_muscle_signaling.nwt', 'test-maps/sbgn-ml/pd/sbgn-website/downloads/examples/central_plant_metabolism.sbgn']
   .map(function (f) { return path.join(here, f); }).filter(function (f) { return fs.existsSync(f); });
-var DRIVER = ['import sys, json, contextlib, io', 'sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']', 'from mapconv import sbgnml, graphml, report',
+var DRIVER = ['import sys, json, contextlib, io', 'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']', 'from mapconv import sbgnml, graphml, report',
   'out = []', 'for f in json.load(sys.stdin):', '    try:', '        with report.collect(), contextlib.redirect_stdout(io.StringIO()): out.append(graphml.write(sbgnml.read(f)))', '    except Exception as e: out.append(None)',
   'json.dump(out, sys.stdout)'].join('\n');
 function conv(paths) { return JSON.parse(cp.execFileSync(py, ['-c', DRIVER], { input: JSON.stringify(paths), maxBuffer: 1 << 30 }).toString()); }

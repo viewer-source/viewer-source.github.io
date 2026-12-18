@@ -1,5 +1,5 @@
-// sbgn_edit: an SBGN-ML map edited as the GraphML the converter makes of it (its copy in mapconv/:
-// sbgnml.read, then graphml.write), as cd_edit does for CellDesigner. The converter keeps the glyph ids as the node ids
+// sbgn_edit: an SBGN-ML map edited as the GraphML sbgnml_read.js makes of it (as the converter's sbgnml.read, then
+// graphml.write), as cd_edit does for CellDesigner. The converter keeps the glyph ids as the node ids
 // and the arc ids as the edge ids, every box as the file's bbox, so the two files map number for number:
 //   graphml(sbgnText, baseGraphml, opt) -> the GraphML of sbgnText, made from baseGraphml (the converter's GraphML of
 //     a version of the same file, moves apart): the places read as sbgnml.read reads them, written as graphml.write

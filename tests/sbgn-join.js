@@ -1,5 +1,5 @@
 // sbgn_edit.join (a glyph dropped on a complex becomes its member, a complex on a complex too) against the
-// converter (renderers/converter/mapconv, Python), on every SBGN-ML map of the demo with a complex: a macromolecule made
+// converter (its Python at the commit in tests/converter-ref.txt), on every SBGN-ML map of the demo with a complex: a macromolecule made
 // and put into a complex with members, a complex made empty given a member (made a group), a complex made and put into
 // another. For each, s2 = write(s, g2):
 //   1. s2 holds the glyph inside the complex's glyph, without a compartmentRef;
@@ -22,7 +22,7 @@ var files = [];
 });
 var DRIVER = [
   'import sys, json, contextlib, io, tempfile, os',
-  'sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']',
+  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
   'from mapconv import sbgnml, graphml, report',
   'out = []',
   'for t in json.load(sys.stdin):',

@@ -1,5 +1,5 @@
 // cd_make's complex membership (join, leave, joinable) on every CellDesigner map of the demo, read back by the converter
-// (renderers/converter/mapconv, Python) and drawn by cdrender:
+// (its Python at the commit in tests/converter-ref.txt) and drawn by cdrender:
 //   1. the first six members of each map with no line and its species drawn once: taken out (leave, into its complex's compartment), the
 //      converter reads it with no complex; put back (join), it reads it in that complex again, its annotations kept;
 //   2. a protein made beside the map and joined to a complex, then taken out: the text the original byte for byte;
@@ -13,7 +13,7 @@ var here = path.join(__dirname, '..'), mk = require(path.join(here, 'renderers/c
 var DP = require('@xmldom/xmldom').DOMParser, py = process.argv[2] || 'python3', bad = 0;
 var DRIVER = [
   'import sys, json, contextlib, io, tempfile, os',
-  'sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']',
+  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
   'from mapconv import celldesigner, report',
   'out = []',
   'for t in json.load(sys.stdin):',

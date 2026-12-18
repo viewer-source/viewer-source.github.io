@@ -1,5 +1,5 @@
 // sbgn_edit.stack and restack (where two compartments partly overlap, the
-// smaller drawn in front; Bring forward and Send backward) against the converter (renderers/converter/mapconv, Python),
+// smaller drawn in front; Bring forward and Send backward) against the converter (its Python at the commit in tests/converter-ref.txt),
 // on every SBGN-ML map of the demo: a large compartment and a smaller one made after it, partly overlapping (a new one
 // goes first in its graph, so drawn under it), stacked (the smaller comes in front), then the small one sent backward and brought forward again; each, s2 =
 // write(s, g2):
@@ -20,7 +20,7 @@ var py = argv[2] || 'python3', files = [];
 });
 var DRIVER = [
   'import sys, json, contextlib, io, tempfile, os',
-  'sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']',
+  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
   'from mapconv import sbgnml, graphml, report',
   'out = []',
   'for t in json.load(sys.stdin):',

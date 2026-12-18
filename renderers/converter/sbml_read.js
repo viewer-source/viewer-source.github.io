@@ -2,17 +2,17 @@
 // SBML-qual drawn as Activity Flow; MINERVA's use of multi) read into the GraphML the editor edits it as, in the browser
 // and under Node, with no other program.
 // The editor's own reader, and the master of how the editor reads SBML. It began as a JavaScript copy of the
-// converter's sbml.read followed by graphml.write (mapconv/sbml.py; the GraphML written by sbgnml_read.js's
+// converter's sbml.read followed by graphml.write (its sbml.py; the GraphML written by sbgnml_read.js's
 // graphml.write; VERSION below: the converter's commit it last took a change from), the same GraphML byte for byte as
 // Python's lxml prints it. The two inform each other: a better way found on either side is proposed to the other and
-// taken where it fits. tests/sbml-read.js compares this reader with the Python copy in mapconv/; with --master it
-// reports where the converter itself reads differently.
+// taken where it fits. tests/sbml-read.js compares this reader with the converter at the commit in
+// tests/converter-ref.txt; with --master, with the converter's repository as it is now.
 //   graphml(sbmlText, opt) -> { text: the GraphML, messages: [[kind, text], ...] }   opt.DOMParser under Node
 //   read(sbmlText, opt) -> the map model { nodes, arcs, messages }, as graphml() writes it
 // Needs sbgnml_read.js (loaded before it in a page; required under Node).
 (function (root) {
   'use strict';
-  var VERSION = '5627755';   // the converter's commit this copy was taken from
+  var VERSION = '5627755';   // the converter's commit this reader last took a change from
   var SR = typeof module === 'object' && module.exports ? require('./sbgnml_read.js') : root.sbgnml_read;
   var P = SR.parts, colour = P.colour, urn = P.urn, keptLinks = P.keptLinks, pyFloat = P.pyFloat;
   var RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#', XMLNS = 'http://www.w3.org/2000/xmlns/';

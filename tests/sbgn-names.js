@@ -1,5 +1,5 @@
 // sbgn_edit.nameAt (a compartment's name in one of six places, top or bottom, left, middle or right) against
-// the converter (renderers/converter/mapconv, Python), on every SBGN-ML map of the demo with a named compartment: each
+// the converter (its Python at the commit in tests/converter-ref.txt), on every SBGN-ML map of the demo with a named compartment: each
 // named compartment's name put in each of the six places, s2 = write(s, g2):
 //   1. the converter's GraphML of s2 is drawn as g2 (the editor shows what the file will hold);
 //   2. graphml(s2, conv(s)) is drawn the same (a draft reopened before the build);
@@ -20,7 +20,7 @@ var py = argv[2] || 'python3', files = [];
 });
 var DRIVER = [
   'import sys, json, contextlib, io, tempfile, os',
-  'sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']',
+  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
   'from mapconv import sbgnml, graphml, report',
   'out = []',
   'for t in json.load(sys.stdin):',

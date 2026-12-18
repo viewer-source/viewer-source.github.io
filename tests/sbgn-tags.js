@@ -1,4 +1,4 @@
-// Tags and submap terminals in sbgn_edit.js against the converter (renderers/converter/mapconv, Python), on a small
+// Tags and submap terminals in sbgn_edit.js against the converter (its Python at the commit in tests/converter-ref.txt), on a small
 // Process Description map with a submap, two terminals and a tag (made here), and on the given SBGN-ML maps: a free tag
 // made pointing up, a terminal made on a submap's border, an existing tag turned left, a terminal slid along its side,
 // a tag's name changed, a line drawn from an entity to the new tag; then s2 = write(s, g2). Checks:
@@ -28,7 +28,7 @@ fs.writeFileSync(small, SMALL);
 var files = [small].concat(args);
 var DRIVER = [
   'import sys, json, contextlib, io',
-  'sys.path[:0] = [' + JSON.stringify(path.join(here, 'renderers/converter')) + ']',
+  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
   'from mapconv import sbgnml, graphml, report',
   'out = []',
   'for f in json.load(sys.stdin):',
