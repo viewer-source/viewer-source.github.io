@@ -84,6 +84,11 @@ no('catalysis', M, SM, RD, 'catalysis into a submap', 'A catalysis goes from an 
 no('logic arc', EQ, AND, PD, 'equivalence into a gate', 'An equivalence joins entities only.');
 no('logic arc', AND, EQ, PD, 'gate into equivalence', 'An equivalence joins entities only.');
 no('stimulation', EQ, P, PD, 'equivalence line', 'An equivalence’s line goes to an entity.');
+// CellDesigner compatible's line rows (FEATURES gate-into-gate, its set cdc): a gate feeding a gate refused, a species into a gate kept
+yes('logic arc', AND, G('Operator', 'OR'), PD, 'a gate feeding a gate, no limit'); no('logic arc', AND, G('Operator', 'OR'), { sets: ['pd', 'cdc'] }, 'CellDesigner compatible: a gate feeding a gate', 'Not under CellDesigner compatible: CellDesigner\u2019s logic gates take species only.');
+yes('logic arc', M, AND, { sets: ['pd', 'cdc'] }, 'CellDesigner compatible: a species into a gate');
+// Strict SBGN with a gate's several lines out kept (keep-fanout: Settings' limit lifted for that row on the map)
+yes('stimulation', AND, P, { sets: ['pd', 'fanout', 'keep-fanout', 'strict'], check: function (c) { return c === 'gateOneOut' ? 'one out' : null; } }, 'strict, fanout kept: a gate\u2019s second line out');
 no('tag', M, P, PD, 'not an arc');
 // accessors
 ok('graphml gate word', G('Operator', 'or').cls === 'or' && G('Operator', 'x') === null);

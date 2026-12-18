@@ -8,8 +8,11 @@
 //   4. Environment CellDesigner compatible: the panel's tick ticked and pale with the same hover, Settings' limit
 //      CellDesigner compatible ticked, the map's own choice not written;
 //   5. Environment both: both ticks held;
-//   6. a map that already holds circles: Strict SBGN in Settings not in force on it, Add circle offered; the test set's
-//      glycolysis (reduced notation, submap terminals): neither limit in force;
+//   6. one break lifts one row (notation matrix finding 18): a map that already holds circles, Strict SBGN in Settings:
+//      the tick held, its hover saying it is not in force for what the map holds, Add circle offered, new lines beyond
+//      SBGN and several lines out of a gate still refused; the test set's glycolysis (reduced notation, submap terminals) under both:
+//      lines and terminals lifted (Tag kept in the palette, as it draws a terminal), tags, delays, circles and processes
+//      on their line still refused;
 //   7. that glycolysis copied whole and pasted into a map that keeps Strict SBGN: undone at once.
 // On colour-glycolysis-sbgn (kept for tests), which breaks neither limit; 6 on circle-urea-cycle-sbgn and testing-glycolysis-sbgn. Nothing is saved (no token). No script error.
 //   node tests/work-within.js [base address] [viewer folder: its editor, renderers and page served in place of the site's] --data=<clone of the data repository>
@@ -144,7 +147,9 @@ var TIP = 'Set in Settings, Preferred environment';
   if (!(await page.evaluate(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && n.text.indexOf('<circle') >= 0; }))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForFunction(function () { var n = window.m2EditNow && window.m2EditNow(); return !!n && !!n.text && n.text.indexOf('<circle') >= 0; }, null, { timeout: 60000 }); await page.waitForTimeout(2500);
   sg = await row('.m2-ed-psbgn');
-  ok('6. a map with circles: Strict SBGN not in force here, its own tick in use, the hover saying why', sg.shown && !sg.ticked && !sg.pale && /not in force here/.test(sg.tip), JSON.stringify(sg));
+  ok('6. a map with circles: Strict SBGN held, its hover saying it is not in force for what the map holds', sg.shown && sg.ticked && sg.pale && sg.tip.indexOf(TIP) === 0 && /Not in force for what this map already holds/.test(sg.tip), JSON.stringify(sg));
+  var on6 = await page.evaluate(function () { var f = window.m2EditLimitOn; return { circles: f('sbgn', 'circles'), beads: f('sbgn', 'beads'), lines: f('sbgn', 'lines'), arcs: f('sbgn', 'arcs') }; });
+  ok('6. only what the map holds lifted (its circles and processes on their line): lines beyond SBGN and several lines out of a gate still refused', !on6.circles && !on6.beads && on6.lines && on6.arcs, JSON.stringify(on6));
   var empty6 = await page.evaluate(function () {
     var W = document.getElementById('m2-img').getBoundingClientRect(), all = Array.prototype.map.call(document.querySelectorAll('#m2-img [data-n], #m2-img [data-e]'), function (e) { return e.getBoundingClientRect(); });
     for (var y = W.top + 120; y < W.bottom - 60; y += 23) for (var x = W.left + 120; x < W.right - 120; x += 23)
@@ -158,7 +163,10 @@ var TIP = 'Set in Settings, Preferred environment';
   var br = await page.evaluate(function () { return window.m2EditBreaks(); });
   ok('6. the test set’s glycolysis breaks both limits', br.sbgn && br.cdc, JSON.stringify(br));
   sg = await row('.m2-ed-psbgn'); cc = await row('.m2-ed-pcdc');
-  ok('6. both limits not in force there, the ticks the map’s own', !sg.pale && !cc.pale && /not in force here/.test(sg.tip) && /not in force here/.test(cc.tip), JSON.stringify([sg, cc]));
+  ok('6. both ticks held there, each hover saying it is not in force for what the map holds', sg.pale && cc.pale && /Not in force for what/.test(sg.tip) && /Not in force for what/.test(cc.tip), JSON.stringify([sg, cc]));
+  var on7 = await page.evaluate(function () { var f = window.m2EditLimitOn; return { lines: f('sbgn', 'lines'), terminals: f('cdc', 'terminals'), tags: f('cdc', 'tags'), delays: f('cdc', 'delays'), circles: f('sbgn', 'circles'), beads: f('sbgn', 'beads') }; });
+  ok('6. lines and terminals lifted there, tags, delays, circles and processes on their line still refused', !on7.lines && !on7.terminals && on7.tags && on7.delays && on7.circles && on7.beads, JSON.stringify(on7));
+  ok('6. the palette keeps Tag there: the map\u2019s submap terminals lift it (a tag outside a submap still refused on every change)', await page.isVisible('#m2-editwin button[data-make="tag"]'));
   // 7. paste, a way in the menus do not check: the glycolysis copied whole, pasted into a map that keeps Strict SBGN: undone
   await within('');
   await page.mouse.click(700, 450); await page.keyboard.press('Escape');

@@ -1380,7 +1380,16 @@
             { id: "empty-set-one-in", sets: ["strict"], arc: ["production"], from: ["*"], to: ["entity:empty set"], check: "emptyOne", spec: "3.4.1" },
             { id: "equivalence-entities", sets: ["house"], arc: ["logic arc"], from: ["gate:equivalence"], to: ["gate"], no: "An equivalence joins entities only.", spec: "2.9.4" },
             { id: "into-equivalence", sets: ["house"], arc: ["logic arc"], from: ["gate"], to: ["gate:equivalence"], no: "An equivalence joins entities only.", spec: "2.9.4" },
-            { id: "equivalence-line", sets: ["house"], arc: MODS2, from: ["gate:equivalence"], to: ["*"], no: "An equivalence\u2019s line goes to an entity.", spec: "2.9.4" }
+            { id: "equivalence-line", sets: ["house"], arc: MODS2, from: ["gate:equivalence"], to: ["*"], no: "An equivalence\u2019s line goes to an entity.", spec: "2.9.4" },
+            {
+              id: "gate-chain-cdc",
+              sets: ["cdc"],
+              arc: ["logic arc"],
+              from: ["gate"],
+              to: ["gate"],
+              no: "Not under CellDesigner compatible: CellDesigner\u2019s logic gates take species only.",
+              why: "FEATURES gate-into-gate: CellDesigner compatible on; a gate feeding a gate is lost on the way to CellDesigner (notation matrix finding 3)."
+            }
           ]
         };
         var LIMITS = { strict: "Strict SBGN", cdc: "CellDesigner compatible", pdo: "Process Description only" };
@@ -1401,10 +1410,23 @@
           { id: "uncertain-process", sign: "uncertain process", offered: { pd: "palette", af: "no", cd: "palette" }, cd: "K" },
           { id: "association", offered: { pd: "tick", af: "no", cd: "file" }, limits: { strict: "independent", cdc: "independent" }, pair: "bind", cd: "K" },
           { id: "gate", sign: "and", also: ["or", "not"], offered: { pd: "palette", af: "palette", cd: "palette" }, cd: "K" },
+          {
+            id: "gate-into-gate",
+            key: "gateChains",
+            name: ["gate feeding a gate", "gates feeding a gate"],
+            detect: "gateChains",
+            sel: "lines",
+            rules: "cdc",
+            offered: { pd: "palette", af: "palette", cd: "no" },
+            limits: { cdc: "refuse" },
+            cd: "S",
+            why: { cdc: "CellDesigner\u2019s logic gates take species only: a gate feeding a gate is lost on the way." }
+          },
           { id: "submap", sign: "submap", offered: { pd: "palette", af: "palette", cd: "no" }, cd: "A", why: { cd: "a phenotype with a notes line" } },
           {
             id: "beyond-lines",
             key: "lines",
+            sel: "lines",
             name: ["line", "lines"],
             detect: "strictLines",
             offered: { pd: "palette", af: "palette", cd: "palette" },
@@ -1415,6 +1437,7 @@
           {
             id: "reduced-notation",
             key: "lines",
+            sel: "lines",
             name: ["line", "lines"],
             detect: "reducedLines",
             offered: { pd: "palette", af: "no", cd: "palette" },
@@ -1426,6 +1449,7 @@
           {
             id: "demerging-arcs",
             key: "arcs",
+            sel: "lines",
             name: ["demerging arc", "demerging arcs"],
             detect: "gateFanout",
             offered: { pd: "palette", af: "palette", cd: "no" },
@@ -1447,6 +1471,7 @@
           {
             id: "circle",
             key: "circles",
+            sel: "members",
             name: ["circle", "circles"],
             detect: "circles",
             offered: { pd: "menu", af: "no", cd: "no" },
@@ -1468,6 +1493,7 @@
           },
           {
             id: "terminal",
+            via: "tag",
             key: "terminals",
             name: ["submap terminal", "submap terminals"],
             detect: "terminals",
@@ -1528,6 +1554,17 @@
             why: { cdc: "CellDesigner\u2019s gene and RNA keep no state variable." }
           },
           {
+            id: "state-variable-complex",
+            key: "complexStates",
+            name: ["state variable on a complex", "state variables on complexes"],
+            detect: "complexStates",
+            offered: { pd: "menu", af: "no", cd: "no" },
+            limits: { cdc: { pd: "refuse" } },
+            cd: "M",
+            why: { cdc: "CellDesigner\u2019s complex keeps no SBGN state variable: the converter leaves it out." }
+          },
+          { id: "icon-look", offered: { pd: "menu", af: "no", cd: "no" }, cd: "M", why: { cdc: "A look of the drawing: CellDesigner draws icons its own way, the converter says so." } },
+          {
             id: "complex-multimer",
             name: ["complex multimer", "complex multimers"],
             offered: { pd: "menu", af: "no", cd: "no" },
@@ -1558,13 +1595,19 @@
           });
         }
         function signsOff(ctx2) {
-          var o = {};
+          var o = {}, kept = {}, up2 = function(l, r) {
+            return !!(ctx2.lift && ctx2.lift[l] && r.key && ctx2.lift[l][r.key]);
+          };
+          FEATURES.forEach(function(r) {
+            if (r.via && (ctx2.cdc && says(r, "cdc", ctx2.lang) === "refuse" && up2("cdc", r) || ctx2.strict && says(r, "strict", ctx2.lang) === "refuse" && up2("strict", r))) kept[r.via] = true;
+          });
           FEATURES.forEach(function(r) {
             if (!r.sign) return;
             [r.sign].concat(r.also || []).forEach(function(sg) {
-              if (ctx2.cdc && says(r, "cdc", ctx2.lang) === "refuse") o[sg] = r.why && r.why.cdc || LIMITS.cdc;
+              if (kept[sg]) return;
+              if (ctx2.cdc && says(r, "cdc", ctx2.lang) === "refuse" && !up2("cdc", r)) o[sg] = r.why && r.why.cdc || LIMITS.cdc;
               else if (ctx2.pdKind && (r.notOn || []).indexOf("pd") >= 0) o[sg] = r.why && r.why.pd || "Not in Process Description.";
-              else if (ctx2.strict && says(r, "strict", ctx2.lang) === "refuse") o[sg] = r.why && r.why.strict || LIMITS.strict;
+              else if (ctx2.strict && says(r, "strict", ctx2.lang) === "refuse" && !up2("strict", r)) o[sg] = r.why && r.why.strict || LIMITS.strict;
             });
           });
           return o;
@@ -1607,8 +1650,9 @@
             return null;
           }, i, r, why;
           if (ARCS2.indexOf(arc) < 0) return "Not a line of the notation.";
+          var keep3 = sets.indexOf("keep-fanout") >= 0;
           if (sets.indexOf("strict") >= 0) sets = sets.filter(function(x) {
-            return x !== "reduced" && x !== "fanout";
+            return x !== "reduced" && (x !== "fanout" || keep3);
           });
           for (i = 0; i < RULES.refuse.length; i++) {
             r = RULES.refuse[i];
@@ -4961,7 +5005,7 @@
     __run82();
   }
   function cdLine() {
-    return { role: cdRole, lineAt: cdLineAt, onLine: cdOnLine, startOk: cdStartOk, dragGate: cdDragGate, how: cdHow, moveSays: cdMoveSays, make: cdLink, liveEnds: cdLiveEnds, marks: cdLinkMarks };
+    return { role: cdRole, lineAt: cdLineAt, onLine: cdOnLine, startOk: cdStartOk, dragGate: cdDragGate, how: cdHow, moveSays: cdMoveSays, make: cdLink, liveEnds: cdLiveEnds, marks: cdLinkMarks, breaks: cdBreaks };
   }
   function cdSv() {
     return { list: cdSvList, box: function(i) {
@@ -6136,10 +6180,13 @@
     }
     return r === "epn" && (c = cdClsOf(nodes2[i].id)) ? import_notation.default.nodeKind("celldesigner", c[0]) : null;
   }
-  function cdAsk(cls, s, t, held3) {
+  function cdAsk(cls, s, t, held3, o) {
     var ks = cdNt(s), kt = cdNt(t);
     if (!ks || !kt) return null;
-    return import_notation.default.allowed(cls, ks, kt, { sets: ["pd"].concat(cdStrict() ? [] : ["reduced"]), held: !!held3, check: function(c) {
+    var st = !o && limitOn("sbgn", "lines"), sets = o ? o.sets : ["pd"].concat(cdStrict() ? [] : ["reduced"], st ? ["strict"] : []);
+    var no2 = import_notation.default.allowed(cls, ks, kt, { sets, held: !!held3, check: o ? function() {
+      return null;
+    } : function(c) {
       if (c === "oneInput") {
         var g = cdGateOf(t);
         return g && g.inputs && g.inputs.length ? "A NOT gate has one input, and this one has it." : null;
@@ -6152,6 +6199,27 @@
       }
       return null;
     } });
+    if (no2 && st && !import_notation.default.allowed(cls, ks, kt, { sets: ["pd"].concat(cdStrict() ? [] : ["reduced"]), held: !!held3, check: function() {
+      return null;
+    } })) no2 = no2.replace(/\.$/, "") + " (Strict SBGN is set in Settings, Preferred environment).";
+    return no2;
+  }
+  var cdBrMemo;
+  function cdBreaks() {
+    if (!(V.within || {}).sbgn || !shared.cd) return {};
+    if (cdBrMemo && cdBrMemo[0] === shared.cd.now) return cdBrMemo[1];
+    var L = [], free2 = { sets: ["pd", "reduced"] }, strict = { sets: ["pd", "strict"] };
+    edges2.forEach(function(e, k) {
+      var a = cdLineAsk(k, 1, e.t, function(cls, s, t) {
+        return cdAsk(cls, s, t, false, free2);
+      }), b2 = cdLineAsk(k, 1, e.t, function(cls, s, t) {
+        return cdAsk(cls, s, t, false, strict);
+      });
+      if (a === null && typeof b2 === "string") L.push(e.id);
+    });
+    var b = { sbgn: L.length > 0, cdc: false, pdo: false, delays: 0, lang: "pd", pdKind: false, in: { sbgn: { lines: L }, cdc: {}, pdo: {} } };
+    cdBrMemo = [shared.cd.now, b];
+    return b;
   }
   function cdSays(h, a, b) {
     if (h.rx) return cdAsk("consumption", a, -1) || cdAsk("production", -1, b);
@@ -6162,13 +6230,16 @@
     return null;
   }
   function cdMoveSays(k, end, i) {
+    return cdLineAsk(k, end, i, cdAsk);
+  }
+  function cdLineAsk(k, end, i, ask2) {
     var e = edges2[k], m = e.id.match(/^(.*)\|(a|b|[rpm])(\d*)$/), A = m && cdAbout(m[1]);
-    if (!A) return null;
+    if (!A) return void 0;
     var sq2 = nodes2.some(function(n) {
       return n.id === m[1] + "|proc";
     });
     if (!sq2) {
-      if (!import_notation.default.reducedType("celldesigner", A.type)) return null;
+      if (!import_notation.default.reducedType("celldesigner", A.type)) return void 0;
       var ea = edges2.filter(function(q) {
         return q.id === m[1] + "|a";
       })[0], eb = edges2.filter(function(q) {
@@ -6177,15 +6248,15 @@
       var was = end ? e.t : e.s, ends = [ea ? ea.s : null, eb ? eb.t : ea ? ea.t : null].map(function(x) {
         return x === was ? i : x;
       });
-      if (ends[0] == null || ends[1] == null) return null;
+      if (ends[0] == null || ends[1] == null) return void 0;
       var pic = function(x) {
         var q = cdNt(x);
         return !!q && q.kind === "phenotype";
       };
-      return cdAsk(import_notation.default.arcKind("celldesigner", A.type), ends[0], ends[1], !ea || pic(ea.s) === pic(ends[0]));
+      return ask2(import_notation.default.arcKind("celldesigner", A.type), ends[0], ends[1], !ea || pic(ea.s) === pic(ends[0]));
     }
     var cls = m[2] === "m" ? import_notation.default.arcKind("celldesigner", A.mods[+m[3]]) : /^[ar]$/.test(m[2]) ? "consumption" : "production";
-    return cls ? cdAsk(cls, end ? e.s : i, end ? i : e.t) : null;
+    return cls ? ask2(cls, end ? e.s : i, end ? i : e.t) : void 0;
   }
   function cdKind0(a, b, P, want) {
     if (b < 0) return null;
@@ -17635,8 +17706,11 @@
   function redWhy() {
     return "Process Description only is ticked in the panel";
   }
+  function sbgnSet() {
+    return !!within().sbgn || mapStrict();
+  }
   function sbgnStrict() {
-    return !!(within().sbgn || mapStrict());
+    return limitOn("sbgn", "lines");
   }
   var langMemo;
   function mapKindNow() {
@@ -17658,15 +17732,27 @@
     return k === "af" ? "af" : k === "pd" || k === "hybrid" ? "pd" : palLangNow();
   }
   function within() {
-    var w = V.within || {}, b = w.sbgn || w.cdc ? mapBreaks() : {};
-    return { sbgn: !!w.sbgn && !b.sbgn, cdc: !!w.cdc && !b.cdc };
+    var w = V.within || {};
+    return { sbgn: !!w.sbgn, cdc: !!w.cdc };
+  }
+  function lifted(lim) {
+    if (!within()[lim] || (lim === "sbgn" ? mapStrict() : mapCdc())) return {};
+    var o = (mapBreaks().in || {})[lim] || {}, L = {};
+    Object.keys(o).forEach(function(k) {
+      if (o[k].length) L[k] = true;
+    });
+    return L;
+  }
+  function limitOn(lim, key) {
+    return (lim === "sbgn" ? mapStrict() : mapCdc()) || !!within()[lim] && !lifted(lim)[key];
   }
   var brMemo;
   function mapBreaks() {
-    if (!shared.text || !shared.F || shared.F.line) return {};
+    if (!shared.text || !shared.F) return {};
+    if (shared.F.line) return shared.F.line.breaks ? shared.F.line.breaks() : {};
     var lang = mapLang();
     if (brMemo && brMemo[0] === shared.text && brMemo[2] === lang) return brMemo[1];
-    var D = { strictLines: [], reducedLines: [], gateFanout: [], beads: [], circles: [], equivalences: [], tags: [], terminals: [], delays: [], cdUnits: [], naStates: [] }, outs = {}, arc = {};
+    var D = { strictLines: [], reducedLines: [], gateFanout: [], beads: [], circles: [], equivalences: [], tags: [], terminals: [], delays: [], cdUnits: [], naStates: [], complexStates: [], gateChains: [] }, outs = {}, arc = {};
     brMemo = [shared.text, {}, lang];
     try {
       (shared.F.circles && shared.F.circles.read() || []).forEach(function(c) {
@@ -17688,6 +17774,8 @@
     edges2.forEach(function(e) {
       var ks = ntKind(e.s);
       if (ks && ks.kind === "gate") (outs[e.s] = outs[e.s] || []).push(e.id);
+      var kt = ks && ks.kind === "gate" && ks.cls !== "equivalence" && ntKind(e.t);
+      if (kt && kt.kind === "gate" && kt.cls !== "equivalence") D.gateChains.push(e.id);
     });
     Object.keys(outs).forEach(function(g) {
       if (outs[g].length > 1) outs[g].forEach(function(id) {
@@ -17729,10 +17817,10 @@
   function cdBeyond(D) {
     var res = null;
     nodes2.forEach(function(n, i) {
-      var na = !n.comp && n.shape.kind === "NucleicAcidFeature";
-      if (!na && !n.comp) return;
+      var to = n.comp ? [UI, D.cdUnits] : n.shape.kind === "NucleicAcidFeature" ? [SV, D.naStates] : n.shape.kind === "Complex" ? [SV, D.complexStates] : null;
+      if (!to) return;
       svList(i, res || (res = svIcons())).forEach(function(q) {
-        if (q[3] === (na ? SV : UI)) (na ? D.naStates : D.cdUnits).push(n.id);
+        if (q[3] === to[0]) to[1].push(n.id);
       });
     });
   }
@@ -17746,14 +17834,18 @@
   function limLines() {
     var b = mapBreaks(), w = V.within || {}, out = [];
     if (!b.in) return out;
+    var sel2 = {};
+    import_notation2.default.FEATURES.forEach(function(r) {
+      if (r.key && r.sel) sel2[r.key] = r.sel;
+    });
     var one = function(key, name2) {
       var o = b.in[key], parts = [], n = [], e = [], W = limWords();
       Object.keys(W).forEach(function(k) {
         var L = o[k];
         if (!L || !L.length) return;
         parts.push(L.length + " " + W[k][L.length === 1 ? 0 : 1]);
-        var to = k === "lines" || k === "arcs" ? e : n;
-        to.push.apply(to, k === "circles" ? [].concat.apply([], L) : L);
+        var to = sel2[k] === "lines" ? e : n;
+        to.push.apply(to, sel2[k] === "members" ? [].concat.apply([], L) : L);
       });
       if (parts.length) out.push({ key, text: "This map holds what " + name2 + " does not allow: " + parts.join(", ") + ".", n, e });
     };
@@ -17797,20 +17889,48 @@
       brMemo = null;
       return mapBreaks();
     };
+    window.m2EditLimitOn = function(lim, key) {
+      return limitOn(lim, key);
+    };
+    window.m2EditHow = function(a, b, kind) {
+      var ix = function(id) {
+        for (var i = 0; i < nodes2.length; i++) if (nodes2[i].id === id) return i;
+        return -1;
+      }, keep3 = tool;
+      tool = kind ? { kind } : null;
+      try {
+        return linkHow(ix(a), ix(b), null);
+      } finally {
+        tool = keep3;
+      }
+    };
     shared.vetoes = [function(pre) {
       if (!arguments.length) return mapBreaks();
       var now = mapBreaks(), w = V.within || {};
+      var grew = function(lim) {
+        var a = pre && pre.in && pre.in[lim] || {}, z = now.in && now.in[lim] || {};
+        return pre && Object.keys(z).some(function(k) {
+          return z[k].length > 0 && !(a[k] || []).length;
+        });
+      };
       if (now.pdKind && pre && pre.lang !== "af" && (now.delays || 0) > (pre.delays || 0)) return "A Process Description map takes no delay, so it was undone.";
-      if ((w.sbgn || mapStrict()) && pre && !pre.sbgn && now.sbgn) return "Not under Strict SBGN: this change adds what SBGN " + (now.lang === "af" ? "Activity Flow" : "Process Description") + " does not allow, so it was undone.";
-      if (mapPdo() && pre && !pre.pdo && now.pdo) return "Not under Process Description only: this change adds a line between entities (reduced notation), so it was undone.";
-      if ((w.cdc || mapCdc()) && pre && !pre.cdc && now.cdc) return "Not under CellDesigner compatible: this change adds what CellDesigner cannot hold, so it was undone.";
+      if ((w.sbgn || mapStrict()) && grew("sbgn")) return "Not under Strict SBGN: this change adds what SBGN " + (now.lang === "af" ? "Activity Flow" : "Process Description") + " does not allow, so it was undone.";
+      if (mapPdo() && grew("pdo")) return "Not under Process Description only: this change adds a line between entities (reduced notation), so it was undone.";
+      if ((w.cdc || mapCdc()) && grew("cdc")) return "Not under CellDesigner compatible: this change adds what CellDesigner cannot hold, so it was undone.";
       return null;
     }];
   }
+  var pairKey;
   function noteSays(target) {
     if (!V.pairs) return {};
-    var w = within();
-    return V.pairs(target, { sbgn: sbgnStrict(), cdc: compat(), af: mapLang() === "af", withinSbgn: !!w.sbgn, withinCdc: !!w.cdc });
+    if (!pairKey) {
+      pairKey = {};
+      import_notation2.default.FEATURES.forEach(function(r) {
+        if (r.pair && r.key) pairKey[r.pair] = r.key;
+      });
+    }
+    var w = within(), k = pairKey[target];
+    return V.pairs(target, { sbgn: k ? limitOn("sbgn", k) : sbgnSet(), cdc: k ? limitOn("cdc", k) : compat(), af: mapLang() === "af", withinSbgn: !!w.sbgn, withinCdc: !!w.cdc });
   }
   function palLangNow() {
     return palSet.lang === "af" ? "af" : "pd";
@@ -17880,10 +18000,11 @@
     return !!within().cdc || mapCdc();
   }
   function palOff() {
-    return import_notation2.default.signsOff({ cdc: compat(), strict: sbgnStrict(), lang: mapLang(), pdKind: mapPdKind() });
+    return import_notation2.default.signsOff({ cdc: compat(), strict: sbgnSet(), lift: { cdc: lifted("cdc"), strict: lifted("sbgn") }, lang: mapLang(), pdKind: mapPdKind() });
   }
   function cdcNo(id) {
-    return compat() && import_notation2.default.says(import_notation2.default.feature(id), "cdc", mapLang()) === "refuse";
+    var r = import_notation2.default.feature(id);
+    return compat() && import_notation2.default.says(r, "cdc", mapLang()) === "refuse" && !lifted("cdc")[r.key];
   }
   function palSet0(set) {
     var o = palOff();
@@ -18236,7 +18357,7 @@
     hy.hidden = !!Prn.hide;
     sg.hidden = !!Psg.hide;
     cdInfo(hy, false);
-    if (sgc.checked !== sbgnStrict()) sgc.checked = sbgnStrict();
+    if (sgc.checked !== sbgnSet()) sgc.checked = sbgnSet();
     palHeld(sg, Psg, "sbgn");
     var pdo = mapPdo();
     if (hyc.checked !== pdo) hyc.checked = pdo;
@@ -18297,11 +18418,11 @@
     return on && V.current === map && V.level === "full" && !palOn() && !cdPal() && !!F && F.ok();
   }
   function palHeld(row, P, key) {
-    var c = row.querySelector("input"), l = row.querySelector("label"), lifted = !P.set && !!(V.within || {})[key] && !within()[key];
+    var c = row.querySelector("input"), l = row.querySelector("label"), some = P.set && Object.keys(lifted(key)).length > 0;
     if (l.dataset.tip == null) l.dataset.tip = l.title;
     c.disabled = !!P.set;
     row.classList.toggle("m2-ed-poff", !!P.set);
-    l.title = P.set ? V.withinTip : lifted ? "Set in Settings, Preferred environment, and not in force here: this map already holds what it does not allow" : l.dataset.tip;
+    l.title = P.set ? V.withinTip + (some ? ". Not in force for what this map already holds" : "") : l.dataset.tip;
   }
   function palLook() {
     var want = palOn() && palLookNow() === "sbgn";
@@ -18425,7 +18546,7 @@
     pal.querySelector('.m2-ed-pclone input[type="checkbox"]').addEventListener("change", function(e) {
       var v = e.target.checked;
       e.target.blur();
-      if (sbNotationSet("clones", v) && !v && sbgnStrict()) warn("Strict SBGN asks for a clone marker on a glyph drawn more than once.");
+      if (sbNotationSet("clones", v) && !v && sbgnSet()) warn("Strict SBGN asks for a clone marker on a glyph drawn more than once.");
       palShow();
       paint();
     });
@@ -19359,11 +19480,11 @@
     }
     var cx = k < 0 && P && palOn() && !afKind() && !shared.afSbgn && !lineAt2(P) ? complexAt(P) : -1;
     if (cx >= 0) {
-      var cxid = nodes2[cx].id, cxm = isMulti(cx), cxo = [["Add state variable", function() {
+      var cxid = nodes2[cx].id, cxm = isMulti(cx), cxo = (cdcNo("state-variable-complex") ? [] : [["Add state variable", function() {
         makeState(P);
-      }], ["Add unit of information", function() {
+      }]]).concat([["Add unit of information", function() {
         makeUnit(cxid);
-      }]];
+      }]]);
       if (multiOk(cx)) cxo.push([cxm ? "Make complex" : "Make multimer", function() {
         makeMulti(cxid, !cxm);
       }]);
@@ -20988,11 +21109,6 @@
     if (h && h.no && want === "catalysis" && tool.sticky && (g = linkKind(a, b, P, "stimulation")) && !g.no) return g;
     return h;
   }
-  function fans(g) {
-    if (noteSays("fan").refuse || nodes2[g].eq) return false;
-    var l = nodes2[g].el.getElementsByTagNameNS(Y, "NodeLabel")[0], w = l ? l.textContent.trim().toUpperCase() : "";
-    return w === "AND" || w === "OR";
-  }
   function ntKind(i) {
     if (i < 0) return { kind: "process", cls: "process" };
     var r = roleOf(i), sub = nodes2[i].shape.kind === "Submap" && !nodes2[i].comp;
@@ -21012,7 +21128,12 @@
   }
   function ntSets() {
     var L = mapLang(), af = sbgnStrict() && L === "af" || palLangNow() === "af" && !(L === "pd" && (sbgnStrict() || mapPdo()));
-    return (af ? ["af"] : hybOn() ? ["pd", "reduced"] : ["pd"]).concat(noteSays("fan").refuse ? [] : ["fanout"], sbgnStrict() ? ["strict"] : []);
+    return (af ? ["af"] : hybOn() ? ["pd", "reduced"] : ["pd"]).concat(noteSays("fan").refuse ? [] : ["fanout", "keep-fanout"], sbgnStrict() ? ["strict"] : [], lineLimits());
+  }
+  function lineLimits() {
+    return import_notation2.default.FEATURES.filter(function(r) {
+      return r.rules === "cdc" && import_notation2.default.says(r, "cdc", mapLang()) === "refuse" && limitOn("cdc", r.key);
+    }).length ? ["cdc"] : [];
   }
   var revMemo;
   function reversibleNow(id) {
@@ -21033,12 +21154,15 @@
       if (c === "gateOneOut") return lines2(function(q) {
         return q.s === s;
       }) ? "A logic gate has one line out, and this one has it." : null;
-      if (c === "oneInput") return lines2(function(q) {
-        return q.t === t;
-      }) ? "This gate has one input, and it has it." : null;
+      if (c === "oneInput") {
+        var kg = ntKind(t);
+        return lines2(function(q) {
+          return q.t === t;
+        }) ? "A " + (kg && kg.cls === "delay" ? "delay" : "NOT gate") + " has one input, and this one has it." : null;
+      }
       if (c === "already") return s >= 0 && t >= 0 && lines2(function(q) {
         return same2(q) && (q.s === s && q.t === t || plain && q.s === t && q.t === s);
-      }) ? "This line is there already." : null;
+      }) ? "This " + (cls === "logic arc" && roleOf(t) !== "gate" ? "line" : cls) + " is there already." : null;
       if (c === "tagRoom") {
         if (s < 0 || t < 0) return null;
         var tg = roleOf(s) === "tag" ? s : t;
@@ -21093,23 +21217,14 @@
   }
   function linkKind0(a, b, P, want) {
     if (b < 0) return null;
-    var ra = roleOf(a), rb = roleOf(b), eqA = !!nodes2[a].eq, eqB = !!nodes2[b].eq;
+    var ra = roleOf(a), rb = roleOf(b), eqA = !!nodes2[a].eq;
     var has = function(s, t, head) {
       return edges2.some(function(q) {
         return q.s === s && q.t === t && q.arr[1] === head;
       });
     };
     var ok = function(cls2) {
-      return has(a, b, sbJs.ARROW[cls2]) ? { no: "This " + cls2 + " is there already." } : { cls: cls2 };
-    };
-    var outs = function(g) {
-      return edges2.filter(function(q) {
-        return q.s === g;
-      }).length;
-    }, ins = function(g) {
-      return edges2.filter(function(q) {
-        return q.t === g;
-      }).length;
+      return { cls: cls2 };
     };
     if (ra === "tag" || rb === "tag") {
       var why = "A tag is joined to an entity by an equivalence arc.";
@@ -21130,12 +21245,6 @@
       return ok(u === "catalysis" ? "stimulation" : u);
     }
     if (ra === "pheno") return { no: sbgnStrict() ? "Nothing leaves a phenotype in SBGN (" + strictWhy() + ")." : "A line from a phenotype goes into a process (" + redWhy() + ")." };
-    if (ra === "gate" && !fans(a) && outs(a)) return { no: "A logic gate has one line out, and this one has it." };
-    var word = function(i) {
-      var l = nodes2[i].el.getElementsByTagNameNS(Y, "NodeLabel")[0];
-      return l ? l.textContent.trim() : "";
-    };
-    if (rb === "gate" && (word(b) === "\u03C4" || word(b).toUpperCase() === "NOT") && ins(b)) return { no: "A " + (word(b) === "\u03C4" ? "delay" : "NOT gate") + " has one input, and this one has it." };
     var af = palLangNow() === "af";
     if (af) {
       if (ra === "epn" && rb === "epn") return want && !MODK[want] ? { no: "Activity Flow joins activities by an influence." } : ok(want || usual(b, "stimulation"));
@@ -21144,7 +21253,7 @@
       if (ra === "epn" && rb === "epn" && want && MODK[want]) return want === "catalysis" ? { no: "A catalysis ends on a process." } : ok(want);
       if (ra === "gate" && !eqA && rb === "epn" && (!want || MODK[want])) return want === "catalysis" ? { no: "A catalysis ends on a process." } : ok(want || usual(b, "stimulation"));
     }
-    if (want === "logic arc" && rb !== "gate" && !(eqA && rb === "epn")) return { no: "A logic arc goes into a logic gate." };
+    if (want === "logic arc" && rb !== "gate" && !(eqA && rb === "epn")) return { cls: "logic arc" };
     if (want && MODK[want]) {
       if ((ra === "epn" || ra === "gate" && !eqA) && (rb === "proc" || rb === "pheno")) return ok(want);
       return { no: "A " + want + " goes from an entity or a logic gate to a process or a phenotype" + ((ra === "epn" || ra === "gate") && rb === "epn" && mapLang() === "pd" && mapPdo() && !sbgnStrict() ? " (" + redWhy() + ")." : ".") };
@@ -21152,7 +21261,6 @@
     if (rb === "gate") {
       if (want === "production") return { no: "A production goes from a process to an entity." };
       if (ra === "proc") return { no: "A process does not go into a logic gate: the gate\u2019s output goes to the process." };
-      if (ra === "gate" && (eqA || eqB)) return { no: "An equivalence joins entities only." };
       return ok("logic arc");
     }
     if (ra === "gate") {

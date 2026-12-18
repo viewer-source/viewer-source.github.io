@@ -15,8 +15,9 @@
 //     does not tell. SBGN-ML: sbgn_edit.mapKind (engines.sbgn_edit), its one master; CellDesigner: hybrid when a reduced
 //     notation reaction is in the file, else pd; GraphML: null (the editor's palette tab and tick box decide).
 //   allowed(arc, from, to, ctx) -> null, or the reason the line is refused. from, to: nodeKind's answers. ctx: { sets:
-//     the sets on (pd, reduced, af, strict, and the proposed fanout; house always), check(name): a reason or null for a
-//     rule that needs the map, held: the line asked is one being moved that is in reduced notation already }. A row with `unless` is off while one of those sets is on. strict (the palette's Strict
+//     the sets on (pd, reduced, af, strict, cdc (CellDesigner compatible's line rows), and the proposed fanout; house always), check(name): a reason or null for a
+//     rule that needs the map, held: the line asked is one being moved that is in reduced notation already }; keep-fanout
+//     among the sets keeps fanout on under strict (a limit lifted for that row on the map: one break lifts one row). A row with `unless` is off while one of those sets is on. strict (the palette's Strict
 //     SBGN): the specification alone, so reduced and fanout are off with it, the rows marked `unless: strict` (what
 //     CellDesigner allows beyond it) too, and the rows of the set strict (what it refuses that CellDesigner allows) on.
 //   paletteOff(sets) -> { sign: reason }: the palette's signs a set takes away (the CellDesigner compatible tick box), from FEATURES.
@@ -183,7 +184,9 @@
       { id: 'empty-set-one-in', sets: ['strict'], arc: ['production'], from: ['*'], to: ['entity:empty set'], check: 'emptyOne', spec: '3.4.1' },
       { id: 'equivalence-entities', sets: ['house'], arc: ['logic arc'], from: ['gate:equivalence'], to: ['gate'], no: 'An equivalence joins entities only.', spec: '2.9.4' },
       { id: 'into-equivalence', sets: ['house'], arc: ['logic arc'], from: ['gate'], to: ['gate:equivalence'], no: 'An equivalence joins entities only.', spec: '2.9.4' },
-      { id: 'equivalence-line', sets: ['house'], arc: MODS, from: ['gate:equivalence'], to: ['*'], no: 'An equivalence’s line goes to an entity.', spec: '2.9.4' }
+      { id: 'equivalence-line', sets: ['house'], arc: MODS, from: ['gate:equivalence'], to: ['*'], no: 'An equivalence’s line goes to an entity.', spec: '2.9.4' },
+      { id: 'gate-chain-cdc', sets: ['cdc'], arc: ['logic arc'], from: ['gate'], to: ['gate'], no: 'Not under CellDesigner compatible: CellDesigner’s logic gates take species only.',
+        why: 'FEATURES gate-into-gate: CellDesigner compatible on; a gate feeding a gate is lost on the way to CellDesigner (notation matrix finding 3).' }
     ]
   };
 
@@ -195,8 +198,10 @@
   //   limits: { strict, cdc, pdo } each 'refuse' (in every notation) or { pd, af } per notation: refuse, hold (set with the
   //     limit), independent; undecided waits for a check
   //   key, detect: the name the check on every change and the line under the limits give it (FEATURES rows with one key
-  //     share its count), and the editor's detector that finds it on a map (create.js mapBreaks)
-  //   sign: the palette sign; pair: its target in the table of pairs (atlas-app.html PAIRS); notOn: the notations whose
+  //     share its count), and the editor's detector that finds it on a map (create.js mapBreaks); sel: what the detector
+  //     gives, 'lines' (line ids), 'members' (a circle's members), else node ids (the line under the limits' Select them)
+  //   rules: the set of RULES a limit turns on for the row (a line rule written once there, asked while the row holds)
+  //   sign: the palette sign (via: a sign another row owns that also draws this one, the tag's in a submap); pair: its target in the table of pairs (atlas-app.html PAIRS); notOn: the notations whose
   //     maps take none whatever the tab (refused on every change, why.pd the reason)
   //   cd: what the conversion of an SBGN-ML map to CellDesigner does with it (the matrix's convert.tsv code: K kept, A
   //     changed into something near it, M dropped with a message, S dropped silently, E the conversion fails); lost (M, S,
@@ -219,20 +224,22 @@
     { id: 'uncertain-process', sign: 'uncertain process', offered: { pd: 'palette', af: 'no', cd: 'palette' }, cd: 'K' },
     { id: 'association', offered: { pd: 'tick', af: 'no', cd: 'file' }, limits: { strict: 'independent', cdc: 'independent' }, pair: 'bind', cd: 'K' },
     { id: 'gate', sign: 'and', also: ['or', 'not'], offered: { pd: 'palette', af: 'palette', cd: 'palette' }, cd: 'K' },
+    { id: 'gate-into-gate', key: 'gateChains', name: ['gate feeding a gate', 'gates feeding a gate'], detect: 'gateChains', sel: 'lines', rules: 'cdc',
+      offered: { pd: 'palette', af: 'palette', cd: 'no' }, limits: { cdc: 'refuse' }, cd: 'S', why: { cdc: 'CellDesigner’s logic gates take species only: a gate feeding a gate is lost on the way.' } },
     { id: 'submap', sign: 'submap', offered: { pd: 'palette', af: 'palette', cd: 'no' }, cd: 'A', why: { cd: 'a phenotype with a notes line' } },
-    { id: 'beyond-lines', key: 'lines', name: ['line', 'lines'], detect: 'strictLines', offered: { pd: 'palette', af: 'palette', cd: 'palette' },
+    { id: 'beyond-lines', key: 'lines', sel: 'lines', name: ['line', 'lines'], detect: 'strictLines', offered: { pd: 'palette', af: 'palette', cd: 'palette' },
       limits: { strict: 'refuse' }, cd: 'A', why: { strict: 'A line the notation’s own rules refuse (reduced notation, what CellDesigner allows beyond SBGN).' } },
-    { id: 'reduced-notation', key: 'lines', name: ['line', 'lines'], detect: 'reducedLines', offered: { pd: 'palette', af: 'no', cd: 'palette' },
+    { id: 'reduced-notation', key: 'lines', sel: 'lines', name: ['line', 'lines'], detect: 'reducedLines', offered: { pd: 'palette', af: 'no', cd: 'palette' },
       limits: { strict: { pd: 'hold' }, cdc: 'independent', pdo: { pd: 'refuse' } }, pair: 'rn', cd: 'A', why: { pdo: 'A line between entities (reduced notation).' } },
-    { id: 'demerging-arcs', key: 'arcs', name: ['demerging arc', 'demerging arcs'], detect: 'gateFanout', offered: { pd: 'palette', af: 'palette', cd: 'no' },
+    { id: 'demerging-arcs', key: 'arcs', sel: 'lines', name: ['demerging arc', 'demerging arcs'], detect: 'gateFanout', offered: { pd: 'palette', af: 'palette', cd: 'no' },
       limits: { strict: 'refuse', cdc: 'refuse' }, pair: 'fan', cd: 'A', why: { strict: 'The specification’s one line out of a gate.', cdc: 'CellDesigner’s gate has one line out.' } },
     { id: 'process-on-line', key: 'beads', name: ['process on its line', 'processes on their line'], detect: 'beads', offered: { pd: 'menu', af: 'no', cd: 'no' },
       limits: { strict: 'refuse', cdc: 'undecided' }, pair: 'bead', cd: 'A' },
-    { id: 'circle', key: 'circles', name: ['circle', 'circles'], detect: 'circles', offered: { pd: 'menu', af: 'no', cd: 'no' },
+    { id: 'circle', key: 'circles', sel: 'members', name: ['circle', 'circles'], detect: 'circles', offered: { pd: 'menu', af: 'no', cd: 'no' },
       limits: { strict: 'refuse', cdc: 'undecided' }, pair: 'ring', cd: 'S', why: { cdc: 'Undecided until a map with circles, saved CellDesigner compatible, is opened in CellDesigner.' } },
     { id: 'tag', sign: 'tag', key: 'tags', name: ['tag', 'tags'], detect: 'tags', offered: { pd: 'palette', af: 'palette', cd: 'no' },
       limits: { cdc: 'refuse' }, cd: 'M', why: { cdc: 'CellDesigner has no tag or submap terminal.' } },
-    { id: 'terminal', key: 'terminals', name: ['submap terminal', 'submap terminals'], detect: 'terminals', offered: { pd: 'palette', af: 'palette', cd: 'no' },
+    { id: 'terminal', via: 'tag', key: 'terminals', name: ['submap terminal', 'submap terminals'], detect: 'terminals', offered: { pd: 'palette', af: 'palette', cd: 'no' },
       limits: { cdc: 'refuse' }, cd: 'M', why: { cdc: 'CellDesigner has no tag or submap terminal.' } },
     { id: 'delay', sign: 'delay', key: 'delays', name: ['delay', 'delays'], detect: 'delays', offered: { pd: 'no', af: 'palette', cd: 'no' },
       notOn: ['pd'], limits: { cdc: 'refuse' }, cd: 'A', why: { pd: 'A Process Description map takes no delay.', cdc: 'CellDesigner has no delay; the converter joins its input to its target.' } },
@@ -245,6 +252,9 @@
       limits: { cdc: { pd: 'refuse' } }, cd: 'S', why: { cdc: 'CellDesigner’s compartments hold no unit of information.' } },
     { id: 'state-variable-nucleic-acid', key: 'naStates', name: ['state variable on a nucleic acid feature', 'state variables on nucleic acid features'], detect: 'naStates',
       offered: { pd: 'menu', af: 'no', cd: 'no' }, limits: { cdc: { pd: 'refuse' } }, cd: 'M', why: { cdc: 'CellDesigner’s gene and RNA keep no state variable.' } },
+    { id: 'state-variable-complex', key: 'complexStates', name: ['state variable on a complex', 'state variables on complexes'], detect: 'complexStates',
+      offered: { pd: 'menu', af: 'no', cd: 'no' }, limits: { cdc: { pd: 'refuse' } }, cd: 'M', why: { cdc: 'CellDesigner’s complex keeps no SBGN state variable: the converter leaves it out.' } },
+    { id: 'icon-look', offered: { pd: 'menu', af: 'no', cd: 'no' }, cd: 'M', why: { cdc: 'A look of the drawing: CellDesigner draws icons its own way, the converter says so.' } },
     { id: 'complex-multimer', name: ['complex multimer', 'complex multimers'], offered: { pd: 'menu', af: 'no', cd: 'no' },
       limits: {}, cd: 'A', why: { cd: 'CellDesigner holds it as a complex homodimer.' } }
   ];
@@ -263,16 +273,21 @@
     return v.pd || v.af || null;
   }
   function limitRows(limit, lang) { return FEATURES.filter(function (r) { return r.key && says(r, limit, lang) === 'refuse'; }); }
-  // the palette signs a map's state takes away, { sign: reason }: ctx { cdc, strict, lang, pdKind } (pdKind: the map read as
-  // Process Description, whatever the tab, takes away what PD does not offer)
+  // the palette signs a map's state takes away, { sign: reason }: ctx { cdc, strict, lang, pdKind, lift } (pdKind: the map read as
+  // Process Description, whatever the tab, takes away what PD does not offer; lift { cdc, strict }: each limit's rows, by
+  // key, it does not hold on the map, as the map holds them already)
   function signsOff(ctx) {
-    var o = {};
+    var o = {}, kept = {}, up = function (l, r) { return !!(ctx.lift && ctx.lift[l] && r.key && ctx.lift[l][r.key]); };
+    FEATURES.forEach(function (r) {   // a sign kept by a row that draws it too (via) and that the map's limits lift (a submap terminal by the tag's sign)
+      if (r.via && ((ctx.cdc && says(r, 'cdc', ctx.lang) === 'refuse' && up('cdc', r)) || (ctx.strict && says(r, 'strict', ctx.lang) === 'refuse' && up('strict', r)))) kept[r.via] = true;
+    });
     FEATURES.forEach(function (r) {
       if (!r.sign) return;
       [r.sign].concat(r.also || []).forEach(function (sg) {
-        if (ctx.cdc && says(r, 'cdc', ctx.lang) === 'refuse') o[sg] = r.why && r.why.cdc || LIMITS.cdc;
+        if (kept[sg]) return;
+        if (ctx.cdc && says(r, 'cdc', ctx.lang) === 'refuse' && !up('cdc', r)) o[sg] = r.why && r.why.cdc || LIMITS.cdc;
         else if (ctx.pdKind && (r.notOn || []).indexOf('pd') >= 0) o[sg] = r.why && r.why.pd || 'Not in Process Description.';
-        else if (ctx.strict && says(r, 'strict', ctx.lang) === 'refuse') o[sg] = r.why && r.why.strict || LIMITS.strict;
+        else if (ctx.strict && says(r, 'strict', ctx.lang) === 'refuse' && !up('strict', r)) o[sg] = r.why && r.why.strict || LIMITS.strict;
       });
     });
     return o;
@@ -302,7 +317,8 @@
     ctx = ctx || {};
     var sets = ctx.sets || ['pd'], check = ctx.check || function () { return null; }, i, r, why;
     if (ARCS.indexOf(arc) < 0) return 'Not a line of the notation.';
-    if (sets.indexOf('strict') >= 0) sets = sets.filter(function (x) { return x !== 'reduced' && x !== 'fanout'; });   // the specification alone
+    var keep = sets.indexOf('keep-fanout') >= 0;   // the caller's fanout kept under strict: Strict SBGN in Settings lifted for a gate's several lines out on a map that has them (one break lifts one row)
+    if (sets.indexOf('strict') >= 0) sets = sets.filter(function (x) { return x !== 'reduced' && (x !== 'fanout' || keep); });   // the specification alone
     for (i = 0; i < RULES.refuse.length; i++) {
       r = RULES.refuse[i];
       if (!on(r, sets) || !fits(r, arc, from, to)) continue;

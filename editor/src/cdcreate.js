@@ -4,7 +4,7 @@ import { bx, liveOff, sizeOff, unshift } from './live.js';
 import { cdHo, cdJs, cdMk, cdNow, cdPicKeep, cdPicUrl, cdRebuild, nodePlaces } from './celldesigner.js';
 import { glyphMid, nodeCentre } from './geometry.js';
 import NT from '../../renderers/converter/notation.js';   // the notation's kinds and rules table, as on the SBGN maps (create.js ruleSays)
-import { picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
+import { limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep, annItem, field, pmap, ARCS, PAL_KEY, SS, SV, UI, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, hex, iconKeep, iconSpread, innermost, joinPack, keepLook, keepMapChoice, link, linkEnd, looksKept, mapCols, nameAt, origAll, pNow, pal, palBlocks, palDid, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, placedAt, propRows, styleRow, svAt, svDelete, svIcons, textsOf, tool, typeIn } from './create.js';
 
     // ---------- the CellDesigner palette (editor/src/cdcreate.js) ----------
     // The CellDesigner palette, writing the CellDesigner file directly: on a CellDesigner map with Settings, Editing on Full, the Edit
@@ -614,11 +614,15 @@ import { picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep,
       if (r === 'gate') { var g = cdGateOf(i); return g ? NT.nodeKind('celldesigner', 'BOOLEAN_LOGIC_GATE_' + g.kind) : null; }
       return r === 'epn' && (c = cdClsOf(nodes2[i].id)) ? NT.nodeKind('celldesigner', c[0]) : null;
     }
-    // the table's answer for a line of class cls from s to t; held: the line being moved is a reduced notation reaction
-    function cdAsk(cls, s, t, held) {
+    // the table's answer for a line of class cls from s to t; held: the line being moved is a reduced notation reaction.
+    // Settings' Strict SBGN holds here too (notation matrix finding 14): new reduced notation and a phenotype as a
+    // reaction's reactant, modifier or product refused, unless the map already holds such lines (one break lifts one
+    // row, create.js limitOn). o (cdBreaks): { sets } in place of the palette's, the map's own lines' checks left out
+    function cdAsk(cls, s, t, held, o) {
       var ks = cdNt(s), kt = cdNt(t);
       if (!ks || !kt) return null;
-      return NT.allowed(cls, ks, kt, { sets: ['pd'].concat(cdStrict() ? [] : ['reduced']), held: !!held, check: function (c) {
+      var st = !o && limitOn('sbgn', 'lines'), sets = o ? o.sets : ['pd'].concat(cdStrict() ? [] : ['reduced'], st ? ['strict'] : []);
+      var no = NT.allowed(cls, ks, kt, { sets: sets, held: !!held, check: o ? function () { return null; } : function (c) {
         if (c === 'oneInput') { var g = cdGateOf(t); return g && g.inputs && g.inputs.length ? 'A NOT gate has one input, and this one has it.' : null; }
         if (c === 'already' && t >= 0 && cdRole(t) === 'proc' && NT.MODS.indexOf(cls) >= 0) {   // the same modifier of the same species on that reaction
           var A = cdAbout(cdRid(t)), al = nodes2[s].id;
@@ -626,6 +630,24 @@ import { picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep,
         }
         return null;   // a gate's one line out is made with it; CellDesigner checks no reversible reaction
       } });
+      if (no && st && !NT.allowed(cls, ks, kt, { sets: ['pd'].concat(cdStrict() ? [] : ['reduced']), held: !!held, check: function () { return null; } })) no = no.replace(/\.$/, '') + ' (Strict SBGN is set in Settings, Preferred environment).';   // refused by the limit alone: say so
+      return no;
+    }
+    // what a CellDesigner map holds beyond Strict SBGN, for create.js mapBreaks through the format's object (line.breaks):
+    // its lines the table refuses under strict that it allows without, by line id, once per file; asked only while
+    // Settings sets Strict SBGN. CellDesigner compatible and Process Description only mean nothing on a CellDesigner map
+    var cdBrMemo;
+    function cdBreaks() {
+      if (!(V.within || {}).sbgn || !shared.cd) return {};
+      if (cdBrMemo && cdBrMemo[0] === shared.cd.now) return cdBrMemo[1];
+      var L = [], free = { sets: ['pd', 'reduced'] }, strict = { sets: ['pd', 'strict'] };
+      edges2.forEach(function (e, k) {
+        var a = cdLineAsk(k, 1, e.t, function (cls, s, t) { return cdAsk(cls, s, t, false, free); }), b = cdLineAsk(k, 1, e.t, function (cls, s, t) { return cdAsk(cls, s, t, false, strict); });
+        if (a === null && typeof b === 'string') L.push(e.id);
+      });
+      var b = { sbgn: L.length > 0, cdc: false, pdo: false, delays: 0, lang: 'pd', pdKind: false, in: { sbgn: { lines: L }, cdc: {}, pdo: {} } };
+      cdBrMemo = [shared.cd.now, b];
+      return b;
     }
     function cdSays(h, a, b) {   // cdKind0's answer h for a line from a to b, put to the table
       if (h.rx) return cdAsk('consumption', a, -1) || cdAsk('production', -1, b);
@@ -639,20 +661,21 @@ import { picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep,
     // square in place): the table's answer for the line as it would be. A reduced notation reaction asked between its two
     // species; any other reaction drawn without a square (cd_edit FULL: a transcriptional activation, a heterodimer
     // association, ...) left as it is, the table having no kind for its single line
-    function cdMoveSays(k, end, i) {
+    function cdMoveSays(k, end, i) { return cdLineAsk(k, end, i, cdAsk); }
+    function cdLineAsk(k, end, i, ask) {   // ask(cls, s, t, held): the table's answer (cdAsk), or another question of the line as it would be (cdBreaks); undefined: no kind for it
       var e = edges2[k], m = e.id.match(/^(.*)\|(a|b|[rpm])(\d*)$/), A = m && cdAbout(m[1]);
-      if (!A) return null;
+      if (!A) return undefined;
       var sq = nodes2.some(function (n) { return n.id === m[1] + '|proc'; });
       if (!sq) {
-        if (!NT.reducedType('celldesigner', A.type)) return null;
+        if (!NT.reducedType('celldesigner', A.type)) return undefined;
         var ea = edges2.filter(function (q) { return q.id === m[1] + '|a'; })[0], eb = edges2.filter(function (q) { return q.id === m[1] + '|b'; })[0];
         var was = end ? e.t : e.s, ends = [ea ? ea.s : null, eb ? eb.t : ea ? ea.t : null].map(function (x) { return x === was ? i : x; });
-        if (ends[0] == null || ends[1] == null) return null;
+        if (ends[0] == null || ends[1] == null) return undefined;
         var pic = function (x) { var q = cdNt(x); return !!q && q.kind === 'phenotype'; };   // held while its source stays the same sort (a species; a phenotype)
-        return cdAsk(NT.arcKind('celldesigner', A.type), ends[0], ends[1], !ea || pic(ea.s) === pic(ends[0]));
+        return ask(NT.arcKind('celldesigner', A.type), ends[0], ends[1], !ea || pic(ea.s) === pic(ends[0]));
       }
       var cls = m[2] === 'm' ? NT.arcKind('celldesigner', A.mods[+m[3]]) : /^[ar]$/.test(m[2]) ? 'consumption' : 'production';   // a modifier: its species' end (a gate's line stays, takes0)
-      return cls ? cdAsk(cls, end ? e.s : i, end ? i : e.t) : null;
+      return cls ? ask(cls, end ? e.s : i, end ? i : e.t) : undefined;
     }
     function cdKind0(a, b, P, want) {
       if (b < 0) return null;
@@ -2558,4 +2581,4 @@ import { picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep,
     }
 
     export function __start() { __run1(); __run2(); __run3(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run12(); __run13(); __run14(); __run15(); __run16(); __run17(); __run18(); __run19(); __run20(); __run20b(); __run21(); __run22(); __run23(); __run24(); __run25(); __run27(); __run28(); __run29(); __run30(); __run31(); __run32(); __run63(); __run64(); __run33(); __run65(); }   // the part's statements, in their order
-    export { CD_DEF_KEY, cdSitesOk, cdSitesOn, cdSitesSet, CD_GATE, cdBgItems, cdCardDown, cdCheck, cdClick, cdClsOf, cdDeleteItem, cdDragGate, cdFeat, cdFill, cdFront, cdGateMarks, cdGateOf, cdGhost, cdHow, cdInfo, cdItems, cdKind, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMake, cdMoveSays, cdNameDown, cdNameOf, cdOnLine, cdOverMarks, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen, PF_CD };
+    export { CD_DEF_KEY, cdBreaks, cdSitesOk, cdSitesOn, cdSitesSet, CD_GATE, cdBgItems, cdCardDown, cdCheck, cdClick, cdClsOf, cdDeleteItem, cdDragGate, cdFeat, cdFill, cdFront, cdGateMarks, cdGateOf, cdGhost, cdHow, cdInfo, cdItems, cdKind, cdLineAt, cdLink, cdLinkMarks, cdLiveEnds, cdMake, cdMoveSays, cdNameDown, cdNameOf, cdOnLine, cdOverMarks, cdPal, cdRename, cdRole, cdSsTyped, cdStartOk, cdSvDelete, cdSvFar, cdSvList, cdSvMove, cdSvOpen, PF_CD };
