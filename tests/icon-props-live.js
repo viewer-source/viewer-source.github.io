@@ -9,7 +9,9 @@
 //   4. Back to default: the size a new one has on the map, the colours kept;
 //   5. a unit of information: its rows too, its fill set and written;
 //   6. the page opened again (no token): the icons as set, from this browser, the rows showing them;
-//   7. a CellDesigner map: a residue selected shows no rows.
+//   7. a CellDesigner map: a residue selected shows no rows;
+//   8. clones: the map's other PFKFB2 (n24, a copy of n23) gets each look set on n23's state variable and unit too, in
+//      the same undo step (sbcreate.js iconTwins).
 // Nothing is saved to GitHub (no token). No script error.
 //   node tests/icon-props-live.js [base address] [--local]   (--local: the editor and renderers of the working tree routed into the page)
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
@@ -17,7 +19,7 @@ var { chromium } = require('playwright'), fs = require('fs'), path = require('pa
 var base = process.argv[2] && process.argv[2][0] !== '-' ? process.argv[2] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0;
 var t0 = Date.now(), ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '') + '  (' + Math.round((Date.now() - t0) / 1000) + ' s)'); };
-var MAP = 'test-glycolysis-sbgn', MM = 'n23', SVI = 'n23_sv0', UII = 'n23_ui0', CDMAP = 'test-glycolysis-celldesigner';
+var MAP = 'test-glycolysis-sbgn', MM = 'n23', SVI = 'n23_sv0', UII = 'n23_ui0', SV2 = 'n24_sv0', UI2 = 'n24_ui0', CDMAP = 'test-glycolysis-celldesigner';
 var ROWS = ['ifont', 'itcol', 'iw', 'ih', 'ifill', 'iline', 'iwidth'];
 (async function () {
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errs = [];
@@ -91,12 +93,17 @@ var ROWS = ['ifont', 'itcol', 'iw', 'ih', 'ifill', 'iline', 'iwidth'];
     ok('2. ' + k + ': the icon still selected, its rows showing it', s2 && s2.id === MM && (await shown('.m2-ed-picon')) && (await vals())[k].toLowerCase() === SETS[n][1], JSON.stringify(await vals()));
     if (n === SETS.length - 1) {
       await undo();
-      ok('2. ' + k + ': one undo takes it back', (await now()) === before);
+      ok('2. ' + k + ': one undo takes it back, on the copy too', (await now()) === before);
       await redo();
       ok('2. ' + k + ': redone', (await now()) === after);
       if (!(await sel())) await pick(SVI);
     }
   }
+  // 8. clones: the copy's state variable has every look set
+  var t8 = await now(), c8 = bbox(t8, SV2);
+  ok('8. the copy\'s state variable: the size set', c8 && Math.abs(c8[2] - 30) < 0.01 && Math.abs(c8[3] - 20) < 0.01, JSON.stringify(c8));
+  ok('8. the copy\'s state variable: fill, border, text colour', hasAttr(t8, SV2, 'fill', '#FFEECC') && hasAttr(t8, SV2, 'stroke', '#AA0000') && hasAttr(t8, SV2, 'font-color', '#0000FF'), styled(t8, SV2).join(' ').slice(0, 300));
+  ok('8. the copy\'s state variable: border width, font size', styled(t8, SV2).some(function (s) { return /stroke-width="2(\.0+)?"/.test(s) && /font-size="12(\.0+)?"/.test(s); }), styled(t8, SV2).join(' ').slice(0, 300));
   // 3. limits
   await type('iwidth', '50');
   ok('3. Border width 50: 20, silently', (await vals()).iwidth === '20' && styled(await now(), SVI).some(function (s) { return /stroke-width="20(\.0+)?"/.test(s); }), (await vals()).iwidth);
@@ -113,12 +120,15 @@ var ROWS = ['ifont', 'itcol', 'iw', 'ih', 'ifill', 'iline', 'iwidth'];
   var t4 = await now(), q4 = bbox(t4, SVI);
   ok('4. Back to default: a new one\'s size (not the 30 by 20 set)', q4 && !(Math.abs(q4[2] - 30) < 0.01 && Math.abs(q4[3] - 20) < 0.01) && Math.abs(+(await vals()).iw - q4[2]) < 0.02, JSON.stringify(q4));
   ok('4. its colours kept', hasAttr(t4, SVI, 'fill', '#FFEECC') && hasAttr(t4, SVI, 'stroke', '#AA0000'));
+  var c4 = bbox(t4, SV2);
+  ok('8. Back to default on the copy too: its size as the icon\'s', c4 && Math.abs(c4[2] - q4[2]) < 0.01 && Math.abs(c4[3] - q4[3]) < 0.01, JSON.stringify([c4, q4]));
   // 5. a unit of information
   await pick(UII);
   var s5 = await sel();
   ok('5. the unit of information selected: its rows', s5 && s5.id === MM && (await shown('.m2-ed-picon')), JSON.stringify(s5));
   await type('ifill', '#ccffcc');
   ok('5. its fill written', hasAttr(await now(), UII, 'fill', '#CCFFCC'));
+  ok('8. the copy\'s unit of information (the same text) too', hasAttr(await now(), UI2, 'fill', '#CCFFCC'));
   // 6. opened again: as set, from this browser
   var t6 = await now();
   await page.waitForTimeout(6000);   // the editor's save to this browser

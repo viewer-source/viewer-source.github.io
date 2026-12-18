@@ -72,9 +72,21 @@ import { liveOff, sizeOff } from './live.js';
       return iconMemo[2];
     }
     function sbIconSet(i, q, o) {   // o: { w, h, fill, line, width, text, font }, any of them; null: Back to default (its size); one undo step, the icon kept selected
-      var id = nodes2[i].id, t2 = sbJs.iconProps(shared.text, id, q[4], q[3], o, sbO());
+      var id = nodes2[i].id, t2 = sbJs.iconProps(shared.text, id, q[4], q[3], o, sbO()), ids = [id];
+      iconTwins(i, q).forEach(function (w) { var t3 = sbJs.iconProps(t2, w[0], w[1], q[3], o, sbO()); if (t3 !== t2) { t2 = t3; ids.push(w[0]); } });
       if (t2 === shared.text) return false;
-      return commit(t2, { name: o ? 'icon properties' : 'icon size', ids: [id], quiet: true });
+      return commit(t2, { name: o ? 'icon properties' : 'icon size', ids: ids, quiet: true });
+    }
+    // the same icon on node i's copies (svCopies), as [copy id, index among its kind]: a state variable's twin by svTwin
+    // (its variable, else its place), a unit of information the copy's one unit with the same text (none when several
+    // or none have it)
+    function iconTwins(i, q) {
+      var r = svR(i, q);
+      return svCopies(nodes2[i].id).map(function (c) {
+        if (q[3] === SV) return [c, svTwin(c, q[0], r)];
+        var us = svList(svIdx(c)).filter(function (u) { return u[3] === UI && u[0] === q[0]; });
+        return [c, us.length === 1 ? us[0][4] : -1];
+      }).filter(function (w) { return w[1] >= 0; });
     }
     // an SBGN-ML file that is Activity Flow as it was opened (the palette's start when the map has no choice kept)
     function sbFileAf() { return !!shared.sb && sbJs.isAf(shared.sb.base); }

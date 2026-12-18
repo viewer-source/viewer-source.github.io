@@ -10,7 +10,9 @@
 //   3. each icon set reads back with what was set, and every other icon of the map as it was (an icon's own look
 //      changes no other: the reader takes a glyph's first text size and outline width for icons with none of their own);
 //   4. Back to default (iconProps(..., null)) gives each a new icon's size on the map (a state variable of the same
-//      text made on the same glyph, a unit's box), written and read back so.
+//      text made on the same glyph, a unit's box), written and read back so;
+//   5. clones: a copy of the made macromolecule (the same label, state variable and unit) given the same looks, as the
+//      editor gives a copy's twin icons (sbcreate.js iconTwins): both read back with them, through 1 to 4 as the others.
 //   node tests/sbgn-icon-props.js [SBGN-ML files or folders ...]   (default: test-maps/sbgn-ml, maps, downloads)
 var fs = require('fs'), path = require('path'), os = require('os');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
@@ -25,7 +27,9 @@ var copied = function (p) { var d = path.join(here, 'downloads'), b = path.basen
   else if (/\.(sbgn|nwt)$/.test(p) && !/-sbgnml\.sbgn$/.test(p) && !copied(p)) files.push(p);
 });
 var Y = 'http://www.yworks.com/xml/graphml';
-function draw(g) { return yr.render(g, { DOMParser: DP }).svg; }
+// clone markers left out: the reader draws them on a map that shows them, the editor's GraphML holds none for the copy
+// made here (5.)
+function draw(g) { return yr.render(g, { DOMParser: DP }).svg.replace(/<g class="sbgn-clone">[\s\S]*?<\/g>/g, ''); }
 // a place written to 4 decimals in the file and read back as a ratio of its glyph's box may differ from the editor's in
 // the 4th decimal: drawings compared number by number to 0.002
 function sameDrawing(a, b) {
@@ -77,6 +81,11 @@ files.forEach(function (f, i) {
   g2 = se.unit(g2, 'iconmade', 'ct:x', opt);
   put(['iconmade', 'StateVariable', 0], { fill: '#FFEECC', line: '#00AA00', width: 3, text: '#FF0000', font: 11 });
   put(['iconmade', 'UnitOfInformation', 0], UI);
+  g2 = se.add(g2, { id: 'iconcopy', cls: 'macromolecule', label: 'Icons made', box: [Math.round(right + 100), Math.round(top + D.h + 60), D.w, D.h], fill: D.fill, font: D.font }, opt);
+  g2 = se.state(g2, 'iconcopy', 'P', -0.25, -0.5, opt);
+  g2 = se.unit(g2, 'iconcopy', 'ct:x', opt);
+  put(['iconcopy', 'StateVariable', 0], { fill: '#FFEECC', line: '#00AA00', width: 3, text: '#FF0000', font: 11 });
+  put(['iconcopy', 'UnitOfInformation', 0], UI);
   var s2 = se.write(s, g2, opt), p2 = path.join(tmp, i + path.extname(f));
   fs.writeFileSync(p2, s2);
   made.push({ f: f, s: s, g: g, g2: g2, s2: s2, p2: p2, want: want });
