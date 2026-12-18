@@ -245,26 +245,28 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // map text): beyond Strict SBGN a line the notation's rules refuse (on a PD map reduced notation and what CellDesigner
     // allows beyond the specification: notation.js, the set strict), a logic gate with several lines out, a process on
     // its line, a circle, on an AF map an equivalence operator; beyond Process Description only a line of reduced
-    // notation; beyond CellDesigner compatible a logic gate with several lines out, a tag, a submap's terminal or a delay
-    // (EXTENDED). { sbgn, cdc, pdo } whether it breaks each, delays their count, lang the notation, pdKind the map read
+    // notation; beyond CellDesigner compatible a logic gate with several lines out, a tag, a submap's terminal, a delay and
+    // the units CellDesigner holds nowhere: each limit's rows of notation.js FEATURES, by their detectors.
+    // { sbgn, cdc, pdo } whether it breaks each, delays their count, lang the notation, pdKind the map read
     // as PD (not by the tab), and in has the items by kind, node and line ids (the line under the limits)
     var brMemo;
     function mapBreaks() {
       if (!shared.text || !shared.F || shared.F.line) return {};   // a CellDesigner map keeps its own palette (cdcreate.js)
       var lang = mapLang();
       if (brMemo && brMemo[0] === shared.text && brMemo[2] === lang) return brMemo[1];
-      var S = { lines: [], arcs: [], beads: [], circles: [], equivalences: [] }, C = { arcs: [], tags: [], terminals: [], delays: [], units: [], naStates: [] }, P = { lines: [] }, outs = {}, arc = {};
+      // the detectors, each the items of one kind a map holds (notation.js FEATURES names them), then each limit's rows
+      var D = { strictLines: [], reducedLines: [], gateFanout: [], beads: [], circles: [], equivalences: [], tags: [], terminals: [], delays: [], cdUnits: [], naStates: [] }, outs = {}, arc = {};
       brMemo = [shared.text, {}, lang];   // the checks' own reasons ask within() again while this runs
-      try { (shared.F.circles && shared.F.circles.read() || []).forEach(function (c) { S.circles.push(c.m || []); }); } catch (e) {}
-      try { if (shared.text.indexOf('style.bead') >= 0 && sbJs && sbJs.beadIds) S.beads = sbJs.beadIds(shared.text).slice(); } catch (e) {}
+      try { (shared.F.circles && shared.F.circles.read() || []).forEach(function (c) { D.circles.push(c.m || []); }); } catch (e) {}
+      try { if (shared.text.indexOf('style.bead') >= 0 && sbJs && sbJs.beadIds) D.beads = sbJs.beadIds(shared.text).slice(); } catch (e) {}
       nodes2.forEach(function (n, i) {
-        if (roleOf(i) === 'tag') (n.sub != null ? C.terminals : C.tags).push(n.id);
-        var k = ntKind(i); if (k && k.kind === 'gate' && k.cls === 'delay') C.delays.push(n.id);
-        if (lang === 'af' && k && k.kind === 'gate' && k.cls === 'equivalence') S.equivalences.push(n.id);   // AF has no equivalence operator
+        if (roleOf(i) === 'tag') (n.sub != null ? D.terminals : D.tags).push(n.id);
+        var k = ntKind(i); if (k && k.kind === 'gate' && k.cls === 'delay') D.delays.push(n.id);
+        if (k && k.kind === 'gate' && k.cls === 'equivalence') D.equivalences.push(n.id);
       });
-      if (lang !== 'af') cdBeyond(C);
+      if (lang !== 'af') cdBeyond(D);
       edges2.forEach(function (e) { var ks = ntKind(e.s); if (ks && ks.kind === 'gate') (outs[e.s] = outs[e.s] || []).push(e.id); });
-      Object.keys(outs).forEach(function (g) { if (outs[g].length > 1) outs[g].forEach(function (id) { arc[id] = 1; S.arcs.push(id); C.arcs.push(id); }); });
+      Object.keys(outs).forEach(function (g) { if (outs[g].length > 1) outs[g].forEach(function (id) { arc[id] = 1; D.gateFanout.push(id); }); });
       edges2.forEach(function (e, j) {
         var ks = ntKind(e.s), kt = ntKind(e.t);
         if (arc[e.id] || !ks || !kt || !edges2[j]) return;
@@ -272,31 +274,34 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         var base = lang === 'af' ? ['af'] : ['pd'];   // the map's own notation
         var free = NT.allowed(cls, ks, kt, { sets: base.concat(lang === 'af' ? [] : ['reduced'], ['fanout']), check: noGate });   // what the editor draws with no limit
         if (free) return;
-        if (NT.allowed(cls, ks, kt, { sets: base.concat(['strict']), check: noGate })) S.lines.push(e.id);
-        if (lang === 'pd' && NT.allowed(cls, ks, kt, { sets: ['pd', 'fanout'], check: noGate })) P.lines.push(e.id);   // reduced notation: beyond Process Description only
+        if (NT.allowed(cls, ks, kt, { sets: base.concat(['strict']), check: noGate })) D.strictLines.push(e.id);
+        if (lang === 'pd' && NT.allowed(cls, ks, kt, { sets: ['pd', 'fanout'], check: noGate })) D.reducedLines.push(e.id);   // reduced notation: beyond Process Description only
+      });
+      var IN = {};
+      [['sbgn', 'strict'], ['cdc', 'cdc'], ['pdo', 'pdo']].forEach(function (q) {
+        var o = IN[q[0]] = {};
+        NT.FEATURES.forEach(function (r) { if (r.key && (NT.says(r, q[1], 'pd') === 'refuse' || NT.says(r, q[1], 'af') === 'refuse')) o[r.key] = o[r.key] || []; });   // every key the limit can name in either notation, empty or not
+        NT.limitRows(q[1], lang).forEach(function (r) { o[r.key] = o[r.key].concat(D[r.detect]); });
       });
       var any = function (o) { return Object.keys(o).some(function (k) { return o[k].length > 0; }); };
-      var b = { sbgn: any(S), cdc: any(C), pdo: any(P), delays: C.delays.length, lang: lang, pdKind: mapPdKind(), in: { sbgn: S, cdc: C, pdo: P } };
+      var b = { sbgn: any(IN.sbgn), cdc: any(IN.cdc), pdo: any(IN.pdo), delays: D.delays.length, lang: lang, pdKind: mapPdKind(), in: IN };
       brMemo = [shared.text, b, lang];
       return b;
     }
     // the auxiliary units an SBGN-ML map holds that CellDesigner cannot (notes/notation-matrix/units, findings 36 and 39;
     // measured through the converter and seen in CellDesigner 4.4.2): a state variable on a nucleic acid
-    // feature, a unit of information on a compartment; into C by node id, one per icon
-    function cdBeyond(C) {
+    // feature, a unit of information on a compartment; into the detectors D (cdUnits, naStates) by node id, one per icon
+    function cdBeyond(D) {
       var res = null;
       nodes2.forEach(function (n, i) {
         var na = !n.comp && n.shape.kind === 'NucleicAcidFeature';
         if (!na && !n.comp) return;
-        svList(i, res || (res = svIcons())).forEach(function (q) { if (q[3] === (na ? SV : UI)) (na ? C.naStates : C.units).push(n.id); });
+        svList(i, res || (res = svIcons())).forEach(function (q) { if (q[3] === (na ? SV : UI)) (na ? D.naStates : D.cdUnits).push(n.id); });
       });
     }
     // the line under the limits (book/settings-logic.md, decision 6): a limit ticked, in Settings or as the map's own tick,
     // on a map that holds what it does not allow, named by kind and count, with Select them; nothing greyed, nothing removed
-    function limWords() { return { lines: ['line', 'lines'], arcs: ['demerging arc', 'demerging arcs'], beads: ['process on its line', 'processes on their line'],
-      circles: ['circle', 'circles'], tags: ['tag', 'tags'], terminals: ['submap terminal', 'submap terminals'], delays: ['delay', 'delays'],
-      equivalences: ['equivalence operator', 'equivalence operators'], units: ['unit of information', 'units of information'],
-      naStates: ['state variable on a nucleic acid feature', 'state variables on nucleic acid features'] }; }
+    function limWords() { var W = {}; NT.FEATURES.forEach(function (r) { if (r.key && !W[r.key]) W[r.key] = r.name; }); return W; }   // by key, in the table's order
     function limLines() {
       var b = mapBreaks(), w = V.within || {}, out = [];
       if (!b.in) return out;
@@ -309,9 +314,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         });
         if (parts.length) out.push({ key: key, text: 'This map holds what ' + name + ' does not allow: ' + parts.join(', ') + '.', n: n, e: e });
       };
-      if (w.sbgn || mapStrict()) one('sbgn', 'Strict SBGN');
-      else if (mapPdo() && b.lang === 'pd') one('pdo', 'Process Description only');
-      if (w.cdc || mapCdc()) one('cdc', 'CellDesigner compatible');
+      if (w.sbgn || mapStrict()) one('sbgn', NT.LIMITS.strict);
+      else if (mapPdo() && b.lang === 'pd') one('pdo', NT.LIMITS.pdo);
+      if (w.cdc || mapCdc()) one('cdc', NT.LIMITS.cdc);
       return out;
     }
     var limShown;
@@ -437,18 +442,16 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function palKey() { return palLangNow() === 'pd' ? 'pd' : palLookNow() + (protOn ? 'P' : ''); }
     // CellDesigner compatible, the palette's tick box above Strict SBGN (an SBGN-ML map's file, cd-compatible, as its other
     // limits; else per map in this browser, palSet.cdc, a map with no choice of its own taking Settings' New maps start
-    // with; undone as a setting or as a change of the map): ticked, the palette offers only what CellDesigner can hold; unticked, the palette adds the tag (and
-    // the submap's terminals) and AF's delay (CellDesigner has no delay, the converter joins its input to its target; the
+    // with; undone as a setting or as a change of the map): ticked, the palette offers only what CellDesigner can hold (notation.js FEATURES, the rows CellDesigner compatible
+    // refuses); unticked, the palette adds the tag (and the submap's terminals) and AF's delay (CellDesigner has no delay, the converter joins its input to its target; the
     // equivalence stays, written as CellDesigner's unknown gate); a missing key reads unticked. What a map already holds is never changed by it. Not shown on
     // a CellDesigner map, whose palette is CellDesigner's own
-    var EXTENDED;
-    function __run8() {   // run at start, in order (__start)
-    EXTENDED = { tag: 1, delay: 1 };
-    }
     function compat() { return !!within().cdc || mapCdc(); }   // Environment CellDesigner compatible holds it
-    // what the palette takes away from a set: CellDesigner compatible the EXTENDED signs; a Process Description map the
-    // delay, whatever the tab (Activity Flow's alone); Strict SBGN the equivalence operator from Activity Flow's signs
-    function palOff() { var o = compat() ? Object.assign({}, EXTENDED) : {}; if (mapPdKind()) o.delay = 1; if (sbgnStrict() && mapLang() === 'af') o.equivalence = 1; return o; }
+    // what the palette takes away from a set (notation.js signsOff): CellDesigner compatible the signs it refuses; a Process
+    // Description map the delay, whatever the tab (Activity Flow's alone); Strict SBGN the equivalence operator from
+    // Activity Flow's signs
+    function palOff() { return NT.signsOff({ cdc: compat(), strict: sbgnStrict(), lang: mapLang(), pdKind: mapPdKind() }); }
+    function cdcNo(id) { return compat() && NT.says(NT.feature(id), 'cdc', mapLang()) === 'refuse'; }   // a right-click offer CellDesigner compatible takes away (FEATURES)
     function palSet0(set) { var o = palOff(); return Object.keys(o).length ? set.map(function (g) { return [g[0], g[1].filter(function (q) { return !o[q[0]]; }), g[2]]; }) : set; }
     // the tick box's state lives in the file: on opening, ticked when the map's protein activities all
     // carry the protein's unit, unticked when none or some do; read again after every change where they all agree (an
@@ -1355,7 +1358,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (sbJs.ENTITIES.indexOf(eb) >= 0) {
         var eid = nodes2[k].id, eout = [], emulti = isMulti(k), ek = k;
         if (eb === 'macromolecule') eout.push(['Add state variable', function () { makeState(P); }], ['Add unit of information', function () { makeUnit(eid); }]);
-        if (eb === 'nucleic acid feature' && !compat()) eout.push(['Add state variable', function () { makeState(P, ek); }]);   // SBGN's, not CellDesigner's (its gene and RNA keep none)
+        if (eb === 'nucleic acid feature' && !cdcNo('state-variable-nucleic-acid')) eout.push(['Add state variable', function () { makeState(P, ek); }]);   // SBGN's, not CellDesigner's (its gene and RNA keep none)
         if (eb === 'nucleic acid feature') eout.push(['Add unit of information', function () { makeUnit(eid); }],   // the conceptual types offered
           ['Add unit of information ct:mRNA', function () { makeUnit(eid, 'ct:mRNA'); }], ['Add unit of information ct:gene', function () { makeUnit(eid, 'ct:gene'); }]);
         if (eb === 'simple chemical') eout.push(['Add unit of information', function () { makeUnit(eid); }]);   // no state variable (SBGN PD 2.3.2); CellDesigner draws one, a multimer's too
@@ -1408,7 +1411,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
         })]] : [];
         if (sm[1]) its.push(['Bring forward', function () { go(sbJs.restack(shared.text, cid, 1)); }]);
         if (sm[0]) its.push(['Send backward', function () { go(sbJs.restack(shared.text, cid, -1)); }]);
-        if (sbOn() && palOn() && !afKind() && !compat()) its.push(['Add unit of information', function () { makeUnit(cid); }]);   // SBGN's (2.3.1), CellDesigner's compartments keep none (cdBeyond)
+        if (sbOn() && palOn() && !afKind() && !cdcNo('unit-elsewhere')) its.push(['Add unit of information', function () { makeUnit(cid); }]);   // SBGN's (2.3.1), CellDesigner's compartments keep none (cdBeyond)
         if (its.length) return its;
       }
       return null;
@@ -3682,5 +3685,5 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function stdScale() { var D = sbJs.defaults(srcEd(), null, 'process'); return D.w0 / sbJs.SIZE.process[0]; }   // the map's scale (sbgn_edit.defaults)
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
-    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run8(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run65(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
+    export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run65(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
     export { countOff, multiOk, picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };

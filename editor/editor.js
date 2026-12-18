@@ -1381,12 +1381,208 @@
             { id: "equivalence-entities", sets: ["house"], arc: ["logic arc"], from: ["gate:equivalence"], to: ["gate"], no: "An equivalence joins entities only.", spec: "2.9.4" },
             { id: "into-equivalence", sets: ["house"], arc: ["logic arc"], from: ["gate"], to: ["gate:equivalence"], no: "An equivalence joins entities only.", spec: "2.9.4" },
             { id: "equivalence-line", sets: ["house"], arc: MODS2, from: ["gate:equivalence"], to: ["*"], no: "An equivalence\u2019s line goes to an entity.", spec: "2.9.4" }
-          ],
-          palette: [
-            { sign: "tag", sets: ["cd"], no: "CellDesigner has no tag or submap terminal." },
-            { sign: "delay", sets: ["cd"], no: "CellDesigner has no delay; the converter joins its input to its target." }
           ]
         };
+        var LIMITS = { strict: "Strict SBGN", cdc: "CellDesigner compatible", pdo: "Process Description only" };
+        var ENTITY = { pd: "palette", af: "palette", cd: "palette" };
+        var FEATURES = [
+          { id: "macromolecule", sign: "macromolecule", offered: ENTITY, cd: "K" },
+          { id: "simple-chemical", sign: "simple chemical", offered: ENTITY, cd: "K" },
+          { id: "nucleic-acid-feature", sign: "nucleic acid feature", offered: ENTITY, cd: "K" },
+          { id: "unspecified-entity", sign: "unspecified entity", offered: ENTITY, cd: "K" },
+          { id: "complex", sign: "complex", offered: ENTITY, cd: "K" },
+          { id: "perturbing-agent", sign: "perturbing agent", offered: ENTITY, cd: "A", why: { cd: "written as a phenotype with a note" } },
+          { id: "empty-set", sign: "source and sink", offered: { pd: "palette", af: "no", cd: "palette" }, cd: "K" },
+          { id: "activity", sign: "activity", offered: { pd: "no", af: "palette", cd: "no" }, cd: "S", why: { cdc: "An Activity Flow map is not counted by CellDesigner compatible: CellDesigner has no Activity Flow." } },
+          { id: "phenotype", sign: "phenotype", offered: ENTITY, cd: "K" },
+          { id: "compartment", sign: "compartment", offered: { pd: "palette", af: "palette", cd: "palette" }, cd: "K" },
+          { id: "process", sign: "process", offered: { pd: "palette", af: "no", cd: "palette" }, cd: "K" },
+          { id: "omitted-process", sign: "omitted process", offered: { pd: "palette", af: "no", cd: "palette" }, cd: "K" },
+          { id: "uncertain-process", sign: "uncertain process", offered: { pd: "palette", af: "no", cd: "palette" }, cd: "K" },
+          { id: "association", offered: { pd: "tick", af: "no", cd: "file" }, limits: { strict: "independent", cdc: "independent" }, pair: "bind", cd: "K" },
+          { id: "gate", sign: "and", also: ["or", "not"], offered: { pd: "palette", af: "palette", cd: "palette" }, cd: "K" },
+          { id: "submap", sign: "submap", offered: { pd: "palette", af: "palette", cd: "no" }, cd: "A", why: { cd: "a phenotype with a notes line" } },
+          {
+            id: "beyond-lines",
+            key: "lines",
+            name: ["line", "lines"],
+            detect: "strictLines",
+            offered: { pd: "palette", af: "palette", cd: "palette" },
+            limits: { strict: "refuse" },
+            cd: "A",
+            why: { strict: "A line the notation\u2019s own rules refuse (reduced notation, what CellDesigner allows beyond SBGN)." }
+          },
+          {
+            id: "reduced-notation",
+            key: "lines",
+            name: ["line", "lines"],
+            detect: "reducedLines",
+            offered: { pd: "palette", af: "no", cd: "palette" },
+            limits: { strict: { pd: "hold" }, cdc: "independent", pdo: { pd: "refuse" } },
+            pair: "rn",
+            cd: "A",
+            why: { pdo: "A line between entities (reduced notation)." }
+          },
+          {
+            id: "demerging-arcs",
+            key: "arcs",
+            name: ["demerging arc", "demerging arcs"],
+            detect: "gateFanout",
+            offered: { pd: "palette", af: "palette", cd: "no" },
+            limits: { strict: "refuse", cdc: "refuse" },
+            pair: "fan",
+            cd: "A",
+            why: { strict: "The specification\u2019s one line out of a gate.", cdc: "CellDesigner\u2019s gate has one line out." }
+          },
+          {
+            id: "process-on-line",
+            key: "beads",
+            name: ["process on its line", "processes on their line"],
+            detect: "beads",
+            offered: { pd: "menu", af: "no", cd: "no" },
+            limits: { strict: "refuse", cdc: "undecided" },
+            pair: "bead",
+            cd: "A"
+          },
+          {
+            id: "circle",
+            key: "circles",
+            name: ["circle", "circles"],
+            detect: "circles",
+            offered: { pd: "menu", af: "no", cd: "no" },
+            limits: { strict: "refuse", cdc: "undecided" },
+            pair: "ring",
+            cd: "S",
+            why: { cdc: "Undecided until a map with circles, saved CellDesigner compatible, is opened in CellDesigner." }
+          },
+          {
+            id: "tag",
+            sign: "tag",
+            key: "tags",
+            name: ["tag", "tags"],
+            detect: "tags",
+            offered: { pd: "palette", af: "palette", cd: "no" },
+            limits: { cdc: "refuse" },
+            cd: "M",
+            why: { cdc: "CellDesigner has no tag or submap terminal." }
+          },
+          {
+            id: "terminal",
+            key: "terminals",
+            name: ["submap terminal", "submap terminals"],
+            detect: "terminals",
+            offered: { pd: "palette", af: "palette", cd: "no" },
+            limits: { cdc: "refuse" },
+            cd: "M",
+            why: { cdc: "CellDesigner has no tag or submap terminal." }
+          },
+          {
+            id: "delay",
+            sign: "delay",
+            key: "delays",
+            name: ["delay", "delays"],
+            detect: "delays",
+            offered: { pd: "no", af: "palette", cd: "no" },
+            notOn: ["pd"],
+            limits: { cdc: "refuse" },
+            cd: "A",
+            why: { pd: "A Process Description map takes no delay.", cdc: "CellDesigner has no delay; the converter joins its input to its target." }
+          },
+          {
+            id: "equivalence",
+            sign: "equivalence",
+            key: "equivalences",
+            name: ["equivalence operator", "equivalence operators"],
+            detect: "equivalences",
+            offered: { pd: "palette", af: "palette", cd: "no" },
+            limits: { strict: { af: "refuse" } },
+            cd: "A",
+            why: { strict: "SBGN Activity Flow has no equivalence operator.", cd: "CellDesigner\u2019s unknown gate, said" }
+          },
+          {
+            id: "clone-markers",
+            offered: { pd: "tick", af: "no", cd: "no" },
+            limits: { strict: "hold", cdc: "independent" },
+            pair: "clone",
+            cd: "M",
+            why: { strict: "A glyph drawn twice must carry one (SBGN PD 2.3.3).", cdc: "A mark of the drawing: CellDesigner draws none, the converter says so." }
+          },
+          {
+            id: "unit-elsewhere",
+            key: "units",
+            name: ["unit of information", "units of information"],
+            detect: "cdUnits",
+            offered: { pd: "menu", af: "no", cd: "no" },
+            limits: { cdc: { pd: "refuse" } },
+            cd: "S",
+            why: { cdc: "CellDesigner\u2019s compartments hold no unit of information." }
+          },
+          {
+            id: "state-variable-nucleic-acid",
+            key: "naStates",
+            name: ["state variable on a nucleic acid feature", "state variables on nucleic acid features"],
+            detect: "naStates",
+            offered: { pd: "menu", af: "no", cd: "no" },
+            limits: { cdc: { pd: "refuse" } },
+            cd: "M",
+            why: { cdc: "CellDesigner\u2019s gene and RNA keep no state variable." }
+          },
+          {
+            id: "complex-multimer",
+            name: ["complex multimer", "complex multimers"],
+            offered: { pd: "menu", af: "no", cd: "no" },
+            limits: {},
+            cd: "A",
+            why: { cd: "CellDesigner holds it as a complex homodimer." }
+          }
+        ];
+        var AUX = {
+          stateVariable: ["Macromolecule", "NucleicAcidFeature", "Complex"],
+          unit: ["Macromolecule", "NucleicAcidFeature", "Complex", "SimpleChemical", "PerturbingAgent", "Compartment"],
+          multimer: ["macromolecule", "simple chemical", "nucleic acid feature", "complex"]
+        };
+        function feature(id) {
+          for (var i = 0; i < FEATURES.length; i++) if (FEATURES[i].id === id) return FEATURES[i];
+          return null;
+        }
+        function says(row, limit, lang) {
+          var v = row && row.limits && row.limits[limit];
+          if (!v) return null;
+          if (typeof v === "string") return v;
+          if (lang) return v[lang] || null;
+          return v.pd || v.af || null;
+        }
+        function limitRows(limit, lang) {
+          return FEATURES.filter(function(r) {
+            return r.key && says(r, limit, lang) === "refuse";
+          });
+        }
+        function signsOff(ctx2) {
+          var o = {};
+          FEATURES.forEach(function(r) {
+            if (!r.sign) return;
+            [r.sign].concat(r.also || []).forEach(function(sg) {
+              if (ctx2.cdc && says(r, "cdc", ctx2.lang) === "refuse") o[sg] = r.why && r.why.cdc || LIMITS.cdc;
+              else if (ctx2.pdKind && (r.notOn || []).indexOf("pd") >= 0) o[sg] = r.why && r.why.pd || "Not in Process Description.";
+              else if (ctx2.strict && says(r, "strict", ctx2.lang) === "refuse") o[sg] = r.why && r.why.strict || LIMITS.strict;
+            });
+          });
+          return o;
+        }
+        function paletteOff(sets) {
+          return (sets || []).indexOf("cd") >= 0 ? signsOff({ cdc: true }) : {};
+        }
+        function pairRows() {
+          var out = [], EFF = { refuse: "refuse", hold: "pale", independent: "independent", undecided: "undecided" }, WHEN = { strict: "sbgn", cdc: "cdc" };
+          FEATURES.forEach(function(r) {
+            if (!r.pair) return;
+            ["strict", "cdc"].forEach(function(l) {
+              var v = says(r, l, null);
+              if (v) out.push([WHEN[l], r.pair, EFF[v]]);
+            });
+          });
+          return out;
+        }
         function side(list3, k) {
           if (!k) return false;
           for (var i = 0; i < list3.length; i++) {
@@ -1427,16 +1623,7 @@
           }
           return RULES.need[arc];
         }
-        function paletteOff(sets) {
-          var o = {};
-          RULES.palette.forEach(function(r) {
-            if (r.sets.some(function(s) {
-              return (sets || []).indexOf(s) >= 0;
-            })) o[r.sign] = r.no;
-          });
-          return o;
-        }
-        var api2 = { ARCS: ARCS2, MODS: MODS2, RULES, nodeKind, arcKind, arcHead, reducedType, mapKind, allowed, paletteOff };
+        var api2 = { ARCS: ARCS2, MODS: MODS2, RULES, FEATURES, LIMITS, AUX, feature, says, limitRows, signsOff, pairRows, nodeKind, arcKind, arcHead, reducedType, mapKind, allowed, paletteOff };
         if (typeof module !== "undefined" && module.exports) module.exports = api2;
         else root.notation = api2;
       })(typeof self !== "undefined" ? self : exports);
@@ -17244,25 +17431,25 @@
     if (!shared.text || !shared.F || shared.F.line) return {};
     var lang = mapLang();
     if (brMemo && brMemo[0] === shared.text && brMemo[2] === lang) return brMemo[1];
-    var S = { lines: [], arcs: [], beads: [], circles: [], equivalences: [] }, C = { arcs: [], tags: [], terminals: [], delays: [], units: [], naStates: [] }, P = { lines: [] }, outs = {}, arc = {};
+    var D = { strictLines: [], reducedLines: [], gateFanout: [], beads: [], circles: [], equivalences: [], tags: [], terminals: [], delays: [], cdUnits: [], naStates: [] }, outs = {}, arc = {};
     brMemo = [shared.text, {}, lang];
     try {
       (shared.F.circles && shared.F.circles.read() || []).forEach(function(c) {
-        S.circles.push(c.m || []);
+        D.circles.push(c.m || []);
       });
     } catch (e) {
     }
     try {
-      if (shared.text.indexOf("style.bead") >= 0 && sbJs && sbJs.beadIds) S.beads = sbJs.beadIds(shared.text).slice();
+      if (shared.text.indexOf("style.bead") >= 0 && sbJs && sbJs.beadIds) D.beads = sbJs.beadIds(shared.text).slice();
     } catch (e) {
     }
     nodes2.forEach(function(n, i) {
-      if (roleOf(i) === "tag") (n.sub != null ? C.terminals : C.tags).push(n.id);
+      if (roleOf(i) === "tag") (n.sub != null ? D.terminals : D.tags).push(n.id);
       var k = ntKind(i);
-      if (k && k.kind === "gate" && k.cls === "delay") C.delays.push(n.id);
-      if (lang === "af" && k && k.kind === "gate" && k.cls === "equivalence") S.equivalences.push(n.id);
+      if (k && k.kind === "gate" && k.cls === "delay") D.delays.push(n.id);
+      if (k && k.kind === "gate" && k.cls === "equivalence") D.equivalences.push(n.id);
     });
-    if (lang !== "af") cdBeyond(C);
+    if (lang !== "af") cdBeyond(D);
     edges2.forEach(function(e) {
       var ks = ntKind(e.s);
       if (ks && ks.kind === "gate") (outs[e.s] = outs[e.s] || []).push(e.id);
@@ -17270,8 +17457,7 @@
     Object.keys(outs).forEach(function(g) {
       if (outs[g].length > 1) outs[g].forEach(function(id) {
         arc[id] = 1;
-        S.arcs.push(id);
-        C.arcs.push(id);
+        D.gateFanout.push(id);
       });
     });
     edges2.forEach(function(e, j) {
@@ -17283,41 +17469,44 @@
       var base = lang === "af" ? ["af"] : ["pd"];
       var free2 = import_notation2.default.allowed(cls, ks, kt, { sets: base.concat(lang === "af" ? [] : ["reduced"], ["fanout"]), check: noGate });
       if (free2) return;
-      if (import_notation2.default.allowed(cls, ks, kt, { sets: base.concat(["strict"]), check: noGate })) S.lines.push(e.id);
-      if (lang === "pd" && import_notation2.default.allowed(cls, ks, kt, { sets: ["pd", "fanout"], check: noGate })) P.lines.push(e.id);
+      if (import_notation2.default.allowed(cls, ks, kt, { sets: base.concat(["strict"]), check: noGate })) D.strictLines.push(e.id);
+      if (lang === "pd" && import_notation2.default.allowed(cls, ks, kt, { sets: ["pd", "fanout"], check: noGate })) D.reducedLines.push(e.id);
+    });
+    var IN = {};
+    [["sbgn", "strict"], ["cdc", "cdc"], ["pdo", "pdo"]].forEach(function(q) {
+      var o = IN[q[0]] = {};
+      import_notation2.default.FEATURES.forEach(function(r) {
+        if (r.key && (import_notation2.default.says(r, q[1], "pd") === "refuse" || import_notation2.default.says(r, q[1], "af") === "refuse")) o[r.key] = o[r.key] || [];
+      });
+      import_notation2.default.limitRows(q[1], lang).forEach(function(r) {
+        o[r.key] = o[r.key].concat(D[r.detect]);
+      });
     });
     var any = function(o) {
       return Object.keys(o).some(function(k) {
         return o[k].length > 0;
       });
     };
-    var b = { sbgn: any(S), cdc: any(C), pdo: any(P), delays: C.delays.length, lang, pdKind: mapPdKind(), in: { sbgn: S, cdc: C, pdo: P } };
+    var b = { sbgn: any(IN.sbgn), cdc: any(IN.cdc), pdo: any(IN.pdo), delays: D.delays.length, lang, pdKind: mapPdKind(), in: IN };
     brMemo = [shared.text, b, lang];
     return b;
   }
-  function cdBeyond(C) {
+  function cdBeyond(D) {
     var res = null;
     nodes2.forEach(function(n, i) {
       var na = !n.comp && n.shape.kind === "NucleicAcidFeature";
       if (!na && !n.comp) return;
       svList(i, res || (res = svIcons())).forEach(function(q) {
-        if (q[3] === (na ? SV : UI)) (na ? C.naStates : C.units).push(n.id);
+        if (q[3] === (na ? SV : UI)) (na ? D.naStates : D.cdUnits).push(n.id);
       });
     });
   }
   function limWords() {
-    return {
-      lines: ["line", "lines"],
-      arcs: ["demerging arc", "demerging arcs"],
-      beads: ["process on its line", "processes on their line"],
-      circles: ["circle", "circles"],
-      tags: ["tag", "tags"],
-      terminals: ["submap terminal", "submap terminals"],
-      delays: ["delay", "delays"],
-      equivalences: ["equivalence operator", "equivalence operators"],
-      units: ["unit of information", "units of information"],
-      naStates: ["state variable on a nucleic acid feature", "state variables on nucleic acid features"]
-    };
+    var W = {};
+    import_notation2.default.FEATURES.forEach(function(r) {
+      if (r.key && !W[r.key]) W[r.key] = r.name;
+    });
+    return W;
   }
   function limLines() {
     var b = mapBreaks(), w = V.within || {}, out = [];
@@ -17333,9 +17522,9 @@
       });
       if (parts.length) out.push({ key, text: "This map holds what " + name2 + " does not allow: " + parts.join(", ") + ".", n, e });
     };
-    if (w.sbgn || mapStrict()) one("sbgn", "Strict SBGN");
-    else if (mapPdo() && b.lang === "pd") one("pdo", "Process Description only");
-    if (w.cdc || mapCdc()) one("cdc", "CellDesigner compatible");
+    if (w.sbgn || mapStrict()) one("sbgn", import_notation2.default.LIMITS.strict);
+    else if (mapPdo() && b.lang === "pd") one("pdo", import_notation2.default.LIMITS.pdo);
+    if (w.cdc || mapCdc()) one("cdc", import_notation2.default.LIMITS.cdc);
     return out;
   }
   var limShown;
@@ -17452,18 +17641,14 @@
   function palKey() {
     return palLangNow() === "pd" ? "pd" : palLookNow() + (protOn ? "P" : "");
   }
-  var EXTENDED;
-  function __run85() {
-    EXTENDED = { tag: 1, delay: 1 };
-  }
   function compat() {
     return !!within().cdc || mapCdc();
   }
   function palOff() {
-    var o = compat() ? Object.assign({}, EXTENDED) : {};
-    if (mapPdKind()) o.delay = 1;
-    if (sbgnStrict() && mapLang() === "af") o.equivalence = 1;
-    return o;
+    return import_notation2.default.signsOff({ cdc: compat(), strict: sbgnStrict(), lang: mapLang(), pdKind: mapPdKind() });
+  }
+  function cdcNo(id) {
+    return compat() && import_notation2.default.says(import_notation2.default.feature(id), "cdc", mapLang()) === "refuse";
   }
   function palSet0(set) {
     var o = palOff();
@@ -18899,7 +19084,7 @@
       }], ["Add unit of information", function() {
         makeUnit(eid);
       }]);
-      if (eb === "nucleic acid feature" && !compat()) eout.push(["Add state variable", function() {
+      if (eb === "nucleic acid feature" && !cdcNo("state-variable-nucleic-acid")) eout.push(["Add state variable", function() {
         makeState(P, ek);
       }]);
       if (eb === "nucleic acid feature") eout.push(
@@ -18996,7 +19181,7 @@
       if (sm[0]) its.push(["Send backward", function() {
         go(sbJs.restack(shared.text, cid, -1));
       }]);
-      if (sbOn() && palOn() && !afKind() && !compat()) its.push(["Add unit of information", function() {
+      if (sbOn() && palOn() && !afKind() && !cdcNo("unit-elsewhere")) its.push(["Add unit of information", function() {
         makeUnit(cid);
       }]);
       if (its.length) return its;
@@ -22403,7 +22588,6 @@
     __run56();
     __run67();
     __run76();
-    __run85();
     __run94();
     __run103();
     __run112();
@@ -24822,7 +25006,7 @@
     }
   }
   var leftMoves;
-  function __run86() {
+  function __run85() {
     leftMoves = null;
   }
   function atSite() {
@@ -30839,7 +31023,7 @@
     __run59();
     __run68();
     __run77();
-    __run86();
+    __run85();
     __run95();
     __run104();
     __run125();
