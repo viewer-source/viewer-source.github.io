@@ -1,18 +1,19 @@
-// sbgn_edit.js's creating (the full editor) against the converter (its Python at the commit in tests/converter-ref.txt), on
+// sbgn_edit.js's creating (the full editor) against the editor's reader (renderers/converter/sbgnml_read.js, as the editor reopens a file and the build reads it), on
 // the demo's SBGN-ML maps: a macromolecule added on the map and one in a compartment, named, with state variables (one
 // with a site, one empty), an existing macromolecule renamed and a state variable's value changed, state variables moved
 // and deleted, a macromolecule of the file deleted; a simple chemical made on the map and in a compartment, named, a state
 // variable on it refused, a file's own simple chemical renamed and another deleted, as the editor makes
 // them on its GraphML (g2); then s2 = write(s, g2), the SBGN-ML file saved. Checks:
-//   1. the converter's GraphML of s2 is drawn by yrender exactly as g2 (the editor shows what the file will hold);
+//   1. the reader's GraphML of s2 is drawn by yrender exactly as g2 (the editor shows what the file will hold);
 //   2. graphml(s2, conv(s)) is drawn the same too (a draft reopened before the build: the base lacks what was made);
 //   3. write(s2, conv(s2)) is s2 (the written file is stable), and s2 holds the glyphs, names and values made.
-//   node tests/sbgn-create.js [python] [SBGN-ML files or folders ...]   (default: python3; maps/sbgn-ml, test-maps/sbgn-ml/pd)
-var fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
+//   node tests/sbgn-create.js [SBGN-ML files or folders ...]   (default: maps/sbgn-ml, test-maps/sbgn-ml/pd)
+var fs = require('fs'), path = require('path'), os = require('os');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
+var RB = require('./lib/readback.js');
 var yr = require(path.join(here, 'renderers/yrender/yrender.js'));
 var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP };
-var args = process.argv.slice(2), py = args[0] && !/\.(sbgn|nwt)$|\//.test(args[0]) && !fs.existsSync(args[0]) ? args.shift() : 'python3';
+var args = process.argv.slice(2);
 var files = [], KINDS = Object.keys(se.MAKE).filter(function (c) { return !/^(macromolecule|simple chemical)$/.test(c); });   // naf first, compartment last (kind0, kind7 below)
 var copied = function (p) { var d = path.join(here, 'downloads'), b = path.basename(p); return path.dirname(p) === d && (fs.existsSync(path.join(here, 'maps', b)) || fs.existsSync(path.join(here, 'maps', 'sbgn-ml', b))); };   // downloads/: the build's copy of a file in maps/, read once
 (args.length ? args : ['maps/sbgn-ml', 'test-maps/sbgn-ml/pd', 'downloads'].map(function (p) { return path.join(here, p); })).forEach(function walk(p) {
@@ -20,17 +21,8 @@ var copied = function (p) { var d = path.join(here, 'downloads'), b = path.basen
   if (st.isDirectory()) { if (!/(^|\/)(\.git|node_modules|validation)$/.test(p)) fs.readdirSync(p).sort().forEach(function (f) { walk(path.join(p, f)); }); }
   else if (/\.(sbgn|nwt)$/.test(p) && !/-sbgnml\.sbgn$/.test(p) && !copied(p)) files.push(p);
 });
-var DRIVER = [
-  'import sys, json, contextlib, io',
-  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
-  'from mapconv import sbgnml, graphml, report',
-  'out = []',
-  'for f in json.load(sys.stdin):',
-  '    try:',
-  '        with report.collect(), contextlib.redirect_stdout(io.StringIO()): out.append(graphml.write(sbgnml.read(f)))',
-  '    except Exception as e: out.append(None)',
-  'json.dump(out, sys.stdout)'].join('\n');
-function conv(paths) { return JSON.parse(cp.execFileSync(py, ['-c', DRIVER], { input: JSON.stringify(paths), maxBuffer: 1 << 30 }).toString()); }
+function conv(paths) { return RB.files(paths); }   // as the build reads them
+function reread(paths) { return RB.files(paths, true); }   // what the editor wrote, read back as it reopens it
 function draw(g) { var r = yr.render(g, { DOMParser: DP }); return r.svg; }
 // a state variable moved on a glyph of the file is written to 4 decimals and read back as a ratio of its glyph's box, so
 // its drawing may differ from the editor's in the 4th decimal: numbers compared to 3 decimals
@@ -97,7 +89,7 @@ files.forEach(function (f, i) {
   if (multi) { g2 = se.multimer(g2, multi.id, false, opt); g2 = se.unitDelete(g2, multi.id, 0, { DOMParser: DP, sbgn: s }); }
   // resized: a made macromolecule with state variables, a file's own with its lines, a file's own simple
   // chemical; the box written, what the glyph carries scaled with it
-  var sized = [['made1', r3([right + 100, top - 8, D.w + 24, D.h + 8])]];   // under 1.2 times the height: the converter's map scale (median protein height) stays
+  var sized = [['made1', r3([right + 100, top - 8, D.w + 24, D.h + 8])]];   // under 1.2 times the height: the reader's map scale (median protein height) stays
   var big = mac.filter(function (q) { return q !== mac[0] && q !== withSv && q !== doomed; })[0];
   if (big) sized.push([big.id, r3([big.box[0] - 4, big.box[1] + 4, big.box[2] + 16, big.box[3] - 8])]);
   if (chem[0]) sized.push([chem[0].id, r3([chem[0].box[0], chem[0].box[1], chem[0].box[2] + 16, chem[0].box[3] + 8])]);
@@ -141,16 +133,16 @@ files.forEach(function (f, i) {
   fs.writeFileSync(p2, s2);
   made.push({ f: f, s: s, g: g, g2: g2, s2: s2, p2: p2, proc: proc, cons: cons, comp: !!comp, mac: mac[0], withSv: withSv, doomed: doomed, svIds: svIds, chem: chem, single: single, multi: multi, sized: sized });
 });
-var after = conv(made.map(function (m) { return m.p2; }));
+var after = reread(made.map(function (m) { return m.p2; }));
 made.forEach(function (m, i) {
   ran++;
   var name = path.relative(here, m.f), c2 = after[i], why = [];
-  if (!c2) why.push('the converter cannot read the file written');
+  if (!c2) why.push('the reader cannot read the file written');
   else {
     var want = d3(draw(c2));
     var M = se.follow(m.s2, m.g2, opt), gf = Object.keys(M).length ? se.setPropsAll(m.g2, M, opt) : m.g2;   // as the editor follows the file written (sbgn.js sbKind)
     if (se.isAf(m.s2) !== se.isAf(m.s)) gf = se.graphml(m.s2, gf, opt);   // a change turned the file's language (an Activity Flow map given a state variable): the editor makes its GraphML again from it (sbKind)
-    if (d3(draw(gf)) !== want) why.push('the editor\'s drawing differs from the converter\'s of the file written');
+    if (d3(draw(gf)) !== want) why.push('the editor\'s drawing differs from the reader\'s of the file written');
     var re = se.graphml(m.s2, m.g, opt);
     if (d3(draw(re)) !== want) why.push('graphml(s2, base) is drawn differently');
     if (se.write(m.s2, c2, opt) !== m.s2) why.push('write(s2, conv(s2)) is not s2');

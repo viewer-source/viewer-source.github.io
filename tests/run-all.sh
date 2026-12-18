@@ -3,30 +3,36 @@
 # build round; the release itself runs no tests). Run from the viewer's root after `python3 build.py` (some tests read downloads/), with
 # the demo and test maps in maps/, test-maps/ and parked/ (the site's data), and BASE an earlier release's checkout
 # for the comparisons (tests/compare.js; without it they run their own checks only). Every test runs; the exit is 1 when any
-# failed, and the last lines name them.
-#   sh tests/run-all.sh       every test
+# failed, and the last lines name them. The writer tests read back what the editor wrote with the editor's own readers
+# (tests/lib/readback.js); with READBACK_DIR set they also leave those files there.
+#   sh tests/run-all.sh       every test, then part c where a converter is at hand
 #   sh tests/run-all.sh 2     only part 2 of 6: Compare renderers runs the six parts at once on six machines (about 5 min
 #                             in place of 18). The number before each test is its part, chosen so each part takes about
 #                             4.5 min on GitHub (cd-make-main alone 4 min, so more parts would not be faster); a new
 #                             test goes into the part with the least time, by the times in notes/tests-on-github.md.
+#   sh tests/run-all.sh c     part c, the tests that compare with the converter or read CellDesigner through it (its
+#                             Python, tests/lib/converter.js: CONVERTER or a clone beside this repository; none, the part
+#                             is skipped): the readers against the converter, also on READBACK_DIR's files when set (the
+#                             editor's own writing, read by both), member arcs, cd-join and cd-make. Not on GitHub.
 part="$1"
-case "$part" in ''|1|2|3|4|5|6) ;; *) echo "::error::no part $part (1 to 6)"; exit 1;; esac
+case "$part" in ''|1|2|3|4|5|6|c) ;; *) echo "::error::no part $part (1 to 6, c)"; exit 1;; esac
 failed=''; ran=0
 t() {
   p=$1; shift
-  case "$p" in 1|2|3|4|5|6) ;; *) echo "::error::no part for: $p $*"; failed="$failed
+  case "$p" in 1|2|3|4|5|6|c) ;; *) echo "::error::no part for: $p $*"; failed="$failed
   $p $*"; return;; esac
   if [ -n "$part" ] && [ "$p" != "$part" ]; then return; fi
+  if [ "$p" = c ] && [ -z "$conv" ]; then return; fi
   ran=$((ran + 1))
   echo "::group::$*"
   if "$@"; then echo "::endgroup::"; else echo "::endgroup::"; echo "::error::failed: $*"; failed="$failed
   $*"; fi
 }
-t 1 node tests/yrender-compare.js python3
+t 1 node tests/yrender-compare.js
 t 1 node tests/notation.js
 t 1 node tests/tools.js
 t 2 node tests/layout-compare.js
-t 2 node tests/no-page.js python3
+t 2 node tests/no-page.js
 t 1 node tests/cd-compare.js
 t 2 node tests/cd-live.js
 t 4 node tests/cd-snap-redo.js
@@ -38,29 +44,25 @@ t 1 node tests/cd-make-main.js
 t 4 node tests/cd-square.js
 t 4 node tests/cd-pdf-places.js
 t 4 node tests/cd-metaid.js
-t 3 node tests/sbgn-edit.js python3
+t 3 node tests/sbgn-edit.js
 t 3 node tests/process-axis.js maps
 t 4 node tests/sbml-edit.js test-maps/sbml
 t 4 node tests/sbml-edit.js tests/sbml-cases
-t 4 node tests/sbgn-reconnect.js python3
-t 2 node tests/sbgn-create.js python3
-t 3 node tests/sbgn-connect.js python3
-t 4 node tests/sbgn-af.js python3
+t 4 node tests/sbgn-reconnect.js
+t 2 node tests/sbgn-create.js
+t 3 node tests/sbgn-connect.js
+t 4 node tests/sbgn-af.js
 t 4 node tests/binding.js
 t 4 node tests/notation-choices.js
 t 4 node tests/submap-under.js
-t 4 node tests/sbgnml-read.js maps test-maps parked
-t 6 node tests/sbml-read.js maps test-maps parked tests/sbml-cases
 t 4 node tests/sites-notes.js maps test-maps
-t 4 node tests/sbgn-restyle.js python3
-t 1 node tests/sbgn-join.js python3
-t 4 node tests/cd-join.js python3
-t 5 node tests/sbgn-names.js python3
-t 1 node tests/sbgn-stack.js python3
-t 4 node tests/membership.js python3
+t 4 node tests/sbgn-restyle.js
+t 1 node tests/sbgn-join.js
+t 5 node tests/sbgn-names.js
+t 1 node tests/sbgn-stack.js
+t 4 node tests/membership.js
 t 4 node tests/one-element.js
 t 5 node --max-old-space-size=8000 tests/clip-graphml.js --data=.
-t 5 node tests/cd-make.js
 t 6 node tests/clip.js
 t 6 node tests/clip-cd.js --data=.
 t 6 node tests/sbgn-identity.js maps/extra/glycogen-muscle-graphml/glycogen-muscle-graphml.sbgn
@@ -76,5 +78,18 @@ t 6 node tests/sbgn-unique.js
 t 6 node tests/sbgn-tags.js
 t 6 node tests/sv-icon-number.js
 t 6 node tests/cd-rate-laws.js
+# part c: with the converter only (after the parts, so READBACK_DIR holds what they wrote)
+conv=''
+if [ -z "$part" ] || [ "$part" = c ]; then
+  if conv=$(node tests/lib/converter.js); then export CONVERTER="$conv"; else conv=''; echo "part c skipped: no converter at hand (tests/lib/converter.js)"; fi
+fi
+t c node tests/sbgnml-read.js maps test-maps parked
+t c node tests/sbml-read.js maps test-maps parked tests/sbml-cases
+if [ -n "$READBACK_DIR" ] && [ -d "$READBACK_DIR" ]; then   # the files the parts wrote, apart: thousands, too many for one call with the maps
+  t c node tests/sbgnml-read.js "$READBACK_DIR"
+  t c node tests/sbml-read.js "$READBACK_DIR"
+fi
+t c node tests/cd-join.js
+t c node tests/cd-make.js
 if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
 echo "All $ran tests passed${part:+ (part $part)}."

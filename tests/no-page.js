@@ -2,14 +2,15 @@
 // DOMParser, no browser: the map read (graphml_edit.read), one node moved (graphml_edit.place, as the editor's move
 // writes it), the format's file written (cd_edit.apply, sbgn_edit.write; a yEd map is its GraphML), the file drawn
 // again (cdrender, yrender) and each element drawn alone (elements().one). Checked on every map of the test set (and
-// its SBGN-ML maps through the converter's GraphML): the node moved is drawn elsewhere, every element with no line at
+// its SBGN-ML maps through the reader's GraphML): the node moved is drawn elsewhere, every element with no line at
 // it drawn exactly as before; the file written changes only that node and its lines (tests/lib/untouched.js).
-//   node tests/no-page.js [python]   (default: python3; the converter, for the SBGN-ML maps)
-var fs = require('fs'), path = require('path'), cp = require('child_process');
+//   node tests/no-page.js
+var fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), R = function (p) { return require(path.join(here, p)); };
+var RB = require('./lib/readback.js');
 var GE = R('renderers/converter/graphml_edit.js'), cd = R('renderers/converter/cd_edit.js'), se = R('renderers/converter/sbgn_edit.js');
 var yr = R('renderers/yrender/yrender.js'), cr = R('renderers/converter/cdrender.js'), U = require('./lib/untouched.js');
-var DP = require('@xmldom/xmldom').DOMParser, opt = { DOMParser: DP }, py = process.argv[2] || 'python3';
+var DP = require('@xmldom/xmldom').DOMParser, opt = { DOMParser: DP };
 var files = [];
 (function walk(p) {
   var st; try { st = fs.statSync(p); } catch (e) { return; }
@@ -17,11 +18,8 @@ var files = [];
   else if (/\.(graphml|xml|sbgn)$/.test(p)) files.push(p);
 })(path.join(here, 'test-maps', 'test-set'));
 var sbgns = files.filter(function (f) { return /\.sbgn$/.test(f); });
-var DRIVER = ['import sys, json, contextlib, io', 'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']', 'from mapconv import sbgnml, graphml, report',
-  'out = []', 'for f in json.load(sys.stdin):', '    try:', '        with report.collect(), contextlib.redirect_stdout(io.StringIO()): out.append(graphml.write(sbgnml.read(f)))', '    except Exception as e: out.append(None)',
-  'json.dump(out, sys.stdout)'].join('\n');
 var conv = {};
-if (sbgns.length) JSON.parse(cp.execFileSync(py, ['-c', DRIVER], { input: JSON.stringify(sbgns), maxBuffer: 1 << 30 }).toString()).forEach(function (g, i) { conv[sbgns[i]] = g; });
+RB.files(sbgns).forEach(function (g, i) { conv[sbgns[i]] = g; });
 function within(t, ids, map) {   // an id touched: one of ids or inside one of them; map: the map's own element too (its box follows what it holds)
   var up = {}, top = {}, d = new DP().parseFromString(t.replace(/^\ufeff/, ''), 'application/xml');
   (function walk(e, h) { Array.prototype.forEach.call(e.childNodes, function (k) { if (k.nodeType !== 1) return; var id = k.getAttribute('id'); if (id) { up[id] = h; if (k.localName === 'map') top[id] = 1; } walk(k, id || h); }); })(d, null);

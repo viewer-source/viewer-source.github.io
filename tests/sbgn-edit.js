@@ -1,5 +1,5 @@
-// sbgn_edit.js against the converter (its Python at the commit in tests/converter-ref.txt) on the demo's SBGN-ML maps:
-//   conv(s) is the converter's GraphML with the file's circles and processes on their lines, the drawing records only
+// sbgn_edit.js against the editor's reader (renderers/converter/sbgnml_read.js, as the editor reopens a file and the build reads it) on the demo's SBGN-ML maps:
+//   conv(s) is the reader's GraphML with the file's circles and processes on their lines, the drawing records only
 //   the editor reads (own());
 //   1. graphml(s, conv(s)) is conv(s) byte for byte, and write(s, conv(s)) is s (nothing moved, nothing changed);
 //   2. after moves as the editor makes them (nodes, a group with what it holds, bend points shifted, added and taken
@@ -9,12 +9,13 @@
 //      draw it), and every glyph and arc the moves did not touch is in write(s, g) as in s (tests/lib/untouched.js;
 //      touched: the nodes moved with what they hold, the arcs at them or whose bends or ends changed, a turned
 //      process's arcs, and the ports of each, the map's own box).
-//   node tests/sbgn-edit.js [python] [SBGN-ML files or folders ...]   (default: python3; test-maps/sbgn-ml/pd, maps/,
+//   node tests/sbgn-edit.js [SBGN-ML files or folders ...]   (default: test-maps/sbgn-ml/pd, maps/,
 //   downloads/*-sbgn.sbgn)
-var fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
+var fs = require('fs'), path = require('path'), os = require('os');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
+var RB = require('./lib/readback.js');
 var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP };
-var U = require('./lib/untouched.js'), args = process.argv.slice(2), py = args[0] && !/\.(sbgn|nwt)$|\//.test(args[0]) && !fs.existsSync(args[0]) ? args.shift() : 'python3';
+var U = require('./lib/untouched.js'), args = process.argv.slice(2);
 var files = [];
 var copied = function (p) { var d = path.join(here, 'downloads'), b = path.basename(p); return path.dirname(p) === d && (fs.existsSync(path.join(here, 'maps', b)) || fs.existsSync(path.join(here, 'maps', 'sbgn-ml', b))); };   // downloads/: the build's copy of a file in maps/, read once
 (args.length ? args : ['test-maps/sbgn-ml/pd', 'maps', 'downloads'].map(function (p) { return path.join(here, p); })).forEach(function walk(p) {
@@ -22,19 +23,10 @@ var copied = function (p) { var d = path.join(here, 'downloads'), b = path.basen
   if (st.isDirectory()) { if (!/(^|\/)(\.git|node_modules|validation)$/.test(p)) fs.readdirSync(p).sort().forEach(function (f) { walk(path.join(p, f)); }); }
   else if (/\.(sbgn|nwt)$/.test(p) && !copied(p)) files.push(p);
 });
-var DRIVER = [
-  'import sys, json, contextlib, io',
-  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
-  'from mapconv import sbgnml, graphml, report',
-  'out = []',
-  'for f in json.load(sys.stdin):',
-  '    try:',
-  '        with report.collect(), contextlib.redirect_stdout(io.StringIO()): out.append(graphml.write(sbgnml.read(f)))',
-  '    except Exception as e: out.append(None)',
-  'json.dump(out, sys.stdout)'].join('\n');
-function conv(paths) { return JSON.parse(cp.execFileSync(py, ['-c', DRIVER], { input: JSON.stringify(paths), maxBuffer: 1 << 30 }).toString()); }
+function conv(paths) { return RB.files(paths); }   // as the build reads them
+function reread(paths) { return RB.files(paths, true); }   // what the editor wrote, read back as it reopens it
 // the drawing records only the editor reads (a process on its line, a circle: the drawing extension), added from each
-// file as the editor's reading adds them, so the converter's GraphML is the base the editor holds
+// file as the editor's reading adds them, so the reader's GraphML is the base the editor holds
 function own(paths, gs) { return gs.map(function (g, i) { if (!g) return g; var s = fs.readFileSync(paths[i], 'utf8'); return se.circlesIn(s, se.beadsIn(s, g, opt), opt); }); }
 
 var Y = 'http://www.yworks.com/xml/graphml', G = 'http://graphml.graphdrawing.org/xmlns';
@@ -135,7 +127,7 @@ function arcPoints(t) {
   }
   return out;
 }
-function compare(want, got, file) {   // what differs between the places the editor had and the converter reads back (file: the SBGN-ML written)
+function compare(want, got, file) {   // what differs between the places the editor had and the reader reads back (file: the SBGN-ML written)
   var FP = file ? arcPoints(file) : {};
   var A = places(want), B = places(got), bad = [];
   Object.keys(A.N).forEach(function (id) { if (!B.N[id] || !A.N[id].every(function (v, j) { return near(v, B.N[id][j]); })) bad.push('node ' + id); });
@@ -149,7 +141,7 @@ function compare(want, got, file) {   // what differs between the places the edi
       if (same) return;
       // an end on the line toward its next point reads as the centre: drawn the same
       var c = [box[0] + box[2] / 2, box[1] + box[3] / 2], aim = k ? (a.pts.length ? a.pts[a.pts.length - 1] : null) : (a.pts[0] || null);
-      var fp = FP[id];   // the converter's own aim: the arc's next point as the file has it (the other end where no bend)
+      var fp = FP[id];   // the reader's own aim: the arc's next point as the file has it (the other end where no bend)
       if (fp && fp.length >= 2) aim = k ? fp[fp.length - 2] : fp[1];
       if (!aim) { var o = A.N[k ? a.s : a.t]; aim = [o[0] + o[2] / 2 + a.off[k ? 0 : 2], o[1] + o[3] / 2 + a.off[k ? 1 : 3]]; }
       var u = [aim[0] - c[0], aim[1] - c[1]], v = [a.off[k], a.off[k + 1]], n = Math.hypot(u[0], u[1]);
@@ -163,7 +155,7 @@ function compare(want, got, file) {   // what differs between the places the edi
 }
 
 // a variant of a file with one modifier aimed at a port of its process (libsbgn's pd10105 has one;
-// the converter reads such an end as the glyph's centre), written beside the files for the same checks
+// the reader reads such an end as the glyph's centre), written beside the files for the same checks
 function aimedAtPort(t) {
   var doc = new DP().parseFromString(t.replace(/^\ufeff/, ''), 'application/xml'), ports = {};
   Array.prototype.forEach.call(doc.getElementsByTagName('*'), function (e) { if (e.localName === 'port') ports[e.parentNode.getAttribute('id')] = e.getAttribute('id'); });
@@ -182,7 +174,7 @@ var rel = function (f) { return path.relative(here, f); };
 var g0 = own(files, conv(files)), fails = 0, runs = 0, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sbgn-edit-'));
 var later = [];
 files.forEach(function (f, i) {
-  if (!g0[i]) { console.log('skip (converter refuses): ' + rel(f)); return; }
+  if (!g0[i]) { console.log('skip (the reader refuses): ' + rel(f)); return; }
   var s = fs.readFileSync(f, 'utf8'), say = function (m) { fails++; console.log('FAIL ' + rel(f) + ': ' + m); };
   try {
     if (se.graphml(s, g0[i], opt) !== g0[i]) say('graphml(s, conv(s)) is not conv(s)');
@@ -195,10 +187,10 @@ files.forEach(function (f, i) {
   } catch (e) { say(e.stack.split('\n').slice(0, 3).join(' ')); }
   runs++;
 });
-var g2 = own(later.map(function (x) { return x.p; }), conv(later.map(function (x) { return x.p; })));
+var g2 = own(later.map(function (x) { return x.p; }), reread(later.map(function (x) { return x.p; })));
 later.forEach(function (x, j) {
   var say = function (m) { fails++; console.log('FAIL ' + rel(x.f) + ' (moves ' + x.seed + '): ' + m); };
-  if (!g2[j]) return say('the converter cannot read what was written');
+  if (!g2[j]) return say('the reader cannot read what was written');
   var bad = compare(x.g1, g2[j], x.s1);
   if (bad.length) say(bad.length + ' places differ: ' + bad.slice(0, 4).join('; '));
   var un = U.diff(x.s, x.s1, touches(x.ids, x.s), opt);

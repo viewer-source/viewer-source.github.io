@@ -1,37 +1,29 @@
 // sbgn_edit.js's copy and paste (clipOut, clipIn) on the demo's and the test set's SBGN-ML maps, as the editor does it
 // (editor/src/sbcreate.js sbClipIn): a piece of a map (its first glyphs, with a compartment when it has one, and every
 // arc between them) cut from the file, pasted into the same map (shifted) and into another map, and the editor's GraphML
-// made again from the file with the paste (graphml(s2, g), g the converter's GraphML of the map before). Checks:
+// made again from the file with the paste (graphml(s2, g), g the reader's GraphML of the map before). Checks:
 //   1. every id of s2 unique; the arcs pasted have both ends among the pasted ids; no id of the map changed;
 //   2. each pasted glyph's XML is the copied one with only ids, ends, compartmentRefs, annotation subjects (rdf:about)
 //      and places changed (its notes, annotation and extensions as they were); every rdf:about="#id" in the paste names a
 //      pasted id where the copy's named a copied one;
 //   5. the same piece pasted into a map with glyphs and no arcs keeps its arcs;
-//   3. the GraphML made again has a node for each pasted top glyph the converter draws and an edge for each pasted arc
+//   3. the GraphML made again has a node for each pasted top glyph the reader draws and an edge for each pasted arc
 //      between drawn glyphs, and the map's own nodes and edges are drawn as before;
 //   4. write(s2, graphml(s2, g)) is s2 (what the editor writes holds the paste as pasted).
-//   node tests/clip.js [python] [SBGN-ML files or folders ...]   (default: python3; maps/sbgn-ml, test-maps/sbgn-ml)
-var fs = require('fs'), path = require('path'), cp = require('child_process');
+//   node tests/clip.js [SBGN-ML files or folders ...]   (default: maps/sbgn-ml, test-maps/sbgn-ml)
+var fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
+var RB = require('./lib/readback.js');
 var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP, XMLSerializer: X.XMLSerializer };
-var args = process.argv.slice(2), py = args[0] && !/\.(sbgn|nwt)$|\//.test(args[0]) && !fs.existsSync(args[0]) ? args.shift() : 'python3';
+var args = process.argv.slice(2);
 var files = [];
 (args.length ? args : ['maps/sbgn-ml', 'test-maps/sbgn-ml'].map(function (p) { return path.join(here, p); })).forEach(function walk(p) {
   var st; try { st = fs.statSync(p); } catch (e) { return; }
   if (st.isDirectory()) { if (!/(^|\/)(\.git|node_modules|validation)$/.test(p)) fs.readdirSync(p).sort().forEach(function (f) { walk(path.join(p, f)); }); }
   else if (/\.(sbgn|nwt)$/.test(p)) files.push(p);
 });
-var DRIVER = [
-  'import sys, json, contextlib, io',
-  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
-  'from mapconv import sbgnml, graphml, report',
-  'out = []',
-  'for f in json.load(sys.stdin):',
-  '    try:',
-  '        with report.collect(), contextlib.redirect_stdout(io.StringIO()): out.append(graphml.write(sbgnml.read(f)))',
-  '    except Exception as e: out.append(None)',
-  'json.dump(out, sys.stdout)'].join('\n');
-function conv(paths) { return JSON.parse(cp.execFileSync(py, ['-c', DRIVER], { input: JSON.stringify(paths), maxBuffer: 1 << 30 }).toString()); }
+function conv(paths) { return RB.files(paths); }   // as the build reads them
+function reread(paths) { return RB.files(paths, true); }   // what the editor wrote, read back as it reopens it
 function doc(t) { return new DP().parseFromString(t.replace(/^﻿/, ''), 'application/xml'); }
 function all(t, name) { return Array.prototype.slice.call(doc(t).getElementsByTagNameNS('*', name)); }
 function ids(t) { var out = []; Array.prototype.forEach.call(doc(t).getElementsByTagName('*'), function (e) { if (e.getAttribute('id') && /^(glyph|arc|port)$/.test(e.localName)) out.push(e.getAttribute('id')); }); return out; }

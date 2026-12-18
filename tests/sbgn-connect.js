@@ -1,20 +1,21 @@
 // sbgn_edit.js's arcs (the full editor: consumption and production)
-// against the converter (its Python at the commit in tests/converter-ref.txt), on the demo's SBGN-ML maps, made as the editor makes them on
+// against the editor's reader (renderers/converter/sbgnml_read.js, as the editor reopens a file and the build reads it), on the demo's SBGN-ML maps, made as the editor makes them on
 // its GraphML (g2): a bare process made right of the map, a consumption from a file's entity into it (its first arc: the
 // axis), a production out of it to a simple chemical made with it; a second bare process between two made entities with a
 // consumption and a production (the editor's entity-to-entity line), vertical; a consumption from a made entity into a
 // file's process (its port in); a file's own arc deleted, and an arc made and deleted in the same editing. Then
 // s2 = write(s, g2), the SBGN-ML file saved. Checks:
-//   1. the converter's GraphML of s2 is drawn by yrender exactly as g2 (the editor shows what the file will hold);
+//   1. the reader's GraphML of s2 is drawn by yrender exactly as g2 (the editor shows what the file will hold);
 //   2. graphml(s2, conv(s)) is drawn the same too (a draft reopened before the build: the base lacks the arcs);
 //   3. write(s2, conv(s2)) is s2 (the written file is stable); the arcs at the right ports (.1 in, .2 out), the bare
 //      processes with their ports and orientation, the deleted arcs gone.
-//   node tests/sbgn-connect.js [python] [SBGN-ML files or folders ...]   (default: python3; maps/sbgn-ml, test-maps/sbgn-ml/pd)
-var fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
+//   node tests/sbgn-connect.js [SBGN-ML files or folders ...]   (default: maps/sbgn-ml, test-maps/sbgn-ml/pd)
+var fs = require('fs'), path = require('path'), os = require('os');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
+var RB = require('./lib/readback.js');
 var yr = require(path.join(here, 'renderers/yrender/yrender.js'));
 var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP };
-var args = process.argv.slice(2), py = args[0] && !/\.(sbgn|nwt)$|\//.test(args[0]) && !fs.existsSync(args[0]) ? args.shift() : 'python3';
+var args = process.argv.slice(2);
 var files = [];
 var copied = function (p) { var d = path.join(here, 'downloads'), b = path.basename(p); return path.dirname(p) === d && (fs.existsSync(path.join(here, 'maps', b)) || fs.existsSync(path.join(here, 'maps', 'sbgn-ml', b))); };   // downloads/: the build's copy of a file in maps/, read once
 (args.length ? args : ['maps/sbgn-ml', 'test-maps/sbgn-ml/pd', 'downloads'].map(function (p) { return path.join(here, p); })).forEach(function walk(p) {
@@ -22,17 +23,8 @@ var copied = function (p) { var d = path.join(here, 'downloads'), b = path.basen
   if (st.isDirectory()) { if (!/(^|\/)(\.git|node_modules|validation)$/.test(p)) fs.readdirSync(p).sort().forEach(function (f) { walk(path.join(p, f)); }); }
   else if (/\.(sbgn|nwt)$/.test(p) && !/-sbgnml\.sbgn$/.test(p) && !copied(p)) files.push(p);
 });
-var DRIVER = [
-  'import sys, json, contextlib, io',
-  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
-  'from mapconv import sbgnml, graphml, report',
-  'out = []',
-  'for f in json.load(sys.stdin):',
-  '    try:',
-  '        with report.collect(), contextlib.redirect_stdout(io.StringIO()): out.append(graphml.write(sbgnml.read(f)))',
-  '    except Exception as e: out.append(None)',
-  'json.dump(out, sys.stdout)'].join('\n');
-function conv(paths) { return JSON.parse(cp.execFileSync(py, ['-c', DRIVER], { input: JSON.stringify(paths), maxBuffer: 1 << 30 }).toString()); }
+function conv(paths) { return RB.files(paths); }   // as the build reads them
+function reread(paths) { return RB.files(paths, true); }   // what the editor wrote, read back as it reopens it
 function draw(g) { return yr.render(g, { DOMParser: DP }).svg; }
 function d3(svg) { return svg.replace(/-?\d+\.\d+/g, function (v) { return String(Math.round(parseFloat(v) * 1000) / 1000); }); }
 function read(s) {   // the top-level glyphs [id, class, box, compartmentRef], the processes' ports and orientation, the arcs
@@ -144,15 +136,15 @@ files.forEach(function (f, i) {
   fs.writeFileSync(p2, s2);
   made.push({ f: f, s: s, g: g, g2: g2, s2: s2, p2: p2, ent: ent, proc: proc, gone: gone, fmod: fmod });
 });
-var after = conv(made.map(function (m) { return m.p2; }));
+var after = reread(made.map(function (m) { return m.p2; }));
 made.forEach(function (m, i) {
   ran++;
   var name = path.relative(here, m.f), c2 = after[i], why = [];
-  if (!c2) why.push('the converter cannot read the file written');
+  if (!c2) why.push('the reader cannot read the file written');
   else {
     var want = d3(draw(c2));
     var gf = se.isAf(m.s2) !== se.isAf(m.s) ? se.graphml(m.s2, m.g2, opt) : m.g2;   // a change turned the file's language (an Activity Flow map given a process): the editor makes its GraphML again from it (sbgn.js sbKind)
-    if (d3(draw(gf)) !== want) why.push('the editor\'s drawing differs from the converter\'s of the file written');
+    if (d3(draw(gf)) !== want) why.push('the editor\'s drawing differs from the reader\'s of the file written');
     if (d3(draw(se.graphml(m.s2, m.g, opt))) !== want) why.push('graphml(s2, base) is drawn differently');
     if (se.write(m.s2, c2, opt) !== m.s2) why.push('write(s2, conv(s2)) is not s2');
   }

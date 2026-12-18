@@ -1,14 +1,14 @@
 // A cardinality dragged along its line (create.js cardDown, cardMarks, cardUp, keys; sbgn_edit countsAt, countMove,
-// countsPlace; the converter's count_place): on the root page, Testing Glycolysis (SBGN-ML), a consumption given 2:
+// countsPlace; the reader's countPlace): on the root page, Testing Glycolysis (SBGN-ML), a consumption given 2:
 // a click on its box selects it (four squares, the line's Properties with Cardinality); a drag moves it along the line
 // (the box drawn by the drop, its glyph's bbox written); dragged far past an end it stops short of it; across the line it
 // goes to the other side; Esc during a drag changes nothing; the arrow keys move it; the process moved, it stays on its
-// line; Delete takes it out, its line kept; undo brings each back; the converter reads the bbox written as the same place.
+// line; Delete takes it out, its line kept; undo brings each back; the editor's reader reads the bbox written as the same place.
 // CellDesigner (Testing Glycolysis): a click on a reactant's box selects its line, a drag is not done, says nothing and changes
 // nothing, Delete then takes out the number (not the line). Nothing is saved (no token). No script error.
 //   node tests/cardinality-drag.js [base address] [viewer folder: its editor and renderers served in place of the page's]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
 (async function () {
@@ -96,10 +96,10 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
   await page.keyboard.press(away[0]); await page.waitForTimeout(1200);
   var nk2 = nearest(await path2(A), await boxAt(A));
   ok('an arrow across the line (' + away[0] + '): on the other side', nk2[2] === -nk[2] && nk2[0] < 12, JSON.stringify([nk, nk2]));
-  // the place in the file read by the converter as the editor shows it
-  var tmp = path.join(require('os').tmpdir(), 'card-drag.sbgn'); fs.writeFileSync(tmp, await now());
-  var py = cp.execFileSync('python3', ['-c', 'import sys; sys.path.insert(0, sys.argv[2]); from mapconv import sbgnml; m = sbgnml.read(sys.argv[1]); print([a.count_at for a in m.arcs if a.id == sys.argv[3]][0])', tmp, require('./lib/converter.js').dir(), A]).toString().trim();
-  ok('the converter reads the written box as a place along the line', /^\(0\.\d+, -?1\)$/.test(py), py);
+  // the place in the file read by the editor's reader (as it reopens the file) as the editor shows it
+  var written = await now(), RB = require('./lib/readback.js'); RB.keep('glycolysis.sbgn', written);
+  var at = RB.model(written).arcs.filter(function (a) { return a.id === A; })[0], place = at && at.count_at ? '(' + at.count_at[0] + ', ' + at.count_at[1] + ')' : String(at && at.count_at);
+  ok('the reader reads the written box as a place along the line', /^\(0\.\d+, -?1\)$/.test(place), place);
   var steps = 0;
   while ((await now()) !== t1 && steps < 12) { await undo(); steps++; }
   ok('undone step by step (' + steps + ' steps: each drag and each arrow that moved it one): the box back at the middle, as typed', (await now()) === t1 && steps >= 4, steps + ' ' + bbox(await now(), A));

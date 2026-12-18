@@ -1,24 +1,16 @@
 // sbgn_edit's restyle (the editor's Properties) on SBGN-ML files of every render-extension shape, against the
-// converter: a macromolecule made on an empty <map/>, and a file's own macromolecule (a compartment, a complex with a member, a process) given a fill, a border colour and a
+// editor's reader: a macromolecule made on an empty <map/>, and a file's own macromolecule (a compartment, a complex with a member, a process) given a fill, a border colour and a
 // width (and a name's font size 20), in a file with no extension, with an extension holding other things, with colour definitions but no styles, with
 // the glyph named in two styles (the font family of the first kept), with libsbgn's prefixed attributes. Checks: the
-// converter reads the look written; graphml(s2, conv(s)) is conv(s2) byte for byte (drawn the same for the glyph made); write(s2, conv(s2)) is s2.
-//   node tests/sbgn-restyle.js [python]
-var path = require('path'), cp = require('child_process'), here = path.join(__dirname, '..');
+// reader reads the look written; graphml(s2, conv(s)) is conv(s2) byte for byte (drawn the same for the glyph made); write(s2, conv(s2)) is s2.
+//   node tests/sbgn-restyle.js
+var path = require('path'), here = path.join(__dirname, '..');
 var se = require(path.join(here, 'renderers/converter/sbgn_edit.js')), DP = require('@xmldom/xmldom').DOMParser, opt = { DOMParser: DP };
-var py = process.argv[2] || 'python3', yr = require(path.join(here, 'renderers/yrender/yrender.js'));
+var yr = require(path.join(here, 'renderers/yrender/yrender.js'));
 function draw(g) { return yr.render(g, opt).svg; }
-var DRIVER = ['import sys, json, contextlib, io, tempfile, os', 'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
-  'from mapconv import sbgnml, graphml, report', 'out = []',
-  'for t in json.load(sys.stdin):',
-  '    f = tempfile.NamedTemporaryFile("w", suffix=".sbgn", delete=False); f.write(t); f.close()',
-  '    try:',
-  '        with report.collect(), contextlib.redirect_stdout(io.StringIO()): out.append(graphml.write(sbgnml.read(f.name)))',
-  '    except Exception as e: out.append("ERROR " + str(e))',
-  '    os.unlink(f.name)',
-  'json.dump(out, sys.stdout)'].join('\n');
-function conv(ts) { return JSON.parse(cp.execFileSync(py, ['-c', DRIVER], { input: JSON.stringify(ts), maxBuffer: 1 << 30 }).toString()); }
+function conv(ts, kept) { return RB.texts(ts, kept).map(function (g, i) { if (g !== null) return g; try { RB.graphml(ts[i]); } catch (e) { return 'ERROR ' + e.message; } }); }   // kept: the files the editor wrote, read back as it reopens them
 var R = 'http://www.sbml.org/sbml/level3/version1/render/version1', G1 = '\n    <glyph class="macromolecule" id="g1">\n      <label text="A"/>\n      <bbox x="10" y="10" w="80" h="40"/>\n    </glyph>';
+var RB = require('./lib/readback.js');
 function file(ext, glyphs, pre) { return '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3"' + (pre ? ' xmlns:ns1="' + R + '"' : '') + '>\n  <map language="process description">' + ext + glyphs + '\n  </map>\n</sbgn>\n'; }
 var cases = [
   ['no extension', file('', G1)],
@@ -38,16 +30,16 @@ cases.forEach(function (c, k) {
   else g2 = se.restyle(g, 'g1', Object.assign({ fill: '#FFCC00', line: '#AA0000', width: 2.5 }, c[0] === 'a process' ? {} : { font: 20 }), opt);   // a name's font size (a process has no name)
   s2s.push(se.write(c[1], g2, opt));
 });
-var after = conv(s2s);
+var after = conv(s2s, true);
 cases.forEach(function (c, k) {
   var why = [], s2 = s2s[k], c2 = after[k], id = c[0] === 'an empty map' ? 'm1' : 'g1';
-  if (/^ERROR/.test(c2)) why.push('the converter cannot read the file written: ' + c2);
+  if (/^ERROR/.test(c2)) why.push('the reader cannot read the file written: ' + c2);
   else {
     var doc = new DP().parseFromString(c2, 'application/xml'), n = Array.prototype.filter.call(doc.getElementsByTagName('node'), function (x) { return x.getAttribute('id') === id; })[0];
     var fl = n && n.getElementsByTagName('y:Fill')[0], bs = n && n.getElementsByTagName('y:BorderStyle')[0];
-    if (!fl || fl.getAttribute('color') !== '#FFCC00' || bs.getAttribute('color') !== '#AA0000' || bs.getAttribute('width') !== '2.5') why.push('the converter reads another look');
+    if (!fl || fl.getAttribute('color') !== '#FFCC00' || bs.getAttribute('color') !== '#AA0000' || bs.getAttribute('width') !== '2.5') why.push('the reader reads another look');
     var nl = n && n.getElementsByTagName('y:NodeLabel')[0];
-    if (!/^(a process|an empty map)$/.test(c[0]) && (!nl || nl.getAttribute('fontSize') !== '20')) why.push('the converter reads another font size (' + (nl && nl.getAttribute('fontSize')) + ')');
+    if (!/^(a process|an empty map)$/.test(c[0]) && (!nl || nl.getAttribute('fontSize') !== '20')) why.push('the reader reads another font size (' + (nl && nl.getAttribute('fontSize')) + ')');
     var re = se.graphml(s2, base[k], opt);   // a glyph made is drawn the same (made()); a restyled one byte for byte
     if (c[0] === 'an empty map' ? draw(re) !== draw(c2) : re !== c2) why.push('graphml(s2, conv(s)) is not conv(s2)');
     if (se.write(s2, c2, opt) !== s2) why.push('write(s2, conv(s2)) is not s2');

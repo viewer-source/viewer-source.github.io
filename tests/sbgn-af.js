@@ -1,9 +1,9 @@
-// An Activity Flow map saved as SBGN Activity Flow, sbgn_edit.js against the converter
-// (its Python at the commit in tests/converter-ref.txt), on the demo's AF SBGN-ML files and on an empty map, as the editor makes things
+// An Activity Flow map saved as SBGN Activity Flow, sbgn_edit.js against the editor's reader
+// (renderers/converter/sbgnml_read.js, as the editor reopens a file and the build reads it), on the demo's AF SBGN-ML files and on an empty map, as the editor makes things
 // under AF: an activity of each kind of the palette (Activity with no unit, protein, metabolite, nucleic acid feature,
 // complex, unspecified entity), influences between them, a file's activity given another unit and one with its unit
 // taken off, a file's influence made another. Then s2 = write(s, g2). Checks:
-//   1. the converter's GraphML of s2 is drawn by yrender exactly as g2 (the editor's plain look), and graphml(s2, conv(s)) too (a reopened
+//   1. the reader's GraphML of s2 is drawn by yrender exactly as g2 (the editor's plain look), and graphml(s2, conv(s)) too (a reopened
 //      draft), also with the activities in SBGN's look (each activity's unit where the file has it);
 //   2. write(s2, conv(s2)) is s2 (the written file is stable);
 //   3. the file is Activity Flow (an empty map marked language="activity flow"), the made glyphs biological activities whose unit holds only
@@ -17,13 +17,14 @@
 //      PD (hybrid) by a process, kept hybrid by a state variable or a text unit, turned back by a state variable on an activity (below).
 //   6. yrender's activity: actUnitBox as afUnitBox; a file's activity a sharp rectangle, its unit where the file puts it, its
 //      group marked data-act (never adopted by the plain look), unmarked with activities: false.
-//   node tests/sbgn-af.js [python] [SBGN-ML files or folders ...]   (default: python3; test-maps/sbgn-ml/af)
-var fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
+//   node tests/sbgn-af.js [SBGN-ML files or folders ...]   (default: test-maps/sbgn-ml/af)
+var fs = require('fs'), path = require('path'), os = require('os');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
+var RB = require('./lib/readback.js');
 var yr = require(path.join(here, 'renderers/yrender/yrender.js'));
 var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP };
 var U = require('./lib/untouched.js');
-var args = process.argv.slice(2), py = args[0] && !/\.(sbgn|nwt)$|\//.test(args[0]) && !fs.existsSync(args[0]) ? args.shift() : 'python3';
+var args = process.argv.slice(2);
 var files = [];
 (args.length ? args : ['test-maps/sbgn-ml/af'].map(function (p) { return path.join(here, p); })).forEach(function walk(p) {
   var st; try { st = fs.statSync(p); } catch (e) { return; }
@@ -37,17 +38,8 @@ fs.writeFileSync(EMPTY, '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="ht
 var EMPTY_AF = path.join(tmp, 'empty-af.sbgn');   // a new map in the SBGN AF view (sbgn_edit.turn writes its language)
 fs.writeFileSync(EMPTY_AF, fs.readFileSync(EMPTY, 'utf8').replace('process description', 'activity flow'));
 files.push(EMPTY_AF);
-var DRIVER = [
-  'import sys, json, contextlib, io',
-  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
-  'from mapconv import sbgnml, graphml, report',
-  'out = []',
-  'for f in json.load(sys.stdin):',
-  '    try:',
-  '        with report.collect(), contextlib.redirect_stdout(io.StringIO()): out.append(graphml.write(sbgnml.read(f)))',
-  '    except Exception as e: out.append(None)',
-  'json.dump(out, sys.stdout)'].join('\n');
-function conv(paths) { return JSON.parse(cp.execFileSync(py, ['-c', DRIVER], { input: JSON.stringify(paths), maxBuffer: 1 << 30 }).toString()); }
+function conv(paths) { return RB.files(paths); }   // as the build reads them
+function reread(paths) { return RB.files(paths, true); }   // what the editor wrote, read back as it reopens it
 function draw(g) { return yr.render(g, { DOMParser: DP, activities: false }).svg; }   // the editor's plain look (drawing.js): an activity as its entity
 function drawA(g) { return yr.render(g, { DOMParser: DP }).svg; }   // the activities in SBGN's look (yrender actUnit), as the viewer draws a file
 function d3(svg) { return svg.replace(/-?\d+\.\d+/g, function (v) { return String(Math.round(parseFloat(v) * 1000) / 1000); }); }
@@ -97,13 +89,13 @@ files.forEach(function (f, i) {
   fs.writeFileSync(p2, s2);
   made.push({ typed: typed, untext: untext, f: f, s: s, g: g, g2: g2, s2: s2, p2: p2, R: R, changed: changed, to: changed && (acts[changed] === 'simple chemical' ? 'complex' : 'simple chemical'), removed: removed, finf: finf, sized: sized });
 });
-var after = conv(made.map(function (m) { return m.p2; }));
+var after = reread(made.map(function (m) { return m.p2; }));
 made.forEach(function (m, i) {
   var name = m.f === EMPTY_AF ? 'an empty map' : path.relative(here, m.f), c2 = after[i], why = [];
-  if (!c2) why.push('the converter cannot read the file written');
+  if (!c2) why.push('the reader cannot read the file written');
   else {
     var want = d3(draw(c2));
-    if (d3(draw(m.g2)) !== want) why.push('the editor\'s drawing differs from the converter\'s of the file written');
+    if (d3(draw(m.g2)) !== want) why.push('the editor\'s drawing differs from the reader\'s of the file written');
     if (d3(draw(se.graphml(m.s2, m.g, opt))) !== want) why.push('graphml(s2, base) is drawn differently');
     if (d3(drawA(se.graphml(m.s2, m.g, opt))) !== d3(drawA(c2))) why.push('graphml(s2, base) is drawn differently in SBGN\'s look (an activity\'s unit place)');
     if (se.write(m.s2, c2, opt) !== m.s2) why.push('write(s2, conv(s2)) is not s2');
@@ -138,21 +130,21 @@ made.forEach(function (m, i) {
 // two proteins and a metabolite drawn on an empty map stay PD; an influence between the proteins turns the file AF (every
 // entity its activity, a protein's with no unit), also from the saved PD file; a process added turns it back (the
 // entities again, no units, PD's names and language: hybrid, the influence ending on an entity); an entity with a state
-// variable or a text unit keeps it hybrid, nothing converted. Each step: drawn as the converter draws the file written,
+// variable or a text unit keeps it hybrid, nothing converted. Each step: drawn as the reader draws the file written,
 // graphml(s2, base) alike, the file stable
 var step = 0;
-function steps(list) {   // [[name, s, g, g2], ...] -> the files written, checked against the converter
-  var out = list.map(function (q) { return se.write(q[1], q[3], opt); }), ps = out.map(function (x) { var f = path.join(tmp, 'k' + (step++) + '.sbgn'); fs.writeFileSync(f, x); return f; }), C = conv(ps);
+function steps(list) {   // [[name, s, g, g2], ...] -> the files written, checked against the reader
+  var out = list.map(function (q) { return se.write(q[1], q[3], opt); }), ps = out.map(function (x) { var f = path.join(tmp, 'k' + (step++) + '.sbgn'); fs.writeFileSync(f, x); return f; }), C = reread(ps);
   out.forEach(function (x, i) {
     var why = [], c = C[i], q = list[i];
-    if (!c) why.push('the converter cannot read it');
+    if (!c) why.push('the reader cannot read it');
     else {
       var want = d3(draw(c)), ed = q[3];
       if (se.isAf(x) !== se.isAf(q[4] || q[1])) {   // the file turned (toAf, toPd; q[4]: the file before this change, if not the base): the editor's GraphML made again from it (create.js sbFollow), written back the same
         ed = se.graphml(x, q[3], opt);
         if (se.write(q[1], ed, opt) !== x) why.push('write(s, graphml(s2, g2)) is not s2');
       }
-      if (d3(draw(ed)) !== want) why.push('the editor\'s drawing differs from the converter\'s of the file written');
+      if (d3(draw(ed)) !== want) why.push('the editor\'s drawing differs from the reader\'s of the file written');
       if (d3(draw(se.graphml(x, q[2], opt))) !== want) why.push('graphml(s2, base) is drawn differently');
       if (d3(drawA(se.graphml(x, q[2], opt))) !== d3(drawA(c))) why.push('graphml(s2, base) is drawn differently in SBGN\'s look (an activity\'s unit place)');
       if (se.write(x, c, opt) !== x) why.push('write(s2, conv(s2)) is not s2');
@@ -207,7 +199,7 @@ expect('an activity\'s text kept when a process turns it PD', W2[5][0], 'process
 expect('a process added to the AF file', W2[3][0], 'process description', { p1: ['macromolecule', null], p2: ['macromolecule', null], p3: ['simple chemical', null] }, { i1: 'stimulation', c1: 'consumption', c2: 'production' }, 'hybrid');
 // 6. (1) the last process deleted turns the map back to AF, also in a draft reopened (the
 // file's own kind measured before the deleted glyphs go); (2) a file turned is read again into the editor's GraphML: no
-// activity left marked on a PD map, drawn as the converter draws the file, written back the same, on every AF file of the
+// activity left marked on a PD map, drawn as the reader draws the file, written back the same, on every AF file of the
 // demo with a process added and deleted; (3) a PD file of entities
 // and direct links (it reads AF) comes back as it was when saved with no change, and keeps its PD classes when changed;
 // (4) a reopened draft's perturbing agent turned a perturbation carries the file's class
@@ -258,7 +250,7 @@ var keptUnits = 0;
 // shown): on CaMKII (every protein activity with the box) unticked, on EGFR (none)
 // ticked: every protein activity then has the box, or none (other units untouched); a new protein activity made after
 // follows (the palette's first sign: its unit macromolecule when ticked, none when not); ticked again, all back; each
-// drawn as the converter draws the file written, the file stable
+// drawn as the reader draws the file written, the file stable
 var protOf = function (s) { var o = unitsIn(s), r = { box: 0, none: 0, other: {} }; Object.keys(o).forEach(function (id) { if (o[id] === 'macromolecule') r.box++; else if (o[id] == null) r.none++; else r.other[id] = o[id]; }); return r; };
 var boxes = 0;
 [['test-maps/sbgn-ml/af/sbgn-website/downloads/figure_to_sbgn/camkii_Nov2014_AF.sbgn', true], ['test-maps/sbgn-ml/af/sbgn-website/downloads/examples/epidermal_growth_factor_receptor_pathway.sbgn', false]].forEach(function (q) {
@@ -308,13 +300,13 @@ expect('a PD file of direct links, a link drawn', WL[1][0], 'process description
   var W = steps([['a PD file of direct links, a unit set to ' + u, LINKS, gL, se.activity(gL, 'a', u, opt)]]);
   expect('a PD file of direct links, a unit set to ' + u, W[0][0], 'process description', Object.assign({}, RN, { a: [u, null] }), { e0: 'stimulation', e1: 'inhibition' }, 'af');
 });
-var propOf = function (g, id, name) {   // a node's property (its text), as the converter writes it
+var propOf = function (g, id, name) {   // a node's property (its text), as the reader writes it
   var k = new RegExp('<key attr\\.name="' + name + '"[^>]*id="([^"]+)"').exec(g) || new RegExp('<key[^>]*id="([^"]+)"[^>]*attr\\.name="' + name + '"').exec(g), n = new RegExp('<node id="' + id + '"[\\s\\S]*?</node>').exec(g);
   var d = k && n && new RegExp('<data key="' + k[1] + '">([^<]*)</data>').exec(n[0]);
   return d ? d[1] : null;
 };
 var gLr = se.graphml(WL[0][0], gL, opt);
-if (propOf(gLr, 'p', 'SBGN class') !== 'perturbing agent' || propOf(WL[0][1], 'p', 'SBGN class') !== 'perturbing agent') { bad++; console.log('DIFFERENT a reopened draft\'s perturbation: ' + propOf(gLr, 'p', 'SBGN class') + ', the converter ' + propOf(WL[0][1], 'p', 'SBGN class')); }
+if (propOf(gLr, 'p', 'SBGN class') !== 'perturbing agent' || propOf(WL[0][1], 'p', 'SBGN class') !== 'perturbing agent') { bad++; console.log('DIFFERENT a reopened draft\'s perturbation: ' + propOf(gLr, 'p', 'SBGN class') + ', the reader ' + propOf(WL[0][1], 'p', 'SBGN class')); }
 // 4. what a map is: the one master (create.js palKind and write() both read it)
 var M = function (lang, body) { return '<sbgn><map' + (lang == null ? '' : ' language="' + lang + '"') + '>' + body + '</map></sbgn>'; };
 var A = '<glyph id="a" class="biological activity"/><glyph id="b" class="biological activity"/><arc id="i" class="positive influence" source="a" target="b"/>';
@@ -368,7 +360,7 @@ files.forEach(function (f) {
   var A = sig9(t), B = sig9(a), P = sig9(p);
   Object.keys(A).forEach(function (id) { if (A[id] !== B[id] && !(B[id] === 'phenotype' && P[id] === 'phenotype')) why.push(id + ' ' + A[id] + ' came back ' + B[id]); });
   if (se.turn(p, false, opt) !== p || se.turn(a, true, opt) !== a) why.push('turned again changes it');
-  [p, a].forEach(function (x, k) { var g = conv([writeTmp(x)])[0]; if (g && se.write(x, g, opt) !== x) why.push((k ? 'AF' : 'reduced notation') + ' form not written back the same'); });
+  [p, a].forEach(function (x, k) { var g = reread([writeTmp(x)])[0]; if (g && se.write(x, g, opt) !== x) why.push((k ? 'AF' : 'reduced notation') + ' form not written back the same'); });
   if (why.length) { bad++; console.log('DIFFERENT ' + name + ' (views): ' + why.join('; ')); } else back9++;
 });
 function writeTmp(x) { var f = path.join(tmp, 'view-' + (++views) + '.sbgn'); fs.writeFileSync(f, x); return f; }

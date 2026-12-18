@@ -1,21 +1,14 @@
 // A line's Properties on SBGN-ML maps (the full editor): an arc given a colour and a width and its source port moved, as
 // the editor sets them on its GraphML (recolour, rewidth, the y:Path's sx and sy), then s2 = write(s, g2), the SBGN-ML file saved. Checks:
-//   1. the converter reads s2 back with that colour, width and port (its GraphML of s2);
+//   1. the reader reads s2 back with that colour, width and port (its GraphML of s2);
 //   2. graphml(s2, conv(s)) carries the colour and width (a draft reopened over a build that predates it);
 //   3. write(s2, conv(s2)) is s2 (the written file is stable); the colour set back to black and the width to 1 leave
 //      neither (the file's own width, Newt's 1.25, given back to the line).
-//   node tests/sbgn-line.js [python] SBGN-ML files ...
-var path = require('path'), cp = require('child_process'), here = path.join(__dirname, '..');
+//   node tests/sbgn-line.js SBGN-ML files ...
+var path = require('path'), here = path.join(__dirname, '..'), RB = require('./lib/readback.js');
 var se = require(path.join(here, 'renderers/converter/sbgn_edit.js')), DP = require('@xmldom/xmldom').DOMParser, opt = { DOMParser: DP }, fs = require('fs');
-var args = process.argv.slice(2), py = args[0] && !/\.(sbgn|nwt)$/.test(args[0]) ? args.shift() : 'python3';
-var DRIVER = ['import sys, json, contextlib, io, tempfile, os', 'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
-  'from mapconv import sbgnml, graphml, report', 'out = []',
-  'for t in json.load(sys.stdin):',
-  '    f = tempfile.NamedTemporaryFile("w", suffix=".sbgn", delete=False); f.write(t); f.close()',
-  '    with report.collect(), contextlib.redirect_stdout(io.StringIO()): out.append(graphml.write(sbgnml.read(f.name)))',
-  '    os.unlink(f.name)',
-  'json.dump(out, sys.stdout)'].join('\n');
-function conv(ts) { return JSON.parse(cp.execFileSync(py, ['-c', DRIVER], { input: JSON.stringify(ts), maxBuffer: 1 << 30 }).toString()); }
+var args = process.argv.slice(2);
+function conv(ts, kept) { return ts.map(function (t) { if (kept) RB.keep('file.sbgn', t); return RB.graphml(t); }); }   // kept: the files the editor wrote, read back as it reopens them
 function edge(g, id) { var G = new DP().parseFromString(g, 'application/xml'), es = G.getElementsByTagName('edge'); for (var i = 0; i < es.length; i++) if (es[i].getAttribute('id') === id) return es[i]; return null; }
 function path0(e) { return e.getElementsByTagNameNS('*', 'Path')[0]; }
 var bad = 0, n = 0;
@@ -31,7 +24,7 @@ args.forEach(function (f) {
   var id = e.getAttribute('id'), w0 = se.widthOf(e), g2 = se.rewidth(se.recolour(g, id, '#CC3300', opt), id, 2.5, opt), p = path0(e), want = [7.5, -4];
   if (free) g2 = g2.replace(new RegExp('(<edge\\b[^>]*\\sid="' + id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"[\\s\\S]*?<y:Path\\b)[^>]*?(\\/?>)'), function (m, a, b) {
     return a + ' sx="' + want[0] + '" sy="' + want[1] + '" tx="' + p.getAttribute('tx') + '" ty="' + p.getAttribute('ty') + '"' + b; });
-  var s2 = se.write(s, g2, opt), c2 = conv([s2])[0], E2 = edge(c2, id), err = [];
+  var s2 = se.write(s, g2, opt), c2 = conv([s2], true)[0], E2 = edge(c2, id), err = [];
   if (!E2 || se.lineOf(E2) !== '#CC3300') err.push('colour not read back: ' + (E2 && se.lineOf(E2)));
   if (!E2 || se.widthOf(E2) !== 2.5) err.push('width not read back: ' + (E2 && se.widthOf(E2)));
   if (free && E2) { var q = path0(E2); if (Math.abs(+q.getAttribute('sx') - want[0]) > 0.01 || Math.abs(+q.getAttribute('sy') - want[1]) > 0.01) {
@@ -47,7 +40,7 @@ args.forEach(function (f) {
   if (!E3 || se.lineOf(E3) !== '#CC3300') err.push('graphml() over the old build lost the colour');
   if (!E3 || se.widthOf(E3) !== 2.5) err.push('graphml() over the old build lost the width');
   if (se.write(s2, c2, opt) !== s2) err.push('write not stable');
-  var s3 = se.write(s2, se.rewidth(se.recolour(c2, id, null, opt), id, w0, opt), opt), E4 = edge(conv([s3])[0], id);
+  var s3 = se.write(s2, se.rewidth(se.recolour(c2, id, null, opt), id, w0, opt), opt), E4 = edge(conv([s3], true)[0], id);
   if (!E4 || se.lineOf(E4) !== null) err.push('black not back: ' + (E4 && se.lineOf(E4)));
   if (!E4 || se.widthOf(E4) !== w0) err.push('width ' + w0 + ' not back: ' + (E4 && se.widthOf(E4)));
   console.log((err.length ? 'FAIL ' : 'ok   ') + path.basename(f) + ' ' + id + (free ? ' (colour, width, port)' : ' (colour, width)') + (err.length ? ': ' + err.join('; ') : ''));
@@ -61,8 +54,8 @@ args.forEach(function (f) {
   if (se.lineOf(edge(g, 'a1')) !== '#FF0000') err.push('red not read');
   var s2 = se.write(s, se.recolour(g, 'a1', null, opt), opt);
   if (!/idList="g1"/.test(s2) || /a1"?>|<style[^>]*idList="[^"]*a1/.test(s2.replace(/<arc[\s\S]*$/, '')) || (s2.match(/<style\b/g) || []).length !== 1) err.push('black: ' + s2.match(/<style\b[^>]*>/g));
-  var s3 = se.write(s2, se.recolour(conv([s2])[0], 'a1', '#0000FF', opt), opt), sts = s3.match(/<style\b[^>]*>\s*<g[^>]*>/g) || [];
-  if (sts.length !== 2 || !sts.some(function (x) { return /idList="a1"/.test(x) && !/stroke-width/.test(x); }) || se.lineOf(edge(conv([s3])[0], 'a1')) !== '#0000FF') err.push('blue: ' + sts.join(' | '));
+  var s3 = se.write(s2, se.recolour(conv([s2], true)[0], 'a1', '#0000FF', opt), opt), sts = s3.match(/<style\b[^>]*>\s*<g[^>]*>/g) || [];
+  if (sts.length !== 2 || !sts.some(function (x) { return /idList="a1"/.test(x) && !/stroke-width/.test(x); }) || se.lineOf(edge(conv([s3], true)[0], 'a1')) !== '#0000FF') err.push('blue: ' + sts.join(' | '));
   console.log((err.length ? 'FAIL ' : 'ok   ') + 'an arc in a glyph\'s style' + (err.length ? ': ' + err.join('; ') : ''));
   bad += err.length ? 1 : 0;
 })();

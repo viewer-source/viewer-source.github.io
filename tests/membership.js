@@ -3,7 +3,7 @@
 //   SBGN-ML (the demo's SBGN-ML maps and the test maps with compartments or complexes): a glyph taken out of its
 //     compartment, one put into a compartment, a compartment put into another, a complex's member taken out (to the map,
 //     or to a compartment); s2 = write(s, g2). Checked: the glyph's compartmentRef in s2, a member now a top glyph; the
-//     converter's GraphML of s2 nests every node as g2 does; graphml(s2, conv(s)) too (a draft reopened on an older
+//     reader's GraphML of s2 nests every node as g2 does; graphml(s2, conv(s)) too (a draft reopened on an older
 //     build); write(s2, conv(s2)) is s2 (stable); yrender draws g2; every other glyph and arc is as in s
 //     (tests/lib/untouched.js; touched: what moved with what it holds).
 //   CellDesigner (every demo map with a compartment): an alias taken out of its compartment and one put into another,
@@ -20,12 +20,13 @@
 //     is fully out; a compartment moved by itself lets go only what no longer overlaps it; one moved plain over free glyphs takes them in, only what it newly covers; one moved past its
 //     holder's edge stays in it (its holder grows), one resized past it leaves it and holds what it now covers; what
 //     grows (grown: PAD round an inside member, an edge member kept crossing, one dragged inward nothing).
-//   node tests/membership.js [python]   (default: python3; the converter, which reads the SBGN-ML maps)
-var fs = require('fs'), path = require('path'), cp = require('child_process');
+//   node tests/membership.js
+var fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js')), ed = require(path.join(here, 'renderers/converter/cd_edit.js'));
+var RB = require('./lib/readback.js');
 var yr = require(path.join(here, 'renderers/yrender/yrender.js'));
 var DP = require('@xmldom/xmldom').DOMParser, opt = { DOMParser: DP };
-var GE = require(path.join(here, 'renderers/converter/graphml_edit.js')), U = require('./lib/untouched.js'), py = process.argv[2] || 'python3', bad = 0, ran = 0, C = require('./compare.js').open('membership'), edB = C.base('renderers/converter/cd_edit.js');
+var GE = require(path.join(here, 'renderers/converter/graphml_edit.js')), U = require('./lib/untouched.js'), bad = 0, ran = 0, C = require('./compare.js').open('membership'), edB = C.base('renderers/converter/cd_edit.js');
 var GN = 'http://graphml.graphdrawing.org/xmlns', YN = 'http://www.yworks.com/xml/graphml';
 function fail(tag, m) { bad++; console.log('DIFF', tag, '|', m); }
 function xml(t, tag) { var errs = [], d; try { d = new DP({ onError: function (l, m) { if (l !== 'warning') errs.push(m); } }).parseFromString(t.replace(/^\ufeff/, ''), 'application/xml'); } catch (e) { errs.push(e.message); } if (errs.length) fail(tag, 'XML: ' + errs[0]); return d; }
@@ -52,10 +53,8 @@ function sameNest(a, b, ids) { return ids.filter(function (id) { return a.U[id] 
 var files = ['maps/sbgn-ml/test-glycolysis-sbgn.sbgn', 'maps/sbgn-ml/test-glycogen-muscle-sbgn.sbgn', 'downloads/test-srebp-sbgn.sbgn', 'downloads/test-estrogen-sbgn.sbgn',
   'test-maps/sbgn-ml/pd/newt-unstable/neuronal_muscle_signaling.nwt', 'test-maps/sbgn-ml/pd/sbgn-website/downloads/examples/central_plant_metabolism.sbgn']
   .map(function (f) { return path.join(here, f); }).filter(function (f) { return fs.existsSync(f); });
-var DRIVER = ['import sys, json, contextlib, io', 'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']', 'from mapconv import sbgnml, graphml, report',
-  'out = []', 'for f in json.load(sys.stdin):', '    try:', '        with report.collect(), contextlib.redirect_stdout(io.StringIO()): out.append(graphml.write(sbgnml.read(f)))', '    except Exception as e: out.append(None)',
-  'json.dump(out, sys.stdout)'].join('\n');
-function conv(paths) { return JSON.parse(cp.execFileSync(py, ['-c', DRIVER], { input: JSON.stringify(paths), maxBuffer: 1 << 30 }).toString()); }
+function conv(paths) { return RB.files(paths); }   // as the build reads them
+function reread(paths) { return RB.files(paths, true); }   // what the editor wrote, read back as it reopens it
 var os = require('os'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'membership-')), sjobs = [];
 var bases = conv(files);
 files.forEach(function (f, i) {
@@ -78,15 +77,15 @@ var outs = sjobs.map(function (j, n) {
   try { j.g2 = se.moveInto(j.g, j.moves); j.s2 = se.write(j.s, j.g2, opt); } catch (e) { j.err = e && e.message || String(e); return null; }
   var p = path.join(tmp, n + path.extname(j.f)); fs.writeFileSync(p, j.s2); return p;
 });
-var conv2 = conv(outs.filter(Boolean)), k2 = 0;
+var conv2 = reread(outs.filter(Boolean)), k2 = 0;
 sjobs.forEach(function (j, n) {
   var tag = path.basename(j.f) + ' ' + j.what + ' ' + j.moves.map(function (m) { return m[0] + ' -> ' + m[1]; }).join(', ');
   ran++;
   if (j.err) return fail(tag, 'error: ' + j.err);
   var c2 = conv2[k2++], A = ups(j.g2), ids = Object.keys(A.U), d = xml(j.s2, tag);
-  if (!c2) return fail(tag, 'the converter cannot read the file written');
+  if (!c2) return fail(tag, 'the reader cannot read the file written');
   var miss = sameNest(A, ups(c2), ids);
-  if (miss.length) fail(tag, 'the converter nests otherwise: ' + miss.slice(0, 4).join(', '));
+  if (miss.length) fail(tag, 'the reader nests otherwise: ' + miss.slice(0, 4).join(', '));
   j.moves.forEach(function (m) {
     var el = Array.prototype.filter.call(d.getElementsByTagName('glyph'), function (x) { return x.getAttribute('id') === m[0]; })[0];
     if (!el) return fail(tag, m[0] + ' gone');

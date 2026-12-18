@@ -1,19 +1,16 @@
 // A line's end at a port off the rounded outline but inside the node's box (yrender cornerEnd, corner_end in rules.md):
-// on Aspirin (SBGN-ML, read into GraphML by the converter's copy as the build does), COX-1's catalysis to its process
+// on Aspirin (SBGN-ML, read into GraphML by the editor's reader as the build does), COX-1's catalysis to its process
 // given the port 40, -16.72 (the box's right side, in its top right rounded corner) starts on the outline, on the
 // line's own way (no bend added); the port 40, 16.72 at the lower corner, which lies inside the multimer's back copy,
 // starts where it did; a port outside the box (50, -16.72) is drawn as given (a hand-made gap). Node only, no browser.
 //   node tests/corner-ports.js --data=<clone of the data repository>
-var fs = require('fs'), path = require('path'), cp = require('child_process');
+var fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), yr = require(path.join(here, 'renderers/yrender/yrender.js')), DP = require('@xmldom/xmldom').DOMParser;
 var dataArg = process.argv.slice(2).filter(function (a) { return /^--data=/.test(a); })[0];
 if (!dataArg) { console.log('give --data=<clone of the data repository>'); process.exit(2); }
 var data = dataArg.slice(7);
 var file = path.join(data, 'maps/sbgn-ml/test-aspirin-sbgn.sbgn');
-var py = ['import sys, io, contextlib', 'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
-  'from mapconv import sbgnml, graphml, report',
-  'with report.collect(), contextlib.redirect_stdout(io.StringIO()): g = graphml.write(sbgnml.read(sys.argv[1]))', 'sys.stdout.write(g)'].join('\n');
-var G = cp.execFileSync('python3', ['-c', py, file]).toString();
+var G = require('./lib/readback.js').graphml(fs.readFileSync(file, 'utf8'));
 var bad = 0, n = 0;
 function ok(what, cond, more) { n++; if (!cond) bad++; console.log((cond ? 'ok    ' : 'WRONG ') + what + (cond || !more ? '' : ': ' + more)); }
 function withPort(sx, sy) {   // COX-1's catalysis e17 with its source port at sx, sy

@@ -1,16 +1,17 @@
-// Tags and submap terminals in sbgn_edit.js against the converter (its Python at the commit in tests/converter-ref.txt), on a small
+// Tags and submap terminals in sbgn_edit.js against the editor's reader (renderers/converter/sbgnml_read.js, as the editor reopens a file and the build reads it), on a small
 // Process Description map with a submap, two terminals and a tag (made here), and on the given SBGN-ML maps: a free tag
 // made pointing up, a terminal made on a submap's border, an existing tag turned left, a terminal slid along its side,
 // a tag's name changed, a line drawn from an entity to the new tag; then s2 = write(s, g2). Checks:
-//   1. the converter's GraphML of s2 is drawn by yrender exactly as g2, and graphml(s2, conv(s)) too;
+//   1. the reader's GraphML of s2 is drawn by yrender exactly as g2, and graphml(s2, conv(s)) too;
 //   2. write(s2, conv(s2)) is s2; s2 holds the tag (class tag, orientation up), the terminal inside its submap
 //      (orientation by its side), the turned tag's orientation left, and an equivalence arc from the entity to the tag.
-//   node tests/sbgn-tags.js [python] [SBGN-ML files ...]
-var fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
+//   node tests/sbgn-tags.js [SBGN-ML files ...]
+var fs = require('fs'), path = require('path'), os = require('os');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
+var RB = require('./lib/readback.js');
 var yr = require(path.join(here, 'renderers/yrender/yrender.js'));
 var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP };
-var args = process.argv.slice(2), py = args[0] && !/\.(sbgn|nwt)$|\//.test(args[0]) && !fs.existsSync(args[0]) ? args.shift() : 'python3';
+var args = process.argv.slice(2);
 var tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sbgn-tags-'));
 var SMALL = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.org/libsbgn/0.3">\n  <map id="m" language="process description">\n' +
   '    <glyph class="macromolecule" id="ras">\n      <label text="RAS"/>\n      <bbox x="40" y="100" w="80" h="40"/>\n    </glyph>\n' +
@@ -26,21 +27,12 @@ var SMALL = '<?xml version="1.0" encoding="UTF-8"?>\n<sbgn xmlns="http://sbgn.or
 var small = path.join(tmp, 'small.sbgn');
 fs.writeFileSync(small, SMALL);
 var files = [small].concat(args);
-var DRIVER = [
-  'import sys, json, contextlib, io',
-  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
-  'from mapconv import sbgnml, graphml, report',
-  'out = []',
-  'for f in json.load(sys.stdin):',
-  '    try:',
-  '        with report.collect(), contextlib.redirect_stdout(io.StringIO()): out.append(graphml.write(sbgnml.read(f)))',
-  '    except Exception as e: out.append(None)',
-  'json.dump(out, sys.stdout)'].join('\n');
-function conv(paths) { return JSON.parse(cp.execFileSync(py, ['-c', DRIVER], { input: JSON.stringify(paths), maxBuffer: 1 << 30 }).toString()); }
+function conv(paths) { return RB.files(paths); }   // as the build reads them
+function reread(paths) { return RB.files(paths, true); }   // what the editor wrote, read back as it reopens it
 function draw(g) { return yr.render(g, { DOMParser: DP }).svg; }
 function d3(svg) { return svg.replace(/-?\d+\.\d+/g, function (v) { return String(Math.round(parseFloat(v) * 1000) / 1000); }); }
 function doc(s) { return new DP().parseFromString(s.replace(/^﻿/, ''), 'application/xml'); }
-function glyphs(s) {   // of the first map (the converter reads that one)
+function glyphs(s) {   // of the first map (the reader reads that one)
   var m = doc(s).getElementsByTagNameNS('*', 'map')[0];
   return Array.prototype.map.call(m.getElementsByTagNameNS('*', 'glyph'), function (g) {
     var b = Array.prototype.filter.call(g.childNodes, function (c) { return c.localName === 'bbox'; })[0], l = Array.prototype.filter.call(g.childNodes, function (c) { return c.localName === 'label'; })[0];
@@ -87,10 +79,10 @@ files.forEach(function (f, i) {
   try { s2 = se.write(s, g2, opt); } catch (e) { console.log('FAILED ' + name + ': ' + e.message); bad++; return; }
   var f2 = path.join(tmp, 'w' + i + '.sbgn');
   fs.writeFileSync(f2, s2);
-  var c2 = conv([f2])[0];
-  if (!c2) { console.log('FAILED ' + name + ': the converter cannot read the file written'); bad++; return; }
+  var c2 = reread([f2])[0];
+  if (!c2) { console.log('FAILED ' + name + ': the reader cannot read the file written'); bad++; return; }
   var want = d3(draw(c2));
-  if (d3(draw(g2)) !== want) why.push('the editor\'s drawing differs from the converter\'s of the file written' + firstDiff(d3(draw(g2)), want));
+  if (d3(draw(g2)) !== want) why.push('the editor\'s drawing differs from the reader\'s of the file written' + firstDiff(d3(draw(g2)), want));
   var re2 = d3(draw(se.graphml(s2, g, opt)));
   if (re2 !== want) why.push('graphml(s2, base) is drawn differently' + firstDiff(re2, want));
   if (se.write(s2, c2, opt) !== s2) why.push('write(s2, conv(s2)) changes the file');

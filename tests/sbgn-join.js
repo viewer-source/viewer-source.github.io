@@ -1,18 +1,18 @@
 // sbgn_edit.join (a glyph dropped on a complex becomes its member, a complex on a complex too) against the
-// converter (its Python at the commit in tests/converter-ref.txt), on every SBGN-ML map of the demo with a complex: a macromolecule made
+// editor's reader (renderers/converter/sbgnml_read.js, as the editor reopens a file and the build reads it), on every SBGN-ML map of the demo with a complex: a macromolecule made
 // and put into a complex with members, a complex made empty given a member (made a group), a complex made and put into
 // another. For each, s2 = write(s, g2):
 //   1. s2 holds the glyph inside the complex's glyph, without a compartmentRef;
-//   2. the converter's GraphML of s2 is drawn as g2 (the editor shows what the file will hold);
+//   2. the reader's GraphML of s2 is drawn as g2 (the editor shows what the file will hold);
 //   3. graphml(s2, conv(s)) is drawn the same (a draft reopened before the build: the base has it beside the complex);
 //   4. write(s2, conv(s2)) is s2 (the file is stable).
 // Also: the order of drawing (yrender) puts a compartment under everything and a complex under the glyphs beside it.
-// node tests/sbgn-join.js [python3]
-var fs = require('fs'), path = require('path'), cp = require('child_process');
+// node tests/sbgn-join.js
+var fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
+var RB = require('./lib/readback.js');
 var yr = require(path.join(here, 'renderers/yrender/yrender.js'));
 var X = require('@xmldom/xmldom'), DP = X.DOMParser, opt = { DOMParser: DP };
-var py = process.argv[2] || 'python3';
 var files = [];
 ['maps/sbgn-ml', 'test-maps/sbgn-ml/pd'].map(function (p) { return path.join(here, p); }).forEach(function walk(p) {
   if (!fs.existsSync(p)) return;
@@ -20,19 +20,7 @@ var files = [];
   if (st.isDirectory()) fs.readdirSync(p).sort().forEach(function (f) { walk(path.join(p, f)); });
   else if (/\.(sbgn|nwt)$/.test(p) && !/-sbgnml\.sbgn$/.test(p)) files.push(p);
 });
-var DRIVER = [
-  'import sys, json, contextlib, io, tempfile, os',
-  'sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
-  'from mapconv import sbgnml, graphml, report',
-  'out = []',
-  'for t in json.load(sys.stdin):',
-  '    fd, f = tempfile.mkstemp(suffix=".sbgn"); os.write(fd, t.encode("utf-8")); os.close(fd)',
-  '    try:',
-  '        with report.collect(), contextlib.redirect_stdout(io.StringIO()): out.append(graphml.write(sbgnml.read(f)))',
-  '    except Exception as e: out.append(None)',
-  '    os.remove(f)',
-  'json.dump(out, sys.stdout)'].join('\n');
-function conv(texts) { return JSON.parse(cp.execFileSync(py, ['-c', DRIVER], { input: JSON.stringify(texts), maxBuffer: 1 << 30 }).toString()); }
+function conv(ts, kept) { return RB.texts(ts, kept); }   // kept: the files the editor wrote, read back as it reopens them
 // numbers to 2 decimals: the file holds 4, so a name's place read back from it may differ by a thousandth on a rounding edge
 function draw(g) { return yr.render(g, { DOMParser: DP, sbgn: true }).svg.replace(/-?\d+\.\d+/g, function (v) { return String(Math.round(parseFloat(v) * 100) / 100); }); }
 function doc(t) { return new DP().parseFromString(t.replace(/^\ufeff/, ''), 'application/xml'); }
@@ -79,12 +67,12 @@ runs.forEach(function (r, k) {
     cases.push({ r: r, g: g, g2: g2, s2: s2, what: st[0] });
   });
 });
-var c2 = conv(cases.map(function (c) { return c.s2; }));
+var c2 = conv(cases.map(function (c) { return c.s2; }), true);
 cases.forEach(function (c, k) {
   var name = path.basename(c.r.f) + ' (' + c.what + ')';
-  if (!c2[k]) { bad++; console.log('FAIL', name, 'the converter refused the file'); return; }
+  if (!c2[k]) { bad++; console.log('FAIL', name, 'the reader refused the file'); return; }
   var want = draw(c.g2);
-  if (draw(c2[k]) !== want) { bad++; console.log('FAIL', name, 'the converter draws it otherwise'); return; }
+  if (draw(c2[k]) !== want) { bad++; console.log('FAIL', name, 'the reader draws it otherwise'); return; }
   if (draw(se.graphml(c.s2, c.g, opt)) !== want) { bad++; console.log('FAIL', name, 'reopened over the old base, drawn otherwise'); return; }
   if (se.write(c.s2, c2[k], opt) !== c.s2) { bad++; console.log('FAIL', name, 'not stable'); return; }
 });

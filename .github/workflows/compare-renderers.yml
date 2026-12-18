@@ -1,7 +1,8 @@
 # Every test that runs without a browser (tests/run-all.sh, the one list): the JavaScript renderers, layout.js and
 # cd_edit's writes on the test set compared with the release the previous run tested (tests/compare.js; input base
-# names another release commit), the editor's writes into CellDesigner, SBGN-ML and SBML read back by the converter (at
-# the commit in tests/converter-ref.txt). Runs by hand only, at the end of a build round, in six parts at once on six machines, every part to its end even when another fails.
+# names another release commit), the editor's writes into SBGN-ML and SBML read back by the editor's own readers. Runs by
+# hand only, at the end of a build round, in six parts at once on six machines, every part to its end even when another
+# fails. The comparisons with the converter (run-all.sh part c) are not run here.
 # Beside them, on a fifth machine: the routes between ways of working (tests/routes.js) walked on the live page; on
 # another, the loading order on the live page (tests/loading-order.js: what loads when, the freezes, the bytes per kind);
 # on another, the table of pairs read from the live page and checked in Settings, the edit panel and drawing (tests/pairs.js).
@@ -40,7 +41,6 @@ jobs:
         with: {node-version: '22'}
       - run: pip install lxml && npm ci
       - run: python3 build.py   # downloads/: the GraphML maps' SBGN-ML twins, which some tests read
-      - run: d=$(node tests/lib/converter.js) && echo "CONVERTER=$d" >> "$GITHUB_ENV"   # the converter the tests compare with, at the commit in tests/converter-ref.txt
       - name: the earlier release, to compare with
         env:
           GH_TOKEN: ${{ github.token }}

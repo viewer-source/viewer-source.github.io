@@ -2,20 +2,16 @@
 // GraphML: each kind of move the editor allows (an entity end to another entity, a consumption's process end to
 // another process or to a gate, a gate input's end to a process or to another gate, a production's process end, a
 // modulation's process end, a modulation leaving a gate) written into the SBGN-ML text, then read back by the
-// converter: the same ends, ports and arrows, no other line changed, graphml(write) the converter's GraphML of it,
+// editor's reader: the same ends, ports and arrows, no other line changed, graphml(write) the reader's GraphML of it,
 // write of that the same text. Ports from the yEd renderer, as the editor takes them.
-//   node tests/sbgn-reconnect.js [python] [SBGN-ML files ...]   (default: python3; the Newt maps with gates, maps/sbgn-ml/, pd2af's gene activation)
-var fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
-var here = path.join(__dirname, '..');
+//   node tests/sbgn-reconnect.js [SBGN-ML files ...]   (default: the Newt maps with gates, maps/sbgn-ml/, pd2af's gene activation)
+var fs = require('fs'), path = require('path'), os = require('os');
+var here = path.join(__dirname, '..'), RB = require('./lib/readback.js');
 var se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
 var yr = require(path.join(here, 'renderers/yrender/yrender.js'));
 var X = require(path.join(here, 'node_modules/@xmldom/xmldom')), DP = X.DOMParser, opt = { DOMParser: DP };
 var Y = 'http://www.yworks.com/xml/graphml', G = 'http://graphml.graphdrawing.org/xmlns';
-var DRIVER = ['import sys, json, contextlib, io','sys.path[:0] = [' + JSON.stringify(require('./lib/converter.js').dir()) + ']',
-  'from mapconv import sbgnml, graphml, report','out = []','for f in json.load(sys.stdin):','    try:',
-  '        with report.collect(), contextlib.redirect_stdout(io.StringIO()): out.append(graphml.write(sbgnml.read(f)))',
-  '    except Exception as e: out.append("ERR "+repr(e))','json.dump(out, sys.stdout)'].join('\n');
-function conv(paths) { return JSON.parse(cp.execFileSync(py, ['-c', DRIVER], { input: JSON.stringify(paths), maxBuffer: 1 << 30 }).toString()); }
+function conv(paths, kept) { return RB.files(paths, kept).map(function (g, i) { if (g !== null) return g; try { RB.graphml(fs.readFileSync(paths[i], 'utf8')); } catch (e) { return 'ERR ' + e.message; } }); }   // kept: the files the editor wrote, read back as it reopens them
 function geoOf(n) {
   var dd = Array.prototype.filter.call(n.childNodes, function (c) { return c.localName === 'data'; });
   for (var i = 0; i < dd.length; i++) {
@@ -50,7 +46,7 @@ function reconnect(g, eid, end, nid, off) {   // as the editor's reconnect, on t
   return g.slice(0, pi) + pt + g.slice(pe + 1);
 }
 var EPN = /^(Macromolecule|SimpleChemical|Complex|NucleicAcidFeature|UnspecifiedEntity|EmptySet|PerturbingAgent)$/, MODS = /^(white_circle|white_delta|white_delta_bar|t_shape|crows_foot_one|white_diamond)$/;
-var args = process.argv.slice(2), py = args[0] && !/\.(sbgn|nwt)$|\//.test(args[0]) ? args.shift() : 'python3';
+var args = process.argv.slice(2);
 if (!args.length) args = ['test-maps/sbgn-ml/pd/newt-unstable', 'maps/sbgn-ml', 'test-maps/sbgn-ml/pd/pd2af-website/images/specification/gene_activation'].map(function (d) { d = path.join(here, d); return fs.existsSync(d) ? fs.readdirSync(d).filter(function (f) { return /\.(sbgn|nwt)$/.test(f); }).map(function (f) { return path.join(d, f); }) : []; }).reduce(function (a, b) { return a.concat(b); }, []);
 var files = args, bad = 0, base = conv(files), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rc-')), later = [];
 files.forEach(function (f, fi) {
@@ -99,16 +95,16 @@ files.forEach(function (f, fi) {
     } catch (x) { bad++; console.log('THROW', f, k.n, x && x.stack || x); }
   });
 });
-var back = conv(later.map(function (x) { return x.p; }));
+var back = conv(later.map(function (x) { return x.p; }), true);
 later.forEach(function (x, j) {
   var tag = path.basename(x.f) + ' ' + x.k.n + ' ' + x.k.e + '->' + x.k.to;
-  if (/^ERR/.test(back[j])) { bad++; return console.log('FAIL', tag, 'converter', back[j]); }
+  if (/^ERR/.test(back[j])) { bad++; return console.log('FAIL', tag, 'reader', back[j]); }
   var A = info(x.g1), B = info(back[j]), ea = A.E.filter(function (e) { return e.id === x.k.e; })[0], eb = B.E.filter(function (e) { return e.id === x.k.e; })[0];
   var msgs = [];
   if (!eb) msgs.push('edge gone');
   else {
     if (ea.s !== eb.s || ea.t !== eb.t) msgs.push('ends ' + ea.s + '>' + ea.t + ' read ' + eb.s + '>' + eb.t);
-    // an end the converter reads as the centre because it lies on the line toward its neighbour (sbgnml.at) is drawn the same
+    // an end the reader reads as the centre because it lies on the line toward its neighbour (sbgnml.at) is drawn the same
     var cen = function (id) { var b = A.N[id].box; return [b[0] + b[2] / 2, b[1] + b[3] / 2]; };
     var onLine = function (j) {
       var id = j ? ea.t : ea.s, c = cen(id), P = [c[0] + ea.off[2 * j], c[1] + ea.off[2 * j + 1]];

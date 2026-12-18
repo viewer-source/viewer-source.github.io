@@ -7,7 +7,8 @@
 // to the other and taken where it fits. tests/sbgnml-read.js compares this reader with the converter at the commit in
 // tests/converter-ref.txt; with --master, with the converter's repository as it is now.
 //   graphml(sbgnText, opt) -> { text: the GraphML, messages: [[kind, text], ...] }   opt.DOMParser under Node; opt.map: which
-//   map of a file of several (0: the first); maps(sbgnText, opt) -> their ids
+//   map of a file of several (0: the first); maps(sbgnText, opt) -> their ids; read(sbgnText, opt) -> the map model
+//   { nodes, arcs, messages }, as graphml() writes it
 // The converter's yEd template (its yed.graphml) is kept below as TEMPLATE.
 (function (root) {
   'use strict';
@@ -389,7 +390,7 @@
     if (!m) throw new Error('the file has ' + every.length + ' map' + (every.length === 1 ? '' : 's') + ': no map ' + (which + 1));
     if (every.length > 1) say('summary', 'map ' + (which + 1) + ' of ' + every.length + ' in the file (' + (get(m, 'id') || 'no id') + ')');
     var defs = new Map();
-    below(m, function (e) { return isR(e, 'colorDefinition'); }).forEach(function (c) { defs.set(get(c, 'id'), rget(c, 'value')); });
+    below(m, function (e) { return isR(e, 'colorDefinition'); }).forEach(function (c) { defs.set(rget(c, 'id'), rget(c, 'value')); });
     // the map's own drawing choices (the viewer's namespace): its clone markers' colour, kept on each marked node
     var drw = null;
     sKids(m, 'extension').some(function (x) { return kids(x).some(function (d) { if (d.localName === 'drawing' && d.namespaceURI === DRAWING) { drw = d; return true; } return false; }); });
@@ -403,8 +404,8 @@
         if (cs.length) {
           var ab = [cs[0], cs[cs.length - 1]].map(function (c) { return c.length === 8 ? c : c + 'ff'; }), v = '#';
           for (var j = 0; j < 8; j += 2) { var n = pyRound((parseInt(ab[0].slice(j, j + 2), 16) + parseInt(ab[1].slice(j, j + 2), 16)) / 2); v += (n < 16 ? '0' : '') + n.toString(16).toUpperCase(); }
-          defs.set(get(gr, 'id'), v);
-          if (k === 'linearGradient' && cs.length > 1) grads.set(get(gr, 'id'), ab.map(function (c) { return colour('#' + c, new Map()); }));
+          defs.set(rget(gr, 'id'), v);
+          if (k === 'linearGradient' && cs.length > 1) grads.set(rget(gr, 'id'), ab.map(function (c) { return colour('#' + c, new Map()); }));
         }
       });
     });
@@ -810,6 +811,6 @@
 
   // what sbml_read.js takes from here, as the converter's sbml.py takes it from sbgnml.py, annotation.py and graphml.py
   var parts = { write: write, colour: colour, urn: urn, keptLinks: keptLinks, pyFloat: pyFloat, repr: repr };
-  var api = { graphml: graphml, maps: maps, VERSION: VERSION, parts: parts };
+  var api = { graphml: graphml, read: read, maps: maps, VERSION: VERSION, parts: parts };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.sbgnml_read = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -1,22 +1,17 @@
-// renderers/converter/sbml_edit.js against the converter (its sbml.py at the commit in tests/converter-ref.txt), on every SBML file of a
+// renderers/converter/sbml_edit.js against the editor's reader (renderers/converter/sbml_read.js), on every SBML file of a
 // folder (the demo's test-maps/sbml/):
 //   1. nothing moved: graphml(t, conv(t)) is conv(t) and write(t, conv(t)) is t, byte for byte;
 //   2. made-up moves (every third node, compartments too, every second line's bend points, one line given a bend more):
-//      the converter reads the written file back to the moved places, graphml() of the written file gives them too, and
+//      the reader reads the written file back to the moved places, graphml() of the written file gives them too, and
 //      the file differs from the original only in numbers where no line was rewritten (and a point box put in for a
 //      reaction whose glyph had none);
 //   3. after every edit the text outside layout:listOfLayouts (the model) is the original's, byte for byte.
-//   node tests/sbml-edit.js <folder of SBML files>     (needs python3 with lxml, @xmldom/xmldom)
-var fs = require('fs'), path = require('path'), cp = require('child_process');
+//   node tests/sbml-edit.js <folder of SBML files>     (needs @xmldom/xmldom)
+var fs = require('fs'), path = require('path');
 var X = require('@xmldom/xmldom'), opt = { DOMParser: X.DOMParser };
 var E = require('../renderers/converter/sbml_edit.js');
-var CONV = require('./lib/converter.js').dir();
-function conv(text) {
-  var py = 'import sys, tempfile\nsys.path.insert(0, sys.argv[1])\nfrom mapconv import sbml, graphml, report\n' +
-    'f = tempfile.NamedTemporaryFile("w", suffix=".xml", delete=False, encoding="utf-8"); f.write(sys.stdin.read()); f.close()\n' +
-    'with report.collect():\n    m = sbml.read(f.name)\nsys.stdout.write(graphml.write(m))';
-  return cp.execFileSync('python3', ['-c', py, CONV], { input: text, maxBuffer: 1e9, stdio: ['pipe', 'pipe', 'pipe'] }).toString();
-}
+var RB = require('./lib/readback.js');
+function conv(text, kept) { if (kept) RB.keep('file.xml', text); return RB.sbml(text); }   // kept: a file the editor wrote, read back as it reopens it
 function geo(g) {   // node id -> [x, y, w, h]; edge id -> points
   var doc = new X.DOMParser().parseFromString(g, 'application/xml'), n = {}, e = {};
   Array.prototype.forEach.call(doc.getElementsByTagName('node'), function (x) {
@@ -54,15 +49,15 @@ function diffGeo(a, b, what) {
 var dir = process.argv[2], fails = 0, n = 0;
 fs.readdirSync(dir).filter(function (f) { return /\.(sbml|xml)$/.test(f); }).sort().forEach(function (f) {
   var t = fs.readFileSync(path.join(dir, f), 'utf8'), g0;
-  try { g0 = conv(t); } catch (e) { console.log('skip  ' + f + ': the converter does not draw it'); return; }
+  try { g0 = conv(t); } catch (e) { console.log('skip  ' + f + ': the reader does not draw it'); return; }
   n++;
   var bad = [];
   if (E.graphml(t, g0, opt) !== g0) bad.push('graphml(t, conv(t)) is not conv(t)');
   if (E.write(t, g0, opt) !== t) bad.push('write(t, conv(t)) is not t');
   [false, true].forEach(function (more) {
     var gm = moved(g0, more), t2 = E.write(t, gm, opt), back, want = geo(gm);
-    try { back = conv(t2); } catch (e) {
-      var at = String(e.stderr || '').match(/line (\d+), column (\d+)/);
+    try { back = conv(t2, true); } catch (e) {
+      var at = String(e.message || '').match(/line (\d+), column (\d+)/);
       bad.push((more ? 'bend added, ' : '') + 'the written file is not read: ' + (at ? t2.split('\n')[at[1] - 1].trim().slice(0, 300) : String(e.message).slice(-200)));
       return;
     }
