@@ -5,7 +5,9 @@
 //      it there (within 0.03 of the run) by one edit point; one undo step brings the file back;
 //   3. selected by its line after the square, dragged to the middle: no edit point on the run;
 //   4. no right-click Add bend point on the run;
-//   5. during each slide the square, lit, is drawn under the pointer (its lines drawn live), not only after the drop.
+//   5. during each slide the square, lit, is drawn under the pointer (its lines drawn live), not only after the drop;
+//   6. the arrow keys slide it along its run (1, Shift 10), keys in a row one undo step, an arrow across it moves nothing;
+//   7. Select all of this kind on its right-click selects every reaction of its type.
 // Nothing is saved (no token). No script error.
 //   node tests/cd-hold-live.js [base address] [viewer folder: its editor, renderers and page served in place of the site's]
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -111,6 +113,34 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   var tu = await now(); ok('undo: back to the slide to 0.7', tu === t1, tu === t0 ? 'the first file' : tu === t2 ? 'unchanged' : JSON.stringify(R(tu)));
   await undo();
   ok('undo: the file as it was', (await now()) === t0);
+  // 6. the arrow keys on the reaction selected by its square: the square slides along its run (1, Shift 10), keys in a
+  //    row one undo step, an arrow across the run moves nothing, never the next map
+  var len = Math.hypot(r0.B[0] - r0.A[0], r0.B[1] - r0.A[1]), U = [(r0.B[0] - r0.A[0]) / len, (r0.B[1] - r0.A[1]) / len];
+  var keysBy = [['ArrowRight', [1, 0]], ['ArrowLeft', [-1, 0]], ['ArrowDown', [0, 1]], ['ArrowUp', [0, -1]]].map(function (q) { return [q[0], q[1][0] * U[0] + q[1][1] * U[1]]; });
+  var fw = keysBy.slice().sort(function (a, b2) { return b2[1] - a[1]; })[0], bw = keysBy.slice().sort(function (a, b2) { return a[1] - b2[1]; })[0];
+  var way = r0.f < 0.5 ? fw : bw, sgn = way[1] > 0 ? 1 : -1;   // towards the run's middle and past it
+  var hash0 = await page.evaluate(function () { return location.hash; });
+  await page.keyboard.press('Escape'); s0 = await toScreen(r0.sq); await page.mouse.click(s0[0], s0[1]); await page.waitForTimeout(400);
+  await page.keyboard.press('Shift+' + way[0]); await page.waitForTimeout(150); await page.keyboard.press('Shift+' + way[0]); await page.waitForTimeout(150); await page.keyboard.press(way[0]); await page.waitForTimeout(2500);
+  var tk = await now(), rk = R(tk), moved = (rk.f - r0.f) * len * sgn, mid = Math.abs(r0.f - 0.5) * len;
+  ok('arrow keys: the square slid along its run by 21 (two Shift steps and one)', mid > 30 ? Math.abs(moved - 21) < 4.5 : moved > 0, moved.toFixed(2) + ' from ' + (r0.f * len).toFixed(1) + ' of ' + len.toFixed(1));
+  ok('arrow keys: the same map', (await page.evaluate(function () { return location.hash; })) === hash0);
+  var across = keysBy.slice().sort(function (a, b2) { return Math.abs(a[1]) - Math.abs(b2[1]); })[0];
+  if (Math.abs(across[1]) < 0.3) { await page.keyboard.press(across[0]); await page.waitForTimeout(1500); ok('an arrow across the run moves nothing', (await now()) === tk); }
+  await undo();
+  ok('keys in a row: one undo step back to the file as it was', (await now()) === t0, JSON.stringify(R(await now())));
+  // 7. Select all of this kind on the square's right-click: every reaction of its type selected by its main lines
+  var types = {}; (t0.match(/<reaction [^>]*id="[^"]+"[\s\S]*?<celldesigner:reactionType>[^<]+</g) || []).forEach(function (x) { types[/\sid="([^"]+)"/.exec(x)[1]] = /<celldesigner:reactionType>([^<]+)</.exec(x)[1]; });
+  var want = Object.keys(types).filter(function (k) { return types[k] === types[RID]; }).sort();
+  var mk = await menuAt(await toScreen(r0.sq));
+  ok('the square\'s right-click has Select all of this kind', has(mk, 'Select all of this kind'), JSON.stringify(mk));
+  if (has(mk, 'Select all of this kind')) {
+    await click('Select all of this kind');
+    var gotE = await page.evaluate(function () { return window.m2EditSelE(); }), gotR = {};
+    gotE.forEach(function (id) { var m = /^(.*)\|(a|b)$/.exec(id); if (m) gotR[m[1]] = 1; });
+    ok('Select all of this kind: every ' + types[RID] + ' (' + want.length + '), by main lines only', JSON.stringify(Object.keys(gotR).sort()) === JSON.stringify(want) && gotE.every(function (id) { return /\|(a|b)$/.test(id); }), Object.keys(gotR).length + ' of ' + want.length);
+    ok('Select all of this kind: no file change', (await now()) === t0);
+  }
   await page.close();
   ok('no script error', !errs.length, errs.slice(0, 3).join(' | '));
   await b.close();

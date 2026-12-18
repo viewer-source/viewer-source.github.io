@@ -6548,12 +6548,12 @@
   }
   function cdRxItems(rid) {
     var ab = cdMk.about(shared.cd.now, rid), set = cdMk.PROCESS.indexOf(ab.type) >= 0 ? CD_RX : null;
-    if (cdMk.REDUCED.indexOf(ab.type) >= 0) return cdModIdentity(CD_RED, ab.type, function(k) {
+    if (cdMk.REDUCED.indexOf(ab.type) >= 0) return cdRxTail(cdModIdentity(CD_RED, ab.type, function(k) {
       cdApply(function(t) {
         return cdMk.reactionType(t, rid, k);
       }, [], [rid]);
-    });
-    if (ab.reversible === null) return null;
+    }), ab.type);
+    if (ab.reversible === null) return cdRxTail(null, ab.type);
     var out = set ? [["Change identity", subItem(function(r, done) {
       return kindWindow(r, set.map(function(q) {
         return { name: q[1], own: q[0] === ab.type, go: function() {
@@ -6573,6 +6573,26 @@
       else cdReversible(rid, !ab.reversible);
     }]);
     out.late = true;
+    return cdRxTail(out, ab.type);
+  }
+  function cdRxTail(out, type) {
+    out = out || [];
+    out.late = true;
+    out.tail = [["Select all of this kind", function() {
+      var same2 = {}, sel2 = [], re = /<reaction\b[^>]*?\sid="([^"]+)"(?:(?!<\/reaction>)[\s\S])*?<celldesigner:reactionType>([^<]+)</g, m;
+      while (m = re.exec(shared.cd.now)) if (m[2].trim() === type) same2[m[1]] = true;
+      edges2.forEach(function(q, k) {
+        var r = /^(.*)\|(a|b)$/.exec(q.id);
+        if (r && same2[r[1]]) sel2.push(k);
+      });
+      shared.selE = sel2;
+      shared.selN = [];
+      shared.selP = [];
+      shared.part = null;
+      shared.svSel = null;
+      ownDo("clear");
+      paint();
+    }]];
     return out;
   }
   function cdReversible(rid, on2) {
@@ -7928,7 +7948,7 @@
     window.addEventListener("pointerdown", cdBgDown, true);
     window.addEventListener("pointerup", cdBgUp, true);
     window.addEventListener("keydown", function(e) {
-      if (!cdBg || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector(".m2-cx")) return;
+      if (!cdBg || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector('.m2-cx, [aria-modal="true"]')) return;
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -9162,20 +9182,9 @@
     if (!shared.selE.some(function(k) {
       return edges2[k].id === rid + "|a" || edges2[k].id === rid + "|b";
     })) return;
-    var gi = nodes2.findIndex(function(n) {
-      return n.id === rid + "|proc";
-    });
-    var q = shared.procs.find(function(r) {
-      return r.g === gi;
-    });
-    if (!q) return;
-    var g = glyphMid(q, bx, pt), u = [Math.cos(g[2]), Math.sin(g[2])], L = g[3];
-    if (L < 2 * SLIDE_END) return;
-    var A = [g[0] - u[0] * L / 2, g[1] - u[1] * L / 2], b0 = boxOf(gi), c0 = [b0[0] + b0[2] / 2, b0[1] + b0[3] / 2], c = c0;
-    var ks = [];
-    edges2.forEach(function(ed, k) {
-      if (ed.id.indexOf(rid + "|") === 0) ks.push(k);
-    });
+    var G0 = cdSlideGeo(rid);
+    if (!G0) return;
+    var gi = G0.gi, u = G0.u, L = G0.L, A = G0.A, b0 = G0.b0, c0 = G0.c0, c = c0, ks = G0.ks;
     e.preventDefault();
     e.stopImmediatePropagation();
     var el = V.view;
@@ -9206,23 +9215,101 @@
         return;
       }
       shared.frozen = true;
-      var nb = {};
-      nb[gi] = [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]];
-      var tag = '<node id="' + (rid + "|proc").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;") + '"';
-      commit(null, { name: "process slid", write: function() {
-        setBoxes(nb);
-        setText(shared.text.replace(tag, tag.replace("<node ", '<node slid="1" ')));
-        var N = cdNow();
-        cdRebuild(N.t, N.sh);
-      } });
+      cdSlideTo(G0, c);
     };
     el.addEventListener("pointermove", move2);
     el.addEventListener("pointerup", up2);
     el.addEventListener("pointercancel", up2);
   }
+  function cdSlideGeo(rid) {
+    var gi = nodes2.findIndex(function(n) {
+      return n.id === rid + "|proc";
+    });
+    var q = shared.procs.find(function(r) {
+      return r.g === gi;
+    });
+    if (!q) return null;
+    var g = glyphMid(q, bx, pt), u = [Math.cos(g[2]), Math.sin(g[2])], L = g[3];
+    if (L < 2 * SLIDE_END) return null;
+    var b0 = boxOf(gi), ks = [];
+    edges2.forEach(function(ed, k) {
+      if (ed.id.indexOf(rid + "|") === 0) ks.push(k);
+    });
+    return { rid, gi, u, L, A: [g[0] - u[0] * L / 2, g[1] - u[1] * L / 2], b0, c0: [b0[0] + b0[2] / 2, b0[1] + b0[3] / 2], ks };
+  }
+  function cdSlideTo(G0, c, o) {
+    var b0 = G0.b0, nb = {};
+    nb[G0.gi] = [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]];
+    var tag = '<node id="' + (G0.rid + "|proc").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;") + '"';
+    commit(null, Object.assign({ name: "process slid", ids: [G0.rid], write: function() {
+      setBoxes(nb);
+      setText(shared.text.replace(tag, tag.replace("<node ", '<node slid="1" ')));
+      var N = cdNow();
+      cdRebuild(N.t, N.sh);
+    } }, o || {}));
+  }
+  var slideRun;
+  function slideFlush() {
+    if (!slideRun) return;
+    var r = slideRun;
+    slideRun = null;
+    clearTimeout(r.timer);
+    shared.cdSlide = null;
+    var left = !on || V.current !== map || shared.text !== r.text;
+    if (left || Math.hypot(r.c[0] - r.G0.c0[0], r.c[1] - r.G0.c0[1]) < 0.01) {
+      unshift();
+      paint();
+      return;
+    }
+    shared.frozen = true;
+    cdSlideTo(r.G0, r.c, { selE: r.ids });
+  }
+  function cdSlideKey(e) {
+    var d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+    if (slideRun && (!d || e.metaKey || e.ctrlKey || e.altKey)) {
+      if (!/^(Shift|Meta|Control|Alt)$/.test(e.key)) slideFlush();
+      return;
+    }
+    if (!d || e.metaKey || e.ctrlKey || e.altKey || !shared.cd || !cdHo() || tool || link || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector('.m2-cx, [aria-modal="true"]')) return;
+    if (shared.selN.length || shared.selP.length || shared.svSel || !shared.selE.length || shared.part && shared.selE.indexOf(shared.part.k) >= 0) return;
+    var rid = null, one = shared.selE.every(function(k) {
+      var m = /^(.*)\|[^|]*$/.exec(edges2[k].id);
+      if (!m) return false;
+      if (rid == null) rid = m[1];
+      return m[1] === rid;
+    });
+    if (!one || !shared.selE.some(function(k) {
+      return edges2[k].id === rid + "|a" || edges2[k].id === rid + "|b";
+    })) return;
+    if (slideRun && slideRun.G0.rid !== rid) slideFlush();
+    var G0 = slideRun ? slideRun.G0 : cdSlideGeo(rid);
+    if (!G0) return;
+    var along3 = d[0] * G0.u[0] + d[1] * G0.u[1];
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (Math.abs(along3) < 0.3) return;
+    var c0 = slideRun ? slideRun.c : G0.c0, w = along3 > 0 ? 1 : -1, s0 = (c0[0] - G0.A[0]) * G0.u[0] + (c0[1] - G0.A[1]) * G0.u[1], M = G0.L / 2;
+    var s = s0 + w * (e.shiftKey ? 10 : 1);
+    if (Math.abs(s - M) < SLIDE_MID) s = w * (s0 - M) >= -0.5 ? M + w * SLIDE_MID : M;
+    s = Math.max(SLIDE_END, Math.min(G0.L - SLIDE_END, s));
+    if (w * (s - s0) < 0.01) return;
+    if (!slideRun) slideRun = { G0, text: shared.text, ids: shared.selE.map(function(k) {
+      return edges2[k].id;
+    }) };
+    var c = slideRun.c = [G0.A[0] + s * G0.u[0], G0.A[1] + s * G0.u[1]], b0 = G0.b0;
+    shared.cdSlide = { i: G0.gi, b: [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]] };
+    shared.live = shared.live || /* @__PURE__ */ new Set();
+    G0.ks.forEach(function(k) {
+      shared.live.add(k);
+    });
+    paint();
+    clearTimeout(slideRun.timer);
+    slideRun.timer = setTimeout(slideFlush, 300);
+  }
   function __run65() {
     SLIDE_END = 15;
     SLIDE_MID = 4;
+    slideRun = null;
     cdGrp = [];
     cdGrpHit = null;
     cdGrpOff = null;
@@ -9232,10 +9319,12 @@
     cdGrpLive = null;
     cdGrpDragD = null;
     cdGrpT = false;
+    window.addEventListener("pointerdown", slideFlush, true);
     window.addEventListener("pointerdown", cdSlideDown, true);
+    window.addEventListener("keydown", cdSlideKey, true);
     window.addEventListener("pointerdown", cdFtDown, true);
     window.addEventListener("keydown", function(e) {
-      if (!cdFt && !cdGrp.length || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector(".m2-cx")) return;
+      if (!cdFt && !cdGrp.length || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector('.m2-cx, [aria-modal="true"]')) return;
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -23321,7 +23410,8 @@
         ["Right click on empty space: Add circle (experimental)", "a circle of its own, drawn while editing only: a node dragged near it lands on it and slides along it (a process at any angle, turned with it), a drag further takes it off; a member selected alone moves along it by the arrow keys (1, with Shift 10; a process at the four places to the next free one), never off it; a click inside or on one of its lines selects the circle (a second click on the line, the line), its corners or Diameter in Properties resize it (never smaller than its members need; a node joined to one member alone moves with it), a drag inside or the arrow keys (1, with Shift 10) move it with them, Delete (its right-click: Remove circle) removes it and keeps the nodes where they are, its lines straight; Distribute nodes evenly on its right-click spreads its members with equal room between them (processes at the four places and members lined up with a node off the circle stay; several members selected: only they move); a member's right-click: Take off the circle; every member copied (Cmd+A, a selection) pastes as a circle again, and a circle whose last members are deleted or cut goes with them", "SBGN-ML, GraphML"],
         ["Right click on a complex", "Name by members (A:B), Repack complex", "all"],
         ["Right click on a process or logic gate", "Turn process or Turn logic gate, a quarter clockwise", "SBGN-ML, GraphML"],
-        ["Right click on a process: Put on line (Process on its line, experimental)", "the process on the straight line between its two neighbours, turned with it; dragged, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
+        ["Right click on a process: Put on line (Process on its line, experimental)", "the process on the straight line between its two neighbours, turned with it; dragged or moved by the arrow keys, it slides along it; Take off line sets it free", "SBGN-ML, GraphML"],
+        ["A reaction selected, then its square dragged or the arrow keys (Process on its line, experimental)", "the square slides along its straight run (1, with Shift 10), never off it", "CellDesigner"],
         ["Right click on an entity, a process or a modulation", "Change identity: another kind, its lines kept", "SBGN-ML, CellDesigner"],
         ["Right click on overlapping compartments", "Bring forward, Send backward", "SBGN-ML, GraphML"],
         ["Right click on an added reactant or product", "Make main reactant, Make main product; Make line curved or straight (CellDesigner\u2019s own curve)", "CellDesigner"],

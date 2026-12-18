@@ -1,5 +1,5 @@
 import { shared, V } from './state.js';
-import { ownGroup, noteSay, holds, roomy, asSpace, at, boxOf, pt, setText, ownMenus, ownCursors, changed, commit, cutShape, edgeAt, edges2, editing, f1, fmt, gridSet, grown, handleMarks, hit, keyFlush, lastFor, lastSvg, kindWindow, landMarks, lateItem, line, map, near, nodes2, on, paint, parse, ports, procPlaces, quiet, rclick, setBoxes, shapeD, subItem, sx, sy, toGrid, warn, x0, y0 } from './core.js';
+import { ownDo, ownGroup, noteSay, holds, roomy, asSpace, at, boxOf, pt, setText, ownMenus, ownCursors, changed, commit, cutShape, edgeAt, edges2, editing, f1, fmt, gridSet, grown, handleMarks, hit, keyFlush, lastFor, lastSvg, kindWindow, landMarks, lateItem, line, map, near, nodes2, on, paint, parse, ports, procPlaces, quiet, rclick, setBoxes, shapeD, subItem, sx, sy, toGrid, warn, x0, y0 } from './core.js';
 import { bx, liveOff, sizeOff, unshift } from './live.js';
 import { cdHo, cdJs, cdMk, cdNow, cdPicKeep, cdPicUrl, cdRebuild, nodePlaces } from './celldesigner.js';
 import { glyphMid, nodeCentre } from './geometry.js';
@@ -907,8 +907,8 @@ import { picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep,
     }   // a modifier's types, each its own sign
     function cdRxItems(rid) {   // a reaction's other types: a process's among the three; reduced notation (a modulation) by Change identity
       var ab = cdMk.about(shared.cd.now, rid), set = cdMk.PROCESS.indexOf(ab.type) >= 0 ? CD_RX : null;
-      if (cdMk.REDUCED.indexOf(ab.type) >= 0) return cdModIdentity(CD_RED, ab.type, function (k) { cdApply(function (t) { return cdMk.reactionType(t, rid, k); }, [], [rid]); });
-      if (ab.reversible === null) return null;
+      if (cdMk.REDUCED.indexOf(ab.type) >= 0) return cdRxTail(cdModIdentity(CD_RED, ab.type, function (k) { cdApply(function (t) { return cdMk.reactionType(t, rid, k); }, [], [rid]); }), ab.type);
+      if (ab.reversible === null) return cdRxTail(null, ab.type);   // no other type offered: Select all of this kind alone
       // its other types by Change identity (core.js kindWindow), as a species' and a modifier's; then reversible or not
       var out = set ? [['Change identity', subItem(function (r, done) {
         return kindWindow(r, set.map(function (q) { return { name: q[1], own: q[0] === ab.type, go: function () { cdApply(function (t) { return cdMk.reactionType(t, rid, q[0]); }, [], [rid]); } }; }), done);
@@ -916,6 +916,19 @@ import { picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep,
       var all = cdRxAll(), rids = all && all.some(function (q) { return q.rid === rid; }) ? all.map(function (q) { return q.rid; }) : null;   // a reaction among several selected: all of them, one step
       out.push([ab.reversible ? 'Make irreversible' : 'Make reversible', function () { if (rids) PF_CD.rx.setAll(rids, !ab.reversible); else cdReversible(rid, !ab.reversible); }]);
       out.late = true;   // rarely used: after the common items, above Delete
+      return cdRxTail(out, ab.type);
+    }
+    // Select all of this kind over a reaction (its square or a main line), as over a process on SBGN-ML maps: every
+    // reaction of its type selected by its main lines (each lit whole), so Properties sets them together
+    function cdRxTail(out, type) {
+      out = out || []; out.late = true;
+      out.tail = [['Select all of this kind', function () {
+        var same = {}, sel = [], re = /<reaction\b[^>]*?\sid="([^"]+)"(?:(?!<\/reaction>)[\s\S])*?<celldesigner:reactionType>([^<]+)</g, m;   // every reaction's type in one pass over the file
+        while ((m = re.exec(shared.cd.now))) if (m[2].trim() === type) same[m[1]] = true;
+        edges2.forEach(function (q, k) { var r = /^(.*)\|(a|b)$/.exec(q.id); if (r && same[r[1]]) sel.push(k); });
+        shared.selE = sel; shared.selN = []; shared.selP = []; shared.part = null; shared.svSel = null; ownDo('clear');
+        paint();
+      }]];
       return out;
     }
     // reversible or not (cd_make.reversible; about() null where a reaction may not be): also the Reversible tick box in
@@ -1742,7 +1755,7 @@ import { picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep,
     window.addEventListener('pointerdown', cdBgDown, true);
     window.addEventListener('pointerup', cdBgUp, true);
     window.addEventListener('keydown', function (e) {   // Delete or Backspace removes it (one undo step), before the editor's own keys
-      if (!cdBg || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector('.m2-cx')) return;
+      if (!cdBg || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector('.m2-cx, [aria-modal="true"]')) return;   // a menu or a window over the page: its keys
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); cdBgDelete(); }
       else if (/^Arrow(Up|Down|Left|Right)$/.test(e.key)) e.preventDefault();   // selected: the arrows never step the list to another map
     }, true);
@@ -2390,13 +2403,9 @@ import { picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep,
       if (!h || !h.glyph || h.e == null || shared.selN.length || shared.selP.length) return;
       var rid = edges2[h.e].id.replace(/\|a$/, '');
       if (!shared.selE.some(function (k) { return edges2[k].id === rid + '|a' || edges2[k].id === rid + '|b'; })) return;   // the reaction selected by either main line (the whole reaction lit)
-      var gi = nodes2.findIndex(function (n) { return n.id === rid + '|proc'; });
-      var q = shared.procs.find(function (r) { return r.g === gi; });
-      if (!q) return;
-      var g = glyphMid(q, bx, pt), u = [Math.cos(g[2]), Math.sin(g[2])], L = g[3];
-      if (L < 2 * SLIDE_END) return;   // no room to slide
-      var A = [g[0] - u[0] * L / 2, g[1] - u[1] * L / 2], b0 = boxOf(gi), c0 = [b0[0] + b0[2] / 2, b0[1] + b0[3] / 2], c = c0;
-      var ks = []; edges2.forEach(function (ed, k) { if (ed.id.indexOf(rid + '|') === 0) ks.push(k); });
+      var G0 = cdSlideGeo(rid);
+      if (!G0) return;
+      var gi = G0.gi, u = G0.u, L = G0.L, A = G0.A, b0 = G0.b0, c0 = G0.c0, c = c0, ks = G0.ks;
       e.preventDefault(); e.stopImmediatePropagation();
       var el = V.view; try { el.setPointerCapture(e.pointerId); } catch (er) {}
       var move = function (ev) {
@@ -2413,20 +2422,73 @@ import { picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, sitesKeep,
         shared.cdSlide = null;
         if (Math.hypot(c[0] - c0[0], c[1] - c0[1]) < 0.5) { unshift(); paint(); return; }
         shared.frozen = true;   // the copies stay until the map is drawn again, as after a drop (no flash of the old place)
-        var nb = {}; nb[gi] = [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]];
-        var tag = '<node id="' + (rid + '|proc').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') + '"';
-        commit(null, { name: 'process slid', write: function () {   // the slid file made the base (cdRebuild), as the GraphML read again from it no longer says where the square is: undo puts back the base with it
-          setBoxes(nb); setText(shared.text.replace(tag, tag.replace('<node ', '<node slid="1" ')));
-          var N = cdNow(); cdRebuild(N.t, N.sh); } });
+        cdSlideTo(G0, c);
       };
       el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     }
+    function cdSlideGeo(rid) {   // reaction rid's square and the straight run it slides on: null when it has none or no room
+      var gi = nodes2.findIndex(function (n) { return n.id === rid + '|proc'; });
+      var q = shared.procs.find(function (r) { return r.g === gi; });
+      if (!q) return null;
+      var g = glyphMid(q, bx, pt), u = [Math.cos(g[2]), Math.sin(g[2])], L = g[3];
+      if (L < 2 * SLIDE_END) return null;   // no room to slide
+      var b0 = boxOf(gi), ks = []; edges2.forEach(function (ed, k) { if (ed.id.indexOf(rid + '|') === 0) ks.push(k); });
+      return { rid: rid, gi: gi, u: u, L: L, A: [g[0] - u[0] * L / 2, g[1] - u[1] * L / 2], b0: b0, c0: [b0[0] + b0[2] / 2, b0[1] + b0[3] / 2], ks: ks };
+    }
+    function cdSlideTo(G0, c, o) {   // the square's centre put at c on its run: one undo step (o: commit's further options)
+      var b0 = G0.b0, nb = {}; nb[G0.gi] = [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]];
+      var tag = '<node id="' + (G0.rid + '|proc').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') + '"';
+      commit(null, Object.assign({ name: 'process slid', ids: [G0.rid], write: function () {   // the slid file made the base (cdRebuild), as the GraphML read again from it no longer says where the square is: undo puts back the base with it
+        setBoxes(nb); setText(shared.text.replace(tag, tag.replace('<node ', '<node slid="1" ')));
+        var N = cdNow(); cdRebuild(N.t, N.sh); } }, o || {}));
+    }
+    // the arrow keys on a reaction selected alone (its lines, no part of one pressed), Process on its line: its square
+    // slid along its run by 1, Shift 10, as the drag slides it (15 from the run's ends; the middle within 4 taken as the
+    // middle, so a key leaving the middle steps 4 off it); an arrow across the run does nothing. Drawn live at each key,
+    // written once the keys stop (as core.js's keys), so keys in a row are one undo step; any other key or a press writes it first
+    var slideRun;   // the keys' run under way: { G0, ids, c, timer }
+    function slideFlush() {
+      if (!slideRun) return;
+      var r = slideRun; slideRun = null; clearTimeout(r.timer);
+      shared.cdSlide = null;
+      var left = !on || V.current !== map || shared.text !== r.text;   // the map left or read again meanwhile (a swipe back, a sync): the run dropped, never written into another map
+      if (left || Math.hypot(r.c[0] - r.G0.c0[0], r.c[1] - r.G0.c0[1]) < 0.01) { unshift(); paint(); return; }
+      shared.frozen = true;
+      cdSlideTo(r.G0, r.c, { selE: r.ids });
+    }
+    function cdSlideKey(e) {
+      var d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+      if (slideRun && (!d || e.metaKey || e.ctrlKey || e.altKey)) { if (!/^(Shift|Meta|Control|Alt)$/.test(e.key)) slideFlush(); return; }   // another key: the run written before it acts
+      if (!d || e.metaKey || e.ctrlKey || e.altKey || !shared.cd || !cdHo() || tool || link || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector('.m2-cx, [aria-modal="true"]')) return;   // a menu or a window over the page: its keys
+      if (shared.selN.length || shared.selP.length || shared.svSel || !shared.selE.length || (shared.part && shared.selE.indexOf(shared.part.k) >= 0)) return;
+      var rid = null, one = shared.selE.every(function (k) { var m = /^(.*)\|[^|]*$/.exec(edges2[k].id); if (!m) return false; if (rid == null) rid = m[1]; return m[1] === rid; });
+      if (!one || !shared.selE.some(function (k) { return edges2[k].id === rid + '|a' || edges2[k].id === rid + '|b'; })) return;
+      if (slideRun && slideRun.G0.rid !== rid) slideFlush();
+      var G0 = slideRun ? slideRun.G0 : cdSlideGeo(rid);
+      if (!G0) return;
+      var along = d[0] * G0.u[0] + d[1] * G0.u[1];
+      e.preventDefault(); e.stopImmediatePropagation();   // the reaction's: never the next map
+      if (Math.abs(along) < 0.3) return;   // across the run
+      var c0 = slideRun ? slideRun.c : G0.c0, w = along > 0 ? 1 : -1, s0 = (c0[0] - G0.A[0]) * G0.u[0] + (c0[1] - G0.A[1]) * G0.u[1], M = G0.L / 2;
+      var s = s0 + w * (e.shiftKey ? 10 : 1);
+      if (Math.abs(s - M) < SLIDE_MID) s = w * (s0 - M) >= -0.5 ? M + w * SLIDE_MID : M;   // leaving the middle (or on it): 4 off it, never back
+      s = Math.max(SLIDE_END, Math.min(G0.L - SLIDE_END, s));
+      if (w * (s - s0) < 0.01) return;   // at the run's end, or a square the file holds nearer an end: never against the key
+      if (!slideRun) slideRun = { G0: G0, text: shared.text, ids: shared.selE.map(function (k) { return edges2[k].id; }) };
+      var c = slideRun.c = [G0.A[0] + s * G0.u[0], G0.A[1] + s * G0.u[1]], b0 = G0.b0;
+      shared.cdSlide = { i: G0.gi, b: [c[0] - b0[2] / 2, c[1] - b0[3] / 2, b0[2], b0[3]] };
+      shared.live = shared.live || new Set(); G0.ks.forEach(function (k) { shared.live.add(k); });   // drawn by paint's liveLines (cdLines), as during the drag
+      paint();
+      clearTimeout(slideRun.timer); slideRun.timer = setTimeout(slideFlush, 300);
+    }
     function __run65() {   // run at start, in order (__start)
-    SLIDE_END = 15; SLIDE_MID = 4; cdGrp = []; cdGrpHit = null; cdGrpOff = null; cdGrpAtNow = null; cdGrpKey = null; cdGrpFresh = false; cdGrpLive = null; cdGrpDragD = null; cdGrpT = false;
+    SLIDE_END = 15; SLIDE_MID = 4; slideRun = null; cdGrp = []; cdGrpHit = null; cdGrpOff = null; cdGrpAtNow = null; cdGrpKey = null; cdGrpFresh = false; cdGrpLive = null; cdGrpDragD = null; cdGrpT = false;
+    window.addEventListener('pointerdown', slideFlush, true);   // a key run written before any press
     window.addEventListener('pointerdown', cdSlideDown, true);
+    window.addEventListener('keydown', cdSlideKey, true);
     window.addEventListener('pointerdown', cdFtDown, true);
     window.addEventListener('keydown', function (e) {   // Delete or Backspace removes it, the arrows move it (Shift: 10), each one undo step
-      if ((!cdFt && !cdGrp.length) || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector('.m2-cx')) return;
+      if ((!cdFt && !cdGrp.length) || shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel || !cdPal() || !on || V.current !== map || V.typing() || /input|textarea|select/i.test(document.activeElement.tagName) || document.querySelector('.m2-cx, [aria-modal="true"]')) return;   // a menu or a window over the page: its keys
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); cdFtDelete(); return; }
       if (!cdFt) {   // texts alone in a group: the arrows move them all
         var dg = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
