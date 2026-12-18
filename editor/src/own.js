@@ -1631,7 +1631,7 @@ import { ask } from './say.js';
           var files = p.maps.map(function (m) { var x = new File([m.text], m.path.split('/').pop(), { type: 'text/xml' }); x.zipPath = m.path; return x; });
           return files.reduce(function (q, x, i) {   // every map drawn before anything is added: a map that cannot be drawn refuses the whole zip
             return q.then(function () { return drawText(p.maps[i].text, null, 'adding'); }).then(function (d) { x.drawn = d; }, function (e) {
-              throw new Error(x.name.replace(/\.xml$/i, '') + ' cannot be drawn (' + (e && e.message ? e.message : e) + ')');
+              throw new Error('the map ' + x.name.replace(/\.xml$/i, '') + ' cannot be drawn (' + (e && e.message ? e.message : e) + ')');
             });
           }, Promise.resolve()).then(function () {
             var base = f.name.replace(/\.zip$/i, '').replace(/["\\]/g, '').trim() || 'MINERVA project', g = base;

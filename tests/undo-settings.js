@@ -49,10 +49,15 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   var gsize = function () { return page.$eval('#m2-ed-gsize', function (i) { return i.value; }); };
   var pressed = function (s) { return page.$eval(s, function (x) { return x.getAttribute('aria-pressed'); }); };
   var ls = function (k) { return page.evaluate(function (k) { return localStorage.getItem(k); }, k); };
-  var pickNode = async function () {
-    // a node the click reaches: its middle in the map's view, not under the Edit panel (kept on the right here) or its splitter
-    var c = await page.$$eval('#m2-img [data-n]', function (l) { for (var g of l) { var r = g.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, at = document.elementFromPoint(x, y); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1350 && r.bottom < 850 && at && !!at.closest('#m2-view')) return [x, y]; } return null; });
-    await page.mouse.click(c[0], c[1]); await page.waitForTimeout(400);
+  var pickNode = async function (want) {
+    // a node the click reaches: its middle in the map's view, not under the Edit panel (kept on the right here) or its splitter;
+    // with want (a selector), the first such node whose selection shows it (Set as default: some kinds only)
+    var cs = await page.$$eval('#m2-img [data-n]', function (l) { var o = []; for (var g of l) { var r = g.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, at = document.elementFromPoint(x, y); if (r.width > 20 && r.width < 200 && r.left > 350 && r.top > 120 && r.right < 1350 && r.bottom < 850 && at && !!at.closest('#m2-view')) o.push([x, y]); } return o; });
+    for (var j = 0; j < Math.min(cs.length, want ? 30 : 1); j++) {
+      await page.mouse.click(cs[j][0], cs[j][1]); await page.waitForTimeout(400);
+      if (!want || await page.$eval(want, function (x) { return !!x.offsetParent; }).catch(function () { return false; })) return;
+      await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    }
   };
   var setSize = async function (v) { await page.fill('#m2-ed-gsize', String(v)); await page.press('#m2-ed-gsize', 'Enter'); await page.waitForTimeout(400); };
 
@@ -97,6 +102,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
 
   console.log('-- the panel\'s Process Description only tick box');
   var pin = '.m2-ed-pstrict input';
+  if (await page.$eval('.m2-ed-pfoldb', function (e) { return e.getAttribute('aria-expanded') !== 'true'; }).catch(function () { return false; })) { await page.click('.m2-ed-pfoldb'); await page.waitForTimeout(200); }   // in the palette's Notation fold, closed by default
   if (await page.$(pin) && await page.$eval(pin, function (x) { return !!x.offsetParent; })) {
     var c0 = await page.$eval(pin, function (x) { return x.checked; });
     await page.click(pin); await page.waitForTimeout(300);
@@ -192,7 +198,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
     await key();
   } else ok('Style row shown', false);
   var def0 = await ls('atlas-edit-defaults'), ch0 = await entry('atlas-edit-map-choices');
-  await page.keyboard.press('Escape'); await pickNode();
+  await page.keyboard.press('Escape'); await pickNode('.m2-ed-pdef');   // a macromolecule, simple chemical or biological activity
   var pdef = await page.$('.m2-ed-pdef');
   if (pdef && await pdef.isVisible()) {
     await pdef.click(); await page.waitForTimeout(500);

@@ -5,8 +5,8 @@
 //   2. The group's heading, Download as MINERVA zip: the zip has the same files byte for byte as minerva_zip.py pack of
 //      the zip read (pathwayforge, the reference); nothing said.
 //   3. Set as top level on a submap: first in the group, the mark with it; undone by Cmd+Z, the mark back.
-//   4. One map, Download as MINERVA zip: that map at the root with only its pictures; the project's other files said
-//      left out (AD/UC's mapping.xml).
+//   4. One map, Download as MINERVA zip: that map at the root with only its pictures; the links between maps (AD/UC's
+//      mapping.xml) said left out, and its pictures stretched to their boxes, in one message.
 //   5. Two maps selected, Download 2 maps as MINERVA zip: the first at the root, the second in submaps/.
 //   6. A CellDesigner map whose compartment names a picture kept as SVG in this browser: packed with a PNG made at 2
 //      pixels a map unit of the compartment's box (stretched to it), its smallest text (6 units) measured in the PNG;
@@ -15,7 +15,7 @@
 //   node tests/minerva-pack-live.js <folder of the zips> <folder of reference packs, ref-<zip>.zip> <pathwayforge clone> [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first).
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
-var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os'), clip = require('./lib/clip.js');
+var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os'), clip = require('./lib/clip.js'), MSG = require('./lib/messages.js');
 var zips = process.argv[2], refs = process.argv[3], forge = process.argv[4], base = process.argv[5] && process.argv[5][0] !== '-' ? process.argv[5] : 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..'), bad = 0, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mzlive-'));
 var t0 = Date.now(), ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '') + '  (' + Math.round((Date.now() - t0) / 1000) + ' s)'); };
@@ -43,6 +43,9 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true }), page = await ctx.newPage(), errs = [], said = [];
   page.on('pageerror', function (e) { errs.push(e.message); });
   page.on('dialog', function (d) { said.push(d.message()); d.accept().catch(function () {}); });
+  // what the editor said since the last mark: a dialog, or a message of its list (a test's browser gets no window, msgs.js)
+  var heard = 0, mark = async function () { said = []; heard = (await MSG.list(page)).length; };
+  var hear = async function () { var l = await MSG.list(page); if (l.length < heard) heard = 0; said = said.concat(l.slice(heard).map(function (m) { return m.text; })); heard = l.length; };
   if (local) {
     var ed = require('./editor-now.js')(here), hunks = viewerHunks();
     await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); });
@@ -81,9 +84,10 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
   var mk = await marks();
   ok('1. the first map of each project marked top level, no other', mk.sort().join('|') === 'AD_UC_comparison/AD_UC_comparison:top level|asthma_map_bg/map:top level', mk.join(' | '));
   // 2
-  said = [];
+  await mark();
   var whole = await download('#m2-list .m2-group[data-group="asthma_map_bg"]', 'Download as MINERVA zip');
   ok('2. the group\'s heading offers it', whole.items.indexOf('Download as MINERVA zip') >= 0, whole.items.join(' | '));
+  await hear();
   var cmp = whole.file ? py(['compare', path.join(refs, 'ref-asthma_map_bg.zip'), whole.file]) : { status: 1, stdout: 'nothing downloaded ' + said.join(' ') };
   ok('2. the whole group: the same files byte for byte as minerva_zip.py pack', cmp.status === 0 && / only in the first: 0 /.test(cmp.stdout), cmp.stdout.trim());
   ok('2. named after the group, nothing said', whole.name === 'asthma_map_bg.zip' && !said.length, whole.name + ' ' + said.join(' | '));
@@ -100,16 +104,17 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
   var undone = await groupMaps('asthma_map_bg');
   ok('3. undone by Cmd+Z: the top level back, its mark too', undone[0] === 'map [top level]' && undone.indexOf('AF03 B Cell') > 0, undone.slice(0, 3).join(' | '));
   // 4
-  said = [];
+  await mark();
   var one = await download(row('AD_UC_comparison', 'AD_UC_comparison'), 'Download as MINERVA zip');
   var n1 = one.file ? names(one.file) : [];
   ok('4. one map: at the root with its own pictures, no kept file', n1[0] === 'AD_UC_comparison.xml' && n1.filter(function (n) { return /^glyphs\//.test(n); }).length === 18 && n1.indexOf('submaps/mapping.xml') < 0, n1.length + ' ' + n1.slice(0, 3).join(' | '));
-  ok('4. the project\'s other files said left out', said.length === 1 && /other files .* left out/.test(said[0]), said.join(' | '));
+  await hear();
+  ok('4. the links between maps said left out, in one message', said.length === 1 && /Links between maps left out/.test(said[0]), said.join(' | '));
   if (one.file) {   // AD/UC's pictures of other proportions than their boxes (MINERVA draws them fitted from the top-left corner): resampled to the box's
     var adMap = member(one.file, 'AD_UC_comparison.xml').toString(), adPng = member(one.file, 'glyphs/d7.png');
     var cBox = /compartment="c2"[\s\S]*?<celldesigner:bounds x="[^"]*" y="[^"]*" w="([^"]*)" h="([^"]*)"/.exec(adMap), pw = adPng.readUInt32BE(16), ph = adPng.readUInt32BE(20);
     var orig = cp.execFileSync('unzip', ['-p', path.join(zips, 'AD_UC_comparison.zip'), 'glyphs/d7.png'], { maxBuffer: 1 << 26 }), ow = orig.readUInt32BE(16), oh = orig.readUInt32BE(20);
-    ok('4. a picture of other proportions made in its box\'s, no side smaller, said', Math.abs(pw / ph - cBox[1] / cBox[2]) / (cBox[1] / cBox[2]) < 0.01 && pw >= ow && ph >= oh && /made in the proportions of their boxes/.test(said[0]), ow + 'x' + oh + ' to ' + pw + 'x' + ph + ' for a box ' + cBox[1] + 'x' + cBox[2] + ' / ' + said.join(' | '));
+    ok('4. a picture of other proportions made in its box\'s, no side smaller, said', Math.abs(pw / ph - cBox[1] / cBox[2]) / (cBox[1] / cBox[2]) < 0.01 && pw >= ow && ph >= oh && /stretched to their boxes as shown here: .*d7\.png/.test(said[0]), ow + 'x' + oh + ' to ' + pw + 'x' + ph + ' for a box ' + cBox[1] + 'x' + cBox[2] + ' / ' + said.join(' | '));
     var same = names(one.file).filter(function (n) { return /^glyphs\//.test(n); }).filter(function (n) { return member(one.file, n).equals(cp.execFileSync('unzip', ['-p', path.join(zips, 'AD_UC_comparison.zip'), n], { maxBuffer: 1 << 26 })); });
     ok('4. the pictures within 5% of their boxes byte for byte', same.length > 0, same.length + ' of 18 byte for byte');
   }
@@ -132,9 +137,10 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
   ch = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
   await (await ch).setFiles([{ name: 'svg cell.xml', mimeType: 'text/xml', buffer: Buffer.from(CD) }, { name: 'plain.graphml', mimeType: 'text/xml', buffer: GRAPHML }]);
   await settle(async function () { return !!(await page.$('#m2-list .m2-map:has(.m2-name:text-is("svg cell"))')) && !!(await page.$('#m2-list .m2-map:has(.m2-name:text-is("plain"))')); }, 60000);
-  said = [];
+  await mark();
   var sv = await download('#m2-list .m2-map:has(.m2-name:text-is("svg cell"))', 'Download as MINERVA zip');
   var n6 = sv.file ? names(sv.file) : [];
+  await hear();
   ok('6. the map and its picture as a PNG, no SVG', n6.join('|') === 'svg cell.xml|glyphs/svgcell.png', n6.join(' | ') + ' ' + said.join(' | '));
   if (sv.file && n6.length === 2) {
     var png = member(sv.file, 'glyphs/svgcell.png'), xml = member(sv.file, 'svg cell.xml').toString();
@@ -163,7 +169,7 @@ var GRAPHML = fs.readFileSync(path.join(__dirname, 'rules-cases', 'base.graphml'
   // 7
   await page.click('#m2-list .m2-map:has(.m2-name:text-is("svg cell"))'); await page.waitForTimeout(300);
   await page.click('#m2-list .m2-map:has(.m2-name:text-is("plain"))', { modifiers: ['Meta'] }); await page.waitForTimeout(300);
-  said = [];
+  await mark();
   var mix = await download('#m2-list .m2-map:has(.m2-name:text-is("plain"))', 'Download 2 maps as MINERVA zip');
   ok('7. a GraphML map among them: Download 2 maps as MINERVA zip not offered, nothing downloaded', !mix.file && mix.items.indexOf('Download 2 maps as MINERVA zip') < 0, said.join(' | ') + ' / ' + mix.items.join(' | '));   // offered only when every map can go in (own.js listItems)
   ok('no page errors', !errs.length, errs.join(' | '));

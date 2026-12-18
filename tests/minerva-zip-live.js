@@ -5,7 +5,7 @@
 //      reason in the person's words, nothing of it added; pictures, other files and the record in this browser.
 //   2. The same zip again: a second group, numbered, its maps maps of their own.
 //   3. A drop of a zip on the page: the same as picking it.
-//   4. A folder: a zip put in it opened once on the next visit, its maps written beside it, its pictures in glyphs/,
+//   4. A folder: a zip put in it opened once on the next visit, its maps written in its group's folder (Skin study/), its pictures in glyphs/,
 //      its other files and record in .viewer/minerva/; not opened again on the visit after.
 //   5. With a token (GitHub played here): one commit with the maps, their pages, the pictures in maps/glyphs/, the
 //      other files and the record in maps/minerva/<record>/; a picture of the same name already there as another file
@@ -42,7 +42,7 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
 (async function () {
   var AD = fs.readFileSync(path.join(zips, 'AD_UC_comparison.zip')), AS = fs.readFileSync(path.join(zips, 'asthma_map_bg.zip')), HD = fs.readFileSync(path.join(zips, 'HIDmap_v14.zip'));
   var cdText = cp.execFileSync('unzip', ['-p', path.join(zips, 'AD_UC_comparison.zip'), 'AD_UC_comparison.xml'], { maxBuffer: 1 << 26 }).toString();
-  var UNDRAWN = zipOf([['top.xml', fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gate-one-input-v01.xml'), 'utf8')], ['submaps/broken.xml', '<?xml version="1.0"?><sbml xmlns:celldesigner="http://www.sbml.org/2001/ns/celldesigner"><model><annotation><celldesigner:extension>']]);
+  var UNDRAWN = zipOf([['top.xml', fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gate-one-input-v01.xml'), 'utf8')], ['submaps/broken.xml', '<?xml version="1.0"?><sbml xmlns:celldesigner="http://www.sbml.org/2001/ns/celldesigner"><model><annotation><celldesigner:extension><celldesigner:modelDisplay sizeX="600" sizeY="400"/>']]);
   var BADZIP = zipOf([['top.xml', cdText], ['submaps/AF14 Th0.xml', '<?xml version="1.0"?><sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map/></sbgn>']]);
   var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true }), page = await ctx.newPage(), errs = [], said = [];
   page.on('pageerror', function (e) { errs.push(e.message); });
@@ -126,7 +126,7 @@ function zipOf(entries) {   // a stored zip made here: [[name, text]]
     return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps'); }).then(function (m) { return walk(m, ''); });
   });
   var rec = inFolder.filter(function (f) { return /^\.viewer\/minerva\/mz-[^/]+\/record\.json$/.test(f); });
-  ok('4. its map written beside it', inFolder.indexOf('AD_UC_comparison.xml') >= 0, inFolder.filter(function (f) { return !/^glyphs\//.test(f); }).join(', '));
+  ok('4. its map written in its group\'s folder, beside the zip', inFolder.indexOf('Skin study/AD_UC_comparison.xml') >= 0, inFolder.filter(function (f) { return !/^glyphs\//.test(f); }).join(', '));
   ok('4. its pictures in glyphs/, its other files and record in .viewer/minerva/', inFolder.filter(function (f) { return /^glyphs\/[^/]+\.png$/.test(f); }).length === 18 && rec.length === 1 && inFolder.indexOf(rec[0].replace('record.json', 'submaps/mapping.xml')) >= 0);
   await page.reload({ waitUntil: 'load' }); await ready(); await page.waitForTimeout(8000);
   ok('4. not opened again on the visit after', !(await groups()).some(function (g) { return /^Skin study \d/.test(g); }) && (await groupMaps('Skin study')).length === 1, JSON.stringify(await groups()));

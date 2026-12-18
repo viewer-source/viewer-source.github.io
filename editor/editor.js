@@ -12865,7 +12865,7 @@
           }).then(function(d) {
             x.drawn = d;
           }, function(e) {
-            throw new Error(x.name.replace(/\.xml$/i, "") + " cannot be drawn (" + (e && e.message ? e.message : e) + ")");
+            throw new Error("the map " + x.name.replace(/\.xml$/i, "") + " cannot be drawn (" + (e && e.message ? e.message : e) + ")");
           });
         }, Promise.resolve()).then(function() {
           var base = f.name.replace(/\.zip$/i, "").replace(/["\\]/g, "").trim() || "MINERVA project", g = base;
