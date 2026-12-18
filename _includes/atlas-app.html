@@ -2491,7 +2491,7 @@ page, so its styles keep the base they were made on).
     if (isSite(dm)) {   // Website and GitHub: a published map in Website is acted on in GitHub, its name too here
       var ow = ownerOf(dm);
       var wi = ow && own && own.webItems ? own.webItems(dm, e.clientX, e.clientY) : { top: [], last: [] };   // Rename map, Make a copy, Move to... and Delete map, as edits made in Website (own.js webItems)
-      items = wi.top.concat(ow ? [['Open in GitHub', function () { setHeld(null); setSpace('mine'); go(ow.id); }]] : []);
+      items = wi.top.concat(ow && !siteRowOf(ow) ? [['Open in GitHub', function () { setHeld(null); setSpace('mine'); go(ow.id); }]] : []);
       items.mapItems = items.length; last = wi.last;
     }
     var one = dm && !(picked.length > 1 && picked.indexOf(dm.id) >= 0), grp = !row && !inBin && e.target.closest('.m2-group:not(.m2-link-group)');
@@ -4576,7 +4576,7 @@ page, so its styles keep the base they were made on).
   function spacesFlow() { return flow() === 'spaces'; }
   function inMine(m) { return !!(m.priv || m.mine); }
   // a map of the list's tab in sight: with the Website and GitHub tabs, a group's heading acts on its own tab's maps only
-  function inSight(m) { return !hiddenHere(m) && (!twoSpaces() || (space === 'site') !== inMine(m)); }
+  function inSight(m) { return !hiddenHere(m) && (!twoSpaces() || (space === 'site' ? !inMine(m) : inGitHub(m))); }
   function connected() { try { return !!localStorage.getItem('atlas-edit-token'); } catch (e) { return false; } }
   // on a site with private maps (not publish: all) the tabs stay while connected, the GitHub tab empty too (its Deleted in
   // sight), so deleting the last own map never takes the list to the website's maps and an undo brings the map back where
@@ -4654,6 +4654,20 @@ page, so its styles keep the base they were made on).
   var siteVers = {}, siteVerList = [], pnOf = {}, ownerByPn = {};
   function isSite(m) { return !!m && !!siteVers[m.id]; }
   function ownerOf(m) { return isSite(m) ? ownerByPn[pnOf[m.id]] || null : null; }
+  // a map whose public version follows it as saved (own.js isLive) is the website's: its row in Website only, GitHub
+  // keeping what visitors do not see; a map published at a commit keeps its row in both (its changes since are unseen)
+  function siteRowOf(ow) {
+    if (!ow || !ow.priv || ow.binned || !ow.publicName || !(own && own.isLive && own.isLive(ow))) return null;
+    for (var i = 0; i < siteVerList.length; i++) if (pnOf[siteVerList[i].id] === ow.publicName) return siteVerList[i];
+    return null;
+  }
+  function inGitHub(m) { return inMine(m) && !siteRowOf(m); }
+  // such a map shown without being opened (made to follow while shown): under its Website row, as E there shows it
+  function toSiteRow(m) {
+    var s = siteRowOf(m); if (!s || isHeld(m)) return;
+    setHeld({ site: s.id, own: m.id });
+    if (location.hash.slice(1) !== addr(s.id)) history.replaceState(history.state, '', '#' + addr(s.id));
+  }
   // E on a published map in Website: editing stays in Website, never another space or another map. The map's one file is
   // edited where it is shown, the list kept in Website with the map's row chosen and the address its public name; after
   // editing the edited map stays shown there. held: { site: the public version's
@@ -4782,10 +4796,11 @@ page, so its styles keep the base they were made on).
     var live = maps.filter(function (m) { return !m.binned && !hiddenHere(m); });   // Deleted drawn apart, at the end
     var two = twoSpaces(), cm = chosen || current;
     if (cm && tabKept !== cm.id) tabKept = null;   // another map shown: the list follows it again
+    if (two && cm && !cm.binned) toSiteRow(cm);
     if (two && cm && !cm.binned && tabKept === null) { setSpace(inMine(cm) && !isHeld(cm) ? 'mine' : 'site'); keepLast(space, isHeld(cm) ? held.site : cm.id); }   // the list follows the map shown (also once the private maps arrive after it), kept as its space's last
     var inSite = two && space === 'site';
     if (two) {
-      live = live.filter(function (m) { return inSite !== inMine(m); });
+      live = live.filter(function (m) { return inSite ? !inMine(m) : inGitHub(m); });
       if (inSite) {   // the public versions among the site's maps, each in its group, the groups kept together in the order the site lists them
         var gAt = {};
         live = live.concat(siteVerList.filter(function (m) { return !hiddenHere(m); }));
@@ -4802,7 +4817,7 @@ page, so its styles keep the base they were made on).
             if (space === s[0]) return;
             if (s[0] === 'mine') setHeld(null);   // a map edited in Website: GitHub shows it as its own row
             setSpace(s[0]);
-            var cur = chosen || current, here = function (m) { return (s[0] === 'mine') === inMine(m); };
+            var cur = chosen || current, here = function (m) { return s[0] === 'mine' ? inGitHub(m) : !inMine(m); };
             var cand = cur && here(cur) ? [] : maps.concat(s[0] === 'site' ? siteVerList : []).filter(function (m) { return !m.binned && here(m); });
             var to = cand.filter(function (m) { return m.id === spaceLast[s[0]]; })[0] || cand[0];
             if (to) go(to.id);
@@ -5222,6 +5237,8 @@ page, so its styles keep the base they were made on).
     if (!pending) lastHit = null; // chosen from the map list, not a search result
     if (closed[m.group]) { closed[m.group] = false; saveClosed(); } // the chosen map's group is always open
     if (m !== chosen) { picked = []; pickFrom = m.id; }   // another map shown (arrow keys, back, forward): the list's selection is that map
+    var sr = twoSpaces() && siteRowOf(m);   // a map following its map, opened by its own ID: its Website row, as clicked there
+    if (sr) { m = sr; if (location.hash.slice(1) !== addr(sr.id)) history.replaceState(history.state, '', '#' + addr(sr.id)); }
     if (held && m.id === held.site && byId[held.own] && !byId[held.own].binned) m = byId[held.own];   // the Site row of a map edited there: the map as edited
     else if (held && m.id !== held.own && m.id !== held.site) setHeld(null);   // another map opened: the Site row is the site's state again
     if (isSite(m) && grid.classList.contains('m2-editing')) {   // a website row opened while editing: editing goes on, on the map behind it, as E there does; with nothing to edit behind it (a visitor) editing stops, its save sent

@@ -337,7 +337,14 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await page.fill('#m2-list input.m2-map-edit', 'Space test map renamed'); await page.keyboard.press('Enter'); await page.waitForTimeout(6000);
   ok('17. its working map renamed, the row too', /topic: "Space test map renamed"/.test(D.files['maps/' + ID + '.md']) && (await name(PN)) === 'Space test map renamed', D.files['maps/' + ID + '.md'] + ' | ' + (await name(PN)));
   await page.click('#m2-list .m2-spaces button:has-text("GitHub")'); await page.waitForTimeout(3000);
-  ok('17. the GitHub tab: the working map under the new name', (await name(ID)) === 'Space test map renamed', await name(ID));
+  ok('17. the GitHub tab: no row of the working map, its public version following it (the website\'s, in Website only)', !(await row(page, ID)) && !(await row(page, PN)), String(await name(ID)));
+  await page.evaluate(function (id) { location.hash = id; }, ID); await page.waitForTimeout(3000);
+  var lit17 = await page.evaluate(function () { var r = document.querySelector('#m2-list .m2-map.m2-on'); return r ? r.dataset.id : ''; });
+  ok('17. its own ID opens it in Website, on its Website row', (await sw(page)) === 'Website* GitHub' && lit17 === PN, (await sw(page)) + ' ' + lit17);
+  var r17 = await row(page, PN); await r17.click({ button: 'right' }); await page.waitForTimeout(300);
+  var m17 = await page.$$eval('.m2-cx[role="menu"] button', function (l) { return l.map(function (x) { return x.textContent; }); });
+  await page.keyboard.press('Escape');
+  ok('17. its Website row offers Publish this version and Unpublish, no Open in GitHub', m17.indexOf('Publish this version') >= 0 && m17.indexOf('Unpublish') >= 0 && m17.indexOf('Open in GitHub') < 0, JSON.stringify(m17));
   // 18. the Website row's folder actions (book/website-editing.md), on PN: each on its working map, its row at once
   var pick = async function (page, id, item) {
     var x = await row(page, id); if (!x) return false; await x.scrollIntoViewIfNeeded(); await x.click({ button: 'right' }); await page.waitForTimeout(300);
@@ -359,11 +366,11 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await load(page, PN);
   var mr = await row(page, PN); await mr.click({ button: 'right' }); await page.waitForTimeout(300);
   var mvb = await page.$('.m2-cx[role="menu"] > .m2-cx-sub > button:text-is("Move to")'); if (mvb) await mvb.click(); await page.waitForTimeout(300);
-  var tg = await page.$('.m2-cx[role="menu"] > button:text-is("SBGN samples - website examples")'); if (tg) await tg.click();
+  var tg = await page.$('.m2-cx[role="menu"] > button:text-is("SBGN samples - Website examples")'); if (tg) await tg.click();
   ok('18. Move to offers the Website groups', !!mvb && !!tg);
   await page.waitForTimeout(6000);
   var g18 = await page.$eval('#m2-list .m2-map[data-id="' + PN + '"]', function (x) { return x.getAttribute('data-group'); }).catch(function () { return '(no row)'; });
-  ok('18. moved: its page in the new group, following its map, the row there at once', /group: "SBGN samples - website examples"/.test(front1()) && /published: "live"/.test(front1()) && g18 === 'SBGN samples - website examples', front1() + ' | ' + g18);
+  ok('18. moved: its page in the new group, following its map, the row there at once', /group: "SBGN samples - Website examples"/.test(front1()) && /published: "live"/.test(front1()) && g18 === 'SBGN samples - Website examples', front1() + ' | ' + g18);
   await page.mouse.click(700, 450); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(6000);
   g18 = await page.$eval('#m2-list .m2-map[data-id="' + PN + '"]', function (x) { return x.getAttribute('data-group'); }).catch(function () { return '(no row)'; });
   ok('18. Cmd+Z: back in its group, page and row', /group: "Space test"/.test(front1()) && g18 === 'Space test', front1() + ' | ' + g18);

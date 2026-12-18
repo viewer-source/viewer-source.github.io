@@ -1376,6 +1376,10 @@ import { ask } from './say.js';
       if (canRename(m, true)) top.push(['Rename map', function () { renameMap(m.id); }]);
       if (canCopy(w)) top.push(['Make a copy', function () { webCopy(m); }]);
       if (movable(w) && V.listGroups().length) top.push(moveItem(w, function () { return goLive(w); }));
+      if (isLive(w) && canPublish(w)) {   // a map following its map has no GitHub row: these here, as GitHub's menu has them
+        top.push(['Publish this version', function () { markU(w, 'changes'); }]);
+        top.push(['Unpublish', function () { markU(w, 'unpublish'); }]);
+      }
       if (canDelete(w, true)) last.push(['Delete map', function () { webDelete(m); }, false, DEL_KEY]);
       return { top: top, last: last };
     }

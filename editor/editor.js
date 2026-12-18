@@ -12198,6 +12198,14 @@
     if (movable(w) && V.listGroups().length) top.push(moveItem(w, function() {
       return goLive(w);
     }));
+    if (isLive(w) && canPublish(w)) {
+      top.push(["Publish this version", function() {
+        markU(w, "changes");
+      }]);
+      top.push(["Unpublish", function() {
+        markU(w, "unpublish");
+      }]);
+    }
     if (canDelete(w, true)) last.push(["Delete map", function() {
       webDelete(m);
     }, false, DEL_KEY]);
