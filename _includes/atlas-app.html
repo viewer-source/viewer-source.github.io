@@ -808,22 +808,32 @@ page, so its styles keep the base they were made on).
   .m2-hit .m2-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .m2-hit .m2-n { float: none; order: 3; margin-left: auto; padding-left: 6px; }
   .m2-hit .m2-fx ~ .m2-n, .m2-hit:has(.m2-fx) .m2-n { margin-left: 0; }   /* the count after the extension, at the right */
-  /* the row's ··· button: the row's right-click menu by a click. On a map it takes the extension's place under the pointer
-     only, the map shown too (the extension kept in the row, unseen, so nothing moves); with no extension, at the row's end
-     under the pointer only, the name cut shorter then. On a group, after the arrow under the pointer. The dots alone, no spot and no hover text */
+  /* the row's ··· button: the row's right-click menu by a click. On a map in the extension's place (the extension kept in
+     the row, unseen, so nothing moves); with no extension at the row's end; on a group after the arrow. Shown only with
+     the pointer on that spot (below). The dots alone, no spot and no hover text */
   .m2-more { display: inline-block; flex: none; width: 20px; height: 20px; cursor: pointer; visibility: hidden; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='%2380868b'%3E%3Ccircle cx='5' cy='10' r='1.5'/%3E%3Ccircle cx='10' cy='10' r='1.5'/%3E%3Ccircle cx='15' cy='10' r='1.5'/%3E%3C/g%3E%3C/svg%3E") center no-repeat; }
   .m2-on .m2-more { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='5' cy='10' r='1.5'/%3E%3Ccircle cx='10' cy='10' r='1.5'/%3E%3Ccircle cx='15' cy='10' r='1.5'/%3E%3C/g%3E%3C/svg%3E"); }
   .m2-more:focus-visible { outline: none; }   /* the dots alone: no spot under the pointer or while its menu is open */
-  .m2-map > .m2-more { display: none; margin: -1px -4px -1px auto; }   /* no extension: no place kept; under the pointer the name gives way to it */
-  .m2-map:hover > .m2-more, .m2-map.m2-more-open > .m2-more, .m2-map > .m2-more:focus-visible { display: inline-block; }
+  .m2-map > .m2-more { display: none; }   /* no extension: no place kept in the row */
   .m2-map .m2-fx { position: relative; }
   .m2-map .m2-fx > .m2-more { position: absolute; right: -4px; top: 50%; margin-top: -10px; }
-  .m2-map:hover .m2-more, .m2-map.m2-more-open .m2-more, .m2-map .m2-more:focus-visible { visibility: visible; }
-  .m2-map:hover .m2-fx, .m2-map.m2-more-open .m2-fx { color: transparent; }
+  .m2-map.m2-more-open .m2-more, .m2-map .m2-more:focus-visible { visibility: visible; }
+  .m2-map.m2-more-open .m2-fx { color: transparent; }
   .m2-group > .m2-more { position: absolute; right: 4px; top: 50%; margin-top: -10px; }
   .m2-group.m2-has-more { padding-right: 54px; }   /* the arrow, then the ···: the name cut before both, never moving under the pointer */
   .m2-group.m2-has-more .m2-gx { right: 28px; }
-  .m2-group:hover > .m2-more, .m2-group.m2-more-open > .m2-more, .m2-group > .m2-more:focus-visible { visibility: visible; }
+  .m2-group.m2-more-open > .m2-more, .m2-group > .m2-more:focus-visible { visibility: visible; }
+  /* with a mouse or trackpad the dots show only under the pointer, not on the whole row: on a map in the extension's
+     place (the extension gives way), with no extension at the row's end over the name's last letters (the row's own
+     background behind them), on a group after the arrow; hidden again once the pointer leaves the spot. A touch screen
+     has no hover, so no dots there (the right-click menu by a long press) */
+  @media (hover: hover) {
+    .m2-map { position: relative; }
+    .m2-map > .m2-more { display: inline-block; position: absolute; right: calc(var(--m2-row-pad) - 4px); top: 50%; margin: -10px 0 0; background-color: inherit; }
+    .m2-map .m2-more, .m2-group > .m2-more { visibility: visible; opacity: 0; }
+    .m2-more:hover, .m2-map .m2-fx:hover > .m2-more, .m2-more-open .m2-more, .m2-more-open > .m2-more, .m2-more:focus-visible { opacity: 1; }
+    .m2-map .m2-fx:hover { color: transparent; }
+  }
   .m2-map .m2-edited { flex: none; white-space: nowrap; margin-left: .35em; color: var(--m2-muted); }   /* a website map changed in this view, after the extension */
   .m2-map.m2-on .m2-edited { color: inherit; }
   .m2-map .m2-draft { flex: none; }
