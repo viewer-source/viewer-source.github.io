@@ -60,7 +60,7 @@ runs.forEach(function (r, k) {
   steps.forEach(function (st) {
     var out;
     try { out = st[1](); } catch (e) { bad++; console.log('FAIL', path.basename(r.f), st[0], 'join:', e.message); return; }
-    var g2 = out[0], s2;
+    var g2 = se.countsPlace(out[0], opt), s2;   // every cardinality placed again on its line as it runs now, as the editor does after a change (sbgn.js sbPlace)
     try { s2 = se.write(r.s, g2, opt); } catch (e) { bad++; console.log('FAIL', path.basename(r.f), st[0], 'write:', e.message); return; }
     var gl = byId(doc(s2), 'glyph', out[1]);
     if (!gl || gl.parentNode.getAttribute('id') !== out[2] || gl.getAttribute('compartmentRef')) { bad++; console.log('FAIL', path.basename(r.f), st[0], 'not in the complex in the file'); return; }
