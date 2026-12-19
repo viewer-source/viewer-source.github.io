@@ -102,6 +102,7 @@ function viewerHunks() {
   var binned = function () { return page.$$eval('#m2-list .m2-binned', function (l) { return l.map(function (x) { return x.dataset.id; }); }); };
   var head = function () { return page.$eval('#m2-list .m2-bin', function (h) { return h.textContent + (h.classList.contains('m2-shut') ? ' shut' : ' open'); }).catch(function () { return ''; }); };
   var recs = function () { return page.evaluate(function () { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { try { var g = q.result.transaction('mine').objectStore('mine').getAll(); g.onsuccess = function () { res(g.result); }; } catch (e) { res([]); } }; q.onerror = function () { res([]); }; }); }); };
+  var choose = async function (id) { if (!(await page.$('#m2-list .m2-map.m2-on[data-id="' + id + '"]'))) await page.click('#m2-list .m2-map[data-id="' + id + '"]'); };   // a click on the map already shown would open its name field (as Finder)
   var list = async function () { if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]'); await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 }); };
   var menu = async function (sel, item) {
     await list();
@@ -173,7 +174,7 @@ function viewerHunks() {
   var three = ['test-glycolysis-graphml', 'test-glycogen-muscle-graphml', 'test-glycogen-liver-graphml'].filter(function (id) { return files['maps/' + id + '.md'] != null; });
   var alerts2 = []; page.on('dialog', function (d) { if (d.type() === 'alert') alerts2.push(d.message()); });
   await load(three[0]); await list();
-  await page.click('#m2-list .m2-map[data-id="' + three[0] + '"]'); await page.waitForTimeout(500);
+  await choose(three[0]); await page.waitForTimeout(500);
   for (var t3 = 1; t3 < three.length; t3++) { await page.click('#m2-list .m2-map[data-id="' + three[t3] + '"]', { modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] }); await page.waitForTimeout(200); }
   await page.click('#m2-list .m2-map[data-id="' + three[0] + '"]', { button: 'right' }); await page.waitForTimeout(300);
   await page.evaluate(function () { Array.prototype.filter.call(document.querySelectorAll('.m2-cx button'), function (x) { return /^Delete \d+ maps$/.test(x.textContent); })[0].click(); }); await page.waitForTimeout(4000);
@@ -232,7 +233,7 @@ function viewerHunks() {
   await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800);
   var editing = await page.evaluate(function () { return !!document.querySelector('.m2-editing'); });
   if (editing) { await page.keyboard.press('e'); await page.waitForTimeout(1500); await list(); }
-  await page.click('#m2-list .m2-map[data-id="' + k1 + '"]'); await page.waitForTimeout(1500);
+  await choose(k1); await page.waitForTimeout(1500);
   var sameGroup = await page.evaluate(function (k) {   // the rows of its own group, in order (the group is open: its rows drawn)
     var r = document.querySelector('#m2-list .m2-map:not(.m2-binned)[data-id="' + k + '"]'), g = r.getAttribute('data-group') || '';
     return Array.prototype.filter.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)'), function (b) { return (b.getAttribute('data-group') || '') === g; }).map(function (b) { return b.dataset.id; });

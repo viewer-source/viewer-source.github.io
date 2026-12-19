@@ -50,6 +50,7 @@ function viewerHunks() {
   var rowsOf = function (g) { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l, g) { return l.filter(function (b) { return (b.getAttribute('data-group') || '') === g; }).map(function (b) { return b.dataset.id; }); }, g); };
   var groupOf = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (b) { return b.getAttribute('data-group') || ''; }); };
   var fold = async function (g) { await page.click('#m2-list .m2-group[data-group="' + g + '"] .m2-gx'); await page.waitForTimeout(500); };
+  var choose = async function (id) { if (!(await page.$('#m2-list .m2-map.m2-on[data-id="' + id + '"]'))) await page.click('#m2-list .m2-map[data-id="' + id + '"]'); await page.waitForTimeout(1500); };   // a click on the map already shown would open its name field
   var made = async function () { await page.keyboard.press('Escape'); await page.waitForTimeout(300); if (await page.$('.m2-editing')) { await page.keyboard.press('e'); await page.waitForTimeout(1500); } await list(); return hash(); };
 
   await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
@@ -60,7 +61,7 @@ function viewerHunks() {
   await menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New SBGN-ML map'); var k1 = await made();
   var g1 = await groupOf(k1), in1 = await rowsOf(g1), at1 = in1.indexOf(k1), want1 = in1[at1 + 1] || in1[at1 - 1];
   ok('1. the new map in a group with other maps', !!g1 && !!want1, g1 + ' ' + in1.join(','));
-  await page.click('#m2-list .m2-map[data-id="' + k1 + '"]'); await page.waitForTimeout(1500);
+  await choose(k1);
   await fold(g1); var before1 = await shut();
   ok('1. its group closed', before1.indexOf(g1 + ':shut') >= 0, before1);
   await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(2500);
@@ -74,7 +75,7 @@ function viewerHunks() {
   await list(); await clip.cutPaste(page, '#m2-list .m2-map[data-id="' + k2 + '"]', '');   // Cut, Paste on the list's empty space: the top level
   var top = await rowsOf('');
   ok('2. the map alone outside any group', top.length === 1 && top[0] === k2, top.join(','));
-  await page.click('#m2-list .m2-map[data-id="' + k2 + '"]'); await page.waitForTimeout(1500);
+  await choose(k2);
   var open2 = await shut();
   ok('2. another group open', /:open/.test(open2), open2);
   await page.keyboard.press(mod + '+Delete'); await page.waitForTimeout(2500);
