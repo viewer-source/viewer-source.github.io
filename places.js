@@ -193,7 +193,7 @@
 // node places.js read FILE: {rows, problems, trees: {github, website}} as JSON (the trees with deleted maps in place); node places.js write: the file's text
 // from rows given as JSON on stdin ([{kind, id, space, folder, position, name, deleted}])
 if (typeof require !== 'undefined' && typeof module === 'object' && require.main === module) {
-  var P = module.exports, fs = require('fs'), what = process.argv[2];
+  var FS = 'fs', P = module.exports, fs = require(FS), what = process.argv[2];   // by a name held in a variable: a bundler for the browser (the editor's) leaves it to Node
   if (what === 'read') {
     var got = P.parse(fs.readFileSync(process.argv[3], 'utf8'));
     got.trees = { github: P.tree(got.rows, 'github', true), website: P.tree(got.rows, 'website', true) };   // with Deleted's maps, where the build still shows them
