@@ -11397,7 +11397,17 @@
   }
   function groupCan(g, into) {
     var to = gJoin(into, gLeaf(g));
-    return !gIn(into, g) && (to === g || !groupTaken(to, g));
+    return !gIn(into, g) && (to === g || !groupTaken(to, g) || emptyAt(to));
+  }
+  function emptyAt(p) {
+    if (gAll().indexOf(p) < 0 || inGroup(p, true).length) return false;
+    if (Object.keys(mine).some(function(id) {
+      return !mine[id].hidden && gIn(mine[id].group || "", p);
+    })) return false;
+    return !(V.siteList || []).some(function(m) {
+      var mv2 = V.movedOf(m.id);
+      return !m.binned && gIn(mv2 === null ? m.group || "" : mv2, p);
+    });
   }
   function groupMove(g, into, before) {
     if (!groupCan(g, into)) return Promise.resolve(false);

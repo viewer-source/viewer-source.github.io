@@ -11,6 +11,9 @@
 //   7. Rename group Other to Renamed: groups.json follows.
 //   7b. Add group, then Esc: nothing written, the groups as before.
 //   8. Delete group on the empty Renamed: gone from the list and from groups.json; undo brings it back.
+//   8b. A group moved to where an empty kept group of its name sits (the owner's case: SBGN samples - Figure to SBGN,
+//      dragged to the top level, where groups.json still named an empty one, not drawn in the Website tab): it goes there,
+//      its map's page says the new path, groups.json names the path once and the old path no more.
 //   9. The Website tab shows none of these groups.
 //  10. With the site's worker on: a GitHub-tab map's right-click has no Keep for offline (its file and drawing are kept in
 //      this browser by the private maps' read; the item did nothing).
@@ -91,6 +94,8 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   files['maps/priv-one.graphml'] = gml; files['maps/priv-one.md'] = pg('Private one', 'Private work', 1);
   files['maps/priv-two.graphml'] = gml; files['maps/priv-two.md'] = pg('Private two', 'Private work', 2);
   files['maps/priv-three.graphml'] = gml; files['maps/priv-three.md'] = pg('Private three', 'Other', 3);
+  files['maps/priv-four.graphml'] = gml; files['maps/priv-four.md'] = pg('Private four', 'Box/Moved', 4);
+  files['maps/groups.json'] = JSON.stringify({ groups: ['Box', 'Box/Moved', 'Moved'] }, null, 1) + '\n';   // Moved: empty, kept (8b)
   var kept = function () { try { return JSON.parse(files['maps/groups.json'] || 'null'); } catch (e) { return 'bad'; } };
   var keptNames = function () { var k = kept(); return k && k.groups ? k.groups.map(function (g) { return g.name || g; }) : []; };
   var groupOf = function (id) { var g = /^group:\s*(.*)$/m.exec(files['maps/' + id + '.md'] || ''); return g ? g[1].replace(/^"|"$/g, '') : null; };
@@ -166,6 +171,15 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('8. gone from the list and groups.json', (await heads()).indexOf('Renamed') < 0 && keptNames().indexOf('Renamed') < 0, (await heads()).join() + ' ' + files['maps/groups.json']);
   await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+z'); await wait(3000);
   ok('8. undo: Renamed back', (await heads()).indexOf('Renamed') >= 0 && keptNames().indexOf('Renamed') >= 0, (await heads()).join() + ' ' + files['maps/groups.json']);
+
+  // 8b.
+  var pasted = await move(G('Box/Moved'), '');
+  await wait(2500);
+  var kn = keptNames(), hs8 = await heads();
+  ok('8b. Cut Box/Moved, Paste at the top level (an empty Moved kept there)', pasted === true, String(pasted));
+  ok('8b. its map\'s page says group: Moved', groupOf('priv-four') === 'Moved', files['maps/priv-four.md']);
+  ok('8b. groups.json names Moved once, Box/Moved no more', kn.filter(function (g) { return g === 'Moved'; }).length === 1 && kn.indexOf('Box/Moved') < 0, files['maps/groups.json']);
+  ok('8b. one Moved heading, no Box/Moved', hs8.filter(function (g) { return g === 'Moved'; }).length === 1 && hs8.indexOf('Box/Moved') < 0, hs8.join());
 
   // 9.
   await page.click('.m2-space-sw button[data-space="site"]'); await wait(1500);

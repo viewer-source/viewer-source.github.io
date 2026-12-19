@@ -275,9 +275,16 @@ import { ask } from './say.js';
     }
     function moveFn(was, to) { return function (g) { return g === was ? to : g.indexOf(was + '/') === 0 ? to + g.slice(was.length) : null; }; }   // a group and all it holds to another path
     // a group given another place: its path inside `into` ('' the top), before the group `before` beside it there (null:
-    // after the last); refused where it would go into itself or a group inside it, or where a group there has its name.
+    // after the last); refused where it would go into itself or a group inside it, or where a group there has its name
+    // and holds something. An empty group of that very path (one kept when emptied, which the Website tab does not draw)
+    // takes the group in: remap joins the two paths into one.
     // The order is the list's: the site's groups in the reader's order (the viewer's), the reader's own in theirs
-    function groupCan(g, into) { var to = gJoin(into, gLeaf(g)); return !gIn(into, g) && (to === g || !groupTaken(to, g)); }
+    function groupCan(g, into) { var to = gJoin(into, gLeaf(g)); return !gIn(into, g) && (to === g || !groupTaken(to, g) || emptyAt(to)); }
+    function emptyAt(p) {   // a group at exactly path p that holds no map, here or anywhere inside it (Deleted aside)
+      if (gAll().indexOf(p) < 0 || inGroup(p, true).length) return false;
+      if (Object.keys(mine).some(function (id) { return !mine[id].hidden && gIn(mine[id].group || '', p); })) return false;
+      return !(V.siteList || []).some(function (m) { var mv = V.movedOf(m.id); return !m.binned && gIn(mv === null ? m.group || '' : mv, p); });
+    }
     function groupMove(g, into, before) {
       if (!groupCan(g, into)) return Promise.resolve(false);
       var to = gJoin(into, gLeaf(g));
