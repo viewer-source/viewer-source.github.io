@@ -68,7 +68,9 @@ import { sbJs } from './engines.js';
           if (lost.length < want.length && on) render();
         });
       }
-      return function (id) { return Object.prototype.hasOwnProperty.call(by, id) ? by[id] : null; };
+      var f = function (id) { return Object.prototype.hasOwnProperty.call(by, id) ? by[id] : null; };
+      L.forEach(function (q) { if (q.box) f.background = q.box; });   // the map's background image (yrender images)
+      return f;
     }
     // the images as a text, for the drawings kept: a drawing made before they were read (the read-ahead's, a kept one) is
     // not taken as theirs, and their reading is started here too, so it is drawn again with them
@@ -76,7 +78,7 @@ import { sbJs } from './engines.js';
     // images asked for (a name not found said), and the map drawn again when the drawing lacks one already read
     function imagesAsk(svg) {
       var L = imgList(), f = L.length ? images() : null;
-      if (f && svg && L.some(function (q) { return f(q.id) && svg.indexOf('data-n="' + q.id + '"><image ') < 0; })) render();
+      if (f && svg && L.some(function (q) { return f(q.id) && svg.indexOf(q.box ? '<g data-bg="1"><image ' : 'data-n="' + q.id + '"><image ') < 0; })) render();
     }
     function imgKey() { var L = imgList(), P = shared.pics; if (!L.length) return ''; images(); return '|' + L.map(function (q) { return q.id + '=' + q.href + (P && P.url(q.href) ? '' : '?'); }).join(' '); }
     function drawGraphml(t) {   // the document the editor read is drawn when it is still this text (no second reading)

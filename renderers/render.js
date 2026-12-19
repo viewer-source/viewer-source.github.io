@@ -42,7 +42,10 @@ function images(src) {
     if (!Object.prototype.hasOwnProperty.call(url, q.href)) { url[q.href] = here(q.href) || up(q.href); if (!url[q.href]) log(src + ': image ' + q.href + ' not found, drawn as its shape'); }
     by[q.id] = url[q.href];
   });
-  return list.length ? function (id) { return Object.prototype.hasOwnProperty.call(by, id) ? by[id] : null; } : undefined;
+  if (!list.length) return undefined;
+  var f = function (id) { return Object.prototype.hasOwnProperty.call(by, id) ? by[id] : null; };
+  list.forEach(function (q) { if (q.box) f.background = q.box; });   // the map's background image (yrender images)
+  return f;
 }
 readline.createInterface({ input: process.stdin }).on('line', function (line) {
   var out;

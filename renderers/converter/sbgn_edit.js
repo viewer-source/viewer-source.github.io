@@ -2031,10 +2031,17 @@
   function imgInfoOf(st) { var ls = st.parentNode; return ls && imgInfo(ls.parentNode) ? ls.parentNode : null; }
   function words(v) { return (v || '').split(/\s+/).filter(Boolean); }
   // imagesOf(text) -> [{ id, href }]: each glyph drawn with an image, in the file's order: named in a style's idList,
-  // else its class in a roleList, else in a typeList (Render's order); a later style over an earlier one
+  // else its class in a roleList, else in a typeList (Render's order); a later style over an earlier one. First, a
+  // background image under the whole map, which SBGN-ML has no element for: { id: '#background', href, box: [x, y, w,
+  // h] } from the map's drawing extension, <drawing xmlns=DRW><background href="glyphs/x.png" x y w h/></drawing>
   function imagesOf(t, opt) {
-    if (!/<(?:[\w.-]+:)?image[\s/>]/.test(t)) return [];
-    var S = sbgn(t, opt), by = { id: {}, role: {}, type: {} }, key = function (c) { return String(c).toLowerCase().replace(/[_\s]+/g, ' ').trim(); };
+    if (!/<(?:[\w.-]+:)?(?:image|background)[\s/>]/.test(t)) return [];
+    var S = sbgn(t, opt), d = drawingOf(S.doc), bg = d && kids(d, 'background').filter(function (b) { return b.namespaceURI === DRW; })[0], out = [];
+    if (bg) {
+      var box = ['x', 'y', 'w', 'h'].map(function (k) { return parseFloat(bg.getAttribute(k)); });
+      if (bg.getAttribute('href') && box.every(isFinite) && box[2] > 0 && box[3] > 0) out.push({ id: '#background', href: bg.getAttribute('href'), box: box });
+    }
+    var by = { id: {}, role: {}, type: {} }, key = function (c) { return String(c).toLowerCase().replace(/[_\s]+/g, ' ').trim(); };
     Array.prototype.forEach.call(S.doc.getElementsByTagName('*'), function (st) {
       var h = st.localName === 'style' ? imgOf(st) : null;
       if (!h) return;
@@ -2042,7 +2049,6 @@
       words(av(st, 'roleList')).forEach(function (c) { by.role[key(c)] = h; });
       words(av(st, 'typeList')).forEach(function (c) { by.type[key(c)] = h; });
     });
-    var out = [];
     Object.keys(S.glyph).forEach(function (id) {
       var c = key(S.glyph[id].el.getAttribute('class') || ''), h = by.id[id] || by.role[c] || by.type[c];
       if (h) out.push({ id: id, href: h });

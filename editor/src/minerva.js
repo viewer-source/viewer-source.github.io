@@ -75,7 +75,7 @@
       return out;
     }
     function sbHrefSet(text, from, to) {   // every image href of from made to
-      return text.replace(new RegExp('(<(?:\\w+:)?image\\b[^>]*?\\s(?:xlink:)?href=")' + reEsc(xmlEsc(from)) + '"', 'g'), function (m, a) { return a + xmlEsc(to) + '"'; });
+      return text.replace(new RegExp('(<(?:\\w+:)?(?:image|background)\\b[^>]*?\\s(?:xlink:)?href=")' + reEsc(xmlEsc(from)) + '"', 'g'), function (m, a) { return a + xmlEsc(to) + '"'; });
     }
     function normPath(p) {   // a path inside the zip with . and .. worked out, null when it leaves the zip
       var out = [];
@@ -368,7 +368,7 @@
       return null;
     }
     // the images of an SBGN-ML map as packPlan reads a CellDesigner map's pictures: [{ glyph: href, boxes }], from the
-    // render styles naming them by idList (a style by class has no box: none)
+    // render styles naming them by idList (a style by class has no box: none) and the map's background image
     function sbPics(text) {
       var re = /<(?:\w+:)?style\b[^>]*?(?:\/>|>[\s\S]*?<\/(?:\w+:)?style\s*>)/g, out = {}, order = [], m;
       while ((m = re.exec(text))) {
@@ -380,6 +380,14 @@
           if (!p) { p = out[h] = { glyph: h, boxes: [] }; order.push(p); }
           ids.forEach(function (id) { var b = sbBox(text, unesc(id)); if (b) p.boxes.push(b); });
         });
+      }
+      var bre = /<(?:\w+:)?background\b[^>]*>/g;   // the map's background image (its drawing extension, sbgn_edit imagesOf), with its own box
+      while ((m = bre.exec(text))) {
+        var bh = attrOf(m[0], 'href'), bb = ['x', 'y', 'w', 'h'].map(function (k) { return +attrOf(m[0], k); });
+        if (!bh) continue;
+        bh = unesc(bh);
+        if (!out[bh]) { out[bh] = { glyph: bh, boxes: [] }; order.push(out[bh]); }
+        if (bb.every(isFinite)) out[bh].boxes.push(bb);
       }
       glyphsNamed(text).forEach(function (g) { if (!out[g]) { out[g] = { glyph: g, boxes: [] }; order.push(out[g]); } });   // a Glyph line in notes, as MINERVA reads it
       return order;

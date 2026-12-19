@@ -242,6 +242,12 @@ copy behind is not drawn, so a line ending on it would stop short of the image. 
 The editor gives the addresses from the SBGN-ML file's render styles (sbgn_edit imagesOf), the build the same from
 the SBGN-ML file beside the GraphML (render.js).
 
+A background image under the whole map (opt.images.background, its box [x, y, w, h] in map units, its address the
+function's answer for the id `#background`): drawn first, under every compartment, stretched to its box, in a group
+`data-bg` of its own (no data-n: no node), taking no pointer events, so a press on it is a press on the empty map; its
+box counts for the picture's size. SBGN-ML has no element for it: the map's drawing extension keeps it (sbgn_edit
+imagesOf).
+
 ## clone_svg
 
 SBGN PD's clone marker (L1 V2.1, 2.3.3 and 3.5.3): a band over the lower 30 % of the glyph, inside its outline (`below0`

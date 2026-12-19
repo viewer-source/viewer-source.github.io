@@ -662,7 +662,7 @@ def stage_public(data):
         open(os.path.join(out, name + os.path.splitext(src)[1]), 'wb').write(text)
         # the pictures a CellDesigner map names in its notes ('Glyph: glyphs/x.png', render.js glyphs()), each with the SVG
         # kept beside it, from the same commit, so the public version is drawn with them
-        for pic in sorted(set(re.findall(rb'Glyph: (glyphs/[A-Za-z0-9._-]+)\.png', text) + re.findall(rb'<(?:[\w.-]+:)?image\b[^>]*\s(?:[\w.-]+:)?href="(glyphs/[A-Za-z0-9._-]+)\.(?:png|svg)"', text))):   # an SBGN-ML map's render images too
+        for pic in sorted(set(re.findall(rb'Glyph: (glyphs/[A-Za-z0-9._-]+)\.png', text) + re.findall(rb'<(?:[\w.-]+:)?(?:image|background)\b[^>]*\s(?:[\w.-]+:)?href="(glyphs/[A-Za-z0-9._-]+)\.(?:png|svg)"', text))):   # an SBGN-ML map's render images and background too
             for ext in ('.png', '.svg'):
                 rel = 'maps/' + pic.decode() + ext
                 data_ = open(os.path.join(data, rel), 'rb').read() if at == 'live' and os.path.exists(os.path.join(data, rel)) else \

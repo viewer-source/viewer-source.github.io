@@ -419,14 +419,16 @@ import { sbJoinEnds } from './sbjoin.js';
         // sbgnml_read; SBML read by sbml_read; g0: a site map's build GraphML
         drawOwn: function (t, g0) {
           if (!viaGraphml(t)) return null;
-          var by = null;
+          var by = null, bgBox = null;
           return sbpy().then(function () { return g0 ? null : sbReader(t); }).then(function () {   // its images read first, as a CellDesigner map's (celldesigner.js cdPicsFor)
             var L = isSb(t) ? sbImages(t) : [], P = shared.pics;
             if (!L.length || !P) return null;
-            return P.read(L.map(function (q) { return q.href; })).then(function () { by = {}; L.forEach(function (q) { by[q.id] = P.url(q.href); }); });
+            return P.read(L.map(function (q) { return q.href; })).then(function () { by = {}; L.forEach(function (q) { by[q.id] = P.url(q.href); if (q.box) bgBox = q.box; }); });
           }).then(function () {
             if (!g0) t = sbLaid(t);
-            return window.yrender.stamp(window.yrender.render(turnBack(sbGraphml(t, g0 || sbOwn(t))), { classes: true, groups: true, sbgn: true, images: by ? function (id) { return by[id] || null; } : undefined }).svg);
+            var img = by ? function (id) { return by[id] || null; } : undefined;
+            if (img && bgBox) img.background = bgBox;   // the map's background image (yrender images)
+            return window.yrender.stamp(window.yrender.render(turnBack(sbGraphml(t, g0 || sbOwn(t))), { classes: true, groups: true, sbgn: true, images: img }).svg);
           }).catch(function (e) { throw new Error(sbWhy(e)); });
         },
         renderer: function () { return window.yrender || null; },   // the renderer its drawings are made by, once loaded

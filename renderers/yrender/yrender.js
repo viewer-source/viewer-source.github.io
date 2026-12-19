@@ -586,6 +586,8 @@
   function YMap(doc, opt) {
     this.groups = !!(opt && opt.groups);   // each node and arc in a group of its own (data-n, data-e), for the editor
     this.img = opt && typeof opt.images === 'function' ? opt.images : function () { return null; };   // a node's image address, or nothing (images in rules.md)
+    var bgBox = opt && typeof opt.images === 'function' && opt.images.background, bgUrl = bgBox ? this.img('#background') : null;
+    this.bg = bgUrl ? [bgUrl].concat(bgBox) : null;   // an image under the whole map: its address and box (images in rules.md)
     this.root = doc.documentElement;
     var self = this;
     this.res = {};
@@ -1112,7 +1114,8 @@
     return '<g transform="' + m + '">' + inner + '</g>';
   };
   YMap.prototype.svg = function () {
-    var xs = this.boxes.length ? this.boxes : [[0, 0, 0, 0]], self = this;   // an empty map (a new one): an empty picture of its margins
+    var xs = this.boxes.length ? this.boxes : [[0, 0, 0, 0]], self = this, bg = this.bg;   // an empty map (a new one): an empty picture of its margins
+    if (bg) xs = (this.boxes.length ? this.boxes : []).concat([bg.slice(1)]);   // the background inside the picture
     var mn = function (f) { return xs.reduce(function (a, g) { return Math.min(a, f(g)); }, Infinity); };
     var mx = function (f) { return xs.reduce(function (a, g) { return Math.max(a, f(g)); }, -Infinity); };
     var x0 = Math.floor(mn(function (g) { return g[0]; })) - MARGIN, y0 = Math.floor(mn(function (g) { return g[1]; })) - MARGIN;
@@ -1124,6 +1127,7 @@
       else if (item[0] === 'e') edges.push(item[1]);
     });
     body = back.concat(subs, body);
+    if (bg) body.unshift('<g data-bg="1"><image href="' + esc(bg[0]) + '" x="' + num(bg[1]) + '" y="' + num(bg[2]) + '" width="' + num(bg[3]) + '" height="' + num(bg[4]) + '" preserveAspectRatio="none" pointer-events="none"/></g>');
     edges.forEach(function (e) { body.push(self.edgeSvg(e[0], e[1])); });
     var int = function (v) { return String(v === 0 ? 0 : v); };
     return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="' + int(W) + '" height="' + int(H) +

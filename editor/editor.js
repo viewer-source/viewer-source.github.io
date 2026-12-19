@@ -2007,14 +2007,18 @@
         if (lost2.length < want.length && on) render();
       });
     }
-    return function(id) {
+    var f = function(id) {
       return Object.prototype.hasOwnProperty.call(by, id) ? by[id] : null;
     };
+    L.forEach(function(q) {
+      if (q.box) f.background = q.box;
+    });
+    return f;
   }
   function imagesAsk(svg) {
     var L = imgList(), f = L.length ? images() : null;
     if (f && svg && L.some(function(q) {
-      return f(q.id) && svg.indexOf('data-n="' + q.id + '"><image ') < 0;
+      return f(q.id) && svg.indexOf(q.box ? '<g data-bg="1"><image ' : 'data-n="' + q.id + '"><image ') < 0;
     })) render();
   }
   function imgKey() {
@@ -3046,7 +3050,7 @@
       // sbgnml_read; SBML read by sbml_read; g0: a site map's build GraphML
       drawOwn: function(t, g0) {
         if (!viaGraphml(t)) return null;
-        var by = null;
+        var by = null, bgBox = null;
         return sbpy().then(function() {
           return g0 ? null : sbReader(t);
         }).then(function() {
@@ -3058,13 +3062,16 @@
             by = {};
             L.forEach(function(q) {
               by[q.id] = P.url(q.href);
+              if (q.box) bgBox = q.box;
             });
           });
         }).then(function() {
           if (!g0) t = sbLaid(t);
-          return window.yrender.stamp(window.yrender.render(turnBack(sbGraphml(t, g0 || sbOwn(t))), { classes: true, groups: true, sbgn: true, images: by ? function(id) {
+          var img = by ? function(id) {
             return by[id] || null;
-          } : void 0 }).svg);
+          } : void 0;
+          if (img && bgBox) img.background = bgBox;
+          return window.yrender.stamp(window.yrender.render(turnBack(sbGraphml(t, g0 || sbOwn(t))), { classes: true, groups: true, sbgn: true, images: img }).svg);
         }).catch(function(e) {
           throw new Error(sbWhy(e));
         });
@@ -10078,7 +10085,7 @@
     return out;
   }
   function sbHrefSet(text, from, to) {
-    return text.replace(new RegExp('(<(?:\\w+:)?image\\b[^>]*?\\s(?:xlink:)?href=")' + reEsc(xmlEsc(from)) + '"', "g"), function(m, a) {
+    return text.replace(new RegExp('(<(?:\\w+:)?(?:image|background)\\b[^>]*?\\s(?:xlink:)?href=")' + reEsc(xmlEsc(from)) + '"', "g"), function(m, a) {
       return a + xmlEsc(to) + '"';
     });
   }
@@ -10577,6 +10584,19 @@
           if (b) p.boxes.push(b);
         });
       });
+    }
+    var bre = /<(?:\w+:)?background\b[^>]*>/g;
+    while (m = bre.exec(text)) {
+      var bh = attrOf(m[0], "href"), bb = ["x", "y", "w", "h"].map(function(k) {
+        return +attrOf(m[0], k);
+      });
+      if (!bh) continue;
+      bh = unesc(bh);
+      if (!out[bh]) {
+        out[bh] = { glyph: bh, boxes: [] };
+        order.push(out[bh]);
+      }
+      if (bb.every(isFinite)) out[bh].boxes.push(bb);
     }
     glyphsNamed(text).forEach(function(g) {
       if (!out[g]) {
