@@ -186,7 +186,7 @@ page, so its styles keep the base they were made on).
   :root { --m2-pane-pr: 10px; }   /* the list's room kept before its scrollbar; the line under the icons ends where the tabs' line ends by it */
   @supports selector(::-webkit-scrollbar) { :root { --m2-pane-pr: 0px; --m2-pane-sb: 6px; } #m2-list { scrollbar-gutter: stable; } }   /* the list keeps its 6 px scrollbar's room even when short, so its rows and the tabs' line end in the same place */
   #m2-list, .m2-nav > :is(#m2-infowin, #m2-setwin, #m2-editwin) { padding-right: var(--m2-pane-pr); }   /* Chrome and Safari: the 6 px scrollbar above takes its own room, so the list's rows and the left windows' content run to 1 px before it; Firefox's overlay keeps the 10 px */
-  .m2-nav > #m2-setwin { padding-right: max(var(--m2-pane-pr), 8px); }   /* Settings' boxes, slider and buttons end 8 px before the scrollbar, not against it (Firefox's overlay keeps its 10 px) */
+  .m2-nav > :is(#m2-setwin, #m2-editwin) { padding-right: 10px; }   /* Settings and the Edit window on the left end 10 px before the scrollbar, as the Edit window on the right (#m2-epanel-in), not against it */
   /* Edit panel on the right (Settings, the Annotations row, which places both): the Edit window in a column of its own after the map, so the list stays
      on the left while editing; the column takes the annotations' place (no annotations open while editing). Its
      separator on its left edge sets its width (--m2-edit-w), kept in the browser */
