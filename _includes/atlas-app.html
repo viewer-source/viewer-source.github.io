@@ -5008,9 +5008,18 @@ page, so its styles keep the base they were made on).
   // given back after; where the list has become too short for that (a group closed near its end), a blank at the end
   // (listPad) holds the rest, cut down as the reader scrolls up past it so nothing on screen moves
   var listPad = 0, headAt = null;
+  // the list follows the map shown (its row brought into sight) until the reader moves the list: a wheel, a touch, its
+  // scrollbar or a heading opened or closed. A later rebuild (a save, the site's index read again) then keeps the list
+  // where the reader left it; another map shown or another search follows again
+  var followKey = null, handMoved = false;
+  (function () {
+    var box = document.getElementById('m2-list'), hand = function () { handMoved = true; };
+    box.addEventListener('wheel', hand, { passive: true }); box.addEventListener('touchmove', hand, { passive: true });
+    box.addEventListener('pointerdown', function (e) { if (e.target === box) hand(); });   // on the scrollbar
+  })();
   function listY(box, h) { var br = box.getBoundingClientRect(), z = br.height ? box.offsetHeight / br.height : 1; return (h.getBoundingClientRect().top - br.top) * z; }
   var headAtWas = -1;   // the heading held last (foldArrow gives the focus back to its arrow)
-  function holdHead(h) { var box = document.getElementById('m2-list'); headAt = { at: Array.prototype.indexOf.call(box.querySelectorAll('.m2-group'), h), y: listY(box, h) }; headAtWas = headAt.at; }
+  function holdHead(h) { var box = document.getElementById('m2-list'); headAt = { at: Array.prototype.indexOf.call(box.querySelectorAll('.m2-group'), h), y: listY(box, h) }; headAtWas = headAt.at; handMoved = true; }
   document.getElementById('m2-list').addEventListener('scroll', function () {
     var box = this, pad = box.querySelector(':scope > .m2-list-pad');
     if (!pad || !listPad) return;
@@ -5365,8 +5374,9 @@ page, so its styles keep the base they were made on).
     }
     if (listTop && (!listTop.map || (chosen || current || {}).id === listTop.map) && !q) { box.scrollTop = listTop.top; return; }
     if (listTop && (chosen || current)) listTop = null;   // another map shown: the list follows it again
-    var on = box.querySelector('.m2-on');
-    if (on && !still && box.scrollHeight > box.clientHeight) {
+    var on = box.querySelector('.m2-on'), fk = (picked.length ? picked.join(',') : (cm && cm.id) || '') + '|' + q;
+    if (fk !== followKey) { followKey = fk; handMoved = false; }
+    if (on && !still && !handMoved && box.scrollHeight > box.clientHeight) {
       // the page's CSS zoom: getBoundingClientRect is in zoomed pixels, scrollTop and offsetHeight in the box's own
       var br = box.getBoundingClientRect(), z = br.height ? box.offsetHeight / br.height : 1;
       var top = (on.getBoundingClientRect().top - br.top) * z - box.clientTop + box.scrollTop,
