@@ -64,6 +64,10 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     var pr = __d.querySelector('rect.c-protein[stroke="#000"], rect.c-protein[stroke="#000000"]'), cx = __d.querySelector('.c-complex');
     return pr && !pr.hasAttribute('data-dks') && (!cx.getAttribute('stroke') || /^#?0{3,6}$|black/i.test(cx.getAttribute('stroke')) ? cx.getAttribute('data-dks') === 'i' : true);
   }));
+  ok('a CellDesigner process square opaque in what lies under it, so the line through its middle stays hidden', await q(function () {
+    var r = __d.querySelector('[data-n$="|proc"] rect');
+    return r && r.getAttribute('data-dkf') === 'b' && /^#/.test(r.style.getPropertyValue('--dkb'));
+  }));
   ok('a black line light', await q(function () { return __d.querySelectorAll('[stroke="#000"][data-dks="i"], [stroke="#000000"][data-dks="i"]').length > 20; }));
 
   console.log('-- an SBGN-ML map, viewed');
@@ -75,18 +79,18 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     var o = u.nextElementSibling, t = __d.querySelector('[data-n] text.t-white');
     return o.getAttribute('d') === u.getAttribute('d') && !o.hasAttribute('data-dks') && !t.hasAttribute('data-dkt');
   }));
-  ok('a process square transparent (owner, 2026-12-19)', await q(function () {
-    return [].some.call(__d.querySelectorAll('.c-white[data-dkf="t"]'), function (e) { return ((e.getAttribute('d') || '').match(/L/g) || []).length === 3; });
+  ok('a process square painted what lies under it (owner, 2026-12-19)', await q(function () {
+    return [].some.call(__d.querySelectorAll('.c-white[data-dkf="b"]'), function (e) { return ((e.getAttribute('d') || '').match(/L/g) || []).length === 3 && !!e.style.getPropertyValue('--dkb'); });
   }));
   console.log('-- a map with pale compartments (neuromuscular junction)');
   await OM.byAddress(page, base, 'neuromuscular-junction-lines-2'); await page.waitForTimeout(3000);
   p = await pic(); await parse(p.text);
-  ok('a pale compartment its hue over the ground in the same strength, its name light', await q(function () {
+  ok('a pale compartment the ground\'s colour, opaque, its name light', await q(function () {
     var c = __d.querySelector('[data-n="c_button"] .c-compartment'), t = __d.querySelector('[data-n="c_button"] text');
-    return c.getAttribute('data-dkf') === 'p' && c.style.getPropertyValue('--dkp') === 'rgba(255,255,0,0.098)' && t.getAttribute('data-dkt') === 'i';
+    return c.getAttribute('data-dkf') === 'p' && !c.getAttribute('style') && t.getAttribute('data-dkt') === 'i' && /\[data-dkf="p"\]\{fill:#2b2d31\}/.test(__d.querySelector('style').textContent);
   }));
-  ok('an open head transparent, a white circle on a line too', await q(function () {
-    var t = [].filter.call(__d.querySelectorAll('.c-white[data-dkf="t"]'), function (e) { return !e.closest('[data-n]'); });
+  ok('an open head and a white circle on a line painted what lies under them', await q(function () {
+    var t = [].filter.call(__d.querySelectorAll('.c-white[data-dkf="b"]'), function (e) { return !e.closest('[data-n]'); });
     return t.some(function (e) { return (e.getAttribute('d') || '').match(/L/g) && e.getAttribute('d').match(/L/g).length === 2; }) && t.some(function (e) { return e.localName === 'circle'; });
   }));
   ok('a protein\'s outline drawn apart kept black', await q(function () {
