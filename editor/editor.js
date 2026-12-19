@@ -10790,13 +10790,22 @@
       }).join("") + '<div class="m2-ask-row">' + (o.extra || []).map(function(x, i) {
         return '<button type="button" class="m2-say-x" data-x="' + i + '">' + esc(x.word) + "</button>";
       }).join("") + (o.no ? '<button type="button" class="m2-say-no">' + esc(o.no) + "</button>" : "") + '<button type="button" class="m2-say-yes">' + esc(o.yes || "OK") + "</button></div>";
+      if (o.free) {
+        veil.classList.add("m2-say-free");
+        w.setAttribute("aria-modal", "false");
+      }
       veil.appendChild(w);
       document.body.appendChild(veil);
       var bs = [].slice.call(w.querySelectorAll("button")), yes = bs[bs.length - 1];
       var byKey = false;
       var close = function(a) {
+        if (!veil.isConnected) return;
         veil.remove();
         window.removeEventListener("keydown", key, true);
+        if (o.free) {
+          document.removeEventListener("pointerdown", beside, true);
+          window.removeEventListener("hashchange", moved);
+        }
         if (was && was.isConnected && was.focus) {
           was.focus(byKey ? void 0 : { focusVisible: false });
           if (!byKey && was.matches && was.matches(":focus-visible") && was.blur) was.blur();
@@ -10804,6 +10813,8 @@
         done(a);
       };
       var key = function(e) {
+        if (o.free && e.key !== "Escape" && !w.contains(document.activeElement)) return;
+        if (o.free && e.key === "Escape" && document.querySelectorAll(".m2-me-veil:not(.m2-say-free), .m2-cx").length) return;
         e.stopImmediatePropagation();
         byKey = true;
         if (e.key === "Escape") {
@@ -10836,7 +10847,22 @@
         }
       });
       window.addEventListener("keydown", key, true);
-      yes.focus();
+      var beside = function(e) {
+        if (!w.contains(e.target)) {
+          was = null;
+          close(!o.no);
+        }
+      };
+      var at2 = location.hash, moved = function() {
+        if (location.hash !== at2) {
+          was = null;
+          close(!o.no);
+        }
+      };
+      if (o.free) {
+        document.addEventListener("pointerdown", beside, true);
+        window.addEventListener("hashchange", moved);
+      } else yes.focus();
     });
   }
   function ask(o) {
@@ -10845,7 +10871,7 @@
   }
   function choose(o) {
     if (native()) return Promise.resolve(true);
-    return win({ title: o.title, text: o.text, extra: o.extra, yes: o.yes, low: o.low });
+    return win({ title: o.title, text: o.text, extra: o.extra, yes: o.yes, low: o.low, free: o.free });
   }
 
   // editor/src/own.js
@@ -24481,7 +24507,7 @@
   function windowSay(t, extra, title, low) {
     ready();
     keep(t, "window");
-    return choose({ title, text: t, extra, low });
+    return choose({ title, text: t, extra, low, free: true });
   }
   function noteSay(t) {
     ready();
@@ -24494,7 +24520,7 @@
     var extra = [];
     if (allow && ctx.allow) extra.push({ word: "Allow", key: "allow" });
     extra.push({ word: "All messages", key: "list" });
-    return choose({ text: t, extra }).then(answer);
+    return choose({ text: t, extra, free: true }).then(answer);
   }
   function answer(k) {
     if (k === "allow" && ctx.allow) ctx.allow();

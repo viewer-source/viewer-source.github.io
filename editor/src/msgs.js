@@ -118,7 +118,7 @@ export function sayWait(t) {
 }
 // a window that is no fault (the first edit kept in this browser only), kept in the list: extra [{ word, key }]; resolves
 // the key pressed
-export function windowSay(t, extra, title, low) { ready(); keep(t, 'window'); return choose({ title: title, text: t, extra: extra, low: low }); }
+export function windowSay(t, extra, title, low) { ready(); keep(t, 'window'); return choose({ title: title, text: t, extra: extra, low: low, free: true }); }
 // a line that tells what was done (no fault): a note, kept in the list
 export function noteSay(t) { ready(); if (fresh(t)) { keep(t, 'note'); note(t, true); } }
 
@@ -126,7 +126,7 @@ function win(t, allow) {
   var extra = [];
   if (allow && ctx.allow) extra.push({ word: 'Allow', key: 'allow' });
   extra.push({ word: 'All messages', key: 'list' });
-  return choose({ text: t, extra: extra }).then(answer);
+  return choose({ text: t, extra: extra, free: true }).then(answer);   // opened by itself: never in the way of the next map (kept in the list)
 }
 function answer(k) {
   if (k === 'allow' && ctx.allow) ctx.allow();

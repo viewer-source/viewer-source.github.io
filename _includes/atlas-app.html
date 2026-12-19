@@ -1021,6 +1021,8 @@ page, so its styles keep the base they were made on).
   /* a question that guards a change of setup (Switch where maps are saved; core.js askOff): Cancel first and focused */
   .m2-me-veil:has(> .m2-ask) { background: none; }
   .m2-me-veil.m2-say-low { align-items: flex-end; padding-bottom: 3vh; }   /* a window about places on the map: low, the map's middle left in view */   /* a message or question: the page behind not darkened */
+  .m2-me-veil.m2-say-free { pointer-events: none; }   /* a message that opened by itself: the page behind stays in use */
+  .m2-me-veil.m2-say-free > .m2-say { pointer-events: auto; }
   .m2-say p { overflow-wrap: anywhere; }   /* a long address breaks */
   /* the editor's messages (editor/src/msgs.js): the dot on the Edit button while a trouble lasts, the note by the pointer, the list */
   .m2-ri[data-win="edit"] { position: relative; }
@@ -6502,12 +6504,13 @@ page, so its styles keep the base they were made on).
     }
     // the website window: each time editing turns to a map visitors see (E on a website map, or a website row opened
     // while editing another map). Words, a tick box and a cross, no buttons: editing goes on whatever closes it (the
-    // cross, a click beside it, Escape); the tick is recorded the moment it is ticked. Turned off by its tick box, on
+    // cross, a click beside it, Escape, another map shown); the tick is recorded the moment it is ticked. It holds
+    // nothing: the page's keys (the arrows to the next map) and presses go on behind it. Turned off by its tick box, on
     // again in Settings, Warnings (book/website-editing.md, A window each time)
     var siteWas = false;
     function siteAsk() {
-      var veil = el('div', 'm2-me-veil'), w = el('div', 'm2-ask m2-say m2-sitewarn'), was = document.activeElement;
-      w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-modal', 'true');
+      var veil = el('div', 'm2-me-veil m2-say-free'), w = el('div', 'm2-ask m2-say m2-sitewarn'), was = document.activeElement, at = location.hash;
+      w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-modal', 'false');
       var x = el('button', 'm2-info-close m2-ask-x'); x.type = 'button'; x.title = 'Close'; x.setAttribute('aria-label', 'Close');
       x.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg>'; w.appendChild(x);
       w.appendChild(el('p', '', 'This map is on the website. Visitors see each change a minute or two after it is saved.'));
@@ -6515,15 +6518,23 @@ page, so its styles keep the base they were made on).
       cb.type = 'checkbox'; tick.appendChild(cb); tick.appendChild(document.createTextNode('Don\u2019t show this again')); w.appendChild(tick);
       cb.addEventListener('change', function () { setRemind('site', !cb.checked); });
       veil.appendChild(w); document.body.appendChild(veil);
-      var key = function (e) { e.stopImmediatePropagation(); if (e.key === 'Escape') { e.preventDefault(); close(); } };
+      var key = function (e) {
+        if (e.key !== 'Escape' && !w.contains(document.activeElement)) return;
+        if (e.key === 'Escape' && document.querySelectorAll('.m2-me-veil:not(.m2-say-free), .m2-cx').length) return;   // a window or menu over it takes its own Escape
+        e.stopImmediatePropagation(); if (e.key === 'Escape') { e.preventDefault(); close(); }
+      };
+      var beside = function (e) { if (!w.contains(e.target)) { was = null; close(); } };
+      var moved = function () { if (location.hash !== at) { was = null; close(); } };
       var close = function () {
+        if (!veil.isConnected) return;
         var r = tick.getBoundingClientRect();
         veil.remove(); window.removeEventListener('keydown', key, true);
+        document.removeEventListener('pointerdown', beside, true); removeEventListener('hashchange', moved);
         if (was && was.isConnected && was.focus) was.focus();
         if (cb.checked) remindNote(r);
       };
       x.addEventListener('click', close);
-      veil.addEventListener('pointerdown', function (e) { if (e.target === veil) close(); });
+      document.addEventListener('pointerdown', beside, true); addEventListener('hashchange', moved);
       window.addEventListener('keydown', key, true);
     }
     if (window.MutationObserver) new MutationObserver(function () { var e = grid.classList.contains('m2-editing') + '/' + grid.classList.contains('m2-ed-between'); if (e !== keepEd) { keepEd = e; keepBar(); } }).observe(grid, { attributes: true, attributeFilter: ['class'] });   // editing on or off: the bar follows
