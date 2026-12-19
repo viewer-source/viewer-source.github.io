@@ -195,6 +195,13 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   var a3 = await shownAs();
   ok('a map of this browser, out of editing: dark, then as its file, then dark again', a1 === 'dark' && a2 === 'plain' && a3 === 'dark', [a1, a2, a3].join(' '));
 
+  console.log('-- the theme switched: the map stays where it is');
+  await OM.byAddress(page, base, SB); await page.waitForTimeout(3000);
+  var box = function () { return page.evaluate(function () { var r = document.getElementById('m2-img').getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); }); };
+  var at = [await box()];
+  for (var th of ['default', 'dark', 'fog', 'dark']) { await page.selectOption('#m2-set-theme', th); await page.waitForTimeout(2500); at.push(await box()); }
+  ok('the same size and place in Dark, Default, Dark, Fog and Dark', at.every(function (x) { return x === at[0]; }), at.join(' | '));
+
   console.log('-- what counts as a unit');
   var u = await q(function () {   // a drawing of three nodes put in the map window as the editor puts its own: marked within a frame
     var NS = 'http://www.w3.org/2000/svg', d = document.importNode(new DOMParser().parseFromString('<svg xmlns="' + NS + '"><g data-n="a"><rect x="0" y="0" width="60" height="20" fill="#fff" stroke="#000"/><rect x="5" y="5" width="60" height="20" fill="#fff" stroke="#000"/><text x="35" y="18">M</text></g>' +

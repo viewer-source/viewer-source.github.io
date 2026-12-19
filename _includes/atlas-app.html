@@ -1685,7 +1685,7 @@ page, so its styles keep the base they were made on).
     else if (pic && pic.dataset.dkBase) dkPic(pic).then(function (p) {
       if (current !== m || seq !== putSeq || p === img) return;
       if (img.tagName !== 'IMG') return;   // editing has drawn its own meanwhile
-      img.removeAttribute('id'); p.id = 'm2-img'; p.alt = img.alt; img.replaceWith(p); img = p;
+      img.removeAttribute('id'); p.id = 'm2-img'; p.alt = img.alt; p.style.cssText = img.style.cssText; img.replaceWith(p); img = p;   // the size and place on screen kept: the map does not move
     });
     if (window.m2Grid) window.m2Grid();
   }
