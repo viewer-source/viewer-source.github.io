@@ -535,14 +535,15 @@
     return clip(port, [g[0] + g[2] / 2, g[1] + g[3] / 2], n.polys, true);   // else towards the centre
   }
   // the text of a state variable or unit, white inside: its glyph's name colour, or its glyph's border colour where
-  // the name colour would not show on white (contrast below 3 to 1, as a white name on a dark fill), else black
+  // the name colour would not show on white (contrast below 3 to 1, as a white name on a dark fill); where neither
+  // reaches 3 to 1, the one that still shows (1.5 to 1: an orange, not a pale yellow), else black
   function unitText(name, border) {
     var lum = function (c) {
       var h = color(c)[0].slice(1), v = [0, 2, 4].map(function (i) { var x = parseInt(h.slice(i, i + 2), 16) / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
       return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
     };
-    var reads = function (c) { return 1.05 / (lum(c) + 0.05) >= 3; };
-    return reads(name) ? name : reads(border) ? border : '#000000';
+    var reads = function (c, k) { return 1.05 / (lum(c) + 0.05) >= k; };
+    return reads(name, 3) ? name : reads(border, 3) ? border : reads(name, 1.5) ? name : reads(border, 1.5) ? border : '#000000';
   }
   function iconSvg(res, lab, x, y, w, h, where, aux) {
     var gn = res ? iter(res, Y, ['GenericNode', 'ShapeNode'])[0] || null : null;
