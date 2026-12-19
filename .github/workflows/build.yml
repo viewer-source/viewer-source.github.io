@@ -53,13 +53,14 @@ jobs:
           path: .data
       # only the data's folders, never a file of the code; test-maps/ is published as it is (the demo's external
       # examples), so only where every map is published (publish: all, build.py the one test of the line);
-      # examples/sbml/ always, drawn as the group SBML, and examples/sbml-no-layout/, the group SBML without a layout
+      # examples/sbml/ always, drawn as the group SBML, examples/sbml-no-layout/, the group SBML without a layout, and
+      # examples/casq/, the group CaSQ models
       - if: steps.data.outputs.read
         run: |
           t=; python3 build.py --publish-all && t=test-maps
           for d in maps $t cache; do [ -d .data/$d ] && cp -r .data/$d .; done
-          # the demo's SBML examples (sbml_group.py, the group SBML), drawn on every site
-          for g in sbml sbml-no-layout; do if [ -d .data/examples/$g ]; then mkdir -p examples && cp -r .data/examples/$g examples/; fi; done
+          # the demo's SBML examples (sbml_group.py, the groups SBML and CaSQ models), drawn on every site
+          for g in sbml sbml-no-layout casq; do if [ -d .data/examples/$g ]; then mkdir -p examples && cp -r .data/examples/$g examples/; fi; done
           # the maps their owner published, each as it was at its published commit (build.py stage_public)
           [ -z "$t" ] && python3 build.py --stage-public .data
           rm -rf .data

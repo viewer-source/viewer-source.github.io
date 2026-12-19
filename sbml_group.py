@@ -24,7 +24,18 @@ def examples(build):
     # the group SBML with a layout: models of examples/sbml/ with a layout of their own (sources.tsv: file, title, about, source, url,
     # licence, tool, map-id), drawn from it; edited copies in maps/sbml-examples/
     said = lambda r: '%s. From %s (%s), %s. Drawn in %s.' % (r['about'], r['source'], r['url'], r['licence'], r['tool'])
-    return group(build, 'sbml', 'sbml-examples', 'SBML with a layout', 'sbml-', said, ' Unchanged, drawn from its own layout.') + no_layout(build)
+    return group(build, 'sbml', 'sbml-examples', 'SBML with a layout', 'sbml-', said, ' Unchanged, drawn from its own layout.') + no_layout(build) + casq(build)
+
+
+def casq(build):
+    # the group CaSQ models: Boolean models CaSQ made from CellDesigner maps (examples/casq/, sources.tsv: file, title,
+    # about, source, url, licence, tool, map-id, lines), each beside the CellDesigner map it was made from. lines says
+    # what is drawn: file, the lines the file draws only (CaSQ's own file: its boxes alone, render.js sbml-boxes);
+    # rules, the reader's lines from the transitions; a CellDesigner row (its file .xml with CellDesigner's
+    # extension) drawn as a CellDesigner map, view only, to compare
+    said = lambda r: '%s. From %s (%s), %s. Made by %s.' % (r['about'], r['source'], r['url'], r['licence'], r['tool'])
+    return group(build, 'casq', 'casq', 'CaSQ models', 'casq-', said, '',
+                 reader_of=lambda r: 'sbml-boxes' if r.get('lines') == 'file' else 'sbml', originals=True)
 
 
 def no_layout(build):
@@ -43,9 +54,11 @@ def no_layout(build):
     return group(build, 'sbml-no-layout', 'sbml-no-layout', 'SBML without a layout', 'sbml-first-', said, '', laid)
 
 
-def group(build, folder, edits, name_, prefix, said_of, unchanged, prepare=None):
+def group(build, folder, edits, name_, prefix, said_of, unchanged, prepare=None, reader_of=lambda r: 'sbml', originals=False):
     # a group of examples/<folder>/ drawn as SBML, layout only: each file (or its edited copy in maps/<edits>/, the file
-    # itself when that copy cannot be drawn) given to prepare (the file drawn: written to downloads/), else copied there
+    # itself when that copy cannot be drawn) given to prepare (the file drawn: written to downloads/), else copied there,
+    # read by reader_of(its row) (render.js); with originals, a CellDesigner file among them drawn as CellDesigner draws it,
+    # view only
     base = os.path.join(build.ROOT, 'examples', folder)
     if not os.path.exists(os.path.join(base, 'sources.tsv')):
         return []
@@ -54,11 +67,16 @@ def group(build, folder, edits, name_, prefix, said_of, unchanged, prepare=None)
         name, ext = os.path.splitext(r['file'])
         sid = prefix + re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
         build.db.current = sid
+        orig = os.path.join(base, r['file'])
+        if originals and 'http://www.sbml.org/2001/ns/celldesigner' in open(orig, encoding='utf-8', errors='replace').read():
+            got = original(build, orig, sid, said_of(r), r['title'], name_, k, r)
+            out += [got] if got else []
+            continue
         down = os.path.join(build.ROOT, 'downloads', sid + ext)
         def draw(src, body):
             got = prepare(src, down) if prepare else src
-            return (build.converted(got, sid, body, keep=True, reader='sbml') if got else (None, None)), got
-        mine, orig = os.path.join(build.ROOT, 'maps', edits, r['file']), os.path.join(base, r['file'])
+            return (build.converted(got, sid, body, keep=True, reader=reader_of(r)) if got else (None, None)), got
+        mine = os.path.join(build.ROOT, 'maps', edits, r['file'])
         edited = os.path.exists(mine)
         (d, nodes), src = draw(mine if edited else orig, said_of(r) + (' Edited in the viewer.' if edited else unchanged))
         if not d and edited:   # an edited copy that cannot be drawn: the file itself, so the map stays
@@ -75,6 +93,23 @@ def group(build, folder, edits, name_, prefix, said_of, unchanged, prepare=None)
         e['downloads'] = [dict(e['downloads'][0], label='SBML'), e['downloads'][1]]   # no Newt row: Newt opens SBGN-ML
         out.append((sid, e, build.search_entries(sid, nodes), body))
     return out
+
+
+def original(build, f, sid, body, title, name_, order, r):
+    # a CellDesigner map an example group's models were made from, drawn as CellDesigner draws it, view only; its file
+    # downloaded from downloads/
+    down = os.path.join(build.ROOT, 'downloads', sid + '.xml')
+    try:
+        nodes = build.celldesigner(f, os.path.join(build.ROOT, 'downloads', sid + '.svg'))
+    except Exception as e:
+        print('warning: %s not drawn, left out: %s' % (os.path.relpath(f, build.ROOT), e))
+        return None
+    shutil.copy(f, down)
+    d = build.drawn(sid, nodes, body.encode())
+    d['file'] = '/downloads/' + sid + '.xml'
+    e = build.entry_of(title, name_, order, d, legend='celldesigner', **build.ids_of(r))
+    e['downloads'] = [{'label': 'CellDesigner', 'url': d['file']}, e['downloads'][1]]
+    return sid, e, build.search_entries(sid, nodes), body
 
 
 def tests(build):

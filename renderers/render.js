@@ -12,6 +12,8 @@
 //   {"kind":"sbml","src":path}   -> {"graphml":...}                  (converter/sbml_read.js: an SBML model read the same way,
 //                                 the browser's own reader; a model with no layout given the editor's first layout first,
 //                                 converter/sbml_first.js, as the editor opens it)
+//   {"kind":"sbml-boxes","src":path} -> the same with an SBML-qual model's lines as the file draws them only (sbml_read
+//                                 fileLines): a file that draws none shown as its boxes alone
 //   {"kind":"names"}           -> {"names":[[text, written], ...], "sub", "sup"}  (cdrender.js NAME, SUB, SUP: CellDesigner's written names)
 //   anything that fails           -> {"error": message}
 // A CellDesigner map whose compartments, species or layer texts name a picture in their notes ('Glyph: glyphs/x.png',
@@ -54,9 +56,9 @@ readline.createInterface({ input: process.stdin }).on('line', function (line) {
     if (job.kind === 'names') { process.stdout.write(JSON.stringify({ names: cd.NAME, sub: cd.SUB, sup: cd.SUP }) + '\n'); return; }
     var text = fs.readFileSync(job.src, 'utf8'), g = !!job.groups;
     if (job.kind === 'sbgnml') out = { graphml: se.backgroundIn(text, se.circlesIn(text, se.beadsIn(text, sr.graphml(text, { DOMParser: DP }).text, { DOMParser: DP }), { DOMParser: DP }), { DOMParser: DP }) };   // a process on its line, the circles and the background's box as the file keeps them (sbgn_edit beadsIn, circlesIn, backgroundIn)
-    else if (job.kind === 'sbml') {
+    else if (job.kind === 'sbml' || job.kind === 'sbml-boxes') {
       if (!sbf.has(text)) text = sbf.add(text, { DOMParser: DP }).text;
-      var m = sbr.graphml(text, { DOMParser: DP });
+      var m = sbr.graphml(text, { DOMParser: DP, fileLines: job.kind === 'sbml-boxes' });
       if (m.text.indexOf('<node ') < 0) throw new Error('nothing in it can be drawn');   // as the editor refuses it (sbgn.js sbOwn)
       out = { graphml: m.text }; }
     else if (job.kind === 'yed') {

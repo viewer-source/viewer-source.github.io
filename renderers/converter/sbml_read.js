@@ -9,6 +9,7 @@
 // tests/converter-ref.txt; with --master, with the converter's repository as it is now.
 //   graphml(sbmlText, opt) -> { text: the GraphML, messages: [[kind, text], ...] }   opt.DOMParser under Node
 //   read(sbmlText, opt) -> the map model { nodes, arcs, messages }, as graphml() writes it
+//   opt.fileLines: an SBML-qual model's lines as the file draws them only, none drawn from its transitions
 // Needs sbgnml_read.js (loaded before it in a page; required under Node).
 (function (root) {
   'use strict';
@@ -386,7 +387,8 @@
     if (qsp.size) {
       var gone = []; qsp.forEach(function (e, i) { if (!acts.has(i) && !gates.has(i)) gone.push(i); });
       gone.forEach(function (i) { skip(skipped, 'qualitative species without a box', i); });
-      transitions(model, acts, arcs, skipped, qualLines(model, lay, nodes, arcs, glyphsOf));
+      var lined = qualLines(model, lay, nodes, arcs, glyphsOf);
+      if (!(opt && opt.fileLines)) transitions(model, acts, arcs, skipped, lined);
     }
     var any = false; nodes.forEach(function (n) { if (n.kind !== 'Compartment') any = true; });
     if (!any) throw new Error('no species glyph in its layout: nothing to draw');
