@@ -375,6 +375,26 @@ refuse.forEach(function (r, k) {
 });
 if (se.pdOnly(W1[1][0], opt) !== null || !se.isAf(se.turn(W1[1][0], true, opt))) { bad++; console.log('DIFFERENT the reduced notation map not turned to Activity Flow'); }
 console.log(back9 + ' AF files turned to reduced notation and back the same');
+// 10. an activity's unit with text and no entity (a hand variant of N003-ifngr-stat1: IRF1's gene unit as 'ct:gene' alone)
+// made another kind (its right-click Make <kind> activity; Remove unit of information is offered only with an entity): the unit written whole once (no edit of its box inside it, which gave '</glyph>ph>'),
+// read back with the kind and the text, the file stable
+var N3 = path.join(here, 'test-maps/sbgn-ml/af/pd2af-engine/static/generated/N003-ifngr-stat1.vanted.af.sbgn'), textOnly = 0;
+if (fs.existsSync(N3)) {
+  var s3 = fs.readFileSync(N3, 'utf8').replace(/(<glyph id="uoi45" class="unit of information">\s*)<label text="" \/>\s*<entity name="nucleic acid feature" \/>/, '$1<label text="ct:gene" />');
+  var p3 = path.join(tmp, 'n003-v3.sbgn'); fs.writeFileSync(p3, s3);
+  var g3 = conv([p3])[0];
+  [['simple chemical', 'ct:gene'], ['complex', 'ct:gene']].forEach(function (q) {
+    var x = se.write(s3, se.activity(g3, 'glyph29', q[0], opt), opt), why = [], f3 = writeTmp(x), c3 = reread([f3])[0], R = read(x).g.glyph29;
+    var stray = Array.prototype.some.call(new DP().parseFromString(x, 'application/xml').getElementsByTagNameNS('*', 'glyph'), function (el) { return Array.prototype.some.call(el.childNodes, function (c) { return c.nodeType === 3 && /\S/.test(c.data); }); });
+    if (stray) why.push('text left between the tags');
+    if (!c3) why.push('the reader cannot read the file written');
+    else if (se.write(x, c3, opt) !== x) why.push('write(s2, conv(s2)) is not s2');
+    if (R.unit !== q[0] || R.utext !== q[1]) why.push('the unit written ' + JSON.stringify([R.unit, R.utext]));
+    textOnly++;
+    if (why.length) { bad++; console.log('DIFFERENT N003 v3, its text-only unit made ' + JSON.stringify(q[0]) + ': ' + why.join('; ')); }
+  });
+}
+console.log(textOnly + ' text-only units made another kind');
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(made.length + ' maps, activities of every kind and influences made, ' + made.filter(function (m) { return m.changed; }).length + ' file activities given another unit, ' +
   made.filter(function (m) { return m.removed; }).length + ' units taken off, ' + made.filter(function (m) { return m.finf; }).length + ' file influences switched, ' +

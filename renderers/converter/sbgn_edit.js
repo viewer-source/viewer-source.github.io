@@ -903,13 +903,13 @@
         var rx = (F(cb.getAttribute('x')) + F(cb.getAttribute('w')) / 2 - B[0] - B[2] / 2) / B[2], ry = (F(cb.getAttribute('y')) + F(cb.getAttribute('h')) / 2 - B[1] - B[3] / 2) / B[3];
         if (!close(rx, q[1]) || !close(ry, q[2]) || resized(cb, q)) svMoved.add(cb);
       });
-      if (uChanged[id]) return;   // units written whole below
+      if (uChanged[id] || aChanged[id] != null) return;   // units written whole below (an activity's unit made another or taken off: its box set or the unit cut there)
       var hu = unitsOf(g.el);
       iconsOf(id, 'UnitOfInformation').forEach(function (q, j) {   // a unit moved along the border: the same
         var cb = hu[j] && kid(hu[j], 'bbox'), B = g.box;
         if (!cb) return;
-        var N = n.box, sized = !close(B[2], N[2]) || !close(B[3], N[3]), ab = af && (sized || aChanged[id] != null) && g.el.getAttribute('class') === 'biological activity' && fileUnit(g.el) ? afUnitBox(N, fileUnit(g.el), unitText(hu[j])) : null;
-        if (ab && close(q[1], (ab[0] + ab[2] / 2 - N[0] - N[2] / 2) / N[2]) && close(q[2], (ab[1] + ab[3] / 2 - N[1] - N[3] / 2) / N[3])) return;   // a resized activity's unit, or one set, at its place (resize and activity() put it at afUnitBox): placed below as such, not moved along the border
+        var N = n.box, sized = !close(B[2], N[2]) || !close(B[3], N[3]), ab = af && sized && g.el.getAttribute('class') === 'biological activity' && fileUnit(g.el) ? afUnitBox(N, fileUnit(g.el), unitText(hu[j])) : null;
+        if (ab && close(q[1], (ab[0] + ab[2] / 2 - N[0] - N[2] / 2) / N[2]) && close(q[2], (ab[1] + ab[3] / 2 - N[1] - N[3] / 2) / N[3])) return;   // a resized activity's unit at its place (resize puts it at afUnitBox): placed below as such, not moved along the border
         var rx = (F(cb.getAttribute('x')) + F(cb.getAttribute('w')) / 2 - B[0] - B[2] / 2) / B[2], ry = (F(cb.getAttribute('y')) + F(cb.getAttribute('h')) / 2 - B[1] - B[3] / 2) / B[3];
         if (!close(rx, q[1]) || !close(ry, q[2]) || resized(cb, q)) { svMoved.add(cb); uMovedTo.set(cb, q); }
       });
