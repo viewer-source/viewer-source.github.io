@@ -913,8 +913,9 @@
     var sc = this.sbgnClass(node), act = ACTS && sc === 'biological activity' && ACT_KINDS.has(k) ? { unit: this.prop(node, 'SBGN unit'), at: this.prop(node, 'SBGN unit at') } : null;
     var ok = act ? 'rectangle' : FROM_SBGN && r.localName === 'GroupNode' && k === 'roundrectangle' ? SBGN_COMPARTMENT : k;   // the outline drawn: an SBGN-ML compartment's rounder corner
     var outlines = [outline(ok, x, y, w, h, props)];
-    // an activity: one rectangle, a multimer's too
-    if (props.get('mcount') === '2' && !act) { outlines.unshift(outline(ok, x + 6, y + 6, w, h, props)); this.boxes.push([x + 6, y + 6, w, h]); }
+    var im = k !== 'Process' && k !== 'Operator' ? this.img(nid) : null;   // an image in place of its outline (images in rules.md)
+    // an activity: one rectangle, a multimer's too; a node drawn as an image: its box alone, its lines ending there
+    if (props.get('mcount') === '2' && !act && !im) { outlines.unshift(outline(ok, x + 6, y + 6, w, h, props)); this.boxes.push([x + 6, y + 6, w, h]); }
     var s = outlines.map(function (c) { return shapeSvg(c, fill, stroke, rl); }).join('');
     if (k === 'EmptySet' && stroke) s += '<path d="M' + num(x) + ' ' + num(y + h) + ' L' + num(x + w) + ' ' + num(y) + '" fill="none"' + ink('stroke', stroke[0]) + (stroke[1] !== 1 ? ' stroke-width="' + num(stroke[1]) + '"' : '') + '/>';   // the slash at the circle's width
     if (k === 'Process' && (sc === 'association' || sc === 'dissociation')) {   // SBGN's circles, the generic square kept hidden (rules.md, Header)
@@ -924,7 +925,6 @@
       // the generic square white as every process (Newt fills an association dark grey)
       s = '<g class="sbgn-' + sc + '">' + c + '</g><g class="sbgn-generic" display="none">' + outlines.map(function (o) { return shapeSvg(o, '#FFFFFF', stroke, rl); }).join('') + '</g>';
     }
-    var im = k !== 'Process' && k !== 'Operator' ? this.img(nid) : null;   // an image in place of its outline (images in rules.md)
     if (im) s = '<image href="' + esc(im) + '" x="' + num(x) + '" y="' + num(y) + '" width="' + num(w) + '" height="' + num(h) + '" preserveAspectRatio="none"/>';
     var cm = k !== 'Process' && k !== 'Operator' && k !== 'Compartment' ? this.cloneOf(node) : null;
     if (cm) s += cloneSvg(outlines, y + h * (1 - CLONE_PART), cm, stroke);   // a clone marker (rules.md, Clone markers)
