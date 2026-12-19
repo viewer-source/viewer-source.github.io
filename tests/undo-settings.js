@@ -2,7 +2,7 @@
 // give again a change of Grid size, Grid, Snap, Settings' rows (Drag selects an area, Paddings, File
 // extensions), the palette's Reduced notation tick box; with a map's change and a setting's mixed, in the order made.
 // Outside editing too (the list's undo when its last change is older). No token: with one the list shows Website and
-// GitHub as tabs, and the Website tab offers no Add group.
+// GitHub as tabs, and the Website tab offers no Add folder.
 //   node tests/undo-settings.js [base address] [--local] --data=<clone of the data repository>
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/edit-reload.js).
 require('./lib/notation-open.js');
@@ -135,11 +135,11 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
   var gr0 = await groups();
   await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
-  var ag = await page.$('.m2-cx button:text-is("Add group")');
+  var ag = await page.$('.m2-cx button:text-is("Add folder")');
   if (ag) {
     await ag.click(); await page.waitForTimeout(500);
     await page.keyboard.type('Undo test group'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
-    ok('Add group: the group there', (await groups()).indexOf('Undo test group') >= 0);
+    ok('Add folder: the group there', (await groups()).indexOf('Undo test group') >= 0);
     // File extensions in Settings (out of the list's menu)
     await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
     var ext = await page.$('#m2-set-formats:visible'), e0 = await ls('atlas-format-ext');
@@ -150,7 +150,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
       await key(); ok('Cmd+Z after a list change and a setting: the setting first', (await ls('atlas-format-ext')) === e0 && (await groups()).indexOf('Undo test group') >= 0);
       await key(); await page.waitForTimeout(1500); ok('Cmd+Z again: the group undone', (await groups()) === gr0);
     } else ok('Settings offers File extensions', false);
-  } else ok('the list menu offers Add group', false);
+  } else ok('the list menu offers Add folder', false);
   await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(800);
   ok('Settings has no Layout only', !(await page.$('#m2-set-edit')));
   // Map size (a slider: one step from its start to where it is let go), Source (its buttons and the S key), shapes

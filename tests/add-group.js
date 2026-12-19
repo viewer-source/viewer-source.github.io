@@ -1,6 +1,6 @@
-// Add group: the group made at once at the top of the reader's groups, its name typed in place as a rename.
-//   1. Add group: a field in place of a heading New group, first among the reader's groups, its text selected.
-//   2. A name typed and Enter: the group named so, still first. 3. Add group then Esc: no group left behind.
+// Add folder: the group made at once at the top of the reader's groups, its name typed in place as a rename.
+//   1. Add folder: a field in place of a heading New folder, first among the reader's groups, its text selected.
+//   2. A name typed and Enter: the group named so, still first. 3. Add folder then Esc: no group left behind.
 //   node tests/add-group.js [base address] [--local]
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -20,14 +20,14 @@ function editorNow() {
   if (!(await page.$('#m2-list .m2-map:visible'))) await page.click('.m2-ri[data-win="list"]');
   await page.waitForSelector('#m2-list .m2-map', { state: 'visible', timeout: 30000 });
   var add = async function () {   // on the list's empty space: a map's menu has its own items only
-    await clip.menuOn(page, ''); await page.click('.m2-cx button:text-is("Add group")'); await page.waitForTimeout(500); };
+    await clip.menuOn(page, ''); await page.click('.m2-cx button:text-is("Add folder")'); await page.waitForTimeout(500); };
   var groups = function () { return page.$$eval('#m2-list .m2-group, #m2-list input.m2-group-edit', function (l) { return l.map(function (x) { return x.tagName === 'INPUT' ? '[' + x.value + ']' : x.textContent; }); }); };
   await add();
   var g1 = await groups(), sel = await page.evaluate(function () { var f = document.activeElement; return f && f.classList.contains('m2-group-edit') && f.selectionStart === 0 && f.selectionEnd === f.value.length; });
-  ok('1. a field New group at the top of the groups, its text selected', g1[0] === '[New group]' && sel, g1.slice(0, 3).join(' | '));
+  ok('1. a field New folder at the top of the groups, its text selected', g1[0] === '[New folder]' && sel, g1.slice(0, 3).join(' | '));
   await page.keyboard.type('My set'); await page.keyboard.press('Enter'); await page.waitForTimeout(500);
   var g2 = await groups();
-  ok('2. named in place, still first', g2[0] === 'My set' && g2.indexOf('New group') < 0, g2.slice(0, 3).join(' | '));
+  ok('2. named in place, still first', g2[0] === 'My set' && g2.indexOf('New folder') < 0, g2.slice(0, 3).join(' | '));
   await add(); await page.keyboard.press('Escape'); await page.waitForTimeout(500);
   var g3 = await groups();
   ok('3. Esc: no group left behind', g3.join() === g2.join(), g3.slice(0, 3).join(' | '));

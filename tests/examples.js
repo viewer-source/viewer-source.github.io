@@ -7,7 +7,7 @@
 //      examples/ too (an edited one with none there dropped), leaving other maps' files alone; an example the build lists as deleted leaves Deleted at once.
 //   4. Not offered while an example is edited; Delete map is, on the map edited too.
 //   5. Shown restored at once, before GitHub answers; GitHub refusing the commit puts the list back as it was.
-//   6. A site group renamed (Rename group, a double-click; the group Tests, the site's own groups being out of a visitor's list since setup 2): its maps' pages in one commit, examples among them the
+//   6. A site group renamed (Rename folder, a double-click; the group Tests, the site's own groups being out of a visitor's list since setup 2): its maps' pages in one commit, examples among them the
 //      reader's; Restore example maps then keeps them under new ids and brings the examples back beside them.
 //   node tests/examples.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first)
@@ -122,7 +122,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   ok('1. the list has examples and other maps', ex.length >= 8 && all.length > ex.length, ex.length + ' of ' + all.length);
   var t = await items('#m2-list .m2-group:not(.m2-link-group) >> nth=0');   // the list's items, on a heading
   ok('1. no Hide example maps', t.indexOf('Hide example maps') < 0 && t.indexOf('Show example maps') < 0, t.join(' | '));
-  ok('1. Restore example maps offered, at the end of the new maps\' items', t.indexOf('Restore example maps') === t.indexOf('Add group') + 1, t.join(' | '));
+  ok('1. Restore example maps offered, at the end of the new maps\' items', t.indexOf('Restore example maps') === t.indexOf('Add folder') + 1, t.join(' | '));
   ok('1. no Example maps tick box in Settings', !(await page.$('#m2-set-examples')));
 
   // 2. No token: this browser's changes to examples let go
@@ -188,12 +188,12 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   put('maps/sbgn-ml/test-glycolysis-sbgn.sbgn', '<sbgn my twin/>'); put('maps/colours/test-glycolysis-graphml.json', '{"mine":1}');
   put('maps/colours/test-glycolysis-2-graphml.json', '{"stray":1}');   // -2 taken by a stray file: -3
   var t6 = await items('#m2-list .m2-group[data-group="Tests"]');
-  ok('6. Rename group offered on a site group', t6[0] === 'Rename group', t6.join(' | '));
+  ok('6. Rename folder offered on a site group', t6[0] === 'Rename folder', t6.join(' | '));
   var c6 = commits;
-  await menu('#m2-list .m2-map[data-id="test-glycolysis-graphml"]', 'Rename map');   // a name field open, then Rename group
+  await menu('#m2-list .m2-map[data-id="test-glycolysis-graphml"]', 'Rename map');   // a name field open, then Rename folder
   await page.click('#m2-list .m2-group[data-group="Tests"]', { button: 'right' }); await page.waitForTimeout(300);
-  await page.click('.m2-cx button:text-is("Rename group")'); await page.waitForTimeout(500);
-  ok('6. Rename group with another name field open: its own field', (await page.$$('#m2-list input')).length === 1 && !!(await page.$('#m2-list input.m2-group-edit')));
+  await page.click('.m2-cx button:text-is("Rename folder")'); await page.waitForTimeout(500);
+  ok('6. Rename folder with another name field open: its own field', (await page.$$('#m2-list input')).length === 1 && !!(await page.$('#m2-list input.m2-group-edit')));
   await page.fill('#m2-list input.m2-group-edit', '""'); await page.keyboard.press('Enter'); await page.waitForTimeout(800);
   ok('6. a name of quotes only: nothing renamed', commits === c6 && !!(await page.$('#m2-list .m2-group[data-group="Tests"]')));
   await page.click('#m2-list .m2-group[data-group="Tests"]'); await page.waitForTimeout(100); await page.click('#m2-list .m2-group[data-group="Tests"]'); await page.waitForTimeout(400);

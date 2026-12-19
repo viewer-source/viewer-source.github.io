@@ -1,6 +1,6 @@
 // Groups inside groups in the map list (atlas-app.html gTree, buildList, dropPlace; own.js groupMove, renameGroup,
 // deleteGroupU): a group's path A/B/C, shown as its last part, 12 px further in per level; the reader's groups, no token.
-//   1. Add group Outer, New group inside Mid, inside it Deep: headings at 0, 12, 24 px, each one row, the paths kept.
+//   1. Add folder Outer, New folder inside Mid, inside it Deep: headings at 0, 12, 24 px, each one row, the paths kept.
 //   2. Three maps added to Outer from files; one moved by Cut and Paste on Outer/Mid/Deep: in Deep, 9 px in from Deep's
 //      heading as every map is from its own. Undone and redone.
 //   3. The arrow opens and closes: Outer closed hides all it holds; a click on the name toggles nothing; Enter on the
@@ -10,9 +10,9 @@
 //   5. A map dropped on the top edge of Deep's heading: the line at the indent of Mid's maps, the map last in Mid.
 //   6. Mid dragged into a new top-level group Other: Mid and Deep and their maps go with it. Undone.
 //   7. Outer dragged over Deep (inside it): no mark at all, and the drop moves nothing.
-//   8. Move out of this group on Deep: Deep one level up, beside Mid. Undone.
-//   9. Rename group Outer to Top: every group inside and every map follow. Undone.
-//  10. Delete group on Mid: its maps and Deep's into Deleted, Mid and Deep gone. Undone: all back. No Remove group.
+//   8. Move out of this folder on Deep: Deep one level up, beside Mid. Undone.
+//   9. Rename folder Outer to Top: every group inside and every map follow. Undone.
+//  10. Delete folder on Mid: its maps and Deep's into Deleted, Mid and Deep gone. Undone: all back. No Remove group.
 //  11. Deep closed, a map held over its heading: it opens after 0.7 s.
 //  12. A search for the map in Deep, Outer closed: the map shown with Outer, Mid and Deep above it.
 //  13. Reload: the groups and the map in Deep kept.
@@ -81,10 +81,10 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   var M = function (n) { return '#m2-list .m2-map:has-text("' + n + '")'; };
 
   // 1. three levels
-  await clip.menuOn(page, '');   // Add group: on the list's empty space (a map's menu has its own items only)
-  await page.click('.m2-cx button:text-is("Add group")'); await wait(500); await named('Outer');
-  ok('1a. menu on a group: New group inside', await menu(G('Outer'), ['New group inside'])); await named('Mid');
-  await menu(G('Outer/Mid'), ['New group inside']); await named('Deep');
+  await clip.menuOn(page, '');   // Add folder: on the list's empty space (a map's menu has its own items only)
+  await page.click('.m2-cx button:text-is("Add folder")'); await wait(500); await named('Outer');
+  ok('1a. menu on a group: New folder inside', await menu(G('Outer'), ['New folder inside'])); await named('Mid');
+  await menu(G('Outer/Mid'), ['New folder inside']); await named('Deep');
   var r1 = await ours();
   ok('1b. Outer, Outer/Mid, Outer/Mid/Deep at 0, 12, 24 px', ind(find(r1, 'G Outer @')) === 0 && ind(find(r1, 'G Outer/Mid @')) === 12 && ind(find(r1, 'G Outer/Mid/Deep @')) === 24, r1.join(' | '));
   var leaf = await page.$$eval(G('Outer/Mid/Deep'), function (l) { var x = l[0], s = getComputedStyle(x); return [x.textContent.trim(), x.getBoundingClientRect().height, parseFloat(s.lineHeight) || 20, s.whiteSpace]; });
@@ -141,8 +141,8 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   ok('5b. dropped: the map in Mid, right before Deep', c5.indexOf('[Outer/Mid]') > 0 && r5.indexOf(c5) === r5.indexOf(find(r5, 'G Outer/Mid/Deep @')) - 1, r5.join(' | '));
 
   // 6. a group into another, with all it holds
-  await clip.menuOn(page, '');   // Add group: on the list's empty space (a map's menu has its own items only)
-  await page.click('.m2-cx button:text-is("Add group")'); await wait(500); await named('Other');
+  await clip.menuOn(page, '');   // Add folder: on the list's empty space (a map's menu has its own items only)
+  await page.click('.m2-cx button:text-is("Add folder")'); await wait(500); await named('Other');
   await hold(G('Outer/Mid'), { sel: G('Other'), f: 0.5 }); await page.mouse.up(); await wait(1500);
   var r6 = await ours();
   ok('6a. Mid into Other: Other/Mid at 12 px, Other/Mid/Deep at 24 px, the maps with them', ind(find(r6, 'G Other/Mid @')) === 12 && ind(find(r6, 'G Other/Mid/Deep @')) === 24 && find(r6, 'M nested-a').indexOf('[Other/Mid/Deep]') > 0 && find(r6, 'M nested-c').indexOf('[Other/Mid]') > 0 && !find(r6, 'G Outer/Mid'), r6.join(' | '));
@@ -158,23 +158,23 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   await page.mouse.up(); await wait(1200);
   ok('7b. dropped there: nothing moved', (await ours()).join('|') === before7);
 
-  // 8. Move out of this group
-  await menu(G('Outer/Mid/Deep'), ['Move out of this group']);
+  // 8. Move out of this folder
+  await menu(G('Outer/Mid/Deep'), ['Move out of this folder']);
   var r8 = await ours();
   ok('8a. Deep now Outer/Deep at 12 px, its map with it', ind(find(r8, 'G Outer/Deep @')) === 12 && find(r8, 'M nested-a').indexOf('[Outer/Deep]') > 0, r8.join(' | '));
   await undo();
   ok('8b. undone: Outer/Mid/Deep again', find(await ours(), 'M nested-a').indexOf('[Outer/Mid/Deep]') > 0);
 
   // 9. rename carries every path inside
-  await menu(G('Outer'), ['Rename group']); await named('Top');
+  await menu(G('Outer'), ['Rename folder']); await named('Top');
   var r9 = await ours();
   ok('9a. Top, Top/Mid, Top/Mid/Deep, the maps following', !!find(r9, 'G Top/Mid/Deep @') && find(r9, 'M nested-a').indexOf('[Top/Mid/Deep]') > 0 && find(r9, 'M nested-b').indexOf('[Top]') > 0 && !find(r9, 'G Outer'), r9.join(' | '));
   await undo();
   ok('9b. undone: Outer again', !!find(await ours(), 'G Outer/Mid/Deep @'));
 
-  // 10. Delete group takes Mid with all it holds
+  // 10. Delete folder takes Mid with all it holds
   ok('10. no Remove group on a group', !(await menu(G('Outer/Mid'), ['Remove group'])));
-  await menu(G('Outer/Mid'), ['Delete group']);
+  await menu(G('Outer/Mid'), ['Delete folder']);
   var r10 = await ours();
   ok('10a. Mid deleted: Mid and Deep gone, their maps out of the groups', !find(r10, 'G Outer/Mid') && !find(r10, 'M nested-a') && !find(r10, 'M nested-c') && !!find(r10, 'M nested-b'), r10.join(' | '));
   await undo();

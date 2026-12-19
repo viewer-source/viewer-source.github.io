@@ -6,7 +6,7 @@
 //   4. Cmd+C on the map shown, then Paste map on the other heading: a new map there under the same name, the original
 //      where it was; Paste map offered again (a copy can be pasted twice).
 //   5. Cmd+X on the map shown, Cmd+V with a map of the other group shown: moved there.
-//   6. A group of the reader's: Cut on its heading, Paste group on another group: inside it.
+//   6. A group of the reader's: Cut on its heading, Paste folder on another group: inside it.
 //   No script error, no dialog.
 //   node tests/list-clipboard.js [base address] [--local]   (--local: the working tree's editor and viewer routed in)
 require('./lib/side-left.js');
@@ -94,17 +94,17 @@ function viewerHunks() {   // the working tree's changes to the viewer, laid ove
   ok('5. Cmd+V with a map of the other group shown: moved there', ((await row(A)) || [])[1] === gB, JSON.stringify(await row(A)));
   // 6
   await page.click('#m2-list .m2-map[data-id="' + A + '"]', { button: 'right' }); await page.waitForTimeout(300);
-  var hasAdd = await page.$('.m2-cx button:text-is("Add group")'); await page.keyboard.press('Escape');
+  var hasAdd = await page.$('.m2-cx button:text-is("Add folder")'); await page.keyboard.press('Escape');
   await page.click(head(gB), { button: 'right' }); await page.waitForTimeout(300);
-  var addB = await page.$('.m2-cx button:text-is("Add group")');
+  var addB = await page.$('.m2-cx button:text-is("Add folder")');
   if (addB) { await addB.click(); await page.waitForTimeout(600); await page.keyboard.type('Clip test'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); } else await page.keyboard.press('Escape');
   var made = await page.$(head('Clip test'));
-  ok('6. a group of the reader\'s made (Add group)', !!made);
+  ok('6. a group of the reader\'s made (Add folder)', !!made);
   if (made) {
     await menu(head('Clip test'), 'Cut');
-    await menu(head(gB), 'Paste group');
+    await menu(head(gB), 'Paste folder');
     var inside = await page.$$eval('#m2-list .m2-group', function (l) { return l.map(function (x) { return x.dataset.group; }).filter(function (g) { return /Clip test$/.test(g); }); });
-    ok('6. Paste group: inside the other group', inside.length === 1 && inside[0] === gB + '/Clip test', JSON.stringify(inside));
+    ok('6. Paste folder: inside the other group', inside.length === 1 && inside[0] === gB + '/Clip test', JSON.stringify(inside));
   }
   ok('no script error', !errs.length, errs.join(' | '));
   ok('no dialog', !dialogs.length, dialogs.join(' | '));

@@ -68,7 +68,7 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
 
   // 2
   await page.click('#m2-list .m2-group[data-group="Proj"]', { button: 'right' }); await wait(300);
-  await page.click('.m2-cx button:text-is("New group inside")'); await wait(500);
+  await page.click('.m2-cx button:text-is("New folder inside")'); await wait(500);
   await page.keyboard.press('Control+a'); await page.keyboard.type('Extra'); await page.keyboard.press('Enter'); await wait(1000);
   await clip.cutPaste(page, row('Proj', 'Beta'), 'Proj/Extra', 1500);   // Cut, then Paste on Extra's heading
   var e2 = await groupMaps('Proj/Extra');
@@ -105,7 +105,7 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
   var ch5 = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
   await (await ch5).setFiles([{ name: 'Q.zip', mimeType: 'application/zip', buffer: Q }]);
   await settle(async function () { var l = await groupMaps('Q'); return l.length === 2 && l[0] === 'Q [top level]'; }, 120000);
-  await clip.cutPaste(page, '#m2-list .m2-group[data-group="Q"]', 'Proj', 2000);   // Cut on Q's heading, Paste group on Proj's
+  await clip.cutPaste(page, '#m2-list .m2-group[data-group="Q"]', 'Proj', 2000);   // Cut on Q's heading, Paste folder on Proj's
   var q5 = await groupMaps('Proj/Q');
   ok('5. Q moved inside Proj keeps its own top level mark', q5[0] === 'Q [top level]' && q5.length === 2, JSON.stringify(q5));
   said = [];
@@ -114,7 +114,7 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
 
   // 6
   await clip.menuOn(page, '');   // the list's empty space (a map's menu has its own items only)
-  await page.click('.m2-cx button:text-is("Add group")'); await wait(500);
+  await page.click('.m2-cx button:text-is("Add folder")'); await wait(500);
   await page.keyboard.press('Control+a'); await page.keyboard.type('Packed'); await page.keyboard.press('Enter'); await wait(1000);
   await page.click('#m2-list .m2-group[data-group="Packed"]', { button: 'right' }); await wait(300);
   var ch6 = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');
@@ -122,7 +122,7 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
   await download('#m2-list .m2-group[data-group="Packed"]'); await wait(1500);
   ok('6. packed once: its first map marked top level', (await groupMaps('Packed')).join() === 'Lone [top level]', JSON.stringify(await groupMaps('Packed')));
   await page.click('#m2-list .m2-group[data-group="Packed"]', { button: 'right' }); await wait(300);
-  await page.click('.m2-cx button:text-is("Rename group")'); await wait(500);
+  await page.click('.m2-cx button:text-is("Rename folder")'); await wait(500);
   await page.keyboard.press('Control+a'); await page.keyboard.type('Packed2'); await page.keyboard.press('Enter'); await wait(1500);
   ok('6. renamed: the mark stays', (await groupMaps('Packed2')).join() === 'Lone [top level]', JSON.stringify(await groupMaps('Packed2')));
   await page.click(row('Packed2', 'Lone')); await wait(800);

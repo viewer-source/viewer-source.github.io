@@ -1,14 +1,14 @@
-// Delete group, Restore into the group a map came from, the build's own maps (no page of their own) deleted, Deleted hidden while empty.
+// Delete folder, Restore into the group a map came from, the build's own maps (no page of their own) deleted, Deleted hidden while empty.
 // GitHub is played by this script (page.route on api.github.com, a repository held in memory), as tests/deleted.js.
 //   1. Nothing deleted: no Deleted heading and no line above it (a first visit shows maps alone); the first delete (2)
 //      brings Deleted (1) in, closed, its heading not tinted.
 //   2. An SBGN-ML twin deleted on its own: maps/deleted.json says so, its GraphML map stays; the build listing it keeps it
 //      in Deleted; Restore takes its line out. Deleted forever: one commit, maps/deleted.json says forever.
-//   3. Delete group on a site group (AsthmaMap): every map's page says deleted:, the group gone, Deleted shows maps only;
+//   3. Delete folder on a site group (AsthmaMap): every map's page says deleted:, the group gone, Deleted shows maps only;
 //      Restore puts a map back into AsthmaMap.
-//   4. Delete group on a group of the reader's: the group goes, its map into Deleted; Restore brings the group back with
-//      it; Cmd+Z after Delete group brings both back.
-//   5. Delete group on a group of the build's own maps: one write to maps/deleted.json, one for its undo.
+//   4. Delete folder on a group of the reader's: the group goes, its map into Deleted; Restore brings the group back with
+//      it; Cmd+Z after Delete folder brings both back.
+//   5. Delete folder on a group of the build's own maps: one write to maps/deleted.json, one for its undo.
 //   6. A GraphML map and its twin selected and deleted together: the twin goes with it, no line of its own.
 //   7. A click (plain or with Shift) on a group's heading selects nothing: the heading not lit, the map shown still lit, the
 //      arrow in its middle; Cmd+Delete then stays the map shown's, the group kept.
@@ -155,8 +155,8 @@ function viewerHunks() {
   ['test-asthmamap-mast-cell-celldesigner', 'test-asthmamap-mast-cell-graphml'].forEach(function (id, i) { files['maps/' + id + '.md'] = '---\ntitle: "Mast cell"\ntopic: "Mast cell"\ngroup: "AsthmaMap"\norder: ' + (i + 11) + '\n---\n'; });   // after the GraphML group's pages, so each group stands in one piece
   await load(); await list();
   var t3 = await menuItems('#m2-list .m2-group[data-group="AsthmaMap"]');
-  ok('3. Delete group offered on a site group', t3.indexOf('Delete group') >= 0, t3.join(', '));
-  await menu('#m2-list .m2-group[data-group="AsthmaMap"]', 'Delete group'); await page.waitForTimeout(3000);
+  ok('3. Delete folder offered on a site group', t3.indexOf('Delete folder') >= 0, t3.join(', '));
+  await menu('#m2-list .m2-group[data-group="AsthmaMap"]', 'Delete folder'); await page.waitForTimeout(3000);
   ok('3. both pages say deleted:', /deleted:/.test(files['maps/test-asthmamap-mast-cell-celldesigner.md']) && /deleted:/.test(files['maps/test-asthmamap-mast-cell-graphml.md']));
   // the GraphML map's SBGN-ML twin goes with it (part 6), so three
   ok('3. the group gone from the list, Deleted (3): its two maps and the GraphML map\'s twin', (await groups()).indexOf('AsthmaMap') < 0 && /^Deleted \(3\)/.test(await head()), (await groups()).join(', ') + ' | ' + await head());
@@ -173,14 +173,14 @@ function viewerHunks() {
   await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
   ok('4. a map of the reader\'s in Mine', (await page.$('#m2-list .m2-map[data-id="' + id4 + '"][data-group="Mine"]')) !== null);
   var t4 = await menuItems('#m2-list .m2-group[data-group="Mine"]');
-  ok('4. Delete group offered, no Remove group', t4.indexOf('Remove group') < 0 && t4.indexOf('Delete group') >= 0, t4.join(', '));
-  await menu('#m2-list .m2-group[data-group="Mine"]', 'Delete group');
+  ok('4. Delete folder offered, no Remove group', t4.indexOf('Remove group') < 0 && t4.indexOf('Delete folder') >= 0, t4.join(', '));
+  await menu('#m2-list .m2-group[data-group="Mine"]', 'Delete folder');
   ok('4. Mine gone, its map in Deleted', (await groups()).indexOf('Mine') < 0 && (await ids()).indexOf(id4) < 0 && /^Deleted \(1\)/.test(await head()), (await groups()).join(', ') + ' | ' + await head());
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await page.waitForTimeout(500);
   await page.keyboard.press(mod + '+z'); await page.waitForTimeout(2500);
   await mineTab();
   ok('4. Cmd+Z: Mine back with its map', (await groups()).indexOf('Mine') >= 0 && (await page.$('#m2-list .m2-map[data-id="' + id4 + '"][data-group="Mine"]')) !== null, (await groups()).join(', '));
-  await menu('#m2-list .m2-group[data-group="Mine"]', 'Delete group');
+  await menu('#m2-list .m2-group[data-group="Mine"]', 'Delete folder');
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(4000); await list(); await openBin();
   ok('4. after a reload: Mine still gone, the map in Deleted', (await groups()).indexOf('Mine') < 0 && (await binned()).indexOf(id4) >= 0);
   await menu('#m2-list .m2-binned[data-id="' + id4 + '"]', 'Restore');
@@ -191,9 +191,9 @@ function viewerHunks() {
   await tab('site');   // the site's maps (part 4 left the list on GitHub, the reader's map there)
   var G = G5, inG = await page.$$eval('#m2-list .m2-map[data-group="' + G + '"]', function (l) { return l.map(function (x) { return x.dataset.id; }); });
   var p0 = puts.length;
-  await menu('#m2-list .m2-group[data-group="' + G + '"]', 'Delete group'); await page.waitForTimeout(2000);
+  await menu('#m2-list .m2-group[data-group="' + G + '"]', 'Delete folder'); await page.waitForTimeout(2000);
   var bf = binFile(), w5 = puts.slice(p0).filter(function (p) { return p === 'maps/deleted.json'; }).length;
-  ok('5. Delete group on ' + G + ' (' + inG.length + ' maps): one write, every map in maps/deleted.json, the group gone', inG.length > 3 && w5 === 1 && inG.every(function (id) { return bf[id] && bf[id].deleted; }) && (await groups()).indexOf(G) < 0, w5 + ' writes');
+  ok('5. Delete folder on ' + G + ' (' + inG.length + ' maps): one write, every map in maps/deleted.json, the group gone', inG.length > 3 && w5 === 1 && inG.every(function (id) { return bf[id] && bf[id].deleted; }) && (await groups()).indexOf(G) < 0, w5 + ' writes');
   p0 = puts.length;
   await page.click('#m2-list .m2-map:not(.m2-binned) >> nth=0'); await page.waitForTimeout(500);
   await page.keyboard.press(mod + '+z'); await page.waitForTimeout(3000);

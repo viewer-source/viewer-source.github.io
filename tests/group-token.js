@@ -56,7 +56,7 @@ var KEEP = ['test-colour-test', 'test-glycolysis-graphml', 'test-colour-glycolys
 
   // 2
   await page.click(G('Mine'), { button: 'right' }); await wait(300);
-  await page.click('.m2-cx button:text-is("Rename group")'); await wait(500);
+  await page.click('.m2-cx button:text-is("Rename folder")'); await wait(500);
   await page.keyboard.press('Control+a'); await page.keyboard.type('Mine2'); await page.keyboard.press('Enter'); await wait(3000);
   var p2 = pages();
   ok('2. renamed Mine2: its maps there, no page names it', (await page.$$eval('#m2-list .m2-map[data-group="Mine2/Tests"]', function (l) { return l.length; })) === KEEP.length && !p2.some(function (x) { return /Mine/.test(x); }), p2.join(' ; '));

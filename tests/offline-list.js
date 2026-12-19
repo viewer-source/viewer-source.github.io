@@ -1,5 +1,5 @@
 // The list's outbox (editor/src/own.js opSend, opsDrain; outbox.js store ops): with a token, a change made in the list
-// (Rename map, Cut and Paste, Delete map, Rename group, Delete forever) is kept in this browser before it is sent, so a lost
+// (Rename map, Cut and Paste, Delete map, Rename folder, Delete forever) is kept in this browser before it is sent, so a lost
 // connection says no pop-up, the list keeps showing the change (also after a reload), one grey line and a cloud say it
 // waits, and it goes to GitHub in the order made when the connection is back. GitHub is played by this script.
 //   node tests/offline-list.js [base address] [--local]
@@ -168,7 +168,7 @@ var GLY = 'test-glycolysis-graphml', MUS = 'test-glycogen-muscle-graphml', LIV =
   var hasGroup = !!(await page.$(gsel));
   if (!hasGroup) ok('D the group Tests in the list', false, await page.$$eval('#m2-list .m2-group', function (l) { return l.map(function (x) { return x.getAttribute('data-group'); }).join(' / '); }));
   else {
-    await menu(gsel, 'Rename group'); await typeIn('Tests Y');
+    await menu(gsel, 'Rename folder'); await typeIn('Tests Y');
     ok('D no pop-up', !S.dialogs.length, S.dialogs.join(' || '));
     ok('D renamed in the list', !!(await page.$('#m2-list .m2-group[data-group="Tests Y"]')));
     ok('D kept', (await ops()).some(function (x) { return /^group:/.test(x); }), (await ops()).join(' '));

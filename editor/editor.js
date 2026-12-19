@@ -11331,7 +11331,7 @@
       gs[x[0]] = x[1];
     });
     return opSend("group", { ids, g: list3[0][1], gs, ex: ex || null }, ids).catch(function(e) {
-      warn("Groups changed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
+      warn("Folders changed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
     });
   }
   function siteGroupTo(ids, g, ex, gs) {
@@ -11357,7 +11357,7 @@
           return api("/git/commits/" + ref.object.sha).then(ghJson).then(function(c) {
             return post("/git/trees", { base_tree: c.tree.sha, tree });
           }).then(function(t) {
-            return post("/git/commits", { message: "Group renamed in the viewer: " + g, tree: t.sha, parents: [ref.object.sha] });
+            return post("/git/commits", { message: "Folder renamed in the viewer: " + g, tree: t.sha, parents: [ref.object.sha] });
           }).then(function(n) {
             return post("/git/refs/heads/main", { sha: n.sha }, "PATCH");
           });
@@ -11481,7 +11481,7 @@
         delete V.closed[inside3];
         V.saveClosed();
       }
-      fresh2 = was = gJoin(inside3 || "", "New group");
+      fresh2 = was = gJoin(inside3 || "", "New folder");
       for (var k = 2; groupTaken(was); k++) was = fresh2 + " " + k;
       fresh2 = was;
       if (ghNew) {
@@ -11509,13 +11509,13 @@
     };
     var why = function(v) {
       v = cleanName(v);
-      return !v ? "" : v.indexOf("/") >= 0 ? "A group name cannot hold /." : groupTaken(path(v), was) ? "Group name taken." : "";
+      return !v ? "" : v.indexOf("/") >= 0 ? "A folder name cannot hold /." : groupTaken(path(v), was) ? "Folder name taken." : "";
     };
     inPlace(at2, {
       cls: "m2-group-edit",
       max: 60,
       value: gLeaf(was),
-      label: "Name of the group",
+      label: "Name of the folder",
       bad: why,
       end: function(v) {
         var to = v && !why(v) ? path(v) : null;
@@ -11646,7 +11646,7 @@
       addTo = g;
       picker.click();
     }]];
-    if (!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]')) items2.push(["Add group", function() {
+    if (!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]')) items2.push(["Add folder", function() {
       renameGroup(null);
     }]);
     if (canRestoreExamples()) items2.push(["Restore example maps", restoreExamples]);
@@ -11763,17 +11763,17 @@
       packZip(packMs, whole, packG, true);
     }), null].concat(items2);
     if (onGroup || siteG) {
-      var hg = siteG || g, gi = [["Rename group", function() {
+      var hg = siteG || g, gi = [["Rename folder", function() {
         renameGroup(hg);
       }]];
-      if (!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]')) gi.push(["New group inside", function() {
+      if (!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]')) gi.push(["New folder inside", function() {
         renameGroup(null, hg);
       }]);
       gi.push(["Cut", function() {
         clipSet({ cut: true, group: hg, rows: [] });
       }, false, keyOf("X")]);
       if (clip) gi.push(pasteItem(hg));
-      if (gUp(hg)) gi.push(["Move out of this group", function() {
+      if (gUp(hg)) gi.push(["Move out of this folder", function() {
         groupMove(hg, gUp(gUp(hg)), besideAfter(gUp(hg)));
       }, !groupCan(hg, gUp(gUp(hg)))]);
       items2 = gi.concat([null], items2);
@@ -11782,7 +11782,7 @@
     var dg = t && !m && tg && !t.dataset.bin ? groupMaps(tg, gh2) : null;
     if (dg && (dg.length || (onGroup || ghGsList().some(function(x2) {
       return gIn(x2, tg);
-    })) && !inGroup(tg, true).length)) (items2.last = items2.last || []).push(["Delete group", function() {
+    })) && !inGroup(tg, true).length)) (items2.last = items2.last || []).push(["Delete folder", function() {
       deleteGroupU(tg, dg);
     }]);
     if (m && canDelete(m, gh2)) items2.last = [["Delete map", function() {
@@ -11913,7 +11913,7 @@
   }
   function pasteItem(g) {
     var n = !clip ? 0 : clip.group != null ? 1 : clip.ids.length;
-    var name2 = !clip ? "Paste" : clip.group != null ? "Paste group" : n > 1 ? "Paste " + n + " maps" : "Paste map";
+    var name2 = !clip ? "Paste" : clip.group != null ? "Paste folder" : n > 1 ? "Paste " + n + " maps" : "Paste map";
     return [name2, function() {
       pasteInto(g);
     }, !pasteCan(g), keyOf("V")];
@@ -13127,7 +13127,7 @@
       });
     })).then(function(fs) {
       fs = fs.filter(Boolean);
-      return fs.length ? siteCommit(fs, "Group renamed in the viewer: " + g) : null;
+      return fs.length ? siteCommit(fs, "Folder renamed in the viewer: " + g) : null;
     });
   }
   var pubQ;
@@ -13172,7 +13172,7 @@
       pageWas[sid] = was;
       return true;
     }, function(e) {
-      warn(pubSay(e, "Published map not moved to " + (g || "No group") + " on the website"));
+      warn(pubSay(e, "Published map not moved to " + (g || "No folder") + " on the website"));
       return false;
     });
   }
@@ -13425,7 +13425,7 @@
       value: shown2,
       label: "Name of the map",
       bad: function(v) {
-        return v && v !== shown2 && nameTaken(v, t.group, fmtOf(t), t.id, t.tab) ? "Name taken by a map of this format in this group." : "";
+        return v && v !== shown2 && nameTaken(v, t.group, fmtOf(t), t.id, t.tab) ? "Name taken by a map of this format in this folder." : "";
       },
       end: function(v) {
         if (!v || v === shown2 || nameTaken(v, t.group, fmtOf(t), t.id, t.tab)) return;
@@ -14468,7 +14468,7 @@
       } else if (ms.some(function(m) {
         var r = recOf(m);
         return r && Object.keys(r.kept).length;
-      })) said.push("Links between maps left out. Download the whole group to keep them.");
+      })) said.push("Links between maps left out. Download the whole folder to keep them.");
       var keptNames = Object.keys(kept);
       return keptNames.reduce(function(q, k) {
         return q.then(function(o) {
@@ -14541,7 +14541,7 @@
           }), pics, keptBytes, missing);
           if (fitted.length) said.push(fitted.length + " image" + (fitted.length > 1 ? "s" : "") + " stretched to " + (fitted.length > 1 ? "their boxes" : "its box") + " as shown here: " + fitted.join(", ") + ".");
           if (e.z.length) said.push("Z-Index set from nesting: " + e.z.join(", ") + ".");
-          if (e.gone.length) said.push("Links to maps no longer in the group left out: " + e.gone.join(", ") + ".");
+          if (e.gone.length) said.push("Links to maps no longer in the folder left out: " + e.gone.join(", ") + ".");
           return zip(e.entries);
         });
       });
@@ -15383,7 +15383,7 @@
         return siteErase(a.ids, a.gone);
       },
       groups: function(a) {
-        return ghGsWrite(a.groups, "Groups changed in the viewer", 0);
+        return ghGsWrite(a.groups, "Folders changed in the viewer", 0);
       }
     };
   }
@@ -15510,7 +15510,7 @@
         ghGsWrote.at = 0;
       }
       privSoon();
-      return "the groups (" + (e && e.message ? e.message : e) + ")";
+      return "the folders (" + (e && e.message ? e.message : e) + ")";
     }
     (op.ids || []).forEach(function(id) {
       V.pageSent(id, null);
@@ -15782,7 +15782,7 @@
     ghGsWrote.at = Date.now();
     if (!quiet2) V.refreshMine();
     return opSend("groups", { groups: groups.slice() }, []).catch(function(e) {
-      warn("Groups changed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
+      warn("Folders changed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
     });
   }
   function ghGsBefore() {

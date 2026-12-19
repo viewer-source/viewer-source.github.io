@@ -4,7 +4,7 @@
 // is the list's own menu, not a group's. No token (a visitor).
 //   1. #crnecy/srebp-signalling (test-srebp-sbgn by its short ID): the row lit, the heading Tests with "hidden", no
 //      other map of Tests listed
-//   2. the heading has no fold arrow and no ···; its right-click offers no group item (Rename group)
+//   2. the heading has no fold arrow and no ···; its right-click offers no group item (Rename folder)
 //   3. Regulation of glycolysis clicked in the list: the heading and the row gone, the clicked row lit
 //   4. back: the hidden map again, its row lit under its heading
 //   5. a listed map opened by its address: lit, as before; no script error
@@ -53,7 +53,7 @@ function viewerHunks() {
   ok('2. the heading has no fold arrow and no ···', s.hid && !s.hid.arrow && !s.hid.more, s.hid);
   await page.click('#m2-list .m2-group.m2-hid', { button: 'right' }); await page.waitForTimeout(400);
   var items = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim(); }); });
-  ok('2. its right-click offers no group item', !items.some(function (t) { return /^(Rename group|New group inside|Delete group|Move out of this group)$/.test(t); }) && items.indexOf('Add group') >= 0, items);
+  ok('2. its right-click offers no group item', !items.some(function (t) { return /^(Rename folder|New folder inside|Delete folder|Move out of this folder)$/.test(t); }) && items.indexOf('Add folder') >= 0, items);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.click('#m2-list .m2-map[data-id="regulation-of-glycolysis-sbgn"]'); await page.waitForTimeout(2500);
   s = await state();

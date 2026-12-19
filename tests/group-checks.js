@@ -3,11 +3,11 @@
 //   1. A site map whose group in the index is "/Slash//X/": the list reads it as Slash/X, the map under that heading.
 //   2. A group holding only a group of the reader's (Project, made by Project/Sub): marked the reader's, a map dropped
 //      on its heading goes into it.
-//   3. An empty group of the reader's (Empty, and Holder holding only the empty Holder/In): Delete group offered and
+//   3. An empty group of the reader's (Empty, and Holder holding only the empty Holder/In): Delete folder offered and
 //      takes it away, no Remove group; undone.
 //   4. A site group holding a reader's map moved by Cut and Paste into a group of the reader's: the map stays in it. Undone,
 //      moved again: New SBGN-ML map on that heading makes the map there.
-//   5. A click on a group's name selects nothing (the heading not lit, the map shown still lit); Delete group from its
+//   5. A click on a group's name selects nothing (the heading not lit, the map shown still lit); Delete folder from its
 //      menu: its maps and those of the group inside it into Deleted, one undo puts them all back.
 //   6. A page without the editor: a click on a heading's name opens and closes it.
 //   node tests/group-checks.js [base address] [--local]
@@ -80,10 +80,10 @@ var SITE = 'CellDesigner samples';   // a site group of one map
   await page.mouse.up(); await wait(1500);
   ok('2f. dropped on Project\'s heading: the map in Project', (await groupOf('checks-a')) === 'Project', String(await groupOf('checks-a')) + ' ' + JSON.stringify([a, t, m2f]));
 
-  // 3. empty groups go by Delete group
+  // 3. empty groups go by Delete folder
   ok('3a. no Remove group', !(await menu(G('Empty'), ['Remove group'])));
-  ok('3b. Delete group on Empty: gone', await menu(G('Empty'), ['Delete group']) === true && !(await page.$(G('Empty'))));
-  ok('3c. Delete group on Holder (only an empty group inside): both gone', await menu(G('Holder'), ['Delete group']) === true && !(await page.$(G('Holder'))) && !(await page.$(G('Holder/In'))));
+  ok('3b. Delete folder on Empty: gone', await menu(G('Empty'), ['Delete folder']) === true && !(await page.$(G('Empty'))));
+  ok('3c. Delete folder on Holder (only an empty group inside): both gone', await menu(G('Holder'), ['Delete folder']) === true && !(await page.$(G('Holder'))) && !(await page.$(G('Holder/In'))));
   await undo();
   ok('3d. undone: Holder/In back', !!(await page.$(G('Holder/In'))));
 
@@ -99,17 +99,17 @@ var SITE = 'CellDesigner samples';   // a site group of one map
   var n4 = await page.$$eval('#m2-list .m2-map[data-group="Mine/' + SITE + '"]', function (l) { return l.length; });
   ok('4d. moved again, New SBGN-ML map on its heading: made there', n4 === 3, n4);
 
-  // 5. a click on a group's name, then Delete group
+  // 5. a click on a group's name, then Delete folder
   await addTo('Project/Sub', ['checks-c']);
   var inProject = function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.filter(function (x) { return /^Project(\/|$)/.test(x.getAttribute('data-group')); }).length; }); };
-  await page.evaluate(function () { var st = document.getElementById('m2-ed-stop'); if (st && !st.hidden) st.click(); }); await wait(1500);   // editing stopped: a map being edited stays out of Delete group
+  await page.evaluate(function () { var st = document.getElementById('m2-ed-stop'); if (st && !st.hidden) st.click(); }); await wait(1500);   // editing stopped: a map being edited stays out of Delete folder
   if (!(await page.$('#m2-list .m2-map:visible'))) { await page.click('.m2-ri[data-win="list"]'); await wait(800); }
   var n5 = await inProject();
   var lit5 = function () { return page.$$eval('#m2-list .m2-map.m2-on', function (l) { return l.length; }); }, l5 = await lit5();
   await page.click(G('Project'), { position: { x: 60, y: 8 } }); await wait(300);
   ok('5a. a click on the name selects nothing: the heading not lit, the map rows lit as before', !(await page.$eval(G('Project'), function (x) { return x.classList.contains('m2-on'); })) && (await lit5()) === l5, l5 + ' -> ' + await lit5());
-  await menu(G('Project'), ['Delete group']); await wait(2500);
-  ok('5b. Delete group: Project and Project/Sub emptied into Deleted', n5 === 2 && (await inProject()) === 0, n5 + ' ' + await page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.filter(function (x) { return /^Project/.test(x.getAttribute('data-group')); }).map(function (x) { return x.textContent; }).join(','); }) + ' editing ' + await page.evaluate(function () { return document.querySelector('.m2-editing') ? location.hash : 'no'; }));
+  await menu(G('Project'), ['Delete folder']); await wait(2500);
+  ok('5b. Delete folder: Project and Project/Sub emptied into Deleted', n5 === 2 && (await inProject()) === 0, n5 + ' ' + await page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.filter(function (x) { return /^Project/.test(x.getAttribute('data-group')); }).map(function (x) { return x.textContent; }).join(','); }) + ' editing ' + await page.evaluate(function () { return document.querySelector('.m2-editing') ? location.hash : 'no'; }));
   await undo();
   ok('5c. one undo: both maps back', (await inProject()) === 2);
 

@@ -2362,8 +2362,8 @@ page, so its styles keep the base they were made on).
   var MENU_PAGE = MENU_MODE.concat('|', MENU_FILES);
   var MENU_MAPTOOLS = ['Snap map to grid', 'Repack all complexes', 'Show grid', 'Snap to grid', 'Add text', 'Add background image…', 'Replace with SBGN glyphs'];
   var MENU_EDITPAGE = MENU_MODE.concat('|', MENU_MAPTOOLS, '|', MENU_FILES, '|', 'Add circle (experimental)', '|', 'Remove all bend points');
-  var MENU_LISTNEW = ['New SBGN-ML map', 'New CellDesigner map', 'Add map from file', 'Add group', 'Restore example maps', "Back to the website's versions"];
-  var MENU_LISTVIEW = ['Open all groups', 'Close all groups'];
+  var MENU_LISTNEW = ['New SBGN-ML map', 'New CellDesigner map', 'Add map from file', 'Add folder', 'Restore example maps', "Back to the website's versions"];
+  var MENU_LISTVIEW = ['Open all folders', 'Close all folders'];
   var MENUS = [
     { id: 'view-object', head: 'Map, view mode', name: 'Molecule, complex or reaction', items: ['Show annotation', 'Copy name', 'Find in all maps'] },
     { id: 'view-area', head: 'Map, view mode', name: 'Area selected by a drag', items: ['Zoom to area', 'Copy image as PNG'] },
@@ -2388,15 +2388,16 @@ page, so its styles keep the base they were made on).
     { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', '|'].concat(MENU_EDITPAGE) },
     { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Cut', 'Copy', 'Paste', 'Make a copy', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download as COMBINE archive', 'Download annotation table (CSV)', 'Download references (CSV)', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
     { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Cut', 'Copy', 'Paste', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|', 'Delete map'] },
-    { id: 'list-group', head: 'Map list', name: 'A group\'s heading', items: ['Rename group', 'New group inside', 'Cut', 'Paste', 'Move out of this group', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|'].concat(MENU_LISTNEW, '|', 'Copy link to folder', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete group') },
+    { id: 'list-group', head: 'Map list', name: 'A folder\'s heading', items: ['Rename folder', 'New folder inside', 'Cut', 'Paste', 'Move out of this folder', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|'].concat(MENU_LISTNEW, '|', 'Copy link to folder', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete folder') },
     { id: 'list-empty', head: 'Map list', name: 'Empty list space', items: ['Paste', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW) },
     { id: 'list-deleted-map', head: 'Map list', name: 'A map in Deleted', items: ['Restore', '|', 'Delete forever'] },
     { id: 'list-deleted-head', head: 'Map list', name: 'Deleted\'s heading', items: ['Delete all forever'] }
   ];
   function menuById(id) { for (var i = 0; i < MENUS.length; i++) if (MENUS[i].id === id) return MENUS[i]; return null; }
-  function menuStore() {   // items once named picture are kept under their image names, Switch to viewer or edit under its mode name
+  var MENU_WAS = { 'Rename group': 'Rename folder', 'New group inside': 'New folder inside', 'Move out of this group': 'Move out of this folder', 'Delete group': 'Delete folder', 'Add group': 'Add folder', 'Open all groups': 'Open all folders', 'Close all groups': 'Close all folders', 'Paste group': 'Paste folder' };   // items kept in a reader's order under their earlier names
+  function menuStore() {   // items once named picture are kept under their image names, Switch to viewer or edit under its mode name, a group's items under the folder's
     try { var s = JSON.parse(localStorage.getItem(MENU_KEY) || '{}') || {}; } catch (e) { return {}; }
-    Object.keys(s).forEach(function (m) { if (Array.isArray(s[m])) s[m] = s[m].map(function (k) { return typeof k === 'string' ? (k === 'Switch to viewer or edit' ? 'Switch to view or edit mode' : k.replace(/\bpicture\b/g, 'image').replace(/\bPicture\b/g, 'Image')) : k; }); });
+    Object.keys(s).forEach(function (m) { if (Array.isArray(s[m])) s[m] = s[m].map(function (k) { return typeof k === 'string' ? (k === 'Switch to viewer or edit' ? 'Switch to view or edit mode' : MENU_WAS[k] || k.replace(/\bpicture\b/g, 'image').replace(/\bPicture\b/g, 'Image')) : k; }); });
     return s;
   }
   function menuDefault(id) { var m = menuById(id); return m ? m.items.slice() : []; }
@@ -2767,7 +2768,7 @@ page, so its styles keep the base they were made on).
       var shut = names.filter(function (n) { return closed[n]; }).length, all = function (c) {
         return function () { names.forEach(function (n) { closed[n] = c; }); saveClosed(); if (grp) holdHead(grp); buildList(document.getElementById('m2-search').value, true); };
       };
-      view.push(['Open all groups', all(false), shut === 0], ['Close all groups', all(true), shut === names.length]);
+      view.push(['Open all folders', all(false), shut === 0], ['Close all folders', all(true), shut === names.length]);
     }
     if (grp && grp.dataset.group && !inBin) off = [['Copy link to folder', function () { copyText(folderLink(grp.dataset.group)); }]].concat(off);   // for everyone, the visitor too: the link shows each reader the maps of the folder they can see
     if (off.length) { if (items.length) items.push(null); items = items.concat(off); }
@@ -3005,12 +3006,12 @@ page, so its styles keep the base they were made on).
         ['?, or the ? at the top of Settings', 'this window (while editing, the ? key gives How to edit)'],
         [MOD + ' + Z, ' + MOD + ' + Shift + Z or ' + MOD + ' + Y', 'undo, redo the last change of a setting: Settings, the grid, the palette’s choices'],
         ['Arrow keys', 'the next or the previous map in the list'],
-      ].concat(ARRANGE ? [['Shift + drag in the list', 'puts a map or a group in another place' + (own ? ' (where the Edit tab is, a plain drag on its name too)' : '')]] : [], [
+      ].concat(ARRANGE ? [['Shift + drag in the list', 'puts a map or a folder in another place' + (own ? ' (where the Edit tab is, a plain drag on its name too)' : '')]] : [], [
         ['S', 'outside editing: the map’s own file or its SBGN-ML (Settings, Source)'],
         ['Esc', 'clears the selection, closes a window or a menu']].concat(document.getElementById('sp-chip') ? [['[ and ]', 'the previous or the next style']] : [], own ? [
-        ['Click the map shown, or a group’s name twice with a pause', 'renames it in the list, as in Finder'],
-        ['Double-click a group’s name', 'opens or closes the group'],
-        [MOD + ' + Z, ' + MOD + ' + Shift + Z in the list', 'undo, redo the list’s last change: a move, Delete, Restore, a name, a group, a new map (while editing: after a click in the list)'],
+        ['Click the map shown, or a folder’s name twice with a pause', 'renames it in the list, as in Finder'],
+        ['Double-click a folder’s name', 'opens or closes the folder'],
+        [MOD + ' + Z, ' + MOD + ' + Shift + Z in the list', 'undo, redo the list’s last change: a move, Delete, Restore, a name, a folder, a new map (while editing: after a click in the list)'],
         [MOD + ' + Delete', 'with the list in sight and nothing selected on the map: puts the map shown, or the maps selected in the list, in Deleted and shows the next one; Delete alone does not, as in Finder']] : []))));
     document.body.appendChild(tipsBox);
     tipsBox.querySelector('.m2-tips-x').addEventListener('click', function () { tips(false); });
@@ -5067,7 +5068,7 @@ page, so its styles keep the base they were made on).
     return { hide: hide };
   })();
   // a heading's arrow, its own small button: a click (Enter or Space on it, or the right and left arrow keys on the
-  // heading) opens or closes the group, the list kept where it is; the heading's name is for selecting, renaming and
+  // heading) opens or closes the folder, the list kept where it is; the heading's name is for selecting, renaming and
   // dragging. whole: a heading that is neither renamed nor dragged (Deleted, a group of links, any heading where the Edit
   // tab is not) opens and closes with a click anywhere on it
   // a row's ··· button: the row's right-click menu, opened under it by a click, Enter or Space (the same contextmenu
