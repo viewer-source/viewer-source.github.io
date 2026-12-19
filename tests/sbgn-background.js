@@ -6,6 +6,8 @@
 //      box for the picture's size; without an address for it, or without its box, the map as before;
 //   3. the writers keep it: an edit through the GraphML written back (write), an image put on a glyph and taken off
 //      (setImage), a choice ticked (setChoice), circles set and taken off (setCircles): the element byte for byte;
+//   3b. the editor's GraphML holds its box as the graph's property Background (backgroundIn), which the shift out of
+//      negative places moves (graphml_edit shift) and the writer puts back into the element (backgroundOut);
 //   4. the build's renderer (render.js images) draws it from a picture beside the map;
 //   5. a pack (minerva.js packPlan, packEntries: the MINERVA zip and the COMBINE archive) takes it with its box, an SVG
 //      named as it is renamed to its PNG in the map packed, the picture in glyphs/.
@@ -55,6 +57,16 @@ ok(has(se.setChoice(MAP, 'association', 'on', opt)), '3. a choice ticked keeps i
 var circ = se.setCircles(MAP, [{ id: 'circle1', x: 230, y: 120, r: 80, m: ['a', 'p', 'b'] }], opt);
 ok(/<background href="glyphs\/bands.png" x="-50" y="-40" w="600" h="400"\/>/.test(circ) && /<circle id="circle1"/.test(circ), '3. circles set keep it');
 ok(/<background /.test(se.setCircles(circ, [], opt)), '3. circles taken off keep it');
+// 3b. the editor's GraphML carries its box (graph property Background), moved with the map out of negative places
+var GE = require(path.join(here, 'renderers/converter/graphml_edit.js'));
+var ge = se.graphml(MAP, g, opt);
+ok(JSON.stringify(se.graphmlBackground(ge, opt)) === '[-50,-40,600,400]', '3b. the editor\'s GraphML holds its box');
+ok(se.write(MAP, ge, opt) === MAP && se.graphml(MAP, ge, opt) === ge, '3b. written back as it was, read again the same');
+var gs = GE.shift(ge, 160, 80), ws = se.write(MAP, gs, opt);
+ok(/<background href="glyphs\/bands.png" x="110" y="40" w="600" h="400"\/>/.test(ws) && /<bbox x="260(\.0)?" y="180(\.0)?"/.test(ws), '3b. a shift of the map moves it with the glyphs (' + (ws.match(/<background [^>]*>/) || [''])[0] + ')');
+ok(JSON.stringify(se.graphmlBackground(se.graphml(ws, gs, opt), opt)) === '[110,40,600,400]', '3b. the file written read back at the new place');
+var noBg = MAP.replace(BG, ''), gn = se.graphml(noBg, conv(noBg), opt);
+ok(gn.indexOf('"Background"') < 0 && se.write(noBg, gn, opt) === noBg, '3b. a map without one: no property, written as it was');
 
 // 4
 var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sbgn-bg-'));

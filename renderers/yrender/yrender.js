@@ -1115,7 +1115,7 @@
   };
   YMap.prototype.svg = function () {
     var xs = this.boxes.length ? this.boxes : [[0, 0, 0, 0]], self = this, bg = this.bg;   // an empty map (a new one): an empty picture of its margins
-    if (bg) xs = (this.boxes.length ? this.boxes : []).concat([bg.slice(1)]);   // the background inside the picture
+    if (bg) xs = this.boxes.concat([bg.slice(1)]);   // the background inside the picture
     var mn = function (f) { return xs.reduce(function (a, g) { return Math.min(a, f(g)); }, Infinity); };
     var mx = function (f) { return xs.reduce(function (a, g) { return Math.max(a, f(g)); }, -Infinity); };
     var x0 = Math.floor(mn(function (g) { return g[0]; })) - MARGIN, y0 = Math.floor(mn(function (g) { return g[1]; })) - MARGIN;

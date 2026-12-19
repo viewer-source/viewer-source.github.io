@@ -224,7 +224,7 @@
   // the GraphML of sbgnText: baseGraphml with the places sbgnml.read takes from sbgnText (graphml.write's numbers)
   function graphml(t, base, opt) {   // a glyph's references taken from the file last (refsIn); its clone marker and binding class as the file has them (follow)
     var g = refsIn(t, graphml0(t, base, opt), opt), M = follow(t, g, opt);
-    return circlesIn(t, beadsIn(t, shapesIn(t, Object.keys(M).length ? setPropsAll(g, M, opt) : g, opt), opt), opt);
+    return backgroundIn(t, circlesIn(t, beadsIn(t, shapesIn(t, Object.keys(M).length ? setPropsAll(g, M, opt) : g, opt), opt), opt), opt);
   }
   function graphml0(t, base, opt) {
     var S = sbgn(t, opt), G = gml(base, opt), T = new Tags(base, G.doc), out = {}, St = styles(S);
@@ -598,7 +598,7 @@
   }
 
   // ---------- back into the SBGN-ML text ----------
-  function write(t, gtext, opt) { return binding(t, choicesOut(writeAll(t, gtext, opt), gtext, opt), opt); }
+  function write(t, gtext, opt) { return binding(t, backgroundOut(choicesOut(writeAll(t, gtext, opt), gtext, opt), gtext, opt), opt); }
   function writeAll(t, gtext, opt) { return beadsOut(shapesOut(bendsOut(idsOut(refsOut(countsOut(nest(write0(t, gtext, opt), gtext, opt, t), gtext, opt, t), gtext, opt), gtext, opt), gtext, opt), gtext, opt), gtext, opt); }
 
   // ---------- association and dissociation in a file's style ----------
@@ -2746,7 +2746,8 @@
   // and member ids separated by spaces, the circles by "; ". Checked on opening as on an SBGN-ML map (graphmlCirclesCheck): a member's points on the circle, and
   // the lines between neighbouring members (a process's consumption and production, a line between molecules) along it
   var GCIRCLES = 'Circles';
-  function gCircleKey(G) { return kids(G.doc.documentElement, 'key').filter(function (k) { return k.getAttribute('attr.name') === GCIRCLES && k.getAttribute('for') === 'graph'; })[0] || null; }
+  function gPropKey(G, name) { return kids(G.doc.documentElement, 'key').filter(function (k) { return k.getAttribute('attr.name') === name && k.getAttribute('for') === 'graph'; })[0] || null; }
+  function gCircleKey(G) { return gPropKey(G, GCIRCLES); }
   function gCircleData(G, k) { var g = kids(G.doc.documentElement, 'graph')[0]; return g && k ? kids(g, 'data').filter(function (d) { return d.getAttribute('key') === k.getAttribute('id'); })[0] || null : null; }
   function graphmlCircles(t, opt) {
     if (t.indexOf('"' + GCIRCLES + '"') < 0) return [];
@@ -2763,11 +2764,12 @@
     var L = circlesOf(t, opt);
     return JSON.stringify(L) === JSON.stringify(graphmlCircles(g, opt)) ? g : setGraphmlCircles(g, L, opt);
   }
-  function setGraphmlCircles(t, L, opt) {
-    var G = gml(t, opt), T = new Tags(t, G.doc), k = gCircleKey(G), d = gCircleData(G, k), g = kids(G.doc.documentElement, 'graph')[0];
+  function setGraphmlCircles(t, L, opt) { return setGraphProp(t, GCIRCLES, L.map(function (c) { return [c.id, num(c.x), num(c.y), num(c.r)].concat(c.m).join(' '); }).join('; '), opt); }
+  // a property of the graph as yEd keeps one (key attr.name name, for graph) set to the text v; '' takes it out
+  function setGraphProp(t, name, v, opt) {
+    var G = gml(t, opt), T = new Tags(t, G.doc), k = gPropKey(G, name), d = gCircleData(G, k), g = kids(G.doc.documentElement, 'graph')[0];
     if (!g) return t;
-    var v = L.map(function (c) { return [c.id, num(c.x), num(c.y), num(c.r)].concat(c.m).join(' '); }).join('; ');
-    if (!L.length) {   // none left: the data out, the key too when nothing else names it
+    if (!v) {   // none left: the data out, the key too when nothing else names it
       if (!d) return t;
       T.cut(d);
       if (Array.prototype.filter.call(G.doc.getElementsByTagNameNS(GNS, 'data'), function (x) { return x.getAttribute('key') === k.getAttribute('id'); }).length === 1) T.cut(k);
@@ -2785,7 +2787,7 @@
       for (var j = 0; taken.indexOf('d' + j) >= 0; j++);
       id = 'd' + j;
       var at0 = keys.length ? T.at.get(keys[0])[0] : T.at.get(g)[0];
-      T.ed.push([at0, at0, '<key attr.name="' + GCIRCLES + '" attr.type="string" for="graph" id="' + id + '"/>\n' + (keys.length ? T.indent(keys[0]) : '  ')]);
+      T.ed.push([at0, at0, '<key attr.name="' + name + '" attr.type="string" for="graph" id="' + id + '"/>\n' + (keys.length ? T.indent(keys[0]) : '  ')]);
     }
     var gs = T.at.get(g), dat = '<data key="' + id + '">' + esc(v) + '</data>';
     if (gs[2]) {   // an empty map's <graph .../>: opened to hold it
@@ -2810,6 +2812,36 @@
     var p0 = L.from;
     L.pts.concat([L.to]).forEach(function (p) { out.push([(p0[0] + p[0]) / 2, (p0[1] + p[1]) / 2], p); p0 = p; });
     return out;
+  }
+  // The map's background image (imagesOf) in the editor's GraphML: the graph's property Background, its box as x y w h,
+  // so the editor's shift out of negative places (graphml_edit shift) moves it with the glyphs and the writer puts the
+  // box back into the file's element (backgroundOut); the file's href stays the file's
+  var GBACK = 'Background';
+  function backgroundBox(t, opt) {   // the box the file's element gives, or null
+    if (t.indexOf('<background') < 0 && !/:background[\s/>]/.test(t)) return null;
+    var q = imagesOf(t, opt)[0];
+    return q && q.box ? q.box : null;
+  }
+  //   graphmlBackground(g) -> [x, y, w, h] the GraphML's property, or null
+  function graphmlBackground(g, opt) {
+    if (g.indexOf('"' + GBACK + '"') < 0) return null;
+    var G = gml(g, opt), d = gCircleData(G, gPropKey(G, GBACK)), b = d ? ownText(d).trim().split(/\s+/).map(F) : [];
+    return b.length === 4 && b.every(isFinite) && b[2] > 0 && b[3] > 0 ? b : null;
+  }
+  function backgroundIn(t, g, opt) {
+    var b = backgroundBox(t, opt), v = b ? b.map(num).join(' ') : '';
+    if (!b && g.indexOf('"' + GBACK + '"') < 0) return g;
+    var now = graphmlBackground(g, opt);
+    return now && v && now.map(num).join(' ') === v ? g : setGraphProp(g, GBACK, v, opt);
+  }
+  function backgroundOut(t, g, opt) {
+    var b = graphmlBackground(g, opt), was = b && backgroundBox(t, opt);
+    if (!was || was.map(num).join(' ') === b.map(num).join(' ')) return t;
+    var S = sbgn(t, opt), d = drawingOf(S.doc), el = d && kids(d, 'background').filter(function (x) { return x.namespaceURI === DRW; })[0];
+    if (!el) return t;
+    var T = new Tags(t, S.doc);
+    ['x', 'y', 'w', 'h'].forEach(function (k, i) { if (F(el.getAttribute(k)) !== b[i]) T.set(el, k, num(b[i])); });
+    return T.text();
   }
   //   graphmlCirclesCheck(t, tol) -> t with every circle that no longer fits taken out, as circlesCheck
   function graphmlCirclesCheck(t, tol, opt) {
@@ -5298,7 +5330,7 @@
   }
 
   function flat(f) { return f && f.indexOf('>') > 0 ? middle.apply(null, f.split('>')) : f; }   // one colour for a look's fill: a gradient's middle
-  var api = { imagesOf: imagesOf, setImage: setImage, iconsBack: iconsBack, iconsFrom: iconsFrom, newIconSize: newIconSize, tipOf: tipOf, outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadLive: beadLive, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, clipCircles: clipCircles, pasteCircles: pasteCircles, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
+  var api = { imagesOf: imagesOf, graphmlBackground: graphmlBackground, backgroundIn: backgroundIn, setImage: setImage, iconsBack: iconsBack, iconsFrom: iconsFrom, newIconSize: newIconSize, tipOf: tipOf, outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadLive: beadLive, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, clipCircles: clipCircles, pasteCircles: pasteCircles, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
               unit: unit, unitValue: unitValue, iconProps: iconProps, iconPropsOf: iconPropsOf, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,

@@ -39,7 +39,7 @@ function glyphs(src) {
 function images(src) {
   var list = se.imagesOf(fs.readFileSync(src, 'utf8'), { DOMParser: DP }), here = glyphs(src), up = glyphs(path.join(path.dirname(src), '..', 'map')), by = {}, url = {};
   list.forEach(function (q) {
-    if (!Object.prototype.hasOwnProperty.call(url, q.href)) { url[q.href] = here(q.href) || up(q.href); if (!url[q.href]) log(src + ': image ' + q.href + ' not found, drawn as its shape'); }
+    if (!Object.prototype.hasOwnProperty.call(url, q.href)) { url[q.href] = here(q.href) || up(q.href); if (!url[q.href]) log(src + ': image ' + q.href + ' not found' + (q.box ? '' : ', drawn as its shape')); }
     by[q.id] = url[q.href];
   });
   if (!list.length) return undefined;
@@ -53,7 +53,7 @@ readline.createInterface({ input: process.stdin }).on('line', function (line) {
     var job = JSON.parse(line);
     if (job.kind === 'names') { process.stdout.write(JSON.stringify({ names: cd.NAME, sub: cd.SUB, sup: cd.SUP }) + '\n'); return; }
     var text = fs.readFileSync(job.src, 'utf8'), g = !!job.groups;
-    if (job.kind === 'sbgnml') out = { graphml: se.circlesIn(text, se.beadsIn(text, sr.graphml(text, { DOMParser: DP }).text, { DOMParser: DP }), { DOMParser: DP }) };   // a process on its line and the circles as the file keeps them (sbgn_edit beadsIn, circlesIn)
+    if (job.kind === 'sbgnml') out = { graphml: se.backgroundIn(text, se.circlesIn(text, se.beadsIn(text, sr.graphml(text, { DOMParser: DP }).text, { DOMParser: DP }), { DOMParser: DP }), { DOMParser: DP }) };   // a process on its line, the circles and the background's box as the file keeps them (sbgn_edit beadsIn, circlesIn, backgroundIn)
     else if (job.kind === 'sbml') {
       if (!sbf.has(text)) text = sbf.add(text, { DOMParser: DP }).text;
       var m = sbr.graphml(text, { DOMParser: DP });

@@ -456,10 +456,22 @@ import { sbJoinEnds } from './sbjoin.js';
         } },
         // images in place of glyphs' outlines, kept in the file's render styles (sbgn_edit imagesOf, setImage; drawing.js images):
         // read once per file text, written into the file the GraphML is written over, so an undo step carries them
-        images: { stamp: function () { return shared.sb ? shared.sb.base : null; }, read: function () { var b = shared.sb && shared.sb.base; return b && isSb(b) ? sbImages(b) : []; } },
+        images: { stamp: function () { return shared.sb ? shared.sb.base + '|' + sbBack(shared.text) : null; }, read: function () {
+          var b = shared.sb && shared.sb.base, L = b && isSb(b) ? sbImages(b) : [], gb = sbBack(shared.text);
+          return gb ? L.map(function (q) { return q.box ? { id: q.id, href: q.href, box: gb.split(' ').map(Number) } : q; }) : L;   // the background's box as the editor's GraphML has it (moved with the map out of negative places)
+        } },
         moved: sbFollow,   // after a move: a file the move turned followed
         parsing: function (how) { sbKind(how); },   // before the GraphML is read: a change that turned the file followed
         g0: function () { return shared.sb ? shared.sb.g0 : null; } };   // the GraphML the map was opened on (a site map's: the build's)
+    }
+    // The map's background box in the editor's GraphML (sbgn_edit backgroundIn: the graph's property Background), as x y w h, empty for none
+    function sbBack(g) {
+      if (!g || g.indexOf('"Background"') < 0) return '';
+      var memo = sbBack.memo; if (memo && memo[0] === g) return memo[1];
+      var k = g.match(/<key\s(?=[^>]*attr\.name="Background")(?=[^>]*for="graph")[^>]*\sid="([^"]+)"/), m = k && g.match(new RegExp('<data\\s[^>]*key="' + k[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"[^>]*>([^<]*)</data>'));
+      var v = m ? m[1].trim().split(/\s+/).join(' ') : '';
+      sbBack.memo = [g, /^\S+ \S+ \S+ \S+$/.test(v) ? v : ''];
+      return sbBack.memo[1];
     }
     // A reader's own file this part edits (Add map from file, a folder, GitHub's maps/): its format's name and the ending
     // the site keeps it under (SBML as .sbml: the build reads maps/*.xml as CellDesigner), or null for another format

@@ -27,7 +27,7 @@ function conv(paths) { return RB.files(paths); }   // as the build reads them
 function reread(paths) { return RB.files(paths, true); }   // what the editor wrote, read back as it reopens it
 // the drawing records only the editor reads (a process on its line, a circle: the drawing extension), added from each
 // file as the editor's reading adds them, so the reader's GraphML is the base the editor holds
-function own(paths, gs) { return gs.map(function (g, i) { if (!g) return g; var s = fs.readFileSync(paths[i], 'utf8'); return se.circlesIn(s, se.beadsIn(s, g, opt), opt); }); }
+function own(paths, gs) { return gs.map(function (g, i) { if (!g) return g; var s = fs.readFileSync(paths[i], 'utf8'); return se.backgroundIn(s, se.circlesIn(s, se.beadsIn(s, g, opt), opt), opt); }); }
 
 var Y = 'http://www.yworks.com/xml/graphml', G = 'http://graphml.graphdrawing.org/xmlns';
 function rnd(seed) { return function () { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }; }

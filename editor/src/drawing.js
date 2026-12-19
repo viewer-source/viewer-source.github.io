@@ -62,8 +62,9 @@ import { sbJs } from './engines.js';
       if (want.length) {
         want.forEach(function (h) { imgTried[h] = 1; });
         P.read(want).then(function () {
-          var lost = want.filter(function (h) { return !P.url(h) && !imgSaid[h]; });
+          var lost = want.filter(function (h) { return !P.url(h) && !imgSaid[h]; }), back = L.filter(function (q) { return q.box && lost.indexOf(q.href) >= 0 && !L.some(function (o) { return !o.box && o.href === q.href; }); }).map(function (q) { return q.href; });
           lost.forEach(function (h) { imgSaid[h] = 1; });
+          if (back.length) { warn('Background image ' + back[0].replace(/^glyphs\//, '') + ' not found.'); lost = lost.filter(function (h) { return back.indexOf(h) < 0; }); }
           if (lost.length) warn((lost.length === 1 ? 'Image ' : 'Images ') + lost.map(function (h) { return h.replace(/^glyphs\//, ''); }).join(', ') + ' not found. Drawn as ' + (lost.length === 1 ? 'its shape.' : 'their shapes.'));
           if (lost.length < want.length && on) render();
         });

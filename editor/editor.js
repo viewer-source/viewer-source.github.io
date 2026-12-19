@@ -321,6 +321,13 @@
           t = t.replace(/<y:(?:Geometry|Point)\s[^>]*>/g, function(tag) {
             return shiftTag(tag, sx2, sy2);
           });
+          var kb = t.match(/<key\s(?=[^>]*attr\.name="Background")(?=[^>]*for="graph")[^>]*\sid="([^"]+)"/);
+          if (kb) t = t.replace(new RegExp('(<data\\s[^>]*key="' + kb[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '"[^>]*>)\\s*(\\S+)(\\s+)(\\S+)'), function(m, a, x, w, y) {
+            var n = function(q) {
+              return String(Math.round(q * 1e4) / 1e4);
+            };
+            return a + n(parseFloat(x) + sx2) + w + n(parseFloat(y) + sy2);
+          });
           var k = t.match(/<key\s(?=[^>]*attr\.name="Circles")(?=[^>]*for="graph")[^>]*\sid="([^"]+)"/);
           return k ? t.replace(new RegExp('(<data\\s[^>]*key="' + k[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '"[^>]*>)([^<]*)(</data>)'), function(m, a, v, z) {
             return a + v.split(";").map(function(c) {
@@ -1997,10 +2004,22 @@
       P.read(want).then(function() {
         var lost2 = want.filter(function(h) {
           return !P.url(h) && !imgSaid[h];
+        }), back2 = L.filter(function(q) {
+          return q.box && lost2.indexOf(q.href) >= 0 && !L.some(function(o) {
+            return !o.box && o.href === q.href;
+          });
+        }).map(function(q) {
+          return q.href;
         });
         lost2.forEach(function(h) {
           imgSaid[h] = 1;
         });
+        if (back2.length) {
+          warn("Background image " + back2[0].replace(/^glyphs\//, "") + " not found.");
+          lost2 = lost2.filter(function(h) {
+            return back2.indexOf(h) < 0;
+          });
+        }
         if (lost2.length) warn((lost2.length === 1 ? "Image " : "Images ") + lost2.map(function(h) {
           return h.replace(/^glyphs\//, "");
         }).join(", ") + " not found. Drawn as " + (lost2.length === 1 ? "its shape." : "their shapes."));
@@ -3155,10 +3174,12 @@
       // images in place of glyphs' outlines, kept in the file's render styles (sbgn_edit imagesOf, setImage; drawing.js images):
       // read once per file text, written into the file the GraphML is written over, so an undo step carries them
       images: { stamp: function() {
-        return shared.sb ? shared.sb.base : null;
+        return shared.sb ? shared.sb.base + "|" + sbBack(shared.text) : null;
       }, read: function() {
-        var b = shared.sb && shared.sb.base;
-        return b && isSb(b) ? sbImages(b) : [];
+        var b = shared.sb && shared.sb.base, L = b && isSb(b) ? sbImages(b) : [], gb = sbBack(shared.text);
+        return gb ? L.map(function(q) {
+          return q.box ? { id: q.id, href: q.href, box: gb.split(" ").map(Number) } : q;
+        }) : L;
       } },
       moved: sbFollow,
       // after a move: a file the move turned followed
@@ -3170,6 +3191,15 @@
         return shared.sb ? shared.sb.g0 : null;
       }
     };
+  }
+  function sbBack(g) {
+    if (!g || g.indexOf('"Background"') < 0) return "";
+    var memo = sbBack.memo;
+    if (memo && memo[0] === g) return memo[1];
+    var k = g.match(/<key\s(?=[^>]*attr\.name="Background")(?=[^>]*for="graph")[^>]*\sid="([^"]+)"/), m = k && g.match(new RegExp('<data\\s[^>]*key="' + k[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '"[^>]*>([^<]*)</data>'));
+    var v = m ? m[1].trim().split(/\s+/).join(" ") : "";
+    sbBack.memo = [g, /^\S+ \S+ \S+ \S+$/.test(v) ? v : ""];
+    return sbBack.memo[1];
   }
   function sbImages(t) {
     try {

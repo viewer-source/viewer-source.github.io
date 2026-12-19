@@ -221,6 +221,9 @@
   function shift(t, sx, sy) {
     if (!sx && !sy) return t;
     t = t.replace(/<y:(?:Geometry|Point)\s[^>]*>/g, function (tag) { return shiftTag(tag, sx, sy); });
+    // an SBGN-ML map's background image (the graph's property Background, sbgn_edit backgroundIn): its box moved with the map
+    var kb = t.match(/<key\s(?=[^>]*attr\.name="Background")(?=[^>]*for="graph")[^>]*\sid="([^"]+)"/);
+    if (kb) t = t.replace(new RegExp('(<data\\s[^>]*key="' + kb[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"[^>]*>)\\s*(\\S+)(\\s+)(\\S+)'), function (m, a, x, w, y) { var n = function (q) { return String(Math.round(q * 10000) / 10000); }; return a + n(parseFloat(x) + sx) + w + n(parseFloat(y) + sy); });
     // Make a circle's circles (the graph's property Circles, sbgn_edit setGraphmlCircles): each centre moved with the map
     var k = t.match(/<key\s(?=[^>]*attr\.name="Circles")(?=[^>]*for="graph")[^>]*\sid="([^"]+)"/);
     return k ? t.replace(new RegExp('(<data\\s[^>]*key="' + k[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"[^>]*>)([^<]*)(</data>)'), function (m, a, v, z) {
