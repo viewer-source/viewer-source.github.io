@@ -6042,7 +6042,7 @@ page, so its styles keep the base they were made on).
       var r = m.mine && own && own.rec(m.id);
       if (r) return { text: r.text, file: r.file, svg: r.svg };   // a reader's own map, under its own name
       // another map than the one on screen (the list's menu): its draft, or the drawing kept until its build, read only
-      var d = editorAsked && !hasToken() && drafts[m.id] || stored()[m.id];
+      var sk = stored(), d = editorAsked && !hasToken() && drafts[m.id] || sk[keptKey(sk, m)];
       if (d && (d === drafts[m.id] || behind(m, d) && Date.now() - d.at <= 3600000) && (d.text || d.svg)) return { text: d.text || null, file: d.file, svg: d.svg };
       return null;
     }
@@ -6371,7 +6371,7 @@ page, so its styles keep the base they were made on).
     // (else the changes vanish on leaving edit mode): { id, v (the site's version when last saved), pic, width, height }
     var kept = null;
     // and across a reload: the last saved drawing of each map is kept in this browser
-    // (localStorage atlas-edit-kept: { id: { v, svg, width, height, x0, y0, at } }) until the site's version changes, an hour at most
+    // (localStorage atlas-edit-kept: { id: { v, sha, svg, width, height, x0, y0, at, pub } }, pub: the map's public name when published) until the site's version changes, an hour at most
     var KEPT_KEY = 'atlas-edit-kept';
     function boxes(k, list) {   // the site's click data with each node's box where the edited drawing has it
       if (!k || !k.ref || !k.cur || !list) return list;
@@ -6407,10 +6407,19 @@ page, so its styles keep the base they were made on).
         dropKept();
       }
       if (dr) return (kept = fromStore(m, dr, true));
-      var all = stored(), k = all[m.id];
+      var all = stored(), key = keptKey(all, m), k = key && all[key];
       if (!k) return null;
-      if (!behind(m, k) || Date.now() - k.at > 3600000) { delete all[m.id]; store(all); return null; }
+      if (Date.now() - k.at > 3600000 || (!behind(m, k) && !(m.priv && k.pub))) { delete all[key]; store(all); return null; }
+      if (!behind(m, k)) return null;   // the owner's own row of a published map, of this version already: the record waits for the public version's build
       return (kept = fromStore(m, k, false));
+    }
+    // the record kept for map m: its own, or for a published map's public version (a build entry, publicAt) the record
+    // of the map it is published from (pub: its public name), which a reload opens first, before the owner's maps are read
+    function keptKey(all, m) {
+      if (all[m.id]) return m.id;
+      if (!m.publicAt || m.priv) return null;
+      for (var id in all) if (all[id] && all[id].pub === m.id) return id;
+      return null;
     }
     function fromStore(m, k, draft) {   // after a reload: the saved drawing again, decoded before it is shown
       var url = URL.createObjectURL(new Blob([k.svg], { type: 'image/svg+xml' }));

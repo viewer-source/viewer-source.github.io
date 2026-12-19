@@ -25075,7 +25075,7 @@
           if (ks && site === target && src() === body && !target.mine) {
             var all = V.stored();
             var one = {};
-            one[target.id] = all[target.id] = { v: target.v, sha: target.sha, svg: ks, text: body, file: name, width: map.width, height: map.height, x0: picX0(), y0: picY0(), at: Date.now(), ref: siteRef, cur: nowRef() };
+            one[target.id] = all[target.id] = { v: target.v, sha: target.sha, svg: ks, text: body, file: name, width: map.width, height: map.height, x0: picX0(), y0: picY0(), at: Date.now(), ref: siteRef, cur: nowRef(), pub: sm && sm.publicName || "" };
             var bare2 = function(o, keep3) {
               Object.keys(o).forEach(function(k) {
                 if (k !== keep3) delete o[k].text;

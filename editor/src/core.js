@@ -272,7 +272,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
               var ks = lastFor && lastFor[2] === target.id && !lastFor[3] ? lastSvg : null;   // this map's drawing only, never the map edited before
               if (ks && site === target && src() === body && !target.mine) {
                 var all = V.stored();
-                var one = {}; one[target.id] = all[target.id] = { v: target.v, sha: target.sha, svg: ks, text: body, file: name, width: map.width, height: map.height, x0: picX0(), y0: picY0(), at: Date.now(), ref: siteRef, cur: nowRef() };
+                var one = {}; one[target.id] = all[target.id] = { v: target.v, sha: target.sha, svg: ks, text: body, file: name, width: map.width, height: map.height, x0: picX0(), y0: picY0(), at: Date.now(), ref: siteRef, cur: nowRef(), pub: (sm && sm.publicName) || '' };   // pub: its public version, opened first by a reload (atlas-app.html keptKey)
                 // the browser's storage full (a few large maps): the other maps' files left out first (their downloads after a
                 // reload are then the site's), then this map's, then this map's drawing alone, else none of it (never an older one)
                 var bare = function (o, keep) { Object.keys(o).forEach(function (k) { if (k !== keep) delete o[k].text; }); return o; };
