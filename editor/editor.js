@@ -13448,7 +13448,24 @@
   function webDelete(m) {
     var w = webOk(m);
     if (!w || !canDelete(w, true)) return;
-    return binU([w], false, [m.id, w.id]);
+    return binU([w], false, [m.id, w.id], { place: webFirstGoes(m) });
+  }
+  function webFirstGoes(m) {
+    var g = m.group || "", at2 = V.webOrderOf(m), rest = V.listRows().filter(function(r) {
+      return r[1] === g && r[0] !== m.id;
+    }).map(function(r) {
+      return V.byId[r[0]];
+    }).filter(Boolean);
+    if (!rest.length) return null;
+    var first = rest.reduce(function(a, b) {
+      return V.webOrderOf(b) < V.webOrderOf(a) ? b : a;
+    }), was = V.webOrderOf(first), p = webPage(first);
+    if (!p || at2 >= was) return null;
+    var fwd = {}, back2 = {}, rows = {};
+    fwd[first.id] = at2;
+    back2[first.id] = was;
+    rows[first.id] = p;
+    return { fwd, back: back2, rows };
   }
   function siteNamed(list3) {
     return list3.map(function(m) {
@@ -16016,13 +16033,25 @@
       return !V.inSight || V.inSight(m);
     });
   }
+  function webTab() {
+    return !!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]');
+  }
   function groupMaps(name2, gh2) {
     var editing2 = V.grid.classList.contains("m2-editing") && V.chosen, q = (document.getElementById("m2-search") || {}).value;
     var seen2 = q ? Array.prototype.map.call(document.querySelectorAll("#m2-list .m2-map:not(.m2-binned)"), function(b) {
       return b.dataset.id;
     }) : null;
-    return inSightGroup(name2, true).filter(function(m) {
-      return canDelete(m, gh2) && !(editing2 && V.chosen.id === m.id) && (!seen2 || seen2.indexOf(m.id) >= 0);
+    var rows = webTab() ? V.listRows().filter(function(r) {
+      return gIn(r[1], name2);
+    }).map(function(r) {
+      return V.byId[r[0]];
+    }).filter(Boolean) : inSightGroup(name2, true);
+    return rows.filter(function(m) {
+      return !seen2 || seen2.indexOf(m.id) >= 0;
+    }).map(function(m) {
+      return siteWork(m) ? webOk(m) : m;
+    }).filter(function(m) {
+      return m && canDelete(m, gh2) && !(editing2 && V.chosen.id === m.id);
     });
   }
   function deleteGroupU(name2, ms) {
@@ -16853,8 +16882,12 @@
       return ids.indexOf(id);
     }));
     if (at2 < 0) return null;
+    var goes = function(id) {
+      var w = siteWork(V.byId[id]);
+      return skip.indexOf(id) >= 0 || !!(w && rowIds.indexOf(w.id) >= 0);
+    };
     var g = rows[at2][1], same2 = function(r2) {
-      return r2[1] === g && skip.indexOf(r2[0]) < 0;
+      return r2[1] === g && !goes(r2[0]);
     };
     var r = rows.slice(at2 + 1).filter(same2)[0] || rows.slice(0, at2).filter(same2).pop();
     return r ? r[0] : null;
@@ -16887,25 +16920,42 @@
       return m && m.binned ? restore(m) : null;
     }));
   }
-  function binU(ms, many, rowIds) {
+  function binU(ms, many, rowIds, web) {
     var ks = ms.map(listKey), ed = edited(ks);
     nextOrStay(rowIds || ms.map(function(m) {
       return m.id;
     }), ks);
     var gsWas = ghGsBefore();
+    var gsGo = function() {
+      if (web && gsWas) ghGsSet(ghGsMerge(gsWas, ghGsNow()).filter(function(g) {
+        return inGroup(g, true).length || !ms.some(function(m) {
+          return gIn(m.group || "", g);
+        });
+      }));
+      else ghGsAfter(gsWas);
+    };
+    var place2 = web && web.place;
+    if (place2) webPut(place2.fwd, place2.rows);
     var fwd = (ed ? keptFlush(ed) : Promise.resolve()).then(function() {
       return many ? binMany(ms) : bin(ms[0]);
     }).then(function(r) {
-      ghGsAfter(gsWas);
+      gsGo();
       return r;
     });
-    listDid(function() {
-      return fwd.then(function() {
-        return restoreKeys(ks);
-      });
-    }, function() {
-      return binKeys(ks, true);
-    });
+    listDid(
+      function() {
+        return fwd.then(function() {
+          return restoreKeys(ks);
+        }).then(function() {
+          if (web && gsWas) ghGsSet(gsWas);
+          if (place2) return webPut(place2.back, place2.rows);
+        });
+      },
+      function() {
+        if (place2) webPut(place2.fwd, place2.rows);
+        return Promise.resolve(binKeys(ks, true)).then(gsGo);
+      }
+    );
     return fwd;
   }
   function restoreU(m) {

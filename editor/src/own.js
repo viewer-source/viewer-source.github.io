@@ -1543,7 +1543,19 @@ import { ask } from './say.js';
     // stage_public), its row gone at once, the next row shown; Cmd+Z brings both back
     function webDelete(m) {
       var w = webOk(m); if (!w || !canDelete(w, true)) return;
-      return binU([w], false, [m.id, w.id]);   // the row, and its working map where that is shown (editing it)
+      return binU([w], false, [m.id, w.id], { place: webFirstGoes(m) });   // the row, and its working map where that is shown (editing it)
+    }
+    // the website lists its folders by their first map's number (index.json sorted by order:), so a folder whose first map
+    // is deleted would move after another folder: its next map takes that number (its page's order:, as a drag writes
+    // it), the order inside the folder unchanged. { fwd, back, rows } for webPut, or null
+    function webFirstGoes(m) {
+      var g = m.group || '', at = V.webOrderOf(m), rest = V.listRows().filter(function (r) { return r[1] === g && r[0] !== m.id; }).map(function (r) { return V.byId[r[0]]; }).filter(Boolean);
+      if (!rest.length) return null;
+      var first = rest.reduce(function (a, b) { return V.webOrderOf(b) < V.webOrderOf(a) ? b : a; }), was = V.webOrderOf(first), p = webPage(first);
+      if (!p || at >= was) return null;
+      var fwd = {}, back = {}, rows = {};
+      fwd[first.id] = at; back[first.id] = was; rows[first.id] = p;
+      return { fwd: fwd, back: back, rows: rows };
     }
     function siteNamed(list) {   // the names given here over the site's list (copies: the site's own entries untouched)
       return list.map(function (m) {
@@ -2969,10 +2981,14 @@ import { ask } from './say.js';
     }
     function inGroup(name, all) { return V.maps.filter(function (m) { return !m.binned && (all ? gIn(m.group || '', name) : (m.group || '') === name); }); }   // all: the groups inside it too
     function inSightGroup(name, all) { return inGroup(name, all).filter(function (m) { return !V.inSight || V.inSight(m); }); }   // the heading's tab only: a Website heading never reaches the GitHub tab's working maps
+    function webTab() { return !!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]'); }
     function groupMaps(name, gh) {
       var editing = V.grid.classList.contains('m2-editing') && V.chosen, q = (document.getElementById('m2-search') || {}).value;
       var seen = q ? Array.prototype.map.call(document.querySelectorAll('#m2-list .m2-map:not(.m2-binned)'), function (b) { return b.dataset.id; }) : null;
-      return inSightGroup(name, true).filter(function (m) { return canDelete(m, gh) && !(editing && V.chosen.id === m.id) && (!seen || seen.indexOf(m.id) >= 0); });   // the groups inside it too
+      var rows = webTab() ? V.listRows().filter(function (r) { return gIn(r[1], name); }).map(function (r) { return V.byId[r[0]]; }).filter(Boolean) : inSightGroup(name, true);   // the Website tab's rows are the public versions, not among V.maps
+      return rows.filter(function (m) { return !seen || seen.indexOf(m.id) >= 0; })
+        .map(function (m) { return siteWork(m) ? webOk(m) : m; })   // a Website row: its working map, as Delete map on the row (webDelete)
+        .filter(function (m) { return m && canDelete(m, gh) && !(editing && V.chosen.id === m.id); });   // the groups inside it too
     }
     function deleteGroupU(name, ms) {   // its maps and those of the groups inside it into Deleted; the reader's groups among them go once nothing is left in them (a map refused stays, with its group)
       var gs = mineGroups(), shut = Object.assign({}, V.closed), ks = ms.map(listKey), gsWas = ghGsBefore();   // gsWas: the GitHub tab's groups, the deleted one and those inside it among them
@@ -3423,7 +3439,8 @@ import { ask } from './say.js';
       var here = ids.indexOf(c.id) >= 0 ? c.id : lit.length === 1 ? lit[0].dataset.id : null;   // a Website row edited: its working map shown, the row lit
       var skip = rowIds.concat(here ? [here] : []), at = here ? ids.indexOf(here) : Math.max.apply(null, skip.map(function (id) { return ids.indexOf(id); }));
       if (at < 0) return null;
-      var g = rows[at][1], same = function (r) { return r[1] === g && skip.indexOf(r[0]) < 0; };
+      var goes = function (id) { var w = siteWork(V.byId[id]); return skip.indexOf(id) >= 0 || !!(w && rowIds.indexOf(w.id) >= 0); };   // a Website row whose working map is deleted goes too (Delete folder)
+      var g = rows[at][1], same = function (r) { return r[1] === g && !goes(r[0]); };
       var r = rows.slice(at + 1).filter(same)[0] || rows.slice(0, at).filter(same).pop();
       return r ? r[0] : null;
     }
@@ -3438,13 +3455,17 @@ import { ask } from './say.js';
       return ms.length ? binMany(ms) : null;
     }
     function restoreKeys(ks) { return Promise.all(ks.map(function (k) { var m = listCur(k.id, k.site); return m && m.binned ? restore(m) : null; })); }
-    function binU(ms, many, rowIds) {   // rowIds: the rows deleted from, where not the maps' own (a Website row: webDelete)
+    function binU(ms, many, rowIds, web) {   // rowIds: the rows deleted from, where not the maps' own; web: a delete made in the Website tab (webDelete)
       var ks = ms.map(listKey), ed = edited(ks);
       nextOrStay(rowIds || ms.map(function (m) { return m.id; }), ks);   // the map being edited: editing ends first (its waiting save sent), then it goes into Deleted
       // its last move kept in this browser and its folder first, so that write never lands after the move into Deleted
-      var gsWas = ghGsBefore();   // a group of the GitHub tab emptied by the delete stays
-      var fwd = (ed ? keptFlush(ed) : Promise.resolve()).then(function () { return many ? binMany(ms) : bin(ms[0]); }).then(function (r) { ghGsAfter(gsWas); return r; });
-      listDid(function () { return fwd.then(function () { return restoreKeys(ks); }); }, function () { return binKeys(ks, true); });
+      var gsWas = ghGsBefore();   // a group of the GitHub tab emptied by the delete stays; one emptied in Website goes from both tabs
+      var gsGo = function () { if (web && gsWas) ghGsSet(ghGsMerge(gsWas, ghGsNow()).filter(function (g) { return inGroup(g, true).length || !ms.some(function (m) { return gIn(m.group || '', g); }); })); else ghGsAfter(gsWas); };
+      var place = web && web.place;   // the folder's next map taking the deleted first map's number, so the folder keeps its place on the website
+      if (place) webPut(place.fwd, place.rows);
+      var fwd = (ed ? keptFlush(ed) : Promise.resolve()).then(function () { return many ? binMany(ms) : bin(ms[0]); }).then(function (r) { gsGo(); return r; });
+      listDid(function () { return fwd.then(function () { return restoreKeys(ks); }).then(function () { if (web && gsWas) ghGsSet(gsWas); if (place) return webPut(place.back, place.rows); }); },
+        function () { if (place) webPut(place.fwd, place.rows); return Promise.resolve(binKeys(ks, true)).then(gsGo); });
       return fwd;
     }
     function restoreU(m) {   // a twin by its GraphML map, as restore; a group of the reader's it brought back goes again with its undo

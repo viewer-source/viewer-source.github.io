@@ -5310,7 +5310,7 @@ page, so its styles keep the base they were made on).
     // (binOpen is never kept), its count in the heading; a date beside a name another deleted map has too. Shown
     // only while it holds a map, so a first visit shows maps alone
     var bin = q ? [] : maps.filter(function (m) { return m.binned; });
-    if (own && !q && !inSite && bin.length) {   // Deleted: one's own, in GitHub
+    if (own && !q && bin.length) {   // Deleted: one's own, in both tabs (a click on a map there keeps the tab: buildList follows no map in Deleted)
       box.appendChild(el('div', 'm2-bin-line'));
       var bh = el('button', 'm2-group m2-bin' + (binOpen ? '' : ' m2-shut'), 'Deleted (' + bin.length + ')');
       bh.type = 'button'; bh.setAttribute('data-bin', '1');
@@ -5635,7 +5635,7 @@ page, so its styles keep the base they were made on).
       else { var st = document.getElementById('m2-ed-stop'); if (st && !st.hidden) st.click(); }
     }
     chosen = m;
-    if (twoSpaces()) setSpace(inMine(m) && !isHeld(m) ? 'mine' : 'site');   // the switch follows the map opened
+    if (twoSpaces() && !m.binned) setSpace(inMine(m) && !isHeld(m) ? 'mine' : 'site');   // the switch follows the map opened; a map in Deleted, which both tabs show, keeps the tab
     show(m);
     buildList(document.getElementById('m2-search').value);
     if (folderJust) {   // opened by a folder's link: the list brought to the folder's heading
@@ -6667,15 +6667,19 @@ page, so its styles keep the base they were made on).
     function refreshMine() {   // the list again with the reader's maps as they are now; the map shown kept, else the first
       if (!siteList) return;
       var was = chosen && chosen.id, before = maps, editing = grid.classList.contains('m2-editing');   // the map asked for (while editing, current is the editor's own)
+      var wasOwn = chosen && ownerOf(chosen);   // a Website row's working map: where the row went when its map went into Deleted
+      var wasBin = !!chosen && !!chosen.binned && twoSpaces() && space === 'site';   // a map in Deleted shown in Website: once restored (Restore, Cmd+Z), its Website row again
       setMaps(siteList);
       forgetOld(before);
       if (was && byId[was]) chosen = byId[was];
+      if (wasBin && !editing && chosen && !chosen.binned) { var back = siteVerList.filter(function (s) { return ownerOf(s) === chosen; })[0]; if (back) return go(back.id); }
       var h = location.hash.slice(1);
       if (editing) return buildList(document.getElementById('m2-search').value);
       if (!chosen) return route();   // nothing shown yet (route waited for the reader's maps): the map asked for, else the first
       var ha = byId[h] ? h : byId[arrived[h]] ? arrived[h] : null;   // an own map's address after a reload, once the reader's maps are in (or the site's map it became)
       if (ha && (!was || was !== ha)) return route();
       if (held && was === held.site && byId[held.own]) return route();   // a map edited in Website, reloaded: shown as edited once its file is read
+      if (was && !byId[was] && wasOwn && byId[wasOwn.id] && byId[wasOwn.id].binned) return go(wasOwn.id);   // a Website row deleted while shown: its map in Deleted, the tab kept (route)
       if (was && !byId[was] && maps[0]) return go(maps[0].id);
       var m = current && byId[current.id];
       if (m && (m.mine || m.priv) && ver(m) !== ver(current)) show(m, true);   // its new version on screen (the old addresses are let go)

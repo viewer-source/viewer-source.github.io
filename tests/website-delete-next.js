@@ -10,6 +10,14 @@
 //      picture on screen (not the deleted map's).
 //   5. While the map is edited, Delete map on its right-click: the same.
 //   6. Cmd+Z after 4: the map back in its row.
+//   A second folder, Delete after, holds one map whose number (2) lies between the first folder's (1, 3, 4).
+//   7. Delete folder on the Website folder's right-click: its three maps in Deleted, the Website tab kept, the map shown
+//      lit in Deleted there; Cmd+Z: the three back.
+//   8. The folder's first map deleted: the folder stays before Delete after (its next map takes the number 1); Cmd+Z: the
+//      number back.
+//   9. The one map of Delete after deleted, shown: the Website tab kept, Deleted and its line in it, the map shown lit
+//      in Deleted; the folder gone from both tabs (maps/groups.json does not keep it); Cmd+Z: the map back.
+//   10. A click on a map in Website's Deleted: the Website tab kept, that map shown.
 //   No script error.
 //   node tests/website-delete-next.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (the page's changes since REV,
@@ -26,8 +34,9 @@ function viewerHunks() {
   });
 }
 var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
-var W = ['delnext-a', 'delnext-b', 'delnext-c'], P = ['delnext-pub-a', 'delnext-pub-b', 'delnext-pub-c'], N = ['Delete next A', 'Delete next B', 'Delete next C'];
-var page0 = function (title, order, extra) { return '---\ntitle: "' + title + '"\ntopic: "' + title + '"\ngroup: "Delete next"\norder: ' + order + '\n' + (extra || '') + '---\nText.\n'; };
+var W = ['delnext-a', 'delnext-b', 'delnext-c', 'delnext-d'], P = ['delnext-pub-a', 'delnext-pub-b', 'delnext-pub-c', 'delnext-pub-d'], N = ['Delete next A', 'Delete next B', 'Delete next C', 'Delete after D'];
+var G = ['Delete next', 'Delete next', 'Delete next', 'Delete after'], O = [1, 3, 4, 2];
+var page0 = function (i, extra) { return '---\ntitle: "' + N[i] + '"\ntopic: "' + N[i] + '"\ngroup: "' + G[i] + '"\norder: ' + O[i] + '\n' + (extra || '') + '---\nText.\n'; };
 (async function () {
   var b = await chromium.launch(), errs = [], bad = 0, mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
@@ -38,12 +47,12 @@ var page0 = function (title, order, extra) { return '---\ntitle: "' + title + '"
   var start = function () {
     D.files = {}; W.forEach(function (id) { D.files['maps/' + id + '.xml'] = text; });
     var c0 = commit('start');
-    W.forEach(function (id, i) { D.files['maps/' + id + '.md'] = page0(N[i], i + 1, 'public: "' + P[i] + '"\npublished: "' + c0 + '"\n'); });
+    W.forEach(function (id, i) { D.files['maps/' + id + '.md'] = page0(i, 'public: "' + P[i] + '"\npublished: "' + c0 + '"\n'); });
     return commit('publish');
   };
   var c1 = start(), head = function () { return D.commits[D.commits.length - 1]; };
   var idx = await (await fetch(base + 'index.json')).json(), tpl = idx.filter(function (x) { return x.id === 'test-glycolysis-celldesigner'; })[0];
-  var extra = P.map(function (p, i) { return Object.assign({}, tpl, { id: p, title: N[i], topic: N[i], group: 'Delete next', tag: 'public', published: true, publicAt: c1, editPath: '', order: i + 1 }); });
+  var extra = P.map(function (p, i) { return Object.assign({}, tpl, { id: p, title: N[i], topic: N[i], group: G[i], tag: 'public', published: true, publicAt: c1, editPath: '', order: O[i], mapId: undefined, mapVersion: undefined, mapVersions: undefined }); });   // no short ID: the template's would give the three rows one address
   var mk = async function () {
     var ctx = await b.newContext({ viewport: { width: 1500, height: 900 } }), page = await ctx.newPage();
     page.on('pageerror', function (e) { errs.push(e.message); });
@@ -149,6 +158,62 @@ var page0 = function (title, order, extra) { return '---\ntitle: "' + title + '"
   await load(P[0]); await editOn();
   ok('5. Delete map on the edited row\'s right-click', await menuDelete(P[0]));
   await expectNext('5. edited, Delete map', 0, 1, function () { return noEdit('5'); });
+  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(6000);   // A back: its mark in this browser would hide it after the next load
+
+  var tab = function () { return page.evaluate(function () { var t = document.querySelector('.m2-space-sw [aria-pressed="true"]'); return t ? t.getAttribute('data-space') : ''; }); };
+  var heads2 = function () { return page.$$eval('#m2-list .m2-group[data-group]', function (l) { return l.map(function (h) { return h.getAttribute('data-group'); }); }); };
+  var binLit = function () { return page.evaluate(function () { var c = document.querySelector('#m2-list .m2-map.m2-binned.m2-on'); return c ? c.dataset.id : ''; }); };
+  var binSeen = function () { return page.evaluate(function () { return !!document.querySelector('#m2-list .m2-bin-line') && !!document.querySelector('#m2-list .m2-group.m2-bin'); }); };
+  var headMenu = async function (g, item) {
+    var h = await page.$('#m2-list .m2-group[data-group="' + g + '"]'); if (!h) return false;
+    await h.scrollIntoViewIfNeeded(); await h.click({ button: 'right' }); await page.waitForTimeout(300);
+    var d = await page.$('.m2-cx[role="menu"] > button:text-is("' + item + '")'); if (!d) { await page.keyboard.press('Escape'); return false; }
+    await d.click(); return true;
+  };
+  var orderOf = function (i) { var t = D.files['maps/' + W[i] + '.md'] || '', x = t.match(/\norder: (-?\d+)/); return x ? +x[1] : null; };
+  var kept = function () { try { return JSON.parse(D.files['maps/groups.json'] || '{"groups":[]}').groups; } catch (e) { return []; } };
+  // 7. Delete folder on the Website folder
+  await load(P[0]);
+  ok('7. Delete folder on the Website folder\'s right-click', await headMenu('Delete next', 'Delete folder'));
+  await page.waitForTimeout(8000);
+  ok('7. the three maps in Deleted', gone(0) && gone(1) && gone(2), [gone(0), gone(1), gone(2)].join());
+  ok('7. the Website tab kept', (await tab()) === 'site', await tab());
+  ok('7. no row of the folder left', !(await rowThere(P[0])) && !(await rowThere(P[1])) && !(await rowThere(P[2])));
+  ok('7. A shown, lit in Deleted', (await shown()) === N[0] && (await binLit()) === W[0], (await shown()) + ' / ' + (await binLit()));
+  ok('7. the folder not kept in maps/groups.json', kept().indexOf('Delete next') < 0, kept().join());
+  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(8000);
+  ok('7. Cmd+Z: the three back', !gone(0) && !gone(1) && !gone(2) && (await rowThere(P[0])) && (await rowThere(P[1])) && (await rowThere(P[2])), [gone(0), gone(1), gone(2)].join());
+  // 8. the folder's place kept when its first map is deleted
+  await load(P[0]);
+  var hs = await heads2();
+  ok('8. Delete next before Delete after at first', hs.indexOf('Delete next') >= 0 && hs.indexOf('Delete next') < hs.indexOf('Delete after'), hs.join(' / '));
+  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+Backspace'); await page.waitForTimeout(8000);
+  hs = await heads2();
+  ok('8. A deleted: Delete next still before Delete after', gone(0) && hs.indexOf('Delete next') >= 0 && hs.indexOf('Delete next') < hs.indexOf('Delete after'), hs.join(' / '));
+  ok('8. B takes the number 1, C keeps 4', orderOf(1) === 1 && orderOf(2) === 4, orderOf(1) + ', ' + orderOf(2));
+  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(8000);
+  ok('8. Cmd+Z: A back, B at 3 again', !gone(0) && orderOf(1) === 3, gone(0) + ' ' + orderOf(1));
+  // 9. the one map of a folder deleted, shown
+  await load(P[3]);
+  ok('9. D shown', (await on()) === P[3], await on());
+  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+Backspace'); await page.waitForTimeout(8000);
+  ok('9. D in Deleted', gone(3));
+  ok('9. the Website tab kept', (await tab()) === 'site', await tab());
+  ok('9. Deleted and its line in the Website tab', await binSeen());
+  ok('9. D shown, lit in Deleted', (await shown()) === N[3] && (await binLit()) === W[3], (await shown()) + ' / ' + (await binLit()));
+  ok('9. Delete after gone from the Website tab', (await heads2()).indexOf('Delete after') < 0, (await heads2()).join(' / '));
+  ok('9. Delete after not kept in maps/groups.json', kept().indexOf('Delete after') < 0, kept().join());
+  // 10. a click on a map in Website's Deleted
+  var other = await page.$('#m2-list .m2-map:not(.m2-binned)');
+  if (other) { await other.click(); await page.waitForTimeout(1500); }
+  var dr = await page.$('#m2-list .m2-map.m2-binned[data-id="' + W[3] + '"]');
+  if (dr) { await dr.click(); await page.waitForTimeout(2000); }
+  ok('10. a click on D in Deleted: the Website tab kept, D shown', !!dr && (await tab()) === 'site' && (await shown()) === N[3], !!dr + ' ' + (await tab()) + ' ' + (await shown()));
+  // 9, undo
+  await page.mouse.click(800, 600); await page.keyboard.press(mod + '+z'); await page.waitForTimeout(8000);
+  ok('9. Cmd+Z: D back in its folder', !gone(3) && (await rowThere(P[3])) && (await heads2()).indexOf('Delete after') >= 0, gone(3) + ' ' + (await heads2()).join(' / '));
+  await page.click('.m2-space-sw [data-space="mine"]'); await page.waitForTimeout(1500);
+  ok('9. no empty Delete after in GitHub', !(await page.$('#m2-list .m2-empty[data-group="Delete after"]')));
 
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
