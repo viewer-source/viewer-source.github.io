@@ -1388,7 +1388,7 @@
               from: ["gate"],
               to: ["gate"],
               no: "Not under CellDesigner compatible: CellDesigner\u2019s logic gates take species only.",
-              why: "FEATURES gate-into-gate: CellDesigner compatible on; a gate feeding a gate is lost on the way to CellDesigner (notation matrix finding 3)."
+              why: "FEATURES gate-into-gate: CellDesigner compatible on; the converter leaves a gate feeding a gate out on the way to CellDesigner (notation matrix finding 3)."
             }
           ]
         };
@@ -1419,8 +1419,8 @@
             rules: "cdc",
             offered: { pd: "palette", af: "palette", cd: "no" },
             limits: { cdc: "refuse" },
-            cd: "S",
-            why: { cdc: "CellDesigner\u2019s logic gates take species only: a gate feeding a gate is lost on the way." }
+            cd: "M",
+            why: { cdc: "CellDesigner\u2019s logic gates take species only: a gate feeding a gate is left out." }
           },
           { id: "submap", sign: "submap", offered: { pd: "palette", af: "palette", cd: "no" }, cd: "A", why: { cd: "a phenotype with a notes line" } },
           {
@@ -1540,7 +1540,7 @@
             detect: "cdUnits",
             offered: { pd: "menu", af: "no", cd: "no" },
             limits: { cdc: { pd: "refuse" } },
-            cd: "S",
+            cd: "M",
             why: { cdc: "CellDesigner\u2019s compartments hold no unit of information." }
           },
           {

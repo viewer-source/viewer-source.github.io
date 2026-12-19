@@ -13,7 +13,8 @@
 #   sh tests/run-all.sh c     part c, the tests that compare with the converter or read CellDesigner through it (its
 #                             Python, tests/lib/converter.js: CONVERTER or a clone beside this repository; none, the part
 #                             is skipped): the readers against the converter, also on READBACK_DIR's files when set (the
-#                             editor's own writing, read by both), member arcs, cd-join and cd-make. Not on GitHub.
+#                             editor's own writing, read by both), member arcs, cd-join, cd-make and the converter's
+#                             table against the notation matrix (converter-table.js). Not on GitHub.
 part="$1"
 case "$part" in ''|1|2|3|4|5|6|c) ;; *) echo "::error::no part $part (1 to 6, c)"; exit 1;; esac
 failed=''; ran=0
@@ -92,5 +93,6 @@ if [ -n "$READBACK_DIR" ] && [ -d "$READBACK_DIR" ]; then   # the files the part
 fi
 t c node tests/cd-join.js
 t c node tests/cd-make.js
+t c node tests/converter-table.js
 if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
 echo "All $ran tests passed${part:+ (part $part)}."

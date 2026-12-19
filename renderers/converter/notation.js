@@ -186,7 +186,7 @@
       { id: 'into-equivalence', sets: ['house'], arc: ['logic arc'], from: ['gate'], to: ['gate:equivalence'], no: 'An equivalence joins entities only.', spec: '2.9.4' },
       { id: 'equivalence-line', sets: ['house'], arc: MODS, from: ['gate:equivalence'], to: ['*'], no: 'An equivalence’s line goes to an entity.', spec: '2.9.4' },
       { id: 'gate-chain-cdc', sets: ['cdc'], arc: ['logic arc'], from: ['gate'], to: ['gate'], no: 'Not under CellDesigner compatible: CellDesigner’s logic gates take species only.',
-        why: 'FEATURES gate-into-gate: CellDesigner compatible on; a gate feeding a gate is lost on the way to CellDesigner (notation matrix finding 3).' }
+        why: 'FEATURES gate-into-gate: CellDesigner compatible on; the converter leaves a gate feeding a gate out on the way to CellDesigner (notation matrix finding 3).' }
     ]
   };
 
@@ -225,7 +225,7 @@
     { id: 'association', offered: { pd: 'tick', af: 'no', cd: 'file' }, limits: { strict: 'independent', cdc: 'independent' }, pair: 'bind', cd: 'K' },
     { id: 'gate', sign: 'and', also: ['or', 'not'], offered: { pd: 'palette', af: 'palette', cd: 'palette' }, cd: 'K' },
     { id: 'gate-into-gate', key: 'gateChains', name: ['gate feeding a gate', 'gates feeding a gate'], detect: 'gateChains', sel: 'lines', rules: 'cdc',
-      offered: { pd: 'palette', af: 'palette', cd: 'no' }, limits: { cdc: 'refuse' }, cd: 'S', why: { cdc: 'CellDesigner’s logic gates take species only: a gate feeding a gate is lost on the way.' } },
+      offered: { pd: 'palette', af: 'palette', cd: 'no' }, limits: { cdc: 'refuse' }, cd: 'M', why: { cdc: 'CellDesigner’s logic gates take species only: a gate feeding a gate is left out.' } },
     { id: 'submap', sign: 'submap', offered: { pd: 'palette', af: 'palette', cd: 'no' }, cd: 'A', why: { cd: 'a phenotype with a notes line' } },
     { id: 'beyond-lines', key: 'lines', sel: 'lines', name: ['line', 'lines'], detect: 'strictLines', offered: { pd: 'palette', af: 'palette', cd: 'palette' },
       limits: { strict: 'refuse' }, cd: 'A', why: { strict: 'A line the notation’s own rules refuse (reduced notation, what CellDesigner allows beyond SBGN).' } },
@@ -249,7 +249,7 @@
     { id: 'clone-markers', offered: { pd: 'tick', af: 'no', cd: 'no' }, limits: { strict: 'hold', cdc: 'independent' }, pair: 'clone', cd: 'M',
       why: { strict: 'A glyph drawn twice must carry one (SBGN PD 2.3.3).', cdc: 'A mark of the drawing: CellDesigner draws none, the converter says so.' } },
     { id: 'unit-elsewhere', key: 'units', name: ['unit of information', 'units of information'], detect: 'cdUnits', offered: { pd: 'menu', af: 'no', cd: 'no' },
-      limits: { cdc: { pd: 'refuse' } }, cd: 'S', why: { cdc: 'CellDesigner’s compartments hold no unit of information.' } },
+      limits: { cdc: { pd: 'refuse' } }, cd: 'M', why: { cdc: 'CellDesigner’s compartments hold no unit of information.' } },
     { id: 'state-variable-nucleic-acid', key: 'naStates', name: ['state variable on a nucleic acid feature', 'state variables on nucleic acid features'], detect: 'naStates',
       offered: { pd: 'menu', af: 'no', cd: 'no' }, limits: { cdc: { pd: 'refuse' } }, cd: 'M', why: { cdc: 'CellDesigner’s gene and RNA keep no state variable.' } },
     { id: 'state-variable-complex', key: 'complexStates', name: ['state variable on a complex', 'state variables on complexes'], detect: 'complexStates',

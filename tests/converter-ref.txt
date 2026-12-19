@@ -1,2 +1,1 @@
-# The converter the comparison tests read with (tests/lib/converter.js): its commit. Moving this line takes a newer converter.
-63914f4e361f55b540aa82274e156419c7ad04e1
+1dbebc1c8d3af1a20520eb4e2b74fd82843b95bb
