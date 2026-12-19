@@ -417,8 +417,6 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-plook button[aria-checked="true"] .m2-ed-radio { border-color: var(--m2-sign-edge); background: radial-gradient(circle, var(--m2-sign-edge) 0 2.5px, transparent 3px); }
   #m2-editwin .m2-ed-palette button.m2-ed-pinfo { display: inline-flex; vertical-align: -3px; width: 16px; height: 16px; margin-left: 1px; padding: 0; border: 0; border-radius: 50%; color: var(--m2-sign); cursor: pointer; }
   #m2-editwin .m2-ed-palette button.m2-ed-pinfo svg { width: 12px; height: 12px; }
-  #m2-editwin .m2-ed-palette .m2-ed-ppre { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--m2-muted); }   /* the fold's last line: Notation in Settings */
-  #m2-editwin .m2-ed-palette .m2-ed-ppre[hidden] { display: none; }
   #m2-editwin .m2-ed-palette .m2-ed-plim { font-size: 12px; color: var(--m2-muted); }   /* the line under the limits: what the map holds that a limit ticked does not allow (create.js limFill) */
   #m2-editwin .m2-ed-palette .m2-ed-plim[hidden] { display: none; }
   #m2-editwin .m2-ed-palette .m2-ed-plim p { margin: 0 0 5px; line-height: 1.35; }
@@ -436,8 +434,6 @@ page, so its styles keep the base they were made on).
   #m2-editwin .m2-ed-pfoldin[hidden] { display: none; }
   #m2-editwin .m2-ed-palette.m2-ed-ponly > :not(.m2-ed-pfold):not(.m2-ed-pfoldin), #m2-editwin .m2-ed-palette.m2-ed-ponly .m2-ed-pfoldin > :not(.m2-ed-psites) { display: none; }   /* a GraphML map: Show sites alone (create.js sitesOnly) */
   #m2-editwin .m2-ed-pfsep { margin: 0 0 8px 6px; }   /* a gap between the limits above and the map's own choices below, no line; hidden on a CellDesigner map */
-  #m2-editwin .m2-ed-palette button.m2-ed-pset, #m2-editwin .m2-ed-palette button.m2-ed-pset:hover { display: inline-flex; width: 16px; height: 16px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--m2-sign); cursor: pointer; }
-  #m2-editwin .m2-ed-palette button.m2-ed-pset svg { width: 14px; height: 14px; }
   #m2-editwin .m2-ed-pline { display: flex; align-items: center; gap: 2px; }   /* a view or tick box with its circled i */
   #m2-editwin .m2-ed-pblk { margin: 0 0 8px 6px; }
   #m2-editwin .m2-ed-pblk[hidden] { display: none; }
@@ -2155,11 +2151,6 @@ page, so its styles keep the base they were made on).
       });
     });
   });
-  function openNotation() {   // the edit panel's preset line: Settings opened at Notation
-    var w = document.getElementById('m2-setwin'), r = document.querySelector('#m2-rail .m2-ri[data-win="set"]');
-    if (r && win !== 'set') r.click();
-    var nb = document.querySelector('.m2-set-not'); if (nb && w && w.offsetParent) nb.scrollIntoView({ block: 'start' });
-  }
   // a key no longer read (Website maps not editable, removed from Settings): forgotten
   try { localStorage.removeItem('atlas-website-ro'); } catch (e) {}
   // Reminders that can be turned off (book/keeping.md): reminders about a way of working the person chose, the bar at the
@@ -6607,7 +6598,7 @@ page, so its styles keep the base they were made on).
     ty: { get: function () { return ty; }, set: function (v) { ty = v; } },
     byId: { get: function () { return byId; } },
     ver: { get: function () { return ver; } },
-    notation: { get: function () { return noteNow(); } }, openNotation: { get: function () { return openNotation; } },
+    notation: { get: function () { return noteNow(); } },
     schemeFill: { get: function () { return schemeFill; } },   // the CellDesigner palette's Default colours (cdcreate.js cdColour)
     img: { get: function () { return img; }, set: function (v) { img = v; } },
     fit: { get: function () { return fit; } },

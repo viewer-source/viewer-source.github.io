@@ -70,8 +70,8 @@ var TIP = 'Set in Settings, Preferred environment';
     if (!e || e.hidden || !e.getClientRects().length) return [];
     return Array.prototype.map.call(e.querySelectorAll('p'), function (p) { var b = p.querySelector('button'); return { text: p.textContent, key: b && b.dataset.lim, btn: b && b.textContent }; });
   }); };
-  var under = function () { return page.evaluate(function () {   // the line placed under the limit rows, above Notation in Settings
-    var e = document.querySelector('#m2-editwin .m2-ed-plim'), a = document.querySelector('#m2-editwin .m2-ed-pstrict'), z = document.querySelector('#m2-editwin .m2-ed-ppre');
+  var under = function () { return page.evaluate(function () {   // the line placed under the limit rows, above the separator
+    var e = document.querySelector('#m2-editwin .m2-ed-plim'), a = document.querySelector('#m2-editwin .m2-ed-pstrict'), z = document.querySelector('#m2-editwin .m2-ed-pfsep');
     return !!e && !!(a.compareDocumentPosition(e) & 4) && !!(e.compareDocumentPosition(z) & 4);
   }); };
   var sel = function () { return page.evaluate(function () { return window.m2EditSel ? { n: window.m2EditSel(), e: window.m2EditSelE ? window.m2EditSelE() : [] } : null; }); };
