@@ -94,6 +94,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     var pr = o.filter(function (e) { return /c-protein/.test(e.previousElementSibling.getAttribute('class')); });
     return pr.length > 0 && pr.every(function (e) { return !e.hasAttribute('data-dks') || e.getAttribute('data-dks') !== 'i'; });
   }));
+  ok('a small pale compartment too (the ER)', await q(function () { return [].some.call(__d.querySelectorAll('.c-compartment[data-dkf="p"]'), function (e) { return /\bER\b/.test((e.parentNode.textContent || '')); }); }));
   ok('a white compartment still the ground', await q(function () { return __d.querySelector('[data-n="c_cleft"] .c-compartment').getAttribute('data-dkf') === 'g'; }));
   await OM.byAddress(page, base, SB); await page.waitForTimeout(3000);
   var dlHref = await q(function () { var a = [].slice.call(document.querySelectorAll('#m2-dlwin a[download], #m2-downloads a[download]')).filter(function (x) { return /\.svg(\?|$)/.test(x.getAttribute('href')); })[0]; return a && a.href; });

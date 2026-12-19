@@ -1507,7 +1507,7 @@ page, so its styles keep the base they were made on).
         if (unitD && fa === 'none' && k.getAttribute('d') === unitD) continue;   // the unit's outline, drawn apart (yrender)
         var bx = DK_SHAPE[n] && fa !== null && (cf === 'w' || cf === 'c') ? dkBox(k) : null, fo = k.getAttribute('fill-opacity');
         if (cf === 'w' && bx && bx[2] - bx[0] <= 24 && bx[3] - bx[1] <= 24) k.setAttribute('data-dkf', 't');   // a process square, an open head: transparent
-        else if (cf === 'c' && bx && bx[2] - bx[0] >= 100 && bx[3] - bx[1] >= 100 && !(fo && +fo < 1) && dkPale(fa)) { k.setAttribute('data-dkf', 'p'); k.style.setProperty('--dkp', dkPale(fa)); }
+        else if (cf === 'c' && bx && (/\bc-compartment\b/.test(k.getAttribute('class') || '') || bx[2] - bx[0] >= 100 && bx[3] - bx[1] >= 100) && !(fo && +fo < 1) && dkPale(fa)) { k.setAttribute('data-dkf', 'p'); k.style.setProperty('--dkp', dkPale(fa)); }
         else if (fa !== null) { if (cf === 'w') k.setAttribute('data-dkf', 'g'); else if (cf === 'k') k.setAttribute('data-dkf', 'i'); }
         else if (f === null && DK_SHAPE[n] && n !== 'line' && n !== 'polyline') k.setAttribute('data-dkf', 'i');   // no fill anywhere: black
         if (sa !== null) { var cs = dkCls(sa); if (cs === 'w') k.setAttribute('data-dks', 'g'); else if (cs === 'k' && !dkInk(k, el, cf)) k.setAttribute('data-dks', 'i'); }
