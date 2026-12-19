@@ -6,6 +6,7 @@
 //      its end, when it is shorter), the one holding it open,
 //      another closed, the address the map's own
 //   2. a folder with maps of its own and a folder inside: one of its own maps first
+//   (the folders are the test's own, added to the site's list: Link test, Link test/Inner, Link other)
 //   3. a map outside opened: no heading marked
 //   4. a folder no map is in: a map shown, the line under the title
 //   5. the right-click on a heading offers Copy link, which copies the folder's link
@@ -36,6 +37,17 @@ function viewerHunks() {
       r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
     });
   }
+  // the folders linked are the test's own, added to the site's list (copies of a map it lists, each with an id of its
+  // own and no short ID), so a folder the owner renames, moves or empties never moves the test: Link test holds a map
+  // of its own and the folder Inner, which holds two; Link other one map
+  var P = 'Link test', sub = P + '/Inner', OTHER = 'Link other';
+  var L0 = await (await fetch(base + 'index.json')).json(), tpl = L0.filter(function (m) { return !m.deleted && m.group !== 'Tests' && m.downloads && m.downloads.length && m.image; })[0];
+  var made = [['lt-own', P], ['lt-inner-a', sub], ['lt-inner-b', sub], ['lt-other', OTHER]].map(function (x, i) {
+    var m = Object.assign({}, tpl, { id: x[0], title: 'Link ' + x[0].slice(3), topic: 'Link ' + x[0].slice(3), group: x[1], order: -1000 + i, published: false, example: false });
+    delete m.mapId; delete m.mapVersion; delete m.mapVersions;
+    return m;
+  });
+  await page.route('**/index.json*', async function (r) { var x = await r.fetch(), l = await x.json(); r.fulfill({ response: x, contentType: 'application/json', body: JSON.stringify(made.concat(l)) }); });
   var state = function () {
     return page.evaluate(function () {
       var lb = document.getElementById('m2-list'), lk = lb.querySelector('.m2-group.m2-linked'), on = lb.querySelector('.m2-map.m2-on');
@@ -46,29 +58,29 @@ function viewerHunks() {
         tests: lb.querySelectorAll('.m2-group[data-group="Tests"], .m2-map[data-group="Tests"]').length, title: document.title };
     });
   };
-  var open = async function (h) { await page.goto('about:blank'); await page.goto(base + h); await page.waitForSelector('#m2-list .m2-map', { timeout: 30000 }); await page.waitForTimeout(3000); return state(); };
-  var sub = 'SBGN samples - figures in papers/SBGN samples - Figure to SBGN', enc = function (f) { return f.split('/').map(encodeURIComponent).join('/'); };
+  var open = async function (h) { await page.goto('about:blank'); await page.goto(base + h); await page.waitForSelector('#m2-list .m2-map, #m2-list .m2-group', { timeout: 30000 }); await page.waitForTimeout(3000); return state(); };   // a heading too: a hidden folder's link leaves every folder shown closed, no map row drawn
+  var enc = function (f) { return f.split('/').map(encodeURIComponent).join('/'); };
   var s = await open('#folder=' + enc(sub));
   ok('1. its first map lit', s.on === sub, s);
   ok('1. its heading marked', s.linked === sub, s.linked);
   ok('1. its heading at the list\'s top, or the list scrolled to its end', s.linkedTop !== null && s.linkedTop >= 0 && (s.linkedTop < 40 || s.atEnd), [s.linkedTop, s.atEnd]);
-  ok('1. the folder holding it open, another closed', s.shut['SBGN samples - figures in papers'] === false && s.shut['CellDesigner samples'] === true, s.shut);
+  ok('1. the folder holding it open, another closed', s.shut[P] === false && s.shut[OTHER] === true, s.shut);
   ok('1. the address the map\'s own', !/^#folder=/.test(s.hash) && s.hash.length > 1, s.hash);
-  s = await open('#folder=' + enc('CellDesigner samples'));
-  ok('2. one of its own maps first', s.on === 'CellDesigner samples' && s.linked === 'CellDesigner samples', s);
-  await page.click('#m2-list .m2-group[data-group="SBGN samples - figures in papers"] .m2-gx'); await page.waitForTimeout(500);
-  await page.click('#m2-list .m2-map[data-group="SBGN samples - figures in papers"] >> nth=0'); await page.waitForTimeout(2500);
+  s = await open('#folder=' + enc(P));
+  ok('2. one of its own maps first', s.on === P && s.onId === 'lt-own' && s.linked === P, s);
+  if (s.shut[OTHER]) { await page.click('#m2-list .m2-group[data-group="' + OTHER + '"] .m2-gx'); await page.waitForTimeout(500); }
+  await page.click('#m2-list .m2-map[data-group="' + OTHER + '"] >> nth=0'); await page.waitForTimeout(2500);
   s = await state();
-  ok('3. a map outside opened: no heading marked', s.on === 'SBGN samples - figures in papers' && !s.linked, s);
+  ok('3. a map outside opened: no heading marked', s.on === OTHER && !s.linked, s);
   s = await open('#folder=No%20such%20folder');
   ok('4. a folder no map is in: a map shown, the line under the title', !!s.onId && s.line === 'No folder named No such folder.', s);
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
-  await page.click('#m2-list .m2-group[data-group="SBGN samples - figures in papers"]', { button: 'right' }); await page.waitForTimeout(400);
+  await page.click('#m2-list .m2-group[data-group="' + P + '"]', { button: 'right' }); await page.waitForTimeout(400);
   var items = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim(); }); });
   ok('5. the right-click offers Copy link', items.indexOf('Copy link') >= 0, items);
   await page.click('.m2-cx button:has-text("Copy link")'); await page.waitForTimeout(400);
   var clip = await page.evaluate(function () { return navigator.clipboard.readText(); });
-  ok('5. it copies the folder\'s link', clip === base.split('#')[0].split('?')[0] + '#folder=' + enc('SBGN samples - figures in papers'), clip);
+  ok('5. it copies the folder\'s link', clip === base.split('#')[0].split('?')[0] + '#folder=' + enc(P), clip);
   s = await open('#folder=Tests');
   ok('6. a hidden folder by its link: one of its maps shown, nothing of it listed, no row lit', /#test-|#[0-9a-z]{6}/.test(s.hash) && !s.onId && !s.tests, s);
   ok('no script error', !errs.length, errs);
