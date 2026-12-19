@@ -92,7 +92,7 @@ var page0 = function (title, order, extra) { return '---\ntitle: "' + title + '"
   var ord = function (i) { var x = (D.files['maps/' + W[i] + '.md'] || '').match(/^order: *(-?\d+)/m); return x ? +x[1] : null; };
   var drag = async function (from, to, below) {   // the row from pressed on its name, dropped on the upper (or lower) part of the row to
     var a = await page.$('#m2-list .m2-map[data-id="' + from + '"] .m2-name'), z = await page.$('#m2-list .m2-map[data-id="' + to + '"]');
-    await a.scrollIntoViewIfNeeded();
+    await z.evaluate(function (e) { e.scrollIntoView({ block: 'center' }); }); await a.scrollIntoViewIfNeeded(); await page.waitForTimeout(200);   // away from the list's edges, where a drag scrolls the list under the pointer
     var s = await a.boundingBox(), d = await z.boundingBox(), y = d.y + d.height * (below ? 0.8 : 0.2);
     await page.mouse.move(s.x + 8, s.y + s.height / 2); await page.mouse.down();
     for (var i = 1; i <= 12; i++) await page.mouse.move(s.x + 8, s.y + s.height / 2 + (y - s.y - s.height / 2) * i / 12);

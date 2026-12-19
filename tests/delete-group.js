@@ -215,14 +215,14 @@ function viewerHunks() {
   await menu('#m2-list .m2-binned[data-id="' + id4 + '"]', 'Delete forever');
   var AM = ['test-asthmamap-mast-cell-celldesigner', 'test-asthmamap-mast-cell-graphml'], AH = '#m2-list .m2-group[data-group="AsthmaMap"]';
   await load(); await list();
-  await page.click('#m2-list .m2-map[data-group="GraphML"] >> nth=0'); await page.waitForTimeout(500);
+  await page.click('#m2-list .m2-map[data-group="GraphML"]:not(.m2-on) >> nth=0'); await page.waitForTimeout(2500);   // not the map shown: a click on its lit row opens its name field
   var lit = function () { return page.$eval(AH, function (h) { return h.classList.contains('m2-on') + ' ' + h.classList.contains('m2-shut'); }).catch(function () { return 'none'; }); };
   var shownLit = function () { return page.$$eval('#m2-list .m2-map.m2-on', function (l) { return l.map(function (x) { return x.dataset.id; }).join(','); }); };
   var was7 = await lit(), s7 = await shownLit();
   await page.click(AH); await page.waitForTimeout(200);
   ok('7. a click on the heading: nothing selected, not opened or closed', (await lit()) === was7 && /^false/.test(was7), was7 + ' -> ' + await lit());
   ok('7. the map shown still lit', s7 && (await shownLit()) === s7, s7 + ' -> ' + await shownLit());
-  await page.waitForTimeout(800);   // apart from the click before, so the two are not a double-click (rename)
+  await page.waitForTimeout(3200);   // apart from the click before: a second click within 3 s renames (atlas-app.html rowClick)
   await page.click(AH, { modifiers: ['Shift'] }); await page.waitForTimeout(200);
   ok('7. Shift with a click: the same', (await lit()) === was7 && (await shownLit()) === s7, await lit() + ' ' + await shownLit());
   var arrowCentred = await page.$eval(AH, function (h) { var r = h.getBoundingClientRect(), g = h.querySelector('.m2-gx').getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - (g.top + g.bottom) / 2); });
