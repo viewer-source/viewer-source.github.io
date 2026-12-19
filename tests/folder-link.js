@@ -47,12 +47,12 @@ function viewerHunks() {
     });
   };
   var open = async function (h) { await page.goto('about:blank'); await page.goto(base + h); await page.waitForSelector('#m2-list .m2-map', { timeout: 30000 }); await page.waitForTimeout(3000); return state(); };
-  var sub = 'CellDesigner samples/SBGN samples - Figure to SBGN', enc = function (f) { return f.split('/').map(encodeURIComponent).join('/'); };
+  var sub = 'SBGN samples - figures in papers/SBGN samples - Figure to SBGN', enc = function (f) { return f.split('/').map(encodeURIComponent).join('/'); };
   var s = await open('#folder=' + enc(sub));
   ok('1. its first map lit', s.on === sub, s);
   ok('1. its heading marked', s.linked === sub, s.linked);
   ok('1. its heading at the list\'s top, or the list scrolled to its end', s.linkedTop !== null && s.linkedTop >= 0 && (s.linkedTop < 40 || s.atEnd), [s.linkedTop, s.atEnd]);
-  ok('1. the folder holding it open, another closed', s.shut['CellDesigner samples'] === false && s.shut['SBGN samples - figures in papers'] === true, s.shut);
+  ok('1. the folder holding it open, another closed', s.shut['SBGN samples - figures in papers'] === false && s.shut['CellDesigner samples'] === true, s.shut);
   ok('1. the address the map\'s own', !/^#folder=/.test(s.hash) && s.hash.length > 1, s.hash);
   s = await open('#folder=' + enc('CellDesigner samples'));
   ok('2. one of its own maps first', s.on === 'CellDesigner samples' && s.linked === 'CellDesigner samples', s);
