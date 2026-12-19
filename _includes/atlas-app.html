@@ -774,6 +774,7 @@ page, so its styles keep the base they were made on).
   /* a straight line where the row goes, in the gap between rows (a shadow followed the row's rounded corners) */
   .m2-drop, .m2-drop-after { position: relative; }
   .m2-drop::before, .m2-drop-after::after { content: ''; position: absolute; left: var(--m2-drop-x, 0); right: 0; height: 2px; background: var(--m2-accent); pointer-events: none; }   /* at the indent of the place */
+  .m2-group.m2-linked { background: var(--m2-soft); }   /* the folder a link opened */
   .m2-group.m2-drop-into, .m2-empty.m2-drop-into { background: var(--m2-soft); }   /* dropped here: into this group */
   .m2-drop::before { top: -2px; }
   .m2-drop-after::after { bottom: -2px; }
@@ -2387,7 +2388,7 @@ page, so its styles keep the base they were made on).
     { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', '|'].concat(MENU_EDITPAGE) },
     { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Cut', 'Copy', 'Paste', 'Make a copy', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download as COMBINE archive', 'Download annotation table (CSV)', 'Download references (CSV)', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
     { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Cut', 'Copy', 'Paste', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|', 'Delete map'] },
-    { id: 'list-group', head: 'Map list', name: 'A group\'s heading', items: ['Rename group', 'New group inside', 'Cut', 'Paste', 'Move out of this group', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete group') },
+    { id: 'list-group', head: 'Map list', name: 'A group\'s heading', items: ['Rename group', 'New group inside', 'Cut', 'Paste', 'Move out of this group', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|'].concat(MENU_LISTNEW, '|', 'Copy link to folder', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete group') },
     { id: 'list-empty', head: 'Map list', name: 'Empty list space', items: ['Paste', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW) },
     { id: 'list-deleted-map', head: 'Map list', name: 'A map in Deleted', items: ['Restore', '|', 'Delete forever'] },
     { id: 'list-deleted-head', head: 'Map list', name: 'Deleted\'s heading', items: ['Delete all forever'] }
@@ -2768,6 +2769,7 @@ page, so its styles keep the base they were made on).
       };
       view.push(['Open all groups', all(false), shut === 0], ['Close all groups', all(true), shut === names.length]);
     }
+    if (grp && grp.dataset.group && !inBin) off = [['Copy link to folder', function () { copyText(folderLink(grp.dataset.group)); }]].concat(off);   // for everyone, the visitor too: the link shows each reader the maps of the folder they can see
     if (off.length) { if (items.length) items.push(null); items = items.concat(off); }
     if (items.length && view.length) items.push(null);
     items = items.concat(view);
@@ -4306,6 +4308,24 @@ page, so its styles keep the base they were made on).
   function gLeaf(p) { return p.slice(p.lastIndexOf('/') + 1); }   // the name its heading shows
   function gDepth(p) { return p ? p.split('/').length : 0; }
   function gIn(p, a) { return !!a && (p === a || p.indexOf(a + '/') === 0); }   // p is a or inside it
+  // a link to a folder: #folder=A/B, each part of the path encoded; opened, the folder open, the others closed, its first map shown
+  var folderAt = null, folderMiss = null, folderJust = null;   // folderAt: the folder a link opened, its heading marked while its maps are shown; folderMiss: a folder no map is in, said under the title
+  function folderLink(f) { return location.origin + location.pathname + '#folder=' + f.split('/').map(encodeURIComponent).join('/'); }
+  function folderOf(h) { var x = /^folder=(.+)$/.exec(h || ''); if (!x) return null; try { return gNorm(decodeURIComponent(x[1])); } catch (e) { return gNorm(x[1]); } }
+  function folderFirst(f) {   // the folder's first map as the list draws it: its own maps before the folders inside it, the tab in sight first
+    var hid = !showHidden && HIDE.some(function (n) { return gIn(f, n); });   // a hidden folder asked for by name: its maps, as a hidden map opened by its address
+    var c = maps.filter(function (m) { return !m.binned && gIn(gNorm(m.group || ''), f) && (hid || !hiddenHere(m)); });
+    if (!c.length) return null;
+    var at = {}; groupNames().forEach(function (n, i) { at[n] = i; });
+    var away = function (m) { return twoSpaces() && (space === 'site' ? inMine(m) : !inGitHub(m)) ? 1 : 0; };
+    var rank = function (m) { var g = gNorm(m.group || ''); return g === f ? -1 : g in at ? at[g] : 1e6; };
+    return c.map(function (m, i) { return [away(m), rank(m), i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; })[0][3];
+  }
+  function copyText(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).catch(function () { copyOld(t); });
+    copyOld(t);
+  }
+  function copyOld(t) { var a = el('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) {} a.remove(); }
   function gAbove(p) { var out = [], k = -1; while ((k = p.indexOf('/', k + 1)) >= 0) out.push(p.slice(0, k)); return out; }   // the groups holding p, the top one first
   function gJoin(up, leaf) { return up ? up + '/' + leaf : leaf; }
   function gNorm(p) { return p && (p.charAt(0) === '/' || p.charAt(p.length - 1) === '/' || p.indexOf('//') >= 0) ? p.split('/').filter(Boolean).join('/') : p || ''; }   // a path with no empty part ("/A", "A//B", "A/" read as "A", "A/B"), so every map has a heading to stand under
@@ -5151,6 +5171,7 @@ page, so its styles keep the base they were made on).
         return box.appendChild(g);
       }
       g.setAttribute('data-group', name);
+      if (folderAt === name) g.classList.add('m2-linked');   // the folder a link opened, while its maps are shown
       var mg = !!own && own.isGroup(name);
       var rn = !!own && own.canRenameGroup && own.canRenameGroup(name);   // any group, the site's too, where the Edit tab is
       if (mg) g.classList.add('m2-mine');   // the reader's group
@@ -5440,9 +5461,10 @@ page, so its styles keep the base they were made on).
   function idLine(m) {
     var p = document.getElementById('m2-mapid'), a = idAsked && idAsked.at === m.id ? idAsked : null;
     p.innerHTML = ''; p.hidden = true;
-    var nm = nameMiss && nameMiss.at === m.id ? nameMiss.name : null;
-    if (!MAP_IDS && !nm) return;
+    var nm = nameMiss && nameMiss.at === m.id ? nameMiss.name : null, fmiss = folderMiss && folderMiss.at === m.id ? folderMiss.name : null;
+    if (!MAP_IDS && !nm && !fmiss) return;
     var tc = getComputedStyle(document.getElementById('m2-title')); p.style.paddingLeft = tc.paddingLeft; p.style.paddingRight = tc.paddingRight;   // under the title's first letter, whatever padding the style gives it
+    if (fmiss !== null) { p.textContent = fmiss ? 'No folder named ' + fmiss + '.' : 'No folder named.'; p.hidden = false; return; }
     if (nm) { var nmd = nm; try { nmd = decodeURIComponent(nm); } catch (er) {} p.textContent = 'No map named ' + nmd + '.'; p.hidden = false; return; }
     if (a && !a.found) { p.textContent = 'No map with ID ' + a.id + '.'; p.hidden = false; return; }
     if (!m.mapId) return;
@@ -5531,6 +5553,23 @@ page, so its styles keep the base they were made on).
   function route(e) {
     // no map named: the first map; in development mode the first map of an open group, so a group closed at first
     // stays closed
+    var fq = folderOf(location.hash.slice(1));
+    if (fq !== null) {   // a link to a folder: its first map shown at that map's own address, the folder open and the others closed
+      var fm = fq && folderFirst(fq);
+      if (!fm && !privIn) {   // the owner's private maps may hold it: the same wait as for a private map named in the address
+        if (!privWait) privWait = setTimeout(function () { privIn = true; if (!chosen) route(); }, 10000);
+        return buildList(document.getElementById('m2-search').value);
+      }
+      var to = fm || (DEV && maps.filter(function (x) { return !closed[x.group]; })[0]) || maps[0];
+      if (!to) { editorIn(); return m2Shown(); }
+      folderAt = fm ? fq : null; folderMiss = fm ? null : { name: fq, at: to.id };
+      if (fm) { listGroups().forEach(function (n) { if (gIn(fq, n)) closed[n] = false; else if (!gIn(n, fq)) closed[n] = true; }); saveClosed(); }
+      history.replaceState(history.state, '', '#' + addr(to.id));
+      folderJust = fm ? fq : null;
+      route();
+      folderJust = null;
+      return;
+    }
     var h0 = location.hash.slice(1), ia = idAddr(h0), byIdA = ia && !byId[h0] && !byId[akaOf[h0]] ? byId[idOf[ia.id]] : null;   // an address with a short ID
     var m = (spacesFlow() && siteVers[h0]) || byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]] || byIdA || (DEV && maps.filter(function (x) { return !closed[x.group]; })[0]) || maps[0];
     if (!m) { editorIn(); return m2Shown(); }   // no map to wait for
@@ -5553,6 +5592,8 @@ page, so its styles keep the base they were made on).
     if (e && e.type === 'hashchange' && m === chosen) { if (current === m) idLine(m); return; } // already routed by go() or an arrow key (the line under the title for the address now)
     if (!pending) lastHit = null; // chosen from the map list, not a search result
     if (closed[m.group]) { closed[m.group] = false; saveClosed(); } // the chosen map's group is always open
+    if (folderAt && !gIn(gNorm(m.group || ''), folderAt)) folderAt = null;   // a map outside the linked folder: its heading no longer marked
+    if (folderMiss && folderMiss.at !== m.id) folderMiss = null;
     if (m !== chosen) { picked = []; pickFrom = m.id; }   // another map shown (arrow keys, back, forward): the list's selection is that map
     var sr = twoSpaces() && siteRowOf(m);   // a map following its map, opened by its own ID: its Website row, as clicked there
     if (sr) { m = sr; if (location.hash.slice(1) !== addr(sr.id)) history.replaceState(history.state, '', '#' + addr(sr.id)); }
@@ -5567,6 +5608,10 @@ page, so its styles keep the base they were made on).
     if (twoSpaces()) setSpace(inMine(m) && !isHeld(m) ? 'mine' : 'site');   // the switch follows the map opened
     show(m);
     buildList(document.getElementById('m2-search').value);
+    if (folderJust) {   // opened by a folder's link: the list brought to the folder's heading
+      var lb = document.getElementById('m2-list'), fh = lb.querySelector('.m2-group[data-group="' + CSS.escape(folderJust) + '"]');
+      if (fh) lb.scrollTop += fh.getBoundingClientRect().top - lb.getBoundingClientRect().top;
+    }
   }
   window.addEventListener('hashchange', route);
 
