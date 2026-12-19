@@ -2388,13 +2388,13 @@ page, so its styles keep the base they were made on).
     { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', '|'].concat(MENU_EDITPAGE) },
     { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Cut', 'Copy', 'Paste', 'Make a copy', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download as COMBINE archive', 'Download annotation table (CSV)', 'Download references (CSV)', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
     { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Cut', 'Copy', 'Paste', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|', 'Delete map'] },
-    { id: 'list-group', head: 'Map list', name: 'A folder\'s heading', items: ['Rename folder', 'New folder inside', 'Cut', 'Paste', 'Move out of this folder', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|'].concat(MENU_LISTNEW, '|', 'Copy link to folder', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete folder') },
+    { id: 'list-group', head: 'Map list', name: 'A folder\'s heading', items: ['Rename folder', 'New folder inside', 'Cut', 'Paste', 'Move out of this folder', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|'].concat(MENU_LISTNEW, '|', 'Copy link', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete folder') },
     { id: 'list-empty', head: 'Map list', name: 'Empty list space', items: ['Paste', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW) },
     { id: 'list-deleted-map', head: 'Map list', name: 'A map in Deleted', items: ['Restore', '|', 'Delete forever'] },
     { id: 'list-deleted-head', head: 'Map list', name: 'Deleted\'s heading', items: ['Delete all forever'] }
   ];
   function menuById(id) { for (var i = 0; i < MENUS.length; i++) if (MENUS[i].id === id) return MENUS[i]; return null; }
-  var MENU_WAS = { 'Rename group': 'Rename folder', 'New group inside': 'New folder inside', 'Move out of this group': 'Move out of this folder', 'Delete group': 'Delete folder', 'Add group': 'Add folder', 'Open all groups': 'Open all folders', 'Close all groups': 'Close all folders', 'Paste group': 'Paste folder' };   // items kept in a reader's order under their earlier names
+  var MENU_WAS = { 'Rename group': 'Rename folder', 'New group inside': 'New folder inside', 'Move out of this group': 'Move out of this folder', 'Delete group': 'Delete folder', 'Add group': 'Add folder', 'Open all groups': 'Open all folders', 'Close all groups': 'Close all folders', 'Paste group': 'Paste folder', 'Copy link to folder': 'Copy link' };   // items kept in a reader's order under their earlier names
   function menuStore() {   // items once named picture are kept under their image names, Switch to viewer or edit under its mode name, a group's items under the folder's
     try { var s = JSON.parse(localStorage.getItem(MENU_KEY) || '{}') || {}; } catch (e) { return {}; }
     Object.keys(s).forEach(function (m) { if (Array.isArray(s[m])) s[m] = s[m].map(function (k) { return typeof k === 'string' ? (k === 'Switch to viewer or edit' ? 'Switch to view or edit mode' : MENU_WAS[k] || k.replace(/\bpicture\b/g, 'image').replace(/\bPicture\b/g, 'Image')) : k; }); });
@@ -2770,7 +2770,7 @@ page, so its styles keep the base they were made on).
       };
       view.push(['Open all folders', all(false), shut === 0], ['Close all folders', all(true), shut === names.length]);
     }
-    if (grp && grp.dataset.group && !inBin) off = [['Copy link to folder', function () { copyText(folderLink(grp.dataset.group)); }]].concat(off);   // for everyone, the visitor too: the link shows each reader the maps of the folder they can see
+    if (grp && grp.dataset.group && !inBin) off = [['Copy link', function () { copyText(folderLink(grp.dataset.group)); }]].concat(off);   // for everyone, the visitor too: the link shows each reader the maps of the folder they can see
     if (off.length) { if (items.length) items.push(null); items = items.concat(off); }
     if (items.length && view.length) items.push(null);
     items = items.concat(view);

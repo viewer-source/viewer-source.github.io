@@ -1,4 +1,4 @@
-// A link to a folder (Copy link to folder on a folder's right-click, for everyone): #folder=<path>, each part encoded.
+// A link to a folder (Copy link on a folder's right-click, for everyone): #folder=<path>, each part encoded.
 // Opened, the folder and the folders holding it open, the others closed, the list brought to its heading, which is
 // marked while its maps are shown; the folder's first map shown at its own address (its own maps before the folders
 // inside it); a folder no map is in: the first map, and under its title a line naming the folder. No token (a visitor).
@@ -8,7 +8,7 @@
 //   2. a folder with maps of its own and a folder inside: one of its own maps first
 //   3. a map outside opened: no heading marked
 //   4. a folder no map is in: a map shown, the line under the title
-//   5. the right-click on a heading offers Copy link to folder, which copies the folder's link
+//   5. the right-click on a heading offers Copy link, which copies the folder's link
 //   6. a hidden folder (Tests) by its link: one of its maps lit under its hidden heading
 //   node tests/folder-link.js [base address] [--local]
 // --local: the viewer of the working tree routed into the live page
@@ -65,8 +65,8 @@ function viewerHunks() {
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
   await page.click('#m2-list .m2-group[data-group="SBGN samples - figures in papers"]', { button: 'right' }); await page.waitForTimeout(400);
   var items = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-cx button'), function (x) { return x.textContent.trim(); }); });
-  ok('5. the right-click offers Copy link to folder', items.indexOf('Copy link to folder') >= 0, items);
-  await page.click('.m2-cx button:has-text("Copy link to folder")'); await page.waitForTimeout(400);
+  ok('5. the right-click offers Copy link', items.indexOf('Copy link') >= 0, items);
+  await page.click('.m2-cx button:has-text("Copy link")'); await page.waitForTimeout(400);
   var clip = await page.evaluate(function () { return navigator.clipboard.readText(); });
   ok('5. it copies the folder\'s link', clip === base.split('#')[0].split('?')[0] + '#folder=' + enc('SBGN samples - figures in papers'), clip);
   s = await open('#folder=Tests');
