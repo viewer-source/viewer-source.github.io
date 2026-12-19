@@ -1471,8 +1471,16 @@ page, so its styles keep the base they were made on).
     var d = k.getAttribute('d'), q = k.previousElementSibling;   // an outline drawn apart from its shape (yrender): the shape's fill
     return k.getAttribute('fill') === 'none' && !!d && !!q && q.getAttribute('d') === d && dkCls(q.getAttribute('fill'), true) === 'c' && !box(q);
   }
+  function dkBackdrop(root) {   // a picture under the map covering a quarter of it or more (a background image): the map is
+    // drawn for that picture, so it is shown as drawn, a light sheet on the dark window
+    var a = function (e, k) { return parseFloat(e.getAttribute(k)) || 0; }, vb = (root.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number);
+    var W = vb.length === 4 && vb[2] > 0 ? vb[2] : a(root, 'width'), H = vb.length === 4 && vb[3] > 0 ? vb[3] : a(root, 'height');
+    if (!(W > 0 && H > 0)) return false;
+    return [].some.call(root.querySelectorAll('image, use'), function (e) { return !e.closest('symbol, defs') && a(e, 'width') * a(e, 'height') >= 0.25 * W * H; });
+  }
   function dkMark(root) {
     root.querySelectorAll('[data-dkf], [data-dks], [data-dkt], [data-dku]').forEach(function (e) { ['data-dkf', 'data-dks', 'data-dkt', 'data-dku'].forEach(function (k) { e.removeAttribute(k); }); });
+    if (dkBackdrop(root)) return;
     (function walk(el, f, s) {
       var unitD = null;
       for (var k = el.firstElementChild; k; k = k.nextElementSibling) {

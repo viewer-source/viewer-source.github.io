@@ -106,6 +106,9 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     var o = [].filter.call(__d.querySelectorAll('[data-n] path[fill="none"]'), function (e) { var p = e.previousElementSibling; return p && p.getAttribute('d') === e.getAttribute('d') && /c-complex/.test(p.getAttribute('class') || ''); });
     return o.length > 0 && o.every(function (e) { return !e.hasAttribute('data-dks'); });
   }));
+  await OM.byAddress(page, base, 'fibril-organization-pictures-orthogonal'); await page.waitForTimeout(3000);
+  p = await pic(); await parse(p.text);
+  ok('a map over a background picture shown as drawn, nothing marked', await q(function () { return !__d.querySelector('[data-dkf], [data-dks], [data-dkt], [data-dku]'); }));
   await OM.byAddress(page, base, SB); await page.waitForTimeout(3000);
   var dlHref = await q(function () { var a = [].slice.call(document.querySelectorAll('#m2-dlwin a[download], #m2-downloads a[download]')).filter(function (x) { return /\.svg(\?|$)/.test(x.getAttribute('href')); })[0]; return a && a.href; });
   var dl = dlHref ? await (await ctx.request.get(dlHref)).text() : '';
