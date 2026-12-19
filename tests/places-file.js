@@ -1,0 +1,66 @@
+// places.tsv's reader and writer (places.js; book/map-places.md), no browser:
+//   1. Round trip: rows written and read back are the same rows; the text written again is the same text; a name with a
+//      tab or a line end kept on one line; decimals (2.5) and negative numbers kept, no float noise.
+//   2. The checks: a map with two homes, a row in a folder not in the file or of the other tab, a folder inside itself,
+//      a folder ID not of six characters, a position twice in one folder, a website row with no github row; a sound
+//      file has none; a deleted row may share the place it had.
+//   3. The tree: a level's folders by position, each folder's maps before the folders inside it, paths as the list
+//      names them; Deleted's maps left out, or kept in place with withDeleted, never a map deleted forever.
+//   4. A line that cannot be read is said by its number and left out; a wrong header reads nothing.
+//   5. With a data repository's places.tsv (node tests/places-file.js DATA/places.tsv): read with no problem, written
+//      again to the very same text.
+//   node tests/places-file.js [places.tsv]
+var P = require('../places.js'), fs = require('fs'), bad = 0;
+function ok(what, v) { console.log((v ? 'ok    ' : 'WRONG ') + what); if (!v) bad++; }
+function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+
+var rows = [
+  { kind: 'folder', id: 'f7k2qa', space: 'github', folder: '', position: 1, name: 'Glycolysis', deleted: '' },
+  { kind: 'folder', id: 'k3v9qa', space: 'github', folder: 'f7k2qa', position: 1, name: 'CaSQ models', deleted: '' },
+  { kind: 'folder', id: 'p8w1zd', space: 'website', folder: '', position: 1, name: 'CellDesigner samples', deleted: '' },
+  { kind: 'map', id: 'glycolysis-cd', space: 'github', folder: 'f7k2qa', position: 2.5, name: 'Regulation of glycolysis', deleted: '' },
+  { kind: 'map', id: 'glycolysis-draft', space: 'github', folder: 'f7k2qa', position: -1, name: 'Glycolysis, new branch', deleted: '' },
+  { kind: 'map', id: 'casq-mtor', space: 'github', folder: 'k3v9qa', position: 1, name: 'mTOR, CaSQ file', deleted: '' },
+  { kind: 'map', id: 'old-test-map', space: 'github', folder: 'f7k2qa', position: 2.5, name: 'Old test map', deleted: '2026-12-19' },
+  { kind: 'map', id: 'gone-map', space: 'github', folder: '', position: 1, name: 'Gone', deleted: 'forever' },
+  { kind: 'map', id: 'glycolysis-cd', space: 'website', folder: 'p8w1zd', position: 1, name: 'Regulation of glycolysis', deleted: '' },
+  { kind: 'map', id: 'top-map', space: 'github', folder: '', position: 2, name: 'A map at the top', deleted: '' }
+];
+var text = P.write(rows), back = P.parse(text);
+ok('1 rows written and read back are the same rows', same(back.rows, rows));
+ok('1 the text written again is the same text', P.write(back.rows) === text);
+ok('1 a sound file has no problem', back.problems.length === 0);
+var odd = P.parse(P.write([{ kind: 'map', id: 'x', space: 'github', folder: '', position: 0.1 + 0.2, name: 'a\tb\nc', deleted: '' }]));
+ok('1 a tab or line end in a name kept on one line, 0.1 + 0.2 written as 0.3', odd.rows.length === 1 && odd.rows[0].name === 'a b c' && odd.rows[0].position === 0.3);
+ok('1 the header is the design\'s columns', text.split('\n')[0] === 'kind\tid\tspace\tfolder\tposition\tname\tdeleted');
+
+function says(what, rs, word) { var p = P.check(rs); ok('2 ' + what + ' (' + (p[0] || 'nothing said') + ')', p.some(function (x) { return x.indexOf(word) >= 0; })); }
+says('a map with two homes', rows.concat([Object.assign({}, rows[3], { position: 9 })]), 'twice in github');
+says('a row in a folder not in the file', rows.concat([{ kind: 'map', id: 'lost', space: 'github', folder: 'zzzzzz', position: 1, name: '', deleted: '' }]), 'not in the file');
+says('a row in a folder of the other tab', rows.concat([{ kind: 'map', id: 'cross', space: 'github', folder: 'p8w1zd', position: 7, name: '', deleted: '' }]), 'other tab');
+says('a folder inside itself', [{ kind: 'folder', id: 'aaaaaa', space: 'github', folder: 'bbbbbb', position: 1, name: 'A', deleted: '' }, { kind: 'folder', id: 'bbbbbb', space: 'github', folder: 'aaaaaa', position: 1, name: 'B', deleted: '' }], 'inside itself');
+says('a folder ID not of six characters', [{ kind: 'folder', id: 'Folder1', space: 'github', folder: '', position: 1, name: 'A', deleted: '' }], 'six-character');
+says('a position twice in one folder', rows.concat([{ kind: 'map', id: 'twin', space: 'github', folder: 'k3v9qa', position: 1, name: '', deleted: '' }]), 'taken by');
+says('a website row with no github row', rows.concat([{ kind: 'map', id: 'nohome', space: 'website', folder: 'p8w1zd', position: 2, name: '', deleted: '' }]), 'no home');
+ok('2 a deleted row sharing the place it had is no problem', P.check(rows).length === 0);
+
+var t = P.tree(rows, 'github');
+ok('3 paths as the list names them', t.path.k3v9qa === 'Glycolysis/CaSQ models' && same(t.folders, ['Glycolysis', 'Glycolysis/CaSQ models']));
+ok('3 order: the top\'s maps, then each folder\'s maps before the folders inside it, by position (' + t.maps.map(function (m) { return m.id; }).join(', ') + ')',
+  same(t.maps.map(function (m) { return m.id; }), ['top-map', 'glycolysis-draft', 'glycolysis-cd', 'casq-mtor']));
+var td = P.tree(rows, 'github', true).maps.map(function (m) { return m.id; });
+ok('3 withDeleted: Deleted\'s map in the place it had, never one deleted forever (' + td.join(', ') + ')', td.indexOf('old-test-map') > 0 && td.indexOf('gone-map') < 0);
+ok('3 the website tree apart', same(P.tree(rows, 'website').maps.map(function (m) { return m.path + ':' + m.id; }), ['CellDesigner samples:glycolysis-cd']));
+
+var broken = P.parse(text + 'map\t\tgithub\t\t1\t\t\nnonsense\n');
+ok('4 an unread line said by its number and left out', broken.rows.length === rows.length && broken.problems.length === 2 && /^line \d+:/.test(broken.problems[0]));
+ok('4 a wrong header reads nothing', P.parse('a\tb\n' + text.split('\n').slice(1).join('\n')).rows.length === 0);
+
+var f = process.argv[2];
+if (f) {
+  var real = fs.readFileSync(f, 'utf8'), got = P.parse(real);
+  ok('5 ' + f + ' read: ' + got.rows.length + ' rows, ' + got.problems.length + ' problem(s)' + (got.problems.length ? ' (' + got.problems.slice(0, 3).join('; ') + ')' : ''), got.rows.length > 0 && !got.problems.length);
+  ok('5 written again to the very same text', P.write(got.rows) === real);
+} else console.log('not run: 5 (no places.tsv given)');
+console.log(bad ? bad + ' WRONG' : 'all ok');
+process.exit(bad ? 1 : 0);

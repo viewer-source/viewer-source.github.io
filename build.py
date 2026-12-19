@@ -51,6 +51,8 @@
 # Optional groups, each in a module of its own beside this file, taken when it is there (removing the module and its
 #   reader removes the group): sbml_group.py, the group SBML test files, and the group SBML with a layout (examples/sbml/ of the
 #   data repository, the demo's SBML examples, drawn on every site that reads the data repository).
+# places.tsv (the data repository's, beside maps/): each folder's and map's place in the list's two tabs, read through
+#   places.js (place_all below; taken per tab as each moves over to it).
 # maps/extra/<id>/ (optional): more files for a map's download row, copied to downloads/ under their own names and
 #   labelled by ending (.graphml GraphML, .xml CellDesigner, .sbgn SBGN-ML, -sbml.xml SBML, .png PNG, .csv Annotation):
 #   the full set of the official site, for every map; a CellDesigner map gets the official GraphML, a GraphML map the official CellDesigner file.
@@ -495,6 +497,78 @@ def binned(eid, e):
     return e
 
 
+# ---------- places.tsv: where every folder and map sits (book/map-places.md) ----------
+# The data repository's places.tsv (copied beside this file by the workflow, as maps/ is), read through places.js, the
+# one reader and writer of the file (the viewer's too). Each tab moves over to it whole (the map list chain, pieces 2c
+# and 2d): until then its folders and order come from the pages' group: and order: lines, and PLACES_SPACES names the
+# spaces the build already takes from the file (none yet; VIEWER_PLACES=github,website takes both, for the check that
+# the file gives the lists as they are). Taken: every entry's group and order from its row in the space this site
+# shows (website, or github where publish: all draws the whole data repository); a map with no row there stays in its
+# usual folder, after that folder's maps, said by count. Deleted, Restore and Delete forever stay with the pages and
+# maps/deleted.json until piece 2e. The log says counts only: the run's log is public
+PLACES_SPACES = tuple(x for x in os.environ.get('VIEWER_PLACES', '').split(',') if x)
+PLACES = None
+PLACE_OF = {}   # a public version's entry id -> its map's id (stage_public's source:), the row it is placed by
+
+
+def places():
+    global PLACES
+    if PLACES is None:
+        f = os.path.join(ROOT, 'places.tsv')
+        PLACES = {}
+        if os.path.exists(f):
+            r = subprocess.run(['node', os.path.join(ROOT, 'places.js'), 'read', f], capture_output=True, text=True, encoding='utf-8')
+            if r.returncode:
+                print('warning: places.tsv not read (places.js exit %d)' % r.returncode)
+            else:
+                PLACES = json.loads(r.stdout)
+                if PLACES['problems']:
+                    print('warning: places.tsv: %d problem(s) (node places.js read places.tsv in the working repository says which)' % len(PLACES['problems']))
+    return PLACES
+
+
+def place_all(data):
+    # every entry written in _maps/ given its folder and order from places.tsv (above), where this site's space is taken
+    space = 'github' if data else 'website'
+    got = places()
+    if not got:
+        if PLACES_SPACES:
+            print('note: no places.tsv, the folders and order of the pages kept')
+        return
+    if space not in PLACES_SPACES:
+        return
+    tree = got['trees'][space]
+    row = {m['id']: m for m in tree['maps']}
+    rank = {m['id']: k for k, m in enumerate(tree['maps'])}
+    entries = {}
+    for f in glob.glob(os.path.join(ROOT, '_maps', '*.md')):   # as write_entry wrote it: ---, key: JSON lines, ---, the text
+        head, body = open(f, encoding='utf-8').read()[4:].split('\n---\n', 1)
+        e = collections.OrderedDict((k, json.loads(v)) for k, _, v in (l.partition(': ') for l in head.split('\n') if l))
+        entries[os.path.basename(f)[:-3]] = (e, body)
+    mid = lambda eid: PLACE_OF.get(eid, eid)
+    seq = sorted((eid for eid in entries if mid(eid) in row), key=lambda eid: rank[mid(eid)])
+    for eid in seq:   # each placed map in its row's folder
+        entries[eid][0]['group'] = row[mid(eid)]['path']
+    left = sorted((eid for eid in entries if mid(eid) not in row), key=lambda i: (entries[i][0].get('order', 0), i))
+    fat = {p: k for k, p in enumerate(tree['folders'])}   # each folder's place in the tree ('' the top, first)
+    fat[''] = -1
+    for eid in left:   # after its usual folder's own maps (before the folders inside it), also when none of them is placed; a folder not in the file: the end
+        g = entries[eid][0].get('group', '')
+        if g in fat:
+            at = max([k for k, x in enumerate(seq) if fat.get(entries[x][0]['group'], len(fat)) <= fat[g]] or [-1])
+        else:
+            at = len(seq) - 1
+        seq.insert(at + 1, eid)
+    if left:
+        print('warning: %d map(s) not in places.tsv (%s), each shown at its folder\'s end' % (len(left), space))
+    for k, eid in enumerate(seq):
+        e, body = entries[eid]
+        e['order'] = k
+        with open(os.path.join(ROOT, '_maps', eid + '.md'), 'w', encoding='utf-8') as f:
+            f.write('---\n' + ''.join('%s: %s\n' % (k2, json.dumps(v, ensure_ascii=False)) for k2, v in e.items()) + '---\n' + body)
+    print('places.tsv: %d map(s) placed (%s)' % (len(seq) - len(left), space))
+
+
 def size_of(e):
     # the bytes a reader keeps for offline: the map's own file, its picture and click data (the page keeps a group or
     # the whole list ahead while they total 10 MB or less)
@@ -671,8 +745,8 @@ def stage_public(data):
                     os.makedirs(os.path.join(out, 'glyphs'), exist_ok=True)
                     open(os.path.join(out, pic.decode() + ext), 'wb').write(data_)
         open(os.path.join(out, name + '.md'), 'w', encoding='utf-8').write(
-            '---\ntitle: %s\ntopic: %s\ngroup: %s\norder: %d\npublished: %s\n%s---\n%s' % (
-                q(title), q(then.get('topic', title)), q(meta.get('group', then.get('group', ''))), number(meta.get('order', then.get('order'))), q(at), ids, body.strip() + '\n'))
+            '---\ntitle: %s\ntopic: %s\ngroup: %s\norder: %d\npublished: %s\nsource: %s\n%s---\n%s' % (
+                q(title), q(then.get('topic', title)), q(meta.get('group', then.get('group', ''))), number(meta.get('order', then.get('order'))), q(at), q(mid), ids, body.strip() + '\n'))
         names.add(name)
         n += 1
     print('public versions: %d staged' % n)
@@ -736,6 +810,8 @@ def published(search, taken, folder='published'):
         more = {'topic': meta.get('topic', title), 'published': True, 'tag': 'public', 'written': meta.get('written', '')}
         if own:   # its map's ID stays out of the public index: the owner's list knows it by its public name (this entry's id)
             more['public_at'] = meta.get('published', '')
+            if meta.get('source'):   # its map's file name (stage_public), the row of places.tsv that places it
+                PLACE_OF[mid] = meta['source']
             more.update(ids_of(meta))   # its short ID (stage_public), for the address and the line under its title
         if ext in ('.sbgn', '.sbml'):   # an SBML model: its layout alone edited, as the editor opens it (sbgn.js sbOwnEntry)
             d, nodes = converted(f, mid, body, keep=True, reader='sbml' if ext == '.sbml' else None)
@@ -938,6 +1014,8 @@ def main():
     published(search, taken)
     if not data:
         published(search, taken, PUBLIC)
+    places()
+    place_all(data)
     db.save()
     json.dump(search, open(os.path.join(ROOT, 'atlas-data', 'search.json'), 'w', encoding='utf-8'),
               ensure_ascii=False, separators=(',', ':'))
