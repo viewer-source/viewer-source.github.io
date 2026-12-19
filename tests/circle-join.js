@@ -30,7 +30,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   await page.waitForTimeout(2500);
   var nodeAt = function (id) { return page.evaluate(function (id) { var r = document.querySelector('#m2-img [data-n="' + id + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id); };
   var ring = function () { return page.evaluate(function () { var c = document.querySelector('#m2-edit-layer .m2-ed-ring'), m = c.getScreenCTM(); return [m.a * +c.getAttribute('cx') + m.e, m.d * +c.getAttribute('cy') + m.f, m.a * +c.getAttribute('r')]; }); };
-  var lit = function () { return page.evaluate(function () { return !!document.querySelector('#m2-edit-layer .m2-ed-ringsel'); }); };
+  var lit = function () { return page.evaluate(function () { return !!document.querySelector('#m2-img .m2-ed-ringsel'); }); };
   var members = async function () { return ((await page.evaluate(function () { return window.m2EditCircles(); }))[0] || { m: [] }).m; };
   // the light ring's stretch ends within 6 px of node id's shown box: how many
   var endsAt = function (id) { return page.evaluate(function (id) {

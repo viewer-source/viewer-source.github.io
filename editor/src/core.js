@@ -1853,7 +1853,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
         var dm = kept && kept(S, g, svg) || { cd: false, text: g, r: [svg, []] };
         p.memo = dm; p.docs = [{ text: g, doc: d0 }]; p.drawn = Promise.resolve();
         if (el === V.img && el.tagName.toLowerCase() === 'svg' && el.querySelector('[data-e]')) {   // the page's drawing itself
-          el.querySelectorAll('.m2-ed-copy').forEach(function (x) { x.remove(); });
+          el.querySelectorAll('.m2-ed-copy, .m2-ed-under').forEach(function (x) { x.remove(); });
           el.querySelectorAll('[data-n],[data-e]').forEach(function (x) { x.removeAttribute('transform'); x.style.display = ''; x.classList.remove('m2-ed-blue'); });
           dm.rec = svg; dm.pic = el;
           return;
@@ -3405,6 +3405,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       if (!on && V.current && V.current.id !== aheadFor) aheadSoon();   // another map shown: made ready after its own 2 s
       if (V.img && V.img.querySelectorAll) {
         V.img.querySelectorAll('.m2-ed-blue').forEach(function (x) { x.classList.remove('m2-ed-blue'); });
+        V.img.querySelectorAll('.m2-ed-under').forEach(function (x) { x.remove(); });   // a part's marks under the drawing (circles.js putUnder), made again below
       }
       gridPaint();
       if (!on || V.current !== map) { overlay.innerHTML = ''; return; }

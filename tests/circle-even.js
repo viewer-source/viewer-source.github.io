@@ -57,7 +57,7 @@ function LOOP(n, r, lbl) {
   var ring = function () { return page.evaluate(function () {   // the circle's ring on screen: centre and radius, and the map's scale
     var c = document.querySelector('#m2-edit-layer .m2-ed-ring'); if (!c) return null;
     var m = c.getScreenCTM(), x = +c.getAttribute('cx'), y = +c.getAttribute('cy');
-    return { c: [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, m.a * +c.getAttribute('r')], sel: !!document.querySelector('#m2-edit-layer .m2-ed-ringsel') }; }); };
+    return { c: [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, m.a * +c.getAttribute('r')], sel: !!document.querySelector('#m2-img .m2-ed-ringsel') }; }); };
   var screenOf = async function (c, p) { var R = await ring(), k = R.c[2] / c.r; return [R.c[0] + (p[0] - c.x) * k, R.c[1] + (p[1] - c.y) * k]; };
   var deg = function (a) { return a * 180 / Math.PI; };
   var cen = function (g) { return [g.b[0] + g.b[2] / 2, g.b[1] + g.b[3] / 2]; };

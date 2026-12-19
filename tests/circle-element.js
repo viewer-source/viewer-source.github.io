@@ -83,7 +83,7 @@ function PAIR(r) {
   var ring = function () { return page.evaluate(function () {
     var c = document.querySelector('#m2-edit-layer .m2-ed-ring'); if (!c) return null;
     var m = c.getScreenCTM(), x = +c.getAttribute('cx'), y = +c.getAttribute('cy');
-    return { c: [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, m.a * +c.getAttribute('r')], sel: !!document.querySelector('#m2-edit-layer .m2-ed-ringsel') }; }); };
+    return { c: [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, m.a * +c.getAttribute('r')], sel: !!document.querySelector('#m2-img .m2-ed-ringsel') }; }); };
   var props = function () { return page.evaluate(function () {   // the circle's Properties as shown
     var B = document.querySelector('#m2-editwin .m2-ed-pcircle'), vis = function (e) { return !!e && !e.hidden && e.getBoundingClientRect().height > 0; };
     if (!vis(B)) return { shown: false, pmap: vis(document.querySelector('#m2-editwin .m2-ed-pmap')) };

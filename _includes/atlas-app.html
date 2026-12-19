@@ -186,6 +186,7 @@ page, so its styles keep the base they were made on).
   :root { --m2-pane-pr: 10px; }   /* the list's room kept before its scrollbar; the line under the icons ends where the tabs' line ends by it */
   @supports selector(::-webkit-scrollbar) { :root { --m2-pane-pr: 0px; --m2-pane-sb: 6px; } #m2-list { scrollbar-gutter: stable; } }   /* the list keeps its 6 px scrollbar's room even when short, so its rows and the tabs' line end in the same place */
   #m2-list, .m2-nav > :is(#m2-infowin, #m2-setwin, #m2-editwin) { padding-right: var(--m2-pane-pr); }   /* Chrome and Safari: the 6 px scrollbar above takes its own room, so the list's rows and the left windows' content run to 1 px before it; Firefox's overlay keeps the 10 px */
+  .m2-nav > #m2-setwin { padding-right: max(var(--m2-pane-pr), 8px); }   /* Settings' boxes, slider and buttons end 8 px before the scrollbar, not against it (Firefox's overlay keeps its 10 px) */
   /* Edit panel on the right (Settings, the Annotations row, which places both): the Edit window in a column of its own after the map, so the list stays
      on the left while editing; the column takes the annotations' place (no annotations open while editing). Its
      separator on its left edge sets its width (--m2-edit-w), kept in the browser */
@@ -608,10 +609,10 @@ page, so its styles keep the base they were made on).
   #m2-edit-layer .m2-ed-ghost { fill: none; stroke: #9aa0a6; stroke-width: 1; stroke-dasharray: 3 2; }
   #m2-edit-layer .m2-ed-ring { fill: none; stroke: none; pointer-events: none; }   /* a circle while editing (circles.js): its place only */
   #m2-edit-layer .m2-ed-ringgap { fill: none; stroke: #a9aeb4; stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; }   /* drawn, never in an image: a grey dashed ring, the space members go on, where its own lines and members leave it uncovered; seen on the grid */
-  #m2-edit-layer .m2-ed-ringsel { fill: none; stroke: #9aa0a6; stroke-opacity: .3; pointer-events: none; }
+  #m2-img .m2-ed-ringsel { fill: none; stroke: #9aa0a6; stroke-opacity: .3; pointer-events: none; }
   #m2-edit-layer .m2-ed-ringlit { fill: none; stroke: #9aa0a6; stroke-opacity: .55; pointer-events: none; }   /* the loop Make a circle would take, while the pointer is on the item (circles.js) */
-  html[data-theme="dark"] #m2-edit-layer .m2-ed-ringsel { stroke-opacity: .42; }   /* Dark: a little brighter on the dark ground (owner) */
-  #m2-edit-layer .m2-ed-ringhov { fill: none; stroke: #9aa0a6; stroke-opacity: .15; pointer-events: none; }   /* the pointer inside a circle not selected */
+  html[data-theme="dark"] #m2-img .m2-ed-ringsel { stroke-opacity: .42; }   /* Dark: a little brighter on the dark ground (owner) */
+  #m2-img .m2-ed-ringhov { fill: none; stroke: #9aa0a6; stroke-opacity: .15; pointer-events: none; }   /* the pointer inside a circle not selected */
   #m2-edit-layer .m2-ed-cdiam { font: 12px Arial, sans-serif; fill: #5f6368; pointer-events: none; }   /* a circle's diameter by the pointer while its handle is dragged (circles.js) */
   #m2-edit-layer .m2-ed-band { fill: none; stroke: #9aa0a6; stroke-width: 1.5; }   /* the area being selected: a solid grey outline, no fill */
   .m2-editing #m2-view { cursor: default; }
@@ -823,8 +824,8 @@ page, so its styles keep the base they were made on).
   .m2-map.m2-more-open .m2-more, .m2-map .m2-more:focus-visible { visibility: visible; }
   .m2-map.m2-more-open .m2-fx { color: transparent; }
   .m2-group > .m2-more { position: absolute; right: 4px; top: 50%; margin-top: -10px; }
-  .m2-group.m2-has-more, .m2-group.m2-link-group { padding-right: 54px; }   /* the arrow, then the ···: the name cut before both, never moving under the pointer */
-  .m2-group.m2-has-more .m2-gx, .m2-group.m2-link-group .m2-gx { right: 28px; }   /* a group of links, with no ···: its arrow in the same column as every heading's */
+  .m2-group.m2-has-more, .m2-group.m2-dots-col { padding-right: 54px; }   /* the arrow, then the ···: the name cut before both, never moving under the pointer */
+  .m2-group.m2-has-more .m2-gx, .m2-group.m2-dots-col .m2-gx { right: 28px; }   /* a group of links, with no ···: its arrow in the same column as every heading's. File extensions off: no heading has the ···, the arrow at the row's end and the name the whole width, as a map's row */
   .m2-group.m2-more-open > .m2-more, .m2-group > .m2-more:focus-visible { visibility: visible; }
   /* with a mouse or trackpad the dots show only under the pointer, not on the whole row: on a map in the extension's
      place (the extension gives way), on a group after the arrow; hidden again once the pointer leaves the
@@ -5157,7 +5158,7 @@ page, so its styles keep the base they were made on).
       movable(g, { group: name });
       g.setAttribute('data-tip', '');   // the list's own hover (listTip): the name, only when cut; the gestures (a second click a moment after the first to rename, a double-click to open or close, drag to move) are learnt, not told
       foldArrow(g, function () { closed[name] = !closed[name]; saveClosed(); }, !own);
-      if (!g.classList.contains('m2-link-group')) { moreButton(g, g); g.classList.add('m2-has-more'); }
+      if (!FORMATS_OFF && !g.classList.contains('m2-link-group')) { moreButton(g, g); g.classList.add('m2-has-more'); }   // the ··· as on the maps' rows: only with the extensions shown, else the menu by the right-click alone
       if (own) g.addEventListener('click', function (e) {   // on the name, as Finder's clicks with nothing selected: a double-click opens or closes, a second click a moment after the first renames
         if (e.target.closest('.m2-gx') || !e.detail) return;   // Enter or Space on the heading: not a click of the mouse's (its arrow keys open and close)
         var arrow = g.querySelector('.m2-gx');
@@ -5265,7 +5266,7 @@ page, so its styles keep the base they were made on).
       var bh = el('button', 'm2-group m2-bin' + (binOpen ? '' : ' m2-shut'), 'Deleted (' + bin.length + ')');
       bh.type = 'button'; bh.setAttribute('data-bin', '1');
       foldArrow(bh, function () { binOpen = !binOpen; }, true);
-      moreButton(bh, bh); bh.classList.add('m2-has-more');   // as every group's heading: the arrow in the same place, its ··· its own menu
+      if (!FORMATS_OFF) { moreButton(bh, bh); bh.classList.add('m2-has-more'); }   // as every group's heading: the arrow in the same place, its ··· its own menu
       box.appendChild(bh);
       if (binOpen) bin.forEach(function (m) {
         var when = new Date(m.binned).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
@@ -5285,7 +5286,7 @@ page, so its styles keep the base they were made on).
     var hitLinks = links.filter(function (l) { return !q || matchMap(q, l); });
     linkGroups(hitLinks).forEach(function (name) {
       if (name) {   // a heading that folds and nothing else (no dragging, no renaming: a link group is not a map group)
-        var g = el('button', 'm2-group m2-link-group' + (!q && closed[name] ? ' m2-shut' : ''), name);   // m2-link-group: the list's menu adds no map to it
+        var g = el('button', 'm2-group m2-link-group' + (FORMATS_OFF ? '' : ' m2-dots-col') + (!q && closed[name] ? ' m2-shut' : ''), name);   // m2-link-group: the list's menu adds no map to it; m2-dots-col: its arrow in the column the other headings' ··· leaves
         g.type = 'button'; g.setAttribute('data-group', name);
         foldArrow(g, function () { closed[name] = !closed[name]; saveClosed(); }, true);
         box.appendChild(g);

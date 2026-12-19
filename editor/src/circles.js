@@ -1015,13 +1015,13 @@ import { livePose, poseNodes, unshift } from './live.js';
       if (!active()) { if (sel >= 0) sel = -1; propsMark([]); return; }
       if (selKey !== mapKey()) { sel = -1; selKey = mapKey(); }   // another map: nothing of the last one selected
       if (sel >= 0 && (shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel)) sel = -1;   // something else selected: let go
-      var L = list();
+      var L = list(), under = [];
       if (sel >= L.length) sel = -1;
       L.forEach(function (c, k) {
         var sh = (drag && drag.as && drag.as[c.id]) || (nDrag && mv && shared.ringAs && shared.ringAs[c.id]);   // a dependent shown carried or fitted again (depGhosts, depPose)
         var C = drag && drag.k === k ? drag.C : sh || circleOf(c), X = sx(C[0]), Yc = sy(C[1]), R = C[2] * V.z;
         var caught = k === snapAt && !(railed1 && railed1.k === k);   // a node coming onto it, not a member sliding on it
-        if (k === sel || caught || k === hov) over.push('<circle class="' + (k === sel || caught ? 'm2-ed-ringsel' : 'm2-ed-ringhov') + '" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>');
+        if (k === sel || caught || k === hov) under.push('<circle class="' + (k === sel || caught ? 'm2-ed-ringsel' : 'm2-ed-ringhov') + '" cx="' + f1(C[0]) + '" cy="' + f1(C[1]) + '" r="' + f1(C[2]) + '" stroke-width="' + f1(Math.max(2 / V.z, 4)) + '"/>');   // the band behind the members and lines, 4 units wide
         over.push('<circle class="m2-ed-ring" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');   // the whole circle, not drawn (its place, read by the tests)
         var pz = shared.poseNow, shown = !!pz && c.m.some(function (id) { var i = idx()[id]; return i != null && !!pz[i]; });   // its members posed where the circle is shown: its gaps between them there
         ringGaps(c, k, C, ((drag && drag.k === k) || !!sh) && !shown).forEach(function (g) {   // drawn only where no line of its own and no member covers it
@@ -1038,7 +1038,25 @@ import { livePose, poseNodes, unshift } from './live.js';
       });
       if (lit && !document.querySelector('.m2-cx')) lit = null;   // the menu gone: nothing lit
       if (lit) { var ix0 = idx(); lit.forEach(function (id) { var i = ix0[id]; if (i == null) return; var bb = boxOf(i), o = 3; over.push('<rect class="m2-ed-ringlit" data-n="' + id + '" x="' + f1(sx(bb[0]) - o) + '" y="' + f1(sy(bb[1]) - o) + '" width="' + f1(bb[2] * V.z + 2 * o) + '" height="' + f1(bb[3] * V.z + 2 * o) + '" rx="3" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>'); }); }
+      putUnder(under);
       propsMark(L);
+    }
+    // the bands of marks() put into the drawing itself, in map units: above the compartments and the picture behind the
+    // map, under every node and line, so the members sit on the band as on a rail; taken out at every paint (core.js paint)
+    function putUnder(under) {
+      var pic = V.img, g = under.length && pic && pic.querySelector && pic.querySelector('g[transform]');
+      if (!g) return;
+      var bg = {};
+      nodes2.forEach(function (n) { if ((n.comp || n.kids.length) && n.shape.kind !== 'Complex') bg[n.id] = 1; });   // a compartment, or a holder that is not a complex
+      var at = null;
+      for (var e = g.firstElementChild; e; e = e.nextElementSibling) {
+        var n = e.getAttribute('data-n'), ed = e.getAttribute('data-e');
+        if (ed != null || (n != null && !bg[n.split('|')[0]])) { at = e; break; }
+      }
+      var u = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      u.setAttribute('class', 'm2-ed-under'); u.setAttribute('aria-hidden', 'true');
+      u.innerHTML = under.join('');
+      g.insertBefore(u, at);
     }
     // Properties of the selected circle (point 2): its own block after the editor's Properties, in its markup, so the
     // Edit window's style holds; Diameter typed (Enter or leaving the field, Esc puts it back), Smallest shown

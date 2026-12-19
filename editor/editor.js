@@ -27429,7 +27429,7 @@
       p.docs = [{ text: g, doc: d0 }];
       p.drawn = Promise.resolve();
       if (el === V.img && el.tagName.toLowerCase() === "svg" && el.querySelector("[data-e]")) {
-        el.querySelectorAll(".m2-ed-copy").forEach(function(x) {
+        el.querySelectorAll(".m2-ed-copy, .m2-ed-under").forEach(function(x) {
           x.remove();
         });
         el.querySelectorAll("[data-n],[data-e]").forEach(function(x) {
@@ -29646,6 +29646,9 @@
     if (V.img && V.img.querySelectorAll) {
       V.img.querySelectorAll(".m2-ed-blue").forEach(function(x) {
         x.classList.remove("m2-ed-blue");
+      });
+      V.img.querySelectorAll(".m2-ed-under").forEach(function(x) {
+        x.remove();
       });
     }
     gridPaint();
@@ -33100,13 +33103,13 @@
       selKey = mapKey();
     }
     if (sel >= 0 && (shared.selN.length || shared.selE.length || shared.selP.length || shared.svSel)) sel = -1;
-    var L = list2();
+    var L = list2(), under2 = [];
     if (sel >= L.length) sel = -1;
     L.forEach(function(c, k) {
       var sh = drag2 && drag2.as && drag2.as[c.id] || drag && mv && shared.ringAs && shared.ringAs[c.id];
       var C = drag2 && drag2.k === k ? drag2.C : sh || circleOf(c), X = sx(C[0]), Yc = sy(C[1]), R = C[2] * V.z;
       var caught2 = k === snapAt && !(railed1 && railed1.k === k);
-      if (k === sel || caught2 || k === hov) over.push('<circle class="' + (k === sel || caught2 ? "m2-ed-ringsel" : "m2-ed-ringhov") + '" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>');
+      if (k === sel || caught2 || k === hov) under2.push('<circle class="' + (k === sel || caught2 ? "m2-ed-ringsel" : "m2-ed-ringhov") + '" cx="' + f1(C[0]) + '" cy="' + f1(C[1]) + '" r="' + f1(C[2]) + '" stroke-width="' + f1(Math.max(2 / V.z, 4)) + '"/>');
       over.push('<circle class="m2-ed-ring" cx="' + f1(X) + '" cy="' + f1(Yc) + '" r="' + f1(R) + '"/>');
       var pz = shared.poseNow, shown2 = !!pz && c.m.some(function(id) {
         var i = idx()[id];
@@ -33141,7 +33144,29 @@
         over.push('<rect class="m2-ed-ringlit" data-n="' + id + '" x="' + f1(sx(bb[0]) - o) + '" y="' + f1(sy(bb[1]) - o) + '" width="' + f1(bb[2] * V.z + 2 * o) + '" height="' + f1(bb[3] * V.z + 2 * o) + '" rx="3" stroke-width="' + f1(Math.max(2, 3 * V.z)) + '"/>');
       });
     }
+    putUnder(under2);
     propsMark(L);
+  }
+  function putUnder(under2) {
+    var pic = V.img, g = under2.length && pic && pic.querySelector && pic.querySelector("g[transform]");
+    if (!g) return;
+    var bg = {};
+    nodes2.forEach(function(n2) {
+      if ((n2.comp || n2.kids.length) && n2.shape.kind !== "Complex") bg[n2.id] = 1;
+    });
+    var at2 = null;
+    for (var e = g.firstElementChild; e; e = e.nextElementSibling) {
+      var n = e.getAttribute("data-n"), ed = e.getAttribute("data-e");
+      if (ed != null || n != null && !bg[n.split("|")[0]]) {
+        at2 = e;
+        break;
+      }
+    }
+    var u = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    u.setAttribute("class", "m2-ed-under");
+    u.setAttribute("aria-hidden", "true");
+    u.innerHTML = under2.join("");
+    g.insertBefore(u, at2);
   }
   var blk;
   var note3;

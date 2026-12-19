@@ -4,6 +4,9 @@
 //   2. The pointer on a long name's end: nothing shown, the name as at rest.
 //   3. The right-click on that row opens its menu; Escape closes it.
 //   4. Extensions shown: the ··· in the extension's place under the pointer, the name unchanged by it.
+//   5. Extensions hidden: no ··· on any folder's heading either, every heading's arrow at the row's end and its name
+//      cut only before the arrow; the right-click on a heading opens its menu.
+//   6. Extensions shown: every folder's heading but a group of links has its ···, the arrows in one column.
 //   No script error.
 //   node tests/list-more-name.js [base address]   PAGE=<built page> serves a page with the working tree's atlas-app.html
 var { chromium } = require('playwright'), fs = require('fs');
@@ -38,6 +41,16 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
   var menu = await page.$('.m2-cx');
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   ok('3. the right-click opens the row\'s menu; Escape closes it', !!menu && !(await page.$('.m2-cx')));
+  var heads = function (page) {
+    return page.$$eval('#m2-list .m2-group', function (l) { return l.filter(function (g) { return g.offsetParent && g.querySelector('.m2-gx'); }).map(function (g) { var r = g.getBoundingClientRect(), a = g.querySelector('.m2-gx').getBoundingClientRect(); return { name: g.getAttribute('data-group') || g.textContent, dots: !!g.querySelector('.m2-more'), link: g.classList.contains('m2-link-group'), gap: Math.round(r.right - a.right), pad: parseFloat(getComputedStyle(g).paddingRight) }; }); });
+  };
+  var h5 = await heads(page);
+  ok('5. extensions hidden: no ··· on a folder\'s heading, the arrow at the row\'s end, the name up to it', h5.length > 0 && h5.every(function (h) { return !h.dots && h.gap < 8 && h.pad === 30; }), JSON.stringify(h5.filter(function (h) { return h.dots || h.gap >= 8 || h.pad !== 30; }).slice(0, 3)));
+  var gh = await page.$('#m2-list .m2-group[data-group]:not(.m2-link-group)');
+  if (gh) { await gh.scrollIntoViewIfNeeded(); await gh.click({ button: 'right' }); await page.waitForTimeout(250); }
+  var gm = await page.$('.m2-cx');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  ok('5. the right-click on a folder\'s heading opens its menu', !!gh && !!gm);
   await page.context().close();
 
   page = await mk(false);
@@ -49,6 +62,8 @@ var base = process.argv[2] || 'https://viewer-source.github.io/';
     var w1 = await nameRight(page, k), op = await page.evaluate(function (k) { return getComputedStyle(document.querySelectorAll('#m2-list .m2-map')[k].querySelector('.m2-more')).opacity; }, k);
     ok('4. extensions shown: ··· in the extension\'s place, the name unchanged', op === '1' && Math.abs(w1.name - w0.name) < 0.5, JSON.stringify([w0, w1, op]));
   }
+  var h6 = await heads(page);
+  ok('6. extensions shown: every folder\'s heading but a group of links has its ···, the arrows in one column', h6.length > 0 && h6.every(function (h) { return h.dots === !h.link && h.gap === h6[0].gap && h.gap > 20; }), JSON.stringify(h6.filter(function (h) { return h.dots !== !h.link || h.gap !== h6[0].gap || h.gap <= 20; }).slice(0, 3)));
   ok('no script error', errs.length === 0, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');

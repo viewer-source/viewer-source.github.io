@@ -62,7 +62,7 @@ var MAP = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sbgn xmlns=\"http://sbgn
     var g = document.querySelector('#m2-img [data-e="r1"]');
     if (g && g.style.display === 'none' && g.nextElementSibling && g.nextElementSibling.classList.contains('m2-ed-copy')) g = g.nextElementSibling;
     var q = g && g.querySelector('path'), m = q && q.getScreenCTM(), rc = document.querySelector('#m2-edit-layer .m2-ed-ring');
-    return { band: !!document.querySelector('#m2-edit-layer .m2-ed-ringsel'), len: q ? q.getTotalLength() * Math.hypot(m.a, m.b) : -1, half: Math.PI * rc.getScreenCTM().a * +rc.getAttribute('r') };
+    return { band: !!document.querySelector('#m2-img .m2-ed-ringsel'), len: q ? q.getTotalLength() * Math.hypot(m.a, m.b) : -1, half: Math.PI * rc.getScreenCTM().a * +rc.getAttribute('r') };
   }); };
   var d1 = await held('1. 5-methyl-THF toward MTHFR\'s process, held clear of its square', 'mthf5', 'p2', -60, 'mthf5', 11, during);
   ok('5. no band over the whole circle while its member slides', d1 && !d1.band);

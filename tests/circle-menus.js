@@ -42,7 +42,7 @@ var base = argv[0] || 'https://viewer-source.github.io/', local = argv[1];
   var has = function (items, w) { return items.some(function (t) { return t.indexOf(w) === 0; }); };
   var away = async function () { await page.keyboard.press('Escape'); var C = await ring(); await page.mouse.click(C[0] + C[2] + 300, C[1] - C[2] - 30); await page.waitForTimeout(300); };
   // 1.
-  var ringSel = function () { return page.evaluate(function () { return !!document.querySelector('#m2-edit-layer .m2-ed-ringsel'); }); };
+  var ringSel = function () { return page.evaluate(function () { return !!document.querySelector('#m2-img .m2-ed-ringsel'); }); };
   var P = await onLine('a8', 0.5);
   await page.mouse.click(P[0], P[1], { button: 'right' }); await page.waitForTimeout(400);
   var L = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.m2-cx button'), function (b) { return b.textContent.trim(); }); });

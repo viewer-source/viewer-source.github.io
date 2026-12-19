@@ -88,7 +88,7 @@ var dataArg = process.argv.filter(function (a) { return /^--data=/.test(a); })[0
     var lineId = await page.evaluate(function () { return Object.keys(window.m2EditOwnLines())[0]; });
     P = await page.evaluate(function (id) { var p = document.querySelector('#m2-img [data-e="' + id + '"] path'), q = p.getPointAtLength(p.getTotalLength() * 0.5), m = p.getScreenCTM(); return [m.a * q.x + m.c * q.y + m.e, m.b * q.x + m.d * q.y + m.f]; }, lineId);
     await page.mouse.click(P[0], P[1]); await page.waitForTimeout(700);
-    ok(fmt + '5. the circle selected', await page.evaluate(function () { return !!document.querySelector('#m2-edit-layer .m2-ed-ringsel'); }));
+    ok(fmt + '5. the circle selected', await page.evaluate(function () { return !!document.querySelector('#m2-img .m2-ed-ringsel'); }));
     var box0 = await page.evaluate(function () { var r = document.querySelector('#m2-img [data-n="orn"]').getBoundingClientRect(); return [r.left, r.top]; });
     await page.keyboard.press('ArrowRight'); await page.waitForTimeout(400);
     ok(fmt + '5. ArrowRight: the same map still open', (await mapId()) === id0);
@@ -101,14 +101,14 @@ var dataArg = process.argv.filter(function (a) { return /^--data=/.test(a); })[0
     ok(fmt + '5. its members moved with it', box1[1] - box0[1] > 5, JSON.stringify([box0, box1]));
     ok(fmt + '5. the presses one undo step, back byte for byte', await undoTo(1));
     // 7. what you select is what you copy (piece 4b): the circle selected alone copied as itself, no members
-    var pickRing = async function () { await away(); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(700); return page.evaluate(function () { return !!document.querySelector('#m2-edit-layer .m2-ed-ringsel'); }); };
+    var pickRing = async function () { await away(); await page.mouse.click(P[0], P[1]); await page.waitForTimeout(700); return page.evaluate(function () { return !!document.querySelector('#m2-img .m2-ed-ringsel'); }); };
     ok(fmt + '7. the circle selected', await pickRing());
     await key(M + '+c'); await key(M + '+v');
     L = await circles();
     var st7 = L[1] ? L[1].x - C0.x : 0;
     ok(fmt + '7. Cmd+C, Cmd+V: an empty circle one grid step right and down', L.length === 2 && L[1].m.length === 0 && st7 > 0 && Math.abs(L[1].y - C0.y - st7) < 0.01 && L[1].r === C0.r && JSON.stringify(L[0]) === JSON.stringify(C0), JSON.stringify(L));
     ok(fmt + '7. no glyph copied', glyphs(await text()) === G0);
-    ok(fmt + '7. the pasted circle selected', await page.evaluate(function () { return !!document.querySelector('#m2-edit-layer .m2-ed-ringsel'); }));
+    ok(fmt + '7. the pasted circle selected', await page.evaluate(function () { return !!document.querySelector('#m2-img .m2-ed-ringsel'); }));
     await key(M + '+v');
     L = await circles();
     ok(fmt + '7. Cmd+V again: one step further', L.length === 3 && L[2].m.length === 0 && Math.abs(L[2].x - C0.x - 2 * st7) < 0.01 && Math.abs(L[2].y - C0.y - 2 * st7) < 0.01, JSON.stringify(L));
