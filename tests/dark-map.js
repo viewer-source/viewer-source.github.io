@@ -10,7 +10,7 @@ var { chromium } = require('playwright'), fs = require('fs'), os = require('os')
 require('./lib/show-hidden.js');
 var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
 var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
-var CD = 'test-glycolysis-celldesigner', SB = 'test-glycolysis-sbgn', GROUND = 'rgb(43, 45, 49)', INK = 'rgb(227, 228, 230)';
+var CD = 'test-glycolysis-celldesigner', SB = 'test-glycolysis-sbgn', GROUND = 'rgb(43, 45, 49)', INK = 'rgb(236, 237, 239)';
 function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer changed since HEAD (REV)
   var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];
   d.split(/\n(?=@@ )/).slice(1).forEach(function (h) {
@@ -164,7 +164,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   // what leaves the page while editing in Dark: the map's
   // file and the drawing its SVG and PNG downloads are made from, as the editor holds them, carry no mark and no dark colour
   var out = await q(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? { text: n.text, ed: n.ed || '', svg: n.svg || '' } : null; });
-  var clean = function (t) { return !/data-dk|--dkh|--dkp|#2b2d31|#e3e4e6/i.test(t); };
+  var clean = function (t) { return !/data-dk|--dkh|--dkp|#2b2d31|#ecedef/i.test(t); };
   ok('editing in Dark: the map\'s file and the drawing its downloads are made from carry nothing of the dark window',
     out && out.text && out.svg && clean(out.text) && clean(out.ed) && clean(out.svg), out ? [out.text.length, out.svg.length].join(' ') : 'nothing');
   // a drag moves a node in place: a shape put into the drawing is marked within a frame

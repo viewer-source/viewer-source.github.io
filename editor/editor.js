@@ -24758,7 +24758,7 @@
     while (s * V.z < 6) s *= 2;
     var a = s * V.z, ox = V.tx - x0 * V.z, oy = V.ty - y0 * V.z;
     var dk = document.documentElement.getAttribute("data-theme") === "dark";
-    [[dk ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.07)", 1], [dk ? "rgba(255,255,255,.11)" : "rgba(0,0,0,.13)", 0]].forEach(function(t) {
+    [[dk ? "rgba(255,255,255,.09)" : "rgba(0,0,0,.07)", 1], [dk ? "rgba(255,255,255,.16)" : "rgba(0,0,0,.13)", 0]].forEach(function(t) {
       c.strokeStyle = t[0];
       c.beginPath();
       [[ox, W, cw, true], [oy, H2, ch, false]].forEach(function(A) {
