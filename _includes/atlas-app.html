@@ -744,8 +744,6 @@ page, so its styles keep the base they were made on).
   /* groups inside groups: 12 px a level (--m2-lv, the level under the top), headings and maps alike */
   .m2-group { display: block; width: calc(100% - var(--m2-lv, 0) * 12px); margin-left: calc(var(--m2-lv, 0) * 12px); text-align: left; font: inherit; font-size: 14px; font-weight: 400; color: var(--m2-text); background: none; border: 0; border-radius: var(--m2-row-radius); position: relative; padding: 4px 30px 4px calc(var(--m2-row-pad) + 1px); margin-top: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }   /* one row, as a map's: a long name cut with an ellipsis; flex: none, as the list is a flex column and a box that hides its overflow may otherwise shrink to nothing */   /* position and the right padding: the arrow centred on the row, as far from its end as from its top and bottom, the name cut before it */
   .m2-group:first-child { margin-top: 0; }
-  .m2-group.m2-hid { display: flex; padding-right: var(--m2-row-pad); cursor: default; }   /* a hidden group's heading: the word hidden at its right edge, as a row's file kind */
-  .m2-group.m2-hid .m2-fx { flex: none; margin-left: auto; padding-left: 8px; font-size: 12px; color: var(--m2-sign); }
   /* a group or a map dragged into another place : faint while it moves, a line
      where it goes */
   .m2-moving { opacity: 0.4; }
@@ -2753,7 +2751,7 @@ page, so its styles keep the base they were made on).
       items = wi.top.concat(ow && !siteRowOf(ow) ? [['Open in GitHub', function () { setHeld(null); setSpace('mine'); go(ow.id); }]] : []);
       items.mapItems = items.length; last = wi.last;
     }
-    var one = dm && !(picked.length > 1 && picked.indexOf(dm.id) >= 0), grp = !row && !inBin && e.target.closest('.m2-group:not(.m2-link-group):not(.m2-hid)');   // a hidden group's heading: the list's own menu, nothing done to the group
+    var one = dm && !(picked.length > 1 && picked.indexOf(dm.id) >= 0), grp = !row && !inBin && e.target.closest('.m2-group:not(.m2-link-group)');
     // Keep for offline: on one map after its downloads (both take the map to this device); on a group or the list a group of its own
     var off = one ? offItems(dm) : !row && !inBin && !e.target.closest('.m2-link-group') ? offItems(null, grp ? grp.dataset.group : null) : [];   // a group of links keeps nothing
     if (one && mapDownloads) {
@@ -2778,7 +2776,7 @@ page, so its styles keep the base they were made on).
     items = items.concat(last);   // the editor's last entries (Delete map, Delete forever) under everything else
     if (!items.length) { if (inBin) e.preventDefault(); return; }   // an empty Deleted: no menu, not the browser's either
     e.preventDefault();
-    var lid = inBin ? (row ? 'list-deleted-map' : 'list-deleted-head') : row ? (picked.length > 1 && picked.indexOf(row.dataset.id) >= 0 ? 'list-several' : 'list-map') : e.target.closest('.m2-group:not(.m2-hid)') ? 'list-group' : 'list-empty';   // which of the list's menus, for the reader's order (menuArrange)
+    var lid = inBin ? (row ? 'list-deleted-map' : 'list-deleted-head') : row ? (picked.length > 1 && picked.indexOf(row.dataset.id) >= 0 ? 'list-several' : 'list-map') : e.target.closest('.m2-group') ? 'list-group' : 'list-empty';   // which of the list's menus, for the reader's order (menuArrange)
     listMenu(e.clientX, e.clientY, items, lid);
   });
   // [name, action, greyed, key shown beside it, submenu] or null for a line. An item with a submenu (a list of groups
@@ -4303,6 +4301,10 @@ page, so its styles keep the base they were made on).
   var HIDE = ({{ include.hide | jsonify }} || '').split(',').map(function (n) { return n.trim(); }).filter(Boolean);
   var showHidden = (function () { try { return localStorage.getItem('atlas-show-hidden') === '1'; } catch (e) { return false; } })();   // set by the browser tests (tests/lib/show-hidden.js)
   function hiddenHere(m) { return !showHidden && !m.mine && HIDE.indexOf(m.group || '') >= 0; }
+  function firstMap() {   // the map shown when none is asked for: the first listed (development mode: of an open group), never a hidden group's
+    var c = maps.filter(function (x) { return !hiddenHere(x); });
+    return (DEV && c.filter(function (x) { return !closed[x.group]; })[0]) || c[0] || maps[0];
+  }
   // Groups inside groups: a group is a path, "A/B/C" (a name with no slash a group at the top), any depth. A group's
   // maps come first under its heading, then the groups inside it; a group and all it holds stand together
   function gUp(p) { var k = p.lastIndexOf('/'); return k < 0 ? '' : p.slice(0, k); }   // the group holding p ('' the top)
@@ -5148,17 +5150,16 @@ page, so its styles keep the base they were made on).
     if (q) loadIndex();
     // a search matches the list name, the full title or the group name
     var two = twoSpaces(), cm = chosen || current;
-    var openHid = function (m) { return !!cm && (m === cm || (isHeld(cm) && m.id === held.site)); };   // a hidden group's map while it is open: its row, under its group's heading marked hidden, so the list shows where it is
-    var live = maps.filter(function (m) { return !m.binned && (!hiddenHere(m) || openHid(m)); });   // Deleted drawn apart, at the end
+    var live = maps.filter(function (m) { return !m.binned && !hiddenHere(m); });   // Deleted drawn apart, at the end; a hidden group's map never listed, also while it is shown (opened by its address: no row lit)
     if (cm && tabKept !== cm.id) tabKept = null;   // another map shown: the list follows it again
     if (two && cm && !cm.binned) toSiteRow(cm);
-    if (two && cm && !cm.binned && tabKept === null) { setSpace(inMine(cm) && !isHeld(cm) ? 'mine' : 'site'); keepLast(space, isHeld(cm) ? held.site : cm.id); }   // the list follows the map shown (also once the private maps arrive after it), kept as its space's last
+    if (two && cm && !cm.binned && tabKept === null) { setSpace(inMine(cm) && !isHeld(cm) ? 'mine' : 'site'); if (!hiddenHere(cm)) keepLast(space, isHeld(cm) ? held.site : cm.id); }   // the list follows the map shown (also once the private maps arrive after it), kept as its space's last
     var inSite = two && space === 'site';
     if (two) {
       live = live.filter(function (m) { return inSite ? !inMine(m) : inGitHub(m); });
       if (inSite) {   // the public versions among the site's maps, each in its group, the groups in the order the site lists them: by their first map's number (index.json sorted by order:, as visitors see it)
         var gAt = {}, gFirst = {};
-        live = live.concat(siteVerList.filter(function (m) { return !hiddenHere(m) || openHid(m); }));
+        live = live.concat(siteVerList.filter(function (m) { return !hiddenHere(m); }));
         live.forEach(function (m, i) { var g = m.group || '', n = webOrderOf(m); if (!(g in gAt)) gAt[g] = i; if (!(g in gFirst) || n < gFirst[g]) gFirst[g] = n; });
         live = treeSort(live.map(function (m, i) { var g = m.group || ''; return [gFirst[g], gAt[g], webOrderOf(m), i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]; }).map(function (r) { return r[4]; }));
         webLive = live.map(function (m) { return m.id; });
@@ -5174,7 +5175,7 @@ page, so its styles keep the base they were made on).
             if (s[0] === 'mine') setHeld(null);   // a map edited in Website: GitHub shows it as its own row
             setSpace(s[0]);
             var cur = chosen || current, here = function (m) { return s[0] === 'mine' ? inGitHub(m) : !inMine(m); };
-            var cand = cur && here(cur) ? [] : maps.concat(s[0] === 'site' ? siteVerList : []).filter(function (m) { return !m.binned && here(m); });
+            var cand = cur && here(cur) ? [] : maps.concat(s[0] === 'site' ? siteVerList : []).filter(function (m) { return !m.binned && !hiddenHere(m) && here(m); });   // a hidden group's map never opened by a switch (its address alone opens it)
             var to = cand.filter(function (m) { return m.id === spaceLast[s[0]]; })[0] || cand[0];
             if (to) go(to.id);
             else { tabKept = cur ? cur.id : null; buildList(document.getElementById('m2-search').value, !(cur && here(cur))); }   // the map shown has its row in this tab too: the list brought to its row; a tab with no map to open (GitHub empty, its Deleted in sight): kept while the map shown stays the same
@@ -5195,10 +5196,6 @@ page, so its styles keep the base they were made on).
       var g = el('button', 'm2-group' + (shut ? ' m2-shut' : ''), gLeaf(name));   // the last part of its path; data-group the whole
       g.type = 'button';
       g.style.setProperty('--m2-lv', gDepth(name) - 1);
-      if (!showHidden && HIDE.indexOf(name) >= 0) {   // a hidden group, shown only for the map open in it: its name and the word hidden, nothing to fold, move, rename or act on (no data-group, so no group's menu, drop or paste finds it)
-        g.classList.add('m2-hid'); g.appendChild(el('span', 'm2-fx', 'hidden')); g.setAttribute('data-tip', '');
-        return box.appendChild(g);
-      }
       g.setAttribute('data-group', name);
       if (folderAt === name) g.classList.add('m2-linked');   // the folder a link opened, while its maps are shown
       var mg = !!own && own.isGroup(name);
@@ -5590,7 +5587,7 @@ page, so its styles keep the base they were made on).
         if (!privWait) privWait = setTimeout(function () { privIn = true; if (!chosen) route(); }, 10000);
         return buildList(document.getElementById('m2-search').value);
       }
-      var to = fm || (DEV && maps.filter(function (x) { return !closed[x.group]; })[0]) || maps[0];
+      var to = fm || firstMap();
       if (!to) { editorIn(); return m2Shown(); }
       folderAt = fm ? fq : null; folderMiss = fm ? null : { name: fq, at: to.id };
       if (fm) { listGroups().forEach(function (n) { if (gIn(fq, n)) closed[n] = false; else if (!gIn(n, fq)) closed[n] = true; }); saveClosed(); }
@@ -5601,7 +5598,7 @@ page, so its styles keep the base they were made on).
       return;
     }
     var h0 = location.hash.slice(1), ia = idAddr(h0), byIdA = ia && !byId[h0] && !byId[akaOf[h0]] ? byId[idOf[ia.id]] : null;   // an address with a short ID
-    var m = (spacesFlow() && siteVers[h0]) || byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]] || byIdA || (DEV && maps.filter(function (x) { return !closed[x.group]; })[0]) || maps[0];
+    var m = (spacesFlow() && siteVers[h0]) || byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]] || byIdA || firstMap();
     if (!m) { editorIn(); return m2Shown(); }   // no map to wait for
     // a reader's own map named in the address after a reload (own.js's ids start mine-): their maps are read first, never
     // the first map shown for a moment meanwhile; the editor may start only once the style is in, after
@@ -6680,7 +6677,7 @@ page, so its styles keep the base they were made on).
       if (ha && (!was || was !== ha)) return route();
       if (held && was === held.site && byId[held.own]) return route();   // a map edited in Website, reloaded: shown as edited once its file is read
       if (was && !byId[was] && wasOwn && byId[wasOwn.id] && byId[wasOwn.id].binned) return go(wasOwn.id);   // a Website row deleted while shown: its map in Deleted, the tab kept (route)
-      if (was && !byId[was] && maps[0]) return go(maps[0].id);
+      if (was && !byId[was] && firstMap()) return go(firstMap().id);
       var m = current && byId[current.id];
       if (m && (m.mine || m.priv) && ver(m) !== ver(current)) show(m, true);   // its new version on screen (the old addresses are let go)
       buildList(document.getElementById('m2-search').value);

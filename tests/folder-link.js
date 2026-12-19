@@ -9,7 +9,7 @@
 //   3. a map outside opened: no heading marked
 //   4. a folder no map is in: a map shown, the line under the title
 //   5. the right-click on a heading offers Copy link, which copies the folder's link
-//   6. a hidden folder (Tests) by its link: one of its maps lit under its hidden heading
+//   6. a hidden folder (Tests) by its link: one of its maps shown, nothing of the folder listed, no row lit
 //   node tests/folder-link.js [base address] [--local]
 // --local: the viewer of the working tree routed into the live page
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process');
@@ -43,7 +43,7 @@ function viewerHunks() {
       return { hash: location.hash, on: on ? on.dataset.group : null, onId: on && on.dataset.id, linked: lk ? lk.dataset.group : null,
         linkedTop: lk ? Math.round(lk.getBoundingClientRect().top - lb.getBoundingClientRect().top) : null, atEnd: lb.scrollTop >= lb.scrollHeight - lb.clientHeight - 1, shut: shut,
         line: document.getElementById('m2-mapid').hidden ? '' : document.getElementById('m2-mapid').textContent,
-        hid: !!lb.querySelector('.m2-group.m2-hid') };
+        tests: lb.querySelectorAll('.m2-group[data-group="Tests"], .m2-map[data-group="Tests"]').length, title: document.title };
     });
   };
   var open = async function (h) { await page.goto('about:blank'); await page.goto(base + h); await page.waitForSelector('#m2-list .m2-map', { timeout: 30000 }); await page.waitForTimeout(3000); return state(); };
@@ -70,7 +70,7 @@ function viewerHunks() {
   var clip = await page.evaluate(function () { return navigator.clipboard.readText(); });
   ok('5. it copies the folder\'s link', clip === base.split('#')[0].split('?')[0] + '#folder=' + enc('SBGN samples - figures in papers'), clip);
   s = await open('#folder=Tests');
-  ok('6. a hidden folder: one of its maps lit under its hidden heading', s.on === 'Tests' && s.hid, s);
+  ok('6. a hidden folder by its link: one of its maps shown, nothing of it listed, no row lit', /#test-|#[0-9a-z]{6}/.test(s.hash) && !s.onId && !s.tests, s);
   ok('no script error', !errs.length, errs);
   await b.close();
   console.log(bad ? bad + ' WRONG' : 'all ok');
