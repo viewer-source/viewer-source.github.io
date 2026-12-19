@@ -3053,6 +3053,11 @@ page, so its styles keep the base they were made on).
       e.preventDefault();
     }, { passive: false });
   });
+  // a free message window (editor/src/say.js choose with free, siteAsk) closes on a press beside it: told from here, the
+  // page's first listener, as the editor's own press handlers stop the press before a later one would see it
+  window.addEventListener('pointerdown', function (e) {
+    document.querySelectorAll('.m2-me-veil.m2-say-free').forEach(function (v) { if (!v.contains(e.target)) v.dispatchEvent(new CustomEvent('m2-beside')); });
+  }, true);
   // a message window or a menu's veil over the page: the wheel moves the window's own text when it scrolls, never the page behind
   document.addEventListener('wheel', function (e) {
     var veil = e.target.closest && e.target.closest('.m2-me-veil');
@@ -6523,18 +6528,18 @@ page, so its styles keep the base they were made on).
         if (e.key === 'Escape' && document.querySelectorAll('.m2-me-veil:not(.m2-say-free), .m2-cx').length) return;   // a window or menu over it takes its own Escape
         e.stopImmediatePropagation(); if (e.key === 'Escape') { e.preventDefault(); close(); }
       };
-      var beside = function (e) { if (!w.contains(e.target)) { was = null; close(); } };
+      var beside = function () { was = null; close(); };
       var moved = function () { if (location.hash !== at) { was = null; close(); } };
       var close = function () {
         if (!veil.isConnected) return;
         var r = tick.getBoundingClientRect();
         veil.remove(); window.removeEventListener('keydown', key, true);
-        document.removeEventListener('pointerdown', beside, true); removeEventListener('hashchange', moved);
+        removeEventListener('hashchange', moved);
         if (was && was.isConnected && was.focus) was.focus();
         if (cb.checked) remindNote(r);
       };
       x.addEventListener('click', close);
-      document.addEventListener('pointerdown', beside, true); addEventListener('hashchange', moved);
+      veil.addEventListener('m2-beside', beside); addEventListener('hashchange', moved);
       window.addEventListener('keydown', key, true);
     }
     if (window.MutationObserver) new MutationObserver(function () { var e = grid.classList.contains('m2-editing') + '/' + grid.classList.contains('m2-ed-between'); if (e !== keepEd) { keepEd = e; keepBar(); } }).observe(grid, { attributes: true, attributeFilter: ['class'] });   // editing on or off: the bar follows

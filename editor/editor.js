@@ -10802,10 +10802,7 @@
         if (!veil.isConnected) return;
         veil.remove();
         window.removeEventListener("keydown", key, true);
-        if (o.free) {
-          document.removeEventListener("pointerdown", beside, true);
-          window.removeEventListener("hashchange", moved);
-        }
+        if (o.free) window.removeEventListener("hashchange", moved);
         if (was && was.isConnected && was.focus) {
           was.focus(byKey ? void 0 : { focusVisible: false });
           if (!byKey && was.matches && was.matches(":focus-visible") && was.blur) was.blur();
@@ -10847,11 +10844,9 @@
         }
       });
       window.addEventListener("keydown", key, true);
-      var beside = function(e) {
-        if (!w.contains(e.target)) {
-          was = null;
-          close(!o.no);
-        }
+      var beside = function() {
+        was = null;
+        close(!o.no);
       };
       var at2 = location.hash, moved = function() {
         if (location.hash !== at2) {
@@ -10860,7 +10855,7 @@
         }
       };
       if (o.free) {
-        document.addEventListener("pointerdown", beside, true);
+        veil.addEventListener("m2-beside", beside);
         window.addEventListener("hashchange", moved);
       } else yes.focus();
     });

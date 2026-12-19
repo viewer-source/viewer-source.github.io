@@ -27,7 +27,7 @@ function win(o) {
     var close = function (a) {
       if (!veil.isConnected) return;
       veil.remove(); window.removeEventListener('keydown', key, true);
-      if (o.free) { document.removeEventListener('pointerdown', beside, true); window.removeEventListener('hashchange', moved); }
+      if (o.free) window.removeEventListener('hashchange', moved);
       if (was && was.isConnected && was.focus) {
         was.focus(byKey ? undefined : { focusVisible: false });
         if (!byKey && was.matches && was.matches(':focus-visible') && was.blur) was.blur();   // a browser without that option: no focus at all after a click
@@ -49,9 +49,9 @@ function win(o) {
     window.addEventListener('keydown', key, true);
     // free: the page stays in use behind it (CSS .m2-say-free lets presses through); a press beside it closes it and goes
     // on to what it was on, and another map shown closes it, as it spoke of the map before
-    var beside = function (e) { if (!w.contains(e.target)) { was = null; close(!o.no); } };
+    var beside = function () { was = null; close(!o.no); };   // told by the page's first press listener (atlas-app.html), before the editor's own stop the press
     var at = location.hash, moved = function () { if (location.hash !== at) { was = null; close(!o.no); } };
-    if (o.free) { document.addEventListener('pointerdown', beside, true); window.addEventListener('hashchange', moved); }
+    if (o.free) { veil.addEventListener('m2-beside', beside); window.addEventListener('hashchange', moved); }
     else yes.focus();
   });
 }
