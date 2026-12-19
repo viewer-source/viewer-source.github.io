@@ -139,7 +139,7 @@
     return keptLinks(bags.filter(function (b) { return b[2].length; }));
   }
   function styles(model, lay) {
-    // Render: glyph id or glyph type -> its style's fill, stroke, stroke-width and font-size, from its first shape
+    // Render: glyph id or glyph type -> its style's fill, stroke, stroke-width, font-size and text colour, from its first shape
     // where the shape sets them (what is drawn), else from the style's group; the layout's own styles over the global ones
     var defs = new Map(), byId = new Map(), byType = new Map();
     all(model, 'listOfGlobalRenderInformation').concat(all(lay, 'listOfRenderInformation')).forEach(function (ri) {
@@ -147,8 +147,10 @@
       all(ri, 'style').forEach(function (st) {
         var g = kid(st, 'g');
         if (!g) return;
-        var shape = elems(g)[0] || null, v = {};
+        var shape = elems(g)[0] || null, v = {}, tx = kid(g, 'text');
         ['fill', 'stroke', 'stroke-width', 'font-size'].forEach(function (k) { var x = attr(shape, k) || attr(g, k); if (x) v[k] = x; });
+        var ts = attr(tx, 'stroke') || attr(g, 'stroke');   // a text's colour: its text element's stroke, else its group's
+        if (ts) v.text = ts;
         (attr(st, 'idList') || '').split(/\s+/).filter(Boolean).forEach(function (i) { byId.set(i, v); });
         (attr(st, 'typeList') || '').split(/\s+/).filter(Boolean).forEach(function (t) { byType.set(t.toUpperCase(), v); });
       });
@@ -452,16 +454,16 @@
     nodes.forEach(function (n) {
       var st = pick(S.byId.get(n.id), S.byType.get(n.kind === 'Compartment' ? 'COMPARTMENTGLYPH' : /Process$/.test(n.kind) ? 'REACTIONGLYPH' : 'SPECIESGLYPH'), S.byType.get('ANY'));
       if (['Process', 'OmittedProcess', 'UncertainProcess', 'EmptySet'].indexOf(n.kind) < 0) n.fill = colour(has(st, 'fill') ? st.fill : null, defs);
-      if (n.kind === 'Compartment') {
-        var c = colour(has(st, 'stroke') ? st.stroke : null, defs);
-        n.line = c !== null && c !== '#000000' ? c : null;
-        n.weight = num(has(st, 'stroke-width') ? st['stroke-width'] : null);
-      }
+      var c = colour(has(st, 'stroke') ? st.stroke : null, defs);   // the outline's colour, every glyph
+      n.line = c !== null && c !== '#000000' ? c : null;
+      if (n.kind === 'Compartment') n.weight = num(has(st, 'stroke-width') ? st['stroke-width'] : null);
     });
     all(lay, 'textGlyph').forEach(function (t) {   // a label's font size from its text glyph's style
       var g = attr(t, 'graphicalObject'), st = pick(S.byId.get(attr(t, 'id')), S.byType.get('TEXTGLYPH'));
       var f = num(has(st, 'font-size') ? st['font-size'] : null);
       if (nodes.has(g) && f) nodes.get(g).font = f;
+      var tc = colour(has(st, 'text') ? st.text : null, defs);   // the name's colour, black left as the default
+      if (nodes.has(g) && tc !== null && tc !== '#000000' && (nodes.get(g).labels || []).some(Boolean)) nodes.get(g).text = tc;
     });
     arcs.forEach(function (a) {
       var st = pick(S.byId.get(a.id), S.byType.get('SPECIESREFERENCEGLYPH')), c = colour(has(st, 'stroke') ? st.stroke : null, defs);
