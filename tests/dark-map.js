@@ -1,0 +1,150 @@
+// Dark map window (the Dark theme; notes/themes.md, Dark map window): on screen only, the map window dark, black lines
+// and heads light, white fills in the ground's colour, every other colour kept; auxiliary units white with their black
+// lines and text; a black name on a colour stays black with a halo in that colour (a name wider than its node), on the
+// ground light. Tests from the design: the window's colour; a CellDesigner and an SBGN-ML map's picture marked so (the
+// ground, a protein's colour and its name's halo, a complex white turned ground and its name light, a black line light,
+// a unit kept); back to White and blue the map as its file; the SVG download unchanged; the editor's drawing marked in
+// place, its colours computed.
+//   node tests/dark-map.js [base address] [--local]   (--local routes the working tree's page and editor in)
+var { chromium } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js');
+require('./lib/show-hidden.js');
+var base = process.argv.slice(2).filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
+var local = process.argv.indexOf('--local') > 0, here = path.join(__dirname, '..');
+var CD = 'test-glycolysis-celldesigner', SB = 'test-glycolysis-sbgn', GROUND = 'rgb(43, 45, 49)', INK = 'rgb(227, 228, 230)';
+function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer changed since HEAD (REV)
+  var d = cp.execFileSync('git', ['diff', '-U2', process.env.REV || 'HEAD', '--', '_includes/atlas-app.html'], { cwd: here, maxBuffer: 1 << 26 }).toString(), out = [];
+  d.split(/\n(?=@@ )/).slice(1).forEach(function (h) {
+    var o = [], n = [];
+    h.split('\n').slice(1).forEach(function (l) { if (l[0] === ' ') { o.push(l.slice(1)); n.push(l.slice(1)); } else if (l[0] === '-') o.push(l.slice(1)); else if (l[0] === '+') n.push(l.slice(1)); });
+    out.push([o.join('\n'), n.join('\n')]);
+  });
+  return out;
+}
+(async function () {
+  var b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true }), page = await ctx.newPage();
+  var errs = [], bad = 0;
+  page.on('pageerror', function (e) { errs.push(e.message); });
+  page.on('dialog', function (d) { d.accept().catch(function () {}); });
+  var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
+  if (local) {
+    var hunks = viewerHunks();
+    await page.route(function (u) { return u.href.split('#')[0].split('?')[0] === base; }, async function (r) {
+      var res = await r.fetch(), t = await res.text(), miss = 0;
+      hunks.forEach(function (h) { if (t.indexOf(h[0]) >= 0) t = t.replace(h[0], function () { return h[1]; }); else miss++; });
+      if (miss) console.log('WRONG the viewer\'s changes did not apply to the page (' + miss + ' of ' + hunks.length + ')');
+      r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) });
+    });
+    var ed = fs.readFileSync(path.join(here, 'editor', 'editor.js'), 'utf8');
+    await page.route('**/editor/editor.js*', function (r) { r.fulfill({ status: 200, contentType: 'application/javascript', body: ed }); });
+  }
+  await page.addInitScript(function () { if (!sessionStorage.getItem('dk-set')) { localStorage.setItem('atlas-theme', 'dark'); sessionStorage.setItem('dk-set', '1'); } });
+  var bg = function (sel) { return page.$eval(sel, function (e) { return getComputedStyle(e).backgroundColor; }); };
+  var pic = function () {   // the picture shown: its address and its SVG's text
+    return page.evaluate(function () {
+      var i = document.getElementById('m2-img');
+      return fetch(i.src).then(function (r) { return r.text(); }).then(function (t) { return { src: i.src, text: t }; });
+    });
+  };
+  var parse = function (t) { return page.evaluate(function (t) { window.__d = new DOMParser().parseFromString(t, 'image/svg+xml'); return true; }, t); };
+  var q = function (fn) { return page.evaluate(fn); };
+
+  console.log('-- a CellDesigner map, viewed');
+  await OM.byAddress(page, base, CD); await page.waitForTimeout(3000);
+  ok('the map window the dark ground', (await bg('#m2-view')) === GROUND, await bg('#m2-view'));
+  var p = await pic();
+  ok('the picture from a blob, with the dark rules in its own style', /^blob:/.test(p.src) && /<style[^>]*>\[data-dkf/.test(p.text));
+  await parse(p.text);
+  ok('the background white turned ground', await q(function () { var r = __d.querySelector('rect[width="100%"]'); return r && r.getAttribute('data-dkf') === 'g'; }));
+  ok('a protein keeps its colour, its name black with a halo in it', await q(function () {
+    var s = __d.querySelector('.c-protein'), t = __d.querySelector('text.t-protein');
+    return !s.hasAttribute('data-dkf') && t.getAttribute('data-dkt') === 'h' && t.style.getPropertyValue('--dkh').toLowerCase() === s.getAttribute('fill').toLowerCase();
+  }));
+  ok('a complex white turned ground, its name light', await q(function () { return __d.querySelector('.c-complex').getAttribute('data-dkf') === 'g' && __d.querySelector('text.t-complex').getAttribute('data-dkt') === 'i'; }));
+  ok('a black line light', await q(function () { return __d.querySelectorAll('[stroke="#000"][data-dks="i"], [stroke="#000000"][data-dks="i"]').length > 20; }));
+
+  console.log('-- an SBGN-ML map, viewed');
+  await OM.byAddress(page, base, SB); await page.waitForTimeout(3000);
+  p = await pic(); await parse(p.text);
+  ok('a unit of information kept white, its outline black, its text black', await q(function () {
+    var u = __d.querySelector('[data-n] .c-white[data-dku]');
+    if (!u) return false;
+    var o = u.nextElementSibling, t = __d.querySelector('[data-n] text.t-white');
+    return o.getAttribute('d') === u.getAttribute('d') && !o.hasAttribute('data-dks') && !t.hasAttribute('data-dkt');
+  }));
+  ok('a process square turned ground', await q(function () { return [].some.call(__d.querySelectorAll('.c-white[data-dkf="g"]'), function (e) { return !e.closest('[data-n]'); }); }));
+  var dlHref = await q(function () { var a = [].slice.call(document.querySelectorAll('#m2-dlwin a[download], #m2-downloads a[download]')).filter(function (x) { return /\.svg(\?|$)/.test(x.getAttribute('href')); })[0]; return a && a.href; });
+  var dl = dlHref ? await (await ctx.request.get(dlHref)).text() : '';
+  ok('the SVG download as the file is', dl && dl.indexOf('data-dk') < 0 && dl.indexOf('<svg') >= 0, dlHref);
+
+  console.log('-- back to White and blue');
+  if (!(await page.$eval('#m2-set-theme', function (x) { return !!x.offsetParent; }))) { await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(600); }
+  await page.selectOption('#m2-set-theme', 'default'); await page.waitForTimeout(2500);
+  p = await pic();
+  ok('the map window white, the picture the file itself', (await bg('#m2-view')) === 'rgb(255, 255, 255)' && !/^blob:/.test(p.src) && p.text.indexOf('data-dk') < 0, p.src.slice(0, 60));
+  await page.selectOption('#m2-set-theme', 'dark'); await page.waitForTimeout(2500);
+  p = await pic();
+  ok('Dark again: the picture marked again', /^blob:/.test(p.src) && p.text.indexOf('data-dkf') >= 0);
+
+  console.log('-- the editor\'s drawing');
+  var idx = await (await ctx.request.get(new URL('index.json', base).href)).json(), e = idx.filter(function (x) { return x.id === SB; })[0];
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dark-')), file = path.join(dir, 'dark-test-glycolysis.sbgn');
+  fs.writeFileSync(file, await (await ctx.request.get(new URL(e.downloads[0].url, base).href)).text());
+  await OM.byFile(page, base, file); await page.waitForTimeout(2500);
+  await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.click('.m2-ri[data-win="edit"]');
+  await page.waitForSelector('svg#m2-img', { timeout: 30000 }); await page.waitForTimeout(1500);
+  var c = await q(function () {
+    var s = document.getElementById('m2-img'), cs = function (e, k) { return e ? getComputedStyle(e)[k] : null; };
+    var line = s.querySelector('[data-dks="i"]'), prot = s.querySelector('.c-protein'), name = s.querySelector('text.t-protein'), unit = s.querySelector('[data-dku]');
+    return { line: cs(line, 'stroke'), prot: cs(prot, 'fill'), halo: cs(name, 'stroke'), nameFill: cs(name, 'fill'), unit: cs(unit, 'fill') };
+  });
+  ok('a black line drawn light', c.line === INK, c.line);
+  ok('a protein its colour, its name black with the protein\'s colour round it', c.prot === c.halo && c.nameFill === 'rgb(0, 0, 0)', JSON.stringify(c));
+  ok('a unit white', c.unit === 'rgb(255, 255, 255)', c.unit);
+  // a drag moves a node in place: a shape put into the drawing is marked within a frame
+  var late = await q(function () {
+    var s = document.getElementById('m2-img'), g = s.querySelector('[data-n]'), l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    l.setAttribute('stroke', '#000'); l.setAttribute('x1', 0); l.setAttribute('x2', 10); g.appendChild(l);
+    return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(function () { var v = l.getAttribute('data-dks'); l.remove(); r(v); }); }); });
+  });
+  ok('a line added in place marked within a frame', late === 'i', late);
+  // a drag's copies (cloned, marked already) leave the drawing's marks as they are: no pass over the whole drawing
+  await page.waitForTimeout(300);   // the pass the check above left due has run
+  var kept = await q(function () {
+    var s = document.getElementById('m2-img'), t = s.querySelector('[data-dkt]'), g = t.closest('[data-n]').cloneNode(true);
+    t.setAttribute('data-dkt', 'x');   // a pass would set it back
+    g.classList.add('m2-ed-copy'); s.appendChild(g);
+    return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(function () { var v = t.getAttribute('data-dkt'); g.remove(); r(v); }); }); });
+  });
+  ok('a drag\'s copy put into the drawing: no pass over the whole drawing', kept === 'x', kept);
+
+  console.log('-- editing left, the theme switched');
+  await page.click('.m2-ri[data-win="edit"]'); await page.waitForTimeout(2500);
+  var shownAs = async function () { return page.evaluate(function () { var i = document.getElementById('m2-img'); return i.tagName !== 'IMG' ? 'svg' : fetch(i.src).then(function (r) { return r.text(); }).then(function (t) { return t.indexOf('data-dkf') >= 0 ? 'dark' : 'plain'; }); }); };
+  var a1 = await shownAs();
+  if (!(await page.$eval('#m2-set-theme', function (x) { return !!x.offsetParent; }))) { await page.click('.m2-ri[data-win="set"]'); await page.waitForTimeout(600); }
+  await page.selectOption('#m2-set-theme', 'default'); await page.waitForTimeout(2500);
+  var a2 = await shownAs();
+  await page.selectOption('#m2-set-theme', 'dark'); await page.waitForTimeout(2500);
+  var a3 = await shownAs();
+  ok('a map of this browser, out of editing: dark, then as its file, then dark again', a1 === 'dark' && a2 === 'plain' && a3 === 'dark', [a1, a2, a3].join(' '));
+
+  console.log('-- what counts as a unit');
+  var u = await q(function () {   // a drawing of three nodes put in the map window as the editor puts its own: marked within a frame
+    var NS = 'http://www.w3.org/2000/svg', d = document.importNode(new DOMParser().parseFromString('<svg xmlns="' + NS + '"><g data-n="a"><rect x="0" y="0" width="60" height="20" fill="#fff" stroke="#000"/><rect x="5" y="5" width="60" height="20" fill="#fff" stroke="#000"/><text x="35" y="18">M</text></g>' +
+      '<g data-n="b"><rect x="0" y="40" width="60" height="20" fill="#c2d4ed" stroke="#000"/><rect x="20" y="34" width="20" height="12" fill="#fff" stroke="#000"/><text x="30" y="44" font-size="9">P</text></g>' +
+      '<g data-n="c"><path d="M0 80 h60 v20 h-60 z" fill="#555"/><text x="30" y="94">X</text></g></svg>', 'image/svg+xml').documentElement, true);
+    var was = document.getElementById('m2-img');
+    was.removeAttribute('id'); d.id = 'm2-img'; was.replaceWith(d);
+    return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(function () {
+      var out = [d.querySelectorAll('g[data-n="a"] rect')[1].hasAttribute('data-dku'), d.querySelectorAll('g[data-n="b"] rect')[1].hasAttribute('data-dku'),
+        d.querySelector('g[data-n="c"] path').getAttribute('data-dkf'), d.querySelector('g[data-n="c"] text').getAttribute('data-dkt'), d.querySelector('g[data-n="c"] text').style.getPropertyValue('--dkh')];
+      d.removeAttribute('id'); was.id = 'm2-img'; d.replaceWith(was); r(out);
+    }); }); });
+  });
+  ok('a white multimer\'s front copy no unit; a small white box on a node a unit; a dark grey node kept, its name haloed in it (a path read by its commands)',
+    u[0] === false && u[1] === true && u[2] === null && u[3] === 'h' && u[4] === '#555', JSON.stringify(u));
+  ok('no page errors', !errs.length, errs.join(' | '));
+  await b.close();
+  console.log(bad ? bad + ' WRONG' : 'all ok');
+  process.exit(bad ? 1 : 0);
+})();

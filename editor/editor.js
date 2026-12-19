@@ -4923,7 +4923,7 @@
     fetch(el.src).then(function(r) {
       return r.text();
     }).then(function(t) {
-      var u = t.replace(/<rect width="100%" height="100%" fill="#fff"\/>\n?/, "");
+      var u = t.replace(/<rect width="100%" height="100%" fill="#fff"[^>]*\/>\n?/, "");
       if (u === t || !on || V.img !== el) return;
       var url = URL.createObjectURL(new Blob([u], { type: "image/svg+xml" })), i = new Image();
       i.onload = function() {
@@ -24726,6 +24726,9 @@
   }
   function __run46() {
     gridCv = null;
+    window.m2Grid = function() {
+      gridPaint();
+    };
   }
   function gridPaint() {
     var show = on && V.current === map && gridSet.shown;
@@ -24754,7 +24757,8 @@
     var s = gridSet.step;
     while (s * V.z < 6) s *= 2;
     var a = s * V.z, ox = V.tx - x0 * V.z, oy = V.ty - y0 * V.z;
-    [["rgba(0,0,0,.07)", 1], ["rgba(0,0,0,.13)", 0]].forEach(function(t) {
+    var dk = document.documentElement.getAttribute("data-theme") === "dark";
+    [[dk ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.07)", 1], [dk ? "rgba(255,255,255,.11)" : "rgba(0,0,0,.13)", 0]].forEach(function(t) {
       c.strokeStyle = t[0];
       c.beginPath();
       [[ox, W, cw, true], [oy, H2, ch, false]].forEach(function(A) {

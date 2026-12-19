@@ -119,7 +119,7 @@ page, so its styles keep the base they were made on).
     --m2-frame: #ddd; --m2-bg: #fff; --m2-control-bg: #fffffff0; --m2-link: #1c47a9; }
   html[data-theme="dark"] { --m2-accent: #4183c4; --m2-on-accent: #fff; --m2-side: #46494f; --m2-sw-bg: #46494f; --m2-soft: #5c6068; --m2-pop: #50535a; --m2-sign: #d0d2d5; --m2-sign-hover: #d0d2d5; --m2-sign-on: #d0d2d5; --m2-sign-edge: #a7aaae; --m2-sign-strong: #d0d2d5; --m2-tip: #50535a; --m2-tip-edge: #64676c; --m2-tip-text: #eceded; --m2-tip-shadow: none;   /* Dark: the colours of the style Default Panel Dark, a mid grey page; the map window stays white (--m2-view-bg), as maps are drawn for a white ground */
     --m2-text: #eceded; --m2-text-soft: #e2e3e4; --m2-muted: #c0c2c5; --m2-faint: #a7aaae; --m2-button: #cfd1d4; --m2-line: #64676c;
-    --m2-frame: #64676c; --m2-bg: #50535a; --m2-view-bg: #fff; --m2-control-bg: #5c6068; --m2-link: #a8cbee; color-scheme: dark; }
+    --m2-frame: #64676c; --m2-bg: #50535a; --m2-view-bg: #2b2d31; --m2-control-bg: #5c6068; --m2-link: #a8cbee; color-scheme: dark; }
   html[data-theme="dark"] body { background: #46494f; color: var(--m2-text-soft); }   /* the page itself, top bar included */
   html[data-theme="dark"] h1, html[data-theme="dark"] h2, html[data-theme="dark"] h3, html[data-theme="dark"] .site-name a { color: var(--m2-text); }
   html[data-theme="dark"] #m2-editwin, html[data-theme="dark"] #m2-setwin { --m2-ed-name: #c0c2c5; --m2-ed-value: #eceded; }
@@ -128,9 +128,8 @@ page, so its styles keep the base they were made on).
   html[data-theme="dark"] .m2-item:not(.m2-on), html[data-theme="dark"] .m2-group { color: var(--m2-text); }   /* the look writes the list's names dark */
   html[data-theme="dark"] input[type="checkbox"]:not(:checked) { background: #5c6068; }
   html[data-theme="dark"] #m2-set-size { --m2-track: #5c6068; }   /* Map size's empty part in the controls' grey, as an unticked box */   /* an unticked box in the controls' grey, not white */
-  html[data-theme="dark"] #m2-zoom { color: #666; }   /* the zoom value and buttons sit on the white map window */
-  html[data-theme="dark"] .m2-ctrl button { background: #fffffff0; border-color: #bbb; color: #222; }
-  html[data-theme="dark"] .m2-ctrl button:hover { background: var(--m2-accent); border-color: var(--m2-accent); color: #fff; }
+  html[data-theme="dark"] #m2-zoom { color: #c0c2c5; }   /* the zoom value and buttons sit on the dark map window */
+  html[data-theme="dark"] .m2-ctrl button { border-color: #6b6e74; }
   .m2-nav, #m2-epanel, .m2-info:not(.m2-over) { background: var(--m2-side); }
   /* as on the Colours page: the list on the left, the map and its text in
      the middle, and an empty column of the list's width on the right, so the
@@ -1390,6 +1389,140 @@ page, so its styles keep the base they were made on).
   // Every file goes through one queue, three at a time: what the reader opens goes to the front, the rest of the
   // maps load quietly behind it, nearest in the list first. A picture is decoded before it is shown.
   var got = {}, queue = [], busy = 0;
+  // Dark map window (the Dark theme): on screen only, every download and file stays as it is. A pass marks each part of a
+  // drawing by what it becomes on the dark ground, and one set of rules colours the marks: black and dark grey lines and
+  // heads light (i), white fills and white halos in the ground's colour (g), every other colour kept; auxiliary units
+  // (a small white shape on a node, after its own shape) stay white with their black lines and text; a black text on a
+  // colour stays black with a halo in that colour (a name wider than its node reads where it leaves it), elsewhere light.
+  // The page's rules colour the editor's drawing in place; a view's picture carries them in its own style.
+  var DK_G = '#2b2d31', DK_I = '#e3e4e6', SVGNS = 'http://www.w3.org/2000/svg';
+  var DK_RULES = '[data-dkf="g"]{fill:' + DK_G + '}[data-dkf="i"]{fill:' + DK_I + '}[data-dks="g"]{stroke:' + DK_G + '}[data-dks="i"]{stroke:' + DK_I + '}' +
+    '[data-dkt="i"]{fill:' + DK_I + '}[data-dkt="h"]{stroke:var(--dkh);stroke-width:.3em;paint-order:stroke;stroke-linejoin:round}';
+  (function () {   // the same rules for the editor's drawing, under the theme and below its selection's blue
+    var st = document.createElement('style');
+    st.textContent = DK_RULES.replace(/\[data-dk/g, ':where(html[data-theme="dark"]) #m2-img [data-dk');
+    document.head.appendChild(st);
+  })();
+  function darkMap() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
+  function dkCls(c, fill) {   // 'w' white, 'k' black or a dark grey (for a fill near black only), 'c' any other colour (kept), '' none
+    if (!c) return '';
+    c = c.trim().toLowerCase();
+    if (c === 'none' || c === 'transparent') return '';
+    if (c === 'white') return 'w';
+    if (c === 'black') return 'k';
+    var m = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/), r, g, b;
+    if (m) { var h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]; r = parseInt(h.slice(0, 2), 16); g = parseInt(h.slice(2, 4), 16); b = parseInt(h.slice(4, 6), 16); }
+    else if ((m = c.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/))) { r = +m[1]; g = +m[2]; b = +m[3]; }
+    else return 'c';
+    var hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+    if (hi - lo > 16) return 'c';
+    return lo >= 245 ? 'w' : hi <= (fill ? 40 : 96) ? 'k' : 'c';
+  }
+  var DK_SHAPE = { rect: 1, circle: 1, ellipse: 1, path: 1, polygon: 1, polyline: 1, line: 1 };
+  function dkBox(e) {   // a shape's box [left, top, right, bottom] from its own attributes (a parsed file has no layout to measure)
+    var n = e.localName, a = function (k) { return parseFloat(e.getAttribute(k)) || 0; }, xs = [], ys = [];
+    if (n === 'rect') return [a('x'), a('y'), a('x') + a('width'), a('y') + a('height')];
+    if (n === 'circle') return [a('cx') - a('r'), a('cy') - a('r'), a('cx') + a('r'), a('cy') + a('r')];
+    if (n === 'ellipse') return [a('cx') - a('rx'), a('cy') - a('ry'), a('cx') + a('rx'), a('cy') + a('ry')];
+    if (n === 'line') return [Math.min(a('x1'), a('x2')), Math.min(a('y1'), a('y2')), Math.max(a('x1'), a('x2')), Math.max(a('y1'), a('y2'))];
+    if (n === 'polygon' || n === 'polyline') {
+      var v = (e.getAttribute('points') || '').match(/-?[\d.]+(?:e-?\d+)?/g) || [];
+      for (var i = 0; i + 1 < v.length; i += 2) { xs.push(+v[i]); ys.push(+v[i + 1]); }
+    } else {   // a path: each command's points, relative ones from the pen (arcs and curves by their end and control points)
+      var x = 0, y = 0, sx = 0, sy = 0, toks = (e.getAttribute('d') || '').match(/[a-zA-Z]|-?[\d.]+(?:e-?\d+)?/g) || [], c = 'M', k = 0;
+      var take = { M: 2, L: 2, T: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, A: 7, Z: 0 };
+      while (k < toks.length) {
+        if (/[a-zA-Z]/.test(toks[k])) { c = toks[k++]; if (/z/i.test(c)) { x = sx; y = sy; } continue; }
+        var C = c.toUpperCase(), rel = c !== C, nn = take[C], p = toks.slice(k, k + nn).map(Number);
+        if (!nn || p.length < nn) break;
+        k += nn;
+        var ox = rel ? x : 0, oy = rel ? y : 0;
+        if (C === 'H') x = ox + p[0]; else if (C === 'V') y = oy + p[0];
+        else if (C === 'A') { x = ox + p[5]; y = oy + p[6]; }
+        else { for (var j = 0; j + 1 < nn - 2; j += 2) { xs.push(ox + p[j]); ys.push(oy + p[j + 1]); } x = ox + p[nn - 2]; y = oy + p[nn - 1]; }
+        xs.push(x); ys.push(y);
+        if (C === 'M') { sx = x; sy = y; c = rel ? 'l' : 'L'; }
+      }
+    }
+    if (!xs.length) return null;
+    return [Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)];
+  }
+  function dkHeight(e) { var b = dkBox(e); return b ? b[3] - b[1] : 1e9; }
+  function dkFilled(e) {   // a shape that paints its own fill, opaque
+    var o = e.getAttribute('fill-opacity');
+    return DK_SHAPE[e.localName] && dkCls(e.getAttribute('fill'), true) !== '' && !(o && +o < 1);
+  }
+  function dkMark(root) {
+    root.querySelectorAll('[data-dkf], [data-dks], [data-dkt], [data-dku]').forEach(function (e) { ['data-dkf', 'data-dks', 'data-dkt', 'data-dku'].forEach(function (k) { e.removeAttribute(k); }); });
+    (function walk(el, f, s) {
+      var unitD = null;
+      for (var k = el.firstElementChild; k; k = k.nextElementSibling) {
+        var n = k.localName;
+        if (n === 'style' || n === 'title' || n === 'desc' || n === 'metadata' || n === 'image' || n === 'foreignObject') continue;
+        var fa = k.getAttribute('fill'), sa = k.getAttribute('stroke'), ef = fa !== null ? fa : f, es = sa !== null ? sa : s;
+        if (n === 'text') {
+          if (k.style.getPropertyValue('--dkh')) k.style.removeProperty('--dkh');
+          if (dkCls(ef === null ? '#000' : ef) !== 'k') continue;   // a coloured or white text: kept
+          // what the text sits on: the nearest shape drawn before it whose box holds the middle of its first line
+          var bed = null, tx = parseFloat(k.getAttribute('x')), ty = parseFloat(k.getAttribute('y')) - 0.35 * (parseFloat(k.getAttribute('font-size')) || 12);
+          for (var p = k.previousElementSibling, back = 0; p && back < 200; p = p.previousElementSibling, back++) {
+            if (!(dkFilled(p) || p.hasAttribute('data-dku'))) continue;
+            var bx = dkBox(p);
+            if (isNaN(tx) || isNaN(ty) || !bx || (tx >= bx[0] && tx <= bx[2] && ty >= bx[1] && ty <= bx[3])) { bed = p; break; }
+          }
+          if (bed && bed.hasAttribute('data-dku')) continue;   // on a unit: black on white
+          if (bed && dkCls(bed.getAttribute('fill'), true) === 'c') { k.setAttribute('data-dkt', 'h'); k.style.setProperty('--dkh', bed.getAttribute('fill')); }
+          else k.setAttribute('data-dkt', 'i');
+          continue;
+        }
+        var cf = dkCls(fa, true), unit = false;
+        if (cf === 'w' && DK_SHAPE[n] && el.hasAttribute('data-n') && dkHeight(k) <= 24) {
+          var ub = dkBox(k);
+          for (var q = k.previousElementSibling; q; q = q.previousElementSibling) if (dkFilled(q)) {
+            var qb = dkBox(q);   // a copy of the same size (a multimer's front, drawn over its back): no unit
+            unit = !(ub && qb && Math.abs((ub[2] - ub[0]) - (qb[2] - qb[0])) < 2 && Math.abs((ub[3] - ub[1]) - (qb[3] - qb[1])) < 2);
+            break;
+          }
+        }
+        if (unit) { k.setAttribute('data-dku', ''); unitD = k.getAttribute('d'); continue; }
+        if (unitD && fa === 'none' && k.getAttribute('d') === unitD) continue;   // the unit's outline, drawn apart (yrender)
+        if (fa !== null) { if (cf === 'w') k.setAttribute('data-dkf', 'g'); else if (cf === 'k') k.setAttribute('data-dkf', 'i'); }
+        else if (f === null && DK_SHAPE[n] && n !== 'line' && n !== 'polyline') k.setAttribute('data-dkf', 'i');   // no fill anywhere: black
+        if (sa !== null) { var cs = dkCls(sa); if (cs === 'w') k.setAttribute('data-dks', 'g'); else if (cs === 'k') k.setAttribute('data-dks', 'i'); }
+        walk(k, ef, es);
+      }
+    })(root, null, null);
+  }
+  function darkSvg(t) {   // a drawing's text for the dark map window (unchanged in any other theme)
+    if (!darkMap()) return t;
+    var d = new DOMParser().parseFromString(t, 'image/svg+xml'), r = d.documentElement;
+    if (!r || r.localName !== 'svg') return t;
+    dkMark(r);
+    var st = d.createElementNS(SVGNS, 'style');
+    st.textContent = DK_RULES;
+    r.insertBefore(st, r.firstChild);
+    return new XMLSerializer().serializeToString(d);
+  }
+  // the map shown, as the theme draws it: in the dark map window its picture's SVG marked, from a blob of its own (the
+  // editor revokes the picture it replaces, so none is reused; the earlier ones let go once another is shown); its own
+  // picture otherwise. Done for the map on screen only, never for the list's pictures loaded behind it, so the drawings
+  // kept after editing or in this browser follow the theme as the site's do. dkBase: the picture's own address, read
+  // again when the theme changes
+  var dkUrls = [], putSeq = 0;
+  function dkPic(pic) {
+    if (!pic || pic.tagName !== 'IMG') return Promise.resolve(pic);
+    var base = pic.dataset.dkBase || pic.src;
+    if (!darkMap()) { if (pic.src === base) { pic.dataset.dkBase = base; return Promise.resolve(pic); } return decoded(base).then(function (i) { i.dataset.dkBase = base; return i; }); }
+    return fetch(base).then(function (r) { if (!r.ok) throw r.status; return r.blob(); }).then(function (b) {
+      if (b.type && !/svg/.test(b.type) && !/\.svg\b/.test(base)) { pic.dataset.dkBase = base; return pic; }   // a PNG kept as it is
+      return b.text().then(function (t) {
+        var u = URL.createObjectURL(new Blob([darkSvg(t)], { type: 'image/svg+xml' }));
+        dkUrls = dkUrls.filter(function (x) { if (x === img.src) return true; URL.revokeObjectURL(x); return false; });
+        dkUrls.push(u);
+        return decoded(u).then(function (i) { i.dataset.dkBase = base; return i; });
+      });
+    }).catch(function () { return pic; });
+  }
   function picture(url) {
     // a map's picture in a colour scheme: its text with the scheme's style, shown from a blob
     if (closedPath(url) && !isMapPicture(url)) {   // a closed page's PNG: from the data repository, as a blob
@@ -1462,6 +1595,36 @@ page, so its styles keep the base they were made on).
   window.addEventListener('resize', function () { if (current) legendCard(); });   // a style turning the icon column on later
   window.addEventListener('m2-flow', function () { if (siteList) { setMaps(siteList); route(); } });   // the picker's way of working changed: the list built for it, the address read again
   var view = document.getElementById('m2-view'), img = document.getElementById('m2-img');
+  // the editor's drawing (an svg in the map window, replaced at each redraw, changed in place while dragging) marked for
+  // the dark map window once a frame; the edit layer's own changes left out
+  (function () {
+    var due = false;
+    new MutationObserver(function (ms) {
+      if (due || !darkMap()) return;
+      var pic = document.getElementById('m2-img');
+      if (!pic || pic.localName !== 'svg') return;
+      var copy = function (n) { return n.nodeType === 1 && (n.classList.contains('m2-ed-copy') || !!n.closest('.m2-ed-copy')); };
+      if (!ms.some(function (m) {
+        if (Array.prototype.indexOf.call(m.addedNodes, pic) >= 0) return true;   // the drawing replaced
+        if (!(m.target === pic || pic.contains(m.target)) || copy(m.target)) return false;
+        if (m.type === 'attributes') return true;
+        var ns = Array.prototype.slice.call(m.addedNodes).concat(Array.prototype.slice.call(m.removedNodes));
+        return ns.some(function (n) { return n.nodeType === 1 && !copy(n); });   // a drag's copies, cloned already marked: left out
+      })) return;
+      due = true;
+      requestAnimationFrame(function () { due = false; var q = document.getElementById('m2-img'); if (q && q.localName === 'svg') dkMark(q); });
+    }).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['fill', 'stroke'] });
+  })();
+  function darkSwitched() {   // into or out of the dark map window: the picture on screen as the theme draws it, nothing else
+    var pic = document.getElementById('m2-img'), m = current, seq = ++putSeq;
+    if (pic && pic.localName === 'svg') { if (darkMap()) dkMark(pic); }   // the editor's drawing: the page's rules follow the theme
+    else if (pic && pic.dataset.dkBase) dkPic(pic).then(function (p) {
+      if (current !== m || seq !== putSeq || p === img) return;
+      if (img.tagName !== 'IMG') return;   // editing has drawn its own meanwhile
+      img.removeAttribute('id'); p.id = 'm2-img'; p.alt = img.alt; img.replaceWith(p); img = p;
+    });
+    if (window.m2Grid) window.m2Grid();
+  }
   var z = STANDARD, tx = 0, ty = 0;
   var moved = false; // zoomed or panned away from the mode's view
 
@@ -1701,6 +1864,7 @@ page, so its styles keep the base they were made on).
     setDid(setTheme, was, v);
     if (v === 'default') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', v);
     try { if (v === 'default') localStorage.removeItem('atlas-theme'); else localStorage.setItem('atlas-theme', v); } catch (e) {}
+    if ((was === 'dark') !== (v === 'dark')) darkSwitched();
     showSettings();
   }
   (function () {
@@ -5244,8 +5408,9 @@ page, so its styles keep the base they were made on).
     document.title = m.title + ' – {{ include.name }}';
     img.style.visibility = 'hidden';  // only if the new picture is not there yet
     offNote(false);
-    (kp ? Promise.resolve(kp.pic) : get(m.image + ver(m))).then(function (pic) {
-      if (current !== m) return;
+    var seq = ++putSeq;
+    (kp ? Promise.resolve(kp.pic) : get(m.image + ver(m))).then(dkPic).then(function (pic) {
+      if (current !== m || seq !== putSeq) return;   // another map, or the theme switched, since
       if (!pic) { offNote(offline() && !m.mine); editorIn(); ed.pictured(true); return; }   // no picture: the Edit window waiting for it goes on (the editor draws its own); offline, the note
       if (pic !== img) { img.removeAttribute('id'); pic.id = 'm2-img'; pic.alt = m.title; img.replaceWith(pic); img = pic; }
       img.style.visibility = '';

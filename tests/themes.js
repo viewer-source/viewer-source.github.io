@@ -122,7 +122,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('Fog: the chosen map blue, the panels and pop-ups neutral grey, the map window white', (await theme()) === 'fog' && (await chosenBg()) === BLUE && (await bg('.m2-nav')) === PDGREY && (await page.evaluate(function () { var d = document.createElement('div'); d.className = 'm2-cx'; document.body.appendChild(d); var c = getComputedStyle(d).backgroundColor; d.remove(); return c; })) === PDGREY && (await bg('#m2-view')) === WHITE, await bg('.m2-nav'));
   console.log('-- Dark');
   await page.selectOption('#m2-set-theme', 'dark'); await page.waitForTimeout(400);
-  ok('Dark: the panels and the page dark grey, the map window white, the list\'s names light', (await theme()) === 'dark' && (await bg('.m2-nav')) === 'rgb(70, 73, 79)' && (await bg('body')) === 'rgb(70, 73, 79)' && (await bg('#m2-view')) === WHITE && (await page.$eval('.m2-item:not(.m2-on)', function (e) { return getComputedStyle(e).color; })) === 'rgb(236, 237, 237)', await bg('.m2-nav') + ' ' + await bg('#m2-view'));
+  ok('Dark: the panels and the page dark grey, the map window darker (tests/dark-map.js), the list\'s names light', (await theme()) === 'dark' && (await bg('.m2-nav')) === 'rgb(70, 73, 79)' && (await bg('body')) === 'rgb(70, 73, 79)' && (await bg('#m2-view')) === 'rgb(43, 45, 49)' && (await page.$eval('.m2-item:not(.m2-on)', function (e) { return getComputedStyle(e).color; })) === 'rgb(236, 237, 237)', await bg('.m2-nav') + ' ' + await bg('#m2-view'));
   await page.selectOption('#m2-set-theme', 'linen'); await page.waitForTimeout(300);
 
   console.log('-- reload, undo, redo');

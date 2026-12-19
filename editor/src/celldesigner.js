@@ -335,7 +335,7 @@ import { cdBreaks, cdSitesOk, cdSitesOn, cdSitesSet, cdBgItems, cdCardDown, cdCh
       var el = V.img;
       if (!el || el.tagName !== 'IMG' || !el.src) return;
       fetch(el.src).then(function (r) { return r.text(); }).then(function (t) {
-        var u = t.replace(/<rect width="100%" height="100%" fill="#fff"\/>\n?/, '');
+        var u = t.replace(/<rect width="100%" height="100%" fill="#fff"[^>]*\/>\n?/, '');   // its marks of the dark map window too
         if (u === t || !on || V.img !== el) return;
         var url = URL.createObjectURL(new Blob([u], { type: 'image/svg+xml' })), i = new Image();
         i.onload = function () {   // decoded first, so the picture never flickers
