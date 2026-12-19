@@ -6,6 +6,8 @@
 //   2. Cmd+Z: A, B, C; C's page back to order: 3.
 //   3. C dragged above A again, the page opened again (the pages read again from GitHub): still C, A, B.
 //   4. A dragged between B and C (no whole number between 2 and 3): B, A, C; the pages 1, 2, 3 in that order.
+//   5. C dragged by a plain press on its name (no Shift) onto the middle of another group's heading: the heading shaded
+//      while over it, C's page says that group, C leaves Order test (as Cut and Paste there).
 //   No script error.
 //   node tests/website-order.js [base address] [--local]
 var { chromium } = require('playwright'), crypto = require('crypto'), path = require('path'), cp = require('child_process');
@@ -123,6 +125,27 @@ var page0 = function (title, order, extra) { return '---\ntitle: "' + title + '"
   ok('4. the rows B, A, C at once', (await rows()).join() === want([1, 0, 2]), (await rows()).join());
   await settle();
   ok('4. the pages B 1, A 2, C 3', ord(1) === 1 && ord(0) === 2 && ord(2) === 3, [ord(0), ord(1), ord(2)].join());
+  // 5
+  await load(P[0]);
+  await (await page.$('#m2-list .m2-map[data-id="' + P[2] + '"]')).evaluate(function (x) { x.scrollIntoView({ block: 'center' }); });
+  var other = await page.$$eval('#m2-list .m2-group[data-group]:not(.m2-link-group):not(.m2-bin)', function (l) {   // a heading of another group in sight, away from the list's edges
+    var box = document.getElementById('m2-list').getBoundingClientRect();
+    var h = l.filter(function (x) { var r = x.getBoundingClientRect(), g = x.getAttribute('data-group'); return g !== 'Order test' && g.indexOf('/') < 0 && x.offsetParent && r.top > box.top + 40 && r.bottom < box.bottom - 40; })[0];
+    return h ? h.getAttribute('data-group') : null;
+  });
+  var a5 = await page.$('#m2-list .m2-map[data-id="' + P[2] + '"] .m2-name'), h5 = await page.$('#m2-list .m2-group[data-group=' + JSON.stringify(other) + ']');
+  await a5.scrollIntoViewIfNeeded();
+  var s5 = await a5.boundingBox(), d5 = await h5.boundingBox(), y5 = d5.y + d5.height / 2;
+  await page.mouse.move(s5.x + 8, s5.y + s5.height / 2); await page.mouse.down();
+  for (var k = 1; k <= 14; k++) await page.mouse.move(s5.x + 8, s5.y + s5.height / 2 + (y5 - s5.y - s5.height / 2) * k / 14);
+  var shade = await page.$$eval('.m2-drop-into', function (l) { return l.length; });
+  var d5b = await h5.boundingBox(); await page.mouse.move(s5.x + 8, d5b.y + d5b.height / 2);   // the group opened by the hold may have moved the list
+  await page.mouse.up(); await settle(8000);
+  var g5 = ((D.files['maps/' + W[2] + '.md'] || '').match(/^group: *"?([^"\n]*)"?/m) || [])[1];
+  ok('5. setup: another group of the website (' + other + ')', !!other);
+  ok('5. the heading shaded while C is over it', shade > 0, String(shade));
+  ok('5. C\'s page says group: ' + other, g5 === other, D.files['maps/' + W[2] + '.md']);
+  ok('5. C no longer in Order test', (await rows()).indexOf(P[2]) < 0, (await rows()).join());
   ok('no script error', !errs.length, errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' wrong' : 'all ok');

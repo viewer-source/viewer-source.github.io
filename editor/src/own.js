@@ -594,12 +594,7 @@ import { ask } from './say.js';
       if (!c || !pasteCan(g)) return;
       if (c.group != null) { clipSet(null); return groupMove(c.group, g, firstInside(g)); }
       var ms = c.ids.map(function (id) { return V.byId[id]; }).filter(function (m) { return m && !m.binned; });
-      if (c.cut) {
-        clipSet(null);
-        var go = ms.filter(function (m) { return movable(m) && (m.group || '') !== g; }), live = go.filter(function (m) { return c.live.indexOf(m.id) >= 0; });
-        if (!go.length) return;
-        return Promise.resolve(moveU(go.map(function (m) { return m.id; }), g, true)).then(function () { live.forEach(function (m) { goLive(V.byId[m.id] || m); }); });
-      }
+      if (c.cut) { clipSet(null); return cutTo(c, ms, g); }
       if (naming) naming(true);
       return listMade(function () {
         return ms.reduce(function (p, m) {
@@ -607,6 +602,14 @@ import { ask } from './say.js';
         }, Promise.resolve()).catch(function (e) { warn('No copy made (' + (e && e.message ? e.message : e) + ').'); });
       });
     }
+    function cutTo(c, ms, g) {   // the maps ms of a cut c into group g, a Website row's working map then followed by its public version (goLive)
+      var go = ms.filter(function (m) { return movable(m) && (m.group || '') !== g; }), live = go.filter(function (m) { return c.live.indexOf(m.id) >= 0; });
+      if (!go.length) return;
+      return Promise.resolve(moveU(go.map(function (m) { return m.id; }), g, true)).then(function () { live.forEach(function (m) { goLive(V.byId[m.id] || m); }); });
+    }
+    // a Website row dragged into another group: as Cut and Paste there (webMoveCan: whether it can go)
+    function webMoveCan(id, g) { var m = V.byId[id], c = m && clipOf([m], true); return !!c && c.ids.some(function (x) { var w = V.byId[x]; return w && !w.binned && (w.group || '') !== (g || ''); }); }
+    function webMove(id, g) { var m = V.byId[id], c = m && clipOf([m], true); if (!c || !webMoveCan(id, g)) return; return cutTo(c, c.ids.map(function (x) { return V.byId[x]; }).filter(Boolean), g || ''); }
     // the group a paste by Cmd+V goes into: the selected map's, else the map shown's
     function pasteHere() { var sel = V.picked(), m = V.byId[sel[0]] || (V.chosen && V.byId[V.chosen.id]); var w = m && webOk(m); return (w || m) ? ((w || m).group || '') : ''; }
     // Make a copy, in the list's menu: a new map named Copy of <name> (as in Google Docs), in the same group right under
@@ -3748,7 +3751,7 @@ import { ask } from './say.js';
     own = {
       read: function () { return mineIn; },
       here: groupsNow, groups: function () { return groupsHere; }, order: mineGroups, kept: ghGsList,   // kept: the GitHub tab's groups that stay when empty; order: every group the reader made, on the site or not, in their order
-      withMine: withMine, addPaint: addPaint, isGroup: ownGroup, movable: movable, webOrder: webOrder, webOrderCan: webOrderCan, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, groupMove: groupMove, groupCan: groupCan, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, webItems: webItems, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
+      withMine: withMine, addPaint: addPaint, isGroup: ownGroup, movable: movable, webOrder: webOrder, webOrderCan: webOrderCan, webMove: webMove, webMoveCan: webMoveCan, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, groupMove: groupMove, groupCan: groupCan, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, webItems: webItems, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
       rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, goLive: goLive, isLive: isLive, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
       tool: { kind: function (id) { return fmtOf(V.byId[id] || {}); }, name: function (id) { var m = V.byId[id]; return m ? mapName(m) : ''; }, text: function (id) { var m = V.byId[id]; return m ? textNow(m) : Promise.reject(new Error('the map is no longer in the list')); }, add: fromTool }   // what a tool's run is handed (tools.js)
     };

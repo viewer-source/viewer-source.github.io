@@ -4624,7 +4624,8 @@ page, so its styles keep the base they were made on).
   // inside it; a group among the groups beside it). The empty space under the list: the top level. A place it cannot go
   // (a group into itself or a group inside it, a name taken there, a site map out of its group, a group of links,
   // Deleted) gives null: nothing drawn, nothing moved
-  // A site map dragged where the Edit tab is not moves only among the maps of its group, a group only among the groups
+  // A Website row goes among the maps of its group (the website's order) or into another group of the website's (as Cut and
+  // Paste there). A site map dragged where the Edit tab is not moves only among the maps of its group, a group only among the groups
   // beside it; the reader's own map (moving.any) goes to any group of theirs or of the site's
   function dropRows() { return Array.prototype.slice.call(document.querySelectorAll('#m2-list .m2-group:not(.m2-link-group):not(.m2-bin), #m2-list .m2-map:not(.m2-binned), #m2-list .m2-empty[data-group]')); }
   function holdsGroup(g) {   // a group a reader's map can be moved into: theirs, or the site's (maps of the site somewhere inside it)
@@ -4657,7 +4658,8 @@ page, so its styles keep the base they were made on).
         else d = { to: gUp(h), before: null };   // a map among the maps of the group around it, which come first
       }
       var g = d.into !== undefined ? d.into : d.to;
-      if (moving.any ? !holdsGroup(g) : g !== moving.group) return null;
+      if (moving.web && g !== moving.group) { if (!own || !own.webMoveCan || !own.webMoveCan(moving.map, g)) return null; }   // into another of the website's groups: as Cut and Paste there
+      else if (moving.any ? !holdsGroup(g) : g !== moving.group) return null;
       if (moving.web && g === moving.group && !moving.rows) return null;   // its place on the website not writable from here
       if (d.into !== undefined) d.head = at;
       return d;
@@ -4725,6 +4727,7 @@ page, so its styles keep the base they were made on).
       var d = dropPlace(y), was = JSON.stringify(order);
       if (!d) return;
       var to = d.into !== undefined ? d.into : d.to, before = d.into !== undefined ? null : d.before;
+      if (moving.map && moving.web && to !== moving.group) return own.webMove(moving.map, to);   // into another group of the website's
       if (moving.map && moving.web && to === moving.group) {   // the order of the website's group, on the website
         var rs = moving.rows.filter(function (id) { return id !== moving.map; });
         if (before === moving.map) return;

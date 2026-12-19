@@ -11933,19 +11933,7 @@
     });
     if (c.cut) {
       clipSet(null);
-      var go = ms.filter(function(m) {
-        return movable(m) && (m.group || "") !== g;
-      }), live = go.filter(function(m) {
-        return c.live.indexOf(m.id) >= 0;
-      });
-      if (!go.length) return;
-      return Promise.resolve(moveU(go.map(function(m) {
-        return m.id;
-      }), g, true)).then(function() {
-        live.forEach(function(m) {
-          goLive(V.byId[m.id] || m);
-        });
-      });
+      return cutTo(c, ms, g);
     }
     if (naming) naming(true);
     return listMade(function() {
@@ -11957,6 +11945,35 @@
         warn("No copy made (" + (e && e.message ? e.message : e) + ").");
       });
     });
+  }
+  function cutTo(c, ms, g) {
+    var go = ms.filter(function(m) {
+      return movable(m) && (m.group || "") !== g;
+    }), live = go.filter(function(m) {
+      return c.live.indexOf(m.id) >= 0;
+    });
+    if (!go.length) return;
+    return Promise.resolve(moveU(go.map(function(m) {
+      return m.id;
+    }), g, true)).then(function() {
+      live.forEach(function(m) {
+        goLive(V.byId[m.id] || m);
+      });
+    });
+  }
+  function webMoveCan(id, g) {
+    var m = V.byId[id], c = m && clipOf([m], true);
+    return !!c && c.ids.some(function(x) {
+      var w = V.byId[x];
+      return w && !w.binned && (w.group || "") !== (g || "");
+    });
+  }
+  function webMove(id, g) {
+    var m = V.byId[id], c = m && clipOf([m], true);
+    if (!c || !webMoveCan(id, g)) return;
+    return cutTo(c, c.ids.map(function(x) {
+      return V.byId[x];
+    }).filter(Boolean), g || "");
   }
   function pasteHere() {
     var sel2 = V.picked(), m = V.byId[sel2[0]] || V.chosen && V.byId[V.chosen.id];
@@ -17458,6 +17475,8 @@
       movable,
       webOrder,
       webOrderCan,
+      webMove,
+      webMoveCan,
       moveTo: function(id, g, before) {
         return moveU([id], g, before);
       },
