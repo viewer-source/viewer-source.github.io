@@ -27,7 +27,7 @@ var G0 = 'SBGN samples - figures in papers';
   var rename = async function (from, to) {
     var sel = '#m2-list .m2-group[data-group="' + from + '"]', h = await page.$(sel + ' .m2-gname') || await page.$(sel);
     if (!h) return false;
-    await h.dblclick(); await page.waitForTimeout(500);
+    await h.click(); await page.waitForTimeout(700); h = await page.$(sel + " .m2-gname") || await page.$(sel); await h.click(); await page.waitForTimeout(800);   // a second click a moment after the first: rename, as in Finder
     if (!(await page.$('#m2-list .m2-group-edit'))) return false;
     await page.keyboard.press('Control+A'); await page.keyboard.type(to); await page.keyboard.press('Enter'); await page.waitForTimeout(2500);
     return true;

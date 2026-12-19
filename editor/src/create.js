@@ -1865,20 +1865,37 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     V.view.addEventListener('dblclick', function (e) {
       if (!editing(e) || cdPal()) return;   // a CellDesigner map in Full editing: cdcreate.js
       if (tool || Date.now() - placedAt < 600) { e.stopImmediatePropagation(); return; }   // the clicks of a placing: no box
-      var full = palOn(), P = at(e), q = full ? svAt(P) : null;
+      var P = at(e), q = palOn() ? svAt(P) : null;
+      if (q) { e.stopImmediatePropagation(); typeIn(nodes2[q[0]].id, q[1]); return; }
+      var i = labelAt(P);
+      if (i >= 0) { e.stopImmediatePropagation(); typeIn(nodes2[i].id, null); }
+    }, true);
+    // Edit label on the right-click menu: what a double click at the same point names, typed in place (cdcreate.js
+    // m2EditLabelCd on a CellDesigner map in Full editing); null over a process, a gate, a line or empty space
+    window.m2EditLabel = function () {
+      if (!on || V.current !== map || !rclick || cdPal() || tool || (palOn() && svAt(rclick))) return null;   // a state variable or unit: its own menu
+      var i = labelAt(rclick);
+      if (i < 0) return null;
+      var id = nodes2[i].id;
+      return function () { typeIn(id, null); };
+    };
+    }
+    // the node a double click at P names, or -1: a complex or a compartment anywhere off what it holds; with the
+    // palette (Full editing) every other node a name can be typed on, never a GraphML group's own box
+    function labelAt(P) {
+      var full = palOn();
       var ok = function (n) { return shared.F.nameable(n.id); };   // the file can take the name (setName)
       var grp = function (n) { return n.el.getAttribute('yfiles.foldertype') === 'group'; };
       var nameable = function (n) { return (n.comp || n.shape.kind === 'Complex' && !shared.afSbgn && !afKind() || full && !grp(n)) && ok(n); };
-      if (q) { e.stopImmediatePropagation(); typeIn(nodes2[q[0]].id, q[1]); return; }
-      var i = nameAt(P, nameable);
-      if (i >= 0) { e.stopImmediatePropagation(); typeIn(nodes2[i].id, null); }
-    }, true);
+      return nameAt(P, nameable);
     }
     // what a double click at P names, by the selection's own hit (core.js): a node that is no holder names itself or, when it
     // cannot be named here (a member in Layout editing, a process, a gate), nothing; a line or a bend point nothing; else a
     // group's drawn name under P, else the holder round P (a complex or a compartment off what it holds); -1 for none
     function nameAt(P, test) {
-      var h = hit(P) || {}, n = h.n != null ? nodes2[h.n] : null, holder = !!n && (n.kids.length > 0 || !!n.comp) && !(shared.afSbgn && n.shape.kind === 'Complex');
+      var h = hit(P) || {};
+      if (h.e != null || h.p != null) return -1;   // a line or a bend point, also over a compartment: nothing named
+      var n = h.n != null ? nodes2[h.n] : null, holder = !!n && (n.kids.length > 0 || !!n.comp) && !(shared.afSbgn && n.shape.kind === 'Complex');
       if (n && !holder) return test(n, h.n) ? h.n : -1;
       var g = nameHit(P, test);
       if (g >= 0) return g;

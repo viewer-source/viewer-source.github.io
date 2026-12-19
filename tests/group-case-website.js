@@ -63,7 +63,7 @@ var page0 = function (title, g, pn) { return '---\ntitle: "' + title + '"\ntopic
   ok('1. one heading ' + G0, (await heads()) === G0, await heads());
   ok('1. three rows under it', before === under(G0), before);
   // 2
-  var name = async function (g) { var h = await page.$(H(g) + ' .m2-gname') || await page.$(H(g)); await h.dblclick(); await page.waitForTimeout(500); return page.$('#m2-list .m2-group-edit input, #m2-list input.m2-group-edit, #m2-list .m2-group-edit'); };
+  var name = async function (g) { var h = await page.$(H(g) + ' .m2-gname') || await page.$(H(g)); await h.click(); await page.waitForTimeout(700); h = await page.$(H(g) + ' .m2-gname') || await page.$(H(g)); await h.click(); await page.waitForTimeout(800); return page.$('#m2-list .m2-group-edit input, #m2-list input.m2-group-edit, #m2-list .m2-group-edit'); };
   var f = await name(G0);
   ok('2. the name field open', !!f);
   if (f) { await page.keyboard.press('Meta+A'); await page.keyboard.press('Control+A'); await page.keyboard.type(G1); }
@@ -78,7 +78,7 @@ var page0 = function (title, g, pn) { return '---\ntitle: "' + title + '"\ntopic
   if (await page.$(H(G1))) { await page.click(H(G1), { button: 'right' }); await page.waitForTimeout(400); items = await page.$$eval('.m2-cx button', function (l) { return l.map(function (x) { return x.firstChild ? x.firstChild.textContent.trim() : ''; }); }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); }
   ok('3. Rename group in the heading\'s menu', items.indexOf('Rename group') >= 0, items.join(' | '));
   var f2 = (await page.$(H(G1))) && await name(G1);
-  ok('3. a double-click opens the name field again', !!f2);
+  ok('3. a second click a moment after the first opens the name field again', !!f2);
   if (f2) { await page.keyboard.press('Escape'); await page.waitForTimeout(500); }
   // 4
   var gAfter = await order();

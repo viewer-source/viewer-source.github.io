@@ -303,16 +303,16 @@ var ID = 'spacetest-glycolysis', ID2 = 'spacetest-second', PN = 'spacetest-regul
   await list(page); await page.click('.m2-ri[data-win="set"]').catch(function () {}); await page.waitForTimeout(500);
   ok('15. Settings has no Website maps not editable', !(await page.$('#m2-set-webro')) && !/Website maps not editable/.test(await page.$eval('#m2-setwin', function (x) { return x.textContent; })));
   await page.evaluate(function () { sessionStorage.removeItem('atlas-site-held'); });
-  // 17. a Website row renamed: ID3 (published at a commit, under its own ID) by a double-click
+  // 17. a Website row renamed: ID3 (published at a commit, under its own ID) by a click on it shown
   var mod = process.platform === 'darwin' ? 'Meta' : 'Control', NEW3 = 'Space test same renamed', front3 = function () { return D.files['maps/' + ID3 + '.md']; };
   var name = function (id) { return page.$eval('#m2-list .m2-map[data-id="' + id + '"] .m2-name', function (x) { return x.textContent; }).catch(function () { return '(no row)'; }); };
   await load(page, ID3 + '@site');
   tip17 = await page.$eval('#m2-list .m2-map[data-id="' + ID3 + '@site"]', function (x) { return x.getAttribute('data-tip') || ''; });
   ok('17. the Website row\'s hover tells no gesture', !/click/i.test(tip17), tip17);
   var w0 = puts.length;
-  await page.dblclick('#m2-list .m2-map[data-id="' + ID3 + '@site"]'); await page.waitForTimeout(500);
+  await page.click('#m2-list .m2-map[data-id="' + ID3 + '@site"]'); await page.waitForTimeout(800);   // the map shown: a click renames it, as in Finder
   var field = await page.$eval('#m2-list input.m2-map-edit', function (f) { return f.value; }).catch(function () { return null; });
-  ok('17. a double-click: the name in a field in place', field === 'Space test same', field);
+  ok('17. a click on the map shown: the name in a field in place', field === 'Space test same', field);
   await page.fill('#m2-list input.m2-map-edit', NEW3); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
   var soon = await name(ID3 + '@site');
   ok('17. the Website row\'s new name a moment after Enter, before the private maps are read again', soon === NEW3, soon);

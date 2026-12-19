@@ -173,7 +173,7 @@ import { ask } from './say.js';
         else end(true);   // a press elsewhere (a map) gets its click before the list is built again
       });
     }
-    // a group's name: Rename group, a double-click on its name, or a new group (Add group, New group inside): made at
+    // a group's name: Rename group, a second click on its name a moment after the first, or a new group (Add group, New group inside): made at
     // once as New group (inside the group right-clicked, for New group inside), first of the reader's groups, its name
     // then typed in place as a rename; a new group left empty or with Esc is not made; a name another group beside it
     // has is refused, and so is a slash (it would put the group inside another)
@@ -1124,7 +1124,7 @@ import { ask } from './say.js';
     }
     // New map, made in place: an empty SBGN-ML map of the reader's, Process Description, named Unnamed map (2, 3, ... while taken), in
     // the group right-clicked or at the top, opened at once in the Edit window with the palette, nothing asked (no name
-    // needed to start, as in Google Docs; a double-click names it).
+    // needed to start, as in Google Docs; a click on it shown names it).
     // With a token it goes to GitHub at once (toSite) and every change is saved there; else kept as any map of theirs
     // (this browser, their folder). Its map id (NEW_ID, sbgn.js) marks the file as made here (madeHere, sbgn.js), so it is edited from the
     // empty base; an SBGN-ML file of another editor from the converter's GraphML of it (sbOwn)
@@ -1166,7 +1166,7 @@ import { ask } from './say.js';
         .then(function () { making = false; });
     }
     // a map's name typed in place (any map):
-    // a double-click on it or Rename map in the list's menu; the reader's maps in their record (title), the site's with a
+    // a click on it shown or Rename map in the list's menu; the reader's maps in their record (title), the site's with a
     // token in their maps/<id>.md (topic, the name the list shows; the title too where it was the same), shown at once
     // while the site's list still has the old name. Maps whose name the build takes from elsewhere (the SBGN-ML groups,
     // their edited copies under maps/sbgn-ml/) are not renamed; an SBGN-ML map with a page of its own (maps/<id>.sbgn) is

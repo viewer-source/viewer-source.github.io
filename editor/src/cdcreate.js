@@ -1094,17 +1094,30 @@ import { limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, sitesKept, s
     V.view.addEventListener('dblclick', function (e) {
       if (!cdPal() || !editing(e)) return;
       if (tool || Date.now() - placedAt < 600) { e.stopImmediatePropagation(); return; }
-      var named = function (n, k) { return cdRole(k) === 'epn' || n.comp || (n.up != null && nodes2[n.up].shape.kind === 'Complex'); };
       var P = at(e), sq = svAt(P);
       if (sq) { e.stopImmediatePropagation(); cdSvOpen(nodes2[sq[0]].id, sq[1]); return; }   // a residue's, the structural state's or the unit's window
       var ft = cdFtAt(P);
       if (ft && cdFtFree(P)) { e.stopImmediatePropagation(); cdFtType(ft); return; }   // a free text: its words typed again
-      var i = nameAt(P, named);   // create.js: a species, a member, else a group's drawn name or the group round P; a line, a process or a gate nothing
+      var i = cdLabelAt(P);
       if (i < 0) return;
-      var A = cdMk.aliasInfo(shared.cd.now, nodes2[i].id);
-      if (A.cls === 'DEGRADED') return;
       e.stopImmediatePropagation(); typeIn(nodes2[i].id, null);
     }, true);
+    // Edit label on the right-click menu: what a double click at the same point names (create.js m2EditLabel on other maps)
+    window.m2EditLabelCd = function () {
+      if (!rclick || !cdPal() || tool || svAt(rclick) || cdFtOwn(rclick) || cdBgOwn(rclick)) return null;   // a residue, a unit, a free text or the background: their own menus
+      var i = cdLabelAt(rclick);
+      if (i < 0) return null;
+      var id = nodes2[i].id;
+      return function () { typeIn(id, null); };
+    };
+    }
+    // the node a double click at P names, or -1: a species, a member, else a group's drawn name or the group round P
+    // (create.js nameAt); a line, a process, a gate or a degraded species nothing
+    function cdLabelAt(P) {
+      var named = function (n, k) { return cdRole(k) === 'epn' || n.comp || (n.up != null && nodes2[n.up].shape.kind === 'Complex'); };
+      var i = nameAt(P, named);
+      if (i < 0 || cdMk.aliasInfo(shared.cd.now, nodes2[i].id).cls === 'DEGRADED') return -1;
+      return i;
     }
     // the name as typed: CellDesigner's file keeps it escaped, a line break as _br_ and Greek letters spelled (cd_make.cdName);
     // a species not named yet carries its id (CellDesigner's way), shown as no name

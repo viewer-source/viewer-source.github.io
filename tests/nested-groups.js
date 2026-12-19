@@ -16,7 +16,7 @@
 //  11. Deep closed, a map held over its heading: it opens after 0.7 s.
 //  12. A search for the map in Deep, Outer closed: the map shown with Outer, Mid and Deep above it.
 //  13. Reload: the groups and the map in Deep kept.
-//   node tests/nested-groups.js [base address] [--local]
+//   node tests/nested-groups.js [base address] [--local]   (PAGE=<built page>: served in place of the site's root page)
 require('./lib/side-left.js');
 require('./lib/show-hidden.js');
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), clip = require('./lib/clip.js');
@@ -28,6 +28,7 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   page.on('pageerror', function (e) { errs.push(e.message); });
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more && !v ? '  ' + more : '')); };
   if (local) { var ed = require('./editor-now.js')(here); await page.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed }); }); }
+  if (process.env.PAGE) await page.route(function (u) { return u.origin + u.pathname === base.replace(/\/$/, '') + '/'; }, function (r) { r.fulfill({ status: 200, contentType: 'text/html', body: fs.readFileSync(process.env.PAGE, 'utf8') }); });   // a built page in place of the site's root page
   var wait = function (t) { return page.waitForTimeout(t || 600); };
   await page.goto(base, { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); localStorage.setItem('atlas-show-hidden', '1'); });
@@ -111,9 +112,14 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   ok('3b. a click on the name: still closed', (await ours()).length === 1);
   await page.focus(G('Outer') + ' .m2-gx'); await page.keyboard.press('Enter'); await wait();
   ok('3c. Enter on the arrow: open again', (await ours()).length === r2b.length);
+  var midOpen = async function () { return (await ours()).some(function (r) { return r.indexOf('G Outer/Mid/Deep') === 0; }); };
   await page.dblclick(G('Outer/Mid'), {}); await wait();
+  ok('3d. a double-click on the name: closed, no rename field', !(await midOpen()) && !(await page.$('#m2-list input.m2-group-edit')));
+  await page.waitForTimeout(500); await page.dblclick(G('Outer/Mid'), {}); await wait();
+  ok('3d. a double-click again: open', await midOpen());
+  await page.waitForTimeout(500); await page.click(G('Outer/Mid'), {}); await page.waitForTimeout(700); await page.click(G('Outer/Mid'), {}); await page.waitForTimeout(700);
   var field = await page.$('#m2-list input.m2-group-edit');
-  ok('3d. a double-click on the name: its rename field, the group still open', !!field && (await ours()).some(function (r) { return r.indexOf('G Outer/Mid/Deep') === 0; }));
+  ok('3d. a second click a moment after the first: its rename field, the group still open', !!field && await midOpen());
   await page.keyboard.press('Escape'); await wait();
 
   // 4. into a heading

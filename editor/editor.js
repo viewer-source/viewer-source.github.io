@@ -6926,9 +6926,6 @@
         e.stopImmediatePropagation();
         return;
       }
-      var named = function(n, k) {
-        return cdRole(k) === "epn" || n.comp || n.up != null && nodes2[n.up].shape.kind === "Complex";
-      };
       var P = at(e), sq2 = svAt(P);
       if (sq2) {
         e.stopImmediatePropagation();
@@ -6941,13 +6938,28 @@
         cdFtType(ft);
         return;
       }
-      var i = nameAt(P, named);
+      var i = cdLabelAt(P);
       if (i < 0) return;
-      var A = cdMk.aliasInfo(shared.cd.now, nodes2[i].id);
-      if (A.cls === "DEGRADED") return;
       e.stopImmediatePropagation();
       typeIn(nodes2[i].id, null);
     }, true);
+    window.m2EditLabelCd = function() {
+      if (!rclick || !cdPal() || tool || svAt(rclick) || cdFtOwn(rclick) || cdBgOwn(rclick)) return null;
+      var i = cdLabelAt(rclick);
+      if (i < 0) return null;
+      var id = nodes2[i].id;
+      return function() {
+        typeIn(id, null);
+      };
+    };
+  }
+  function cdLabelAt(P) {
+    var named = function(n, k) {
+      return cdRole(k) === "epn" || n.comp || n.up != null && nodes2[n.up].shape.kind === "Complex";
+    };
+    var i = nameAt(P, named);
+    if (i < 0 || cdMk.aliasInfo(shared.cd.now, nodes2[i].id).cls === "DEGRADED") return -1;
+    return i;
   }
   function cdNameOf(id, shown2) {
     var A = cdMk.aliasInfo(shared.cd.now, id), s = A.name || "";
@@ -20215,30 +20227,45 @@
         e.stopImmediatePropagation();
         return;
       }
-      var full2 = palOn(), P = at(e), q = full2 ? svAt(P) : null;
-      var ok = function(n) {
-        return shared.F.nameable(n.id);
-      };
-      var grp = function(n) {
-        return n.el.getAttribute("yfiles.foldertype") === "group";
-      };
-      var nameable = function(n) {
-        return (n.comp || n.shape.kind === "Complex" && !shared.afSbgn && !afKind() || full2 && !grp(n)) && ok(n);
-      };
+      var P = at(e), q = palOn() ? svAt(P) : null;
       if (q) {
         e.stopImmediatePropagation();
         typeIn(nodes2[q[0]].id, q[1]);
         return;
       }
-      var i = nameAt(P, nameable);
+      var i = labelAt(P);
       if (i >= 0) {
         e.stopImmediatePropagation();
         typeIn(nodes2[i].id, null);
       }
     }, true);
+    window.m2EditLabel = function() {
+      if (!on || V.current !== map || !rclick || cdPal() || tool || palOn() && svAt(rclick)) return null;
+      var i = labelAt(rclick);
+      if (i < 0) return null;
+      var id = nodes2[i].id;
+      return function() {
+        typeIn(id, null);
+      };
+    };
+  }
+  function labelAt(P) {
+    var full2 = palOn();
+    var ok = function(n) {
+      return shared.F.nameable(n.id);
+    };
+    var grp = function(n) {
+      return n.el.getAttribute("yfiles.foldertype") === "group";
+    };
+    var nameable = function(n) {
+      return (n.comp || n.shape.kind === "Complex" && !shared.afSbgn && !afKind() || full2 && !grp(n)) && ok(n);
+    };
+    return nameAt(P, nameable);
   }
   function nameAt(P, test) {
-    var h = hit(P) || {}, n = h.n != null ? nodes2[h.n] : null, holder2 = !!n && (n.kids.length > 0 || !!n.comp) && !(shared.afSbgn && n.shape.kind === "Complex");
+    var h = hit(P) || {};
+    if (h.e != null || h.p != null) return -1;
+    var n = h.n != null ? nodes2[h.n] : null, holder2 = !!n && (n.kids.length > 0 || !!n.comp) && !(shared.afSbgn && n.shape.kind === "Complex");
     if (n && !holder2) return test(n, h.n) ? h.n : -1;
     var g = nameHit(P, test);
     if (g >= 0) return g;
