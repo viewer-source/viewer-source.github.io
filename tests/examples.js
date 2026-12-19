@@ -7,7 +7,7 @@
 //      examples/ too (an edited one with none there dropped), leaving other maps' files alone; an example the build lists as deleted leaves Deleted at once.
 //   4. Not offered while an example is edited; Delete map is, on the map edited too.
 //   5. Shown restored at once, before GitHub answers; GitHub refusing the commit puts the list back as it was.
-//   6. A site group renamed (Rename folder, a double-click; the group Tests, the site's own groups being out of a visitor's list since setup 2): its maps' pages in one commit, examples among them the
+//   6. A site group renamed (Rename folder, a second click a moment after the first, as Finder; the group Tests, the site's own groups being out of a visitor's list since setup 2): its maps' pages in one commit, examples among them the
 //      reader's; Restore example maps then keeps them under new ids and brings the examples back beside them.
 //   node tests/examples.js [base address] [--local]
 // --local: the editor and the viewer of the working tree routed into the live page (build the editor first)
@@ -196,8 +196,8 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   ok('6. Rename folder with another name field open: its own field', (await page.$$('#m2-list input')).length === 1 && !!(await page.$('#m2-list input.m2-group-edit')));
   await page.fill('#m2-list input.m2-group-edit', '""'); await page.keyboard.press('Enter'); await page.waitForTimeout(800);
   ok('6. a name of quotes only: nothing renamed', commits === c6 && !!(await page.$('#m2-list .m2-group[data-group="Tests"]')));
-  await page.click('#m2-list .m2-group[data-group="Tests"]'); await page.waitForTimeout(100); await page.click('#m2-list .m2-group[data-group="Tests"]'); await page.waitForTimeout(400);
-  ok('6. a double-click opens the name in place', !!(await page.$('#m2-list input.m2-group-edit')));
+  await page.click('#m2-list .m2-group[data-group="Tests"]'); await page.waitForTimeout(700); await page.click('#m2-list .m2-group[data-group="Tests"]'); await page.waitForTimeout(800);   // a double-click opens or closes (rowClick)
+  ok('6. a second click a moment after the first opens the name in place', !!(await page.$('#m2-list input.m2-group-edit')));
   await page.fill('#m2-list input.m2-group-edit', 'My Tests'); await page.keyboard.press('Enter'); await page.waitForTimeout(2500);
   ok('6. one commit, every page of the group renamed, the example the reader\'s now', commits === c6 + 1 && /group: "My Tests"/.test(files['maps/test-glycolysis-graphml.md']) && !/example:/.test(files['maps/test-glycolysis-graphml.md']) && /Text\.\n$/.test(files['maps/test-glycolysis-graphml.md']), commits - c6 + ' ' + JSON.stringify(files['maps/test-glycolysis-graphml.md']));
   ok('6. the list shows the group under its new name at once', !!(await page.$('#m2-list .m2-group[data-group="My Tests"]')) && !(await page.$('#m2-list .m2-group[data-group="Tests"]')));

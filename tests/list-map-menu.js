@@ -6,8 +6,8 @@
 //   2. Make a copy of it: Copy of <name>, the row right under the original, the copy opened (the address its id), no
 //      name field open.
 //   3. Make a copy of a site map (GraphML): Copy of <its name>, right under the original, opened.
-//   3b. The same for a map of the site's example groups in SBML (Glucose metabolism) and SBGN-ML (an SBGN sample): the
-//      item offered, the copy opened, its text the format of the original.
+//   3b. The same for a map of the site's example groups in SBML and SBGN-ML, the first of each the demo lists: the item
+//      offered, the copy opened, its text the format of the original; a format the demo lists none of is said as not run.
 //   4. A reader's own map dragged by its name onto a map of a site group: in that group; after a reload too.
 //   5. A site map (not a published copy; 5b a published copy, kept in this browser without a token) dragged by its name onto a map of another
 //      group: in that group; after a reload too (kept in this browser).
@@ -93,7 +93,14 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('3. a site map copied: Copy of <its name>, opened', cp2 !== sm[0] && ((await o.row(cp2)) || [])[0] === 'Copy of ' + sm[2], cp2 + ' ' + JSON.stringify(await o.row(cp2)));
   ok('3. right under the original', I.indexOf(cp2) === I.indexOf(sm[0]) + 1, I.indexOf(sm[0]) + ' ' + I.indexOf(cp2));
   await o.toList();
-  for (var ex of [['sbml-reactome-r-hsa-70326-glucose-metabolism', '<sbml'], ['mapk-cascade-lines-2', '<sbgn']]) {
+  // the example maps by format, among those the demo lists now (any of them may be deleted): the first SBML map and the
+  // first SBGN-ML map of the example groups
+  var exOf = await page.evaluate(function () { return fetch('index.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (l) {
+    var first = function (lab) { var m = l.filter(function (x) { return !x.deleted && /^(SBGN samples|SBML|CellDesigner samples)/.test(x.group || '') && x.downloads && x.downloads[0] && x.downloads[0].label === lab; })[0]; return m ? m.id : null; };
+    return { sbml: first('SBML'), sbgn: first('SBGN-ML') };
+  }); });
+  var EXS = [[exOf.sbml, '<sbml', 'SBML'], [exOf.sbgn, '<sbgn', 'SBGN-ML']].filter(function (x) { if (!x[0]) console.log('not run 3b. ' + x[2] + ': the demo lists no ' + x[2] + ' map in its example groups'); return x[0]; });
+  for (var ex of EXS) {
     var row = await o.row(ex[0]);
     if (!row) { ok('3b. ' + ex[0] + ' in the list', false); continue; }
     var MX = await o.menuOf('#m2-list .m2-map[data-id="' + ex[0] + '"]');
