@@ -432,7 +432,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       '<div class="m2-ed-plook" role="radiogroup" aria-label="Activity Flow view">' +
       palTip(palView('rn', 'Reduced notation view', 'Reduced notation view: each activity saved as its entity, the file Process Description'), 'Reduced notation view', INFO.rn) +
       palTip(palView('sbgn', 'SBGN AF view', 'SBGN Activity Flow view: each entity saved as its SBGN activity, the file Activity Flow'), 'SBGN Activity Flow view', INFO.sbgn) + '</div>' +
-      // Notation, folded so the panel stays one row as choices are added, its button naming Settings' preset;
+      // Notation, folded so the panel stays one row as choices are added, its button naming the preset the map's ticks match (foldName);
       // open, the limits shown in the panel, then under a line the map's own choices
       '<div class="m2-ed-pfold"><button type="button" class="m2-ed-pfoldb" aria-expanded="false" title="The map\u2019s choices and the limits"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg><span>Notation</span><span class="m2-ed-pfoldv"></span></button></div>' +
       '<div class="m2-ed-pfoldin" hidden>' +
@@ -711,7 +711,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       Array.prototype.forEach.call(pal.querySelectorAll('[data-look]'), function (b) { b.setAttribute('aria-checked', String(b.dataset.look === look)); });
       pal.querySelector('.m2-ed-plook').hidden = !palLooks();
       var hy = pal.querySelector('.m2-ed-pstrict'), hyc = hy.querySelector('input'), sg = pal.querySelector('.m2-ed-psbgn'), sgc = sg.querySelector('input');
-      var N = nt(), Prn = noteSays('rn'), Psg = noteSays('sbgn');
+      var Prn = noteSays('rn'), Psg = noteSays('sbgn');
       hy.hidden = !!Prn.hide; sg.hidden = !!Psg.hide;
       cdInfo(hy, false);   // its SBGN texts back after a CellDesigner map
       if (sgc.checked !== sbgnSet()) sgc.checked = sbgnSet();
@@ -723,12 +723,12 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       pb.hidden = !palViews();   // only on an Activity Flow map or an empty one (proteinBoxes leaves a map turned PD as it is)
       if (palViews()) { var pf = protFile(); if (pf != null) protOn = pf; k = palKey(); }
       if (pbc.checked !== protOn) pbc.checked = protOn;
-      pal.querySelector('.m2-ed-pfoldv').textContent = N.preset;   // the fold's button: Settings' preset
       sbNotation(pal); sitesRow();
       pal.querySelector('.m2-ed-pfsep').hidden = false;   // hidden on a CellDesigner map (cdFill): one limit there, no group to set apart
       var cc = pal.querySelector('.m2-ed-pcdc'), ccb = cc.querySelector('input'); cc.hidden = false;   // hidden on a CellDesigner map (cdFill)
       if (ccb.checked !== compat()) ccb.checked = compat();
       palHeld(cc, noteSays('cdc'), 'cdc');
+      foldName();
       limFill();
       var fanNo = !!noteSays('fan').refuse;   // the gates' hover names their several lines out where offered
       var shownKey = k + Object.keys(palOff()).sort().join() + fanNo;
@@ -736,6 +736,21 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       shared.palShown = shownKey;
       if (tool && !palOk(tool.kind)) tool = null;   // a sign in hand that this set lacks (e.g. a delay kept after the map turned PD)
       palSignsEl.innerHTML = palSigns(palSet0(PALS[k])); palBlocks();
+    }
+    // the fold's button: the preset this map's ticks match, as Settings names its own (Custom when none); only the rows
+    // shown count (a row a map has no use for, e.g. Association on an Activity Flow map, matches any), the first match wins
+    function foldName() {
+      var P = V.presets || [], v = {};
+      [['sbgn', 'psbgn'], ['cdc', 'pcdc'], ['rn', 'pstrict'], ['bind', 'pbind'], ['clone', 'pclone'], ['sitesShown', 'psites']].forEach(function (r) {
+        var el = pal.querySelector('.m2-ed-' + r[1]), c = el && !el.hidden && el.style.display !== 'none' && el.querySelector('input[type="checkbox"]');
+        if (c) v[r[0]] = r[0] === 'rn' ? !c.checked : c.checked;   // Process Description only ticked: no reduced notation
+      });
+      var hit = P.filter(function (p) {
+        if ('sbgn' in v && v.sbgn !== (p[1] === 'sbgn')) return false;
+        if ('cdc' in v && v.cdc !== (p[1] === 'cdc')) return false;
+        return Object.keys(p[2]).every(function (k) { return !(k in v) || v[k] === !!p[2][k]; });
+      })[0];
+      pal.querySelector('.m2-ed-pfoldv').textContent = hit ? hit[0] : 'Custom';
     }
     // a limit Environment holds (the table's set): the map's own tick shown ticked and pale, its hover saying where it is set;
     // the file's own choice unchanged
@@ -3727,4 +3742,4 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run65(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
-    export { limitOn, countOff, multiOk, picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };
+    export { foldName, limitOn, countOff, multiOk, picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };

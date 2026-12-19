@@ -5441,6 +5441,7 @@
     if (hyc.checked !== strict) hyc.checked = strict;
     cdInfo(hy, true);
     sitesRow();
+    foldName();
     styleRow();
     cdColsRow();
     cdBgRows();
@@ -18367,7 +18368,7 @@
     });
     pal.querySelector(".m2-ed-plook").hidden = !palLooks();
     var hy = pal.querySelector(".m2-ed-pstrict"), hyc = hy.querySelector("input"), sg = pal.querySelector(".m2-ed-psbgn"), sgc = sg.querySelector("input");
-    var N = nt(), Prn = noteSays("rn"), Psg = noteSays("sbgn");
+    var Prn = noteSays("rn"), Psg = noteSays("sbgn");
     hy.hidden = !!Prn.hide;
     sg.hidden = !!Psg.hide;
     cdInfo(hy, false);
@@ -18385,7 +18386,6 @@
       k = palKey();
     }
     if (pbc.checked !== protOn) pbc.checked = protOn;
-    pal.querySelector(".m2-ed-pfoldv").textContent = N.preset;
     sbNotation(pal);
     sitesRow();
     pal.querySelector(".m2-ed-pfsep").hidden = false;
@@ -18393,6 +18393,7 @@
     cc.hidden = false;
     if (ccb.checked !== compat()) ccb.checked = compat();
     palHeld(cc, noteSays("cdc"), "cdc");
+    foldName();
     limFill();
     var fanNo = !!noteSays("fan").refuse;
     var shownKey = k + Object.keys(palOff()).sort().join() + fanNo;
@@ -18401,6 +18402,21 @@
     if (tool && !palOk(tool.kind)) tool = null;
     palSignsEl.innerHTML = palSigns(palSet0(PALS[k]));
     palBlocks();
+  }
+  function foldName() {
+    var P = V.presets || [], v = {};
+    [["sbgn", "psbgn"], ["cdc", "pcdc"], ["rn", "pstrict"], ["bind", "pbind"], ["clone", "pclone"], ["sitesShown", "psites"]].forEach(function(r) {
+      var el = pal.querySelector(".m2-ed-" + r[1]), c = el && !el.hidden && el.style.display !== "none" && el.querySelector('input[type="checkbox"]');
+      if (c) v[r[0]] = r[0] === "rn" ? !c.checked : c.checked;
+    });
+    var hit2 = P.filter(function(p) {
+      if ("sbgn" in v && v.sbgn !== (p[1] === "sbgn")) return false;
+      if ("cdc" in v && v.cdc !== (p[1] === "cdc")) return false;
+      return Object.keys(p[2]).every(function(k) {
+        return !(k in v) || v[k] === !!p[2][k];
+      });
+    })[0];
+    pal.querySelector(".m2-ed-pfoldv").textContent = hit2 ? hit2[0] : "Custom";
   }
   function sitesRow() {
     var r = pal.querySelector(".m2-ed-psites"), F = shared.F && shared.F.sites, ok = !!F && F.ok(), c = r.querySelector("input");
