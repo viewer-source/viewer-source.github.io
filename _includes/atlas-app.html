@@ -4472,6 +4472,15 @@ page, so its styles keep the base they were made on).
     return webPlaced[m.id];
   }
   function webRows(g) { return pickRows().filter(function (r) { return (r.getAttribute('data-group') || '') === g && !r.classList.contains('m2-binned'); }).map(function (r) { return r.dataset.id; }); }   // a Website group's rows as drawn
+  var webLive = [];   // the Website tab's rows in the order drawn last (buildList), closed folders' too
+  function webGroupSeq(g, to, before) {   // the Website rows with folder g (and all it holds) moved before the folder `before` in `to`, else after the last row in `to`: { seq, block }
+    var gOfId = function (id) { var m = byId[id]; return m ? m.group || '' : ''; };
+    var block = webLive.filter(function (id) { return gIn(gOfId(id), g); }), rest = webLive.filter(function (id) { return !gIn(gOfId(id), g); });
+    var k = -1;
+    if (before) for (var i = 0; i < rest.length && k < 0; i++) if (gIn(gOfId(rest[i]), before)) k = i;
+    if (k < 0) { k = rest.length; if (to) { k = 0; rest.forEach(function (id, i) { if (gIn(gOfId(id), to)) k = i + 1; }); } }
+    return { seq: rest.slice(0, k).concat(block, rest.slice(k)), block: block };
+  }
   var moving = null; // {group: name} or {map: id, group: name, any, web} while dragging (web: a Website row; rows: its group's rows, null where their pages cannot be written)
   // a map put in the reader's order of a group, before the map `before` or at the group's end, and taken out of the order
   // of any other group (a reader's own map moved to another group: own.js moveTo)
@@ -4680,6 +4689,7 @@ page, so its styles keep the base they were made on).
     }
     var into = d.into !== undefined ? d.into : d.to;
     if (own && own.groupCan ? !own.groupCan(moving.group, into) : into !== gUp(moving.group)) return null;
+    if (moving.web && d.into === undefined && into === gUp(moving.group) && !(own && own.webGroupCan && own.webGroupCan(webGroupSeq(moving.group, into, d.before).block))) return null;   // its place on the website not writable from here
     if (d.into !== undefined) d.head = at;
     return d;
   }
@@ -4748,6 +4758,11 @@ page, so its styles keep the base they were made on).
         mids.splice(before ? mids.indexOf(before) : mids.length, 0, moving.map);
         order.maps = order.maps || {}; order.maps[moving.group] = mids;
       } else {
+        if (moving.web && d.into === undefined && to === gUp(moving.group) && own && own.webGroupOrder) {   // among the website's folders beside it: the website's order, written to its maps' pages
+          var sq = webGroupSeq(moving.group, to, before);
+          if (sq.seq.join('\n') === webLive.join('\n')) return;
+          return own.webGroupOrder(sq.seq, sq.block);
+        }
         if (own && own.groupMove) return own.groupMove(moving.group, to, before);   // its path and its place, one step of the list's undo
         var names = groupOrder(), sub = names.filter(function (g) { return gIn(g, moving.group); }), rest = names.filter(function (g) { return !gIn(g, moving.group); });
         var k = before ? rest.indexOf(before) : -1;
@@ -5141,11 +5156,12 @@ page, so its styles keep the base they were made on).
     var inSite = two && space === 'site';
     if (two) {
       live = live.filter(function (m) { return inSite ? !inMine(m) : inGitHub(m); });
-      if (inSite) {   // the public versions among the site's maps, each in its group, the groups kept together in the order the site lists them
-        var gAt = {};
+      if (inSite) {   // the public versions among the site's maps, each in its group, the groups in the order the site lists them: by their first map's number (index.json sorted by order:, as visitors see it)
+        var gAt = {}, gFirst = {};
         live = live.concat(siteVerList.filter(function (m) { return !hiddenHere(m) || openHid(m); }));
-        live.forEach(function (m, i) { var g = m.group || ''; if (!(g in gAt)) gAt[g] = i; });
-        live = treeSort(live.map(function (m, i) { return [gAt[m.group || ''], webOrderOf(m), i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; }).map(function (r) { return r[3]; }));
+        live.forEach(function (m, i) { var g = m.group || '', n = webOrderOf(m); if (!(g in gAt)) gAt[g] = i; if (!(g in gFirst) || n < gFirst[g]) gFirst[g] = n; });
+        live = treeSort(live.map(function (m, i) { var g = m.group || ''; return [gFirst[g], gAt[g], webOrderOf(m), i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]; }).map(function (r) { return r[4]; }));
+        webLive = live.map(function (m) { return m.id; });
       }
       {   // also while searching: the search reads the tab in sight, the other tab repeats it
         var sw = el('div', 'm2-spaces m2-space-sw');   // the two spaces as tabs on a line
@@ -5188,7 +5204,7 @@ page, so its styles keep the base they were made on).
       var mg = !!own && own.isGroup(name);
       var rn = !!own && own.canRenameGroup && own.canRenameGroup(name);   // any group, the site's too, where the Edit tab is
       if (mg) g.classList.add('m2-mine');   // the reader's group
-      movable(g, { group: name });
+      movable(g, { group: name, web: inSite });   // a Website folder: its place is the website's (own.webGroupOrder)
       g.setAttribute('data-tip', '');   // the list's own hover (listTip): the name, only when cut; the gestures (a second click a moment after the first to rename, a double-click to open or close, drag to move) are learnt, not told
       foldArrow(g, function () { closed[name] = !closed[name]; saveClosed(); }, !own);
       if (!FORMATS_OFF && !g.classList.contains('m2-link-group')) { moreButton(g, g); g.classList.add('m2-has-more'); }   // the ··· as on the maps' rows: only with the extensions shown, else the menu by the right-click alone

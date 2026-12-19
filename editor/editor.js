@@ -13347,6 +13347,49 @@
     });
     return webPut(fwd, rows);
   }
+  function webGroupCan(ids) {
+    return ids.length > 0 && ids.every(function(id) {
+      return !!webPage(V.byId[id]);
+    });
+  }
+  function webGroupNumbers(seq, block, at2) {
+    var k = seq.indexOf(block[0]), n = block.length, out = {};
+    var lo = k > 0 ? at2[seq[k - 1]] : null, hi = k + n < seq.length ? at2[seq[k + n]] : null;
+    var start2 = lo === null ? hi === null ? 0 : hi - n : hi === null || hi - lo - 1 < n ? lo + 1 : lo + 1 + Math.floor((hi - lo - 1 - n) / 2);
+    var prev = null;
+    seq.forEach(function(id, i) {
+      var want = i >= k && i < k + n ? start2 + i - k : at2[id];
+      if (i >= k && prev !== null && want <= prev) want = prev + 1;
+      if (want !== at2[id]) out[id] = want;
+      prev = want;
+    });
+    return out;
+  }
+  function webGroupOrder(seq, block) {
+    if (!webGroupCan(block)) return Promise.resolve();
+    var at2 = {}, rows = {};
+    seq.forEach(function(id) {
+      at2[id] = V.webOrderOf(V.byId[id]);
+    });
+    var fwd = webGroupNumbers(seq, block, at2), back2 = {};
+    if (Object.keys(fwd).some(function(id) {
+      return !webPage(V.byId[id]);
+    })) {
+      warn("The folder is not moved on the website: a map after it cannot be written from here.");
+      return Promise.resolve();
+    }
+    if (!Object.keys(fwd).length) return Promise.resolve();
+    Object.keys(fwd).forEach(function(id) {
+      back2[id] = at2[id];
+      rows[id] = webPage(V.byId[id]);
+    });
+    listDid(function() {
+      return webPut(back2, rows);
+    }, function() {
+      return webPut(fwd, rows);
+    });
+    return webPut(fwd, rows);
+  }
   function webItems(m, x, y) {
     var w = webOk(m), top = [], last = [];
     if (!w) return { top, last };
@@ -17475,6 +17518,8 @@
       movable,
       webOrder,
       webOrderCan,
+      webGroupOrder,
+      webGroupCan,
       webMove,
       webMoveCan,
       moveTo: function(id, g, before) {

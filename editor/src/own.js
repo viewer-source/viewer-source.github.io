@@ -1478,6 +1478,34 @@ import { ask } from './say.js';
       listDid(function () { return webPut(back, rows); }, function () { return webPut(fwd, rows); });
       return webPut(fwd, rows);
     }
+    // A Website folder dragged among the folders beside it: the website lists the folders by their maps' numbers (index.json
+    // sorted by order:), so its rows take numbers between the rows before and after its new place, their own order kept;
+    // a row after it whose number no longer rises takes the next one. One step of the list's undo, as webOrder
+    function webGroupCan(ids) { return ids.length > 0 && ids.every(function (id) { return !!webPage(V.byId[id]); }); }
+    function webGroupNumbers(seq, block, at) {   // seq: every Website row in its new order, block: the folder's rows. Gives { id: number } of those that change
+      var k = seq.indexOf(block[0]), n = block.length, out = {};
+      var lo = k > 0 ? at[seq[k - 1]] : null, hi = k + n < seq.length ? at[seq[k + n]] : null;
+      var start = lo === null ? (hi === null ? 0 : hi - n) : hi === null || hi - lo - 1 < n ? lo + 1 : lo + 1 + Math.floor((hi - lo - 1 - n) / 2);
+      var prev = null;
+      seq.forEach(function (id, i) {
+        var want = i >= k && i < k + n ? start + i - k : at[id];
+        if (i >= k && prev !== null && want <= prev) want = prev + 1;   // from the folder on, every number above the one before it
+        if (want !== at[id]) out[id] = want;
+        prev = want;
+      });
+      return out;
+    }
+    function webGroupOrder(seq, block) {
+      if (!webGroupCan(block)) return Promise.resolve();
+      var at = {}, rows = {};
+      seq.forEach(function (id) { at[id] = V.webOrderOf(V.byId[id]); });
+      var fwd = webGroupNumbers(seq, block, at), back = {};
+      if (Object.keys(fwd).some(function (id) { return !webPage(V.byId[id]); })) { warn('The folder is not moved on the website: a map after it cannot be written from here.'); return Promise.resolve(); }
+      if (!Object.keys(fwd).length) return Promise.resolve();
+      Object.keys(fwd).forEach(function (id) { back[id] = at[id]; rows[id] = webPage(V.byId[id]); });
+      listDid(function () { return webPut(back, rows); }, function () { return webPut(fwd, rows); });
+      return webPut(fwd, rows);
+    }
     function webItems(m, x, y) {
       var w = webOk(m), top = [], last = [];
       if (!w) return { top: top, last: last };
@@ -3751,7 +3779,7 @@ import { ask } from './say.js';
     own = {
       read: function () { return mineIn; },
       here: groupsNow, groups: function () { return groupsHere; }, order: mineGroups, kept: ghGsList,   // kept: the GitHub tab's groups that stay when empty; order: every group the reader made, on the site or not, in their order
-      withMine: withMine, addPaint: addPaint, isGroup: ownGroup, movable: movable, webOrder: webOrder, webOrderCan: webOrderCan, webMove: webMove, webMoveCan: webMoveCan, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, groupMove: groupMove, groupCan: groupCan, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, webItems: webItems, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
+      withMine: withMine, addPaint: addPaint, isGroup: ownGroup, movable: movable, webOrder: webOrder, webOrderCan: webOrderCan, webGroupOrder: webGroupOrder, webGroupCan: webGroupCan, webMove: webMove, webMoveCan: webMoveCan, moveTo: function (id, g, before) { return moveU([id], g, before); }, moveMany: moveU, groupMove: groupMove, groupCan: groupCan, did: listDid, rename: renameGroup, canRenameGroup: canRenameGroup, renameMap: renameMap, canRename: canRename, webItems: webItems, newMap: function (g, f) { return listMade(function () { return newMap(g, f); }); }, shown: mineShown, listItems: listItems,
       rec: function (id) { return mine[id] || null; }, backToSite: backToSite, backable: backable, zipOne: zipOne, goLive: goLive, isLive: isLive, naming: function () { return !!naming; }, isTop: isTop, cloud: cloudOn, waitLine: waitText,
       tool: { kind: function (id) { return fmtOf(V.byId[id] || {}); }, name: function (id) { var m = V.byId[id]; return m ? mapName(m) : ''; }, text: function (id) { var m = V.byId[id]; return m ? textNow(m) : Promise.reject(new Error('the map is no longer in the list')); }, add: fromTool }   // what a tool's run is handed (tools.js)
     };
