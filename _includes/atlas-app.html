@@ -1463,9 +1463,10 @@ page, so its styles keep the base they were made on).
     return DK_SHAPE[e.localName] && dkCls(e.getAttribute('fill'), true) !== '' && !(o && +o < 1);
   }
   function dkInk(k, el, cf) {   // a node's outline round a colour stays black: the lines between nodes go light
-    // (proteins, molecules, multimers, phenotypes); not a container's (a complex, a compartment), which keeps the light line
+    // (proteins, molecules, multimers, phenotypes, a complex with a colour); not a compartment's, which keeps the light
+    // line, nor a white shape's that takes the ground (a white complex)
     if (!el.closest('[data-n]')) return false;
-    var box = function (e) { return /\bc-(complex|compartment)\b/.test(e.getAttribute('class') || '') || e.getAttribute('data-dkf') === 'p'; };
+    var box = function (e) { return /\bc-compartment\b/.test(e.getAttribute('class') || '') || e.getAttribute('data-dkf') === 'p'; };
     if (cf === 'c') return !box(k);
     var d = k.getAttribute('d'), q = k.previousElementSibling;   // an outline drawn apart from its shape (yrender): the shape's fill
     return k.getAttribute('fill') === 'none' && !!d && !!q && q.getAttribute('d') === d && dkCls(q.getAttribute('fill'), true) === 'c' && !box(q);

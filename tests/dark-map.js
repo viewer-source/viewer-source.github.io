@@ -60,7 +60,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     return !s.hasAttribute('data-dkf') && t.getAttribute('data-dkt') === 'h' && t.style.getPropertyValue('--dkh').toLowerCase() === s.getAttribute('fill').toLowerCase();
   }));
   ok('a complex white turned ground, its name light', await q(function () { return __d.querySelector('.c-complex').getAttribute('data-dkf') === 'g' && __d.querySelector('text.t-complex').getAttribute('data-dkt') === 'i'; }));
-  ok('a protein\'s black outline kept black, a complex\'s light; both state variables of a node white (STAT1)', await q(function () {
+  ok('a protein\'s black outline kept black, a white complex\'s light; both state variables of a node white (STAT1)', await q(function () {
     var pr = __d.querySelector('rect.c-protein[stroke="#000"], rect.c-protein[stroke="#000000"]'), cx = __d.querySelector('.c-complex');
     return pr && !pr.hasAttribute('data-dks') && (!cx.getAttribute('stroke') || /^#?0{3,6}$|black/i.test(cx.getAttribute('stroke')) ? cx.getAttribute('data-dks') === 'i' : true);
   }));
@@ -89,7 +89,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     var t = [].filter.call(__d.querySelectorAll('.c-white[data-dkf="t"]'), function (e) { return !e.closest('[data-n]'); });
     return t.some(function (e) { return (e.getAttribute('d') || '').match(/L/g) && e.getAttribute('d').match(/L/g).length === 2; }) && t.some(function (e) { return e.localName === 'circle'; });
   }));
-  ok('a protein\'s outline drawn apart kept black, a complex\'s light', await q(function () {
+  ok('a protein\'s outline drawn apart kept black', await q(function () {
     var o = [].filter.call(__d.querySelectorAll('[data-n] path[fill="none"]'), function (e) { var p = e.previousElementSibling; return p && p.getAttribute('d') === e.getAttribute('d'); });
     var pr = o.filter(function (e) { return /c-protein/.test(e.previousElementSibling.getAttribute('class')); });
     return pr.length > 0 && pr.every(function (e) { return !e.hasAttribute('data-dks') || e.getAttribute('data-dks') !== 'i'; });
@@ -101,6 +101,10 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('a complex\'s state 31 high (inactive, active) kept white, its text black', await q(function () {
     var t = [].filter.call(__d.querySelectorAll('text'), function (e) { return /^(in)?active$/.test(e.textContent); });
     return t.length >= 4 && t.every(function (e) { return !e.hasAttribute('data-dkt') && e.parentNode.querySelector('[data-dku]'); });
+  }));
+  ok('a complex with a colour: its outline kept black (owner, 2026-12-19)', await q(function () {
+    var o = [].filter.call(__d.querySelectorAll('[data-n] path[fill="none"]'), function (e) { var p = e.previousElementSibling; return p && p.getAttribute('d') === e.getAttribute('d') && /c-complex/.test(p.getAttribute('class') || ''); });
+    return o.length > 0 && o.every(function (e) { return !e.hasAttribute('data-dks'); });
   }));
   await OM.byAddress(page, base, SB); await page.waitForTimeout(3000);
   var dlHref = await q(function () { var a = [].slice.call(document.querySelectorAll('#m2-dlwin a[download], #m2-downloads a[download]')).filter(function (x) { return /\.svg(\?|$)/.test(x.getAttribute('href')); })[0]; return a && a.href; });
@@ -131,6 +135,12 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   ok('a black line drawn light', c.line === INK, c.line);
   ok('a protein its colour, its name black with the protein\'s colour round it', c.prot === c.halo && c.nameFill === 'rgb(0, 0, 0)', JSON.stringify(c));
   ok('a unit white', c.unit === 'rgb(255, 255, 255)', c.unit);
+  // what leaves the page while editing in Dark: the map's
+  // file and the drawing its SVG and PNG downloads are made from, as the editor holds them, carry no mark and no dark colour
+  var out = await q(function () { var n = window.m2EditNow && window.m2EditNow(); return n ? { text: n.text, ed: n.ed || '', svg: n.svg || '' } : null; });
+  var clean = function (t) { return !/data-dk|--dkh|--dkp|#2b2d31|#e3e4e6/i.test(t); };
+  ok('editing in Dark: the map\'s file and the drawing its downloads are made from carry nothing of the dark window',
+    out && out.text && out.svg && clean(out.text) && clean(out.ed) && clean(out.svg), out ? [out.text.length, out.svg.length].join(' ') : 'nothing');
   // a drag moves a node in place: a shape put into the drawing is marked within a frame
   var late = await q(function () {
     var s = document.getElementById('m2-img'), g = s.querySelector('[data-n]'), l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
