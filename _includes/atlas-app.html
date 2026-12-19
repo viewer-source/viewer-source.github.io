@@ -1495,11 +1495,12 @@ page, so its styles keep the base they were made on).
           continue;
         }
         var cf = dkCls(fa, true), unit = false;
-        if (cf === 'w' && DK_SHAPE[n] && el.hasAttribute('data-n') && dkHeight(k) <= 24) {
+        if (cf === 'w' && DK_SHAPE[n] && el.hasAttribute('data-n') && dkHeight(k) <= 40) {   // a unit up to 40 high when at most 0.6 of its node's (a complex's state, active)
           var ub = dkBox(k);
           for (var q = k.previousElementSibling; q; q = q.previousElementSibling) if (dkFilled(q) && !q.hasAttribute('data-dku')) {   // past the units before it (a second state variable)
             var qb = dkBox(q);   // a copy of the same size (a multimer's front, drawn over its back): no unit
-            unit = !(ub && qb && Math.abs((ub[2] - ub[0]) - (qb[2] - qb[0])) < 2 && Math.abs((ub[3] - ub[1]) - (qb[3] - qb[1])) < 2);
+            unit = !(ub && qb && Math.abs((ub[2] - ub[0]) - (qb[2] - qb[0])) < 2 && Math.abs((ub[3] - ub[1]) - (qb[3] - qb[1])) < 2) &&
+              (dkHeight(k) <= 24 || !!(ub && qb && ub[3] - ub[1] <= 0.6 * (qb[3] - qb[1])));
             break;
           }
         }
