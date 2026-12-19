@@ -53,9 +53,9 @@ var page0 = function (title, g, pn) { return '---\ntitle: "' + title + '"\ntopic
   if (!(await page.$('#m2-list .m2-map[data-id="' + PNS[1] + '"]:visible'))) { await page.click('.m2-ri[data-win="list"]').catch(function () {}); await page.waitForTimeout(800); }
   var H = function (g) { return '#m2-list .m2-group[data-group="' + g + '"]'; };
   var rows = function () { return page.$$eval('#m2-list .m2-map', function (l) { return l.map(function (x) { return x.dataset.id + '@' + x.dataset.group; }).filter(function (s) { return /^casetest-pub/.test(s); }).join(' '); }); };
-  var heads = function () { return page.$$eval('#m2-list .m2-group', function (l) { return l.map(function (x) { return x.dataset.group; }).filter(function (g) { return /^case test$/i.test(g); }).join(' | '); }); };
+  var heads = function () { return page.$$eval('#m2-list .m2-group[data-group]', function (l) { return l.map(function (x) { return x.dataset.group; }).filter(function (g) { return /^case test$/i.test(g); }).join(' | '); }); };
   var under = function (g) { return PNS.map(function (pn) { return pn + '@' + g; }).join(' '); };
-  var order = function () { return page.$$eval('#m2-list .m2-group', function (l) { return l.map(function (x) { return x.dataset.group.toLowerCase(); }).join(' | '); }); };
+  var order = function () { return page.$$eval('#m2-list .m2-group[data-group]', function (l) { return l.map(function (x) { return x.dataset.group.toLowerCase(); }).join(' | '); }); };
   var tab = async function (sp) { await page.click('#m2-list .m2-space-sw button[data-space="' + sp + '"]'); await page.waitForTimeout(2000); };
   await tab('mine'); var ghBefore = await order(); await tab('site');
   // 1

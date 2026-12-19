@@ -9,6 +9,8 @@
 //   4. Download as MINERVA zip on the inner group: its maps alone (Beta at the zip's root), no map of the project's
 //      listed as missing.
 //   5. A second project (Q.zip) moved inside Proj: Q keeps its own top level mark; Proj's zip leaves Q's maps out.
+//   Every zip also holds manifest.xml and .minervaignore (a COMBINE archive, minerva.js packEntries), checked apart; the
+//   names below are the maps and images.
 //   6. A group of the reader's packed once (no zip opened in it): its first map marked top level; renamed, the mark
 //      stays; undone.
 //   node tests/minerva-nested.js [base address] [--local]
@@ -52,7 +54,10 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
     var dl = page.waitForEvent('download', { timeout: 60000 }).catch(function () { return null; });
     await page.click('.m2-cx button:text-is("Download as MINERVA zip")');
     var d = await dl; if (!d) return [];
-    var f = path.join(tmp, d.suggestedFilename()); await d.saveAs(f); return names(f);
+    var f = path.join(tmp, d.suggestedFilename()); await d.saveAs(f);
+    var all = names(f), arc = ['manifest.xml', '.minervaignore'];   // a pack is a COMBINE archive too: its manifest, which .minervaignore hides from MINERVA
+    ok('   ' + sel.replace(/^.*data-group="([^"]+)".*$/, '$1') + ': manifest.xml and .minervaignore in the zip', arc.every(function (x) { return all.indexOf(x) >= 0; }), all.join(' | '));
+    return all.filter(function (x) { return arc.indexOf(x) < 0; });
   };
   await page.goto(base + '#test-glycolysis-graphml', { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.clear(); indexedDB.deleteDatabase('atlas-edit-drafts'); });
@@ -125,9 +130,10 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
   await page.click('.m2-cx button:text-is("Rename folder")'); await wait(500);
   await page.keyboard.press('Control+a'); await page.keyboard.type('Packed2'); await page.keyboard.press('Enter'); await wait(1500);
   ok('6. renamed: the mark stays', (await groupMaps('Packed2')).join() === 'Lone [top level]', JSON.stringify(await groupMaps('Packed2')));
-  await page.click(row('Packed2', 'Lone')); await wait(800);
+  // no press on Lone's row: it is the map shown, so a click there opens its name field (a second click renames) and the
+  // keys would go to that field; outside editing the keys go to the list's undo
   await page.keyboard.press('Control+KeyZ'); await wait(2000);
-  ok('6. undone: Packed again, marked', (await groupMaps('Packed')).join() === 'Lone [top level]', JSON.stringify(await groupMaps('Packed')));
+  ok('6. undone: Packed again, marked', (await groupMaps('Packed')).join() === 'Lone [top level]', JSON.stringify([await groupMaps('Packed'), await groupMaps('Packed2'), await groups()]));
 
   ok('no script errors', !errs.length, errs.join(' | '));
   await b.close();

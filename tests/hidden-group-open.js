@@ -29,7 +29,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
 (async function () {
   var b = await chromium.launch(), errs = [], bad = 0;
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more !== undefined && !v ? '  ' + JSON.stringify(more) : '')); };
-  var text = await (await fetch(base + 'downloads/test-acly-celldesigner.xml')).text();
+  var text = await (await fetch(base + 'downloads/test-glycolysis-celldesigner.xml')).text();
   if (!/<sbml/.test(text)) { console.log('WRONG the test map was not read from the site'); process.exit(1); }
   var F = { 'maps/hidtest-own.xml': text, 'maps/hidtest-own.md': '---\ntitle: "Hidden test own"\ntopic: "Hidden test own"\ngroup: "Hidden test"\n---\nText.\n' };
   var mk = async function (owner) {
