@@ -1,6 +1,6 @@
 // Groups inside groups in the map list (atlas-app.html gTree, buildList, dropPlace; own.js groupMove, renameGroup,
 // deleteGroupU): a group's path A/B/C, shown as its last part, 12 px further in per level; the reader's groups, no token.
-//   1. Add folder Outer, New folder inside Mid, inside it Deep: headings at 0, 12, 24 px, each one row, the paths kept.
+//   1. New folder Outer, New folder inside Mid, inside it Deep: headings at 0, 12, 24 px, each one row, the paths kept.
 //   2. Three maps added to Outer from files; one moved by Cut and Paste on Outer/Mid/Deep: in Deep, 9 px in from Deep's
 //      heading as every map is from its own. Undone and redone.
 //   3. The arrow opens and closes: Outer closed hides all it holds; a click on the name toggles nothing; Enter on the
@@ -81,8 +81,8 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   var M = function (n) { return '#m2-list .m2-map:has-text("' + n + '")'; };
 
   // 1. three levels
-  await clip.menuOn(page, '');   // Add folder: on the list's empty space (a map's menu has its own items only)
-  await page.click('.m2-cx button:text-is("Add folder")'); await wait(500); await named('Outer');
+  await clip.menuOn(page, '');   // New folder: on the list's empty space (a map's menu has its own items only)
+  await page.click('.m2-cx button:text-is("New folder")'); await wait(500); await named('Outer');
   ok('1a. menu on a group: New folder inside', await menu(G('Outer'), ['New folder inside'])); await named('Mid');
   await menu(G('Outer/Mid'), ['New folder inside']); await named('Deep');
   var r1 = await ours();
@@ -141,8 +141,8 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   ok('5b. dropped: the map in Mid, right before Deep', c5.indexOf('[Outer/Mid]') > 0 && r5.indexOf(c5) === r5.indexOf(find(r5, 'G Outer/Mid/Deep @')) - 1, r5.join(' | '));
 
   // 6. a group into another, with all it holds
-  await clip.menuOn(page, '');   // Add folder: on the list's empty space (a map's menu has its own items only)
-  await page.click('.m2-cx button:text-is("Add folder")'); await wait(500); await named('Other');
+  await clip.menuOn(page, '');   // New folder: on the list's empty space (a map's menu has its own items only)
+  await page.click('.m2-cx button:text-is("New folder")'); await wait(500); await named('Other');
   await hold(G('Outer/Mid'), { sel: G('Other'), f: 0.5 }); await page.mouse.up(); await wait(1500);
   var r6 = await ours();
   ok('6a. Mid into Other: Other/Mid at 12 px, Other/Mid/Deep at 24 px, the maps with them', ind(find(r6, 'G Other/Mid @')) === 12 && ind(find(r6, 'G Other/Mid/Deep @')) === 24 && find(r6, 'M nested-a').indexOf('[Other/Mid/Deep]') > 0 && find(r6, 'M nested-c').indexOf('[Other/Mid]') > 0 && !find(r6, 'G Outer/Mid'), r6.join(' | '));

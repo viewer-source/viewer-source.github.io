@@ -2,7 +2,7 @@
 // press was in the list, else to the map being edited, whichever step is newer (a setting newer than that place's step
 // first, as tests/undo-settings.js checks). A move on the map and a group added in the list, undone and redone from each.
 //   node tests/undo-place.js [base address] [--local]
-// No token: with one the list shows Website and GitHub as tabs, and the Website tab offers no Add folder.
+// No token: with one the list shows Website and GitHub as tabs, and the Website tab offers no New folder.
 // --local: the editor and the viewer of the working tree routed into the live page (as tests/edit-reload.js).
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), clip = require('./lib/clip.js');
 require('./lib/show-hidden.js');   // the group Tests, left out of the demo's list, shown again for the test
@@ -60,7 +60,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
   var move = async function () { await page.keyboard.press('Escape'); await pickNode(); for (var i = 0; i < 3; i++) { await page.keyboard.press('Shift+ArrowRight'); await page.waitForTimeout(120); } await page.waitForTimeout(1500); };
   var addGroup = async function () {
     await clip.menuOn(page, '');   // the list's empty space: a map's menu has its own items only
-    var ag = await page.$('.m2-cx button:text-is("Add folder")');
+    var ag = await page.$('.m2-cx button:text-is("New folder")');
     if (!ag) return false;
     await ag.click(); await page.waitForTimeout(500); await page.keyboard.type('Place test group'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
     return hasGroup();
@@ -79,7 +79,7 @@ function viewerHunks() {   // [old, new] pieces of the root page's viewer change
     var u = how === 'button' ? btn : key;
     var t0 = await now(); await move(); var t1 = await now();
     ok('a node moved', t1 && t1 !== t0);
-    ok('Add folder: the group there', await addGroup());
+    ok('New folder: the group there', await addGroup());
     await onMap(); await u();
     ok('a press on the map, then Undo: the move undone, the newer group kept', (await now()) === t0 && await hasGroup());
     await u(true);

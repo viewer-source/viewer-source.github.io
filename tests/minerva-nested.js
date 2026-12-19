@@ -114,7 +114,7 @@ var PROJ = zipOf([['Proj.xml', CD], ['submaps/Alpha.xml', CD], ['submaps/Beta.xm
 
   // 6
   await clip.menuOn(page, '');   // the list's empty space (a map's menu has its own items only)
-  await page.click('.m2-cx button:text-is("Add folder")'); await wait(500);
+  await page.click('.m2-cx button:text-is("New folder")'); await wait(500);
   await page.keyboard.press('Control+a'); await page.keyboard.type('Packed'); await page.keyboard.press('Enter'); await wait(1000);
   await page.click('#m2-list .m2-group[data-group="Packed"]', { button: 'right' }); await wait(300);
   var ch6 = page.waitForEvent('filechooser'); await page.click('.m2-cx button:text-is("Add map from file")');

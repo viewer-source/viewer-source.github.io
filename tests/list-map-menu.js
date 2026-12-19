@@ -1,7 +1,8 @@
 // The list's right-click menu on a map (own.js listItems) and maps moved between groups, on the root page.
 //   No token (GitHub answers 404; the reader's maps in this browser):
 //   1. On a reader's own map: Rename map, Cut, Copy, Make a copy first, in that order; Delete map the menu's last line,
-//      under a line of its own; none of the list's items (new maps, Add folder, Open all folders), as Finder's menu on a file.
+//      under a line of its own; of the list's items New folder alone (offered anywhere in the list), a group of its own,
+//      not the new maps or Open all folders, as Finder's menu on a file.
 //   2. Make a copy of it: Copy of <name>, the row right under the original, the copy opened (the address its id), no
 //      name field open.
 //   3. Make a copy of a site map (GraphML): Copy of <its name>, right under the original, opened.
@@ -75,7 +76,9 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var M = await o.menuOf('#m2-list .m2-map[data-id="' + a + '"]');
   ok('1. own map: Rename map, Cut, Copy, Make a copy first', M.slice(0, 4).join() === 'Rename map,Cut,Copy,Make a copy', M.join(' / '));
   ok('1. Delete map the last line, under a line of its own', M[M.length - 1] === 'Delete map' && M[M.length - 2] === '|' && M.indexOf('Delete map') === M.length - 1, M.join(' / '));
-  ok('1. the map\'s own items only: no new maps, groups or Open all folders', !M.some(function (k) { return /^(New SBGN-ML map|New CellDesigner map|Add map from file|Add folder|Restore example maps|Open all folders|Close all folders)$/.test(k); }), M.join(' / '));
+  ok('1. the map\'s own items, New folder alone of the list\'s: no new maps or Open all folders', !M.some(function (k) { return /^(New SBGN-ML map|New CellDesigner map|Add map from file|Restore example maps|Open all folders|Close all folders)$/.test(k); }), M.join(' / '));
+  var nfAt = M.indexOf('New folder');
+  ok('1. New folder, a group of its own under the map\'s items', nfAt > 0 && M[nfAt - 1] === '|' && M[nfAt + 1] === '|', M.join(' / '));
   var n0 = (await o.row(a))[0];
   await o.menu('#m2-list .m2-map[data-id="' + a + '"]', 'Make a copy');
   var cp = await o.hash(), I = await o.ids();

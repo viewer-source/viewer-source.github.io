@@ -181,7 +181,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
     await openBin();
     await T.rec('Delete forever (site map liver)', function () { return T.menu('#m2-list .m2-binned[data-id="test-glycogen-liver-graphml"], #m2-list .m2-map[data-id="test-glycogen-liver-graphml"]', 'Delete forever'); });
     console.log('   listed: ' + (await page.$('#m2-list .m2-map[data-id="test-glycogen-liver-graphml"]') ? 'yes' : 'no'));
-    await T.rec('Add folder', async function () { var r = await T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'Add folder'); if (r) return r; await page.waitForTimeout(300); await page.keyboard.type('Offline group'); await page.keyboard.press('Enter'); });
+    await T.rec('New folder', async function () { var r = await T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'New folder'); if (r) return r; await page.waitForTimeout(300); await page.keyboard.type('Offline group'); await page.keyboard.press('Enter'); });
     await T.rec('Restore example maps', function () { return T.menu('#m2-list .m2-group:not(.m2-link-group) >> nth=0', 'Restore example maps'); }, 8000);
     await T.rec('Download as MINERVA zip (a CellDesigner site map)', async function () {
       var cd = await page.$('#m2-list .m2-map[data-id$="-celldesigner"]'); if (!cd) return 'no CellDesigner map';

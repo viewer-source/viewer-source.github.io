@@ -11100,7 +11100,7 @@
   }
   function groupsNow() {
     var sl = V.siteList || [];
-    var kept = ghGsList();
+    var kept = ghGsList().concat(ghWebList());
     gk = { site: upSet(sl.map(function(m) {
       return m.group || "";
     }).concat(kept)), now: upSet(sl.map(function(m) {
@@ -11143,7 +11143,7 @@
     var ns = (V.siteList || []).map(function(m) {
       var g = V.movedOf(m.id);
       return g === null ? m.group || "" : g;
-    }).concat(mineGroups(), ghGsList(), V.listGroups()), all = Array.from(upSet(ns));
+    }).concat(mineGroups(), ghGsList(), ghWebList(), V.listGroups()), all = Array.from(upSet(ns));
     gAllMemo = { maps: V.maps, all, low: new Set(all.map(function(g) {
       return g.toLowerCase();
     })) };
@@ -11229,6 +11229,15 @@
         return !ownGroup2(g);
       }), true);
     }
+    var wk = ghWebList();
+    if (wk.some(function(g) {
+      return fn(g) !== null;
+    })) {
+      log2.ghweb = wk.slice();
+      ghWebSet(ghGsUniq(wk.map(path)).filter(function(g) {
+        return !ownGroup2(g);
+      }), true);
+    }
     mineGroupsSet(log2.gs.map(path).filter(function(g, i, a) {
       return g && a.indexOf(g) === i;
     }));
@@ -11279,6 +11288,7 @@
   function unmap(log2) {
     mineGroupsSet(log2.gs);
     if (log2.ghgs) ghGsSet(log2.ghgs, true);
+    if (log2.ghweb) ghWebSet(log2.ghweb, true);
     if (log2.packed) {
       packedGroups = log2.packed;
       packedSaved();
@@ -11475,7 +11485,8 @@
   function renameGroup(was, inside3) {
     if (naming) naming(true);
     var box3 = document.getElementById("m2-list"), at2 = null, fresh2 = null;
-    var ghNew = !was && privOn() && !(inside3 && ownGroup2(inside3)), ghWas = null;
+    var webNew = !was && privOn() && webTab(), webWas = webNew ? ghWebList().slice() : null;
+    var ghNew = !was && !webNew && privOn() && !(inside3 && ownGroup2(inside3)), ghWas = null;
     if (!was) {
       if (inside3 && V.closed[inside3]) {
         delete V.closed[inside3];
@@ -11484,15 +11495,17 @@
       fresh2 = was = gJoin(inside3 || "", "New folder");
       for (var k = 2; groupTaken(was); k++) was = fresh2 + " " + k;
       fresh2 = was;
-      if (ghNew) {
+      if (webNew) ghWebKeep(webWas.concat([was]), true);
+      else if (ghNew) {
         ghWas = ghGs && ghGs.repo === repo() ? ghGs.groups.slice() : [];
-        var now = ghGsNow(), gi = inside3 ? now.indexOf(inside3) + 1 : 0;
+        var now = ghGsNow(), gi = inside3 ? now.indexOf(inside3) + 1 : now.length;
         ghGsKeep(now.slice(0, gi).concat([was], now.slice(gi)), void 0, true);
-      } else mineGroupsSet([was].concat(mineGroups()));
+      } else mineGroupsSet(inside3 ? [was].concat(mineGroups()) : mineGroups().concat([was]));
       V.refreshMine();
     }
     var unmade = function() {
-      if (ghNew) ghGsKeep(ghWas);
+      if (webNew) ghWebKeep(webWas);
+      else if (ghNew) ghGsKeep(ghWas);
       else mineGroupsSet(mineGroups().filter(function(g) {
         return g !== fresh2;
       }));
@@ -11504,6 +11517,7 @@
       }
       return;
     }
+    if (fresh2 && at2.scrollIntoView) at2.scrollIntoView({ block: "nearest" });
     var up2 = gUp(was), path = function(v) {
       return gJoin(up2, cleanName(v));
     };
@@ -11520,6 +11534,19 @@
       end: function(v) {
         var to = v && !why(v) ? path(v) : null;
         if (fresh2 && !to) return unmade();
+        if (fresh2 && webNew) {
+          var wmade = webWas.concat([to]);
+          ghWebKeep(webWas, true);
+          ghWebSet(wmade);
+          listDid(function() {
+            return ghWebSet(wmade.filter(function(g) {
+              return g !== to;
+            }));
+          }, function() {
+            return ghWebSet(wmade);
+          });
+          return;
+        }
         if (fresh2 && ghNew) {
           var made2 = ghGs.groups.map(function(g) {
             return g === fresh2 ? to : g;
@@ -11539,10 +11566,11 @@
           if (to !== fresh2) mineGroupsSet(mineGroups().map(function(g) {
             return g === fresh2 ? to : g;
           }));
+          var gAt = mineGroups().indexOf(to);
           listDid(function() {
             removeGroup(to);
           }, function() {
-            groupBack(to, 0);
+            groupBack(to, gAt);
           });
           return;
         }
@@ -11629,6 +11657,11 @@
   function __run84() {
     addTo = "";
   }
+  function newFolderItem() {
+    return webTab() && !privOn() ? null : ["New folder", function() {
+      renameGroup(null);
+    }];
+  }
   function listItems(e) {
     var t = e.target.closest(".m2-map, .m2-group, .m2-empty"), m = t && t.classList.contains("m2-map") ? V.byId[t.dataset.id] : null;
     var gh2 = !!(repo() && token()), tg = t && !t.classList.contains("m2-link-group") && t.dataset.group;
@@ -11646,9 +11679,8 @@
       addTo = g;
       picker.click();
     }]];
-    if (!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]')) items2.push(["Add folder", function() {
-      renameGroup(null);
-    }]);
+    var nf = newFolderItem();
+    if (nf) items2.push(nf);
     if (canRestoreExamples()) items2.push(["Restore example maps", restoreExamples]);
     var backs = backable();
     if (backs.length) items2.push(["Back to the website's versions", function() {
@@ -11700,6 +11732,7 @@
       });
       mapItems = mapItems.concat(clipItems(ms, ms.length));
       if (clip) mapItems.push(pasteItem(m.group || ""));
+      if (nf) mapItems.push(null, nf);
       var cds = ms.filter(function(q) {
         return !q.binned;
       });
@@ -11749,8 +11782,8 @@
     if (m && isPub(m) && !m.publicAt && gh2 && !editing2) mapItems.push(["Unpublish", function() {
       unpublishU(m);
     }]);
-    if (m) items2 = mapItems;
-    items2.mapItems = mapItems.length;
+    if (m) items2 = nf ? mapItems.concat(mapItems.length ? [null] : [], [nf]) : mapItems;
+    items2.mapItems = m ? items2.length : 0;
     var siteG = t && !m && tg && !ownGroup2(tg) && !t.dataset.bin && canRenameGroup(tg) ? tg : null;
     var pj = t && !m && tg && !t.dataset.bin ? projectOf(tg) : null, whole = !pj || pj === tg;
     var packMs = t && !m && tg && !t.dataset.bin ? inSightGroup(tg, true).filter(function(q) {
@@ -11766,7 +11799,7 @@
       var hg = siteG || g, gi = [["Rename folder", function() {
         renameGroup(hg);
       }]];
-      if (!document.querySelector('.m2-space-sw [data-space="site"][aria-pressed="true"]')) gi.push(["New folder inside", function() {
+      if (!webTab() || privOn()) gi.push(["New folder inside", function() {
         renameGroup(null, hg);
       }]);
       gi.push(["Cut", function() {
@@ -11782,7 +11815,9 @@
     var dg = t && !m && tg && !t.dataset.bin ? groupMaps(tg, gh2) : null;
     if (dg && (dg.length || (onGroup || ghGsList().some(function(x2) {
       return gIn(x2, tg);
-    })) && !inGroup(tg, true).length)) (items2.last = items2.last || []).push(["Delete folder", function() {
+    })) && !inGroup(tg, true).length || webTab() && ghWebList().indexOf(tg) >= 0 && !V.listRows().some(function(r) {
+      return gIn(r[1], tg);
+    }))) (items2.last = items2.last || []).push(["Delete folder", function() {
       deleteGroupU(tg, dg);
     }]);
     if (m && canDelete(m, gh2)) items2.last = [["Delete map", function() {
@@ -11854,7 +11889,7 @@
     pageWas = {};
   }
   function toSiteGroup(id, g, k, top) {
-    var at2 = top ? siteFirst(g) - top + (k | 0) : siteOrder(g) + (k | 0);
+    var at2 = moveAt(id, g, k, top);
     return siteFront(id, { set: { group: JSON.stringify(g.replace(/["\\]/g, "")), order: String(at2) }, drop: ["example"], was: ["order"] }, "Map moved in the viewer");
   }
   function put(id, g, before) {
@@ -12314,6 +12349,18 @@
       }
       return k;
     });
+  }
+  function moveAt(id, g, k, top) {
+    if (ghWebList().indexOf(g) >= 0 && !(V.siteList || []).some(function(s) {
+      return s.group === g && s.id !== id;
+    })) return webLast() + 1 + (k | 0);
+    return top ? siteFirst(g) - top + (k | 0) : siteOrder(g) + (k | 0);
+  }
+  function webLast() {
+    return (V.listRows ? V.listRows() : []).reduce(function(a, r) {
+      var m = V.byId[r[0]];
+      return m ? Math.max(a, V.webOrderOf(m)) : a;
+    }, siteOrder("") - 1);
   }
   function siteFirst(group) {
     var os = (V.siteList || []).filter(function(s) {
@@ -13184,7 +13231,7 @@
     });
   }
   function pubMove(sid, g, k, top) {
-    var at2 = top ? siteFirst(g) - top + (k | 0) : siteOrder(g) + (k | 0);
+    var at2 = moveAt(sid, g, k, top);
     return pubFront(sid, { group: JSON.stringify(g.replace(/["\\]/g, "")), order: String(at2) }, "Published map moved in the viewer").then(function(was) {
       pageWas[sid] = was;
       return true;
@@ -15460,7 +15507,7 @@
         return siteErase(a.ids, a.gone);
       },
       groups: function(a) {
-        return ghGsWrite(a.groups, "Folders changed in the viewer", 0);
+        return ghGsWrite(a.groups, "Folders changed in the viewer", 0, a.web !== void 0 ? a.web : ghWebList());
       }
     };
   }
@@ -15801,8 +15848,25 @@
   function ghGsList() {
     return ghGsOn() ? ghGs.groups : [];
   }
-  function ghGsKeep(groups, sha, passing3) {
-    ghGs = { repo: repo(), groups, sha: sha !== void 0 ? sha : ghGs && ghGs.repo === repo() ? ghGs.sha : null };
+  function ghWebList() {
+    return ghGsOn() ? ghGs.web || [] : [];
+  }
+  function ghWebKeep(web, passing3) {
+    ghGsKeep(ghGsList().slice(), void 0, passing3, web);
+  }
+  function ghWebSet(web, quiet2) {
+    if (!privOn()) return Promise.resolve();
+    if (ghGsOn() && ghWebList().join("\n") === web.join("\n")) return Promise.resolve();
+    ghWebKeep(web.slice());
+    ghGsWrote.at = Date.now();
+    if (!quiet2) V.refreshMine();
+    return opSend("groups", { groups: ghGsList().slice(), web: web.slice() }, []).catch(function(e) {
+      warn("Folders changed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
+    });
+  }
+  function ghGsKeep(groups, sha, passing3, web) {
+    var same2 = !!ghGs && ghGs.repo === repo();
+    ghGs = { repo: repo(), groups, web: web || same2 && ghGs.web || [], sha: sha !== void 0 ? sha : same2 ? ghGs.sha : null };
     gAllMemo = null;
     if (!passing3) try {
       localStorage.setItem(GHGS_KEY, JSON.stringify(ghGs));
@@ -15858,7 +15922,7 @@
     ghGsKeep(groups.slice());
     ghGsWrote.at = Date.now();
     if (!quiet2) V.refreshMine();
-    return opSend("groups", { groups: groups.slice() }, []).catch(function(e) {
+    return opSend("groups", { groups: groups.slice(), web: ghWebList().slice() }, []).catch(function(e) {
       warn("Folders changed in this browser only. Not on GitHub (" + (e && e.message ? e.message : e) + ").");
     });
   }
@@ -15877,23 +15941,42 @@
     });
     return out;
   }
-  function ghGsWrite(groups, message, tries) {
+  function ghGsWrite(groups, message, tries, web) {
+    var o = { groups };
+    if (web && web.length) o.web = web;
     return api("/contents/" + GHGS_FILE + "?ref=main").then(function(r) {
       return r.status === 404 ? {} : ghJson(r);
     }).then(function(d) {
-      return api("/contents/" + GHGS_FILE, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, content: b64(JSON.stringify({ groups }, null, 1) + "\n"), sha: d.sha || void 0, branch: "main" }) });
+      if (d.content && !(ghGs && ghGs.repo === repo() && ghGs.sha)) {
+        var f = null;
+        try {
+          f = JSON.parse(textOf(d.content));
+        } catch (e) {
+        }
+        var str = function(a) {
+          return Array.isArray(a) ? a.filter(function(g) {
+            return typeof g === "string" && g;
+          }) : [];
+        };
+        if (f) {
+          o.groups = groups = ghGsMerge(str(f.groups), groups);
+          web = ghGsMerge(str(f.web), web || []);
+          if (web.length) o.web = web;
+        }
+      }
+      return api("/contents/" + GHGS_FILE, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, content: b64(JSON.stringify(o, null, 1) + "\n"), sha: d.sha || void 0, branch: "main" }) });
     }).then(function(r) {
       if ((r.status === 409 || r.status === 422) && tries < 3) return new Promise(function(ok) {
         setTimeout(ok, 500 * (tries + 1));
       }).then(function() {
-        return ghGsWrite(groups, message, tries + 1);
+        return ghGsWrite(groups, message, tries + 1, web);
       });
       if (!r.ok) throw ghErr(r.status);
       return r.json().then(function(j) {
         var sha = j && j.content ? j.content.sha : null;
         if (sha) ghGsWrote.shas[sha] = 1;
         ghGsWrote.at = Date.now();
-        if (ghGs && ghGs.repo === repo() && ghGs.groups.join("\n") === groups.join("\n")) ghGsKeep(groups, sha);
+        if (ghGs && ghGs.repo === repo() && ghGs.groups.join("\n") === groups.join("\n") && (ghGs.web || []).join("\n") === (web || []).join("\n")) ghGsKeep(groups, sha);
       }, function() {
       });
     });
@@ -15903,8 +15986,9 @@
       return o.kind === "groups";
     }).pop();
     if (waiting) {
-      if (!ghGsOn() || ghGs.groups.join("\n") !== waiting.args.groups.join("\n")) {
-        ghGsKeep(waiting.args.groups.slice());
+      var ww = waiting.args.web || [];
+      if (!ghGsOn() || ghGs.groups.join("\n") !== waiting.args.groups.join("\n") || ghWebList().join("\n") !== ww.join("\n")) {
+        ghGsKeep(waiting.args.groups.slice(), void 0, false, ww.slice());
         return true;
       }
       return false;
@@ -15913,8 +15997,8 @@
       if (ghGsOn() && ghGs.sha !== f.sha && ghGs.sha && ghGsWrote.shas[ghGs.sha]) return false;
     } else if (Date.now() - ghGsWrote.at < 3e5) return false;
     if (!f) {
-      var had = ghGsList().length;
-      if (!ghGs || ghGs.repo !== repo() || ghGs.sha) ghGsKeep([], null);
+      var had = ghGsList().length + ghWebList().length;
+      if (!ghGs || ghGs.repo !== repo() || ghGs.sha) ghGsKeep([], null, false, []);
       return had > 0;
     }
     if (ghGs && ghGs.repo === repo() && ghGs.sha === f.sha) return false;
@@ -15927,8 +16011,11 @@
       var gs = o && Array.isArray(o.groups) ? o.groups.filter(function(g) {
         return typeof g === "string" && g;
       }) : [];
-      var changed2 = !ghGsOn() || ghGs.groups.join("\n") !== gs.join("\n");
-      ghGsKeep(gs, f.sha);
+      var ws = o && Array.isArray(o.web) ? o.web.filter(function(g) {
+        return typeof g === "string" && g;
+      }) : [];
+      var changed2 = !ghGsOn() || ghGs.groups.join("\n") !== gs.join("\n") || ghWebList().join("\n") !== ws.join("\n");
+      ghGsKeep(gs, f.sha, false, ws);
       return changed2;
     }).catch(function() {
       return false;
@@ -16055,9 +16142,12 @@
     });
   }
   function deleteGroupU(name2, ms) {
-    var gs = mineGroups(), shut = Object.assign({}, V.closed), ks = ms.map(listKey), gsWas = ghGsBefore();
+    var gs = mineGroups(), shut = Object.assign({}, V.closed), ks = ms.map(listKey), gsWas = ghGsBefore(), webWas = gsWas ? ghWebList().slice() : null;
     var ghGo = function() {
       if (gsWas) ghGsSet(ghGsMerge(gsWas, ghGsNow()).filter(function(g) {
+        return !gIn(g, name2) || inGroup(g, true).length;
+      }));
+      if (webWas) ghWebSet(webWas.filter(function(g) {
         return !gIn(g, name2) || inGroup(g, true).length;
       }));
     };
@@ -16085,6 +16175,7 @@
         });
         mineGroupsSet(gs);
         if (gsWas) ghGsSet(gsWas);
+        if (webWas) ghWebSet(webWas);
         Object.keys(shut).forEach(function(k) {
           if (gIn(k, name2)) V.closed[k] = shut[k];
         });
@@ -16926,13 +17017,16 @@
       return m.id;
     }), ks);
     var gsWas = ghGsBefore();
+    var webWas = web && gsWas ? ghWebList().slice() : null, held3 = function(g) {
+      return inGroup(g, true).length || !ms.some(function(m) {
+        return gIn(m.group || "", g);
+      });
+    };
     var gsGo = function() {
-      if (web && gsWas) ghGsSet(ghGsMerge(gsWas, ghGsNow()).filter(function(g) {
-        return inGroup(g, true).length || !ms.some(function(m) {
-          return gIn(m.group || "", g);
-        });
-      }));
-      else ghGsAfter(gsWas);
+      if (web && gsWas) {
+        ghGsSet(ghGsMerge(gsWas, ghGsNow()).filter(held3));
+        ghWebSet(webWas.filter(held3));
+      } else ghGsAfter(gsWas);
     };
     var place2 = web && web.place;
     if (place2) webPut(place2.fwd, place2.rows);
@@ -16947,7 +17041,10 @@
         return fwd.then(function() {
           return restoreKeys(ks);
         }).then(function() {
-          if (web && gsWas) ghGsSet(gsWas);
+          if (web && gsWas) {
+            ghGsSet(gsWas);
+            ghWebSet(webWas);
+          }
           if (place2) return webPut(place2.back, place2.rows);
         });
       },
@@ -17561,9 +17658,11 @@
       },
       order: mineGroups,
       kept: ghGsList,
+      webKept: ghWebList,
       // kept: the GitHub tab's groups that stay when empty; order: every group the reader made, on the site or not, in their order
       withMine,
       addPaint,
+      newFolderItem,
       isGroup: ownGroup2,
       movable,
       webOrder,

@@ -5,11 +5,11 @@
 //   1. The only map of Other moved by Cut and Paste into Private work: Other stays, No maps yet; groups.json names Other.
 //   2. The last map of Private work deleted: Private work stays, empty.
 //   3. Undo of the delete: the map back in Private work.
-//   4. Add folder on the GitHub tab, named Fresh: groups.json names it at once.
+//   4. New folder on the GitHub tab, named Fresh: groups.json names it at once.
 //   5. A map moved into Fresh: its page says group: Fresh (the group is the data repository's, not this browser's).
 //   6. Reload in a fresh browser (no localStorage): Other, Fresh and the emptied Private work shown, read from groups.json.
 //   7. Rename folder Other to Renamed: groups.json follows.
-//   7b. Add folder, then Esc: nothing written, the groups as before.
+//   7b. New folder, then Esc: nothing written, the groups as before.
 //   8. Delete folder on the empty Renamed: gone from the list and from groups.json; undo brings it back.
 //   8b. A group moved to where an empty kept group of its name sits (the owner's case: SBGN samples - Figure to SBGN,
 //      dragged to the top level, where groups.json still named an empty one, not drawn in the Website tab): it goes there,
@@ -120,7 +120,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
     }
     await wait(2500); return true;
   };
-  var M = function (id) { return '#m2-list .m2-map[data-id="' + id + '"]'; }, G0 = '#m2-list .m2-group:not(.m2-link-group) >> nth=0';   // Add folder: on a heading
+  var M = function (id) { return '#m2-list .m2-map[data-id="' + id + '"]'; }, G0 = '#m2-list .m2-group:not(.m2-link-group) >> nth=0';   // New folder: on a heading
   ok('setup: the GitHub tab with the two groups', (await heads()).join() === ['Private work', 'Other'].join() || ((await heads()).indexOf('Other') >= 0 && (await heads()).indexOf('Private work') >= 0), (await heads()).join());
 
   // 1.
@@ -142,7 +142,7 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('3. undo: Private two back in Private work', groupOf('priv-two') === 'Private work' && !!(await page.$(M('priv-two'))), files['maps/priv-two.md']);
 
   // 4.
-  ok('4. Add folder', await menu(G0, ['Add folder']));
+  ok('4. New folder', await menu(G0, ['New folder']));
   await page.keyboard.type('Fresh'); await page.keyboard.press('Enter'); await wait(2500);
   ok('4. Fresh a heading', (await heads()).indexOf('Fresh') >= 0, (await heads()).join());
   ok('4. groups.json names Fresh', keptNames().indexOf('Fresh') >= 0, files['maps/groups.json']);
@@ -164,8 +164,8 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   ok('7. groups.json follows', keptNames().indexOf('Renamed') >= 0 && keptNames().indexOf('Other') < 0, files['maps/groups.json']);
 
   var gj = files['maps/groups.json'];
-  await menu(G0, ['Add folder']); await page.keyboard.press('Escape'); await wait(2500);
-  ok('7b. Add folder left with Esc: no New folder, groups.json unchanged', (await heads()).indexOf('New folder') < 0 && files['maps/groups.json'] === gj, (await heads()).join());
+  await menu(G0, ['New folder']); await page.keyboard.press('Escape'); await wait(2500);
+  ok('7b. New folder left with Esc: no New folder, groups.json unchanged', (await heads()).indexOf('New folder') < 0 && files['maps/groups.json'] === gj, (await heads()).join());
   // 8.
   ok('8. Delete folder on Renamed', await menu(G('Renamed'), ['Delete folder']));
   ok('8. gone from the list and groups.json', (await heads()).indexOf('Renamed') < 0 && keptNames().indexOf('Renamed') < 0, (await heads()).join() + ' ' + files['maps/groups.json']);

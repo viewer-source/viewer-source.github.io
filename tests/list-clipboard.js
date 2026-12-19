@@ -94,12 +94,12 @@ function viewerHunks() {   // the working tree's changes to the viewer, laid ove
   ok('5. Cmd+V with a map of the other group shown: moved there', ((await row(A)) || [])[1] === gB, JSON.stringify(await row(A)));
   // 6
   await page.click('#m2-list .m2-map[data-id="' + A + '"]', { button: 'right' }); await page.waitForTimeout(300);
-  var hasAdd = await page.$('.m2-cx button:text-is("Add folder")'); await page.keyboard.press('Escape');
+  var hasAdd = await page.$('.m2-cx button:text-is("New folder")'); await page.keyboard.press('Escape');
   await page.click(head(gB), { button: 'right' }); await page.waitForTimeout(300);
-  var addB = await page.$('.m2-cx button:text-is("Add folder")');
+  var addB = await page.$('.m2-cx button:text-is("New folder")');
   if (addB) { await addB.click(); await page.waitForTimeout(600); await page.keyboard.type('Clip test'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); } else await page.keyboard.press('Escape');
   var made = await page.$(head('Clip test'));
-  ok('6. a group of the reader\'s made (Add folder)', !!made);
+  ok('6. a group of the reader\'s made (New folder)', !!made);
   if (made) {
     await menu(head('Clip test'), 'Cut');
     await menu(head(gB), 'Paste folder');

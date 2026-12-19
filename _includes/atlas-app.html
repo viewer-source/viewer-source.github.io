@@ -2300,7 +2300,7 @@ page, so its styles keep the base they were made on).
     if (!(q && q.value)) ns = Array.prototype.map.call(document.querySelectorAll('#m2-list .m2-group[data-group]'), function (g) { return g.getAttribute('data-group'); }).concat(ns);   // in the order the list shows them (a reader's new group where it stands), then any not drawn
     return withAbove(ns);
   }
-  function groupsKnown() { var ns = GROUPS && maps ? groupNames().concat(linkGroups(links)) : []; return own ? ns.concat(own.groups() || [], own.kept ? own.kept() : []) : ns; }
+  function groupsKnown() { var ns = GROUPS && maps ? groupNames().concat(linkGroups(links)) : []; return own ? ns.concat(own.groups() || [], own.kept ? own.kept() : [], own.webKept ? own.webKept() : []) : ns; }
   function withAbove(ns) {   // each name once, a group holding only groups too, before the first group inside it
     var out = [], seen = Object.create(null), add = function (x) { if (x && !seen[x]) { seen[x] = 1; out.push(x); } };
     ns.forEach(function (n) { gAbove(n).forEach(add); add(n); });
@@ -2360,7 +2360,7 @@ page, so its styles keep the base they were made on).
   var MENU_PAGE = MENU_MODE.concat('|', MENU_FILES);
   var MENU_MAPTOOLS = ['Snap map to grid', 'Repack all complexes', 'Show grid', 'Snap to grid', 'Add text', 'Add background image…', 'Replace with SBGN glyphs'];
   var MENU_EDITPAGE = MENU_MODE.concat('|', MENU_MAPTOOLS, '|', MENU_FILES, '|', 'Add circle (experimental)', '|', 'Remove all bend points');
-  var MENU_LISTNEW = ['New SBGN-ML map', 'New CellDesigner map', 'Add map from file', 'Add folder', 'Restore example maps', "Back to the website's versions"];
+  var MENU_LISTNEW = ['New SBGN-ML map', 'New CellDesigner map', 'Add map from file', 'New folder', 'Restore example maps', "Back to the website's versions"];
   var MENU_LISTVIEW = ['Open all folders', 'Close all folders'];
   var MENUS = [
     { id: 'view-object', head: 'Map, view mode', name: 'Molecule, complex or reaction', items: ['Show annotation', 'Copy name', 'Find in all maps'] },
@@ -2384,15 +2384,15 @@ page, so its styles keep the base they were made on).
     { id: 'edit-cd-unit', cd: true, head: 'Map, edit mode', name: 'Unit of information or structural state (CellDesigner)', items: ['Save changes', '|', 'Edit', 'Change unit', '|', 'Delete'] },
     { id: 'edit-compartment', head: 'Map, edit mode', name: 'Inside a compartment', items: ['Save changes', '|', 'Edit label', 'Cut', 'Copy', 'Paste', '|', 'Place name', 'Bring forward', 'Send backward', 'Add unit of information', 'Set or replace image', 'Fit box to image', 'Remove image', '|', 'Select all of this kind', '|'].concat(MENU_EDITPAGE, 'Delete') },
     { id: 'edit-empty', head: 'Map, edit mode', name: 'Empty map space', items: ['Save changes', '|', 'Paste', '|'].concat(MENU_EDITPAGE) },
-    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Cut', 'Copy', 'Paste', 'Make a copy', 'Set as top level', "Back to the website's version", '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download as COMBINE archive', 'Download annotation table (CSV)', 'Download references (CSV)', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
-    { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Cut', 'Copy', 'Paste', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|', 'Delete map'] },
+    { id: 'list-map', head: 'Map list', name: 'One map', items: ['Rename map', 'Cut', 'Copy', 'Paste', 'Make a copy', 'Set as top level', "Back to the website's version", '|', 'New folder', '|', 'Download <its format>', 'Download PNG', 'Download SVG', 'Download as MINERVA zip', 'Download as COMBINE archive', 'Download annotation table (CSV)', 'Download references (CSV)', 'Open in Newt', 'Open in MINERVA', 'Keep or stop keeping for offline', '|', 'Delete map'] },
+    { id: 'list-several', head: 'Map list', name: 'Several maps selected', items: ['Cut', 'Copy', 'Paste', '|', 'New folder', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|', 'Delete map'] },
     { id: 'list-group', head: 'Map list', name: 'A folder\'s heading', items: ['Rename folder', 'New folder inside', 'Cut', 'Paste', 'Move out of this folder', '|', 'Download as MINERVA zip', 'Download as COMBINE archive', '|'].concat(MENU_LISTNEW, '|', 'Copy link', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW, '|', 'Delete folder') },
     { id: 'list-empty', head: 'Map list', name: 'Empty list space', items: ['Paste', '|'].concat(MENU_LISTNEW, '|', 'Keep or stop keeping for offline', '|', MENU_LISTVIEW) },
     { id: 'list-deleted-map', head: 'Map list', name: 'A map in Deleted', items: ['Restore', '|', 'Delete forever'] },
     { id: 'list-deleted-head', head: 'Map list', name: 'Deleted\'s heading', items: ['Delete all forever'] }
   ];
   function menuById(id) { for (var i = 0; i < MENUS.length; i++) if (MENUS[i].id === id) return MENUS[i]; return null; }
-  var MENU_WAS = { 'Rename group': 'Rename folder', 'New group inside': 'New folder inside', 'Move out of this group': 'Move out of this folder', 'Delete group': 'Delete folder', 'Add group': 'Add folder', 'Open all groups': 'Open all folders', 'Close all groups': 'Close all folders', 'Paste group': 'Paste folder', 'Copy link to folder': 'Copy link' };   // items kept in a reader's order under their earlier names
+  var MENU_WAS = { 'Rename group': 'Rename folder', 'New group inside': 'New folder inside', 'Move out of this group': 'Move out of this folder', 'Delete group': 'Delete folder', 'Add group': 'New folder', 'Add folder': 'New folder', 'Open all groups': 'Open all folders', 'Close all groups': 'Close all folders', 'Paste group': 'Paste folder', 'Copy link to folder': 'Copy link' };   // items kept in a reader's order under their earlier names
   function menuStore() {   // items once named picture are kept under their image names, Switch to viewer or edit under its mode name, a group's items under the folder's
     try { var s = JSON.parse(localStorage.getItem(MENU_KEY) || '{}') || {}; } catch (e) { return {}; }
     Object.keys(s).forEach(function (m) { if (Array.isArray(s[m])) s[m] = s[m].map(function (k) { return typeof k === 'string' ? (k === 'Switch to viewer or edit' ? 'Switch to view or edit mode' : MENU_WAS[k] || k.replace(/\bpicture\b/g, 'image').replace(/\bPicture\b/g, 'Image')) : k; }); });
@@ -2749,6 +2749,8 @@ page, so its styles keep the base they were made on).
       var ow = ownerOf(dm);
       var wi = ow && own && own.webItems ? own.webItems(dm, e.clientX, e.clientY) : { top: [], last: [] };   // Rename map, Cut, Paste, Make a copy and Delete map, as edits made in Website (own.js webItems)
       items = wi.top.concat(ow && !siteRowOf(ow) ? [['Open in GitHub', function () { setHeld(null); setSpace('mine'); go(ow.id); }]] : []);
+      var nf = own && own.newFolderItem ? own.newFolderItem() : null;   // anywhere in the list, a Website row too
+      if (nf) items = items.concat(items.length ? [null] : [], [nf]);
       items.mapItems = items.length; last = wi.last;
     }
     var one = dm && !(picked.length > 1 && picked.indexOf(dm.id) >= 0), grp = !row && !inBin && e.target.closest('.m2-group:not(.m2-link-group)');
@@ -5274,6 +5276,15 @@ page, so its styles keep the base they were made on).
       for (var j = i - 1; j >= 0 && at < 0; j--) { var k = fl.indexOf(kg[j]); if (k >= 0) { at = k + 1; while (at < fl.length && gIn(fl[at], kg[j])) at++; } }
       if (at < 0) for (var j2 = i + 1; j2 < kg.length && at < 0; j2++) { var k2 = fl.indexOf(kg[j2]); if (k2 >= cut) at = k2; }
       fl.splice(at < 0 ? cut : at, 0, name); empty[name] = 'kept';
+    });
+    // the Website tab's folders made there and waiting for a map (own.js, maps/groups.json's web): the owner's, at the
+    // top level's bottom, or first inside the folder holding it (not while searching, not on the GitHub tab)
+    var wk = own && own.webKept && !q && inSite ? own.webKept() : [];
+    wk.forEach(function (name) {
+      if (hasMap[name] || fl.some(function (x) { return gIn(x, name); })) return;
+      var up = gUp(name), k = up ? fl.findIndex(function (x) { return gIn(x, up); }) : -1;   // first inside: after its folder's own entry, else before the first folder inside it
+      if (k < 0) fl.push(name); else fl.splice(fl[k] === up ? k + 1 : k, 0, name);
+      empty[name] = 'kept';
     });
     // development mode: the site's groups with no map yet, in their places (not while searching)
     var names = DEV && !q && !(two && !inSite) ? groupNames() : [];   // GitHub: no site group

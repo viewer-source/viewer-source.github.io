@@ -122,7 +122,7 @@ var EX = /^test-(glycolysis|srebp|acly|tag)-(graphml|celldesigner|sbgn)$/;   // 
   ok('1. the list has examples and other maps', ex.length >= 8 && all.length > ex.length, ex.length + ' of ' + all.length);
   var t = await items('#m2-list .m2-group:not(.m2-link-group) >> nth=0');   // the list's items, on a heading
   ok('1. no Hide example maps', t.indexOf('Hide example maps') < 0 && t.indexOf('Show example maps') < 0, t.join(' | '));
-  ok('1. Restore example maps offered, at the end of the new maps\' items', t.indexOf('Restore example maps') === t.indexOf('Add folder') + 1, t.join(' | '));
+  ok('1. Restore example maps offered, at the end of the new maps\' items', t.indexOf('Restore example maps') === t.indexOf('New folder') + 1, t.join(' | '));
   ok('1. no Example maps tick box in Settings', !(await page.$('#m2-set-examples')));
 
   // 2. No token: this browser's changes to examples let go

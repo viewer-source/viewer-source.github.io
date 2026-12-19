@@ -6,7 +6,7 @@
 //   3. Sub removed on disk, fg-a changed again: written at the folder's top, no fault said.
 // The folder and the list kept one, as in Finder (own.js diskSync, diskGroup):
 //   4. Read again: fg-a's file back in Project/Sub, the folder of its group.
-//   5. Add folder Box: no folder yet. fg-a moved to Box by Cut and Paste: its file and Original's record in Box/, Sub (made by
+//   5. New folder Box: no folder yet. fg-a moved to Box by Cut and Paste: its file and Original's record in Box/, Sub (made by
 //      the list, empty) gone, Project (the reader's) kept. Undone: back in Project/Sub, Box gone; redone.
 //   6. Rename folder Box to Crate: the folder renamed. Undone.
 //   7. Box moved into Project (Cut and Paste): Project/Box/fg-a.xml. Undone.
@@ -147,9 +147,9 @@ var MAP = fs.readFileSync(path.join(here, '..', 'notes', 'check-files', 'not-gat
   ok('4. read again: fg-a back in Project/Sub', has(d4, 'Project/Sub/fg-a.xml') && !has(d4, 'fg-a.xml'), d4.join(' '));
 
   // 5. a map moved to another group
-  await clip.menuOn(page, '');   // Add folder: on the list's empty space (a map's menu has its own items only)
-  await page.click('.m2-cx button:text-is("Add folder")'); await wait(500); await named('Box');
-  ok('5a. Add folder Box: no folder yet', !has(await dirs(), 'Box'), (await dirs()).join(' '));
+  await clip.menuOn(page, '');   // New folder: on the list's empty space (a map's menu has its own items only)
+  await page.click('.m2-cx button:text-is("New folder")'); await wait(500); await named('Box');
+  ok('5a. New folder Box: no folder yet', !has(await dirs(), 'Box'), (await dirs()).join(' '));
   await move(MP('fg-a'), 'Box');
   var d5 = await disk(), f5 = await dirs();
   ok('5b. Cut and Paste into Box: Box/fg-a.xml with its record, Sub gone, Project kept', (await groupOf('fg-a')) === 'Box' && has(d5, 'Box/fg-a.xml') && has(d5, '.viewer/colours/Box/fg-a.xml.json') && !has(f5, 'Project/Sub') && has(f5, 'Project'), d5.join(' ') + ' | ' + f5.join(' '));
