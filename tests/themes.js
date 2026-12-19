@@ -73,7 +73,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, MAP); await settle(); await openSet();
   console.log('-- Default');
   var opts = await page.$$eval('#m2-set-theme option', function (os) { return os.map(function (o) { return o.textContent; }); });
-  ok('Settings, Display: Theme, a drop-down with White and blue (default), White and grey, Linen and blue, Linen and grey, Fog, Dark', opts.join() === 'White and blue (default),White and grey,Linen and blue,Linen and grey,Fog,Dark', opts.join());
+  ok('Settings, Display: Theme, a drop-down with White and blue (default), White and grey, Linen and blue, Linen and grey, Fog, Dark (experimental)', opts.join() === 'White and blue (default),White and grey,Linen and blue,Linen and grey,Fog,Dark (experimental)', opts.join());
   ok('Default chosen, no theme on the page', (await page.$eval('#m2-set-theme', function (s) { return s.value; })) === 'default' && (await theme()) === null);
   ok('Default: the chosen map in the accent blue', (await chosenBg()) === BLUE, await chosenBg());
   ok('Default: the list\'s column the page\'s own white', ['rgba(0, 0, 0, 0)', WHITE].indexOf(await bg('.m2-nav')) >= 0, await bg('.m2-nav'));

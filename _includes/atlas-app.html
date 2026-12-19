@@ -1920,7 +1920,7 @@ page, so its styles keep the base they were made on).
   });
   // Theme (Settings, Display): the colours of the panels and buttons (the html[data-theme] blocks in the style above),
   // kept in the browser (atlas-theme, none for Default) and set in the page's head before it is painted
-  var THEMES = [['default', 'White and blue (default)'], ['grey', 'White and grey'], ['linen-blue', 'Linen and blue'], ['linen', 'Linen and grey'], ['fog', 'Fog'], ['dark', 'Dark']];
+  var THEMES = [['default', 'White and blue (default)'], ['grey', 'White and grey'], ['linen-blue', 'Linen and blue'], ['linen', 'Linen and grey'], ['fog', 'Fog'], ['dark', 'Dark (experimental)']];
   function themeNow() { var v = document.documentElement.getAttribute('data-theme'); return THEMES.some(function (x) { return x[0] === v; }) ? v : 'default'; }
   function setTheme(v) {
     var was = themeNow();
