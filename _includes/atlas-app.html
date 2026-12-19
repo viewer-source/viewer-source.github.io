@@ -1493,6 +1493,10 @@ page, so its styles keep the base they were made on).
       for (var k = el.firstElementChild; k; k = k.nextElementSibling) {
         var n = k.localName;
         if (n === 'style' || n === 'title' || n === 'desc' || n === 'metadata' || n === 'image' || n === 'foreignObject') continue;
+        if (k.classList && k.classList.contains('sbgn-clone')) {   // a clone marker on a node with a colour: black, as drawn
+          for (var cq = k.previousElementSibling; cq && !dkFilled(cq); cq = cq.previousElementSibling) {}
+          if (cq && dkCls(cq.getAttribute('fill'), true) === 'c') continue;
+        }
         var fa = k.getAttribute('fill'), sa = k.getAttribute('stroke'), ef = fa !== null ? fa : f, es = sa !== null ? sa : s;
         if (n === 'text') {
           if (k.style.getPropertyValue('--dkh')) k.style.removeProperty('--dkh');

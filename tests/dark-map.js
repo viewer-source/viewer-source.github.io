@@ -113,6 +113,12 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   await OM.byAddress(page, base, 'fibril-organization-pictures-orthogonal'); await page.waitForTimeout(3000);
   p = await pic(); await parse(p.text);
   ok('a map over a background picture shown as drawn, nothing marked', await q(function () { return !__d.querySelector('[data-dkf], [data-dks], [data-dkt], [data-dku]'); }));
+  await OM.byAddress(page, base, 'polyq-sis1-orthogonal'); await page.waitForTimeout(3000);
+  p = await pic(); await parse(p.text);
+  ok('a clone marker on a coloured node kept black (Sis1)', await q(function () {
+    var c = [].slice.call(__d.querySelectorAll('[data-n] .sbgn-clone'));
+    return c.length > 0 && c.every(function (g) { return !g.querySelector('[data-dkf], [data-dks]'); });
+  }));
   await OM.byAddress(page, base, SB); await page.waitForTimeout(3000);
   var dlHref = await q(function () { var a = [].slice.call(document.querySelectorAll('#m2-dlwin a[download], #m2-downloads a[download]')).filter(function (x) { return /\.svg(\?|$)/.test(x.getAttribute('href')); })[0]; return a && a.href; });
   var dl = dlHref ? await (await ctx.request.get(dlHref)).text() : '';
