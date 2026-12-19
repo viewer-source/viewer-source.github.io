@@ -125,7 +125,69 @@
     return id;
   }
 
-  return { COLUMNS: COLUMNS, SPACES: SPACES, parse: parse, write: write, check: check, tree: tree, folderId: folderId };
+  // The list's changes as actions on the rows, so a write refused because the file changed meanwhile is made again on
+  // the file as it is then (the same actions), and undone by the actions apply gives back. An action names its row by
+  // kind, id and space:
+  //   { do: 'put', kind, id, space, folder, before, name }  the row made or moved: into folder (its ID, '' the top), before
+  //       the row of that kind there named by before (an id), at the end (before null or left out), first (before '^');
+  //       folder left out: it stays where it is; name left out: kept
+  //   { do: 'name', kind, id, space, name }                 a folder renamed
+  //   { do: 'mark', kind, id, space, deleted }              deleted set ('' restored, a date, forever); space left out:
+  //       every row of that id (a map's two tabs)
+  //   { do: 'drop', kind, id, space }                       the row taken out (a folder deleted while empty)
+  //   { do: 'row', row, was }                               the row set back as it was (undo); was: the key of a row that
+  //       was not there before (kind, id, space), taken out
+  // apply(rows, acts): { rows: the rows after, back: the actions that undo them }, or an Error when the rows after
+  // would have a problem the rows before had not (a map lost or doubled, a folder inside itself): nothing written then
+  function key(r) { return r.kind + ' ' + r.id + ' ' + r.space; }
+  function siblings(rows, r, folder) {
+    return rows.filter(function (x) { return x !== r && x.kind === r.kind && x.space === r.space && (x.folder || '') === folder && !x.deleted; })
+      .sort(function (a, b) { return a.position - b.position; });
+  }
+  function posBefore(rows, r, folder, before) {   // a position in folder before the row named, at the end or first
+    var sib = siblings(rows, r, folder);
+    if (!sib.length) return 1;
+    if (before === '^') return sib[0].position - 1;
+    var k = before ? sib.findIndex(function (x) { return x.id === before; }) : -1;
+    if (k < 0) return sib[sib.length - 1].position + 1;
+    return k ? (sib[k - 1].position + sib[k].position) / 2 : sib[k].position - 1;
+  }
+  function apply(rows, acts) {
+    var out = rows.map(function (r) { return Object.assign({}, r); }), back = [], before = check(rows);
+    var find = function (k) { return out.filter(function (r) { return key(r) === k; })[0]; };
+    (acts || []).forEach(function (a) {
+      if (a.do === 'row') {
+        var k = a.row ? key(a.row) : a.was, cur = find(k);
+        back.push(cur ? { do: 'row', row: Object.assign({}, cur) } : { do: 'row', was: k });
+        if (!a.row) { if (cur) out.splice(out.indexOf(cur), 1); return; }
+        var nr = Object.assign({}, a.row);
+        if (cur) out[out.indexOf(cur)] = nr; else out.push(nr);
+        if (!nr.deleted && siblings(out, nr, nr.folder || '').some(function (x) { return x.position === nr.position; })) nr.position = posBefore(out, nr, nr.folder || '', null);   // its place taken meanwhile: the folder's end
+        return;
+      }
+      var many = a.do === 'mark' && !a.space ? out.filter(function (r) { return r.kind === a.kind && r.id === a.id; }) : [find(key(a))].filter(Boolean);
+      many.forEach(function (r) { back.push({ do: 'row', row: Object.assign({}, r) }); });
+      if (a.do === 'put') {
+        var r = many[0];
+        if (!r) { r = { kind: a.kind, id: a.id, space: a.space, folder: '', position: 0, name: '', deleted: '' }; out.push(r); back.push({ do: 'row', was: key(r) }); }
+        var f = a.folder !== undefined ? a.folder || '' : r.folder || '';
+        r.position = posBefore(out, r, f, a.before);
+        r.folder = f;
+        if (a.name !== undefined) r.name = a.name;
+      } else if (a.do === 'name') many.forEach(function (r) { r.name = a.name; });
+      else if (a.do === 'mark') many.forEach(function (r) {
+        r.deleted = a.deleted || '';
+        if (!r.deleted && siblings(out, r, r.folder || '').some(function (x) { return x.position === r.position; })) r.position = posBefore(out, r, r.folder || '', null);   // restored where another came meanwhile: its folder's end
+      });
+      else if (a.do === 'drop') many.forEach(function (r) { out.splice(out.indexOf(r), 1); });
+      else throw new Error('places: no action ' + a.do);
+    });
+    var now = check(out).filter(function (p) { return before.indexOf(p) < 0; });
+    if (now.length) { var e = new Error('refused, it would leave the list wrong: ' + now.join('; ')); e.places = now; throw e; }
+    return { rows: out, back: back.reverse() };
+  }
+
+  return { COLUMNS: COLUMNS, SPACES: SPACES, parse: parse, write: write, check: check, tree: tree, folderId: folderId, apply: apply };
 }));
 
 // node places.js read FILE: {rows, problems, trees: {github, website}} as JSON (the trees with deleted maps in place); node places.js write: the file's text

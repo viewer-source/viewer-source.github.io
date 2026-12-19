@@ -56,6 +56,38 @@ var broken = P.parse(text + 'map\t\tgithub\t\t1\t\t\nnonsense\n');
 ok('4 an unread line said by its number and left out', broken.rows.length === rows.length && broken.problems.length === 2 && /^line \d+:/.test(broken.problems[0]));
 ok('4 a wrong header reads nothing', P.parse('a\tb\n' + text.split('\n').slice(1).join('\n')).rows.length === 0);
 
+// 6. The actions (apply): a move between two maps takes the decimal between them; at the end, first; a folder made,
+//    renamed, moved into another, dropped; a map marked deleted in both tabs and restored where its place was taken
+//    meanwhile (its folder's end); back undoes each to the very rows; the same actions again on rows changed by another
+//    browser meanwhile (the replay of a refused write) land relative to the rows then; a move into a folder not in the
+//    file or a folder into itself refused, the rows untouched.
+var live = rows.filter(function (r) { return r.deleted !== '2026-12-19'; });
+function at(rs, id, sp) { return rs.filter(function (r) { return r.id === id && r.space === (sp || 'github'); })[0]; }
+function undone(rs, acts) { var a = P.apply(rs, acts), b = P.apply(a.rows, a.back); return same(b.rows.slice().sort(cmp), rs.slice().sort(cmp)); }
+function cmp(x, y) { var a = x.kind + x.id + x.space, b = y.kind + y.id + y.space; return a < b ? -1 : a > b ? 1 : 0; }
+var mv = P.apply(live, [{ do: 'put', kind: 'map', id: 'top-map', space: 'github', folder: 'f7k2qa', before: 'glycolysis-cd' }]);
+ok('6 a move before a map: between its neighbours (' + at(mv.rows, 'top-map').position + ')', at(mv.rows, 'top-map').folder === 'f7k2qa' && at(mv.rows, 'top-map').position === 0.75);
+ok('6 at the end of a folder, first in it', at(P.apply(live, [{ do: 'put', kind: 'map', id: 'top-map', space: 'github', folder: 'f7k2qa' }]).rows, 'top-map').position === 3.5
+  && at(P.apply(live, [{ do: 'put', kind: 'map', id: 'top-map', space: 'github', folder: 'f7k2qa', before: '^' }]).rows, 'top-map').position === -2);
+ok('6 back undoes a move to the very rows', undone(live, [{ do: 'put', kind: 'map', id: 'top-map', space: 'github', folder: 'f7k2qa', before: 'glycolysis-cd' }]));
+var nf = P.apply(live, [{ do: 'put', kind: 'folder', id: 'zz9z9z', space: 'github', folder: '', name: 'Fresh' }]);
+ok('6 a folder made at the top level\'s end', at(nf.rows, 'zz9z9z').position === 2 && P.tree(nf.rows, 'github').folders.join('|') === 'Glycolysis|Glycolysis/CaSQ models|Fresh' && undone(live, [{ do: 'put', kind: 'folder', id: 'zz9z9z', space: 'github', folder: '', name: 'Fresh' }]));
+var ren = [{ do: 'name', kind: 'folder', id: 'k3v9qa', space: 'github', name: 'Models' }, { do: 'put', kind: 'folder', id: 'k3v9qa', space: 'github', folder: '' }];
+ok('6 a folder renamed and moved to the top level', P.tree(P.apply(live, ren).rows, 'github').folders.join('|') === 'Glycolysis|Models' && undone(live, ren));
+ok('6 an empty folder dropped', !at(P.apply(nf.rows, [{ do: 'drop', kind: 'folder', id: 'zz9z9z', space: 'github' }]).rows, 'zz9z9z'));
+var del = P.apply(live, [{ do: 'mark', kind: 'map', id: 'glycolysis-cd', deleted: '2026-12-20' }]);
+ok('6 a map marked deleted in both tabs', at(del.rows, 'glycolysis-cd').deleted === '2026-12-20' && at(del.rows, 'glycolysis-cd', 'website').deleted === '2026-12-20' && undone(live, [{ do: 'mark', kind: 'map', id: 'glycolysis-cd', deleted: '2026-12-20' }]));
+var took = P.apply(del.rows, [{ do: 'put', kind: 'map', id: 'top-map', space: 'github', folder: 'f7k2qa', before: 'glycolysis-draft' }]).rows;
+took = P.apply(took, [{ do: 'put', kind: 'map', id: 'casq-mtor', space: 'github', folder: 'f7k2qa' }]).rows;   // casq-mtor now at 2.5's neighbour: glycolysis-cd's place
+var res = P.apply(took.map(function (r) { return r.id === 'casq-mtor' && r.space === 'github' ? Object.assign({}, r, { position: 2.5 }) : r; }), [{ do: 'mark', kind: 'map', id: 'glycolysis-cd', space: 'github', deleted: '' }]).rows;
+ok('6 restored where another came meanwhile: its folder\'s end (' + at(res, 'glycolysis-cd').position + ')', at(res, 'glycolysis-cd').deleted === '' && at(res, 'glycolysis-cd').position > 2.5);
+var other = P.apply(live, [{ do: 'put', kind: 'map', id: 'glycolysis-draft', space: 'github', folder: 'f7k2qa' }]).rows;   // another browser's move first
+var again = P.apply(other, [{ do: 'put', kind: 'map', id: 'top-map', space: 'github', folder: 'f7k2qa', before: 'glycolysis-cd' }]).rows;
+ok('6 the same action replayed on rows changed meanwhile lands relative to them', P.tree(again, 'github').maps.map(function (m) { return m.id; }).join(' ') === 'top-map glycolysis-cd glycolysis-draft casq-mtor');
+var bad1 = null; try { P.apply(live, [{ do: 'put', kind: 'map', id: 'top-map', space: 'github', folder: 'nonono' }]); } catch (e) { bad1 = e; }
+var bad2 = null; try { P.apply(live, [{ do: 'put', kind: 'folder', id: 'f7k2qa', space: 'github', folder: 'k3v9qa' }]); } catch (e) { bad2 = e; }
+ok('6 a move into a folder not in the file refused, and a folder into itself (' + (bad1 && bad1.message) + ')', bad1 && bad1.places && bad2 && /inside itself/.test(bad2.message));
+
 var f = process.argv[2];
 if (f) {
   var real = fs.readFileSync(f, 'utf8'), got = P.parse(real);
