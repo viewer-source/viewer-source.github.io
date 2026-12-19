@@ -87,7 +87,7 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   p = await pic(); await parse(p.text);
   ok('a pale compartment the ground\'s colour, opaque, its name light', await q(function () {
     var c = __d.querySelector('[data-n="c_button"] .c-compartment'), t = __d.querySelector('[data-n="c_button"] text');
-    return c.getAttribute('data-dkf') === 'p' && !c.getAttribute('style') && t.getAttribute('data-dkt') === 'i' && /\[data-dkf="p"\]\{fill:#2b2d31\}/.test(__d.querySelector('style').textContent);
+    return c.getAttribute('data-dkf') === 'p' && !c.getAttribute('style') && t.getAttribute('data-dkt') === 'i' && /\[data-dkf="p"\]\{fill:#2b2d31;fill-opacity:1\}/.test(__d.querySelector('style').textContent);
   }));
   ok('an open head and a white circle on a line painted what lies under them', await q(function () {
     var t = [].filter.call(__d.querySelectorAll('.c-white[data-dkf="b"]'), function (e) { return !e.closest('[data-n]'); });
@@ -99,7 +99,20 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     return pr.length > 0 && pr.every(function (e) { return !e.hasAttribute('data-dks') || e.getAttribute('data-dks') !== 'i'; });
   }));
   ok('a small pale compartment too (the ER)', await q(function () { return [].some.call(__d.querySelectorAll('.c-compartment[data-dkf="p"]'), function (e) { return /\bER\b/.test((e.parentNode.textContent || '')); }); }));
-  ok('a white compartment still the ground', await q(function () { return __d.querySelector('[data-n="c_cleft"] .c-compartment').getAttribute('data-dkf') === 'g'; }));
+  ok('a white compartment the ground too', await q(function () { return __d.querySelector('[data-n="c_cleft"] .c-compartment').getAttribute('data-dkf') === 'p'; }));
+  console.log('-- compartments see-through and of any colour (a GraphML map, a CellDesigner map)');
+  await OM.byAddress(page, base, 'test-glycogen-muscle-graphml'); await page.waitForTimeout(3000);
+  p = await pic(); await parse(p.text);
+  ok('a see-through grey compartment the ground, opaque, its lines kept', await q(function () {
+    var c = [].slice.call(__d.querySelectorAll('.c-compartment'));
+    return c.length > 0 && c.every(function (e) { return e.getAttribute('data-dkf') === 'p' && +e.getAttribute('fill-opacity') < 1; });
+  }));
+  await OM.byAddress(page, base, 'inos-pathway'); await page.waitForTimeout(3000);
+  p = await pic(); await parse(p.text);
+  ok('a CellDesigner compartment\'s band the ground, its two lines not', await q(function () {
+    var g = __d.querySelector('[data-n="ca_n0"]'), b = g.firstElementChild, r = g.querySelectorAll('rect');
+    return b.getAttribute('data-dkf') === 'p' && r.length === 2 && [].every.call(r, function (e) { return !e.hasAttribute('data-dkf') && e.getAttribute('data-dks') !== 'p'; });
+  }));
   await OM.byAddress(page, base, 'drosophila-cell-cycle-lines-2'); await page.waitForTimeout(3000);
   p = await pic(); await parse(p.text);
   ok('a complex\'s state 31 high (inactive, active) kept white, its text black', await q(function () {
