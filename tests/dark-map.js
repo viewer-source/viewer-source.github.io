@@ -60,6 +60,10 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     return !s.hasAttribute('data-dkf') && t.getAttribute('data-dkt') === 'h' && t.style.getPropertyValue('--dkh').toLowerCase() === s.getAttribute('fill').toLowerCase();
   }));
   ok('a complex white turned ground, its name light', await q(function () { return __d.querySelector('.c-complex').getAttribute('data-dkf') === 'g' && __d.querySelector('text.t-complex').getAttribute('data-dkt') === 'i'; }));
+  ok('a protein\'s black outline kept black, a complex\'s light; both state variables of a node white (STAT1)', await q(function () {
+    var pr = __d.querySelector('rect.c-protein[stroke="#000"], rect.c-protein[stroke="#000000"]'), cx = __d.querySelector('.c-complex');
+    return pr && !pr.hasAttribute('data-dks') && (!cx.getAttribute('stroke') || /^#?0{3,6}$|black/i.test(cx.getAttribute('stroke')) ? cx.getAttribute('data-dks') === 'i' : true);
+  }));
   ok('a black line light', await q(function () { return __d.querySelectorAll('[stroke="#000"][data-dks="i"], [stroke="#000000"][data-dks="i"]').length > 20; }));
 
   console.log('-- an SBGN-ML map, viewed');
@@ -71,7 +75,27 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
     var o = u.nextElementSibling, t = __d.querySelector('[data-n] text.t-white');
     return o.getAttribute('d') === u.getAttribute('d') && !o.hasAttribute('data-dks') && !t.hasAttribute('data-dkt');
   }));
-  ok('a process square turned ground', await q(function () { return [].some.call(__d.querySelectorAll('.c-white[data-dkf="g"]'), function (e) { return !e.closest('[data-n]'); }); }));
+  ok('a process square transparent (owner, 2026-12-19)', await q(function () {
+    return [].some.call(__d.querySelectorAll('.c-white[data-dkf="t"]'), function (e) { return ((e.getAttribute('d') || '').match(/L/g) || []).length === 3; });
+  }));
+  console.log('-- a map with pale compartments (neuromuscular junction)');
+  await OM.byAddress(page, base, 'neuromuscular-junction-lines-2'); await page.waitForTimeout(3000);
+  p = await pic(); await parse(p.text);
+  ok('a pale compartment its hue over the ground in the same strength, its name light', await q(function () {
+    var c = __d.querySelector('[data-n="c_button"] .c-compartment'), t = __d.querySelector('[data-n="c_button"] text');
+    return c.getAttribute('data-dkf') === 'p' && c.style.getPropertyValue('--dkp') === 'rgba(255,255,0,0.098)' && t.getAttribute('data-dkt') === 'i';
+  }));
+  ok('an open head transparent, a white circle on a line too', await q(function () {
+    var t = [].filter.call(__d.querySelectorAll('.c-white[data-dkf="t"]'), function (e) { return !e.closest('[data-n]'); });
+    return t.some(function (e) { return (e.getAttribute('d') || '').match(/L/g) && e.getAttribute('d').match(/L/g).length === 2; }) && t.some(function (e) { return e.localName === 'circle'; });
+  }));
+  ok('a protein\'s outline drawn apart kept black, a complex\'s light', await q(function () {
+    var o = [].filter.call(__d.querySelectorAll('[data-n] path[fill="none"]'), function (e) { var p = e.previousElementSibling; return p && p.getAttribute('d') === e.getAttribute('d'); });
+    var pr = o.filter(function (e) { return /c-protein/.test(e.previousElementSibling.getAttribute('class')); });
+    return pr.length > 0 && pr.every(function (e) { return !e.hasAttribute('data-dks') || e.getAttribute('data-dks') !== 'i'; });
+  }));
+  ok('a white compartment still the ground', await q(function () { return __d.querySelector('[data-n="c_cleft"] .c-compartment').getAttribute('data-dkf') === 'g'; }));
+  await OM.byAddress(page, base, SB); await page.waitForTimeout(3000);
   var dlHref = await q(function () { var a = [].slice.call(document.querySelectorAll('#m2-dlwin a[download], #m2-downloads a[download]')).filter(function (x) { return /\.svg(\?|$)/.test(x.getAttribute('href')); })[0]; return a && a.href; });
   var dl = dlHref ? await (await ctx.request.get(dlHref)).text() : '';
   ok('the SVG download as the file is', dl && dl.indexOf('data-dk') < 0 && dl.indexOf('<svg') >= 0, dlHref);
@@ -131,12 +155,12 @@ function viewerHunks() {   // [old, new] pieces of the page's copy of the viewer
   console.log('-- what counts as a unit');
   var u = await q(function () {   // a drawing of three nodes put in the map window as the editor puts its own: marked within a frame
     var NS = 'http://www.w3.org/2000/svg', d = document.importNode(new DOMParser().parseFromString('<svg xmlns="' + NS + '"><g data-n="a"><rect x="0" y="0" width="60" height="20" fill="#fff" stroke="#000"/><rect x="5" y="5" width="60" height="20" fill="#fff" stroke="#000"/><text x="35" y="18">M</text></g>' +
-      '<g data-n="b"><rect x="0" y="40" width="60" height="20" fill="#c2d4ed" stroke="#000"/><rect x="20" y="34" width="20" height="12" fill="#fff" stroke="#000"/><text x="30" y="44" font-size="9">P</text></g>' +
+      '<g data-n="b"><rect x="0" y="40" width="60" height="20" fill="#c2d4ed" stroke="#000"/><rect x="20" y="34" width="20" height="12" fill="#fff" stroke="#000"/><text x="30" y="44" font-size="9">P</text><rect x="42" y="34" width="20" height="12" fill="#fff" stroke="#000"/></g>' +
       '<g data-n="c"><path d="M0 80 h60 v20 h-60 z" fill="#555"/><text x="30" y="94">X</text></g></svg>', 'image/svg+xml').documentElement, true);
     var was = document.getElementById('m2-img');
     was.removeAttribute('id'); d.id = 'm2-img'; was.replaceWith(d);
     return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(function () {
-      var out = [d.querySelectorAll('g[data-n="a"] rect')[1].hasAttribute('data-dku'), d.querySelectorAll('g[data-n="b"] rect')[1].hasAttribute('data-dku'),
+      var out = [d.querySelectorAll('g[data-n="a"] rect')[1].hasAttribute('data-dku'), d.querySelectorAll('g[data-n="b"] rect')[1].hasAttribute('data-dku') && d.querySelectorAll('g[data-n="b"] rect')[2].hasAttribute('data-dku'),
         d.querySelector('g[data-n="c"] path').getAttribute('data-dkf'), d.querySelector('g[data-n="c"] text').getAttribute('data-dkt'), d.querySelector('g[data-n="c"] text').style.getPropertyValue('--dkh')];
       d.removeAttribute('id'); was.id = 'm2-img'; d.replaceWith(was); r(out);
     }); }); });

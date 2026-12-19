@@ -1397,6 +1397,7 @@ page, so its styles keep the base they were made on).
   // The page's rules colour the editor's drawing in place; a view's picture carries them in its own style.
   var DK_G = '#2b2d31', DK_I = '#e3e4e6', SVGNS = 'http://www.w3.org/2000/svg';
   var DK_RULES = '[data-dkf="g"]{fill:' + DK_G + '}[data-dkf="i"]{fill:' + DK_I + '}[data-dks="g"]{stroke:' + DK_G + '}[data-dks="i"]{stroke:' + DK_I + '}' +
+    '[data-dkf="t"]{fill-opacity:0}[data-dkf="p"]{fill:var(--dkp)}' +
     '[data-dkt="i"]{fill:' + DK_I + '}[data-dkt="h"]{stroke:var(--dkh);stroke-width:.3em;paint-order:stroke;stroke-linejoin:round}';
   (function () {   // the same rules for the editor's drawing, under the theme and below its selection's blue
     var st = document.createElement('style');
@@ -1447,10 +1448,27 @@ page, so its styles keep the base they were made on).
     if (!xs.length) return null;
     return [Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)];
   }
+  function dkPale(c) {   // a pale colour (a compartment's) as a hue over white: the hue and its strength, drawn over the ground
+    // in the same strength, so the tone stays the colour's and the ground shows through; null for any other colour
+    var m = (c || '').trim().toLowerCase().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
+    if (!m) return null;
+    var h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1], v = [0, 2, 4].map(function (i) { return parseInt(h.slice(i, i + 2), 16); });
+    var lo = Math.min.apply(null, v), a = (255 - lo) / 255;
+    if (lo < 200 || a <= 0) return null;
+    return 'rgba(' + v.map(function (x) { return Math.round(255 - (255 - x) / a); }).join(',') + ',' + a.toFixed(3) + ')';
+  }
   function dkHeight(e) { var b = dkBox(e); return b ? b[3] - b[1] : 1e9; }
   function dkFilled(e) {   // a shape that paints its own fill, opaque
     var o = e.getAttribute('fill-opacity');
     return DK_SHAPE[e.localName] && dkCls(e.getAttribute('fill'), true) !== '' && !(o && +o < 1);
+  }
+  function dkInk(k, el, cf) {   // a node's outline round a colour stays black: the lines between nodes go light
+    // (proteins, molecules, multimers, phenotypes); not a container's (a complex, a compartment), which keeps the light line
+    if (!el.closest('[data-n]')) return false;
+    var box = function (e) { return /\bc-(complex|compartment)\b/.test(e.getAttribute('class') || '') || e.getAttribute('data-dkf') === 'p'; };
+    if (cf === 'c') return !box(k);
+    var d = k.getAttribute('d'), q = k.previousElementSibling;   // an outline drawn apart from its shape (yrender): the shape's fill
+    return k.getAttribute('fill') === 'none' && !!d && !!q && q.getAttribute('d') === d && dkCls(q.getAttribute('fill'), true) === 'c' && !box(q);
   }
   function dkMark(root) {
     root.querySelectorAll('[data-dkf], [data-dks], [data-dkt], [data-dku]').forEach(function (e) { ['data-dkf', 'data-dks', 'data-dkt', 'data-dku'].forEach(function (k) { e.removeAttribute(k); }); });
@@ -1471,6 +1489,7 @@ page, so its styles keep the base they were made on).
             if (isNaN(tx) || isNaN(ty) || !bx || (tx >= bx[0] && tx <= bx[2] && ty >= bx[1] && ty <= bx[3])) { bed = p; break; }
           }
           if (bed && bed.hasAttribute('data-dku')) continue;   // on a unit: black on white
+          if (bed && bed.getAttribute('data-dkf') === 'p') { k.setAttribute('data-dkt', 'i'); continue; }   // on a pale compartment, now dark: light
           if (bed && dkCls(bed.getAttribute('fill'), true) === 'c') { k.setAttribute('data-dkt', 'h'); k.style.setProperty('--dkh', bed.getAttribute('fill')); }
           else k.setAttribute('data-dkt', 'i');
           continue;
@@ -1478,7 +1497,7 @@ page, so its styles keep the base they were made on).
         var cf = dkCls(fa, true), unit = false;
         if (cf === 'w' && DK_SHAPE[n] && el.hasAttribute('data-n') && dkHeight(k) <= 24) {
           var ub = dkBox(k);
-          for (var q = k.previousElementSibling; q; q = q.previousElementSibling) if (dkFilled(q)) {
+          for (var q = k.previousElementSibling; q; q = q.previousElementSibling) if (dkFilled(q) && !q.hasAttribute('data-dku')) {   // past the units before it (a second state variable)
             var qb = dkBox(q);   // a copy of the same size (a multimer's front, drawn over its back): no unit
             unit = !(ub && qb && Math.abs((ub[2] - ub[0]) - (qb[2] - qb[0])) < 2 && Math.abs((ub[3] - ub[1]) - (qb[3] - qb[1])) < 2);
             break;
@@ -1486,9 +1505,12 @@ page, so its styles keep the base they were made on).
         }
         if (unit) { k.setAttribute('data-dku', ''); unitD = k.getAttribute('d'); continue; }
         if (unitD && fa === 'none' && k.getAttribute('d') === unitD) continue;   // the unit's outline, drawn apart (yrender)
-        if (fa !== null) { if (cf === 'w') k.setAttribute('data-dkf', 'g'); else if (cf === 'k') k.setAttribute('data-dkf', 'i'); }
+        var bx = DK_SHAPE[n] && fa !== null && (cf === 'w' || cf === 'c') ? dkBox(k) : null, fo = k.getAttribute('fill-opacity');
+        if (cf === 'w' && bx && bx[2] - bx[0] <= 24 && bx[3] - bx[1] <= 24) k.setAttribute('data-dkf', 't');   // a process square, an open head: transparent
+        else if (cf === 'c' && bx && bx[2] - bx[0] >= 100 && bx[3] - bx[1] >= 100 && !(fo && +fo < 1) && dkPale(fa)) { k.setAttribute('data-dkf', 'p'); k.style.setProperty('--dkp', dkPale(fa)); }
+        else if (fa !== null) { if (cf === 'w') k.setAttribute('data-dkf', 'g'); else if (cf === 'k') k.setAttribute('data-dkf', 'i'); }
         else if (f === null && DK_SHAPE[n] && n !== 'line' && n !== 'polyline') k.setAttribute('data-dkf', 'i');   // no fill anywhere: black
-        if (sa !== null) { var cs = dkCls(sa); if (cs === 'w') k.setAttribute('data-dks', 'g'); else if (cs === 'k') k.setAttribute('data-dks', 'i'); }
+        if (sa !== null) { var cs = dkCls(sa); if (cs === 'w') k.setAttribute('data-dks', 'g'); else if (cs === 'k' && !dkInk(k, el, cf)) k.setAttribute('data-dks', 'i'); }
         walk(k, ef, es);
       }
     })(root, null, null);
