@@ -1,0 +1,300 @@
+# The browser tests and where each runs (tests/browser-list.js). part: 1 to 10 in the end-of-block run, or manual;
+# smoke: 1 to 3 in the run after every release, or -; args: {base} {data} {out}, or why it is manual.
+test	part	smoke	args
+add-files.js	1	-	
+add-group.js	2	-	
+af-leave-view.js	3	-	
+af-tab-kept.js	4	-	
+af-unit-props-live.js	5	-	--data={data}
+af-unit-text-live.js	6	-	--data={data}
+af-view-turn.js	7	-	
+ahead-kept.js	8	-	{data} --data={data}
+ahead-worker.js	9	-	
+ann-name.js	10	-	
+antenna-binding.js	1	-	--data={data}
+antenna-circle.js	2	-	--data={data}
+antenna-landing.js	3	-	--data={data}
+antenna.js	4	-	--data={data}
+apply-all-widths.js	5	-	
+aux-units.js	6	-	
+baseline.js	7	-	--data={data}
+bead-live.js	8	-	
+bead-menus.js	9	-	--data={data}
+bend-delete.js	10	-	
+bend-merge.js	1	-	
+bg-drift-live.js	2	-	
+both-widths.js	3	-	
+build-lag.js	4	-	
+cardinality-drag.js	5	-	
+cardinality.js	6	-	
+cd-add.js	7	-	
+cd-colours-default.js	8	-	
+cd-comp-name.js	9	-	
+cd-compatible-file.js	10	-	--data={data}
+cd-curve-live.js	1	-	
+cd-fit-live.js	2	-	
+cd-hold-live.js	3	-	
+cd-line-own.js	4	-	
+cd-member-props.js	5	-	--data={data}
+cd-palette.js	6	2	
+cd-props.js	7	-	
+cd-rate-laws-live.js	8	-	--data={data}
+cd-rules.js	9	-	
+cd-shift-reload.js	10	-	--data={data}
+cd-shift-switch.js	1	-	--data={data}
+cd-states.js	2	-	
+circle-angle.js	3	-	
+circle-clear.js	4	-	
+circle-clip.js	5	-	--data={data}
+circle-distance.js	6	-	--data={data}
+circle-drag.js	7	-	--data={data}
+circle-drop.js	8	-	--data={data}
+circle-element.js	9	-	
+circle-even.js	10	-	
+circle-inner.js	1	-	--data={data}
+circle-inplace.js	2	-	--data={data}
+circle-join.js	3	-	--data={data}
+circle-keys.js	4	-	
+circle-loops.js	5	-	--data={data}
+circle-main.js	6	-	--data={data}
+circle-menus.js	7	-	--data={data}
+circle-new-line.js	8	-	
+circle-radial.js	9	-	--data={data}
+circle-random.js	10	-	--data={data}
+circle-ring-radial.js	1	-	--data={data}
+circle-shared.js	2	-	--data={data}
+circle-slide.js	3	-	
+circle-space.js	4	-	--data={data}
+circle-steady.js	5	-	--data={data}
+circle-stops.js	5	-	
+circle-urea.js	6	-	--data={data}
+circles.js	7	-	
+clip-live.js	8	-	--data={data}
+clip-select.js	9	-	--data={data}
+colours-whole-map.js	10	-	
+combine-live.js	manual	-	needs python-libcombine
+compartment-corners.js	1	-	
+complex-icons.js	2	-	--data={data}
+complex-names.js	3	-	--data={data}
+complex-resize.js	4	-	
+confetti.js	5	-	--data={data}
+copy-place.js	6	-	
+curved-bends-live.js	7	-	--data={data}
+dark-map.js	8	-	
+delete-editing.js	9	-	
+delete-escape.js	10	-	--data={data}
+delete-group.js	1	-	
+delete-next.js	2	-	
+deleted-key.js	3	-	
+deleted.js	4	2	
+drag-preview.js	5	-	--data={data}
+drop-group.js	6	-	
+edge-shift.js	7	-	
+edit-entry.js	8	-	--data={data}
+edit-list-keys.js	9	-	--data={data}
+edit-quiet.js	10	-	
+edit-reload.js	1	-	{base} {data}
+edit-right-centre.js	2	-	--data={data}
+edit-right-switch.js	3	-	{base} {data}
+edit-side-switch.js	4	-	{base} {data}
+edit-text-colours.js	5	-	
+edit-view-rounds.js	6	-	--data={data}
+error-catch.js	7	-	
+examples.js	8	-	
+fanout.js	9	-	
+first-layout-look.js	manual	-	needs <files ...>
+first-visit.js	10	2	
+folder-click-tab.js	1	-	
+folder-groups.js	2	-	
+folder-link.js	3	3	
+free-text-clip.js	4	-	
+free-text-group-other.js	5	-	
+free-text-group.js	6	-	
+free-text-live.js	7	-	
+gate-antenna-lines.js	8	-	--data={data}
+gate-drag.js	9	-	
+gate-font.js	10	-	
+gestures.js	1	-	
+gh-disconnect.js	2	-	
+gh-to-folder.js	3	-	
+github-groups.js	4	-	
+graphml-delete.js	5	-	--data={data}
+group-case-website.js	6	-	
+group-checks.js	7	-	
+group-drag.js	8	-	
+group-rename-place.js	9	-	
+group-token.js	10	-	
+help-sign.js	1	-	
+hidden-group-open.js	2	-	
+hidden-live.js	3	-	--data={data}
+holding-live.js	4	-	--data={data}
+hostile-files.js	5	-	{data}
+hover.js	6	-	
+icon-props-live.js	7	3	
+identifiers.js	8	-	
+ids-versions.js	9	-	
+insets-kept.js	10	-	
+join-live.js	1	-	--data={data}
+keeping.js	2	-	
+kept-public-reload.js	3	-	
+key-switch.js	4	-	
+keys-back.js	5	-	--data={data}
+keys-consistency.js	6	-	--data={data}
+landing-marks.js	7	-	--data={data}
+late-public.js	8	-	
+layout-compartments.js	9	-	--data={data}
+left-win-reload.js	10	-	
+limits-by-map.js	1	-	
+limits-line.js	2	-	
+limits-rows.js	3	-	
+line-click-unbend.js	4	-	
+line-grid.js	5	-	
+line-live.js	6	-	
+line-width.js	7	-	
+lines-many.js	8	-	
+list-clipboard.js	9	-	
+list-download.js	10	-	
+list-fold-rebuild.js	1	-	
+list-fold-still.js	2	-	
+list-group-place.js	3	-	--data={data}
+list-keys.js	4	-	
+list-map-menu.js	5	-	
+list-more-name.js	6	-	
+list-places.js	7	-	
+list-proposals.js	8	-	
+list-reload.js	9	-	
+list-review-fixes.js	10	-	
+list-select-all.js	1	-	
+list-select.js	2	-	
+live-drag.js	3	-	
+live-yed.js	4	-	
+loading-order.js	manual	-	its own job in Compare renderers
+make-check-files-lines.js	5	-	{out} --data={data}
+make-check-files.js	6	-	{out}
+map-address.js	7	2	
+map-choices.js	8	-	--data={data}
+map-full-height.js	9	-	
+map-ids.js	10	-	
+map-switch.js	1	-	--data={data}
+map-text-edit-width.js	2	-	{base} {data}
+map-text-window.js	3	-	
+map-tools-redo.js	4	-	{data}
+member-arcs-live.js	manual	-	needs <the converter's repository>
+menus-consistency.js	5	-	--data={data}
+menus-object.js	6	-	
+menus.js	7	-	--data={data}
+messages.js	8	-	
+minerva-busy.js	9	-	
+minerva-complexes-live.js	10	-	{data}
+minerva-draw-live.js	manual	-	needs <folder of the zips>
+minerva-nested.js	1	-	
+minerva-pack-live.js	manual	-	needs <folder of the zips>
+minerva-pic-live.js	2	-	--data={data}
+minerva-zip-live.js	manual	-	needs <folder of the zips>
+mirror-guides.js	3	-	--data={data}
+modifier-ends.js	4	-	--data={data}
+names.js	5	-	
+nested-groups.js	6	-	
+nested-pad.js	7	-	
+new-folder-anywhere.js	8	-	
+notation-allowed.js	9	-	
+notation-fold-name.js	10	-	
+notation-settings.js	1	-	
+notation-ticks.js	2	-	{base} {data}
+offline-edit.js	3	-	
+offline-every-kind.js	4	-	
+offline-firefox.js	manual	-	Firefox only: Other browsers, browser firefox
+offline-flag.js	5	-	
+offline-keep.js	6	-	
+offline-kill.js	7	-	
+offline-list.js	8	-	
+offline-page.js	9	-	
+offline-probe.js	10	-	
+offline.js	1	1	
+one-repo.js	2	-	
+original-folder.js	3	-	
+original-github.js	4	-	
+original.js	5	-	
+outside-files.js	manual	-	run by the test sets (tools/test-set/run_set.sh)
+own-map-menu.js	6	-	--data={data}
+own-to-github.js	7	-	
+pad-away.js	8	-	
+pad-settings.js	9	-	
+page-full.js	10	-	
+page-scroll.js	1	-	
+page-width.js	2	-	
+pageless-delete.js	3	-	
+pairs.js	manual	-	its own job in Compare renderers
+palette-rows.js	4	1	--data={data}
+palette-size.js	5	-	--data={data}
+palette-style.js	6	-	--data={data}
+panel-room.js	7	-	{base}
+panel-width.js	8	-	
+phenotype-lines.js	9	-	
+phone.js	10	-	
+picture-stamp.js	1	-	--data={data}
+places-github.js	2	-	
+places-website.js	3	-	
+private-maps.js	4	-	
+private-view-after-edit.js	5	-	--data={data}
+process-names.js	6	-	
+process-square.js	7	-	
+props-range.js	8	-	
+publish.js	9	-	
+quick-leave.js	10	-	
+references.js	1	-	
+repack-bottom.js	2	-	--data={data}
+repack-one.js	3	-	
+reversible-many.js	4	-	
+rounded-bends-live.js	5	-	--data={data}
+routes.js	manual	-	its own job in Compare renderers
+rules-agree.js	6	-	
+save-clash.js	7	-	{base} {data}
+save-failed.js	8	-	{base} {data}
+save-paths.js	9	3	{base} {data}
+say-free.js	10	-	--data={data}
+sbgn-complex-delete.js	1	-	
+sbgn-images-live.js	2	-	--data={data}
+sbgn-name-drag.js	3	-	
+sbgn-overlap-live.js	4	-	
+sbgn-props.js	5	1	
+sbgn-reversible.js	6	-	
+sbgn-unit-images-live.js	7	-	
+sbml-files.js	4	-	{data}/test-maps/sbml/R-HSA-70326.sbml {data}/test-maps/sbml/biomodels-BIOMD0000000786-lipniacki2004.xml {data}/test-maps/sbml/biomodels-MODEL2307180001-casq-ra-m1.xml {data}/test-maps/sbml/biomodels-MODEL2101150001-corral2021.xml {data}/test-maps/sbml/biomodels-BIOMD0000000899-ota2015.xml
+sbml-live.js	8	-	
+select-kind.js	9	-	
+shift-select.js	10	-	
+side-scroll.js	1	-	{base}
+sign-in-hand.js	2	3	
+silent-editor.js	3	-	--data={data}
+sites-per-map.js	4	-	--data={data}
+spaces.js	5	-	
+stack-live.js	6	-	
+standard-sizes-live.js	7	-	{data}
+states-crowd.js	8	-	
+strict-sbgn.js	9	-	
+sv-shared.js	10	-	--data={data}
+switch-look.js	1	-	
+tab-drag.js	2	-	
+tab-row.js	3	-	
+tag-colours.js	4	-	--data={data}
+tag-line-move.js	5	-	
+tags-live.js	6	-	
+terminal-keys.js	7	-	
+text-props.js	8	-	
+text-width.js	9	-	
+theme-contrast.js	10	-	
+themes.js	1	-	--data={data}
+tip-after-click.js	2	-	
+tool-map.js	3	-	{base} {data}
+transmembrane.js	4	-	--data={data}
+undo-per-map.js	5	-	{base} {data}
+undo-place.js	6	-	
+undo-select.js	7	3	--data={data}
+undo-settings.js	8	-	--data={data}
+view-after-edit.js	9	-	--data={data}
+website-delete-next.js	10	-	
+website-folder-order.js	1	-	
+website-order.js	2	-	
+work-within.js	3	-	--data={data}
+zoom-probe.js	4	-	

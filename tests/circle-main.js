@@ -18,8 +18,8 @@
 // Part 3 (N3, piece 2): shared-two-molecules: the first circle made, the second joined to it at m0 and m1 (p0 between
 //   them on the first only). m0 dragged along the first circle away from m1, then towards it: during the drag, at each
 //   of three steps, the first ring where it was and the second drawn round, m0, m1 and its molecules on it; after the
-//   drop the first circle unmoved, the second through m0 and m1, grown as they part and shrunk as they near, its radius
-//   scaled with the chord between them; one undo step. The same by an arrow key. The second circle's Diameter typed
+//   drop the first circle unmoved, the second through m0 and m1, its own items moved less than m0 (of the circles
+//   through both, the one they lie closest to; rule 8, changed on the owner's recording); one undo step. The same by an arrow key. The second circle's Diameter typed
 //   under its floor (held at the smallest), then m0 dragged towards m1: m0 held (the chord not shorter), the second
 //   circle not under its floor. Shift drag of m0: the second circle removed. The first circle's Diameter typed: the
 //   second fitted again through m0 and m1 where they went. The second circle moved and its Diameter typed: the first
@@ -362,6 +362,10 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     var chord = function (S) { return Math.hypot.apply(null, shiftOf(S.B, S.B, 'm0').map(function (v, k) { return cen(S.B.m1)[k] - cen(S.B.m0)[k]; })); };
     var through = function (S) { return ['m0', 'm1'].every(function (id) { var p = cen(S.B[id]); return Math.abs(Math.hypot(p[0] - S.L[1].x, p[1] - S.L[1].y) - S.L[1].r) <= TOL; }); };
     var scaled = function (S) { return Math.abs(S.L[1].r / T0.L[1].r - chord(S) / chord(T0)) < 0.01; };
+    // the second circle's own items stayed: none moved as far as m0 did (rule 8, changed on the owner's recording
+    // of citrulline on the urea and citrulline-NO circles: of the circles through m0 and m1, the one they lie closest to)
+    var steadier = function (S) { var d0 = Math.hypot.apply(null, shiftOf(T0.B, S.B, 'm0')); return ['x', 'y', 'q0', 'q1', 'q2'].every(function (id) { return Math.hypot.apply(null, shiftOf(T0.B, S.B, id)) < d0; }); };
+    var moves = function (S) { return ['m0', 'x', 'y', 'q0', 'q1', 'q2'].map(function (id) { return +Math.hypot.apply(null, shiftOf(T0.B, S.B, id)).toFixed(1); }); };
     var u = await (async function () { var a = await nodeAt('m0'), z = await nodeAt('m1'), l = Math.hypot(z[0] - a[0], z[1] - a[1]); return [(z[0] - a[0]) / l, (z[1] - a[1]) / l]; })();
     var slid = async function (tag, d, grows) {   // m0 dragged by d (screen px), the drawing read at three steps
       await select(['m0']);
@@ -372,7 +376,7 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
       });
       var S = await state();
       ok(tag + ': m0 moved along the first circle, the first circle unmoved', !near(cen(S.B.m0), cen(T0.B.m0), 3) && onIt(S.L[0], S.B.m0, false) && same(T0.L[0], S.L[0]), JSON.stringify([S.L[0], S.B.m0]));
-      ok(tag + ': the second circle through m0 and m1, ' + (grows ? 'grown' : 'shrunk') + ' with the chord', through(S) && (grows ? S.L[1].r > T0.L[1].r + 0.5 : S.L[1].r < T0.L[1].r - 0.5) && scaled(S), JSON.stringify([chord(T0), chord(S), T0.L[1], S.L[1]]));
+      ok(tag + ': the second circle through m0 and m1, its own items moved less than m0', through(S) && steadier(S), JSON.stringify([moves(S), T0.L[1], S.L[1]]));
       ok(tag + ': every member on its circles', !allOn(S, isP3).length, JSON.stringify(allOn(S, isP3)));
       await undo(tag, T0);
     };
@@ -383,7 +387,7 @@ var A = ['m0', 'p0', 'm1', 'p1', 'm2', 'p2', 'm3', 'p3'], B = ['m1', 'q0', 'x', 
     await select(['m0']); await key(kk);
     var T2 = await state();
     ok(t3 + ', an arrow key: m0 moved, the first circle unmoved', !near(cen(T2.B.m0), cen(T0.B.m0), 0.3) && same(T0.L[0], T2.L[0]), JSON.stringify([T2.B.m0, T2.L[0]]));
-    ok(t3 + ', an arrow key: the second circle through m0 and m1, scaled with the chord', through(T2) && scaled(T2), JSON.stringify([chord(T0), chord(T2), T2.L[1]]));
+    ok(t3 + ', an arrow key: the second circle through m0 and m1, its own items moved less than m0', through(T2) && steadier(T2), JSON.stringify([moves(T2), T2.L[1]]));
     ok(t3 + ', an arrow key: every member on its circles', !allOn(T2, isP3).length, JSON.stringify(allOn(T2, isP3)));
     await undo(t3 + ', an arrow key', T0);
     // at its floor: m0 held

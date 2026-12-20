@@ -1,0 +1,38 @@
+# The smoke set: a dozen browser tests of the paths every person takes (a map opened by its ID, the list's folders and
+# Deleted, the Edit window and its glyphs, drawing and undo, Properties, saving through the outbox), run on the live
+# site once a release is built and deployed, in three parts at once (tests/browser-list.tsv, column smoke). A newer
+# release stops the older run. Started by a release only, not by the builds that follow a save in the editor.
+name: Smoke
+on:
+  workflow_run:
+    workflows: ['Build atlas']
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    name: smoke ${{ matrix.part }}
+    concurrency:
+      group: smoke-${{ matrix.part }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/checkout@v4   # the test set's maps some tests add by Add map from file, from the site's data repository
+        with:
+          repository: ${{ github.repository_owner }}/${{ github.repository_owner }}-data
+          token: ${{ secrets.DATA_TOKEN }}
+          path: .data
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: node tests/run-browser-list.js smoke-${{ matrix.part }} --data=.data

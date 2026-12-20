@@ -1,0 +1,4 @@
+# Tests known to be red, each with what was seen, so a red test is never left unexplained (tests/run-browser-list.js reads it).
+# A red test is fixed in its own commit or written here: since (a commit or a date), kind (fault or stale), what was seen,
+# the date written. The release check warns when a line is older than two days; the oldest line is taken first.
+test	since	kind	seen	written

@@ -1217,16 +1217,24 @@ import { livePose, poseNodes, unshift } from './live.js';
       }
       return { C: Cn.map(function (v) { return +fmt(v); }), At: null };
     }
-    // a dependent c fitted again through its two crossing points (main-circle.md N3; circles-spaces.md rule 8), moved from
-    // P to N (crossing key -> point): turned and scaled with the chord between them, the centre on its side, so it grows
-    // as they part and shrinks as they near; under its floor fl the circle of radius fl through both (held: the end that
-    // moved stops there, floorHold). -> { C, At: its own members' angles, turned with the chord, held, sc: the chord's scale } or null. Its shared members stay (sharedIn)
+    // a dependent c fitted again through its two crossing points (main-circle.md N3; circles-spaces.md rule 8, changed on
+    // the owner's recording of citrulline on the urea and citrulline-NO circles), moved from P to N
+    // (crossing key -> point): of the circles through both, the one its own members sit closest to where they are (the
+    // centre on the chord's bisector, on its side, the radius at most three times the old), so the far side stays put;
+    // turned and scaled with the chord (the old rule) when it has no own member, both points are one process's ports, or both moved (the main moved or resized). Under its floor fl the circle of radius
+    // fl through both (held: the end that moved stops there, floorHold). -> { C, At: its own members' angles from the new
+    // centre, held, sc: the radius's scale } or null. Its shared members stay (sharedIn)
     function refit(c, P, N, fl) {
       var ks = Object.keys(P), a0 = P[ks[0]], b0 = P[ks[1]], a1 = N[ks[0]], b1 = N[ks[1]];
       var v0 = [b0[0] - a0[0], b0[1] - a0[1]], v1 = [b1[0] - a1[0], b1[1] - a1[1]], l0 = Math.hypot(v0[0], v0[1]), l1 = Math.hypot(v1[0], v1[1]);
       if (l0 < 1e-6 || l1 < 1e-6) return null;
       var sc = l1 / l0, t = Math.atan2(v1[1], v1[0]) - Math.atan2(v0[1], v0[0]), co = Math.cos(t) * sc, si = Math.sin(t) * sc, w = [c.x - a0[0], c.y - a0[1]];
-      var C = [a1[0] + w[0] * co - w[1] * si, a1[1] + w[0] * si + w[1] * co, c.r * sc], held = C[2] < fl - 0.01;
+      var C = [a1[0] + w[0] * co - w[1] * si, a1[1] + w[0] * si + w[1] * co, c.r * sc];
+      var ix0 = idx(), sh0 = sharedIn(c), Q = c.m.filter(function (id) { return ix0[id] != null && !sh0[id]; }).map(function (id) { return centre(ix0[id]); });
+      var still = function (k) { return Math.hypot(N[k][0] - P[k][0], N[k][1] - P[k][1]) < 0.01; };
+      if (ks[0].split(':')[0] === ks[1].split(':')[0] || still(ks[0]) === still(ks[1])) Q = [];   // one shared process's two ports (their distance kept, the circle goes round with it), or both points moved (the main moved or resized: carried as one picture): rule 8's turn and scale
+      if (Q.length) C = steady(C, a1, b1, v1, l1, Q, c.r);
+      var held = C[2] < fl - 0.01;
       if (held) {
         var m = [(a1[0] + b1[0]) / 2, (a1[1] + b1[1]) / 2], h = l1 / 2, n = [-v1[1] / l1, v1[0] / l1];
         if ((C[0] - m[0]) * n[0] + (C[1] - m[1]) * n[1] < 0) n = [-n[0], -n[1]];
@@ -1234,13 +1242,27 @@ import { livePose, poseNodes, unshift } from './live.js';
         C = [m[0] + e * n[0], m[1] + e * n[1], r];
       }
       C = C.map(function (v) { return +fmt(v); });
-      var ix = idx(), O = circleOf(c), At = {}, sh = sharedIn(c);
+      var ix = idx(), O = circleOf(c), At = {}, sh = sharedIn(c), own = Q.length > 0;
       c.m.forEach(function (id) {
         var i = ix[id];
         if (i == null || sh[id]) return;
-        At[id] = angleOf(O, centre(i)) + t;
+        At[id] = own ? angleOf(C, centre(i)) : angleOf(O, centre(i)) + t;
       });
-      return { C: C, At: At, held: held, sc: sc };
+      return { C: C, At: At, held: held, sc: C[2] / c.r };
+    }
+    // the circle through a and b (chord v, length l) its own members' points Q lie closest to (least squares of their
+    // distance off it), its centre on the bisector on the side of S (the chord's own fit), its radius at most 3 r0
+    function steady(S, a, b, v, l, Q, r0) {
+      var m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], h = l / 2, n = [-v[1] / l, v[0] / l];
+      var eS = (S[0] - m[0]) * n[0] + (S[1] - m[1]) * n[1], sg = eS < 0 ? -1 : 1, top = Math.sqrt(Math.max(0, 9 * r0 * r0 - h * h));
+      var cost = function (e) { var x = m[0] + e * n[0], y = m[1] + e * n[1], r = Math.hypot(h, e), s = 0; Q.forEach(function (q) { var d = Math.hypot(q[0] - x, q[1] - y) - r; s += d * d; }); return s; };
+      var lo = sg > 0 ? 0 : -top, hi = sg > 0 ? top : 0, N = 240, best = eS, bc = Infinity;
+      if (hi - lo < 1e-6) return S;
+      for (var k = 0; k <= N; k++) { var e = lo + (hi - lo) * k / N, f = cost(e); if (f < bc) { bc = f; best = e; } }
+      var st = (hi - lo) / N, x0 = Math.max(lo, best - st), x1 = Math.min(hi, best + st);
+      for (var g = 0; g < 40; g++) { var p1 = x0 + (x1 - x0) / 3, p2 = x1 - (x1 - x0) / 3; if (cost(p1) <= cost(p2)) x1 = p2; else x0 = p1; }
+      best = (x0 + x1) / 2;
+      return [m[0] + best * n[0], m[1] + best * n[1], Math.hypot(h, best)];
     }
     // circle c's refit (its crossing points X) with member id at angle a on its main k's circle M, the other crossing
     // points where they are; null when c has not two
