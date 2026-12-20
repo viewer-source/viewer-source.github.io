@@ -4329,7 +4329,7 @@ page, so its styles keep the base they were made on).
   // the ID alone, so it survives a rename and a move; words after it, as Settings' Address adds them for maps, are only
   // read by people), else #folder=A/B, each part of the path encoded (the Website tab and visitors, still read for links
   // made before); opened, the folder open, the others closed, its first map shown at that map's own address
-  var folderSel = null, folderMiss = null, folderJust = null;   // folderSel: the folder selected (a click on its name, its link), its heading in the accent and no map row lit, the map on screen kept; gone once a map is chosen, a press outside the list, Esc or an arrow key; folderMiss: a folder no map is in, said under the title
+  var folderSel = null, folderMiss = null, folderJust = null, folderStay = false;   // folderSel: the folder selected (a click on its name, its link), its heading in the accent and no map row lit, its first map shown (the map on screen kept when it is in the folder); gone once a map is chosen, a press outside the list, Esc or an arrow key; folderMiss: a folder no map is in, said under the title
   var FOLDER_ID = /^([0-9a-hjkmnp-tv-z]{6})(?:\/.*)?$/;
   function folderLink(f) {
     var web = !own || !own.folderId || !(own.placesOn && own.placesOn()) || (twoSpaces() && space === 'site');   // the Website tab and visitors: the website's folder IDs
@@ -4379,9 +4379,18 @@ page, so its styles keep the base they were made on).
     var rank = function (m) { var g = gNorm(m.group || ''); return g === f ? -1 : g in at ? at[g] : 1e6; };
     return c.map(function (m, i) { return [away(m), rank(m), i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; })[0][3];
   }
-  function folderPick(g) {   // a folder selected: its heading in the accent, the map row unlit (no list built again: the click's second half lands on the same row)
+  function folderPick(g) {   // a folder selected: its heading in the accent, the map row unlit; its first map shown, unless the map on screen is in it already
     picked = [];
     folderSel = g;
+    var fm = folderFirst(g), cur = chosen || current;
+    if (fm && fm !== cur && !(cur && !cur.binned && gIn(gNorm(cur.group || ''), g))) {   // the folder kept open or closed as it is
+      var h = addr(fm.id);
+      folderJust = g; folderStay = true;
+      if (location.hash.slice(1) !== h) location.hash = h;
+      route();   // builds the list: the heading lit, no map row
+      folderJust = null; folderStay = false;
+      return;
+    }
     document.querySelectorAll('#m2-list .m2-group').forEach(function (h) { h.classList.toggle('m2-on', h.getAttribute('data-group') === g); });
     document.querySelectorAll('#m2-list .m2-map.m2-on').forEach(function (b) { b.classList.remove('m2-on'); });
   }
@@ -5296,7 +5305,7 @@ page, so its styles keep the base they were made on).
       g.style.setProperty('--m2-lv', gDepth(name) - 1);
       g.setAttribute('data-group', name);
       if (folderSel === name && !picked.length) g.classList.add('m2-on');   // the folder selected
-      g.addEventListener('click', function (e) { if (!e.target.closest('.m2-gx') && e.detail && !(e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) && !g.classList.contains('m2-link-group')) folderPick(name); });   // a click on its name selects it; the map on screen stays
+      g.addEventListener('click', function (e) { if (!e.target.closest('.m2-gx') && e.detail && !(e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) && !g.classList.contains('m2-link-group')) folderPick(name); });   // a click on its name selects it and shows its first map
       var mg = !!own && own.isGroup(name);
       var rn = !!own && own.canRenameGroup && own.canRenameGroup(name);   // any group, the site's too, where the Edit tab is
       if (mg) g.classList.add('m2-mine');   // the reader's group
@@ -5747,7 +5756,7 @@ page, so its styles keep the base they were made on).
     else if (h0 && !byIdA && m.mapId && MAP_IDS && addr(m.id) !== h0 && m === ((spacesFlow() && siteVers[h0]) || byId[akaOf[h0]] || byId[h0] || byId[arrived[h0]])) location.replace('#' + addr(m.id));   // a map with an ID opened by its name: the same form
     if (e && e.type === 'hashchange' && m === chosen) { if (current === m) idLine(m); return; } // already routed by go() or an arrow key (the line under the title for the address now)
     if (!pending) lastHit = null; // chosen from the map list, not a search result
-    if (closed[m.group]) { closed[m.group] = false; saveClosed(); } // the chosen map's group is always open
+    if (closed[m.group] && !folderStay) { closed[m.group] = false; saveClosed(); } // the chosen map's group is always open (not for a folder's click, which leaves it open or closed)
     if (folderSel && !folderJust && m !== chosen) folderSel = null;   // another map shown (back, forward, an address): the selection is that map
     if (folderMiss && folderMiss.at !== m.id) folderMiss = null;
     if (m !== chosen) { picked = []; pickFrom = m.id; }   // another map shown (arrow keys, back, forward): the list's selection is that map

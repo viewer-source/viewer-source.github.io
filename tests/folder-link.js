@@ -1,6 +1,6 @@
 // A link to a folder (Copy link on a folder's right-click, for everyone): #folder=<path>, each part encoded.
 // Opened, the folder and the folders holding it open, the others closed, the list brought to its heading, which is
-// selected (in the accent, no map row lit, the map on screen kept until a press outside the list, a map, Esc or an arrow key); the folder's first map shown at its own address (its own maps before the folders
+// selected (in the accent, no map row lit until a press outside the list, a map, Esc or an arrow key); the folder's first map shown at its own address (its own maps before the folders
 // inside it); a folder no map is in: the first map, and under its title a line naming the folder. No token (a visitor).
 //   1. a folder inside a folder: its first map lit, its heading marked and at the list's top (or the list scrolled to
 //      its end, when it is shorter), the one holding it open,
@@ -11,7 +11,9 @@
 //   4. a folder no map is in: a map shown, the line under the title
 //   5. the right-click on a heading offers Copy link, which copies the folder's link
 //   6. a hidden folder (Tests) by its link: one of its maps shown, nothing of the folder listed, no row lit
-//   7. a click on a folder's name: the folder selected, no map row lit, the map on screen and the address kept
+//   7. a click on a folder's name: the folder selected, no map row lit, its first map shown at its address, the
+//      folder left open or closed as it was
+//  7b. a click on the name of the folder the map on screen is in (in a folder inside it): that map and address kept
 //   8. a press in the map: the map's row lit again, no folder selected
 //   9. Esc after a folder's click: the same
 //  10. the down arrow after a folder's click: the folder's first map shown and lit, no folder selected
@@ -79,15 +81,27 @@ function viewerHunks() {
   var was = s.hash;
   await page.click('#m2-list .m2-group[data-group="' + P + '"]', { position: { x: 20, y: 8 } }); await page.waitForTimeout(600);
   s = await state();
-  ok('7. a folder\'s name clicked: selected, no map row lit, the map and address kept', s.linked === P && !s.onId && s.hash === was && s.shown === OTHER, s);
+  ok('7. a folder\'s name clicked: selected, no map row lit, its first map shown', s.linked === P && !s.onId && s.hash !== was && s.shownId === 'lt-own', s);
+  var shutBefore = s.shut[sub];
+  await page.waitForTimeout(2500); s = await state();
+  ok('7. the folder inside left as it was', s.shut[sub] === shutBefore && s.linked === P, s);
+  if (s.shut[sub]) { await page.click('#m2-list .m2-group[data-group="' + sub + '"] .m2-gx'); await page.waitForTimeout(500); }
+  await page.click('#m2-list .m2-map[data-id="lt-inner-b"]'); await page.waitForTimeout(2500);
+  was = (await state()).hash;
+  await page.waitForTimeout(3200);
+  await page.click('#m2-list .m2-group[data-group="' + P + '"]', { position: { x: 20, y: 8 } }); await page.waitForTimeout(1500);
+  s = await state();
+  ok('7b. its folder\'s name clicked with a map inside on screen: selected, that map and address kept', s.linked === P && !s.onId && s.hash === was && s.shownId === 'lt-inner-b', s);
   await page.mouse.click(700, 450); await page.waitForTimeout(600);
   s = await state();
-  ok('8. a press in the map: its row lit again, no folder selected', !s.linked && s.on === OTHER && s.hash === was, s);
+  ok('8. a press in the map: its row lit again, no folder selected', !s.linked && s.onId === 'lt-inner-b' && s.hash === was, s);
+  await page.click('#m2-list .m2-map[data-group="' + OTHER + '"] >> nth=0'); await page.waitForTimeout(2500);
   await page.waitForTimeout(3200);   // past the 3 s in which a second click on the same name renames it
   await page.click('#m2-list .m2-group[data-group="' + P + '"]', { position: { x: 20, y: 8 } }); await page.waitForTimeout(600);
   await page.keyboard.press('Escape'); await page.waitForTimeout(600);
   s = await state();
-  ok('9. Esc after a folder\'s click: the map lit again', !s.linked && s.on === OTHER, s);
+  ok('9. Esc after a folder\'s click: its first map, shown, lit', !s.linked && s.onId === 'lt-own', s);
+  await page.click('#m2-list .m2-map[data-group="' + OTHER + '"] >> nth=0'); await page.waitForTimeout(2500);
   await page.waitForTimeout(3200);   // past the 3 s in which a second click on the same name renames it
   await page.click('#m2-list .m2-group[data-group="' + P + '"]', { position: { x: 20, y: 8 } }); await page.waitForTimeout(600);
   await page.keyboard.press('ArrowDown'); await page.waitForTimeout(2500);
