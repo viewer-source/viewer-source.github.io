@@ -7,7 +7,7 @@
 //      takes it away, no Remove group; undone.
 //   4. A site group holding a reader's map moved by Cut and Paste into a group of the reader's: the map stays in it. Undone,
 //      moved again: New SBGN-ML map on that heading makes the map there.
-//   5. A click on a group's name selects nothing (the heading not lit, the map shown still lit); Delete folder from its
+//   5. A click on a group's name selects it (the heading lit, its first map shown, no map row lit); Delete folder from its
 //      menu: its maps and those of the group inside it into Deleted, one undo puts them all back.
 //   6. A page without the editor: a click on a heading's name opens and closes it.
 //   node tests/group-checks.js [base address] [--local]
@@ -61,7 +61,7 @@ var SITE = 'CellDesigner samples';   // a site group of one map
   };
 
   // 1. empty parts of a path
-  var one = 'camkii-shuttle-pd-orthogonal';
+  var one = 'casq-hemedan2023-mtor-casq-file-no-lines';   // a map of the website, in a group of several
   await page.route(/\/index\.json/, async function (r) { var d = await (await r.fetch()).json(); d.forEach(function (m) { if (m.id === one) m.group = '/Slash//X/'; }); r.fulfill({ contentType: 'application/json', body: JSON.stringify(d) }); });
   await start(page, { 'atlas-mine-groups': JSON.stringify(['Empty', 'Holder/In', 'Mine', 'Project/Sub']) });
   var r1 = await page.evaluate(function (id) { var x = document.querySelector('#m2-list .m2-map[data-id="' + id + '"]'); return [!!document.querySelector('#m2-list .m2-group[data-group="Slash"]'), !!document.querySelector('#m2-list .m2-group[data-group="Slash/X"]'), x ? x.getAttribute('data-group') : null]; }, one);
@@ -108,7 +108,8 @@ var SITE = 'CellDesigner samples';   // a site group of one map
   var n5 = await inProject();
   var lit5 = function () { return page.$$eval('#m2-list .m2-map.m2-on', function (l) { return l.length; }); }, l5 = await lit5();
   await page.click(G('Project'), { position: { x: 60, y: 8 } }); await wait(300);
-  ok('5a. a click on the name selects nothing: the heading not lit, the map rows lit as before', !(await page.$eval(G('Project'), function (x) { return x.classList.contains('m2-on'); })) && (await lit5()) === l5, l5 + ' -> ' + await lit5());
+  var s5 = await page.evaluate(function () { var lb = document.getElementById('m2-list'), lk = lb.querySelector('.m2-group.m2-on'), h = decodeURIComponent(location.hash.slice(1)), sh = h && lb.querySelector('.m2-map[data-id="' + CSS.escape(h) + '"]'); return { linked: lk ? lk.dataset.group : null, shown: sh ? sh.dataset.group : null }; });
+  ok('5a. a click on the name selects the folder (heading lit), no map row lit, a map of the folder shown (f59dacd)', s5.linked === 'Project' && (await lit5()) === 0 && /^Project(\/|$)/.test(s5.shown || ''), l5 + ' -> ' + (await lit5()) + ' ' + JSON.stringify(s5));
   await menu(G('Project'), ['Delete folder']); await wait(2500);
   ok('5b. Delete folder: Project and Project/Sub emptied into Deleted', n5 === 2 && (await inProject()) === 0, n5 + ' ' + await page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.filter(function (x) { return /^Project/.test(x.getAttribute('data-group')); }).map(function (x) { return x.textContent; }).join(','); }) + ' editing ' + await page.evaluate(function () { return document.querySelector('.m2-editing') ? location.hash : 'no'; }));
   await undo();
