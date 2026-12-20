@@ -559,8 +559,7 @@
     if (aux && (k === 'StateVariable' || k === 'UnitOfInformation')) aux.push(polygon(c));
     return shapeSvg(c, fs[0], fs[1]) + labs.map(function (il) { return textLines(il, ix, iy, iw, ih, where, 'white', 'center', FROM_SBGN && isBlack(get(il, 'textColor') || '#000000') ? PARENT_TEXT : null); }).join('');
   }
-  function isBlack(c) { return color(c)[0].toUpperCase() === '#000000';
-  }
+  function isBlack(c) { return color(c)[0].toUpperCase() === '#000000'; }
 
   // an activity's unit of information: its box as the editor gives it (sbgn_edit.js afUnitBox, the master: 0.3 of the
   // activity's height, twice as wide, a simple chemical's square, wider for its text on one line, at the top right),

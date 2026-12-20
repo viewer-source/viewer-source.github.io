@@ -15,6 +15,9 @@
 //   9. its activity resized keeps its size, at afUnitBox's centre; Back to default: afUnitBox's size, its colours kept;
 //  10. its text taken away: its look kept as SBGN unit look; a textless unit given a text (unit, then unitValue, as the
 //      editor types one) keeps its look, also when saved with the empty unit between; the unit's id kept.
+//  11. Remove unit of information text (unitDelete, its icon gone): its look kept, in the editor as in the file read back;
+//  12. its unit made another kind: its size as afUnitBox gives it, in the editor as in the file read back;
+//  13. a file's textless unit given a text (a Newt style naming it): its look and font read back as the editor has them.
 //   node tests/sbgn-af-unit-look.js [SBGN-ML files ...]   (default: the APP breakdown sample, test-maps/sbgn-ml/af and maps/sbgn-ml/af)
 var fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
@@ -77,6 +80,22 @@ function textUnit(s, g, name) {   // 8 to 10 on the file's first activity whose 
     ok(q8 && !q8.bare && q8.fill === '#FFCC00' && q8.line === '#0000FF' && unitEl(s7, id).getAttribute('id') === uid, name + ': a text typed in again, written and read back with its look' + (k ? ', saved with the empty unit between' : '') + ' (' + JSON.stringify(q8) + ')');
     ok(d3(drawA(RB.graphml(s7))) === d3(drawA(g7)), name + ': a text typed in again, drawn as the editor has it' + (k ? ', saved between' : ''));
   });
+  // 11. Remove unit of information text
+  var g9 = se.unitDelete(r2, id, 0, opt), q9 = se.iconPropsOf(g9, id, 0, U, opt), s9 = se.write(s2, g9, opt), q10 = se.iconPropsOf(RB.graphml(s9), id, 0, U, opt);
+  ok(q9 && q9.bare && q9.fill === '#FFCC00' && q9.line === '#0000FF' && q10 && q10.fill === '#FFCC00' && q10.line === '#0000FF', name + ': Remove text, its look kept (' + JSON.stringify(q9) + ' ' + JSON.stringify(q10) + ')');
+  ok(d3(drawA(RB.graphml(s9))) === d3(drawA(g9)), name + ': Remove text, drawn as the editor has it');
+  // 12. its unit made another kind
+  var k11 = se.activities(r2, opt)[id] === 'simple chemical' ? 'macromolecule' : 'simple chemical', g11 = se.activity(r2, id, k11, opt), s11 = se.write(s2, g11, opt);
+  var q11 = se.iconPropsOf(g11, id, 0, U, opt), q12 = se.iconPropsOf(RB.graphml(s11), id, 0, U, opt);
+  ok(q11 && q12 && Math.abs(q11.w - q12.w) < 0.01 && Math.abs(q11.h - q12.h) < 0.01, name + ': made ' + k11 + ', its size the file\'s (' + JSON.stringify(q11) + ' ' + JSON.stringify(q12) + ')');
+  ok(d3(drawA(RB.graphml(s11))) === d3(drawA(g11)), name + ': made ' + k11 + ', drawn as the editor has it');
+}
+function typed(s, g, ids, name) {   // 13
+  ids.slice(0, 3).forEach(function (id) {
+    var g7 = se.unitValue(se.unit(g, id, '', opt), id, 0, 'P', opt), q7 = se.iconPropsOf(g7, id, 0, U, opt), q8 = se.iconPropsOf(RB.graphml(se.write(s, g7, opt)), id, 0, U, opt);
+    var d = ['w', 'h', 'fill', 'line', 'width', 'text', 'font'].filter(function (k) { return typeof q7[k] === 'number' ? Math.abs(q7[k] - q8[k]) > 0.01 : q7[k] !== q8[k]; });
+    ok(!d.length, name + ': a textless unit given a text, read back as the editor has it (' + d.map(function (k) { return k + ' ' + q7[k] + ' against ' + q8[k]; }).join(', ') + ')');
+  });
 }
 files.forEach(function (f) {
   var s = fs.readFileSync(f, 'utf8'), g = RB.graphmlOr(s), name = path.basename(f);
@@ -84,6 +103,7 @@ files.forEach(function (f) {
   textUnit(s, g, name);
   var acts = se.activities(g, opt), ids = Object.keys(acts).filter(function (id) { return acts[id] && se.iconPropsOf(g, id, 0, 'UnitOfInformation', opt) && se.iconPropsOf(g, id, 0, 'UnitOfInformation', opt).bare; });
   if (!ids.length) return;
+  typed(s, g, ids, name);
   var id = ids[0], p0 = se.iconPropsOf(g, id, 0, 'UnitOfInformation', opt);
   if (/app-breakdown/.test(name)) {   // 1. the file's own unit styles
     ok(ids.every(function (a) { return prop(g, a, 'SBGN unit look'); }), name + ': every unit keeps its style as SBGN unit look');

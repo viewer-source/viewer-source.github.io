@@ -1014,8 +1014,11 @@
       // under AF the whole unit written again: its text, its entity, at afUnitBox; under its own id, so a style naming it
       // keeps its look through text given or taken away
       if (af) {
-        var s0 = T.at.get(u)[0], uq = !txt && unitText(u) && u.getAttribute('id') ? iconsOf(id, 'UnitOfInformation')[0] : null, ul = uq && uq[5] && uq[5].el ? iconLookOf(uq[5]) : null;
+        var s0 = T.at.get(u)[0], gone = !txt && unitText(u) && u.getAttribute('id'), uq = gone ? iconsOf(id, 'UnitOfInformation')[0] : null, ul = uq && uq[5] && uq[5].el ? iconLookOf(uq[5]) : null;
+        if (gone && !ul) { var pk = unitLook(G, id) || {}; ul = { fill: pk.fill || '#FFFFFF', line: pk.line || '#000000', width: pk.width || 1 }; }   // its icon deleted (Remove text): its look as iconToLook kept it
         T.ed.push([s0, T.end(u), actUnitXml(id, want, b, T.indent(u), u.getAttribute('id'), txt).replace(/^\n\s*/, '')]);
+        var tq = txt && u.getAttribute('id') ? iconsOf(id, 'UnitOfInformation')[0] : null;
+        if (tq) iconLists.push([[u.getAttribute('id'), tq, 'unit of information', u]]);   // its text given or changed: its look as a Process Description unit's (a style naming it, a textless unit's before, iconLooks)
         if (ul) {   // its text taken away: its style a textless unit's (fill, outline, no text look), as the reader reads it again
           var nf = ul.fill !== '#FFFFFF', nl = ul.line !== '#000000', nw = Math.abs(ul.width - 1) > 1e-6;
           untexted.push([u.getAttribute('id'), nf || nl || nw ? { fill: nf ? ul.fill : null, line: nl ? ul.line : lookG(G, id).line || '#000000', width: nw ? ul.width : null, font: null, text: null, bold: false, cls: 'unit of information', fresh: false } : { drop: true, cls: 'unit of information' }]);
@@ -1125,8 +1128,8 @@
       var lk = unitLook(G, id) || {}, al = lookG(G, id);   // its outline colour always written (a style's stroke), the activity's where it has none of its own; no fill or width: the reader's defaults
       looks.set(u.getAttribute('id'), want ? { fill: lk.fill, line: lk.line || al.line || '#000000', width: lk.width, font: null, text: null, bold: false, cls: 'unit of information', fresh: false } : { drop: true, cls: 'unit of information' });   // drop: out of every style naming it (Back to default)
     });
-    unitsCut.forEach(function (uid) { looks.set(uid, { drop: true, cls: 'unit of information' }); });
-    untexted.forEach(function (e) { looks.set(e[0], e[1]); });   // a unit taken off under AF: out of every style naming it
+    unitsCut.forEach(function (uid) { looks.set(uid, { drop: true, cls: 'unit of information' }); });   // a unit taken off under AF: out of every style naming it
+    untexted.forEach(function (e) { looks.set(e[0], e[1]); });   // a unit whose text was taken away: a textless unit's look
     Object.keys(S.arc).forEach(function (id) {   // a line's colour and width: the rest of its style (a fill some tools give) kept
       if (!G.edge[id]) return;
       var want = lineOf(G.edge[id].el), ww = widthOf(G.edge[id].el), have = fileLook(St, id), w = St.some(function (st) { return st.plain && st.has.width && st.ids.indexOf(id) >= 0; });
@@ -1982,7 +1985,7 @@
     if (!q && n && kind === 'UnitOfInformation' && j === 0 && bareAct(G, id)) return actUnitProps(t, G, id, o, opt);
     if (!q || !q[1].el) return t;
     var cur = iconLookOf(q[1]), lk = Object.assign({}, cur), text = q[1].text || '', size = [F(q[0].getAttribute('width')), F(q[0].getAttribute('height'))];
-    var au = kind === 'UnitOfInformation' && j === 0 ? actOf(G, id) : null, ab = au != null ? afUnitBox(n.box, au, text) : null;   // an activity's unit with text: placed and sized by afUnitBox
+    var au = kind === 'UnitOfInformation' && j === 0 && o === null ? actOf(G, id) : null, ab = au != null && !pdIn(G) ? afUnitBox(n.box, au, text) : null;   // an activity's unit with text: placed and sized by afUnitBox
     if (o === null) size = ab ? [ab[2], ab[3]] : madeSize(t, G, text, kind, opt, q[0]);
     else {
       o = o || {};
@@ -2008,6 +2011,12 @@
     if (!q && G.node[id] && kind === 'UnitOfInformation' && j === 0 && bareAct(G, id)) return actUnitOf(G, id);
     if (!q || !q[1].el) return null;
     return Object.assign({ w: F(q[0].getAttribute('width')), h: F(q[0].getAttribute('height')) }, iconLookOf(q[1]));
+  }
+  // a map with what only Process Description has (a process, its arcs): its activities are a hybrid map's, their units
+  // written as a PD node's (write, uChanged), never at afUnitBox
+  function pdIn(G) {
+    return G.ids.some(function (id) { return id.indexOf('|') < 0 && KPDONLY.test(classOfR(G.node[id].geo.parentNode) || ''); }) ||
+      Object.keys(G.edge).some(function (id) { return KPDARC.test(headClass(headOf(G.edge[id])) || ''); });
   }
   // an activity's unit with no text (not an icon in the GraphML: its size in SBGN unit at, its look in SBGN unit look):
   // bareAct its entity ('' or null: none such), actUnitOf its { w, h, fill, line, width } as drawn (bare: no text to
@@ -3466,7 +3475,7 @@
   // an activity's unit with no text given an icon to type in: its own look (SBGN unit look) taken by the icon, so the unit
   // keeps its colours through the text it is given (the file keeps them in the style naming the unit, write)
   function lookToIcon(t, id, opt) {
-    var G = gml(t, opt), lk = G.node[id] && actOf(G, id) != null ? unitLook(G, id) : null;
+    var G = gml(t, opt), lk = G.node[id] && actOf(G, id) != null && !pdIn(G) ? unitLook(G, id) : null;
     if (!lk || !labelsOf(G, id).icons.some(function (x) { return x[1].kind === 'UnitOfInformation'; })) return t;
     var o = {};
     ['fill', 'line', 'width'].forEach(function (k) { if (lk[k] != null) o[k] = lk[k]; });
@@ -3501,11 +3510,20 @@
   function unitValue(t, id, j, value, opt) { return afIconSize(unitsAtFile(withText(stateValue(atGone(t, id, opt), id, j, value, opt, 'UnitOfInformation'), id, value, opt), id, opt), id, opt); }
   // an activity's unit given a text or one to type in: its icon at the size and place write() gives the unit (afUnitBox)
   function afIconSize(t, id, opt) {
-    var G = gml(t, opt), act = G.node[id] ? actOf(G, id) : null, q = act != null ? labelsOf(G, id).icons.filter(function (x) { return x[1].kind === 'UnitOfInformation'; })[0] : null;
+    var G = gml(t, opt), act = G.node[id] && !pdIn(G) ? actOf(G, id) : null, q = act != null ? labelsOf(G, id).icons.filter(function (x) { return x[1].kind === 'UnitOfInformation'; })[0] : null;
     var ub = q && afUnitBox(G.node[id].box, act, q[1].text || '');
     return ub ? afIcon(iconProps(t, id, 0, 'UnitOfInformation', { w: ub[2], h: ub[3] }, opt), id, opt) : t;
   }
-  function unitDelete(t, id, j, opt) { return unitsAtFile(stateDelete(atGone(t, id, opt), id, j, opt, 'UnitOfInformation'), id, opt); }
+  function unitDelete(t, id, j, opt) { return unitsAtFile(stateDelete(iconToLook(atGone(t, id, opt), id, j, opt), id, j, opt, 'UnitOfInformation'), id, opt); }
+  // an activity's unit whose text is taken away (its icon deleted): the icon's fill, outline and width back to its own look
+  // (SBGN unit look), as lookToIcon took them, so the unit keeps its colours with no text (write: the style naming it)
+  function iconToLook(t, id, j, opt) {
+    var G = gml(t, opt), q = j === 0 && G.node[id] && actOf(G, id) != null && !pdIn(G) ? labelsOf(G, id).icons.filter(function (x) { return x[1].kind === 'UnitOfInformation'; })[0] : null;
+    if (!q || !q[1].el) return t;
+    var c = iconLookOf(q[1]), al = lookG(G, id), lt = lookText({ fill: c.fill, line: c.line !== '#000000' && c.line !== (al.line || '#000000') ? c.line : null, width: Math.abs(c.width - 1) > 1e-6 && Math.abs(c.width - al.width) > 1e-9 ? c.width : null });
+    var pl = propEl(G, id, 'SBGN unit look');
+    return (pl ? ownText(pl).trim() : null) !== lt ? setProps(t, id, { 'SBGN unit look': lt }, opt) : t;
+  }
   function unitMove(t, id, j, rx, ry, opt) { return stateMove(atGone(t, id, opt), id, j, rx, ry, opt, 'UnitOfInformation'); }
   // a multimer (Make multimer, Make macromolecule): yEd's two shapes, mcount 2 (graphml.write); the
   // count, if any, is a unit of information the reader types (N:3)
@@ -4170,8 +4188,10 @@
       }
       t = T.text();
     }
-    var t2 = setProps(t, id, { 'SBGN class': 'biological activity', 'SBGN unit': unit || null, 'SBGN AF class': null }, opt);
-    return was !== (unit || '') ? afIcon(t2, id, opt) : t2;
+    var P = { 'SBGN class': 'biological activity', 'SBGN unit': unit || null, 'SBGN AF class': null };
+    if (!unit && propEl(G, id, 'SBGN unit look')) P['SBGN unit look'] = null;   // the unit taken off: its look with it (write: out of its styles), so a unit made later starts plain
+    var t2 = setProps(t, id, P, opt);
+    return was !== (unit || '') ? afIcon(afIconSize(t2, id, opt), id, opt) : t2;   // its icon at afUnitBox's size and place, as write() puts the unit
   }
   // the unit's box (small, at the top right, twice as wide as high for a protein, square for a metabolite): 0.3
   // of the activity's height (12 at 80 by 40), twice as wide, a simple chemical's as wide as high, centred on the top
