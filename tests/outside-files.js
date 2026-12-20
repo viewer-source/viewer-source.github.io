@@ -102,6 +102,11 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
           // an SBML model with no layout opens with its first layout (book/sbml-first-edition.md): the layout and its
           // package declaration added, every byte of the file kept in order, nothing else changed
           row.laidOnly = !row.sameOnEntry && /<sbml[\s>]/.test(orig.slice(0, 5000)) && !/listOfLayouts/.test(orig) && /listOfLayouts/.test(before) && within(orig.replace(/^\uFEFF/, ''), before);
+          // an SBGN-ML file drawn mostly with association and dissociation comes in with that choice written and every
+          // binding as the rule says, its own included (sbgn.js sbUpAuto; notes/notation-choices.md): only the choice and
+          // processes' classes changed
+          var unbind = function (x) { return x.replace(/^\uFEFF/, '').replace(/<drawing xmlns="https:\/\/viewer-source\.github\.io\/ns\/drawing"[^>]*\/>/g, '').replace(/class="(association|dissociation)"/g, 'class="process"'); };
+          row.boundOnly = !row.sameOnEntry && /class="(association|dissociation)"/.test(orig) && /<drawing xmlns="https:\/\/viewer-source\.github\.io\/ns\/drawing"[^>]*association="on"/.test(before) && unbind(before) === unbind(orig);
           await page.mouse.click(700, 450);
           await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+a');
           await page.keyboard.press('ArrowRight');
@@ -130,7 +135,7 @@ function words(t) { return t.replace(/^\uFEFF/, '').replace(/-?\d+(\.\d+)?(e[+-]
   // short: not added, not editable, not moved, a move changing more than numbers, a change on entry the status did not
   // say, or an error on the page
   rows.forEach(function (r) { if (refusedOk[r.name]) r.expect = 'refused'; });
-  var bad = rows.filter(function (r) { if (r.expect === 'refused') return !/^refused: /.test(r.added || ''); return r.added !== 'added' || !r.edit || !r.moved || !r.moveOnlyNumbers || (!r.sameOnEntry && !r.status && !r.notes && !r.shiftOnly && !r.laidOnly) || /Not drawn|Error/.test(r.status || '') || r.errors; }).length;
+  var bad = rows.filter(function (r) { if (r.expect === 'refused') return !/^refused: /.test(r.added || ''); return r.added !== 'added' || !r.edit || !r.moved || !r.moveOnlyNumbers || (!r.sameOnEntry && !r.status && !r.notes && !r.shiftOnly && !r.laidOnly && !r.boundOnly) || /Not drawn|Error/.test(r.status || '') || r.errors; }).length;
   var nr = rows.filter(function (r) { return r.expect === 'refused'; }).length;
   console.log(bad ? bad + ' of ' + rows.length + ' files fall short' : 'all ' + (rows.length - nr) + ' files open, edit and keep their content' + (nr ? '; ' + nr + ' refused as decided' : ''));
   process.exit(bad ? 1 : 0);

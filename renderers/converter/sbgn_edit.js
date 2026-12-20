@@ -1262,7 +1262,11 @@
       if (e.pts.length) side.forEach(function (s, j) { if (s.zero) s.P = keep(s, aim[j]) ? s.old : cut(s, aim[j]); });
       else if (side[0].zero && side[1].zero) {   // both at their centres: kept as a pair, else both on the line between the centres
         if (keep(side[0], side[1].old || side[1].c) && keep(side[1], side[0].old || side[0].c)) { side[0].P = side[0].old; side[1].P = side[1].old; }
-        else { side[0].P = cut(side[0], side[1].c); side[1].P = cut(side[1], side[0].P); }   // toward the start written (the converter's aim)
+        else {
+          side[0].P = cut(side[0], side[1].c); side[1].P = cut(side[1], side[0].P);   // toward the start written (the converter's aim)
+          // the source's centre inside the target's box: the end falls beyond the source, so the start cut toward it, the converter's aim for the start
+          if (!onLine(side[0].c, side[0].P, side[1].P)) side[0].P = cut(side[0], side[1].P);
+        }
       } else side.forEach(function (s, j) {   // toward the other end as it will be written: at a port that stays, the file's own point there (the converter's aim)
         var o = side[1 - j], o0 = o.port && S.port[ref[o.q[2] / 2]] && xy(S.port[ref[o.q[2] / 2]]);
         var to = o.port && o.old && o0 && close(o0[0], o.P[0]) && close(o0[1], o.P[1]) ? o.old : o.P;
