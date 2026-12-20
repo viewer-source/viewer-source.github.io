@@ -461,9 +461,9 @@ import Places from '../../places.js';
         if (bsel.indexOf(m.id) < 0) V.pickSet([]);
         else if (bsel.length > 1) {
           var bms = bsel.map(function (id) { return V.byId[id]; }).filter(function (x) { return x && x.binned; });
-          var bm = [['Restore ' + bms.length + ' maps', function () { restoreManyU(bms); }]]; bm.last = [['Delete ' + bms.length + ' maps forever', function () { erase(bms); }]]; return bm;
+          var bm = [['Restore ' + bms.length + ' maps', function () { restoreManyU(bms); }]]; bm.last = [['Delete ' + bms.length + ' maps forever', function () { erase(bms); }, false, DEL_KEY]]; return bm;
         }
-        var bi = [['Restore', function () { restoreU(m); }]]; bi.last = [['Delete forever', function () { erase([m]); }]]; return bi;
+        var bi = [['Restore', function () { restoreU(m); }]]; bi.last = [['Delete forever', function () { erase([m]); }, false, DEL_KEY]]; return bi;
       }
       if (t && t.dataset.bin) { var bh = [], gone = V.maps.filter(function (x) { return x.binned; }); if (gone.length) bh.last = [['Delete all forever', function () { erase(gone); }]]; return bh; }   // an empty Deleted: nothing to delete
       // on a map: Rename map, Cut, Copy, Paste, Make a copy, at the top; Delete map last of all, under a line of its own, away
@@ -3391,7 +3391,9 @@ import Places from '../../places.js';
     // sight, in edit mode too when nothing on the map is selected (editing ends first, binU): Delete map, as the list's menu offers it (on maps selected
     // Delete N maps); the next map of its group shown first (the one above at the group's end; nextRow), as a mailbox goes on to the next
     // message. The key alone does nothing here, as in Finder: in edit mode it removes what is selected, so one key never
-    // means both an object and the whole map. Not in a field, a menu, a name being given, or on a map in Deleted
+    // means both an object and the whole map. Not in a field, a menu or a name being given. On maps in Deleted (the one
+    // shown, or those selected there): Delete forever, as their menu offers it, with no dialog (the key pressed again on
+    // a deleted map means it); the next map of Deleted shown, as after Delete map
     var DEL_KEY;
     function __run25() {   // run at start, in order (__start)
     DEL_KEY = /mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent) ? '\u2318\u232B' : 'Ctrl+Del';
@@ -3403,6 +3405,8 @@ import Places from '../../places.js';
       var list = document.getElementById('m2-list'), m = V.chosen && V.byId[V.chosen.id], sel = V.picked();
       var fs = V.folderSel;   // a folder selected in the list: Delete folder, as its menu offers it (its maps into Deleted, one undo step)
       if (fs && list && list.offsetParent) { var fg = groupMaps(fs, !!(repo() && token())); if (fg && fg.length) { e.preventDefault(); deleteGroupU(fs, fg); } return; }
+      var bs = (sel.length > 1 || (sel.length === 1 && (!m || sel[0] !== m.id)) ? sel.map(function (id) { return V.byId[id]; }) : [m]).filter(Boolean);
+      if (bs.length && list && list.offsetParent && bs.every(function (x) { return x.binned; })) { e.preventDefault(); eraseKey(bs); return; }
       if ((sel.length > 1 || (sel.length === 1 && (!m || sel[0] !== m.id))) && list && list.offsetParent) {   // maps selected in the list (not the one shown alone): those that can be deleted
         var ms = workMaps(sel.map(function (id) { return V.byId[id]; }).filter(Boolean)).filter(function (x) { return !x.binned && canDelete(x, !!(repo() && token())); });
         if (ms.length) { e.preventDefault(); binU(ms, true); }
@@ -3414,6 +3418,15 @@ import Places from '../../places.js';
       e.preventDefault();
       binU([m]);
     });
+    }
+    function eraseKey(ms) {   // Delete forever by the key: the map shown, if it goes, gives its place to the next map in Deleted (below, else above)
+      var c = V.chosen && V.chosen.id, ids = ms.map(function (x) { return x.id; });
+      var rows = Array.prototype.map.call(document.querySelectorAll('#m2-list .m2-map.m2-binned'), function (b) { return b.dataset.id; });
+      var at = rows.indexOf(c), left = function (id) { return ids.indexOf(id) < 0; };
+      var next = at >= 0 && !left(c) ? rows.slice(at + 1).filter(left)[0] || rows.slice(0, at).filter(left).pop() : null;
+      V.pickSet([]);
+      erase(ms);
+      if (next) V.go(next);
     }
     function bin(m, quiet) {   // quiet: the list drawn again by the caller, once for several
       var say = function (e) { warn((m.mine ? m.title : m.topic) + ' not deleted (' + (e && e.message ? e.message : e) + ').'); }, sent = null;

@@ -12051,7 +12051,7 @@
         }]];
         bm.last = [["Delete " + bms.length + " maps forever", function() {
           erase(bms);
-        }]];
+        }, false, DEL_KEY]];
         return bm;
       }
       var bi = [["Restore", function() {
@@ -12059,7 +12059,7 @@
       }]];
       bi.last = [["Delete forever", function() {
         erase([m]);
-      }]];
+      }, false, DEL_KEY]];
       return bi;
     }
     if (t && t.dataset.bin) {
@@ -17089,6 +17089,16 @@
         }
         return;
       }
+      var bs = (sel2.length > 1 || sel2.length === 1 && (!m || sel2[0] !== m.id) ? sel2.map(function(id) {
+        return V.byId[id];
+      }) : [m]).filter(Boolean);
+      if (bs.length && list3 && list3.offsetParent && bs.every(function(x) {
+        return x.binned;
+      })) {
+        e.preventDefault();
+        eraseKey(bs);
+        return;
+      }
       if ((sel2.length > 1 || sel2.length === 1 && (!m || sel2[0] !== m.id)) && list3 && list3.offsetParent) {
         var ms = workMaps(sel2.map(function(id) {
           return V.byId[id];
@@ -17113,6 +17123,21 @@
       e.preventDefault();
       binU([m]);
     });
+  }
+  function eraseKey(ms) {
+    var c = V.chosen && V.chosen.id, ids = ms.map(function(x) {
+      return x.id;
+    });
+    var rows = Array.prototype.map.call(document.querySelectorAll("#m2-list .m2-map.m2-binned"), function(b) {
+      return b.dataset.id;
+    });
+    var at2 = rows.indexOf(c), left = function(id) {
+      return ids.indexOf(id) < 0;
+    };
+    var next = at2 >= 0 && !left(c) ? rows.slice(at2 + 1).filter(left)[0] || rows.slice(0, at2).filter(left).pop() : null;
+    V.pickSet([]);
+    erase(ms);
+    if (next) V.go(next);
   }
   function bin(m, quiet2) {
     var say2 = function(e) {
