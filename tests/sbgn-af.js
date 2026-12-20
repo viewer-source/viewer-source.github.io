@@ -9,7 +9,7 @@
 //   3. the file is Activity Flow (an empty map marked language="activity flow"), the made glyphs biological activities whose unit holds only
 //      the entity (no label, none typed), none on Activity; the influences under AF's names; the file's own classes kept; a plain
 //      entity made written as its activity, a perturbing agent as a perturbation; a unit changed keeps its text, one taken
-//      off goes whole; a file activity resized has its unit at afUnitBox, one restyled its fill. The unit's text:
+//      off goes whole; a file activity resized has its unit at afUnitBox (one with no text and a size of its own keeps that size there), one restyled its fill. The unit's text:
 //      a nucleic acid feature's activity made with ct:gene, a protein's given text (entity macromolecule, as
 //      SBGN-ML requires one), a file activity's text typed, another's removed (its entity kept).
 //   4. sbgn_edit.mapKind on small maps (the one master of what a map is), what only PD has included.
@@ -119,7 +119,8 @@ made.forEach(function (m, i) {
   if (R.g.mk_p.cls !== 'perturbation') why.push('the perturbation written as ' + R.g.mk_p.cls);
   if (R.g.mk_m.cls !== 'biological activity' || R.g.mk_m.u) why.push('the plain macromolecule written as ' + JSON.stringify(R.g.mk_m));
   if (m.sized) {
-    var sg = R.g[m.sized], ab = se.afUnitBox(sg.box, sg.unit, sg.utext);
+    var sg = R.g[m.sized], ab = se.afUnitBox(sg.box, sg.unit, sg.utext), s0 = m.R.g[m.sized], a0 = s0 && s0.ubox && !s0.utext ? se.afUnitBox(s0.box, s0.unit, '') : null;
+    if (a0 && (Math.abs(s0.ubox[2] - a0[2]) >= 0.5 || Math.abs(s0.ubox[3] - a0[3]) >= 0.5)) ab = [ab[0] + ab[2] / 2 - s0.ubox[2] / 2, ab[1] + ab[3] / 2 - s0.ubox[3] / 2, s0.ubox[2], s0.ubox[3]];   // a unit with no text and a size of its own keeps it, centred where afUnitBox puts it
     if (!sg.ubox || sg.ubox.some(function (v, j) { return Math.abs(v - ab[j]) > 1e-3; })) why.push(m.sized + ' resized: its unit at ' + JSON.stringify(sg.ubox) + ', not ' + JSON.stringify(ab));
     if (!/FFCC00|ffcc00/.test(m.s2)) why.push(m.sized + ' restyled: no fill written');
   }

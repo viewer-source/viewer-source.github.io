@@ -342,6 +342,7 @@
                          states: svOf(g), units: unitsOf(g.el).map(unitText), multimer: fileMulti(g.el), way: base === 'tag' ? fileWay(g.el) : null, read: true,
                          letters: GLT.test(base) ? (lk.font != null ? lk.font : Math.round(14 * scaleOf(S) + 0.01) !== 14 ? Math.round(14 * scaleOf(S) + 0.01) : 12) : null }, opt);   // a gate's letters as graphml.write draws them: the file's, else 12 (the map's font where it is not 14)
         if (au != null && fileUnitAt(g)) props[id] = { 'SBGN unit at': fileUnitAt(g) };
+        if (au != null && bareUnit(g.el) && fileUnitLook(St, bareUnit(g.el))) props[id] = Object.assign(props[id] || {}, { 'SBGN unit look': fileUnitLook(St, bareUnit(g.el)) });
         if (cls === 'terminal') { Hfor = null; out = terminal(out, id, true, opt); }
         if (bind) { Hfor = null; out = setProps(out, id, { 'SBGN class': cls }, opt); }
         var nlb = cls === 'compartment' && kid(g.el, 'label') && kid(kid(g.el, 'label'), 'bbox');
@@ -359,7 +360,10 @@
         }
         if (Hfor !== out) { H = gml(out, opt); Hfor = out; }
         var pat = propEl(H, id, 'SBGN unit at'), at = fileUnitAt(g);
-        if ((pat ? ownText(pat).trim() : null) !== at) props[id] = Object.assign(props[id] || {}, { 'SBGN unit at': at });   // the unit's place as the file has it now (moved on a resize)
+        if ((pat ? ownText(pat).trim() : null) !== at) props[id] = Object.assign(props[id] || {}, { 'SBGN unit at': at });
+        St = St || styles(S);
+        var plk = propEl(H, id, 'SBGN unit look'), ulk = bareUnit(g.el) ? fileUnitLook(St, bareUnit(g.el)) : null;
+        if ((plk ? ownText(plk).trim() : null) !== ulk) props[id] = Object.assign(props[id] || {}, { 'SBGN unit look': ulk });   // its own look as the file has it now   // the unit's place as the file has it now (moved on a resize)
       } else if (KEPN.test(cls) || cls === 'phenotype' || cls === 'perturbation') {   // an activity of the base that the file has since turned PD (toPd): its class off, as the converter reads the entity; a perturbing agent turned a perturbation or back (toAf, toPd): its class
         if (Hfor !== out) { H = gml(out, opt); Hfor = out; }
         var pc = H.node[id] && propEl(H, id, 'SBGN class'), pv = pc ? ownText(pc).trim() : '', agent = cls === 'perturbing agent' || cls === 'perturbation';
@@ -941,7 +945,11 @@
       var g = S.glyph[id], n = G.node[id];
       if (!n) return;
       var o = g.box, b = n.box;
-      if (o.every(function (v, j) { return close(v, b[j]); })) return;
+      if (o.every(function (v, j) { return close(v, b[j]); })) {   // its box as the file's: an activity's unit with no text given its own size (iconProps)
+        var bu = af && !uChanged[id] && aChanged[id] == null && g.el.getAttribute('class') === 'biological activity' ? bareUnit(g.el) : null, ub = bu && kid(bu, 'bbox'), want = ub && (unitAtBox(G, id, b) || (!propEl(G, id, 'SBGN unit at') && afUnitBox(b, fileUnit(g.el), '')));   // no place kept (Back to default): where the editor draws it
+        if (want && fileUnitAt(g) !== (propEl(G, id, 'SBGN unit at') ? ownText(propEl(G, id, 'SBGN unit at')).trim() : null)) ['x', 'y', 'w', 'h'].forEach(function (k, j) { if (!close(F(ub.getAttribute(k)), want[j])) T.set(ub, k, num(want[j])); });
+        return;
+      }
       ['x', 'y', 'w', 'h'].forEach(function (k, j) { if (!close(o[j], b[j])) T.set(g.bbox, k, n.geo.getAttribute(['x', 'y', 'width', 'height'][j])); });
       var actU = g.el.getAttribute('class') === 'biological activity' && fileUnit(g.el) ? kids(g.el, 'glyph').filter(function (c) { return c.getAttribute('class') === 'unit of information'; })[0] : null;
       var f = map[id] = function (p) { return [b[0] + (o[2] ? (p[0] - o[0]) * b[2] / o[2] : b[2] / 2), b[1] + (o[3] ? (p[1] - o[1]) * b[3] / o[3] : b[3] / 2)]; };
@@ -949,7 +957,7 @@
         var cb = kid(c, 'bbox');
         if (!cb || G.node[c.getAttribute('id')] || svMoved.has(cb) || ((uChanged[id] || aChanged[id] != null) && c.getAttribute('class') === 'unit of information')) return;
         if (af && c === actU && (!close(o[2], b[2]) || !close(o[3], b[3]))) {   // a resized activity's unit where the editor draws it (afUnitBox); a move carries it along as the file has it
-          var ab = afUnitBox(b, fileUnit(g.el), unitText(actU));
+          var ab = (!unitText(actU) && unitAtBox(G, id, b)) || afUnitBox(b, fileUnit(g.el), unitText(actU));   // its own size where the editor kept one (resize)
           ['x', 'y', 'w', 'h'].forEach(function (k, j) { if (!close(F(cb.getAttribute(k)), ab[j])) T.set(cb, k, num(ab[j])); });
           return;
         }
@@ -1094,6 +1102,14 @@
       var font = (NAMED.test(cls) || GLT.test(cls)) && want.font != null && want.font !== (have.font != null ? have.font : NAMED.test(cls) ? mapFont() : gateFont()) ? want.font : have.font;   // a name's, or AND, OR and NOT's letters
       var tx = want.font != null ? want.text : have.text, bd = want.font != null ? want.bold : have.bold;   // the name's colour and bold: the GraphML's where it has a name
       if (want.fill !== have.fill || want.line !== have.line || want.width !== have.width || font !== have.font || tx !== have.text || bd !== have.bold) looks.set(id, { fill: want.fill, line: want.line, width: want.width, font: font, text: tx, bold: bd, cls: cls });
+    });
+    if (af) Object.keys(S.glyph).forEach(function (id) {   // an activity's unit with no text: its own look (SBGN unit look) where it is not the file's
+      var g = S.glyph[id], u = G.node[id] && g.el.getAttribute('class') === 'biological activity' && !uChanged[id] && aChanged[id] == null ? bareUnit(g.el) : null;
+      if (!u || !u.getAttribute('id')) return;
+      var pl = propEl(G, id, 'SBGN unit look'), want = pl ? ownText(pl).trim() || null : null, have = fileUnitLook(St, u);
+      if (want === have) return;
+      var lk = unitLook(G, id) || {}, al = lookG(G, id);   // its outline colour always written (a style's stroke), the activity's where it has none of its own; no fill or width: the reader's defaults
+      looks.set(u.getAttribute('id'), want ? { fill: lk.fill, line: lk.line || al.line || '#000000', width: lk.width, font: null, text: null, bold: false, cls: 'unit of information', fresh: false } : { drop: true, cls: 'unit of information' });   // drop: out of every style naming it (Back to default)
     });
     Object.keys(S.arc).forEach(function (id) {   // a line's colour and width: the rest of its style (a fill some tools give) kept
       if (!G.edge[id]) return;
@@ -1919,6 +1935,7 @@
   function iconProps(t, id, j, kind, o, opt) {
     kind = kind || 'StateVariable';
     var G = gml(t, opt), n = G.node[id], q = n && labelsOf(G, id).icons.filter(function (x) { return x[1].kind === kind; })[j];
+    if (!q && n && kind === 'UnitOfInformation' && j === 0 && bareAct(G, id)) return actUnitProps(t, G, id, o, opt);
     if (!q || !q[1].el) return t;
     var cur = iconLookOf(q[1]), lk = Object.assign({}, cur), text = q[1].text || '', size = [F(q[0].getAttribute('width')), F(q[0].getAttribute('height'))];
     if (o === null) size = madeSize(t, G, text, kind, opt);
@@ -1943,8 +1960,32 @@
   //   iconPropsOf(g, id, j, kind) -> { w, h, fill, line, width, text, font } of that icon as drawn (null: no such icon)
   function iconPropsOf(t, id, j, kind, opt) {
     var G = gml(t, opt), q = G.node[id] && labelsOf(G, id).icons.filter(function (x) { return x[1].kind === (kind || 'StateVariable'); })[j];
+    if (!q && G.node[id] && kind === 'UnitOfInformation' && j === 0 && bareAct(G, id)) return actUnitOf(G, id);
     if (!q || !q[1].el) return null;
     return Object.assign({ w: F(q[0].getAttribute('width')), h: F(q[0].getAttribute('height')) }, iconLookOf(q[1]));
+  }
+  // an activity's unit with no text (not an icon in the GraphML: its size in SBGN unit at, its look in SBGN unit look):
+  // bareAct its entity ('' or null: none such), actUnitOf its { w, h, fill, line, width } as drawn (bare: no text to
+  // style), actUnitProps the same given o as iconProps takes it (o null: Back to default, at afUnitBox in the activity's look)
+  function bareAct(G, id) { var a = actOf(G, id); return a && !actText(G, id) ? a : null; }
+  function actUnitOf(G, id) {
+    var b = G.node[id].box, B = unitAtBox(G, id, b) || afUnitBox(b, actOf(G, id), ''), lk = unitLook(G, id) || {}, al = lookG(G, id);
+    return { w: B[2], h: B[3], fill: lk.fill || '#FFFFFF', line: lk.line || al.line || '#000000', width: lk.width != null ? lk.width : al.width, text: '#000000', font: 10, bare: true };
+  }
+  function actUnitProps(t, G, id, o, opt) {
+    if (o === null) return propEl(G, id, 'SBGN unit at') || propEl(G, id, 'SBGN unit look') ? setProps(t, id, { 'SBGN unit at': null, 'SBGN unit look': null }, opt) : t;
+    o = o || {};
+    var b = G.node[id].box, B = unitAtBox(G, id, b) || afUnitBox(b, actOf(G, id), ''), P = {}, al = lookG(G, id), lk = Object.assign({ fill: null, line: null, width: null }, unitLook(G, id) || {});
+    if (F(o.w) > 0 || F(o.h) > 0) {   // its size, its centre kept
+      var w = F(o.w) > 0 ? F(o.w) : B[2], h = F(o.h) > 0 ? F(o.h) : B[3];
+      if (Math.abs(w - B[2]) > 1e-6 || Math.abs(h - B[3]) > 1e-6 || !unitAtBox(G, id, b)) P['SBGN unit at'] = atText([B[0] + B[2] / 2 - w / 2, B[1] + B[3] / 2 - h / 2, w, h], b);
+    }
+    if ('fill' in o && (o.fill === null || HEXC.test(o.fill || ''))) lk.fill = o.fill ? o.fill.toUpperCase() : null;
+    if ('line' in o && (o.line === null || HEXC.test(o.line || ''))) lk.line = o.line && o.line.toUpperCase() !== (al.line || '#000000') ? o.line.toUpperCase() : null;   // the activity's own: the default
+    if (F(o.width) > 0) lk.width = Math.abs(F(o.width) - al.width) > 1e-9 ? F(o.width) : null;
+    var lt = lookText(lk), pl = propEl(G, id, 'SBGN unit look');
+    if ((pl ? ownText(pl).trim() : null) !== lt) P['SBGN unit look'] = lt;
+    return Object.keys(P).length ? setProps(t, id, P, opt) : t;
   }
   // the writer's part: for one glyph's icons in the file's order ([id, its icon (write0's iconsOf), kind, the file's
   // element or null for a new one]), the look each is drawn with in the editor set into looks wherever the reader would
@@ -3143,7 +3184,7 @@
       var old = [];   // every style naming it, in order (a later one's attributes win, as sbgnml.read takes them)
       St.forEach(function (st) { if (st.plain && st.ids.indexOf(id) >= 0) { old.push(st); lists.set(st, (lists.get(st) || st.ids.slice()).filter(function (x) { return x !== id; })); } });
       var arc = o.cls === 'arc';
-      if (arc && !o.line && !o.fill && o.width == null && !o.font) return;   // a line set back to black: out of the styles that coloured it
+      if ((arc && !o.line && !o.fill && o.width == null && !o.font) || o.drop) return;   // a line set back to black: out of the styles that coloured it
       var grad = !!o.fill && o.fill.indexOf('>') > 0, own = grad ? old.filter(function (st) { return st.has.fill && st.fill === o.fill; }).pop() : null;
       var raw = own ? own.raw : grad ? St.grads[o.fill] || null : null;   // a gradient: the glyph's own (another of the same two colours may differ), else the file's first with them
       var cand = St.filter(function (x) { return x.plain && x.fill === o.fill && (!grad || x.raw === raw) && (x.line === '#000000' ? null : x.line) === o.line && (o.width == null ? !x.has.width : (x.has.width ? x.width || 1 : o.cls === 'compartment' ? 2 : 1) === o.width) &&
@@ -3370,7 +3411,13 @@
     var o = n.box, w = box[2], h = box[3], T = new Tags(t, G.doc);
     boxOn(T, G, id, box);
     scaleOn(T, G, id, o, box);
-    return (Math.abs(o[2] - w) > 1e-9 || Math.abs(o[3] - h) > 1e-9) && actOf(G, id) ? afIcon(T.text(), id, opt) : T.text();
+    if (!((Math.abs(o[2] - w) > 1e-9 || Math.abs(o[3] - h) > 1e-9) && actOf(G, id))) return T.text();
+    var act = bareAct(G, id), own = act ? unitAtBox(G, id, o) : null, ab = act ? afUnitBox(o, act, '') : null;   // a unit with no text and a size of its own (not afUnitBox's): kept through the resize, its centre at afUnitBox's
+    if (own && Math.abs(own[2] - ab[2]) < 0.5 && Math.abs(own[3] - ab[3]) < 0.5) own = null;
+    var t2 = afIcon(T.text(), id, opt);
+    if (!own) return t2;
+    var nb = afUnitBox(box, act, '');
+    return setProps(t2, id, { 'SBGN unit at': atText([nb[0] + nb[2] / 2 - own[2] / 2, nb[1] + nb[3] / 2 - own[3] / 2, own[2], own[3]], box) }, opt);
   }
   // node id's box set (geometry, its name centred, its icons at their places); noMain: its name left to setFont
   function boxOn(T, G, id, box, noMain) {
@@ -3861,6 +3908,38 @@
     var u = kids(g.el, 'glyph').filter(function (c) { return c.getAttribute('class') === 'unit of information'; })[0], ub = u && !unitText(u) ? kid(u, 'bbox') : null, B = g.box;
     if (!ub || !B[2] || !B[3]) return null;
     return repr((F(ub.getAttribute('x')) + F(ub.getAttribute('w')) / 2 - B[0] - B[2] / 2) / B[2]) + ' ' + repr((F(ub.getAttribute('y')) + F(ub.getAttribute('h')) / 2 - B[1] - B[3] / 2) / B[3]) + ' ' + repr(F(ub.getAttribute('w')) / B[2]) + ' ' + repr(F(ub.getAttribute('h')) / B[3]);
+  }
+  // an activity's unit with no text: its own size and look in the editor's GraphML (SBGN unit at's four numbers, SBGN unit
+  // look: fill, outline colour and width in that order, '-' the default: white, the activity's outline colour and width), and as the file has them
+  function bareUnit(el) { var u = kids(el, 'glyph').filter(function (c) { return c.getAttribute('class') === 'unit of information'; })[0]; return u && !unitText(u) ? u : null; }
+  function unitAtBox(G, id, b) {   // the unit's box from SBGN unit at on box b (its size there), null where it holds no size
+    var p = propEl(G, id, 'SBGN unit at'), a = p ? ownText(p).trim().split(/\s+/).map(Number) : [];
+    if (a.length !== 4 || !a.every(isFinite) || !(a[2] > 0) || !(a[3] > 0)) return null;
+    var w = a[2] * b[2], h = a[3] * b[3];
+    return [b[0] + b[2] / 2 + a[0] * b[2] - w / 2, b[1] + b[3] / 2 + a[1] * b[3] - h / 2, w, h];
+  }
+  function atText(B, b) { return repr((B[0] + B[2] / 2 - b[0] - b[2] / 2) / b[2]) + ' ' + repr((B[1] + B[3] / 2 - b[1] - b[3] / 2) / b[3]) + ' ' + repr(B[2] / b[2]) + ' ' + repr(B[3] / b[3]); }
+  var HEXC = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/;
+  function unitLook(G, id) {   // { fill, line, width } of SBGN unit look, each null for the default; null: no property
+    var p = propEl(G, id, 'SBGN unit look'), a = p ? ownText(p).trim().split(/\s+/) : [];
+    if (!p) return null;
+    var w = /^\d+(\.\d*)?$/.test(a[2] || '') ? Number(a[2]) : 0;
+    return { fill: HEXC.test(a[0] || '') ? a[0].toUpperCase() : null, line: HEXC.test(a[1] || '') ? a[1].toUpperCase() : null, width: w > 0 ? w : null };
+  }
+  function lookText(o) {   // SBGN unit look's text, null when every part is the default
+    var v = [o.fill && o.fill !== '#FFFFFF' ? o.fill : '-', o.line || '-', o.width != null ? repr(o.width) : '-'].join(' ');
+    return v === '- - -' ? null : v;
+  }
+  function fileUnitLook(St, u) {   // the file's unit's own look, as sbgnml_read takes it (the styles naming the unit)
+    var o = { fill: null, line: null, width: null }, uid = u.getAttribute('id');
+    St.forEach(function (st) {
+      if (!st.plain || st.ids.indexOf(uid) < 0) return;
+      if (st.has.fill) o.fill = HEXC.test(st.fill || '') ? st.fill.toUpperCase() : null;
+      if (st.has.line) o.line = HEXC.test(st.line || '') ? st.line.toUpperCase() : null;
+      if (st.has.width && st.width != null) o.width = st.width;
+    });
+    if (o.line && /^#000000(FF)?$/.test(o.line)) o.line = null;   // black as none, as the reader takes an icon's outline
+    return lookText(o);
   }
   function fileUText(el) { var u = unitsOf(el)[0]; return u ? unitText(u) : ''; }   // the file's, as the converter reads it: its first unit with text
   function afUnitFont(h) { return h * 0.72; }   // the text in an activity's unit, drawn in the SBGN AF view (the box's height 0.3 of the activity's)

@@ -489,6 +489,8 @@
         data['SBGN class'] = cls; if (unit) data['SBGN unit'] = unit;
         var u0 = sKids(g, 'glyph').filter(function (c) { return get(c, 'class') === 'unit of information'; })[0], ub0 = u0 && !label(u0) ? sKid(u0, 'bbox') : null;
         if (ub0 && w && h) data['SBGN unit at'] = repr((num(get(ub0, 'x')) + num(get(ub0, 'w')) / 2 - x - w / 2) / w) + ' ' + repr((num(get(ub0, 'y')) + num(get(ub0, 'h')) / 2 - y - h / 2) / h) + ' ' + repr(num(get(ub0, 'w')) / w) + ' ' + repr(num(get(ub0, 'h')) / h);   // a unit with no text (not kept as a unit): its centre on the box, as unit_at, then its size as ratios of the box's
+        var ul = u0 && !label(u0) ? iconLook(u0) : null, hx = function (c) { return c && /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(c) ? c : '-'; };
+        if (ul && (hx(ul.fill) !== '-' || hx(ul.line) !== '-' || ul.weight != null)) data['SBGN unit look'] = hx(ul.fill) + ' ' + hx(ul.line) + ' ' + (ul.weight != null ? repr(ul.weight) : '-');   // its own look from a style naming it: fill, outline colour and width ('-' the default: white, the activity's outline)
       }
       if (shared.has(oid)) { if (!same.has(oid)) same.set(oid, []); same.get(oid).push(i); }
       var small = null, smallWeight = null;

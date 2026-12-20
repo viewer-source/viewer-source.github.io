@@ -569,7 +569,13 @@
     if (txt) w = Math.max(w, pyStrip(String(txt)).replace(/\s*\n\s*/g, ' ').length * h * 0.72 * 0.56 + h * 0.6);
     return [b[0] + b[2] - w - Math.max(4, b[2] * 0.1), b[1] - h / 2, w, h];
   }
-  function actUnit(unit, cx, cy, txt, b, stroke, aux, boxes, size) {
+  // its own look (the node property SBGN unit look: fill, outline colour and width in that order, '-' for the default) -> { fill, line, width }, null none
+  function actLook(v) {
+    var p = String(v || '').trim().split(/\s+/), hex = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/, w = /^\d+(\.\d*)?$/.test(p[2] || '') ? Number(p[2]) : NaN;
+    var o = { fill: hex.test(p[0] || '') ? p[0] : null, line: hex.test(p[1] || '') ? p[1] : null, width: isFinite(w) && w > 0 ? w : null };
+    return o.fill || o.line || o.width ? o : null;
+  }
+  function actUnit(unit, cx, cy, txt, b, stroke, aux, boxes, size, look) {
     var B = actUnitBox(b, unit, txt);
     if (!B) return '';
     if (size) { B[2] = size[0]; B[3] = size[1]; }
@@ -579,7 +585,10 @@
     aux.push(polygon(c)); boxes.push(B.slice());
     var t = pyStrip(String(txt)).replace(/\s*\n\s*/g, ' '), size = B[3] * 0.72, F = FONTS.Arial;
     var paintText = ROLES ? ' class="t-white"' : ' fill="' + (FROM_SBGN ? color(PARENT_TEXT)[0] : '#000000') + '"' + (CLASSES ? ' class="t-white"' : '');
-    return shapeSvg(c, '#FFFFFF', stroke ? [stroke[0], FROM_SBGN ? SV(stroke[1]) : stroke[1]] : ['#000000', 1], 'white') + (t ? '<text x="' + num(B[0] + B[2] / 2) + '" y="' + num(B[1] + (B[3] - F[1] * size) / 2 + F[0] * size) +
+    var lk = actLook(look), sk = stroke ? [stroke[0], FROM_SBGN ? SV(stroke[1]) : stroke[1]] : ['#000000', 1];   // drawn as its own look gives, else white in the activity's outline
+    if (lk && lk.line) sk = [lk.line, sk[1]];
+    if (lk && lk.width) sk = [sk[0], lk.width];
+    return shapeSvg(c, lk && lk.fill ? lk.fill : '#FFFFFF', sk, 'white') + (t ? '<text x="' + num(B[0] + B[2] / 2) + '" y="' + num(B[1] + (B[3] - F[1] * size) / 2 + F[0] * size) +
       '" text-anchor="middle" font-family="' + F[2] + '" font-size="' + num(size) + '"' + paintText + ' stroke="none" xml:space="preserve">' + esc(t) + '</text>' : '');
   }
 
@@ -913,7 +922,7 @@
     var fs = checkFillBorder(r, where), fill = fs[0], stroke = fs[1];
     var rl = role(r.localName, k, fill);
     if (!fill && (ROLES || (FROM_SBGN && r.localName === 'GenericNode' && k !== 'Compartment'))) fill = '#FFFFFF';   // a glyph of an SBGN-ML file with no fill white, a compartment transparent; a yEd GraphML node as yEd draws it
-    var sc = this.sbgnClass(node), act = ACTS && sc === 'biological activity' && ACT_KINDS.has(k) ? { unit: this.prop(node, 'SBGN unit'), at: this.prop(node, 'SBGN unit at') } : null;
+    var sc = this.sbgnClass(node), act = ACTS && sc === 'biological activity' && ACT_KINDS.has(k) ? { unit: this.prop(node, 'SBGN unit'), at: this.prop(node, 'SBGN unit at'), look: this.prop(node, 'SBGN unit look') } : null;
     var ok = act ? 'rectangle' : FROM_SBGN && r.localName === 'GroupNode' && k === 'roundrectangle' ? SBGN_COMPARTMENT : k;   // the outline drawn: an SBGN-ML compartment's rounder corner
     var outlines = [outline(ok, x, y, w, h, props)];
     var im = k !== 'Process' && k !== 'Operator' ? this.img(nid) : null;   // an image in place of its outline (images in rules.md)
@@ -953,7 +962,7 @@
       var res = act && !act.done && get(lab, 'iconData') && has(self.res, get(lab, 'iconData')) ? self.res[get(lab, 'iconData')] : null, rg = res && iter(res, Y, ['GenericNode'])[0];
       if (rg && kindOf(rg, where) === 'UnitOfInformation') {   // the activity's unit, with its text, where the icon is
         act.done = true;
-        s += actUnit(act.unit, ax + lw / 2, ay + lh / 2, kids(rg, Y, 'NodeLabel').map(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false' ? itertext(il) : ''; }).join(''), [x, y, w, h], stroke, aux, self.boxes);
+        s += actUnit(act.unit, ax + lw / 2, ay + lh / 2, kids(rg, Y, 'NodeLabel').map(function (il) { return get(il, 'visible') !== 'false' && get(il, 'hasText') !== 'false' ? itertext(il) : ''; }).join(''), [x, y, w, h], stroke, aux, self.boxes, null, act.look);
         return;
       }
       if (get(lab, 'iconData')) s += iconSvg(has(self.res, get(lab, 'iconData')) ? self.res[get(lab, 'iconData')] : null, lab, ax, ay, lw, lh, where, aux);
@@ -967,7 +976,7 @@
     if (act && !act.done) {   // a unit with no text: where the file had it (SBGN unit at, its centre on the box), else the editor's place
       var at = act.at.split(/\s+/).map(Number), c0 = (at.length === 2 || at.length === 4) && at.every(isFinite) ? [x + w / 2 + at[0] * w, y + h / 2 + at[1] * h] : null;
       if (c0 && at.length === 4 && at[2] > 0 && at[3] > 0) c0.push(at[2] * w, at[3] * h);   // the file's size, where kept
-      s += actUnit(act.unit, c0 ? c0[0] : null, c0 ? c0[1] : null, '', [x, y, w, h], stroke, aux, this.boxes, c0 && c0.length === 4 ? c0.slice(2) : null);
+      s += actUnit(act.unit, c0 ? c0[0] : null, c0 ? c0[1] : null, '', [x, y, w, h], stroke, aux, this.boxes, c0 && c0.length === 4 ? c0.slice(2) : null, act.look);
     }
     var url = this.link(node);
     if (url) s = '<a xlink:href="' + esc(url) + '" target="_blank">' + s + '</a>';
