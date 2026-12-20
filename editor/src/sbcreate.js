@@ -27,6 +27,7 @@ import { liveOff, sizeOff } from './live.js';
       line: { colour: sbLineColour, set: sbLineSet, width: function (k) { return sbJs.widthOf(sbEdgeEl(k)); }, setWidth: sbLineWidth, ports: true,   // a line's colour, width and its ports' rows (edgeShow, edgeSet)
         count: sbCount, setCount: function (k, v) { return sbLineTo(k, sbJs.recount(shared.text, edges2[k].id, v)); },   // a consumption's or production's cardinality
         many: sbLinesSet },   // several lines' colour, width or cardinality (linesSet)
+      widths: sbWidths,   // glyphs' borders and lines' widths together (create.js bothSet)
       off: sbOff, nameFixed: procName,
       icon: { of: sbIconOf, set: sbIconSet },   // a state variable's or unit of information's own rows (create.js iconShow, iconSet)
       pic: { ids: sbPicIds, set: sbPicSet },   // the Image row's buttons (cdcreate.js, create.js picChoose)
@@ -149,6 +150,17 @@ import { liveOff, sizeOff } from './live.js';
       var c = (sbClasses()[nodes2[i].id] || '').replace(/ multimer$/, '');
       if (c === 'biological activity') return lookKey(c, sbJs.activities(shared.text)[nodes2[i].id]);
       return c || (nodes2[i].shape.kind === 'SimpleChemical' ? 'simple chemical' : 'macromolecule');
+    }
+    function sbWidths(is, ks, w) {   // every glyph of is its border w (0.25 to 20), every line of ks w (0.25 to 6), one undo step; the selection kept
+      var t2 = shared.text, bw = Math.min(Math.max(w, 0.25), 20), lw = Math.round(Math.min(Math.max(w, 0.25), 6) * 100) / 100;
+      is.forEach(function (i) { t2 = sbJs.restyle(t2, nodes2[i].id, { width: bw }); });
+      t2 = sbJs.rewidth(t2, ks.map(function (k) { return edges2[k].id; }), lw);
+      if (t2 === shared.text) return false;
+      var sn = shared.selN.map(function (i) { return nodes2[i].id; }), se = shared.selE.map(function (k) { return edges2[k].id; });
+      return commit(t2, { name: 'line widths', ids: sn.concat(se), quiet: true, then: function () {
+        shared.selN = []; nodes2.forEach(function (q, i) { if (sn.indexOf(q.id) >= 0) shared.selN.push(i); });
+        shared.selE = []; edges2.forEach(function (q, k) { if (se.indexOf(q.id) >= 0) shared.selE.push(k); });
+      } });
     }
     function sbSet(k, v, is) {   // every node of is given the value, one undo step; true when the text changed
       var ids = is.map(function (i) { return nodes2[i].id; }), t2 = shared.text;

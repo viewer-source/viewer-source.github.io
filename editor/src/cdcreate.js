@@ -1726,6 +1726,11 @@ import { foldName, limitOn, picChoose, picDims, picFitBox, propFmt, sitesRow, si
         count: function (k) { return /\|[rp]\d+$/.test(edges2[k].id) ? cdCount(edges2[k].id) : undefined; },   // an added reactant's or product's own number (the main ones are the reaction's rows)
         setCount: function (k, v) { return cdLineTo(k, function (t, id) { return cdMk.restoich(t, id, v); }); },
         many: cdLinesSet },   // several lines' colour, width or cardinality (linesSet)
+      widths: function (is, ks, w) {   // glyphs' borders (0.25 to 20) and lines' widths (0.25 to 6) together, one undo step, the selection kept (create.js bothSet)
+        var ids = is.map(function (i) { return nodes2[i].id; }), lines = ks.map(function (k) { return edges2[k].id; }), bw = Math.min(Math.max(w, 0.25), 20), lw = Math.round(Math.min(Math.max(w, 0.25), 6) * 100) / 100;
+        var sn = shared.selN.map(function (i) { return nodes2[i].id; }), se = shared.selE.map(function (k) { return edges2[k].id; });
+        return cdApply(function (t) { ids.forEach(function (id) { t = cdMk.restyle(t, id, { width: bw }); }); lines.forEach(function (id) { t = cdMk.rewidthLine(t, id, lw); }); return t; }, sn, se, 'line widths');
+      },
       node: function (i) { return cdProp(i) ? i : -1; },
       off: function (k, i) {   // pNow: look's, read just before; no Text colour or Bold (CellDesigner keeps only a name's size); Picture on a compartment or a species not a member (cdPicAble); no SBGN-ML row (a line's colour, an antenna, a tag's Orientation, a compartment's Shape); a compartment no border width, multimer or font size (CellDesigner keeps none for its name), a complex no multimer, an Unknown no border width
         if (k === 'pic') return !cdPicAble(i);

@@ -2898,7 +2898,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // Shown for any glyph selected that sbgn_edit restyles (LOOKS), its rows by its class (sbOff); Width and Height for a
     // member of a complex too (Pack keeps member sizes), a process or gate too (its antennas kept: sbgn_edit.fit), a holder's typed as
     // its handles resize it (holderSize). Grid size is beside the Grid and Snap switches (core.js)
-    var ROWS, props, EROWS, RROWS, IROWS;
+    var ROWS, props, EROWS, RROWS, IROWS, AROWS;
     function __run43() {   // run at start, in order (__start)
     ROWS = [['label', 'Label', 'text'], ['font', 'Font size', 'num', ' min="1" max="200"', 'The name\u2019s size'], ['tcol', 'Text colour', 'colour', '', 'The name\u2019s colour'], ['bold', 'Bold', 'check', '', 'The name in bold'], ['w', 'Width', 'num'], ['h', 'Height', 'num'], ['fill', 'Fill colour', 'colour'],
       ['line', 'Border colour', 'colour'], ['width', 'Border width', 'num'], ['multimer', 'Multimer', 'check']];
@@ -2918,6 +2918,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     // gives it the size a new one has on the map (its colours kept)
     IROWS = [['ifont', 'Font size', 'num', ' min="1" max="200"', 'The text\u2019s size'], ['itcol', 'Text colour', 'colour', '', 'The text\u2019s colour'], ['iw', 'Width', 'num'], ['ih', 'Height', 'num'],
       ['ifill', 'Fill colour', 'colour'], ['iline', 'Border colour', 'colour'], ['iwidth', 'Border width', 'num', ' min="0.25" max="20"']];
+    // glyphs and lines selected together (Select all): one row, the width of every border and line selected (bothShow, bothSet)
+    AROWS = [['awid', 'Line width', 'num', ' min="0.25" max="20"', 'Every border and line selected']];
     }
     function table(rows, cls) { return '<table class="m2-ed-ptab' + cls + '">' + rows.map(function (r) {
       var id = 'm2-ed-' + r[0], f = r[2] === 'check' ? '<input type="checkbox" id="' + id + '">'
@@ -2931,7 +2933,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }).join('') + '</table>'; }
     var inW, inH, field, pNow;
     function __run44() {   // run at start, in order (__start)
-    props.innerHTML = '<p>Properties</p>' + table(ROWS, ' m2-ed-pnode') + table(EROWS, ' m2-ed-pedge') + table(RROWS, ' m2-ed-prx') + table(IROWS, ' m2-ed-picon') + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table>' +
+    props.innerHTML = '<p>Properties</p>' + table(ROWS, ' m2-ed-pnode') + table(EROWS, ' m2-ed-pedge') + table(RROWS, ' m2-ed-prx') + table(IROWS, ' m2-ed-picon') + table(AROWS, ' m2-ed-pboth') + '<table class="m2-ed-ptab m2-ed-pcard" hidden></table>' +
       '<table class="m2-ed-ptab m2-ed-prefs" hidden><tbody class="m2-ed-prefh"></tbody><tbody><tr class="m2-ed-padd" hidden><td colspan="2"><span class="m2-ed-ppic"><select class="m2-ed-pdb" aria-label="Database of the IDs typed"></select><input type="text" class="m2-ed-pin" aria-label="IDs or links to add" placeholder="IDs or links" spellcheck="false" autocomplete="off"><button type="button" class="m2-ed-pgo">Add</button></span></td></tr>' +
       '</tbody><tbody class="m2-ed-prefl"></tbody><tbody class="m2-ed-pfold"></tbody></table>' +   // the row to add under the heading, over the list it adds to
       '<button type="button" class="m2-ed-pdef" title="New ones of this kind from the palette take these">Set as default</button>' +
@@ -2968,8 +2970,11 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (ownAny()) { props.hidden = true; return; }   // a format's own objects selected with the rest (CellDesigner's free texts): no row common to both
       props.querySelector('.m2-ed-prx').hidden = true; pcard.hidden = true; props.querySelector('.m2-ed-plall').hidden = true;   // Apply to all lines: a line's (edgeShow)
       props.querySelector('.m2-ed-picon').hidden = props.querySelector('.m2-ed-pidef').hidden = true;   // an icon's: iconShow
+      props.querySelector('.m2-ed-pboth').hidden = true;   // glyphs and lines together: bothShow
       field('rev').indeterminate = false;
       if (shared.svSel) { iconShow(all); return; }   // a state variable or unit of information selected alone: its own rows, or none
+      var both = bothNow();
+      if (both) { bothShow(both, all); return; }
       if (ns.length > 1 || (ns.length && shared.selN.length > 1)) { propsMany(ns, all, r2); rxMany(all); return; }
       var rx = propRx();
       if (rx && !propFmt().rx.withNode) {   // one reaction: its Reversible tick box alone (a CellDesigner reaction; an SBGN-ML process shows it under its own rows, below)
@@ -3341,7 +3346,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       else if (said.length) (P.bad.length ? warn : noteSay)(said.join('. ') + '.');   // a plain note when all was taken in
     }
     function refsShow() {
-      var R = !props.hidden && !shared.svSel && propNodes().length <= 1 ? annNow() : null;   // an icon's rows: none
+      var R = !props.hidden && !shared.svSel && propNodes().length <= 1 && props.querySelector('.m2-ed-pboth').hidden ? annNow() : null;   // an icon's rows: none
       prefs.hidden = !R;
       if (!R) { prefsKey = null; return; }
       var pin = prefs.querySelector('.m2-ed-pin');
@@ -3486,6 +3491,48 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       var f = lineFmt();
       if (!f || !f.line || shared.selE.length < 2 || shared.selN.length || shared.selP.length || shared.svSel || propRx()) return [];
       return linesVals(shared.selE) ? shared.selE.slice() : [];
+    }
+    // Glyphs and lines selected together (Select all, an area, Shift-clicks): one row, Line width, for every border and
+    // line selected; a width they all have is shown, else the field is empty on a mixed row. A value typed goes to every
+    // glyph's border (0.25 to 20) and every line (0.25 to 6, a line's limit) in one undo step; an empty field changes
+    // nothing. Glyphs with no border width in the format (a CellDesigner compartment or Unknown, a reaction's square or
+    // gate, drawn by its lines) are left out. A format's part gives widths(glyphs, lines, w)
+    var bothMemo;   // [selection and file, the row's values], read once per both (it runs with every paint)
+    function bothNow() {
+      var pf = propFmt(), pl = pf && pf.line;
+      if (!pf || !pf.widths || !pl || !pl.width || shared.svSel || !shared.selN.length || !shared.selE.length || propRx()) return null;
+      var key = shared.selN.join() + '\u0001' + shared.selE.join() + '\u0001' + (shared.F.beside() || shared.text);
+      if (bothMemo && bothMemo[0] === key) return bothMemo[1];
+      var ns = [], ks = [], vs = [], wv = function (w) { return w == null || !isFinite(w) ? '' : hundredths(w); };
+      shared.selN.forEach(function (j) {
+        var i = pf.node(j), L = i >= 0 && ns.indexOf(i) < 0 ? pf.look(i) : null;
+        if (!L) return;
+        pNow = L;   // what off() reads
+        if (pf.off('width', i)) return;
+        ns.push(i); vs.push(wv(L.width));
+      });
+      shared.selE.forEach(function (k) {
+        if (!edges2[k] || !edges2[k].path || (pl.colour && pl.colour(k) == null)) return;   // a line with no Properties (a CellDesigner gate's own)
+        var w = pl.width(k);
+        if (w == null) return;
+        ks.push(k); vs.push(wv(w));
+      });
+      var r = ns.length && ks.length ? { ns: ns, ks: ks, vs: vs } : null;
+      bothMemo = [key, r];
+      return r;
+    }
+    function bothShow(b, all) {
+      props.hidden = false;
+      ['.m2-ed-pnode', '.m2-ed-pedge', '.m2-ed-pdef', '.m2-ed-pall', '.m2-ed-pstd', '.m2-ed-plall'].forEach(function (c) { props.querySelector(c).hidden = true; });
+      props.querySelector('.m2-ed-pboth').hidden = false;
+      var f = field('awid'), one = allSame(b.vs), v = one ? b.vs[0] : '';
+      f.closest('tr').classList.toggle('m2-mixed', !one);
+      if (!all && document.activeElement === f) return;
+      if (f.value !== v) f.value = v;
+    }
+    function bothSet() {
+      var b = bothNow(), w = parseFloat(field('awid').value);
+      if (!b || !isFinite(w) || !propFmt().widths(b.ns, b.ks, w)) propsShow(true);
     }
     function bendBlank() {   // Bends' empty choice, shown while the lines' bends differ
       var s = field('bend'), o = s.querySelector('option[value=""]');
@@ -3637,6 +3684,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       f.addEventListener('change', function () { iconSet(r[0]); });
       if (r[2] === 'colour') f.previousElementSibling.addEventListener('change', function (e) { f.value = e.target.value; iconSet(r[0]); });
     });
+    field('awid').addEventListener('change', bothSet);   // glyphs and lines together (bothShow)
     props.querySelector('.m2-ed-pidef').addEventListener('click', function (e) { e.target.blur(); var c = iconNow(); if (c) propFmt().icon.set(c[0], c[1], null); });   // its size back to a new one's
     // a format's part adds rows of its own after Border width, each call after the rows added before (its off() hides them where they do not apply; other parts' off() by EXTRA)
     EXTRA = [];
