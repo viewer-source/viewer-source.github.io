@@ -3641,9 +3641,10 @@
     return iconMemo[2];
   }
   function sbIconSet(i, q, o) {
-    var id = nodes2[i].id, t2 = sbJs.iconProps(shared.text, id, q[4], q[3], o, sbO()), ids = [id];
-    if (!q[5]) iconTwins(i, q).forEach(function(w) {
-      var t3 = sbJs.iconProps(t2, w[0], w[1], q[3], o, sbO());
+    var tw = q[5] ? [] : iconTwins(i, q), id = nodes2[i].id, t2 = sbJs.iconProps(shared.text, id, q[4], q[3], o, sbO(), tw), ids = [id];
+    var o2 = o === null && tw.length ? sbJs.iconPropsOf(t2, id, q[4], q[3], sbO()) : o;
+    tw.forEach(function(w) {
+      var t3 = sbJs.iconProps(t2, w[0], w[1], q[3], o2 && o === null ? { w: o2.w, h: o2.h } : o, sbO());
       if (t3 !== t2) {
         t2 = t3;
         ids.push(w[0]);

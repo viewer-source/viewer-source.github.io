@@ -83,8 +83,9 @@ import { liveOff, sizeOff } from './live.js';
       return iconMemo[2];
     }
     function sbIconSet(i, q, o) {   // o: { w, h, fill, line, width, text, font }, any of them; null: Back to default (its size); one undo step, the icon kept selected
-      var id = nodes2[i].id, t2 = sbJs.iconProps(shared.text, id, q[4], q[3], o, sbO()), ids = [id];
-      if (!q[5]) iconTwins(i, q).forEach(function (w) { var t3 = sbJs.iconProps(t2, w[0], w[1], q[3], o, sbO()); if (t3 !== t2) { t2 = t3; ids.push(w[0]); } });
+      var tw = q[5] ? [] : iconTwins(i, q), id = nodes2[i].id, t2 = sbJs.iconProps(shared.text, id, q[4], q[3], o, sbO(), tw), ids = [id];   // Back to default: the twins going back with it not counted for the map's size
+      var o2 = o === null && tw.length ? sbJs.iconPropsOf(t2, id, q[4], q[3], sbO()) : o;   // the twins given the icon's new size
+      tw.forEach(function (w) { var t3 = sbJs.iconProps(t2, w[0], w[1], q[3], o2 && o === null ? { w: o2.w, h: o2.h } : o, sbO()); if (t3 !== t2) { t2 = t3; ids.push(w[0]); } });
       if (t2 === shared.text) return false;
       return commit(t2, { name: o ? 'icon properties' : 'icon size', ids: ids, quiet: true });
     }

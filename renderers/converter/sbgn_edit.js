@@ -1942,7 +1942,7 @@
   function sameLook(a, b) { return a.fill === b.fill && a.line === b.line && a.text === b.text && Math.abs(a.width - b.width) < 1e-6 && Math.abs(a.font - b.font) < 1e-6; }
   // the size a new icon of that text gets on the map: on an SBGN-ML map the box the writer gives a new one (svBox,
   // uBoxAt: fileIconSize), else newIconSize
-  function madeSize(t, G, text, kind, opt, skip) {   // skip: the icon given Back to default, its own size not counted
+  function madeSize(t, G, text, kind, opt, skip) {   // skip: the icons given Back to default (a label, or a list), their own sizes not counted
     if (!fileOf(opt)) return newIconSize(t, text, kind, opt);
     return fileIconSize(G, text, kind, null, mapIconSizes(G, skip));
   }
@@ -1957,7 +1957,7 @@
       if (!G.node[id]) return;
       labelsOf(G, id).icons.forEach(function (q) {
         var w = F(q[0].getAttribute('width')), h = F(q[0].getAttribute('height')), r = function (v) { return Math.round(v * 100) / 100; };
-        if (!(w > 0 && h > 0) || q[0] === skip) return;
+        if (!(w > 0 && h > 0) || (Array.isArray(skip) ? skip.indexOf(q[0]) >= 0 : q[0] === skip)) return;
         if (q[1].kind === 'UnitOfInformation') add(cnt.uH, 'u' + r(h));
         else if (q[1].kind === 'StateVariable') { add(cnt.svH, 'h' + r(h)); if (Array.from(q[1].text || '').length <= 2) add(cnt.sv, 's' + r(w) + ',' + r(h)); }
       });
@@ -1979,14 +1979,14 @@
   //   given o: any of w, h (its size, its centre kept), fill, line (the outline's colour), width (the outline's), text (the
   //   text's colour), font (the text's size); a colour null for the default (fill white, outline and text black). o null:
   //   Back to default, its size the one a new icon of its text gets on the map (madeSize), the rest kept
-  function iconProps(t, id, j, kind, o, opt) {
+  function iconProps(t, id, j, kind, o, opt, also) {   // also: [[id, j], ...] icons given Back to default with it (a clone's twins), not counted for its size
     kind = kind || 'StateVariable';
     var G = gml(t, opt), n = G.node[id], q = n && labelsOf(G, id).icons.filter(function (x) { return x[1].kind === kind; })[j];
     if (!q && n && kind === 'UnitOfInformation' && j === 0 && bareAct(G, id)) return actUnitProps(t, G, id, o, opt);
     if (!q || !q[1].el) return t;
     var cur = iconLookOf(q[1]), lk = Object.assign({}, cur), text = q[1].text || '', size = [F(q[0].getAttribute('width')), F(q[0].getAttribute('height'))];
     var au = kind === 'UnitOfInformation' && j === 0 && o === null ? actOf(G, id) : null, ab = au != null && !pdIn(G) ? afUnitBox(n.box, au, text) : null;   // an activity's unit with text: placed and sized by afUnitBox
-    if (o === null) size = ab ? [ab[2], ab[3]] : madeSize(t, G, text, kind, opt, q[0]);
+    if (o === null) size = ab ? [ab[2], ab[3]] : madeSize(t, G, text, kind, opt, [q[0]].concat((also || []).map(function (a) { var x = G.node[a[0]] && labelsOf(G, a[0]).icons.filter(function (y) { return y[1].kind === kind; })[a[1]]; return x ? x[0] : null; }).filter(Boolean)));
     else {
       o = o || {};
       if (F(o.w) > 0) size[0] = F(o.w);
