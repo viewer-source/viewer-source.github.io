@@ -3600,6 +3600,17 @@
     return shared.sb && palKind() === "hybrid" ? sbJs.activities(shared.text) : null;
   }
   function svDeleteSb(i) {
+    if (shared.svSel.af) {
+      var aid = shared.svSel.id;
+      if (!commit(sbJs.activity(shared.text, aid, ""), { name: "activity unit", sel: [aid], quiet: true, then: function() {
+        shared.svSel = null;
+      } })) {
+        shared.svSel = null;
+        render();
+        paint();
+      }
+      return true;
+    }
     var q = svList(i)[shared.svSel.j];
     var share = q[3] === SV ? svShareMove(i, q, svR(i, q), null) : null;
     var sid = shared.svSel.id;
@@ -3615,14 +3626,21 @@
   }
   var iconMemo;
   function sbIconOf(i, q) {
-    var id = nodes2[i].id, key = id + "\0" + q[3] + "\0" + q[4];
+    var id = nodes2[i].id, key = id + "\0" + q[3] + "\0" + q[4] + (q[5] ? "\0af" : "");
+    if (q[5]) {
+      if (iconMemo[0] !== shared.text || iconMemo[1] !== key) {
+        var L = sbJs.iconPropsOf(shared.text, id, 0, UI, sbO());
+        iconMemo = [shared.text, key, L && L.bare ? L : null];
+      }
+      return iconMemo[2];
+    }
     if (shared.afSbgn || afKind() || sbClasses()[id] === "biological activity") return null;
     if (iconMemo[0] !== shared.text || iconMemo[1] !== key) iconMemo = [shared.text, key, sbJs.iconPropsOf(shared.text, id, q[4], q[3], sbO())];
     return iconMemo[2];
   }
   function sbIconSet(i, q, o) {
     var id = nodes2[i].id, t2 = sbJs.iconProps(shared.text, id, q[4], q[3], o, sbO()), ids = [id];
-    iconTwins(i, q).forEach(function(w) {
+    if (!q[5]) iconTwins(i, q).forEach(function(w) {
       var t3 = sbJs.iconProps(t2, w[0], w[1], q[3], o, sbO());
       if (t3 !== t2) {
         t2 = t3;
@@ -21480,6 +21498,38 @@
     });
     return found;
   }
+  var afBoxes;
+  function afUnitList() {
+    if (!palOn() || !shared.afSbgn || !sbJs.actUnitBoxes) return {};
+    if (!afBoxes || afBoxes[0] !== shared.text) {
+      var B = {};
+      try {
+        B = sbJs.actUnitBoxes(shared.text, sbO());
+      } catch (e) {
+      }
+      afBoxes = [shared.text, B];
+    }
+    return afBoxes[1];
+  }
+  function afEntry(i) {
+    var B = i >= 0 && nodes2[i] ? afUnitList()[nodes2[i].id] : null;
+    return B && !B[5] ? ["", [B[0] + B[2] / 2, B[1] + B[3] / 2], [B[2], B[3]], UI, 0, true] : null;
+  }
+  function afUnitAt(P) {
+    var L = afUnitList(), pad = 3 / V.z, found = null;
+    nodes2.forEach(function(n, k) {
+      var B = L[n.id];
+      if (B && !B[5] && P[0] >= B[0] - pad && P[0] <= B[0] + B[2] + pad && P[1] >= B[1] - pad && P[1] <= B[1] + B[3] + pad) found = [k, 0, true];
+    });
+    return found;
+  }
+  function svPick(i, j, af) {
+    return af ? { id: nodes2[i].id, j, af: true } : { id: nodes2[i].id, j };
+  }
+  function svQ(i) {
+    var s = shared.svSel;
+    return !s ? null : s.af ? afEntry(i) : svList(i)[s.j];
+  }
   var svDrag;
   var svKey;
   function __run324() {
@@ -21492,6 +21542,7 @@
     return shared.F.sv ? shared.F.sv.box(i) : boxOf(i);
   }
   function svFixed(i, j) {
+    if (shared.svSel && shared.svSel.af) return true;
     return !!(shared.F.sv && shared.F.sv.unitStays) && svList(i)[j][3] === UI;
   }
   function svNode() {
@@ -21499,7 +21550,7 @@
     var i = nodes2.findIndex(function(n) {
       return n.id === shared.svSel.id;
     });
-    return i >= 0 && svList(i)[shared.svSel.j] ? i : -1;
+    return i >= 0 && svQ(i) ? i : -1;
   }
   function svMarks(over) {
     if (shared.typing) shared.typing.place();
@@ -21509,7 +21560,7 @@
       shared.svSel = null;
       return;
     }
-    var q = svList(i)[shared.svSel.j], c = svDrag && svDrag.to ? svDrag.to : svKey ? svKey.to : q[1], hs = Math.max(2, HANDLE * V.z);
+    var q = svQ(i), c = svDrag && svDrag.to ? svDrag.to : svKey ? svKey.to : q[1], hs = Math.max(2, HANDLE * V.z);
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function(d) {
       over.push('<rect class="m2-ed-handle" x="' + f1(sx(c[0] + d[0] * q[2][0] / 2) - hs / 2) + '" y="' + f1(sy(c[1] + d[1] * q[2][1] / 2) - hs / 2) + '" width="' + f1(hs) + '" height="' + f1(hs) + '"/>');
     });
@@ -21518,7 +21569,7 @@
     if (cdNameDown(e, P, h)) return true;
     if (sbNameDown(e, P, h)) return true;
     if (cardDown(e, P)) return true;
-    var q = svOn() && !tool ? svAt(P) : null;
+    var q = svOn() && !tool ? svAt(P) || afUnitAt(P) : null;
     if (!q || e.shiftKey || h && h.p != null) {
       if (shared.svSel) {
         shared.svSel = null;
@@ -21527,7 +21578,7 @@
       return false;
     }
     V.view.focus({ preventScroll: true });
-    var again = !!shared.svSel && shared.svSel.id === nodes2[q[0]].id && shared.svSel.j === q[1];
+    var again = !!shared.svSel && shared.svSel.id === nodes2[q[0]].id && shared.svSel.j === q[1] && !shared.svSel.af === !q[2];
     if (!again) {
       svDrag = { pick: q, x: e.clientX, y: e.clientY };
       return true;
@@ -21537,7 +21588,7 @@
     shared.selP = [];
     shared.selE = [];
     shared.part = null;
-    shared.svSel = { id: nodes2[q[0]].id, j: q[1] };
+    shared.svSel = svPick(q[0], q[1], q[2]);
     svDrag = { i: q[0], again, x: e.clientX, y: e.clientY, to: null, r: null, fixed: svFixed(q[0], q[1]) };
     paint();
     return true;
@@ -21671,12 +21722,12 @@
       shared.selP = [];
       shared.selE = [];
       shared.part = null;
-      shared.svSel = { id: nodes2[d.pick[0]].id, j: d.pick[1] };
+      shared.svSel = svPick(d.pick[0], d.pick[1], d.pick[2]);
       paint();
       return;
     }
     if (d.r && shared.svSel) svMove(d.i, shared.svSel.j, d.r);
-    else if (d.again && !d.moved && shared.svSel) (shared.F.sv ? shared.F.sv.open : typeIn)(shared.svSel.id, shared.svSel.j);
+    else if (d.again && !d.moved && shared.svSel && !shared.svSel.af) (shared.F.sv ? shared.F.sv.open : typeIn)(shared.svSel.id, shared.svSel.j);
   }
   function svMove(i, j, r) {
     if (shared.F.sv) {
@@ -22951,7 +23002,7 @@
     if (!pf || !pf.icon) return null;
     var id = shared.svSel.id, i = nodes2.findIndex(function(n) {
       return n.id === id;
-    }), q = i >= 0 ? svList(i)[shared.svSel.j] : null, L = q ? pf.icon.of(i, q) : null;
+    }), q = i >= 0 ? svQ(i) : null, L = q ? pf.icon.of(i, q) : null;
     return L ? [i, q, L] : null;
   }
   function iconShow(all) {
@@ -22967,6 +23018,9 @@
     var L = c[2], col = function(v2, d) {
       return (v2 || d).slice(0, 7).toLowerCase();
     };
+    ["ifont", "itcol"].forEach(function(k) {
+      props.querySelector('.m2-ed-picon tr[data-k="' + k + '"]').hidden = !!L.bare;
+    });
     var v = { iw: r2(L.w), ih: r2(L.h), ifill: col(L.fill, "#ffffff"), iline: col(L.line, "#000000"), iwidth: r2(L.width), itcol: col(L.text, "#000000"), ifont: r2(L.font) };
     IROWS.forEach(function(r) {
       var f = field(r[0]);

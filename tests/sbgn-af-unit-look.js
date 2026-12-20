@@ -6,7 +6,9 @@
 //   2. iconPropsOf gives its size and look as drawn; iconProps sets size, fill, outline colour and width;
 //   3. write: the unit's bbox and style as set, read back to the same properties, drawn the same, the file stable;
 //   4. its activity resized keeps the unit's own size (its centre at afUnitBox's), written so;
-//   5. Back to default (iconProps null): the unit out of every style, at afUnitBox, drawn white in the activity's outline.
+//   5. Back to default (iconProps null): the unit out of every style, at afUnitBox, drawn white in the activity's outline;
+//   6. through Process Description and back: each unit a style names made again under that id, its look kept;
+//   7. a unit removed: out of every style, a unit given again white.
 //   node tests/sbgn-af-unit-look.js [SBGN-ML files ...]   (default: the APP breakdown sample and test-maps/sbgn-ml/af)
 var fs = require('fs'), path = require('path');
 var here = path.join(__dirname, '..'), se = require(path.join(here, 'renderers/converter/sbgn_edit.js'));
@@ -69,6 +71,30 @@ files.forEach(function (f) {
   var uid = unitEl(s4, id).getAttribute('id');
   ok(!new RegExp('idList="([^"]* )?' + uid + '( [^"]*)?"').test(s4), name + ': Back to default, the unit in no style');
   ok(d3(drawA(RB.graphml(s4))) === d3(drawA(r4)), name + ': Back to default, drawn as the editor has it');
+  // 6. through Process Description and back (a process added and deleted, then the view switch to Activity Flow,
+  // sbgn_edit turn): every unit a style names made again under that id (sbgn_edit formerUnit), its look read back as the
+  // file had it; a unit no style names keeps no look (its id may be new: nothing names it)
+  var looks0 = {}, uids0 = {};
+  ids.forEach(function (a) { var u = unitEl(s, a); uids0[a] = u && u.getAttribute('id'); looks0[a] = prop(g, a, 'SBGN unit look'); });
+  var gb = (function () { var m = /<y:Geometry height="([^"]+)" width="([^"]+)" x="([^"]+)" y="([^"]+)"/.exec(g); return [+m[3], +m[4]]; })(), DPr = se.defaults(s, opt, 'process');
+  var gp = se.add(g, { id: 'zz_proc', cls: 'process', label: '', box: [gb[0] - 400, gb[1] - 400, DPr.w, DPr.h] }, opt), sp = se.write(s, gp, opt);
+  ok(!se.isAf(sp) && !unitEl(sp, id), name + ': a process added turns it Process Description, the units cut');
+  var gq = se.remove(se.graphml(sp, gp, opt), ['zz_proc'], opt), sq = se.turn(se.write(sp, gq, opt), true, opt), rq = RB.graphml(sq);
+  ok(se.isAf(sq), name + ': the process deleted, the view switch turns it Activity Flow again');
+  var named = function (u) { return new RegExp('idList="([^"]* )?' + u.replace(/[^\w-]/g, '\\$&') + '( [^"]*)?"').test(s); };
+  var prot = function (a) { var u = unitEl(s, a), e = u && Array.prototype.filter.call(u.childNodes, function (c) { return c.localName === 'entity'; })[0]; return !e || e.getAttribute('name') === 'macromolecule'; };   // a protein's unit: not made again by the turn (Protein auxiliary unit decides)
+  var lost = ids.filter(function (a) { if (prot(a)) return false; var u = unitEl(sq, a); return !u || (named(uids0[a]) && u.getAttribute('id') !== uids0[a]) || prop(rq, a, 'SBGN unit look') !== looks0[a]; });
+  ok(!lost.length, name + ': through PD and back, each unit under its own id, its look kept (' + lost.slice(0, 3).map(function (a) { var u = unitEl(sq, a); return a + ' ' + (u && u.getAttribute('id')) + ' ' + prop(rq, a, 'SBGN unit look') + ' against ' + uids0[a] + ' ' + looks0[a]; }).join('; ') + ')');
+  // 7. Remove unit of information (activity(g, id, '')): the unit out of every style naming it, so a unit given to the
+  // activity again is white (no former look taken back)
+  var ra = ids.filter(function (a) { return !prot(a) && named(uids0[a]); })[0];
+  if (ra) {
+    var gr = se.activity(g, ra, '', opt), sr = se.write(s, gr, opt);
+    ok(!unitEl(sr, ra) && !new RegExp('idList="([^"]* )?' + uids0[ra] + '( [^"]*)?"').test(sr), name + ': a unit removed, no style names it');
+    var u0e = Array.prototype.filter.call(unitEl(s, ra).childNodes, function (c) { return c.localName === 'entity'; })[0].getAttribute('name');
+    var sa = se.write(sr, se.activity(se.graphml(sr, gr, opt), ra, u0e, opt), opt);
+    ok(unitEl(sa, ra) && !prop(RB.graphml(sa), ra, 'SBGN unit look'), name + ': a unit given again takes no former look');
+  }
 });
 console.log((bad ? 'FAILED ' + bad + ' of ' : 'ok ') + n + ' checks, ' + files.length + ' files');
 process.exit(bad ? 1 : 0);

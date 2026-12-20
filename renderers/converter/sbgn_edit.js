@@ -1001,14 +1001,14 @@
         ind + '  ' + bboxXml(ownBox(b, q)) + '\n' + ind + '</' + pre + 'glyph>';
     };
     var iconLists = [];   // per glyph, its icons in the file's order: [id, its icon in the GraphML, kind, the file's element or null for a new one]
-    var actUnitXml = function (gid, unit, b, ind, keep, txt) { return actUnitTag(S, was, pre, gid, unit, b, ind, keep, txt); };
+    var actUnitXml = function (gid, unit, b, ind, keep, txt) { return actUnitTag(S, was, pre, gid, unit, b, ind, keep, txt); }, unitsCut = [];
     Object.keys(aChanged).forEach(function (id) {
       var g = S.glyph[id], want = aChanged[id], b = G.node[id].box, u = kids(g.el, 'glyph').filter(function (c) { return c.getAttribute('class') === 'unit of information'; })[0];
       var e = u && kid(u, 'entity'), ub = u && kid(u, 'bbox');
       var txt = af ? actText(G, id) : '';
       if (u && !ub) return;
       if (af) unitsOf(g.el).forEach(function (c) { if (c !== u) T.cut(c); });   // under AF one unit: other units with text go (their text, if kept, is the one written)
-      if (!want && !txt) { if (u) T.cut(af || !unitText(u) ? u : e); return; }   // taken off: under AF the whole unit (elsewhere a unit with text keeps its text, its entity goes)
+      if (!want && !txt) { if (u) { T.cut(af || !unitText(u) ? u : e); if (af && u.getAttribute('id')) unitsCut.push(u.getAttribute('id')); } return; }   // taken off: under AF the whole unit, and out of its styles so a unit made later does not take its look back (elsewhere a unit with text keeps its text, its entity goes)
       if (!u) { var e0 = T.end(g.bbox); T.ed.push([e0, e0, actUnitXml(id, want, b, T.indent(g.bbox), null, txt)]); return; }
       // under AF the whole unit written again: its text, its entity, at afUnitBox; under a new id when text comes where it had
       // none, so the drawing's font is the editor's (a kept id keeps the file's style for it, Newt's 9, never drawn before)
@@ -1113,6 +1113,7 @@
       var lk = unitLook(G, id) || {}, al = lookG(G, id);   // its outline colour always written (a style's stroke), the activity's where it has none of its own; no fill or width: the reader's defaults
       looks.set(u.getAttribute('id'), want ? { fill: lk.fill, line: lk.line || al.line || '#000000', width: lk.width, font: null, text: null, bold: false, cls: 'unit of information', fresh: false } : { drop: true, cls: 'unit of information' });   // drop: out of every style naming it (Back to default)
     });
+    unitsCut.forEach(function (uid) { looks.set(uid, { drop: true, cls: 'unit of information' }); });   // a unit taken off under AF: out of every style naming it
     Object.keys(S.arc).forEach(function (id) {   // a line's colour and width: the rest of its style (a fill some tools give) kept
       if (!G.edge[id]) return;
       var want = lineOf(G.edge[id].el), ww = widthOf(G.edge[id].el), have = fileLook(St, id), w = St.some(function (st) { return st.plain && st.has.width && st.ids.indexOf(id) >= 0; });
@@ -2083,6 +2084,33 @@
     });
     return { text: T.text(), f: f };
   }
+  //   actUnitBoxes(g) -> { id: [x, y, w, h, text, an icon] }: the box each activity's unit is drawn in, as yrender draws an
+  //   activity (actUnit): one that is an icon (with text, or empty while typed) at its icon's centre, as wide as its text needs (afUnitBox); one with none at
+  //   SBGN unit at (its centre on the box, its size where given), else at afUnitBox; none for a protein's with no unit
+  function actUnitBoxes(t, opt) {
+    var G = gmlRead(t, opt), out = {};
+    G.ids.forEach(function (id) {
+      var u = actOf(G, id);
+      if (u == null || !ACT_DRAWN.test(cfgOf(G.node[id].geo.parentNode))) return;   // drawn as an activity only in these shapes (yrender ACT_KINDS)
+      var b = G.node[id].box, q = labelsOf(G, id).icons.filter(function (x) { return x[1].kind === 'UnitOfInformation'; })[0], txt = q ? q[1].text || '' : '';
+      var B = afUnitBox(b, u, txt);
+      if (!B) return;
+      if (q) {   // drawn where its icon is, even an empty one
+        var l = q[0];
+        B[0] = b[0] + F(l.getAttribute('x')) + F(l.getAttribute('width')) / 2 - B[2] / 2;
+        B[1] = b[1] + F(l.getAttribute('y')) + F(l.getAttribute('height')) / 2 - B[3] / 2;
+      } else {
+        var p = propEl(G, id, 'SBGN unit at'), a = p ? ownText(p).trim().split(/\s+/).map(Number) : [];
+        if ((a.length === 2 || a.length === 4) && a.every(isFinite)) {
+          if (a.length === 4 && a[2] > 0 && a[3] > 0) { B[2] = a[2] * b[2]; B[3] = a[3] * b[3]; }
+          B[0] = b[0] + b[2] / 2 + a[0] * b[2] - B[2] / 2; B[1] = b[1] + b[3] / 2 + a[1] * b[3] - B[3] / 2;
+        }
+      }
+      out[id] = B.concat([txt, !!q]);
+    });
+    return out;
+  }
+  var ACT_DRAWN = /^(Macromolecule|SimpleChemical|NucleicAcidFeature|UnspecifiedEntity|Complex|Phenotype)$/;
   // the writer's part: for one glyph's icons in the file's order ([id, its icon (write0's iconsOf), kind, the file's
   // element or null for a new one]), the look each is drawn with in the editor set into looks wherever the reader would
   // draw the file otherwise. The reader takes an icon's own style, else the glyph's icons' text size (the first icon
@@ -4208,8 +4236,24 @@
     return isAf(t) || Object.keys(S.glyph).some(function (id) { return /^(biological activity|perturbation)$/.test(S.glyph[id].el.getAttribute('class') || ''); }) ||
       Object.keys(S.arc).some(function (id) { return !!PD_ARC[S.arc[id].getAttribute('class') || '']; });
   }
+  // an activity's unit made again after the map went through Process Description (toPd cut it; the file's render styles
+  // still name it): the id a style names that no glyph, port or arc has, starting with the activity's id and with no
+  // longer glyph id at its start (Newt's glyph9a, the converter's gid_ui0, a hand-written achu), so the unit takes its
+  // look again; null for none, or for several
+  function formerUnit(S, gid, was) {
+    var St = S.unitSt || (S.unitSt = styles(S)), ids = S.unitIds || (S.unitIds = Object.keys(S.glyph)), found = [];
+    St.forEach(function (st) {
+      if (!st.plain) return;
+      st.ids.forEach(function (d) {
+        if (d === gid || d.indexOf(gid) !== 0 || S.glyph[d] || S.port[d] || S.arc[d] || was.indexOf(d) >= 0 || found.indexOf(d) >= 0) return;
+        if (ids.some(function (o) { return o.length > gid.length && d.indexOf(o) === 0; })) return;   // another glyph's (its id longer, at the start)
+        found.push(d);
+      });
+    });
+    return found.length === 1 ? found[0] : null;
+  }
   function actUnitTag(S, was, pre, gid, unit, b, ind, keep, txt) {   // an activity's unit of information: its text if any (the label first, as SBGN-ML orders them), its entity (a protein's when it has text only: SBGN-ML requires one); keep: the id of the one it replaces
-    var uid = keep || gid + '_ui0', j = 0;
+    var uid = keep || (!txt && formerUnit(S, gid, was)) || gid + '_ui0', j = 0;
     while (!keep && (S.glyph[uid] || S.port[uid] || S.arc[uid] || was.indexOf(uid) >= 0)) uid = gid + '_ui0_' + (++j);
     var u = afUnitBox(b, unit, txt);
     return '\n' + ind + '<' + pre + 'glyph class="unit of information" id="' + esc(uid) + '">' + (txt ? '\n' + ind + '  <' + pre + 'label text="' + esc(txt) + '"/>' : '') +
@@ -5506,7 +5550,7 @@
 
   function flat(f) { return f && f.indexOf('>') > 0 ? middle.apply(null, f.split('>')) : f; }   // one colour for a look's fill: a gradient's middle
   var api = { imagesOf: imagesOf, graphmlBackground: graphmlBackground, backgroundIn: backgroundIn, setImage: setImage, iconsBack: iconsBack, iconsFrom: iconsFrom, newIconSize: newIconSize, tipOf: tipOf, outlineAt: outlineAt, beadCan: beadCan, beadOf: beadOf, beadIds: beadIds, beadRail: beadRail, beadLive: beadLive, beadPair: beadPair, beadOn: beadOn, beadOff: beadOff, beadsFit: beadsFit, beadsIn: beadsIn, BEAD: BEAD, shape: shape, ovalOfR: ovalOfR, flat: flat, clipOut: clipOut, clipIn: clipIn, clipCircles: clipCircles, pasteCircles: pasteCircles, unique: unique, LOOKS: LOOKS, ANT: ANT, GATE_FONT: GATE_FONT, SIZE: SIZE, antennas: antennas, antenna: antenna, fit: fit, GLT: GLT, NAMED: NAMED, MULTI: MULTI, graphml: graphml, write: write, binding: binding, bindingOf: function (t, id, opt) { return bindingOf(sbgn(t, opt), id); }, join: join, joinable: joinable, nameAt: nameAt, namePlaces: namePlaces, nameSpots: nameSpots, stack: stack, restack: restack, stackMoves: stackMoves, NAME_PLACES: NAME_PLACES, defaults: defaults, add: add, lookOf: lookOf, restyle: restyle, restyleAll: restyleAll, colours: colours, lineOf: lineOf, recolour: recolour, widthOf: widthOf, rewidth: rewidth, edgeIds: edgeIds, bendable: bendable, roundedOf: roundedOf, rebend: rebend, bends: bends, bendKinds: bendKinds, kindsOf: kindsOf, rekind: rekind, recurve: recurve, circle: circle, label: label, state: state, stateValue: stateValue, stateMove: stateMove, unitMove: unitMove, entityKind: entityKind, ENTITIES: ['macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity'], stateDelete: stateDelete,
-              unit: unit, unitValue: unitValue, iconProps: iconProps, iconPropsOf: iconPropsOf, standardSizes: standardSizes, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
+              unit: unit, unitValue: unitValue, iconProps: iconProps, iconPropsOf: iconPropsOf, standardSizes: standardSizes, actUnitBoxes: actUnitBoxes, unitDelete: unitDelete, multimer: multimer, classOf: classOf, MAKE: MAKE, kind: kind, PROCESSES: ['process'].concat(Object.keys(SIGN)), SIGN: SIGN, remove: remove, resize: resize, scaleEnds: scaleEnds, gone: gone, nameable: nameable,
               moveInto: moveInto, connect: connect, reversible: reversible, reversibility: reversibility, arcRemove: arcRemove, arcKind: arcKind, GATE: GATE, ARROW: ARROW, MODULATIONS: ['stimulation', 'catalysis', 'inhibition', 'necessary stimulation', 'modulation'],
               activity: activity, activities: activities, proteinBoxes: proteinBoxes, choices: choices, setChoice: setChoice, circlesOf: circlesOf, setCircles: setCircles, circlesCheck: circlesCheck, graphmlCircles: graphmlCircles, setGraphmlCircles: setGraphmlCircles, circlesIn: circlesIn, graphmlCirclesCheck: graphmlCirclesCheck, flatForm: flatForm, roundForm: roundForm, choiceProps: choiceProps, colourProps: colourProps, follow: follow, setPropsAll: setPropsAll, afUnitBox: afUnitBox, afUnitFont: afUnitFont, isAf: isAf, mapKind: mapKind, turn: turn, pdOnly: pdOnly, unitFor: unitFor, fillFor: fillFor, AF_ARC: AF_ARC, UNITS: Object.keys(UNIT_CLS).filter(function (u) { return u && u !== 'perturbation'; }), unitClass: actCls,
               way: way, wayOfR: function (r) { return cfgOf(r) === 'Tag' ? wayOf(r) : null; }, wayOf: function (t, id, opt) { var G = gml(t, opt); return isTag(G, id) ? wayOf(G.node[id].geo.parentNode) : null; }, terminal: terminal,

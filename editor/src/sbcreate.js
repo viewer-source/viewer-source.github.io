@@ -2,7 +2,7 @@ import { shared, V } from './state.js';
 import { at, boxOf, commit, edgeAt, edges2, f1, hit, holds, ownCursors, fmt, grown, map, nodes2, on, paint, parse, realizerOf, refit, render, roomy, setBoxes, setText, srcEd, warn } from './core.js';
 import { sbJs } from './engines.js';
 import { isSb, sbClasses, sbImages, sbKind, sbO } from './sbgn.js';
-import { countOff, multiOk, picChoose, picDims, picFitBox, svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
+import { countOff, multiOk, picChoose, picDims, picFitBox, svIcons, textsOf, tool, annItem, colsPick, confettiLine, confettiOne, confettiPick, confettiSquares, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, idOwn, isMade, keepLook, keepMapChoice, keepSel, lookKey, mapCols, nameOf, origAll, palDrop, palId, propNode, propNodes, props, stdLetters, stdScale, styleRow, SV, svAddTo, svClash, svHold, svIconsOn, svIdx, svList, svOnly, svPt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, UI } from './create.js';
 import { liveOff, sizeOff } from './live.js';
 
     // ---------- the SBGN-ML palette's own part (editor/src/sbcreate.js) ----------
@@ -54,6 +54,11 @@ import { liveOff, sizeOff } from './live.js';
     // a state variable or unit of information deleted from an SBGN-ML glyph (create.js svDelete; a CellDesigner map's goes
     // through F.sv): its copies' twins too, one undo step
     function svDeleteSb(i) {
+      if (shared.svSel.af) {   // an Activity Flow activity's unit with no text (create.js afEntry): taken off, as Remove unit of information
+        var aid = shared.svSel.id;
+        if (!commit(sbJs.activity(shared.text, aid, ''), { name: 'activity unit', sel: [aid], quiet: true, then: function () { shared.svSel = null; } })) { shared.svSel = null; render(); paint(); }
+        return true;
+      }
       var q = svList(i)[shared.svSel.j];
       var share = q[3] === SV ? svShareMove(i, q, svR(i, q), null) : null;   // the copies too
       var sid = shared.svSel.id;
@@ -61,19 +66,24 @@ import { liveOff, sizeOff } from './live.js';
       return true;
     }
     // a state variable's or unit of information's own look (sbgn_edit iconPropsOf, iconProps), q its svList entry
-    // ([text, centre, size, kind, index among its kind]): none on an Activity Flow activity's unit, placed by the writer
-    // (afUnitBox) on an AF map, a hybrid map's activity and in the SBGN AF view; read once per icon and text, as
-    // Properties runs with every paint
+    // ([text, centre, size, kind, index among its kind]): an Activity Flow activity's unit with no text selected in the SBGN
+    // AF view (q[5], create.js afEntry) has its own (sbgn_edit actUnitOf, actUnitProps: no text, bare); none on an
+    // activity's unit with text, placed by the writer (afUnitBox) on an AF map, a hybrid map's activity and in the SBGN AF
+    // view; read once per icon and text, as Properties runs with every paint
     var iconMemo;   // [text, icon key, its look], set in __run1
     function sbIconOf(i, q) {
-      var id = nodes2[i].id, key = id + '\u0000' + q[3] + '\u0000' + q[4];
+      var id = nodes2[i].id, key = id + '\u0000' + q[3] + '\u0000' + q[4] + (q[5] ? '\u0000af' : '');
+      if (q[5]) {
+        if (iconMemo[0] !== shared.text || iconMemo[1] !== key) { var L = sbJs.iconPropsOf(shared.text, id, 0, UI, sbO()); iconMemo = [shared.text, key, L && L.bare ? L : null]; }
+        return iconMemo[2];
+      }
       if (shared.afSbgn || afKind() || sbClasses()[id] === 'biological activity') return null;
       if (iconMemo[0] !== shared.text || iconMemo[1] !== key) iconMemo = [shared.text, key, sbJs.iconPropsOf(shared.text, id, q[4], q[3], sbO())];
       return iconMemo[2];
     }
     function sbIconSet(i, q, o) {   // o: { w, h, fill, line, width, text, font }, any of them; null: Back to default (its size); one undo step, the icon kept selected
       var id = nodes2[i].id, t2 = sbJs.iconProps(shared.text, id, q[4], q[3], o, sbO()), ids = [id];
-      iconTwins(i, q).forEach(function (w) { var t3 = sbJs.iconProps(t2, w[0], w[1], q[3], o, sbO()); if (t3 !== t2) { t2 = t3; ids.push(w[0]); } });
+      if (!q[5]) iconTwins(i, q).forEach(function (w) { var t3 = sbJs.iconProps(t2, w[0], w[1], q[3], o, sbO()); if (t3 !== t2) { t2 = t3; ids.push(w[0]); } });
       if (t2 === shared.text) return false;
       return commit(t2, { name: o ? 'icon properties' : 'icon size', ids: ids, quiet: true });
     }

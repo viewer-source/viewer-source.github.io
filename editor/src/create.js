@@ -1924,6 +1924,30 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       });
       return found;
     }
+    // an Activity Flow activity's unit with no text, drawn in the SBGN AF view by the activity's properties (sbgn_edit
+    // actUnitBoxes), not an icon of the editor's GraphML: a click selects it alone (svSel.af), never dragged, moved by the
+    // keys or typed (its text is set from the activity's right-click menu); Properties shows its size and look
+    // (sbcreate.js sbIconOf), Delete takes it off as Remove unit of information. A unit with text keeps today's clicks
+    var afBoxes;
+    function afUnitList() {
+      if (!palOn() || !shared.afSbgn || !sbJs.actUnitBoxes) return {};
+      if (!afBoxes || afBoxes[0] !== shared.text) { var B = {}; try { B = sbJs.actUnitBoxes(shared.text, sbO()); } catch (e) {} afBoxes = [shared.text, B]; }
+      return afBoxes[1];
+    }
+    function afEntry(i) {   // node i's unit as an svList entry ([text, centre, size, kind, index among its kind, true]), null for none
+      var B = i >= 0 && nodes2[i] ? afUnitList()[nodes2[i].id] : null;
+      return B && !B[5] ? ['', [B[0] + B[2] / 2, B[1] + B[3] / 2], [B[2], B[3]], UI, 0, true] : null;
+    }
+    function afUnitAt(P) {   // the unit with no icon under P: [node, 0, true], else null
+      var L = afUnitList(), pad = 3 / V.z, found = null;
+      nodes2.forEach(function (n, k) {
+        var B = L[n.id];
+        if (B && !B[5] && P[0] >= B[0] - pad && P[0] <= B[0] + B[2] + pad && P[1] >= B[1] - pad && P[1] <= B[1] + B[3] + pad) found = [k, 0, true];
+      });
+      return found;
+    }
+    function svPick(i, j, af) { return af ? { id: nodes2[i].id, j: j, af: true } : { id: nodes2[i].id, j: j }; }   // the selection of node i's j-th icon (af: an Activity Flow unit, afEntry)
+    function svQ(i) { var s = shared.svSel; return !s ? null : s.af ? afEntry(i) : svList(i)[s.j]; }   // the svList entry of the one selected, on node i
 
     // a state variable selected: a click selects it, a drag moves it along its node's border, snapping
     // to the nearest of its places (PLACES) only, its own drawing following; the arrow keys move it by single units; a click on it selected opens its text; Delete or the right-click menu
@@ -1934,14 +1958,15 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     }   // svSel: { id, j }; svKey: a move by the arrow keys under way
     function svOn() { return palOn() || cdPal(); }   // state variables edited: SBGN-ML maps (Full) and CellDesigner maps (cdcreate.js)
     function svBox(i) { return shared.F.sv ? shared.F.sv.box(i) : boxOf(i); }   // the box its state variables sit round (the format's own: a CellDesigner multimer's front copy)
-    function svFixed(i, j) { return !!(shared.F.sv && shared.F.sv.unitStays) && svList(i)[j][3] === UI; }   // a unit of information that stays at the top (CellDesigner's: its angle's convention not known)
-    function svNode() { if (!shared.svSel) return -1; var i = nodes2.findIndex(function (n) { return n.id === shared.svSel.id; }); return i >= 0 && svList(i)[shared.svSel.j] ? i : -1; }
+    function svFixed(i, j) { if (shared.svSel && shared.svSel.af) return true;   // an Activity Flow unit: placed by the writer
+      return !!(shared.F.sv && shared.F.sv.unitStays) && svList(i)[j][3] === UI; }   // a unit of information that stays at the top (CellDesigner's: its angle's convention not known)
+    function svNode() { if (!shared.svSel) return -1; var i = nodes2.findIndex(function (n) { return n.id === shared.svSel.id; }); return i >= 0 && svQ(i) ? i : -1; }
     function svMarks(over) {   // four black squares at the corners of the state variable selected (paint, core.js)
       if (shared.typing) shared.typing.place();   // the text field follows a zoom or a pan
       cardMarks(over);   // a cardinality selected
       var i = svNode();
       if (i < 0 || !svOn()) { shared.svSel = null; return; }
-      var q = svList(i)[shared.svSel.j], c = svDrag && svDrag.to ? svDrag.to : svKey ? svKey.to : q[1], hs = Math.max(2, HANDLE * V.z);
+      var q = svQ(i), c = svDrag && svDrag.to ? svDrag.to : svKey ? svKey.to : q[1], hs = Math.max(2, HANDLE * V.z);
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (d) {
         over.push('<rect class="m2-ed-handle" x="' + f1(sx(c[0] + d[0] * q[2][0] / 2) - hs / 2) + '" y="' + f1(sy(c[1] + d[1] * q[2][1] / 2) - hs / 2) + '" width="' + f1(hs) + '" height="' + f1(hs) + '"/>');
       });
@@ -1952,14 +1977,14 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (cdNameDown(e, P, h)) return true;   // a CellDesigner compartment's name dragged by itself (cdcreate.js)
       if (sbNameDown(e, P, h)) return true;   // an SBGN-ML compartment's name dragged by itself (sbcreate.js)
       if (cardDown(e, P)) return true;   // a cardinality, over its line and what lies under it
-      var q = svOn() && !tool ? svAt(P) : null;
+      var q = svOn() && !tool ? svAt(P) || afUnitAt(P) : null;
       if (!q || e.shiftKey || (h && h.p != null)) { if (shared.svSel) { shared.svSel = null; paint(); } return false; }   // Shift or a bend point there: the core's
       V.view.focus({ preventScroll: true });
-      var again = !!shared.svSel && shared.svSel.id === nodes2[q[0]].id && shared.svSel.j === q[1];
+      var again = !!shared.svSel && shared.svSel.id === nodes2[q[0]].id && shared.svSel.j === q[1] && !shared.svSel.af === !q[2];
       if (!again) { svDrag = { pick: q, x: e.clientX, y: e.clientY }; return true; }   // not selected: a drag goes on to move the map, a click selects it on release
       e.stopImmediatePropagation();
       shared.selN = []; shared.selP = []; shared.selE = []; shared.part = null;
-      shared.svSel = { id: nodes2[q[0]].id, j: q[1] };
+      shared.svSel = svPick(q[0], q[1], q[2]);
       svDrag = { i: q[0], again: again, x: e.clientX, y: e.clientY, to: null, r: null, fixed: svFixed(q[0], q[1]) };
       paint();
       return true;
@@ -2043,10 +2068,10 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       if (!d) return;
       if (d.pick) {   // a click on one not selected: selected now, the viewer's release (a pick) not run
         if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
-        shared.selN = []; shared.selP = []; shared.selE = []; shared.part = null; shared.svSel = { id: nodes2[d.pick[0]].id, j: d.pick[1] }; paint(); return;
+        shared.selN = []; shared.selP = []; shared.selE = []; shared.part = null; shared.svSel = svPick(d.pick[0], d.pick[1], d.pick[2]); paint(); return;
       }
       if (d.r && shared.svSel) svMove(d.i, shared.svSel.j, d.r);
-      else if (d.again && !d.moved && shared.svSel) (shared.F.sv ? shared.F.sv.open : typeIn)(shared.svSel.id, shared.svSel.j);   // a click on it selected: its text, or the format's own (a CellDesigner map's window)
+      else if (d.again && !d.moved && shared.svSel && !shared.svSel.af) (shared.F.sv ? shared.F.sv.open : typeIn)(shared.svSel.id, shared.svSel.j);   // a click on it selected: its text, or the format's own (a CellDesigner map's window)
     }
     function svMove(i, j, r) {   // the state variable j of node i written at the place r (the format's own: CellDesigner's angle in its file)
       if (shared.F.sv) { shared.F.sv.move(i, j, r); return; }
@@ -2993,7 +3018,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function iconNow() {
       var pf = propFmt();
       if (!pf || !pf.icon) return null;
-      var id = shared.svSel.id, i = nodes2.findIndex(function (n) { return n.id === id; }), q = i >= 0 ? svList(i)[shared.svSel.j] : null, L = q ? pf.icon.of(i, q) : null;   // one reading of the icons (it runs with every paint)
+      var id = shared.svSel.id, i = nodes2.findIndex(function (n) { return n.id === id; }), q = i >= 0 ? svQ(i) : null, L = q ? pf.icon.of(i, q) : null;   // one reading of the icons (it runs with every paint)
       return L ? [i, q, L] : null;
     }
     function iconShow(all) {
@@ -3003,6 +3028,7 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       ['.m2-ed-pnode', '.m2-ed-pedge', '.m2-ed-pdef', '.m2-ed-pall', '.m2-ed-pstd'].forEach(function (s) { props.querySelector(s).hidden = true; });
       props.querySelector('.m2-ed-picon').hidden = props.querySelector('.m2-ed-pidef').hidden = false;
       var L = c[2], col = function (v, d) { return (v || d).slice(0, 7).toLowerCase(); };
+      ['ifont', 'itcol'].forEach(function (k) { props.querySelector('.m2-ed-picon tr[data-k="' + k + '"]').hidden = !!L.bare; });   // an Activity Flow unit with no text: no text to size or colour
       var v = { iw: r2(L.w), ih: r2(L.h), ifill: col(L.fill, '#ffffff'), iline: col(L.line, '#000000'), iwidth: r2(L.width), itcol: col(L.text, '#000000'), ifont: r2(L.font) };
       IROWS.forEach(function (r) {
         var f = field(r[0]);
@@ -3742,4 +3768,4 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function stdLetters() { return Math.round(sbJs.GATE_FONT * stdScale() * 2) / 2; }
 
     export function __start() { __run1(); __run2(); __run3(); __run4(); __run5(); __run6(); __run7(); __run9(); __run10(); __run11(); __run12(); __run14(); __run15(); __run16(); __run20(); __run21(); __run22(); __run23(); __run24(); __run25(); __run26(); __run27(); __run28(); __run29(); __run31(); __run32(); __run33(); __run34(); __run35(); __run36(); __run37(); __run38(); __run63(); __run64(); __run65(); __run39(); __run40(); __run41(); __run42(); __run43(); __run44(); __run47(); __run48(); __run50(); __run51(); __run52(); __run54(); __run55(); __run56(); __run57(); __run58(); __run61(); __run62(); }   // the part's statements, in their order
-    export { foldName, limitOn, countOff, multiOk, picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };
+    export { foldName, limitOn, countOff, multiOk, picChoose, picDims, picFitBox, sitesRow, sitesKept, sitesKeep, noteSays, ARCS, annItem, origAll, cardPress, idOwn, pmap, colsPick, confettiFill, confettiHues, confettiLine, confettiOne, confettiPick, confettiSquares, ddOpen, DEF_KEY, defOf, defsKept, EXTRA, field, freeId, hasMulti, hex, HUB_KINDS, hybOn, iconKeep, iconSpread, innermost, isMade, joinDo, joinPack, joinPlan, keepLook, keepMapChoice, keepSel, link, linkDown, linkEnd, linkMove, linkPaint, linkUp, lookKey, looksKept, mapCols, moveSays, nameAt, nameOf, pal, PAL_KEY, palBlocks, palDid, palDown, palDrop, palId, palShow, palSigns, palSignsEl, palStore, palStyle, palTake, palUp, placedAt, pNow, propFmt, propNode, propNodes, propRows, props, setSize, sizable, SS, stdLetters, stdScale, styleRow, SV, svAddTo, svAt, svClash, svDelete, svDown, svHold, svIcons, svIconsOn, svIdx, svList, svMarks, svOnly, svParts, svPt, svQ, svR, svSettle, svTwin, svVar, tagTurnT, termScaled, termsFix, textsOf, tool, typeIn, UI };
