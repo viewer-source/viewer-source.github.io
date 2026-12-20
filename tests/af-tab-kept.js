@@ -5,7 +5,7 @@
 //   node tests/af-tab-kept.js [base address] [--local] [AF map id]
 var path = require('path'), { chromium } = require('playwright'), editorNow = require('./editor-now.js'), OM = require('./lib/open-map.js');
 var args = process.argv.slice(2), local = args.indexOf('--local') >= 0; args = args.filter(function (a) { return a.slice(0, 2) !== '--'; });
-var base = args[0] || 'https://viewer-source.github.io/', id = args[1] || 'app-breakdown-lines-2', here = path.join(__dirname, '..');
+var base = args[0] || 'https://viewer-source.github.io/', id = args[1] || 'egfr-signalling-lines-2', here = path.join(__dirname, '..');
 (async function () {
   var b = await chromium.launch(), bad = 0, errs = [];
   var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); };
