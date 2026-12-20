@@ -1,4 +1,4 @@
-// Offline in Firefox: the map shown has its file kept, opened by its address or from the list, and editing it with the
+// Offline in Firefox (by default on Glycolysis of the CellDesigner samples, a map a visitor sees in the list): the map shown has its file kept, opened by its address or from the list, and editing it with the
 // connection cut opens the editor, with navigator.onLine false and held true (Firefox on a Mac keeps it true with
 // Wi-Fi off), staying on the page and after a reload. Live, with the site's worker, in Playwright's Firefox.
 //   PLAYWRIGHT_BROWSERS_PATH=<folder with Playwright's Firefox> node tests/offline-firefox.js [base address] [--map=<id>]
@@ -9,7 +9,7 @@ require('./lib/side-left.js');   // written for the Edit window in the list's pl
 var { firefox } = require('playwright'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 var args = process.argv.slice(2);
 var base = args.filter(function (a) { return a[0] !== '-'; })[0] || 'https://viewer-source.github.io/';
-var ID = (args.filter(function (a) { return /^--map=/.test(a); })[0] || '--map=test-asthmamap-mast-cell-celldesigner').slice(6);
+var ID = (args.filter(function (a) { return /^--map=/.test(a); })[0] || '--map=glycolysis').slice(6);
 var bad = 0;
 function ok(what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + what + (more ? '  ' + more : '')); }
 
@@ -58,11 +58,13 @@ async function run(how, onLine, after) {
   ok(name + ': a worker controls the page', await page.evaluate(function () { return !!(navigator.serviceWorker && navigator.serviceWorker.controller); }));
   if (how === 'list') {
     var row = '#m2-list .m2-map[data-id="' + ID + '"]';
-    await page.waitForSelector(row, { state: 'attached', timeout: 30000 });
-    if (!(await page.isVisible(row))) {   // in a closed folder (the list opens the first map's alone): its arrow pressed, as a person opens it
-      var g = await page.getAttribute(row, 'data-group');
-      await page.click('#m2-list .m2-group[data-group=' + JSON.stringify(g) + '] .m2-gx'); await page.waitForTimeout(500);
+    await page.waitForSelector('#m2-list .m2-group', { timeout: 30000 });
+    if (!(await page.isVisible(row))) {   // in a closed folder (the list opens the first map's alone, a shut one holds no rows): its arrow pressed, as a person opens it
+      var g = await page.evaluate(function (id) { return fetch('/index.json').then(function (r) { return r.json(); }).then(function (l) { var m = l.filter(function (x) { return x.id === id; })[0]; return m ? m.group : ''; }); }, ID);
+      var parts = String(g).split('/');
+      for (var i = 1; i <= parts.length; i++) { var hd = '#m2-list .m2-group.m2-shut[data-group=' + JSON.stringify(parts.slice(0, i).join('/')) + '] .m2-gx'; if (await page.$(hd)) { await page.click(hd); await page.waitForTimeout(500); } }
     }
+    await page.waitForSelector(row, { timeout: 30000 });
     await page.click(row);
   }
   var f = await fileKept(page, ID, 60000);
