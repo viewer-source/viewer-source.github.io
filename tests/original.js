@@ -29,8 +29,9 @@ var ok = function (what, v, more) { if (!v) bad++; console.log((v ? 'ok    ' : '
     return Array.from(d.querySelectorAll('[fill],[stroke]')).map(function (e) { return (e.getAttribute('fill') || '') + '/' + (e.getAttribute('stroke') || ''); }).join(' ').toLowerCase();
   }); };
   var open = async function (id) {
-    await page.evaluate(function (h) { location.hash = h; }, await mapAddr.hash(page, id));
-    await page.waitForFunction(function (h) { var n = window.m2EditNow && window.m2EditNow(); return n && location.hash === '#' + h && n.text && n.text.length > 100; }, id, { timeout: 30000 });
+    var h = await mapAddr.hash(page, id);   // the map's ID, the address the page keeps
+    await page.evaluate(function (h) { location.hash = h; }, h);
+    await page.waitForFunction(function (h) { var n = window.m2EditNow && window.m2EditNow(); return n && location.hash === '#' + h && n.text && n.text.length > 100; }, h, { timeout: 30000 });
     await page.waitForTimeout(3000);
   };
   var pick = async function (name) { await page.click(F); await page.waitForTimeout(200); await page.click('body > .m2-ed-pdl button:has-text("' + name + '")'); await page.waitForTimeout(2500); };
