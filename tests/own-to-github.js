@@ -87,6 +87,8 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   var refresh = async function () { await page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); }); await page.waitForTimeout(2500); };
   var edit5 = async function () { if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]'); await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1000); };
   var hash = function () { return page.evaluate(function () { return location.hash.slice(1); }); };
+  // the map shown, as its list id: a map that reached GitHub is addressed by its ID (map identity), its record keeps both
+  var shown = async function () { var h = await hash(), r = (await recs()).filter(function (x) { return x.id === h || x.mapId === h; })[0]; return r ? r.id : h; };
 
   // 1. made without a token, sent once a token is in
   await page.goto(await mapAddr.url(base + '#test-glycolysis-graphml'), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(1500);
@@ -100,7 +102,7 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   // 2. New SBGN-ML map with a token
   var c0 = commits;
   await listMenu('New SBGN-ML map'); await palette();
-  var id2 = await hash(), r2 = (await recs()).filter(function (r) { return r.id === id2; })[0];
+  var id2 = await shown(), r2 = (await recs()).filter(function (r) { return r.id === id2; })[0];
   ok('2. New map with a token: committed at once', commits === c0 + 1 && r2 && r2.site === 'unnamed-map-2' && files['maps/unnamed-map-2.sbgn'] != null, id2 + ' ' + JSON.stringify(r2 && r2.site));
   ok('2. no folder asked for', !(await M.marks(page)).folder);
   await make(800, 400); await page.waitForTimeout(5000);
@@ -137,14 +139,14 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   ok('4. sending refused (GitHub 5xx): kept, the grey line, nothing in red', commits === c0 && !(await M.status(page)).trim() && /kept in this browser/.test(edWait), (await status()) + ' | ' + edWait);
   refuseBlobs = false;
   await make(800, 400); await page.waitForTimeout(6000);
-  var id4 = await hash(), r4 = (await recs()).filter(function (r) { return r.id === id4; })[0];
+  var id4 = await shown(), r4 = (await recs()).filter(function (r) { return r.id === id4; })[0];
   ok('4. the next change sends it, with the node', r4 && r4.site && /class="macromolecule"/.test(files[r4.path] || ''), JSON.stringify(r4 && [r4.site, r4.path]) + ' | ' + (await status()));
 
   // 5. New CellDesigner map with a token
   c0 = commits;
   await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
   await listMenu('New CellDesigner map'); await page.waitForTimeout(2000);
-  var id5 = await hash(), r5 = (await recs()).filter(function (r) { return r.id === id5; })[0];
+  var id5 = await shown(), r5 = (await recs()).filter(function (r) { return r.id === id5; })[0];
   ok('5. New CellDesigner map with a token: committed at once', commits === c0 + 1 && r5 && /\.xml$/.test(r5.path || '') && /celldesigner/.test(files[r5.path] || ''), JSON.stringify(r5 && r5.path));
 
   await edit5();
@@ -158,17 +160,18 @@ var gitSha = function (t) { var b = Buffer.from(t, 'utf8'); return crypto.create
   c0 = commits;
   await page.click('#m2-list .m2-map[data-id="' + id5 + '"]', { button: 'right' }); await page.waitForTimeout(300);
   await page.click('.m2-cx button:text-is("Make a copy")'); await page.waitForTimeout(3000);
-  var id5c = await hash(), r5c = (await recs()).filter(function (r) { return r.id === id5c; })[0];
+  var id5c = await shown(), r5c = (await recs()).filter(function (r) { return r.id === id5c; })[0];
   ok('5b. Make a copy with a token: the copy committed at once, as the original is now', id5c !== id5 && commits > c0 && r5c && r5c.site && /\.xml$/.test(r5c.path || '') && /PROTEIN/.test(files[r5c.path] || ''), id5c + ' ' + JSON.stringify(r5c && [r5c.site, r5c.path]));
 
   // 6. Work in this browser while editing (the switch window): the maps copied here, the move made next kept in this
   // browser on the map's copy; Work on GitHub with the token again sends it to the map's file (own.js moveBack)
-  await page.goto(await mapAddr.url(base + '#' + id4), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
+  var at4 = ((await recs()).filter(function (r) { return r.id === id4; })[0] || {}).mapId || id4;   // its address: the ID it got on GitHub
+  await page.goto(await mapAddr.url(base + '#' + at4), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);
   await edit();
   var path4 = ((await recs()).filter(function (r) { return r.id === id4; })[0] || {}).path;
   await page.click('#m2-ed-gh-off'); await page.waitForTimeout(300); await page.click('.m2-ask-yes');
   await page.waitForSelector('.m2-ask-ok', { state: 'visible', timeout: 60000 }).catch(function () {}); await page.click('.m2-ask-ok').catch(function () {}); await page.waitForTimeout(1500);
-  var id6 = await hash();
+  var id6 = await shown();
   await edit(); await make(1000, 500); await page.waitForTimeout(3000);
   var count = function (t) { return ((t || '').match(/class="macromolecule"/g) || []).length; };
   var r6 = (await recs()).filter(function (r) { return r.id === id6; })[0];

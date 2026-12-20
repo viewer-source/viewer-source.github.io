@@ -1,5 +1,5 @@
 // Properties for every SBGN-ML glyph (create.js sbNode, sbOff; sbgn_edit LOOKS) on Testing Glycolysis SBGN-ML: a complex
-// with members (Label, Width, Height, Fill colour, Border colour, Border width; no Multimer), its fill and border colour
+// with members (Label, the text rows, Width, Height, Fill colour, Border colour, Border width, Image, Multimer), its fill and border colour
 // written into the file's styles, its width typed narrower than its members stopping round them; a process (Fill
 // colour, Border colour, Border width, with its Width, Height and Antenna; no Label), its border colour written; a compartment made from the palette
 // (Label, Width, Height and the colours), its fill written; its Shape set to Oval, undone, redone and set back to Rectangle. Each read back from the SBGN-ML text the editor would save.
@@ -45,7 +45,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   ok('a complex with members and a process found', !!CX && !!PR, CX + ' ' + PR);
   await select(CX, [0.5, 0.97]);
   var rc = await rows();
-  ok('a complex: Label, Font size, Text colour, Bold, Width, Height, Fill colour, Border colour, Border width', JSON.stringify(rc) === JSON.stringify(['label', 'font', 'tcol', 'bold', 'w', 'h', 'fill', 'line', 'width']), JSON.stringify(rc));
+  ok('a complex: Label, Font size, Text colour, Bold, Width, Height, Fill colour, Border colour, Border width, Image, Multimer (a complex multimer, f5dfff8)', JSON.stringify(rc) === JSON.stringify(['label', 'font', 'tcol', 'bold', 'w', 'h', 'fill', 'line', 'width', 'pic', 'multimer']), JSON.stringify(rc));
   await type('font', '20');
   ok('its font size written into its style', has(await now(), CX, 'font-size', '20'), styled(await now(), CX));
   await type('fill', '#ffeedd');
@@ -72,7 +72,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-s
   if (comp) {
     await select(comp, [0.02, 0.5]);
     var rr = await rows();
-    ok('a compartment: Label, Font size, Text colour, Bold, Width, Height, Fill colour, Border colour, Border width, Shape', JSON.stringify(rr) === JSON.stringify(['label', 'font', 'tcol', 'bold', 'w', 'h', 'fill', 'line', 'width', 'shape']), JSON.stringify(rr));
+    ok('a compartment: Label, Font size, Text colour, Bold, Width, Height, Fill colour, Border colour, Border width, Shape, Image', JSON.stringify(rr) === JSON.stringify(['label', 'font', 'tcol', 'bold', 'w', 'h', 'fill', 'line', 'width', 'shape', 'pic']), JSON.stringify(rr));
     await type('fill', '#eef4ff');
     ok('its fill written', has(await now(), comp, 'fill', '#EEF4FF'), styled(await now(), comp));
     // Shape (book/oval-compartments.md): Oval drawn as the ellipse of its box and written as the glyph's drawing shape,

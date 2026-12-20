@@ -1,4 +1,4 @@
-// Compartment names at the top middle on a CellDesigner map (cdrender nameLeft, cd_make namePoint): on f001-glycolysis
+// Compartment names at the top middle on a CellDesigner map (cdrender nameLeft, cd_make namePoint): on test-glycolysis-celldesigner
 // (the root page) a compartment dropped from the palette has its name drawn centred at its top; it stays centred at
 // the top after a rename (Label in Properties), a move by a drag, a move by the arrow keys, a resize by its right handle
 // dragged, and a Width typed. Centred: the name's middle within 2 px of the compartment's middle on screen, its top
@@ -8,7 +8,7 @@
 var mapAddr = require('./lib/map-id.js');
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
-var url = process.argv[2] || 'https://viewer-source.github.io/#f001-glycolysis';
+var url = process.argv[2] || 'https://viewer-source.github.io/#test-glycolysis-celldesigner';
 (async function () {
   var b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1400, height: 900 } }), errs = [], bad = 0;
   page.on('pageerror', function (e) { errs.push(e.message); });

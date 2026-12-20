@@ -1288,8 +1288,9 @@ import Places from '../../places.js';
           var tries = 0;
           (function edit() {   // the Edit tab shows once the editor has taken the map shown
             var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
-            if (eb && eb.offsetParent && V.current && V.current.id === r.id) { if (V.win !== 'edit') eb.click(); return; }
-            if (++tries < 100 && location.hash === '#' + r.id) setTimeout(edit, 50);   // not once another map is chosen
+            var here = location.hash === '#' + r.id || (!!r.mapId && location.hash === '#' + r.mapId);   // with a token its address is its ID (map identity)
+            if (eb && eb.offsetParent && V.current && (V.current.id === r.id || here)) { if (V.win !== 'edit') eb.click(); return; }
+            if (++tries < 100 && here) setTimeout(edit, 50);   // not once another map is chosen
           })();
         });
       }).catch(function (e) { warn('New map not made (' + (e && e.message ? e.message : e) + ').'); })

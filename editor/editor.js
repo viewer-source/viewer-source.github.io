@@ -13394,11 +13394,12 @@
         var tries = 0;
         (function edit() {
           var eb = document.querySelector('#m2-rail .m2-ri[data-win="edit"]');
-          if (eb && eb.offsetParent && V.current && V.current.id === r.id) {
+          var here2 = location.hash === "#" + r.id || !!r.mapId && location.hash === "#" + r.mapId;
+          if (eb && eb.offsetParent && V.current && (V.current.id === r.id || here2)) {
             if (V.win !== "edit") eb.click();
             return;
           }
-          if (++tries < 100 && location.hash === "#" + r.id) setTimeout(edit, 50);
+          if (++tries < 100 && here2) setTimeout(edit, 50);
         })();
       });
     }).catch(function(e) {

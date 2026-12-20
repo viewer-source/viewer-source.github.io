@@ -2,7 +2,7 @@
 // (padding 0) keeps that closer room only while it stays there; dragged away from the corner and back past where it
 // began, in one drag, the holder grows with the padding (12). On a CellDesigner and an SBGN-ML map. Nothing is saved.
 //   node tests/pad-away.js [viewer folder: its editor and renderers served in place of the page's]
-var mapAddr = require('./lib/map-id.js');
+var mapAddr = require('./lib/map-id.js'), OM = require('./lib/open-map.js');   // the acly map from the test set (kept-for-tests), as a person adds a file
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var local = process.argv[2];
@@ -27,7 +27,7 @@ var MAPS = [['https://viewer-source.github.io/#test-acly-celldesigner', 'cd:COMP
       await page.mouse.move(s[0], s[1]); await page.mouse.down(); await page.mouse.move(700, 500, { steps: 6 }); await page.mouse.move(x, y, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(1500);
       return (await ids()).filter(function (i) { return before.indexOf(i) < 0; })[0];
     };
-    await page.goto(await mapAddr.url(M[0]), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+    await page.goto(await OM.url(page, M[0]), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
     if (!(await page.$('#m2-editwin button[data-make="' + M[1] + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin button[data-make="' + M[1] + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
     var sel = async function (id, fx, fy) { var r = await rect(id); await page.keyboard.press('Escape'); await page.mouse.click(r[0] + (r[2] - r[0]) * fx, r[1] + (r[3] - r[1]) * fy); await page.waitForTimeout(500); };

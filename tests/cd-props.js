@@ -5,7 +5,7 @@
 // file and undone; a modifier's Line colour and a reaction's (no ports' rows), written and drawn, the reaction's added
 // reactants and products keeping their own. Nothing is saved (no token). No script error.
 //   node tests/cd-props.js [address] [viewer folder: its editor and renderers served in place of the page's]
-var mapAddr = require('./lib/map-id.js');
+var mapAddr = require('./lib/map-id.js'), OM = require('./lib/open-map.js');   // the acly map from the test set (kept-for-tests), as a person adds a file
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldesigner', local = process.argv[3];
@@ -28,7 +28,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
     var P = await page.$eval('#m2-img [data-n="' + id + '"]', function (g) { var r = g.getBoundingClientRect(); return [r.left + 4, r.top + 4]; });
     await page.mouse.click(P[0], P[1]); await page.waitForTimeout(500);
   };
-  await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+  await page.goto(await OM.url(page, url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:COMPARTMENT"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="cd:COMPARTMENT"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
 

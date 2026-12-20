@@ -50,6 +50,7 @@ var TESTSET = {
   'aspirin-stacked-celldesigner': 'test-maps/kept-for-tests/aspirin-stacked-celldesigner.xml',
   'hidden-lines-on-back-copy-sbgn': 'test-maps/kept-for-tests/hidden-lines-on-back-copy-sbgn.sbgn',
   'circle-urea-cycle-sbgn': 'test-maps/kept-for-tests/circle-urea-cycle-sbgn.sbgn',
+  'test-acly-celldesigner': 'test-maps/kept-for-tests/test-acly-celldesigner.xml',
   'autophagy-quick': 'test-maps/sets/quick/Autophagy.xml',
   'pd2af-n024-glycolysis-alt-af': 'test-maps/sbgn-ml/af/pd2af-engine/static/generated/N024-glycolysis_alt.af.sbgn',
   'external-newt-unstable-atm-mediated-phosphorylation-of-repair-proteins-nwt': 'test-maps/sbgn-ml/pd/newt-unstable/atm_mediated_phosphorylation_of_repair_proteins.nwt',
@@ -57,6 +58,8 @@ var TESTSET = {
 };
 function dataDir() {   // --data=<clone of the site's data repository> on the test's command line
   var a = process.argv.filter(function (x) { return /^--data=/.test(x); })[0];
+  var root = path.join(__dirname, '..', '..', '..'), beside = path.join(root, '..', path.basename(path.resolve(root)) + '-data');   // else the data clone beside this repository, named after it
+  if (!a && fs.existsSync(beside)) return beside;
   if (!a) throw new Error('give --data=<clone of the site\'s data repository> (its test set)');
   return a.slice(7);
 }
@@ -74,6 +77,13 @@ async function resolve(page, base, ref) {
   got[ref] = s.id; added.set(ctx, got);
   return s.id;
 }
+// an address for page.goto: a test-set name in its hash turned into the address of its copy in this browser (added by
+// Add map from file when it is not there), any other address through map-id.js
+async function url(page, u) {
+  var k = String(u).indexOf('#'), ref = k < 0 ? '' : u.slice(k + 1);
+  if (!TESTSET[ref]) return mapAddr.url(u);
+  return u.slice(0, k) + '#' + await resolve(page, u.slice(0, k), ref);
+}
 // open a map by a site address or a test-set name; throws when the list shows another map
 async function open(page, base, ref) { return byAddress(page, base, await resolve(page, base, ref)); }
-module.exports = { shown: shown, byAddress: byAddress, byFile: byFile, resolve: resolve, open: open, TESTSET: TESTSET, FORMAT: FORMAT };
+module.exports = { url: url, shown: shown, byAddress: byAddress, byFile: byFile, resolve: resolve, open: open, TESTSET: TESTSET, FORMAT: FORMAT };

@@ -90,7 +90,7 @@ var base = args[0] || 'https://viewer-source.github.io/';
   ok('SBGN-ML: complexes selected (' + cls['complex'] + ')', !!cpx);
   console.log('note  SBGN-ML: processes (' + cls['process'] + '): ' + (proc ? 'selected together' : 'no selection of that size') + '; selections found: ' + gs.map(function (g) { return g.sel.length; }).join(', '));
   if (macro) {
-    ok('SBGN-ML macromolecules: rows Font size, Width, Height, Fill, Line, Border width, Multimer (no Label)', macro.rows.map(function (r) { return r.replace('*', ''); }).join(' ') === 'font w h fill line width multimer', macro.rows.join(' '));
+    ok('SBGN-ML macromolecules: rows Font size, Text colour, Bold, Width, Height, Fill, Line, Border width, Multimer (no Label)', macro.rows.map(function (r) { return r.replace('*', ''); }).join(' ') === 'font tcol bold w h fill line width multimer', macro.rows.join(' '));
     ok('SBGN-ML macromolecules: Multimer differs (mixed)', macro.rows.indexOf('multimer*') >= 0, macro.rows.join(' '));
     await selectAll(macro.P);
     var def = await page.$eval('.m2-ed-pdef', function (x) { return x.hidden || !!x.closest('[hidden]'); });

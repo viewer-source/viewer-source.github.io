@@ -4,7 +4,7 @@
 // there; an added product drawn from a point of the main line (not the square) to a new species, leaving at the
 // products' join; a reaction sign onto a square and Add reactant between two species refused. Nothing is saved.
 //   node tests/cd-add.js [address] [viewer folder: its editor served in place of the page's] [screenshot folder]
-var mapAddr = require('./lib/map-id.js');
+var mapAddr = require('./lib/map-id.js'), OM = require('./lib/open-map.js');   // the acly map from the test set (kept-for-tests), as a person adds a file
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var M = require('./lib/messages.js');   // the editor's messages, wherever they are shown
@@ -34,7 +34,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
     await page.mouse.move(A[0], A[1]); await page.mouse.down(); await page.mouse.move(A[0] + 8, A[1] + 25, { steps: 4 }); await page.mouse.move(B[0], B[1], { steps: 8 });
     await page.waitForTimeout(150); var r = mid ? await mid() : null; await page.mouse.up(); await page.waitForTimeout(900); return r;
   };
-  await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+  await page.goto(await OM.url(page, url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
   if (local) {   // the working tree's marks (its edit layer's rules in atlas-app.html)

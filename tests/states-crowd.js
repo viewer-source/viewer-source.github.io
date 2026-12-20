@@ -4,7 +4,7 @@
 // glyph's border, the glyph grown only in the steps of the design (width +20 and height in its kind's proportion, 80 by 40:
 // +10), at most one step per state variable added, never smaller; one undo takes back the icon and the growth together. No script error.
 //   node tests/states-crowd.js [base address] [viewer folder: its editor and renderers served in place of the page's]
-var mapAddr = require('./lib/map-id.js');
+var mapAddr = require('./lib/map-id.js'), OM = require('./lib/open-map.js');   // the acly map from the test set (kept-for-tests), as a person adds a file
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 var base = process.argv[2] || 'https://viewer-source.github.io/', local = process.argv[3];
@@ -27,7 +27,7 @@ var base = process.argv[2] || 'https://viewer-source.github.io/', local = proces
     await page.click('.m2-cx button:text-is("' + label + '")'); await page.waitForTimeout(700); return true;
   };
   var open = async function (hash, make) {
-    await page.goto(await mapAddr.url(base + '#' + hash), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);   // edit mode kept over a reload: not toggled off
+    await page.goto(await OM.url(page, base + '#' + hash), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 }); await page.waitForTimeout(2500);   // edit mode kept over a reload: not toggled off
     if (!(await page.$('#m2-editwin button[data-make="' + make + '"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
     await page.waitForSelector('#m2-editwin button[data-make="' + make + '"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
   };

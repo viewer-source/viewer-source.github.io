@@ -5,7 +5,7 @@
 // Unchanged: an AND gate's drag on a species moves the map; a NOT gate's drag on empty space moves the map. Nothing is
 // saved (no token). No script error anywhere.
 //   node tests/gate-drag.js [address] [--local]   (--local: the working tree's editor and renderers routed in)
-var mapAddr = require('./lib/map-id.js');
+var mapAddr = require('./lib/map-id.js'), OM = require('./lib/open-map.js');   // the acly map from the test set (kept-for-tests), as a person adds a file
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var { chromium } = require('playwright');
 var path = require('path'), fs = require('fs'), editorNow = require('./editor-now.js'), here = path.join(__dirname, '..');
@@ -32,7 +32,7 @@ var url = args[0] || 'https://viewer-source.github.io/#test-acly-celldesigner';
   var made = async function (k, x, y) { var a = await ids(); await sign(k); await page.mouse.click(x, y); await page.waitForTimeout(700); await page.keyboard.press('Escape'); return (await ids()).filter(function (i) { return a.indexOf(i) < 0; })[0]; };
   var drag = async function (A, B) { await page.mouse.move(A[0], A[1]); await page.mouse.down(); await page.mouse.move(A[0] + 8, A[1] + 25, { steps: 4 }); await page.mouse.move(B[0], B[1], { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(900); };
   var newGates = function (n0) { return ids().then(function (l) { return l.filter(function (i) { return /\|g\d*$/.test(i) && n0.indexOf(i) < 0; }); }); };
-  await page.goto(await mapAddr.url(url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
+  await page.goto(await OM.url(page, url), { waitUntil: 'load' }); await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
   if (!(await page.$('#m2-editwin button[data-make="cd:PROTEIN"]:visible'))) await page.click('.m2-ri[data-win="edit"]');
   await page.waitForSelector('#m2-editwin button[data-make="cd:PROTEIN"]', { state: 'visible', timeout: 30000 }); await page.waitForTimeout(1500);
 
@@ -85,8 +85,10 @@ var url = args[0] || 'https://viewer-source.github.io/#test-acly-celldesigner';
   ok('NOT gate in hand: a drag on empty space moves the map, nothing made', (await text()) === t0 && Math.abs(P2[0] - P1[0] - 60) < 15, JSON.stringify([P1, P2]));
   await page.keyboard.press('Escape');
 
-  // 6. Reduced notation unticked: species to species refused, the square still taken
-  var strict = await page.$('#m2-editwin input[data-cd-strict], #m2-editwin label:has-text("Reduced notation") input');
+  // 6. Reduced notation off (Process Description only ticked): species to species refused, the square still taken
+  // Reduced notation off is the tick Process Description only (data-pair rn), in the Notation fold, opened if closed
+  if (await page.$('#m2-editwin .m2-ed-pfoldb[aria-expanded="false"]')) { await page.click('#m2-editwin .m2-ed-pfoldb'); await page.waitForTimeout(300); }
+  var strict = await page.$('#m2-editwin input[data-pair="rn"]:visible');
   if (strict) {
     await strict.click(); await page.waitForTimeout(400);
     await sign('cd:G_NOT'); await drag(await at(s), await at(t));

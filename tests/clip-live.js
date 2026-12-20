@@ -158,7 +158,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
   ok('Cmd+Z twice: back', (await text()) === t0);
   // 4. the right-click menu
   var mg = await menu(await centre(pick));
-  ok('over a glyph: Cut, Copy at the top, a line under them', mg[0] === 'Cut' && mg[1] === 'Copy' && mg[2] === '|', mg.join(' / '));
+  ok('over a glyph: Edit label first (54ddbc4), then Cut, Copy, a line under them', mg[0] === 'Edit label' && mg[1] === 'Cut' && mg[2] === 'Copy' && mg[3] === '|', mg.join(' / '));
   var e0 = await empty(), me = e0 ? await menu(e0) : [];
   ok('on empty space: Paste at the top, a line under it; Add circle near the end, never beside it', me[0] === 'Paste' && me[1] === '|' && me.indexOf('Add circle (experimental)') !== 1, me.join(' / '));
   // 5. another map, reached by the list (the clipboard kept)
@@ -281,7 +281,7 @@ function viewerHunks() {   // the page's changes in the working tree, put into t
       await key('Control+z');
       ok('CellDesigner: Cmd+Z: back', (await text()) === ct0);
       var mcd = await menu(await centre(cpick));
-      ok('CellDesigner, over a species: Cut, Copy at the top, a line under them', mcd[0] === 'Cut' && mcd[1] === 'Copy' && mcd[2] === '|', mcd.join(' / '));
+      ok('CellDesigner, over a species: Edit label first, then Cut, Copy, a line under them', mcd[0] === 'Edit label' && mcd[1] === 'Cut' && mcd[2] === 'Copy' && mcd[3] === '|', mcd.join(' / '));
     }
     // 8. a reaction's two ends to another CellDesigner map
     var pair = null;

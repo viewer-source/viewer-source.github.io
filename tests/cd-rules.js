@@ -6,7 +6,7 @@
 // reaction into the phenotype and one from it taken (CellDesigner's phenotype is a species); the reaction's product end
 // dragged onto the third protein moves there, then onto the phenotype. Nothing is saved (no token).
 //   node tests/cd-rules.js [address] [viewer folder: its editor and renderers served in place of the page's]
-var mapAddr = require('./lib/map-id.js');
+var mapAddr = require('./lib/map-id.js'), OM = require('./lib/open-map.js');   // the acly map from the test set (kept-for-tests), as a person adds a file
 require('./lib/side-left.js');   // written for the Edit window in the list's place (Left)
 var engine = require('playwright')[process.env.BROWSER || 'chromium'], fs = require('fs'), path = require('path');
 var NOISE = require('./lib/noise.js');   // what a browser reports that is no fault of the page
@@ -48,7 +48,7 @@ var url = process.argv[2] || 'https://viewer-source.github.io/#test-acly-celldes
     return true;
   };
   var productOf = function (t, rid) { var r = t.match(new RegExp('<reaction\\b[^>]*\\bid="' + rid + '"[\\s\\S]*?</reaction>')); var p = r && r[0].match(/<celldesigner:baseProduct\b[^>]*\balias="([^"]+)"/); return p ? p[1] : null; };
-  await page.goto(await mapAddr.url(url), { waitUntil: 'load' });
+  await page.goto(await OM.url(page, url), { waitUntil: 'load' });
   await page.evaluate(function () { localStorage.setItem('atlas-edit-level', 'full'); localStorage.setItem('atlas-drag-moves', 'off'); });
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('.m2-ri[data-win="edit"]', { timeout: 30000 });
