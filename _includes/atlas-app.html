@@ -5983,7 +5983,7 @@ page, so its styles keep the base they were made on).
     try { if (navigator.webdriver && !localStorage.getItem('atlas-sw-test')) return; } catch (e) { return; }   // a browser driven by a test: none, so its routes see every request (tests/offline-page.js asks for it)
     w.addEventListener('message', function (e) {
       if (e.data && e.data.net && (e.data.net === 'down') !== offDown) {   // the connection as the worker meets it
-        offDown = e.data.net === 'down'; offCheck(); if (!offDown) offSoon();
+        offDown = e.data.net === 'down'; offCheck(); if (!offDown) offSoon(); else offProbe();
       }
       if (!e.data || !e.data.kept || e.data.kept === offName) return;
       var was = offName; offName = e.data.kept;
@@ -5992,7 +5992,7 @@ page, so its styles keep the base they were made on).
     });
     w.addEventListener('controllerchange', offAsk);
     w.register(at, { updateViaCache: 'none' }).then(offAsk, function () {});
-    window.addEventListener('online', function () { offCheck(); offSoon(); });
+    window.addEventListener('online', function () { offCheck(); offSoon(); if (offDown) offProbe(true); });
     window.addEventListener('offline', offCheck);
   }
   function offFirst() {   // what loaded before the worker took over (the first visit): the page, the list, the editor, kept now
@@ -6027,6 +6027,17 @@ page, so its styles keep the base they were made on).
     }).catch(function () {});
   }
   function offSoon() { clearTimeout(offTimer); offTimer = setTimeout(offAhead, 3000); }
+  // the worker's down holds until one of the site's fetches comes through it, and offAhead makes none while it holds:
+  // the list read again through the worker, at once when the browser says it is online, else every 15 s while down
+  var probeTimer = null;
+  function offProbe(now) {
+    clearTimeout(probeTimer);
+    probeTimer = setTimeout(function () {
+      probeTimer = null;
+      if (!offDown) return;
+      fetch('{{ include.index | relative_url }}', { cache: 'no-cache' }).catch(function () {}).then(function () { if (offDown) offProbe(); });
+    }, now ? 0 : 15000);
+  }
   function offFiles(m) {
     var out = [], add = function (u, v) { if (u && !/^blob:/.test(u)) out.push(u + (v || '')); }, t = textOf(m);
     add(m.image, ver(m)); add(m.annotation, ver(m));

@@ -4,7 +4,8 @@
 //     keeping, its files let go.
 //   B on that group's heading: the same for the whole group; a map in it has no item while the group is chosen.
 //   C the group of the map opened (10 MB or less): no item, kept by itself.
-//   D the list's empty space: Keep for offline (<size>) while the list is over 10 MB; not chosen (the demo's is 46 MB).
+//   D the list's empty space: Keep for offline (<size>) while the list is over 10 MB; not chosen (the demo's is 46 MB);
+//     after E, so the worker that met the network down must have been told it is back (atlas-app.html offProbe).
 //   E offline: no Keep for offline; Stop keeping still there.
 //   node tests/offline-keep.js [base address]
 var mapAddr = require('./lib/map-id.js');
