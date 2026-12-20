@@ -11395,7 +11395,7 @@
   }
   function groupsNow() {
     var sl = V.siteList || [];
-    var kept = ghGsList().concat(ghWebList());
+    var kept = ghKept().concat(webKept());
     gk = { site: upSet(sl.map(function(m) {
       return m.group || "";
     }).concat(kept)), now: upSet(sl.map(function(m) {
@@ -11438,7 +11438,7 @@
     var ns = (V.siteList || []).map(function(m) {
       var g = V.movedOf(m.id);
       return g === null ? m.group || "" : g;
-    }).concat(mineGroups(), ghGsList(), ghWebList(), V.listGroups()), all = Array.from(upSet(ns));
+    }).concat(mineGroups(), ghKept(), webKept(), V.listGroups()), all = Array.from(upSet(ns));
     gAllMemo = { maps: V.maps, all, low: new Set(all.map(function(g) {
       return g.toLowerCase();
     })) };
@@ -12145,7 +12145,7 @@
     }
     if (!m && clip && !onGroup && !siteG && !(t && t.dataset.bin)) items2 = [pasteItem(into)].concat([null], items2);
     var dg = t && !m && tg && !t.dataset.bin ? groupMaps(tg, gh2) : null;
-    if (dg && (dg.length || (onGroup || ghGsList().some(function(x2) {
+    if (dg && (dg.length || (onGroup || ghKept().some(function(x2) {
       return gIn(x2, tg);
     })) && !inGroup(tg, true).length || webTab() && webKept().indexOf(tg) >= 0 && !V.listRows().some(function(r) {
       return gIn(r[1], tg);
@@ -16251,16 +16251,16 @@
     return privOn() && !!ghGs && ghGs.repo === repo();
   }
   function ghGsList() {
-    return ghGsOn() ? ghGs.groups : [];
+    return ghGsOn() && !placesOn() ? ghGs.groups : [];
   }
   function ghWebList() {
-    return ghGsOn() ? ghGs.web || [] : [];
+    return ghGsOn() && !placesOn() ? ghGs.web || [] : [];
   }
   function ghWebKeep(web, passing3) {
     ghGsKeep(ghGsList().slice(), void 0, passing3, web);
   }
   function ghWebSet(web, quiet2) {
-    if (!privOn()) return Promise.resolve();
+    if (!privOn() || placesOn()) return Promise.resolve();
     if (ghGsOn() && ghWebList().join("\n") === web.join("\n")) return Promise.resolve();
     ghWebKeep(web.slice());
     ghGsWrote.at = Date.now();
@@ -16322,7 +16322,7 @@
     return out;
   }
   function ghGsSet(groups, quiet2) {
-    if (!privOn()) return Promise.resolve();
+    if (!privOn() || placesOn()) return Promise.resolve();
     if (ghGs && ghGs.repo === repo() && ghGs.groups.join("\n") === groups.join("\n")) return Promise.resolve();
     ghGsKeep(groups.slice());
     ghGsWrote.at = Date.now();
@@ -16387,6 +16387,7 @@
     });
   }
   function ghGsRead(f) {
+    if (placesOn()) return false;
     var waiting = opsWait.filter(function(o) {
       return o.kind === "groups";
     }).pop();

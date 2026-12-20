@@ -167,6 +167,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   await load(CASQ);
   ok('1. setup: the Website tab', (await tab()) === 'site', await tab());
   var hs = await heads();
+  for (var w1 = 0; w1 < 10 && !(hs.indexOf('Empty') >= 0 && hs.indexOf('Empty') < hs.indexOf('Folder A')); w1++) { await page.waitForTimeout(1000); hs = await heads(); }   // the first drawing may come before places.tsv is read
   ok('1. Website: Empty, Folder A, Second (the file\'s order, the empty folder in its place)', hs.indexOf('Empty') >= 0 && hs.indexOf('Empty') < hs.indexOf('Folder A') && hs.indexOf('Folder A') < hs.indexOf('Second'), hs.join(' / '));
   var d = await drawn('Folder A');
   ok('1. Website: Folder A holds the public version, the CaSQ model, the SBGN-ML copy', d.join(',') === [PUB, CASQ, SB].join(','), d.join(','));

@@ -104,7 +104,7 @@ import Places from '../../places.js';
     function upSet(ps) { var s = new Set(); ps.forEach(function (p) { if (!p) return; s.add(p); V.gAbove(p).forEach(function (u) { s.add(u); }); }); return s; }   // the paths and every group holding them
     function groupsNow() {   // once per list made: the reader's groups on this page (a group of the site's, one holding only groups too, is the site's), and the paths the group checks read
       var sl = V.siteList || [];
-      var kept = ghGsList().concat(ghWebList());   // the groups kept when empty, both tabs': the data repository's, as its maps' groups
+      var kept = ghKept().concat(webKept());   // the groups kept when empty, both tabs': the data repository's, as its maps' groups
       gk = { site: upSet(sl.map(function (m) { return m.group || ''; }).concat(kept)), now: upSet(sl.map(function (m) { var g = V.movedOf(m.id); return g === null ? m.group || '' : g; })) };
       groupsHere = mineGroups().filter(function (g) { return !gk.site.has(g); });
       gk.mine = upSet(groupsHere);
@@ -129,7 +129,7 @@ import Places from '../../places.js';
     var gAllMemo;
     function gAll() {   // every group's path the list knows, the groups holding groups too; made once per list (or change of the reader's groups)
       if (gAllMemo && gAllMemo.maps === V.maps) return gAllMemo.all;
-      var ns = (V.siteList || []).map(function (m) { var g = V.movedOf(m.id); return g === null ? m.group || '' : g; }).concat(mineGroups(), ghGsList(), ghWebList(), V.listGroups()), all = Array.from(upSet(ns));
+      var ns = (V.siteList || []).map(function (m) { var g = V.movedOf(m.id); return g === null ? m.group || '' : g; }).concat(mineGroups(), ghKept(), webKept(), V.listGroups()), all = Array.from(upSet(ns));
       gAllMemo = { maps: V.maps, all: all, low: new Set(all.map(function (g) { return g.toLowerCase(); })) };
       return all;
     }
@@ -520,7 +520,7 @@ import Places from '../../places.js';
       if (!m && clip && !onGroup && !siteG && !(t && t.dataset.bin)) items = [pasteItem(into)].concat([null], items);   // a heading not the reader's, or the empty space (the top level)
       // items.last: put by the viewer under its own entries too, so Delete map is the menu's last line
       var dg = t && !m && tg && !t.dataset.bin ? groupMaps(tg, gh) : null;   // Delete group: its maps into Deleted, each remembering its group
-      if (dg && (dg.length || ((onGroup || ghGsList().some(function (x) { return gIn(x, tg); })) && !inGroup(tg, true).length) || (webTab() && webKept().indexOf(tg) >= 0 && !V.listRows().some(function (r) { return gIn(r[1], tg); })))) (items.last = items.last || []).push(['Delete folder', function () { deleteGroupU(tg, dg); }]);
+      if (dg && (dg.length || ((onGroup || ghKept().some(function (x) { return gIn(x, tg); })) && !inGroup(tg, true).length) || (webTab() && webKept().indexOf(tg) >= 0 && !V.listRows().some(function (r) { return gIn(r[1], tg); })))) (items.last = items.last || []).push(['Delete folder', function () { deleteGroupU(tg, dg); }]);
       if (m && canDelete(m, gh)) items.last = [['Delete map', function () { binU([m]); }, false, DEL_KEY]];   // one on the site already: with a token, its page there too
       return items;
     }
@@ -2940,14 +2940,14 @@ import Places from '../../places.js';
     ghGs = (function () { try { var o = JSON.parse(localStorage.getItem(GHGS_KEY) || 'null'); return o && Array.isArray(o.groups) ? o : null; } catch (e) { return null; } })();
     }
     function ghGsOn() { return privOn() && !!ghGs && ghGs.repo === repo(); }
-    function ghGsList() { return ghGsOn() ? ghGs.groups : []; }
+    function ghGsList() { return ghGsOn() && !placesOn() ? ghGs.groups : []; }   // with places.tsv the file holds every folder (ghKept, webKept): maps/groups.json neither read nor written
     // The Website tab's folders made there and waiting for their first map (New folder, New folder inside in that tab): no
     // public version shows them, so maps/groups.json keeps them under web, the owner's alone (a visitor reads no data
     // repository, and build.py no .json in maps/ but deleted.json). Drawn in the Website tab only while it shows no map in them
-    function ghWebList() { return ghGsOn() ? ghGs.web || [] : []; }
+    function ghWebList() { return ghGsOn() && !placesOn() ? ghGs.web || [] : []; }
     function ghWebKeep(web, passing) { ghGsKeep(ghGsList().slice(), undefined, passing, web); }
     function ghWebSet(web, quiet) {   // as ghGsSet, the Website tab's kept folders
-      if (!privOn()) return Promise.resolve();
+      if (!privOn() || placesOn()) return Promise.resolve();
       if (ghGsOn() && ghWebList().join('\n') === web.join('\n')) return Promise.resolve();
       ghWebKeep(web.slice());
       ghGsWrote.at = Date.now();
@@ -2980,7 +2980,7 @@ import Places from '../../places.js';
       return out;
     }
     function ghGsSet(groups, quiet) {   // the groups written to GitHub (a change of nothing writes nothing); quiet: the caller draws the list
-      if (!privOn()) return Promise.resolve();
+      if (!privOn() || placesOn()) return Promise.resolve();
       if (ghGs && ghGs.repo === repo() && ghGs.groups.join('\n') === groups.join('\n')) return Promise.resolve();
       ghGsKeep(groups.slice());
       ghGsWrote.at = Date.now();
@@ -3016,6 +3016,7 @@ import Places from '../../places.js';
       });
     }
     function ghGsRead(f) {   // privRead: maps/groups.json from the listing (f, or none), read when its sha is new; changes waiting to be sent win
+      if (placesOn()) return false;
       var waiting = opsWait.filter(function (o) { return o.kind === 'groups'; }).pop();
       if (waiting) { var ww = waiting.args.web || []; if (!ghGsOn() || ghGs.groups.join('\n') !== waiting.args.groups.join('\n') || ghWebList().join('\n') !== ww.join('\n')) { ghGsKeep(waiting.args.groups.slice(), undefined, false, ww.slice()); return true; } return false; }
       if (f && ghGsWrote.shas[f.sha]) { if (ghGsOn() && ghGs.sha !== f.sha && ghGs.sha && ghGsWrote.shas[ghGs.sha]) return false; }   // its own write: nothing to read
