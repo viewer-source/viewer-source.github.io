@@ -2923,10 +2923,11 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var L = P ? Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) : 0;
       return L > 0.5 ? [(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L] : null;
     }
-    // beadDir, during a drag turned further by the node's pose (live.js posed), so a selected process's handles turn with it
+    // beadDir, during a drag turned further by the node's pose (live.js posed), so a selected process's handles turn with it;
+    // a tag's pose is already its box as the drop turns it (create.js), so its handles stay level round that box, as after the drop
     function dirNow(i) {
       var u = beadDir(i), p = shared.poseNow && shared.poseNow[i];
-      if (!p || !p.turn) return u;
+      if (!p || !p.turn || nodes2[i].shape.kind === 'Tag') return u;
       var a = (u ? Math.atan2(u[1], u[0]) : 0) + p.turn * Math.PI / 180;
       return [Math.cos(a), Math.sin(a)];
     }

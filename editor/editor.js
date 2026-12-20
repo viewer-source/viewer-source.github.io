@@ -30679,7 +30679,7 @@
   }
   function dirNow(i) {
     var u = beadDir(i), p = shared.poseNow && shared.poseNow[i];
-    if (!p || !p.turn) return u;
+    if (!p || !p.turn || nodes2[i].shape.kind === "Tag") return u;
     var a = (u ? Math.atan2(u[1], u[0]) : 0) + p.turn * Math.PI / 180;
     return [Math.cos(a), Math.sin(a)];
   }
