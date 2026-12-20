@@ -1,6 +1,6 @@
 // Downloads in the list's right-click menu, as the map's own menu has them (no token).
 //   1. A site map not shown, right-clicked in the list: Download <its format>, Download PNG, Download SVG after Rename
-//      map, Cut, Copy, Make a copy, under a line, and for a CellDesigner or SBGN-ML map Download as MINERVA zip and Download as COMBINE archive after them (the
+//      map, Cut, Copy, Make a copy, under a line, and for a CellDesigner or SBGN-ML map Download as MINERVA zip and Download as COMBINE archive after them, Copy link in their group (the
 //      menus' table) 2. Each gives a file: the map's own, its PNG, its SVG (its zip). 3. The map's menu on
 //      empty space has the same three. 4. Several maps selected: none of one map's downloads (only Download N maps as
 //      MINERVA zip and as COMBINE archive). 5. The Downloads window and the row under the
@@ -48,7 +48,7 @@ function viewerHunks() {
   if (!(await page.$(row))) row = '#m2-list .m2-map:not(.m2-on):not(.m2-binned) >> nth=0';
   var id = await page.$eval(row.split(' >> ')[0], function (r) { return r.dataset.id; });
   await page.click(row, { button: 'right' }); await page.waitForTimeout(300);
-  var m1 = await menu(), dl = m1.filter(function (t) { return /^Download /.test(t) && !/\(CSV\)$/.test(t); }), tail1 = m1.filter(function (t) { return /^Download .*\(CSV\)$|^Open in (Newt|MINERVA)$/.test(t); }), zip = /^Download (CellDesigner XML|SBGN-ML)$/.test(dl[0]) ? 2 : 0;   // a CellDesigner or SBGN-ML map: its MINERVA zip and COMBINE archive after the three
+  var m1 = await menu(), dl = m1.filter(function (t) { return /^Download /.test(t) && !/\(CSV\)$/.test(t); }), tail1 = m1.filter(function (t) { return /^Download .*\(CSV\)$|^Open in (Newt|MINERVA)$|^Copy link$/.test(t); }), zip = /^Download (CellDesigner XML|SBGN-ML)$/.test(dl[0]) ? 2 : 0;   // a CellDesigner or SBGN-ML map: its MINERVA zip and COMBINE archive after the three
   ok('1. ' + id + ': three downloads' + (zip ? ', then Download as MINERVA zip and as COMBINE archive' : ''), dl.length === 3 + zip && /^Download (CellDesigner XML|GraphML|SBGN-ML)$/.test(dl[0]) && dl[1] === 'Download PNG' && dl[2] === 'Download SVG' && (!zip || dl[3] === 'Download as MINERVA zip' && dl[4] === 'Download as COMBINE archive'), m1.join(' / '));
   ok('1. after the map\'s own items, a group of their own between lines (or at the menu\'s end)', m1.indexOf('Make a copy') >= 0 && m1.indexOf(dl[0]) > m1.indexOf('Make a copy') && m1[m1.indexOf(dl[0]) - 1] === '|' && (m1[m1.indexOf(dl[dl.length - 1]) + 1 + tail1.length] === '|' || m1.indexOf(dl[dl.length - 1]) + 1 + tail1.length === m1.length) && m1.indexOf(dl[dl.length - 1]) - m1.indexOf(dl[0]) === dl.length - 1, m1.join(' / '));   // the tables (CSV) and the outside viewers close the group, as the map's own menu
   var got = [];
