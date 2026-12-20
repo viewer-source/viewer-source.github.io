@@ -3,14 +3,14 @@
 // tests/publish.js plays it.
 //   1. Publish writes map-id (six characters of Crockford's base32, small letters), map-id-version 1, map-id-versions "1 <today> <commit>"
 //      into the map's page beside public: and published: (a page's map-id-trial line dropped); its confirm names the ID's address.
-//   2. The owner opens it: its address is #<ID>/<name words>, the line under its title: ID <ID>.1, with Copy.
+//   2. The owner opens it: its address is #<ID> alone (book Map identity, The address is the ID alone), the line under its title: ID <ID>.1, with Copy.
 //   3. Publish this version: the same ID, version 2, versions "1 <today> <commit>, 2 <today> <commit>"; undo puts 1 back, redo 2.
 //   4. Unpublish keeps the ID lines; Publish again: the same ID, version 3.
 //   5. The first Publish of another map undone: its ID lines gone with public: and published:; a new ID, not the first's.
 //   6. A visitor (the build's public version in the index with its ID): #<ID>, #<ID> in capitals and #<ID>/any words
-//      open it, the address rewritten to #<ID>/<name words>; the public name still opens it, the address rewritten the same way; #<ID>.1 says version 1 is
+//      open it, the address rewritten to #<ID>; the public name still opens it (older addresses, until they are dropped), the address rewritten the same way; #<ID>.1 says version 1 is
 //      not kept and which is shown; #<ID>.9 that there is none; an ID no map has said so.
-//   7. Settings' Address: ID alone gives #<ID>, Name the public name; kept after a reload.
+//   7. Settings has no Address choice: one form.
 //   8. The same addresses in the site's Default style (Website and GitHub), the one a visitor opens.
 //   9. A map shown without Publish (book Map identity, Decided: every map shown has an ID, given by
 //      tools/map-ids/give.py): its page's map-id alone shows as ID <ID>, no version; its first Publish keeps that ID,
@@ -133,7 +133,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   // 2. the owner's view
   await load(page);
   await (await row(page, ID)).click(); await page.waitForTimeout(1500);
-  ok('2. the address is the ID with the name\'s words', (await hash(page)) === '#' + MID + '/publish-test-map', await hash(page));
+  ok('2. the address is the ID alone', (await hash(page)) === '#' + MID, await hash(page));
   ok('2. the line under the title', /^ID [0-9a-z]{6}\.1Copy$/.test(await under(page)) && (await under(page)).indexOf(MID + '.1') === 3, await under(page));
   // 3. Publish this version, undo, redo
   D.files['maps/' + ID + '.xml'] = text.replace('</sbml>', '</sbml>\n<!-- edited -->'); commit('Moved in the viewer');
@@ -164,7 +164,7 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   await load(page);
   await (await row(page, ID3)).click(); await page.waitForTimeout(1500);
   ok('9. the owner\'s view: the ID alone under the title', (await under(page)) === 'ID ' + SID + 'Copy', await under(page));
-  ok('9. its address the ID with the name\'s words', (await hash(page)) === '#' + SID + '/shown-map', await hash(page));
+  ok('9. its address the ID alone', (await hash(page)) === '#' + SID, await hash(page));
   await pick(page, ID3, 'Publish'); await settle(page);
   ok('9. its first Publish keeps the ID, version 1', bare('map-id', ID3) === SID && bare('map-id-version', ID3) === '1' && /^1 /.test(bare('map-id-versions', ID3) || ''), D.files['maps/' + ID3 + '.md']);
   await (await row(page, ID3)).click(); await page.waitForTimeout(500);
@@ -179,13 +179,13 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   page = await mk(false);
   await load(page, MID);
   ok('6. #<ID> opens it', (await on(page)) === pn, await on(page));
-  ok('6. the address rewritten to the ID with the name\'s words', (await hash(page)) === '#' + MID + '/publish-test-map', await hash(page));
+  ok('6. the address rewritten to the ID alone', (await hash(page)) === '#' + MID, await hash(page));
   ok('6. the line under the title', (await under(page)) === 'ID ' + MID + '.3Copy', await under(page));
   await load(page, MID.toUpperCase() + '/any-words');
-  ok('6. capitals and other words open it too', (await on(page)) === pn && (await hash(page)) === '#' + MID + '/publish-test-map', (await on(page)) + ' ' + (await hash(page)));
+  ok('6. capitals and other words open it too', (await on(page)) === pn && (await hash(page)) === '#' + MID, (await on(page)) + ' ' + (await hash(page)));
   await load(page, pn);
   ok('6. the public name still opens it', (await on(page)) === pn);
-  ok('6. opened by its public name, the address rewritten to the ID with the name\'s words', (await hash(page)) === '#' + MID + '/publish-test-map', await hash(page));
+  ok('6. opened by its public name, the address rewritten to the ID alone', (await hash(page)) === '#' + MID, await hash(page));
   await load(page, MID + '.1');
   ok('6. an older version: said not kept, the one shown named', (await on(page)) === pn && (await under(page)).indexOf('Version 1 is not kept. Showing version 3.') >= 0, await under(page));
   await load(page, MID + '.9');
@@ -193,33 +193,21 @@ var ID = 'pubtest-glycolysis', ID2 = 'pubtest-second', ID3 = 'pubtest-shown', SI
   var none = MID === 'zzzzzz' ? 'yyyyyy' : 'zzzzzz';
   await load(page, none);
   ok('6. an ID no map has: said', (await under(page)) === 'No map with ID ' + none + '.', await under(page));
-  // 7. Settings' Address
+  // 7. one form: no Settings choice
   await load(page, MID);
-  await page.evaluate(function () { var s = document.getElementById('m2-set-addr'); s.value = 'id'; s.dispatchEvent(new Event('change')); });
-  await page.waitForTimeout(300);
-  ok('7. Address: ID alone', (await hash(page)) === '#' + MID, await hash(page));
-  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(6000);
-  ok('7. kept after a reload', (await hash(page)) === '#' + MID, await hash(page));
-  await page.evaluate(function () { var s = document.getElementById('m2-set-addr'); s.value = 'name'; s.dispatchEvent(new Event('change')); });
-  await page.waitForTimeout(300);
-  ok('7. Address: Name, the public name', (await hash(page)) === '#' + pn, await hash(page));
-  await page.evaluate(function () { localStorage.removeItem('atlas-addr'); });
+  ok('7. no Address in Settings', !(await page.$('#m2-set-addr')));
   // 8. the site's Default style (Website and GitHub, flow spaces), as a visitor opens the site: the same addresses
   var Q0 = Q; Q = '?style=site-and-my-maps';
   await load(page, MID);
-  ok('8. Default style: #<ID> opens it, the address the ID with the name\'s words', (await on(page)) === pn && (await hash(page)) === '#' + MID + '/publish-test-map', (await on(page)) + ' ' + (await hash(page)));
+  ok('8. Default style: #<ID> opens it, the address the ID alone', (await on(page)) === pn && (await hash(page)) === '#' + MID, (await on(page)) + ' ' + (await hash(page)));
   await load(page, pn);
   ok('8. Default style: the public name opens it', (await on(page)) === pn, await on(page));
-  ok('8. Default style: opened by its public name, the address the ID with the name\'s words', (await hash(page)) === '#' + MID + '/publish-test-map', await hash(page));
-  await page.evaluate(function () { var s = document.getElementById('m2-set-addr'); s.value = 'id'; s.dispatchEvent(new Event('change')); });
-  await page.waitForTimeout(300);
-  ok('8. Default style: Address: ID alone', (await hash(page)) === '#' + MID, await hash(page));
-  await page.evaluate(function () { localStorage.removeItem('atlas-addr'); });
+  ok('8. Default style: opened by its public name, the address the ID alone', (await hash(page)) === '#' + MID, await hash(page));
   Q = Q0;
   // 9. a visitor: a map shown without Publish (no version)
   extra = [Object.assign({}, tpl, { id: 'shown-test', title: 'Shown map', topic: 'Shown map', group: 'Publish test', tag: 'public', editPath: '', mapId: SID, mapVersion: 0, mapVersions: '' })];
   await load(page, SID);
-  ok('9. a visitor: #<ID> opens it, the address the ID with the name\'s words', (await on(page)) === 'shown-test' && (await hash(page)) === '#' + SID + '/shown-map', (await on(page)) + ' ' + (await hash(page)));
+  ok('9. a visitor: #<ID> opens it, the address the ID alone', (await on(page)) === 'shown-test' && (await hash(page)) === '#' + SID, (await on(page)) + ' ' + (await hash(page)));
   ok('9. a visitor: the ID alone under the title', (await under(page)) === 'ID ' + SID + 'Copy', await under(page));
   await load(page, SID + '.2');
   ok('9. a visitor: a version asked for: there is none', (await on(page)) === 'shown-test' && (await under(page)) === 'ID ' + SID + 'CopyNo version 2.', await under(page));

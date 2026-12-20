@@ -169,8 +169,8 @@ function viewerHunks() {
   await page.evaluate(function () { localStorage.setItem('atlas-mine-groups', JSON.stringify(['Mine'])); });
   await load(); await list();
   await menu('#m2-list .m2-empty[data-group="Mine"]', 'New SBGN-ML map'); await page.waitForTimeout(1500);
-  var id4 = await hash();
   await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(800);
+  var id4 = await page.$eval('#m2-list .m2-map[data-group="Mine"]', function (x) { return x.getAttribute('data-id'); }).catch(function () { return null; });   // its list id (the address is its ID, a map in GitHub)
   ok('4. a map of the reader\'s in Mine', (await page.$('#m2-list .m2-map[data-id="' + id4 + '"][data-group="Mine"]')) !== null);
   var t4 = await menuItems('#m2-list .m2-group[data-group="Mine"]');
   ok('4. Delete folder offered, no Remove group', t4.indexOf('Remove group') < 0 && t4.indexOf('Delete folder') >= 0, t4.join(', '));

@@ -14,7 +14,7 @@
 //      (still Other); after a reload the same, and the empty folder Box/Moved's parent Box drawn.
 //  10. Delete folder on Box (Moved and Private four inside): one write of places.tsv for the step; Cmd+Z: one more.
 //  11. A folder dragged among the top level (Other before Private work): its row's position; the headings in the file's order.
-//  12. Copy link on Private work: #folder=<its ID>/private-work.
+//  12. Copy link on Private work: #<its ID> alone (book Map identity, The address is the ID alone).
 //  13. Private work renamed Work renamed, the link opened: one of its maps shown at the map's own address, its heading open.
 //  14. Box/Moved moved out of Box, its link with stale words (#folder=<ID>/old-words): Private four shown.
 //  15. An old path link (#folder=Moved) still opens Moved's map.
@@ -210,13 +210,13 @@ function viewerHunks() {   // the page's changes not yet released, applied to th
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
   ok('12. Copy link on Private work', await menu(G('Private work'), ['Copy link'])); await wait(500);
   var link = await page.evaluate(function () { return navigator.clipboard.readText(); }).catch(function () { return ''; });
-  ok('12. #folder=<ID>/private-work', /#folder=pw0000\/private-work$/.test(link), link);
+  ok('12. #<its ID> alone', /#pw0000$/.test(link), link);
   var shown = async function () { var h = await page.evaluate(function () { return location.hash.slice(1); }); var g = await page.$eval('#m2-list .m2-map[data-id="' + h + '"]', function (x) { return x.getAttribute('data-group') || ''; }).catch(function () { return null; }); return [h, g]; };
   var openLink = async function (h) { await page.keyboard.press('Escape'); await page.evaluate(function (h) { location.hash = h; }, h); await wait(2500); return shown(); };
   // 13.
   ok('13. Rename folder', await menu(G('Private work'), ['Rename folder']));
   await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+a'); await page.keyboard.type('Work renamed'); await page.keyboard.press('Enter'); await settle();
-  var sh = await openLink('folder=pw0000/private-work');
+  var sh = await openLink('pw0000');
   ok('13. its map shown at its own address, in Work renamed', /^priv-/.test(sh[0]) && sh[1] === 'Work renamed', sh.join(' | '));
   // 14.
   await openLink('folder=bm0000');   // Box opened (the link to Work renamed closed the others)

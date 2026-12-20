@@ -12982,6 +12982,7 @@
       });
       return u.nodes;
     };
+    if (r.site && r.mapId) e.mapId = r.mapId;
     if (r.pub) {
       e.tag = "public";
       e.published = true;
@@ -13493,7 +13494,11 @@
   function mapIdFor(m) {
     var have = idNow(m);
     if (have) return have.id;
-    var taken2 = {};
+    return mapIdNew();
+  }
+  function mapIdNew(taken2) {
+    taken2 = Object.assign(placesTaken(), taken2 || {});
+    idGiven = idGiven || {};
     (V.siteList || []).concat(V.maps || [], V.publicVersions || []).forEach(function(x) {
       if (x.mapId) taken2[x.mapId] = 1;
     });
@@ -15306,6 +15311,7 @@
     r.sha = s.sha;
     r.saved = s.text;
     r.siteTitle = title;
+    if (s.mapId) r.mapId = s.mapId;
     return r;
   }
   var BULK;
@@ -15326,8 +15332,16 @@
       return JSON.stringify(String(v || "").replace(/["\\]/g, ""));
     };
     var mdOf = function(base, it) {
-      return "---\ntitle: " + plain(base) + "\ntopic: " + plain(base) + "\ngroup: " + plain(it.group) + "\norder: " + (it.order | 0) + "\n---\n";
+      return "---\ntitle: " + plain(base) + "\ntopic: " + plain(base) + "\ngroup: " + plain(it.group) + "\norder: " + (it.order | 0) + "\n" + (it.mapId ? "map-id: " + plain(it.mapId) + "\n" : "") + "---\n";
     };
+    if (V.mapIds) {
+      var mids = {};
+      items2 = items2.map(function(it) {
+        var mid = it.mapId || mapIdNew(mids);
+        mids[mid] = 1;
+        return Object.assign({}, it, { mapId: mid });
+      });
+    }
     var halves = function(part) {
       var h = Math.ceil(part.length / 2);
       return send(part.slice(0, h)).then(function(a) {
@@ -15401,7 +15415,11 @@
             used[id] = 1;
             delete hiddenGone[id];
             binClear(id);
-            return { id, path: "maps/" + id + part[i].ext, sha: shas[i], text: part[i].text };
+            if (part[i].mapId) {
+              idGiven = idGiven || {};
+              idGiven[id] = { id: part[i].mapId, v: 0, vs: "" };
+            }
+            return { id, path: "maps/" + id + part[i].ext, sha: shas[i], text: part[i].text, mapId: part[i].mapId };
           });
         }, function(e) {
           return e.split ? halves(part) : part.map(function() {

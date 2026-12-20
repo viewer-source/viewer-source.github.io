@@ -1010,6 +1010,7 @@ import Places from '../../places.js';
       // colours: its picture drawn with the role classes (drawText, core.js), so Settings' Map colours (File, Default) apply
       if (sbOwnKind(r.text)) sbOwnEntry(e, function () { return r.text; }, r.file);   // edited as a site's SBGN-ML map, from the GraphML sbOwn makes of its text (sbgn.js); SBML too, its layout alone
       e.clickOwn = function () { if (!u.nodes) u.nodes = new Promise(function (res) { setTimeout(res, 200); }).then(function () { return clickOf(r.svg); }).catch(function (err) { u.nodes = null; throw err; }); return u.nodes; };   // no build's click data: its molecules read from its drawing once per version, after the map is shown, in steps (Recon 2's 9,000: about 1 s in all)
+      if (r.site && r.mapId) e.mapId = r.mapId;   // on GitHub: its ID, given as it was sent (toSiteMany), before the list reads its page
       if (r.pub) { e.tag = 'public'; e.published = true; }   // a map of published/ written again, on its way to the site (Unpublish undone)
       return e;
     }
@@ -1363,7 +1364,12 @@ import Places from '../../places.js';
     function idNow(m) { idGiven = idGiven || {}; return idGiven[m.id] || (m.mapId ? { id: m.mapId, v: m.mapVersion || 0, vs: m.mapVersions || '' } : null); }
     function mapIdFor(m) {
       var have = idNow(m); if (have) return have.id;
-      var taken = {};
+      return mapIdNew();
+    }
+    // a new map ID, free among every map's and every folder's (places.tsv) this page knows and those in taken ({id: 1})
+    function mapIdNew(taken) {
+      taken = Object.assign(placesTaken(), taken || {});
+      idGiven = idGiven || {};
       (V.siteList || []).concat(V.maps || [], V.publicVersions || []).forEach(function (x) { if (x.mapId) taken[x.mapId] = 1; });
       Object.keys(idGiven).forEach(function (k) { taken[idGiven[k].id] = 1; });
       for (var CROCK = '0123456789abcdefghjkmnpqrstvwxyz'; ;) {
@@ -2360,7 +2366,7 @@ import Places from '../../places.js';
     // model as maps/<id>.sbml (maps/*.xml are read as CellDesigner)
     function siteExt(t) { return isCd(t) || sbOwnKind(t) ? extOfText(t) : /yworks\.com/.test(t.slice(0, 5000)) ? '.graphml' : null; }
     function siteWhy(t) { return (t && noLayout(t)) || 'not a GraphML, CellDesigner, SBGN-ML or SBML file'; }
-    function onSite(r, s, title) { r.site = s.id; r.path = s.path; r.sha = s.sha; r.saved = s.text; r.siteTitle = title; return r; }
+    function onSite(r, s, title) { r.site = s.id; r.path = s.path; r.sha = s.sha; r.saved = s.text; r.siteTitle = title; if (s.mapId) r.mapId = s.mapId; return r; }
     // readers' maps put on the site (ext from siteExt: only what the build takes, any other file would stop it): each
     // file as maps/<id><ext> and its maps/<id>.md (title, group, order), all in one commit on main (the files' text in
     // the tree: three writes and one build for any number), so the build makes them maps of the site; ids from the
@@ -2378,7 +2384,8 @@ import Places from '../../places.js';
       more.catch(function () {});   // a failure is said by the commit that waits for it
       var slugOf = function (base) { return (base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'map').replace(/-(sbgn|sbgnml)$|^external-/, function (x) { return x === 'external-' ? 'map-external-' : x + '-map'; }); };   // the build's own ids end or start so
       var plain = function (v) { return JSON.stringify(String(v || '').replace(/["\\]/g, '')); };   // the build reads the front matter's quotes plainly: none inside
-      var mdOf = function (base, it) { return '---\ntitle: ' + plain(base) + '\ntopic: ' + plain(base) + '\ngroup: ' + plain(it.group) + '\norder: ' + (it.order | 0) + '\n---\n'; };
+      var mdOf = function (base, it) { return '---\ntitle: ' + plain(base) + '\ntopic: ' + plain(base) + '\ngroup: ' + plain(it.group) + '\norder: ' + (it.order | 0) + '\n' + (it.mapId ? 'map-id: ' + plain(it.mapId) + '\n' : '') + '---\n'; };
+      if (V.mapIds) { var mids = {}; items = items.map(function (it) { var mid = it.mapId || mapIdNew(mids); mids[mid] = 1; return Object.assign({}, it, { mapId: mid }); }); }   // every map that comes into GitHub has its ID from then on (book Map identity, Decided: B), given once, kept through the tries and halves
       var halves = function (part) {
         var h = Math.ceil(part.length / 2);
         return send(part.slice(0, h)).then(function (a) { return send(part.slice(h)).then(function (b) { return a.concat(b); }); });
@@ -2416,7 +2423,7 @@ import Places from '../../places.js';
           return go().then(function (ids) {
             shared.ghDir = null;
             placesMade(part, ids);
-            return ids.map(function (id, i) { used[id] = 1; delete hiddenGone[id]; binClear(id); return { id: id, path: 'maps/' + id + part[i].ext, sha: shas[i], text: part[i].text }; });   // the listing read again next time; an id deleted forever before, taken again: a map of its own
+            return ids.map(function (id, i) { used[id] = 1; delete hiddenGone[id]; binClear(id); if (part[i].mapId) { idGiven = idGiven || {}; idGiven[id] = { id: part[i].mapId, v: 0, vs: '' }; } return { id: id, path: 'maps/' + id + part[i].ext, sha: shas[i], text: part[i].text, mapId: part[i].mapId }; });   // the listing read again next time; an id deleted forever before, taken again: a map of its own
           }, function (e) { return e.split ? halves(part) : part.map(function () { return { err: e }; }); });
         });
       };

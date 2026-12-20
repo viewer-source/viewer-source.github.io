@@ -9,7 +9,7 @@
 //   4. Rename folder Second to Renamed: the same ID, its name; Cmd+Z: Second again.
 //   5. Delete map on A in Website: A's rows in both tabs dated, Folder A kept (B in it); Cmd+Z: cleared.
 //   6. Unpublish B (GitHub tab): its website row out; Cmd+Z: back.
-//   7. Copy link on Folder A in Website: #folder=<its website ID>; opened in a fresh page with no token (a visitor, the
+//   7. Copy link on Folder A in Website: #<its website ID> alone (book Map identity, The address is the ID alone); opened in a fresh page with no token (a visitor, the
 //      index giving folderIds): a map of Folder A shown.
 //   8. Delete folder on the empty Second: its row dropped; Cmd+Z: back.
 //  10. A cut and pasted into Other in the GitHub tab: its github row there, its website row and the Website tab unchanged.
@@ -211,12 +211,12 @@ var PL = require('../places.js'), FG = 'ga2d00', FW = 'wa2d00', FS = 'ws2d00';
   var link = null;
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']).catch(function () {});
   if (await choose(H('Folder A'), 'Copy link')) link = await page.evaluate(function () { return navigator.clipboard.readText().catch(function () { return null; }); });
-  ok('7. Copy link: #folder=<its website ID>', !!link && link.indexOf('#folder=' + FW) > 0, String(link));
+  ok('7. Copy link: #<its website ID> alone', !!link && new RegExp('#' + FW + '$').test(link), String(link));
   if (link) {
     var vc = await b.newContext({ viewport: { width: 1400, height: 900 } }), vp = await vc.newPage();
     await vp.route('**/index.json*', async function (route) { var r = await route.fetch(), l = await r.json(); var x = extra.map(function (e) { return Object.assign({}, e, { folderIds: [FW] }); }); return route.fulfill({ response: r, contentType: 'application/json', body: JSON.stringify(l.concat(x)) }); });
     if (local) { var ed2 = require('./editor-now.js')(here), hk = viewerHunks(); await vp.route(/\/editor\/editor\.js/, function (r) { r.fulfill({ contentType: 'application/javascript', body: ed2 }); }); await vp.route(function (u) { return u.href.split('#')[0].split('?')[0] === base.split('#')[0]; }, async function (r) { var res = await r.fetch(), t = await res.text(); hk.forEach(function (h) { t = t.replace(h[0], function () { return h[1]; }); }); r.fulfill({ response: res, body: t, headers: Object.assign({}, res.headers(), { 'content-type': 'text/html; charset=utf-8' }) }); }); }
-    await vp.goto(base + Q + '#folder=' + FW + '/stale-words', { waitUntil: 'load' }); await vp.waitForTimeout(6000);
+    await vp.goto(base + Q + '#' + FW, { waitUntil: 'load' }); await vp.waitForTimeout(6000);
     var h = await vp.evaluate(function () { return location.hash; });
     ok('7. a visitor opening it: a map of Folder A shown', h.indexOf(P[0]) >= 0 || h.indexOf(P[1]) >= 0, h);
     await vc.close();
