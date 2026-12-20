@@ -12153,7 +12153,7 @@
         renameGroup(null, hg);
       }]);
       gi.push(["Cut", function() {
-        clipSet({ cut: true, group: hg, rows: [] });
+        clipSet({ cut: true, group: hg, rows: [], web: webTab() });
       }, false, keyOf("X")]);
       if (clip) gi.push(pasteItem(hg));
       if (gUp(hg)) gi.push(["Move out of this folder", function() {
@@ -12289,7 +12289,7 @@
     return out;
   }
   function pasteCan(g) {
-    if (!clip) return false;
+    if (!clip || !!clip.web !== webTab()) return false;
     if (clip.group != null) return knownGroup(clip.group) && g !== clip.group && g !== gUp(clip.group) && groupCan(clip.group, g);
     if (webCut(clip)) return webCutRows(clip, g).length > 0;
     return clip.ids.some(function(id) {

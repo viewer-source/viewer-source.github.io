@@ -512,7 +512,7 @@ import Places from '../../places.js';
       if (onGroup || siteG) {   // a group's own items: Rename group, New group inside, Cut, Paste into it, Move out of this group (one level up)
         var hg = siteG || g, gi = [['Rename folder', function () { renameGroup(hg); }]];
         if (!webTab() || privOn()) gi.push(['New folder inside', function () { renameGroup(null, hg); }]);   // as New folder; in the Website tab kept in groups.json's web
-        gi.push(['Cut', function () { clipSet({ cut: true, group: hg, rows: [] }); }, false, keyOf('X')]);
+        gi.push(['Cut', function () { clipSet({ cut: true, group: hg, rows: [], web: webTab() }); }, false, keyOf('X')]);
         if (clip) gi.push(pasteItem(hg));
         if (gUp(hg)) gi.push(['Move out of this folder', function () { groupMove(hg, gUp(gUp(hg)), besideAfter(gUp(hg))); }, !groupCan(hg, gUp(gUp(hg)))]);
         items = gi.concat([null], items);
@@ -594,7 +594,7 @@ import Places from '../../places.js';
     // undo, as a drag); a copy pasted is a new map in that group (Copy of <name> in its own group, its own name in
     // another, made free there), undone into Deleted, and can be pasted again. A Website row stands for its working map:
     // Cut moves that map and its public version follows (goLive); no Copy there, as Make a copy makes the website's copy
-    var clip;   // undefined until something is cut or copied: { cut, ids: maps, live: maps whose public version follows, rows: list rows greyed } or { cut: true, group, rows: [] }
+    var clip;   // undefined until something is cut or copied: { cut, ids: maps, live: maps whose public version follows, rows: list rows greyed, web: taken in the Website tab } or { cut: true, group, rows: [], web }
     function keyOf(l) { return (DEL_KEY && DEL_KEY.charAt(0) === '\u2318' ? '\u2318' : 'Ctrl+') + l; }
     function clipSet(c) {
       clip = c;
@@ -619,7 +619,7 @@ import Places from '../../places.js';
       return out;
     }
     function pasteCan(g) {
-      if (!clip) return false;
+      if (!clip || !!clip.web !== webTab()) return false;   // a cut or copy pastes in the tab it was taken in
       if (clip.group != null) return knownGroup(clip.group) && g !== clip.group && g !== gUp(clip.group) && groupCan(clip.group, g);
       if (webCut(clip)) return webCutRows(clip, g).length > 0;
       return clip.ids.some(function (id) { var m = V.byId[id]; return m && !m.binned && (!clip.cut || (m.group || '') !== g); });

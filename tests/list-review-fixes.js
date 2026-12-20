@@ -10,6 +10,9 @@
 //   8. No maps yet (an empty folder's row): its right-click holds Copy link, as its heading's.
 //   7. Website tab, the public version and the outside file selected (a click, a Cmd+click): the menu says Delete 2 maps;
 //      Cmd+Delete dates both working maps' rows; Cmd+Z clears both.
+//   5. A cut pastes only in the tab it was taken in: a GitHub cut, Paste on a Website heading greyed and Cmd+V there writes
+//      nothing; a Website cut, Paste on a GitHub heading greyed; pasted in Website its website row moves, its GitHub row
+//      stays; Cmd+Z takes it back.
 //   (Parts numbered by the findings of notes/list-review.md.)
 //   No script error.
 //   node tests/list-review-fixes.js [base address] [--local]
@@ -35,7 +38,7 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   var cdText = await (await fetch(base + 'downloads/test-glycolysis-celldesigner.xml')).text();
   var gmText = await (await fetch(base + 'downloads/test-glycolysis-graphml.graphml')).text();
   if (!/<sbml/.test(cdText) || !/<graphml/.test(gmText)) { console.log('WRONG the test maps were not read from the site'); process.exit(1); }
-  var D = { files: {}, commits: [], at: {}, down: false, puts: [] };
+  var D = { files: {}, commits: [], at: {}, down: false, puts: [], blobs: {}, trees: {} };
   var commit = function (msg) { var sha = crypto.createHash('sha1').update('c' + D.commits.length + msg).digest('hex'); D.commits.push(sha); D.at[sha] = Object.assign({}, D.files); return sha; };
   var head = function () { return D.commits[D.commits.length - 1]; };
   var start = function () {
@@ -104,6 +107,15 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
       if (rest === '') return json(200, { permissions: { push: true } });
       if (site) return json(404, { message: 'Not Found' });
       if (rest === '/git/ref/heads/main') return json(200, { object: { sha: head() } });
+      if (/^\/git\/commits\/\w+$/.test(rest)) return json(200, { tree: { sha: 't' + rest.split('/').pop() } });   // a commit of many files (Make a copy: the map and its page), as places-github.js
+      if (rest === '/git/blobs' && meth === 'POST') { var bt = Buffer.from(JSON.parse(r.postData()).content, 'base64').toString('utf8'), bs = gitSha(bt); D.blobs[bs] = bt; return json(201, { sha: bs }); }
+      if (rest === '/git/trees' && meth === 'POST') { var tid = 'tr' + Object.keys(D.trees).length; D.trees[tid] = JSON.parse(r.postData()).tree; return json(201, { sha: tid }); }
+      if (rest === '/git/commits' && meth === 'POST') { var cd0 = JSON.parse(r.postData()), cs = crypto.createHash('sha1').update('g' + Object.keys(D.trees).length + cd0.message).digest('hex'); D.trees['c:' + cs] = { tree: D.trees[cd0.tree], message: cd0.message }; return json(201, { sha: cs }); }
+      if (rest === '/git/refs/heads/main' && meth === 'PATCH') {
+        var cr = D.trees['c:' + JSON.parse(r.postData()).sha]; if (!cr) return json(422, { message: 'no commit' });
+        cr.tree.forEach(function (e) { D.puts.push('TREE ' + e.path); if (e.sha === null) delete D.files[e.path]; else D.files[e.path] = e.content != null ? e.content : D.blobs[e.sha]; });
+        commit(cr.message); return json(200, { object: { sha: head() } });
+      }
       var F = ref === 'main' ? D.files : D.at[ref];
       if (!F) return json(404, { message: 'No commit found for the ref ' + ref });
       if (rest === '/contents/maps') return json(200, Object.keys(F).filter(function (p) { return /^maps\/[^/]+$/.test(p); }).map(function (p) { return { name: p.split('/')[1], path: p, type: 'file', sha: gitSha(F[p]) }; }));
@@ -203,6 +215,25 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   ok('7. Cmd+Delete: both working maps dated', /\d/.test(G(CD).deleted || '') && /\d/.test(G(OUT).deleted || ''), picked7 + ' | ' + at(G(CD)) + ' ' + at(G(OUT)));
   await undo();
   ok('7. Cmd+Z: both cleared', !G(CD).deleted && !G(OUT).deleted, at(G(CD)) + ' ' + at(G(OUT)));
+  await toTab('mine');
+
+  // 5.
+  var t5 = D.files['places.tsv'];
+  ok('5. Cut on a GitHub row', (await clip.cut(page, R(GM))) === true);
+  await toTab('site');
+  ok('5. the GitHub cut: Paste on a Website heading greyed', (await clip.paste(page, 'Second')) === 'off');
+  await page.click(R(OUT) + ' .m2-name'); await page.waitForTimeout(1500); await esc();
+  await page.keyboard.press(mod + '+v'); await page.waitForTimeout(2500);
+  ok('5. the GitHub cut: Cmd+V in Website writes nothing', D.files['places.tsv'] === t5);
+  ok('5. Cut on a Website row', (await clip.cut(page, R(OUT))) === true);
+  await toTab('mine');
+  ok('5. the Website cut: Paste on a GitHub heading greyed', (await clip.paste(page, 'Other')) === 'off');
+  ok('5. the GitHub tab untouched', D.files['places.tsv'] === t5);
+  await toTab('site');
+  ok('5. the Website cut pasted on a Website heading', (await clip.paste(page, 'Folder A', 4000)) === true);
+  ok('5. its website row moved, its GitHub row kept', W(OUT).folder === WA && G(OUT).folder === FB, at(W(OUT)) + ' ' + at(G(OUT)));
+  await undo();
+  ok('5. Cmd+Z: the website row back', W(OUT).folder === WS, at(W(OUT)));
   await toTab('mine');
 
   ok('no script error', !errs.length, errs.join(' / '));
