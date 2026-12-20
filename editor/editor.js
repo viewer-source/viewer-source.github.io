@@ -18576,9 +18576,8 @@
     return site && (site.id || site.path) || name || null;
   }
   function palFor() {
-    var all = palStore(), id = palId(), k = id && all[id];
-    if (k && (k.lang === "pd" || k.lang === "af")) return { lang: k.lang, strict: k.strict === true, sbgn: k.sbgn === true, cdc: k.cdc != null ? k.cdc === true : nt().val.cdc };
-    var af = sbFileAf();
+    var all = palStore(), id = palId(), k = id && all[id], af = sbFileAf();
+    if (k && (k.lang === "pd" || k.lang === "af")) return { lang: af ? "af" : k.lang, strict: k.strict === true, sbgn: k.sbgn === true, cdc: k.cdc != null ? k.cdc === true : nt().val.cdc };
     return { lang: af ? "af" : "pd", strict: !nt().val.rn, sbgn: nt().val.sbgn, cdc: nt().val.cdc };
   }
   function palKeep() {
@@ -19364,7 +19363,7 @@
     l.title = P.set ? V.withinTip + (some ? ". Not in force for what this map already holds" : "") : l.dataset.tip;
   }
   function palLook() {
-    var want = palOn() && palLookNow() === "sbgn";
+    var k = palKind(), want = palOn() && (k === "af" || k === "empty") && sbFormAf();
     if (want === shared.afSbgn) return;
     shared.afSbgn = want;
     if (on && V.current === map && shared.F.afView) render();
@@ -25899,7 +25898,7 @@
           var sm = V.byId[target.id];
           if (sm) target.v = V.ver(sm);
           if (target.mine) savedMine(target, body);
-          var ks = lastFor && lastFor[2] === target.id && !lastFor[3] ? lastSvg : null;
+          var ks = lastFor && lastFor[2] === target.id ? keptPic() : null;
           if (ks && site === target && src() === body && !target.mine) {
             var all = V.stored();
             var one = {};
@@ -26264,7 +26263,7 @@
     localFor = null;
     if (s.clashed) return;
     var t = src(), at2 = { width: map.width, height: map.height, x0: picX0(), y0: picY0(), ref: siteRef, cur: nowRef() };
-    var own2 = lastFor && lastFor[2] === s.id && !lastFor[3] ? lastSvg : null;
+    var own2 = lastFor && lastFor[2] === s.id ? keptPic() : null;
     var nm = name, back2 = !s.mine && atSite(), g0 = !s.mine && shared.F.g0 ? shared.F.g0() : null;
     var pic = function() {
       return own2 ? Promise.resolve({ svg: own2, width: at2.width, height: at2.height }) : drawText(t, g0);
@@ -31066,6 +31065,9 @@
   }
   function viewSvg(svg, t) {
     return svg && viewGraphml(t) || svg;
+  }
+  function keptPic() {
+    return lastFor[3] ? viewGraphml(lastFor[0]) : viewSvg(lastSvg, lastFor[0]);
   }
   function nowSvg() {
     return lastFor && !lastFor[3] && lastFor[0] === shared.text && lastFor[1] === shared.F.beside() ? lastSvg : null;

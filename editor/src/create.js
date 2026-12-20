@@ -174,9 +174,9 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
     function palStore() { try { return JSON.parse(localStorage.getItem(PAL_KEY)) || {}; } catch (e) { return {}; } }
     function palId() { return site && (site.id || site.path) || name || null; }   // the map edited (V.current is the editor's own entry then)
     function palFor() {   // the map's choice, else from its file
-      var all = palStore(), id = palId(), k = id && all[id];
-      if (k && (k.lang === 'pd' || k.lang === 'af')) return { lang: k.lang, strict: k.strict === true, sbgn: k.sbgn === true, cdc: k.cdc != null ? k.cdc === true : nt().val.cdc };
-      var af = sbFileAf();
+      var all = palStore(), id = palId(), k = id && all[id], af = sbFileAf();
+      // an Activity Flow file always opens on the AF tab: a PD tab kept in this browser does not carry over to it
+      if (k && (k.lang === 'pd' || k.lang === 'af')) return { lang: af ? 'af' : k.lang, strict: k.strict === true, sbgn: k.sbgn === true, cdc: k.cdc != null ? k.cdc === true : nt().val.cdc };
       return { lang: af ? 'af' : 'pd', strict: !nt().val.rn, sbgn: nt().val.sbgn, cdc: nt().val.cdc };   // a map with no choice of its own: Settings, Notation, New maps start with
     }
     function palKeep() { var all = palStore(), id = palId(); if (!id) return; all[id] = palSet; try { localStorage.setItem(PAL_KEY, JSON.stringify(all)); } catch (e) {} }
@@ -783,8 +783,8 @@ import NT from '../../renderers/converter/notation.js';   // the notation's kind
       c.disabled = !!P.set; row.classList.toggle('m2-ed-poff', !!P.set);
       l.title = P.set ? V.withinTip + (some ? '. Not in force for what this map already holds' : '') : l.dataset.tip;
     }
-    function palLook() {   // the map drawn in the SBGN view while AF's SBGN view is chosen and the map has no process (drawing.js afSbgn)
-      var want = palOn() && palLookNow() === 'sbgn';
+    function palLook() {   // an Activity Flow map with no process drawn in the SBGN AF view whichever tab is chosen: the file's form decides, never the palette tab (drawing.js afSbgn)
+      var k = palKind(), want = palOn() && (k === 'af' || k === 'empty') && sbFormAf();
       if (want === shared.afSbgn) return;
       shared.afSbgn = want;
       if (on && V.current === map && shared.F.afView) render();

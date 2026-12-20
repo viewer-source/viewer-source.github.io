@@ -269,7 +269,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
               var sm = V.byId[target.id];
               if (sm) target.v = V.ver(sm);   // the site's version still without this move
               if (target.mine) savedMine(target, body);   // a reader's map on its way to the site: its record shown until the build is of this save
-              var ks = lastFor && lastFor[2] === target.id && !lastFor[3] ? lastSvg : null;   // this map's drawing only, never the map edited before
+              var ks = lastFor && lastFor[2] === target.id ? keptPic() : null;   // this map's drawing only, never the map edited before
               if (ks && site === target && src() === body && !target.mine) {
                 var all = V.stored();
                 var one = {}; one[target.id] = all[target.id] = { v: target.v, sha: target.sha, svg: ks, text: body, file: name, width: map.width, height: map.height, x0: picX0(), y0: picY0(), at: Date.now(), ref: siteRef, cur: nowRef(), pub: (sm && sm.publicName) || '' };   // pub: its public version, opened first by a reload (atlas-app.html keptKey)
@@ -504,7 +504,7 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       var t = src(), at = { width: map.width, height: map.height, x0: picX0(), y0: picY0(), ref: siteRef, cur: nowRef() };
       // this map's drawing only: the map edited before still drawn while this one's first redraw runs (another map opened
       // at once) is never stored with it; then this text is drawn for it here
-      var own = lastFor && lastFor[2] === s.id && !lastFor[3] ? lastSvg : null;
+      var own = lastFor && lastFor[2] === s.id ? keptPic() : null;
       // taken now: by the time the check below is done another map may be open (local(true) at opening), the globals its own
       var nm = name, back = !s.mine && atSite(), g0 = !s.mine && shared.F.g0 ? shared.F.g0() : null;
       var pic = function () { return own ? Promise.resolve({ svg: own, width: at.width, height: at.height }) : drawText(t, g0); };   // a site map's SBGN-ML drawn from the build's GraphML, as the site draws it
@@ -3802,6 +3802,9 @@ import { diskDir, diskSync, groupMade, draftDrop, draftPut, folder, folderFile, 
       return w ? { svg: s, width: parseFloat(w[1]), height: parseFloat(w[2]) } : null;
     }
     function viewSvg(svg, t) { return svg && viewGraphml(t) || svg; }   // a drawing of the editor's as view mode draws it (drawing.js viewGraphml)
+    // the last drawing kept for view mode (a reload, the browser's copy) as view mode draws its text: an Activity Flow map's
+    // activities in SBGN's look whichever palette tab drew it; the SBGN AF view's own drawing is never kept as it is
+    function keptPic() { return lastFor[3] ? viewGraphml(lastFor[0]) : viewSvg(lastSvg, lastFor[0]); }
     function nowSvg() { return lastFor && !lastFor[3] && lastFor[0] === shared.text && lastFor[1] === shared.F.beside() ? lastSvg : null; }
     // while a redraw runs, the last drawing of this map (one move behind for a moment) in place of the site's picture
     function shownSvg() { return nowSvg() || (lastFor && !lastFor[3] && site && lastFor[2] === site.id ? lastSvg : null); }
