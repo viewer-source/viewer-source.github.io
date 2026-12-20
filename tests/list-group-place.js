@@ -1,6 +1,6 @@
 // A site group keeps the site's place in the list (found by a functional consistency review), no token: a reader's map
-// added from a file and moved into the group SBGN-ML, then the site map Regulation of glycolysis moved out of it into
-// CellDesigner; the groups stay in the site's order (CellDesigner, SBGN-ML, Tests), also after a reload.
+// added from a file and moved into the site's first folder, then that folder's first map moved out of it into the
+// second (both read from the site's index.json); the folders stay in the site's order, also after a reload.
 //   node tests/list-group-place.js [base address] [--page] --data=<clone of the data repository>
 // --page: the page's changes since HEAD (or REV, the commit live now) routed into the live page
 var { chromium } = require('playwright'), path = require('path'), cp = require('child_process'), OM = require('./lib/open-map.js'), clip = require('./lib/clip.js');
@@ -32,11 +32,16 @@ var data = (process.argv.filter(function (x) { return /^--data=/.test(x); })[0] 
     var now = await page.$eval('#m2-list .m2-map[data-id="' + id + '"]', function (x) { return x.dataset.group || ''; }).catch(function () { return null; });
     ok('moved into ' + g, now === g, id + ' in ' + now);
   };
+  // the site's own folders and a map of the first, read from the site (its folders are renamed and its maps deleted by the owner)
+  var idx = await (await fetch(base.replace(/[?#].*$/, '').replace(/\/?$/, '/') + 'index.json')).json(), tops = [];
+  idx.forEach(function (x) { var g = x.group || ''; if (g && g.indexOf('/') < 0 && g !== 'Tests' && tops.indexOf(g) < 0) tops.push(g); });
+  var G1 = tops[0], G2 = tops[1], site1 = idx.filter(function (x) { return x.group === G1; })[0];
+  if (!G1 || !G2 || !site1) { console.log('WRONG the site has fewer than two folders: ' + tops.join(', ')); process.exit(1); }
   await page.goto(base, { waitUntil: 'load' });
   var a = await OM.byFile(page, base, path.join(data, 'test-maps/test-set/maps/testing-glycolysis-sbgn.sbgn')); await page.waitForTimeout(1000);
   var g0 = await groups();
-  await moveTo(a.id, 'SBGN-ML');
-  await moveTo('regulation-of-glycolysis-sbgn', 'CellDesigner');
+  await moveTo(a.id, G1);
+  await moveTo(site1.id, G2);
   ok('the site\'s groups keep their order after the moves', (await groups()) === g0, g0 + ' -> ' + await groups());
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(5000);
   ok('... and after a reload', (await groups()) === g0, await groups());
