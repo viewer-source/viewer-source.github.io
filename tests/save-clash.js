@@ -136,8 +136,9 @@ async function folder(b) {
   var files = function () {
     return A.page.evaluate(function () {
       return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps'); }).then(function (d) {
-        var it = d.values(), out = {};
-        return (function n() { return it.next().then(function (x) { if (x.done) return out; if (x.value.kind !== 'file') return n(); return x.value.getFile().then(function (f) { return f.text(); }).then(function (t) { out[x.value.name] = t; return n(); }); }); })();
+        var out = {};   // the folders inside too: a reader's new map (the copy) is written in the one of its group (own.js diskSync)
+        var walk = function (d, pre) { var it = d.values(); return (function n() { return it.next().then(function (x) { if (x.done) return; if (x.value.kind !== 'file') return (/^\./.test(x.value.name) || x.value.name === 'Deleted' ? Promise.resolve() : walk(x.value, pre + x.value.name + '/')).then(n); return x.value.getFile().then(function (f) { return f.text(); }).then(function (t) { out[pre + x.value.name] = t; return n(); }); }); })(); };
+        return walk(d, '').then(function () { return out; });
       }).catch(function (e) { return { error: String(e) }; });
     });
   };

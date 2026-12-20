@@ -134,7 +134,7 @@ var prot = function () { return (files[P].match(/<celldesigner:class>PROTEIN</g)
   var back = await page.$eval('.m2-back', function (x) { return x.textContent; }).catch(function () { return ''; });
   ok('4. changed in both places: joined on GitHub, the move and GitHub\'s change both there', /name="glycerol on GitHub"/.test(files[P]) && prot() === n0 + 4, prot() + '/' + (n0 + 4));
   ok('4. joined without a clash: no window', !back, back);
-  var named = async function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.filter(function (x) { return /triacylglycerol/i.test(x.textContent); }).map(function (x) { return x.textContent.trim(); }); }); };
+  var named = async function () { return page.$$eval('#m2-list .m2-map:not(.m2-binned)', function (l) { return l.filter(function (x) { return /triacylglycerol/i.test(x.textContent); }).map(function (x) { var n = x.querySelector('.m2-name'), f = x.querySelector('.m2-fx'); return n && f && f.textContent.trim() ? n.textContent.trim() + '.' + f.textContent.trim() : x.textContent.trim(); }); }); };   // name.ext, as the row shows them apart
   var seen = async function () {
     if (!(await page.$('#m2-list .m2-map:visible'))) { await page.click('.m2-ri[data-win="list"]'); await page.waitForTimeout(500); }   // the list in the Edit window's place
     var tabs = await page.$$eval('button[data-space]', function (l) { return l.map(function (x) { return x.getAttribute('data-space'); }); }), all = [];

@@ -66,7 +66,8 @@ async function common(P, kept, label) {   // kept(): { texts: [text], files: [na
   var tabsNow = await page.$$eval('button[data-space]', function (l) { return l.map(function (x) { return x.getAttribute('data-space') + ':' + x.getAttribute('aria-pressed'); }).join(' '); });
   if (tabsNow) {   // the owner on GitHub: the Website and GitHub tabs; the new map is one's own, under GitHub, in its source's group, shown
     var mg = await page.evaluate(function (id) { var r = document.querySelector('#m2-list .m2-map[data-id="' + id + '"]'); return r ? r.dataset.group || '' : null; }, made && made.id);
-    ok('under the GitHub tab, in its source\'s group, shown', /mine:true/.test(tabsNow) && mg === srcGroup && near[2] === '#' + (made && made.id), tabsNow + ' | ' + mg + ' / ' + srcGroup + ' ' + near[2]);
+    var mid = await page.evaluate(function (id) { return new Promise(function (res) { var q = indexedDB.open('atlas-edit-drafts'); q.onsuccess = function () { try { var g = q.result.transaction('mine').objectStore('mine').get(id); g.onsuccess = function () { res(g.result && g.result.mapId || null); }; } catch (e) { res(null); } }; q.onerror = function () { res(null); }; }); }, made && made.id);   // on GitHub it is addressed by its ID (map identity)
+    ok('under the GitHub tab, in its source\'s group, shown', /mine:true/.test(tabsNow) && mg === srcGroup && (near[2] === '#' + (made && made.id) || (!!mid && near[2] === '#' + mid)), tabsNow + ' | ' + mg + ' / ' + srcGroup + ' ' + near[2]);
   } else ok('right under its source in the list', near[0] >= 0 && near[1] === near[0] + 1, near.join(' '));
   ok('opened', near[2] !== '#' + MAP, near[2]);
   if (tabsNow) { await page.click('button[data-space="site"]'); await page.waitForTimeout(800); }   // the source is under Website
@@ -134,8 +135,9 @@ async function folder(b) {
   var kept = function () {
     return P.page.evaluate(function () {
       return navigator.storage.getDirectory().then(function (r) { return r.getDirectoryHandle('maps'); }).then(function (d) {
-        var it = d.values(), out = { texts: [], files: [] };
-        return (function n() { return it.next().then(function (x) { if (x.done) return out; if (x.value.kind !== 'file') return n(); return x.value.getFile().then(function (f) { return f.text(); }).then(function (t) { out.texts.push(t); out.files.push(x.value.name); return n(); }); }); })();
+        var out = { texts: [], files: [] };   // the folders inside too: a reader's new map is written in the one of its group (own.js diskSync)
+        var walk = function (d, pre) { var it = d.values(); return (function n() { return it.next().then(function (x) { if (x.done) return; if (x.value.kind !== 'file') return (/^\./.test(x.value.name) || x.value.name === 'Deleted' ? Promise.resolve() : walk(x.value, pre + x.value.name + '/')).then(n); return x.value.getFile().then(function (f) { return f.text(); }).then(function (t) { out.texts.push(t); out.files.push(pre + x.value.name); return n(); }); }); })(); };
+        return walk(d, '').then(function () { return out; });
       }).catch(function (e) { return { texts: [], files: ['error: ' + e] }; });
     }).then(function (k) { var i = k.files.map(function (f, j) { return /^glycolysis/i.test(f) && k.texts[j].indexOf('<!--') < 0 ? -1 : j; }).filter(function (j) { return j >= 0; }); return { texts: i.map(function (j) { return k.texts[j]; }), files: i.map(function (j) { return k.files[j]; }) }; });
   };
