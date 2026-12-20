@@ -13,6 +13,10 @@
 //   5. A cut pastes only in the tab it was taken in: a GitHub cut, Paste on a Website heading greyed and Cmd+V there writes
 //      nothing; a Website cut, Paste on a GitHub heading greyed; pasted in Website its website row moves, its GitHub row
 //      stays; Cmd+Z takes it back.
+//   9. Make a copy: in GitHub on the GraphML map, a page Copy of List GM and its github row right under the original; in
+//      Website on the public version, the outside file, the CaSQ model and the SBGN-ML copy, each a page Copy of <name>,
+//      public and following its map (published: live), its website row and its github row right under the original's
+//      (a row with no working map is copied as a public version's is); every write sound.
 //   (Parts numbered by the findings of notes/list-review.md.)
 //   No script error.
 //   node tests/list-review-fixes.js [base address] [--local]
@@ -234,6 +238,31 @@ var page0 = function (t, o, extra) { return '---\ntitle: "' + t + '"\ntopic: "' 
   ok('5. its website row moved, its GitHub row kept', W(OUT).folder === WA && G(OUT).folder === FB, at(W(OUT)) + ' ' + at(G(OUT)));
   await undo();
   ok('5. Cmd+Z: the website row back', W(OUT).folder === WS, at(W(OUT)));
+  await toTab('mine');
+
+  // 9.
+  var copies = function (t) { return Object.keys(D.files).filter(function (p) { return /^maps\/[^/]+\.md$/.test(p) && D.files[p].indexOf('title: "' + t + '"') >= 0; }); };
+  var under = function (space, orig, made) {
+    var rs = rows().rows.filter(function (r) { return r.kind === 'map' && r.space === space && !r.deleted; }), o = rs.filter(function (r) { return r.id === orig; })[0], n = rs.filter(function (r) { return r.id === made; })[0];
+    if (!o || !n || o.folder !== n.folder) return false;
+    var mid = rs.filter(function (r) { return r.folder === o.folder && r.position > o.position && r.position < n.position; });
+    return n.position > o.position && !mid.length;
+  };
+  var made9 = function (t) { var c = copies(t); return c.length === 1 ? c[0].replace(/^maps\/|\.md$/g, '') : ''; };
+  await toTab('mine');
+  ok('9. GitHub: Make a copy chosen', await choose(R(GM), 'Make a copy')); await page.waitForTimeout(5000);
+  var g9 = made9('Copy of List GM');
+  ok('9. GitHub: the copy made, its row right under the original', g9 && under('github', GM, g9), JSON.stringify(copies('Copy of List GM')) + ' ' + JSON.stringify(G(g9)));
+  await toTab('site');
+  for (var w9 of [[PUB, CD, 'List CD'], [OUT, OUT, 'List outside'], [CASQ, CASQ, 'List CaSQ'], [SB, SB, 'List GM']]) {
+    var was9 = Object.keys(D.files);
+    var has = await choose(R(w9[0]), 'Make a copy'); ok('9. Website: Make a copy on ' + w9[2], has); await page.waitForTimeout(6000);
+    var id9 = copies('Copy of ' + w9[2]).filter(function (p) { return was9.indexOf(p) < 0; }).map(function (p) { return p.replace(/^maps\/|\.md$/g, ''); })[0] || '', pg = id9 ? D.files['maps/' + id9 + '.md'] : '';
+    ok('9. Website: the copy of ' + w9[2] + ' made, public and live', !!id9 && /\npublic: /.test(pg) && /\npublished: "live"/.test(pg), JSON.stringify(copies('Copy of ' + w9[2])) + ' ' + JSON.stringify(pg));
+    ok('9. Website: its website row right under the original\'s', !!id9 && under('website', w9[1], id9), JSON.stringify(W(id9)) + ' ' + JSON.stringify(W(w9[1])));
+    ok('9. Website: its GitHub row right under the original\'s', !!id9 && under('github', w9[1], id9), JSON.stringify(G(id9)) + ' ' + JSON.stringify(G(w9[1])));
+  }
+  ok('9. every write sound', !sound, sound + ' of ' + writes);
   await toTab('mine');
 
   ok('no script error', !errs.length, errs.join(' / '));

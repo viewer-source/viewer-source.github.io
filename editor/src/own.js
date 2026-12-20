@@ -490,7 +490,8 @@ import Places from '../../places.js';
       if (m && canRename(m, gh)) mapItems.push(['Rename map', function () { renameMap(m.id); }]);
       if (m) mapItems = mapItems.concat(clipItems([m], 1));   // the clipboard, then Make a copy (Finder's Duplicate)
       if (m && clip) mapItems.push(pasteItem(m.group || ''));
-      if (m && canCopy(m)) mapItems.push(['Make a copy', function () { listMade(function () { return copyMap(m.id); }); }]);
+      if (m && webBare(m)) { if (canCopy(m)) mapItems.push(['Make a copy', function () { webCopy(m); }]); }   // in Website: a copy on the website, as a public version's
+      else if (m && canCopy(m)) mapItems.push(['Make a copy', function () { listMade(function () { return copyMap(m.id); }); }]);
       if (m && canTop(m)) mapItems.push(['Set as top level', function () { topU(m); }]);   // the list's own Move, first in the project's group
       if (m && backable().indexOf(m) >= 0) mapItems.push(["Back to the website's version", function () { backToSite([m]); }]);   // its changes kept in this view let go, a copy of them into Deleted
       if (m && canPublish(m) && !pubName0(m)) mapItems.push(['Publish', function () { markU(m, 'publish'); }]);   // the map as it is now on the site, at its public name (its page's public: and published:)
@@ -1599,11 +1600,12 @@ import Places from '../../places.js';
     // Make a copy in Website: Copy of <name> right under it, a map of the data repository as Make a copy makes one in
     // GitHub, public at once and following its map (published: live) under a public name of its own; of the version
     // visitors see (the working map's when it follows the map, else the public version's file). Its row shows at once;
-    // undone into Deleted, which takes it off the website again
+    // undone into Deleted, which takes it off the website again. A Website row with no working map (an outside file, a
+    // CaSQ model, an SBGN-ML copy; places.tsv) is copied the same way, its copy's GitHub row right under its own there
     function webCopy(m) {
-      var w = webOk(m); if (!w || !canCopy(w)) return;
+      var wk = webOk(m), w = wk || webBare(m); if (!w || !canCopy(w)) return;
       if (naming) naming(true);
-      var seen = isLive(w) ? function () { return textNow(w); } : function () { return textNow(m); };
+      var seen = wk && isLive(wk) ? function () { return textNow(wk); } : function () { return textNow(m); };
       return listMade(function () {
         return copyOf(w, seen, 'Copy of ' + mapName(m), false).then(function (r) {
           var sid = r.site; if (!sid) return;
@@ -1622,6 +1624,14 @@ import Places from '../../places.js';
             .catch(function (e) { if (e === WAIT) return; delete pubGiven[sid]; delete liveNow[sid]; warn(pubSay(e, 'The copy is not on the website', true)); });
         });
       }).catch(function (e) { warn('No copy made (' + (e && e.message ? e.message : e) + ').'); });
+    }
+    // a Website row with no working map, as the source of its copy: the map in its GitHub folder (its github row's path,
+    // the top level with none), so the copy lands right under it there; null outside the Website tab on places.tsv
+    function webBare(m) {
+      if (!m || m.binned || m.priv || m.mine || siteWork(m) || !webTab() || !webOn() || !(repo() && token())) return null;
+      var t = Places.tree(plc.rows, 'github'), g = '';
+      for (var i = 0; i < t.maps.length; i++) if (t.maps[i].id === m.id) { g = t.maps[i].path; break; }
+      return Object.assign({}, m, { group: g });
     }
     // Delete map in Website: its working map into Deleted (a map in Deleted is never on the website: build.py
     // stage_public), its row gone at once, the next row shown; Cmd+Z brings both back

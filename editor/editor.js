@@ -12106,7 +12106,11 @@
     }]);
     if (m) mapItems = mapItems.concat(clipItems([m], 1));
     if (m && clip) mapItems.push(pasteItem(m.group || ""));
-    if (m && canCopy(m)) mapItems.push(["Make a copy", function() {
+    if (m && webBare(m)) {
+      if (canCopy(m)) mapItems.push(["Make a copy", function() {
+        webCopy(m);
+      }]);
+    } else if (m && canCopy(m)) mapItems.push(["Make a copy", function() {
       listMade(function() {
         return copyMap(m.id);
       });
@@ -13879,11 +13883,11 @@
     return { top, last };
   }
   function webCopy(m) {
-    var w = webOk(m);
+    var wk = webOk(m), w = wk || webBare(m);
     if (!w || !canCopy(w)) return;
     if (naming) naming(true);
-    var seen2 = isLive(w) ? function() {
-      return textNow(w);
+    var seen2 = wk && isLive(wk) ? function() {
+      return textNow(wk);
     } : function() {
       return textNow(m);
     };
@@ -13922,6 +13926,15 @@
     }).catch(function(e) {
       warn("No copy made (" + (e && e.message ? e.message : e) + ").");
     });
+  }
+  function webBare(m) {
+    if (!m || m.binned || m.priv || m.mine || siteWork(m) || !webTab() || !webOn() || !(repo() && token())) return null;
+    var t = import_places.default.tree(plc.rows, "github"), g = "";
+    for (var i = 0; i < t.maps.length; i++) if (t.maps[i].id === m.id) {
+      g = t.maps[i].path;
+      break;
+    }
+    return Object.assign({}, m, { group: g });
   }
   function webDelete(m) {
     var w = webOk(m);
